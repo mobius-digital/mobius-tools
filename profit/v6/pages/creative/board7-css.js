@@ -21,6 +21,9 @@ ${R} .b7-views button[aria-pressed="true"] { background: var(--surface); color: 
 ${R} .b7-views button:active { transform: scale(.97); }
 @media (hover: hover) { ${R} .b7-views button[aria-pressed="false"]:hover { color: var(--ink); } }
 ${R} .b7-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+${R} .b7-brands { flex-basis: 100%; }
+${R} .b7-bn { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12em; }
+${R} a.b7-every { text-decoration: none; }
 ${R} .b7-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-12); font-weight: 500; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); transition: background-color 140ms ease, transform 140ms var(--ease-out); }
 ${R} .b7-chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 ${R} .b7-chip.bad b { color: var(--bad); }

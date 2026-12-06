@@ -32,7 +32,7 @@ import { tileModel, goalState, STATES, STATE_LABEL, groupRows, groupOf, groupNam
 import { CSS } from './ww/styles.js';
 
 const VIEW = 'whatworks.view', SORT = 'whatworks.sort', WMIN = 'whatworks.watchMin', WSORT = 'whatworks.watchSort';
-let ALIVE = false, TICKET = 0, ON_FRESH = null, KEEP = null, WAIT = null;
+let ALIVE = false, TICKET = 0, ON_FRESH = null, KEEP = null, WAIT = null, V7MOD = null;
 const phone = () => typeof innerWidth !== 'undefined' && innerWidth < 768;
 const playing = () => typeof document !== 'undefined' && !!document.querySelector('.ad-th.playing');
 const stopWait = () => { if (WAIT) { clearInterval(WAIT); WAIT = null; } };
@@ -42,8 +42,13 @@ const THUMBS_FIRST = 60;
 const page = {
   title: 'What works',
   controls: ['range', 'compare', 'attribution'],
-  render(el, ctx) { run(el, ctx, false); },
+  render(el, ctx) {
+    /* the new look (DESIGN.md v7) draws its own page from the same reads (ww7.js); the old look is untouched */
+    if (isV7()) { import('./ww7.js').then(M => { V7MOD = M; M.renderWhatWorks7(el, ctx); }); return; }
+    run(el, ctx, false);
+  },
   cleanup() {
+    if (V7MOD) V7MOD.cleanupWhatWorks7();
     ALIVE = false; TICKET++; KEEP = null; stopWait();
     if (ON_FRESH) { try { window.removeEventListener('lx:fresh', ON_FRESH); } catch {} ON_FRESH = null; }
   },

@@ -143,6 +143,7 @@ BUILT.add('meetings/past');
 BUILT.add('settings/index');
 
 BUILT.add('creative/production');
+BUILT.add('production/index');
 BUILT.add('tracking/index');
 BUILT.add('tracking/pixel');
 BUILT.add('tracking/coverage');

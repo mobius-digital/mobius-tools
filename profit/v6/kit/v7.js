@@ -502,7 +502,7 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
       return th;
     })));
     tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
-      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? h('th', { scope: 'row', title: String(cell(c, r)) }, h('span', null, cell(c, r))) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v => h('th', { scope: 'row', title: typeof v === 'string' ? v : r.name != null ? String(r.name) : null }, h('span', null, v)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
       if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
       return tr;
     }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
@@ -1158,3 +1158,52 @@ export const STATES =['empty', 'filtered', 'loading', 'stale', 'error', 'noacces
 export function stateParam() { try { const v = new URLSearchParams(location.search).get('state'); return STATES.includes(v) ? v : null; } catch { return null; } }
 /** draw(): the card body. states: { empty: node, ... }. With ?state=X in the address the card shows that state instead. */
 export function byState(draw, states = {}) { const s = stateParam(); return s && states[s] ? (typeof states[s] === 'function' ? states[s]() : states[s]) : draw(); }
+
+/* ---------- a page's one question (DESIGN 5i) ---------- */
+/** pageAsk({ q, a, src }): the line a page opens on: the question it answers in bold, then what it covers in plain words
+    (which platforms, which source). Not a card: a page says what it is for before the first card. src: a node (a source
+    badge or two) after the words. */
+export function pageAsk({ q, a, src = null } = {}) {
+  return h('div', { class: 'l7-ask' }, h('b', null, q), a ? h('span', null, a) : null, src ? h('span', { class: 'l7-ask-src' }, src) : null);
+}
+
+/* ---------- ad tiles and the ad wall (creative is visual: the picture leads) ---------- */
+/** adTile({ ad, state, stats, set, onOpen, play }): one ad as a picture card. The picture is the ad's own (4:5, never
+    stretched); a video carries the play mark and plays in place when the mark is pressed (play(ad) returns the playing
+    frame and calls back when it stops), so the card itself still opens the ad's sheet. state: { tone, text } (words, an
+    icon, never color alone). stats: [{ label, value (string or node) }], two at most. set: { name, share } (ad set first:
+    which set it sits in and how much of that set it carries). */
+export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, play } = {}) {
+  const vid = ad.mediaType === 'video' || ad.video === true;
+  const fmt = vid ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Image';
+  const pic = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', decoding: 'async' })
+    : h('span', { class: 'l7-ad-none' }, ic(vid ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, fmt), h('small', null, 'Picture loads from Meta'));
+  const box = h('span', { class: 'l7-ad-pic' }, pic, h('span', { class: 'l7-ad-vid' }, fmt));
+  const open = h('button', { type: 'button', class: 'l7-at-open', 'aria-label': 'Open ' + (ad.name || 'the ad'), onclick: () => onOpen && onOpen(ad) });
+  let playBtn = null;
+  if (vid && play) {
+    playBtn = h('button', { type: 'button', class: 'l7-at-play', 'aria-label': 'Play ' + (ad.name || 'the video') }, ic('play'));
+    playBtn.addEventListener('click', e => {
+      e.stopPropagation();
+      if (box.classList.contains('playing')) return;
+      box.classList.add('playing');
+      const frame = play(ad, () => { box.classList.remove('playing'); frame.remove(); try { playBtn.focus({ preventScroll: true }); } catch {} });
+      box.append(frame);
+    });
+  }
+  const share = set && okN(set.share) ? Math.max(0, Math.min(1, +set.share)) : null;
+  return h('article', { class: 'l7-at' + (state && state.tone ? ' t-' + state.tone : '') },
+    h('div', { class: 'l7-at-media' }, box, playBtn),
+    h('div', { class: 'l7-at-body' },
+      h('h3', { class: 'l7-ad-n', title: ad.name || '' }, ad.name || 'Ad'),
+      state ? stateChip(state.tone, state.text) : null,
+      stats.length ? h('div', { class: 'l7-ad-st' }, stats.slice(0, 3).map(s => h('span', null, h('small', null, s.label), h('b', { class: 'l7-num' }, s.value)))) : null,
+      set ? h('p', { class: 'l7-at-set' }, share != null ? h('span', { class: 'l7-at-bar', 'aria-hidden': 'true' }, h('i', { style: `width:${(share * 100).toFixed(1)}%` })) : null,
+        h('span', null, share != null ? Math.round(share * 100) + '% of ' : 'In ', h('b', null, set.name || 'its ad set'))) : null),
+    open);
+}
+/** adWall(tiles, { label }): picture cards in a grid that fits as many 200px cards as the card holds (two on a phone).
+    tiles: adTile nodes. */
+export function adWall(tiles = [], { label = 'Ads' } = {}) {
+  return h('div', { class: 'l7-adwall', role: 'list', 'aria-label': label }, tiles.map(t => { t.setAttribute('role', 'listitem'); return t; }));
+}

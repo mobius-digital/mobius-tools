@@ -48,6 +48,9 @@ const AGENCY = [
   L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'All brands')], { view: 'agency' }),
   L('meetings', 'Meetings', 'calendar', 'team', 'The Monday team meeting brand by brand, and a client meeting for one brand: the weekly report as it will be sent, what we changed, what is being made, and what the meeting decided.',
     [t('team', 'Team meeting'), t('client', 'Client call'), t('past', 'Past meetings')], { view: 'agency' }),
+  /* the new look only (v7-creative, 2026-12-05): the production board for every brand. It is the team's work queue,
+     not a brand's numbers, so it lives with the agency lines; Creative > Production stays per brand. */
+  L('production', 'Production', 'board', 'team', 'Every brand’s ad production in one board: what is being made, what waits for review, what is late. Filter by brand or to your own cards.', [t('index', 'Production')], { view: 'agency', v7: true }),
   L('team', 'Team', 'users', 'team', 'Who runs which brand and what is open with each person.', [t('index', 'Team')], { view: 'agency' }),
   L('money', 'Money', 'wallet', 'owner', 'Retainers, fees and margin per client.', [t('index', 'Money')], { view: 'agency' }),
   L('clients', 'Clients', 'board', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
@@ -75,7 +78,7 @@ const HIDDEN = [
    opens only when that flag is exactly true; v6 never writes a flag. */
 let FEATURES = {};
 export function setFeatures(f) { FEATURES = f && typeof f === 'object' ? f : {}; }
-const featOn = l => !l.feature || FEATURES[l.feature] === true;
+const featOn = l => (!l.feature || FEATURES[l.feature] === true) && (!l.v7 || isV7());
 /* Creators: the team and owner only, behind the creatorProgram switch, after Creative */
 const CREATORS = L('creators', 'Creators', 'video', 'team', 'Creator videos waiting for a yes, the approved videos running as ads with their results, and where each creator sits on the ladder.',
   [t('review', 'To review'), t('videos', 'Videos'), t('people', 'People')], { feature: 'creatorProgram' });

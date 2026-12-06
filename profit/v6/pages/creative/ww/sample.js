@@ -138,3 +138,15 @@ export function sampleWatchDays(adId, { to, age = 30 } = {}) {
     return { date: day(end, i - 13), spend: Math.round(impressions * 0.016), impressions, reach: Math.round(impressions / freq), clicks: Math.round(impressions * ctr), ctr, frequency: freq };
   });
 }
+
+/* ---------- pictures for the new look's sample world ---------- */
+/* 24 real golf product photos (cropped 4:5) in pages/_sample/ads, from the Bonk BFCM shoot in docs/bfcm-bonk. A video ad
+   plays the Mobius intro, so playing in place can be checked with no network. Sample only. */
+const PICS = 24;
+const hashOf = s => { let x = 0; for (const c of String(s || '')) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
+/** -> { thumb, videoUrl, mediaType } for a sample ad (index i keeps neighbours apart). */
+export function sampleThumb(ad, i = 0) {
+  const n = ((hashOf(ad && ad.id) + i) % PICS) + 1;
+  const vid = ad && ad.mediaType === 'video';
+  return { thumb: 'pages/_sample/ads/ad-' + String(n).padStart(2, '0') + '.jpg', videoUrl: vid ? '../assets/intro/mobius-intro-square.mp4' : null, mediaType: null };
+}
