@@ -23,10 +23,10 @@ await check('the catalog: Production, Tasks, Calendar; Production has everything
   assert.doesNotMatch(JSON.stringify(AREAS), new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']'));
 });
 
-await check('nothing saved: the defaults, in the app only, Slack off', async () => {
+await check('nothing saved: the defaults = what reaches a person today (in the app; Slack only where Production already DMs)', async () => {
   const a = await areasFor(env, 'sam@go-mobius-digital.com');
   assert.deepEqual(a, DEFAULTS);
-  for (const id of Object.keys(a)) { assert.equal(a[id].in_app, true); assert.equal(a[id].slack, false); }
+  for (const id of Object.keys(a)) { assert.equal(a[id].in_app, true); assert.equal(a[id].slack, id === 'production', id); }
 });
 
 await check('clean: unknown areas, events and keys dropped; everything stands alone; order follows the catalog', () => {

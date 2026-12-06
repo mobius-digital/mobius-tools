@@ -8,9 +8,12 @@
  *   clients   a card was sent to the client    (every client login on that brand)
  * Roles come from settings.automationRoles ({ all: { role: email }, <brand id>: { role: email } }, set in Who does what).
  * Bell rows only: no Slack, no email (Slack stays where it already posts). A person who already has an open row for
- * the same card is not told twice. Never throws: a hand off must never fail the action behind it. */
+ * the same card is not told twice. Never throws: a hand off must never fail the action behind it.
+ * 2026-12-06 (notifyareas.js): a teammate who saved Production gets the reviewer and buyer rows only with Approvals
+ * on in the app; nothing saved = told as before. A client's row is not part of those settings and is unchanged. */
 import { addNotice, ensure } from './automations.js';
 import { brandsFor, clientOf } from './brandguard.js';
+import { personAllows } from './notifyareas.js';
 
 const lower = s => String(s || '').trim().toLowerCase();
 const isEmail = s => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(s || ''));
@@ -80,6 +83,7 @@ export async function tellHandoff(env, { brand_id, to, title, body = null, card_
           .bind(person, brand, `%"card":"${button.card.replace(/[%_"\\]/g, '')}","for":"${button.for}"%`).first().catch(() => null)
         : await env.DB.prepare(`SELECT id FROM p_notice WHERE person_id = ?1 AND brand_id = ?2 AND title = ?3 AND state = 'open' LIMIT 1`).bind(person, brand, saved).first().catch(() => null);
       if (open) continue;
+      if (to !== 'clients' && !(await personAllows(env, person, 'production', 'approvals', 'in_app').catch(() => true))) continue;
       await addNotice(env, { person, brand_id: brand, kind: 'tell', title, body, button, home: true, at: new Date().toISOString() });
       told.push(person);
     }

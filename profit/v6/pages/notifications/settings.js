@@ -37,7 +37,7 @@ export const SAMPLE_CATALOG = [
     { id: 'moved', name: 'Dates that move', note: 'A launch or send you are on changes date.' }] },
 ];
 const SAMPLE_DEFAULTS = {
-  production: { get: ['assigned', 'mentions', 'approvals'], in_app: true, slack: false },
+  production: { get: ['assigned', 'mentions', 'approvals'], in_app: true, slack: true },   // an @mention and changes asked already DM today (notifyareas.js DEFAULTS)
   tasks: { get: ['assigned', 'due', 'mentions'], in_app: true, slack: false },
   calendar: { get: ['mine', 'reminders'], in_app: true, slack: false },
 };
