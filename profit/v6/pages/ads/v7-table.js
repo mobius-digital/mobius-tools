@@ -44,7 +44,8 @@ ${R} .tbl tr.v7-off .v7-pc small { color: var(--faint); }
 .v7-sw::before { content: ''; position: absolute; inset: -13px -8px; }
 .v7-sw i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
   box-shadow: 0 1px 2px rgba(0,0,0,.22); transition: transform 180ms var(--ease-out); }
-.v7-sw[aria-checked="true"] { background: var(--brand); }
+.v7-sw[aria-checked="true"] { background: var(--ink); }  /* on is ink, never ember: ember is the brand, not a state (DESIGN 9.1) */
+.v7-sw[aria-checked="true"] i { background: var(--surface); }
 .v7-sw[aria-checked="true"] i { transform: translateX(12px); }
 .v7-sw:active { transform: scale(.94); }
 .v7-sw:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
