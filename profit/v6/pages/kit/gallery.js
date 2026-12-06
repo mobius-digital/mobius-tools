@@ -244,6 +244,31 @@ section('ai', AI_NAME + ' card', 'Clearly AI, not loud: the ember rim and the ri
     none: 'Nothing to change right now.' });
 });
 
+/* ---------- 8a. ad set rows ---------- */
+section('setrow', 'Ad set with its ads', 'The ad set first: its scorecard on the left, its ads as picture cards beside it, biggest spend first. Each ad shows its share of the set, so the anchor that opens the funnel is never judged alone. Goal colors always carry an arrow and a word. On a phone the ads scroll sideways.', () => {
+  const gc = (v, good, low) => { const up = good !== !!low; return h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(up ? 'arrow-up' : 'arrow-down'), v, h('span', { class: 'l7-sr' }, good ? (low ? ', under goal' : ', above goal') : (low ? ', over goal' : ', under goal'))); };
+  const card = K.card({ title: 'Ad sets and their ads', win: 'Last 7 days', answer: 'Holiday | Broad took 64% of Meta spend.' });
+  card.append(h('div', { class: 'l7-rows' },
+    K.adSetRow({ set: { name: 'Holiday | Broad', sub: 'Holiday 2026 · Live', state: { tone: 'good', text: 'Above goal ROAS' }, note: '4 of Meta’s 50 active ad slots in use.',
+      stats: [{ label: 'Spend', src: 'meta', value: '$6,140' }, { label: 'Sales', src: 'tw', value: '$17,820' }, { label: 'ROAS', value: gc('2.90x', true) }, { label: 'CPA', value: gc('$41.20', true, true) }] },
+      ads: [
+        { name: 'Gift guide | Video', video: true, tag: 'Anchor', share: 0.68, stats: [{ label: 'Spend', value: '$4,175' }, { label: 'ROAS', value: gc('2.61x', true) }] },
+        { name: 'Bundle | Static', share: 0.21, stats: [{ label: 'Spend', value: '$1,289' }, { label: 'ROAS', value: gc('3.80x', true) }], call: K.stateChip('good', 'Scale') },
+        { name: 'Founder story | UGC', video: true, share: 0.11, stats: [{ label: 'Spend', value: '$676' }, { label: 'ROAS', value: gc('1.40x', false) }], call: K.stateChip('bad', 'Trim') }] }),
+    K.adSetRow({ set: { name: 'Wedges | Retarget', sub: 'Evergreen · Live', state: { tone: 'bad', text: 'Under goal ROAS' },
+      stats: [{ label: 'Spend', src: 'meta', value: '$1,420' }, { label: 'Sales', src: 'tw', value: '$2,690' }, { label: 'ROAS', value: gc('1.89x', false) }, { label: 'CPA', value: gc('$71.00', false, true) }] },
+      ads: [{ name: 'Spin test | Static', share: 1, stats: [{ label: 'Spend', value: '$1,420' }, { label: 'ROAS', value: gc('1.89x', false) }] }] })));
+  return card;
+}, { stack: true });
+
+/* ---------- 8a2. stat grid (inside a sheet) ---------- */
+section('statgrid', 'Numbers in a sheet', 'The figures for one ad, set or campaign inside a side sheet. Every label names its source; a goal cell carries an arrow and a word. A second line under a value says what the other source claims. Two columns on any width, never a card inside a card.', () => {
+  const gc = (v, good, low) => { const up = good !== !!low; return h('span', { class: 'l7-gc l7-t-' + (good ? 'good' : 'bad') }, ic(up ? 'arrow-up' : 'arrow-down'), v, h('span', { class: 'l7-sr' }, good ? (low ? ', under goal' : ', above goal') : (low ? ', over goal' : ', under goal'))); };
+  const card = K.card({ title: 'Holiday | Broad', win: 'Last 7 days' });
+  card.append(K.statGrid([{ label: 'Spend', value: '$6,140', src: 'meta' }, { label: 'Sales', value: '$17,820', src: 'tw' }, { label: 'ROAS', value: gc('2.90x', true), src: 'tw' }, { label: 'CPA', value: gc('$41.20', true, true), src: 'tw' }, { label: 'Orders', value: '149', src: 'tw', sub: 'Meta claims 171' }, { label: 'Active ads', value: '4 of 50', src: 'meta' }]));
+  return card;
+});
+
 /* ---------- 8b. forms ---------- */
 section('forms', 'Form fields', 'The label above, never a placeholder as the label. Checked when you leave the field, never while you type. 16px on a phone. A field you cannot use says why.', () => {
   const goal = K.field({ label: 'Goal ROAS', type: 'number', value: '2.5', step: 0.1, min: 0, hint: 'Online store sales per dollar of ad spend.', validate: v => (v === '' ? 'Type a goal ROAS.' : !(+v > 0) ? 'Use a number above 0, like 2.5.' : +v > 20 ? 'That is higher than any brand runs. Check it.' : '') });

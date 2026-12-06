@@ -191,7 +191,7 @@ const fill = (r, id = r.id || r.name) => {
 
 const CALLS = {
   scale: { kind: 'scale', label: 'Scale', tone: 'good', reason: 'Spent $2,600 at a $32.91 CPA, under the $35 goal on 79 sales.', rule: '3+ sales on goal for 3 days', origin: 'rules' },
-  cut: { kind: 'cut', label: 'Cut', tone: 'bad', reason: 'Spent $1,400 in 7 days at 1.50x, under the 2.5x goal ROAS.', rule: 'Spent 3x the goal cost at under the goal ROAS', origin: 'rules' },
+  cut: { kind: 'cut', label: 'Cut', tone: 'bad', reason: 'Spent $1,400 in 7 days at 1.50x, under the 2.2x Meta goal ROAS.', rule: 'Spent 3x the goal cost at under the goal ROAS', origin: 'rules' },
   trim: { kind: 'trim', label: 'Trim', tone: 'warn', reason: 'Takes 18% of the set at a $58.33 CPA while the set runs $42.86.', rule: 'Small ad over the line', origin: 'rules' },
   refresh: { kind: 'refresh', label: 'Refresh', tone: 'warn', reason: 'CTR down 24% in 7 days while frequency rose from 1.9 to 2.6.', rule: 'CTR down 20% and frequency up', origin: 'rules' },
   hold: { kind: 'hold', label: 'Hold', tone: 'quiet', reason: 'On goal at $19.32, no room to raise while the set is learning.', rule: 'Set is in learning', origin: 'war_room' },
