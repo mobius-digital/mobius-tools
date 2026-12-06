@@ -20,6 +20,7 @@ import { h } from '../../kit/v7-dom.js';
 import { card, tile, fig, stateChip, barChart, withTable, seg, select7, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
+import { session } from '../../session.js';
 import { monthName, ltvSentence, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
 import { addCu7Css, cuAsk } from './style7.js';
 
@@ -126,6 +127,8 @@ function nextCard(ctx, d, histWin) {
   const st = { by: 'product', key: pj0.rows[0].key };
   const c = card({ title: 'Second order products', win: histWin });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
+  /* where the categories come from (2026-12-06): the brand's own (Brand settings > Categories) or the store's product type */
+  const catSrc = h('p', { class: 'cu7-note', hidden: '' });
   const draw = () => {
     const pj = M.productJourneyFrom(d.answer, mctx, { by: st.by });
     const row = pj.rows.find(r => r.key === st.key) || pj.rows[0];
@@ -136,6 +139,8 @@ function nextCard(ctx, d, histWin) {
       h('div', { class: 'cu7-field' }, h('label', { for: 'cu7-first' }, label),
       select7({ id: 'cu7-first', value: row.key, label, options: pj.rows.map(r => ({ value: r.key, label: r.name, note: count(r.customers) + ' first-time buyers' + (r.cameBack != null ? ', ' + count(r.cameBack) + ' came back' : '') })), onChange: v => { st.key = v; draw(); } }).el));
     say.textContent = journeySentence(row, st.by);
+    catSrc.replaceChildren(...categorySource(ctx, d.answer));
+    catSrc.hidden = st.by !== 'category';
     const next = row.next.slice(0, 5);
     body.replaceChildren(next.length && !(row.cameBack != null && row.cameBack < MIN_BACK)
       ? rankBars({ label: 'What they bought next', rows: next.map(x => ({ label: x.name, value: x.customers, valueText: x.share != null ? pct(x.share) : count(x.customers),
@@ -143,10 +148,22 @@ function nextCard(ctx, d, histWin) {
         tip: { t: x.name, v: people(x.customers), s: x.share != null ? pct(x.share) + ' of the ' + count(row.cameBack) + ' who came back' : null } })) })
       : stateBox({ title: 'Too few came back to say', text: row.cameBack != null ? count(row.cameBack) + ' of ' + count(row.customers) + ' came back. It needs ' + MIN_BACK + '.' : 'Needs more repeat buyers.' }));
   };
-  c.append(pickBox, say, body,
+  c.append(pickBox, say, catSrc, body,
     h('p', { class: 'cu7-note' }, 'Only products new in the 2nd order count. Triple Whale carts can’t show a repeat of the same product (that needs Shopify order lines). Gifts and add-ons under $5 are left out. Shares are of people who came back, so they can add past 100%.'));
   draw();
   return c;
+}
+
+/** The line under the category picker: whose categories these are, with the way to change them for the team. */
+export function categorySource(ctx, answer) {
+  const f = answer && answer.journey && answer.journey.products && answer.journey.products.flow;
+  const own = !!(f && f.category_source === 'brand');
+  const s = session() || {};
+  const team = !!s.role && s.role !== 'client' && !s.asClient;
+  const words = own ? 'Categories: the ones set in Brand settings.' : 'Categories: the store’s product types.';
+  if (!team || !ctx.brand) return [words];
+  const href = '#/brand/' + encodeURIComponent(ctx.brand.slug || ctx.brand.id) + '/settings/index?s=categories';
+  return [words + ' ', h('a', { href }, own ? 'Change them' : 'Pick collections or make your own')];
 }
 
 /* ---------- what to offer next ---------- */

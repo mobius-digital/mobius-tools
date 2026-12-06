@@ -2,7 +2,8 @@ import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tik
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
 import { handleCommand } from './command.js';
-import { remoteRefresh as shopRemote } from './shopifywrite.js';
+import { remoteRefresh as shopRemote, storeOf as shopStoreOf } from './shopifywrite.js';
+import { handleCategories } from './categories.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
@@ -116,7 +117,7 @@ import { storeKey as klaviyoStore, forgetKey as klaviyoForget, useFetch as klavi
 import { klaviyoWriteRoute, klaviyoCan } from './klaviyowrite.js';
 import { handleLeaks, leaksFor } from './leaks.js';
 import { adsInvite as googleAdsInvite } from './google.js';
-import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
+import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
 import { handleDrops, dropsTick } from './drops.js';
 import { handleAdTags, googleSuffixWrite, tagSnapshot, metaWriteGate } from './adtags.js';
@@ -10164,6 +10165,13 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         deps: () => ({ getSetting, putSetting, xfetch, mintSession, canAfford: n => subCanAfford(n) }) });
       if (r) return r;
     }
+    /* Brand settings > Categories (categories.js, 2026-12-06): which Shopify collections are product categories, and
+       custom ones; Customers > Value groups by them. Team only (not on brandguard CLIENT_RULES). */
+    if (path === '/api/product-categories') {
+      return handleCategories(request, env, url, path, json, { isAdmin, sessionEmail, xfetch,
+        store: act => shopStoreOf(env, act, { xfetch, mintSession }),
+        publicShop: async act => { const r = await env.DB.prepare(`SELECT tw_shop FROM brand_accounts WHERE act_id = ?1`).bind(act).first().catch(() => null); return (r && r.tw_shop) || null; } });
+    }
     if (path.startsWith('/api/google/')) {
       if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
       const act = url.searchParams.get('act') || '';
@@ -10186,6 +10194,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (path === '/api/google/ads') return json(await adsReport(env, act, q('from'), q('to')));
         /* Google Ads top 20 ads by spend (search ad headlines + descriptions) and Performance Max asset groups, Google's own conversions */
         if (path === '/api/google/ads-ads') return json(await adsAds(env, act, q('from'), q('to')));
+        /* Ads > Google > Campaigns as a tree: every ad group, ad and Performance Max asset group with spend, by campaign
+           id (Google's own count; read only). Team only: not on brandguard CLIENT_RULES, so a client login is refused there. */
+        if (path === '/api/google/ads-tree') return json(await adsTree(env, act, q('from'), q('to')));
         /* Google Ads top 50 search terms by spend for the window */
         if (path === '/api/google/ads-terms') return json(await adsTerms(env, act, q('from'), q('to')));
         /* Google Ads change history in plain words (who, what, old to new), last 30 days only */

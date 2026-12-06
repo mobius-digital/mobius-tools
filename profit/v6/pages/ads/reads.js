@@ -33,6 +33,16 @@ export async function googleAds(brand, win) {
   const e = envelope(r, (r.data && r.data.ads) || [], src('google', 'Google Ads'), win, 'Google ads');
   return { ...e, groups: (r.data && r.data.asset_groups) || [], groupsError: (r.data && r.data.asset_groups_error) || null };
 }
+/** Google ad groups, ads and Performance Max asset groups with spend, by campaign id (Ads > Google > Campaigns, the
+    tree under each campaign; team only, read only). -> envelope with { groups, ads, assetGroups, errors, cut }. */
+export async function googleTree(brand, win) {
+  const r = await load(`/api/google/ads-tree?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
+  const d = r.data || {};
+  if (r.data && d.error) return { rows: [], groups: [], ads: [], assetGroups: [], source: src('google', 'Google Ads'), window: win, asOf: null, state: 'error', stateNote: d.error === 'not_linked' ? 'Google Ads is not connected' : String(d.error), errors: [], cut: {} };
+  const e = envelope(r, [], src('google', 'Google Ads, its own conversions'), win, 'Google ad groups and ads');
+  return { ...e, groups: d.groups || [], ads: d.ads || [], assetGroups: d.asset_groups || [],
+    errors: [d.groups_error, d.ads_error, d.asset_groups_error].filter(Boolean), cut: d.cut || {} };
+}
 /** The Google Ads change history. */
 export async function googleChanges(brand, win) {
   const r = await load(`/api/google/ads-changes?${qs(brand, win)}`, 'ah', { maxAge: age(win) });

@@ -97,6 +97,19 @@ export function productFlow(everyone, { isGift = () => false, typeOf = () => nul
   return { min_price: minPrice, products, categories: typed.size ? cats : [] };
 }
 
+/* The brand's own categories (2026-12-06, Cole: Brand settings > Categories): Shopify collections picked as categories
+   and custom ones (a name and its products), kept in settings productCategories:<brand> with each category's product ids
+   already read from the store. A product in two takes the first in the list (custom categories come first). When the
+   brand has none, the flow keeps the store's product type. */
+/** -> null (the brand set none: use the product type) or (id) -> category name | null. */
+export function categoryLookup(set) {
+  const list = set && Array.isArray(set.categories) ? set.categories.filter(c => c && String(c.name || '').trim() && Array.isArray(c.products)) : [];
+  if (!list.length) return null;
+  const by = new Map();
+  for (const c of list) for (const id of c.products) if (!by.has(String(id))) by.set(String(id), String(c.name).trim());
+  return id => by.get(String(id)) || null;
+}
+
 /** The ids productFlow named (to read their titles in one go). */
 export const flowNameIds = flow => [...new Set((flow.products || []).flatMap(p => [p.id, ...p.next.map(x => x.id)]))];
 

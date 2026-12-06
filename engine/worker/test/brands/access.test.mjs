@@ -10,7 +10,8 @@ test('brands: every path of the group has a row, ported or forwarded with a reas
   const want = ['GET /ah/api/brands', 'GET /ah/api/accounts', 'PUT /ah/api/accounts/:id', 'GET /pw/api/brand', 'GET /pw/api/brand/rules',
     'PUT /pw/api/brand/rules', 'GET /pw/api/costs', 'PUT /pw/api/costs', 'DELETE /pw/api/costs', 'GET /pw/api/costs/sheet',
     'POST /pw/api/costs/sheet', 'GET /pw/api/expenses', 'PUT /pw/api/expenses', 'GET /ah/api/integrations',
-    'GET /ah/api/tiktok/status', 'POST /ah/api/tiktok/start'];
+    'GET /ah/api/tiktok/status', 'POST /ah/api/tiktok/start',
+    'GET /ah/api/product-categories', 'PUT /ah/api/product-categories'];
   assert.deepEqual(routes.map(r => `${r.method} ${r.path}`).sort(), want.sort());
   for (const r of routes) {
     assert.ok(r.doc && r.doc.length > 20, `${r.path} needs a doc line`);

@@ -22,6 +22,8 @@ export const SECTIONS = Object.freeze([
   { id: 'connections', label: 'Connections' },
   { id: 'store', label: 'Store source' },
   { id: 'handsoff', label: 'Hands off' },
+  /* the new look only (categories7.js, 2026-12-06): Shopify collections and custom categories for Customers > Value */
+  { id: 'categories', label: 'Categories', v7: true },
 ]);
 export const sectionOf = id => (SECTIONS.some(s => s.id === id) ? id : 'goals');
 
@@ -307,6 +309,6 @@ export function clientMayEditGoals(s, brand) {
    the agency's (their reads are team only, so they would only fail). */
 const CLIENT_SECTIONS = Object.freeze(['goals', 'costs']);
 /** The sections this person sees, in order. */
-export const sectionsFor = s => (s && (s.role === 'client' || s.asClient) ? SECTIONS.filter(x => CLIENT_SECTIONS.includes(x.id)) : SECTIONS);
-/** The section to open: the asked one when this person has it, else the first. */
-export const sectionFor = (id, s) => { const list = sectionsFor(s); return list.some(x => x.id === id) ? id : list[0].id; };
+export const sectionsFor = (s, look = 'v7') => (s && (s.role === 'client' || s.asClient) ? SECTIONS.filter(x => CLIENT_SECTIONS.includes(x.id)) : SECTIONS).filter(x => look === 'v7' || !x.v7);
+/** The section to open: the asked one when this person has it, else the first. look 'v6': the old look's sections. */
+export const sectionFor = (id, s, look = 'v7') => { const list = sectionsFor(s, look); return list.some(x => x.id === id) ? id : list[0].id; };

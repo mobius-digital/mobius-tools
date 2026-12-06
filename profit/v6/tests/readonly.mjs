@@ -126,6 +126,7 @@ const ALLOWED = {
   'expenses.save': { worker: 'profit', method: 'PUT', path: '/api/expenses' },
   'store.source': { worker: 'profit', method: 'PUT', path: '/api/store-source' },
   'attr.save': { worker: 'profit', method: 'PUT', path: '/api/attr-source' },
+  'categories.save': { worker: 'ah', method: 'PUT', path: '/api/product-categories' },
   'read.approve': { worker: 'ah', method: 'POST', path: '/api/report-read/approve' },
   'report.send': { worker: 'ah', method: 'POST', path: '/api/report-send' },
   'meetings.pull': { worker: 'ah', method: 'POST', path: '/api/meetings/pull' },
