@@ -19,6 +19,7 @@ import { addStyles } from '../../kit.js';
 import { playAd } from '../../kit/admedia.js';
 import { AI_NAME } from '../../config.js';
 import { isSample } from '../../data.js';
+import { modeFor } from '../../modes.js';
 import { setWriter } from '../../write.js';
 import { localDate } from '../../window.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
@@ -41,11 +42,11 @@ const atDay = v => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d
 
 /* ---------- the question ---------- */
 const PART = {
-  people: 'People: who is carrying it, and who earns their own ad set.',
-  videos: 'Videos: which creator videos sell, and what is waiting to load.',
-  review: 'To review: which new videos get a yes.',
+  people: ['Who is selling, and who earns their own ad set?', 'Three live videos at once earns a creator their own set.'],
+  videos: ['Which creator videos sell?', 'Ranked by spend, plus what is approved and waiting to load.'],
+  review: ['Which new videos get a yes?', null],
 };
-const ask = tab => h('div', { class: 'cr7-ask' }, h('b', null, 'Are creator videos selling, and who gets more?'), h('span', null, PART[tab] || ''));
+const ask = tab => { const [q, sub] = PART[tab] || PART.people; return h('div', { class: 'cr7-ask' }, h('b', null, q), sub ? h('span', null, sub) : null); };
 /* the page head: the question and its one-line answer as one tight group, a section break under it */
 const head = (tab, say) => h('header', { class: 'cr7-head' }, ask(tab), say ? h('p', { class: 'cr7-say' }, say) : null);
 
@@ -59,7 +60,7 @@ function tabRow(ctx, tab, counts, hasKey) {
 }
 
 /* ---------- pictures ---------- */
-const ART = [18, 210, 120, 330, 250].map(hue => `color-mix(in oklab, oklch(0.35 0.05 ${hue}) 70%, var(--ink))`);
+const ART = [18, 210, 120, 330, 250].map(hue => `oklch(0.3 0.045 ${hue})`);
 const artOf = name => ART[[...String(name || '?')].reduce((s, c) => s + c.charCodeAt(0), 0) % ART.length];
 /** A 9:16 picture: the real thumbnail when there is one, else a video mark on the creator's color. */
 function pic(name, thumb, { size = 'm', art } = {}) {
@@ -109,11 +110,11 @@ function drawPeople(body, ctx, st) {
     tile({ label: 'Own ad sets', text: String(t.own), src: 'meta', sub: h('div', { class: 'l7-wn' }, plural(t.pool, 'creator', 'creators') + ' in the pool') }));
 
   const boardCard = card({ title: 'The creators', win: win + (b.source === 'campaign' ? ' · creator campaign' : ' · Trybe'), cls: 'cr7-w8',
-    answer: 'Three live videos at once earns a creator their own ad set; a set holds eight.' });
+    answer: 'A set holds eight videos; the line on each ladder is three live.' });
   const grid = h('div', { class: 'cr7-board' });
   const thumbsBy = trybeThumbs(st.view);
   for (const r of b.rows) {
-    const tag = r.kind === 'own' ? h('span', { class: 'cr7-chip ember' }, 'Own ad set') : r.kind === 'unmatched' ? h('span', { class: 'cr7-chip' }, 'Name not read') : r.live >= LADDER_LINE - 1 && r.live < LADDER_LINE ? h('span', { class: 'cr7-chip warm' }, 'Close to their own set') : h('span', { class: 'cr7-chip' }, 'In the pool');
+    const tag = r.kind === 'own' ? h('span', { class: 'cr7-chip own' }, 'Own ad set') : r.kind === 'unmatched' ? h('span', { class: 'cr7-chip' }, 'Name not read') : r.live >= LADDER_LINE - 1 && r.live < LADDER_LINE ? h('span', { class: 'cr7-chip warm' }, 'Close to their own set') : h('span', { class: 'cr7-chip' }, 'In the pool');
     const shots = r.ads.length ? r.ads.slice(0, 4).map((id, i) => { const p = pic(r.name, null, { size: 's' }); p.dataset.ad = id; return playable(p, { id, name: r.name + ', video ' + (i + 1) }); })
       : (thumbsBy.get(r.key) || []).slice(0, 4).map(v => pic(r.name, v.thumb, { size: 's', art: v.art }));
     const more = Math.max(0, (r.ads.length || (thumbsBy.get(r.key) || []).length) - 4);
@@ -145,7 +146,7 @@ function trybeThumbs(view) {
 }
 /** What Locus suggests (team only). null when there is nothing to say and no plan was read. */
 function suggestCard(st) {
-  if (!st.canWrite || !st.moves) return null;
+  if (!st.canWrite || !st.moves || modeFor(st.act) === 'data') return null;
   const list = movesInOrder(st.moves.suggestions || []);
   const at = atDay(st.moves.at);
   const c = card({ ai: true, title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), AI_NAME + ' suggests'), win: at ? 'planned ' + at : null, cls: 'cr7-w4 cr7-sug',
@@ -338,11 +339,13 @@ const CSS7 = `
 .cr7 .cr7-read { margin: 0 0 16px; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .cr7-chip { display: inline-flex; align-items: center; min-height: 26px; padding: 2px 10px; border-radius: var(--pill, 999px); font-size: 12px; font-weight: 600; white-space: nowrap;
   color: var(--ink-2); background: color-mix(in oklab, var(--ink) 7%, transparent); }
-.cr7-chip.ember { color: var(--on-ember); background: var(--ember, #F26411); }
+.cr7-chip.own { color: var(--ink); background: transparent; box-shadow: inset 0 0 0 1px var(--ink-2); }
 .cr7-chip.warm { color: color-mix(in oklab, var(--ember, #F26411) 80%, var(--ink)); background: color-mix(in oklab, var(--ember, #F26411) 14%, transparent); }
 .cr7-chip.good { color: var(--good); background: var(--good-bg); } .cr7-chip.bad { color: var(--bad); background: var(--bad-bg); }
 .cr7 .cr7-foot { margin: 12px 12px 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
-.cr7-link { display: inline-flex; align-self: flex-start; align-items: center; min-height: 44px; margin: 4px 12px 0; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.cr7-link { display: inline-flex; align-self: flex-start; align-items: center; min-height: 44px; margin: 8px 12px 0; padding: 0 18px; border-radius: var(--pill, 999px); font-size: 14px; font-weight: 600; color: var(--on-ember); background: var(--ember, #F26411); text-decoration: none; }
+.cr7-link:hover { background: color-mix(in oklab, var(--ember, #F26411) 88%, var(--ink)); }
+.cr7-link:active { transform: scale(.98); }
 .cr7-link:focus-visible, .cr7-rc:focus-visible { outline: 2px solid var(--ember, #F26411); outline-offset: 2px; }
 /* pictures */
 .cr7-pic { position: relative; display: inline-grid; place-items: center; overflow: hidden; border-radius: 10px; flex: none; aspect-ratio: 9 / 16; color: oklch(1 0 0 / .55); }
@@ -359,16 +362,19 @@ const CSS7 = `
 /* the ladder */
 .cr7-lad { display: inline-flex; align-items: center; gap: 3px; }
 .cr7-lad i { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in oklab, var(--ink) 9%, transparent); }
-.cr7-lad i.on { background: var(--ember, #F26411); }
-.cr7-lad i.ap { background: transparent; box-shadow: inset 0 0 0 2px var(--ember, #F26411); }
+.cr7-lad i.on { background: var(--ink); }
+.cr7-lad i.ap { background: transparent; box-shadow: inset 0 0 0 2px var(--ink-2); }
 .cr7-lad .tk { width: 2px; height: 18px; margin: 0 3px; border-radius: 1px; background: var(--ink-2); }
 /* the creator board */
-.cr7-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-.cr7-cc { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); min-width: 0; }
+.cr7-board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; padding: 0 12px; }
+.cr7-w12 .cr7-board { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.cr7-cc { display: flex; flex-direction: column; gap: 10px; padding: 16px 0; border-top: 1px solid var(--line); min-width: 0; }
 .cr7-cc-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cr7-cc-h b { font-size: 15px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; min-width: 0; }
 .cr7-cc-l { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cr7-cc-l small, .cr7-note { font-size: 12px; color: var(--muted); margin: 0; }
+.cr7-cc-l small { white-space: nowrap; }
+.cr7-tiles .cr7-chip { justify-self: start; align-self: flex-start; width: auto; }
 .cr7-shots { display: flex; gap: 6px; align-items: center; }
 .cr7-more { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 4px; }
 .cr7 .l7-view-sw { padding-inline: 12px; }
@@ -384,7 +390,7 @@ const CSS7 = `
 .cr7-moves p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
 .cr7-moves small { font-size: 12px; color: var(--muted); }
 /* videos */
-.cr7-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 24px 12px; padding: 0 12px; }
+.cr7-gal { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 12px; padding: 0 12px; }
 .cr7-vc { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .cr7-vc > b { margin-top: 6px; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cr7-vc > small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -396,7 +402,7 @@ const CSS7 = `
 .cr7-wait li > span:nth-child(2) { display: grid; } .cr7-wait b { font-size: 14px; color: var(--ink); overflow-wrap: anywhere; min-width: 0; } .cr7-wait small { font-size: 12px; color: var(--muted); }
 .cr7-wait .cr7-chip { grid-column: 2; justify-self: start; white-space: normal; }
 /* review */
-.cr7-rcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 24px 12px; padding: 0 12px; }
+.cr7-rcards { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 12px; padding: 0 12px; }
 .cr7-rc { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; gap: 4px; cursor: pointer; border-radius: 12px; min-width: 0; }
 .cr7-rc > b { margin-top: 6px; font-size: 14px; color: var(--ink); overflow-wrap: anywhere; } .cr7-vc > b, .cr7-cc-h b { overflow-wrap: anywhere; } .cr7-rc > small { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cr7-rc .cr7-chip { align-self: flex-start; white-space: normal; }
@@ -407,15 +413,17 @@ const CSS7 = `
 .cr7-play svg { width: 14px; height: 14px; }
 .cr7-bar ul { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 12px; }
 .cr7-bar li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.4; color: var(--ink); }
-.cr7-bar li svg { width: 18px; height: 18px; color: var(--ember, #F26411); }
+.cr7-bar li svg { width: 18px; height: 18px; color: var(--ink-2); }
 @media (max-width: 1000px) {
   .cr7-grid > [class*='cr7-w'] { grid-column: span 12; }
   .cr7-sug { position: relative; top: auto; order: 0; }
   .cr7-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cr7-gal, .cr7-rcards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cr7-w12 .cr7-board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767px) {
   .cr7-tiles { gap: 8px; }
-  .cr7-board { grid-template-columns: minmax(0, 1fr); }
+  .cr7-board, .cr7-w12 .cr7-board { grid-template-columns: minmax(0, 1fr); }
   .cr7-gal, .cr7-rcards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .cr7-rc:active .cr7-pic, .cr7-pb:active .cr7-pic { transform: none; } }
