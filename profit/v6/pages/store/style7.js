@@ -79,7 +79,7 @@ const CSS = `
   .st7-tiles { gap: 8px; }
   .st7-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .st7-prev { grid-template-columns: minmax(0, 1fr); }
-  .st7-say { margin: 0 4px 12px; }
+  .st7-say { margin: 0 12px 12px; }
   .st7 .l7-hstat .l7-state { font-size: 12px; align-items: flex-start; padding: 4px 8px 4px 6px; line-height: 1.35; }
   .st7 .l7-hstat .l7-state .ic { width: 14px; height: 14px; margin-top: 1px; flex: none; }
 }
@@ -93,4 +93,5 @@ const PART = {
   website: 'Website: which pages turn visits into orders.',
   funnel: 'Funnel: where visitors drop before they buy, and where to fix it first.',
 };
-export const storeAsk = tab => h('div', { class: 'st7-ask' }, h('b', null, 'Is the shop selling, and what is selling?'), h('span', null, PART[tab] || ''));
+/* the question only: the part line under it was the build brief on the page (audit 2026-12-05); PART stays for aria */
+export const storeAsk = tab => h('div', { class: 'st7-ask', title: PART[tab] || null }, h('b', null, 'Is the shop selling, and what is selling?'));

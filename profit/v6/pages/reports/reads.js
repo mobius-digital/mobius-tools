@@ -61,7 +61,7 @@ export async function reportRead(brand, p, row = null) {
   if (!brand || brand === 'all' || !p) return { read: null, state: 'ok', stateNote: null };
   if (isSample()) return { read: sampleRead(row), state: 'ok', stateNote: null };
   const r = await load(`/api/report-read?act=${enc(brand.id)}&period=${enc(p.kind)}&start=${enc(p.from)}`, 'ah', { maxAge: 0, fresh: true });
-  if (!r.data) return { read: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read how we read it' };
+  if (!r.data) return { read: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read the summary' };
   return { read: r.data, state: 'ok', stateNote: null };
 }
 

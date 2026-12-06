@@ -144,6 +144,12 @@ const ALLOWED = {
   'google.write': { worker: 'ah', method: 'POST', path: '/api/google/write' },
   'pixel.set': { worker: 'profit', method: 'POST', path: '/api/shopify/pixel' },
   'clients.preview': { worker: 'ah', method: 'POST', path: '/api/clients/preview' },
+  'plan.save': { worker: 'profit', method: 'PUT', path: '/api/plan' },
+  'cal.save': { worker: 'ah', method: 'POST', path: '/api/calendar/event' },
+  'cal.move': { worker: 'ah', method: 'POST', path: '/api/calendar/move' },
+  'cal.end': { worker: 'ah', method: 'POST', path: '/api/calendar/end' },
+  'cal.cancel': { worker: 'ah', method: 'DELETE', path: '/api/calendar/event?id=:id' },
+  'cal.restore': { worker: 'ah', method: 'POST', path: '/api/calendar/restore' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);
