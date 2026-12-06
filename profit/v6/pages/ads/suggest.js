@@ -12,6 +12,7 @@
 
 import { h, ic, swap, segmented, callChip, empty, skeleton, errorState, addStyles } from '../../kit.js';
 import { openPanel } from '../../kit/panel.js';
+import { toast } from '../../kit/overlay.js';
 import { callsFor } from '../../calls.js';
 import { session } from '../../session.js';
 import { relativeTime } from '../../fmt.js';
@@ -91,7 +92,7 @@ export async function afterUndo(writeId) {
     if (!o || !o.decision || !(o.writes || []).includes(writeId)) continue;
     o.undone = [...new Set([...(o.undone || []), writeId])];
     if (!o.writes.every(w => o.undone.includes(w))) continue;
-    if (o.row) await clearDecision((n, b) => write(n, b), o.row);
+    if (o.row) { const cl = await clearDecision((n, b) => write(n, b), o.row); if (cl.error) { toast(cl.error, { tone: 'bad', ms: 8000 }); continue; } }
     OVERLAY.set(id, { decision: null, day: today() });
   }
   changed();
@@ -131,7 +132,8 @@ export function openSuggest(ctx, { row = null } = {}) {
   const path0 = String(location.hash).split('?')[0];
   let body = null, data = null, live = true;
   const off = onSuggest(() => draw());
-  const panel = openPanel({ title: 'Suggestions', sub: (brand ? brand.name + ', ' : '') + 'Meta', width: 520,
+  /* more: false: the Suggestions panel has no Copy link / CSV / picture menu (a list of calls, not a chart or table) */
+  const panel = openPanel({ title: 'Suggestions', sub: (brand ? brand.name + ', ' : '') + 'Meta', width: 520, more: false,
     render: b => { body = b; draw(); },
     onClose: () => { live = false; off(); if (OPEN === panel) OPEN = null; if (!KEEP && String(location.hash).split('?')[0] === path0) setPage({ sg: null, sgmode: null, sgrow: null }); } });
   OPEN = panel;
@@ -178,7 +180,10 @@ export function openSuggest(ctx, { row = null } = {}) {
       h('div', { class: 'sg-dec' }, h('b', null, yes ? 'Yes' : 'No'), d.by ? h('span', null, 'by ' + nameOf(d.by)) : null, d.at ? h('span', null, relativeTime(d.at)) : null),
       d.summary || d.note ? h('p', { class: 'sg-why' }, d.summary || d.note) : null,
       undoable && !client ? h('div', { class: 'mw-act' }, h('button', { type: 'button', class: 'btn sm secondary', onclick: () => undoSheet({ act: c.brandId, writes: d.writes, what: d.summary || c.label, name: c.objectName },
-        async ok => { if (!ok) return; await clearDecision((n, b) => write(n, b), actRow(c)); noteDecision(c, { decision: null }); }) }, ic('undo'), 'Undo')) : null,
+        async (ok, info) => {
+          /* part came back (one write undone, the other changed since): afterUndo marks it, and takes the Yes off only once every write is undone */
+          if (!ok) { for (const w of (info && info.undone) || []) await afterUndo(w); return; }
+          const cl = await clearDecision((n, b) => write(n, b), actRow(c)); if (cl.error) { toast(cl.error, { tone: 'bad', ms: 8000 }); return; } noteDecision(c, { decision: null }); }) }, ic('undo'), 'Undo')) : null,
       yes && !d.local && brand && !client ? h('a', { class: 'sg-note', href: '#/brand/' + encodeURIComponent(brand.slug) + '/changes/index' }, 'Undo it in Changes') : null);
   }
 

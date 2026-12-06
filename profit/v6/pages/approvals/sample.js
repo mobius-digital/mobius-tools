@@ -51,6 +51,7 @@ function world(today) {
       [SS + '|' + y]: `*${md(y)}*\nSales $2,980, ad spend $640, MER 4.66x. Above plan.\nMore numbers in the thread.`,
     },
     edits: {},
+    reads: {},
     summaries: {
       [NL + '|weekly|' + wk]: 'Black Friday week did what it should: sales up with spend while MER held near 3.0x.\nNext: Cyber Monday ads are on through Tuesday.',
       [CK + '|weekly|' + wk]: 'A steady week. Two days of Shopify are still syncing, so the totals may move a little.',
@@ -61,13 +62,14 @@ function world(today) {
       [NL + '|' + wk]: `*Northlake Golf, Weekly report, ${md(wk)} to ${+wkEnd.slice(8, 10)}*\n*How we read it*\nBlack Friday week did what it should: sales up with spend while MER held near 3.0x.\n\n*The numbers* (compared with the week before)\nSales $61,000 (was $42,300)\nAd spend $17,100 (was $13,200)\nMER 3.57x (was 3.20x)\n\n<https://example.com/report|Open the full report>`,
     },
     notices: [
-      { id: 'nt_s1', kind: 'proposal', state: 'open', title: 'Client message to Northlake Golf: Cyber Monday recap', brand_id: NL, created_at: at(y, 22), held_until: at(addDays(today, 1), 14), body: 'Held for your morning read.' },
+      { id: 'nt_s1', kind: 'release', state: 'open', title: 'Client message to Northlake Golf: Cyber Monday recap', brand_id: NL, created_at: at(y, 22), held_until: at(addDays(today, 1), 14), body: 'Cyber Monday did $14,200 in store sales at a 3.4x MER, the best day of the weekend. We kept the sale ads on through Tuesday and move to the gift guide on Wednesday.' },
     ],
     cards: [
-      { id: 'pc_s1', act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(addDays(today, -2), 16) },
-      { id: 'pc_s2', act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(y, 16) },
-      { id: 'pc_s3', act_id: NL, brand: NAME[NL], board: 'review', needs_client: true, updated_at: at(y, 16) },
-      { id: 'pc_s4', act_id: CK, brand: NAME[CK], board: 'ready', updated_at: at(y, 18) },
+      /* ids and titles match the Production sample (pages/creative/sample.js), so Review opens the real card pop-up */
+      { id: 'card_435', num: '435', title: 'Holiday countdown', format: 'Video', art: { kind: 'ad', text: 'Holiday countdown', bg: '#1B2433' }, act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(addDays(today, -2), 16) },
+      { id: 'card_434', num: '434', title: 'Holiday sale images', act_id: NL, brand: NAME[NL], board: 'review', needs_client: true, updated_at: at(y, 16) },
+      { id: 'card_214', num: '214', title: 'Coach tips video', format: 'Video', art: { kind: 'ad', text: 'Coach tips', bg: '#14261C' }, act_id: SS, brand: NAME[SS], board: 'review', needs_client: false, updated_at: at(y, 16) },
+      { id: 'card_424', num: '424', title: 'Cyber week statics', act_id: NL, brand: NAME[NL], board: 'ready', updated_at: at(y, 18) },
     ],
     requests: [
       { id: 'rq_s1', act_id: NL, brand: NAME[NL], kind: 'request', status: 'open', title: 'New gift guide photos for the holiday ads', by: 'Pat Doyle', created_at: at(addDays(today, -3), 15) },
@@ -107,7 +109,8 @@ export function sampleReport(i, today = sampleToday()) {
 export function sampleRead(i, today = sampleToday()) {
   const r = world(today).reports.find(x => x.act_id === i.act_id && x.period === i.period && x.period_start === i.day);
   const status = (r && r.read_status) || 'none';
-  return { status, read_text: status === 'approved' || status === 'drafted' ? 'Our read of the week.' : '' };
+  const own = world(today).reads[i.act_id + '|' + i.period + '|' + i.day];
+  return { status, read_text: own != null ? own : status === 'approved' || status === 'drafted' ? 'Our summary of the week.' : '' };
 }
 
 /** The write door in sample mode: write(name, body) -> the answer the worker would give. */
@@ -130,7 +133,7 @@ export async function sampleWrite(name, body = {}) {
   }
   if (name === 'report.send') {
     const r = report(); if (!r) throw new ApiError('no draft report for that period', 400);
-    if (r.read_status !== 'approved') throw new ApiError('Approve How we read it first.', 400);
+    if (r.read_status !== 'approved') throw new ApiError('Approve the summary first.', 400);
     if (body.to !== 'team') { r.status = 'sent'; r.sent_at = new Date().toISOString(); }
     return { ok: true, sample: true };
   }
@@ -138,6 +141,25 @@ export async function sampleWrite(name, body = {}) {
     const r = report(); if (!r) throw new ApiError('There is no unsent report for that period (a sent report is frozen).', 400);
     r.status = 'skipped'; return { ok: true, skipped: true, sample: true };
   }
-  if (name === 'report.summary') { w.summaries[body.act + '|' + body.period + '|' + body.start] = body.summary || ''; return { ok: true, sample: true }; }
+  /* The summary (pages/reports/panel.js makeActions): draft, save and approve, as the worker answers them */
+  if (name === 'read.draft' || name === 'read.save' || name === 'read.approve') {
+    const r = w.reports.find(x => x.act_id === body.act && x.period === body.period && x.period_start === body.start);
+    if (!r) throw new ApiError('No report for that period', 400);
+    const k = body.act + '|' + body.period + '|' + body.start;
+    if (name === 'read.draft') {
+      const t = (w.summaries[k] || 'A quiet ' + (body.period === 'monthly' ? 'month' : 'week') + ': sales held with spend, MER near plan.') + (body.notes ? '\n' + String(body.notes).trim() : '');
+      w.reads[k] = t; r.read_status = 'drafted';
+      return { ok: true, sample: true, status: 'drafted', draft: t, read_text: t };
+    }
+    const t = String(body.text || '').trim();
+    if (!t) throw new ApiError('Write the summary first.', 400);
+    w.reads[k] = t;
+    if (name === 'read.save') { if (r.read_status !== 'approved') r.read_status = 'drafted'; return { ok: true, sample: true, status: r.read_status }; }
+    r.read_status = 'approved';
+    if (body.send) { r.status = 'sent'; r.sent_at = new Date().toISOString(); }
+    return { ok: true, sample: true, status: 'approved', sent: !!body.send };
+  }
+  /* a held client message answered in place (Approvals) or from Notifications: it leaves the queue */
+  if (name === 'notices.done') { const n = w.notices.find(x => x.id === body.id); if (n) { n.state = 'done'; n.answer = body.answer || 'done'; } return { ok: true, sample: true }; }
   return { ok: true, sample: true };
 }

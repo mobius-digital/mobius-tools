@@ -14,6 +14,8 @@ import { scopeOf, rebaseMer } from '../../metrics.js';
 import { salesRead } from './reads.js';
 import { sampleOrderHeat, sampleOrderValues } from './sample.js';
 import { storeStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderSalesV7 } from './sales7.js';
 
 const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
 const LIVE = ['ok', 'stale', 'partial_day'];
@@ -84,7 +86,8 @@ function walkBlock(ctx, d) {
   const head = h('thead', null, h('tr', null, h('th', { scope: 'col' }, ''), h('th', { scope: 'col' }, 'Amount'), h('th', { scope: 'col', class: 'bar' }, h('span', { class: 'vh' }, 'Share of gross')), h('th', { scope: 'col' }, 'Of gross'),
     hasPrev ? h('th', { scope: 'col' }, 'Previous') : null, hasPrev ? h('th', { scope: 'col' }, 'Change') : null));
   const body = h('tbody', null, w.rows.map((r, i) => h('tr', null,
-    h('td', null, h('span', { class: 'op', 'aria-hidden': 'true' }, i === 0 ? '' : r.sign < 0 ? '−' : '+'), r.label),
+    h('td', null, h('span', { class: 'op', 'aria-hidden': 'true' }, i === 0 ? '' : r.sign < 0 ? '−' : '+'), r.label,
+      r.note ? h('span', { class: 'st-note', title: r.noteDef || null }, r.note) : null),
     h('td', { class: 'num' }, (r.sign < 0 ? '−' : '') + money(r.value)),
     h('td', { class: 'bar' }, hbar({ value: r.value, max: gross, height: 6, kind: r.sign < 0 ? 'part' : 'data' })),
     h('td', { class: 'num' }, r.pctOfGross != null ? numText(r.pctOfGross, 'pct') : ''),
@@ -146,7 +149,7 @@ export default {
   controls: ['range', 'compare'],
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
-    return salesRead(ctx.brand, ctx.win, { compare: ctx.compare });
+    return salesRead(ctx.brand, ctx.win, { compare: ctx.compare, v7: isV7() });
   },
   render(el, ctx, d) {
     storeStyles();
@@ -154,6 +157,11 @@ export default {
     const s = d.sales;
     ctx.setHead({ title: 'Sales', asOf: s.asOf, sources: [{ id: s.source ? s.source.id : 'shopify', name: s.source ? s.source.name : 'Shopify', asOf: s.asOf ? Date.parse(s.asOf) : null, state: s.state === 'error' ? 'error' : 'ok' }] });
     if (s.state === 'not_connected') { el.append(empty({ title: 'The store is not connected', text: 'Connect Shopify or Triple Whale in Brand settings to see store sales.', icon: 'plug' })); return; }
+    /* the new look: its own page on the v7 kit (sales7.js) */
+    if (isV7()) {
+      renderSalesV7(el, ctx, d);
+      return;
+    }
     const cmpWord = s.compare && s.compare.window ? 'vs ' + s.compare.window.dates : null;
     const tiles = tileRow([tileFor(s, { cmpWord }), tileFor(d.orders, { cmpWord }), tileFor(d.aov, { cmpWord }), tileFor(d.nc, { cmpWord }),
       tileFor(d.disc, { foot: rateFoot(d.disc), better: 'down', cmpWord }), tileFor(d.refunds, { foot: rateFoot(d.refunds), better: 'down', cmpWord })]);

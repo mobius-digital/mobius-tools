@@ -23,6 +23,8 @@ jobs:
       - name: Build the redirect site
         run: bash .github/pages/build-redirects.sh /tmp/site locus.go-mobius-digital.com
 
+      # No stamp step here: every v6 page in this tree is a redirect stub (no module to stamp; stamp.mjs would fail the
+      # publish). mobiuslocus.com versions v6 by path instead (/_v/<build>/, locus-site/src/index.js).
       - name: Publish to mobius-digital/locus
         uses: peaceiris/actions-gh-pages@v4
         with:

@@ -1,0 +1,264 @@
+/* v7: the design-led redo (Cole's Dec 1 walkthrough). Everything here sits behind html[data-look="v7"] (look.js),
+   except the two top bar buttons that switch to it. v6 stays exactly as it is for everyone who has not switched.
+   The kit rules, in order: one Refresh at the top; no time stamps or "read again" in tiles and blocks; no page help
+   footer; quiet section menus (⋯); tables that breathe; the Store MER strip colored by goal state. */
+
+/* ---------- the switch (both looks) ---------- */
+.v7-look { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border: 0; border-radius: var(--r-pill);
+  background: var(--surface); color: var(--brand-ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; flex: none;
+  box-shadow: inset 0 0 0 1px var(--ember-200); transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.v7-look .ic { width: 14px; height: 14px; }
+.v7-look:active { transform: scale(.97); }
+@media (hover: hover) { .v7-look:hover { background: var(--ember-50); } }
+.v7-look.on { color: var(--muted); box-shadow: inset 0 0 0 1px var(--line-strong); font-weight: 500; }
+.v7-look.on .ic { color: var(--brand); }
+@media (max-width: 1100px) { .v7-look span { display: none; } .v7-look { width: 34px; padding: 0; justify-content: center; } }
+@media (max-width: 767px) { .top-desk .v7-look { display: none; } }
+
+/* ---------- one Refresh ---------- */
+.v7-refresh { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 12px; border: 0; border-radius: var(--r-pill);
+  background: var(--surface); color: var(--ink); font-size: 12.5px; font-weight: 600; white-space: nowrap; flex: none;
+  box-shadow: inset 0 0 0 1px var(--line-strong); transition: transform 160ms var(--ease-out), background-color 160ms ease; }
+.v7-refresh .ic { width: 15px; height: 15px; color: var(--ink-2); }
+.v7-refresh:active { transform: scale(.97); }
+@media (hover: hover) { .v7-refresh:hover { background: var(--surface-2); } }
+.v7-refresh.spinning .ic { animation: spin 700ms linear 1; }
+.v7-refresh.compact { width: 34px; padding: 0; justify-content: center; gap: 0; }
+.v7-refresh.compact .v7-dot { position: absolute; top: 5px; right: 5px; }
+.v7-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); flex: none; }
+.v7-dot.behind { background: var(--warn-dot); box-shadow: 0 0 0 3px var(--warn-bg); }
+.v7-dot.checking { background: var(--faint); box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .v7-refresh.spinning .ic { animation: none; } }
+
+/* ---------- no time stamps, no per block "read again", no help footers ---------- */
+:root[data-look="v7"] .stamp,
+:root[data-look="v7"] .ms-at,
+:root[data-look="v7"] .tb-saved,
+:root[data-look="v7"] .page-help,
+:root[data-look="v7"] .cu-counted { display: none !important; }
+/* tiles: label, number, change, small trend. The source line under the trend goes (the logo in the head says it). */
+:root[data-look="v7"] .ht-f { display: none; }
+:root[data-look="v7"] .ht-cmp:empty, :root[data-look="v7"] .ht-cmp:not(:empty) { color: var(--muted); }
+
+/* ---------- no Edit layout: fixed rows (Cole: "feels odd") ---------- */
+:root[data-look="v7"] .tb-btn[aria-pressed] { display: none; }
+
+/* ---------- block heads: the source chip and the share icon are quiet; the share is a ⋯ (kit/share.js) ---------- */
+:root[data-look="v7"] .eb-src { display: none; }
+:root[data-look="v7"] .shr-btn:not(.page) { box-shadow: none; color: var(--faint); }
+@media (hover: hover) { :root[data-look="v7"] .shr-btn:not(.page):hover { color: var(--ink); background: var(--surface-2); } }
+
+/* ---------- tables that breathe: white card, hairline rows, nothing touches a rounded corner ---------- */
+:root[data-look="v7"] .tbl { background: var(--surface); }
+:root[data-look="v7"] .tbl thead th { background: var(--surface); font-size: 11.5px; font-weight: 500; color: var(--muted); letter-spacing: .01em; padding-top: 10px; padding-bottom: 10px; box-shadow: inset 0 -1px 0 var(--line-strong); }
+:root[data-look="v7"] .tbl tbody tr { box-shadow: inset 0 -1px 0 var(--line); }
+:root[data-look="v7"] .tbl tbody tr:last-child { box-shadow: none; }
+:root[data-look="v7"] .tbl td, :root[data-look="v7"] .tbl th { padding-top: 11px; padding-bottom: 11px; }
+:root[data-look="v7"] .dtable { border-radius: 0; padding-bottom: 4px; }
+:root[data-look="v7"] .eb .dtable { margin-left: calc(var(--sp-2) * -1); margin-right: calc(var(--sp-2) * -1); }
+
+/* ---------- the Store MER strip: color says the goal state, not a word ---------- */
+:root[data-look="v7"] .ms-u { display: none; }
+:root[data-look="v7"] .ms-i { position: relative; padding-left: 22px; }
+:root[data-look="v7"] .ms-i::before { content: ''; position: absolute; left: 10px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--dot-off); }
+:root[data-look="v7"] .ms-i.st-met::before { background: var(--good); }
+:root[data-look="v7"] .ms-i.st-under::before { background: var(--bad); }
+:root[data-look="v7"] .ms-i.st-met b { color: var(--good); }
+:root[data-look="v7"] .ms-i.st-under b { color: var(--bad); }
+:root[data-look="v7"] .ms-i.under { box-shadow: inset 0 0 0 1px var(--line); }
+
+/* ---------- v7 data tokens: the compare series is a cool gray beside the orange (dataviz: compare = gray) ---------- */
+:root { --v7-cmp: #A9B1BC; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --v7-cmp: #6E7784; } }
+:root[data-theme="dark"] { --v7-cmp: #6E7784; }
+
+/* phone: the top row holds brand, Refresh, Ask, bell and you; the theme sits in the profile menu */
+@media (max-width: 767px) { :root[data-look="v7"] .top-phone .thm-btn { display: none; } }
+
+/* ---------- Home, like Triple Whale's Summary: hover a tile for its handle and pin; drag saves at once ---------- */
+:root[data-look="v7"] .tile.v7t { position: relative; }
+:root[data-look="v7"] .t-hov { position: absolute; bottom: 10px; right: 10px; z-index: 3; display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px;
+  background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 2px 6px rgba(0,0,0,.06); opacity: 0; transform: translateY(-2px);
+  transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out); pointer-events: none; }
+:root[data-look="v7"] .tile.v7t:hover .t-hov, :root[data-look="v7"] .tile.v7t:has(:focus-visible) .t-hov { opacity: 1; transform: none; pointer-events: auto; }
+/* a pinned tile shows its pin at rest, like Triple Whale */
+:root[data-look="v7"] .tile.v7t:has(.t-pin.on) .t-hov { opacity: 1; transform: none; pointer-events: auto; }
+:root[data-look="v7"] .tile.v7t:has(.t-pin.on):not(:hover):not(:has(:focus-visible)) .t-hov { background: none; box-shadow: none; }
+:root[data-look="v7"] .tile.v7t:has(.t-pin.on):not(:hover):not(:has(:focus-visible)) .t-grip { visibility: hidden; }
+:root[data-look="v7"] .t-hov .t-grip, :root[data-look="v7"] .t-pin { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 7px; background: none; color: var(--muted); }
+:root[data-look="v7"] .t-hov .t-grip { cursor: grab; touch-action: none; }
+:root[data-look="v7"] .t-hov .t-grip:active { cursor: grabbing; }
+:root[data-look="v7"] .t-hov .ic { width: 15px; height: 15px; }
+@media (hover: hover) { :root[data-look="v7"] .t-hov button:hover { background: var(--surface-2); color: var(--ink); } }
+:root[data-look="v7"] .t-pin.on { color: var(--brand-ink); }
+:root[data-look="v7"] .tile.dragging { box-shadow: 0 12px 32px rgba(0,0,0,.16), 0 0 0 1px var(--line-strong); transform-origin: center; cursor: grabbing; }
+:root[data-look="v7"] .tile.t-ph { border-radius: var(--r-card); background: var(--surface-2); outline: 2px dashed var(--line-strong); outline-offset: -2px; box-shadow: none; }
+@media (hover: none) { :root[data-look="v7"] .t-hov { opacity: 1; transform: none; pointer-events: auto; } }
+@media (max-width: 767px) { :root[data-look="v7"] .t-hov .t-grip { display: none; } }
+
+/* tile names explain themselves on hover: definition, then the equation */
+:root[data-look="v7"] .ht-l-def { cursor: help; text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; }
+.tip-eq { font-variant-numeric: tabular-nums; color: var(--tip-fg); opacity: .85; padding-top: 4px; }
+
+/* Pins row */
+:root[data-look="v7"] .hm-pins { display: grid; gap: 10px; margin-bottom: 18px; }
+:root[data-look="v7"] .hm-pins[hidden] { display: none; }
+:root[data-look="v7"] .hm-pins-h { display: flex; align-items: center; gap: 8px; color: var(--ink); }
+:root[data-look="v7"] .hm-pins-h h2 { margin: 0; font-size: 15px; font-weight: 650; }
+:root[data-look="v7"] .hm-pins-h .ic { width: 15px; height: 15px; color: var(--brand-ink); }
+:root[data-look="v7"] .hm-pins-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 14px; }
+:root[data-look="v7"] .hm-pin { cursor: pointer; }
+
+/* page settings menu */
+.hm-pm-list { min-width: 280px; padding: 6px; display: grid; gap: 2px; }
+.hm-pm-row, .hm-pm-link { display: grid; grid-template-columns: 20px 1fr; gap: 2px 10px; align-items: start; padding: 9px 10px; border-radius: 9px; cursor: pointer; color: var(--ink); text-decoration: none; }
+.hm-pm-row input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--brand); }
+.hm-pm-row span, .hm-pm-link span { display: grid; gap: 2px; }
+.hm-pm-row b, .hm-pm-link > span { font-weight: 600; font-size: 13px; }
+.hm-pm-row small, .hm-pm-link small { color: var(--muted); font-size: 12px; font-weight: 400; }
+.hm-pm-link { grid-template-columns: 20px 1fr; }
+.hm-pm-link small { grid-column: 2; }
+.hm-pm-link .ic { width: 16px; height: 16px; color: var(--muted); margin-top: 1px; }
+@media (hover: hover) { .hm-pm-row:hover, .hm-pm-link:hover { background: var(--surface-2); } }
+:root[data-look="v7"] .hm-pins-g > .tile { grid-column: auto !important; width: auto; min-width: 0; }
+:root[data-look="v7"] .tile.dragging { transform-origin: 50% 50%; scale: 1.02; }
+/* the Net profit tile with no product cost has no trend, and still stands as tall as its row */
+:root[data-look="v7"] .tgrid:not(.editing) .tile:has(.ht[data-np]) { align-self: stretch; }
+
+/* ---------- the attribution line (shell.js drawAttr; Northbeam): model, window, data and Change, under the page head ----------
+   One quiet sentence, not a toolbar: no box, no fill, the labels muted and the values in ink. Pages with no credited
+   numbers draw nothing (sources.js attrLineFor). */
+.v7-attr-slot[hidden] { display: none; }
+:root[data-look="v7"] .v7-attr-slot { margin-top: calc(var(--sp-5) * -1 + var(--sp-2)); }
+:root[data-look="v7"] .phead:has(> .sr:only-child) + .v7-attr-slot { margin-top: 0; }
+:root[data-look="v7"] .v7-attr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; margin: 0; max-width: none; font-size: 12.5px; line-height: 20px; color: var(--muted); }
+:root[data-look="v7"] .va-p { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+:root[data-look="v7"] .va-p + .va-p::before { content: ''; flex: none; width: 3px; height: 3px; margin: 0 10px; border-radius: 50%; background: var(--line-strong); }
+:root[data-look="v7"] .va-k { color: var(--muted); }
+:root[data-look="v7"] .va-p b { font-weight: 600; color: var(--ink-2); }
+:root[data-look="v7"] .va-p b[tabindex] { cursor: help; text-decoration: underline dotted var(--line-strong); text-underline-offset: 3px; }
+:root[data-look="v7"] .va-p .src-logo, :root[data-look="v7"] .va-p svg { flex: none; width: 14px; height: 14px; }
+:root[data-look="v7"] .va-ch { margin-left: 8px; height: 26px; padding: 0 9px; border: 0; border-radius: 7px; background: transparent; color: var(--brand-ink);
+  font: inherit; font-weight: 600; cursor: pointer; transition: background-color 140ms ease, transform 140ms var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { :root[data-look="v7"] .va-ch:hover { background: var(--surface-2); } }
+:root[data-look="v7"] .va-ch:active { transform: scale(.97); }
+:root[data-look="v7"] .va-ch:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+:root[data-look="v7"] .va-p b[tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+@media (max-width: 767px) {
+  /* the phone: two short rows, the window and data on the second, Change at the end */
+  :root[data-look="v7"] .v7-attr-slot { margin-top: calc(var(--sp-5) * -1 + var(--sp-1)); }
+  :root[data-look="v7"] .v7-attr { font-size: 12px; column-gap: 14px; }
+  /* a wrapped row never starts with a dot: the phone spaces the parts instead */
+  :root[data-look="v7"] .va-p + .va-p::before { display: none; }
+  :root[data-look="v7"] .va-ch { margin-left: 2px; padding: 0 6px; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-look="v7"] .va-ch { transition: none; } }
+
+/* ---------- the model picker's help panel (kit/overlay.js select help; Triple Whale's Best for / Use when) ----------
+   The list on the left, the help for the row under the pointer or the arrow keys on the right; stacked on a phone.
+   It swaps with no motion: it follows the pointer dozens of times a minute. */
+:root[data-look="v7"] .lb-wrap.has-help { grid-template-columns: minmax(230px, auto) 248px; gap: 0; align-items: stretch; }
+:root[data-look="v7"] .lb-wrap.has-help .lb-main { min-width: 0; padding-right: var(--sp-1); }
+:root[data-look="v7"] .lb-help { padding: 10px 12px 12px 14px; box-shadow: inset 1px 0 0 var(--line); }
+:root[data-look="v7"] .mh { display: grid; gap: 8px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
+:root[data-look="v7"] .mh-t { font-size: 13px; font-weight: 600; color: var(--ink); }
+:root[data-look="v7"] .mh p { margin: 0; display: grid; gap: 1px; text-wrap: pretty; }
+:root[data-look="v7"] .mh p > span { font-size: 11px; font-weight: 600; letter-spacing: .01em; color: var(--muted); }
+:root[data-look="v7"] .mh p.mh-n { color: var(--muted); }
+@media (max-width: 767px) {
+  :root[data-look="v7"] .lb-wrap.has-help { grid-template-columns: 1fr; }
+  :root[data-look="v7"] .lb-wrap.has-help .lb-main { padding-right: 0; }
+  :root[data-look="v7"] .lb-help { box-shadow: inset 0 1px 0 var(--line); padding: 12px 8px 4px; }
+}
+/* the phone sheet: the picked model's help under the chips */
+:root[data-look="v7"] .v7-mhelp:not(:empty) { margin-top: 12px; padding: 12px 14px; border-radius: 10px; background: var(--surface-2); }
+
+/* ---------- pop-ups and sheets: one quiet ⋯ in the head (kit/more.js), nothing at the bottom ----------
+   Copy link, Download CSV and Copy as a picture live in the head menu; the share icons on sections inside a pop-up
+   and the read-only footer note go (Cole, Dec 1: "clutter at the bottom of pop-ups"). */
+:root[data-look="v7"] .pop-more { flex: none; color: var(--muted); }
+@media (hover: hover) { :root[data-look="v7"] .pop-more:hover { color: var(--ink); } }
+:root[data-look="v7"] .mp-h .pop-more { margin-top: 3px; }
+:root[data-look="v7"] .sheet-h .pop-more { margin-top: 2px; }
+:root[data-look="v7"] .mp .shr-btn:not(.page),
+:root[data-look="v7"] .sheet .shr-btn:not(.page),
+:root[data-look="v7"] .mp .adp-ro { display: none; }
+
+/* ---------- Home: one even grid (kit/layout.js evenSpans). The saved sizes stay as saved; the new look gives every
+   tile its span on each grid (--v7d desktop, --v7t tablet, --v7p phone): number tiles one size with the last row shared
+   out so it fills, list blocks in pairs, chart blocks across the row, one gap and one inner padding everywhere.
+   dense: a list block after a full chart fills the place beside the list before it. ---------- */
+:root[data-look="v7"] .tgrid.v7-even { gap: var(--sp-4); grid-auto-flow: row dense; }
+:root[data-look="v7"] .tgrid.v7-even > .tile { align-self: stretch; padding: var(--sp-5) var(--sp-6); grid-column: span var(--v7d, 3); }
+:root[data-look="v7"] .tgrid.v7-even > .tile[data-span="sec"] { padding: var(--sp-3) 0 0; }
+/* a block is its own card: the tile adds no second padding (pages/home/style.js); the card fills its row's height */
+:root[data-look="v7"] .tgrid.v7-even > .tile:has(> .hb-blk) { padding: 0; }
+:root[data-look="v7"] .hm-pins-g { gap: var(--sp-4); }
+:root[data-look="v7"] .hm-pins-g > .tile { padding: var(--sp-5) var(--sp-6); }
+@media (max-width: 1100px) {
+  :root[data-look="v7"] .tgrid.v7-even > .tile { grid-column: span var(--v7t, 4); }
+}
+@media (max-width: 767px) {
+  :root[data-look="v7"] .tgrid.v7-even { gap: var(--sp-3); }
+  :root[data-look="v7"] .tgrid.v7-even > .tile { padding: var(--sp-4); grid-column: span var(--v7p, 1); }
+  :root[data-look="v7"] .hm-pins-g > .tile { padding: var(--sp-4); }
+}
+
+/* ---------- the one chart tooltip (kit/hovertip.js) ----------
+   A small calm box beside the point (Triple Whale's white box), a guide and a dot that snap to the bucket. It glides
+   between buckets on transform and opacity only (140ms ease-out); the first show and keyboard moves jump. Text wears
+   the text tokens; only the swatch carries the series color. Only new-look charts ever create these elements. */
+.vtip { position: fixed; left: 0; top: 0; z-index: 96; min-width: 128px; max-width: min(300px, calc(100vw - 16px)); padding: 8px 10px 9px;
+  border-radius: 10px; background: var(--vtip-bg, var(--surface)); color: var(--ink); font-size: 12px; line-height: 16px;
+  box-shadow: 0 0 0 1px var(--line-strong), 0 1px 2px rgba(28,20,10,.06), 0 10px 24px -10px rgba(28,20,10,.22);
+  pointer-events: none; opacity: 0; will-change: transform;
+  transition: transform 140ms var(--ease-out), opacity 80ms ease-out; }
+.vtip.on { opacity: 1; transition: transform 140ms var(--ease-out), opacity 120ms var(--ease-out); }
+.vtip.snap, .vtip.snap.on { transition: opacity 120ms var(--ease-out); }
+.vtip-t { color: var(--muted); font-size: 11.5px; line-height: 15px; white-space: nowrap; margin-bottom: 5px; }
+.vtip-g { display: grid; grid-template-columns: 10px minmax(0, auto) auto; align-items: center; column-gap: 7px; row-gap: 3px; }
+.vtip-g.four { grid-template-columns: 10px minmax(0, auto) auto auto; }
+.vtip-n { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vtip-v { color: var(--ink); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; padding-left: 8px; }
+.vtip-d { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; font-size: 11.5px; }
+.vtip-x { color: var(--muted); font-size: 11.5px; margin-top: 4px; }
+.vtip-g + .vtip-x { margin-top: 6px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--line); }
+/* swatches: a short stroke for a line, a rounded square for a bar, a dashed stroke for the compare period */
+.vtip-sw { display: block; width: 10px; height: 10px; border-radius: 3px; }
+.vtip-sw.k-bar, .vtip-sw.k-data { background: var(--data); }
+.vtip-sw.k-part { background: var(--data-2); }
+.vtip-sw.k-slate { background: var(--slate); }
+.vtip-sw.k-line { height: 2.5px; border-radius: 2px; background: var(--data); }
+.vtip-sw.k-line2 { height: 2.5px; border-radius: 2px; background: var(--slate); }
+.vtip-sw.k-dash { height: 0; border-radius: 0; border-top: 2px dashed var(--ch-step); }
+.vtip-sw.k-goal { height: 0; border-radius: 0; border-top: 2px dashed var(--ch-goal, var(--data)); }
+.vtip-sw.k-muted { background: var(--data-cmp); }
+.vtip-sw.k-bad { height: 2.5px; border-radius: 2px; background: var(--bad); }
+.vtip-sw.k-none { background: none; }
+/* the guide and the dot: drawn inside the chart's box, above the svg, never catching the pointer */
+.vtip-guide { position: absolute; left: 0; top: 0; width: 1px; margin-left: -0.5px; background: color-mix(in srgb, var(--ink) 22%, transparent);
+  pointer-events: none; opacity: 0; z-index: 2; transition: transform 140ms var(--ease-out), opacity 80ms ease-out; }
+.vtip-dot { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--surface);
+  box-shadow: inset 0 0 0 2.5px var(--data), 0 0 0 2px var(--surface); pointer-events: none; opacity: 0; z-index: 3;
+  transition: transform 140ms var(--ease-out), opacity 80ms ease-out; }
+.vtip-dot.k-slate { box-shadow: inset 0 0 0 2.5px var(--slate), 0 0 0 2px var(--surface); }
+.vtip-dot.k-bad { box-shadow: inset 0 0 0 2.5px var(--bad), 0 0 0 2px var(--surface); }
+.vtip-dot.k-part { box-shadow: inset 0 0 0 2.5px var(--data-2), 0 0 0 2px var(--surface); }
+.vtip-guide.on, .vtip-dot.on { opacity: 1; }
+.vtip-guide.snap, .vtip-dot.snap { transition: opacity 80ms ease-out; }
+@media (prefers-reduced-motion: reduce) { .vtip, .vtip.on, .vtip-guide, .vtip-dot { transition: opacity 120ms ease-out; } }
+html[data-motion="reduced"] .vtip, html[data-motion="reduced"] .vtip-guide, html[data-motion="reduced"] .vtip-dot { transition: opacity 120ms ease-out; }
+/* dark: the box lifts a step above the card it sits on */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --vtip-bg: var(--surface-3); } }
+:root[data-theme="dark"], .theme-dark { --vtip-bg: var(--surface-3); }
+
+/* Home at phone width (Dec 2): the hero's share button stays on its title row when it is the only control there,
+   and a tile's delta chip stays beside its label (the label wraps to a second line first) */
+@media (max-width: 767px) {
+  :root[data-look="v7"] .hm-hr .eb-h:has(> .eb-r > .shr-btn:only-child) { flex-wrap: nowrap; }
+  :root[data-look="v7"] .hm-hr .eb-h:has(> .eb-r > .shr-btn:only-child) > .eb-t { flex: 1 1 auto; min-width: 0; }
+  :root[data-look="v7"] .hm-hr .eb-h:has(> .eb-r > .shr-btn:only-child) > .eb-r { flex: 0 0 auto; }
+}
+:root[data-look="v7"] .ht-h { flex-wrap: nowrap; }
+:root[data-look="v7"] .ht-h .ht-l { white-space: normal; overflow: visible; line-height: 1.25; }
+:root[data-look="v7"] .ht-h .dchip { flex: none; }

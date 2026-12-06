@@ -7,8 +7,8 @@
    Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. ?sample=1&invite=1 draws the
    invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
-import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token } from './config.js';
-import { read, fixture, setUser, wipeSaved, resetCache } from './data.js';
+import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview, previewEnded, latchPreviewEnded } from './config.js';
+import { read, fixture, setUser, wipeSaved, resetCache, purgeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, setFeatures } from './menu.js';
 import * as router from './router.js';
@@ -79,7 +79,28 @@ async function fromLink() {
   return false;
 }
 
+/* See as client ran out (config.js previewEnded): both keys go, the owner's view opens and says so once. At boot the
+   keys are cleared in place; in an open tab (a request, or the timer at the preview's end) the tab reloads. */
+/* -> the ended login's email; its saved copies are dropped here and again after the reload (the mark keeps the email) */
+const clearSeeAs = () => {
+  let was = '';
+  try { was = String((JSON.parse(sessionStorage.getItem(LS6.preview) || 'null') || {}).email || ''); } catch {}
+  try { sessionStorage.removeItem(LS6.preview); sessionStorage.removeItem(LS6.asClient); sessionStorage.setItem(LS6.previewEnded, was || '1'); } catch {}
+  return was;
+};
+let seeAsEnding = false;
+window.addEventListener('lx:preview-ended', () => {
+  if (seeAsEnding || SAMPLE) return;
+  seeAsEnding = true;
+  latchPreviewEnded();   // first: this page sends and keeps nothing more under the client bar
+  const was = clearSeeAs();
+  const go = () => location.reload();
+  setTimeout(go, 1500);
+  purgeSaved(was).then(go, go);
+});
+
 async function boot() {
+  if (!SAMPLE && previewEnded()) await purgeSaved(clearSeeAs()).catch(() => {});
   if (await fromLink()) return;
   let me, brands, settings = {};
   if (SAMPLE) {
@@ -90,7 +111,8 @@ async function boot() {
     settings = s;
   } else {
     if (!token()) return showSignin();
-    setUser(get(LS.email) || 't:' + token().slice(-16));
+    /* See as client (seeas.js): this tab reads as the chosen client login, so its saved copies are that login's */
+    setUser((preview() || {}).email || get(LS.email) || 't:' + token().slice(-16));
     /* a client is known before /api/me answers: say so at once */
     if (get(LS.role) === 'client') return gate();
     /* read fresh: a kept copy of /api/me must never let the shell draw over a sign in that ran out. While it is
@@ -102,22 +124,29 @@ async function boot() {
       me = await readMeOnce(readMe);
     } catch (e) {
       signinUp = false;
+      /* a client preview the server no longer takes: drop it and boot again on the owner's own session, in place */
+      if (e && e.status === 401 && preview()) { await purgeSaved(clearSeeAs()).catch(() => {}); if (!preview()) return boot(); }
       if (e && e.status === 401) return showSignin(RAN_OUT);
       return note(`Could not reach ${APP_NAME}`, (e && e.message) || 'Check the connection and try again.', { href: location.href, label: 'Try again' });
     }
     signinUp = false;
     builtOn = token();
     if (signinShown) return;
-    if (gateFor(me) !== 'in') return gate();
+    /* the owner's See as client is a client login on purpose: it stays here (seeas.js), every other client goes on */
+    if (preview() && me && me.role === 'client') { /* seen as a client by the owner, in this tab */ } else if (gateFor(me) !== 'in') return gate();
     const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
     brands = (b.brands || []).filter(x => !x.status || x.status === 'active');
     settings = s || {};
   }
   let asClient = false;
-  try { asClient = sessionStorage.getItem(LS6.asClient) === '1'; } catch {}
-  setSession({ me, brands, asClient, counts: (me && me.counts) || {}, features: settings.features || {} });
+  const pv = SAMPLE ? null : preview();
+  /* real mode: the client view is a live preview and nothing else (a flag left alone is cleared at boot above) */
+  if (SAMPLE) { try { asClient = sessionStorage.getItem(LS6.asClient) === '1'; } catch {} } else asClient = !!pv;
+  setSession({ me, brands, asClient, preview: pv ? { email: pv.email, name: pv.name || ((me && me.client) || {}).name || '' } : null, counts: (me && me.counts) || {}, features: settings.features || {} });
   setFeatures(settings.features || {});
 
+  /* the look (v6 or v7) for this person, before the shell draws (look.js) */
+  try { (await import('./look.js')).applyLook(); } catch {}
   let shell = null;
   try { shell = await import('./shell.js'); } catch (e) { console.warn('The shell did not load; the plain frame draws instead.', e && e.message); }
   /* a 401 on any read since /api/me put the sign in page up: never draw the app over it */
@@ -140,6 +169,14 @@ async function boot() {
   started = true;
   /* the keys changed in another tab while boot ran: act on it now */
   if (!SAMPLE && (keysDirty || token() !== builtOn)) { keysDirty = false; keysChanged().catch(() => {}); }
+  /* the preview's own end: open the owner's view then, even when nobody presses anything */
+  if (pv && pv.exp) setTimeout(() => { if (previewEnded()) window.dispatchEvent(new CustomEvent('lx:preview-ended')); }, Math.min(2147483000, Math.max(0, pv.exp - 60e3 - Date.now()) + 1000));
+  let endedSay = false;
+  let endedWho = '';
+  try { endedWho = sessionStorage.getItem(LS6.previewEnded) || ''; endedSay = !!endedWho; sessionStorage.removeItem(LS6.previewEnded); } catch {}
+  /* anything the ended page kept under the client login before its reload landed goes too */
+  if (endedWho && endedWho !== '1') purgeSaved(endedWho).catch(() => {});
+  if (endedSay) import('./kit/overlay.js').then(O => O.toast('See as client ended. This is your own view again.')).catch(() => {});
   /* Send a note, on every page for every login (pages/notes/sheet.js) */
   import('./pages/notes/sheet.js').then(m => m.mountNoteButton()).catch(e => console.warn('The note button did not load.', e && e.message));
   /* the shared metric panel: click any number on any page, or open ?panel=<key> from a link */
@@ -156,7 +193,7 @@ function gate() {
 async function signOut() {
   try { (await import('./pages/ask/panel.js')).dropThreads(); } catch {}
   await wipeSaved();
-  try { [LS.tok, LS.shared, LS.sharedExp, LS.email, LS.role].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem(LS6.asClient); } catch {}
+  try { [LS.tok, LS.shared, LS.sharedExp, LS.email, LS.role].forEach(k => localStorage.removeItem(k)); sessionStorage.removeItem(LS6.asClient); sessionStorage.removeItem(LS6.preview); } catch {}
   location.href = './';                                // v6's own sign in page
 }
 
@@ -164,11 +201,16 @@ async function signOut() {
    Only a 401 on /api/me puts the sign in page up (every 401 that lands meanwhile shares the one check). */
 const checkAuth = authCheck({ readMe, onSignedOut: () => { if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } } });
 window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && showsRanOut({ signinUp })) checkAuth(); });
+/* a 401 while the owner sees as a client (live by this device's clock: skew, a rotated key, the login removed): the
+   client session ended, so it ends the same way as a run out one, latch first, then clear, purge, reload
+   (showsRanOut is false during a preview, so the check above leaves it to this) */
+window.addEventListener('lx:unauthorized', () => { if (!SAMPLE && preview()) window.dispatchEvent(new CustomEvent('lx:preview-ended')); });
 
 /* The session keys changed in another tab (a refreshed key, a sign out, another person): swap in place, no reload. */
 let keysTimer = null;
 window.addEventListener('storage', e => {
-  if (SAMPLE || !(e.key === LS.tok || e.key === LS.shared || e.key === null)) return;
+  /* a client preview tab keeps its own session (sessionStorage): the owner's keys moving elsewhere do not touch it */
+  if (SAMPLE || preview() || !(e.key === LS.tok || e.key === LS.shared || e.key === null)) return;
   clearTimeout(keysTimer);
   keysTimer = setTimeout(() => keysChanged().catch(() => {}), 300);   // a sign in writes several keys at once
 });

@@ -44,7 +44,9 @@ await ok('sources add up: spend to ad spend, sales to store sales through the re
   assert.equal(sum('sales'), 3000);
   const rest = t.rows.find(r => r.remainder);
   assert.equal(rest.sales, 700);
-  assert.equal(rest.nc, 5);
+  assert.equal(rest.nc, null, 'NUM-5: the channels\' new customers overlap, so no "not credited" count from their sum');
+  assert.equal(t.total.nc, 20, 'the total is the store\'s distinct new customers');
+  assert.equal(t.ncOverlap, true); assert.match(t.ncNote, /overlap/);
   assert.equal(t.rows.find(r => r.id === 'meta').roas, 2);
   assert.equal(t.over, null);
   assert.equal(t.rows.some(r => r.id === 'rest'), false, 'the server remainder is never a second remainder');
@@ -309,6 +311,154 @@ await ok('Home draws one tile set and none of the cut charts', () => {
   for (const id of ['home-tiles-on-one-day', 'home-store-mer-against-goal', 'home-store-sales-by-day', 'home-store-sales-by-week']) assert.equal(REG.chartStatus(id), 'cut');
   assert.ok(!/splitBar|sourceColor|bulletTip|LAST7_CAPTION/.test(src), 'no 100% strips, platform colors, MER bullet card or 7-day tile fallback');
   assert.ok(!/Store sales by day this month|Spend and sales by source/.test(src));
+});
+
+/* ---------- v7: the Net profit tile (pages/home/netprofit.js, the page wiring behind isV7) ---------- */
+const NP = await import('../pages/home/netprofit.js');
+const TK = await import('../kit/tile.js');
+const DF = await import('../defs.js');
+await ok('Net profit tile: net with fixed costs; "Before fixed costs" with the Add fixed costs link; missing product costs in words', () => {
+  const net = NP.netProfitView({ mode: 'net', value: 12345 });
+  assert.equal(net.state, 'ok'); assert.equal(net.value, 12345); assert.equal(net.note, null, 'the usual compare line');
+  const aa = NP.netProfitView({ mode: 'after_ads', value: 30244 });
+  assert.equal(aa.value, 30244, 'never blank: profit after ads');
+  assert.equal(aa.note.text, 'Before fixed costs');
+  assert.deepEqual(aa.note.link, { text: 'Add fixed costs', at: 'fixed' });
+  assert.ok(/no fixed costs/i.test(aa.definition.definition) && !/Fixed costs/.test(aa.definition.formula.replace('(no fixed costs set)', '')), 'the hover says fixed costs are not taken off');
+  const nc = NP.netProfitView({ mode: 'no_cogs', value: null });
+  assert.equal(nc.value, null, 'no wrong number'); assert.equal(nc.none, 'No product costs');
+  assert.deepEqual(nc.note.link, { text: 'Add product costs to see profit', at: null });
+  const held = NP.netProfitView({ mode: 'held', value: null });
+  assert.equal(held.state, 'error'); assert.equal(held.errorText, 'Held back'); assert.ok(held.note.link);
+  assert.equal(NP.netProfitView({ mode: 'error', stateNote: 'down' }).errorText, 'Could not load');
+});
+await ok('Net profit tile, client view: the number and "Before fixed costs", no settings link anywhere', () => {
+  const aa = NP.netProfitView({ mode: 'after_ads', value: 30244 }, { client: true });
+  assert.equal(aa.value, 30244); assert.equal(aa.note.text, 'Before fixed costs'); assert.equal(aa.note.link, null);
+  const nc = NP.netProfitView({ mode: 'no_cogs', value: null }, { client: true });
+  assert.equal(nc.note.link, null); assert.equal(nc.note.text, 'Product costs are not set');
+  for (const mode of ['net', 'after_ads', 'no_cogs', 'held', 'error']) { const v = NP.netProfitView({ mode, value: 1 }, { client: true }); assert.ok(!v.note || !v.note.link, mode + ' has no link for a client'); }
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.match(src, /netProfitView\(m, \{ client: this\.isClient\(\) \}\)/);
+  assert.match(src, /isClient\(\) \{ return clientView\(\) \|\| isClientView\(\{ session: session\(\), query: queryNow\(\), sample: isSample\(\) \}\); \}/, 'a client login, See as client, or ?as=client in the sample world');
+});
+await ok('the Costs link lands on Brand settings > Costs, at the fixed cost lines for fixed costs', () => {
+  assert.equal(NP.costsHref('northlake-golf', 'fixed'), '#/brand/northlake-golf/settings/index?s=costs&at=fixed');
+  assert.equal(NP.costsHref('northlake-golf', null), '#/brand/northlake-golf/settings/index?s=costs');
+  const st = fs.readFileSync(new URL('../pages/settings/index.js', import.meta.url), 'utf8');
+  assert.ok(st.includes("fixedBlock.id = 'st6-fixed'") && st.includes("query().get('at') === 'fixed'"), 'settings scrolls to the fixed costs block once');
+});
+await ok('Net profit tile placement: after Store sales by default, nothing else added, once into a saved layout', () => {
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  const dflt = { items: [{ key: 'blk_hourly', size: 'wide' }, ...['store_sales', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac'].map(key => ({ key, size: 's' })), { key: 'blk_spendsrc', size: 'l' }] };
+  const v7 = NP.v7Defaults(dflt);
+  assert.deepEqual(v7.items.map(t => t.key), ['blk_hourly', 'store_sales', 'net_profit', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac', 'blk_spendsrc']);
+  assert.ok(!v7.items.some(t => t.key === 'aov'), 'no filler tile: the row reflows');
+  assert.equal(dflt.items.length, 8, 'the shared defaults are not changed in place');
+  const saved = { v: 1, items: [{ id: 'a', key: 'ad_spend', size: 's' }, { id: 'b', key: 'store_sales', size: 'm' }] };
+  assert.deepEqual(NP.seedNetProfit(saved).items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit']);
+  assert.equal(NP.seedNetProfit({ items: [{ key: 'net_profit', size: 'l' }] }), null, 'already there: nothing changes');
+  assert.equal(NP.seedNetProfit({ items: [{ key: 'orders' }] }).items[0].key, 'net_profit', 'no Store sales: first');
+  assert.ok(src.includes('seedStep({ saved: settingNow(layoutKey('), 'seeded once per brand, so a removed tile stays removed');
+  assert.ok(/can: t => keysNow\(\)\.includes\(t\.key\)/.test(src), 'pinnable like the others');
+  assert.ok(/if \(key === NET_KEY\) return this\.profitTile\(size, opt\);/.test(src), 'a pinned or custom Net profit tile draws the same tile');
+  assert.ok(/if \(key === NET_KEY\) \{ location\.hash = linkFor\('plan\/profit'/.test(src), 'the tile opens Plan > Profit');
+});
+await ok('Net profit survives the old look: new look visit, old look save, new look again, the tile is still there', async () => {
+  const L = await import('../kit/layout.js');
+  const { settingNow, saveSetting } = await import('../data.js');
+  const brand = 'brand_np_roundtrip', key = L.layoutKey('home', brand);
+  const oldCat = ['store_sales', 'orders', 'ad_spend'].map(k => ({ key: k })), newCat = [...oldCat, { key: 'net_profit' }];
+  const dflt = { items: ['store_sales', 'orders', 'ad_spend'].map(k => ({ key: k, size: 's' })) };
+  saveSetting(key, null);
+  /* 1. the new look draws its defaults; a move there saves the layout with the tile */
+  let v = L.loadLayout('home', brand, NP.v7Defaults(dflt), newCat, ['net_profit']);
+  L.saveLayout('home', brand, L.moveTile(v, v.items[3].id, 0));
+  assert.deepEqual(settingNow(key).items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit', 'orders']);
+  /* 2. the old look loads it without drawing Net profit, and a move there saves it back in its place */
+  let o = L.loadLayout('home', brand, dflt, oldCat, ['net_profit']);
+  assert.deepEqual(o.items.map(t => t.key), ['ad_spend', 'store_sales', 'orders'], 'the old look draws what it always drew');
+  L.saveLayout('home', brand, L.resizeTile(o, o.items[2].id, 'm'));
+  /* 3. the new look again */
+  v = L.loadLayout('home', brand, NP.v7Defaults(dflt), newCat, ['net_profit']);
+  assert.deepEqual(v.items.map(t => t.key), ['ad_spend', 'store_sales', 'net_profit', 'orders'], 'Net profit is still there');
+  assert.equal(v.items[3].size, 'm', 'the old look\'s change kept');
+  /* a first new look visit with nothing saved sets no seeded flag (the defaults carry the tile) */
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("onSave: v7 ? () => saveSetting(seededKey(this.b.id), true) : null"), 'a new look save marks the tile placed');
+  assert.ok(src.includes('keep: [NET_KEY]'), 'both looks keep the tile on save');
+  saveSetting(key, null);
+});
+
+await ok('Net profit removed as the first change in the new look stays gone after a reload', async () => {
+  const L = await import('../kit/layout.js');
+  const { settingNow, saveSetting } = await import('../data.js');
+  const brand = 'brand_np_remove', key = L.layoutKey('home', brand);
+  const cat = ['store_sales', 'orders', 'net_profit'].map(k => ({ key: k }));
+  const dflt = NP.v7Defaults({ items: ['store_sales', 'orders'].map(k => ({ key: k, size: 's' })) });
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
+  /* first load: nothing saved, nothing seeded, no flag yet */
+  let st = NP.seedStep({ saved: settingNow(key, null), seeded: !!settingNow(NP.seededKey(brand), null) });
+  assert.deepEqual(st, { save: null, mark: false });
+  let v = L.loadLayout('home', brand, dflt, cat, ['net_profit']);
+  /* the first change removes Net profit: the grid saves, then onSave marks it (what index.js passes) */
+  const next = L.removeTile(v, v.items.find(t => t.key === 'net_profit').id);
+  L.saveLayout('home', brand, next); saveSetting(NP.seededKey(brand), true);
+  /* reload */
+  st = NP.seedStep({ saved: settingNow(key, null), seeded: !!settingNow(NP.seededKey(brand), null) });
+  assert.equal(st.save, null, 'not seeded back');
+  v = L.loadLayout('home', brand, dflt, cat, ['net_profit']);
+  assert.ok(!v.items.some(t => t.key === 'net_profit'), 'the tile stays gone');
+  /* a layout saved before the tile, never seeded: it goes in once */
+  st = NP.seedStep({ saved: { items: [{ key: 'store_sales' }] }, seeded: false });
+  assert.deepEqual(st.save.items.map(t => t.key), ['store_sales', 'net_profit']); assert.equal(st.mark, true);
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
+});
+
+await ok('Reset layout, then an old look save, then the new look: Net profit is back', async () => {
+  const L = await import('../kit/layout.js');
+  const { settingNow, saveSetting } = await import('../data.js');
+  const brand = 'brand_np_reset', key = L.layoutKey('home', brand);
+  const oldDflt = { items: ['store_sales', 'orders'].map(k => ({ key: k, size: 's' })) };
+  const oldCat = ['store_sales', 'orders'].map(k => ({ key: k })), newCat = [...oldCat, { key: 'net_profit' }];
+  const v7Load = () => {
+    const st = NP.seedStep({ saved: settingNow(key, null), seeded: !!settingNow(NP.seededKey(brand), null) });
+    if (st.save) L.saveLayout('home', brand, st.save);
+    if (st.mark) saveSetting(NP.seededKey(brand), true);
+    return L.loadLayout('home', brand, NP.v7Defaults(oldDflt), newCat, ['net_profit']);
+  };
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
+  /* the new look: an edit saves and marks the tile placed */
+  let v = v7Load();
+  L.saveLayout('home', brand, L.resizeTile(v, v.items[0].id, 'm')); saveSetting(NP.seededKey(brand), true);
+  /* Reset layout in the new look: what tiles.js does, with Home's onReset */
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes('onReset: () => saveSetting(seededKey(this.b.id), null),'), 'Home clears the mark on reset');
+  const kit = fs.readFileSync(new URL('../kit/tiles.js', import.meta.url), 'utf8');
+  assert.ok(kit.includes('if (o.onReset) o.onReset(layout); else if (o.onSave) o.onSave(layout);'), 'reset calls onReset, not onSave');
+  L.resetLayout('home', brand, NP.v7Defaults(oldDflt), newCat); saveSetting(NP.seededKey(brand), null);
+  /* an old look edit saves the old defaults (no Net profit in its catalog) */
+  const o = L.loadLayout('home', brand, oldDflt, oldCat, ['net_profit']);
+  L.saveLayout('home', brand, L.resizeTile(o, o.items[1].id, 'm'));
+  assert.ok(!settingNow(key, null).items.some(t => t.key === 'net_profit'));
+  /* the new look again: the tile is back, after Store sales, and the old look's change kept */
+  v = v7Load();
+  assert.deepEqual(v.items.map(t => t.key), ['store_sales', 'net_profit', 'orders']);
+  assert.equal(v.items[2].size, 'm');
+  saveSetting(key, null); saveSetting(NP.seededKey(brand), null);
+});
+
+await ok('the old look does not change: same defaults, catalog, keys; Net profit only behind isV7', () => {
+  const src = fs.readFileSync(new URL('../pages/home/index.js', import.meta.url), 'utf8');
+  assert.ok(src.includes("const keysNow = () => (isV7() ? [...METRIC_KEYS, NET_KEY] : METRIC_KEYS);"));
+  assert.ok(src.includes("const catalogNow = () => (isV7() ? [...CATALOG_LIST, { key: NET_KEY"));
+  assert.ok(src.includes("const defaultsNow = () => (isV7() ? v7Defaults(DEFAULTS) : DEFAULTS);"));
+  assert.ok(src.includes("if (v7) this.seedNetProfit();"));
+  assert.ok(!/METRIC_KEYS = \[[^\]]*net_profit/.test(src) && !/export const DEFAULTS = \{ items: \[[^;]*net_profit/.test(src), 'the shared keys and defaults carry no Net profit');
+  assert.equal(DF.CATALOG.net_profit, undefined, 'not in CATALOG: the Data page and the metric sheet list the same metrics as before');
+  assert.equal(DF.defOf('net_profit').label, 'Net profit');
+  assert.equal(TK.betterOf('net_profit'), 'up');
+  assert.equal(TK.changeTone('net_profit', -0.2), 'bad');
 });
 
 done('home');

@@ -16,6 +16,8 @@ import { h, svgNode, tooltip, segmented } from '../kit.js';
 import { fmtValue } from '../fmt.js';
 import { numText } from './number.js';
 import { chartTip, legendItem, niceStep, pointName } from './ember.js';
+import { isV7 } from '../look.js';
+import { tipAt, hideFor } from './hovertip.js';
 import { GRAIN_NAME } from './grain.js';
 import { columnMarkup } from './bar.js';
 import { monotonePath } from './curve.js';
@@ -186,16 +188,32 @@ export function flowChart(o = {}) {
   const chart = h('div', { class: 'chwrap fl', tabindex: '0', 'aria-label': (o.title || 'Flow') + '. Use the arrow keys to read each link.' }, svg);
   const mid = l => { const a = pos.get(l.from); return a ? (a.x + nodeW + 40) / W : 0; };
   /* hover a band: its own tooltip; keyboard: Left / Right walk the links in order */
-  const tipEl = h('div', { class: 'chtip', role: 'status', 'aria-live': 'polite' }); chart.append(tipEl);
+  const tipEl = h('div', { class: 'chtip', role: 'status', 'aria-live': 'polite' }); if (!isV7()) chart.append(tipEl);
   const linkHtml = l => { const share = outTot(l.from) ? Math.round((l.value / outTot(l.from)) * 1000) / 10 : null; return `<div class="t1">${esc(name(l.from))} to ${esc(name(l.to))}</div><div class="t2">${esc(fmt(l.value, f))}</div>${share != null ? `<div class="t3"><span>Share of ${esc(name(l.from))}</span><b>${share}%</b></div>` : ''}`; };
   let at = -1;
   const show = (i, x) => { at = i; const l = links[i]; if (!l) return; svg.querySelectorAll('.fl-l.on').forEach(e => e.classList.remove('on')); svg.querySelector(`.fl-l[data-i="${i}"]`)?.classList.add('on'); svg.classList.add('focus'); tipEl.innerHTML = linkHtml(l); const W0 = chart.clientWidth; const px = x != null ? x : mid(l) * W0; const right = px + 196 < W0; tipEl.style.left = (right ? px + 14 : px - 14) + 'px'; tipEl.classList.toggle('left', !right); tipEl.classList.add('on'); };
   const hide = () => { tipEl.classList.remove('on'); svg.classList.remove('focus'); svg.querySelectorAll('.fl-l.on').forEach(e => e.classList.remove('on')); };
+  /* the new look: the one shared box (kit/hovertip.js) beside the pointer, or beside the band for a keyboard read */
+  const v7 = isV7();
+  const lit = i => { svg.querySelectorAll('.fl-l.on').forEach(e => e.classList.remove('on')); svg.querySelector(`.fl-l[data-i="${i}"]`)?.classList.add('on'); svg.classList.add('focus'); };
+  const unlit = () => { svg.classList.remove('focus'); svg.querySelectorAll('.fl-l.on').forEach(e => e.classList.remove('on')); };
+  const show7 = (i, e) => { at = i; const l = links[i]; if (!l) return; lit(i);
+    let x = e && e.clientX, y = e && e.clientY;
+    if (!e) { const b = svg.querySelector(`.fl-l[data-i="${i}"]`); const r = b ? b.getBoundingClientRect() : chart.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+    tipAt(chart, linkHtml(l), { x, y, kbd: !e, onOff: unlit, key: i }); };
+  if (v7) {
+    svg.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('.fl-l'); if (!t) { hideFor(chart); unlit(); return; } show7(+t.dataset.i, e); });
+    svg.addEventListener('pointerup', e => { if (e.pointerType !== 'touch') return; const t = e.target.closest && e.target.closest('.fl-l'); if (t) show7(+t.dataset.i, e); });
+    chart.addEventListener('focus', () => { if (chart.matches(':focus-visible')) show7(at < 0 ? 0 : at); });
+    chart.addEventListener('blur', () => hideFor(chart));
+    chart.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); show7(Math.min(links.length - 1, at + 1)); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); show7(Math.max(0, at - 1)); } });
+  } else {
   svg.addEventListener('pointermove', e => { const t = e.target.closest && e.target.closest('.fl-l'); if (!t) return hide(); const r = chart.getBoundingClientRect(); show(+t.dataset.i, e.clientX - r.left); });
   svg.addEventListener('pointerleave', () => { if (document.activeElement !== chart) hide(); });
   chart.addEventListener('focus', () => { if (chart.matches(':focus-visible')) show(at < 0 ? 0 : at); });
   chart.addEventListener('blur', hide);
   chart.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); show(Math.min(links.length - 1, at + 1)); } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); show(Math.max(0, at - 1)); } else if (e.key === 'Escape') hide(); });
+  }
   /* the table: the same links, so no number lives only in a picture */
   const table = h('div', { class: 'fl-tbl' }, h('table', { class: 'tbl dense' }, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'From'), h('th', { scope: 'col' }, 'To'), h('th', { scope: 'col', class: 'r' }, o.valueLabel || 'Count'), h('th', { scope: 'col', class: 'r' }, 'Share of from'))),
     h('tbody', null, links.map(l => { const a = pos.get(l.from), share = outTot(l.from) ? Math.round((l.value / outTot(l.from)) * 1000) / 10 + '%' : ''; return h('tr', null, h('th', { scope: 'row' }, a && a.n.thumb ? h('img', { src: a.n.thumb, alt: '', width: 20, height: 20, class: 'fl-th' }) : null, name(l.from)), h('td', null, name(l.to)), h('td', { class: 'r num' }, fmt(l.value, f)), h('td', { class: 'r num' }, share)); }))));
@@ -238,7 +256,7 @@ export function multiLine(o = {}) {
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Lines') + '. Use the arrow keys to read each point.' }, svg);
   const cur = svg.querySelector('.la-cur');
   chartTip(wrap, svg, { n, xAt: i => X(i) / W, html: i => `<div class="t1">${esc(o.xLabel ? o.xLabel + ' ' : '')}${esc(pointName(xs[i]))}</div><div class="t3 ml-t">${S.map(x => { const p = (x.points || [])[i]; return p && ok(p.value) ? `<span>${esc(x.label)}</span><b>${esc(fmt(p.value, f))}</b>` : ''; }).join('')}</div>`,
-    onMove: i => { if (i < 0) { cur.style.opacity = 0; return; } cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); cur.style.opacity = 1; } });
+    onMove: i => { if (isV7()) return; if (i < 0) { cur.style.opacity = 0; return; } cur.setAttribute('x1', X(i)); cur.setAttribute('x2', X(i)); cur.style.opacity = 1; } });
   const legend = h('div', { class: 'ch-legend' }, S.map((x, k) => { const a = k === strongAt ? 1 : Math.max(0.28, 0.8 - k * 0.12); const it = legendItem('line', x.label); it.querySelector('.lg-sw').style.opacity = a.toFixed(2); return it; }));
   return h('div', { class: 'labox' }, legend, wrap);
 }

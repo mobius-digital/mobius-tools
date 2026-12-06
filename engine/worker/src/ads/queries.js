@@ -41,7 +41,8 @@ const many = {
           AND model = :model AND date BETWEEN :from AND :to AND ${META_ATTR} GROUP BY act_id, date` },
   attrPlatformMany: { scope: 'brands',
     sql: `SELECT act_id, date, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id IN (:acts)
-          AND model = :model AND date BETWEEN :from AND :to AND platform = :platform GROUP BY act_id, date` },
+          AND model = :model AND date BETWEEN :from AND :to AND (platform = :platform OR (:platform = 'snapchat' AND platform LIKE 'snapchat%'))
+          GROUP BY act_id, date` },
   trackerDaysMany: { scope: 'brands',
     sql: `SELECT act_id, date, metric, value FROM tw_daily WHERE {{brands:act_id}} AND act_id IN (:acts)
           AND date BETWEEN :from AND :to AND metric IN (:metrics)` },
@@ -50,6 +51,15 @@ const many = {
           AND o.date BETWEEN :from AND :to AND o.customer_id IS NOT NULL
           AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date)
           GROUP BY o.act_id, o.source` },
+  /* NUM-5: the paid platforms' new customers are the new customers' orders each is credited with under
+     lastPlatformClick (old hub.js allChannelsMany, mergePaidNc). */
+  newOrdersByTouch: { scope: 'brands',
+    sql: `SELECT t.act_id, t.platform AS source, COUNT(DISTINCT t.order_id) n FROM tw_order_touch t
+          JOIN tw_orders o ON o.act_id = t.act_id AND o.order_id = t.order_id
+          WHERE {{brands:t.act_id}} AND t.act_id IN (:acts) AND t.model = 'lastPlatformClick' AND t.date BETWEEN :from AND :to
+          AND o.customer_id IS NOT NULL
+          AND NOT EXISTS (SELECT 1 FROM tw_orders p WHERE p.act_id = o.act_id AND p.customer_id = o.customer_id AND p.date < o.date)
+          GROUP BY t.act_id, t.platform` },
   /* The store source switch (profit storesource.js): any Shopify store totals or a store source setting for these
      brands? Then the all channels view goes to the old worker, which holds the switch. */
   shopAny: { scope: 'brands',
@@ -66,6 +76,10 @@ const one = {
     sql: `SELECT ${COLS} FROM ad_daily d WHERE d.act_id IN ${META_OF} AND d.date BETWEEN :from AND :to` },
   metaTodayOne: { scope: 'brands',
     sql: `SELECT ${TODAY_COLS} FROM daily_insights WHERE act_id IN ${META_OF} AND date = :day` },
+  /* Meta's own account total by day and when it was synced (NUM-2): the last closed day's ad rows land short. */
+  metaAccountDays: { scope: 'brands',
+    sql: `SELECT date, SUM(spend) spend, MAX(synced_at) synced_at FROM daily_insights WHERE act_id IN ${META_OF}
+          AND date BETWEEN :from AND :to GROUP BY date` },
   attrTotalOne: { scope: 'brands',
     sql: `SELECT SUM(revenue) rev, SUM(orders) ord, COUNT(*) n FROM tw_ad_attr WHERE {{brands:act_id}} AND act_id = :act
           AND model = :model AND date BETWEEN :from AND :to AND ${META_ATTR}` },

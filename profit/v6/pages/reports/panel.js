@@ -18,8 +18,40 @@ import { reportRead } from './reads.js';
 
 export const MAX_READ = 2000;
 export const AI_NOTE = 'Drafted by AI from the numbers and your notes. Edit it, then approve.';
-export const EMPTY_READ = 'Write how we read it first.';
+export const EMPTY_READ = 'Write the summary first.';
 export const REGEN_WORDS = 'This replaces the numbers and the talking points.';
+/* WRITES-6: what a regenerate or a new draft also undoes, said in the confirm */
+export const UNAPPROVE_WORDS = 'The approved read goes back to a draft, so it has to be approved again before it can be sent.';
+export const UNSKIP_WORDS = 'The report is no longer marked Do not send: it goes back to waiting for approval.';
+export function regenWords({ approved = false, skipped = false } = {}) {
+  return [REGEN_WORDS, approved ? UNAPPROVE_WORDS : '', skipped ? UNSKIP_WORDS : ''].filter(Boolean).join(' ');
+}
+/* WRITES-3: the worker refuses a report with Triple Whale days missing ("... refresh Triple Whale data and regenerate
+   (or generate anyway)"); the page offers Make it anyway, which resends with force: true. */
+export const MISSING_RE = /Triple Whale data is missing for (\d+) of the (\d+) days/;
+export const missingWords = (n, of) => `Triple Whale has no data yet for ${n} of the ${of} days. Made now, the report counts those days as missing, so sales and MER read low. Refreshing Triple Whale and making it again later fills them in.`;
+/** WRITES-20: what a made report's answer says beyond ok: the talking points that did not come (narrative_error, in a
+    200) and the Triple Whale days still missing. -> a sentence for a toast, or null when there is nothing to say. */
+export function madeWords(j) {
+  if (!j || j.cancelled) return null;
+  const parts = [];
+  if (j.narrative_error) parts.push('The report is made, but the talking points did not come: ' + String(j.narrative_error).replace(/\.?$/, '.') + ' Regenerate to try again.');
+  if (+j.missing_days > 0) parts.push(`Triple Whale is still missing ${j.missing_days} ${+j.missing_days === 1 ? 'day' : 'days'} in it.`);
+  return parts.length ? parts.join(' ') : null;
+}
+/** report.generate with the "Make it anyway" step. confirm({ title, text, yes }) -> bool. A refusal for any other
+    reason throws as before. -> the worker's answer, or { cancelled: true }. */
+export async function generateReport(send, key, confirm) {
+  let j, err = null;
+  try { j = await send('report.generate', key); } catch (e) { err = e; }
+  const words = err ? (err.message || '') : j && j.error ? String(j.error) : '';
+  const m = MISSING_RE.exec(words);
+  if (!m) { if (err) throw err; if (j && j.error) throw Object.assign(new Error(j.error), { answer: j }); return j; }
+  const n = +m[1], of = +m[2];
+  const ok = await confirm({ title: `Make it with ${n} ${n === 1 ? 'day' : 'days'} missing?`, text: missingWords(n, of), yes: 'Make it anyway' });
+  if (!ok) return { cancelled: true };
+  return send('report.generate', { ...key, force: true });
+}
 
 /** The panel shows only for the team: a signed in owner or team member, not in "See as client". */
 export const panelAllowed = ({ role, asClient } = {}) => !asClient && (role === 'owner' || role === 'team');
@@ -83,6 +115,9 @@ export const channelWords = channel => {
   const c = String(channel || '').replace(/^#/, '').trim();
   return !c || SLACK_ID.test(c) ? "the client's Slack channel" : '#' + c;
 };
+/** The read is approved; the team post did not go. Plain words, the server's reason after them. */
+export const teamPostError = m => 'Approved, but not posted in the team channel: ' + (/no internal channel/i.test(String(m || '')) ? 'this brand has no team channel set. Pick one in Brand settings.' : String(m || 'the server did not answer.'));
+export const TEAM_WORDS = 'This brand has no client channel, so the report posts in its team channel. Nothing goes to the client.';
 export const CHECK_FAILED = 'Could not check the report before sending. Try again.';
 export const CHANGED = 'The numbers changed since this page loaded (the report was redrawn). Reload the page to see them, then send.';
 
@@ -98,12 +133,24 @@ export function sendWords(channel) {
  * same() -> Promise<bool> (review S1): Approve and send asks it first and refuses when the report's numbers are not the
  * ones on the screen (a teammate's Regenerate, the Slack Rewrite or the backfill redrew it), so what is sent was seen.
  */
-export function makeActions({ act, period, start, channel = null, send = write, confirm = async () => true, same = async () => true } = {}) {
+export function makeActions({ act, period, start, channel = null, send = write, confirm = async () => true, same = async () => true, approved = false, skipped = false, notes0 = '' } = {}) {
   const key = { act, period, start };
   const checked = j => { if (j && j.ok === false && j.error) throw Object.assign(new Error(j.error), { answer: j }); return j; };
+  /* WRITES-6: a new draft or a save on an approved read takes the approval off; ask first, only then */
+  const unapprove = async title => !approved || confirm({ title, text: UNAPPROVE_WORDS, yes: title.replace(/\?$/, '') });
   return {
-    draft: notes => send('read.draft', { ...key, notes: String(notes == null ? '' : notes) }),
-    save: text => send('read.save', { ...key, text: String(text == null ? '' : text) }),
+    async draft(notes) {
+      if (!(await unapprove('Draft the read again?'))) return { cancelled: true };
+      /* WRITES-24: notes left as the box was filled (the call's notes, say) are not sent again, so the server keeps
+         where they came from (team_source, meeting_id) instead of filing them as typed */
+      const n = String(notes == null ? '' : notes);
+      if (String(notes0 || '').trim() && n.trim() === String(notes0).trim()) return send('read.draft', { ...key });
+      return send('read.draft', { ...key, notes: n });
+    },
+    async save(text) {
+      if (!(await unapprove('Save over the approved read?'))) return { cancelled: true };
+      return send('read.save', { ...key, text: String(text == null ? '' : text) });
+    },
     approve: text => send('read.approve', { ...key, text: String(text == null ? '' : text) }),
     async approveSend(text) {
       const t = String(text == null ? '' : text).trim();
@@ -112,14 +159,31 @@ export function makeActions({ act, period, start, channel = null, send = write, 
       if (!(await confirm({ title: 'Approve and send?', text: sendWords(channel), yes: 'Approve and send' }))) return { cancelled: true };
       return checked(await send('read.approve', { ...key, text: t, send: true }));
     },
+    /* WRITES-7: a brand with no client channel cannot be sent to the client; the team panel approves the read and
+       posts the report in the brand's team channel (report.send to: 'team'), the one send such a brand has. */
+    async approveTeam(text) {
+      const t = String(text == null ? '' : text).trim();
+      if (!t) throw new Error(EMPTY_READ);
+      if (!(await same())) throw new Error(CHANGED);
+      if (!(await confirm({ title: 'Approve and post to the team?', text: TEAM_WORDS, yes: 'Approve and post' }))) return { cancelled: true };
+      checked(await send('read.approve', { ...key, text: t }));
+      /* the read is approved now: a refused post (an HTTP 400 throws in write(), a 200 { error } does not) carries
+         approved: true so the panel draws again and says it in a toast */
+      let j;
+      try { j = await send('report.send', { ...key, to: 'team' }); }
+      catch (e) { throw Object.assign(new Error(teamPostError(e && e.message)), { answer: { ...((e && e.body) || {}), approved: true } }); }
+      if (j && j.error) throw Object.assign(new Error(teamPostError(j.error)), { answer: { ...j, approved: true } });
+      return j;
+    },
     async skip() {
       if (!(await confirm({ title: 'Do not send this report?', text: 'It is marked Not sent and leaves the reminders. Nothing goes to the client.', yes: 'Do not send' }))) return { cancelled: true };
       return send('report.skip', key);
     },
     async regenerate() {
-      if (!(await confirm({ title: 'Regenerate the report?', text: REGEN_WORDS, yes: 'Regenerate' }))) return { cancelled: true };
-      return send('report.generate', key);
+      if (!(await confirm({ title: 'Regenerate the report?', text: regenWords({ approved, skipped }), yes: 'Regenerate' }))) return { cancelled: true };
+      return generateReport(send, key, confirm);
     },
+    make: () => generateReport(send, key, confirm),
     link: () => send('report.link', { act }),
   };
 }
@@ -141,7 +205,7 @@ export function reportPanel(d, deps = {}) {
   const shown = d.frozenRead && d.frozenRead.data ? d.frozenRead.data.generated_at || null : null;
   /* review R2-2: a re-read that fails is not a change: it says it could not check */
   const same = deps.fresh ? async () => { let r = null; try { r = await deps.fresh(); } catch { r = null; } if (!r || !r.data) throw new Error(CHECK_FAILED); return (r.data.generated_at || null) === shown; } : async () => true;
-  const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm, same });
+  const acts = makeActions({ act: d.b.id, period: d.p.kind, start: d.p.from, channel: d.b.client_channel || null, confirm, same, approved: m.approved, skipped: m.skipped, notes0: m.notes });
   let box = null;
   const err = h('p', { class: 'rpp-err', role: 'alert', hidden: true });
   const say = e => { err.hidden = false; err.textContent = (e && e.message) || 'That did not work.'; };
@@ -170,7 +234,7 @@ export function reportPanel(d, deps = {}) {
   const scope = m.made ? (m.scope.warn ? h('p', { class: 'rpp-warn' }, ic('alert'), h('span', null, m.scope.warn)) : h('p', { class: 'rpp-scope muted' }, m.scope.label)) : null;
 
   if (!m.made) {
-    const make = btn('Make the report', 'refresh', true, run(() => write('report.generate', { act: d.b.id, period: d.p.kind, start: d.p.from })), 'primary');
+    const make = btn('Make the report', 'refresh', true, run(() => acts.make(), j => { const w = madeWords(j); if (w) toast(w, { tone: 'bad' }); }), 'primary');
     box = h('section', { class: 'rpp no-export', 'aria-label': 'Team panel' }, head, h('p', { class: 'muted' }, 'No report row for these dates yet. These are live numbers.'), h('div', { class: 'rpp-btns' }, make), err);
     return box;
   }
@@ -184,7 +248,7 @@ export function reportPanel(d, deps = {}) {
   const notes = h('textarea', { class: 'rp-ta', rows: '3', 'aria-label': 'Notes for the read', placeholder: 'What the team saw and what we do next. The draft follows these notes.', disabled: !m.controls.draft });
   notes.value = m.notes;
   const draftBtn = btn('Draft the read', 'ai', m.controls.draft, run(() => acts.draft(notes.value)));
-  const ta = h('textarea', { class: 'rp-ta rpp-read', rows: '6', maxlength: String(MAX_READ), 'aria-label': 'How we read it', disabled: !m.controls.save });
+  const ta = h('textarea', { class: 'rp-ta rpp-read', rows: '6', maxlength: String(MAX_READ), 'aria-label': 'Summary', disabled: !m.controls.save });
   ta.value = m.sent ? (m.readText || d.frozenRead.summary || '') : m.draft;
   const count = h('span', { class: 'rpp-count muted num' });
   const recount = () => { count.textContent = `${ta.value.length.toLocaleString('en-US')} / ${MAX_READ.toLocaleString('en-US')}`; };
@@ -201,11 +265,15 @@ export function reportPanel(d, deps = {}) {
       else { await navigator.clipboard.writeText(abs); toast(m.sent ? 'Client link copied' : 'Client link copied. It opens their newest sent report; this one shows there once it is sent.', { tone: 'good' }); }
     } catch (e) { say(e); }
   };
+  /* WRITES-7: no client channel (a team brand record always carries the key) = Approve and post to the team */
+  const noChannel = !d.b.client_channel;
   const row1 = h('div', { class: 'rpp-btns' },
-    btn('Approve and send', 'send', m.controls.approveSend, run(() => acts.approveSend(ta.value), j => toast(j && j.sent && j.sent.channel ? `Sent to ${channelWords(j.sent.channel)}` : 'Sent', { tone: 'good' })), 'primary'),
+    noChannel
+      ? btn('Approve and post to the team', 'send', m.controls.approveSend, run(() => acts.approveTeam(ta.value), () => toast('Posted in the team channel', { tone: 'good' })), 'primary')
+      : btn('Approve and send', 'send', m.controls.approveSend, run(() => acts.approveSend(ta.value), j => toast(j && j.sent && j.sent.channel ? `Sent to ${channelWords(j.sent.channel)}` : 'Sent', { tone: 'good' })), 'primary'),
     btn('Approve only', 'check', m.controls.approve, run(() => acts.approve(ta.value))),
     btn('Do not send', 'close', m.controls.skip, run(() => acts.skip())),
-    btn('Regenerate', 'refresh', m.controls.regenerate, run(() => acts.regenerate())));
+    btn('Regenerate', 'refresh', m.controls.regenerate, run(() => acts.regenerate(), j => { const w = madeWords(j); if (w) toast(w, { tone: 'bad' }); })));
   const row2 = h('div', { class: 'rpp-btns' },
     btn('Preview what the client sees', 'external', m.controls.preview, () => openLink(true), 'ghost'),
     btn('Copy client link', 'link', m.controls.link, () => openLink(false), 'ghost'));
@@ -214,7 +282,7 @@ export function reportPanel(d, deps = {}) {
     h('p', { class: 'rpp-frz muted' }, data && data.generated_at ? `Numbers as ${m.sent ? 'sent' : 'they will be sent'}, made ${dayOf(data.generated_at, d.b.tz)}.` : 'The numbers in this report were not read.'),
     pts, callBox,
     m.sent ? null : h('div', { class: 'rpp-notes' }, h('label', { class: 'rpp-l' }, 'Notes for the read'), notes, h('div', { class: 'rpp-btns' }, draftBtn, h('span', { class: 'muted rpp-ai' }, ic('ai'), AI_NOTE))),
-    h('div', { class: 'rpp-ed' }, h('div', { class: 'rpp-l' }, h('span', null, 'How we read it'), count), ta, m.sent ? null : h('div', { class: 'rpp-btns' }, save)),
+    h('div', { class: 'rpp-ed' }, h('div', { class: 'rpp-l' }, h('span', null, 'Summary'), count), ta, m.sent ? null : h('div', { class: 'rpp-btns' }, save)),
     m.sent ? null : row1, row2, err);
   return box;
 }

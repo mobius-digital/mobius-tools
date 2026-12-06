@@ -8,6 +8,8 @@
    (?sample=1, and &sale=after in the address for the recap). */
 
 import { h, swap, ic, addStyles, skeleton, errorState, empty, staleStamp, block, adCard, hourlyChart } from '../../kit.js';
+import { isV7 } from '../../look.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { hbar } from '../../kit/bar.js';
 import { salesByChannel } from '../../kit/channels.js';
 import { isSample } from '../../data.js';
@@ -16,6 +18,7 @@ import * as M from '../../metrics.js';
 import { bundle, isTeam } from './reads.js';
 import * as SD from './model.js';
 import { CSS } from './styles.js';
+import { saleDayV7 } from './v7.js';
 
 let TICKET = 0, ALIVE = false, OFF = null, LAST = null, FRESH = false;
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
@@ -54,7 +57,7 @@ export default {
     FRESH = false;
     /* redraw(true): the Refresh button, a new read of everything */
     const redraw = f => { FRESH = !!f; this.render(el, ctx); };
-    bundle(ctx, { day: q.get('day'), variant, fresh }).then(b => { if (my === TICKET && ALIVE) draw(root, ctx, b, { redraw }); },
+    bundle(ctx, { day: q.get('day'), variant, fresh, moves: isV7() }).then(b => { if (my === TICKET && ALIVE) draw(root, ctx, b, { redraw }); },
       e => { if (my === TICKET && ALIVE) swap(root, errorState({ title: 'Could not load Sale day', text: (e && e.message) || 'Check the connection and try again.', onRetry: () => this.render(el, ctx) })); });
   },
   cleanup() {
@@ -65,6 +68,7 @@ export default {
 };
 
 function draw(root, ctx, b, { redraw }) {
+  if (isV7()) { saleDayV7(root, ctx, b, { open: d => { setDay(d === b.today ? null : d); redraw(); }, redraw }); return; }
   const brand = ctx.brand, tz = brand.tz;
   if (b.none) {
     swap(root, empty({ title: 'No sale in the plan', text: "Sale day shows a brand's sale against its plan by the hour. This brand has no sale planned yet.", icon: 'flame' }));
@@ -97,7 +101,10 @@ function header(b, st, { tz, open, ctx, redraw }) {
   });
   const attr = SD.attrWords(ctx.attribution);
   const lead = st.label;
-  const stamp = staleStamp({ asOf: b.asOf || (b.isToday && b.hours && b.hours.asOf) || null, onRefresh: () => { redraw(true); } });
+  const at = b.asOf || (b.isToday && b.hours && b.hours.asOf) || null;
+  const stamp = staleStamp({ asOf: at, onRefresh: () => { redraw(true); } });
+  /* the new look: no stamp here (staleStamp draws nothing); the read time goes to the top bar's one Refresh */
+  if (isV7()) { const src = [headSource({ id: 'triple_whale', name: 'Sale day reads', asOf: at, shelf: SHELF.live })]; ctx.setHead({ asOf: headAsOf(src), sources: src }); }
   const back = !b.isToday && st.state === 'live' ? h('button', { type: 'button', class: 'btn secondary sm', onclick: () => open(b.today) }, 'Back to today') : null;
   return h('section', { class: 'sd-head', 'aria-label': 'Sale' },
     h('div', { class: 'sd-head-l' },

@@ -32,6 +32,17 @@ await ok('sales walk: rows add to the total, the total is the Store sales tile, 
   env(walk, 'salesWalk');
 });
 
+await ok('sales walk: the Refunds row carries the cancelled orders line (sample: 3 cancelled orders); none without a count', async () => {
+  const walk = await M.salesWalk(nl(), WEEK(), {});
+  const ret = walk.rows.find(r => r.id === 'returns');
+  assert.equal(ret.note, '3 cancelled orders ($289) not counted');
+  assert.equal(ret.noteDef, M.REFUNDS_DEF);
+  assert.equal(walk.rows.filter(r => r.note).length, 1, 'only under Refunds');
+  await useFixtures({ 'hub-store': j => { const c = structuredClone(j); delete c.brands[0].cur.cancelled; return c; } });
+  assert.equal((await M.salesWalk(nl(), WEEK(), {})).rows.find(r => r.id === 'returns').note, undefined);
+  await useFixtures();
+});
+
 await ok('sales walk: a real gap gets one Other row and still lands on the tile', async () => {
   await useFixtures({ 'hub-store': j => { const c = structuredClone(j); c.brands[0].cur.shipping = 3100; return c; } });
   const walk = await M.salesWalk(nl(), WEEK(), {});
@@ -87,7 +98,7 @@ await ok('products: rows from the store read, approx, shares of the listed sales
   const p = await M.productRows(nl(), WEEK());
   assert.equal(p.rows.length, 4);
   assert.equal(p.approx, true);
-  assert.match(p.note, /first 3 items per cart, top 12/);
+  assert.match(p.note, /first 3 items per order, top 12/);
   assert.ok(Math.abs(p.rows.reduce((t, r) => t + r.share, 0) - 1) < 1e-9);
   assert.equal(p.top.title, 'Tour Wedge Set');
   env(p, 'productRows');

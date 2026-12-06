@@ -53,6 +53,17 @@ export function resultLine(r) {
   return parts.filter(Boolean).join(', ') + '.';
 }
 
+/** WRITES-17: the toast after a real apply, from its rows: { text, tone }. Good only when at least one ad was tagged
+    and none errored; nothing tagged is said as such, never "Tags applied". */
+export function applyToast(r) {
+  const rows = (r && r.rows) || [];
+  const done = rows.filter(x => x.result === 'done').length, bad = rows.filter(x => x.result === 'error').length;
+  const undo = ' Undo is in Changes for 24 hours; an undo swaps the creative back and Meta reviews the ad again.';
+  if (!done) return { text: 'No ad was tagged. ' + resultLine(r), tone: 'bad' };
+  if (bad) return { text: `${done} tagged, ${bad} could not be.` + undo, tone: 'bad' };
+  return { text: (done === 1 ? '1 ad tagged.' : done + ' ads tagged.') + undo, tone: 'good' };
+}
+
 /** The staged apply for one brand. send(name, body) -> answer. owner: the owner may Apply. */
 export function stager(act, { owner = false, send } = {}) {
   /* skip: ads a Check answered locked; "Check the next 10" leaves them out so a run never sticks behind them */

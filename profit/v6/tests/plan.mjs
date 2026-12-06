@@ -6,9 +6,10 @@ import { ok, done, useFixtures, NL, CK, NOW } from './_fixtures.mjs';
 import { setReader, fixtureFor, fixture, shapeSample, resetCache } from '../data.js';
 import { session } from '../session.js';
 import { windowFor } from '../window.js';
-import { storeSales, adSpend, storeMer, monthPace, paceFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, planHistoryFrom, dayFiguresFrom } from '../metrics.js';
+import { netProfitFrom, storeSales, adSpend, storeMer, monthPace, paceFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, planHistoryFrom, dayFiguresFrom } from '../metrics.js';
 import { withSampleCosts, samplePlanAnswer, sampleForecast, sampleSeason, sampleCustomers, sampleCostHealth } from '../pages/plan/sample.js';
-import { loadPace, loadProfit } from '../pages/plan/reads.js';
+import { loadPace, loadProfit, profitFor } from '../pages/plan/reads.js';
+import { compareWindow } from '../window.js';
 
 const brandOf = id => session().brands.find(b => b.id === id);
 const O = { compare: 'none', goal: false, breakdown: false, series: true };
@@ -204,6 +205,75 @@ await ok('Sample world: Pace Store sales is Home\'s month to date; Summit Sticks
   const s = await loadPace(brandOf('brand_summit_sticks'), '2026-11', { now: NOW });
   assert.equal(s.pace.state, 'no_goal');
   assert.equal(s.pace.planLine, null);
+});
+
+/* ---------- the v7 Home Net profit tile (metrics.js netProfitFrom over profitFor): the same numbers as Plan > Profit ---------- */
+const stOf = (ans, health = sampleCostHealth(NL)) => { const st = profitStatementFrom(ans, { health }, { win: null }); return { statement: st, days: profitByDayFrom(ans && ans.rows, { held: st.state !== 'ok', win: null }) }; };
+await ok('Net profit, fixed costs set: net after fixed costs, the days add up to it, Plan > Profit\'s number', async () => {
+  await useFixtures();
+  const b = brandOf(NL), win = windowFor(b, { preset: '7d' }, NOW);
+  const r = await profitFor(b, win, 'previous');
+  const m = netProfitFrom(r, { brand: b, win });
+  const plan = await loadProfit(b, win, 'previous');
+  assert.equal(m.mode, 'net'); assert.equal(m.key, 'net_profit'); assert.equal(m.label, 'Net profit'); assert.equal(m.format, 'money');
+  cent(m.value, plan.now.statement.totals.net, 'Home tile = Plan > Profit net profit');
+  cent(m.value, plan.now.statement.totals.cm - plan.now.statement.totals.fixed, 'net = profit after ads - fixed');
+  cent(m.series.reduce((a, p) => a + p.value, 0), m.value, 'the days add up to net profit');
+  assert.ok(m.compare && m.compare.window.from === plan.cw.from, 'the compare window is Plan\'s');
+  cent(m.compare.value, plan.then.statement.totals.net, 'compare = Plan\'s compare net');
+  assert.ok(m.compareSeries && m.compareSeries.length === m.series.length);
+  hasEnvelope(m, 'netProfitFrom');
+  assert.ok(/Fixed costs/.test(m.definition.formula));
+});
+await ok('Net profit, no fixed costs: profit after ads, never blank, compared like with like', async () => {
+  await useFixtures();
+  const b = brandOf(NL), win = windowFor(b, { preset: '7d' }, NOW);
+  const ans = withSampleCosts(await fixture('client'), { act: NL, costs: 'nofixed' });
+  const m = netProfitFrom({ now: stOf(ans) }, { brand: b, win });
+  assert.equal(m.mode, 'after_ads'); assert.equal(m.state, 'ok');
+  cent(m.value, ans.totals.cm, 'the value is profit after ads');
+  cent(m.series.reduce((a, p) => a + p.value, 0), ans.totals.cm, 'the days add up');
+  assert.equal(m.fixed, 0);
+  /* a compare window with fixed costs is read on the same line (after ads), never net against after ads */
+  const withFixed = withSampleCosts(await fixture('client'), { act: NL });
+  const cw = compareWindow(win, 'previous');
+  const c = netProfitFrom({ now: stOf(ans), then: stOf(withFixed), cw }, { brand: b, win });
+  cent(c.compare.value, withFixed.totals.cm, 'compare is profit after ads too');
+  /* the change is only worked out against a profit above $0 */
+  const loss = { statement: { state: 'ok', flat: null, rows: [{ id: 'cogs', value: 1 }], totals: { sales: 10, cm: -50, net: null, fixed: 0 } }, days: null };
+  assert.equal(netProfitFrom({ now: stOf(ans), then: loss, cw }, { brand: b, win }).compare.deltaPct, null);
+});
+await ok('Net profit, no product costs: no number, the reason; the cost check held; the read down', async () => {
+  await useFixtures();
+  const b = brandOf(NL), win = windowFor(b, { preset: '7d' }, NOW);
+  const ans = withSampleCosts(await fixture('client'), { act: NL, costs: 'nocogs' });
+  assert.ok(ans.totals.gross_profit > 0, 'the gross profit the worker would send leaves product cost out');
+  const m = netProfitFrom({ now: stOf(ans) }, { brand: b, win });
+  assert.equal(m.mode, 'no_cogs'); assert.equal(m.value, null); assert.equal(m.series, null);
+  assert.ok(/product costs/i.test(m.stateNote));
+  assert.equal(netProfitFrom({ now: stOf({ totals: { sales: 100, spend: 10 } }) }, { brand: b, win }).mode, 'no_cogs', 'no gross profit at all');
+  /* a flat margin stands in for product cost: that is a number, not a missing cost */
+  const flat = netProfitFrom({ now: stOf({ totals: { sales: 1000, spend: 100, gross_profit: 500, cm: 400 }, margin_pct: 0.5, fixed: { total: 0 } }) }, { brand: b, win });
+  assert.equal(flat.mode, 'after_ads'); assert.equal(flat.value, 400);
+  const held = netProfitFrom({ now: stOf(withSampleCosts(await fixture('client-copper-kettle'), { act: CK }), sampleCostHealth(CK)) }, { brand: brandOf(CK), win });
+  assert.equal(held.mode, 'held'); assert.equal(held.value, null); assert.equal(held.state, 'error'); assert.ok(/missing/.test(held.stateNote));
+  const down = netProfitFrom({ now: stOf(null) }, { brand: b, win });
+  assert.equal(down.mode, 'error'); assert.equal(down.state, 'error');
+});
+await ok('profitFor reads what loadProfit reads for the statements and nothing else', async () => {
+  await useFixtures();
+  const b = brandOf(NL), win = windowFor(b, { preset: 'today' }, NOW);
+  const r = await profitFor(b, win, 'previous');
+  assert.equal(r.cw, null, 'Today has no compare, as on Plan > Profit');
+  assert.equal(r.then, null);
+  assert.ok(r.now.statement && r.now.days);
+});
+
+await ok('Net profit sparkline: fixed costs spread over the days with a number, so the line adds up', () => {
+  const st = { state: 'ok', flat: null, rows: [{ id: 'cogs', value: 10 }], totals: { sales: 1000, cm: 300, fixed: 90, net: 210 } };
+  const m = netProfitFrom({ now: { statement: st, days: { series: [{ date: 'a', value: 100 }, { date: 'b', value: null }, { date: 'c', value: 200 }] } } }, {});
+  assert.deepEqual(m.series.map(p => p.value), [55, null, 155]);
+  cent(m.series.reduce((a, p) => a + (p.value || 0), 0), m.value, 'adds up to net profit');
 });
 
 done('plan.mjs');

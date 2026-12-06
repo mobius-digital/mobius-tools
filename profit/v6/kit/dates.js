@@ -191,7 +191,7 @@ export function compareButton({ value = 'none', window: win, onChange, resolveCo
   const r = k => resolveCompare ? resolveCompare(win, k) : today && k === 'previous' ? { dates: 'Same hours yesterday' } : compareRange(win, k);
   const opts = [
     { value: 'none', label: 'No compare', note: 'Numbers only' },
-    { value: 'previous', label: today ? 'Same hours yesterday' : 'Previous period', face: today ? 'vs yesterday' : 'vs prev period', note: win && (r('previous') || {}).dates },
+    { value: 'previous', label: today ? 'Same hours yesterday' : 'The period before', face: today ? 'vs yesterday' : 'vs the period before', note: win && (r('previous') || {}).dates },
     { value: 'week', label: (win && (r('week') || {}).label) || 'A week back', note: win && (r('week') || {}).dates },
     { value: 'year', label: 'Previous year', face: 'vs last year', note: win && (r('year') || {}).dates }]
     /* two options that land on the same dates (Previous period and A week back on 7 days) show once */

@@ -14,6 +14,8 @@ import { workers } from '../../config.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { relativeTime, num } from '../../fmt.js';
+import { isV7 } from '../../look.js';
+import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { canWrite } from './model.js';
 import { picture, query, setParam, said } from './sheet.js';
 import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
@@ -23,7 +25,7 @@ import { CSS } from './lib/styles.js';
 import { CSS as PR_CSS } from './styles.js';
 
 const PEOPLE_KEY = 'library.people';
-let SHEET = null, ALIVE = false, TICKET = 0;
+let SHEET = null, ALIVE = false, TICKET = 0, V7MOD = null;
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 
 async function readAll(act, { fresh = false } = {}) {
@@ -37,6 +39,8 @@ export default {
   title: 'Library',
   controls: [],
   render(el, ctx) {
+    /* the new look has its own page (lib7.js); the old look below is unchanged */
+    if (isV7()) { ++TICKET; import('./lib7.js').then(M => { V7MOD = M; M.renderLibrary7(el, ctx); }); return; }
     addStyles('lb-css', CSS);
     addStyles('pr-css', PR_CSS);
     const my = ++TICKET;
@@ -57,6 +61,7 @@ export default {
     });
   },
   cleanup() {
+    if (V7MOD) V7MOD.cleanupLibrary7();
     ALIVE = false;
     TICKET++;
     if (SHEET) { try { SHEET.leave(); } catch {} SHEET = null; }
@@ -107,10 +112,14 @@ function page(root, ctx, first, ticket) {
     const t = tabs([{ id: 'photos', label: 'Photos', count: photoCount() == null ? null : num(photoCount()) }, { id: 'refs', label: 'Reference ads', count: refCount() == null ? null : num(refCount()) }],
       st.view, id => { st.view = id; setParam('v', id === 'refs' ? 'refs' : null); drawBody(); }, { label: 'Library views' });
     const synced = photos.data && photos.data.synced_at;
+    /* the new look: no read time and no Read again here. The one Refresh at the top reads the library again (a new
+       render, past every saved copy) and its dot carries the folder's read time. */
+    const v7 = isV7();
+    if (v7 && (photos.data || photos.error)) { const src = [headSource({ id: 'library', name: link && link.label ? link.label + ' (photo folder)' : 'Photo folder', asOf: synced, error: photos.error || null, shelf: SHELF.hourly })]; ctx.setHead({ asOf: headAsOf(src), sources: src }); }
     swap(topEl, t, h('span', { class: 'sp' }),
       link && safeHref(link.url) ? h('a', { class: 'lb-folder', href: safeHref(link.url), target: '_blank', rel: 'noopener noreferrer' }, ic('external'), h('span', null, link.label || (link.kind === 'frame' ? 'Frame folder' : 'Drive folder'))) : null,
-      h('span', { class: 'lb-read', role: 'status' }, synced ? 'Read ' + relativeTime(synced) : photos.data ? 'Folder not read yet' : ''),
-      iconButton('refresh', { label: 'Read again', size: 'sm', onClick: reread }),
+      v7 ? null : h('span', { class: 'lb-read', role: 'status' }, synced ? 'Read ' + relativeTime(synced) : photos.data ? 'Folder not read yet' : ''),
+      v7 ? null : iconButton('refresh', { label: 'Read again', size: 'sm', onClick: reread }),
       write ? button('Add', { kind: 'primary', size: 'sm', icon: 'plus', onClick: () => { st.adding = true; drawAdd(); } }) : null);
   }
 
@@ -342,7 +351,7 @@ function page(root, ctx, first, ticket) {
   function openSheet(id, title, body) {
     setParam('item', id);
     let leaving = false;
-    const sh = drawer({ title, body, width: 520, onClose: () => { if (!leaving && query().get('item') === id) setParam('item', null); if (SHEET === sh) SHEET = null; } });
+    const sh = drawer({ title, body, width: 520, more: true, onClose: () => { if (!leaving && query().get('item') === id) setParam('item', null); if (SHEET === sh) SHEET = null; } });
     sh.leave = () => { leaving = true; sh.close(true); };
     SHEET = sh;
   }

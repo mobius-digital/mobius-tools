@@ -1,13 +1,15 @@
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
-import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail } from './brandguard.js';
+import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
 import { handleCommand } from './command.js';
 import { remoteRefresh as shopRemote } from './shopifywrite.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
-import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily } from '../../../profit/worker/src/storesource.js';
+import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
+import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
+import { creditTouches, touchId, aggKey, attrRows, orderTouchIds } from './twattr.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
 const reportScopeKey = act => `reportScope:${act}`;
 const NO_COMPARE_NOTE = 'No compare: the earlier period was counted on every channel.';
@@ -134,6 +136,7 @@ import { houseMessage } from './house.js';
 import { deliveryMessage, lowToday, spendHigh, completedDayNormal, highAlertText, lowAlertText, DELIVERY_FLOOR, DELIVERY_MIN_SPEND } from './delivery.js';
 import { raiseAlert, clearAlert, urgentSweep } from './urgent.js';
 import { OWNER_EMAIL } from './extwrite.js';
+import { googleLocusWrite, googleLocusUndo } from './googlewrite.js';
 import { jobOn, featureOn, jobsView, cleanJobs, cleanFeatures, featureSaved } from './jobflags.js';
 import { keepNewMeta } from './movelines.js';
 import { alarmsPass, alarmCfg, cleanAlarmCfg } from './alarms.js';
@@ -1091,6 +1094,45 @@ async function syncAdDaily(env, acct, { maxSlices = 2 } = {}) {
   }
 }
 
+/* NUMBERS AUDIT NUM-2 (2026-12-01): the nightly ad-level walk runs at 03:30 UTC, which is 9:30pm Central and 10:30pm
+   Eastern, BEFORE the brands' day ends, so the last closed day's ad rows (ad_daily) stopped 6% to 15% short of what the
+   account spent until the next night re-pulled them (RESYNC_DAYS). Every screen that reads spend from the ad rows
+   (v6 Ads > Meta, /api/hub/paid) showed yesterday short. Now, once a day per Meta account, after the account's own
+   midnight AND after Meta's account total for yesterday was re-synced past that midnight (daily_insights.synced_at),
+   the hourly tick re-pulls yesterday's ad rows when they are short of that total (adDayShort). One 1-day slice per
+   account per day at most; `adSettled` remembers { act_id: the day settled }. */
+async function adSettlePass(env) {
+  if (await metaBackedOff(env)) return undefined;
+  const done = safeJson(await getSetting(env, 'adSettled'), {}) || {};
+  /* failed pulls per account and day: after AD_SETTLE_MAX_TRIES the day is left to the next nightly (review 2026-12-01) */
+  const tries = safeJson(await getSetting(env, 'adSettleTries'), {}) || {};
+  const out = [];
+  for (const a of await metaSyncRows(env)) {
+    if (!a.ads_backfill_done) continue;
+    const y = addDays(localDate(a.tz), -1);
+    if (done[a.act_id] === y) continue;
+    const ad = await env.DB.prepare(`SELECT SUM(spend) s FROM ad_daily WHERE act_id = ?1 AND date = ?2`).bind(a.act_id, y).first().catch(() => null);
+    const di = await env.DB.prepare(`SELECT spend s, synced_at FROM daily_insights WHERE act_id = ?1 AND date = ?2`).bind(a.act_id, y).first().catch(() => null);
+    /* the account total itself must be the whole day: synced after the day ended, else wait for a later tick */
+    if (!di || !(String(di.synced_at || '').replace('T', ' ') >= dayEndStamp(y, a.tz || 'UTC'))) continue;
+    if (!adDayShort(ad && ad.s, di.s)) { done[a.act_id] = y; continue; }
+    if (!subCanAfford(costOf('ads', COST_SYNC_BRAND))) { out.push({ name: a.name, deferred: 'out of budget' }); break; }
+    try {
+      await syncAdSlice(env, a, y, y);
+      done[a.act_id] = y;
+      out.push({ name: a.name, day: y, was: +(ad && ad.s) || 0, account: +di.s });
+    } catch (e) {
+      const n = noteTry(tries, a.act_id, y);
+      if (n >= AD_SETTLE_MAX_TRIES) done[a.act_id] = y;
+      out.push({ name: a.name, error: e.message, tries: n });
+      if (await noteMetaError(env, e).catch(() => false)) break;
+    }
+  }
+  await putSetting(env, 'adSettled', JSON.stringify(done)).catch(() => {});
+  await putSetting(env, 'adSettleTries', JSON.stringify(tries)).catch(() => {});
+  return out.length ? out : undefined;
+}
+
 /* The ad-level retry queue: { act_id: firstRefusedAtMs }. */
 async function queueAdRetry(env, actId) {
   const q = safeJson(await getSetting(env, 'adRetry'), {}) || {};
@@ -1657,6 +1699,8 @@ async function ensureOrdersTable(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS tw_orders (act_id TEXT NOT NULL, order_id TEXT NOT NULL, customer_id TEXT, date TEXT NOT NULL,
     total REAL NOT NULL DEFAULT 0, currency TEXT, products_json TEXT, source TEXT, synced_at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (act_id, order_id))`).run();
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS tw_orders_cust ON tw_orders (act_id, customer_id, date)`).run().catch(() => {});
+  /* v7 Ads > Orders (2026-12-02): the order list reads by brand and day (profit orderpaths.js adds the same index) */
+  await env.DB.prepare(`CREATE INDEX IF NOT EXISTS tw_orders_act_date ON tw_orders (act_id, date)`).run().catch(() => {});
   ordersTabled = true;
 }
 async function storeTwOrders(env, acct, list) {
@@ -1759,7 +1803,8 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
       }
       for (const k of Object.keys(o.attribution || {})) seenModels.add(k);
       for (const model of TW_ATTR_MODELS) {
-        const tps = (o.attribution?.[model] || []).filter(t => t && t.adId);
+        /* NUM-3 (2026-12-01): a paid touch with no ad id (Performance Max) counts too (twattr.js creditTouches). */
+        const tps = creditTouches(o.attribution?.[model], twPlatform);
         if (!tps.length) continue;             // organic, direct, or a non-paid touch
         /* WEIGHTING FOLLOWS THE MODEL, and this was wrong at first.
            I split every order 1/n across its touchpoints, including the CLICK
@@ -1775,7 +1820,11 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
            order total: the platforms double-count each other, exactly as their
            UI shows and as the blended MER on the other tabs exists to avoid. */
         const w = LINEAR_MODELS.has(model) ? 1 / tps.length : 1;
-        if (o.order_id && TOUCH_MODELS.has(model)) for (const t of tps) touches.push([String(o.order_id), date, model, twPlatform(t.source), String(t.adId), w, t.clickDate ? String(t.clickDate).slice(0, 10) : null]);
+        if (o.order_id && TOUCH_MODELS.has(model)) {
+          /* ids unique inside the order, an id two platforms share kept apart (twattr.js orderTouchIds, NUM-4) */
+          const items = orderTouchIds(tps.map(t => { const p = twPlatform(t.source); return { id: touchId(t, p), platform: p, click: t.clickDate ? String(t.clickDate).slice(0, 10) : null }; }));
+          for (const x of items) touches.push([String(o.order_id), date, model, x.platform, x.id, w, x.click]);
+        }
         for (const t of tps) {
           /* PLATFORM COMES FROM THE TOUCHPOINT, and it is the piece that was
              missing. tw_ad_attr always held Google ad ids alongside Meta's, but
@@ -1784,10 +1833,11 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
              Meta" - which cannot separate Google from TikTok, and silently drops
              $419K of attributed revenue on these six brands. Storing the source
              makes a per-channel rollup a GROUP BY instead of a guess. */
-          const k = `${date}|${t.adId}|${model}`;
-          const cur = agg.get(k) || { rev: 0, ord: 0, platform: null };
+          /* platform is part of the key (NUM-4): two platforms sharing an ad id string never merge (twattr.js) */
+          const p = twPlatform(t.source);
+          const k = aggKey(date, touchId(t, p), model, p);
+          const cur = agg.get(k) || { rev: 0, ord: 0, platform: p };
           cur.rev += rev * w; cur.ord += w;
-          cur.platform ??= twPlatform(t.source);
           agg.set(k, cur);
         }
       }
@@ -1810,17 +1860,14 @@ async function syncTwAttribution(env, acct, days = 7, range = null, opts = {}) {
   await env.DB.prepare(TW_ATTR_DELETE)
     .bind(acct.act_id, start, end).run();
 
-  const rows = [...agg.entries()];
+  const rows = attrRows(agg);   // [date, ad_id, model, rev, ord, platform], ids unique per day and model
   // D1 caps a statement at 100 bound parameters; 7 columns -> 14 rows a chunk.
   for (let i = 0; i < rows.length; i += 14) {
     const chunk = rows.slice(i, i + 14);
     const sql = `INSERT INTO tw_ad_attr (act_id, date, ad_id, model, revenue, orders, platform) VALUES `
       + chunk.map((_, n) => `(?${n * 7 + 1},?${n * 7 + 2},?${n * 7 + 3},?${n * 7 + 4},?${n * 7 + 5},?${n * 7 + 6},?${n * 7 + 7})`).join(',');
     const binds = [];
-    for (const [k, v] of chunk) {
-      const [date, ad, model] = k.split('|');
-      binds.push(acct.act_id, date, ad, model, v.rev, v.ord, v.platform ?? null);
-    }
+    for (const [date, ad, model, rev, ord, platform] of chunk) binds.push(acct.act_id, date, ad, model, rev, ord, platform);
     await env.DB.prepare(sql).bind(...binds).run();
   }
   /* Order touches, same window, same delete-then-write rule as tw_ad_attr. */
@@ -7588,9 +7635,13 @@ async function hmacKey(env) {
 /** Session token: base64url(email|exp) + '.' + HMAC. Verified by every tool worker sharing SESSION_SECRET. */
 /** Token refresh through the profit worker for the hourly Shopify daily sync (shopifywrite.js remoteRefresh). */
 function shopRemoteRefresh(env) { return shopRemote(env, { mintSession }); }
-async function mintSession(env, email) {
-  const exp = Date.now() + SESSION_DAYS * 86400e3;
-  const payload = btoa(`${email}|${exp}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+/* opts.preview: the owner's See as client (clients.js /api/clients/preview). A third payload field 'p' marks it, it
+   lasts PREVIEW_MS, and brandguard.js refuses every write sent with it (isPreviewToken). verifySession ignores it. */
+const PREVIEW_MS = 2 * 3600e3;
+async function mintSession(env, email, opts = {}) {
+  const preview = !!opts && opts.preview === true;
+  const exp = Date.now() + (preview ? PREVIEW_MS : SESSION_DAYS * 86400e3);
+  const payload = btoa(`${email}|${exp}${preview ? '|p' : ''}`).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const sig = b64u(await crypto.subtle.sign('HMAC', await hmacKey(env), new TextEncoder().encode(payload)));
   return { token: `mds.${payload}.${sig}`, email, exp };
 }
@@ -8506,7 +8557,8 @@ const AH_APP = {
              SUGGEST ONLY: it never writes to Meta and never posts; Cole approves the moves in the /trybe and /buy reviews. */
           if (creatorsOn && subCanAfford(150)) { const c = await creatorEngineTick(env, creatorDeps()).catch(e => ({ error: e.message })); if (!c?.skipped) ran.creatorEngine = c; }
           /* Creator Discord: one welcome post a day in #welcome, from 5pm Central (trybe.js discordWelcomeTick). */
-          if (creatorsOn && subCanAfford(20)) { const w = await discordWelcomeTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!w?.skipped) ran.discordWelcome = w; }
+          /* OFF (Cole 2026-12-02): no automatic creator Discord posts, the 5pm welcome included. */
+          if (false && creatorsOn && subCanAfford(20)) { const w = await discordWelcomeTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!w?.skipped) ran.discordWelcome = w; }
           /* Cole's calendar blocks: once a Central day, open tasks whose block day passed move to the next one. */
           if ((await getSetting(env, 'blockRollDay').catch(() => null)) !== centralDate() && subCanAfford(60)) {
             ran.blocks = await blockRollTick(env).catch(e => ({ error: e.message }));
@@ -8625,6 +8677,9 @@ const AH_APP = {
         // Ad-level brands the nightly could not finish because Meta rate-limited it.
         const adRetry = await adRetryPass(env).catch(e => ({ error: e.message }));
         if (adRetry) ran.adRetry = adRetry;
+        /* Yesterday's ad rows once the account's day has ended (adSettlePass, NUM-2): the nightly pulls them early. */
+        const adSettle = await adSettlePass(env).catch(e => ({ error: e.message }));
+        if (adSettle) ran.adSettle = adSettle;
         /* Last, on purpose: the photo library's untagged backlog gets whatever budget the hour left (assets.js tagBacklog). */
         ran.assetBacklog = await tagBacklog(env, () => subCanAfford(120)).catch(e => ({ error: e.message }));
         await recordRun(env, 'lastHourly', ran);
@@ -9037,13 +9092,25 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
          chat"); the Change Log said "someone in Locus in Locus" for the 36 changes of 2026-10-27. */
       const who = email || String(body.by || '').trim().slice(0, 80);
       try {
-        if (path === '/api/meta/live') return json(await metaLive(env, md, act, { campaign: url.searchParams.get('campaign') || body.campaign || null, season: url.searchParams.get('season') === '1' }));
+        if (path === '/api/meta/live') return json(await metaLive(env, md, act, { campaign: url.searchParams.get('campaign') || body.campaign || null, season: url.searchParams.get('season') === '1', today: url.searchParams.get('today') || null }));
         if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
         if (!who && path !== '/api/google/write') return json({ error: 'Say who is making this change: add "by" to the body, e.g. "Cole via Claude chat". The admin key carries no name.' }, 400);
         /* kind url_suffix: the Locus tag standard as the account URL suffix (adtags.js), refused until the owner turns it on */
-        if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await adsCampaignWrite(env, act, body));
+        const suffixOwner = async () => {
+          const tok = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
+          if (env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) return true;
+          return String(email || '').toLowerCase() === String(env.OWNER_EMAIL || OWNER_EMAIL).toLowerCase();
+        };
+        /* v6 writes audit WRITES-5 (2026-12-01): a real URL suffix write is the owner's, as /api/adtags/apply is; the
+           team may still run it dry */
+        if (path === '/api/google/write' && body.kind === 'url_suffix' && body.dry === false && !body.validate && !(await suffixOwner())) return json({ error: 'Only the owner can change the Google URL suffix.' }, 403);
+        /* 2026-12-02: a campaign pause, resume or budget is logged like a Meta write (googlewrite.js googleLocusWrite: a
+           p_ext_write row with the undo, a Change Log line as the person, client_why for Ads > Updates) */
+        if (path === '/api/google/write') return json(body.kind === 'url_suffix' ? await googleSuffixWrite(env, md, act, body, { who }) : await googleLocusWrite(env, act, body, { who: who || undefined }));
+        /* an xw_ id is a Google write (the Change Log and the toast send every undo here): googlewrite.js googleLocusUndo */
+        if (path === '/api/meta/undo' && /^xw_/.test(String(body.write || ''))) return json(await googleLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who }));
         if (path === '/api/meta/undo') {
-          const r = await metaLocusUndo(env, md, { act, write: body.write }, { who });
+          const r = await metaLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who });
           if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);
           if (r.ok && r.after?.created) await env.DB.prepare(`UPDATE meta_adsets SET status = 'ARCHIVED' WHERE adset_id = ?1`).bind(String(r.after.created)).run().catch(() => {});
           return json(r);
@@ -9489,22 +9556,32 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (hit) return new Response(hit.body, { headers: { ...CORS, 'Content-Type': 'application/json', 'X-Cache': 'hit' } });
       const actId = await resolveBrandId(env, safeJson(await getSetting(env, 'reportTokens'), {})?.[smm[1]]?.act_id);
       if (!actId) return json({ error: 'This link is not valid.' }, 404);
-      const brand = await env.DB.prepare(`SELECT meta_act FROM brand_accounts WHERE act_id = ?1`).bind(actId).first();
+      const brand = await env.DB.prepare(`SELECT meta_act, name FROM brand_accounts WHERE act_id = ?1`).bind(actId).first();
       const metaAct = String(brand?.meta_act || '').replace(/^act_/, '');
       if (!metaAct) return json({ error: 'No Meta account' }, 404);
       const ids = (url.searchParams.get('c') || '').split(',').filter(x => /^\d{6,25}$/.test(x)).slice(0, 8);
       const cents = v => v == null ? null : Math.round(+v) / 100;
-      const snapKey = `seasonMeta:${smm[1]}:${ids.join(',')}`.slice(0, 200);
+      /* ?copy=1 (2026-12-04, the client's campaign page in v7, profit/v6/campaign.html): every ad also carries its words
+         and landing page, read live from the creative in the same ads call (whole specs, no nested braces). */
+      const withCopy = url.searchParams.get('copy') === '1';
+      const snapKey = `seasonMeta:${smm[1]}:${ids.join(',')}${withCopy ? ':copy' : ''}`.slice(0, 200);
+      const copyOf = cr => {
+        if (!cr) return {};
+        const ld = cr.object_story_spec?.link_data, vd = cr.object_story_spec?.video_data, afs = cr.asset_feed_spec || {};
+        return { headline: vd?.title || ld?.name || afs.titles?.[0]?.text || cr.title || null,
+          body: vd?.message || ld?.message || afs.bodies?.[0]?.text || cr.body || null,
+          link: ld?.link || vd?.call_to_action?.value?.link || afs.link_urls?.[0]?.website_url || cr.object_story_spec?.template_data?.link || null };
+      };
       const out = [];
       try {
         for (const cid of ids) {
           const c = await meta(env, cid, { fields: 'name,account_id,daily_budget,lifetime_budget,start_time,stop_time,effective_status' });
           if (String(c.account_id) !== metaAct) continue;   // not this brand's campaign: never shown
           const sets = await metaAll(env, `${cid}/adsets`, { fields: 'id,name,effective_status,daily_budget,start_time,end_time', limit: 100 }, 3);
-          const ads = await metaAll(env, `${cid}/ads`, { fields: 'id,name,effective_status,adset_id', limit: 500 }, 4);
+          const ads = await metaAll(env, `${cid}/ads`, { fields: 'id,name,effective_status,adset_id' + (withCopy ? ',creative{title,body,object_story_spec,asset_feed_spec}' : ''), limit: withCopy ? 100 : 500 }, withCopy ? 10 : 4);
           out.push({ id: cid, name: c.name, status: c.effective_status, budget: cents(c.daily_budget), lifetime: cents(c.lifetime_budget), start: c.start_time || null, end: c.stop_time || null,
             sets: sets.map(x => ({ id: x.id, name: x.name, status: x.effective_status, budget: cents(x.daily_budget), start: x.start_time || null, end: x.end_time || null })),
-            ads: ads.map(a => ({ id: a.id, name: a.name, status: a.effective_status, set: a.adset_id })) });
+            ads: ads.map(a => ({ id: a.id, name: a.name, status: a.effective_status, set: a.adset_id, ...(withCopy ? copyOf(a.creative) : {}) })) });
         }
       } catch (e) {
         /* Meta refused (rate limit, outage): serve the last good copy rather than a blank client page. */
@@ -9527,8 +9604,16 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         const { results } = await env.DB.prepare(`SELECT ad_id, json FROM ad_creative WHERE ad_id IN (${part.map((_, k) => `?${k + 1}`).join(',')})`).bind(...part).all().catch(() => ({ results: [] }));
         for (const r of results || []) { const v = safeJson(r.json, {}) || {}; thumbs[r.ad_id] = { t: /^https:\/\//.test(v.thumb || '') ? v.thumb : null, v: !!v.video || v.media_type === 'video' }; }
       }
+      /* The campaign page shows every live ad's picture: a live ad with no cached cover gets one now (30 at most). */
+      if (withCopy) {
+        const need = out.flatMap(c => c.ads).filter(a => a.status === 'ACTIVE' && !thumbs[a.id]?.t).map(a => a.id).slice(0, 30);
+        if (need.length) {
+          const got = await adThumbnails(env, need, LIVE_THUMBS).catch(() => ({}));
+          for (const id of need) if (/^https:\/\//.test(got[id]?.thumb || '')) thumbs[id] = { t: got[id].thumb, v: !!got[id].video || got[id].media_type === 'video' };
+        }
+      }
       for (const c of out) for (const a of c.ads) { a.thumb = thumbs[a.id]?.t || null; a.video = thumbs[a.id] ? thumbs[a.id].v : /video|ugc|trybe|reel/i.test(a.name || ''); }
-      const body = JSON.stringify({ at: new Date().toISOString(), campaigns: out });
+      const body = JSON.stringify({ at: new Date().toISOString(), ...(withCopy ? { brand: brand.name || '' } : {}), campaigns: out });
       await caches.default.put(cacheKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=300' } })).catch(() => {});
       await putSetting(env, snapKey, body).catch(() => {});
       return new Response(body, { headers: { ...CORS, 'Content-Type': 'application/json' } });
@@ -10430,9 +10515,17 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       /* role: owner | team | client (2026-10-09). The profit and ledger workers delegate here, so a client
          must say so: they refuse role 'client' outside the client allowlist. */
       const cs = clientScope(request);
-      if (cs) { await touchClient(env, cs.email, 'seen').catch(() => {}); return json({ email: cs.email, exp: sess?.exp || null, master: false, role: 'client', client: await meClient(env, cs.email) }); }
-      /* No name on the sign-in: only the admin key is the owner (master). */
-      return json({ email: sess?.email || null, exp: sess?.exp || null, master: adminKey, role: isOwner ? 'owner' : 'team' });
+      /* the owner's See as client (a preview session) is not the client opening Locus: no "seen" stamp, and it says so */
+      if (cs) {
+        const pv = isPreviewToken(request.headers.get('Authorization'));
+        if (!pv) await touchClient(env, cs.email, 'seen').catch(() => {});
+        return json({ email: cs.email, exp: sess?.exp || null, master: false, role: 'client', ...(pv ? { preview: true } : {}), client: await meClient(env, cs.email) });
+      }
+      /* No name on the sign-in: only the admin key is the owner (master). access: 'viewer' = a view only teammate
+         (roleFor, settings.userRoles); every write but its own prefs is refused for it above, so v6 draws no team
+         button for it (2026-12-01 audit, ISO-2). The owner is never a viewer. */
+      const viewer = !isOwner && !!sess?.email && (await roleFor(env, sess.email)) === 'viewer';
+      return json({ email: sess?.email || null, exp: sess?.exp || null, master: adminKey, role: isOwner ? 'owner' : 'team', ...(viewer ? { access: 'viewer' } : {}) });
     }
 
     try {
@@ -10473,6 +10566,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           cur = await acctOf(env, nb.id);
         }
         if (!cur) return json({ error: 'unknown account' }, 404);
+        /* v6 writes audit WRITES-21 (2026-12-01): hands off (goals.hands_off) is the owner's switch, on the server too;
+           a goals save that leaves it as it was stays open to the team */
+        if (body.goals && typeof body.goals === 'object' && !isOwner) {
+          const was = safeJson(cur.goals_json, {})?.hands_off ?? null, next = body.goals.hands_off ?? null;
+          if (JSON.stringify(was) !== JSON.stringify(next)) return json({ error: 'Only the owner can turn hands off on or off.' }, 403);
+        }
         const numOrKeep = (v, keep) => v === '' ? null : (v ?? keep);
         /* active (0/1) became status; a demo brand stays a demo unless it is switched on. */
         const status = body.active == null ? cur.status
@@ -11123,7 +11222,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         }
         const X = new Map();
         const { results: ext } = await env.DB.prepare(`SELECT id, platform, object, name, action, before, after, undone, at FROM p_ext_write WHERE brand = ?1 AND at BETWEEN ?2 AND ?3`).bind(act, from, to).all().catch(() => ({ results: [] }));
-        for (const w of ext) X.set(`${w.object}|${String(w.at).slice(0, 16)}`, w);
+        /* by its id first (2026-12-02: two Google writes on one campaign in one minute must not trade places), else the
+           object and minute, for older rows whose note has no id */
+        for (const w of ext) { X.set(w.id, w); X.set(`${w.object}|${String(w.at).slice(0, 16)}`, w); }
         const J = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
         const plat = r => /^google/i.test(r.event_type || '') || /^GOOGLE/.test(r.object_type || '') ? 'google' : /^tiktok/i.test(r.event_type || '') || /^TIKTOK/.test(r.object_type || '') ? 'tiktok' : /trybe/i.test(r.event_type || '') ? 'trybe' : 'meta';
         const lvl = t => { const s = String(t || '').toUpperCase(); return /ADSET|AD_SET|ADGROUP|AD_GROUP/.test(s) ? 'adset' : /CAMPAIGN/.test(s) ? 'campaign' : /(^|_)AD$/.test(s) ? 'ad' : 'account'; };
@@ -11131,10 +11232,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         for (const r of acts) {
           const mw = W.get((String(r.note || '').match(/\b(mw_[0-9a-f]+)/) || [])[1]);
           if (mw && mw.undone) continue;                    // undone in Locus: it did not happen
-          const p = plat(r), xw = p !== 'meta' ? X.get(`${r.object_id}|${String(r.event_time).slice(0, 16)}`) : null;
+          const xid = (String(r.note || '').match(/\bWrite (xw_[0-9a-zA-Z]+)/) || [])[1];
+          const p = plat(r), xw = p !== 'meta' ? (xid ? X.get(xid) : X.get(`${r.object_id}|${String(r.event_time).slice(0, 16)}`)) : null;
           if (xw && xw.undone) continue;
-          /* Meta's own log brings a second row for a Locus write; once both are confirmed, keep one per object per minute */
-          const k = `${r.object_id}|${String(r.event_time).slice(0, 16)}|${r.category}`;
+          /* Meta's own log brings a second row for a Locus write; once both are confirmed, keep one per object per minute
+             (a row with its own xw_ id is its own change) */
+          const k = xid || `${r.object_id}|${String(r.event_time).slice(0, 16)}|${r.category}`;
           if (seen.has(k)) continue; seen.add(k);
           changes.push({ id: r.id, at: r.event_time, platform: p, level: mw ? mw.level : lvl(r.object_type), object_id: r.object_id, name: (mw && mw.name) || r.object_name || (xw && xw.name) || '',
             category: r.category, action: mw ? mw.action : xw ? xw.action : null, field: mw ? mw.field : null, summary: r.summary, why: r.reason,

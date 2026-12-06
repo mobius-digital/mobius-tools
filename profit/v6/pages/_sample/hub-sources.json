@@ -1,0 +1,36 @@
+{
+ "act_id": "brand_northlake_golf",
+ "from": "2026-11-21",
+ "to": "2026-11-27",
+ "model": "lastPlatformClick",
+ "cut": null,
+ "sources": [
+  {
+   "source": "organic",
+   "orders": 168,
+   "revenue": 14600
+  },
+  {
+   "source": "klaviyo",
+   "orders": 81,
+   "revenue": 7900
+  },
+  {
+   "source": "attentive",
+   "orders": 14,
+   "revenue": 1150
+  },
+  {
+   "source": "shop_app",
+   "orders": 9,
+   "revenue": 880
+  },
+  {
+   "source": "postpilot",
+   "orders": 5,
+   "revenue": 410
+  }
+ ],
+ "orders": 277,
+ "revenue": 24940
+}

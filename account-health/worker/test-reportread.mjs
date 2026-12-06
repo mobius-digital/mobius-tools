@@ -185,7 +185,7 @@ await check('approve with send: sendReport posts How we read it first, By platfo
   const text = post.body.text;
   const L = text.split('\n');
   assert.equal(L[0], `*Sample Golf Co ${DOT} Weekly report, Nov 16 to 22*`);
-  assert.equal(L[2], '*How we read it*'); assert.equal(L[3], 'A good week: sales up 14% on flat spend.'); assert.equal(L[4], 'We hold Meta and pull Google back.');
+  assert.equal(L[2], '*Summary*'); assert.equal(L[3], 'A good week: sales up 14% on flat spend.'); assert.equal(L[4], 'We hold Meta and pull Google back.');
   assert.ok(text.includes(`${BUL} MER (whole store): *3.02x* (was 2.73x)`), text);
   assert.ok(text.includes(['*By platform* (Triple Whale attributed)', `${BUL} Meta: $3,500 spent, 2.40x ROAS`, `${BUL} Google: $600 spent, too few orders to read`].join('\n')), text);
   assert.ok(!/aMER|Contribution margin/.test(text), 'no aMER; no CM without the frozen in_posts switch');

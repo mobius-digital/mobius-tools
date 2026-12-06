@@ -13,20 +13,24 @@ import { GALLERY_CSS } from '../gallery/style.js';
 import { websiteRead, drillRead } from './reads.js';
 import { pageName, pageKind, viewOf } from './model.js';
 import { storeStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderWebsiteV7 } from './website7.js';
 
 const isPhone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 600px)').matches;
 
 function tiles(ctx, f) {
   const step = id => f.steps.find(s => s.id === id) || null;
+  /* the raw Google Analytics clicks stay one hover away: visits is the number, clicks the note (2026-12-02) */
+  const cartNote = c => (c && c.events != null && c.value != null ? numText(c.events, 'count') + ' add to cart clicks from ' + numText(c.value, 'count') + ' visits' : '');
   const s = step('sessions'), c = step('carts'), o = step('orders');
   const show = ctx.compare === 'previous' && f.hasPrev;
-  const t = (key, label, value, prev, format, change) => {
+  const t = (key, label, value, prev, format, change, note = '') => {
     const ch = show ? change : null;
     return kpiTile({ key, label, logo: f.source && f.source.id, source: f.source, value, format, cur: ctx.brand.currency, better: 'up', state: value == null ? 'error' : 'ok', errorText: f.stateNote || 'Not read',
-      change: ch, changeLabel: 'vs previous period', cmp: show && prev != null ? 'Previous period ' + numText(prev, format) : ' ', foot: '' });
+      change: ch, changeLabel: 'vs previous period', cmp: show && prev != null ? 'Previous period ' + numText(prev, format) : ' ', foot: note, sourceTip: note ? 'Google Analytics. ' + note : undefined });
   };
   const list = [t('sessions', 'Sessions', s && s.value, s && s.prev, 'count', s && s.change), t('conversion', 'Conversion rate', o && o.rate, o && o.prevRate, 'pct', o && o.rateChange),
-    t('atc_rate', 'Add to cart rate', c && c.rate, c && c.prevRate, 'pct', c && c.rateChange), t('web_orders', 'Orders', o && o.value, o && o.prev, 'count', o && o.change)];
+    t('atc_rate', 'Add to cart rate', c && c.rate, c && c.prevRate, 'pct', c && c.rateChange, cartNote(c)), t('web_orders', 'Orders', o && o.value, o && o.prev, 'count', o && o.change)];
   return h('div', { class: 'st-tiles', style: { '--tc': '4' } }, list);
 }
 
@@ -34,7 +38,7 @@ function funnelView(ctx, d) {
   const f = d.funnel, win = ctx.win, phone = isPhone();
   if (f.state === 'error') return [errorState({ title: 'Visits did not load', text: f.stateNote })];
   if (f.state !== 'ok') return [empty({ title: 'No visits read', text: f.stateNote, icon: 'plug' })];
-  const src = f.via === 'google_analytics' ? 'Google Analytics, event counts' : 'Triple Whale pixel';
+  const src = f.via === 'google_analytics' ? 'Google Analytics, ' + (f.source && f.source.note ? String(f.source.note).toLowerCase() : 'event counts') : 'Triple Whale pixel';
   const cmp = ctx.compare === 'previous' && f.hasPrev;
   /* one base: every step and its previous period as a share of sessions (metrics.websiteFunnelFrom) */
   const rows = f.steps.map(st => ({ label: st.label, value: st.value, prev: cmp ? st.prev : null,
@@ -114,6 +118,8 @@ export default {
     const f = d.funnel;
     ctx.setHead({ title: 'Website', asOf: f ? f.asOf : null, sources: f && f.source ? [{ id: f.source.id, name: f.source.name, asOf: f.asOf ? Date.parse(f.asOf) : null, state: f.state === 'ok' ? 'ok' : 'error' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
+    /* the new look: one page with no view picker (website7.js), sharing this look's tiles */
+    if (isV7()) { renderWebsiteV7(el, ctx, d); return; }
     let view = viewOf(crossNow().view);
     const body = h('div', { class: 'st' });
     const segFor = () => segmented([{ id: 'funnel', label: 'Funnel' }, { id: 'pages', label: 'Landing pages' }], view, id => { view = id; setQuery({ view: id }); draw(); }, { label: 'Website view', size: 'sm' });

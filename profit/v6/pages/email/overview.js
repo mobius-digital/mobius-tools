@@ -8,12 +8,14 @@
    Read only. No load(): the page reads inside render with a ticket, so a redraw never lands an old answer. */
 
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, deltaChip, barSwatch } from '../../kit.js';
-import { compareWindow } from '../../window.js';
+import { compareWindow, localDate, addDays } from '../../window.js';
 import { num, pct } from '../../fmt.js';
-import { hubFor, klaviyoFor, orError, oldest } from './reads.js';
-import { overviewModel, ok, DIFF_WHY } from './model.js';
+import { hubFor, klaviyoFor, storeDaysFor as storeRead, orError, oldest, headSources } from './reads.js';
+import { overviewModel, campaignsModel, flowsModel, ok, DIFF_WHY, EMAIL_ATTR } from './model.js';
 import { tile, footLine, klaviyoState, dayColumns, mirrorColumns, splitBar, usd, windowWords, notReadLine, day } from './sheet.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
+import { overviewV7, openSendV7, closeSend, MENU_LABEL } from './v7.js';
 
 let TICKET = 0, ALIVE = false;
 
@@ -32,12 +34,28 @@ export async function readOverview(ctx, { fresh = false } = {}) {
     klaviyoFor(b, 'overview', { fresh }),
   ]);
   return { cw, dropped, asOf: oldest([hub, cmp, daily, ov]),
+    sources: headSources([{ id: 'triple_whale', name: 'Triple Whale', reads: [hub, cmp] }, { id: 'klaviyo', name: 'Klaviyo', reads: [daily, ov] }]),
     model: overviewModel({ hub: orError(hub), cmp: cmp ? orError(cmp) : null, daily: orError(daily), ov: orError(ov), win }) };
 }
 
+/** The new look only: store sales by day for the same window, on the same basis as the share (Triple Whale's
+    Shopify sales less tax, /api/hub/store), for the chart that sets email and SMS against it. */
+export const storeDaysFor = (ctx, fresh) => storeRead(ctx.brand, ctx.win, { fresh });
+/** The new look's extra reads: the sends (in these dates and the last 90 days, dated in the store's zone) and the flows.
+    Both are Klaviyo reads the Campaigns and Flows tabs make too, so they come from the same cache. */
+export async function sendsAndFlows(ctx, fresh) {
+  const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago', today = localDate(tz);
+  const [camps, rep] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), klaviyoFor(ctx.brand, 'flows_report', { fresh })]);
+  const placed = camps && !camps.error ? { ...camps.data, timezone: tz } : { error: (camps && camps.error) || 'Klaviyo did not answer' };
+  const m = campaignsModel({ camps: placed, hub: null, win: ctx.win, tz, today });
+  const all = m.error ? [] : campaignsModel({ camps: placed, hub: null, win: { from: addDays(today, -90), to: today }, tz, today }).sent;
+  return { today, camps: { ...m, all }, flows: flowsModel(rep.error ? { error: rep.error } : rep.data), extra: [camps, rep] };
+}
+
 export default {
-  title: 'Email and SMS',
+  title: () => (isV7() ? MENU_LABEL : 'Email and SMS'),
   controls: ['range', 'compare'],
+  attrLine: EMAIL_ATTR,
   render(el, ctx) {
     addStyles('em-css', CSS);
     ctx.setHead({ ownModel: true });
@@ -45,18 +63,28 @@ export default {
     const root = h('div', { class: 'em' }, skeleton('tile', 4), skeleton('chart'), skeleton('row', 3));
     swap(el, root);
     if (!ctx.brand) { swap(root, errorState({ title: 'Pick a brand', text: 'Email and SMS shows one brand. Pick a brand at the top.' })); return; }
-    const run = fresh => readOverview(ctx, { fresh }).then(d => { if (my === TICKET && ALIVE) draw(root, ctx, d, () => run(true)); })
+    const run = fresh => (isV7() ? Promise.all([readOverview(ctx, { fresh }), storeDaysFor(ctx, fresh), sendsAndFlows(ctx, fresh)]).then(([d, store, x]) => ({ ...d, store, ...x })) : readOverview(ctx, { fresh })).then(d => { if (my === TICKET && ALIVE) draw(root, ctx, d, () => run(true)); })
       .catch(e => { if (my === TICKET && ALIVE) swap(root, errorState({ title: 'Could not load Email and SMS', text: (e && e.message) || 'Try again.', onRetry: () => run(true) })); });
     run(false);
   },
-  cleanup() { ALIVE = false; TICKET++; },
+  cleanup() { ALIVE = false; TICKET++; if (isV7()) closeSend(); },
 };
 
 function draw(root, ctx, d, refresh) {
+  /* the reads go to the top bar in the new look only (its Refresh dot); the old look keeps its own stamp and no chip */
+  ctx.setHead({ ownModel: true, ...(isV7() ? { asOf: d.asOf, sources: d.sources } : {}) });
+  if (isV7()) {
+    overviewV7(root, ctx, d, { windowWords, twoReads, channels, growth });
+    /* an open send lives in the address (?send=), so a reload or a shared link opens it again */
+    const want = new URLSearchParams(String(location.hash).split('?')[1] || '').get('send');
+    const r = want && d.camps && !d.camps.error ? (d.camps.all || []).concat(d.camps.sent || []).find(x => x.id === want) : null;
+    if (r) openSendV7(r, ctx.brand); else closeSend();
+    return;
+  }
   const m = d.model, b = ctx.brand, win = ctx.win, W = windowWords(win);
   const cmpWord = d.cw ? d.cw.label || 'Compare' : null;
   const top = h('div', { class: 'em-top' }, h('span', null, W), d.dropped ? h('span', { class: 'em-quiet' }, 'No compare on Today: it would set all of yesterday against part of today.') : null,
-    h('span', { class: 'sp' }), staleStamp({ asOf: d.asOf, onRefresh: refresh }));
+    h('span', { class: 'sp' }), (isV7() ? null : staleStamp({ asOf: d.asOf, onRefresh: refresh })));
   swap(root, top, tiles(m, b, cmpWord), twoReads(m), byDay(m, W, cmpWord), h('div', { class: 'em-grid2' }, channels(m, b, W), growth(m, b, W)), footLine(null, { share: true }));
 }
 
@@ -100,7 +128,7 @@ function tiles(m, b, cmpWord) {
   return h('div', { class: 'em-tiles' }, t1, t2, t3, t4);
 }
 
-function twoReads(m) {
+export function twoReads(m) {
   const s = m.sales, kl = m.klaviyo;
   const diff = ok(s.diff) ? (s.diff >= 0 ? '+' : '-') + usd(Math.abs(s.diff)) + (ok(s.diffShare) ? ' (' + pct(Math.abs(s.diffShare)) + ')' : '') : 'Not shown';
   const why = s.why === 'coverage' ? coverWords(kl) : DIFF_WHY[s.why] || 'Read through Triple Whale minus read from Klaviyo';
@@ -127,7 +155,7 @@ function byDay(m, W, cmpWord) {
   return block({ title: 'Sales by day', range: W + " · campaigns and flows · Klaviyo's credit, read through Triple Whale", source: 'Triple Whale', share: false }, ...body);
 }
 
-function channels(m, b, W) {
+export function channels(m, b, W) {
   if (!m.klaviyo.ok) return block({ title: 'Email vs SMS', range: W, source: 'Klaviyo', share: false }, klaviyoState(b, m.klaviyo, 'Email and SMS numbers'));
   const t = dataTable({ label: 'Email vs SMS', chooser: false, views: false, rows: m.channels, columns: [
     { id: 'name', label: 'Channel', format: 'text' },
@@ -143,7 +171,7 @@ function channels(m, b, W) {
     h('p', { class: 'em-quiet' }, 'Attentive is not connected: texts sent through Attentive are not in these numbers.'));
 }
 
-function growth(m, b, W) {
+export function growth(m, b, W) {
   if (!m.klaviyo.ok) return block({ title: 'List growth', range: W, source: 'Klaviyo', share: false }, klaviyoState(b, m.klaviyo, 'List numbers'));
   const L = m.list;
   if (!ok(L.net)) return block({ title: 'List growth', range: W + ' · email subscribers, whole account', source: 'Klaviyo', share: false }, notReadLine('Klaviyo did not return joins and leaves for these dates.'));

@@ -4,6 +4,7 @@
      sampleAssets(act, filters)   GET /api/assets?act=&q=&people=&setting=&source=   (filtered as the server does)
      sampleInspo(act)             GET /api/inspo?act=
      sampleLink(act)              GET /api/brand/assets-link?act=
+     sampleMade(act)              GET /api/production/files?act=   (every finished file on the sample Production cards)
      sampleWrite(name, body)      write.js setWriter: inspo.save and inspo.note stay in this tab
      resetSample()                a clean world (tests) */
 
@@ -48,8 +49,39 @@ function refs() {
   ];
 }
 
+/* the files on the sample Production cards (pages/creative/sample.js uses the same card ids and file ids, so Open the
+   card lands on the card), newest first; the pictures are local sample ad pictures, a video has no picture */
+function made() {
+  const pic = n => 'pages/_sample/ads/ad-' + String(n).padStart(2, '0') + '.jpg';
+  const f = (id, card, num, title, board, ad, version, by, days, h, o = {}) => ({ id, card_id: card, num, title, board, ad, version, by, from_frame: by === 'Frame',
+    name: 'Northlake_' + ad + '_4x5_v' + version + '.jpg', mime: 'image/jpeg', size: 268000, video: false, created_at: ago(days, h), meta: null, ...o });
+  const img = n => ({ thumb: pic(n), view: pic(n), url: pic(n), download: pic(n) });
+  const vid = (ad, v, bg) => ({ name: 'Northlake_' + ad + '_9x16_v' + v + '.mp4', mime: 'video/mp4', size: 18400000, video: true, thumb: null, view: null, url: null, download: null, art: { kind: 'tone', bg } });
+  const inMeta = (state, name, days) => ({ meta: { state, ad_name: name, checked_at: ago(days, 9) } });
+  return [
+    f('f434_4_1', 'card_434', '434', 'Holiday sale images', 'review', '434-4', 1, 'Casey Brooks', 1, 17, img(4)),
+    f('f434_3_1', 'card_434', '434', 'Holiday sale images', 'review', '434-3', 1, 'Casey Brooks', 1, 16, img(3)),
+    f('f434_2_1', 'card_434', '434', 'Holiday sale images', 'review', '434-2', 1, 'Casey Brooks', 1, 15, img(2)),
+    f('f434_1_2', 'card_434', '434', 'Holiday sale images', 'review', '434-1', 2, 'Casey Brooks', 1, 14, img(1)),
+    f('f435_1_2', 'card_435', '435', 'Holiday countdown', 'review', '435-1', 2, 'Sam Rivera', 2, 18, vid('435-1', 2, '#1B2433')),
+    f('f424_3_1', 'card_424', '424', 'Cyber week statics', 'ready', '424-3', 1, 'Jordan Lee', 3, 15, img(7)),
+    f('f424_2_1', 'card_424', '424', 'Cyber week statics', 'ready', '424-2', 1, 'Jordan Lee', 3, 14, img(6)),
+    f('f424_1_1', 'card_424', '424', 'Cyber week statics', 'ready', '424-1', 1, 'Jordan Lee', 3, 13, img(5)),
+    f('f434_1_1', 'card_434', '434', 'Holiday sale images', 'review', '434-1', 1, 'Riley Chen', 3, 11, img(9)),
+    f('f435_1_1', 'card_435', '435', 'Holiday countdown', 'review', '435-1', 1, 'Riley Chen', 4, 16, vid('435-1', 1, '#14261C')),
+    f('f426_3_1', 'card_426', '426', 'Gift guide stills', 'ready', '426-3', 1, 'Jordan Lee', 5, 15, img(10)),
+    f('f426_2_1', 'card_426', '426', 'Gift guide stills', 'ready', '426-2', 1, 'Jordan Lee', 5, 14, img(11)),
+    f('f426_1_1', 'card_426', '426', 'Gift guide stills', 'ready', '426-1', 1, 'Jordan Lee', 5, 13, img(12)),
+    f('f420_2_1', 'card_420', '420', 'Order by reminder', 'scheduled', '420-2', 1, 'Jordan Lee', 6, 15, { ...img(14), ...inMeta('paused', '420-2 | Holiday | Broad', 0) }),
+    f('f420_1_1', 'card_420', '420', 'Order by reminder', 'scheduled', '420-1', 1, 'Jordan Lee', 6, 14, { ...img(13), ...inMeta('paused', '420-1 | Holiday | Broad', 0) }),
+    f('f428_1_3', 'card_428', '428', 'Gifting video', 'live', '428-1', 3, 'Frame', 7, 12, { ...vid('428-1', 3, '#5A2320'), ...inMeta('on', '428-1 | Video | Gifting', 0) }),
+    f('f373_2_1', 'card_373', '373', 'Lifestyle, on the course', 'live', '373-2', 1, 'Riley Chen', 22, 15, { ...img(16), ...inMeta('on', '373-2 | Still | Evergreen', 0) }),
+    f('f373_1_1', 'card_373', '373', 'Lifestyle, on the course', 'live', '373-1', 1, 'Riley Chen', 22, 14, { ...img(15), ...inMeta('in', '373-1 | Still | Evergreen', 1) }),
+  ];
+}
+
 let W = null;
-const world = () => (W || (W = { photos: photos(), refs: refs(), n: 0 }));
+const world = () => (W || (W = { photos: photos(), refs: refs(), made: made(), n: 0 }));
 /** A clean world (tests). */
 export function resetSample() { W = null; }
 
@@ -76,6 +108,11 @@ export function sampleAssets(act, { q = '', people = 'all', setting = '' } = {})
 }
 /** GET /api/inspo */
 export function sampleInspo(act) { return { items: act === NL ? copy(world().refs) : [] }; }
+/** GET /api/production/files: one brand's finished files, newest first (another sample brand has none). */
+export function sampleMade(act) {
+  const files = act === NL ? copy(world().made) : [];
+  return { act, files, total: files.length, cap: 400 };
+}
 /** GET /api/brand/assets-link */
 export function sampleLink(act) {
   return act === NL ? { url: 'https://drive.example.com/folders/northlake-brand-shoots', label: 'Brand shoots', kind: 'drive', from: 'link' } : { url: null, label: '', kind: null, from: null };

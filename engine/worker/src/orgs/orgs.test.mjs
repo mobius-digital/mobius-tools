@@ -48,6 +48,14 @@ test('GET /ah/api/me: a client gets its own brands and nothing of the other bran
   await assertNoLeak(world(), 'GET', '/ah/api/me');
 });
 
+test('GET /ah/api/me: a view only teammate is told so (access: viewer); the team and the owner are not', async () => {
+  const v = await call(world(), 'GET', '/ah/api/me', { token: asCaller('viewer') });
+  assert.equal(v.status, 200);
+  assert.equal(v.json.role, 'team');
+  assert.equal(v.json.access, 'viewer');
+  for (const token of [TEAM, OWNER]) assert.ok(!('access' in (await call(world(), 'GET', '/ah/api/me', { token })).json));
+});
+
 /* ---- your own preferences ---- */
 
 test('GET /ah/api/me/prefs: same shape as the sample, old entries are dropped', async () => {

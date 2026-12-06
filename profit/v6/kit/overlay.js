@@ -6,6 +6,8 @@ import { swap, h, put, ic, iconButton, button, nextId, tooltip, sourceBadge } fr
 import { enter, leave } from '../motion.js';
 import { sourceLogo } from '../icons.js';
 import { svgNode } from '../kit.js';
+import { isV7 } from '../look.js';
+import { popupMore } from './more.js';
 
 const phone = () => innerWidth < 768;
 const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex="-1"]),video[controls]';
@@ -28,7 +30,8 @@ function lockScroll(on) {
 /* ---------- sheet and drawer ---------- */
 let OPEN = null;   // the one open sheet: { panel, stack, close, ... }
 
-/** sheet({ title, sub, body, side: 'auto'|'right'|'bottom', width, onClose, footer, head })
+/** sheet({ title, sub, body, side: 'auto'|'right'|'bottom', width, onClose, footer, head, more })
+    more: true (or { link: false }) puts the new look's ⋯ in the head: only a sheet that shows something to share.
     Returns { el, close, setBody(node), push(opts), back() }. Esc, the close button or the scrim closes;
     focus is trapped and goes back to where it came from. */
 /** Close the open sheet or drawer at once (another person signed in: app.js). */
@@ -58,13 +61,18 @@ function openPanel(opts, isDrawer) {
     swap(head, 
       stack.length > 1 && iconButton('back', { label: 'Back', onClick: () => api.back() }),
       h('div', { class: 'sheet-t' }, top.head || null, h('h2', { id: titleId }, top.title || ''), top.sub && h('p', { class: 'sheet-sub' }, top.sub)),
+      /* the new look: one quiet ⋯ beside close, only on a sheet that asks for it (more: true or { link }): a sheet that
+         shows something to keep. Confirms and forms never get one. Each row only when it applies (kit/more.js). */
+      isV7() && top.more ? popupMore({ target: () => bodyBox, title: top.title || '', sub: top.sub || '', link: top.more === true || top.more.link !== false }) : null,
       iconButton('close', { label: 'Close', onClick: () => api.close() }));
     swap(bodyBox, top.bodyNode);
     bodyBox.scrollTop = top.scroll || 0;
     foot.hidden = !top.footer; swap(foot, top.footer || '');
   };
   const frame = o => ({ ...o, bodyNode: typeof o.body === 'function' ? o.body() : (o.body || h('div')), scroll: 0 });
-  const onKey = e => { if (e.key === 'Escape') { e.stopPropagation(); api.close(); } else if (!isDrawer) trap(panel, e); };
+  /* Escape inside a menu or popover over the sheet (the ⋯, a select) closes only that, never the sheet under it */
+  const inPop = e => !!(e.target && e.target.closest && e.target.closest('.pop'));
+  const onKey = e => { if (e.key === 'Escape') { if (inPop(e)) return; e.stopPropagation(); api.close(); } else if (!isDrawer && !inPop(e)) trap(panel, e); };
   let closed = false;
   const api = {
     el: panel,
@@ -147,9 +155,11 @@ export function popover(anchor, body, { placement = 'bottom-start', onClose, min
 /* ---------- select (a button that opens a listbox) ---------- */
 const optIcon = o => o.logo ? svgNode(sourceLogo(o.logo, 16)) : o.icon ? (typeof o.icon === 'string' ? ic(o.icon) : o.icon) : o.dot ? h('i', { class: 'opt-dot', style: { background: o.dot }, 'aria-hidden': 'true' }) : null;
 
-/** select({ value, options: [{ value, label, logo, icon, dot, note, group }], onChange, label, placeholder, search, size })
-    A combobox: Up, Down, Home, End, type to jump, Enter picks, Esc closes, Tab closes and moves on. */
-export function select({ value, options = [], onChange, label = 'Choose', placeholder = 'Choose', search = false, size = 'md', showLabel = false, cls = '' } = {}) {
+/** select({ value, options: [{ value, label, logo, icon, dot, note, group }], onChange, label, placeholder, search, size, help })
+    A combobox: Up, Down, Home, End, type to jump, Enter picks, Esc closes, Tab closes and moves on.
+    help(option) -> node | null: a panel beside the list that follows the active row (hover or arrow keys), like
+    Triple Whale's model picker. Without help nothing changes. */
+export function select({ value, options = [], onChange, label = 'Choose', placeholder = 'Choose', search = false, size = 'md', showLabel = false, cls = '', help = null } = {}) {
   let cur = value, pop = null, active = -1, list = [], q = '';
   const listId = nextId('lb');
   const face = h('span', { class: 'sel-face' });
@@ -165,10 +175,12 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
     active = Math.max(0, Math.min(list.length - 1, i));
     list.forEach((n, j) => n.classList.toggle('act', j === active));
     const n = list[active]; if (!n) return;
+    if (aside) swap(aside, help(n._o) || null);
     (useSearch ? pop.el.querySelector('input') : btn).setAttribute('aria-activedescendant', n.id);
     n.scrollIntoView({ block: 'nearest' });
   };
   const box = h('div', { class: 'lb', id: listId, role: 'listbox', 'aria-label': label });
+  const aside = typeof help === 'function' ? h('div', { class: 'lb-help', 'aria-live': 'polite' }) : null;
   const drawList = () => {
     swap(box); list = [];
     let group = null;
@@ -181,7 +193,7 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
       n.addEventListener('pointerdown', e => e.preventDefault());
       n.addEventListener('click', () => !o.disabled && pick(o.value));
       n.addEventListener('pointermove', () => setActive(list.indexOf(n)));
-      n._v = o.value; list.push(n); box.append(n);
+      n._v = o.value; n._o = o; list.push(n); box.append(n);
     });
   };
   const keys = e => {
@@ -210,7 +222,8 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
       inp.addEventListener('keydown', keys);
       body.append(h('div', { class: 'lb-s' }, ic('search'), inp));
     }
-    body.append(box);
+    if (aside) { body.classList.add('has-help'); body.append(h('div', { class: 'lb-main' }, box), aside); }
+    else body.append(box);
     pop = popover(btn, body, { minWidth: 'anchor', role: 'presentation', onClose: () => { pop = null; btn.setAttribute('aria-expanded', 'false'); }, sheetOnPhone: true });
     btn.setAttribute('aria-expanded', 'true');
     setActive(Math.max(0, list.findIndex(n => n._v === cur)));
@@ -226,6 +239,8 @@ export function select({ value, options = [], onChange, label = 'Choose', placeh
 
 /** menuButton('Actions', [{ label, icon, onPick, danger, disabled, title }]): a button that opens a menu of actions. */
 export function menuButton(label, items, { icon: ico, kind = 'secondary', size = 'md', iconOnly = false } = {}) {
+  /* items may be a function: the rows are worked out each time the menu opens (a row that applies only sometimes) */
+  const rows = () => (typeof items === 'function' ? items() : items) || [];
   let pop = null;
   const btn = iconOnly
     ? h('button', { type: 'button', class: `btn icon ghost ${size}`, 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic(ico || 'more'))
@@ -234,7 +249,7 @@ export function menuButton(label, items, { icon: ico, kind = 'secondary', size =
   if (iconOnly) tooltip(btn, label);
   const open = () => {
     const menu = h('div', { class: 'menu', role: 'menu', 'aria-label': label });
-    items.forEach(it => {
+    rows().forEach(it => {
       const n = h('button', { type: 'button', role: 'menuitem', class: 'mi' + (it.danger ? ' danger' : ''), 'aria-disabled': it.disabled ? 'true' : null, tabindex: '-1' }, it.icon && ic(it.icon), h('span', null, it.label));
       n.addEventListener('click', () => { if (it.disabled) return; pop.close(true); it.onPick && it.onPick(); });
       if (it.title) tooltip(n, it.title);

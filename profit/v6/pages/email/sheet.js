@@ -6,6 +6,8 @@
 import { h, ic, swap, drawer, empty, button, tooltip, pill, srcIcon, stackBar } from '../../kit.js';
 import { money, num, pct, datesLabel } from '../../fmt.js';
 import { sendFacts, audienceText, HOW_COUNTED, TW_TIP, ok } from './model.js';
+import { isV7 } from '../../look.js';
+import { chartHover, tipTitle, deltaPct } from '../../kit/hovertip.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const day = s => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? MON[+String(s).slice(5, 7) - 1] + ' ' + (+String(s).slice(8, 10)) : '');
@@ -64,6 +66,7 @@ export const chTag = ch => (ch === 'sms' ? h('span', { class: 'em-ch' }, 'Text')
 /** Stacked day columns: campaigns (the data orange) under flows (the light orange), the compare as a dashed mark on
     each day. rows: [{ date, campaigns, flows, total, ghost, ghostDate }] */
 export function dayColumns(rows, { ghostLabel } = {}) {
+  const V7 = isV7();
   const max = Math.max(1, ...rows.map(r => Math.max(r.total || 0, (r.campaigns || 0) + (r.flows || 0), r.ghost || 0)));
   const every = Math.max(1, Math.ceil(rows.length / 10));
   const cols = rows.map((r, i) => {
@@ -75,24 +78,45 @@ export function dayColumns(rows, { ghostLabel } = {}) {
         h('b', { class: 'bk bk-data', style: { height: (100 * c / max).toFixed(2) + '%' } })),
       ok(r.ghost) ? h('b', { class: 'em-ghost', style: { bottom: (100 * r.ghost / max).toFixed(2) + '%' }, 'aria-hidden': 'true' }) : null,
       h('span', { class: 'em-x' }, i % every === 0 ? day(r.date) : ''));
-    tooltip(col, () => [h('b', null, day(r.date)), h('span', null, 'Campaigns ' + usd(r.campaigns)), h('span', null, 'Flows ' + usd(r.flows)),
+    if (!V7) tooltip(col, () => [h('b', null, day(r.date)), h('span', null, 'Campaigns ' + usd(r.campaigns)), h('span', null, 'Flows ' + usd(r.flows)),
       ok(r.ghost) ? h('span', null, (ghostLabel || 'Compare') + (r.ghostDate ? ' (' + day(r.ghostDate) + ')' : '') + ' ' + usd(r.ghost)) : null].filter(Boolean), { delay: 0 });
     return col;
   });
-  return h('div', { class: 'em-cols', role: 'group', 'aria-label': 'Email and SMS sales by day' }, h('div', { class: 'em-scale num' }, usd(max)), cols);
+  const box = h('div', { class: 'em-cols', role: 'group', 'aria-label': 'Email and SMS sales by day' }, h('div', { class: 'em-scale num' }, usd(max)), cols);
+  /* the new look: one shared box (kit/hovertip.js) over the whole row of columns, the guide and dot on the day */
+  if (V7) colHover(box, cols, i => { const r = rows[i];
+    return { title: tipTitle(r.date, 'day'), rows: [
+      { name: 'Campaigns', value: usd(r.campaigns), sw: 'bar' }, { name: 'Flows', value: usd(r.flows), sw: 'part' },
+      { name: 'Total', value: usd(r.total), sw: 'none', delta: ok(r.ghost) ? deltaPct(r.total, r.ghost) : null },
+      ok(r.ghost) ? { name: (ghostLabel || 'Compare') + (r.ghostDate ? ' (' + day(r.ghostDate) + ')' : ''), value: usd(r.ghost), sw: 'dash' } : null] }; }, '.em-stk');
+  return box;
+}
+/* the shared tooltip over a row of HTML columns: x at each column's middle, the dot on top of its mark */
+function colHover(box, cols, content, markSel) {
+  const at = (i, r) => { const c = cols[i]; if (!c) return null; const b = c.getBoundingClientRect(); return { x: b.left - r.left + b.width / 2, c }; };
+  chartHover(box, box, { n: cols.length, content,
+    xPx: (i, r) => { const a = at(i, r); return a ? a.x : 0; },
+    yPx: (i, r) => { const a = at(i, r); if (!a) return null; const m = a.c.querySelector(markSel); const kids = m ? [...m.children].filter(k => k.offsetHeight > 0) : []; return kids.length ? Math.min(...kids.map(k => k.getBoundingClientRect().top)) - r.top : null; },
+    pick: e => { const c = e.target.closest && e.target.closest('.em-col, .em-mc'); const i = c ? cols.indexOf(c) : -1; return i >= 0 ? i : null; } });
+  box.tabIndex = 0;
 }
 /** Mirrored columns: joined above the line, left below it. rows: [{ date, joined, left }] */
 export function mirrorColumns(rows) {
+  const V7 = isV7();
   const max = Math.max(1, ...rows.map(r => Math.max(r.joined || 0, r.left || 0)));
   const every = Math.max(1, Math.ceil(rows.length / 10));
-  return h('div', { class: 'em-mir', role: 'group', 'aria-label': 'Joined and left by day' }, rows.map((r, i) => {
+  const box = h('div', { class: 'em-mir', role: 'group', 'aria-label': 'Joined and left by day' }, rows.map((r, i) => {
     const col = h('div', { class: 'em-mc', tabindex: '0', 'aria-label': `${day(r.date)}: ${num(r.joined)} joined, ${num(r.left)} left` },
       h('div', { class: 'em-up' }, h('b', { class: 'bk bk-data', style: { height: (100 * (r.joined || 0) / max).toFixed(2) + '%' } })),
       h('div', { class: 'em-dn' }, h('b', { class: 'bk bk-part', style: { height: (100 * (r.left || 0) / max).toFixed(2) + '%' } })),
       h('span', { class: 'em-x' }, i % every === 0 ? day(r.date) : ''));
-    tooltip(col, () => [h('b', null, day(r.date)), h('span', null, num(r.joined) + ' joined'), h('span', null, num(r.left) + ' left'), h('span', null, 'Net ' + ((r.joined || 0) - (r.left || 0) >= 0 ? '+' : '') + num((r.joined || 0) - (r.left || 0)))], { delay: 0 });
+    if (!V7) tooltip(col, () => [h('b', null, day(r.date)), h('span', null, num(r.joined) + ' joined'), h('span', null, num(r.left) + ' left'), h('span', null, 'Net ' + ((r.joined || 0) - (r.left || 0) >= 0 ? '+' : '') + num((r.joined || 0) - (r.left || 0)))], { delay: 0 });
     return col;
   }));
+  if (V7) colHover(box, [...box.children], i => { const r = rows[i], net = (r.joined || 0) - (r.left || 0);
+    return { title: tipTitle(r.date, 'day'), rows: [{ name: 'Joined', value: num(r.joined), sw: 'bar' }, { name: 'Left', value: num(r.left), sw: 'part' },
+      { name: 'Net', value: (net >= 0 ? '+' : '−') + num(Math.abs(net)), sw: 'none' }] }; }, '.em-up');
+  return box;
 }
 /** The flows against campaigns bar (kit stackBar) with its note. */
 export const splitBar = split => h('div', { class: 'em-split' },
@@ -125,7 +149,7 @@ export function openSend(r) {
       ['Unsubscribed', rate(r.unsub_rate, 2) + (ok(f.unsubs) ? ', ' + num(f.unsubs) + ' people' : '')],
     ]),
     h('p', { class: 'em-quiet' }, "Klaviyo's own count for this send: orders within its window after an open or a click. Triple Whale does not split sales by send."));
-  const sh = drawer({ title: r.name, sub: sms ? 'Text campaign' : 'Email campaign', body, width: 520,
+  const sh = drawer({ title: r.name, sub: sms ? 'Text campaign' : 'Email campaign', body, width: 520, more: { link: false },
     onClose: () => { if (!sh.leaving && query().get('send') === r.id) setParam('send', null); } });
   sh.leave = () => { sh.leaving = true; sh.close(true); };
   return sh;

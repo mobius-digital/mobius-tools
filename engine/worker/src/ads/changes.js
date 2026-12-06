@@ -5,6 +5,9 @@ import { safeJson } from '../platform/text.js';
 
 const WRITE_ID = /\b(mw_[0-9a-f]+)/;
 const writeIdOf = row => (String(row.note || '').match(WRITE_ID) || [])[1];
+/* a Google (or other) write's own id, "Write xw_..." (2026-12-02): matched by id, not by object and minute */
+const EXT_ID = /\bWrite (xw_[0-9a-zA-Z]+)/;
+const extIdOf = row => (String(row.note || '').match(EXT_ID) || [])[1];
 const minuteOf = t => String(t).slice(0, 16);
 const DAY_MS = 864e5;
 
@@ -70,7 +73,7 @@ async function writesBehind(ctx, rows, act, from, to) {
   for (let i = 0; i < ids.length; i += 50) {
     for (const w of await ctx.db.all('ads.metaWrites', { ids: ids.slice(i, i + 50) })) meta.set(w.id, w);
   }
-  for (const w of await ctx.db.all('ads.otherWrites', { act, from, to })) other.set(`${w.object}|${minuteOf(w.at)}`, w);
+  for (const w of await ctx.db.all('ads.otherWrites', { act, from, to })) { other.set(w.id, w); other.set(`${w.object}|${minuteOf(w.at)}`, w); }
   return { meta, other };
 }
 
@@ -96,9 +99,10 @@ export async function listAdUpdates(ctx, input) {
     const mw = meta.get(writeIdOf(r));
     if (mw && mw.undone) continue;
     const platform = platformOf(r);
-    const xw = platform !== 'meta' ? other.get(`${r.object_id}|${minuteOf(r.event_time)}`) : null;
+    const xid = extIdOf(r);
+    const xw = platform !== 'meta' ? (xid ? other.get(xid) : other.get(`${r.object_id}|${minuteOf(r.event_time)}`)) : null;
     if (xw && xw.undone) continue;
-    const key = `${r.object_id}|${minuteOf(r.event_time)}|${r.category}`;
+    const key = xid || `${r.object_id}|${minuteOf(r.event_time)}|${r.category}`;
     if (seen.has(key)) continue;
     seen.add(key);
     changes.push(changeOf(r, platform, mw, xw));

@@ -3,12 +3,15 @@
    pages/_sample are not edited.
      hubFor(brand, win, { fresh })            profit GET /api/hub/email?act=&from=&to=&cmp=none   (Triple Whale)
      klaviyoFor(brand, what, { id, fresh })   ah GET /api/klaviyo?act=&what=daily|overview|campaigns|flows_report|flow&id=
+     messageFor(brand, id, { kind })          ah GET /api/klaviyo?act=&what=message&id=&kind=campaign   (the new look)
    Every read comes back as { data, asOf, error }: a failed read is an error, never an empty answer. Klaviyo says "not
    connected" with HTTP 200 and { error }; that is passed on as the error so the page can say so. */
 
 import { isSample } from '../../data.js';
 import { load, enc, SAMPLE_AGE } from '../../reads.js';
 import { sampleGet } from './sample.js';
+import { isNoKey } from './model.js';
+import { headSources as sharedHeads, SHELF as HEAD_SHELF } from '../../heads.js';
 
 /** Every path this page asked for, in order (the tests read it). */
 export const PATHS = [];
@@ -47,6 +50,32 @@ export async function klaviyoFor(brand, what, { id = null, fresh = false } = {})
   return { data: r.data, asOf: isFinite(kept) ? kept : r.asOf, error: null };
 }
 
+/** One sent message as it looked (the new look's Send pop-up): ah GET /api/klaviyo?what=message&kind=campaign&id=.
+    The worker keeps a sent message 30 days (klaviyo.js messageView). -> { data: { subject, preview, html | text, ... }
+    | null, asOf, error } */
+export const msgPath = (act, kind, id) => klPath(act, 'message', id) + '&kind=' + enc(kind === 'flow' ? 'flow' : 'campaign');
+export async function messageFor(brand, id, { kind = 'campaign', fresh = false } = {}) {
+  const r = await get(msgPath(brand.id, kind, id), 'ah', { fresh, maxAge: 6 * 3600e3 });
+  if (r.error) return { data: null, asOf: null, error: r.error };
+  if (r.data && r.data.error) return { data: null, asOf: r.asOf, error: String(r.data.error) };
+  return { data: r.data, asOf: r.asOf, error: null };
+}
+
+/** The new look's store sales by day (profit GET /api/hub/store, the Store page's read): Shopify sales less tax by
+    day, the same basis as the share of store sales. Read through data.js in both worlds (the sample answers from its
+    hub-store fixture). -> { series: [{ date, value }], state, stateNote } (a failed read is state 'error', never 0s) */
+export async function storeDaysFor(brand, win, { fresh = false } = {}) {
+  const path = `/api/hub/store?act=${enc(brand.id)}&from=${win.from}&to=${win.to}`;
+  PATHS.push('profit ' + path);
+  try {
+    const r = await load(path, 'profit', { maxAge: 5 * 60e3, fresh });
+    if (r.error) return { series: [], state: 'error', stateNote: msg(r.error) };
+    const row = r.data && Array.isArray(r.data.brands) ? r.data.brands.find(x => x.act_id === brand.id) || r.data.brands[0] : null;
+    if (!row || !Array.isArray(row.series)) return { series: [], state: 'error', stateNote: 'no store row for this brand' };
+    return { series: row.series.map(p => ({ date: p.date, value: p.revenue })), state: 'ok', stateNote: null, asOf: r.asOf };
+  } catch (e) { return { series: [], state: 'error', stateNote: msg(e) }; }
+}
+
 /** The answer a model takes: the data, or { error } so each source keeps its own state. */
 export const orError = r => (r.error ? { error: r.error } : r.data);
 /** The oldest read time among answers (the page's one stamp). */
@@ -54,3 +83,9 @@ export function oldest(rs) {
   const t = rs.map(r => r && r.asOf).filter(Boolean).map(Number).filter(isFinite);
   return t.length ? Math.min(...t) : null;
 }
+
+/** The page's reads for the top bar: the shared rule (heads.js headSources) with Klaviyo's 15 minute shelf and its
+    "no key" answer left out, so a brand with no Klaviyo never keeps the Refresh dot amber.
+    groups: [{ id, name, reads: [answer] }] -> [{ id, name, asOf, state }] */
+export const SHELF = HEAD_SHELF.live;
+export const headSources = (groups, now = Date.now()) => sharedHeads(groups, { now, shelf: SHELF, noKey: isNoKey });

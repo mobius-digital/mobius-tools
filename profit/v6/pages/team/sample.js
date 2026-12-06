@@ -23,6 +23,15 @@ export function sampleTeam(today) {
     person('p2', 'Jordan Lee', 'Media buyer', [], [
       t('December budgets for every brand', 'brand_northlake_golf', week[1], 'Ads'), t('Holiday campaign build', 'brand_harbor_and_pine', week[2], 'Ads'), t('New people ad set check', 'brand_copper_kettle_pets', week[3], 'Ads')]),
     person('p3', 'Avery Stone', 'Strategist', [], [t('Monthly report reads', 'brand_northlake_golf', week[1], 'Reports'), t('Client call prep', 'brand_summit_sticks', week[2], 'Calls')]),
+    /* two people who also own cards in the Production sample, so the people x cards join has real overlap */
+    person('p4', 'Casey Brooks', 'Designer', [t('Order by statics, resize', 'brand_northlake_golf', addDays(mon, -2), 'Creative Studio'), t('Bundle page banner', 'brand_summit_sticks', addDays(mon, -1), 'Website')], [
+      t('Holiday sale images, v5', 'brand_northlake_golf', week[0], 'Creative Studio'), t('Price bigger on all four', 'brand_northlake_golf', week[1], 'Creative Studio'),
+      t('Stick bundle statics', 'brand_summit_sticks', week[1], 'Creative Studio'), t('Gift card tiles', 'brand_summit_sticks', week[2], 'Creative Studio'),
+      t('Candle flat lays', 'brand_harbor_and_pine', week[2], 'Creative Studio'), t('Winter email header', 'brand_harbor_and_pine', week[3], 'Email'),
+      t('Pet bed lifestyle crops', 'brand_copper_kettle_pets', week[3], 'Creative Studio'), t('Story frames, 9:16', 'brand_tallgrass_apparel', week[4], 'Creative Studio'),
+      t('Countdown stickers', 'brand_tallgrass_apparel', week[4], 'Creative Studio')]),
+    person('p5', 'Sam Rivera', 'Producer', [], [t('Book the January shoot', 'brand_harbor_and_pine', week[1], 'Production'), t('Creator briefs, round 3', 'brand_northlake_golf', week[2], 'Production'),
+      t('Gift guide carousel brief', 'brand_northlake_golf', week[3], 'Production'), t('Holiday countdown notes', 'brand_northlake_golf', week[4], 'Production')]),
     person('none', 'Not assigned', '', [], [t('Shipping banner for the store', 'brand_tallgrass_apparel', week[2], 'Website'), t('Answer the gift card question', 'brand_copper_kettle_pets', week[4], 'Inbox')]),
   ];
   return {

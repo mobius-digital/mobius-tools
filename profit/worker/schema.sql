@@ -128,6 +128,7 @@ CREATE TABLE IF NOT EXISTS p_shop_orders (
   lc_src TEXT, lc_adid TEXT, lc_asid TEXT, lc_cid TEXT, gbraid TEXT, wbraid TEXT, msclkid TEXT,
   checkout_token TEXT, cart_token TEXT, lc_vid TEXT, lc_sid TEXT, created_ms INTEGER,
   journey_at TEXT, journey_ready INTEGER, order_index INTEGER,
+  order_number TEXT,   -- the order number as Shopify shows it (#1234), v7 Ads > Orders 2026-12-02
   PRIMARY KEY (shop, order_id));
 CREATE INDEX IF NOT EXISTS p_shop_orders_customer_idx ON p_shop_orders (shop, customer_id);
 CREATE INDEX IF NOT EXISTS p_shop_orders_act_idx ON p_shop_orders (act_id, created_at);

@@ -90,9 +90,9 @@ export async function gatherLines(env, d, { today, brands = [] } = {}) {
   out.weekplan = safe(await S(`weekplan:${mondayOf(today)}`), {}) || {};
   out.countdown = safe(await S('calCountdown'), null);
   const since = addDays(today, -14);
-  out.comments = await quiet(async () => ((await env.DB.prepare(`SELECT c.id, c.batch_id, c.act_id, c.author_name, c.author_email, c.body, c.kind, c.created_at,
+  out.comments = await quiet(async () => ((await env.DB.prepare(`SELECT c.*,
       b.num, b.title, b.assignee_name, b.board_stage FROM p_work_comment c JOIN p_br_batch b ON b.id = c.batch_id
-      WHERE c.created_at >= ?1 ORDER BY c.created_at LIMIT 800`).bind(since).all()).results) || [], []);
+      WHERE c.created_at >= ?1 ORDER BY c.created_at LIMIT 800`).bind(since).all()).results || []).filter(c => !c.deleted_at), []);
   out.versions = await quiet(async () => Object.fromEntries((((await env.DB.prepare(`SELECT batch_id, MAX(created_at) AS at FROM p_work_file
       WHERE kind = 'version' AND deleted_at IS NULL AND created_at >= ?1 GROUP BY batch_id`).bind(since).all()).results) || []).map(r => [r.batch_id, r.at])), {});
   out.newClients = await quiet(async () => {

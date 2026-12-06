@@ -5,9 +5,10 @@
 import assert from 'node:assert/strict';
 import { ok, done, NL, CK, SS } from './_fixtures.mjs';
 import { setWriter } from '../write.js';
-import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip, waitingByBrand, entries, statusOf, subOf } from '../pages/approvals/model.js';
+import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip, waitingByBrand, entries, statusOf, subOf, laneOf, batchOf } from '../pages/approvals/model.js';
 import { makeSend, sender, sendPlan, slackParts, pressOnce, editOnce, skipOnce } from '../pages/approvals/send.js';
-import { sampleAnswers, sampleWrite, resetSample } from '../pages/approvals/sample.js';
+import { sampleAnswers, sampleWrite, resetSample, sampleRead, sampleToday } from '../pages/approvals/sample.js';
+import { makeActions } from '../pages/reports/panel.js';
 
 /* v5's bell reads location and storage at import: plain stand-ins, so its pure waitingFrom runs in node */
 const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };
@@ -131,16 +132,15 @@ await ok('the click handlers: two clicks give one write (team post, Send, Save, 
   assert.deepEqual(seen, ['brief.send']);
   setWriter(null);
 });
-await ok('Edit sends brief.post or report.summary; reset sends { text: \'\', reset: true }', async () => {
+await ok('Edit sends brief.post; reset sends { text: \'\', reset: true }; report.summary is gone (WRITES-25)', async () => {
   const a = answers(), seen = rec();
   const b = item(a, i => i.kind === 'brief' && i.act_id === NL), r = item(a, i => i.kind === 'report' && i.act_id === NL && i.period === 'weekly');
   await makeSend(b).savePost('New words');
   await makeSend(b).resetPost();
-  await makeSend(r).saveSummary('Our read');
+  assert.equal(makeSend(r).saveSummary, undefined);
   assert.deepEqual(seen, [
     { name: 'brief.post', body: { act: NL, date: b.day, text: 'New words' } },
     { name: 'brief.post', body: { act: NL, date: b.day, text: '', reset: true } },
-    { name: 'report.summary', body: { act: NL, period: 'weekly', start: r.day, summary: 'Our read' } },
   ]);
   setWriter(null);
 });
@@ -195,7 +195,34 @@ await ok('the other rows link by address, never an import', () => {
   assert.equal(rows.find(r => r.kind === 'asks').btn.href, '#/agency/all/clients/index?tab=requests');
   assert.match(rows.find(r => r.kind === 'held').btn.href, /^(#\/agency\/all\/notifications\/index\?row=|\.\.\/v5\/#\/agency\/all\/notifications\/watching$)/);
   for (const r of rows.filter(x => x.group === 'creative')) assert.match(r.btn.href, /^(#\/brand\/|\.\.\/v5\/#\/brand\/)/);
-  assert.equal(rows.find(r => r.kind === 'review').n, 2, 'a card waiting on the client is not counted');
+  assert.equal(rows.find(r => r.kind === 'review' && r.act_id === NL).n, 1, 'a card waiting on the client is not counted');
+  assert.equal(rows.filter(r => r.kind === 'review').length, 2, 'one review row per brand');
+});
+await ok('v7: a held client message is answered in place and leaves the queue', async () => {
+  resetSample(); setWriter(sampleWrite); const T7 = sampleToday();
+  const n = sampleAnswers(T7).notices.bell[0];
+  assert.equal(n.kind, 'release');
+  await sampleWrite('notices.done', { id: n.id, answer: 'send' });
+  const { rows } = otherRows(sampleAnswers(T7), BRANDS);
+  assert.ok(!rows.some(r => r.kind === 'held'), 'answered message is gone');
+});
+await ok('v7: Monday clears from Approvals alone: Send all sends only ready rows, a read is approved and sent in place', async () => {
+  resetSample(); setWriter(sampleWrite); const T7 = sampleToday();
+  let a = sampleAnswers(T7);
+  const items = sendItems(a);
+  const batch = batchOf(items);
+  assert.ok(batch.length >= 2 && batch.every(i => !i.hold && !i.none && (i.kind !== 'report' || readApproved(i.read))), 'held, team only and unread reports stay out of the batch');
+  for (const i of batch) { const r = await sender(i, { brands: BRANDS }).press(); assert.ok(r.sent, 'sent on one press'); }
+  const rd = items.find(i => laneOf(i) === 'read');
+  assert.ok(rd, 'a report waits on its read');
+  const acts = makeActions({ act: rd.act_id, period: rd.period, start: rd.day, channel: 'summit-sticks', confirm: async () => true, same: async () => true });
+  await acts.draft('');
+  assert.equal(sampleRead(rd, T7).status, 'drafted');
+  await acts.approveSend('Good week. Next: hold spend.');
+  a = sampleAnswers(T7);
+  const left = sendItems(a);
+  assert.ok(!left.some(i => laneOf(i) === 'ready' || laneOf(i) === 'read'), 'only rows that need a check are left');
+  setWriter(null);
 });
 await ok('a failed source is left out and named', () => {
   const m = approvalsModel({ briefs: { rows: [] }, reports: null }, { brands: BRANDS });

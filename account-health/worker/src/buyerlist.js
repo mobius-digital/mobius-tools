@@ -311,7 +311,7 @@ async function launches(env, d, brandIds, act, { today = centralToday(), days = 
   const q = (sql) => env.DB.prepare(sql).bind(...ids).all().then(r => r.results || []).catch(() => []);
   const [files, comments, cards, launched, studio] = await Promise.all([
     q(`SELECT id, batch_id, ad, version, mime, name, created_at, kind FROM p_work_file WHERE kind = 'version' AND deleted_at IS NULL AND batch_id IN (${ph})`),
-    q(`SELECT batch_id, file_id, kind, parent_id, fixed_at, author_name AS who, created_at FROM p_work_comment WHERE batch_id IN (${ph}) ORDER BY created_at`),
+    q(`SELECT *, author_name AS who FROM p_work_comment WHERE batch_id IN (${ph}) ORDER BY created_at`),
     q(`SELECT id, brief_json FROM p_br_batch WHERE id IN (${ph})`),
     q(`SELECT batch_id, work_file, studio_ad, cards FROM p_launch WHERE batch_id IN (${ph}) AND COALESCE(eff_status, '') NOT IN ('ARCHIVED', 'DELETED')`),
     q(`SELECT b.br_batch_id AS card, a.id FROM p_studio_ad a JOIN p_studio_batch b ON b.id = a.batch_id WHERE a.status = 'approved' AND b.br_batch_id IN (${ph}) ORDER BY a.created_at DESC`),

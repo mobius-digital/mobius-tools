@@ -7,10 +7,15 @@
               reset, so the next read is new (not for calls.state and calls.parse).
      setWriter(fn)       tests and sample pages: swap the door for fn(name, body, spec). In sample mode with no
               writer set, every write answers { ok: true, sample: true } and sends nothing.
+   Two holds before any request (2026-12-01 audit): while the owner sees v6 as a client (config.js preview) nothing is
+   sent at all, since the token is the client's; a view only teammate (session.js viewOnly) sends only its own prefs,
+   bell and sign in, the same list the worker allows it (account-health VIEWER_MAY).
    No other export on purpose: there is no generic post(path). */
 
-import { workers, token } from './config.js';
+import { workers, token, preview, seeAsMarked } from './config.js';
 import { ApiError, isSample, resetCache } from './data.js';
+import { session, viewOnly } from './session.js';
+import { ONE_SHOT, partSize, sendParts, cancelError, cancelled } from './uploadparts.js';
 
 const W = (worker, method, path) => Object.freeze({ worker, method, path });
 export const WRITES = Object.freeze({
@@ -38,6 +43,26 @@ export const WRITES = Object.freeze({
   'prod.comment': W('ah', 'POST', '/api/production/comment'),
   'prod.send': W('ah', 'POST', '/api/production/send'),
   'prod.share': W('ah', 'POST', '/api/production/share'),
+  /* Production in the new look (board7.js): New card = the current app's pair, create the card (POST /api/production/brief
+     { act, text, owner, due } -> { id, num }) then save its brief and type (POST /api/production/save { id, brief }). */
+  'prod.create': W('ah', 'POST', '/api/production/brief'),
+  'prod.save': W('ah', 'POST', '/api/production/save'),
+  /* Production in the new look, 2026-12-02 (account-health prodwork.js): edit your own comment { comment_id, body };
+     delete one { comment_id, soft: true } (a placeholder stays while replies hang under it); Mentions opened (the
+     unread mark per person); and Update, a new version of an ad: the file itself as the body (RAW below), with
+     { id, kind: 'version', name, ad, log: '1' } in the address. */
+  'prod.commentedit': W('ah', 'POST', '/api/production/comment/edit'),
+  'prod.commentdelete': W('ah', 'POST', '/api/production/comment/delete'),
+  'prod.mentionsseen': W('ah', 'POST', '/api/production/mentions/seen'),
+  'prod.upload': W('ah', 'POST', '/api/production/upload'),
+  /* A file over 20 MB (uploadparts.js ONE_SHOT) goes up in parts, 2026-12-06: prod.upload opens an R2 multipart upload
+     (?id&kind&name&ad&type&size -> { key, uploadId }), sends each part (?id&key&uploadId&n, the bytes as the body),
+     makes it whole ({ id, key, uploadId, parts, name, type, size, kind, ad, log } -> the same file row a small upload
+     gets) and drops it on a cancel or a failure ({ id, key, uploadId }). Only prod.upload sends these four (PARTS). */
+  'prod.upstart': W('ah', 'POST', '/api/production/upload/start'),
+  'prod.uppart': W('ah', 'PUT', '/api/production/upload/part'),
+  'prod.upfinish': W('ah', 'POST', '/api/production/upload/finish'),
+  'prod.upabort': W('ah', 'POST', '/api/production/upload/abort'),
   'launch.prep': W('ah', 'POST', '/api/launch/batch-prep'),
   'launch.preview': W('ah', 'POST', '/api/launch/batch-preview'),
   'launch.create': W('ah', 'POST', '/api/launch/batch-create'),
@@ -67,7 +92,6 @@ export const WRITES = Object.freeze({
   'meetings.keep': W('ah', 'POST', '/api/meetings/keep'),
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
-  'points.write': W('ah', 'POST', '/api/report-read/points'),
   /* the report builder (2026-12-01): save a brand's report layout (a v6 report spec, team only; use: true makes it the
      brand's layout), and pick or clear it (layout_id null = today's default order) */
   'layout.save': W('profit', 'PUT', '/api/dashboard'),
@@ -75,7 +99,6 @@ export const WRITES = Object.freeze({
   'brief.send':     W('ah', 'POST', '/api/brief-send'),
   'brief.skip':     W('ah', 'POST', '/api/brief-skip'),
   'brief.post':     W('ah', 'PUT',  '/api/brief-client-post'),
-  'report.summary': W('ah', 'PUT',  '/api/report-summary'),
   /* Ask (pages/ask/panel.js): a question, and Apply or No thanks on a proposal card */
   'ask.send':  W('ah', 'POST', '/api/ask'),
   'ask.apply': W('ah', 'POST', '/api/ask/apply'),
@@ -86,24 +109,67 @@ export const WRITES = Object.freeze({
   'adtags.check': W('ah', 'POST', '/api/adtags/apply'),
   'adtags.apply': W('ah', 'POST', '/api/adtags/apply'),
   'google.suffix': W('ah', 'POST', '/api/google/write'),
+  /* Ads > Google in the new look (v7 tables): a campaign's switch and daily budget, the same route and bodies as v5
+     (google.js adsCampaignWrite: pause, resume, budget). google.check always carries dry: true; Google keeps its own
+     change history, and undo is the same write back to the before value. */
+  'google.check': W('ah', 'POST', '/api/google/write'),
+  'google.write': W('ah', 'POST', '/api/google/write'),
   /* Tracking > Pixel (own tracking PR 3, profit shoppixel.js): the owner turns visit tracking on or off for one brand's
      store, { act, on }. The worker refuses anyone else (403) and a store without the two pixel scopes (needs_scopes). */
   'pixel.set': W('profit', 'POST', '/api/shopify/pixel'),
+  /* See as client (2026-12-01 audit, ISO-6): the owner asks for one client login's session, { email } -> { token, exp,
+     name, brands }; this tab then reads as that client (config.js preview). The worker refuses anyone but the owner. */
+  'clients.preview': W('ah', 'POST', '/api/clients/preview'),
+  /* Plan in the new look (2026-12-06): the month goal is set where it is read (Pace), the same route the current app's
+     Plan saves through: PUT /api/plan { act, month, sales, spend, amer, reagree, assumptions: { derive }, and the saved
+     row's story fields sent back as they were }. It writes goals_json[month] (and default) for every other page. */
+  'plan.save': W('profit', 'PUT', '/api/plan'),
+  /* the content calendar (account-health calendar.js, the team): add or edit a typed date, move it (its end and
+     teaser move with it), set its end, take it off (kept as cancelled) and put it back */
+  'cal.save': W('ah', 'POST', '/api/calendar/event'),
+  'cal.move': W('ah', 'POST', '/api/calendar/move'),
+  'cal.end': W('ah', 'POST', '/api/calendar/end'),
+  'cal.cancel': W('ah', 'DELETE', '/api/calendar/event?id=:id'),
+  'cal.restore': W('ah', 'POST', '/api/calendar/restore'),
+  /* Agency > Automations in the new look (account-health automations.js, the team): save one sentence (a new one, a
+     template switched on, or a change; the worker cleans it and writes its name), remove one, the owner's workspace
+     switch { on }, a dry run that writes and sends nothing, and the builder (one plain sentence -> a draft the person
+     checks; the worker never saves it). */
+  'auto.save': W('ah', 'PUT', '/api/automations'),
+  'auto.delete': W('ah', 'DELETE', '/api/automations?id=:id'),
+  'auto.power': W('ah', 'POST', '/api/automations/power'),
+  'auto.test': W('ah', 'POST', '/api/automations/test'),
+  'auto.draft': W('ah', 'POST', '/api/automations/draft'),
 });
+
+/* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the
+   upload route reads it there), the file is sent as it is with its own type. A body with no file is refused here. */
+const RAW = Object.freeze(new Set(['prod.upload']));
+/* The four steps of a parts upload: sent by prod.upload alone, never by name from a page. */
+const PARTS = Object.freeze(new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']));
+
+/* What a view only teammate may still send (account-health worker.js VIEWER_MAY, by name). */
+const VIEWER_NAMES = new Set(['me.prefs', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']);
+const PREVIEW_HOLD = 'See as client only looks. Go back to your own view to change things.';
+const VIEWER_HOLD = 'Your account has view-only access, so this cannot be changed. Ask an admin on your team.';
 
 let WRITER = null;
 /* writes that change no number any read shows: the call's own boxes (read fresh, never from a saved copy) and the
    task parse (writes nothing). Every other write empties the read cache. */
-const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'notes.send', 'ask.send', 'adtags.check']);
+const KEEP_CACHE = new Set(['calls.state', 'calls.parse', 'meta.check', 'google.check', 'notes.send', 'ask.send', 'adtags.check', 'auto.test', 'auto.draft']);
 const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 /** Tests and sample pages: fn(name, body, spec) -> answer. null puts the real door back. */
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
 
+/* WRITES-4: the sign in writes are public routes. They go with no Authorization header: a client who still holds a
+   session would otherwise be judged by the client allowlist, which has no row for them (403). */
+const PUBLIC = Object.freeze(new Set(['auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']));
 const hasWin = typeof window !== 'undefined';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 /* A path with ':id' takes the brand from the body (body.id, else body.act), checked before any request. Paths with no
-   ':id' are sent as listed. */
+   ':id' are sent as listed. WRITES-10: the id rides in the path only; it is taken out of the sent body (the worker
+   checks the path's brand, and a client's brand fields have no `id`). */
 function pathOf(spec, body) {
   if (!spec.path.includes(':id')) return spec.path;
   const id = String((body && (body.id || body.act)) || '');
@@ -115,16 +181,24 @@ function pathOf(spec, body) {
 export async function write(name, body = {}) {
   const spec = own(WRITES, name) ? WRITES[name] : null;
   if (!spec) throw new ApiError('Not in v6 yet', 0);
+  /* a live preview, an ended one, or only the flag left: held all the same (never the owner's token by accident) */
+  if (preview() || seeAsMarked()) throw new ApiError(PREVIEW_HOLD, 403);
+  if (viewOnly(session()) && !VIEWER_NAMES.has(name)) throw new ApiError(VIEWER_HOLD, 403);
   if (WRITER) {
     const j = await WRITER(name, body, spec);
     after(name);
     return j;
   }
   if (isSample()) return { ok: true, sample: true };
-  const res = await fetch(workers()[spec.worker] + pathOf(spec, body), {
+  if (PARTS.has(name)) throw new ApiError('Send the file through prod.upload', 0);
+  if (RAW.has(name)) return sendRaw(name, spec, body);
+  const url = workers()[spec.worker] + pathOf(spec, body);
+  let sent = body == null ? {} : body;
+  if (spec.path.includes(':id') && sent && typeof sent === 'object' && own(sent, 'id')) { const { id, ...rest } = sent; sent = rest; }
+  const res = await fetch(url, {
     method: spec.method,
-    headers: { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
-    body: JSON.stringify(body == null ? {} : body),
+    headers: PUBLIC.has(name) ? { 'Content-Type': 'application/json' } : { Authorization: 'Bearer ' + token(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(sent),
   });
   const j = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -133,4 +207,102 @@ export async function write(name, body = {}) {
   }
   after(name);
   return j;
+}
+
+/* A file write (RAW): the same door, holds and answers as write(), the file as the body. Options beside file and query:
+   onProgress({ sent, total }) as the bytes go up, and signal (an AbortSignal) to cancel. A file over ONE_SHOT goes in
+   parts (sendInParts); a cancel throws ApiError('Upload cancelled.', 0) with cancelled: true. */
+const unauthorized = status => { if (status === 401 && hasWin) window.dispatchEvent(new CustomEvent('lx:unauthorized')); };
+const report = (fn, sent, total) => { if (fn) { try { fn({ sent, total }); } catch { /* the screen's problem */ } } };
+function cancelOut(e) {
+  if (!cancelled(e)) return e;
+  const out = new ApiError('Upload cancelled.', 0);
+  out.cancelled = true;
+  return out;
+}
+async function sendRaw(name, spec, body) {
+  const file = body && body.file;
+  if (!file || typeof file !== 'object' || typeof file.size !== 'number') throw new ApiError('Pick a file first', 0);
+  const onProgress = typeof body.onProgress === 'function' ? body.onProgress : null;
+  const signal = body.signal || undefined;
+  if (signal && signal.aborted) throw cancelOut(cancelError());
+  if (name === 'prod.upload' && file.size > ONE_SHOT) {
+    const j = await sendInParts(file, body.query || {}, { onProgress, signal });
+    after(name);
+    return j;
+  }
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries((body && body.query) || {})) if (v != null && v !== '') q.set(k, String(v));
+  const url = workers()[spec.worker] + spec.path + (String(q) ? '?' + q : '');
+  report(onProgress, 0, file.size);
+  let res;
+  try {
+    res = await fetch(url, {
+      method: spec.method,
+      headers: { Authorization: 'Bearer ' + token(), 'Content-Type': file.type || 'application/octet-stream' },
+      body: file,
+      ...(signal ? { signal } : {}),
+    });
+  } catch (e) { throw cancelOut(e); }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    unauthorized(res.status);
+    throw new ApiError((j && j.error) || 'HTTP ' + res.status, res.status, j);
+  }
+  report(onProgress, file.size, file.size);
+  after(name);
+  return j;
+}
+
+/* One step of a parts upload: a PARTS name, the query in the address, a JSON body or the part's bytes. Throws ApiError
+   (status 0 when the connection dropped, so the part is tried again). */
+async function step(name, { query = {}, json = null, bytes = null, signal } = {}) {
+  const spec = WRITES[name];
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(query)) if (v != null && v !== '') q.set(k, String(v));
+  const url = workers()[spec.worker] + spec.path + (String(q) ? '?' + q : '');
+  let res;
+  try {
+    res = await fetch(url, {
+      method: spec.method,
+      headers: { Authorization: 'Bearer ' + token(), 'Content-Type': bytes ? 'application/octet-stream' : 'application/json' },
+      body: bytes || JSON.stringify(json || {}),
+      ...(signal ? { signal } : {}),
+    });
+  } catch (e) {
+    if (cancelled(e)) throw e;
+    throw new ApiError('The connection dropped. Try again.', 0);
+  }
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || (j && j.error)) {
+    unauthorized(res.status);
+    throw new ApiError((j && j.error) || 'HTTP ' + res.status, res.ok ? 200 : res.status, j);
+  }
+  return j;
+}
+
+/* A big file: open, send the parts (four at a time, each retried), make it whole. A cancel or a failure after the
+   upload opened drops it on the worker (best effort) so R2 keeps no stray parts. Once every part is up the finish is
+   not cancelled (the file is whole on the worker by then; the screen hides Cancel at 100%). */
+async function sendInParts(file, query, { onProgress, signal }) {
+  const type = file.type || '';
+  const base = { id: query.id, kind: query.kind, name: query.name, ad: query.ad };
+  let st;
+  try { st = await step('prod.upstart', { query: { ...base, type, size: file.size }, signal }); }
+  catch (e) { throw cancelOut(e); }
+  if (!st || !st.key || !st.uploadId) throw new ApiError('The upload could not start. Try again.', 0, st);
+  const ids = { id: query.id, key: st.key, uploadId: st.uploadId };
+  const drop = () => step('prod.upabort', { json: ids }).catch(() => {});
+  try {
+    const parts = await sendParts({
+      size: file.size, part: partSize(file.size), signal,
+      onProgress: p => report(onProgress, p.sent, p.total),
+      send: (p, sig) => step('prod.uppart', { query: { ...ids, n: p.n }, bytes: file.slice(p.start, p.end), signal: sig }),
+    });
+    if (signal && signal.aborted) throw cancelError();
+    return await step('prod.upfinish', { json: { ...ids, parts, name: query.name || file.name || '', type, size: file.size, kind: query.kind, ad: query.ad, log: query.log } });
+  } catch (e) {
+    await drop();
+    throw cancelOut(e);
+  }
 }

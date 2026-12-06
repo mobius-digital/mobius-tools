@@ -9,8 +9,9 @@ import { h, ic, addStyles, swap, pill } from '../../kit.js';
 import { sheet, toast, lightbox } from '../../kit/overlay.js';
 import { button } from '../../kit.js';
 import { capturePage } from '../../kit/share.js';
-import { session } from '../../session.js';
+import { session, viewOnly } from '../../session.js';
 import { currentRoute } from '../../router.js';
+import { isV7 } from '../../look.js';
 import { relativeTime } from '../../fmt.js';
 import { noteContext, noteBody, STATUS_TONE, STATUS_WORD, nightLine, MAX_TEXT } from './model.js';
 import { loadNotes, sendNote, loadShot } from './reads.js';
@@ -21,6 +22,10 @@ let mounted = false;
 /** The button, bottom right (above the phone tab bar). */
 export function mountNoteButton() {
   if (mounted || typeof document === 'undefined') return;
+  /* a view only teammate cannot send a note (the server refuses it): no button (2026-12-01 audit, ISO-2) */
+  if (viewOnly(session())) return;
+  /* the new look carries the button in the frame (shell.js noteButton), so nothing floats over the page */
+  if (isV7()) return;
   mounted = true;
   addStyles('notes', CSS);
   const b = h('button', { type: 'button', class: 'note-fab', 'aria-label': 'Send a note about this page', title: 'Send a note about this page' }, ic('edit'), h('span', null, 'Send a note'));
@@ -90,7 +95,7 @@ export function openNoteSheet() {
       err.textContent = (e && e.message) || 'The note did not send. Try again.';
     } finally { busy = false; send.removeAttribute('aria-busy'); }
   } });
-  sheet({ title: 'Send a note', sub: 'One thing on this page that should work better.', body, footer: send, width: 480 });
+  sheet({ title: 'Send a note', sub: 'One thing on this page that should work better.', body, footer: send, width: 480, more: false });
   mineList(mine);
   setTimeout(() => ta.focus(), 60);
 }

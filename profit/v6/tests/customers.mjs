@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { ok, done, useFixtures, NL, CK } from './_fixtures.mjs';
 import { setReader, fixtureFor, fixture, shapeSample, resetCache } from '../data.js';
 import * as M from '../metrics.js';
+import { sendDay } from '../metrics.js';
 import { sampleCustomers, samplePaths } from '../pages/customers/sample.js';
 import { customersFor, costFor, pathsFor, pathsRange, MAX_DAYS } from '../pages/customers/reads.js';
 import { overlapPct } from '../pages/gallery/journeys.js';
-import { ltvSentence, countedLines, hasHistory } from '../pages/customers/model.js';
+import { ltvSentence, countedLines, hasHistory, timingSentence, timingFollow, journeySentence, storySentence, repeatLead, ideaText, rangePhrase, nth, monthWords, TOO_FEW, peopleShare, namedNext, noLongerSold } from '../pages/customers/model.js';
 
 const WIN = { from: '2026-11-21', to: '2026-11-27', dates: 'Nov 21 to 27', tz: 'America/Chicago', partial: false };
 const ctx = { brand: { id: NL, currency: 'USD' }, win: WIN, asOf: Date.parse('2026-11-28T10:00:00Z') };
@@ -204,6 +205,150 @@ await ok('Overlap asks /api/hub/paths?act&from&to on profit; a 120 day range is 
   assert.equal(rg.from, '2026-08-28');
   assert.deepEqual(asked, [`profit /api/hub/paths?act=${NL}&from=2026-08-28&to=2026-11-27`]);
   assert.ok(r2.range.cut);
+});
+/* ---------- v7 flagship: repeat timing, what they buy next, what to offer next (2026-12-02) ---------- */
+await ok('repeatTimingFrom: 2nd, 3rd and 4th order in the same 30 day buckets; counts add up; shares add to 1; the tallest is top', () => {
+  const t = M.repeatTimingFrom(C, ctx);
+  assert.equal(t.state, 'ok');
+  assert.deepEqual(t.ranges.map(r => r.label), ['0 to 29 days', '30 to 59 days', '60 to 89 days', '90 to 119 days', '120 to 149 days', '150 to 179 days', '180+ days']);
+  assert.deepEqual(t.series.map(s => s.order), [2, 3, 4]);
+  for (const s of t.series) {
+    const g = C.journey.gap_by_order.find(x => x.order === s.order);
+    assert.equal(s.total, g.customers);
+    near(s.shares.reduce((a, b) => a + b, 0), 1);
+    assert.equal(s.counts[s.top], Math.max(...s.counts));
+  }
+  assert.deepEqual(t.series[0].counts, [470, 630, 570, 410, 290, 200, 130]);
+  assert.equal(timingSentence(t), 'Most often, people come back 30 to 59 days after their first order: 630 people, 23% of 2nd-order buyers.');
+  /* under 20 people with a 2nd order: no claim */
+  const few = { ranges: t.ranges, series: [{ order: 2, total: 12, counts: [1, 9, 2, 0, 0, 0, 0], top: 1 }] };
+  assert.equal(timingSentence(few), TOO_FEW);
+  assert.equal(timingFollow(few), '');
+  /* half or more in one bucket reads "Most repeat buyers" */
+  assert.equal(timingSentence({ ranges: t.ranges, series: [{ order: 2, total: 40, counts: [25, 9, 6, 0, 0, 0, 0], top: 0 }] }), 'Most repeat buyers come back within 30 days of their first order: 25 people, 63% of 2nd-order buyers.');
+  assert.match(timingFollow(t), /3rd order keeps the same rhythm: most often 30 to 59 days after the 2nd/);
+  /* an older answer: gap_buckets only, read as the 2nd order, labeled from the bins it really holds */
+  const { gap_by_order, ...old } = C.journey;
+  const o = M.repeatTimingFrom({ ...C, journey: old }, ctx);
+  assert.deepEqual(o.series.map(s => s.order), [2]);
+  assert.equal(o.ranges[0].label, '0 to 30 days');
+  assert.equal(o.series[0].total, C.journey.gap_buckets.reduce((a, b) => a + b.customers, 0));
+  assert.equal(M.repeatTimingFrom(sampleCustomers(CK), ctx).state, 'not_connected');
+  assert.equal(rangePhrase({ from: 0, to: 29 }, 'their first order'), 'within 30 days of their first order');
+  assert.equal(rangePhrase({ from: 180, to: null }, 'the 2nd'), '180 or more days after the 2nd');
+});
+await ok('productJourneyFrom: shares are of the people who came back; categories when the store has types; older answers fall back', () => {
+  const p = M.productJourneyFrom(C, ctx);
+  assert.equal(p.full, true); assert.equal(p.hasCategories, true);
+  const w = p.rows[0];
+  assert.equal(w.name, 'Tour Wedge 56');
+  assert.equal(w.cameBack, 420); near(w.backRate, 420 / 1450);
+  near(w.next[0].share, 136 / 420);
+  assert.equal(w.next[0].medianDays, 28);
+  assert.ok(!w.next.some(x => x.same || x.name === 'Tour Wedge 56'), 'the first product is never its own next (carts carry it over)');
+  assert.equal(journeySentence(w), 'First-time Tour Wedge 56 buyers most often buy Range Glove next (136 of 420 who came back), usually within a month.');
+  /* floors: under 20 came back, or no pair of 5, says so; a placeholder name is never the subject or the product named */
+  assert.equal(journeySentence({ ...w, cameBack: 19 }), TOO_FEW);
+  assert.equal(journeySentence({ ...w, next: w.next.map(x => ({ ...x, customers: 4 })) }), 'No next product stands out yet among the 420 who came back.');
+  assert.match(journeySentence({ ...w, name: 'Retired product (9277775315221)' }), /^First-time buyers of a product the store no longer lists most often buy Range Glove next/);
+  assert.match(journeySentence({ ...w, next: [{ name: 'Retired product (1)', customers: 200, medianDays: 10, same: false }, ...w.next] }), /most often buy Range Glove next/);
+  assert.equal(monthWords(28) + '|' + monthWords(41) + '|' + monthWords(200), 'within a month|1 to 2 months later|over 6 months later');
+  const c = M.productJourneyFrom(C, ctx, { by: 'category' });
+  assert.equal(c.rows[0].name, 'Wedges');
+  assert.match(journeySentence(c.rows[0], 'category'), /^People whose first order was Wedges most often buy Gloves next/);
+  /* no flow (an answer from before the product flow): the first products with their top 3 next, no shares */
+  const { flow, ...prods } = C.journey.products;
+  const f = M.productJourneyFrom({ ...C, journey: { ...C.journey, products: prods } }, ctx);
+  assert.equal(f.full, false); assert.equal(f.rows[0].cameBack, null); assert.equal(f.rows[0].next[0].share, null);
+  assert.equal(journeySentence(f.rows[0]), 'First-time Tour Wedge 56 buyers most often buy Tour Wedge 60 next (92 customers).');
+  assert.equal(M.productJourneyFrom({ ...C, journey: { ...C.journey, products: prods } }, ctx, { by: 'category' }).state, 'pending');
+});
+await ok('nextOfferIdeasFrom: at most four labeled suggestions, each from the numbers, never from a thin sample', () => {
+  const r = M.nextOfferIdeasFrom(C, ctx);
+  assert.ok(r.ideas.length >= 1 && r.ideas.length <= 4);
+  assert.deepEqual(r.ideas.map(i => i.kind), ['cross', 'cross', 'timing']);
+  const x = ideaText(r.ideas[0]);
+  assert.equal(x.kind, 'Cross-sell');
+  assert.equal(x.title, 'Email first-time Tour Wedge 56 buyers a Range Glove offer around day 25.');
+  assert.equal(x.why, '136 of the 420 who came back bought Range Glove in their 2nd order (32%), usually within a month.');
+  assert.equal(ideaText({ ...r.ideas[0], offer: 'Eclipse Putter' }).title, 'Email first-time Tour Wedge 56 buyers an Eclipse Putter offer around day 25.');
+  /* a top bucket of 0 to 29 days drops "before most 2nd orders land" */
+  assert.equal(ideaText({ ...r.ideas[2], day: 7, rangeObj: { from: 0, to: 29 } }).title, 'Send the first come-back email around day 7.');
+  /* a retired product is never a suggestion's subject or offer */
+  const ret = JSON.parse(JSON.stringify(C));
+  ret.journey.products.flow.products[0].name = 'Retired product (1)';
+  assert.ok(!M.nextOfferIdeasFrom(ret, ctx).ideas.some(i => /Retired/.test(i.subject || '') || /Retired/.test(i.offer || '')));
+  assert.match(ideaText(r.ideas[2]).title, /around day 25, before most 2nd orders land/);
+  assert.equal(sendDay(28), 25); assert.equal(sendDay(4), 7); assert.equal(sendDay(null), null);
+  /* a thin flow (under 20 came back) gives no product suggestion */
+  const thin = JSON.parse(JSON.stringify(C));
+  thin.journey.products.flow.products.forEach(p => { p.came_back = 12; });
+  assert.ok(!M.nextOfferIdeasFrom(thin, ctx).ideas.some(i => i.kind === 'cross' || i.kind === 'again'));
+  /* the win back idea compares 90-day repeat rates among aged buyers (products.first[].repeat_rate against the curve's
+     day 90), never a new product against the store's all-time rate */
+  const lift = JSON.parse(JSON.stringify(C));
+  lift.journey.gap_by_order = []; lift.journey.gap_buckets = [];
+  lift.journey.products.flow.products[6].customers = 400;
+  lift.journey.products.first[6].repeat_rate = 0.05;
+  const w = M.nextOfferIdeasFrom(lift, ctx).ideas.find(i => i.kind === 'lift');
+  assert.ok(w, 'a win back idea');
+  assert.equal(ideaText(w).title, 'Give first-time Club Cover buyers a reason to come back, such as a Tour Wedge 56 offer.');
+  assert.equal(ideaText(w).why, 'Only 5% of first-time Club Cover buyers came back within 90 days, against 17% across the store.');
+  /* a new product (no aged 90-day rate) is never called out, however low its all-time return */
+  lift.journey.products.first[6].repeat_rate = null;
+  assert.ok(!M.nextOfferIdeasFrom(lift, ctx).ideas.some(i => i.kind === 'lift'));
+  assert.deepEqual(M.nextOfferIdeasFrom(sampleCustomers(CK), ctx).ideas, []);
+});
+await ok('storySentence and repeatLead: the page in one paragraph', () => {
+  const s = storySentence(0.287, M.repeatTimingFrom(C, ctx), M.productJourneyFrom(C, ctx));
+  assert.equal(s, 'About 3 in 10 customers buy again. Most often they come back 30 to 59 days after their first order, and first-time Tour Wedge 56 buyers most often add Range Glove.');
+  assert.equal(repeatLead(0.06), '6% of customers buy again.');
+  assert.equal(repeatLead(null), '');
+  assert.equal(repeatLead(0.97), 'Almost all customers buy again.');
+  assert.equal(storySentence(0.3, { ranges: [], series: [{ order: 2, total: 5, counts: [5], top: 0 }] }, { rows: [{ name: 'Retired product (1)', cameBack: 50, next: [{ name: 'Glove', customers: 9 }] }] }), 'About 3 in 10 customers buy again.');
+  assert.equal(nth(2) + nth(3) + nth(4) + nth(11) + nth(21), '2nd3rd4th11th21st');
+});
+await ok('share wording: the count and the share of that order’s buyers ride together in the sentence and the hover', () => {
+  assert.equal(peopleShare(312, 761, 2), '312 people, 41% of 2nd-order buyers');
+  assert.equal(peopleShare(1, 40, 3), '1 person, 3% of 3rd-order buyers');
+  assert.equal(peopleShare(1200, 0, 4), '1,200 people');
+  const t = M.repeatTimingFrom(C, ctx);
+  /* every bar's hover line carries the count and that order's share (bars stay counts) */
+  for (const s of t.series) s.counts.forEach((n, i) => near(s.shares[i], n / s.total));
+  assert.match(timingSentence(t), /: 630 people, 23% of 2nd-order buyers\.$/);
+});
+await ok('retired products: in the flow and the picker as a first product, never offered, never "buy it again", never the next product named', () => {
+  const p = M.productJourneyFrom(C, ctx);
+  const w52 = p.rows.find(r => r.name === 'Classic Wedge 52');
+  assert.ok(w52 && w52.retired, 'the retired product is still a first product, marked');
+  assert.ok(!p.rows.find(r => r.name === 'Tour Wedge 56').retired);
+  /* its returners mostly buy it again, but the sentence names the top product still sold */
+  assert.equal(journeySentence(w52), 'First-time Classic Wedge 52 buyers most often buy Tour Wedge 56 next (30 of 110 who came back), usually 1 to 2 months later.');
+  /* Tour Wedge 60's top next product is the retired one: skipped for the next one still sold */
+  const w60 = p.rows.find(r => r.name === 'Tour Wedge 60');
+  assert.equal(w60.next[0].name, 'Classic Wedge 52'); assert.ok(w60.next[0].retired);
+  assert.equal(namedNext(w60).name, 'Tour Wedge 56');
+  const ideas = M.nextOfferIdeasFrom(C, ctx).ideas;
+  assert.ok(!ideas.some(i => i.offer === 'Classic Wedge 52'), 'never offered');
+  assert.ok(!ideas.some(i => i.kind === 'again' && i.subject === 'Classic Wedge 52'), 'never buy it again');
+  assert.equal(ideaText(ideas[1]).title, 'Email first-time Tour Wedge 60 buyers a Tour Wedge 56 offer around day 40.');
+  /* the name alone marks it on an answer without the worker mark (Lucky's "LGW01 Gold wedge, Carver 01, retired") */
+  const live = JSON.parse(JSON.stringify(C));
+  for (const r of live.journey.products.flow.products) for (const x of [r, ...r.next]) { if (x.id === 'p_nl_w52') { delete x.retired; x.name = 'LGW01 Gold wedge, Carver 01, retired'; } }
+  live.journey.products.flow.products.unshift({ id: 'p_old', name: 'Old Putter, discontinued', customers: 3000, came_back: 300, median_days: 30, next: [{ id: 'p_old', name: 'Old Putter, discontinued', customers: 280, median_days: 20, same: true }, { id: 'p_nl_glove', name: 'Range Glove', customers: 6, median_days: 20, same: false }] });
+  const lp = M.productJourneyFrom(live, ctx);
+  assert.ok(lp.rows[0].retired && lp.rows.find(r => /LGW01/.test(r.name)).retired);
+  assert.ok(noLongerSold({ name: 'Archived hat' }) && !noLongerSold({ name: 'Stryker' }));
+  const li = M.nextOfferIdeasFrom(live, ctx).ideas;
+  assert.ok(!li.some(i => /retired|discontinued/i.test(i.offer || '')), 'no retired offer');
+  assert.ok(!li.some(i => i.kind === 'again' && /discontinued|retired/i.test(i.subject)), 'no buy it again for a retired product');
+  assert.equal(journeySentence(lp.rows[0]), 'First-time Old Putter, discontinued buyers most often buy Range Glove next (6 of 300 who came back), usually within a month.');
+  /* nothing sold qualifies: the sentence says so instead of naming the retired product */
+  assert.equal(journeySentence({ ...lp.rows[0], next: lp.rows[0].next.filter(x => x.retired) }), 'No next product stands out yet among the 300 who came back.');
+  /* the headline paragraph never leads with a retired product */
+  assert.doesNotMatch(storySentence(0.3, M.repeatTimingFrom(live, ctx), lp), /Old Putter|LGW01/);
+  /* the older first-product flow carries the mark too */
+  assert.ok(M.firstProductFlowFrom(C, ctx).rows.find(r => r.name === 'Classic Wedge 52').retired);
 });
 setReader(null);
 done('customers.mjs');

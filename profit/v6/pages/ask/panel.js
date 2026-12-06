@@ -15,18 +15,27 @@
 import { h, ic, addStyles, swap, button, iconButton, tooltip } from '../../kit.js';
 import { toast } from '../../kit/overlay.js';
 import { AI_NAME } from '../../config.js';
-import { session, brandBySlug } from '../../session.js';
+import { session, brandBySlug, viewOnly } from '../../session.js';
 import { currentRoute, refresh } from '../../router.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { windowFor, choice } from '../../window.js';
-import { createThread, threadKey, screenOf, contextLine, suggestionsFor, openHref, canApply, askIntent, newRunId, pageTitle, ASK_TITLE, FOOT, MAX_THREAD, REFUSED_HINT } from './model.js';
+import { createThread, threadKey, screenOf, contextLine, suggestionsFor, openHref, canApply, isViewer, askIntent, newRunId, pageTitle, ASK_TITLE, FOOT, MAX_THREAD, REFUSED_HINT } from './model.js';
 import { askSend, askApply, progressOf } from './reads.js';
 import { CSS, DOCK_MIN } from './styles.js';
+import { isV7 } from '../../look.js';
 
 let P = null;            // the panel, once built
 let mounted = false;
 let shown = false;
 const THREADS = new Map();          // brand id (or 'all') -> the thread controller and its waiting state
+
+/* the new look (look.js isV7): ask7.js adds its rules after this folder's own; the panel carries ask7 and l7. Asked
+   for once at mount, so the rules are in before the first open. */
+let look7 = null;
+export function loadLook7() {
+  if (!look7) look7 = import('./ask7.js').then(m => { addStyles('ask-panel-v7', m.CSS); return true; }, () => { look7 = null; return false; });
+  return look7;
+}
 
 /* the page on screen, from the route alone: title, brand and dates */
 function pageNow() {
@@ -75,6 +84,7 @@ export function mountAsk() {
   if (mounted || typeof document === 'undefined') return;
   mounted = true;
   addStyles('ask-panel', CSS);
+  if (isV7()) loadLook7();
   window.addEventListener('lx:ask', e => {
     const want = askIntent(e && e.detail);
     openAsk({ text: want.ask });
@@ -95,7 +105,12 @@ export function closeAsk() { if (P) P.close(); }
 /** Open it (or focus it). { text } asks at once. */
 export function openAsk({ text } = {}) {
   if (typeof document === 'undefined') return null;
+  if (isViewer(session())) return null;   // WRITES-11: a read only login has no Ask (the worker refuses it)
+  /* Ask sends (ask.send): never for a view only teammate or See as client, from Ctrl K, a link or lx:ask */
+  const ss = session() || {};
+  if (viewOnly(ss) || ss.preview || ss.asClient && ss.realRole !== 'client') return null;
   addStyles('ask-panel', CSS);
+  if (isV7()) loadLook7();
   if (!P) P = build();
   P.show();
   if (text) P.ask(text);
@@ -117,7 +132,7 @@ function build() {
   const closeBtn = iconButton('close', { label: 'Close (Esc)', onClick: () => close() });
   const body = h('div', { class: 'ask-b' }, ctxLine, sug, list, wait);
   const titleId = 'ask-title';
-  const el = h('aside', { class: 'ask-panel', role: 'complementary', 'aria-labelledby': titleId, tabindex: '-1', hidden: true },
+  const el = h('aside', { class: 'ask-panel' + (isV7() ? ' ask7 l7' : ''), role: 'complementary', 'aria-labelledby': titleId, tabindex: '-1', hidden: true },
     h('div', { class: 'ask-grab', 'aria-hidden': 'true' }),
     h('header', { class: 'ask-h' }, h('span', { class: 'ask-gem', 'aria-hidden': 'true' }, ic('ai')),
       h('div', { class: 'ask-t' }, h('h2', { id: titleId }, ASK_TITLE), sub), closeBtn),

@@ -39,6 +39,7 @@ import { sourceLogo } from '../../icons.js';
 import { isSample } from '../../data.js';
 import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
 import { refresh, currentRoute } from '../../router.js';
+import { can } from '../../session.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
   fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
 import { reportList, reportFrozen, adsWithState, reportLayouts } from './reads.js';
@@ -51,6 +52,8 @@ import { adCreatives, sourceRows, storeFunnel, changeSplit, plainStatus } from '
 import { numText } from '../../kit/number.js';
 import { grainFor } from '../../kit/grain.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
+import { sampleThumb } from '../creative/ww/sample.js';
 
 /* the frozen copy's name: sent, or the draft that will be sent */
 const asSent = d => (d.sent ? 'Report as sent' : 'Report draft');
@@ -85,7 +88,7 @@ const stamp = (iso, tz) => { try { const p = Object.fromEntries(new Intl.DateTim
 /* the sample world can show the client's view (?as=client in the address) to prove what a client never sees */
 /* a client login, the team's "See as client" (profile menu), or ?as=client in the sample world */
 const asClient = () => clientView() || (isSample() && /(^|&)as=client(&|$)/.test(query()));
-const canEdit = ctx => { if (asClient()) return false; const r = ctx.session && ctx.session.role; return r === 'owner' || r === 'team'; };
+const canEdit = ctx => !asClient() && can(ctx.session);
 /* a goal's name in the one number rule (ratios two decimals) */
 const gName = g => goalName(g, (x, f) => numText(x, f));
 /* the change log for a window, paged by halves while an answer fills its limit (the route returns the newest 2000
@@ -147,7 +150,8 @@ export function reportPage(kind) {
       /* thumbnails for the ads that spent most (the ad creative read, GET); an ad without one keeps the placeholder */
       if (adList && adList.rows && adList.rows.length) {
         const top = adList.rows.slice().sort((x, y) => (y.spend || 0) - (x.spend || 0)).slice(0, 12).map(a => a.id);
-        const cre = await adCreatives(top).catch(() => new Map());
+        /* sample: the fictional ad pictures the other sample pages use, never colored placeholders */
+        const cre = isSample() ? new Map(top.map((id, i) => [id, sampleThumb({ id }, i)])) : await adCreatives(top).catch(() => new Map());
         if (cre.size) adList.rows = adList.rows.map(a => (cre.has(a.id) && cre.get(a.id).thumb ? { ...a, thumb: cre.get(a.id).thumb } : a));
       }
       const adGoal = await goalFor(b, 'cpa', { platform: 'meta' }).catch(() => null);
@@ -177,6 +181,8 @@ export function reportPage(kind) {
       TEAM = canEdit(ctx);
       onQ = () => refresh();
       window.addEventListener('lx:query', onQ);
+      /* the v7 look draws the same data (the frozen rule lives in load(), above) on the v7 kit: report7.js */
+      if (isV7()) { import('./report7.js').then(V => V.renderReport7(root, ctx, d, { team: TEAM, kind, layoutButton, shareButton, refresh: () => refresh(), sample: isSample() })); return; }
       const page = h('div', { class: 'rp' });
       root.append(h('div', { class: 'ember-bleed', 'aria-hidden': 'true' }), page);
       const model = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');
@@ -415,6 +421,7 @@ function salesByChannel(d, ctx, model) {
     d.useFrozen && d.frozen.emailOwn ? h('p', { class: 'rp-note muted' }, `${d.frozen.emailOwn.label} by its own count: ${whole(d.frozen.emailOwn.value)}. Its count overlaps the rows above, so it is not added.`) : null,
     email ? null : nc('Email and SMS as their own row: not connected yet. They sit inside Not credited to an ad.'),
     hasNc ? null : nc('New customers and cost per new customer by channel: not connected yet'),
+    hasNc && sr.ncNote ? h('p', { class: 'rp-note muted' }, sr.ncNote) : null,
     nc('Amazon new to brand and TikTok Shop (GMV Max, affiliate commissions): not connected yet')];
   return block({ title: 'Sales by channel', range: d.win.dates, source: `Spend: each platform · Total: ${d.useFrozen ? asSent(d).toLowerCase() : d.store.source ? d.store.source.name : 'store'}`, flush: true, cls: 'rp-plat' },
     table,

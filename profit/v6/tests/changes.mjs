@@ -17,7 +17,9 @@ import { changesFor, throughToday } from '../pages/changes/reads.js';
 await useFixtures();
 setMode('rules');
 const nl = () => session().brands.find(b => b.id === NL);
-const win = () => windowFor(nl(), { preset: '7d' });
+/* the clock is pinned: the fixture log runs Nov 25 to 29, so "last 7 days" must not move with the real date */
+const CLOCK = Date.parse('2026-11-30T18:00:00Z');
+const win = () => windowFor(nl(), { preset: '7d' }, CLOCK);
 
 await ok('writeOf, undoneSet, canUndo on the fixture log (24 hour edge, already undone)', async () => {
   const { rows } = await fixture('activities');
@@ -65,8 +67,21 @@ await ok('after Undo the row reads Undone and an Undone row follows', async () =
   assert.equal((await undoMoves(write, NL, ['mw_s1'])).fails[0], 'Already undone.');
   setWriter(null);
 });
+await ok('WRITES-2: a write changed again since is refused and named in changed; Undo anyway sends force: true', async () => {
+  const sent = [];
+  const fake = async (name, body) => { sent.push({ name, body }); return body.force ? { ok: true } : { error: 'Someone changed this again since your write.', need: 'changed' }; };
+  const r = await undoMoves(fake, NL, ['mw_x']);
+  assert.equal(r.ok, false); assert.deepEqual(r.changed, ['mw_x']); assert.match(r.fails[0], /changed this again since/);
+  const f = await undoMoves(fake, NL, r.changed, { force: true });
+  assert.equal(f.ok, true); assert.deepEqual(f.changed, []);
+  assert.deepEqual(sent.map(x => x.body), [{ act: NL, write: 'mw_x' }, { act: NL, write: 'mw_x', force: true }]);
+  /* a pair where one comes back and one changed since: undone names the one that came back */
+  const pair = await undoMoves(async (n, b) => (b.write === 'mw_a' ? { ok: true } : { error: 'changed', need: 'changed' }), NL, ['mw_a', 'mw_b']);
+  assert.deepEqual([pair.ok, pair.undone, pair.changed], [false, ['mw_a'], ['mw_b']]);
+  assert.ok(sent.every(x => x.name === 'meta.undo'));
+});
 await ok('the agency list has a brand on every row, only the changes that matter', async () => {
-  const d = await changesFor(null, windowFor(null, { preset: '7d' }));
+  const d = await changesFor(null, windowFor(null, { preset: '7d' }, CLOCK));
   assert.equal(d.agency, true);
   assert.ok(d.rows.length >= 3);
   assert.ok(d.rows.every(r => r.brandName && r.brandId), 'a brand on every row');
@@ -87,8 +102,9 @@ await ok('a client sees only rows with a client line, never a name, never an und
     fromRaw({ id: 'b', act_id: NL, event_time: '2026-11-29T11:00:00Z', actor: 'Sam Rivera', category: 'budget', summary: 'Budget', reason: 'internal only' })]);
   const cr = clientRows(t);
   assert.deepEqual(cr.map(r => [r.id, r.who, r.why]), [['a', null, 'We raised it.']]);
-  const up = fromUpdates([{ id: 1, at: '2026-11-29T10:00:00Z', platform: 'meta', category: 'budget', summary: 'Budget up', why: 'We raised it.', name: 'BFCM', level: 'campaign' }, { id: 2, platform: 'google' }]);
-  assert.equal(up.length, 1); assert.equal(up[0].who, null); assert.equal(up[0].level, 'Campaign');
+  const up = fromUpdates([{ id: 1, at: '2026-11-29T10:00:00Z', platform: 'meta', category: 'budget', summary: 'Budget up', why: 'We raised it.', name: 'BFCM', level: 'campaign' }, { id: 2, platform: 'google' }, { id: 3, platform: 'tiktok' }]);
+  /* 2026-12-02: Google changes made from a table carry a client line too; TikTok's never come through */
+  assert.equal(up.length, 2); assert.equal(up[0].who, null); assert.equal(up[0].level, 'Campaign'); assert.equal(up[1].platform, 'google');
 });
 await ok('day groups newest first, filters and counts', () => {
   const rows = teamRows([

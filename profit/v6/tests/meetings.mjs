@@ -395,4 +395,11 @@ await ok('sample mode: Past meetings lists the finished calls, one opens read on
   globalThis.fetch = async () => { throw new Error('no network in tests'); };
 });
 
+await ok('WRITES-26: after Reopen the call takes the status the worker answers (finishing stays finishing)', async () => {
+  const { reopenedStatus } = await import('../pages/meetings/meeting.js');
+  assert.equal(reopenedStatus({ ok: true, status: 'finishing' }), 'finishing');
+  assert.equal(reopenedStatus({ ok: true, status: 'live' }), 'live');
+  assert.equal(reopenedStatus({ ok: true, sample: true }), 'live');
+});
+
 done('meetings');

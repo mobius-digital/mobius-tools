@@ -1123,6 +1123,12 @@ export async function handleNewClient(request, env, path, json, isAdmin, who) {
       } catch (e) { return json({ error: e.message, ...(e.id ? { id: e.id } : {}) }, e.status || 400); }
     }
     /* Retainer billing day (any brand, not only new ones): read, then move (billing-day, dry = preview). */
+    /* Retainers are money: the owner only (Cole's session or the admin key), never a teammate or a client (2026-12-06). */
+    if (path === '/api/new-client/billing' || path === '/api/new-client/billing-day') {
+      const tok = (request.headers.get('Authorization') || '').replace(/^Bearer /, '');
+      const me = who ? await who(request, env).catch(() => null) : null;
+      if (!(env.ADMIN_TOKEN && tok === env.ADMIN_TOKEN) && String(me || '').toLowerCase() !== OWNER) return json({ error: 'Billing is for the owner only.' }, 403);
+    }
     if (path === '/api/new-client/billing') {
       const act = b.act ? await resolveBrandId(env, String(b.act)) : null;
       const sub = await subFor(env, act, b.sub);

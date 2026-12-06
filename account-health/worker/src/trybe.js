@@ -227,7 +227,7 @@ export async function trybeView(env, d, act, { client = false, today } = {}) {
     byId.set(id, g);
   }
   const row = s => ({ sub_id: s.sub_id, trybe_id: s.trybe_id, creator_id: s.creator_id, creator: s.creator || 'Creator', product: s.product || '', program: s.program || '', angle: s.angle || '', thumb: s.thumb || null, media: s.media });
-  const where = g => { const a = (g.list || []).find(x => x.status === 'ACTIVE') || (g.list || [])[0]; return a ? { adset: a.adset || '', campaign: a.campaign || '' } : {}; };
+  const where = g => { const a = (g.list || []).find(x => x.status === 'ACTIVE') || (g.list || [])[0]; return a ? { adset: a.adset || '', campaign: a.campaign || '', ad_id: a.ad_id ? String(a.ad_id) : null } : {}; };
   const num = g => ({ ads: g.ads, on: g.on, spend: round2(g.spend), orders: round2(g.orders), revenue: round2(g.revenue), cpa: g.orders > 0 ? round2(g.spend / g.orders) : null, roas: g.spend > 0 ? round2(g.revenue / g.spend) : null });
 
   /* Live: approved videos whose ads spent in the window. */
@@ -1004,7 +1004,9 @@ export async function trybeTick(env, d, { force = false } = {}) {
   const missing = brands.filter(b => !all.some(a => a.act === b.act_id)).map(b => ({ act: b.act_id, name: noDash(String(b.name || '')) }));
   await putSetting(env, ASKS_KEY, JSON.stringify({ date: today, monday, brands: all, missing })).catch(e => out.errors.push(`asks: ${e.message}`));
   out.asks = asks.length; if (missing.length) out.asks_missing = missing.length;
-  out.discord = await discordWeekly(env, today, { d }).catch(e => ({ error: e.message }));
+  /* No automatic creator Discord posts (Cole 2026-12-02): the Monday post and Friday winners no longer go out on the
+     tick. POST /api/trybe/discord-weekly with a kind still posts one by hand. */
+  out.discord = { skipped: 'auto posts off (Cole 2026-12-02)' };
   /* The Tue/Wed/Thu "Question of the day" is OFF (Cole 2026-11-19: the bot asking questions every day felt weird).
      It no longer runs on the tick; POST /api/trybe/discord-daily still posts one by hand. The 5pm welcome and the
      Monday / Friday posts are unchanged. Talk in the servers comes from the team, in their own words. */

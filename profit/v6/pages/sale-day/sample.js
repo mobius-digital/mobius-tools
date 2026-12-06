@@ -71,6 +71,9 @@ const ADS = [
   ['Gift guide | Creator Jo', 'video', 'Black Friday | New people', 0.14, 2.2], ['Past buyers | 50% off', 'image', 'Past buyers', 0.09, 5.1],
   ['Putter cover | UGC', 'video', 'Black Friday | New people', 0.11, 1.6], ['Holiday tee | Still 1', 'image', 'Past buyers', 0.05, 2.7], ['Bundle | Carousel', 'image', 'Black Friday | New people', 0.04, 0],
 ];
+/* every ad's credited sales together sit at 92% of the Meta row (the rest is ads too small to list), so the top ads
+   never add up past the channel they belong to */
+const ADS_FIT = 0.92 / ADS.reduce((t, a) => t + a[3] * (a[4] / 2.45), 0);
 const CHANGES = [
   [7.2, 'Pat Doyle', 'Budget: campaign "BFCM 2026" budget $6,000/day to $7,500/day (+25%)', 'BFCM 2026', 'budget'],
   [8.75, 'Sam Rivera', 'Paused ad "Bundle | Carousel 2"', 'Bundle | Carousel 2', 'status'],
@@ -78,7 +81,7 @@ const CHANGES = [
   [10.4, 'Strategist', 'Budget: ad set "Past buyers" spend cap $600/day to $750/day', 'Past buyers', 'budget'],
   [11.1, 'Sam Rivera', 'Google: campaign "Search | Brand" budget $400/day to $500/day', 'Search | Brand', 'budget'],
   [12.3, 'Pat Doyle', 'Paused ad "Holiday tee | Still 3"', 'Holiday tee | Still 3', 'status'],
-  [13.6, 'Sam Rivera', 'Budget: campaign "BFCM 2026" budget $7,500/day to $8,400/day (+12%)', 'BFCM 2026', 'budget'],
+  [13.6, 'Sam Rivera', 'Budget: campaign "Holiday gifts | CBO" budget $1,000/day to $1,200/day (+20%)', 'Holiday gifts | CBO', 'budget'],
   [15.2, 'Pat Doyle', 'Turned on ad "Belt stack | Still 4"', 'Belt stack | Still 4', 'status'],
   [17.4, 'Sam Rivera', 'Klaviyo: sent "Last call: 50% off the second belt"', 'Email', 'email'],
   [19.1, 'Pat Doyle', 'Budget: ad set "Past buyers" spend cap $750/day to $900/day', 'Past buyers', 'budget'],
@@ -87,7 +90,20 @@ const CHANGES = [
 /** Everything the page draws for one day, in real mode's shapes. */
 export function sampleBundle({ brand, day, variant = 'live', team = true, now = Date.now() } = {}) {
   const tz = (brand && brand.tz) || 'America/Chicago';
+  /* dev only: &at=14:30 in the address reads the sample world at that brand time today (screenshots at any hour) */
+  const atQ = typeof location !== 'undefined' ? /[?&]at=(\d{1,2}):(\d{2})/.exec(String(location.hash) + String(location.search)) : null;
+  if (atQ) now += ((+atQ[1] * 60 + +atQ[2]) - minutesIn(now, tz)) * 60e3;
   const war = sampleWar({ variant, tz, now });
+  /* dev only: &data=hold and &data=cut in the address show the check-in's other calls (the review needs to reach them).
+     The live hours after the check-in carry more spend, so the since check-in MER is the one the call was made on. */
+  const dataQ = typeof location !== 'undefined' ? /[?&]data=(hold|cut)\b/.exec(String(location.hash) + String(location.search)) : null;
+  if (dataQ && team && war.live) {
+    const mins = minutesIn(now, tz), atMs = mins >= 600 ? now - (mins - 521) * 60e3 : now - 100 * 60e3;
+    const h0 = hourIn(atMs, tz), want = dataQ[1] === 'hold' ? 2.31 : 1.62;
+    const inn = war.live.hours.filter(x => x.hour >= h0), k = sumK(inn, 'sales') / (sumK(inn, 'spend') * want);
+    if (isFinite(k) && k > 0) inn.forEach(x => { x.spend = r2(x.spend * k); });
+    war.live.today.spend = sumK(war.live.hours, 'spend');
+  }
   const today = war.today, sale = war.sale;
   const shown = day && day >= sale.start && day <= sale.end && day <= today ? day : variant === 'after' ? sale.end : today;
   const isToday = shown === today;
@@ -140,11 +156,15 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   const nowH = isToday ? hourIn(now, tz) + 0.5 : 24;
   const offset = (() => { const p = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(new Date(shown + 'T12:00:00Z')).find(x => x.type === 'timeZoneName'); const m = /GMT([+-])(\d{2}):(\d{2})/.exec(p ? p.value : ''); return m ? (m[1] === '-' ? -1 : 1) * (+m[2] * 60 + +m[3]) : -360; })();
   const at = hh => new Date(Date.parse(shown + 'T00:00:00Z') + Math.round(hh * 60 - offset) * 60e3).toISOString();
-  const changes = { rows: CHANGES.filter(c => c[0] < nowH).map((c, i) => ({ id: 'sd_' + shown + '_' + i, at: at(c[0]), actor: c[1], summary: c[2], objectName: c[3], category: c[4], objectType: null, folded: 0 })).reverse(),
+  /* the log agrees with the check-in in every state: on &data=cut and &data=hold no raise sits on the campaigns the
+     check-in cuts or holds (BFCM 2026 and its Past buyers set); the move's "from" is the budget the log ends on */
+  const dq = typeof location !== 'undefined' ? /[?&]data=(hold|cut)\b/.exec(String(location.hash) + String(location.search)) : null;
+  const held = dq && team && isToday ? ['BFCM 2026', 'Past buyers'] : [];
+  const changes = { rows: CHANGES.filter(c => c[0] < nowH && !(c[4] === 'budget' && held.includes(c[3]))).map((c, i) => ({ id: 'sd_' + shown + '_' + i, at: at(c[0]), actor: c[1], summary: c[2], objectName: c[3], category: c[4], objectType: null, folded: 0 })).reverse(),
     capped: false, asOf, state: 'ok', stateNote: null };
   const metaSales = credit.rows[0].revenue, metaSpend = spendRows[0].value;
   const ads = ADS.map(([name, media, adset, share, roas], i) => {
-    const spend = r2(metaSpend * share), revenue = r2(roas ? metaSales * share * (roas / 2.45) : 0), purchases = Math.round(revenue / AOV);
+    const spend = r2(metaSpend * share), revenue = r2(roas ? metaSales * share * (roas / 2.45) * ADS_FIT : 0), purchases = Math.round(revenue / AOV);
     return { id: 'sd_ad_' + (i + 1), name, status: 'active', mediaType: media, thumb: null, videoUrl: null, landingUrl: null, campaign: 'BFCM 2026', adsetId: null, adsetName: adset,
       spend, impressions: Math.round(spend * 62), clicks: Math.round(spend * 0.8), ctr: 0.013, cpm: 16, cpc: 1.25, frequency: 1.8, hook: null, hold: null, atc: null, checkouts: null,
       purchases, revenue, roas: spend ? revenue / spend : null, cpa: purchases ? spend / purchases : null, platformPurchases: null, platformRevenue: null, firstClickRevenue: null, lastClickRevenue: null,
@@ -156,9 +176,42 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   if (team && isToday) {
     const mins = minutesIn(now, tz);
     const atMs = mins >= 600 ? now - (mins - 521) * 60e3 : now - 100 * 60e3;
-    const c = { asOf: new Date(atMs).toISOString(), label: 'Hold', expired: false };
+    /* the shape calls.warRoomCall answers (kind, label, reason, facts, the next check-in) */
+    const c = { id: 'war:brand_northlake_golf', kind: 'raise', label: 'Raises allowed', tone: 'good', asOf: new Date(atMs).toISOString(), expiresAt: new Date(atMs + 6 * 3600e3).toISOString(), expired: false, handsOff: false,
+      reason: 'MER since the last check-in is over the 2.60x goal, so raises are allowed and cuts are held.', rule: 'Store light: the now decides',
+      facts: [{ label: 'Store MER today', value: r2(D.sales / D.spend).toFixed(2) + 'x', tone: 'good' }] };
     call = checkInToday(c, today, tz) ? c : null;
   }
-  return { war, sale, today, day: shown, isToday, dayM, saleM, hours, credit, changes, ads: { rows: ads, state: 'ok', stateNote: null, asOf }, call,
+  /* the check-in's campaign calls (calls.callFor -> warCampaignCall), the new look's moves */
+  const camp = (id, name, kind, label, reason, action) => ({ id: 'war:brand_northlake_golf:' + id, level: 'campaign', objectId: id, objectName: name, kind, label, tone: kind === 'raise' ? 'good' : kind === 'cut' ? 'bad' : 'quiet', reason, origin: 'war_room', expired: false, handsOff: false, facts: [], action });
+  const moves = call ? { slot: today + 'T' + String(hourIn(Date.parse(call.asOf), tz)).padStart(2, '0'), calls: [
+    camp('cmp_nl_bfcm', 'BFCM 2026', 'raise', 'Raise 25%', 'ROAS 3.1x today and 3.4x since the check-in, over the 2.50x line.', { kind: 'raise', summary: 'Raise 25%: $7,500/day to $9,375/day', before: 7500, after: 9375 }),
+    camp('cmp_nl_ever', 'Evergreen | CBO', 'raise', 'Raise 25%', 'ROAS 2.9x today, over the 2.50x line, with room under the Meta limit.', { kind: 'raise', summary: 'Raise 25%: $700/day to $875/day', before: 700, after: 875 }),
+    camp('cmp_nl_lead', 'Giveaway | Leads', 'hold', 'Hold', 'A leads campaign: judged on cost per lead, not ROAS.', null),
+  ] } : null;
+  if (dataQ && call && moves) {
+    if (dataQ[1] === 'hold') {
+      Object.assign(call, { kind: 'hold', label: 'Hold', tone: 'quiet', reason: 'MER since the last check-in is over break-even but under the 2.60x goal, so budgets hold where they are.' });
+      moves.calls = [camp('cmp_nl_bfcm', 'BFCM 2026', 'hold', 'Hold', 'ROAS 2.3x since the check-in: between the hold line and the goal.', null), moves.calls[1], moves.calls[2]].map((c, i) => (i === 1 ? { ...c, kind: 'hold', label: 'Hold', action: null, reason: 'ROAS 2.4x since the check-in, under the 2.50x line.' } : c));
+    } else {
+      Object.assign(call, { kind: 'cut', label: 'Cuts only', tone: 'bad', reason: 'MER since the last check-in fell under the 2.00x break-even, so cuts are allowed and raises are held.' });
+      moves.calls = [
+        camp('cmp_nl_bfcm', 'BFCM 2026', 'cut', 'Cut 20%', 'ROAS 1.4x since the check-in, under the 2.50x line for 6 hours.', { kind: 'cut', summary: 'Cut 20%: $7,500/day to $6,000/day', before: 7500, after: 6000 }),
+        camp('cmp_nl_ever', 'Evergreen | CBO', 'cut', 'Cut 20%', 'ROAS 1.7x since the check-in, under the 2.50x line.', { kind: 'cut', summary: 'Cut 20%: $700/day to $560/day', before: 700, after: 560 }),
+        moves.calls[2]];
+    }
+    call.facts = [];
+  }
+  /* dev only: &data=worst in the address puts realistic worst-case names on the moves, ads and changes (break-ui) */
+  if (typeof location !== 'undefined' && /[?&]data=worst/.test(String(location.hash) + String(location.search))) {
+    const LONG = 'BFCM 2026 | Advantage+ Shopping | New people, buyers excluded (Purchase 180d) | US + CA | Creator videos B';
+    if (moves) { moves.calls[0].objectName = LONG; moves.calls[1].objectName = 'Evergreen|CBO|AllProducts|Broad|Advantage+Audience|Purchase|7dClick1dView'; moves.calls[0].action.summary = 'Raise 25%: $12,480/day to $15,600/day'; }
+    if (ads[0]) ads[0].name = 'BFCM-2026_UGC_JessicaMontgomery-Fitzgerald_Hook3_RealisticReaction_4x5_v12_FINAL';
+    if (ads[0]) ads[0].adsetName = LONG;
+    /* the newest change set the budget the waiting move starts from, so the log never shows the move as done */
+    if (changes.rows[0]) Object.assign(changes.rows[0], { summary: 'Budget: campaign "' + LONG + '" budget $9,984.00/day to $12,480.00/day (+25%)', objectName: LONG, category: 'budget' });
+    if (moves) Object.assign(moves.calls[0].action, { before: 12480, after: 15600 });
+  }
+  return { now, war, sale, today, day: shown, isToday, dayM, saleM, hours, credit, changes, ads: { rows: ads, state: 'ok', stateNote: null, asOf }, call, moves,
     goal: { value: 2.6, name: 'Sale goal 2.60x', rung: 'sale' }, breakEven: { value: 2.0, name: 'Break-even 2.00x' }, spendFails: [], asOf };
 }

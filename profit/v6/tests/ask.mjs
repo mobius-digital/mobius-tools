@@ -13,7 +13,7 @@ import { setSession, session } from '../session.js';
 import { WRITES, setWriter } from '../write.js';
 import { setReader, read, isSample, setUser } from '../data.js';
 import { APP_NAME, AI_NAME } from '../config.js';
-import { askBody, screenOf, answerOf, createThread, canApply, openHref, askIntent, historyOf, newRunId, threadKey, contextLine, suggestionsFor, chartLines, SENDS, MAX_THREAD, partialOf, pageTitle, NO_ANSWER, REFUSED_HINT } from '../pages/ask/model.js';
+import { askBody, screenOf, answerOf, createThread, canApply, isViewer, openHref, askIntent, historyOf, newRunId, threadKey, contextLine, suggestionsFor, chartLines, SENDS, MAX_THREAD, partialOf, pageTitle, NO_ANSWER, REFUSED_HINT } from '../pages/ask/model.js';
 import { threadOf, dropThreads, forgetThreads } from '../pages/ask/panel.js';
 import { settingNow, saveSetting } from '../data.js';
 import { CK } from './_fixtures.mjs';
@@ -138,6 +138,18 @@ await ok('ask.send keeps the read cache (one request), ask.apply empties it', as
   setWriter(null); setReader(null);
 });
 
+await ok('WRITES-11: a read only login (access: viewer, as /api/me answers in #450) gets no Ask button and no Ask panel', () => {
+  assert.equal(isViewer({ role: 'team', me: { access: 'viewer' } }), true, 'the /api/me field');
+  assert.equal(isViewer({ role: 'team', me: { viewOnly: true } }), true);
+  assert.equal(isViewer({ role: 'team', me: { role: 'viewer' } }), true);
+  assert.equal(isViewer({ role: 'team', me: { access: 'viewer' } }), true);
+  assert.equal(isViewer({ role: 'team', me: { read_only: true } }), true);
+  assert.equal(isViewer({ role: 'team', me: { role: 'team' } }), false);
+  assert.equal(isViewer(null), false);
+  assert.match(src('shell.js'), /function askButton\(\) \{\r?\n  if \(isViewer\(S\.session\)\) return null;/);
+  assert.match(src('pages/ask/panel.js'), /export function openAsk\([^)]*\) \{\r?\n[^\n]*\n  if \(isViewer\(session\(\)\)\) return null;/);
+});
+
 await ok('See as client, a client and a read only viewer get no Apply; the team and the owner do', async () => {
   await useFixtures();
   assert.equal(canApply(session()), true, 'owner');
@@ -234,7 +246,7 @@ await ok('words: the context line, a chart as text lines', () => {
 
 await ok('pages/ask sends only its two names, through write.js, and never sets innerHTML', () => {
   const files = fs.readdirSync(ASK_DIR).filter(f => f.endsWith('.js'));
-  assert.deepEqual(files.sort(), ['model.js', 'panel.js', 'reads.js', 'sample.js', 'styles.js']);
+  assert.deepEqual(files.sort(), ['ask7.js', 'model.js', 'panel.js', 'reads.js', 'sample.js', 'styles.js']);
   for (const f of files) {
     const s = fs.readFileSync(path.join(ASK_DIR, f), 'utf8');
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML/.test(s), f + ' sets HTML');

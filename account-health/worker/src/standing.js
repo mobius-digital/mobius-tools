@@ -552,6 +552,9 @@ function changeLine(r) {
   const m = /\$([\d,.]+)\/day\s*→\s*\$([\d,.]+)\/day/.exec(sum);
   if (m) { const a = +m[1].replace(/,/g, ''), b = +m[2].replace(/,/g, ''); return `${b > a ? 'Raised' : 'Lowered'} the ${name || 'campaign'} budget from ${usd(a)} to ${usd(b)} a day`; }
   const kind = /ad set|adset/i.test(r.object_type || sum) ? 'ad group' : /campaign/i.test(r.object_type || sum) ? 'campaign' : 'ad';
+  /* the category first (2026-12-02): a Google turn on reads "paused → enabled", which the words below would call off */
+  if (/_relaunched$/.test(r.category || '')) return `Turned on the ${name || ''} ${kind}`.replace(/\s+/g, ' ');
+  if (/_paused$/.test(r.category || '')) return `Turned off the ${name || ''} ${kind}`.replace(/\s+/g, ' ');
   if (/paus|turned off|off\b/i.test(sum + ' ' + (r.category || ''))) return `Turned off the ${name || ''} ${kind}`.replace(/\s+/g, ' ');
   if (/resum|turned on|activ/i.test(sum + ' ' + (r.category || ''))) return `Turned on the ${name || ''} ${kind}`.replace(/\s+/g, ' ');
   return firstUp(String(r.client_why || sum).trim().replace(/\.$/, ''));
@@ -581,18 +584,25 @@ async function didRows(env, deps, act) {
     AND client_why IS NOT NULL AND client_why != '' AND COALESCE(confirmed, 0) <> -1 AND event_time >= ?1 ORDER BY event_time`).bind(since, ...acts).all()).results) || [];
   } catch { return { items: [], ids: [], floor, tracked: true, failed: true }; }
   const mwOf = r => (String(r.note || '').match(/\b(mw_[0-9a-f]+)/) || [])[1];
-  const mws = [...new Set(rows.map(mwOf).filter(Boolean))], undone = new Set();
+  /* 2026-12-02: a Google write from a table carries a client line too ("Write xw_..."); undone = p_ext_write.undone */
+  const xwOf = r => (String(r.note || '').match(/\bWrite (xw_[0-9a-zA-Z]+)/) || [])[1];
+  const mws = [...new Set(rows.map(mwOf).filter(Boolean))], xws = [...new Set(rows.map(xwOf).filter(Boolean))], undone = new Set();
   try {
     for (let i = 0; i < mws.length; i += 50) {
       const ch = mws.slice(i, i + 50);
       const { results } = await env.DB.prepare(`SELECT id, undone FROM p_meta_write WHERE id IN (${ch.map(() => '?').join(',')})`).bind(...ch).all();
       for (const w of results || []) if (w.undone) undone.add(w.id);
     }
+    for (let i = 0; i < xws.length; i += 50) {
+      const ch = xws.slice(i, i + 50);
+      const { results } = await env.DB.prepare(`SELECT id, undone FROM p_ext_write WHERE id IN (${ch.map(() => '?').join(',')})`).bind(...ch).all();
+      for (const w of results || []) if (w.undone) undone.add(w.id);
+    }
   } catch { return { items: [], ids: [], floor, tracked: true, failed: true }; }
   const out = [], byLine = new Map();
   for (const r of rows) {
     if (st && r.id != null && st.ids[r.id]) continue;   // already in a sent update
-    if (undone.has(mwOf(r))) continue;                   // undone in Locus: it did not happen
+    if (undone.has(mwOf(r)) || undone.has(xwOf(r))) continue;                  // undone in Locus: it did not happen
     const line = changeLine(r);
     if (!line) continue;
     if (byLine.has(line)) { byLine.get(line).ids.push([r.id, r.event_time]); continue; }
@@ -1445,3 +1455,5 @@ export async function handleStanding(request, env, url, path, json, deps) {
     return json({ error: 'not found' }, 404);
   } catch (e) { return json({ error: e.message }, 502); }
 }
+/* tests only (test-fullcontrol.mjs): the client update line and its list of changes */
+export const _test = { changeLine, didRows };

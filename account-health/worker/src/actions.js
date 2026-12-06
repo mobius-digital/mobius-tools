@@ -172,9 +172,12 @@ export async function markDone(env, id, done, { by, how, quiet } = {}) {
   await ensureActions(env);
   const r = await env.DB.prepare(`SELECT * FROM p_action WHERE id = ?1`).bind(String(id || '')).first();
   if (!r) throw Object.assign(new Error('No such item.'), { status: 404 });
+  /* v6 writes audit WRITES-28 (2026-12-01): the answer is the row as written (done_at, done_by, done_how), not the row
+     from before the update with only the status changed */
+  const at = now(), byName = clean(by, 120) || null, howWord = clean(how, 40) || 'tick';
   if (done === false) await env.DB.prepare(`UPDATE p_action SET status = 'open', done_at = NULL, done_by = NULL, done_how = NULL WHERE id = ?1`).bind(r.id).run();
-  else await env.DB.prepare(`UPDATE p_action SET status = 'done', done_at = ?2, done_by = ?3, done_how = ?4 WHERE id = ?1`).bind(r.id, now(), clean(by, 120) || null, clean(how, 40) || 'tick').run();
-  const out = { ...r, status: done === false ? 'open' : 'done' };
+  else await env.DB.prepare(`UPDATE p_action SET status = 'done', done_at = ?2, done_by = ?3, done_how = ?4 WHERE id = ?1`).bind(r.id, at, byName, howWord).run();
+  const out = done === false ? { ...r, status: 'open', done_at: null, done_by: null, done_how: null } : { ...r, status: 'done', done_at: at, done_by: byName, done_how: howWord };
   if (!quiet) for (const h of DONE_HOOKS) await Promise.resolve().then(() => h(env, out)).catch(() => {});
   return out;
 }

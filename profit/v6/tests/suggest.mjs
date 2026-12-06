@@ -178,6 +178,30 @@ await ok('a No the server cannot file says so and sends nothing more ("Which cal
   setWriter(null);
 });
 
+await ok('WRITES-14: a No is still saved when the lesson (a model call) fails, and says the lesson was not', async () => {
+  const c = actRow(await call('bl_nl_1'));
+  const seen = recorder({ 'buyer.disagree': { error: 'The model did not answer.' } });
+  const r = await sayNoWrites(write, c, 'Not now');
+  assert.equal(r.ok, true); assert.match(r.warn, /lesson was not saved/);
+  assert.deepEqual(seen.map(s => s.name), ['buyer.disagree', 'buyer.decision']);
+  setWriter(null);
+});
+await ok('WRITES-12: a failed No, a failed pick and a failed clear are said, never shown as saved', async () => {
+  const c = actRow(await call('bl_nl_1'));
+  recorder({ 'buyer.disagree': { id: 'dg_1', answer: 'Noted.' }, 'buyer.decision': { error: 'D1 busy' } });
+  const r = await sayNoWrites(write, c, 'Not now');
+  assert.ok(r.error); assert.match(r.error, /D1 busy/);
+  recorder({ 'buyer.disagree': { id: 'dg_1', answer: 'Noted.' }, 'buyer.decide': { error: 'nope' } });
+  const r2 = await sayNoWrites(write, c, 'Not now');
+  assert.equal(r2.ok, true); assert.match(r2.warn, /pick on the lesson was not saved/);
+  recorder({ 'buyer.decision': { error: 'D1 busy' } });
+  const cl = await clearDecision(write, c);
+  assert.match(cl.error, /still reads Yes/);
+  recorder({ 'buyer.decision': { ok: true } });
+  assert.deepEqual(await clearDecision(write, c), { ok: true });
+  setWriter(null);
+});
+
 /* ---------- 5. Undo ---------- */
 await ok('Undo sends meta.undo for each write, newest first, then buyer.decision clear', async () => {
   const c = actRow(await call('bl_nl_7'));

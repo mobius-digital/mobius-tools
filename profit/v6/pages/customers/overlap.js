@@ -13,6 +13,8 @@ import { session } from '../../session.js';
 import { pathsFor, adThumbs } from './reads.js';
 import { NEEDS_HISTORY, hasHistory, doubleSentence, rangeNote, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderOverlapV7 } from './overlap7.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const PAID = ['meta', 'google', 'tiktok', 'pinterest'];
@@ -47,6 +49,10 @@ function ordersSheet(row, ctx, paths) {
 export default {
   title: 'Channel overlap',
   controls: ['range'],
+  /* the v7 attribution line: one fixed model, every paid ad click before the order (the picker does not apply) */
+  attrLine: { model: 'Triple Whale, linear (all clicks)', logo: 'triple_whale', window: 'Lifetime',
+    windowTip: 'Every paid ad click Triple Whale saw before the order counts, with no cutoff. There is no window setting here.',
+    source: { id: 'triple_whale', name: 'Triple Whale' } },
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
@@ -71,6 +77,9 @@ export default {
     if (d.range && d.range.cut) page.append(h('p', { class: 'cu-note' }, when));
     /* over the row limit the newest orders are kept: say it at the top, and do not set a cut count against the store's full count */
     if (P.capped) page.append(h('p', { class: 'cu-note' }, 'This range has more ad clicks than one read holds: the newest orders are shown, the oldest are left out. Pick a shorter range for all of them.'));
+
+    /* the new look: one sentence, the channel Venn, the most common paths (no heat grid, no order source column) */
+    if (isV7()) { renderOverlapV7(page, ctx, P, ov, when); el.append(page); return; }
 
     /* 1. tiles */
     page.append(h('div', { class: 'cu-tiles' },
@@ -137,8 +146,8 @@ export default {
     if (fl) page.append(block({ title: 'First click vs last click by channel', range: when + ' · paid ad clicks only', source: 'Triple Whale, linear (all)' }, fl));
     else missing.push('First click vs last click by channel');
 
-    /* 7. How to read this */
-    page.append(h('details', { class: 'eb cu-fold' }, h('summary', null, 'How to read this'), h('ul', null,
+    /* 7. How to read this (the old look only: Cole, Dec 1, no "how to use this page" text in the new look) */
+    if (!isV7()) page.append(h('details', { class: 'eb cu-fold' }, h('summary', null, 'How to read this'), h('ul', null,
       h('li', null, 'Only paid ad clicks are on a path (Triple Whale linear (all): every ad click before the order).'),
       h('li', null, 'Email, SMS and organic show only as the order source, the last click. They are never a first click here.'),
       h('li', null, 'A channel claims every order it touched, so the channels together claim more orders than happened.'),

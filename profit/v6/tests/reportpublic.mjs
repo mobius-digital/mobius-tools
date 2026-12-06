@@ -123,7 +123,7 @@ await ok('review S3: a period that is not sent still lists the client\'s sent re
 
 await ok('report builder: no layout = the sections as before; a layout reorders; private or page-only blocks never print', async () => {
   const { DEFAULT_ORDER } = await import('../kit/blocks-catalog.js');
-  assert.deepEqual(publicView(answer()).order, [...DEFAULT_ORDER.link], 'How we read it, The numbers, By platform, Day by day, Best ads, This week');
+  assert.deepEqual(publicView(answer()).order, [...DEFAULT_ORDER.link], 'Summary, The numbers, By platform, Day by day, Best ads, This week');
   assert.deepEqual(DEFAULT_ORDER.link, ['read', 'numbers', 'by_platform', 'day_by_day', 'best_ads', 'plan']);
   assert.deepEqual(publicView(answer({ layout: { v: 1, order: ['numbers', 'best_ads', 'read'] } })).order, ['numbers', 'read', 'best_ads']);
   const forged = publicView(answer({ layout: { v: 1, id: 'db_9999999999', name: 'Secret layout', order: ['agency_margin', 'note', 'changes', 'month_pace', 'store_strip'] } }));

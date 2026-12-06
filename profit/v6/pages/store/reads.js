@@ -17,15 +17,17 @@ import { goalFor } from '../../goals.js';
 import { compareWindow, localDate } from '../../window.js';
 import { sampleSupplyBrands, sampleSupplyState, sampleStockAds, sampleStoreProducts, sampleWebsite, sampleAdLinks, sampleDrill } from './sample.js';
 
+const okN = v => v != null && v !== '' && isFinite(+v);
 const errNote = r => (r && r.error ? String(r.error.message || r.error) : null);
 const iso = t => (t ? new Date(t).toISOString() : null);
 
-/** Store > Sales: every number the page prints. */
-export async function salesRead(brand, win, { compare = 'none' } = {}) {
+/** Store > Sales: every number the page prints. v7 (the new look) also reads the orders' new and returning split
+    (the same orders read with its breakdown on; the numbers are the same). */
+export async function salesRead(brand, win, { compare = 'none', v7 = false } = {}) {
   const o = { compare, goal: false };
   const oneDay = win.days === 1;
   const [sales, orders, aov, nc, disc, refunds, spend, mer, walk, days, channels, goal] = await Promise.all([
-    M.storeSales(brand, win, { ...o, breakdown: false }), M.orders(brand, win, { ...o, breakdown: false }), M.aov(brand, win, { ...o, breakdown: false }), M.newCustomers(brand, win, { ...o, breakdown: false }),
+    M.storeSales(brand, win, { ...o, breakdown: false }), M.orders(brand, win, { ...o, breakdown: !!v7 }), M.aov(brand, win, { ...o, breakdown: false }), M.newCustomers(brand, win, { ...o, breakdown: false }),
     M.discounts(brand, win, { compare }), M.refunds(brand, win, { compare }),
     M.adSpend(brand, win, { compare: 'none', goal: false, breakdown: false }), M.storeMer(brand, win, { compare: 'none', goal: false, breakdown: false }),
     M.salesWalk(brand, win, { compare }), M.salesByDay(brand, win), M.salesChannels(brand, win),
@@ -35,6 +37,9 @@ export async function salesRead(brand, win, { compare = 'none' } = {}) {
   if (oneDay) {
     const cw = compare && compare !== 'none' ? compareWindow(win, compare) : null;
     [hours, cmpHours] = await Promise.all([M.dayHours(brand, win.to), cw ? M.dayHours(brand, cw.to) : Promise.resolve(null)]);
+  } else if (v7) {
+    /* v7 "When people buy": the range's last day by the hour (hours are kept per day, never summed over a range) */
+    hours = await M.dayHours(brand, win.to).catch(() => null);
   }
   return { sales, orders, aov, nc, disc, refunds, spend, mer, walk, days, channels, goal, hours, cmpHours };
 }
@@ -44,8 +49,12 @@ export async function salesRead(brand, win, { compare = 'none' } = {}) {
 export async function productsRead(brand, win) {
   const act = brand.id;
   const lowDays = +settingNow(`brand:${act}.stock_low_days`, 30) || 30;
-  let products = await M.productRows(brand, win);
+  const pw = compareWindow(win, 'previous');
+  let [products, prevProducts] = await Promise.all([M.productRows(brand, win), M.productRows(brand, pw).catch(() => null)]);
   if (isSample() && !products.rows.length && sampleStoreProducts(act)) products = M.productRowsFrom(sampleStoreProducts(act), { brand, win, asOf: Date.now() - 4 * 60e3 });
+  /* sample: the fixture week scales every product by the same factor, so the period before is given each product's own
+     drift (a pure function of its id) to show a real Rising and Fading */
+  if (isSample() && products.rows.length) prevProducts = { ...products, rows: products.rows.map(r => { const k = [...r.id].reduce((a, c) => a + c.charCodeAt(0), 0) % 7; const f = [0.62, 1.38, 0.88, 1.21, 0.71, 1.05, 1.5][k]; return { ...r, sales: okN(r.sales) ? Math.round(r.sales * f) : r.sales, orders: okN(r.orders) ? Math.round(r.orders * f) : r.orders }; }) };
   let brands = null, state = null, stockads = null, stockErr = null, adsErr = null, asOf = null;
   if (isSample()) {
     const today = localDate(brand.tz);
@@ -65,7 +74,7 @@ export async function productsRead(brand, win) {
   }
   const spend = M.productSpendFrom(stockads, { win, error: adsErr });
   const stock = M.stockRowsFrom({ brands, state, stockads, products, error: stockErr }, { win, asOf, lowDays });
-  return { products, stock, spend };
+  return { products, prevProducts: prevProducts && prevProducts.state === 'ok' ? prevProducts : null, prevWin: pw, stock, spend };
 }
 
 /** The Meta ads behind a product's row (names and numbers from the ads read, the ids from stockads). */
@@ -83,7 +92,7 @@ export async function adLinks(ads) {
   const out = new Map();
   let want = ads.filter(a => a.spend > 0 && /^\d{5,25}$/.test(a.id)).sort((x, y) => y.spend - x.spend).slice(0, 30).map(a => a.id);
   for (let round = 0; round < 3 && want.length; round++) {
-    const got = await M.adCreatives(want);
+    const got = await M.adCreatives(want, { fill: false });   // its own rounds below
     if (!got.size) break;
     got.forEach((v, id) => out.set(id, v));
     want = want.filter(id => !got.has(id));
@@ -107,9 +116,34 @@ export async function websiteRead(brand, win, { model } = {}) {
   }
   const [sf, ads] = await Promise.all([M.storeFunnel(brand, win), M.adsState(brand, win, { model })]);
   const links = ads.rows.length ? await adLinks(ads.rows) : new Map();
-  const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf });
-  const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf });
+  const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true });
+  const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf, visits: true });
   return { ga, gaNote, funnel, landing, adsState: ads.state, adsNote: ads.stateNote };
+}
+
+/** A page's picture and title (worker /api/page-card reads its og:image: stores refuse to be framed). Sample: none.
+    -> { url, title, image, site } | null */
+export async function pageCard(url) {
+  if (!url || isSample()) return null;
+  const r = await load(`/api/page-card?url=${enc(url)}`, 'profit', { maxAge: 24 * 3600e3 });
+  return r.data && !r.data.error ? r.data : null;
+}
+
+/** Store > Funnel: the visits funnel only (Analytics, else the Triple Whale pixel), no landing pages or ads. */
+export async function funnelRead(brand, win) {
+  const act = brand.id;
+  const pw = compareWindow(win, 'previous');
+  let ga = null, gaNote = null, asOf = null;
+  if (isSample()) {
+    const s = await load(`/api/hub/store?act=${enc(act)}&from=${win.from}&to=${win.to}`, 'profit', { maxAge: 5 * 60e3 });
+    const row = s.data && Array.isArray(s.data.brands) ? s.data.brands.find(x => x.act_id === act) || null : null;
+    ga = sampleWebsite(row); asOf = iso(s.asOf);
+  } else {
+    const r = await load(`/api/google/website?act=${enc(act)}&from=${win.from}&to=${win.to}&pfrom=${pw.from}&pto=${pw.to}`, 'ah', { maxAge: 30 * 60e3 });
+    ga = r.data; gaNote = errNote(r); asOf = iso(r.asOf);
+  }
+  const sf = await M.storeFunnel(brand, win);
+  return { ga: ga && !ga.error ? ga : null, funnel: M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true }) };
 }
 
 /** One landing page by day (the sheet). -> { days: [{ date, sessions, orders }] } or null */

@@ -3,6 +3,7 @@
      Pace      profit /api/client (through metrics: store sales, ad spend, Store MER), /api/forecast?act,
                /api/plan?act&month, /api/season?act; the month plan from kit/monthpace.js monthPlan (Home's number)
      Profit    profit /api/client?act&from&to (costs, fixed costs), /api/overview (cost_health), /api/customers?act&months=3&days=90&journey=0
+               (profitFor: the same statements alone, for the v7 Home Net profit tile)
      Calendar  ah /api/calendar?act&from&to&lite=1 and the full answer at the same moment; the store by day (metrics);
                the change log through pages/changes/reads.js changesFor (the client-safe read for a client)
    No writes. */
@@ -13,8 +14,9 @@ import { storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, pr
 import { windowFor, compareWindow, localDate, addDays } from '../../window.js';
 import { monthPlan } from '../../kit/monthpace.js';
 import { changesFor } from '../changes/reads.js';
+import { boardFor } from '../creative/reads.js';
 import { monthLen, mergeCalendar, forViewer, pastOffers } from './model.js';
-import { sampleForecast, samplePlanAnswer, sampleSeason, sampleCalendar, sampleCostHealth, withSampleCosts, sampleCustomers } from './sample.js';
+import { sampleForecast, samplePlanAnswer, sampleSeason, sampleCalendar, sampleCostHealth, withSampleCosts, sampleCustomers, sampleCostsFlag } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const errOf = r => (r && r.error ? String(r.error.message || r.error) : null);
@@ -32,7 +34,7 @@ export async function loadPace(brand, month, { now = Date.now() } = {}) {
   const [sales, spend, mer, last7, plan, planAns, season] = await Promise.all([
     storeSales(brand, win, O), adSpend(brand, win, { ...O, breakdown: true }), storeMer(brand, win, { compare: 'none', breakdown: false, series: true }),
     current ? storeSales(brand, windowFor(brand, { preset: '7d' }, now), { compare: 'none', goal: false, breakdown: false, series: false }) : null,
-    monthPlan(brand, day), readPlan(brand, month), readSeason(brand),
+    monthPlan(brand, day), readPlan(brand, month, today), readSeason(brand),
   ]);
   const forecast = current ? await readForecast(brand, { mtd: sales.value, last7: last7 && last7.value, plan, day }) : null;
   /* the goal for the month: Home's month plan; /api/plan's goals stand in for a past month the brand record does not
@@ -42,13 +44,19 @@ export async function loadPace(brand, month, { now = Date.now() } = {}) {
   const pace = paceFrom({ sales, spend, mer, last7, plan: goal, forecast: forecast && forecast.data, planned, day, month, current }, { brand, win });
   const history = planHistoryFrom(planAns.data, { win, month, asOf: planAns.asOf });
   const phases = ((((season.data && season.data.accounts) || []).find(a => !a.act_id || a.act_id === brand.id) || {}).phases || []).filter(p => p && p.status !== 'skip');
-  return { brand, month, today, current, win, sales, spend, mer, last7, plan: goal, planned, planState: plan ? plan.state : null, pace, history, phases,
+  return { brand, month, today, current, win, sales, spend, mer, last7, plan: goal, planned, planState: plan ? plan.state : null, pace, history, phases, planAnswer: planAns.data || null,
+    forecast: forecast && forecast.data ? forecast.data : null,
     forecastError: forecast && !forecast.data ? forecast.error : null, planError: planAns.data ? null : planAns.error };
 }
-async function readPlan(brand, month) {
-  if (isSample()) { await wait(40); return { data: samplePlanAnswer(brand.id, month), asOf: Date.now() - 4 * 60e3, error: null }; }
-  const r = await load(`/api/plan?act=${enc(brand.id)}&month=${month}`, 'profit', { maxAge: 10 * 60e3 });
+async function readPlan(brand, month, today = null, { fresh = false } = {}) {
+  if (isSample()) { await wait(40); return { data: samplePlanAnswer(brand.id, month, today), asOf: Date.now() - 4 * 60e3, error: null }; }
+  const r = await load(`/api/plan?act=${enc(brand.id)}&month=${month}`, 'profit', { maxAge: 10 * 60e3, fresh });
   return { data: r.data, asOf: r.asOf, error: errOf(r) };
+}
+/** One month's plan answer for the goal box (Pace in the new look): the goals, planned, the basis and the measured
+    rates. fresh after a save so the box shows what the server kept. */
+export async function loadGoal(brand, month, { fresh = false, now = Date.now() } = {}) {
+  return readPlan(brand, month, localDate(brand.tz, now), { fresh });
 }
 async function readForecast(brand, s) {
   if (isSample()) return { data: sampleForecast(brand.id, s), error: null };
@@ -66,7 +74,7 @@ async function readClient(brand, win, spend) {
   const r = await load(`/api/client?act=${enc(brand.id)}&from=${win.from}&to=${win.to}`, 'profit', { maxAge: win.partial ? 60e3 : 5 * 60e3 });
   let d = r.data ? storeRead(r.data) : null;
   /* the fixture has sales and spend only: costs are worked from its own days; spend = the Ad spend metric's days */
-  if (d && isSample()) d = withSampleCosts(d, { spendRows: spend && spend.series, spendTotal: spend && spend.value, act: brand.id });
+  if (d && isSample()) d = withSampleCosts(d, { spendRows: spend && spend.series, spendTotal: spend && spend.value, act: brand.id, costs: sampleCostsFlag() });
   return { data: d, asOf: r.asOf, error: errOf(r) };
 }
 async function readHealth(brand, win) {
@@ -104,6 +112,15 @@ export async function loadProfit(brand, win, compare) {
     firstOrder: firstOrderProfitFrom(cust.data, { held, stateNote: now.statement.stateNote, asOf: cust.asOf }), customersError: cust.error || null };
 }
 
+/** The statements behind Profit's tiles for a window and its compare, nothing else (the v7 Home Net profit tile,
+    shaped by metrics.js netProfitFrom): the same reads and cost check as loadProfit, so the two pages agree. */
+export async function profitFor(brand, win, compare) {
+  const cw = compare && compare !== 'none' && win.preset !== 'today' ? compareWindow(win, compare) : null;
+  const health = await readHealth(brand, win);
+  const [now, then] = await Promise.all([statementFor(brand, win, health), cw ? statementFor(brand, cw, health) : null]);
+  return { now, then, cw };
+}
+
 /* ======================= Calendar ======================= */
 /** The calendar answer for a month (two months back to five ahead are read, as v5): lite and full at once. */
 export async function readCalendar(brand, today) {
@@ -115,7 +132,7 @@ export async function readCalendar(brand, today) {
   const m = mergeCalendar(lite.data, full.data);
   return { ...m, fullError: full.data ? null : errOf(full) };
 }
-export async function loadCalendar(brand, month, { client = false, now = Date.now() } = {}) {
+export async function loadCalendar(brand, month, { client = false, now = Date.now(), content = false } = {}) {
   const today = localDate(brand.tz, now);
   const first = month + '-01', last = month + '-' + String(monthLen(month)).padStart(2, '0');
   const yest = addDays(today, -1);
@@ -123,10 +140,12 @@ export async function loadCalendar(brand, month, { client = false, now = Date.no
   const closedTo = last < yest ? last : yest;
   const salesWin = first <= closedTo ? windowFor(brand, { preset: 'custom', from: first, to: closedTo }, now) : null;
   const monthWin = windowFor(brand, { preset: 'custom', from: first, to: last < today ? last : today }, now);
-  const [cal, sales, ch] = await Promise.all([
+  const [cal, sales, ch, board] = await Promise.all([
     readCalendar(brand, today),
     salesWin ? storeSales(brand, salesWin, { compare: 'none', goal: false, breakdown: false, series: true }) : null,
     first <= today ? changesFor(brand, monthWin, { client, now }).catch(() => null) : null,
+    /* the new look's content calendar: ads going live, from Production's cards (a failure leaves that layer empty) */
+    content ? boardFor(brand.id, { client }).catch(() => null) : null,
   ]);
   const view = forViewer(cal, { client });
   const past = pastOffers(view.items, today);
@@ -134,7 +153,9 @@ export async function loadCalendar(brand, month, { client = false, now = Date.no
   const changesByDay = {};
   for (const r of (ch && ch.rows) || []) { const d = localDate(brand.tz, Date.parse(r.at)); changesByDay[d] = (changesByDay[d] || 0) + 1; }
   return { brand, month, today, cal: view, error: cal.error || null, fullError: cal.fullError || null, sales, salesByDay: new Map(((sales && sales.series) || []).map(p => [p.date, p.value])),
-    changesByDay, changesState: ch ? ch.state : null, offers: past.map((e, i) => ({ event: e, result: results[i] })) };
+    changesByDay, changesState: ch ? ch.state : null, offers: past.map((e, i) => ({ event: e, result: results[i] })),
+    social: view.social || [],
+    cards: board && board.data ? (board.data.cards || board.data.coming || []) : [], cardsError: content && !(board && board.data) ? 'Production did not answer' : null };
 }
 /** One day for the day sheet: store sales, ad spend and Store MER (a closed day or today so far). */
 export async function dayNumbers(brand, date, { now = Date.now(), onScreen = null } = {}) {

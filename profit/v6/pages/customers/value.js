@@ -11,9 +11,11 @@ import { productThumbs } from './sample.js';
 import { isSample } from '../../data.js';
 import { monthName, ltvSentence, countedLines, NEEDS_HISTORY, hasHistory, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
+import { isV7 } from '../../look.js';
+import { renderV7 } from './value7.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
-const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over the store's new customers, last 90 days)';
+const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over the store’s new customers, last 90 days)';
 const SRC_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', other_ads: 'Other ads', email: 'Email and SMS', own: 'Organic and direct' };
 
 export default {
@@ -22,6 +24,7 @@ export default {
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
+    /* the channel Venn moved to Channel overlap (Dec 2): Value reads no paths */
     const [c, cost] = await Promise.all([customersFor(ctx.brand, ctx.win), costFor(ctx.brand).catch(() => null)]);
     return { ...c, cost };
   },
@@ -36,6 +39,7 @@ export default {
     if (J.state === 'not_connected') { el.append(empty({ title: NEEDS_HISTORY.title, text: J.stateNote || NEEDS_HISTORY.text, icon: 'clock' })); return; }
     if (J.state !== 'ok') { el.append(empty({ title: 'No customer history yet', text: J.stateNote })); return; }
 
+    if (isV7()) { renderV7(el, ctx, d); return; }
     const mctx = { brand: ctx.brand, win: ctx.win, asOf: d.asOf };
     const cur = ctx.brand.currency || 'USD';
     const tiles = M.valueTilesFrom(d.answer, d.cost, mctx);

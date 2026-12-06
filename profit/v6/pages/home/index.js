@@ -7,35 +7,40 @@
 
 import { h, ic, svgNode, addStyles, tooltip, toast, dataTable, segmented,
   bigNumber, numText, grainFor, grainLabel, bucketize, bucketRatio, bucketLabel, bucketStart, stepPoint, grainChart, straightLine, dayTag, lastLoadedChart, grainToggle, srcIcon } from '../../kit.js';
-import { lineArea, barsChart, spark, pointName } from '../../kit/ember.js';
+import { lineArea, barsChart, spark, sparkFit, pointName } from '../../kit/ember.js';
 import { stackBar, barList } from '../../kit/bar.js';
 import { columnFormatter } from '../../kit/number.js';
 import { salesByChannel } from '../../kit/channels.js';
 import { monthPlan, monthPaceRows } from '../../kit/monthpace.js';
 import { showChart } from '../../kit/registry.js';
-import { drawer } from '../../kit/overlay.js';
+import { drawer, popover } from '../../kit/overlay.js';
+import { isV7 } from '../../look.js';
 import { playThumb } from '../../kit/admedia.js';
 import { timeline } from './charts.js';
 import { bucketTick } from '../../kit/grain.js';
-import { block, heroNumber, deltaChip, platformLabel, notConnected } from '../../kit/blocks.js';
+import { block, heroNumber, deltaChip, platformLabel, notConnected, clientView } from '../../kit/blocks.js';
 import { tileGrid } from '../../kit/tiles.js';
 import { kpiTile, changeChip } from '../../kit/tile.js';
 import { openPanel, openFromAddress } from '../../kit/panel.js';
 import { shareButton } from '../../kit/share.js';
 import { queryNow } from '../../kit/query.js';
-import { addsUp } from '../../kit/layout.js';
+import { addsUp, layoutKey, saveLayout } from '../../kit/layout.js';
 import { skeleton, errorState, empty } from '../../kit/states.js';
 import { fmtValue, pct, datesLabel, relativeTime } from '../../fmt.js';
-import { settingNow, saveSetting } from '../../data.js';
+import { settingNow, saveSetting, resetCache, isSample } from '../../data.js';
 import { modelOf, modelLabel } from '../../sources.js';
 import { windowFor, localDate, addDays, setChoice, stepRange } from '../../window.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
-import { CATALOG } from '../../defs.js';
+import { CATALOG, PROFIT_CATALOG } from '../../defs.js';
 import { sourceName } from '../../icons.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import * as HD from './homedata.js';
 import { HOME_CSS } from './style.js';
+import { salesSplit7, spendRank7, paceChart7, adsRank7, fold } from './blocks7.js';
+import { NET_KEY, v7Defaults, seedStep, seededKey, netProfitView, costsHref } from './netprofit.js';
+import { profitFor } from '../plan/reads.js';
+import { isClientView, linkFor } from '../plan/model.js';
 
 /* one number rule (kit/number.js): $1,000 and up without cents, under $1,000 with cents, ratios 2 decimals */
 const money = v => numText(v, 'money');
@@ -87,6 +92,10 @@ const GROUP = { store_sales: 'Store', orders: 'Store', new_customers: 'Store', a
 const METRIC_KEYS = ['store_sales', 'orders', 'new_customers', 'aov', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac',
   'meta_spend', 'meta_sales', 'meta_roas', 'meta_cpa', 'google_spend', 'google_sales', 'google_roas', 'google_cpa', 'tiktok_spend'];
 const CATALOG_LIST = [...BLOCKS, ...METRIC_KEYS.map(k => ({ key: k, label: (CATALOG[k] || {}).label || k, group: GROUP[k] || (/^meta/.test(k) ? 'Meta' : /^google/.test(k) ? 'Google' : 'TikTok') }))];
+/* v7 only: the Net profit tile (pages/home/netprofit.js). The old look's keys, catalog and default layout stay as they are. */
+const keysNow = () => (isV7() ? [...METRIC_KEYS, NET_KEY] : METRIC_KEYS);
+const catalogNow = () => (isV7() ? [...CATALOG_LIST, { key: NET_KEY, label: PROFIT_CATALOG.net_profit.label, group: 'Store' }] : CATALOG_LIST);
+const defaultsNow = () => (isV7() ? v7Defaults(DEFAULTS) : DEFAULTS);
 /* Summary (one tile set): Store sales, Orders, Ad spend, Store MER, New customer MER, Cost per new customer */
 export const SUMMARY_KEYS = ['store_sales', 'orders', 'ad_spend', 'store_mer', 'new_customer_mer', 'cac'];
 export const DEFAULTS = { items: [
@@ -144,7 +153,7 @@ const isPhone = () => { try { return matchMedia('(max-width: 767px)').matches; }
 
 export default {
   title: 'Home',
-  controls: ['range', 'compare', 'attribution', 'mode'],
+  controls: ['range', 'compare', 'attribution', 'scope', 'mode'],
   async load(ctx) {
     if (!ctx.brand) return { brand: null };
     return { brand: ctx.brand, today: localDate(ctx.brand.tz) };
@@ -156,6 +165,7 @@ export default {
       ctx.setHead({ title: 'Home' });
       return;
     }
+    if (isV7()) { import('./v7.js').then(V => new V.Home7(root, ctx, data).draw()); return; }
     const P = new HomePage(root, ctx, data);
     P.draw();
   },
@@ -209,16 +219,78 @@ class HomePage {
   head() {
     const page = this.root.querySelector('.hm');
     this.ctx.setHead({ title: 'Home', hideTitle: true, sources: [...this.sources.values()],
-      actions: [shareButton({ page: true, title: 'Home', range: this.win.dates, source: 'Store: ' + (this.storeName || 'Shopify') + ' · Spend: each platform · Sales: ' + modelLabel(this.model.id, 'meta'), brand: this.b.name, target: () => page })] });
+      actions: [isV7() ? this.pageMenu() : null, shareButton({ page: true, title: 'Home', range: this.win.dates, source: 'Store: ' + (this.storeName || 'Shopify') + ' · Spend: each platform · Sales: ' + modelLabel(this.model.id, 'meta'), brand: this.b.name, target: () => page })] });
+  }
+
+  /** v7: the page settings, like Triple Whale's page menu. Include Amazon and TikTok Shop in Store sales (and so
+      Store MER), and the way to the brand's costs. Saved per person; the page reads again at once. */
+  pageMenu() {
+    const b = h('button', { type: 'button', class: 'rbtn hm-pm', 'aria-label': 'Page settings', 'aria-haspopup': 'dialog' }, ic('more'));
+    tooltip(b, 'Page settings');
+    b.addEventListener('click', () => {
+      const cur = M.includeChannels();
+      const row = (id, label, note) => {
+        const box = h('input', { type: 'checkbox', id: 'hm-inc-' + id, checked: cur.includes(id) ? '' : null });
+        box.checked = cur.includes(id);
+        box.addEventListener('change', () => {
+          const now = M.includeChannels().filter(x => x !== id);
+          if (box.checked) now.push(id);
+          saveSetting('include_channels', now);
+          try { resetCache(); } catch {}
+          pop.close(true);
+          toast(box.checked ? label.replace('Include ', '') + ' is in Store sales now' : label.replace('Include ', '') + ' is out of Store sales');
+          import('../../router.js').then(R => R.refresh()).catch(() => {});
+        });
+        return h('label', { class: 'hm-pm-row', for: 'hm-inc-' + id }, box, h('span', null, h('b', null, label), h('small', null, note)));
+      };
+      const costs = h('a', { class: 'hm-pm-link', href: `#/brand/${encodeURIComponent(this.b.slug)}/settings/index?s=costs` }, ic('edit'), h('span', null, 'Edit costs'), h('small', null, 'Product costs, shipping and fixed costs'));
+      costs.addEventListener('click', () => pop.close(true));
+      const body = h('div', { class: 'menu-list hm-pm-list', role: 'dialog', 'aria-label': 'Page settings' },
+        h('div', { class: 'menu-h' }, 'Store sales'),
+        row('amazon', 'Include Amazon', 'Amazon sales can take up to 3 days to arrive'),
+        row('tiktok_shop', 'Include TikTok Shop', 'Sales from TikTok Shop orders'),
+        h('div', { class: 'menu-h' }, 'Costs'), costs);
+      const pop = popover(b, body, { placement: 'bottom-end', label: 'Page settings', sheetOnPhone: true });
+    });
+    return b;
   }
 
   draw() {
     const page = h('div', { class: 'hm' + (this.promo ? ' promo' : '') }, h('div', { class: 'ember-bleed', 'aria-hidden': 'true' }));
     this.root.append(page);
     this.head();
-    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: CATALOG_LIST, defaults: DEFAULTS,
+    /* v7: Pins, like Triple Whale. Pin any number from its tile (hover, the pin); pinned numbers sit in one row on top.
+       Saved per person and brand. */
+    const v7 = isV7();
+    const pinKey = 'pins:' + this.b.id;
+    const pinned = () => { const v = settingNow(pinKey, null); return Array.isArray(v) ? v.filter(k => keysNow().includes(k)) : []; };
+    const pinsBox = v7 ? h('section', { class: 'hm-pins', 'aria-label': 'Pins' }) : null;
+    const drawPins = () => {
+      if (!pinsBox) return;
+      const keys = pinned();
+      pinsBox.hidden = !keys.length;
+      pinsBox.replaceChildren(...(keys.length ? [h('header', { class: 'hm-pins-h' }, ic('pin'), h('h2', null, 'Pins')),
+        h('div', { class: 'hm-pins-g' }, keys.map(k => {
+          const t = h('div', { class: 'tile sz-s t-open hm-pin', tabindex: '0', role: 'button', 'aria-label': 'Open ' + ((CATALOG[k] || PROFIT_CATALOG[k] || {}).label || k) }, this.metricTile(k, 's'));
+          t.addEventListener('click', e => { if (e.target.closest('button, a')) return; this.openMetric(k); });
+          t.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target === t) this.openMetric(k); });
+          return t;
+        }))] : []));
+    };
+    const pins = v7 ? { can: t => keysNow().includes(t.key) && !t.custom, isOn: t => pinned().includes(t.key),
+      toggle: t => { const k = pinned(); const on = !k.includes(t.key); saveSetting(pinKey, on ? [...k, t.key] : k.filter(x => x !== t.key)); drawPins(); return on; } } : null;
+    if (pinsBox) { page.append(pinsBox); drawPins(); }
+    if (v7) this.seedNetProfit();
+    /* keep: the old look saves the one shared layout without dropping the new look's Net profit tile */
+    const grid = tileGrid({ id: 'home', brandId: this.b.id, catalog: catalogNow(), defaults: defaultsNow(), pins, keep: [NET_KEY],
+      onSave: v7 ? () => saveSetting(seededKey(this.b.id), true) : null,
+      /* a reset (either look) clears the placed mark: the defaults carry Net profit again, and a later old look save
+         without it gets it seeded back on the next new look visit */
+      onReset: () => saveSetting(seededKey(this.b.id), null),
       shapes: ['number', 'spark', 'bars', 'line', 'split'],
       toolbar: [h('span', { class: 'hm-tb-note' }, winText(this.win))],
+      /* the new look's even grid: Store MER, Month pace and Ad spend read best across the whole row (one main chart a row, kit/layout.js evenSpans) */
+      isFull: t => ['blk_mer', 'blk_pace', 'blk_spendsrc'].includes(t.key) || (!!t.custom && ['line', 'split', 'bars'].includes(t.shape)),
       render: (t, { size }) => this.tile(t, size),
       onOpen: t => { if (!/^blk_/.test(t.key)) this.openMetric(t.key); } });
     page.append(grid.el);
@@ -250,6 +322,7 @@ class HomePage {
       compare day's same hours dashed), else the last 7 days by day, said in the caption. Large and Wide draw the same
       trend as a full chart with axes, the compare line and hover. opt: { title, shape } for a custom tile. */
   metricTile(key, size, opt = {}) {
+    if (key === NET_KEY) return this.profitTile(size, opt);
     return slot('tile', async () => {
       const m0 = await this.metric(key);
       const m = opt.title ? { ...m0, label: opt.title } : m0;
@@ -308,8 +381,9 @@ class HomePage {
         x.ghost = m.compareSeries && m.compareSeries.length ? m.compareSeries.map(p => p.value) : null;
         x.chartNote = 'By day' + (x.ghost && m.compare ? ' · dashed: ' + m.compare.window.label.toLowerCase() : '');
       }
-      /* the read carried no compare days (New customer MER, CAC): read the compare window as its own window, same grain */
-      if (!x.ghost && cw && cw.from && cw.to) {
+      /* the read carried no compare days (New customer MER, CAC): read the compare window as its own window, same grain
+         (Net profit has no metric() read: its compare days come with it or not at all) */
+      if (!x.ghost && cw && cw.from && cw.to && key !== NET_KEY) {
         const wc = windowFor(this.b, { preset: 'custom', from: cw.from, to: cw.to });
         const [mc, fc] = await Promise.all([this.metric(key, wc, { compare: 'none', goal: false, breakdown: false }).catch(() => null), SPEND_KEYS.includes(key) ? this.spendFail(wc) : []]);
         if (!fc.length && mc && mc.series && mc.series.length > 1) {
@@ -344,6 +418,7 @@ class HomePage {
     /* the source only: no grain caption (Triple Whale prints none) */
     const foot = x.foot || srcText(m.source);
     return kpiTile({ key, label: m.label, logo: m.source && m.source.id, source: m.source, formula: m.definition && m.definition.formula, value: m.value, format: m.format, cur: m.currency, chip, cmp, chart, foot, state: st, goal, size,
+      ...(x.definition ? { definition: x.definition } : {}), ...(x.dataset ? { dataset: x.dataset } : {}), ...(x.none ? { none: x.none } : {}), ...(x.errorText ? { errorText: x.errorText } : {}),
       trendKind: x.hourly ? 'hour' : x.last7 ? 'last7' : series.length ? 'grain' : 'none' });
   }
   /** The trend itself: a small line (Small, Medium), or at Large and Wide the same points as a full chart with axes,
@@ -365,10 +440,10 @@ class HomePage {
       return lineArea({ series: pts, compare: cmp, format: m.format, height: size === 'wide' ? 220 : 190, width: size === 'wide' ? 1100 : 560, marks: mark ? [mark] : null, yTicks: 2.5,
         tick: (p, i) => tick(p, i), tipLabel: (p, i) => (pts[i] ? pts[i].tip : p.label), seriesLabel: x.hourly ? (this.win.to === this.today ? 'Today' : dayName(this.win.to)) : x.last7 ? 'Last 7 days' : (m.window && m.window.dates) || 'This period', compareLabel: ghostLabel, title: label });
     }
-    return spark(series.map(p => p.value), {
+    return sparkFit(width => spark(series.map(p => p.value), {
       labels: tips, ghost: x.ghost || null, ghostLabel,
       ...(mark ? { goal: mark.value, goalLabel: mark.label } : {}),
-      format: m.format, width: 280, height: 52, label });
+      format: m.format, width, height: 52, label }));
   }
   oneDay() { return this.win.from === this.win.to && this.win.to === this.today; }
   /** A day and its compare day by the hour, read once per day (the hero, the tiles and the panel share the reads).
@@ -388,7 +463,7 @@ class HomePage {
   customTile(t, size) {
     /* a custom tile is a KPI tile with its own name and shape: number, line and bars all carry the number, the change
        and the trend; split adds the source split under it (spark is the plain tile) */
-    if (t.shape !== 'split' || t.key === 'ad_spend') return this.metricTile(t.key, size, { title: t.title || null, shape: t.shape === 'number' || t.shape === 'spark' ? null : t.shape });
+    if (t.shape !== 'split' || t.key === 'ad_spend' || t.key === NET_KEY) return this.metricTile(t.key, size, { title: t.title || null, shape: t.shape === 'number' || t.shape === 'spark' ? null : t.shape });
     return slot('tile', async () => {
       const m = await this.metric(t.key);
       const title = t.title || m.label;
@@ -398,8 +473,46 @@ class HomePage {
     }, t.title || t.key);
   }
 
+  /* ======================= v7: the Net profit tile ======================= */
+  /** A layout this person saved before the tile came: Net profit goes in once, after Store sales. The flag keeps a
+      tile someone removed from coming back. */
+  seedNetProfit() {
+    /* no saved layout: the v7 defaults carry the tile; the flag is set when the new look first saves (onSave) */
+    const step = seedStep({ saved: settingNow(layoutKey('home', this.b.id), null), seeded: !!settingNow(seededKey(this.b.id), null) });
+    if (step.save) saveLayout('home', this.b.id, step.save);
+    if (step.mark) saveSetting(seededKey(this.b.id), true);
+  }
+  /** Plan > Profit's statements for the page window and its compare, shaped into one Metric (metrics.js). */
+  netProfit() {
+    if (!this._np) this._np = profitFor(this.b, this.win, this.opts.compare).then(r => M.netProfitFrom(r, { brand: this.b, win: this.win }));
+    return this._np;
+  }
+  isClient() { return clientView() || isClientView({ session: session(), query: queryNow(), sample: isSample() }); }
+  /** Net profit, never blank: net after fixed costs; with no fixed costs the profit after ads, "Before fixed costs";
+      with no product cost the words for what is missing. The team gets a one tap link to Brand settings > Costs. */
+  profitTile(size, opt = {}) {
+    return slot('tile', async () => {
+      const label = opt.title || PROFIT_CATALOG.net_profit.label;
+      if (!HD.connected(this.b, 'shopify', 'triple_whale')) return kpiTile({ key: NET_KEY, label, state: 'not_connected', foot: 'The store is not connected', size });
+      const m0 = await this.netProfit();
+      const m = { ...m0, label };
+      const v = netProfitView(m, { client: this.isClient() });
+      const x = { open: () => this.openMetric(NET_KEY), shape: opt.shape || null, definition: v.definition, none: v.none, errorText: v.errorText, dataset: { np: m.mode || '' } };
+      if (v.state === 'ok' && v.value != null) Object.assign(x, await this.trendFor(NET_KEY, m));
+      if (v.note) x.cmp = this.profitNote(v.note);
+      return this.tileView(NET_KEY, { ...m, value: v.value, state: v.state, compare: v.value == null ? null : m.compare }, size, x);
+    }, opt.title || 'Net profit');
+  }
+  /** The line under the number: the words, then the Costs link for the team (a link inside the tile never opens Profit). */
+  profitNote(n) {
+    const a = n.link ? h('a', { class: 'hm-conn hm-np-a', href: costsHref(this.b.slug, n.link.at) }, n.link.text) : null;
+    return h('span', { class: 'hm-np' }, n.text ? h('span', null, n.text) : null, n.text && a ? h('span', { 'aria-hidden': 'true' }, ' · ') : null, a);
+  }
+
   /* ======================= the metric panel ======================= */
   async openMetric(key, { hour = null, day = null } = {}) {
+    /* Net profit opens Plan > Profit (the statement behind it, on the same dates): the metric panel has no profit read */
+    if (key === NET_KEY) { location.hash = linkFor('plan/profit', this.b, 'profit'); return; }
     /* a tile opens the shared metric panel (pages/metric): the same panel on every page. An hour on the chart keeps
        Home's own hour view below. */
     if (hour == null && !day) {
@@ -728,7 +841,9 @@ class HomePage {
           series = br.map(x => ({ value: x.value, tick: bucketTick(x.key, g), tip: bucketLabel(x, g) + (x.full === false ? ` (${x.days} days)` : '') }));
         }
         if (!series || series.filter(p => p.value != null).length < 2) return notConnected(m.value != null ? `Store MER ${ratio(m.value)} for these dates. Pick a longer range for a line.` : HD.cleanError(m.stateNote) || 'No MER for these dates');
-        return h('div', { class: 'hm-mer' }, straightLine({ series, marks, format: 'ratio', width: isPhone() ? 420 : 560, height: 220, title: `Store MER ${grainLabel(g)}, ${win.dates}`, seriesLabel: 'Store MER' }),
+        /* the new look draws this block across the whole row (kit/layout.js evenSpans): drawn that wide, so its words stay
+           their own size instead of scaling up */
+        return h('div', { class: 'hm-mer' }, straightLine({ series, marks, format: 'ratio', width: isPhone() ? 420 : isV7() ? 1240 : 560, height: isV7() && !isPhone() ? 240 : 220, title: `Store MER ${grainLabel(g)}, ${win.dates}`, seriesLabel: 'Store MER' }),
           h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(m).label));
       }, 'Store MER'));
     return h('div', { class: 'hb-blk' }, el);
@@ -742,14 +857,17 @@ class HomePage {
     const el = block({ title: 'Month pace', range: `${datesLabel(first, today)}, today so far included`, source: 'Store sales and ad spend · Plan: the month plan', brand: b.name },
       slot('card', async () => {
         const wm = windowFor(b, { preset: 'custom', from: first, to: today });
-        const o = { compare: 'none', goal: false, breakdown: false, series: false };
+        const v7 = isV7();
+        const o = { compare: 'none', goal: false, breakdown: false, series: v7 };
         const [sales, spend, plan, fails] = await Promise.all([this.metric('store_sales', wm, o), this.metric('ad_spend', wm, o), monthPlan(b, today), this.spendFail(wm)]);
         const storeOff = !HD.connected(b, 'shopify', 'triple_whale') || sales.state === 'not_connected';
         const rows = [
           { label: 'Store sales', kind: 'sales', value: storeOff ? null : sales.value, plan: plan.sales, missing: storeOff ? 'Not connected' : HD.cleanError(sales.stateNote) },
           { label: 'Ad spend', kind: 'spend', value: fails.length ? null : spend.value, plan: plan.spend, missing: fails.length ? fails.join(' and ') + ' spend did not load' : 'No data' },
         ];
-        return h('div', { class: 'hm-pace' }, monthPaceRows({ rows, day: today, label: 'Month pace' }),
+        /* v7: month to date against the even pace and the plan line, ad spend as one bar to its plan */
+        const pace = v7 ? paceChart7({ rows, day: today, series: storeOff ? null : sales.series, width: isPhone() ? 420 : 1240, height: isPhone() ? 180 : 240 }) : monthPaceRows({ rows, day: today, label: 'Month pace' });
+        return h('div', { class: 'hm-pace' }, pace,
           !plan.sales && !plan.spend ? h('p', { class: 'hm-fn' }, 'No month plan set. Set it in Plan.') : null,
           h('p', { class: 'hm-fn muted' }, 'Store sales: ' + M.scopeOf(sales).label));
       }, 'month pace'));
@@ -762,7 +880,7 @@ class HomePage {
   sourcesBlock() {
     const b = this.b, win = this.win, model = this.model;
     const holder = h('div', { class: 'hb-blk' });
-    const el = block({ title: 'Sales by channel', range: `${winText(win)} · ${modelLabel(model.id, 'meta')}`, source: 'Spend: each platform · Total: store sales', brand: b.name, flush: true,
+    const el = block({ title: 'Sales by channel', range: `${winText(win)} · ${modelLabel(model.id, 'meta')}`, source: 'Spend: each platform · Total: store sales', brand: b.name, flush: !isV7(),
       actions: [h('a', { class: 'hm-link', href: `#/brand/${encodeURIComponent(b.slug)}/ads/index` }, 'Open Ads', ic('chevron-right'))] },
       slot('row', async () => {
         const o = { compare: 'none', series: false, goal: false };
@@ -782,7 +900,9 @@ class HomePage {
         if (credit.pending && HD.connected(b, 'triple_whale')) notes.push(h('span', { class: 'muted' }, 'Sales so far: today is still being credited'));
         if (!storeOff && store.state !== 'error') notes.push(h('span', { class: 'muted' }, 'Store sales: ' + M.scopeOf(store).label));
         [spend, store].forEach(m => m.source && this.noteSource(m.source.id === 'mixed' ? 'mixed' : m.source.id, m.source.id === 'mixed' ? 'Ad platforms' : m.source.name, m.asOf, m.state));
-        return h('div', { class: 'hm-src' }, salesByChannel({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial }), notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
+        const view = isV7() ? salesSplit7({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial })
+          : salesByChannel({ t, model: model.id, spendFails: sFails, links, label: 'Sales by channel', partial: !!win.partial });
+        return h('div', { class: 'hm-src' }, view, notes.length ? h('div', { class: 'hm-src-notes' }, notes) : null);
       }, 'sales by channel'));
     holder.append(el);
     return holder;
@@ -842,6 +962,8 @@ class HomePage {
         h('tbody', null, top.map(row)),
         h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, `Top ${top.length} of ${list.length} ads with spend`), h('td', { class: 'num' }, fS(sum('spend'))), h('td', { class: 'num' }, fR(sum('revenue'))), h('td', { class: 'num' }, sum('spend') ? ratio(sum('revenue') / sum('spend')) : ''), h('td', { class: 'num' }, String(sum('purchases'))))));
       const note = this._adsNote; this._adsNote = null;
+      /* v7: ranked bars of credited sales, spend and ROAS beside; the table folded */
+      if (isV7()) return h('div', null, adsRank7({ ads: top, thumb, goal: gv, model: model.id }), fold('Show the table', h('div', { class: 'hm-scroll' }, tbl)), note);
       return h('div', null, h('div', { class: 'hm-scroll' }, tbl), note);
     }, 'top ads'));
     holder.append(el);
@@ -921,7 +1043,17 @@ class HomePage {
       const tbl = h('table', { class: 'hm-tbl hm-chtbl' },
         h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'When'), h('th', { scope: 'col' }, 'Who'), h('th', { scope: 'col' }, 'What'), h('th', { scope: 'col' }, 'On'))),
         h('tbody', null, list0.slice(0, cap).map(tr)));
-      box.replaceChildren(h('div', { class: 'hm-scroll' }, tbl), list0.length > cap ? h('p', { class: 'hm-fn' }, `${list0.length - cap} more in All changes`) : h('span'), capped && !client ? h('p', { class: 'hm-fn warn' }, 'The change log holds more rows than one read brings back.') : h('span'));
+      /* v7: a log reads as a list (time, what, who and on what under it), never a table */
+      const v7list = () => h('ol', { class: 'hm-chlog' }, list0.slice(0, cap).map(r => {
+        const li = h('li', { class: isMeta(r) ? 'meta' : null, tabindex: '0', role: 'button', 'aria-label': `${HD.wholeMoney(r.summary || 'Change')}, ${r.actor || ''}, ${when(r)}. Open the details.` },
+          h('span', { class: 'hm-chlog-t' }, when(r)),
+          h('span', { class: 'hm-chlog-w' }, h('b', null, HD.changePlatform(r) ? srcIcon(HD.changePlatform(r), { size: 14 }) : null, M.plainStatus(HD.wholeMoney(r.summary || r.category || 'Change'))),
+            h('small', null, [r.actor, r.objectType && r.objectType.toLowerCase() !== 'account' ? r.objectName : null].filter(Boolean).join(' · '))));
+        li.addEventListener('click', () => open(r));
+        li.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } });
+        return li;
+      }));
+      box.replaceChildren(isV7() ? v7list() : h('div', { class: 'hm-scroll' }, tbl), list0.length > cap ? h('p', { class: 'hm-fn' }, `${list0.length - cap} more in All changes`) : h('span'), capped && !client ? h('p', { class: 'hm-fn warn' }, 'The change log holds more rows than one read brings back.') : h('span'));
     };
     tgl.addEventListener('click', () => { showMeta = !showMeta; tgl.setAttribute('aria-pressed', String(showMeta)); saveSetting('home:changes:meta', showMeta); if (got) paint(); });
     body.append(slot('row', async () => {
@@ -951,6 +1083,16 @@ class HomePage {
         const rows = (m.breakdown && m.breakdown.rows || []).filter(r => !r.negative && r.value > 0).sort((x, y) => y.value - x.value)
           .map(r => ({ id: r.id, label: r.id === 'extra' ? 'Other ad costs' : r.label, logo: r.id === 'extra' ? 'app' : r.id, value: r.value }));
         if (!rows.length) return h('p', { class: 'muted hm-empty' }, 'No ad spend in this window.');
+        if (isV7()) {
+          /* v7: ranked bars with share, each platform's ROAS beside (credited sales by the model in use), the total and
+             Store MER at the foot. Spend stays the platforms' own; the rows are metrics.js sourceRows */
+          const o = { compare: 'none', series: false, goal: false };
+          const [store, mer, credit] = await Promise.all([this.metric('store_sales', win, o), this.metric('store_mer', win, o), HD.creditBySource(b, win, this.model.send).catch(() => ({ rows: [] }))]);
+          const storeOff = !HD.connected(b, 'shopify', 'triple_whale') || store.state === 'not_connected';
+          const t = HD.sourceRows({ spend: rows.map(r => ({ id: r.id, label: r.label, value: r.value })), credit: storeOff ? [] : credit.rows || [], store: storeOff ? null : store.value, outside: ['amazon'] });
+          return h('div', { class: 'hm-sc' }, spendRank7({ t, total: m.value, fails, mer: storeOff || mer.value == null ? null : mer.value, model: this.model.id }),
+            fails.length ? h('p', { class: 'hm-fn warn' }, fails.join(' and ') + ' spend did not load') : null);
+        }
         const bl = barList({ rows, format: 'money', share: true, label: 'Ad spend by platform', cur: b.currency });
         const total = h('div', { class: 'hm-sp-tot' }, h('span', null, 'Total'), fails.length ? h('b', { class: 'hm-warn', title: fails.join(' and ') + ' spend did not load' }, 'Incomplete') : h('b', { class: 'num' }, money(m.value)));
         return h('div', { class: 'hm-sc' }, bl.el, total, bl.note ? h('p', { class: 'hm-fn muted' }, bl.note) : null,
@@ -982,11 +1124,12 @@ class HomePage {
         }
         const LBL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', email: 'Email and SMS', amazon: 'Amazon' };
         const rows = (credit.rows || []).filter(r => r.nc > 0 && r.id !== 'rest').sort((x, y) => y.nc - x.nc);
-        const credited = rows.reduce((t, r) => t + r.nc, 0);
-        const rest = m.value != null ? Math.max(0, m.value - credited) : null;
-        const list = rows.length ? barList({ rows: [...rows.map(r => ({ id: r.id, label: LBL[r.id] || r.label || r.id, logo: r.id === 'email' ? 'klaviyo' : r.id, value: r.nc })), ...(rest ? [{ id: 'rest', label: 'Not credited to an ad', value: rest, kind: 'part' }] : [])],
-          format: 'count', share: true, label: 'New customers by channel' }).el : null;
-        return h('div', { class: 'hm-sc' }, top, chart, list);
+        /* NUM-5 (review 2026-12-01): the channels overlap (one customer credited to two channels counts in each), so
+           they are not summed, carry no share and no "Not credited to an ad" row is worked out from them. */
+        const list = rows.length ? barList({ rows: rows.map(r => ({ id: r.id, label: LBL[r.id] || r.label || r.id, logo: r.id === 'email' ? 'klaviyo' : r.id, value: r.nc })),
+          format: 'count', share: false, label: 'New customers by channel' }).el : null;
+        const note = rows.length ? h('p', { class: 'hm-note muted' }, HD.NC_OVERLAP_NOTE) : null;
+        return h('div', { class: 'hm-sc' }, top, chart, list, note);
       }, 'new customers'));
     holder.append(el);
     return holder;

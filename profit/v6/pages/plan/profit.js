@@ -8,6 +8,7 @@
    Every number comes from metrics.js (profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom
    and the store Metrics). Read only. */
 
+import { isV7 } from '../../look.js';
 import { h, put, swap, ic, addStyles, empty, errorState, statusDot } from '../../kit.js';
 import { block, clientView } from '../../kit/blocks.js';
 import { kpiTile, changeChip } from '../../kit/tile.js';
@@ -21,6 +22,7 @@ import { relativeTime, NONE } from '../../fmt.js';
 import { loadProfit } from './reads.js';
 import { dayName, settingsHref, isClientView } from './model.js';
 import { style, hashQuery } from './style.js';
+import { renderProfitV7 } from './profit7.js';
 
 const money = (v, cur) => (v == null ? NONE : numText(v, 'money', { cur }));
 const ratio = v => (v == null ? NONE : numText(v, 'ratio'));
@@ -37,7 +39,7 @@ function costStrip(d, S) {
     h('a', { href: settingsHref(d.brand) }, held || S.state === 'no_costs' ? 'Fix in Brand settings' : 'Costs in Brand settings', ic('chevron-right')));
 }
 
-function tiles(d, S, T, cur) {
+function tiles(d, S, T, cur, client) {
   const then = d.then && d.then.statement.state === 'ok' ? d.then.statement.totals : null;
   const cmpWord = d.cw ? 'vs ' + d.cw.dates : null;
   const of = v => (v != null && S.totals.sales ? pctText(v / S.totals.sales) + ' of store sales' : '');
@@ -53,7 +55,10 @@ function tiles(d, S, T, cur) {
       trend: s.series && s.series.filter(p => p.value != null).length > 1 ? { series: s.series.map(p => p.value), labels: s.series.map(p => dayName(p.date)) } : null, trendKind: 'day' }),
     one('gross_profit', 'Gross profit', T.gross, then && then.gross, { foot: 'After product, delivery, handling and fees' }),
     one('profit_after_ads', 'Profit after ads', T.cm, then && then.cm, { foot: 'Gross profit minus ad spend' }),
-    one('net_profit', 'Net profit', T.net, then && then.net, { state: held ? 'error' : 'ok', foot: T.net == null && !held ? 'Add fixed costs to see net profit' : 'After fixed costs' }));
+    /* No fixed costs set: net profit is missing for a known reason (metrics.js profitStatementFrom needs fixed costs above
+       $0), so the tile says so in its number and compare line; the v7 look hides the foot that used to carry it. */
+    one('net_profit', 'Net profit', T.net, then && then.net, { state: held ? 'error' : 'ok', foot: T.net == null && !held ? 'Add fixed costs to see net profit' : 'After fixed costs',
+      ...(T.net == null && !held && isV7() ? { none: 'No fixed costs', cmp: client ? 'No fixed costs set' : 'Add fixed costs in Brand settings' } : {}) }));
 }
 
 function statement(d, S, cur, client) {
@@ -138,9 +143,11 @@ function render(el, ctx, d) {
   const S = d.now.statement, cur = d.brand.currency || 'USD';
   ctx.setHead({ title: 'Profit', asOf: S.asOf });
   if (S.state === 'error') return put(el, errorState({ title: 'Profit did not load', text: S.stateNote }));
+  /* the new look: its own page on the v7 kit (profit7.js) */
+  if (isV7()) { el.replaceChildren(); renderProfitV7(el, ctx, d, { client }); return; }
   put(el, h('div', { class: 'pl' },
     h('p', { class: 'pl-head' }, h('b', null, d.win.dates), d.cw ? h('span', null, 'compared with ' + d.cw.dates) : null, h('span', null, 'Store sales: ' + [S.source && S.source.name, d.sales.asOf ? 'as of ' + relativeTime(d.sales.asOf) : null].filter(Boolean).join(' · '))),
-    costStrip(d, S), tiles(d, S, S.totals, cur), statement(d, S, cur, client), dayChart(d, cur), breakEvenBlock(d), firstOrderBlock(d, cur), fixedBlock(d, S, cur, client)));
+    costStrip(d, S), tiles(d, S, S.totals, cur, client), statement(d, S, cur, client), dayChart(d, cur), breakEvenBlock(d), firstOrderBlock(d, cur), fixedBlock(d, S, cur, client)));
 }
 
 export default {

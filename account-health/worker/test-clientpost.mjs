@@ -103,7 +103,7 @@ await check('the weekly, new order: title, How we read it (line breaks kept), Th
     from_you: [{ text: 'Is Splatter full price or a deal?', asked: '2026-10-13', due: '2026-10-22' }, 'Photos for Splatter Collection (live Fri Oct 23)'], url: 'https://mobiuslocus.com/profit/v5/report.html?t=abc' });
   assert.equal(t, [
     '*Sample Golf Co \u00b7 Weekly report, Oct 12 to 18*',
-    '', '*How we read it*',
+    '', '*Summary*',
     'A mixed week: sales dipped 15% while ad spend held.',
     'The new colorway carried Meta; Google slowed.',
     '',
@@ -146,7 +146,7 @@ await check('the weekly without a call: no This week block; the monthly says the
   assert.equal(L[0], '*Sample Golf Co \u00b7 September report*');
   assert.equal(L[1], '_Sales up 20% on 13% more ad spend, and it paid: each ad dollar brought back more._', 'no read: the rule sentence stands in');
   assert.equal(L[3], '*The numbers* (compared with the month before)');
-  assert.ok(!t.includes('*How we read it*') && !t.includes('*By platform*'), 'no read and no platforms = neither block');
+  assert.ok(!t.includes('*Summary*') && !t.includes('*By platform*'), 'no read and no platforms = neither block');
   assert.equal(L[4], '\u2022 Sales: *$24,000* (up 20%)');
   assert.ok(!t.includes('Contribution margin') && !t.includes('This month'), t);
   const asks = L.slice(L.indexOf('*We need from you*') + 1).filter(l => l.startsWith('\u2022'));

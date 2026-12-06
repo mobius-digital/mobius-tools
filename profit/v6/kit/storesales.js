@@ -12,9 +12,11 @@
    arrow keys. */
 
 import { h, svgNode } from '../kit.js';
+import { isV7 } from '../look.js';
 import { columnMarkup, stepMarkup } from './bar.js';
 import { monotonePath } from './curve.js';
 import { niceStep, chartTip, legendItem } from './ember.js';
+import { withWeekday, deltaPct } from './hovertip.js';
 import { numText } from './number.js';
 import { fmtValue } from '../fmt.js';
 
@@ -64,18 +66,27 @@ export function storeSalesMarkup(o = {}) {
   }
   const every = n <= 10, tk = every ? [...Array(n).keys()] : [0, Math.floor((n - 1) / 2), n - 1];
   tk.forEach(i => { if (S[i]) s += `<text class="ch-ax${i === o.lit ? ' hc-now' : ''}" x="${r1(cx(i))}" y="${H - 6}" text-anchor="middle">${esc(S[i].tick || '')}</text>`; });
-  return { svg: s + '</svg>', cx, W, n };
+  return { svg: s + '</svg>', cx, W, n, H, Y, padT, base };
 }
 
 /** storeSalesBars({ series, compare, compareLabel, seriesLabel, mer, goal, showMer, onToggle, lit, width, height, title })
     -> { el, svg } (a click on a bar is the page's to handle: data-i on each bar) */
 export function storeSalesBars(o = {}) {
-  let showMer = !!o.showMer;
+  /* v7: one axis only, so no Store MER line on a right axis */
+  let showMer = !isV7() && !!o.showMer;
   const m = storeSalesMarkup({ ...o, showMer });
   const svg = svgNode(m.svg);
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Store sales') + '. Use the arrow keys to read each bar.' }, svg);
   const S = o.series || [], C = o.compare || null, mer = o.mer || null;
   chartTip(wrap, svg, { n: S.length, xAt: i => m.cx(i) / m.W, start: o.lit != null && o.lit >= 0 ? o.lit : S.length - 1,
+    yAt: i => (S[i] && S[i].value > 0 ? m.Y(S[i].value) / m.H : null), plot: [m.padT / m.H, m.base / m.H],
+    rows: i => {
+      const p = S[i] || {}, c = C && C[i] != null ? C[i] : null;
+      return { title: withWeekday((p.tip || '') + (p.full === false && p.days ? ` (${p.days} of ${p.of || 7} days)` : ''), p.key || p.date), rows: [
+        { name: o.seriesLabel || 'Store sales', value: p.value == null ? 'No data' : val(p.value, o.format), sw: p.full === false ? 'part' : 'bar', delta: c != null && p.value != null ? deltaPct(p.value, c) : null },
+        c != null ? { name: (o.compareLabel || 'Compare') + (p.cmpTip ? ' (' + p.cmpTip + ')' : ''), value: val(c, o.format), sw: 'dash' } : null,
+        showMer && mer && mer[i] != null ? { name: 'Store MER', value: numText(mer[i], 'ratio'), sw: 'line' } : null] };
+    },
     html: i => {
       const p = S[i] || {};
       const rows = [];
@@ -89,7 +100,7 @@ export function storeSalesBars(o = {}) {
     legendItem('sq bar', o.seriesLabel || 'This period'),
     C ? legendItem('step', 'Dashed: ' + (o.compareLabel || 'Compare')) : null,
     partial ? h('span', { class: 'lg-i' }, h('i', { class: 'lg-sw bar ss-part', 'aria-hidden': 'true' }), h('span', null, 'Part week or month')) : null,
-    mer ? legendItem('line', 'Store MER (right axis)', { on: showMer, onChange: v => { showMer = v; svg.classList.toggle('no-mer', !v); o.onToggle && o.onToggle(v); } }) : null,
+    mer && !isV7() ? legendItem('line', 'Store MER (right axis)', { on: showMer, onChange: v => { showMer = v; svg.classList.toggle('no-mer', !v); o.onToggle && o.onToggle(v); } }) : null,
     mer && o.goal ? legendItem('goal', 'Store MER goal ' + numText(+o.goal, 'ratio')) : null);
   return { el: h('div', { class: 'labox' }, legend, wrap), svg, wrap };
 }
@@ -114,8 +125,16 @@ export function straightLineMarkup(o = {}) {
   const ends = pts.filter(Boolean), first = ends[0], last = ends[ends.length - 1];
   placed.forEach(m => {
     const y = r1(m.y);
-    const left = first && last ? Math.abs(first[1] - m.y) > Math.abs(last[1] - m.y) : false;
-    s += `<g class="hc-mk ${m.kind === 'be' ? 'be' : 'go'}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${left ? padL + 2 : W - padR - 2}" y="${r1(y + (m.dy || -5))}" text-anchor="${left ? 'start' : 'end'}">${esc(m.label)}</text></g>`;
+    let left = first && last ? Math.abs(first[1] - m.y) > Math.abs(last[1] - m.y) : false, dy = m.dy || -5;
+    /* new look: the name never sits on the line. Try above then below the mark, at the end the rule picked and then the
+       other end; a side is clear when the end segment (end point and its neighbor) stays out of the name's band */
+    if (isV7() && !m.dy && ends.length) {
+      const seg = l => (l ? ends.slice(0, 2) : ends.slice(-2)).map(p => p[1]);
+      const clear = (l, up) => { const ys = seg(l), lo = Math.min(...ys), hi = Math.max(...ys); return up ? hi < y - 16 || lo > y - 1 : hi < y + 1 || lo > y + 16; };
+      const pick = [[left, true], [left, false], [!left, true], [!left, false]].find(([l, up]) => clear(l, up));
+      if (pick) { left = pick[0]; dy = pick[1] ? -5 : 13; }
+    }
+    s += `<g class="hc-mk ${m.kind === 'be' ? 'be' : 'go'}"><line x1="${padL}" x2="${W - padR}" y1="${y}" y2="${y}"/><text x="${left ? padL + 2 : W - padR - 2}" y="${r1(y + dy)}" text-anchor="${left ? 'start' : 'end'}">${esc(m.label)}</text></g>`;
   });
   /* a monotone cubic through the points; a gap stays a gap */
   const d = monotonePath(pts);
@@ -123,7 +142,7 @@ export function straightLineMarkup(o = {}) {
   pts.forEach((p, i) => { if (p) s += `<circle class="sl-dot" data-i="${i}" cx="${p[0]}" cy="${p[1]}" r="3.2"/>`; });
   const tk = n <= 8 ? [...Array(n).keys()] : [0, Math.floor((n - 1) / 2), n - 1];
   tk.forEach(i => { if (S[i]) s += `<text class="ch-ax" x="${r1(X(i))}" y="${H - 6}" text-anchor="${n > 1 && i === 0 ? 'start' : n > 1 && i === n - 1 ? 'end' : 'middle'}">${esc(S[i].tick || '')}</text>`; });
-  return { svg: s + '</svg>', X, W, n };
+  return { svg: s + '</svg>', X, W, n, H, Y, padT, padB };
 }
 
 /** straightLine({ series: [{ value, tick, tip }], marks: [{ value, label, kind: 'go'|'be' }], format, width, height, title, seriesLabel }) */
@@ -132,7 +151,8 @@ export function straightLine(o = {}) {
   const svg = svgNode(m.svg);
   const wrap = h('div', { class: 'chwrap', tabindex: '0', 'aria-label': (o.title || 'Line chart') + '. Use the arrow keys to read each point.' }, svg);
   const S = o.series || [];
-  chartTip(wrap, svg, { n: S.length, xAt: i => m.X(i) / m.W,
+  chartTip(wrap, svg, { n: S.length, xAt: i => m.X(i) / m.W, name: o.seriesLabel || 'Store MER', sw: 'line',
+    yAt: i => (S[i] && S[i].value != null ? m.Y(S[i].value) / m.H : null), plot: [m.padT / m.H, (m.H - m.padB) / m.H],
     html: i => `<div class="t1">${esc(S[i] && S[i].tip || '')}</div><div class="t2">${S[i] && S[i].value != null ? esc(val(S[i].value, o.format)) : 'No data'}</div>`,
     onMove: i => { svg.querySelectorAll('.sl-dot.on').forEach(c => c.classList.remove('on')); if (i >= 0) svg.querySelector(`.sl-dot[data-i="${i}"]`)?.classList.add('on'); } });
   const marks = (o.marks || []).filter(x => x && x.value != null);

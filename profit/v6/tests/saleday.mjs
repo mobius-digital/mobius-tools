@@ -178,7 +178,7 @@ await ok('pace sentences, top ads by sales, the newest changes, words for the mo
 
 await ok('read only: no load(), no write import, no innerHTML, no fetch, never the words surging or fading', async () => {
   const files = fs.readdirSync(DIR).filter(f => f.endsWith('.js'));
-  assert.deepEqual(files.sort(), ['index.js', 'model.js', 'reads.js', 'sample.js', 'styles.js']);
+  assert.deepEqual(files.sort(), ['index.js', 'model.js', 'reads.js', 'sample.js', 'styles.js', 'v7-model.js', 'v7-style.js', 'v7.js']);
   for (const f of files) {
     const s = fs.readFileSync(path.join(DIR, f), 'utf8');
     const code = s.replace(/\/\*[\s\S]*?\*\//g, '');

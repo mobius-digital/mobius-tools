@@ -109,7 +109,7 @@ export function hbar(o = {}) {
 
 /** stackBar({ parts, total, format, label, height, legend }): one 100% bar split into parts. The first part is the
     data orange, the second the light orange, further parts alternate; a part with kind 'wait' is hatched, 'miss' is
-    an outline. The legend names every part (logo or name), never a color. One tab stop; Left and Right read the
+    an outline; a part's own color (a channel's source token) overrides both, bar and swatch. The legend names every part (logo or name), never a color. One tab stop; Left and Right read the
     parts. total: the 100% (defaults to the sum, so the parts fill the track). */
 export function stackBar(o = {}) {
   const parts = (o.parts || []).filter(p => p && ok(p.value) && +p.value > 0);
@@ -118,7 +118,7 @@ export function stackBar(o = {}) {
   const kindOf = (p, i) => barKind(p.kind || (i % 2 === 0 ? 'data' : 'part'));
   const share = p => Math.round((+p.value / total) * 100) + '%';
   const segs = parts.map((p, i) => {
-    const seg = h('b', { class: 'bk bk-' + kindOf(p, i), tabindex: '-1', style: { width: ((+p.value / total) * 100).toFixed(3) + '%' }, 'aria-label': `${p.label} ${numText(p.value, f)}, ${share(p)}` });
+    const seg = h('b', { class: 'bk bk-' + kindOf(p, i), tabindex: '-1', style: { width: ((+p.value / total) * 100).toFixed(3) + '%', ...(p.color ? { background: p.color } : {}) }, 'aria-label': `${p.label} ${numText(p.value, f)}, ${share(p)}` });
     tooltip(seg, () => [h('b', null, p.label), h('span', null, numText(p.value, f) + ' · ' + share(p))], { delay: 0 });
     return seg;
   });
@@ -133,7 +133,7 @@ export function stackBar(o = {}) {
   });
   segs.forEach((sg, i) => sg.addEventListener('focus', () => { at = i; }));
   if (o.legend === false) return h('div', { class: 'bk-stackbox' }, bar);
-  const legend = h('div', { class: 'ch-legend bk-legend' }, parts.map((p, i) => h('span', { class: 'lg-i' }, barSwatch(kindOf(p, i)),
+  const legend = h('div', { class: 'ch-legend bk-legend' }, parts.map((p, i) => h('span', { class: 'lg-i' }, p.color ? h('i', { class: 'lg-sw sq bk-sw', 'aria-hidden': 'true', style: { background: p.color } }) : barSwatch(kindOf(p, i)),
     p.id && p.logo !== false ? srcIcon(p.id, { size: 14 }) : null, h('span', null, p.label),
     o.values === false ? null : h('b', { class: 'num' }, numText(p.value, f) + ' · ' + share(p)))));
   return h('div', { class: 'bk-stackbox' }, bar, legend);

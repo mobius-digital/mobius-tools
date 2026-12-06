@@ -10,12 +10,12 @@
    Nothing here touches the DOM. Tests run it in node with data.setReader(). */
 
 import { load, brandObj, enc, num, okNum } from './reads.js';
-import { isSample, setReader } from './data.js';
-import { CATALOG } from './defs.js';
+import { isSample, setReader, settingNow } from './data.js';
+import { CATALOG, PROFIT_CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
 import { goalFor, breakEvenFor } from './goals.js';
-import { relativeTime } from './fmt.js';
+import { relativeTime, num as fmtCount, money as fmtMoney } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
 
@@ -51,6 +51,9 @@ const qs = (b, w) => `act=${enc(b.id)}&from=${w.from}&to=${w.to}`;
 export const WEB_FIELDS = ['web_sales', 'sales_web'];
 export const STORE_SCOPE = {
   web: { id: 'web', webOnly: true, formula: 'Online store sales, minus tax', label: 'Online store only' },
+  /* today's online store figure (and a day's hours) is the live figure scaled by Shopify's online store share so far
+     (the worker marks it web_est): said on the label, never shown as a measured number */
+  web_est: { id: 'web_est', webOnly: true, estimated: true, formula: 'Online store sales, minus tax (today estimated from the online store share so far)', label: 'Online store only, today estimated' },
   all: { id: 'all', webOnly: false, formula: 'Sales minus tax, every Shopify channel', label: 'All channels, online store split not read yet' },
 };
 /** The online store figure on one row (totals, a day or an hour), or null when the read has none. */
@@ -78,20 +81,36 @@ export function storeScope(d) {
     door for /api/client answers: metrics, goals, dayHours and the gallery read store sales through it. */
 export function storeRead(d) {
   if (!d || typeof d !== 'object' || d.scope) return d;
-  const scope = storeScope(d);
+  let scope = storeScope(d);
   if (!scope.webOnly) return { ...d, scope };
-  /* web orders ride along when the read sends them (web_orders), so AOV stays web sales over web orders */
+  /* the estimate is said when a day is one (today's live row): taken from the totals and rows, never the hours, which
+     only spread a day by its hourly shape (review round 2: Yesterday read "today estimated") */
+  const est = [d.totals, ...(Array.isArray(d.rows) ? d.rows : [])].some(r => r && r.web_est);
+  if (est) scope = STORE_SCOPE.web_est;
+  /* Every web_<key> the read sends takes the place of <key> (the whole store's stays as all_<key>): sales, orders,
+     new customers, AOV, CAC, MER and the costs scaled to the online store (the worker's storesource.js withWeb,
+     2026-12-01). web orders without a web AOV: AOV is web sales over web orders. */
   const fix = r => {
     if (!r || typeof r !== 'object') return r;
     const o = { ...r, all_sales: r.sales, sales: webSales(r) };
-    if (okNum(r.web_orders)) { o.all_orders = r.orders; o.orders = +r.web_orders; o.aov = div(o.sales, o.orders); }
+    for (const k of Object.keys(r)) {
+      if (!k.startsWith('web_') || k === 'web_est' || k === 'web_sales') continue;
+      const base = k.slice(4);
+      o['all_' + base] = r[base]; o[base] = r[k];
+    }
+    if (okNum(r.web_orders) && !('web_aov' in r)) o.aov = div(o.sales, o.orders);
     return o;
   };
   return { ...d, scope, totals: d.totals ? fix(d.totals) : d.totals, rows: Array.isArray(d.rows) ? d.rows.map(fix) : d.rows,
     hours: Array.isArray(d.hours) ? d.hours.map(fix) : d.hours, mtd: d.mtd && webSales(d.mtd) != null ? fix(d.mtd) : d.mtd };
 }
 /** The store sales scope a metric's read used (the label every surface prints). */
-export const scopeOf = m => (m && m.scope && (STORE_SCOPE[m.scope] || STORE_SCOPE[m.scope.id])) || STORE_SCOPE.all;
+export const scopeOf = m => {
+  const sc = (m && m.scope && (STORE_SCOPE[m.scope] || STORE_SCOPE[m.scope.id])) || STORE_SCOPE.all;
+  /* the Include switch added Amazon or TikTok Shop: the label names them ("Online store and Amazon") */
+  if (m && Array.isArray(m.channelsIncluded) && m.channelsIncluded.length) return { ...sc, label: String(sc.label || 'Store').replace(/ only$/i, '') + ' and ' + m.channelsIncluded.join(' and ') };
+  return sc;
+};
 
 /* ---------- loaders (shared, cached, deduped) ---------- */
 const loadClient = (b, w, o = {}) => load(`/api/client?${qs(b, w)}`, 'profit', { maxAge: age(w), fresh: o.fresh }).then(r => (r.data ? { ...r, data: storeRead(r.data) } : r));
@@ -231,14 +250,14 @@ async function storeMetric(key, brand, win, opts = {}) {
   }
   if (key === 'store_sales' || key === 'orders') {
     const s = await loadStore(b, win, opts);
-    const st = brandRow(s.data, b), sc = st && st.cur;
+    const st = brandRow(s.data, b), sc0 = st && st.cur, sc = walkCur(sc0, scp.id);
     if (sc) {
-      const amazon = num(sc.amazon && sc.amazon.sales), tts = num(sc.tiktok_shop && sc.tiktok_shop.sales);
+      const amazon = num(sc0.amazon && sc0.amazon.sales), tts = num(sc0.tiktok_shop && sc0.tiktok_shop.sales);
       if (opts.breakdown !== false && key === 'store_sales' && okNum(sc.gross)) {
         f.breakdown = sumBreakdown([
           { id: 'gross', label: 'Gross sales', value: num(sc.gross), source: src('shopify') },
           { id: 'discounts', label: 'Discounts', value: num(sc.discounts), negative: true, source: src('shopify') },
-          { id: 'returns', label: 'Returns', value: num(sc.returns), negative: true, source: src('shopify') },
+          { id: 'returns', label: 'Refunds', value: num(sc.returns), negative: true, source: src('shopify', REFUNDS_DEF) },
           { id: 'shipping', label: 'Shipping charged', value: num(sc.shipping), source: src('shopify') },
         ], value, 'money', { other: scp.webOnly ? 'Other channels and not matched' : 'Not matched' });
         if (amazon > 0 || tts > 0) f.breakdown.note = `Not included: ${amazon > 0 ? 'Amazon' : ''}${amazon > 0 && tts > 0 ? ' and ' : ''}${tts > 0 ? 'TikTok Shop' : ''}`;
@@ -256,10 +275,49 @@ async function storeMetric(key, brand, win, opts = {}) {
   if (key === 'aov' && opts.breakdown !== false && t) {
     f.breakdown = formula([{ id: 'sales', label: 'Store sales', value: num(t.sales), format: 'money', source, op: null }, { id: 'orders', label: 'Orders', value: num(t.orders), format: 'count', source, op: '÷' }], value);
   }
+  /* Include Amazon and TikTok Shop (the person's switch, like Triple Whale's page settings): their sales join Store
+     sales, and so Store MER, as totals for the window and the compare window. The daily bars stay the online store,
+     and seriesNote says so. Nothing is added when the store read has no Amazon or TikTok Shop sales. */
+  if (key === 'store_sales' && f.value != null && !opts.noInclude) {
+    const inc = includeChannels();
+    if (inc.length) {
+      const extra = async w => {
+        const s = await loadStore(b, w, opts);
+        const c0 = (brandRow(s.data, b) || {}).cur || {};
+        return { amazon: inc.includes('amazon') ? num(c0.amazon && c0.amazon.sales) || 0 : 0, tiktok_shop: inc.includes('tiktok_shop') ? num(c0.tiktok_shop && c0.tiktok_shop.sales) || 0 : 0 };
+      };
+      const now = await extra(win).catch(() => ({ amazon: 0, tiktok_shop: 0 }));
+      const add = now.amazon + now.tiktok_shop;
+      if (add > 0) {
+        f.value = r2(f.value + add);
+        const names = [now.amazon > 0 ? 'Amazon' : null, now.tiktok_shop > 0 ? 'TikTok Shop' : null].filter(Boolean);
+        f.includes = (f.includes ? f.includes + ', plus ' : 'Plus ') + names.join(' and ');
+        f.channelsIncluded = names;
+        f.seriesNote = 'Daily bars are the online store; ' + names.join(' and ') + ' is in the total only';
+        if (f.breakdown && f.breakdown.kind === 'sum') {
+          if (now.amazon > 0) f.breakdown.rows.push({ id: 'amazon', label: 'Amazon', value: r2(now.amazon), format: 'money', source: src('amazon'), negative: false, children: null });
+          if (now.tiktok_shop > 0) f.breakdown.rows.push({ id: 'tiktok_shop', label: 'TikTok Shop', value: r2(now.tiktok_shop), format: 'money', source: src('tiktok'), negative: false, children: null });
+          f.breakdown.total = f.value;
+          f.breakdown.rows.forEach(r => { r.share = f.value ? r.value / f.value : null; });
+          f.breakdown.note = null;
+        }
+        if (f.compare && cw && okNum(f.compare.value)) {
+          const then = await extra(cw).catch(() => ({ amazon: 0, tiktok_shop: 0 }));
+          f.compare = compareOf(key, f.value, +f.compare.value + then.amazon + then.tiktok_shop, kind, cw);
+        }
+      }
+    }
+  }
   if (opts.goal !== false && key === 'store_sales' && (win.preset === 'mtd' || win.preset === 'last-month')) f.goal = await goalFor(b, 'sales', { date: win.to, from: win.from, preset: win.preset });
   return mk(key, b, win, f);
 }
 export const storeSales = (b, w, o) => storeMetric('store_sales', b, w, o);
+/** The channels this person adds to Store sales: [] (the default, online store and Shopify channels only), or any of
+    'amazon' and 'tiktok_shop'. Saved per person through data.js (the Home page switch). */
+export const INCLUDE_CHANNELS = ['amazon', 'tiktok_shop'];
+export function includeChannels() {
+  try { const v = settingNow('include_channels', []); return Array.isArray(v) ? v.filter(x => INCLUDE_CHANNELS.includes(x)) : []; } catch { return []; }
+}
 export const orders = (b, w, o) => storeMetric('orders', b, w, o);
 export const newCustomers = (b, w, o) => storeMetric('new_customers', b, w, o);
 export const aov = (b, w, o) => storeMetric('aov', b, w, o);
@@ -269,7 +327,52 @@ export const aov = (b, w, o) => storeMetric('aov', b, w, o);
    series and campaigns join. The prev block is left out (a day's prev is the day before), so compares take their
    own read. Every day must answer, or the window stays failed: a partial sum is never shown as the whole. */
 const ADD = ['spend', 'impressions', 'reach', 'clicks', 'atc', 'checkouts', 'purchases', 'revenue', 'platform_purchases', 'platform_revenue', 'leads', 'sales_spend', 'lead_spend'];
+
+/* NUMBERS AUDIT NUM-2 and NUM-11 (2026-12-01): Meta's campaign rows (ad_daily) for the last closed day are pulled
+   before the brand's day ends, so they ran 6% to 15% short of what the account spent (Bonk Nov 30 $2,896 against
+   $3,086). The hub sends Meta's own account total by day beside them (meta_account: { spend, days, synced_at,
+   short_days }). A day whose campaign rows are short reads the account total: spend (and the sales campaign spend, in
+   proportion) rises by the gap, ROAS and CPA are on the settled spend, and `settling` says which days are still
+   syncing. The as-of is the last Meta sync (synced_at, UTC), not the time the page fetched. */
+export function settleMeta(row) {
+  const ma = row && row.meta_account;
+  if (!row || !row.cur || !ma || !Array.isArray(ma.short_days) || !ma.short_days.length || !ma.days) return row;
+  const by = new Map((row.series || []).map(d => [d.date, d]));
+  /* The settled total is each day at the higher of its campaign rows and Meta's account total, and spend never drops
+     below what cur already holds. Today the hub already answers with the account total while the series is empty
+     (its live fallback): the gap is then 0, never the whole day twice (review 2026-12-01: Bonk today read $4,526
+     for $2,263). */
+  const settled = (row.series || []).reduce((t, d) => t + (ma.short_days.includes(d.date) ? Math.max(num(d.spend), num(ma.days[d.date])) : num(d.spend)), 0)
+    + ma.short_days.filter(d => !by.has(d)).reduce((t, d) => t + num(ma.days[d]), 0);
+  const gap = r2(Math.max(num(row.cur.spend), settled) - num(row.cur.spend));
+  if (!(gap > 0.005)) return row;
+  const series = (row.series || []).map(d => (ma.short_days.includes(d.date) ? { ...d, spend: num(ma.days[d.date]), ad_rows_spend: d.spend } : d));
+  for (const d of ma.short_days) if (!by.has(d)) series.push({ date: d, spend: num(ma.days[d]), ad_rows_spend: 0, purchases: 0, revenue: 0 });
+  series.sort((x, y) => (x.date < y.date ? -1 : 1));
+  const was = num(row.cur.spend), spend = r2(was + gap);
+  const cur = { ...row.cur, spend, ad_rows_spend: was };
+  if (okNum(row.cur.sales_spend) && was > 0) cur.sales_spend = r2(+row.cur.sales_spend * spend / was);
+  if (okNum(row.cur.lead_spend) && was > 0) cur.lead_spend = r2(+row.cur.lead_spend * spend / was);
+  const base = okNum(cur.sales_spend) ? cur.sales_spend : spend;
+  if ('roas' in cur) cur.roas = div(cur.revenue, base);
+  if ('cpa' in cur) cur.cpa = div(base, cur.purchases);
+  return { ...row, cur, series, settling: { days: ma.short_days.slice(), gap: r2(gap) } };
+}
+/** The time Meta's numbers in a hub row were last synced, or the fetch time when the read does not say. Only for a
+    window that ends inside the sync's 3 day re-pull: an older closed day is final, so its old sync time is not stale. */
+export const metaAsOf = (row, fallback, win) => {
+  if (win && win.to && Date.parse(win.to + 'T00:00:00Z') < Date.now() - 4 * 864e5) return fallback;
+  const t = row && row.meta_account && row.meta_account.synced_at;
+  const ms = t ? Date.parse(String(t).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(String(t)) ? '' : 'Z')) : NaN;
+  return Number.isFinite(ms) ? ms : fallback;
+};
+const SHORT_NOTE = s => `Meta's account total. Campaign rows for ${s.days.join(', ')} are still syncing`;
+
 async function paidRow(b, platform, win, send, opts = {}) {
+  const r = await paidRowRaw(b, platform, win, send, opts);
+  return platform === 'meta' && r.row ? { ...r, row: settleMeta(r.row) } : r;
+}
+async function paidRowRaw(b, platform, win, send, opts = {}) {
   const paid = await loadPaid(b, platform, win, send, opts);
   const row = brandRow(paid.data, b);
   const preview = isSample() || (typeof location !== 'undefined' && /^(localhost|127\.0\.0\.1|\[::1\])$/i.test(location.hostname));
@@ -349,6 +452,9 @@ export async function platformSpend(brand, platform, win, opts = {}) {
     }
     if (!row) return paid.error ? errMetric(key, b, win, paid.error, source) : mk(key, b, win, { value: null, source });
     f.value = num(row.cur && row.cur.spend);
+    /* the last Meta sync is the as-of (NUM-11); a day still syncing reads Meta's account total (settleMeta, NUM-2) */
+    f.asOf = metaAsOf(row, paid.asOf, win);
+    if (row.settling) f.source = src('meta', SHORT_NOTE(row.settling));
   }
   if (row && !f.series && opts.series !== false) f.series = seriesOf(row.series, r => num(r.spend));
   if (row && opts.breakdown !== false) {
@@ -359,7 +465,7 @@ export async function platformSpend(brand, platform, win, opts = {}) {
         { id: 'sales_ads', label: 'Sales ads', value: num(row.cur.sales_spend), source, children: sumBreakdown(sales, num(row.cur.sales_spend), 'money').rows },
         { id: 'lead_ads', label: 'Lead ads', value: num(row.cur.lead_spend), source, children: sumBreakdown(leads, num(row.cur.lead_spend), 'money').rows },
       ], f.value, 'money');
-    } else f.breakdown = sumBreakdown(campaignRows(row, 'spend', source), f.value, 'money', { other: 'Campaigns not listed' });
+    } else f.breakdown = sumBreakdown(campaignRows(row, 'spend', source), f.value, 'money', { other: row.settling ? 'Campaign rows still syncing' : 'Campaigns not listed' });
   }
   if (cw && win.preset !== 'today') {
     if (row && row.prev && paid.data && paidPrevOk(paid.data, cw)) f.compare = compareOf(key, f.value, num(row.prev.spend), kind, cw);
@@ -512,6 +618,30 @@ async function sStoreRow(b, win, opts = {}) {
 /** The hub store read's previous block covers this compare window (the server sends the previous period only). */
 const sPrevOk = (data, cw) => !!cw && prevMatches(data && data.window && data.window.pf, data && data.window && data.window.pt, cw, 'previous');
 
+/* NUMBERS AUDIT NUM-7 (2026-12-01): when store sales are the online store, the money walk is the online store's too
+   (the store read's cur.web: Shopify's own web split). Grunk's other channels carry full price lines at near 100% off
+   (Nov 26: whole store gross $27,835 against $6,618 online), so an every-channel walk read $312,254 gross and $257,431
+   discounts for $43,617 of online sales. Without cur.web it is every channel, as before. */
+const walkCur = (sc, salesScope) => (sc && sc.web && okNum(sc.web.gross) && salesScope && (STORE_SCOPE[salesScope] || {}).webOnly ? sc.web : sc);
+export const walkCurFor = walkCur;
+/* the window before on the same scope (review 2026-12-01): the online store walk compares with the online store before,
+   never with every channel; no online store block before = no compare */
+const walkPrev = (cur, prev, sc) => (sc === cur ? prev : prev && prev.web && okNum(prev.web.gross) ? prev.web : null);
+export const walkPrevFor = walkPrev;
+/* NUM-6: refunds land on the ORDER's day (Shopify orders money, as Triple Whale's refund_money), and cancelled
+   orders are left out of sales and refunds alike (Triple Whale counts a cancelled order's refund: 6 of Bonk's 10
+   refunds, Nov 24 to 30, 4 of them Amazon orders). */
+export const REFUNDS_DEF = 'Money refunded on the orders placed in these dates, on the order’s day. Cancelled orders are left out of sales and refunds.';
+/** The line under Refunds (2026-12-02): "2 cancelled orders ($289) not counted", or null when the window has none or the
+    count is not known. c = the store read's cancelled block ({ orders, sales }) on the same scope as the walk (walkCur:
+    the online store's when store sales are the online store only). Whole dollars. Triple Whale counts a cancelled
+    order's refund, so this is why our Refunds can read under theirs (Lucky Nov 25 to Dec 1: $0 against $790). */
+export function cancelledLine(c, currency = 'USD') {
+  if (!c || !okNum(c.orders) || +c.orders <= 0) return null;
+  const n = +c.orders;
+  return `${fmtCount(n)} cancelled order${n === 1 ? '' : 's'}${okNum(c.sales) ? ' (' + fmtMoney(+c.sales, { cur: currency, cents: false }) + ')' : ''} not counted`;
+}
+
 /** salesWalk(brand, win, { compare }): Gross sales, minus Discounts, minus Returns, plus Shipping charged, equals
     Store sales. rows: [{ id, label, value, sign, pctOfGross, prev, changePts }], total (the Store sales tile),
     equalsStoreSales (the rows, an "Other" row included, land on the tile). An "Other" row only on a real gap. */
@@ -520,17 +650,20 @@ export async function salesWalk(brand, win, opts = {}) {
   const base = { key: 'sales_walk', label: 'Sales breakdown', rows: [], total: null, equalsStoreSales: false, gap: null, compareNote: null, scope: STORE_SCOPE.all.id, includes: STORE_SCOPE.all.label };
   if (b === 'all') return { ...base, ...S_STATE({ window: win, state: 'pending', stateNote: 'One brand at a time' }) };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
-  const sc = st.row && st.row.cur;
+  const sc = walkCur(st.row && st.row.cur, sales.scope);
   const source = st.row ? storeSourceOf(st.row, win) : src('shopify');
   if (!sc || !okNum(sc.gross)) return { ...base, ...S_STATE({ source, window: win, asOf: st.asOf, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'The store read has no gross sales for these dates' }) };
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
-  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
-  const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Returns', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
+  const pv = cw && sPrevOk(st.data, cw) ? walkPrev(st.row.cur, st.row.prev, sc) : null;
+  const parts = [['gross', 'Gross sales', 'gross', 1], ['discounts', 'Discounts', 'discounts', -1], ['returns', 'Refunds', 'returns', -1], ['shipping', 'Shipping charged', 'shipping', 1]];
   const rows = parts.map(([id, label, f, sign]) => {
     const value = num(sc[f]), prev = pv ? num(pv[f]) : null;
     const share = sPct(value, sc.gross), pshare = pv ? sPct(prev, pv.gross) : null;
     return { id, label, value, sign, pctOfGross: share, prev, changePts: share != null && pshare != null ? r2((share - pshare) * 100) : null };
   });
+  /* the cancelled orders left out of Refunds, on the walk's own scope (sc is the online store's block when it is) */
+  const cxNote = cancelledLine(sc.cancelled, cur(b));
+  if (cxNote) Object.assign(rows.find(r => r.id === 'returns'), { note: cxNote, noteDef: REFUNDS_DEF, cancelled: { orders: +sc.cancelled.orders, sales: num(sc.cancelled.sales) } });
   const walked = r2(rows.reduce((t, r) => t + (r.value || 0) * r.sign, 0));
   const total = sales.value;
   if (okNum(total) && Math.abs(total - walked) > 0.5) {
@@ -551,18 +684,18 @@ async function storeMoneyLine(key, brand, win, opts = {}) {
   const b = full(brand); win = winOf(b, win);
   const L = key === 'discounts'
     ? { label: 'Discounts', field: 'discounts', den: 'Gross sales', definitionText: 'Money taken off orders by discount codes and automatic discounts.', formula: 'Discount rate = discounts / gross sales' }
-    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: 'Money refunded on returned orders in these dates.', formula: 'Refund rate = refunds / store sales' };
+    : { label: 'Refunds', field: 'returns', den: 'Store sales', definitionText: REFUNDS_DEF, formula: 'Refund rate = refunds / store sales' };
   let source = src('shopify');
   if (b === 'all') return { ...mk(key, b, win, { value: null, state: 'pending', stateNote: 'One brand at a time', label: L.label, format: 'money', source }), better: 'down', rate: null };
   const [st, sales] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh })]);
-  const sc = st.row && st.row.cur;
+  const sc = walkCur(st.row && st.row.cur, sales.scope);
   if (st.row) source = storeSourceOf(st.row, win);
   if (!sc) return { ...mk(key, b, win, { value: null, label: L.label, format: 'money', source, state: st.error ? 'error' : 'pending', stateNote: st.error ? String(st.error.message || st.error) : 'Not in the store read for these dates' }), better: 'down', rate: null };
   const value = num(sc[L.field]);
   const den = key === 'discounts' ? num(sc.gross) : sales.value;
   const rate = sPct(value, den);
   const kind = compareKind(opts), cw = kind ? compareWindow(win, kind) : null;
-  const pv = cw && sPrevOk(st.data, cw) ? st.row.prev : null;
+  const pv = cw && sPrevOk(st.data, cw) ? walkPrev(st.row.cur, st.row.prev, sc) : null;
   let compare = null;
   if (pv) {
     const then = num(pv[L.field]);
@@ -624,9 +757,18 @@ export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
   const b = brandObj(brand);
   const row = answer && Array.isArray(answer.brands) ? answer.brands.find(x => !x.act_id || (b !== 'all' && x.act_id === b.id)) || null : null;
   const list = row && Array.isArray(row.products) ? row.products : null;
-  const source = src('triple_whale', 'About: Triple Whale orders, first 3 items per cart, top 12');
+  /* NUM-8 (2026-12-01): say what the table counts. Products added to the cart on the orders Triple Whale's pixel
+     followed (Bonk, 30 days: 1,229 of the store's 2,008 orders), the first 3 per order, the top 12 only; a free gift or
+     an add-on in the cart (Bonk's divot tool, Grunk's return protection) is marked, not left to lead the table. */
+  const pOrders = row && okNum(row.product_orders) ? +row.product_orders : null;
+  /* the store's orders on the same scope as the Orders tile: the online store's when the read has its block */
+  const webO = row && row.cur && row.cur.web && okNum(row.cur.web.orders) ? +row.cur.web.orders : null;
+  const sOrders = webO != null ? webO : row && row.cur && okNum(row.cur.orders) ? +row.cur.orders : null;
+  const max = row && okNum(row.product_rows_max) ? +row.product_rows_max : 12;
+  const note = `About: what was added to the cart on ${pOrders != null ? fmtCount(pOrders) + ' ' : ''}orders Triple Whale's pixel followed${sOrders != null ? ' (of ' + fmtCount(sOrders) + (webO != null ? ' online store orders)' : ' store orders)') : ''}, first 3 items per order, top ${max}. Free gifts and add-ons are marked`;
+  const source = src('triple_whale', note);
   if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
-  const rows = list.map(p => ({ id: String(p.id), title: p.title || String(p.id), orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
+  const rows = list.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
   const total = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
   rows.forEach(r => { r.share = sPct(r.sales, total); });
   rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
@@ -705,20 +847,26 @@ function sGaState(ga, note) {
     rate is to sessions, now and in the previous period (one base for the chart and its previous line). Google
     Analytics event counts first; without it the Triple Whale pixel funnel (metrics.storeFunnel), its source naming
     why (not connected, or did not load); neither: the Analytics state. Also conversion by day and devices. */
-export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null } = {}) {
+export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null, visits = false } = {}) {
   const chg = (a, b) => (okNum(a) && okNum(b) && +b !== 0 ? +a / +b - 1 : null);
   const step = (id, label, value, sessions, prev, prevSessions) => ({ id, label, value: num(value), rate: sPct(value, sessions), prev: num(prev), prevRate: sPct(prev, prevSessions),
     change: chg(value, prev), rateChange: chg(sPct(value, sessions), sPct(prev, prevSessions)) });
   const gs = sGaState(ga, gaNote);
   if (gs.state === 'ok') {
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
-    const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), step('carts', 'Add to cart', c.addToCarts, c.sessions, p && p.addToCarts, p && p.sessions),
-      step('checkouts', 'Checkout', c.checkouts, c.sessions, p && p.checkouts, p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
+    /* visits (both looks since 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
+       Whale counts; GA4's addToCarts is an event count (every click), 3x to 12x higher. A missing visit count drops the
+       step (the tile reads Not read); it never falls back to clicks. visits: false is kept for callers that want clicks. */
+    const byVisit = !!visits;
+    const vis = (o, k) => (o && okNum(o[k]) ? o[k] : null);
+    const cart = o => o && (byVisit ? vis(o, 'atcSessions') : o.addToCarts), chk = o => o && (byVisit ? vis(o, 'checkoutSessions') : o.checkouts);
+    const steps = [step('sessions', 'Sessions', c.sessions, c.sessions, p && p.sessions, p && p.sessions), { ...step('carts', 'Add to cart', cart(c), c.sessions, cart(p), p && p.sessions), events: byVisit ? num(c.addToCarts) : null },
+      step('checkouts', 'Checkout', chk(c), c.sessions, chk(p), p && p.sessions), step('orders', 'Orders', c.ecommercePurchases, c.sessions, p && p.ecommercePurchases, p && p.sessions)].filter(s => s.value != null);
     const days = (ga.days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
     const prevDays = (ga.prev_days || []).map(d => ({ date: d.date, sessions: num(d.sessions), orders: num(d.ecommercePurchases ?? d.purchases), rate: sPct(d.ecommercePurchases ?? d.purchases, d.sessions) }));
-    const devices = (ga.devices || []).map(d => ({ id: String(d.device || 'other'), label: d.device ? String(d.device).charAt(0).toUpperCase() + String(d.device).slice(1) : 'Other', sessions: num(d.sessions), orders: num(d.ecommercePurchases), conversion: sPct(d.ecommercePurchases, d.sessions), atcRate: sPct(d.addToCarts, d.sessions) }));
+    const devices = (ga.devices || []).map(d => ({ id: String(d.device || 'other'), label: d.device ? String(d.device).charAt(0).toUpperCase() + String(d.device).slice(1) : 'Other', sessions: num(d.sessions), orders: num(d.ecommercePurchases), conversion: sPct(d.ecommercePurchases, d.sessions), atcRate: sPct(byVisit ? vis(d, 'atcSessions') : d.addToCarts, d.sessions) }));
     return { key: 'website_funnel', via: 'google_analytics', base: 'sessions', steps, days, prevDays, devices, hasPrev: !!p, gaState: 'ok', gaNote: null,
-      ...S_STATE({ source: src('google_analytics', 'Event counts'), window: win, asOf, state: 'ok' }) };
+      ...S_STATE({ source: src('google_analytics', byVisit ? 'Visits with each step' : 'Event counts'), window: win, asOf, state: 'ok' }) };
   }
   if (sf && sf.state === 'ok') {
     const pr = sf.prev || null;
@@ -743,7 +891,9 @@ const sHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerC
     Analytics; the Meta ads whose link points there with their spend, credited sales and ROAS (sum over sum, the model
     named). unreadSpend: the spend of ads whose link was not read (rows' ad spend + unreadSpend = every ad's spend).
     A failed ads read: adsState 'error', spend null (never $0). */
-export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null } = {}) {
+export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null, visits = false } = {}) {
+  /* visits (new look): a page's add to carts are visits with one (atcSessions), like the funnel; null when that read failed */
+  const cartsOf = r => (visits ? (okNum(r.atcSessions) ? num(r.atcSessions) : null) : num(r.addToCarts));
   const m = modelOf(model || attribution());
   const adsFailed = adsState === 'error';
   const linkOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.link || null : v || null; };
@@ -762,12 +912,12 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
     const sess = num(r.sessions), eng = okNum(r.engagementRate) && okNum(sess) ? +r.engagementRate * sess : null;
     const prev = rows.get(key);
     if (prev) {
-      prev.sessions = add(prev.sessions, sess); prev.carts = add(prev.carts, num(r.addToCarts)); prev.orders = add(prev.orders, num(r.ecommercePurchases));
+      prev.sessions = add(prev.sessions, sess); prev.carts = add(prev.carts, cartsOf(r)); prev.orders = add(prev.orders, num(r.ecommercePurchases));
       prev.pageSales = add(prev.pageSales, num(r.purchaseRevenue)); prev.prevSessions = add(prev.prevSessions, r.prev ? num(r.prev.sessions) : null);
       prev.engagedSessions = prev.engagedSessions != null && eng != null ? prev.engagedSessions + eng : null; prev.merged = (prev.merged || 1) + 1;
       continue;
     }
-    rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: num(r.addToCarts), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
+    rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: cartsOf(r), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
       engagedSessions: eng, prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
   }
   let unreadSpend = 0, unread = 0;
@@ -797,7 +947,8 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
 /* ======================= ratios over the store ======================= */
 async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   const b = full(brand); win = winOf(b, win);
-  const inner = { ...opts, breakdown: false, goal: false };
+  /* noInclude: Store MER is the online store over all ad spend (Cole's rule), whatever the Include switch says */
+  const inner = { ...opts, breakdown: false, goal: false, noInclude: true };
   const [top, bottom] = await Promise.all([topFn(b, win, inner), bottomFn(b, win, inner)]);
   const n = top, d = bottom;
   const value = div(top.value, bottom.value);
@@ -910,11 +1061,11 @@ async function platformRatio(kind, brand, platform, win, opts = {}) {
   const spendOf = x => num(platform === 'meta' && okNum(x.sales_spend) ? x.sales_spend : x.spend);
   const pick = x => (kind === 'roas' ? div(x[m.revenue], spendOf(x)) : div(spendOf(x), x[m.purchases]));
   const value = pick(row.cur);
-  const f = { value, source, asOf: paid.asOf, attribution: m.id };
+  const f = { value, source, asOf: platform === 'meta' ? metaAsOf(row, paid.asOf, win) : paid.asOf, attribution: m.id };
   if (opts.breakdown !== false) {
     const salesOnly = platform === 'meta' && okNum(row.cur.sales_spend) && +row.cur.sales_spend !== +row.cur.spend;
     const spendPart = { id: 'spend', label: PNAME[platform] + ' spend' + (salesOnly ? ', sales campaigns only' : ''), value: spendOf(row.cur), format: 'money',
-      source: platform === 'meta' ? src('meta', salesOnly ? 'Sales campaigns only. Lead ads are left out.' : null) : src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`) };
+      source: platform === 'meta' ? src('meta', [salesOnly ? 'Sales campaigns only. Lead ads are left out.' : null, row.settling ? SHORT_NOTE(row.settling) : null].filter(Boolean).join('. ') || null) : src(platform, `${PNAME[platform]} Ads spend, read through Triple Whale`) };
     const credPart = kind === 'roas'
       ? { id: 'credited', label: 'Sales', value: num(row.cur[m.revenue]), format: 'money', source: credit }
       : { id: 'purchases', label: 'Credited purchases', value: num(row.cur[m.purchases]), format: 'count', source: credit };
@@ -1096,7 +1247,7 @@ export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumb
     let used = 0;
     for (const t of p.then || []) { const v = Math.min(num(t.customers) || 0, n - used); if (v > 0) { links.push({ from: '1:' + p.name, to: '2:' + t.name, value: v }); used += v; } }
     if (withNone && n - used > 0) links.push({ from: '1:' + p.name, to: '2:Other or no second order', value: n - used });
-    rows.push({ id: p.id, name: p.name, customers: n, share: num(p.share), repeat90: num(p.repeat_rate) });
+    rows.push({ id: p.id, name: p.name, customers: n, share: num(p.share), repeat90: num(p.repeat_rate), retired: notSold(p) });
   }
   const tot = new Map();
   links.forEach(l => { for (const id of [l.from, l.to]) tot.set(id, tot.get(id) || { i: 0, o: 0 }); tot.get(l.from).o += l.value; tot.get(l.to).i += l.value; });
@@ -1104,6 +1255,149 @@ export function firstProductFlowFrom(answer, ctx = {}, { withNone = false, thumb
     .map(([id, v]) => ({ id, label: id.slice(2), value: Math.max(v.i, v.o), thumb: thumbs ? thumbs[id.slice(2)] || null : null }))
     .sort((a, b2) => (/^Other or no/.test(a.label) - /^Other or no/.test(b2.label)) || b2.value - a.value));
   return { ...base, columns, links, rows, coverage: j && j.products ? num(j.products.coverage) : null };
+}
+
+/* ---------- v7 Customers: repeat timing, what they buy next, what to offer next (2026-12-02) ---------- */
+/* A product the store does not sell now (2026-12-02, Cole: never offer one). The worker marks it retired: true from the
+   Shopify status (archived, draft, or no longer listed); an older answer without the mark falls back to the name
+   ("LGW01 Gold wedge, Carver 01, retired", or the worker's "Retired product (id)" stand-in). It may still be a first
+   product (people did buy it); it is never what a suggestion offers or the next product a sentence names. */
+export const RETIRED_NAME = /\b(retired|discontinued|archived)\b/i;   /* the same words as the workers' productflow.js */
+export const notSold = p => !!p && (p.retired === true || RETIRED_NAME.test(String(p.name || '')));
+/* The time buckets every order number shares (Wellcopy's "time between orders"): 30 days each (equal widths, so the
+   tallest bar is honestly the most common time), then 180+. The server's 15 day bins fold into
+   these by their middle day, and each bucket is labeled from the bins it really holds, so an older answer with other
+   bins (gap_buckets: 0-7, 8-30, ...) still reads true. */
+const TIMING_EDGES = [[0, 29], [30, 59], [60, 89], [90, 119], [120, 149], [150, 179], [180, null]];
+const timingLabel = (from, to) => (to == null ? `${from}+ days` : `${from} to ${to} days`);
+
+/** Days from one order to the next, for the 2nd, 3rd and 4th order, in the same buckets. Counts and the share of that
+ *  order's customers in each bucket (bars are compared by share: far fewer people place a 4th order). Falls back to
+ *  gap_buckets as the 2nd order on an older answer. */
+export function repeatTimingFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Days from each order to the one before it, customers first seen after the first 60 days'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, ranges: [], series: [], state: J.state, stateNote: J.stateNote };
+  const raw = Array.isArray(j.gap_by_order) && j.gap_by_order.length ? j.gap_by_order
+    : Array.isArray(j.gap_buckets) ? [{ order: 2, median_days: j.days_to_second, buckets: j.gap_buckets }] : [];
+  const groups = raw.filter(g => g && Array.isArray(g.buckets) && g.buckets.some(b2 => (num(b2.customers) || 0) > 0));
+  if (!groups.length) return { ...base, ranges: [], series: [], state: 'pending', stateNote: 'No repeat orders yet' };
+  const at = bk => { const mid = bk.to == null ? +bk.from + 1 : (+bk.from + +bk.to) / 2; const i = TIMING_EDGES.findIndex(([f, t]) => mid >= f - 0.5 && (t == null || mid <= t + 0.5)); return i < 0 ? TIMING_EDGES.length - 1 : i; };
+  const span = TIMING_EDGES.map(() => ({ from: Infinity, to: -Infinity, open: false, used: false }));
+  for (const g of groups) for (const bk of g.buckets) { const s = span[at(bk)]; s.used = true; s.from = Math.min(s.from, +bk.from); if (bk.to == null) s.open = true; else s.to = Math.max(s.to, +bk.to); }
+  const keep = span.map((s, i) => (s.used ? i : -1)).filter(i => i >= 0);
+  const ranges = keep.map(i => { const s = span[i]; const to = s.open ? null : s.to; return { from: s.from, to, label: timingLabel(s.from, to) }; });
+  const series = groups.map(g => {
+    const all = TIMING_EDGES.map(() => 0);
+    for (const bk of g.buckets) all[at(bk)] += num(bk.customers) || 0;
+    const counts = keep.map(i => all[i]);
+    const total = counts.reduce((t, n) => t + n, 0);
+    const top = counts.reduce((m, n, i) => (n > counts[m] ? i : m), 0);
+    return { order: +g.order, total, counts, shares: counts.map(n => (total ? n / total : null)), top, median: num(g.median_days) };
+  }).filter(s => s.total > 0).sort((a, b2) => a.order - b2.order);
+  return { ...base, ranges, series, state: 'ok', stateNote: null };
+}
+
+/** Repeat timing by day or by week for one order number (v7 Customers, 2026-12-06). From gap_by_order[].by_day (people
+ *  by days since the order before, slot 365 = 365 or more). grain 'day': days 0 to 59 one bar each, then "60+";
+ *  'week': weeks 1 to 26 (days 0 to 6 = week 1), then "Over 26 weeks". An answer without by_day falls back to its 15 day
+ *  bins (byDay: false), so the page can say the day view waits on the next data update.
+ *  -> { points: [{ label, from, to, value }], total, top, byDay, order, median, state } */
+export function repeatDaysFrom(answer, ctx = {}, { order = 2, grain = 'day' } = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Days from each order to the one before it'), window: historyWin(j, ctx), asOf: custAsOf(ctx), order, grain };
+  const g = j && Array.isArray(j.gap_by_order) ? j.gap_by_order.find(x => +x.order === +order) : null;
+  if (!g) return { ...base, points: [], total: 0, top: -1, byDay: false, median: null, state: j ? 'pending' : J.state, stateNote: j ? 'No repeat orders yet' : J.stateNote };
+  let points;
+  const bd = Array.isArray(g.by_day) && g.by_day.length >= 2 ? g.by_day.map(v => num(v) || 0) : null;
+  const sum = (a, b) => bd.slice(a, b == null ? undefined : b + 1).reduce((t, v) => t + v, 0);
+  if (bd && grain === 'week') points = [...Array.from({ length: 26 }, (_, w) => ({ label: 'Week ' + (w + 1), from: w * 7, to: w * 7 + 6, value: sum(w * 7, w * 7 + 6) })), { label: 'Over 26 weeks', from: 182, to: null, value: sum(182) }];
+  else if (bd) points = [...Array.from({ length: 60 }, (_, d) => ({ label: d === 0 ? 'Same day' : d === 1 ? '1 day' : d + ' days', from: d, to: d, value: bd[d] || 0 })), { label: '60+ days', from: 60, to: null, value: sum(60) }];
+  else points = (g.buckets || []).map(b => ({ label: b.to == null ? b.from + '+ days' : b.from + ' to ' + b.to + ' days', from: +b.from, to: b.to == null ? null : +b.to, value: num(b.customers) || 0 }));
+  const total = points.reduce((t, p) => t + p.value, 0);
+  /* the most common bucket among the closed ones (the open "60+" tail spans far more days, so it never wins) */
+  const top = points.reduce((m, p, i) => (p.to != null && (m < 0 || p.value > points[m].value) ? i : m), -1);
+  return { ...base, points, total, top, byDay: !!bd, median: num(g.median_days), state: total ? 'ok' : 'pending', stateNote: total ? null : 'No repeat orders yet' };
+}
+
+/** What first-time buyers of each product (or category) buy in their second order. by: 'product' | 'category'.
+ *  rows[]: { key, name, customers, cameBack, backRate, medianDays, next: [{ key, name, customers, share, medianDays, same }] },
+ *  share = of the customers who came back (a second order can hold more than one product, so shares can add past 100%).
+ *  From journey.products.flow; an older answer without it falls back to products.first[].then (no days, no came back). */
+export function productJourneyFrom(answer, ctx = {}, { by = 'product' } = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { by, source: CUST_SRC('Products in the first and second order; gifts and add-ons under $5 left out'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, rows: [], hasCategories: false, full: false, state: J.state, stateNote: J.stateNote };
+  const flow = j.products && j.products.flow;
+  const hasCategories = !!(flow && Array.isArray(flow.categories) && flow.categories.length);
+  let rows = [];
+  if (flow && Array.isArray(flow.products)) {
+    const list = by === 'category' && hasCategories ? flow.categories : flow.products;
+    rows = list.map(r => {
+      const back = num(r.came_back);
+      return { key: String(r.id != null ? r.id : r.name), name: r.name, category: r.category || null, customers: num(r.customers), cameBack: back,
+        backRate: div(back, r.customers), medianDays: num(r.median_days), retired: by === 'category' && hasCategories ? false : notSold(r),
+        /* the same product as the first never counts as "next" (2026-12-06): Triple Whale carts carry the 1st order's
+           products into the 2nd, so on an answer from before the worker fix it read as 97 to 100% of returners */
+        next: (r.next || []).filter(x => !x.same).map(x => ({ key: String(x.id != null ? x.id : x.name), name: x.name, customers: num(x.customers), share: div(x.customers, back), medianDays: num(x.median_days), same: false,
+          retired: by === 'category' && hasCategories ? false : notSold(x) })) };
+    });
+  } else if (j.products && Array.isArray(j.products.first) && by === 'product') {
+    rows = j.products.first.map(p => ({ key: String(p.id), name: p.name, category: null, customers: num(p.customers), cameBack: null, backRate: null, medianDays: null, retired: notSold(p),
+      next: (p.then || []).map(t => ({ key: String(t.id), name: t.name, customers: num(t.customers), share: null, medianDays: null, same: false, retired: notSold(t) })) }));
+  }
+  rows = rows.filter(r => r.customers > 0);
+  return { ...base, rows, hasCategories, full: !!flow, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product history yet' };
+}
+
+/* the day to send by: a little before half the people have already done it, on a 5 day step, never before day 7 */
+export const sendDay = median => (okNum(median) ? Math.max(7, Math.round((+median * 0.85) / 5) * 5) : null);
+const IDEA_MIN_BACK = 20, IDEA_MIN_PAIR = 5, IDEA_MIN_SHARE = 0.1;
+/* a name a suggestion may use: never a stand-in for a product the store no longer names */
+const okName = n => !!n && !/^Retired product \(/.test(n) && !/^Product \d+$/.test(n) && n !== 'No category';
+/* a product a suggestion may OFFER: a real name the store still sells */
+const okOffer = x => okName(x.name) && !x.retired;
+
+/** What to offer next: up to four suggestions built only from the numbers above, each with the numbers behind it.
+ *  kind: 'cross' (first X buyers add Y), 'again' (they buy X again), 'timing' (when the follow-up should land),
+ *  'lift' (a big first product whose buyers rarely return). Suggestions only: nothing is sent or scheduled. */
+export function nextOfferIdeasFrom(answer, ctx = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Built from repeat timing and the product journey'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  if (!j) return { ...base, ideas: [], state: J.state, stateNote: J.stateNote };
+  const pj = productJourneyFrom(answer, ctx, { by: 'product' });
+  const tm = repeatTimingFrom(answer, ctx);
+  const ideas = [], used = new Set();
+  const rows = pj.full ? pj.rows : [];
+  /* cross-sell: the biggest first products whose returners most often add a different product */
+  for (const r of rows) {
+    if (ideas.filter(i => i.kind === 'cross').length >= 2) break;
+    if (!(r.cameBack >= IDEA_MIN_BACK) || !okName(r.name)) continue;
+    const x = r.next.find(n => !n.same && okOffer(n) && n.customers >= IDEA_MIN_PAIR && n.share >= IDEA_MIN_SHARE);
+    if (!x) continue;
+    const median = x.medianDays != null ? x.medianDays : r.medianDays;
+    ideas.push({ kind: 'cross', subject: r.name, offer: x.name, day: sendDay(median), median, customers: x.customers, of: r.cameBack, share: x.share });
+    used.add(r.key);
+  }
+  /* buy again: retired 2026-12-06. Buying the same product again cannot be read from Triple Whale carts (the 2nd
+     order's carts carry the 1st order's products), so the flow has no same-product rows and no "buy it again" idea. */
+  /* timing: when most 2nd orders land, from the timing chart */
+  const s2 = tm.series.find(s => s.order === 2);
+  if (s2 && s2.total >= IDEA_MIN_BACK) {
+    const rg = tm.ranges[s2.top];
+    ideas.push({ kind: 'timing', subject: null, offer: null, day: Math.max(7, rg.from - 5), median: s2.median, customers: s2.counts[s2.top], of: s2.total, share: s2.shares[s2.top], range: rg.label, rangeObj: rg });
+  }
+  /* lift: a big first product whose buyers come back far less than the store's buyers do, both over 90 days among
+     customers at least 90 days old (products.first[].repeat_rate against the curve's day 90), so a new product is
+     never judged against people who had years to come back */
+  const p90 = (j.curve || []).find(p => +p.days === 90);
+  const store90 = p90 ? num(p90.repeat_rate) : null;
+  const rate90 = id => { const f = ((j.products && j.products.first) || []).find(p => String(p.id) === id); return f ? num(f.repeat_rate) : null; };
+  if (store90 != null) {
+    const big = rows.filter(r => okName(r.name) && r.customers >= 100 && !used.has(r.key) && rate90(r.key) != null && rate90(r.key) < store90 * 0.7).sort((a, b2) => b2.customers - a.customers)[0];
+    if (big) { const x = big.next.find(n => !n.same && okOffer(n) && n.customers >= IDEA_MIN_PAIR); ideas.push({ kind: 'lift', subject: big.name, offer: x ? x.name : null, day: null, median: null, customers: big.customers, of: null, share: rate90(big.key), storeRate: store90 }); }
+  }
+  return { ...base, ideas: ideas.slice(0, 4), state: 'ok', stateNote: null };
 }
 
 /** New vs returning in the range (the journey's window block: orders and sales from people who bought before it). */
@@ -1275,7 +1569,7 @@ export async function ads(brand, win, opts = {}) {
       campaign: a.campaign || null, adsetId: a.adset_id ? String(a.adset_id) : a.adset && a.adset.id ? String(a.adset.id) : null,
       adsetName: a.adset && typeof a.adset === 'object' ? a.adset.name || null : a.adset || null,
       spend, impressions: num(a.impressions), clicks: num(a.clicks), ctr: num(a.ctr), cpm: num(a.cpm), cpc: num(a.cpc), frequency: num(a.frequency), hook: num(a.hook), hold: num(a.hold),
-      atc: num(a.atc), checkouts: num(a.checkouts), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
+      atc: num(a.atc), checkouts: num(a.checkouts), leads: num(a.leads), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
       platformPurchases: num(a.platform_purchases), platformRevenue: num(a.platform_revenue), firstClickRevenue: num(a.fc_rev), lastClickRevenue: num(a.lc_rev),
       curve: Array.isArray(a.curve) ? a.curve.map(num) : null,
       age: num(a.age), tags: { format: (a.tags && a.tags.format) || a.format || null, angle: a.angle || null, hook: (a.tags && a.tags.hook) || null, person: (a.tags && a.tags.person) || null,
@@ -1294,17 +1588,49 @@ export async function adsState(brand, win, opts = {}) {
 }
 /** Thumbnails, copy and link for Meta ads, from the ad creative read (account health worker, GET). Chunks of 40 ids; a
     failed chunk leaves those ads without a thumbnail. Sample world: none (cards show the placeholder).
+    The worker answers stored covers for any number of ids but looks up at most CREATIVE_FILL (10) new ones from Meta
+    per call (account-health adThumbnails). Last 7 days is the range everyone opens, so its ads were stored long ago;
+    any other range (yesterday, 30 days, a custom range, month to date) brings ads not stored yet, and a 40 id call came
+    back with 10 of them and kept that answer for 6 hours (Cole, Dec 1: "Creatives don't load, only on last 7 days").
+    So the ids still without a cover are asked again once, 10 to a call, 4 calls at a time (fillCreatives).
+    { fill: false } returns after the first pass; Ads > Meta paints then and fills in the background.
     -> Map(id -> { thumb, headline, body, link, cta }) */
-export async function adCreatives(ids = []) {
+export const CREATIVE_FILL = 10;
+export async function adCreatives(ids = [], { fill = true } = {}) {
   const out = new Map();
   if (isSample() || !ids.length) return out;
-  const parts = [];
-  for (let i = 0; i < ids.length; i += 40) parts.push(ids.slice(i, i + 40));
-  await Promise.all(parts.map(async p => {
-    const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}`, 'ah', { maxAge: 6 * 3600e3 });
-    Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => { if (v) out.set(String(id), { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null }); });
-  }));
+  await Promise.all(chunksOf(ids, 40).map(p => askCreatives(p, out).catch(() => null)));
+  if (fill) await fillCreatives(ids, out);
   return out;
+}
+const chunksOf = (list, n) => { const c = []; for (let i = 0; i < list.length; i += n) c.push(list.slice(i, i + n)); return c; };
+/* one /api/ad-creatives call; each answer goes into out (and into got, when given) */
+async function askCreatives(p, out, got = null, fresh = false) {
+  const act = session().brand ? `&act=${enc(session().brand.id)}` : '';   // &act: a client read is refused without its brand (ISO-3)
+  const r = await load(`/api/ad-creatives?ads=${enc(p.join(','))}${act}`, 'ah', { maxAge: 6 * 3600e3, fresh });
+  Object.entries((r.data && r.data.assets) || {}).forEach(([id, v]) => {
+    if (!v) return;
+    const c = { thumb: v.thumb || v.image || v.cover || null, headline: v.headline || null, body: v.body || null, link: v.link || null, cta: v.cta || null };
+    out.set(String(id), c); if (got) got.set(String(id), c);
+  });
+}
+/** The second pass: every id in ids that `have` holds no cover for, asked once, 10 to a call (the worker's own fill
+    limit), 4 calls at a time, no loop. alive(): false stops it before the next 4 (a route change or brand switch);
+    onBatch(Map of the covers that call brought) after each call, for a page that swaps covers in place.
+    -> have, filled in */
+export async function fillCreatives(ids = [], have = new Map(), { alive = () => true, onBatch = null } = {}) {
+  if (isSample()) return have;
+  const fill = chunksOf(ids.filter(id => !(have.get(String(id)) || {}).thumb), CREATIVE_FILL);
+  for (let i = 0; i < fill.length; i += 4) {
+    if (!alive()) return have;
+    await Promise.all(fill.slice(i, i + 4).map(async p => {
+      const got = new Map();
+      /* fresh: a fill call must reach the worker, never a kept answer that had no cover */
+      await askCreatives(p, have, got, true).catch(() => null);
+      if (got.size && onBatch && alive()) onBatch(got);
+    }));
+  }
+  return have;
 }
 
 /** One ad day by day: [{ date, spend, impressions, reach, clicks, ctr, frequency, revenue, purchases, pending }] (the
@@ -1319,6 +1645,28 @@ export async function adDays(brand, adId, win, opts = {}) {
     clicks: num(d.clicks), ctr: num(d.ctr), frequency: num(d.frequency), revenue: num(d.revenue), purchases: num(d.purchases), pending: !!d.attr_pending }));
   Object.defineProperties(out, { state: { value: r.data ? 'ok' : 'error' }, stateNote: { value: r.error ? String(r.error.message || r.error) : null }, asOf: { value: r.asOf ? new Date(r.asOf).toISOString() : null } });
   return out;
+}
+
+/** Many Meta ads, each day by day (the fatigue watch list): GET /api/hub/ad-days-each, at most AD_DAYS_EACH_MAX ids a
+    read, Meta delivery only for the `days` days ending at `to`. CTR is link clicks over impressions and frequency is
+    impressions over reach, per day. -> { ads: Map(id -> [{ date, spend, impressions, reach, clicks, ctr, frequency }]),
+    state: 'ok'|'error', status, stateNote, asOf }. Every asked id the worker answered is in the map ([] = read, nothing
+    ran); an id missing from the answer stays missing, so it is never taken for a read ad. */
+export const AD_DAYS_EACH_MAX = 50;
+export async function adDaysEach(brand, ids = [], opts = {}) {
+  const b = full(brand);
+  const list = [...new Set((ids || []).map(String))];
+  if (!list.length) return { ads: new Map(), state: 'ok', status: null, stateNote: null, asOf: null };
+  if (list.length > AD_DAYS_EACH_MAX) throw new Error('at most ' + AD_DAYS_EACH_MAX + ' ads per read');
+  const r = await load(`/api/hub/ad-days-each?act=${enc(b.id)}&ads=${enc(list.join(','))}&to=${enc(opts.to || '')}&days=${opts.days || 14}`, 'profit', { maxAge: 10 * 60e3, fresh: opts.fresh });
+  const ads = new Map();
+  const got = (r.data && r.data.ads) || null;
+  if (got) for (const id of list) {
+    if (!Array.isArray(got[id])) continue;
+    ads.set(id, got[id].map(d => { const impressions = num(d.impressions), reach = num(d.reach), clicks = num(d.clicks);
+      return { date: d.date, spend: num(d.spend), impressions, reach, clicks, ctr: impressions ? clicks / impressions : null, frequency: reach ? impressions / reach : null }; }));
+  }
+  return { ads, state: got ? 'ok' : 'error', status: r.error ? r.error.status || null : null, stateNote: r.error ? String(r.error.message || r.error) : got ? null : 'Could not read the days', asOf: r.asOf ? new Date(r.asOf).toISOString() : null };
 }
 
 /** Meta's placement split for one ad in the window (account health /api/ad-breakdown, GET, cached a day there).
@@ -1559,8 +1907,12 @@ export function sourceRows({ spend = [], credit = [], store = null, newCustomers
     const gap = r2(store - credited);
     if (gap >= 0) rest = gap; else over = r2(-gap);
   }
-  const ncCredited = sum(rows.filter(r => !r.outside).map(r => r.nc));
-  const ncRest = okNum(newCustomers) && newCustomers >= ncCredited ? newCustomers - ncCredited : null;
+  /* NUMBERS AUDIT NUM-5 (review 2026-12-01): a channel's new customers are every new customer order it is credited with
+     (Triple Whale's count). One order credited to Meta and Google is a new customer for both, so the channels overlap:
+     Bonk, Nov 24 to 30, Meta 446 + Google 128 = 574 against 516 different new customers. They are never summed, the
+     total is the store's distinct new customers, and no "not credited" count is worked out from a sum. */
+  const ncRest = null;
+  const ncOverlap = rows.some(r => !r.outside && r.nc != null);
   rows.forEach(r => {
     r.spendShare = spendTotal > 0 && r.spend != null ? r.spend / spendTotal : null;
     r.salesShare = !r.outside && okNum(store) && store > 0 && r.sales != null ? r.sales / store : null;
@@ -1571,8 +1923,9 @@ export function sourceRows({ spend = [], credit = [], store = null, newCustomers
     spendShare: null, salesShare: store > 0 ? rest / store : null, roas: null, cpn: null });
   const total = { spend: spendTotal, sales: okNum(store) ? r2(store) : null, nc: okNum(newCustomers) ? newCustomers : null,
     mer: spendTotal > 0 && okNum(store) ? store / spendTotal : null, cpn: spendTotal > 0 && newCustomers > 0 ? spendTotal / newCustomers : null };
-  return { rows, total, credited, over };
+  return { rows, total, credited, over, ncOverlap, ncNote: ncOverlap ? NC_OVERLAP_NOTE : null };
 }
+export const NC_OVERLAP_NOTE = 'New customers by channel overlap: a customer credited to two channels counts in each, so they add up to more than the store’s new customers. The total is the store’s.';
 
 /** Month pace. mtd: month to date sales (today so far included); plan: the full month goal; day: today's date;
     last7: the last 7 closed days' sales total. Plain sums, the estimate is named as one on screen. */
@@ -1919,16 +2272,17 @@ export const costVerdict = health => {
 export function profitStatementFrom(answer, { health = null, spend = null } = {}, ctx = {}) {
   const win = ctx.win || null;
   const t = answer && answer.totals;
-  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
+  const scaled = answer && answer.scope && answer.scope.webOnly && answer.web_costs === 'scaled';
+  const base = { source: storeSourceOf(answer, win), costSource: src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules' + (scaled ? ', each day scaled to the online store share of sales' : '')), window: win, asOf: isoOf((answer && answer.live_as_of) || ctx.asOf) };
   if (!t) return { ...base, state: 'error', stateNote: 'The store read did not answer', verdict: costVerdict(health), rows: [], totals: null, addsUp: false, flat: null, spendNote: null };
   const v = costVerdict(health);
   const sales = num(t.sales), orders = num(t.orders), adSpend = num(t.spend);
   const flat = okNum(answer.margin_pct) ? +answer.margin_pct : null;
   let state = 'ok', stateNote = null;
   if (v.held) { state = 'held'; stateNote = v.reason || (v.id === 'none' ? 'No cost data to read yet' : 'The cost numbers failed their check'); }
-  /* storeRead turned sales into the online store only, but the costs and gross profit still cover every channel:
-     held until the read splits its costs by channel (no worker sends web_sales yet) */
-  else if (answer.scope && answer.scope.webOnly) { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
+  /* storeRead turned sales into the online store only. The worker scales each day's costs to the online store's
+     share of sales (web_costs 'scaled'); a read without that keeps every channel's costs, so it is held. */
+  else if (answer.scope && answer.scope.webOnly && answer.web_costs !== 'scaled') { state = 'held'; stateNote = 'Costs cover every sales channel and store sales here are the online store only'; }
   else if (!okNum(t.gross_profit)) { state = 'no_costs'; stateNote = 'No product costs to read yet'; }
   const held = state !== 'ok';
   const gross = held ? null : num(t.gross_profit);
@@ -1973,6 +2327,51 @@ export function profitByDayFrom(rows, ctx = {}) {
   const vals = series.map(p => p.value).filter(v => v != null);
   return { ...base, state: vals.length ? 'ok' : 'pending', stateNote: vals.length ? null : 'No costs by day yet', series,
     total: vals.length ? r2(vals.reduce((a, b) => a + b, 0)) : null, lossDays: vals.filter(v => v < 0).length, days: vals.length };
+}
+
+/** netProfitFrom({ now, then, cw }, { brand, win }): the v7 Home Net profit tile as one Metric, from the same
+    statements Plan > Profit draws (pages/plan/reads.js profitFor: now and then are { statement, days }).
+    mode, so the tile is never blank:
+      'net'       fixed costs set: Net profit (Profit after ads minus fixed costs)
+      'after_ads' no fixed costs: Profit after ads, said "Before fixed costs" on the tile
+      'no_cogs'   no product cost read (no gross profit, or no product cost line with no flat margin): value null, the
+                  tile says what is missing instead of a number that leaves product cost out
+      'held'      the cost check failed (Plan holds every profit figure back); 'error' the store read did not answer
+    series: Profit after ads by day, less the fixed costs spread evenly over the days, so the days add up to the value.
+    The compare reads the same line in the compare window (net with net, after ads with after ads); its change is only
+    worked out against a profit above $0 (Plan > Profit's rule: a percent change from a loss reads backwards). */
+export function netProfitFrom({ now = null, then = null, cw = null } = {}, ctx = {}) {
+  const S = now && now.statement, T = S && S.totals;
+  const win = ctx.win || (S && S.window) || null;
+  const lineOf = (st, mode) => (st && st.state === 'ok' && st.totals ? (mode === 'net' ? st.totals.net : st.totals.cm) : null);
+  /* profitStatementFrom lists a cost row only when it is not $0, so no 'cogs' row with no flat margin = no product cost */
+  const noCogs = st => st.state === 'no_costs' || (st.state === 'ok' && st.flat == null && num(st.totals.sales) > 0 && !(st.rows || []).some(r => r.id === 'cogs' && okNum(r.value) && +r.value > 0));
+  let mode, state = 'ok', stateNote = null;
+  if (!S || S.state === 'error') { mode = 'error'; state = 'error'; stateNote = (S && S.stateNote) || 'The store read did not answer'; }
+  else if (S.state === 'held') { mode = 'held'; state = 'error'; stateNote = S.stateNote; }
+  else if (noCogs(S)) { mode = 'no_cogs'; stateNote = 'No product costs to read yet'; }
+  else mode = T.net != null ? 'net' : 'after_ads';
+  const def = PROFIT_CATALOG[mode === 'after_ads' ? 'profit_after_ads' : 'net_profit'];
+  const raw = mode === 'net' || mode === 'after_ads' ? lineOf(S, mode) : null;
+  const value = okNum(raw) ? +raw : null;
+  const seriesOf = x => {
+    const s = x && x.days && Array.isArray(x.days.series) ? x.days.series : null;
+    if (!s || !s.length || value == null) return null;
+    const t = x.statement && x.statement.totals;
+    const n = s.filter(p => okNum(p.value)).length;
+    /* fixed costs spread over the days that have a number, so the line adds up to the value */
+    const perDay = mode === 'net' && t && okNum(t.fixed) && n > 0 ? +t.fixed / n : 0;
+    return s.map(p => ({ date: p.date, value: okNum(p.value) ? r2(+p.value - perDay) : null }));
+  };
+  const prev = cw && value != null && then ? lineOf(then.statement, mode) : null;
+  const compare = cw ? { kind: cw.kind || null, window: cw, value: okNum(prev) ? +prev : null, delta: okNum(prev) ? r2(value - prev) : null,
+    deltaPct: okNum(prev) && +prev > 0 ? (value - prev) / prev : null, better: okNum(prev) && value !== +prev ? value > +prev : null } : null;
+  return { key: 'net_profit', label: 'Net profit', mode, value, format: 'money', currency: cur(ctx.brand || {}),
+    source: (S && S.costSource) || src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: (S && S.asOf) || null,
+    state: state === 'ok' && mode !== 'no_cogs' && value == null ? 'pending' : state, stateNote,
+    compare, series: seriesOf(now), compareSeries: cw && then ? seriesOf(then) : null,
+    fixed: T && okNum(T.fixed) ? +T.fixed : null, sales: T ? T.sales : null,
+    definition: { text: def.definition, formula: def.formula }, defKey: def.key };
 }
 
 /** breakEvenMerFrom(totals, ctx): the Store MER where ad spend eats all of gross profit, from this range's costs:
@@ -2045,3 +2444,290 @@ export async function allBrandsMer() {
 /* Meta's raw status words read as the app's words ("ACTIVE -> PAUSED" is "On -> Off") */
 const STATUS_WORD = { ACTIVE: 'On', PAUSED: 'Off', ARCHIVED: 'Archived', DELETED: 'Deleted', PENDING_REVIEW: 'In review', DISAPPROVED: 'Rejected', IN_PROCESS: 'Processing', PENDING_PROCESS: 'Processing', CAMPAIGN_PAUSED: 'Campaign off', ADSET_PAUSED: 'Ad set off' };
 export const plainStatus = t => String(t).replace(/\b(ACTIVE|PAUSED|ARCHIVED|DELETED|PENDING_REVIEW|DISAPPROVED|IN_PROCESS|PENDING_PROCESS|CAMPAIGN_PAUSED|ADSET_PAUSED)\b/g, w => STATUS_WORD[w]);
+
+/* ======================= Ads > All channels (v7, 2026-12-02) =======================
+   One row per source, paid and unpaid, like Triple Whale's Attribution > All channels. Two reads:
+     /api/hub/paid?platform=all   the paid rows: each platform's own spend, impressions, clicks, purchases and sales
+                                  (platform_*), and the credited purchases and sales on the picked model
+     /api/hub/sources             the unpaid rows: orders with no paid ad touch under last platform click, by the order's
+                                  own source (Klaviyo, Attentive, Shop app, organic...), Triple Whale's order totals
+   Spend, CPM and CPC come from the platforms; purchases, sales, ROAS, CPA and AOV in the credited columns follow the
+   picked model. A cell that cannot be read is null with a why (the page shows a dash and the why on hover).
+   channelRowsFrom is pure (tests/channels.mjs); allChannels does the reads. */
+export const CHANNEL_INFO = {
+  meta: { label: 'Meta', logo: 'meta', tab: 'meta' },
+  google: { label: 'Google Ads', logo: 'google', tab: 'google' },
+  tiktok: { label: 'TikTok', logo: 'tiktok', tab: 'tiktok' },
+  pinterest: { label: 'Pinterest', logo: 'pinterest', tab: null },
+  snapchat: { label: 'Snapchat', logo: 'snapchat', tab: null, ads: true },
+  youtube: { label: 'YouTube', logo: 'youtube', ads: true },
+  bing: { label: 'Microsoft Ads', logo: null, ads: true },
+  microsoft: { label: 'Microsoft Ads', logo: null, ads: true },
+  reddit: { label: 'Reddit', logo: null, ads: true },
+  applovin: { label: 'AppLovin', logo: null, ads: true },
+  amazon: { label: 'Amazon ads', logo: 'amazon', tab: 'amazon' },
+  klaviyo: { label: 'Klaviyo', logo: 'klaviyo', page: 'email' },
+  attentive: { label: 'Attentive', logo: 'attentive', page: 'email' },
+  postscript: { label: 'Postscript', logo: null, page: 'email' },
+  shop_app: { label: 'Shop app', logo: null },
+  postpilot: { label: 'PostPilot', logo: null },
+  other_app: { label: 'Other app', logo: null },
+  copytopasteboard: { label: 'Copied link', logo: null },
+  redo: { label: 'Redo', logo: null },
+  influencers: { label: 'Influencers', logo: null },
+  other_ads: { label: 'Other ads', logo: null, ads: true },
+  organic: { label: 'Organic, direct and not attributed', logo: null },
+};
+/* A Shopify app's untemplated source name ('{{Site Source Name}}', live on Lucky 2026-12-02) is "Other app". The worker
+   sends 'other_app' already (unpaid.js sourceKey); this keeps an older answer from printing the braces. */
+const unpaidKey = s => { const k = String(s || 'organic').toLowerCase(); return /\{\{|\}\}/.test(k) ? 'other_app' : k === 'shop' ? 'shop_app' : k; };
+const titleWord = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+/** The words behind a dash, one per reason. */
+export const CHANNEL_WHY = {
+  noSpend: 'Not an ad channel: no spend',
+  noDelivery: 'Not in this read yet: the worker update that sends impressions, clicks and the platform count is not live',
+  noPlatformCount: 'No platform count for this source',
+  klaviyoCount: 'Klaviyo’s own order count is not read here; its own sales are',
+  amazonOwn: 'Triple Whale does not credit Amazon ads; the sales are Amazon’s own number',
+  pinterestCredit: 'Pinterest’s results are not read yet, only its spend',
+  twOnly: 'No platform count: this platform is read through Triple Whale only, so the count is Triple Whale’s',
+  twDelivery: 'Triple Whale sends no impressions or clicks for this platform',
+  lastClickOnly: 'Unpaid sources are read on Last click only (one source is kept per order)',
+  pending: 'Triple Whale’s credit lands overnight',
+  sourcesDown: 'The unpaid sources read did not answer',
+  none: 'Nothing to divide by',
+  adsNoSpend: 'An ad platform whose spend is not read here: Triple Whale orders only',
+  paidTotal: 'Paid ads total: the paid rows only (their Triple Whale sales and purchases over their spend). Email, SMS and organic have no spend',
+};
+
+/** The All channels rows and total. all: the brand row of /api/hub/paid?platform=all ({ rows, paid }) or null.
+    sources: the /api/hub/sources answer or null; sourcesError: why it is null. send: the model's send value.
+    -> { rows: [{ id, label, logo, kind, tab, page, spend, impressions, clicks, cpm, cpc, platformPurchases,
+         twPurchases, platformSales, twSales, roas, cpa, aov, why: { column: text } }], total, notes, pending, lastClick } */
+export function channelRowsFrom({ all = null, sources = null, sourcesError = null, send = 'lastPlatformClick' } = {}) {
+  const pending = !!(all && all.paid && all.paid.attr_pending);
+  const lastClick = send === 'lastPlatformClick';
+  const out = [];
+  const row = (id, kind, x) => {
+    const info = CHANNEL_INFO[id] || { label: titleWord(id), logo: null };
+    return { id, label: info.label, logo: info.logo || null, kind, tab: info.tab || null, page: info.page || null,
+      spend: null, impressions: null, clicks: null, platformPurchases: null, twPurchases: null, platformSales: null, twSales: null, why: {}, ...x };
+  };
+  let email = null;
+  for (const r of (all && all.rows) || []) {
+    if (!r || r.id === 'rest') continue;
+    if (r.id === 'email') { email = r; continue; }
+    const delivery = 'impressions' in r || 'clicks' in r;
+    const x = row(r.id, 'paid', { spend: num(r.spend), impressions: num(r.impressions), clicks: num(r.clicks),
+      platformPurchases: num(r.platform_purchases), platformSales: num(r.platform_revenue), twPurchases: num(r.purchases), twSales: num(r.revenue) });
+    if (!delivery) { x.why.cpm = x.why.cpc = CHANNEL_WHY.noDelivery; if (r.platform_purchases === undefined) x.why.platformPurchases = CHANNEL_WHY.noDelivery; }
+    if (r.id === 'amazon') {
+      x.platformSales = num(r.revenue); x.twSales = null; x.twPurchases = null;
+      x.why.twSales = x.why.twPurchases = x.why.platformPurchases = CHANNEL_WHY.amazonOwn; x.why.cpm = x.why.cpc = 'Amazon’s delivery is not read here';
+    }
+    if (r.count_source === 'tw') {
+      /* Pinterest and Snapchat (2026-12-02): spend, impressions and clicks as Triple Whale carries them, Triple Whale's credit */
+      x.countSource = 'tw'; x.platformPurchases = null; x.platformSales = null; x.why.platformPurchases = x.why.platformSales = CHANNEL_WHY.twOnly;
+      if (r.impressions == null) { x.impressions = null; x.why.cpm = CHANNEL_WHY.twDelivery; }
+      if (r.clicks == null) { x.clicks = null; x.why.cpc = CHANNEL_WHY.twDelivery; }
+      if (r.revenue == null) { x.twSales = x.twPurchases = null; x.why.twSales = x.why.twPurchases = CHANNEL_WHY.pinterestCredit; }
+    } else if (r.id === 'pinterest') { x.why.twSales = x.why.twPurchases = x.why.platformSales = x.why.platformPurchases = CHANNEL_WHY.pinterestCredit; x.why.cpm = x.why.cpc = 'Pinterest’s delivery is not read here'; }
+    if (pending && ['meta', 'google', 'tiktok', 'pinterest', 'snapchat'].includes(r.id) && !(x.countSource && x.why.twSales)) { x.twSales = x.twPurchases = null; x.why.twSales = x.why.twPurchases = CHANNEL_WHY.pending; }
+    out.push(x);
+  }
+  /* the unpaid rows: Triple Whale's last platform click orders with no paid ad touch */
+  const list = sources && Array.isArray(sources.sources) ? sources.sources : null;
+  const unpaid = new Map();
+  if (list) for (const s of list) {
+    const id = unpaidKey(s.source);
+    const prev = unpaid.get(id);
+    unpaid.set(id, { orders: (prev ? prev.orders : 0) + (num(s.orders) || 0), revenue: r2((prev ? prev.revenue : 0) + (num(s.revenue) || 0)) });
+  }
+  /* Klaviyo's own sales (hub/paid's email row) sit beside Triple Whale's on the Klaviyo row */
+  if (email && num(email.revenue) != null && !unpaid.has('klaviyo')) unpaid.set('klaviyo', null);
+  for (const [id, v] of unpaid) {
+    const x = row(id, 'unpaid', {});
+    x.why.spend = x.why.cpm = x.why.cpc = (CHANNEL_INFO[id] || {}).ads ? CHANNEL_WHY.adsNoSpend : CHANNEL_WHY.noSpend;
+    x.why.platformPurchases = id === 'klaviyo' ? CHANNEL_WHY.klaviyoCount : CHANNEL_WHY.noPlatformCount;
+    if (id === 'klaviyo' && email && num(email.revenue) != null) x.platformSales = num(email.revenue); else x.why.platformSales = CHANNEL_WHY.noPlatformCount;
+    if (!lastClick) x.why.twPurchases = x.why.twSales = CHANNEL_WHY.lastClickOnly;
+    else if (v) { x.twPurchases = v.orders; x.twSales = v.revenue; }
+    else x.why.twPurchases = x.why.twSales = list ? 'No orders from this source without a paid ad touch' : CHANNEL_WHY.sourcesDown + (sourcesError ? ': ' + sourcesError : '');
+    out.push(x);
+  }
+  if (!list && !out.some(r => r.id === 'organic')) {
+    const x = row('organic', 'unpaid', { label: 'Email, SMS, organic and direct' });
+    x.why.spend = x.why.cpm = x.why.cpc = CHANNEL_WHY.noSpend;
+    x.why.platformPurchases = x.why.platformSales = CHANNEL_WHY.noPlatformCount;
+    x.why.twPurchases = x.why.twSales = CHANNEL_WHY.sourcesDown + (sourcesError ? ': ' + sourcesError : '');
+    out.push(x);
+  }
+  for (const x of out) {
+    x.cpm = x.why.cpm ? null : div(x.spend * 1000, x.impressions);
+    x.cpc = x.why.cpc ? null : div(x.spend, x.clicks);
+    x.roas = x.spend > 0 ? div(x.twSales, x.spend) : null;
+    x.cpa = x.spend > 0 ? div(x.spend, x.twPurchases) : null;
+    x.aov = div(x.twSales, x.twPurchases);
+    if (x.kind === 'unpaid') x.why.roas = x.why.cpa = x.why.spend;
+    for (const k of ['cpm', 'cpc', 'roas', 'cpa', 'aov']) if (x[k] == null && !x.why[k]) x.why[k] = x.why.twSales && k !== 'cpm' && k !== 'cpc' ? x.why.twSales : CHANNEL_WHY.none;
+  }
+  /* paid first by spend, then unpaid by credited sales, organic last */
+  const rank = r => (r.kind === 'paid' ? 0 : r.id === 'organic' ? 2 : 1);
+  out.sort((a, b) => rank(a) - rank(b) || (a.kind === 'paid' ? (b.spend || 0) - (a.spend || 0) : (b.twSales || 0) - (a.twSales || 0)));
+  const add = (k, rows = out) => { const v = rows.map(r => r[k]).filter(okNum); return v.length ? r2(v.reduce((t, n) => t + +n, 0)) : null; };
+  const dRows = out.filter(r => okNum(r.impressions) && okNum(r.spend) && !r.why.cpm), cRows = out.filter(r => okNum(r.clicks) && okNum(r.spend) && !r.why.cpc);
+  const total = { id: 'total', label: 'Total', spend: add('spend'), impressions: add('impressions', dRows), clicks: add('clicks', cRows),
+    platformPurchases: add('platformPurchases'), twPurchases: add('twPurchases'), platformSales: add('platformSales'), twSales: add('twSales') };
+  total.cpm = div(add('spend', dRows) * 1000, total.impressions);
+  total.cpc = div(add('spend', cRows), total.clicks);
+  /* ROAS and CPA on the total are the PAID rows' only: unpaid sales and orders have no spend behind them */
+  const paid = out.filter(r => r.kind === 'paid' && okNum(r.spend) && r.spend > 0);
+  const pSpend = add('spend', paid), pSales = add('twSales', paid.filter(r => okNum(r.twSales))), pOrders = add('twPurchases', paid.filter(r => okNum(r.twPurchases)));
+  const sSales = add('spend', paid.filter(r => okNum(r.twSales))), sOrders = add('spend', paid.filter(r => okNum(r.twPurchases)));
+  total.roas = sSales > 0 ? div(pSales, sSales) : null;
+  total.cpa = sOrders > 0 ? div(sOrders, pOrders) : null;
+  total.paidSpend = pSpend;
+  total.aov = div(total.twSales, total.twPurchases);
+  total.why = { roas: CHANNEL_WHY.paidTotal, cpa: CHANNEL_WHY.paidTotal };
+  const notes = ['An order credited to two ad platforms counts in each, as in Triple Whale, so the total can run over the store’s orders.'];
+  return { rows: out, total, notes, pending, lastClick };
+}
+
+/** allChannels(brand, win, opts): the All channels table for one brand (opts.model: the picked model id). -> the
+    channelRowsFrom answer plus { state, stateNote, asOf, window, currency, model: { id, label, send, logo }, cut } */
+export async function allChannels(brand, win, opts = {}) {
+  const b = full(brand);
+  if (b === 'all') return { rows: [], total: null, notes: [], state: 'pending', stateNote: 'One brand at a time', window: win, model: null };
+  win = winOf(b, win);
+  const m = modelOf(opts.model || attribution());
+  const send = m.send || 'lastPlatformClick';
+  const [paid, srcs] = await Promise.all([
+    load(`/api/hub/paid?platform=all&${qs(b, win)}&cmp=prev&model=${send}`, 'profit', { maxAge: age(win), fresh: opts.fresh }),
+    load(`/api/hub/sources?${qs(b, win)}`, 'profit', { maxAge: age(win), fresh: opts.fresh }),
+  ]);
+  const all0 = paid.data && Array.isArray(paid.data.brands) ? paid.data.brands.find(x => !x.act_id || x.act_id === b.id) || null : null;
+  const all = all0 ? { ...all0, rows: await samePlatformRows(b, win, send, all0.rows, opts) } : null;
+  const srcOk = srcs.data && Array.isArray(srcs.data.sources) ? srcs.data : null;
+  const sErr = srcOk ? null : srcs.error ? String(srcs.error.message || srcs.error) : 'no answer';
+  const made = channelRowsFrom({ all, sources: srcOk, sourcesError: sErr, send });
+  return { ...made, state: paid.error ? 'error' : all ? 'ok' : 'pending', stateNote: paid.error ? String(paid.error.message || paid.error) : null,
+    window: win, currency: cur(b), asOf: [paid.asOf, srcOk ? srcs.asOf : null].filter(Boolean).map(t => new Date(t).toISOString()).sort()[0] || null,
+    model: { id: m.id, label: modelLabel(m.id), send, logo: m.logo || null }, cut: srcOk && srcOk.cut ? srcOk.cut : null };
+}
+
+/* ONE SOURCE PER PLATFORM (2026-12-06): a paid row on All channels reads exactly what that platform's own tab reads,
+   so the two pages never show two spends or two order counts for the same days. Spend = platformSpend (Google and
+   TikTok: the platform's own read; Meta: the settled Meta row), sales and orders = that platform's hub/paid answer
+   under the same model (the Google tab's ROAS and CPA). A read that does not answer leaves the row as hub/paid all
+   sent it. The sample world showed the gap: hub-paid-all's rows scaled by the week factor while the Google tab summed
+   its re-dated days ($4,693 vs $4,713, 173 vs 172 orders). */
+const SAME_TAB = ['meta', 'google', 'tiktok'];
+async function samePlatformRows(b, win, send, rows, opts = {}) {
+  if (!Array.isArray(rows)) return rows;
+  return Promise.all(rows.map(async r => {
+    if (!r || !SAME_TAB.includes(r.id) || !has(b, r.id)) return r;
+    const [sp, pr] = await Promise.all([
+      platformSpend(b, r.id, win, { model: opts.model, compare: 'none', breakdown: false, series: false, fresh: opts.fresh }).catch(() => null),
+      paidRow(b, r.id, win, send, { fresh: opts.fresh }).catch(() => null),
+    ]);
+    const o = { ...r };
+    if (sp && sp.state !== 'error' && okNum(sp.value)) o.spend = sp.value;
+    const c = pr && pr.row && pr.row.cur;
+    if (c) for (const k of ['revenue', 'purchases', 'platform_revenue', 'platform_purchases']) if (okNum(c[k])) o[k] = num(c[k]);
+    return o;
+  }));
+}
+
+/** channelOrders(brand, win, source): one unpaid source's newest orders (date, total, new customer; no customer or order
+    id), the All channels drill-in. -> { list, state, stateNote, asOf, cut } */
+export async function channelOrders(brand, win, source) {
+  const b = full(brand);
+  win = winOf(b, win);
+  const r = await load(`/api/hub/sources?${qs(b, win)}&source=${enc(source)}`, 'profit', { maxAge: age(win) });
+  const list = r.data && Array.isArray(r.data.list) ? r.data.list.map(o => ({ date: o.date, total: num(o.total), new: o.new == null ? null : !!o.new })) : null;
+  return { list: list || [], state: list ? 'ok' : r.error ? 'error' : 'pending', stateNote: r.error ? String(r.error.message || r.error) : null,
+    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, cut: (r.data && r.data.cut) || null };
+}
+
+/* ======================= Ads > Orders (v7, 2026-12-02) =======================
+   Each order with its click path, like Triple Whale's Attribution > Live Orders and its order journey. Two reads:
+     /api/hub/orders-paths   a page of the newest orders: number, day, time, total, new or returning, the channels each
+                             touched (paid ad clicks first clicked first, the order's own unpaid source last), the credit
+     /api/hub/order-path     one order: every touch oldest first, days before the order, campaign, ad set and ad names,
+                             landing page, the touch that got the credit under the picked model, the order line
+   Never a customer id, name or email: an order is its number and "New customer" or "Returning". Read only.
+   orderRowsFrom, pathStepsFrom and sampleOrdersPage are pure (tests/orders.mjs). */
+export const ORDER_FILTERS = ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'klaviyo', 'attentive', 'shop_app', 'organic'];
+/** A channel id as { id, label, logo }. */
+/* Triple Whale's words for no nameable source are one channel on the Orders tab (orderpaths.js ORGANIC_KEYS) */
+const ORGANIC_WORDS = ['organic_and_social', 'excluded', 'direct', 'non-attributed', 'non_attributed', 'not-attributed', 'not_attributed', 'none', '(direct)'];
+export function channelMeta(id) {
+  const k0 = unpaidKey(id), k = ORGANIC_WORDS.includes(k0) ? 'organic' : k0;
+  const info = CHANNEL_INFO[k] || { label: titleWord(k), logo: null };
+  return { id: k, label: k === 'google' ? 'Google' : info.label, logo: info.logo || null, paid: ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'microsoft', 'bing', 'reddit', 'applovin', 'youtube', 'other_ads'].includes(k) };
+}
+const whoWord = v => (v == null ? null : v ? 'New customer' : 'Returning');
+/** The order's number as Shopify shows it, or its Shopify order id when the store has not sent one. */
+export const orderLabel = o => (o.name ? String(o.name) : 'Order ' + o.order_id);
+
+/** The worker's page -> { orders: [{ id, label, hasNumber, date, time, total, products, who, channels, credited, clicks }], next }. */
+export function orderRowsFrom(ans) {
+  const list = ans && Array.isArray(ans.orders) ? ans.orders : [];
+  return { orders: list.map(o => ({ id: String(o.order_id), label: orderLabel(o), hasNumber: !!o.name, date: o.date, time: o.time || null, total: num(o.total),
+    products: num(o.products), who: whoWord(o.new), clicks: num(o.clicks) || 0,
+    channels: (o.channels || []).map(channelMeta), credited: (o.credited || []).map(c => channelMeta(c).id) })), next: (ans && ans.next) || null };
+}
+
+/** The sample world: the fixture is every order of the week; filter, search and page it the way the worker does. */
+export function sampleOrdersPage(ans, { channel = null, who = null, q = null, cursor = null, limit = 25 } = {}) {
+  let list = (ans && ans.orders) || [];
+  if (q) { const s = String(q).replace(/^#/, ''); list = list.filter(o => o.order_id === s || o.name === '#' + s || o.name === s); }
+  if (channel) list = list.filter(o => (o.channels || []).includes(channel));
+  if (who) list = list.filter(o => (who === 'new' ? o.new === true : o.new === false));
+  if (cursor) { const [d, id] = String(cursor).split('~'); list = list.filter(o => o.date < d || (o.date === d && o.order_id < id)); }
+  const page = list.slice(0, limit);
+  return { ...ans, orders: page, next: list.length > limit ? `${page[page.length - 1].date}~${page[page.length - 1].order_id}` : null };
+}
+
+/** ordersPaths(brand, win, { model, channel, who, q, cursor, limit }): one page. -> { orders, next, state, stateNote, asOf, cut, model } */
+export async function ordersPaths(brand, win, opts = {}) {
+  const b = full(brand);
+  if (b === 'all') return { orders: [], next: null, state: 'pending', stateNote: 'One brand at a time', model: null };
+  win = winOf(b, win);
+  const m = modelOf(opts.model || attribution());
+  const send = m.send || 'lastPlatformClick';
+  const ask = { channel: opts.channel || null, who: opts.who || null, q: opts.q ? String(opts.q).trim().replace(/^#/, '').slice(0, 40) : null, cursor: opts.cursor || null, limit: Math.min(50, opts.limit || 25) };
+  const extra = Object.entries(ask).filter(([, v]) => v != null && v !== '').map(([k, v]) => `&${k}=${enc(v)}`).join('');
+  const r = await load(`/api/hub/orders-paths?${qs(b, win)}&model=${send}${isSample() ? '' : extra}`, 'profit', { maxAge: age(win), fresh: opts.fresh });
+  const data = r.data && !r.data.error ? (isSample() ? sampleOrdersPage(r.data, ask) : r.data) : null;
+  const made = orderRowsFrom(data);
+  return { ...made, state: data ? 'ok' : 'error', stateNote: data ? null : (r.data && r.data.error) || (r.error ? String(r.error.message || r.error) : 'no answer'),
+    asOf: r.asOf ? new Date(r.asOf).toISOString() : null, cut: (data && data.cut) || null, window: win, currency: cur(b),
+    model: { id: m.id, label: modelLabel(m.id), send, logo: m.logo || null } };
+}
+
+/** One order's steps for the page: { kind, channel: { id, label, logo }, when ("3 days before"), day, path: [campaign,
+    ad set, ad], adId, landing, credited, share }, oldest first, the order's own source last. */
+export function pathStepsFrom(ans) {
+  const steps = ans && Array.isArray(ans.steps) ? ans.steps : [];
+  const when = s => (s.kind === 'source' ? 'Last source before buying' : s.days_before == null ? null : s.days_before === 0 ? 'Same day' : s.days_before === 1 ? '1 day before' : s.days_before + ' days before');
+  return steps.map(s => ({ kind: s.kind, channel: channelMeta(s.channel), when: when(s), day: s.day || null,
+    path: [s.campaign, s.adset, s.ad].map(x => (x == null || x === '' ? null : String(x))), adId: s.ad_id || null, landing: s.landing || null,
+    credited: !!s.credited, share: s.share == null ? null : num(s.share) }));
+}
+
+/** orderPath(brand, orderId, { model }): one order's click path. -> { order, steps, state, stateNote, model, note } */
+export async function orderPath(brand, orderId, opts = {}) {
+  const b = full(brand);
+  const m = modelOf(opts.model || attribution());
+  const send = m.send || 'lastPlatformClick';
+  const r = await load(`/api/hub/order-path?act=${enc(b.id)}&order=${enc(orderId)}&model=${send}`, 'profit', { maxAge: 5 * 60e3 });
+  let d = r.data && !r.data.error ? r.data : null;
+  if (d && d._byOrder) d = d._byOrder[String(orderId)] || null;      // the sample world keeps every order in one file
+  const o = d && d.order;
+  return { order: o ? { id: String(o.order_id), label: orderLabel(o), hasNumber: !!o.name, date: o.date, time: o.time || null, total: num(o.total), currency: o.currency || cur(b),
+      products: num(o.products), who: whoWord(o.new), landing: o.landing || null } : null,
+    steps: pathStepsFrom(d), note: (d && d.note) || null, capped: !!(d && d.capped),
+    state: o ? 'ok' : 'error', stateNote: o ? null : (r.data && r.data.error) || (r.error ? String(r.error.message || r.error) : 'No such order'),
+    model: { id: m.id, label: modelLabel(m.id), send } };
+}

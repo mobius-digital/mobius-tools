@@ -27,21 +27,23 @@ const DASHBOARD_URL = 'https://mobiuslocus.com/profit/';
 import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
-import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders } from './shopsync.js';
+import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
 import { attrOrder, attrCoverage, pixelList } from './attr.js';
-import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES } from './storesource.js';
+import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES,
+  readShop, overlayShopify, webStart, withWeb, webView, webEstimate, webHours, WEB_TOTAL_KEYS } from './storesource.js';
 import { attrSourceRead, attrSourceWrite } from './attrsource.js';
 import { compare, compareAll } from './attrcompare.js';
 import { handleScenario } from './scenario.js';
 import { handleDashboard, liveLayout } from './dashboard.js';
 import { clientLayout } from '../../v6/kit/blocks-catalog.js';
-import { handleInspo } from './inspo.js';
+import { handleInspo, readLink } from './inspo.js';
 import { snapshotPublic, handleSnapshot } from './snapshot.js';
 import { clientPagePublic, handleClientPage } from './clientpage.js';
-import { handleHub } from './hub.js';
+import { handleHub, isGift, giftIds } from './hub.js';
+import { productFlow, flowIds, flowNameIds, nameFlow, retiredMark } from './productflow.js';
 import { handleExpenses, loadExpenses, spread, applyAdSpend, netAfter, netInPosts } from './expenses.js';
 import { handleCosts, costsPage, loadCostRules, ruleCosts, shippingRuled, partlyCosted } from './costs.js';
 // The account-health worker is the Mobius auth server (it mints the Google sessions).
@@ -686,7 +688,35 @@ async function seriesFor(env, acct, from, to) {
   const exp = (await loadExpenses(env, [acct.act_id]).catch(() => ({})))[acct.act_id] || [];
   if (exp.some(e => +e.is_ad_spend)) applyAdSpend(rows, spread(exp, from, to, rows).adByDate);
   /* store: where the store numbers came from (storesource.js): { source: 'shopify' | 'triple_whale', label, ... }. */
-  return { rows, margin_pct: marginPct, shipping: ship, piv, exp, rules, store: sourceOf(piv) };
+  return { rows, margin_pct: marginPct, shipping: ship, piv, exp, rules, meta, store: sourceOf(piv) };
+}
+
+/* The online store split of a /api/client answer (2026-12-01, numbers audit NUM-1; storesource.js withWeb). Only when
+   the whole-store numbers are Shopify's: the web split is Shopify's own, never mixed with Triple Whale's whole store.
+   Closed days: the web overlay on a copy of the series pivot (costs scaled by the day's web share), from the first of
+   seriesFrom or from that every closed day has its split. Returns { byDay, shop } or null. */
+async function webSplit(env, acct, s, seriesFrom, from, to, today) {
+  if (!s.store || s.store.source !== 'shopify') return null;
+  const shop = await readShop(env, [acct], seriesFrom, to, { web: true });
+  const rows = shop.rows[acct.act_id] || [];
+  const closedTo = to < today ? to : addDays(today, -1);
+  const start = webStart(rows, [seriesFrom, from], closedTo, acct.tz || 'UTC');
+  const byDay = {};
+  if (start) {
+    const wp = structuredClone(s.piv);
+    overlayShopify(wp, rows, start, closedTo, { web: true });
+    const list = [];
+    for (let d = start; d <= closedTo; d = addDays(d, 1)) { const r = dayEconomics(wp, s.meta, d, s.margin_pct, s.rules); if (r) list.push(r); }
+    if ((s.exp || []).some(e => +e.is_ad_spend)) applyAdSpend(list, spread(s.exp, start, closedTo, list).adByDate);
+    for (const r of list) byDay[r.date] = r;
+  }
+  return { byDay, shop: Object.fromEntries(rows.map(r => [r.day, r])) };
+}
+/* Totals with their online store figures beside them, only when every row has its split. */
+function totalsWeb(rows) {
+  const t = totals(rows);
+  if (rows.length && rows.every(r => r.web_sales != null)) withWeb(t, totals(rows.map(r => webView(r))), WEB_TOTAL_KEYS, rows.some(r => r.web_est));
+  return t;
 }
 
 /* ---------- Channels (Home, 2026-10-07) ----------
@@ -1504,6 +1534,19 @@ const LTV_HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in engine/worker/src/store/journey.js. */
 const GAP_BINS = [[0, 7], [8, 30], [31, 60], [61, 90], [91, 180], [181, 365], [366, null]];
 const gapBuckets = repeaters => GAP_BINS.map(([from, to]) => ({ from, to, customers: repeaters.filter(c => c.gap >= from && (to == null || c.gap <= to)).length }));
+
+/* Repeat timing by order number (Wellcopy style): for the 2nd, 3rd and 4th order, the days since the order before it,
+   in the same bins, with the median. Additive: gap_buckets above stays the 2nd order. */
+/* equal 15 day bins to 180, then 180+, so the bars can be drawn at equal width honestly */
+const ORDER_BINS = [...Array.from({ length: 12 }, (_, i) => [i * 15, i * 15 + 14]), [180, null]];
+const gapByOrder = people => [2, 3, 4].map(n => {
+  const g = people.filter(c => c.orders.length >= n).map(c => dayDiff(c.orders[n - 2].date, c.orders[n - 1].date));
+  /* by_day (2026-12-06, v7 Customers "by day and by week"): people by days since the order before, slot i = i days,
+     the last slot (365) holds 365 or more, so the page can draw days or weeks without a second read */
+  const byDay = new Array(366).fill(0);
+  for (const d of g) byDay[Math.max(0, Math.min(365, d))]++;
+  return { order: n, customers: g.length, median_days: median(g), buckets: ORDER_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })), by_day: byDay };
+});
 async function productTitles(env, acct, ids) {
   if (!acct.tw_shop || !ids.length) return {};
   const key = `productTitles:${acct.act_id}`;
@@ -1513,19 +1556,85 @@ async function productTitles(env, acct, ids) {
      listing. settings productNames:<act> = {"<id>": "name"} names them by hand and wins. */
   let manual = {};
   try { const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productNames:${acct.act_id}`).first(); manual = row ? JSON.parse(row.value) : {}; } catch { manual = {}; }
-  const fresh = cache && cache.at && Date.now() - cache.at < 24 * 3600e3 && ids.every(id => id in cache.map || id in manual);
+  /* prices ride along (review 2026-12-01): the lowest variant price, for the products table's gift and add-on mark */
+  /* types ride along too (2026-12-02): the store's product type, for the category view of what customers buy next */
+  /* and the store status (2026-12-02): 'active' for every product in the public listing, the Admin API's own status
+     (active / archived / draft) for the rest it asks, and 'deleted' for an id the Admin API answered with nothing.
+     No status means sold (productflow isRetired). `asked` keeps the ids the Admin API was asked about today (answered
+     or not), so a copy is fresh only when every id has a status or was asked: a title carried from yesterday never
+     skips the question. */
+  const known = id => !/^\d+$/.test(id) || id in cache.status || (cache.asked && id in cache.asked);
+  const fresh = cache && cache.at && cache.prices && cache.types && cache.status && Date.now() - cache.at < 24 * 3600e3 && ids.map(String).every(id => (id in cache.map || id in manual) && known(id));
   if (fresh) return { ...cache.map, ...manual };
-  const map = { ...(cache?.map || {}) };
+  const map = { ...(cache?.map || {}) }, prices = { ...(cache?.prices || {}) }, types = { ...(cache?.types || {}) };
+  /* statuses read today carry over (a second read for a few more ids keeps the Admin API's answers); an older copy's
+     statuses are dropped, so a product archived since is never still read as sold */
+  const today = cache && cache.status && Date.now() - cache.at < 24 * 3600e3;
+  const status = { ...(today ? cache.status : {}) }, asked = { ...(today && cache.asked ? cache.asked : {}) };
+  const low = vs => { const p = (vs || []).map(v => +v.price).filter(Number.isFinite); return p.length ? Math.min(...p) : null; };
   for (let page = 1; page <= 4; page++) {
     const r = await fetch(`https://${acct.tw_shop}/products.json?limit=250&page=${page}`, { headers: { 'User-Agent': 'Mozilla/5.0 Locus' } }).catch(() => null);
     if (!r || !r.ok) break;
-    const j = await r.json().catch(() => ({}));
-    const ps = j.products || [];
-    for (const p of ps) if (p.id != null) map[String(p.id)] = p.title || '';
+    const j = await r.json().catch(() => null);
+    if (!j || !Array.isArray(j.products)) break;
+    const ps = j.products;
+    for (const p of ps) if (p.id != null) { map[String(p.id)] = p.title || ''; status[String(p.id)] = 'active'; const lp = low(p.variants); if (lp != null) prices[String(p.id)] = lp; if (p.product_type) types[String(p.id)] = String(p.product_type); }
     if (ps.length < 250) break;
   }
-  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map })).run(); } catch { /* cache only */ }
+  /* NUM-8 (2026-12-01): an unlisted product (Grunk's "Free Unlimited Return" protection line, its top row) is not in the
+     public listing and read "Product 10566101139649". Ask the store's own Admin API (Locus's Shopify app, read_products)
+     for the ids still missing. No app token: they stay as they were. */
+  /* hand-named ids are asked too (their status still says whether they are sold); in batches of 50 (the nodes limit) */
+  const missing = ids.map(String).filter(id => !(id in status) && /^\d+$/.test(id));
+  if (missing.length) {
+    const tok = await shopToken(env, acct.tw_shop).catch(() => null);
+    for (const id of missing) asked[id] = 1;
+    for (let i = 0; tok && i < missing.length; i += 50) {
+      const batch = missing.slice(i, i + 50);
+      const d = await shopGql(fetch, acct.tw_shop, tok)(`query($ids: [ID!]!) { nodes(ids: $ids) { ... on Product { legacyResourceId title status productType priceRangeV2 { minVariantPrice { amount } } } } }`,
+        { ids: batch.map(id => `gid://shopify/Product/${id}`) }).catch(() => null);
+      if (!d || !Array.isArray(d.nodes)) continue;                 /* an Admin error: no status, so they stay sold */
+      /* the store answered and has no such product: deleted, so not sold */
+      const got = new Set(d.nodes.filter(n => n && n.legacyResourceId).map(n => String(n.legacyResourceId)));
+      for (const id of batch) if (!got.has(id)) status[id] = 'deleted';
+      for (const n of d.nodes) if (n && n.legacyResourceId) {
+        map[String(n.legacyResourceId)] = n.title || '';
+        if (n.status) status[String(n.legacyResourceId)] = String(n.status).toLowerCase();
+        if (n.productType) types[String(n.legacyResourceId)] = String(n.productType);
+        const amt = +(n.priceRangeV2 && n.priceRangeV2.minVariantPrice && n.priceRangeV2.minVariantPrice.amount);
+        if (Number.isFinite(amt)) prices[String(n.legacyResourceId)] = amt;
+      }
+    }
+  }
+  /* review 2026-12-02: an id neither listing knows (a retired product) is kept as a miss ('' reads as retired), so the
+     next load within the day is fresh instead of reading the store again */
+  for (const id of ids.map(String)) if (!(id in map) && !(id in manual)) map[id] = '';
+  try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices, types, status, asked })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };
+}
+/** The store product type of each product id that productTitles has read (its cached copy), { id: type }. */
+async function productTypes(env, acct, ids) {
+  if (!acct.tw_shop || !ids.length) return {};
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productTitles:${acct.act_id}`).first().catch(() => null);
+  let c = null; try { c = row ? JSON.parse(row.value) : null; } catch { c = null; }
+  const out = {}; for (const id of ids) if (c && c.types && c.types[String(id)]) out[String(id)] = c.types[String(id)];
+  return out;
+}
+/** The store status of every product productTitles has read (its cached copy): { statuses: { id: 'active' | 'archived'
+ *  | 'draft' | 'deleted' } } ({} on an older copy: then only the name and a missing title say a product is retired). */
+async function productStatuses(env, acct) {
+  if (!acct.tw_shop) return { statuses: {} };
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productTitles:${acct.act_id}`).first().catch(() => null);
+  let c = null; try { c = row ? JSON.parse(row.value) : null; } catch { c = null; }
+  return { statuses: (c && c.status) || {} };
+}
+/** The lowest variant price of each product id that productTitles has read (its cached copy), { id: price }. */
+async function productPrices(env, acct, ids) {
+  if (!acct.tw_shop || !ids.length) return {};
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productTitles:${acct.act_id}`).first().catch(() => null);
+  let c = null; try { c = row ? JSON.parse(row.value) : null; } catch { c = null; }
+  const out = {}; for (const id of ids) if (c && c.prices && c.prices[String(id)] != null) out[String(id)] = +c.prices[String(id)];
+  return out;
 }
 const median = a => { if (!a.length) return null; const s = a.slice().sort((x, y) => x - y); const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const dayDiff = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 86400e3);
@@ -1575,6 +1684,13 @@ async function customerJourney(env, acct, winFrom, winTo) {
   for (const [m, k] of [['blendedAds', 'spend'], ['newCustomersOrders', 'newOrders']]) for (const [d, v] of Object.entries(piv[m] || {})) (monthly[monthOf(d)] ??= { spend: 0, newOrders: 0 })[k] += v || 0;
   const cacOf = ym => { const mm = monthly[ym]; return mm && mm.newOrders > 0 ? mm.spend / mm.newOrders : null; };
 
+/* Cumulative sales per customer by month since the first order (month k = the first 30k days), for the cohort
+     grid. A month is null until every customer in the cohort is that old. Additive (v7 Customers). */
+  const ltvByMonth = (cs, histTo) => Array.from({ length: 12 }, (_, i) => {
+    const d = 30 * (i + 1);
+    if (!cs.length || cs.some(c => dayDiff(c.first, histTo) < d)) return null;
+    return cs.reduce((a, c) => a + c.orders.filter(o => dayDiff(c.first, o.date) <= d).reduce((t, o) => t + o.total, 0), 0) / cs.length;
+  });
   /* Cohorts by first-order month. */
   const byMonth = {};
   for (const c of people) (byMonth[monthOf(c.first)] ??= []).push(c);
@@ -1586,7 +1702,7 @@ async function customerJourney(env, acct, winFrom, winTo) {
     const rev = cs.reduce((a, c) => a + c.rev, 0);
     return { month: ym, customers: cs.length, uncertain: cert.length < cs.length, repeat_customers: cs.filter(c => c.n > 1).length, repeat_rate: cs.length ? cs.filter(c => c.n > 1).length / cs.length : null,
       orders: cs.reduce((a, c) => a + c.n, 0), revenue: rev, ltv_now: cs.length ? rev / cs.length : null, ltv_90: ltv90, ltv_365: ltv365, cac,
-      ltv_cac_90: ltv90 != null && cac ? ltv90 / cac : null, ltv_cac_365: ltv365 != null && cac ? ltv365 / cac : null, age_days: dayDiff(`${ym}-01`, histTo) };
+      ltv_cac_90: ltv90 != null && cac ? ltv90 / cac : null, ltv_cac_365: ltv365 != null && cac ? ltv365 / cac : null, age_days: dayDiff(`${ym}-01`, histTo), ltv_by_month: ltvByMonth(cs, histTo) };
   });
   /* Headline LTV:CAC: weighted over the months that have a 365-day (else 90-day) read. */
   const weighted = (key, cacKey) => { let lv = 0, cc = 0, n = 0; for (const co of cohorts) { if (co[key] == null || co.cac == null || co.uncertain) continue; const m = certain.filter(c => monthOf(c.first) === co.month && c.at[cacKey] != null).length; lv += co[key] * m; cc += co.cac * m; n += m; } return n ? { ltv: lv / n, cac: cc / n, ratio: cc ? lv / cc : null, customers: n } : null; };
@@ -1603,14 +1719,34 @@ async function customerJourney(env, acct, winFrom, winTo) {
   const ids = [...new Set([...firstTop.map(x => x[0]), ...nextTop.map(x => x[0]), ...firstTop.flatMap(([f]) => top(nextBy[f] || {}, 3).map(x => x[0]))])];
   const titles = await productTitles(env, acct, ids).catch(() => ({}));
   const name = id => titles[id] || `Retired product (${id})`;
+  let st = await productStatuses(env, acct).catch(() => ({ statuses: {} }));
+  const sold = id => retiredMark(id, titles[id], st.statuses);
   const firstOrdersWithProducts = certain.filter(c => c.orders[0].products.length).length;
   const products = {
     coverage: certain.length ? firstOrdersWithProducts / certain.length : null,
-    first: firstTop.map(([id, n]) => ({ id, name: name(id), customers: n, share: firstOrdersWithProducts ? n / firstOrdersWithProducts : null,
-      then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), customers: n2 })),
+    first: firstTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n, share: firstOrdersWithProducts ? n / firstOrdersWithProducts : null,
+      then: top(nextBy[id] || {}, 3).map(([id2, n2]) => ({ id: id2, name: name(id2), ...sold(id2), customers: n2 })),
       repeat_rate: (() => { const m = certain.filter(c => c.orders[0].products.includes(id) && c.at[90] != null); return m.length >= 10 ? m.filter(c => c.repeatAt[90]).length / m.length : null; })() })),
-    next: nextTop.map(([id, n]) => ({ id, name: name(id), customers: n })),
+    next: nextTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n })),
   };
+  /* first product -> second order, by product and category, gifts left out (additive, v7 Customers 2026-12-02) */
+  try {
+    const all = flowIds(certain);
+    const [prices, gifts, types] = await Promise.all([productPrices(env, acct, all).catch(() => ({})), giftIds(env, acct.act_id).catch(() => new Set()), productTypes(env, acct, all).catch(() => ({}))]);
+    let raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] });
+    /* the ids the flow names may be unpriced on a first load (an unlisted add-on): read them (one store read at most,
+       misses are kept a day), then filter again with their prices so a protection line never shows as "next" */
+    /* ids with no title, and ids with a title but no status yet (a title carried from an older copy): ask about them */
+    const more = flowNameIds(raw).filter(id => !(id in titles) || !(String(id) in st.statuses));
+    const named = more.length ? await productTitles(env, acct, more).catch(() => ({})) : {};
+    if (more.length) {
+      const late = await productPrices(env, acct, more).catch(() => ({}));
+      if (more.some(id => prices[id] == null && isGift(id, late[id], gifts))) { Object.assign(prices, late); raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }); }
+    }
+    /* read again only when the extra ids made productTitles renew its copy */
+    if (more.length) st = await productStatuses(env, acct).catch(() => st);
+    products.flow = nameFlow(raw, { ...titles, ...named }, st.statuses);
+  } catch { /* the flow is extra: the rest of the journey still answers */ }
 
   /* Where orders come from: first orders vs repeat orders, by last-platform-click source,
      grouped into what a strategist decides on: paid (which platform), email and SMS, or on
@@ -1630,7 +1766,7 @@ async function customerJourney(env, acct, winFrom, winTo) {
     have: true, history: { from: histFrom, to: histTo, days: histDays, reliable_from: reliableFrom, complete: histDays >= 390 },
     customers: people.length, certain_customers: certain.length, guest_orders: guestOrders, guest_revenue: guestRev, orders: rows.length,
     first_aov: firstAov, returning_aov: returningAov, repeat_rate_ever: certain.length ? repeaters.length / certain.length : null,
-    days_to_second: gapMedian, gap_buckets: gapBuckets(repeaters), orders_per_customer_365: ordersPerCustomer365,
+    days_to_second: gapMedian, gap_buckets: gapBuckets(repeaters), gap_by_order: gapByOrder(certain), orders_per_customer_365: ordersPerCustomer365,
     curve, ltv_cac: lc365 ? { horizon: 365, ...lc365 } : lc90 ? { horizon: 90, ...lc90 } : null,
     cohorts: cohorts.slice(-14), products, sources, window: win,
   };
@@ -2510,7 +2646,13 @@ export default {
         const { today, from, to } = windowFor(acct);
         const ym = monthOf(today);
         const monthStart = `${ym}-01`;
-        const { rows: allRows, margin_pct, shipping, exp, rules, store } = await seriesFor(env, acct, from < monthStart ? from : monthStart, to);
+        const seriesFrom = from < monthStart ? from : monthStart;
+        const series = await seriesFor(env, acct, seriesFrom, to);
+        const { rows: allRows, margin_pct, shipping, exp, rules, store } = series;
+        /* The online store figures beside every closed day (webSplit; NUM-1). A failed read leaves them off: v6 then
+           says "All channels" as before, never a wrong number. */
+        const web = await webSplit(env, acct, series, seriesFrom, from, to, today).catch(() => null);
+        if (web) for (const r of allRows) { const w = web.byDay[r.date]; if (w) withWeb(r, w); }
         const rows = allRows.filter(r => r.date >= from && r.date <= to);
         // planFor spreads the month goal over the days ELAPSED, so it must see the
         // month-to-date rows - the whole window here once pro-rated a plan past 100%.
@@ -2525,8 +2667,18 @@ export default {
           const day = await twDay(env, request, acct, to).catch(() => null);
           if (day) {
             if (from === to) hours = hoursOf(day);
-            if (to === today) { const row = liveRow(acct, day, rules); if (row) { applyAdSpend([row], spread(exp, today, today, [row]).adByDate); liveReplaces(rows, row); liveReplaces(mtdRows, row); } liveAsOf = day.as_of; }
+            if (to === today) {
+              const row = liveRow(acct, day, rules);
+              if (row) {
+                applyAdSpend([row], spread(exp, today, today, [row]).adByDate);
+                /* today's online store figure: the live row scaled by the web share of Shopify's day so far */
+                if (web) withWeb(row, webEstimate(row, web.shop[today]), undefined, true);
+                liveReplaces(rows, row); liveReplaces(mtdRows, row);
+              }
+              liveAsOf = day.as_of;
+            }
           }
+          if (hours) hours = webHours(hours, rows.find(r => r.date === to));
         }
         /* Custom expenses over the window (expenses.js, 2026-10-10). `total`/`items` = the ones under contribution margin
            (Net profit = CM minus total); `ad_total`/`ad_items` = the ones already inside ad spend (and so inside CM). */
@@ -2534,9 +2686,11 @@ export default {
         return json({
           account: pubAccount(acct), days, from, to, margin_pct, rows, shipping,
           fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items },
-          totals: totals(rows), mtd: totals(mtdRows),
+          totals: totalsWeb(rows), mtd: totalsWeb(mtdRows),
           goals: goalsFor(acct, ym), plan,
           live_as_of: liveAsOf, hours,
+          /* the web_* costs are the day's whole-store costs scaled by its online store share of sales */
+          ...(rows.some(r => r.web_sales != null) ? { web_costs: 'scaled' } : {}),
           /* The month goals and plan are for (the brand's own month today) has its own sales goal typed (goalsPlanned). */
           goals_planned: goalsPlanned(acct, ym),
           /* Where the store numbers came from (storesource.js); today's live row is Triple Whale's live read. */
@@ -3421,7 +3575,7 @@ export default {
       /* Locus v2 data layer (2026-10-07). Routes live in hub.js. */
       if (path.startsWith('/api/hub/')) {
         const hr = await handleHub({ path, url, request, env, json, accountsFor: async () => { const cs = clientScope(request); const all = await accountsFor(); return cs ? all.filter(a => cs.ids.has(a.act_id)) : all; }, windowFor, addDays, localDate,
-          twDay: (acct, date) => twDay(env, request, acct, date), liveRow, productTitles: (acct, ids) => productTitles(env, acct, ids),
+          twDay: (acct, date) => twDay(env, request, acct, date), liveRow, productTitles: (acct, ids) => productTitles(env, acct, ids), productPrices: (acct, ids) => productPrices(env, acct, ids),
           /* The tile drill-downs (2026-10-09) price contribution margin exactly like /api/overview. */
           econ: dayEconomics, totals, marginOverride, monthOf, loadExpenses, spread, applyAdSpend, loadCostRules });
         if (hr) return hr;
@@ -3437,6 +3591,24 @@ export default {
       if (path === '/api/inspo') {
         const ir = await handleInspo({ path, request, env, url, json, email: await sessionEmail(env, request), accountsFor: () => accountsFor(false) });
         if (ir) return ir;
+      }
+      /* The landing page preview (Store > Website v7, 2026-12-05): stores refuse to be framed, so the page sheet shows
+         the page's own title and share picture (og:image), read here. GET only, team only, https on a public host,
+         cached a day. Nothing is stored. */
+      if (path === '/api/page-card' && request.method === 'GET') {
+        if (clientScope(request)) return json({ error: 'Not for this link.' }, 403);
+        let u;
+        try { u = new URL(url.searchParams.get('url') || ''); } catch { return json({ error: 'That is not a link.' }, 400); }
+        const host = u.hostname.toLowerCase();
+        if (u.protocol !== 'https:' || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || /(^|\.)(localhost|local|internal|workers\.dev)$/.test(host))
+          return json({ error: 'Only a public https page can be previewed.' }, 400);
+        const ck = new Request('https://page-card.locus/' + encodeURIComponent(u.href));
+        const hit = await caches.default.match(ck).catch(() => null);
+        if (hit) return json(await hit.json());
+        const meta = await readLink(u.href);
+        const out = { url: u.href, title: meta.title || '', image: meta.image || '', site: meta.site || host };
+        await caches.default.put(ck, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=86400' } })).catch(() => {});
+        return json(out);
       }
       /* Saved dashboards (the hub, 2026-10-07). Routes live in dashboard.js. */
       /* Report layouts (2026-12-01, the v6 report builder): PUT /api/report-layout, team only (dashboard.js). The handler
@@ -3498,3 +3670,5 @@ export default {
 };
 /* For the offline cost checks (test-costs.mjs). */
 export { dayEconomics };
+/* offline tests only (test-productstatus.mjs): the product title, price, type and status read */
+export const _productRead = { productTitles: (env, acct, ids) => productTitles(env, acct, ids), productStatuses: (env, acct) => productStatuses(env, acct) };
