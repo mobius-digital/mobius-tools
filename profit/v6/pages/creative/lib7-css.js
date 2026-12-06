@@ -17,16 +17,22 @@ export const LIB7_CSS = `
 .l7-lib-grid > .l7-sbox { grid-column: 1 / -1; }
 .l7-lib-tile { display: grid; gap: 4px; width: 100%; margin: 0; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; border-radius: 12px; }
 .l7-lib-tile:focus-visible { outline: none; } .l7-lib-tile:focus-visible .l7-lib-pic { box-shadow: var(--focus); }
-.l7-lib-pic { position: relative; display: grid; place-items: center; width: 100%; overflow: hidden; border-radius: 10px; background: var(--sunk); color: var(--muted); transition: transform .18s var(--ease-out), box-shadow .18s var(--ease-out); }
+.l7-lib-pic { position: relative; display: grid; place-items: center; width: 100%; overflow: hidden; border-radius: 10px; background: var(--sunk); color: var(--muted); box-shadow: 0 0 0 1px var(--line); transition: transform .18s var(--ease-out), box-shadow .18s var(--ease-out); }
 .l7-lib-pic.ref { aspect-ratio: 4 / 5; }
 .l7-lib-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-@media (hover: hover) { .l7-lib-tile:hover .l7-lib-pic { transform: translateY(-2px); box-shadow: var(--sh-2); } }
+@media (hover: hover) { .l7-lib-tile:hover .l7-lib-pic { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line), var(--sh-2); } }
 .l7-lib-tile:active .l7-lib-pic { transform: scale(.98); transition-duration: .08s; }
 .l7-lib-badge { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0,0,0,.62); backdrop-filter: blur(6px); }
 .l7-lib-t { font-size: 13px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: calc(2 * 1.35em); }
 .l7-lib-m { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the head row holds only the folder link and Add now (no title): keep it right-aligned; the photo sheet's one action */
+.l7-lib-hrow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; min-width: 0; }
+.l7-lib-hrow .l7-lib-tabs { margin: 0; }
+.l7-lib-card > .l7-card-h { margin-bottom: 16px; }
+.l7-lib-make .l7-btn { justify-self: start; }
 .l7-lib-note { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .l7-lib-tile.new .l7-lib-pic { box-shadow: 0 0 0 2px var(--ember); }
+.l7-lib-tile:focus-visible .l7-lib-pic { box-shadow: 0 0 0 1px var(--line), var(--focus); }
 .l7-lib-art { padding: 18px; font-size: 17px; font-weight: 800; line-height: 1.15; text-align: center; color: #fff; text-wrap: balance; }
 .l7-lib-face { display: grid; gap: 4px; justify-items: center; padding: 16px; text-align: center; }
 .l7-lib-face small { font-size: 12px; color: var(--muted); }

@@ -144,14 +144,14 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     const chip = dueChip(c, today);
     const more = h('button', { type: 'button', class: 'b7-icon b7-more', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more'));
     const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : ''), tabindex: '0', role: 'button', draggable: dragOK ? 'true' : 'false', dataset: { card: c.id },
-      'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + chip.text : ''}`,
+      'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + (chip.label || chip.text) : ''}`,
       'aria-keyshortcuts': write ? 'M' : null },
       (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }) : null,
       h('div', { class: 'b7-title' }, c.title || 'Untitled card'),
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
       h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn', title: c.brand }, c.brand) : c.format ? h('span', null, c.format) : null,
         c.open_notes ? h('span', { class: 'b7-notes', title: c.open_notes + ' open notes', 'aria-label': c.open_notes + ' open notes' }, ic('edit'), String(c.open_notes)) : null,
-        h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.text) : null, person(c.assignee)),
+        h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone, title: chip.label || null }, chip.text) : null, person(c.assignee)),
       write ? more : null);
     el.addEventListener('click', e => { if (e.target.closest('.b7-more')) return; open(c); });
     el.addEventListener('keydown', e => {
@@ -221,7 +221,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       h('div', { class: 't', role: 'cell' }, h('b', null, c.title || 'Untitled card'), h('span', null, '#' + c.num + (c.format ? ' · ' + c.format : '') + (c.needs_client && c.board !== 'live' ? ' · With the client' : ''))),
       h('span', { class: 'b7-status c-status', role: 'cell' }, h('i', { class: 'b7-dot ' + c.board, 'aria-hidden': 'true' }), stt.label),
       h('span', { class: 'b7-who', role: 'cell' }, person(c.assignee, { full: true })),
-      h('span', { role: 'cell' }, chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.text) : h('span', { class: 'b7-brand' }, 'No date')),
+      h('span', { role: 'cell' }, chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.label || chip.text) : h('span', { class: 'b7-brand' }, 'No date')),
       h('span', { class: 'b7-brand c-brand', role: 'cell' }, c.brand || brandName),
       h('span', { class: 'c-more', role: 'cell' }, more));
     r.addEventListener('click', e => { if (e.target.closest('.b7-icon')) return; open(c); });

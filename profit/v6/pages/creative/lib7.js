@@ -25,6 +25,8 @@ import { canWrite } from './model.js';
 import { query, setParam, said } from './sheet.js';
 import { assetsFor, inspoFor, linkFor, send, why } from './lib/reads.js';
 import { sampleWrite } from './lib/sample.js';
+import { sampleWrite as sampleProdWrite } from './sample.js';
+import { openNewCard } from './newcard7.js';
 import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, countRow, capLine, settingChips, photoSrc, refFace, savedBy, linkProblem, dayLabel, peopleStart, hasLooks, createFlow, safeHref } from './lib/model.js';
 import { LIB7_CSS } from './lib7-css.js';
 
@@ -45,7 +47,8 @@ function run(el, ctx) {
   const my = ++TICKET;
   ALIVE = true;
   const alive = () => my === TICKET && ALIVE;
-  if (isSample()) setWriter(sampleWrite);
+  /* the sample world sends nothing: library writes to its sample writer, a new card to the production one */
+  if (isSample()) setWriter((name, body, spec) => (String(name).startsWith('prod.') ? sampleProdWrite(name, body, spec) : sampleWrite(name, body, spec)));
   if (!ctx.brand) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'empty', title: 'Pick a brand', text: "The library shows one brand's photos and saved ads. Pick a brand at the top." }))); return; }
   el.replaceChildren(h('div', { class: 'l7 l7-lib' }, skeleton7('tiles', { n: 8 })));
   readAll(ctx.brand.id, { fresh: true }).then(d => { if (alive()) page(el, ctx, d, alive); },
@@ -71,8 +74,10 @@ function page(el, ctx, first, alive) {
   const bodyEl = h('div', { class: 'l7-lib-body' });
   const tabsHost = h('div', { class: 'l7-lib-tabs' });
   const headActs = h('div', { class: 'l7-lib-acts' });
-  const libCard = card({ title: 'Photos and saved ads', head: headActs, cls: 'l7-lib-card' });
-  libCard.append(tabsHost, bodyEl);
+  /* no card title: the page ask above already says what this is (audit 2026-12-06); the tabs take its place in the head
+     row, the folder link and Add at its right */
+  const libCard = card({ head: h('div', { class: 'l7-lib-hrow' }, tabsHost, headActs), cls: 'l7-lib-card' });
+  libCard.append(bodyEl);
 
   const photos = () => S().photos, refs = () => S().refs, link = () => S().link;
   const photoCount = () => (photos().data ? countRow(photos().data)[0].value : null);
@@ -184,6 +189,19 @@ function page(el, ctx, first, alive) {
     const a = (href, icon, text) => h('a', { class: 'l7-btn quiet', href, target: '_blank', rel: 'noopener noreferrer' }, ic(icon), h('span', null, text));
     return h('div', { class: 'l7-lib-acts l7-lib-shacts' }, fileHref ? a(fileHref, 'external', drive ? 'Open in Drive' : 'Open the full photo') : null, folderHref ? a(folderHref, 'external', 'Open the folder') : null);
   }
+  /* Make an ad from this: the same create-card sheet What works opens for a new version, the photo named in the brief */
+  function makeAd(x, src) {
+    const l = link();
+    const drive = x.file_id && x.source !== STUDIO && (!l || l.kind !== 'frame') && /^[\w-]{10,}$/.test(String(x.file_id)) ? 'https://drive.google.com/file/d/' + x.file_id + '/view' : null;
+    const href = safeHref(drive || (src && /^https?:/.test(src) ? src : '') || '');
+    const label = x.descr || x.name || 'this photo';
+    openNewCard({ sheetTitle: 'Make an ad from this', card: { title: 'New ad: ' + label, act, format: 'Static',
+      brief: ['Idea: a new ad built on the photo "' + label + '".',
+        x.name ? 'Photo: ' + x.name + (x.path ? ', in ' + x.path : '') : null,
+        href ? 'Link: ' + href : null,
+        [x.setting, x.shot].filter(Boolean).length ? 'In it: ' + [x.setting, x.shot].filter(Boolean).join(', ') : null].filter(Boolean).join('\n') },
+      face: { thumb: src, name: label, sub: 'Photo' + (x.w && x.h ? ' · ' + x.w + ' x ' + x.h : '') } });
+  }
   function openPhoto(x, i) {
     const src = srcOf(x, i);
     const facts = [
@@ -199,6 +217,7 @@ function page(el, ctx, first, alive) {
       h('div', { class: 'l7-lib-shfacts' },
         x.status === 'new' ? h('p', { class: 'l7-lib-n' }, 'Waiting for tags. New photos are tagged a few at a time each hour.') : null,
         tags.length ? h('div', { class: 'l7-lib-tags' }, tags.map(t => h('span', null, t))) : null,
+        write ? h('div', { class: 'l7-lib-make' }, btn('Make an ad from this', { kind: 'yes', icon: 'plus', onClick: () => makeAd(x, src) })) : null,
         h('dl', { class: 'l7-lib-dl' }, facts.map(([k, v]) => [h('dt', null, k), h('dd', null, String(v))])),
         photoActs(x, src),
         h('p', { class: 'l7-lib-n' }, APP_NAME + ' does not record yet which ads used this photo.')));

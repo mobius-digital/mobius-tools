@@ -25,7 +25,7 @@
 
 import { h, ic } from '../../kit/v7-dom.js';
 import { numText } from '../../kit/number.js';
-import { keepFocus, card, tile, stateChip, btn, sheet7, table7, adSetRow, adTile, adWall, pageAsk, rankBars, barChart, seg, chip, select7, spark, metricPop, statGrid, stateBox, skeleton7, srcBadge, field, toast7 } from '../../kit/v7.js';
+import { keepFocus, card, tile, stateChip, btn, sheet7, table7, adSetRow, adTile, adWall, pageAsk, rankBars, barChart, withTable, seg, chip, select7, spark, metricPop, statGrid, stateBox, skeleton7, srcBadge } from '../../kit/v7.js';
 import { videoPlayer } from '../../kit/admedia.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { setWriter } from '../../write.js';
@@ -38,9 +38,8 @@ import { applyEdit } from '../ads/edit-model.js';
 import { controlsFor } from '../ads/v7-model.js';
 import { sampleWrite, sampleObjects } from '../ads/write-sample.js';
 import { sampleWrite as sampleProdWrite } from './sample.js';
-import { send as prodSend, why as prodWhy } from './reads.js';
 import { canWrite as canMakeCards } from './model.js';
-import { checkNewCard, newCardWrites } from './board7-model.js';
+import { openNewCard } from './newcard7.js';
 import { creativeFor, goalsFor, watchFor, aovOf } from './ww/reads.js';
 import { watchSummary, verdict, sortWatch, paintLater, WATCH_MIN } from './ww/watch.js';
 import { tileModel, goalState, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, modelFor, sourceLine, tireColumns, crossesAt, weekColumns, hasGoal, goalWords, freshNow, applyThumbs } from './ww/model.js';
@@ -338,8 +337,8 @@ class Page {
     if (ad && e.status) ad.status = e.status;
     if (this.footFor && String(this.footFor.id) === String(e.id) && document.body.contains(document.querySelector('.l7-ww-sheet'))) this.footFor.draw();
   }
-  /** Refresh: a new Production card for this ad, filled in (name, type, the brief), through the board's own New card
-      writes (prod.create, then prod.save). The sheet shows what it will make; Create sends it. */
+  /** Refresh: a new Production card for this ad, filled in (name, type, the brief), in the shared create-card sheet
+      (newcard7.js: the board's own New card writes, prod.create then prod.save). Create sends it. */
   makeVersion(a, row) {
     const vid = a.mediaType === 'video';
     const r = row || (this.st.watch || []).find(x => x.ad.id === a.id);
@@ -349,32 +348,7 @@ class Page {
         'Why: ' + (why || 'people are seeing it often and clicking less.'),
         'Ad: ' + (a.id ? 'Meta ad ' + a.id : '') + ((a.adset && a.adset.name) || a.adsetName ? ', in ' + ((a.adset && a.adset.name) || a.adsetName) : ''),
         a.landingUrl ? 'Link: ' + a.landingUrl : null].filter(Boolean).join('\n') };
-    const name = field({ label: 'Card name', value: f.title, onInput: v => { f.title = v; } });
-    const ta = h('textarea', { class: 'l7-in l7-ww-ta', rows: '6', id: 'l7-ww-brief' });
-    ta.value = f.brief;
-    ta.addEventListener('input', () => { f.brief = ta.value; });
-    const brief = h('div', { class: 'l7-field' }, h('label', { for: 'l7-ww-brief' }, 'Brief'), ta);
-    const err = h('p', { class: 'l7-ww-err', role: 'alert', hidden: true });
-    let busy = false;
-    const go = btn('Create card', { kind: 'yes', icon: 'plus', onClick: async () => {
-      if (busy) return;
-      const chk = checkNewCard(f);
-      if (!chk.ok) { err.textContent = Object.values(chk.errors)[0]; err.hidden = false; return; }
-      busy = true; go.disabled = true; err.hidden = true;
-      const w = newCardWrites(f);
-      let made;
-      try { made = await prodSend('prod.create', w.create); }
-      catch (e) { busy = false; go.disabled = false; err.textContent = prodWhy(e); err.hidden = false; return; }
-      let note = '';
-      try { await prodSend('prod.save', w.save(made.id)); } catch (e) { note = ' The brief did not save: ' + prodWhy(e) + ' Add it on the card.'; }
-      sh.close();
-      toast7({ text: 'Card ' + (made.num ? '#' + made.num + ' ' : '') + 'is in Production, in Brief.' + note });
-    } });
-    const sh = sheet7({ title: 'Make a new version', body: h('div', { class: 'l7-ww-new' },
-      h('div', { class: 'l7-ww-newad' }, a.thumb ? h('img', { src: a.thumb, alt: '' }) : h('span', { class: 'l7-ww-ph', 'aria-hidden': 'true' }, ic(vid ? 'play' : 'image')),
-        h('span', null, h('b', null, a.name || 'Ad'), h('small', null, (vid ? 'Video' : 'Image') + ' · ' + money(a.spend) + ' spent'))),
-      name.el, brief, err,
-      h('div', { class: 'l7-sh-foot' }, go, btn('Cancel', { kind: 'quiet', onClick: () => sh.close() }))) });
+    openNewCard({ card: f, sheetTitle: 'Make a new version', face: { thumb: a.thumb, video: vid, name: a.name || 'Ad', sub: (vid ? 'Video' : 'Image') + ' · ' + money(a.spend) + ' spent' } });
   }
   setState(set) {
     const g = this.goals;
@@ -430,10 +404,13 @@ class Page {
     /* six rows, then Show all; under 900px the same rows stack (picture and name, the call, then CTR, frequency, spend) */
     const all = this.st.watchAll || trs.length <= 6;
     const shown = all ? trs : trs.slice(0, 6);
-    /* a phone: the same rows stacked; the row opens the ad, the button makes the new version (never a button in a button) */
+    /* a phone: one row per ad (picture, name, one line of numbers), the small Refresh button at its right; the row opens
+       the ad, the button makes the new version (never a button in a button) */
     const stack = h('ul', { class: 'l7-ww-stack', 'aria-label': 'Ads wearing out' }, ...shown.map(r => h('li', { class: 'l7-ww-sli' },
-      h('button', { type: 'button', class: 'l7-ww-srow', onClick: () => this.openAd(r._a) }, cols[0].fmt(r.name, r),
-        h('dl', { class: 'l7-ww-snums' }, h('div', null, h('dt', null, 'CTR'), h('dd', null, cols[2].fmt(r.ctr, r), h('small', null, chg(r.read.ctr)))), h('div', null, h('dt', null, 'Frequency'), h('dd', null, cols[4].fmt(r.freq, r))), h('div', null, h('dt', null, 'Spend'), h('dd', null, money(r.spend))))),
+      h('button', { type: 'button', class: 'l7-ww-srow', onClick: () => this.openAd(r._a) },
+        h('span', { class: 'l7-ww-adc' }, r.thumb ? h('img', { src: r.thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-ww-ph', 'aria-hidden': 'true' }, ic('image')),
+          h('span', { class: 'l7-ww-sname' }, h('span', { class: 'l7-ww-adn', title: r.name }, r.name),
+            h('small', null, 'CTR ' + chg(r.read.ctr).toLowerCase() + ' · ' + money(r.spend))))),
       h('div', { class: 'l7-ww-sdo' }, doBtn(r)))));
     const more = all ? null : h('div', { class: 'l7-ww-more' }, btn('Show all ' + trs.length, { kind: 'quiet', onClick: () => { this.st.watchAll = true; this.drawWatch(); } }));
     this.watchBody.replaceChildren(h('div', { class: 'l7-ww-wtbl' }, table7({ cols, rows: shown, density: 'comfy', caption: 'Ads wearing out', onRow: r => this.openAd(r._a) })), stack, more);
@@ -441,6 +418,7 @@ class Page {
 
   /* ---------- 4. what wins, when ads tire ---------- */
   groupCard() {
+    let c = null;
     const body = h('div');
     const ans = h('p', { class: 'l7-ans' });
     const draw = () => {
@@ -448,12 +426,25 @@ class Page {
       const rows = groupRows(this.data[g.rollup]).filter(r => r.key !== 'Untagged' || rowsHave(this.data[g.rollup]));
       const best = rows.filter(r => !r.small && okN(r.roas)).sort((a, b) => b.roas - a.roas)[0];
       ans.textContent = !rows.length ? 'No ' + g.label.toLowerCase() + ' tags in this read.' : best ? groupName(g, best.key) + ' returns the most: ' + ratio(best.roas) + ' ROAS on ' + pct(best.spendShare) + ' of spend.' : 'No ' + g.label.toLowerCase() + ' has 30 sales yet, so none is called a winner.';
-      body.replaceChildren(rows.length ? rankBars({ best: false, label: 'ROAS by ' + g.label.toLowerCase(), rows: rows.slice(0, 8).map(r => ({ label: groupName(g, r.key), sub: plural(r.ads, 'ad') + ' · ' + pct(r.spendShare) + ' of spend, ' + pct(r.salesShare) + ' of sales', value: r.roas || 0, valueText: ratio(r.roas), chip: r.small ? stateChip(null, 'Small sample') : null })) }) : stateBox({ kind: 'empty', title: 'Nothing tagged', text: 'Ads get an angle when their brief is filed in Asana.' }));
+      const top = rows.slice(0, 8);
+      const chart = () => rankBars({ best: false, label: 'ROAS by ' + g.label.toLowerCase(), rows: top.map(r => ({ label: groupName(g, r.key), sub: plural(r.ads, 'ad') + ' · ' + pct(r.spendShare) + ' of spend, ' + pct(r.salesShare) + ' of sales', value: r.roas || 0, valueText: ratio(r.roas), chip: r.small ? stateChip(null, 'Small sample') : null })) });
+      /* the Chart / Table switch every chart carries (DESIGN 5g); the table is the same rows, one column per number */
+      const table = { caption: 'ROAS by ' + g.label.toLowerCase(), sortKey: 'roas', cols: [
+        { key: 'name', label: g.label, keep: true },
+        { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: v => ratio(v) },
+        { key: 'spend', label: 'Share of spend', num: true, fmt: v => pct(v) },
+        { key: 'sales', label: 'Share of sales', num: true, fmt: v => pct(v) },
+        { key: 'ads', label: 'Ads', num: true, fmt: v => count(v) }],
+        rows: top.map(r => ({ id: r.key, name: groupName(g, r.key) + (r.small ? ' (small sample)' : ''), roas: okN(r.roas) ? +r.roas : null, spend: r.spendShare, sales: r.salesShare, ads: r.ads })) };
+      /* a new group draws a new chart: the old one's switch, moved into the head by the frame pass, goes with it */
+      const oldSw = c && c.querySelector(':scope > .l7-card-h .l7-view-sw'); if (oldSw) oldSw.remove();
+      body.replaceChildren(rows.length ? withTable(chart(), table) : stateBox({ kind: 'empty', title: 'Nothing tagged', text: 'Ads get an angle when their brief is filed in Asana.' }));
     };
     const pick = seg({ items: GROUPS.filter(x => x.rollup).map(x => ({ id: x.id, label: x.label })), value: this.st.group, label: 'Group by', onChange: id => { this.st.group = id; draw(); } });
-    /* the switch sits in the card's header row, not on a row of its own; the range is the page's, so no pill */
-    const c = card({ title: 'What kind of ad sells best', head: h('div', { class: 'l7-ww-seg' }, pick), cls: 'l7-ww-groups' });
-    c.append(ans, body);
+    /* the head row holds the title and the Chart / Table switch (as in the card beside it, so the two line up); the
+       group switch leads the body. The range is the page's, so no pill */
+    c = card({ title: 'What kind of ad sells best', cls: 'l7-ww-groups' });
+    c.append(h('div', { class: 'l7-ww-seg' }, pick), ans, body);
     draw();
     return c;
   }
@@ -462,7 +453,21 @@ class Page {
     const cross = crossesAt(cols, this.goals.cpa);
     const c = card({ title: 'How long an ad lasts', cls: 'l7-ww-tire' });
     c.append(h('p', { class: 'l7-ans' }, !cols.some(x => x.value != null) ? 'Not enough sales by age to say.' : cross ? 'Cost per sale crosses the ' + cents(this.goals.cpa) + ' goal in ' + cross.toLowerCase() + '. Have new versions ready before then.' : okN(this.goals.cpa) ? 'No age with enough sales is over the ' + cents(this.goals.cpa) + ' goal.' : 'No cost per sale goal, so no crossing point.'));
-    if (cols.some(x => x.value != null)) c.append(barChart({ points: cols.map(x => ({ label: x.label, value: x.value || 0, tip: { t: x.label, v: cents(x.value), s: plural(x.ads, 'ad') + ', ' + money(x.spend) + (x.small ? ', small sample' : '') } })), axis: v => '$' + Math.round(v), best: false, inWell: true, height: 220 }));
+    if (cols.some(x => x.value != null)) {
+      /* the goal line (the brand's goal cost per sale) across the plot; the ages over it are tinted, and say so in words */
+      const goal = okN(this.goals.cpa) && +this.goals.cpa > 0 ? +this.goals.cpa : null;
+      const over = x => goal != null && okN(x.value) && +x.value > goal;
+      const chart = barChart({ points: cols.map(x => ({ label: x.label, value: x.value || 0, tip: { t: x.label, v: cents(x.value), s: plural(x.ads, 'ad') + ', ' + money(x.spend) + (x.small ? ', small sample' : '') + (over(x) ? ', over the goal' : '') } })),
+        axis: v => '$' + Math.round(v), best: false, inWell: true, height: 220, goal: goal != null ? { value: goal, label: 'Goal ' + cents(goal) } : null });
+      chart.querySelectorAll('.l7-col').forEach((el, i) => { if (over(cols[i])) el.classList.add('over'); });
+      const table = { caption: 'Cost per sale by ad age', cols: [
+        { key: 'age', label: 'Ad age', keep: true, sort: false },
+        { key: 'cpa', label: 'Cost per sale', num: true, keep: true, fmt: (v, r) => (r.over ? goalCell(cents(v), 'bad', true) : cents(v)) },
+        { key: 'ads', label: 'Ads', num: true, fmt: v => count(v) },
+        { key: 'spend', label: 'Spend', num: true, fmt: v => money(v) }],
+        rows: cols.map((x, i) => ({ id: 'a' + i, age: x.label + (x.small ? ' (small sample)' : ''), cpa: okN(x.value) ? +x.value : null, ads: x.ads, spend: x.spend, over: over(x) })) };
+      c.append(withTable(chart, table));
+    }
     return c;
   }
 }

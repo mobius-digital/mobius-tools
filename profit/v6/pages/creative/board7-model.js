@@ -116,7 +116,7 @@ export const shortDay = s => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? SHORT
 export function dueChip(c, today) {
   if (!c) return null;
   if (c.board === 'live') return c.since ? { tone: 'done', text: 'Live ' + shortDay(c.since) } : { tone: 'done', text: 'Live' };
-  if ((c.board === 'ready' || c.board === 'scheduled') && c.launch_on) return { tone: 'quiet', text: 'Goes live ' + shortDay(c.launch_on) };
+  if ((c.board === 'ready' || c.board === 'scheduled') && c.launch_on) return { tone: 'quiet', text: shortDay(c.launch_on), label: 'Goes live ' + shortDay(c.launch_on) };
   if (!c.due) return null;
   if (isLate(c)) return { tone: 'bad', text: shortDay(c.due) };
   if (c.due === today) return { tone: 'warn', text: 'Today' };

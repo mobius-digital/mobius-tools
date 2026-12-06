@@ -10,7 +10,7 @@ ${R} .b7-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; backgrou
 ${R} .b7-dot.making { background: var(--slate); }
 ${R} .b7-dot.review { background: var(--warn-dot); }
 ${R} .b7-dot.ready, ${R} .b7-dot.scheduled { background: var(--good); }
-${R} .b7-dot.live { background: var(--brand); }
+${R} .b7-dot.live { background: var(--good); }
 
 /* ---------- the bar: views, filters, New card ---------- */
 /* one row: the view switch left, the filter chips, then the week's count beside New card (audit 2026-12-06) */
@@ -20,7 +20,10 @@ ${R} .b7-bar .b7-brandsel { min-width: 170px; }
 ${R} .b7-bar .b7-brandsel .l7-dd { width: auto; min-width: 170px; }
 /* a person on a card is their first name in neutral ink (DESIGN 5g: no initials avatars) */
 ${R} .b7-person { flex: none; font-size: var(--fs-12); color: var(--ink-2); font-weight: 500; white-space: nowrap; max-width: 12ch; overflow: hidden; text-overflow: ellipsis; }
-${R} .b7-card .b7-meta { flex-wrap: wrap; row-gap: 4px; }
+/* one row always: number, format, notes, the date and the owner; the format gives way first (audit 2026-12-06) */
+${R} .b7-card .b7-meta { flex-wrap: nowrap; }
+${R} .b7-card .b7-meta > span:not(.num):not(.sp):not(.b7-due):not(.b7-person):not(.b7-notes) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${R} .b7-card .b7-meta > .num, ${R} .b7-card .b7-meta > .b7-due, ${R} .b7-card .b7-meta > .b7-notes { flex: none; }
 ${R} .b7-person.none { color: var(--muted); font-weight: 400; }
 /* the board scrolls sideways when the columns do not fit: an edge fade says more is there */
 ${R} .b7-board.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
@@ -252,9 +255,16 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
   ${R} .sheet.b7n-sheet { inset: 0; margin: auto; height: fit-content; max-height: calc(100dvh - 48px); border-radius: var(--r-card); }
 }
 
+/* a tablet: two whole columns and a peek of the third, so the edge fade lies over the peek, never over card text */
+@media (min-width: 768px) and (max-width: 1099px) {
+  ${R} .b7-col { flex: 0 0 calc((100% - 24px) / 2.35); min-width: 0; max-width: none; }
+  ${R} .b7-board.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+  ${R} .b7-board.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px); mask-image: linear-gradient(90deg, transparent, #000 24px); }
+  ${R} .b7-board.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 40px), transparent); }
+}
 /* ---------- phone ---------- */
 @media (max-width: 767px) {
-  ${R} .b7-col { flex: 0 0 84vw; max-width: none; }
+  ${R} .b7-col { flex: 0 0 82%; min-width: 0; max-width: none; }
   ${R} .b7-col { max-height: none; }
   ${R} .b7-bar .b7-chips { width: 100%; overflow-x: auto; scrollbar-width: none; padding: 2px; margin: -2px; }
   ${R} .b7-bar .b7-chips::-webkit-scrollbar { display: none; }
@@ -276,7 +286,7 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
 }
 /* ---------- Mentions (mentions7.js), comment edit and delete, Update and versions (2026-12-02) ---------- */
 ${R} .b7-ment .at { font-weight: 700; color: var(--ink-2); }
-${R} .b7-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--ember-500); color: #fff; font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+${R} .b7-count { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--ink); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 ${R} .b7m { display: grid; gap: 12px; max-width: 860px; }
 ${R} .b7m-h { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 ${R} .b7m-h h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--ink); }
