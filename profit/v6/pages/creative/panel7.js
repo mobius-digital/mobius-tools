@@ -15,8 +15,9 @@
      prod.commentdelete { comment_id, soft: true } with replies under it a "Comment deleted." placeholder stays
      prod.upload        the file, ?id&kind=version&ad&log=1   Update: the next version of an ad, on the card's history
    Update opens a picker in the Ads section (which ad, then a file chosen or dropped); a file dropped anywhere on the
-   pop-up goes up as the next version of the ad on screen. Each ad lists its versions (v1, v2, who, when). Files over
-   95 MB still go up from the current app (it sends them in parts). openPanel's `at` scrolls to one comment (Mentions). */
+   pop-up goes up as the next version of the ad on screen. Each ad lists its versions (v1, v2, who, when). A file over
+   20 MB goes up in parts (write.js, up to 10 GB): the picker shows a bar, the percent and the MB sent, and Cancel upload
+   drops it. Leaving the page while a file goes up asks first. openPanel's `at` scrolls to one comment (Mentions). */
 
 import { h, ic, swap, button, select, skeleton, empty, sheet, toast, confirm, popover, avatar, menuButton, statusDot } from '../../kit.js';
 import { relativeTime } from '../../fmt.js';
@@ -25,7 +26,7 @@ import { cardFor, send, why, uploadVersion } from './reads.js';
 import { openLoad } from './load.js';
 import { mark, said, setParam, query, oldCardLink, approveAllWords, commentWords, plural } from './sheet.js';
 import { panelFields, cardLinks, statusOf, moveChoices, mentionAt, mentionText, FORMATS, shortDay, threads, briefShown,
-  versionsOf, nextAdName, uploadProblem, dragHasFiles } from './board7-model.js';
+  versionsOf, nextAdName, uploadProblem, dragHasFiles, progressWords } from './board7-model.js';
 
 /** A picture for the board and the panel: the real thumb, the sample's own color block, or a quiet mark. */
 export function thumb({ src, art, video = false, alt = '' } = {}) {
@@ -135,9 +136,13 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     const bad = uploadProblem(file);
     if (bad) { toast(bad, { tone: 'bad' }); return; }
     if (st.sending) { toast('One file at a time. Wait for this one to finish.'); return; }
-    st.sending = { ad, name: file.name || 'file' }; paint();
+    const ctrl = new AbortController();
+    st.sending = { ad, name: file.name || 'file', sent: 0, total: file.size || 0, ctrl }; paint();
+    const leaving = e => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', leaving);
+    const onProgress = p => { if (st.sending && st.sending.ctrl === ctrl) { st.sending.sent = p.sent; st.sending.total = p.total; showProgress(); } };
     try {
-      const r = await uploadVersion(id, file, ad);
+      const r = await uploadVersion(id, file, ad, { onProgress, signal: ctrl.signal });
       const f = (r && r.file) || {};
       st.sending = null; st.upload = false; st.upAd = '';
       await reread();
@@ -145,7 +150,22 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
       if (i >= 0) { st.ad = i; paint(); }
       if (onChange) { try { await onChange(); } catch {} }
       toast(said('Version ' + (f.version || '') + (f.ad ? ' of ' + f.ad : '') + ' is up.' + (r && r.moved === 'review' ? ' The card moved to Review.' : '')), { tone: 'good' });
-    } catch (e) { st.sending = null; paint(); toast(why(e), { tone: 'bad' }); }
+    } catch (e) {
+      st.sending = null; paint();
+      if (e && e.cancelled) toast('Upload cancelled. Nothing was kept.');
+      else toast(why(e), { tone: 'bad' });
+    } finally { window.removeEventListener('beforeunload', leaving); }
+  }
+  /* the bar, percent and MB move in place (no repaint per part); at 100% the worker makes the file whole */
+  function showProgress() {
+    const el = box.querySelector('.b7p-prog'), s = st.sending;
+    if (!el || !s) return;
+    const g = progressWords(s.sent, s.total), whole = s.total > 0 && s.sent >= s.total;
+    const bar = el.querySelector('.b7p-bar');
+    bar.setAttribute('aria-valuenow', String(g.pct)); bar.firstChild.style.width = g.pct + '%';
+    el.querySelector('[data-pct]').textContent = whole ? 'Finishing' : g.text;
+    el.querySelector('[data-bytes]').textContent = g.bytes;
+    const x = el.querySelector('.b7p-upx'); if (x) x.style.display = whole ? 'none' : '';
   }
 
   async function run(btn, name, bodyIn, ok) {
@@ -299,13 +319,21 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   }
   /* Update: which ad, then a file chosen or dropped here (the whole pop-up takes a drop too) */
   function picker(s) {
-    if (st.sending) return h('div', { class: 'b7p-up', role: 'status' }, h('span', { class: 'b7p-spin', 'aria-hidden': 'true' }), 'Uploading ' + st.sending.name + ' as the next version of ' + st.sending.ad + '...');
+    if (st.sending) {
+      const s0 = st.sending, g = progressWords(s0.sent, s0.total), whole = s0.total > 0 && s0.sent >= s0.total;
+      const x = button('Cancel upload', { kind: 'ghost', size: 'sm', cls: 'b7p-upx', onClick: () => { if (st.sending === s0) s0.ctrl.abort(); } });
+      if (whole) x.style.display = 'none';
+      return h('div', { class: 'b7p-up b7p-prog' },
+        h('div', { class: 'row' }, h('span', { class: 'b7p-spin', 'aria-hidden': 'true' }), h('span', { class: 'lbl' }, 'Uploading ' + s0.name + ' as the next version of ' + s0.ad), h('span', { style: { flex: '1' } }), x),
+        h('div', { class: 'b7p-bar', role: 'progressbar', 'aria-label': 'Upload progress', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(g.pct) }, h('i', { style: { width: g.pct + '%' } })),
+        h('div', { class: 'row b7p-quiet' }, h('b', { 'data-pct': '' }, whole ? 'Finishing' : g.text), h('span', { 'data-bytes': '' }, g.bytes)));
+    }
     const fresh = nextAdName(s, (s.card && s.card.num) || card.num);
     const opts = [...(s.ads || []).map(a => ({ value: a.ad, label: a.ad + ' (now v' + (a.version || 1) + ')' })), { value: fresh, label: 'A new ad, ' + fresh }];
     if (!opts.some(o => o.value === st.upAd)) st.upAd = opts[0].value;
     const input = h('input', { type: 'file', accept: 'image/*,video/*', class: 'b7p-file-in', 'aria-label': 'Choose a file' });
     input.addEventListener('change', () => { const f = input.files && input.files[0]; if (f) upload(f, st.upAd); });
-    const zone = h('label', { class: 'b7p-drop' }, input, ic('arrow-up'), h('b', null, 'Drop the file here, or choose one'), h('span', null, 'An image or a video, up to 95 MB. It goes up as the next version and the card moves to Review.'));
+    const zone = h('label', { class: 'b7p-drop' }, input, ic('arrow-up'), h('b', null, 'Drop the file here, or choose one'), h('span', null, 'An image or a video, up to 10 GB. It goes up as the next version and the card moves to Review.'));
     zone.addEventListener('dragover', e => { if (dragHasFiles(e)) zone.classList.add('over'); });
     zone.addEventListener('dragleave', () => zone.classList.remove('over'));
     return h('div', { class: 'b7p-up' },

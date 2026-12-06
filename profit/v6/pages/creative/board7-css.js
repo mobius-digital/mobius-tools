@@ -337,6 +337,10 @@ ${R} .b7p-drop span { font-size: var(--fs-12); color: var(--muted); }
 ${R} .b7p-drop.over, ${R} .b7p-drop:focus-within { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
 @media (hover: hover) { ${R} .b7p-drop:hover { box-shadow: inset 0 0 0 1.5px var(--ember-500); } }
 ${R} .b7p-file-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+${R} .b7p-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+${R} .b7p-bar > i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--ember-500); transition: width 240ms ease; }
+${R} .b7p-prog [data-pct] { font-variant-numeric: tabular-nums; color: var(--ink); }
+${R} .b7p-prog [data-bytes] { font-variant-numeric: tabular-nums; }
 ${R} .b7p-spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-strong); border-top-color: var(--ember-500); animation: spin 800ms linear infinite; flex: none; }
 ${R} .b7p-dropnote { display: none; }
 ${R} .b7p.b7p-dropping .b7p-dropnote { position: absolute; inset: 8px; z-index: 5; display: flex; align-items: center; justify-content: center; gap: 10px; border-radius: 14px; background: color-mix(in srgb, var(--surface) 88%, transparent); box-shadow: inset 0 0 0 2px var(--ember-500); font-size: var(--fs-16); color: var(--ink); pointer-events: none; }

@@ -101,6 +101,10 @@ const ALLOWED = {
   'prod.commentdelete': { worker: 'ah', method: 'POST', path: '/api/production/comment/delete' },
   'prod.mentionsseen': { worker: 'ah', method: 'POST', path: '/api/production/mentions/seen' },
   'prod.upload': { worker: 'ah', method: 'POST', path: '/api/production/upload' },
+  'prod.upstart': { worker: 'ah', method: 'POST', path: '/api/production/upload/start' },
+  'prod.uppart': { worker: 'ah', method: 'PUT', path: '/api/production/upload/part' },
+  'prod.upfinish': { worker: 'ah', method: 'POST', path: '/api/production/upload/finish' },
+  'prod.upabort': { worker: 'ah', method: 'POST', path: '/api/production/upload/abort' },
   'launch.prep': { worker: 'ah', method: 'POST', path: '/api/launch/batch-prep' },
   'launch.preview': { worker: 'ah', method: 'POST', path: '/api/launch/batch-preview' },
   'launch.create': { worker: 'ah', method: 'POST', path: '/api/launch/batch-create' },
@@ -203,9 +207,13 @@ await ok('every request write() makes goes to the ah or profit worker, never the
   globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
   /* prod.upload sends a file (its body is the file, the query in the address) */
   const FILE_WRITES = new Set(['prod.upload']);
-  for (const name of Object.keys(ALLOWED)) await write(name, FILE_WRITES.has(name) ? { file: new Blob(['x'], { type: 'image/png' }), query: { id: 'card_1', kind: 'version', name: 'a.png' } } : { act: 'brand_northlake_golf' });
+  /* the four steps of a parts upload are sent by prod.upload alone (tests/uploadparts.mjs); by name they are refused */
+  const PART_STEPS = new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']);
+  for (const name of PART_STEPS) await assert.rejects(write(name, { act: 'brand_northlake_golf' }), e => e instanceof ApiError && e.status === 0, name);
+  assert.equal(seen.length, 0, 'nothing sent for a step by name');
+  for (const name of Object.keys(ALLOWED).filter(n => !PART_STEPS.has(n))) await write(name, FILE_WRITES.has(name) ? { file: new Blob(['x'], { type: 'image/png' }), query: { id: 'card_1', kind: 'version', name: 'a.png' } } : { act: 'brand_northlake_golf' });
   const w = workers();
-  assert.equal(seen.length, Object.keys(ALLOWED).length);
+  assert.equal(seen.length, Object.keys(ALLOWED).length - PART_STEPS.size);
   for (const s of seen) {
     assert.ok(s.url.startsWith(w.ah + '/') || s.url.startsWith(w.profit + '/'), s.url);
     assert.ok(!s.url.startsWith(w.engine), s.url + ' is not the engine');

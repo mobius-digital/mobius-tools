@@ -219,13 +219,27 @@ export function nextAdName(sheet, num) {
   const ns = ((sheet && sheet.ads) || []).map(a => parseInt(String(a.ad || '').split('-')[1], 10) || 0);
   return String(num || '') + '-' + (Math.max(0, ...ns) + 1);
 }
-export const UPLOAD_MAX = 95 * 1024 * 1024;   // one request to the worker (prodwork.js MAX_BYTES)
+/* Files over 20 MB go up in parts (write.js, uploadparts.js), so the limit is the file store's, not one request's.
+   Editors send 200 MB to 2 GB; past 10 GB the app says so before a byte is sent. */
+export const UPLOAD_MAX = 10 * 1024 * 1024 * 1024;
 /** Can this file go up from the app? null, or the words for why not. */
 export function uploadProblem(file) {
   if (!file) return 'Pick a file first.';
   if (!/^(image|video)\//.test(file.type || '') && !/\.(png|jpe?g|gif|webp|avif|mp4|mov|webm)$/i.test(file.name || '')) return 'Upload an image or a video.';
-  if ((file.size || 0) > UPLOAD_MAX) return 'Over 95 MB. A file that big still goes up from the current app, which sends it in parts.';
+  if ((file.size || 0) > UPLOAD_MAX) return 'Over 10 GB. Export a smaller file, or send a link in a comment.';
   return null;
+}
+/** "35%", the bytes as "120 MB of 1.4 GB": the upload's progress line. */
+export function sizeWords(n) {
+  const v = +n || 0;
+  if (v >= 1024 ** 3) return (v / 1024 ** 3).toFixed(v >= 10 * 1024 ** 3 ? 0 : 1) + ' GB';
+  if (v >= 1024 ** 2) return Math.round(v / 1024 ** 2) + ' MB';
+  return Math.max(v ? 1 : 0, Math.round(v / 1024)) + ' KB';
+}
+export function progressWords(sent, total) {
+  const t = Math.max(0, +total || 0), s = Math.min(t, Math.max(0, +sent || 0));
+  const pct = t ? Math.floor((s / t) * 100) : 0;
+  return { pct, text: pct + '%', bytes: sizeWords(s) + ' of ' + sizeWords(t) };
 }
 /** True when a drag carries files (a drop on the card pop-up uploads; text and links do not). */
 export const dragHasFiles = e => !!(e && e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files'));
