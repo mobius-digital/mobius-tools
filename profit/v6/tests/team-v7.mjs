@@ -59,10 +59,17 @@ await ok('join: a card owner nobody in Asana matches still gets a row; an empty 
   assert.equal(answerLine({ noOwner: [] }, empty), 'Nothing is due this week.');
 });
 
-await ok('state in words and an icon: Late, Full week, Room', () => {
-  assert.deepEqual(stateOf({ late: 1, full: true }), { tone: 'bad', text: 'Late', icon: 'alert' });
-  assert.equal(stateOf({ late: 0, full: true }).text, 'Full week');
-  assert.equal(stateOf({ late: 0, full: false }).tone, 'good');
+await ok('state answers who has too much: Over the line first (with its late count), then Late, then On track', () => {
+  assert.deepEqual(stateOf({ n: 11, late: 3 }, 10), { tone: 'bad', text: 'Over the line, 3 late', icon: 'alert' });
+  assert.equal(stateOf({ n: 10, late: 0 }, 10).text, 'Over the line');
+  assert.equal(stateOf({ n: 4, late: 0, full: true }, 10).text, 'Over the line', 'Asana full flag counts');
+  assert.deepEqual(stateOf({ n: 2, late: 1 }, 10), { tone: '', text: 'Late', icon: 'clock' });
+  assert.deepEqual(stateOf({ n: 2, late: 0 }, 10), { tone: 'good', text: 'On track', icon: 'check' });
+  const j = joinTeam(m, board);
+  const casey = j.people.find(p => p.name === 'Casey Brooks');
+  assert.ok(casey.n >= m.busy && casey.state.text.startsWith('Over the line'), casey.state.text);
+  assert.ok(j.people.filter(p => p.n < m.busy).every(p => !p.state.text.startsWith('Over')), 'under the line never reads Over');
+  assert.ok(new Set(j.people.map(p => p.state.text.split(',')[0])).size > 1, 'the column tells people apart');
 });
 
 await ok('load bar: share of the week line, over at the line, a huge count keeps the bar inside its track', () => {
@@ -82,7 +89,7 @@ await ok('answer line names the busiest, who else is over, late work and the no 
   assert.ok(!a.includes(String.fromCharCode(8212)) && !a.includes('!'), 'no long dash, no exclamation mark');
 });
 
-await ok('comments waiting: by person, most first, only cards with open notes', () => {
+await ok('open comments by person (behind each Production count; unowned ones in No owner): most first, only cards with notes', () => {
   const j = joinTeam(m, board);
   const g = waitingGroups(j, board);
   assert.ok(g.length > 0);
@@ -105,6 +112,10 @@ await ok('the old look is untouched: index.js hands off only behind isV7; the ne
   assert.ok(!/l7-krow/.test(t7), 'no tile row (the plan cut it)');
   assert.match(t7, /Who has too much this week\?/);
   assert.match(t7, /kind: 'noaccess'/);
+  assert.ok(!/personMark|t7-av|avatar\(/.test(t7 + src('pages/team/team7-css.js')), 'no person mark: a person is a name');
+  assert.ok(!/Comments waiting on each person/.test(t7), 'folded into the load list');
+  assert.match(t7, /onOpen\('comments'\)/, 'the comments count opens the sheet on comments');
+  assert.match(t7, /t7-nums big/, 'one large figure on the busiest row');
 });
 
 done('team-v7');

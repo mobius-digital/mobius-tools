@@ -18,9 +18,11 @@ ${S} .mt-save { font-size: var(--t1); }
 /* the head card: where we are and the clock, then the steps */
 ${S} .mt7-top, ${S} .mt-band, ${S} .mt7-decided { background: linear-gradient(180deg, var(--surface), var(--surface-b)); border-radius: var(--r1); box-shadow: var(--sh-card); padding: 24px 28px; min-width: 0; }
 ${S} .mt7-top { display: grid; gap: 20px; }
-${S} .mt7-top-r { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); gap: 24px; align-items: center; min-width: 0; }
+${S} .mt7-top-r { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 460px); gap: 24px; align-items: start; min-width: 0; }
 ${S} .mt7-where { display: grid; gap: 4px; min-width: 0; }
-${S} .mt7-count { font-size: var(--t1); font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+${S} .mt7-count { font-size: var(--t1); line-height: 1.5; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
+/* wide: the clock starts one count line down, so "Scoreboard" and "46 min left" sit on the same line */
+@media (min-width: 1100px) { ${S} .mt7-top-r:has(.mt7-where .mt7-count) .mt7-clock { margin-top: calc(var(--t1) * 1.5 + 4px); } }
 ${S} .mt7-now { margin: 0; font-family: var(--display); font-size: var(--t4); line-height: 1.1; font-weight: 700; letter-spacing: -.01em; overflow-wrap: anywhere; }
 ${S} .mt7-strat { font-size: var(--t2); color: var(--ink-2); }
 ${S} .mt-clock-slot:empty { display: none; }
@@ -49,6 +51,9 @@ ${S} .mt7-ck-reset[hidden] { display: none; }
 /* the steps: one row, done steps checked, the current step in ember */
 ${S} .mt-pills { display: block; overflow: visible; padding: 0; min-width: 0; }
 ${S} .mt7-steps { list-style: none; margin: 0; padding: 2px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+${S} .mt7-steps { --fl: 0px; --fr: 0px; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fl), #000 calc(100% - var(--fr)), transparent 100%); }
+${S} .mt7-steps.fade-l { --fl: 40px; }
+${S} .mt7-steps.fade-r { --fr: 56px; }
 ${S} .mt7-steps li { flex: none; display: flex; align-items: center; scroll-snap-align: start; }
 ${S} .mt7-steps li + li::before { content: ''; width: 12px; height: 2px; margin-right: 4px; border-radius: 1px; background: var(--line-strong); }
 ${S} .mt7-st { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px 0 8px; border: 0; border-radius: var(--pill); background: none; color: var(--ink-2); font: 600 var(--t2) var(--sans); white-space: nowrap; cursor: pointer;
@@ -116,17 +121,31 @@ ${S} .mt-fold > .eb > .eb-h .eb-t { display: none; }
 /* decisions so far */
 ${S} .mt7-dec-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; }
 ${S} .mt7-dec-h h2 { margin-right: auto; }
-${S} .mt7-dec-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 24px; }
+${S} .mt7-dec-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 60ch)); gap: 24px 40px; }
 ${S} .mt7-dec-b { min-width: 0; }
 ${S} .mt7-dec-b h3 { margin: 0 0 8px; font-size: var(--t2); font-weight: 700; }
 ${S} .mt7-dec-b dl { margin: 0; display: grid; gap: 8px; }
 ${S} .mt7-dec-b dt { font-size: var(--t1); font-weight: 600; color: var(--muted); }
 ${S} .mt7-dec-b dd { margin: 0; font-size: var(--t2); color: var(--ink); overflow-wrap: anywhere; }
 ${S} .mt7-dec-b dd ul { margin: 0; padding-left: 1.1em; }
-${S} .mt7-dec-none { margin: 0; font-size: var(--t2); color: var(--muted); }
+${S} .mt7-dec-none { margin: 0; font-size: var(--t2); color: var(--muted); max-width: 60ch; }
+${S} .mt7-decided:has(> .mt7-dec-none) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding-block: 16px; }
+${S} .mt7-decided:has(> .mt7-dec-none) .mt7-dec-h h2 { margin: 0; }
 ${S} .mt-fin li { font-size: var(--t2); }
 
 @media (max-width: 1099px) {
+  ${S} .mt-tw { overflow: visible; }
+  ${S} .mt-sb, ${S} .mt-sb tbody { display: block; }
+  ${S} .mt-sb thead { display: none; }
+  ${S} .mt-sb tr { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; padding: 10px 12px; min-height: 44px; border-bottom: 1px solid var(--line); }
+  ${S} .mt-sb tbody tr:last-child { border-bottom: 0; }
+  ${S} .mt-sb tbody th, ${S} .mt-sb tbody td { height: auto; padding: 0; border-bottom: 0; white-space: normal; text-align: left; }
+  ${S} .mt-sb .c-brand { flex: 1 1 60%; }
+  ${S} .mt-sb .c-rep { flex: none; }
+  ${S} .mt-sb .c-strat, ${S} .mt-sb .c-nc, ${S} .mt-sb .c-cac { display: none; }
+  ${S} .mt-sb .c-sales { order: 2; } ${S} .mt-sb .c-vs { order: 3; color: var(--muted); } ${S} .mt-sb .c-spend { order: 4; } ${S} .mt-sb .c-mer { order: 5; } ${S} .mt-sb .c-tasks { order: 6; }
+  ${S} .mt-sb td[data-l]::before { content: attr(data-l) ' '; color: var(--muted); font-size: var(--t1); }
+  ${S} .mt-sb tr::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
   ${S} .mt7-top-r { grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
   ${S} .mt7-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   ${S} .mt7-figs > div:nth-child(4) { padding-left: 0; border-left: 0; }
@@ -164,6 +183,7 @@ ${S} .mt-fin li { font-size: var(--t2); }
   ${S} .mt-box textarea, ${S} .mt-box input[type=text] { font-size: 16px; }
   ${S} .mt-x { width: 44px; height: 44px; }
   ${S} .mt-sb tr { padding: 10px 12px; }
+  ${S} .mt-sb .c-spend { display: none; }
   ${S} .mt-sb tbody th, ${S} .mt-sb tbody td { height: auto; padding: 0; border-bottom: 0; }
   ${S} .mt-pager { bottom: calc(92px + env(safe-area-inset-bottom)); margin: 0; padding: 8px; border-radius: var(--r2); background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); -webkit-backdrop-filter: none; backdrop-filter: none; }
   ${S} .mt7-dec-g { grid-template-columns: minmax(0, 1fr); gap: 16px; }
@@ -182,12 +202,16 @@ ${S} .mt-fin li { font-size: var(--t2); }
 .mt7p .l7-tbl tbody th .mt7p-name { display: grid; gap: 2px; min-width: 0; white-space: normal; }
 .mt7p-name b, .mt7p-name small { display: block; }
 .mt7p-name b { font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mt7p-name small { font-size: var(--t1); font-weight: 500; color: var(--muted); }
-.mt7p .l7-tbl tbody th { max-width: 340px; }
+.mt7p-name small { font-size: var(--t1); font-weight: 500; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mt7p-name small.none { color: var(--muted); }
+.mt7p .l7-tbl tbody th { max-width: 420px; padding-block: 10px; }
+/* the one ember moment: the newest meeting that still has open items */
+.mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) > th { box-shadow: inset 3px 0 0 var(--ember); }
 .mt7p .l7-tbl tbody th > span { white-space: normal; }
 .mt7p-open { display: inline-flex; align-items: center; gap: 4px; }
 .mt7p-open .ic { width: 14px; height: 14px; }
 .mt7p-open.bad { color: var(--bad); font-weight: 600; }
+.mt7p-open.warn { color: var(--warn); font-weight: 600; }
 .mt7p-note { margin: 0 0 12px; font-size: var(--t1); color: var(--muted); }
 .mt7p-err { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--t2); color: var(--ink-2); }
 .mt7p-err .ic { width: 16px; height: 16px; color: var(--bad); flex: none; }
@@ -213,6 +237,11 @@ ${S} .mt-fin li { font-size: var(--t2); }
 .mt7s-pull small { display: block; font-size: var(--t1); color: var(--muted); }
 .mt7s a:focus-visible, .mt7s input:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
 /* phone: the meeting name gets its own line (stacked rows squeezed it to "Team ..."), date and filed under it */
-@media (max-width: 599px) { .mt7p-list tbody tr { grid-template-columns: minmax(0, 1fr) auto !important; } .mt7p-list tbody tr > :first-child { grid-column: 1 / -1; } .mt7p-name b { white-space: normal; } }
+@media (max-width: 599px) { .mt7p-list tbody tr { grid-template-columns: minmax(0, 1fr) auto auto !important; } .mt7p-list tbody tr > :first-child { grid-column: 1 / -1; } .mt7p-name b { white-space: normal; }
+  .mt7p-list tbody tr > td.keep:nth-child(2) { align-items: flex-start; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) > th { box-shadow: none; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) { box-shadow: inset 3px 0 0 var(--ember); } }
+/* the list's own box under 600px (a tablet card too): name on its own line, then Date, Filed and Still open on one */
+@container (max-width: 600px) { .mt7p-list .l7-tbl tbody tr { grid-template-columns: minmax(0, 1fr) auto auto !important; } .mt7p-list .l7-tbl tbody tr > :first-child { grid-column: 1 / -1; }
+  .mt7p-list .l7-tbl tbody tr > td.keep:nth-child(2) { align-items: flex-start; } .mt7p-list .mt7p-name b { white-space: normal; }
+  .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) > th { box-shadow: none; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) { box-shadow: inset 3px 0 0 var(--ember); } }
 @media (max-width: 767px) { .l7.mt7p { --gap: 16px; } .mt7p-chips { flex-wrap: nowrap; overflow-x: auto; margin-left: -4px; margin-right: -4px; padding: 2px 4px; scrollbar-width: none; } .mt7p-chips::-webkit-scrollbar { display: none; } .mt7p-chips > * { flex: none; } }
 `;

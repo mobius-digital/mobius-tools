@@ -116,15 +116,20 @@ export function runPast7(root, ctx) {
     };
     paintChips();
     const cols = [
-      { key: 'sortName', label: 'Meeting', fmt: (v, r) => h('span', { class: 'mt7p-name' }, h('b', null, r.label), h('small', null, r.kindWord)), title: r => r.label },
+      { key: 'sortName', label: 'Meeting', fmt: (v, r) => h('span', { class: 'mt7p-name' + (r.id === newestOpen ? ' newest' : '') }, h('b', null, r.label), h('small', { class: r.firstLine ? null : 'none', title: r.firstLine || null }, r.firstLine || r.subWord)), title: r => r.label + (r.firstLine ? ': ' + r.firstLine : '') },
       { key: 'date', label: 'Date', fmt: v => (v ? dayWord(v) : 'No date'), keep: true },
       { key: 'who', label: 'Finished by', fmt: (v, r) => (r.type === 'call' ? (v ? firstName(v) : 'Not kept') : (r.with || []).length ? 'With ' + r.with.join(', ') : 'Recording'), drop: true },
       { key: 'minutes', label: 'Length', num: true, fmt: v => (v == null ? 'Not kept' : v + ' min'), drop: true },
       { key: 'filedN', label: 'Filed', num: true, fmt: (v, r) => (r.type === 'recording' && !r.filed ? (r.status === 'new' ? 'Not filed yet' : 'Nothing filed') : filedWords(r.filed)), keep: true },
-      { key: 'openN', label: 'Still open', num: true, fmt: (v, r) => (r.open == null ? (r.type === 'recording' ? '' : 'Not read') : r.open ? h('span', { class: 'mt7p-open' }, ic('clock'), r.open + ' open') : h('span', { class: 'mt7p-open' }, ic('check'), 'All done')) },
+      { key: 'openN', label: 'Still open', num: true, keep: true, fmt: (v, r) => (r.open == null ? (r.type === 'recording' ? '' : 'Not read') : r.open ? h('span', { class: 'mt7p-open warn' }, ic('clock'), r.open + ' open') : h('span', { class: 'mt7p-open' }, ic('check'), 'All done')) },
     ];
-    const tableRows = shown.map(r => ({ ...r, label: labelOf(r), kindWord: r.type === 'recording' ? 'Recording' + (r.kind === 'monday' ? ', team' : r.kind === 'client' ? ', client' : '') : r.kind === 'client' ? 'Client call' : 'Team meeting',
+    /* under each name: the first line it decided (the type is already in the name), else "Nothing filed yet";
+       a recording keeps its kind (its title is free text) */
+    const tableRows = shown.map(r => ({ ...r, label: labelOf(r), firstLine: r.type === 'call' ? firstDecided(r) : '',
+      subWord: r.type === 'recording' ? 'Recording' + (r.kind === 'monday' ? ', team' : r.kind === 'client' ? ', client' : '') : 'Nothing filed yet',
       sortName: labelOf(r), filedN: r.filed ? r.filed.total : -1, openN: r.open == null ? -1 : r.open }));
+    /* the page's one ember moment: the newest meeting that still has open items */
+    const newestOpen = (tableRows.filter(r => r.open > 0).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0] || {}).id;
     const list = card({ title: 'Past meetings', win: 'Last 30 calls, 60 days of recordings', cls: 'mt7p-list' });
     list.append(chips, ...notes.map(n => h('p', { class: 'mt7p-err', role: 'status' }, ic('alert'), h('span', null, n))),
       rows.length ? (tableRows.length ? table7({ cols, rows: tableRows, sortKey: 'date', sortDir: 'desc', onRow: r => openSheet(r), caption: plural(tableRows.length, 'meeting') + ', newest first. A row opens what it decided.' })
@@ -140,6 +145,16 @@ export function runPast7(root, ctx) {
     }
   }
 
+  /* the first line a call decided, as the sheet lists them ("Brand: line" on a team meeting) */
+  function firstDecided(r) {
+    const call = details.get(r.id);
+    if (!call) return '';
+    const client = call.kind === 'client';
+    const fromResult = Object.fromEntries(((call.result && call.result.brands) || []).filter(x => x && x.brand_id && x.name).map(x => [x.brand_id, x.name]));
+    const g = typedLines(call.state, client ? 'client' : 'team', { ...fromResult, ...names }, dayWord)[0];
+    const line = g && g.rows[0] && g.rows[0].lines[0];
+    return line ? (client ? line : g.name + ': ' + line) : '';
+  }
   function labelOf(r) {
     if (r.type === 'recording') return r.title || 'Recording';
     if (r.kind === 'client') { const b = brandOf(r.act); return (b ? b.name : names[r.act] || 'Another brand') + ' client call'; }

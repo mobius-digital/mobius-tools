@@ -114,6 +114,8 @@ function controller(root, ctx, kind) {
   const finishing = () => !!(C.call && C.call.status === 'finishing');
   const staleFinish = () => finishing() && !C.finishingHere && Date.now() - Date.parse(C.call.updated_at || 0) > CLAIM_MS;
   const isClient = kind === 'client';
+  /* the report state chip: Reports says "Read drafted" (its read is drafted); in a meeting it reads as the report */
+  const chipWord = t => (v7 && t === 'Read drafted' ? 'Report drafted' : t);
 
   /* ---------- start ---------- */
   C.start = async () => {
@@ -160,6 +162,7 @@ function controller(root, ctx, kind) {
     /* typing still in its debounce is sent (or kept in this tab), never dropped */
     if (!C.stopped) fireTimers();
     C.stopped = true;
+    if (C.stepRO) C.stepRO.disconnect();
     clearInterval(C.poll); clearInterval(C.clockTimer); clearTimeout(C.retry);
     if (C.next) C.next.stop();
     document.removeEventListener('visibilitychange', onVis);
@@ -237,12 +240,21 @@ function controller(root, ctx, kind) {
     if (v7 && C.clock && C.clock.noteStep && C.step) C.clock.noteStep(C.step.id);
     /* the pill row scrolls sideways on a narrow screen: keep the current step in view (the row only, never the page) */
     const on = pillsEl.querySelector('[aria-current="step"]');
-    if (on && pillsEl.isConnected) {
+    /* v7: the row that scrolls is the list inside the nav; its edges fade where more steps sit out of view */
+    const row = v7 ? pillsEl.querySelector('.mt7-steps') : pillsEl;
+    if (on && row && pillsEl.isConnected) {
       try {
-        const pr = pillsEl.getBoundingClientRect(), r = on.getBoundingClientRect(), pad = 16;
-        if (r.left < pr.left + pad) pillsEl.scrollLeft += r.left - pr.left - pad;
-        else if (r.right > pr.right - pad) pillsEl.scrollLeft += r.right - pr.right + pad;
+        const pr = row.getBoundingClientRect(), r = on.getBoundingClientRect(), pad = v7 ? 48 : 16;
+        if (r.left < pr.left + pad) row.scrollLeft += r.left - pr.left - pad;
+        else if (r.right > pr.right - pad) row.scrollLeft += r.right - pr.right + pad;
       } catch {}
+    }
+    if (v7 && row) {
+      const fade = () => { const max = row.scrollWidth - row.clientWidth; row.classList.toggle('fade-l', row.scrollLeft > 2); row.classList.toggle('fade-r', max - row.scrollLeft > 2); };
+      row.addEventListener('scroll', fade, { passive: true });
+      if (C.stepRO) C.stepRO.disconnect();
+      if (typeof ResizeObserver !== 'undefined') (C.stepRO = new ResizeObserver(fade)).observe(row);
+      fade();
     }
     drawClock();
   }
@@ -531,7 +543,7 @@ function controller(root, ctx, kind) {
       if (r.read === 'error') { swap(body, errLine('Could not read the weekly report.', r.note)); return; }
       const f = r.frozen;
       /* native append prints a null as the word: a client call skips the report state pill */
-      head.append(...[isClient ? null : pill(r.state.tone, r.state.text),
+      head.append(...[isClient ? null : pill(r.state.tone, chipWord(r.state.text)),
         h('span', { class: 'mt-note' }, 'Numbers as they will be sent' + (r.generatedAt ? ', made ' + stamp(r.generatedAt, x.b.tz) : '')),
         h('span', { class: 'mt-note' }, title('store_sales') + ': ' + r.scope)].filter(Boolean));
       const prevWord = 'Previous week';
@@ -674,7 +686,7 @@ function controller(root, ctx, kind) {
             h('span', { class: under ? 'under' : null }, ratio(f.mer.value), merGoal && merGoal.value != null ? h('small', null, (v7 && under ? 'under goal ' : 'goal ') + ratio(merGoal.value)) : h('small', null, 'no goal')), count(f.nc.value), money(f.ncCost.value)]
             : [r.read === 'none' ? 'Not made yet' : 'Not read', '', '', '', '', ''];
           vals.push(t.state === 'error' ? NONE : tc.open + (tc.late ? `, ${tc.late} late` : ''));
-          vals.push(pill(r.state ? r.state.tone : 'quiet', r.state ? r.state.text : 'Not read'));
+          vals.push(pill(r.state ? r.state.tone : 'quiet', r.state ? chipWord(r.state.text) : 'Not read'));
           vals.forEach((v, i) => cells[i].replaceChildren(v));
         });
         return tr;

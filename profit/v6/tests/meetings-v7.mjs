@@ -113,6 +113,22 @@ await ok('v7 CSS: the call screen layer is scoped under html[data-look="v7"]; no
   const hovers = MEET7_CSS.split('\n').filter(l => /:hover/.test(l) && !/@media \(hover: hover\)/.test(l) && !/background: none/.test(l));
   assert.deepEqual(hovers, [], 'a hover outside @media (hover: hover)');
 });
+await ok('review fixes: scoreboard stacks under 1100px, decided blocks cap near 60ch, the stepper fades and follows the step, Past meetings shows what was decided', () => {
+  const css = src('meeting7-css.js'), m = src('meeting.js'), p7 = src('past7.js');
+  const tablet = css.split('@media (max-width: 1099px) {')[1].split(/\r?\n\}/)[0];
+  assert.match(tablet, /\.mt-sb thead \{ display: none; \}/, 'the scoreboard drops its header row under 1100px');
+  assert.match(tablet, /\.mt-sb tr \{ display: flex; flex-wrap: wrap;/, 'and stacks each brand like the phone');
+  assert.match(css, /\.mt7-dec-g \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 280px\), 60ch\)\)/);
+  assert.match(css, /\.mt7-steps\.fade-r \{ --fr:/); assert.match(m, /classList\.toggle\('fade-r'/);
+  assert.match(m, /const row = v7 \? pillsEl\.querySelector\('\.mt7-steps'\) : pillsEl/, 'v7 scrolls the list that actually scrolls');
+  assert.match(m, /t === 'Read drafted' \? 'Report drafted'/);
+  assert.match(p7, /key: 'openN'[^\n]*keep: true/, 'Still open stays on the phone');
+  assert.match(p7, /class: 'mt7p-open warn' \}, ic\('clock'\)/);
+  assert.match(p7, /'Nothing filed yet'/); assert.match(p7, /function firstDecided/);
+  assert.match(css, /tr:has\(\.mt7p-name\.newest\)[^\n]*var\(--ember\)/, 'one ember moment');
+  assert.match(css, /\.mt7p \.l7-tbl tbody th \{[^}]*padding-block: 10px/);
+  assert.match(css, /@media \(max-width: 599px\) \{ \.mt7p-list tbody tr/, 'the phone name line stays');
+});
 await ok('copy: no em dash, no exclamation mark, the product name never typed', () => {
   for (const f of ['meet7-model.js', 'clock7.js', 'past7.js', 'meeting7-css.js']) {
     const s = src(f);

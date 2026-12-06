@@ -6,22 +6,20 @@ export const TEAM7_CSS = `
 .t7-warn { margin: 0; font-size: 13px; color: var(--bad); display: flex; gap: 8px; align-items: flex-start; }
 .t7-warn .ic { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 
-/* avatar: a neutral person mark (initials avatars are banned); the name is always beside it */
-.t7-av { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; letter-spacing: .02em; color: var(--muted); background: var(--sunk); box-shadow: var(--sh-sunk); }
-.t7-av.sm { width: 28px; height: 28px; font-size: 12px; }
-
-/* the load list: who | bar against the line | numbers | state | cards */
+/* the load list: who | bar against the line | numbers | state | cards. A row is a div: the name's button stretches
+   over the whole row (::after), and the open comments count sits above it as its own button. */
 .t7-load { display: grid; gap: 2px; padding: 0 4px 4px; }
-.t7-cols, .t7-row { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(160px, 1.6fr) 104px 128px minmax(150px, 1fr); align-items: center; column-gap: 20px; }
+.t7-cols, .t7-row { display: grid; grid-template-columns: minmax(170px, 1.1fr) minmax(160px, 1.6fr) 104px 176px minmax(150px, 1fr); align-items: center; column-gap: 20px; }
 .t7-cols { padding: 0 12px 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
 .t7-cols span:nth-child(3) { text-align: right; }
-.t7-row { width: 100%; min-height: 64px; padding: 10px 12px; border: 0; border-radius: var(--r3); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: background-color var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
-.t7-row:focus-visible { outline: none; box-shadow: var(--focus); }
+.t7-row { position: relative; min-height: 64px; padding: 10px 12px; border-radius: var(--r3); cursor: pointer; transition: background-color var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
+.t7-row:has(.t7-open:focus-visible) { box-shadow: var(--focus); }
 @media (hover: hover) { .t7-row:hover { background: var(--row-hover); } }
-.t7-row:active { transform: scale(.985); background: var(--row-hover); }
-.t7-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.t7-who > span:last-child { display: grid; min-width: 0; }
-.t7-nm { font-weight: 600; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t7-row:has(.t7-open:active) { transform: scale(.985); background: var(--row-hover); }
+.t7-open { all: unset; display: block; min-width: 0; cursor: pointer; }
+.t7-open::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.t7-who { display: grid; min-width: 0; }
+.t7-nm { display: block; font-weight: 600; font-size: 14px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t7-role { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t7-bar { position: relative; height: 12px; border-radius: var(--pill); background: var(--sunk); box-shadow: var(--sh-sunk); }
 .t7-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 34%, transparent); transform-origin: left center; }
@@ -32,10 +30,19 @@ export const TEAM7_CSS = `
 .t7-nums b { display: block; font-size: 15px; color: var(--ink); }
 .t7-nums small { font-size: 12px; color: var(--muted); }
 .t7-nums small.bad { color: var(--bad); font-weight: 600; }
+/* the page's one large figure: the busiest person's open count */
+.t7-row.top { min-height: 96px; }
+.t7-nums.big b { font-size: 48px; line-height: 1; font-weight: 700; letter-spacing: -.03em; margin-bottom: 4px; }
+.t7-nums.big small { display: block; }
 .t7-st { justify-self: start; }
 .t7-st .l7-state { font-size: 12px; padding: 4px 10px 4px 7px; }
 .t7-cards { font-size: 13px; color: var(--ink-2); line-height: 1.35; }
 .t7-cards small { display: block; font-size: 12px; color: var(--muted); }
+.t7-cmt { position: relative; z-index: 1; display: flex; width: fit-content; align-items: center; gap: 4px; margin-top: 3px; padding: 4px 10px 4px 8px; border: 0; border-radius: var(--pill); font: inherit; font-size: 12px; font-weight: 600; color: var(--ink-2); background: color-mix(in oklab, var(--ink) 7%, transparent); cursor: pointer; white-space: nowrap; transition: background-color var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
+.t7-cmt .ic { width: 13px; height: 13px; }
+@media (hover: hover) { .t7-cmt:hover { background: color-mix(in oklab, var(--ink) 13%, transparent); } }
+.t7-cmt:active { transform: scale(.97); }
+.t7-cmt:focus-visible { outline: none; box-shadow: var(--focus); }
 .t7-key { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 8px 12px 6px; font-size: 12px; color: var(--muted); }
 .t7-key span { display: inline-flex; align-items: center; gap: 6px; }
 .t7-key i { display: inline-block; width: 14px; height: 8px; border-radius: 4px; }
@@ -43,18 +50,21 @@ export const TEAM7_CSS = `
 .t7-key i.ov { background: var(--grad-bar); }
 .t7-key i.lt { height: 3px; background: var(--bad); }
 
-/* lists inside cards (mentions, comments waiting, no owner, check-in) */
+/* lists inside cards (mentions, no owner, check-in, the sheet) */
 .t7-list { display: grid; gap: 2px; padding: 0 4px 4px; margin: 0; list-style: none; }
-.t7-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px; border-radius: var(--r3); color: inherit; text-decoration: none; transition: background-color var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
+.t7-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px; border-radius: var(--r3); color: inherit; text-decoration: none; transition: background-color var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
 a.t7-item, button.t7-item { cursor: pointer; width: 100%; border: 0; background: none; font: inherit; text-align: left; }
 a.t7-item:focus-visible, button.t7-item:focus-visible { outline: none; box-shadow: var(--focus); }
 @media (hover: hover) { a.t7-item:hover, button.t7-item:hover { background: var(--row-hover); } }
 a.t7-item:active, button.t7-item:active { transform: scale(.985); background: var(--row-hover); }
-.t7-item.noav { grid-template-columns: minmax(0, 1fr) auto; }
 .t7-it { display: grid; gap: 3px; min-width: 0; }
 .t7-it b { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .t7-it small { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
-.t7-it p { margin: 0; font-size: 13px; line-height: 1.45; color: var(--ink-2); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.t7-ment { padding: 14px 12px; }
+.t7-ment .t7-it { gap: 6px; }
+.t7-ment q { font-size: 17px; line-height: 1.4; font-weight: 500; color: var(--ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.t7-sub { margin: 8px 12px 0; font-size: 13px; font-weight: 600; color: var(--muted); }
+.t7-focus:focus { outline: none; }
 .t7-side { display: grid; justify-items: end; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .t7-new { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--ink); }
 .t7-new::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
@@ -62,11 +72,6 @@ a.t7-item:active, button.t7-item:active { transform: scale(.985); background: va
 .t7-due.bad { color: var(--bad); font-weight: 600; }
 .t7-due .ic { width: 14px; height: 14px; }
 .t7-more { padding: 4px 12px 12px; }
-.t7-group + .t7-group { border-top: 1px solid var(--line); }
-.t7-gh { display: flex; align-items: center; gap: 12px; padding: 12px 12px 4px; min-width: 0; }
-.t7-gh b { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-.t7-gh small { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.t7-group .t7-list { padding-left: 48px; }
 .t7-cnt { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2); padding: 3px 9px; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 7%, transparent); white-space: nowrap; }
 .t7-cnt .ic { width: 13px; height: 13px; }
 .t7-ci .t7-it small + small { margin-top: -1px; }
@@ -102,10 +107,9 @@ a.t7-item:active, button.t7-item:active { transform: scale(.985); background: va
   .t7-row { padding: 12px 8px; }
   .t7-cards { text-align: left; grid-column: 1 / -1; }
   .t7-row { grid-template-areas: 'who nums' 'bar bar' 'st st' 'cards cards'; }
-  .t7-group .t7-list { padding-left: 0; }
   .t7-item { padding: 12px 8px; }
-  .t7-side { grid-column: 2 / -1; justify-items: start; }
-  .t7-item.noav .t7-side { grid-column: 1 / -1; }
+  .t7-side { grid-column: 1 / -1; justify-items: start; }
+  .t7-ment .t7-side { grid-column: 2; grid-row: 1; justify-items: end; }
 }
-@media (prefers-reduced-motion: reduce) { .t7-row, .t7-item { transition: none; } .t7-row:active, a.t7-item:active, button.t7-item:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .t7-row, .t7-item, .t7-cmt { transition: none; } .t7-row:has(.t7-open:active), a.t7-item:active, button.t7-item:active, .t7-cmt:active { transform: none; } }
 `;

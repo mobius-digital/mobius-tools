@@ -47,7 +47,7 @@ export function joinTeam(m, board) {
     p.cards.sort((a, b) => (b.open_notes || 0) - (a.open_notes || 0) || (b.late ? 1 : 0) - (a.late ? 1 : 0) || String(a.due || '9').localeCompare(String(b.due || '9')));
     p.nCards = p.cards.length;
     p.notes = p.cards.reduce((t, c) => t + (c.open_notes || 0), 0);
-    p.state = stateOf(p);
+    p.state = stateOf(p, m.busy);
     p.tasks = [...(p.tasks || [])].sort((a, b) => (b.late ? 1 : 0) - (a.late ? 1 : 0) || String(a.due).localeCompare(String(b.due)));
   }
   /* busiest first (the plan): most open tasks, then most late, then most cards */
@@ -61,11 +61,13 @@ export function joinTeam(m, board) {
   return { people, cardsOk, comments, busiest: busiest ? busiest.key : null, busyDay: busyDay ? busyDay.date : null, noOwnerCards: active.filter(c => !String(c.assignee || '').trim()).length };
 }
 
-/** Late, Full week or Room: words and an icon, never color alone. */
-export function stateOf(p) {
-  if (p.late > 0) return { tone: 'bad', text: 'Late', icon: 'alert' };
-  if (p.full) return { tone: '', text: 'Full week', icon: 'bolt' };
-  return { tone: 'good', text: 'Room', icon: 'check' };
+/** Over the line first (the page's question: who has too much), then Late, then On track. Words and an icon, never
+    color alone. busy = the full-week line (10 tasks). */
+export function stateOf(p, busy = 10) {
+  const late = p.late || 0;
+  if (p.full || (p.n || 0) >= busy) return { tone: 'bad', text: 'Over the line' + (late ? ', ' + late + ' late' : ''), icon: 'alert' };
+  if (late > 0) return { tone: '', text: 'Late', icon: 'clock' };
+  return { tone: 'good', text: 'On track', icon: 'check' };
 }
 
 export const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
@@ -96,8 +98,9 @@ export function loadOf(p, busy = 10) {
   return { n, late: p.late || 0, share: Math.min(1, n / Math.max(busy, n, 1)), line: busy / Math.max(busy, n, 1), over: n >= busy };
 }
 
-/** Comments waiting on each person: their active cards with open notes, most notes first. Unowned cards go last as
-    "No owner". -> [{ name, key, notes, cards }] */
+/** Open comments by person: their active cards with open notes, most notes first. Unowned cards go last as
+    "No owner" (the page shows that group in the No owner card; a person's own sit behind their Production count).
+    -> [{ name, key, notes, cards }] */
 export function waitingGroups(j, board) {
   const out = j.people.filter(p => p.notes > 0).map(p => ({ name: p.name, key: p.key, notes: p.notes, cards: p.cards.filter(c => (c.open_notes || 0) > 0) }));
   out.sort((a, b) => b.notes - a.notes || a.name.localeCompare(b.name));

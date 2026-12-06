@@ -62,7 +62,7 @@ await ok('the guard: a client with no retainer shows "Needs retainer" and is lef
   assert.ok(raw.margin < 0, 'the worker had a loss for it');
   assert.notEqual(j.total.margin, Math.round((e.totals.margin - e.ai_unassigned) * 100) / 100, 'its loss is not in the total');
   assert.equal(j.total.revenue, 7500, 'money in counted: Northlake and Harbor & Pine only');
-  assert.match(M.answerLine(e), /Fairway Supply needs a retainer/);
+  assert.match(M.answerLine(e), /Fairway Supply needs a retainer\)/);
 });
 
 await ok('the guard: no Asana project or no team cost is "Needs team time"; a row with no AI cost read is "Needs tools"', () => {
@@ -82,21 +82,24 @@ await ok('the answer line: how many make money, the worst, who is left out, who 
   const e = econ();
   const bill = billingRows([{ id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets' }], { brand_copper_kettle_pets: { state: 'ok', data: { known: true, billing: { status: 'past_due', amount: 250000 } } } });
   const line = M.answerLine(e, bill);
-  assert.match(line, /^2 of 2 clients make money this month\./);
-  assert.match(line, /Copper Kettle Pets needs team time and Fairway Supply needs a retainer before we can tell\./);
+  /* every client is counted: four clients on the chart, four in the sentence */
+  assert.match(line, /^2 of 4 clients make money this month; 2 cannot be told yet \(Copper Kettle Pets needs team time, Fairway Supply needs a retainer\)\./);
   assert.match(line, /Copper Kettle Pets is past due\./);
   const loss = econ(); loss.rows = loss.rows.map(r => (r.brand === 'brand_harbor_and_pine' ? { ...r, team_cost: 4240, margin: -1264.8 } : r));
-  assert.match(M.answerLine(loss), /Harbor & Pine costs us \$1,265 more than it pays/);
+  assert.match(M.answerLine(loss), /^1 of 4 clients make money this month; Harbor & Pine costs us \$1,265 more than it pays; 2 cannot be told yet/);
   const down = econ(); down.ledger = { ok: false, error: 'timeout' };
   assert.match(M.answerLine(down), /^Could not read the Ledger/);
-  assert.equal(M.leftLine([{ name: 'A', needs: ['retainer'] }, { name: 'B', needs: ['retainer'] }, { name: 'C', needs: ['team time'] }]), '2 clients need a retainer, 1 needs team time before we can tell.');
+  assert.equal(M.leftLine([{ name: 'A', needs: ['retainer'] }, { name: 'B', needs: ['retainer'] }, { name: 'C', needs: ['team time'] }]), 'A needs a retainer, B needs a retainer, C needs team time');
 });
 
 await ok('worst first, a $0 line that moves with the data, retainer flags in words', () => {
   assert.deepEqual(M.worstFirst([{ name: 'a', margin: 5 }, { name: 'b', margin: -3 }, { name: 'c', margin: null }]).map(r => r.name), ['b', 'a', 'c']);
-  assert.equal(M.divScale([10, 30]).zero, 0, 'no loss: 0 sits at the left edge');
-  assert.equal(M.divScale([-10, 30]).zero, 25);
-  assert.equal(M.divScale([-10, 30]).w(-10), 25);
+  assert.equal(M.leftLine([1, 2, 3, 4].map(i => ({ name: 'N' + i, needs: [i < 4 ? 'retainer' : 'team time'] }))), '3 need a retainer, 1 needs team time', 'past three names it counts');
+  /* one scale for every bar: the biggest of money in and cost is the full track; a loss's cost runs past its money in */
+  const sc = M.barScale([{ revenue: 4500, team_cost: 2150, ai_cost: 50 }, { revenue: 1000, team_cost: 1800, ai_cost: 200 }]);
+  assert.equal(sc.span, 4500);
+  assert.equal(sc.w(4500), 100);
+  assert.ok(sc.w(2000) > sc.w(1000), 'the loss row draws cost past money in');
   assert.deepEqual(M.retainerFlags({ status: 'past_due', card: false, collection: 'Auto charge' }), ['Past due', 'No card']);
   assert.deepEqual(M.retainerFlags({ status: 'active', card: false, collection: 'Invoice' }), [], 'an invoiced client needs no card');
 });
@@ -137,6 +140,15 @@ await ok('the page: owner guard before any read, handoff before the old styles, 
   assert.match(src('money7-css.js'), /prefers-reduced-motion: reduce/);
   assert.match(src('money7-css.js'), /box-shadow: var\(--focus\)/);
   /* a transfer is never a payer to match: the loan to Lucky stays out of the gap chips */
+  /* no empty bar tracks: a client with no margin gets a line, the agency AI a footnote, the totals line plain words */
+  assert.match(s, /l7-mn-need/);
+  assert.match(s, /AI not tied to a client: /);
+  assert.match(s, /Total matches the rows/);
+  assert.ok(!/Rows add up|in the current/.test(s), 'say where the write lives');
+  assert.match(s, /Tools > Agency economics/);
+  assert.match(s, /Settings > The brand/);
+  assert.match(src('money7-css.js'), /var\(--grad-bar\)/);
+  assert.match(src('money7-css.js'), /max-width: 1099px/);
   assert.match(s, /const LOAN = \/\\bloan\\b\|transfer\/i/);
 });
 

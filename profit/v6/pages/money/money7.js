@@ -8,12 +8,13 @@
      1. The question and its answer ("5 of 7 clients make money this month; Grunk costs us $1,240 more than it pays.")
      2. One tile row, three tiles: Margin (the one ember highlight), Money in, Next 30 days billed. Each opens how it
         is worked out and goes to its section.
-     3. Margin per client, worst first: a diverging bar around $0 with a Table switch (money in, team cost, AI cost,
+     3. Margin per client, worst first: a bar per client (money in, the kept share in ember, the cost share sunk; a
+        loss runs the cost past money in) with a Table switch (money in, team cost, AI cost,
         kept, kept %, and the totals row checked with addsUp). A row opens the client sheet: this month, the AI
         split, the hours, and the months before.
      4. Money coming in: every linked retainer by its next invoice (amount, billing day, status, card), MRR. Past due
         and no card say so in words. A brand with no subscription linked is named once under the list.
-   The month picker sits in the top bar. Address: ?month=YYYY-MM&client=<brand id> (the sheet).
+   The month picker sits in the top bar from 1100px up, in the page head under that. Address: ?month=YYYY-MM&client=<brand id> (the sheet).
    A number that was not read is a state, never $0: team cost "Not set", the Ledger down "Could not read the Ledger".
    Money in is the Ledger's client income only: a transfer such as the Mobius loan to Lucky is never money in.
    A teammate, a client and See as client get the owner's-page state and nothing is read. */
@@ -22,7 +23,6 @@ import { h, ic } from '../../kit/v7-dom.js';
 import { card, tile, sheet7, metricPop, stateBox, skeleton7, pageAsk, select7, statGrid, well, table7, withTable, btn, showTip, hideTip } from '../../kit/v7.js';
 import { addStyles } from '../../kit.js';
 import { money } from '../../fmt.js';
-import { APP_NAME } from '../../config.js';
 import { localDate } from '../../window.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { canSeeMoney, MONTH_RE, monthOptions, monthName, strip, trust, marginTable, billingRows, upcoming, statusOf } from './model.js';
@@ -42,7 +42,11 @@ function setParam(k, v) {
   const s = p.toString();
   try { history.replaceState(history.state, '', location.pathname + location.search + path + (s ? '?' + s : '')); } catch {}
 }
-const oldLink = text => h('a', { class: 'l7-btn quiet', href: OLD_HREF, target: '_blank', rel: 'noopener' }, ic('external'), h('span', null, text));
+const oldLink = (text, href = OLD_HREF) => h('a', { class: 'l7-btn quiet', href, target: '_blank', rel: 'noopener' }, ic('external'), h('span', null, text));
+/* where the writes live today (the current app): people’s costs on Tools > Agency economics, a billing day on the
+   brand's Settings > The brand > Retainer billing */
+const costsLink = () => oldLink('Set people’s costs in Tools > Agency economics');
+const billLink = id => oldLink(id ? 'Move the billing day in Settings > The brand' : 'Move a billing day in a brand’s Settings > The brand', '../?open=settings' + (id ? '&act=' + encodeURIComponent(id) : ''));
 /* a word with its icon, never color alone (stateChip draws an arrow, which reads as a trend here) */
 export const word = (tone, icon, text) => h('span', { class: 'l7-state l7-mn-w' + (tone ? ' ' + tone : '') }, ic(icon), text);
 /* replaceChildren with the empty slots left out (a bare null would print the word) */
@@ -83,15 +87,17 @@ export function judgeRows(econ) {
   return { rows, total, left, check: m.check, ledger: s.ledger };
 }
 export const needsText = r => 'Needs ' + r.needs.join(' and ');
-/** "Fairway Supply needs a retainer and Copper Kettle Pets needs team time before we can tell." (counts past two) */
+/** Who cannot be told yet, in brackets: "Copper Kettle Pets needs team time, Fairway Supply needs a retainer". Past
+    three names it counts by what is missing ("3 need a retainer, 1 needs team time"). */
 export function leftLine(left) {
   if (!left.length) return '';
   const a = n => (n === 'retainer' ? 'a retainer' : n);
-  if (left.length <= 2) return left.map(r => r.name + ' needs ' + r.needs.map(a).join(' and ')).join(' and ') + ' before we can tell.';
+  if (left.length <= 3) return left.map(r => r.name + ' needs ' + r.needs.map(a).join(' and ')).join(', ');
   const by = {}; left.forEach(r => { by[r.needs[0]] = (by[r.needs[0]] || 0) + 1; });
-  return Object.entries(by).map(([k, n], i) => n + (i ? '' : n === 1 ? ' client' : ' clients') + ' need' + (n === 1 ? 's ' : ' ') + a(k)).join(', ') + ' before we can tell.';
+  return Object.entries(by).map(([k, n]) => n + (n === 1 ? ' needs ' : ' need ') + a(k)).join(', ');
 }
-/** The answer line under the question. econ: the economics answer; bill: billingRows (may still be reading). */
+/** The answer line under the question. Every client is counted: "2 of 4 clients make money this month; 2 cannot be
+    told yet (...)". econ: the economics answer; bill: billingRows (may still be reading). */
 export function answerLine(econ, bill = []) {
   if (!econ) return '';
   const s = strip(econ), j = judgeRows(econ);
@@ -101,19 +107,20 @@ export function answerLine(econ, bill = []) {
   const clients = j.rows.filter(r => !r.unassigned);
   if (!clients.length) return 'No client paid, had work done or used AI in ' + monthName(econ.month) + '.' + lateText;
   const told = clients.filter(r => !r.needs.length && r.margin != null);
-  const leftText = j.left.length ? ' ' + leftLine(j.left) : '';
-  if (!told.length) return 'No client margin can be worked out yet.' + leftText + lateText;
+  const n = j.left.length;
+  const leftText = n ? n + ' cannot be told yet (' + leftLine(j.left) + ')' : '';
+  if (!told.length) return 'No client margin can be worked out yet; ' + leftText + '.' + lateText;
   const making = told.filter(r => r.margin > 0).length;
   const worst = worstFirst(told)[0];
-  const lead = making + ' of ' + told.length + (told.length === 1 ? ' client makes' : ' clients make') + ' money ' + (econ.current ? 'this month' : 'in ' + monthName(econ.month).split(' ')[0]);
-  const lose = worst && worst.margin < 0 ? '; ' + worst.name + ' costs us ' + money(-worst.margin) + ' more than it pays.' : '.';
-  return lead + lose + leftText + lateText;
+  const lead = making + ' of ' + clients.length + (clients.length === 1 ? ' client makes' : ' clients make') + ' money ' + (econ.current ? 'this month' : 'in ' + monthName(econ.month).split(' ')[0]);
+  const lose = worst && worst.margin < 0 ? '; ' + worst.name + ' costs us ' + money(-worst.margin) + ' more than it pays' : '';
+  return lead + lose + (leftText ? '; ' + leftText : '') + '.' + lateText;
 }
-/** Where 0 sits on a diverging axis and how wide a bar is (0..100 of the track). */
-export function divScale(values) {
-  const v = values.filter(x => x != null && isFinite(x));
-  const lo = Math.min(0, ...v), hi = Math.max(0, ...v), span = hi - lo || 1;
-  return { zero: lo < 0 ? (-lo / span) * 100 : 0, w: x => (Math.abs(x) / span) * 100 };
+/** One scale for every bar: the biggest of money in and cost across the judged rows is the full track (0..100). */
+export function barScale(rows) {
+  const v = rows.flatMap(r => [r.revenue, (r.team_cost || 0) + (r.ai_cost || 0)]).filter(x => x != null && isFinite(x) && x > 0);
+  const span = Math.max(0, ...v) || 1;
+  return { span, w: x => Math.max(0, Math.min(100, ((x || 0) / span) * 100)) };
 }
 /** Retainer flags in words: past due, unpaid, an auto charge with no card. */
 export function retainerFlags(r) {
@@ -123,26 +130,39 @@ export function retainerFlags(r) {
   return out;
 }
 
-/* ---------- a local part: the diverging bar (kit gap: rankBars has no $0 line) ---------- */
-function divBars({ rows, label, onPick }) {
-  const sc = divScale(rows.map(r => r.margin));
-  const list = h('ol', { class: 'l7-mn-div', 'aria-label': label, style: { '--z': sc.zero.toFixed(2) + '%' } });
+/* ---------- a local part: the margin bar (signature). Each bar is money in: the kept share in ember, the team and AI
+   cost share sunk, so the bar itself shows the margin. A loss draws the cost running past money in, in the bad tone,
+   with the word Loss. A client missing an input gets no track, only a line saying what it needs. ---------- */
+function marginBars({ rows, label, onPick }) {
+  const sc = barScale(rows.filter(r => r.margin != null));
+  const list = h('ol', { class: 'l7-mn-div', 'aria-label': label });
   rows.forEach(r => {
     const known = r.margin != null, neg = known && r.margin < 0;
-    const bar = known ? h('i', { class: neg ? 'neg' : '', style: neg ? `right:${(100 - sc.zero).toFixed(2)}%;width:${sc.w(r.margin).toFixed(2)}%` : `left:${sc.zero.toFixed(2)}%;width:${Math.max(r.margin ? 0.8 : 0, sc.w(r.margin)).toFixed(2)}%` }) : null;
-    const val = !known ? h('span', { class: 'l7-mn-dv q' }, r.needs && r.needs.length ? needsText(r) : r.revenue == null ? 'Could not read' : '-')
-      : h('span', { class: 'l7-mn-dv' + (neg ? ' neg' : '') }, h('b', null, money(r.margin)), neg ? word('bad', 'alert', 'Loss') : r.margin_pct != null ? h('small', null, pctText(r.margin_pct)) : null);
-    const sub = r.unassigned ? 'Agency AI runs' : r.asana === false ? 'No Asana project' : r.noRevenue ? 'Nothing paid' : r.revenue != null ? usd(r.revenue) + ' in' : null;
-    const kids = [h('span', { class: 'l7-mn-dn' }, h('b', null, r.name), sub ? h('small', null, sub) : null), well('l7-mn-dt', h('span', { class: 'l7-mn-z', 'aria-hidden': 'true' }), bar), val];
-    const aria = [r.name, known ? (neg ? 'loss of ' + money(-r.margin) : 'keeps ' + money(r.margin)) : r.needs && r.needs.length ? needsText(r).toLowerCase() : 'margin not worked out'].join(', ');
-    const el = h('button', { type: 'button', class: 'l7-mn-dr' + (r.unassigned ? ' un' : ''), 'aria-label': aria }, ...kids);
-    el.addEventListener('pointermove', e => showTip(e.clientX, e.clientY, { t: r.name, v: known ? money(r.margin) + (neg ? ' loss' : ' kept') : r.needs && r.needs.length ? needsText(r) : 'Not worked out', s: r.revenue != null ? usd(r.revenue) + ' in, ' + usd(r.team_cost) + ' team, ' + money(r.ai_cost || 0) + ' AI' : 'Money in not read' }));
+    const cost = (r.team_cost || 0) + (r.ai_cost || 0);
+    const sub = r.asana === false ? 'No Asana project' : r.noRevenue ? 'Nothing paid' : r.revenue != null ? usd(r.revenue) + ' in' : null;
+    const name = h('span', { class: 'l7-mn-dn' }, h('b', null, r.name), sub ? h('small', null, sub) : null);
+    let kids;
+    if (!known) {
+      const need = r.needs && r.needs.length ? needsText(r) : r.revenue == null ? 'Could not read the Ledger' : 'Not worked out';
+      kids = [name, h('span', { class: 'l7-mn-need' }, ic('info'), h('span', null, need + (r.needs && r.needs.length ? '; left out of the total' : '')))];
+    } else {
+      const inW = sc.w(r.revenue), costW = sc.w(cost);
+      const bar = neg
+        ? [h('i', { class: 'l7-mn-cost', style: `left:0;width:${inW.toFixed(2)}%` }), h('i', { class: 'l7-mn-over', style: `left:${inW.toFixed(2)}%;width:${Math.max(0.8, costW - inW).toFixed(2)}%` }), h('span', { class: 'l7-mn-edge', style: `left:${inW.toFixed(2)}%`, 'aria-hidden': 'true' })]
+        : [h('i', { class: 'l7-mn-cost', style: `left:0;width:${Math.min(inW, costW).toFixed(2)}%` }), h('i', { class: 'l7-mn-kept', style: `left:${Math.min(inW, costW).toFixed(2)}%;width:${Math.max(r.margin ? 0.8 : 0, inW - costW).toFixed(2)}%` })];
+      const val = h('span', { class: 'l7-mn-dv' + (neg ? ' neg' : '') }, h('b', null, money(r.margin)), neg ? word('bad', 'alert', 'Loss') : r.margin_pct != null ? h('small', null, pctText(r.margin_pct) + ' kept') : null);
+      kids = [name, h('span', { class: 'l7-mn-dt', 'aria-hidden': 'true' }, ...bar), val];
+    }
+    const aria = [r.name, known ? (neg ? 'loss of ' + money(-r.margin) + ': costs ' + money(cost) + ' on ' + money(r.revenue) + ' in' : 'keeps ' + money(r.margin) + ' of ' + money(r.revenue) + ' in') : r.needs && r.needs.length ? needsText(r).toLowerCase() : 'margin not worked out'].join(', ');
+    const el = h('button', { type: 'button', class: 'l7-mn-dr' + (known ? '' : ' q'), 'aria-label': aria }, ...kids);
+    if (known) el.addEventListener('pointermove', e => showTip(e.clientX, e.clientY, { t: r.name, v: money(r.margin) + (neg ? ' loss' : ' kept'), s: usd(r.revenue) + ' in, ' + usd(r.team_cost) + ' team, ' + money(r.ai_cost || 0) + ' AI' }));
     el.addEventListener('pointerenter', () => list.classList.add('hov'));
     el.addEventListener('pointerleave', () => { list.classList.remove('hov'); hideTip(); });
     el.addEventListener('click', () => { hideTip(); onPick(r, el); });
     list.append(h('li', null, el));
   });
-  return list;
+  const legend = h('div', { class: 'l7-mn-leg', 'aria-hidden': 'true' }, h('span', null, h('i', { class: 'k' }), 'Kept'), h('span', null, h('i', { class: 'c' }), 'Team and AI cost'), rows.some(r => r.margin != null && r.margin < 0) ? h('span', null, h('i', { class: 'o' }), 'Cost past money in') : null);
+  return h('div', { class: 'l7-mn-chart' }, legend, list);
 }
 
 let ALIVE = false, TICKET = 0, UNLISTEN = null, FRESH_NEXT = false;
@@ -162,12 +182,12 @@ export function renderMoney7(el, ctx) {
   const brands = billingBrands(ctx.session);
   const today = localDate('America/Chicago');
 
-  const askEl = h('div'), trustEl = h('div', { class: 'l7-mn-trust' }), tilesEl = h('div', { class: 'l7-krow l7-mn-tiles' });
+  const askEl = h('div'), pickEl = h('div', { class: 'l7-mn-pick' }), trustEl = h('div', { class: 'l7-mn-trust' }), tilesEl = h('div', { class: 'l7-krow l7-mn-tiles' });
   const cliCard = card({ title: 'Margin per client', cls: 'l7-mn-cli', id: 'mn-clients' });
   const cliBody = h('div', { class: 'l7-mn-body' }); cliCard.append(cliBody);
   const inCard = card({ title: 'Money coming in', cls: 'l7-mn-in', id: 'mn-in' });
   const inBody = h('div', { class: 'l7-mn-body' }); inCard.append(inBody);
-  el.replaceChildren(h('div', { class: 'l7 l7-mn' }, askEl, tilesEl, trustEl, cliCard, inCard));
+  el.replaceChildren(h('div', { class: 'l7 l7-mn' }, h('div', { class: 'l7-mn-top' }, askEl, pickEl), tilesEl, trustEl, cliCard, inCard));
 
   const bill = () => billingRows(brands, st.answers);
   const win = () => (st.econ ? (st.econ.current ? monthName(st.econ.month).split(' ')[0] + ' so far' : monthName(st.econ.month)) : monthName(st.month));
@@ -177,6 +197,9 @@ export function renderMoney7(el, ctx) {
     const pick = select7({ value: st.month, label: 'Month', options: opts.length ? opts : [{ value: st.month, label: monthName(st.month) }], onChange: v => { if (v === st.month) return; st.month = v; setParam('month', v === thisMonth() ? null : v); readEcon(); } });
     const failed = Object.values(st.answers).some(a => a && a.state === 'error') || !!st.err;
     const src = [headSource({ id: 'money', name: 'Stripe, Ledger and costs', asOf: oldestAsOf(st.answers) || st.asOf, error: failed ? 'failed' : null, shelf: SHELF.hourly })];
+    /* the top bar holds the picker from 1100px up; under that it sits in the page head under the question (CSS) */
+    const pick2 = select7({ value: st.month, label: 'Month', options: opts.length ? opts : [{ value: st.month, label: monthName(st.month) }], onChange: v => { if (v === st.month) return; st.month = v; setParam('month', v === thisMonth() ? null : v); readEcon(); } });
+    pickEl.replaceChildren(pick2.el);
     ctx.setHead({ title: 'Money', asOf: headAsOf(src), sources: src, actions: h('div', { class: 'l7 l7-mn-head' }, pick.el) });
   }
 
@@ -201,10 +224,10 @@ export function renderMoney7(el, ctx) {
     const j = judgeRows(e), jt = j.total;
     const leftRows = j.left.map(r => [r.name + ' (left out)', needsText(r)]);
     const marginTile = jt.margin == null
-      ? tile({ label: 'Margin', text: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', win: w, cls: 'l7-mn-hot l7-mn-st', onClick: () => metricPop({ title: 'Margin', value: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', win: w, rows: leftRows, text: s.ledger ? 'The Ledger did not answer: ' + s.ledger + '. Try Refresh at the top.' : 'No client has a retainer, team time and tools all read, so no margin is worked out. ' + leftLine(j.left), actions: [oldLink('Set costs in the current ' + APP_NAME)] }) })
+      ? tile({ label: 'Margin', text: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', win: w, cls: 'l7-mn-hot l7-mn-st', onClick: () => metricPop({ title: 'Margin', value: s.ledger ? 'Could not read the Ledger' : 'Needs inputs', win: w, rows: leftRows, text: s.ledger ? 'The Ledger did not answer: ' + s.ledger + '. Try Refresh at the top.' : 'No client has a retainer, team time and tools all read, so no margin is worked out. Left out: ' + leftLine(j.left) + '.', actions: [costsLink()] }) })
       : tile({ label: 'Margin', value: jt.margin, fmt: money, win: w, sub: h('div', { class: 'l7-mn-pct' }, pctText(jt.margin_pct) + ' of money in' + (j.left.length ? ', ' + j.left.length + ' left out' : '')), cls: 'l7-mn-hot', onClick: () => metricPop({ title: 'Margin', value: money(jt.margin) + ', ' + pctText(jt.margin_pct), win: w,
         rows: [['Money in (counted clients)', money(jt.revenue)], ['Less team cost (estimate)', '-' + money(jt.team_cost)], ['Less AI cost', '-' + money(jt.ai_cost, { cents: jt.ai_cost < 1000 })], ['Kept', money(jt.margin)], ...leftRows],
-        text: 'Money in less the team time and AI each client took. Team cost is an estimate from Asana time. A client is counted only when its retainer, team time and tools are all read.' + (j.left.length ? ' ' + leftLine(j.left) : ''), actions: [toClients] }) });
+        text: 'Money in less the team time and AI each client took. Team cost is an estimate from Asana time. A client is counted only when its retainer, team time and tools are all read.' + (j.left.length ? ' Left out: ' + leftLine(j.left) + '.' : ''), actions: [toClients] }) });
     const inTile = s.money_in == null
       ? tile({ label: 'Money in', text: s.moneyInText, win: w, cls: 'l7-mn-st', onClick: () => metricPop({ title: 'Money in', value: s.moneyInText, win: w, text: 'The Ledger did not answer: ' + s.ledger + '.' }) })
       : tile({ label: 'Money in', value: s.money_in, fmt: money, win: w, sub: h('div', { class: 'l7-wn' }, 'Paid, from the Ledger'), onClick: () => metricPop({ title: 'Money in', value: money(s.money_in), win: w,
@@ -245,14 +268,16 @@ export function renderMoney7(el, ctx) {
     ];
     const t = j.total;
     const total = { name: 'Total', isTotal: true, needs: [], revenue: t.revenue, team_cost: t.team_cost == null ? undefined : t.team_cost, ai_cost: t.ai_cost, margin: t.margin, margin_pct: t.margin_pct };
-    const chart = divBars({ rows, label: 'Margin per client, worst first', onPick: r => open(r) });
+    const unAI = rows.find(r => r.unassigned && r.ai_cost);
+    const chart = marginBars({ rows: rows.filter(r => !r.unassigned), label: 'Margin per client, worst first', onPick: r => open(r) });
     fill(cliBody,
       m.check.ok ? null : h('p', { class: 'l7-mn-warn', role: 'alert' }, ic('alert'), 'The worker total does not match its rows: ' + m.check.off.map(o => o.key.replace(/_/g, ' ') + ' rows ' + usd(o.sum) + ', total ' + usd(o.total)).join('; ') + '.'),
       withTable(chart, { cols, rows, total, onRow: r => open(r), caption: j.left.length ? 'Total counts clients with every input read; ' + j.left.length + ' left out' : 'Total of every client' }, { label: 'Show margin as' }),
       h('div', { class: 'l7-mn-totline' }, h('span', null, 'Total kept'), h('b', null, t.margin == null ? (t.revenue == null ? 'Could not read the Ledger' : 'Needs inputs') : money(t.margin) + (t.margin_pct != null ? ', ' + pctText(t.margin_pct) : '')),
         j.left.length ? h('span', { class: 'l7-mn-q' }, j.left.length + (j.left.length === 1 ? ' client' : ' clients') + ' left out') : null,
-        m.check.ok ? h('span', { class: 'l7-mn-ok' }, ic('check'), 'Rows add up') : null),
-      h('div', { class: 'l7-mn-foot' }, oldLink('Set costs in the current ' + APP_NAME)));
+        m.check.ok ? h('span', { class: 'l7-mn-ok' }, ic('check'), 'Total matches the rows') : null),
+      unAI ? h('p', { class: 'l7-mn-model l7-mn-fn' }, 'AI not tied to a client: ' + money(unAI.ai_cost || 0, { cents: true }) + ' (agency work and tests), counted against the total, not a client.') : null,
+      h('div', { class: 'l7-mn-foot' }, costsLink()));
     const want = query().get('client');
     const hit = want && rows.find(r => r.id === want && !r.unassigned);
     if (hit && !st.opened) { st.opened = true; setTimeout(() => { if (live()) open(hit); }, 0); }
@@ -280,7 +305,7 @@ export function renderMoney7(el, ctx) {
       well('l7-kv', [['Asana tasks done or moved', r.tasks == null ? '-' : String(r.tasks)], ['Hours (estimate)', r.hours == null ? '-' : String(r.hours)], ['Money in per hour', r.per_hour == null ? '-' : money(r.per_hour)]].map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v)))),
       r.asana === false ? h('p', { class: 'l7-mn-model' }, 'This client has no Asana project, so no team time is counted for it.') : null,
       h('h3', null, 'Month by month'), months,
-      h('div', { class: 'l7-mn-foot' }, oldLink('Set costs in the current ' + APP_NAME), oldLink('Move a billing day in the current ' + APP_NAME)));
+      h('div', { class: 'l7-mn-foot' }, costsLink(), billLink(r.id)));
     sheet7({ title: r.name, body, onClose: () => { if (query().get('client') === r.id) setParam('client', null); } });
     /* the months: the one on screen and the two before it, from the same read (kept 10 minutes) */
     const list = monthOptions(st.econ, st.month).map(o => o.value).sort().reverse();
@@ -320,11 +345,11 @@ export function renderMoney7(el, ctx) {
       { key: 'collection', label: 'Paid by', drop: true, sort: false, fmt: (v, r) => (v ? v + (r.card ? ', card on file' : v === 'Invoice' ? ', no card' : '') : nil('Not set')) },
     ];
     fill(inBody,
-      reading && !linked.length ? skeleton7('rows', { n: 3 }) : table7({ cols, rows: byNext.map(r => ({ ...r, next_date: r.next ? r.next.date : null })), empty: 'No brand has a subscription linked.' }),
+      reading && !linked.length ? skeleton7('rows', { n: 3 }) : h('div', { class: 'l7-mn-intbl' }, table7({ cols, rows: byNext.map(r => ({ ...r, next_date: r.next ? r.next.date : null })), empty: 'No brand has a subscription linked.' })),
       reading ? h('p', { class: 'l7-mn-model', role: 'status' }, 'Reading billing: ' + rows.filter(r => r.state === 'loading').length + ' brands to go.') : null,
       bad.length ? h('p', { class: 'l7-mn-warn', role: 'alert' }, ic('alert'), 'Could not read billing for ' + bad.map(r => r.name + ' (' + r.error + ')').join(', ') + '.') : null,
       none.length ? h('p', { class: 'l7-mn-model' }, 'No subscription linked: ' + none.map(r => r.name).join(', ') + '.') : null,
-      h('div', { class: 'l7-mn-foot' }, oldLink('Move a billing day in the current ' + APP_NAME)));
+      h('div', { class: 'l7-mn-foot' }, billLink()));
   }
 
   function drawAll() { head(); drawAsk(); drawTiles(); drawTrust(); drawClients(); drawIn(); }
