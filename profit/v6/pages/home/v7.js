@@ -453,7 +453,7 @@ export class Home7 {
       const first = curve.firstAov;
       el.querySelector('.l7-ans')?.remove();
       const ratioV = v.ratio && v.ratio.value;
-      el.insertBefore(h('p', { class: 'l7-ans' }, ratioV != null ? [h('b', null, (ratioV >= 1 ? 'Yes' : 'Not yet') + ': '), 'a new customer spends ', h('b', null, money(v.ltv.value)), ' in 90 days against ', h('b', null, money(v.cost.value)), ' to get them, ' + ratio(ratioV) + ' LTV:CAC.'] : 'Spent in the first 90 days, against what a new customer costs.'), el.lastChild);
+      el.insertBefore(h('p', { class: 'l7-ans' }, ratioV != null ? [h('b', null, (ratioV >= 1 ? 'Yes' : 'Not yet') + ': '), 'a new customer spends ', h('b', null, money(v.ltv.value)), ' in 90 days against ', h('b', null, money(v.cost.value)), ' to get them, so they bring back ' + ratio(ratioV) + ' what they cost.'] : 'Spent in the first 90 days, against what a new customer costs.'), el.lastChild);
       const pts = (curve.points || []).filter(p => p.days <= 365);
       const maxV = Math.max(...pts.map(p => p.ltv || 0), curve.cost || 0, 1);
       const curveSvg = pts.length > 1 ? (() => {

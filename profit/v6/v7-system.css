@@ -1776,3 +1776,9 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
 :root[data-look="v7"] .mstrip { border-bottom: 0; background: none; padding: 8px 0 0; min-height: 0; font-size: var(--t1); }
 /* side panel head: more and expand wear the same ring as close */
 :root[data-look="v7"] .mp7 .v7-hc .btn.icon, :root[data-look="v7"] .mp7 .mx-x2, :root[data-look="v7"] .mp7 .mp-x { background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ink) 12%, transparent); color: var(--ink); }
+/* top bar fit at laptop widths: tighter chip padding so five selects fit 1440 without the row scrolling */
+@media (min-width: 768px) and (max-width: 1600px) { :root[data-look="v7"] .top .sel, :root[data-look="v7"] .top .tpill, :root[data-look="v7"] .top .v7-chip, :root[data-look="v7"] .top .brand-sw { padding: 0 11px; gap: 7px; } }
+/* phone: the top row keeps a page-colored ground, so cards never scroll visibly behind its chips */
+@media (max-width: 767px) { :root[data-look="v7"] .top { background: color-mix(in oklab, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); } }
+/* the Home hero line gets enough height to read its shape at desktop widths */
+@media (min-width: 1001px) { .l7-hero .l7-hsv { min-height: 120px; } }
