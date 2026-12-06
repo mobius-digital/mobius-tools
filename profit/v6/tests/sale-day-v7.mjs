@@ -144,6 +144,35 @@ await ok('&data=cut and &data=hold reach the other calls in the sample', () => {
   }
   look();
 });
+await ok('one since check-in number: one label, the cut and hold answer leads with it, no extra stats in the call card', () => {
+  for (const [q, zone, want] of [['cut', 'bad', /^MER since the 8:41am check-in is 1\.6\dx, under the 2\.00x break-even\./], ['hold', null, /^MER since the 8:41am check-in is 2\.3\dx, over the 2\.00x break-even but under the 2\.60x goal\./]]) {
+    globalThis.location = { search: '?v7=1', hash: '#/brand/x/sale-day/index?data=' + q + '&at=14:30', pathname: '/', href: 'http://x/?v7=1' };
+    const root = draw(live());
+    assert.match(root.byClass('sd7-say')[0].textContent, want, q);
+    const lv = root.byClass('sd7-live')[0];
+    assert.match(lv.textContent, /Since the 8:41am check-in/, q + ': the row label');
+    const fill = lv.byClass('sd7-fill')[0];
+    assert.equal(fill.className.split(' ').includes('bad'), zone === 'bad', q + ': the bar is red only under break-even');
+    assert.equal(fill.className.split(' ').includes('good'), false, q);
+    assert.equal(root.byClass('sd7-call')[0].byClass('l7-sgrid').length, 0, q + ': no stat grid in the call card');
+    assert.match(root.textContent, /Since the 8:41am check-in: \d+ orders, \$[\d,]+ spend/, q + ': the source line');
+    assert.ok(!/Since the \d+(am|pm) hour/.test(root.textContent), q + ': one name for the window');
+  }
+  look();
+});
+await ok('a closed day: its own question, no brand clock; plain channel names; no "split not read yet" note', () => {
+  look();
+  const b0 = live();
+  const b = sampleBundle({ brand, team: true, now: NOW, day: b0.sale.start });
+  const root = draw(b);
+  assert.equal(h2s(root)[0], `Did ${SD.dayName(b.day)} pay off?`);
+  assert.ok(!/brand time/.test(root.byClass('sd7-strip')[0].textContent), 'no clock on a closed day');
+  const on = root.byClass('sd7-pip').filter(p => p.className.split(' ').includes('on'));
+  assert.equal(on.length, 1, 'the shown day is the one filled pip');
+  assert.ok(!/Custom ad spend/.test(root.textContent));
+  assert.ok(!/split not read yet/.test(root.byClass('sd7-ch')[0].textContent));
+  assert.ok(root.byClass('sd7-days')[0].byClass('sd7-short').some(x => /^[+\u2212]\$/.test(x.textContent)), 'a short gap with a real minus for the phone row');
+});
 await ok('a client sees the numbers but no call, no moves and no Approve', () => {
   look();
   const root = draw(live({ team: false }), 'client');

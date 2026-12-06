@@ -21,18 +21,13 @@ export const ST7_CSS = `
 /* one row of tiles that fit their words; each opens its section */
 .st7-krow { display: grid; grid-template-columns: repeat(auto-fit, minmax(176px, 1fr)); gap: 12px; }
 .st7-krow .l7-skel { grid-column: 1 / -1; }
-/* five tiles: one row when they fit, else three over two (never four and an orphan) */
+/* five tiles: always one row (five columns, or the scroll strip under 900px) */
 .st7-krow[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-@media (min-width: 601px) and (max-width: 1180px) {
-  .st7-krow[data-n="5"] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .st7-krow[data-n="5"] > .l7-tile { grid-column: span 2; }
-  .st7-krow[data-n="5"] > .l7-tile:nth-child(n+4) { grid-column: span 3; }
-}
 /* the browser's own surfaces carry the page color */
 .l7.st7 ::selection, .l7-sheet .st7-form ::selection { background: color-mix(in oklab, var(--ember) 26%, transparent); color: var(--ink); }
 .l7.st7 input, .l7-sheet .st7-form input, .l7-sheet .st7-form textarea { caret-color: var(--ember); }
 .st7 .st7-krow .l7-tile { text-align: left; gap: 6px; min-height: 0; }
-.st7 .st7-krow .l7-num { font-size: var(--t4); }
+.st7 .st7-krow .l7-num { font-size: 24px; } /* the question leads at 28px; tile numbers sit under it */
 /* a long label (or a longer language) wraps inside its tile, never past the screen */
 .st7 .st7-krow .l7-lbl { min-width: 0; }
 .st7 .st7-krow .l7-lbl span, .st7 .st7-krow .l7-num, .st7-tsub { white-space: normal; overflow-wrap: anywhere; }
@@ -47,7 +42,7 @@ export const ST7_CSS = `
 
 /* the section grid: 12 columns, full width under 1000px */
 .st7-sec { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.st7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; min-width: 0; }
+.st7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; min-width: 0; }
 .st7-grid > * { min-width: 0; }
 .st7-w12 { grid-column: span 12; } .st7-w7 { grid-column: span 7; } .st7-w6 { grid-column: span 6; } .st7-w5 { grid-column: span 5; }
 .st7-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
@@ -88,7 +83,10 @@ export const ST7_CSS = `
 
 /* the ad rules as sentences, number boxes inline */
 /* the centerpiece: four rule sentences in a 2 x 2 grid, each led by its word in ember-lit type */
-.st7-rules { padding: 4px 12px 12px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.st7-rulecard { display: grid; gap: 12px; min-width: 0; }
+.st7-rhead { display: grid; gap: 4px; }
+.st7-rh { margin: 0; font-family: var(--display); font-size: var(--t3); font-weight: 700; color: var(--ink); }
+.st7-rules { padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .st7-rule { margin: 0; padding: 16px 20px; font-size: var(--t3); font-weight: 500; line-height: 2.1; color: var(--ink-2); border-radius: var(--r2); background: var(--tile); box-shadow: var(--sh-tile); text-wrap: pretty; }
 .st7-rule > b { display: block; margin-bottom: 4px; font-family: var(--display); font-size: var(--t4); line-height: 1.1; letter-spacing: -.02em; color: var(--ink); font-weight: 700; }
 .st7-rule > b::after { content: ''; display: block; width: 24px; height: 3px; margin-top: 8px; border-radius: 2px; background: var(--ember); }
@@ -99,7 +97,7 @@ export const ST7_CSS = `
 .st7-nb i { font-style: normal; font-size: var(--t2); font-weight: 500; color: var(--muted); }
 .l7.st7 .st7-ni { border: 0; background: none; padding: 0; height: 100%; min-width: 0; font: 700 var(--t3) var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; outline: none; width: 56px; }
 @supports (field-sizing: content) { .l7.st7 .st7-ni { field-sizing: content; width: auto; min-width: max(3ch, 24px); max-width: 12ch; } }
-.st7-ni::placeholder { color: var(--muted); font-weight: 500; opacity: .8; }
+.st7-ni::placeholder { color: var(--muted); font-weight: 500; opacity: 1; } /* standard: gray at 500, a typed value: ink at 700 */
 .st7-nb:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .st7-nb.off { background: var(--sunk); opacity: .7; }
 
@@ -135,15 +133,22 @@ export const ST7_CSS = `
 .st7-save .st7-err { margin: 0; flex-basis: 100%; order: 9; }
 .l7.st7 .st7-save .l7-btn[disabled], .l7.st7 .st7-save .l7-btn.yes[disabled] { opacity: 1; cursor: not-allowed; color: var(--muted); background: var(--sunk); border-color: transparent; box-shadow: none; }
 
-/* fixed cost rows: the table runs edge to edge in its card; both cost cards share a height */
-.l7.st7 #st7-fixed .l7-tbl { width: 100%; }
+/* fixed cost rows: the table sits inside the card's text edges (dividers no wider than the words), 12px above and
+   below every row's words */
+.l7.st7 #st7-fixed .l7-tbl { margin: 0 12px 8px; width: auto; }
+.l7.st7 #st7-fixed .l7-tbl thead th, .l7.st7 #st7-fixed .l7-tbl tbody th, .l7.st7 #st7-fixed .l7-tbl tbody td { height: auto; padding-top: 12px; padding-bottom: 12px; }
+.l7.st7 #st7-fixed .l7-tbl thead th:first-child, .l7.st7 #st7-fixed .l7-tbl tbody tr > :first-child { padding-left: 0; }
+.l7.st7 #st7-fixed .l7-tbl thead th:last-child, .l7.st7 #st7-fixed .l7-tbl tbody tr > :last-child { padding-right: 0; }
+.l7.st7 #st7-fixed .l7-tbl tbody tr:last-child > * { border-bottom: 0; }
 .l7.st7 #st7-fixed .st7-ra { width: 100%; }
 /* fixed cost rows */
 .st7-ra { display: inline-flex; gap: 0; justify-content: flex-end; }
 .st7-ra .l7-btn { height: 36px; padding: 0 10px; }
 /* fixed costs in a narrow card: the name gets the whole first line, the amount and Edit / Remove share the second */
 @container (max-width: 600px) {
-  .l7.st7 #st7-fixed .l7-tbl tr { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .l7.st7 #st7-fixed .l7-tbl tr { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 12px 0; }
+  .l7.st7 #st7-fixed .l7-tbl tbody tr:last-child { border-bottom: 0; }
+  .l7.st7 #st7-fixed .l7-tbl tbody th, .l7.st7 #st7-fixed .l7-tbl tbody td { padding: 0; }
   .l7.st7 #st7-fixed .l7-tbl tbody th { grid-column: 1 / -1; max-width: none; }
   .l7.st7 #st7-fixed .l7-tbl td.keep { align-items: flex-start; }
   .l7.st7 #st7-fixed .l7-tbl td.keep::before { content: none; }
@@ -184,7 +189,16 @@ export const ST7_CSS = `
 .st7-sw:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .st7-sw[disabled] { opacity: .5; cursor: not-allowed; }
 
+/* a 44px target around the switch and the sort headers on a touch screen */
+.st7-sw::after { content: ''; position: absolute; inset: -7px -4px; }
+@media (max-width: 767px) { .l7.st7 .l7-tbl thead th { height: 44px; } .l7.st7 .l7-tbl thead th button { min-height: 44px; } }
+
 /* the before and after review, and the cost sheet */
+/* a destructive yes (Remove it) is the filled primary in the bad color */
+.st7-ask7 .l7-sh-acts .l7-btn.no { color: white; background: var(--bad); border-color: var(--bad); }
+.st7-ask7 .l7-sh-acts .l7-btn.no:active { background: color-mix(in oklab, var(--bad) 85%, black); }
+/* an example in an empty box reads as an example, never as typed text */
+.l7-sheet .st7-form .l7-in::placeholder { color: var(--muted); font-weight: 400; font-style: italic; opacity: 1; }
 .st7-ask7 { display: grid; gap: 16px; }
 .st7-diff { list-style: none; margin: 0; padding: 4px 16px; border-radius: var(--r2); background: var(--tile); box-shadow: var(--sh-tile); }
 .st7-diff li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 12px 0; border-top: 1px solid var(--line); font-size: var(--t2); }
@@ -202,13 +216,17 @@ export const ST7_CSS = `
 
 /* the phone bar sits at the bottom edge: the save bar stays above it */
 @media (max-width: 767px) { .st7-save.dirty { bottom: calc(136px + env(safe-area-inset-bottom, 0px)); } }
-@media (max-width: 600px) {
-  /* tiles: one compact row that scrolls sideways, so settings show on the first screen */
-  .st7-krow, .st7-krow[data-n] { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -16px -10px; padding: 2px 16px 12px; scroll-padding: 0 16px; }
+/* tiles under 900px: one compact row that scrolls sideways (never 3 + 2), so settings show on the first screen */
+@media (max-width: 900px) {
+  .st7-krow, .st7-krow[data-n] { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-bottom: -10px; padding: 2px 2px 12px; }
   .st7-krow::-webkit-scrollbar { display: none; }
-  .st7-krow > .l7-tile, .st7-krow[data-n] > .l7-tile { flex: 0 0 auto; width: 156px; padding: 12px; scroll-snap-align: start; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start; }
+  .st7-krow > .l7-tile, .st7-krow[data-n] > .l7-tile { flex: 0 0 auto; width: 168px; padding: 12px; scroll-snap-align: start; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start; }
   .st7 .st7-krow .l7-num { font-size: var(--t3); margin-top: 4px; }
   .st7-krow .l7-skel { flex: 1 0 100%; }
+}
+@media (max-width: 600px) {
+  .st7-krow, .st7-krow[data-n] { margin: 0 -16px -10px; padding: 2px 16px 12px; scroll-padding: 0 16px; }
+  .st7-krow > .l7-tile, .st7-krow[data-n] > .l7-tile { width: 156px; }
   /* segmented choices: equal cells in a grid (four = two by two), the choice marked on its own cell */
   .st7-segw { overflow: visible; width: 100%; }
   .st7-meas { flex-direction: column; align-items: stretch; }

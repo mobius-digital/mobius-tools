@@ -20,7 +20,7 @@ const EXPENSES = {
   [NL]: [
     { id: 11, name: 'Warehouse rent', category: 'rent', category_label: 'Rent and premises', kind: 'monthly', amount: 2400, start_date: '2026-01-01', end_date: null, is_ad_spend: 0, notes: null },
     { id: 12, name: 'Email platform', category: 'software', category_label: 'Software', kind: 'monthly', amount: 350, start_date: '2026-03-01', end_date: null, is_ad_spend: 0, notes: null },
-    { id: 13, name: 'Creator fees', category: 'marketing', category_label: 'Marketing, other', kind: 'pct_revenue', amount: 2, start_date: '2026-09-01', end_date: null, is_ad_spend: 1, notes: 'Counts as ad spend' },
+    { id: 13, name: 'Creator fees', category: 'marketing', category_label: 'Marketing, other', kind: 'pct_revenue', amount: 2, start_date: '2026-09-01', end_date: null, is_ad_spend: 1, notes: 'Paid to creators each month' },
   ],
 };
 const SOURCES = {
@@ -39,13 +39,18 @@ const MODES = ['auto', 'tw', 'shopify'];
 const LABEL = { auto: 'Shopify, online store and every channel', tw: 'Triple Whale', shopify: 'Shopify' };
 const ATTR = ['tw', OWN_ATTR_MODE];
 
+/* when each connected source last read, beside the plain connection list other pages read (connections stays a list
+   of ids): every source a few minutes apart on the morning of Dec 1 */
+const lastReads = b => Object.fromEntries((Array.isArray(b.connections) ? b.connections : []).filter(k => typeof k === 'string' && k !== 'shopify')
+  .map((k, i) => [k, '2026-12-01T11:' + String(30 + i * 2).padStart(2, '0') + ':00Z']));
+
 /* ---------- the world, in this tab ---------- */
 let W = null;
 async function world() {
   if (W) return W;
   const b = await fixture('brands');
   W = {
-    brands: copy(b.brands || []).map(x => ({ ...x, goals_json: JSON.stringify(GOALS[x.id] || {}) })),
+    brands: copy(b.brands || []).map(x => ({ ...x, goals_json: JSON.stringify(GOALS[x.id] || {}), last_reads: lastReads(x) })),
     rules: new Map(), expenses: copy(EXPENSES), nextId: 100, store: { ...STORE }, attr: {}, overlay: false,
   };
   return W;

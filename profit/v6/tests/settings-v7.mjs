@@ -93,7 +93,8 @@ const TITLES = ['What we aim for', 'When we wait, scale and cut', 'What every pa
   'Where store sales come from', 'Who gets credit for a sale', 'Are ad calls on for this brand?', 'Who can change what'];
 await ok('every card title is a plain sentence in the page source', () => {
   const s = src('v7.js');
-  for (const t of TITLES) assert.ok(s.includes("title: '" + t + "'"), 'missing title: ' + t);
+  /* the rules heading sits on the page ground (no card), so it is an h3 rather than a card title */
+  for (const t of TITLES) assert.ok(s.includes("title: '" + t + "'") || s.includes("}, '" + t + "')"), 'missing title: ' + t);
 });
 
 await ok('copy: cost per sale, never CPA; the agency standard, never the server default', () => {
@@ -117,6 +118,34 @@ await ok('render: the question, one tile row, the section tabs, then the goals c
   const all = texts(root).join(' | ');
   for (const t of ['What we aim for', 'When we wait, scale and cut', 'What every page shows now']) assert.ok(all.includes(t), 'goals card: ' + t);
   assert.ok(!/\bnull\b|undefined|NaN/.test(root.byClass('st7')[0].textContent), 'no null, undefined or NaN on screen');
+  stop();
+  delete globalThis.location;
+});
+
+await ok('the unsaved count counts edits: a measure change is one change, the platform goal it clears is said apart', async () => {
+  const M = await import('../pages/settings/model.js');
+  const before = { goal_metric: 'roas', target_roas: 2.5, target_cpa: 35, goal_meta: 2.2, cr_judge_x: null };
+  /* one edit: the measure. goalChanges lists 2 rows (the measure + the Meta goal it clears); the count says 1 */
+  let after = { ...before, goal_metric: 'cpa', goal_meta: null };
+  assert.equal(M.goalChanges(before, after).length, 2);
+  assert.deepEqual(V.changeCount(M.goalChanges(before, after)), { made: 1, cleared: 1 });
+  /* the second edit makes 2, never 3 */
+  after = { ...after, cr_judge_x: '4' };
+  assert.deepEqual(V.changeCount(M.goalChanges(before, after)), { made: 2, cleared: 1 });
+  /* the page paints the count from changeCount, not the raw list length */
+  assert.ok(/changeCount\(goalChanges\(before, after\)\)/.test(src('v7.js')));
+});
+
+await ok('render: two rule edits read "2 changes not saved yet"', async () => {
+  look(true);
+  const root = new El('div');
+  const stop = V.renderV7(root, { brand: brand(NL) });
+  await settle();
+  const boxes = root.byClass('st7-ni');
+  assert.ok(boxes.length >= 2, 'rule boxes drawn');
+  boxes[0].value = '4'; await boxes[0].fire('input');
+  boxes[1].value = '5'; await boxes[1].fire('input');
+  assert.equal(root.byClass('st7-count')[0].textContent, '2 changes not saved yet');
   stop();
   delete globalThis.location;
 });

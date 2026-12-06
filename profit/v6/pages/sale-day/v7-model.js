@@ -17,9 +17,17 @@ export { hourWord };
 
 /** The answer line. mer / goal / be / hold: numbers or null; pace: salesPace() or null; call: the check-in or null;
     state: dayOf().state; isToday; dayWords ('Today' or 'Sat, Nov 28'). */
-export function answer({ mer, goal, be, hold = null, pace = null, call = null, tz, state = 'live', isToday = true, dayWords = 'Today' } = {}) {
+export function answer({ mer, goal, be, hold = null, pace = null, call = null, since = null, tz, state = 'live', isToday = true, dayWords = 'Today' } = {}) {
   const when = isToday ? 'today' : 'on ' + dayWords;
   const parts = [];
+  /* a cut or a hold is decided on the window since the check-in, so the answer leads with that number (the same one the
+     ladder's since row shows) */
+  const sinceLed = call && !call.expired && since && okNum(since.mer) && !['raise', 'scale'].includes(call.kind);
+  if (sinceLed) {
+    const sm = +since.mer, w = `MER since the ${since.checkIn} check-in is ${merText(sm)}`;
+    parts.push(okNum(be) && sm < be ? `${w}, under the ${merText(be)} break-even.` : okNum(goal) && sm >= goal ? `${w}, over the ${merText(goal)} goal.`
+      : `${w}, over ${okNum(be) ? `the ${merText(be)} break-even` : 'break-even'} but under ${okNum(goal) ? `the ${merText(goal)} goal` : 'the goal'}.`);
+  }
   if (!okNum(mer)) parts.push(`Store MER is not read ${when} yet.`);
   else {
     const m = merText(mer);

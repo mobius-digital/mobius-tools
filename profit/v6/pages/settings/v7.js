@@ -62,6 +62,12 @@ const span = (n, el) => { el.classList.add('st7-w' + n); return el; };
 /* a state in words with an icon (never color alone). tone: good | bad | null (neutral). */
 /* say cost per sale, never CPA (shared model words are rewritten here, at render time) */
 export const saleWords = t => String(t == null ? '' : t).replace(/\bGoal CPA\b/g, 'Goal cost per sale').replace(/\bCPAs?\b/g, 'cost per sale');
+/** A source that is reading. A Shopify store that only asks for one more permission still reads its orders. */
+export const reading = r => r.tone === 'good' || r.state === 'scopes';
+/** The changes a person made, and the ones a measure change clears with them (shown apart, so one edit reads as one). */
+export function changeCount(list) { const made = list.filter(c => !c.cleared).length; return { made, cleared: list.length - made }; }
+/** A resolver answer split for the row: 'December goal $380,000' -> { label: 'December goal', value: '$380,000' }. */
+export function splitGoal(name) { const t = saleWords(name); const m = /^(.*?)\s*([$]?[\d,]+(?:\.\d+)?x?)$/.exec(t); return m && m[1] ? { label: m[1], value: m[2] } : { label: '', value: t }; }
 const pill = (tone, icon, text) => h('span', { class: 'l7-state st7-pill' + (tone ? ' ' + tone : '') }, ic(icon), text);
 
 /* ---------- local parts ---------- */
@@ -181,10 +187,10 @@ async function summary(S, say, krow, go) {
   if (P.team) {
     const shop = cr && cr.data ? (cr.data.clients || []).find(c => c.act_id === brand.id) || null : null;
     const rows = connectionRows(rec, shop, { plain: true });
-    const okN = rows.filter(r => r.tone === 'good').length, badRow = rows.find(r => r.tone !== 'good');
-    tiles.push(tile({ label: 'Sources connected', text: rows.length ? okN + ' of ' + rows.length : 'None', sub: h('span', { class: 'st7-tsub' }, badRow ? badRow.name + ' needs a look' : 'All reading'), onClick: () => go('connections'), aria: 'Sources connected: open Connections' }));
-    if (badRow) parts.push(`${okN} of ${rows.length} sources are connected; ${badRow.name} ${badRow.id === 'shopify' && badRow.state === 'scopes' ? 'needs its store owner to open the app once' : 'needs a look'}.`);
-    else if (rows.length) parts.push(`All ${rows.length} sources are connected.`);
+    const okN = rows.filter(reading).length, badRow = rows.find(r => !reading(r)), askRow = rows.find(r => r.state === 'scopes');
+    tiles.push(tile({ label: 'Sources connected', text: rows.length ? okN + ' of ' + rows.length : 'None', sub: h('span', { class: 'st7-tsub' }, badRow ? badRow.name + ' needs a look' : askRow ? 'Shopify asks for one more permission' : 'All reading'), onClick: () => go('connections'), aria: 'Sources connected: open Connections' }));
+    if (badRow) parts.push(`${okN} of ${rows.length} sources are connected; ${badRow.name} needs a look.`);
+    else if (rows.length) parts.push(`All ${rows.length} sources are connected.` + (askRow ? ' Shopify reads orders and asks its store owner to open the app once for one more permission.' : ''));
     const row0 = ac && ac.data && (ac.data.accounts || []).find(a => a.act_id === brand.id);
     if (row0) {
       const ho = handsOffState(row0.goals, brand.id);
@@ -233,10 +239,11 @@ async function goalsSection(S) {
   const count = h('span', { class: 'st7-count', role: 'status' });
   const failEl = fail();
   const paint = () => {
-    const n = goalChanges(before, after).length;
+    /* a measure change clears the platform goals with it: those are told apart, never counted as edits */
+    const { made: n, cleared } = changeCount(goalChanges(before, after));
     saveBtn.disabled = !n; undoBtn.hidden = !n;
     saveBtn.querySelector('span').textContent = n ? 'Save ' + n + (n === 1 ? ' change' : ' changes') : 'Save goals';
-    count.textContent = n ? n + (n === 1 ? ' change not saved yet' : ' changes not saved yet') : 'Everything is saved. Every page reads these goals.';
+    count.textContent = n ? n + (n === 1 ? ' change not saved yet' : ' changes not saved yet') + (cleared ? '. Saving also clears ' + cleared + (cleared === 1 ? ' platform goal.' : ' platform goals.') : '') : 'Everything is saved. Every page reads these goals.';
     const bar = count.closest && count.closest('.st7-save'); if (bar) bar.classList.toggle('dirty', !!n);
   };
   const typed = key => v => { after[key] = String(v).trim() === '' ? null : String(v).trim(); touched.add(key); failEl.hidden = true; paint(); };
@@ -290,9 +297,9 @@ async function goalsSection(S) {
     line('A new test', 'is judged after ', rule('judge_days', { suffix: 'days' }), ' or once it has spent ', tail(rule('judge_spend', { prefix: '$' }), '.')),
   ];
   const rulesBox = h('div', { class: 'st7-rules' }, ...ruleLines());
-  const rulesCard = card({ title: 'When we wait, scale and cut', answer: 'The rules every ad call follows. A blank box uses the agency standard, shown faint inside it.' });
-  rulesCard.classList.add('st7-rulecard');
-  put(rulesCard, rulesBox);
+  /* no card around the four rule cards: the heading sits on the page ground */
+  const rulesCard = h('section', { class: 'st7-rulecard', 'aria-labelledby': 'st7-rules-h' },
+    h('div', { class: 'st7-rhead' }, h('h3', { class: 'st7-rh', id: 'st7-rules-h' }, 'When we wait, scale and cut'), h('p', { class: 'st7-sub' }, 'The rules every ad call follows. A blank box uses the agency standard, shown in gray inside it.')), rulesBox);
 
   /* What every page shows now: the resolver's own answers */
   const reads = h('div', { class: 'st7-reads' }, skeleton7('rows', { n: 4 }));
@@ -321,9 +328,9 @@ async function goalsSection(S) {
     saveBtn.removeAttribute('aria-busy');
   }
   paint();
-  /* the goal beside what every page reads (one row, equal height), then the rule sentences full width as the centerpiece */
-  const grid = h('div', { class: 'st7-grid st7-even' }, span(7, aimCard), span(5, showCard), span(12, rulesCard));
-  return h('div', { class: 'st7-sec' }, grid,
+  /* the goal beside what every page reads, then the rule sentences full width as the centerpiece */
+  const grid = h('div', { class: 'st7-grid' }, span(7, aimCard), span(5, showCard));
+  return h('div', { class: 'st7-sec' }, grid, rulesCard,
     ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn));
 }
 
@@ -334,9 +341,13 @@ async function drawReads(S, box) {
     ['Sales', goalFor(b, 'sales')], ['Store MER', goalFor(b, 'store_mer')], ['Meta ROAS', goalFor(b, 'roas', { platform: 'meta' })], ['Meta cost per sale', goalFor(b, 'cpa', { platform: 'meta' })],
   ].map(async ([k, p]) => [k, await p.catch(() => null)]));
   if (!S.alive()) return;
-  box.replaceChildren(h('ul', { class: 'st7-list' }, rows.map(([k, g]) => h('li', null,
-    h('span', { class: 'st7-lt' }, h('b', null, k), h('small', null, g ? RUNG[g.rung] || '' : 'Did not load')),
-    h('span', { class: 'st7-lv' + (g && g.value != null ? '' : ' none') }, g ? (g.value != null ? saleWords(g.name).replace(/^No goal set$/, 'Not set') : 'Not set') : 'Not loaded')))));
+  /* the number alone on the right; which goal it is ('December goal') goes in the small line under the name */
+  box.replaceChildren(h('ul', { class: 'st7-list' }, rows.map(([k, g]) => {
+    const sp = g && g.value != null ? splitGoal(g.name) : null;
+    const where = g ? [sp && sp.label, RUNG[g.rung] && (sp && sp.label ? RUNG[g.rung].toLowerCase() : RUNG[g.rung])].filter(Boolean).join(', ') : 'Did not load';
+    return h('li', null, h('span', { class: 'st7-lt' }, h('b', null, k), h('small', null, where)),
+      h('span', { class: 'st7-lv' + (sp ? '' : ' none') }, sp ? sp.value : g ? 'Not set' : 'Not loaded'));
+  })));
 }
 
 /* ---------- 2. costs ---------- */
@@ -361,7 +372,7 @@ async function costsSection(S) {
     if (ok) run(list => { if (!list.some(y => String(y.id) === String(x.id))) throw goneError('Already removed.'); return list.filter(y => String(y.id) !== String(x.id)); }, 'Removed.');
   };
   const missing = src.filter(s => s.from === 'Missing').length, tw = src.filter(s => s.from === 'Triple Whale').length;
-  const srcCard = card({ title: 'Where each cost comes from', win: 'Last 30 whole days', answer: src.length ? (missing ? `${missing} of ${tw + missing} costs are missing from Triple Whale, so profit reads high by that much.` : `Triple Whale sends all ${tw} costs.`) : 'The cost sources have not been read yet.' });
+  const srcCard = card({ title: 'Where each cost comes from', win: 'Last 30 days', answer: src.length ? (missing ? `${missing} of ${tw + missing} costs are missing from Triple Whale, so profit reads high by that much.` : `Triple Whale sends all ${tw} costs.`) : 'The cost sources have not been read yet.' });
   put(srcCard, src.length ? h('ul', { class: 'st7-list' }, src.map(s => h('li', null,
     h('span', { class: 'st7-lt' }, h('b', null, s.name), h('small', null, s.value || 'Nothing came through')),
     s.from === 'Missing' ? pill('bad', 'alert', 'Missing') : s.from === 'Triple Whale' ? pill('good', 'check', 'Triple Whale') : pill(null, 'edit', 'Set by hand'))))
@@ -390,8 +401,8 @@ function costSheet(x, run) {
   const today = new Date().toISOString().slice(0, 10);
   const v = x ? { ...x } : { name: '', category: '', kind: 'monthly', amount: '', start_date: today.slice(0, 8) + '01', end_date: null, is_ad_spend: false, notes: '' };
   let kind = v.kind || 'monthly', ad = !!+v.is_ad_spend, endV = v.end_date || '';
-  const name = field({ label: 'Name', value: v.name || '', placeholder: 'Warehouse rent', required: true });
-  const cat = field({ label: 'Category', value: v.category_label || v.category || '', placeholder: 'Rent, software, team' });
+  const name = field({ label: 'Name', value: v.name || '', placeholder: 'For example, warehouse rent', required: true });
+  const cat = field({ label: 'Category', value: v.category_label || v.category || '', placeholder: 'For example, rent or software' });
   const how = field({ label: 'How often', type: 'select', value: kind, options: HOW.map(k => ({ value: k.id, label: k.label })), onInput: id => { kind = id; amt.el.querySelector('.l7-hint').textContent = howOf(kind).unit === 'pct' ? 'A percentage, like 2' : 'Dollars, like 1200 or 49.50'; } });
   const amt = field({ label: 'Amount', type: 'number', value: v.amount === '' ? '' : String(v.amount), hint: howOf(kind).unit === 'pct' ? 'A percentage, like 2' : 'Dollars, like 1200 or 49.50', step: 1, min: 0 });
   const start = field({ label: 'Starts', type: 'date', value: v.start_date || '' });
@@ -401,7 +412,7 @@ function costSheet(x, run) {
     endBox.replaceChildren(end.el, endV ? btn('No end date', { kind: 'quiet', onClick: () => { endV = ''; drawEnd(); } }) : '');
   };
   drawEnd();
-  const note2 = field({ label: 'Note (optional)', value: v.notes || '' });
+  const note2 = field({ label: 'Note (optional)', value: v.notes || '', placeholder: 'For example, billed on the 1st' });
   const adSw = switch7({ on: ad, label: 'Counts as ad spend', onChange: n => { ad = n; return true; } });
   const err = h('p', { class: 'st7-err', role: 'alert', hidden: '' });
   const bad = t => { err.textContent = t; err.hidden = false; };
@@ -438,11 +449,13 @@ async function connectionsSection(S) {
   const [br, cr] = await Promise.all([brandsRead(), connectionsRead()]);
   const rec = (br.data && (br.data.brands || []).find(b => b.id === brand.id)) || brand;
   const shop = cr.data ? (cr.data.clients || []).find(c => c.act_id === brand.id) || null : null;
-  const rows = connectionRows(rec, shop, { plain: true });
+  /* last_reads ({ meta: iso }) fills the read time a plain id list cannot carry */
+  const lr = rec && rec.last_reads && typeof rec.last_reads === 'object' ? rec.last_reads : {};
+  const rows = connectionRows(rec, shop, { plain: true }).map(r => (r.lastSync || r.id === 'shopify' ? r : { ...r, lastSync: lr[r.id] || lr[r.id + '_ads'] || null }));
   const tz = brand.tz || DEFAULT_TZ;
-  const okN = rows.filter(r => r.tone === 'good').length;
+  const okN = rows.filter(reading).length;
   const c = card({ title: 'Is every source connected?', win: rows.length + (rows.length === 1 ? ' source' : ' sources'),
-    answer: rows.length ? (okN === rows.length ? 'Every source is reading.' : `${okN} of ${rows.length} are reading. The rows that need a look come first and say what to do.`) : 'No sources yet.' });
+    answer: rows.length ? (okN === rows.length ? 'Every source is reading.' + (rows.some(r => r.state === 'scopes') ? ' Shopify asks for one more permission; its row says how.' : '') : `${okN} of ${rows.length} are reading. The rows that need a look come first and say what to do.`) : 'No sources yet.' });
   const order = [...rows].sort((a, b) => (a.tone === 'good') - (b.tone === 'good'));
   const word = r => (r.tone === 'good' ? pill('good', 'check', r.label) : r.tone === 'bad' ? pill('bad', 'alert', r.label) : pill(null, r.tone === 'warn' ? 'alert' : 'plug', r.label));
   put(c, cr.error && !cr.data ? note('The Shopify read did not answer: ' + errText(cr.error), true) : null,
@@ -451,8 +464,8 @@ async function connectionsSection(S) {
       h('span', { class: 'st7-cs' }, word(r)),
       h('span', { class: 'st7-cd' },
         r.missing && r.missing.length ? h('span', null, 'Shopify asks the store owner to allow ', h('b', null, r.missing.map(scopeText).join(', ')), '.') : null,
-        r.days != null && r.id === 'shopify' && r.state !== 'none' ? h('span', null, r.days + ' days of orders read') : null,
-        r.lastSync ? h('span', null, 'Last read ' + stamp(r.lastSync, tz)) : null,
+        /* the same read line on every reading source: days read (Shopify counts them), then when it last read */
+        reading(r) || r.lastSync ? h('span', null, [r.days != null && r.id === 'shopify' && r.state !== 'none' ? r.days + ' days of orders read' : null, r.lastSync ? 'Last read ' + stamp(r.lastSync, tz) : 'No read reported yet'].filter(Boolean).join(' · ')) : null,
         r.error ? h('span', { class: 'bad' }, ic('alert'), r.error) : null),
       h('span', { class: 'st7-cx' }, r.install ? h('a', { class: 'l7-btn' + (r.state === 'none' ? ' yes' : ''), href: r.install, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, r.state === 'none' ? 'Install in Shopify' : 'Open in Shopify'), ic('external')) : null))))
       : stateBox({ kind: 'empty', title: 'No sources yet', text: 'Connect Meta and Triple Whale when the brand is added.' }));
@@ -514,8 +527,8 @@ async function handsOffSection(S) {
   const st = handsOffState(row0.goals, brand.id);
   const failEl = fail();
   const flip = async on => {
-    const ok = await ask7({ title: on ? 'Turn hands off on?' : 'Turn ad calls back on?', yes: on ? 'Turn hands off on' : 'Turn calls on',
-      body: h('p', { class: 'st7-sub' }, on ? 'No calls on this brand anywhere: no Yes, Approve or pause rows, only read only lines.' : 'Calls come back on every page for this brand.') });
+    const ok = await ask7({ title: on ? 'Turn on hands off?' : 'Turn ad calls back on?', yes: on ? 'Turn on hands off' : 'Turn calls on',
+      body: h('p', { class: 'st7-sub' }, on ? 'Pages stop suggesting moves for this brand. They still show every number, but nothing asks you to approve, pause or change an ad.' : 'Calls come back on every page for this brand.') });
     if (!ok) return false;
     failEl.hidden = true;
     try { await saveHandsOff(brand, on); toast7({ text: said() }); S.redraw(); return true; }

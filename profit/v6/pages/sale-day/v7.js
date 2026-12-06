@@ -13,8 +13,9 @@
    or the since check-in row. After the sale the day table comes second. */
 
 import { h, ic } from '../../kit/v7-dom.js';
+import { hideTip } from '../../kit/v7.js';
 import { addStyles } from '../../kit.js';
-import { card, tile, btn, stateChip, stateBox, barChart, table7, withTable, metricPop, statGrid, stackBar, adTile, adWall } from '../../kit/v7.js';
+import { card, tile, btn, stateChip, stateBox, barChart, table7, withTable, metricPop, stackBar, adTile, adWall } from '../../kit/v7.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { fmtValue } from '../../fmt.js';
 import * as M from '../../metrics.js';
@@ -55,21 +56,27 @@ export function saleDayV7(root, ctx, b, { open, redraw } = {}) {
   const team = !!(b.team ?? (ctx.session && ctx.session.role !== 'client' && !ctx.session.asClient));
   const dayWords = b.isToday ? 'Today' : SD.dayName(b.day);
   const before = st.state === 'before';
-  const sb = SD.scoreboard({ day: b.dayM.mer, sale: b.saleM.mer, since: sinceOf(b, team, tz), goal: b.goal && b.goal.value, breakEven: b.breakEven && b.breakEven.value, isToday: b.isToday, dayLabel: dayWords, team, before });
+  const since = sinceOf(b, team, tz);
+  const sb = SD.scoreboard({ day: b.dayM.mer, sale: b.saleM.mer, since, goal: b.goal && b.goal.value, breakEven: b.breakEven && b.breakEven.value, isToday: b.isToday, dayLabel: dayWords, team, before });
   const hold = b.war && b.war.ladder ? b.war.ladder.hold : null;
-  const L = ladder({ sb, hold });
+  const L = ladder({ sb, hold }); sb.since = since;
+  /* one name for the window, everywhere on the page: "Since the 8:41am check-in" (model.js names the hour, shared with the old look) */
+  if (L.live && sb.since) { L.live.label = `Since the ${sb.since.checkIn} check-in`; L.live.sub = `Since the ${sb.since.checkIn} check-in: ${sb.since.orders == null ? 'orders not read' : sb.since.orders + (sb.since.orders === 1 ? ' order' : ' orders')}, ${usd(sb.since.spend)} spend`; }
+  zoneRows(L, b.breakEven && b.breakEven.value, hold, b.goal && b.goal.value);
   const dp = SD.dayPlanFor(b.war, b.day, b.today);
   const nowMs = b.now ?? Date.now();
   const share = b.isToday ? SD.dayShare(nowMs, tz) : null;
   const sp = before ? null : SD.salesPace({ sales: b.dayM.sales.value, goal: dp.goal, planNow: dp.planNow });
   const pp = before ? null : SD.spendPace({ spend: b.dayM.spend.value, budget: dp.budget, dayShare: share });
   const showCall = team && b.isToday && st.state === 'live';
-  const say = answer({ mer: b.dayM.mer.value, goal: b.goal && b.goal.value, be: b.breakEven && b.breakEven.value, hold, pace: sp, call: showCall ? b.call : null, tz, state: st.state, isToday: b.isToday, dayWords });
+  const say = answer({ mer: b.dayM.mer.value, goal: b.goal && b.goal.value, be: b.breakEven && b.breakEven.value, hold, pace: sp, call: showCall ? b.call : null, since: showCall && L.live && !L.live.tooFew ? { mer: L.live.value, checkIn: since.checkIn } : null, tz, state: st.state, isToday: b.isToday, dayWords });
   const C = { b, ctx, st, team, dayWords, L, sp, pp, dp, share, open, tz, nowMs };
 
   const vt = showCall && b.call ? (b.call.expired ? null : callTone(b.call)) : null;
   const vchip = showCall && b.call ? h('div', { class: 'sd7-vchip' }, stateChip(vt, b.call.expired ? 'Old read: wait for the next check-in' : 'Check-in: ' + (b.call.label || 'Hold'))) : null;
-  const head = ask(st.state === 'after' ? ASK_AFTER : ASK, say, strip(C), vchip);
+  const q = st.state === 'after' && b.day === b.sale.end ? ASK_AFTER : !b.isToday ? `Did ${SD.dayName(b.day)} pay off?` : ASK;
+  const head = ask(q, say, strip(C), vchip);
+  tipGuard();
   const tiles = tileRow(C);
   const pair1 = showCall ? grid(w(7, callCard(C)), w(5, ladderCard(C))) : grid(w(6, ladderCard(C)), w(6, paceCard(C)));
   const hours = hoursCard(C);
@@ -103,7 +110,7 @@ function strip({ b, st, ctx, open, tz, nowMs }) {
     pips.length ? h('div', { class: 'sd7-pips', role: 'group', 'aria-label': 'Sale days' }, pips) : null,
     back,
     !b.isToday ? h('span', { class: 'sd7-meta' }, 'Showing ', h('b', null, SD.dayName(b.day))) : null,
-    st.state !== 'after' ? h('span', { class: 'sd7-meta', title: 'Brand time' }, ic('clock'), SD.clock(nowMs, tz) + ' brand time') : null,
+    b.isToday && st.state !== 'after' ? h('span', { class: 'sd7-meta', title: 'Brand time' }, ic('clock'), SD.clock(nowMs, tz) + ' brand time') : null,
     h('span', { class: 'sd7-meta' }, 'Credited sales: ' + SD.attrWords(ctx.attribution)));
 }
 
@@ -119,7 +126,7 @@ function tileRow({ b, sp, pp, dp, dayWords }) {
     tile({ label: 'Store sales', value: D.sales.value, fmt: v => usd(v), src: srcOf(D.sales), win, sub: sub(paceChip),
       onClick: pop('Store sales', D.sales, [['Scope', scope], sp ? ['Day goal', usd(sp.max)] : null, sp && okN(sp.tick) ? ['Plan by now', usd(sp.tick)] : null], 'Store sales are the store\'s own orders less tax. ' + (sp ? sp.text : '')) }),
     tile({ label: 'Ad spend', value: D.spend.value, fmt: v => usd(v), win, sub: sub(spendWord ? h('span', { class: 'sd7-quiet' }, spendWord) : null),
-      onClick: pop('Ad spend', D.spend, ((D.spend.breakdown && D.spend.breakdown.rows) || []).filter(r => !r.negative).map(r => [r.label, usd(r.value)]), 'Spend is each platform\'s own. ' + (pp ? pp.text : '')) }),
+      onClick: pop('Ad spend', D.spend, ((D.spend.breakdown && D.spend.breakdown.rows) || []).filter(r => !r.negative).map(r => [r.id === 'extra' ? 'Other costs counted as ad spend' : r.label, usd(r.value)]), 'Spend is each platform\'s own. ' + (pp ? pp.text : '')) }),
     tile({ label: 'Orders', value: D.orders.value, fmt: v => fmtValue(v, 'count'), src: srcOf(D.orders), win, onClick: pop('Orders', D.orders, [['AOV', val(D.aov)]]) }),
     tile({ label: 'AOV', value: D.aov.value, fmt: v => fmtValue(v, 'money_precise'), src: srcOf(D.aov), win, onClick: pop('AOV', D.aov, [['Orders', val(D.orders)], ['Store sales', val(D.sales)]]) }),
     tile({ label: 'CAC', value: D.cac.value, fmt: v => fmtValue(v, 'money_precise'), win, sub: sub(okN(D.newCustomers.value) ? h('span', { class: 'sd7-quiet' }, fmtValue(D.newCustomers.value, 'count') + ' new customers') : null),
@@ -141,7 +148,6 @@ function callCard({ b, ctx, tz }) {
     h('span', { class: 'sd7-word' + (tone ? ' ' + tone : '') }, tone ? ic(tone === 'good' ? 'arrow-up' : 'arrow-down') : null, c.expired ? 'Old read' : c.label || 'Hold'),
     h('span', { class: 'sd7-quiet' }, c.expired ? 'Wait for the next check-in' : next ? 'Next check-in ' + next : '')));
   if (c.reason) el.append(h('p', { class: 'sd7-reason' }, c.reason));
-  if (c.facts && c.facts.length) el.append(statGrid(c.facts.map(f => ({ label: f.label, value: f.value }))));
   const list = moveList(b.moves && b.moves.calls);
   const moves = list.filter(x => x.action && !x.expired && !x.handsOff);
   if (list.length) {
@@ -169,7 +175,7 @@ function callCard({ b, ctx, tz }) {
 function ladderCard({ b, L, ctx }) {
   const el = card({ title: 'Are we over break-even?', win: 'Store MER', cls: 'sd7-lad' });
   const P = v => pctOf(v, L.max) + '%';
-  const tone = r => (r.status === 'Over goal' ? 'good' : r.status === 'Under break-even' ? 'bad' : null);
+  const tone = r => (r.status === 'Over goal' ? 'good' : r.status === 'Under break-even' ? 'bad' : null); /* red under break-even, ink in the hold zone */
   const row = (r, sub = true) => h('div', { class: 'sd7-lrow' + (r.thick ? ' thick' : '') },
     h('div', { class: 'sd7-ll' }, h('b', null, r.label)),
     h('div', { class: 'sd7-lt' },
@@ -188,7 +194,7 @@ function ladderCard({ b, L, ctx }) {
   el.append(axis);
   if (last && last.sub) el.append(h('small', { class: 'sd7-lsub sd7-lsrc' }, last.sub));
   const slug = encodeURIComponent((ctx.brand && ctx.brand.slug) || '');
-  el.append(note(`MER = store sales over all ad spend. Under break-even the sale loses money on its ads; between the hold line and the goal, hold; over the goal, raises are allowed.`));
+  el.append(note(`MER = store sales over all ad spend. Under break-even the sale loses money on its ads; between the hold line and the goal, hold; over the goal, raises are allowed.${L.live ? ' The since check-in row is Triple Whale live, every channel.' : ''}`));
   if (!L.marks.some(m => m.id === 'goal')) el.append(h('p', { class: 'sd7-note' }, 'No MER goal set for this brand. ', h('a', { href: `#/brand/${slug}/settings/index` }, 'Set a goal')));
   return el;
 }
@@ -243,7 +249,7 @@ function daysCard({ b, st, open }) {
   const goalNote = b.goal && okN(b.goal.value) ? `MER goal ${SD.merText(b.goal.value)}` : 'No MER goal set';
   const el = card({ title: st.state === 'after' ? 'The sale, day by day' : 'Each sale day against its goal', win: `${SD.monthDay(b.sale.start)} to ${SD.monthDay(b.sale.end)}`, cls: 'sd7-days',
     answer: T.total.gapDays ? `Finished days are ${T.total.gap >= 0 ? usd(T.total.gap) + ' over' : usd(-T.total.gap) + ' under'} their goals at ${SD.merText(T.total.mer)} MER so far. ${goalNote}.` : `No finished sale day yet. ${goalNote}.` });
-  const gapCell = (v, r) => (v == null || r.future ? '' : r.today ? h('span', { class: 'sd7-quiet' }, (v >= 0 ? '+' : '-') + usd(Math.abs(v)) + ' so far') : stateChip(v >= 0 ? 'good' : 'bad', (v >= 0 ? 'Up ' : 'Down ') + usd(Math.abs(v))));
+  const gapCell = (v, r) => (v == null || r.future ? '' : r.today ? h('span', { class: 'sd7-quiet' }, (v >= 0 ? '+' : '−') + usd(Math.abs(v)) + ' so far') : gapChip(v));
   const rows = T.rows.map(r => ({ ...r, name: r.label + (r.today ? ' (today)' : '') }));
   el.append(table7({ cols: [
     { key: 'name', label: 'Day', keep: true, sort: false, fmt: (v, r) => (r.date === b.day && !r.today ? v + ' (showing)' : v) },
@@ -258,10 +264,18 @@ function daysCard({ b, st, open }) {
   return el;
 }
 
+/* the day gap: "Down $1,597" on a wide row, "−$1,597" (a real minus) in the stacked phone row */
+function gapChip(v) {
+  const el = stateChip(v >= 0 ? 'good' : 'bad', (v >= 0 ? 'Up ' : 'Down ') + usd(Math.abs(v)));
+  const last = el.lastChild; if (last && last.nodeType === 3) last.remove();
+  el.append(h('span', { class: 'sd7-long' }, (v >= 0 ? 'Up ' : 'Down ') + usd(Math.abs(v))), h('span', { class: 'sd7-short', 'aria-hidden': 'true' }, (v >= 0 ? '+' : '−') + usd(Math.abs(v))));
+  return el;
+}
+
 /* ---------- Where today's sales came from ---------- */
 function channelsCard({ b, ctx, dayWords }) {
   const spend = b.dayM.spend, store = b.dayM.sales, nc = b.dayM.newCustomers;
-  const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
+  const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.id === 'extra' ? 'Other costs counted as ad spend' : r.label, value: r.value })) : [];
   const storeOff = store.state === 'not_connected' || store.state === 'error';
   const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok' };
   const fails = Array.isArray(b.spendFails) && b.spendFails.length ? b.spendFails : (spend.missing || []).map(id => NAME[id] || id);
@@ -287,7 +301,7 @@ function channelsCard({ b, ctx, dayWords }) {
   if (store.state === 'error') notes.push('Store sales did not load, so there is no remainder row.');
   if (!b.credit || b.credit.state === 'error') notes.push('Credited sales did not load' + (b.credit && b.credit.stateNote ? ': ' + b.credit.stateNote : '') + '.');
   if (b.credit && b.credit.pending) notes.push('Today is still being credited.');
-  notes.push('ROAS is credited sales over the channel\'s own spend. Store sales: ' + M.scopeOf(store).label.toLowerCase() + '.');
+  notes.push('ROAS is credited sales over the channel\'s own spend.');
   el.append(note(notes.join(' ')));
   return el;
 }
@@ -305,4 +319,30 @@ function adsCard({ b, ctx, dayWords }) {
     set: a.adsetName ? { name: a.adsetName } : null, onOpen: () => { location.hash = `#/brand/${slug}/ads/meta`; } })), { label: 'Top ads' }));
   el.append(note('Credited sales: ' + SD.attrWords(ctx.attribution) + '. Spend: Meta.'));
   return el;
+}
+
+/* the ladder rows read in zones: over goal, the hold zone (break-even to goal), under break-even. Only over goal is green
+   and only under break-even is red, so the live row, its pill and the call above it never disagree on color. */
+function zoneRows(L, be, hold, goal) {
+  const okv = v => v != null && isFinite(+v);
+  const word = v => (!okv(v) ? null : okv(goal) && v >= goal ? 'Over goal' : okv(be) && v < be ? 'Under break-even' : okv(hold) && v < hold ? 'Under the hold line' : okv(goal) ? 'Hold zone' : null);
+  [...L.rows, L.live].forEach(r => { if (r && !r.tooFew && okv(r.value)) r.status = word(+r.value); });
+}
+
+/* the hour tooltip never outlives what it points at: hidden on any scroll, a route change and when a panel opens.
+   The kit already hides it on scroll and hashchange (kit/v7.js tipEl); the pointer can sit still over a bar while the
+   page scrolls under it and pointermove fires again, so this page also hides it on wheel/touch and on a panel opening. */
+let TIP_GUARD = false;
+function tipGuard() {
+  if (TIP_GUARD || typeof addEventListener !== 'function') return;
+  TIP_GUARD = true;
+  const off = () => hideTip();
+  addEventListener('scroll', off, { passive: true, capture: true });
+  addEventListener('wheel', off, { passive: true, capture: true });
+  addEventListener('touchmove', off, { passive: true, capture: true });
+  addEventListener('hashchange', off);
+  addEventListener('popstate', off);
+  if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
+    new MutationObserver(list => { if (list.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('dialog, [role=dialog], .l7-pop, .l7-sheet') || n.querySelector?.('dialog, [role=dialog]'))))) off(); }).observe(document.body, { childList: true });
+  }
 }

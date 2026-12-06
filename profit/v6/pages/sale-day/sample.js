@@ -91,6 +91,16 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
   const atQ = typeof location !== 'undefined' ? /[?&]at=(\d{1,2}):(\d{2})/.exec(String(location.hash) + String(location.search)) : null;
   if (atQ) now += ((+atQ[1] * 60 + +atQ[2]) - minutesIn(now, tz)) * 60e3;
   const war = sampleWar({ variant, tz, now });
+  /* dev only: &data=hold and &data=cut in the address show the check-in's other calls (the review needs to reach them).
+     The live hours after the check-in carry more spend, so the since check-in MER is the one the call was made on. */
+  const dataQ = typeof location !== 'undefined' ? /[?&]data=(hold|cut)\b/.exec(String(location.hash) + String(location.search)) : null;
+  if (dataQ && team && war.live) {
+    const mins = minutesIn(now, tz), atMs = mins >= 600 ? now - (mins - 521) * 60e3 : now - 100 * 60e3;
+    const h0 = hourIn(atMs, tz), want = dataQ[1] === 'hold' ? 2.31 : 1.62;
+    const inn = war.live.hours.filter(x => x.hour >= h0), k = sumK(inn, 'sales') / (sumK(inn, 'spend') * want);
+    if (isFinite(k) && k > 0) inn.forEach(x => { x.spend = r2(x.spend * k); });
+    war.live.today.spend = sumK(war.live.hours, 'spend');
+  }
   const today = war.today, sale = war.sale;
   const shown = day && day >= sale.start && day <= sale.end && day <= today ? day : variant === 'after' ? sale.end : today;
   const isToday = shown === today;
@@ -161,7 +171,7 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
     const atMs = mins >= 600 ? now - (mins - 521) * 60e3 : now - 100 * 60e3;
     /* the shape calls.warRoomCall answers (kind, label, reason, facts, the next check-in) */
     const c = { id: 'war:brand_northlake_golf', kind: 'raise', label: 'Raises allowed', tone: 'good', asOf: new Date(atMs).toISOString(), expiresAt: new Date(atMs + 6 * 3600e3).toISOString(), expired: false, handsOff: false,
-      reason: 'Store MER is over the 2.60x goal today and since the last check-in, so raises are allowed and cuts are held.', rule: 'Store light: the now decides',
+      reason: 'MER since the last check-in is over the 2.60x goal, so raises are allowed and cuts are held.', rule: 'Store light: the now decides',
       facts: [{ label: 'Store MER today', value: r2(D.sales / D.spend).toFixed(2) + 'x', tone: 'good' }] };
     call = checkInToday(c, today, tz) ? c : null;
   }
@@ -172,20 +182,18 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
     camp('cmp_nl_ever', 'Evergreen | CBO', 'raise', 'Raise 25%', 'ROAS 2.9x today, over the 2.50x line, with room under the Meta limit.', { kind: 'raise', summary: 'Raise 25%: $700/day to $875/day', before: 700, after: 875 }),
     camp('cmp_nl_lead', 'Giveaway | Leads', 'hold', 'Hold', 'A leads campaign: judged on cost per lead, not ROAS.', null),
   ] } : null;
-  /* dev only: &data=hold and &data=cut in the address show the check-in's other calls (the review needs to reach them) */
-  const dataQ = typeof location !== 'undefined' ? /[?&]data=(hold|cut)\b/.exec(String(location.hash) + String(location.search)) : null;
   if (dataQ && call && moves) {
     if (dataQ[1] === 'hold') {
-      Object.assign(call, { kind: 'hold', label: 'Hold', tone: 'quiet', reason: 'Store MER is over break-even but under the 2.60x goal since the last check-in, so budgets hold where they are.' });
+      Object.assign(call, { kind: 'hold', label: 'Hold', tone: 'quiet', reason: 'MER since the last check-in is over break-even but under the 2.60x goal, so budgets hold where they are.' });
       moves.calls = [camp('cmp_nl_bfcm', 'BFCM 2026', 'hold', 'Hold', 'ROAS 2.3x since the check-in: between the hold line and the goal.', null), moves.calls[1], moves.calls[2]].map((c, i) => (i === 1 ? { ...c, kind: 'hold', label: 'Hold', action: null, reason: 'ROAS 2.4x since the check-in, under the 2.50x line.' } : c));
     } else {
-      Object.assign(call, { kind: 'cut', label: 'Cuts only', tone: 'bad', reason: 'Store MER fell under the 2.00x break-even since the last check-in, so cuts are allowed and raises are held.' });
+      Object.assign(call, { kind: 'cut', label: 'Cuts only', tone: 'bad', reason: 'MER since the last check-in fell under the 2.00x break-even, so cuts are allowed and raises are held.' });
       moves.calls = [
         camp('cmp_nl_bfcm', 'BFCM 2026', 'cut', 'Cut 20%', 'ROAS 1.4x since the check-in, under the 2.50x line for 6 hours.', { kind: 'cut', summary: 'Cut 20%: $7,500/day to $6,000/day', before: 7500, after: 6000 }),
         camp('cmp_nl_ever', 'Evergreen | CBO', 'cut', 'Cut 20%', 'ROAS 1.7x since the check-in, under the 2.50x line.', { kind: 'cut', summary: 'Cut 20%: $700/day to $560/day', before: 700, after: 560 }),
         moves.calls[2]];
     }
-    call.facts = [{ label: 'Store MER since the check-in', value: dataQ[1] === 'hold' ? '2.31x' : '1.62x', tone: dataQ[1] === 'hold' ? null : 'bad' }];
+    call.facts = [];
   }
   /* dev only: &data=worst in the address puts realistic worst-case names on the moves, ads and changes (break-ui) */
   if (typeof location !== 'undefined' && /[?&]data=worst/.test(String(location.hash) + String(location.search))) {
