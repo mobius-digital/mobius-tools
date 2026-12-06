@@ -18,7 +18,7 @@ import { reportRead } from './reads.js';
 
 export const MAX_READ = 2000;
 export const AI_NOTE = 'Drafted by AI from the numbers and your notes. Edit it, then approve.';
-export const EMPTY_READ = 'Write how we read it first.';
+export const EMPTY_READ = 'Write the summary first.';
 export const REGEN_WORDS = 'This replaces the numbers and the talking points.';
 /* WRITES-6: what a regenerate or a new draft also undoes, said in the confirm */
 export const UNAPPROVE_WORDS = 'The approved read goes back to a draft, so it has to be approved again before it can be sent.';
@@ -248,7 +248,7 @@ export function reportPanel(d, deps = {}) {
   const notes = h('textarea', { class: 'rp-ta', rows: '3', 'aria-label': 'Notes for the read', placeholder: 'What the team saw and what we do next. The draft follows these notes.', disabled: !m.controls.draft });
   notes.value = m.notes;
   const draftBtn = btn('Draft the read', 'ai', m.controls.draft, run(() => acts.draft(notes.value)));
-  const ta = h('textarea', { class: 'rp-ta rpp-read', rows: '6', maxlength: String(MAX_READ), 'aria-label': 'How we read it', disabled: !m.controls.save });
+  const ta = h('textarea', { class: 'rp-ta rpp-read', rows: '6', maxlength: String(MAX_READ), 'aria-label': 'Summary', disabled: !m.controls.save });
   ta.value = m.sent ? (m.readText || d.frozenRead.summary || '') : m.draft;
   const count = h('span', { class: 'rpp-count muted num' });
   const recount = () => { count.textContent = `${ta.value.length.toLocaleString('en-US')} / ${MAX_READ.toLocaleString('en-US')}`; };
@@ -282,7 +282,7 @@ export function reportPanel(d, deps = {}) {
     h('p', { class: 'rpp-frz muted' }, data && data.generated_at ? `Numbers as ${m.sent ? 'sent' : 'they will be sent'}, made ${dayOf(data.generated_at, d.b.tz)}.` : 'The numbers in this report were not read.'),
     pts, callBox,
     m.sent ? null : h('div', { class: 'rpp-notes' }, h('label', { class: 'rpp-l' }, 'Notes for the read'), notes, h('div', { class: 'rpp-btns' }, draftBtn, h('span', { class: 'muted rpp-ai' }, ic('ai'), AI_NOTE))),
-    h('div', { class: 'rpp-ed' }, h('div', { class: 'rpp-l' }, h('span', null, 'How we read it'), count), ta, m.sent ? null : h('div', { class: 'rpp-btns' }, save)),
+    h('div', { class: 'rpp-ed' }, h('div', { class: 'rpp-l' }, h('span', null, 'Summary'), count), ta, m.sent ? null : h('div', { class: 'rpp-btns' }, save)),
     m.sent ? null : row1, row2, err);
   return box;
 }

@@ -365,7 +365,7 @@ export function weeklyPost({ brand, period = 'weekly', start, end = null, curren
   const readLines = String(read ?? '').replace(/\r/g, '').split('\n').map(l => l.trim() ? noDash(l) : '');
   while (readLines.length && !readLines[0]) readLines.shift();
   while (readLines.length && !readLines[readLines.length - 1]) readLines.pop();
-  if (readLines.length) L.push('', '*How we read it*', ...readLines);
+  if (readLines.length) L.push('', '*Summary*', ...readLines);
   else {
     const line = sentence === undefined ? weekSentence(totals, previous, unit) : sentence;
     if (line) L.push(`_${noDash(line)}_`);
