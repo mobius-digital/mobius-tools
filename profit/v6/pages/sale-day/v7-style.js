@@ -18,7 +18,11 @@ export const SD7_CSS = `
 @media (max-width: 1000px) { .l7.sd7 .sd7-grid > [class*='sd7-w'] { grid-column: span 12; } .l7.sd7 .sd7-krow { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 600px) { .l7.sd7 .sd7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .l7.sd7 .l7-tile .l7-lbl { align-items: flex-start; } .l7.sd7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
-.l7.sd7 .sd7-tsub { display: flex; margin: 10px 0 8px; min-height: 0; }
+.l7.sd7 .sd7-tsub { display: flex; margin: 10px 0 8px; min-height: 0; min-width: 0; max-width: 100%; }
+.l7.sd7 .sd7-tsub .l7-state.sd7-over { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; } /* wraps inside the tile, never past it */
+.l7.sd7 .sd7-tsub .l7-state.sd7-over .ic { flex: none; }
+.l7.sd7 .sd7-sofar { display: inline-grid; justify-items: end; gap: 1px; line-height: 1.2; }
+.l7.sd7 .sd7-sofar small { font-size: 11px; color: var(--muted); }
 .l7.sd7 .sd7-quiet { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .l7.sd7 .sd7-note { margin: 16px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted); max-width: 72ch; }
 .l7.sd7 .sd7-note a { color: var(--ink); text-underline-offset: 3px; }
@@ -173,7 +177,8 @@ export const SD7_CSS = `
   .l7.sd7 .sd7-ch .l7-tbl tr { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 2px 12px; }
   .l7.sd7 .sd7-days .l7-tbl tr { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 10px; }
   .l7.sd7 .sd7-days .l7-tbl tr > th { grid-column: 1 / -1; }
-  .l7.sd7 .sd7-days .l7-tbl td.keep { align-items: flex-start; }
+  .l7.sd7 .sd7-days .l7-tbl td.keep { align-items: flex-start; min-width: 0; }
+  .l7.sd7 .sd7-days .sd7-sofar { justify-items: start; }
   .l7.sd7 .sd7-days .l7-tbl tbody th span, .l7.sd7 .sd7-ch .l7-tbl tbody th span { white-space: normal; overflow: visible; }
   .l7.sd7 .sd7-days .l7-tbl td.keep .l7-state { font-size: 12px; padding: 2px 8px 2px 5px; }
   .l7.sd7 .sd7-days .sd7-long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

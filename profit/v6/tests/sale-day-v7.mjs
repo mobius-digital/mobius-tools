@@ -135,16 +135,54 @@ await ok('the sample log agrees with the moves in every state (default, hold, cu
   }
   look();
 });
-await ok('cut state: spend ahead of the plan tick puts a warning on the spend tile and the pace bar', () => {
+await ok('cut state: spend ahead of the plan tick puts a warning on the spend tile and the pace bar', async () => {
   globalThis.location = { search: '?v7=1', hash: '#/brand/x/sale-day/index?data=cut&at=14:30', pathname: '/', href: 'http://x/?v7=1' };
   const root = draw(live());
   const t = root.byClass('sd7-hot')[0];
   assert.ok(t, 'the spend tile carries the warning');
-  assert.match(t.textContent, /Above plan by \$[\d,]+/);
+  const chip = t.byClass('sd7-over')[0];
+  assert.match(chip.textContent, /^\$[\d,]+ over plan$/, 'short words that fit the tile');
+  assert.ok(chip.className.split(' ').includes('bad'));
+  const { ic } = await import('../kit/v7-dom.js');
+  assert.equal(chip.children[0].innerHTML, ic('arrow-up').innerHTML, 'an up arrow: spend is over, not under');
+  assert.notEqual(ic('arrow-up').innerHTML, ic('arrow-down').innerHTML);
   const bars = root.byClass('sd7-pace')[0].byClass('sd7-fill');
   assert.ok(bars[1].className.split(' ').includes('bad'), 'the spend bar warns');
   look();
   assert.equal(draw(live()).byClass('sd7-hot').length, 0, 'no warning when the money is paying');
+});
+await ok('days table: "so far" on its own line; only days you can open look pressable, and the note says which', () => {
+  look();
+  const root = draw(live());
+  const days = root.byClass('sd7-days')[0];
+  const sf = days.byClass('sd7-sofar')[0];
+  assert.ok(sf && sf.children.length === 2 && sf.children[1].textContent === 'so far', 'number and "so far" are two lines');
+  const trs = days.all(x => x.tagName === 'TR' && x.parent && x.parent.tagName === 'TBODY');
+  const today = trs.find(tr => / \(today\)$/.test(tr.textContent.split('$')[0]) || /\(today\)/.test(tr.children[0].textContent));
+  /* (the test DOM's classList.remove does not reach className, so read the attributes the page also sets) */
+  assert.ok(today && today.getAttribute('aria-disabled') === 'true' && !today.hasAttribute('tabindex'), 'the day on screen is not a pressable row');
+  assert.ok(trs.some(tr => tr.getAttribute('tabindex') === '0' && !tr.hasAttribute('aria-disabled')), 'a past day is');
+  assert.match(days.textContent, /Tap a past day to open it\./);
+  assert.ok(!/Open a day to read it/.test(days.textContent));
+});
+await ok('top ads never add up past the Meta row (today and a past day)', () => {
+  look();
+  for (const b of [live(), sampleBundle({ brand, team: true, now: NOW, day: live().sale.start })]) {
+    const meta = b.credit.rows.find(r => r.id === 'meta').revenue;
+    const top = SD.topAds(b.ads.rows, 6).reduce((t, a) => t + a.revenue, 0);
+    assert.ok(top <= meta, `top ads ${Math.round(top)} vs Meta ${Math.round(meta)}`);
+    assert.ok(!/more than the/.test(draw(b).byClass('sd7-ads')[0].textContent), 'no mismatch note on the sample');
+  }
+  const b = live();
+  b.ads.rows.forEach(a => { a.revenue *= 2; });
+  assert.match(draw(b).byClass('sd7-ads')[0].textContent, /more than the \$[\d,]+ on the Meta row/, 'a live mismatch is said out loud');
+});
+await ok('a past day that spent past its budget: the spend bar warns', () => {
+  look();
+  const b = sampleBundle({ brand, team: true, now: NOW, day: live().sale.start });
+  b.dayM.spend.value = b.war.plan[0].spend * 1.2;
+  const bars = draw(b).byClass('sd7-pace')[0].byClass('sd7-fill');
+  assert.ok(bars[1].className.split(' ').includes('bad'));
 });
 await ok('hours: 12pm is a fixed axis label, the table has a total row; top ads show 4 or 6', () => {
   look();

@@ -71,6 +71,9 @@ const ADS = [
   ['Gift guide | Creator Jo', 'video', 'Black Friday | New people', 0.14, 2.2], ['Past buyers | 50% off', 'image', 'Past buyers', 0.09, 5.1],
   ['Putter cover | UGC', 'video', 'Black Friday | New people', 0.11, 1.6], ['Holiday tee | Still 1', 'image', 'Past buyers', 0.05, 2.7], ['Bundle | Carousel', 'image', 'Black Friday | New people', 0.04, 0],
 ];
+/* every ad's credited sales together sit at 92% of the Meta row (the rest is ads too small to list), so the top ads
+   never add up past the channel they belong to */
+const ADS_FIT = 0.92 / ADS.reduce((t, a) => t + a[3] * (a[4] / 2.45), 0);
 const CHANGES = [
   [7.2, 'Pat Doyle', 'Budget: campaign "BFCM 2026" budget $6,000/day to $7,500/day (+25%)', 'BFCM 2026', 'budget'],
   [8.75, 'Sam Rivera', 'Paused ad "Bundle | Carousel 2"', 'Bundle | Carousel 2', 'status'],
@@ -161,7 +164,7 @@ export function sampleBundle({ brand, day, variant = 'live', team = true, now = 
     capped: false, asOf, state: 'ok', stateNote: null };
   const metaSales = credit.rows[0].revenue, metaSpend = spendRows[0].value;
   const ads = ADS.map(([name, media, adset, share, roas], i) => {
-    const spend = r2(metaSpend * share), revenue = r2(roas ? metaSales * share * (roas / 2.45) : 0), purchases = Math.round(revenue / AOV);
+    const spend = r2(metaSpend * share), revenue = r2(roas ? metaSales * share * (roas / 2.45) * ADS_FIT : 0), purchases = Math.round(revenue / AOV);
     return { id: 'sd_ad_' + (i + 1), name, status: 'active', mediaType: media, thumb: null, videoUrl: null, landingUrl: null, campaign: 'BFCM 2026', adsetId: null, adsetName: adset,
       spend, impressions: Math.round(spend * 62), clicks: Math.round(spend * 0.8), ctr: 0.013, cpm: 16, cpc: 1.25, frequency: 1.8, hook: null, hold: null, atc: null, checkouts: null,
       purchases, revenue, roas: spend ? revenue / spend : null, cpa: purchases ? spend / purchases : null, platformPurchases: null, platformRevenue: null, firstClickRevenue: null, lastClickRevenue: null,
