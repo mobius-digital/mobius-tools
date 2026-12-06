@@ -212,12 +212,13 @@ class Meta7 {
       const good = tone === 'good';
       return h('div', { class: 'l7-tsub l7-t-' + tone }, ic(good !== low ? 'arrow-up' : 'arrow-down'), (low ? (good ? 'Under ' : 'Over ') : (good ? 'Above ' : 'Under ')) + (this.gw === 'Meta goal' ? 'Meta goal' : 'brand goal') + ' ' + (low ? cents(g) : ratio(g)));
     };
-    return h('div', { class: 'l7-krow', role: 'group', 'aria-label': 'Meta, ' + winText(this.win) },
+    return h('div', { class: 'l7-krow l7-k4', role: 'group', 'aria-label': 'Meta, ' + winText(this.win) },
       tile({ label: 'Spend', value: spend.value, fmt: money, src: 'meta', onClick: () => this.pop('spend'), sub: cmp ? h('div', { class: 'l7-wn' }, (cmp.deltaPct >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(cmp.deltaPct * 100)) + '% on the period before') : null }),
-      tile({ label: 'Sales', value: salesOk ? sales.value : null, fmt: money, src: 'tw', onClick: () => this.pop('sales') }),
+      /* four tiles, one row down to 768 and 2 x 2 on a phone (no orphan): the order count rides under Sales and opens its own pop-up */
+      tile({ label: 'Sales', value: salesOk ? sales.value : null, fmt: money, src: 'tw', onClick: () => this.pop('sales'),
+        sub: okN(t.purchases) ? h('div', { class: 'l7-wn' }, count(t.purchases) + ' orders') : null }),
       tile({ label: 'ROAS', value: salesOk ? ro.value : null, fmt: ratio, src: 'tw', onClick: () => this.pop('roas'), sub: goalSub(ro.value, this.goal, false) }),
-      tile({ label: 'CPA', value: salesOk ? cp.value : null, fmt: cents, src: 'tw', onClick: () => this.pop('cpa'), sub: goalSub(cp.value, this.goalCost, true) }),
-      tile({ label: 'Orders', value: t.purchases, fmt: count, src: 'tw', onClick: () => this.pop('orders') }));
+      tile({ label: 'CPA', value: salesOk ? cp.value : null, fmt: cents, src: 'tw', onClick: () => this.pop('cpa'), sub: goalSub(cp.value, this.goalCost, true) }));
   }
 
   /** The metric pop-up behind every tile. */
@@ -226,7 +227,7 @@ class Meta7 {
     const src = 'Spend and delivery: Meta. Sales and orders: ' + this.credit + '.';
     const P = {
       spend: { title: 'Spent on Meta', value: money(spend.value), rows: [{ label: 'CPM', value: cents(t.cpm) }, { label: 'CTR (link)', value: pct(t.ctr) }, { label: 'Impressions', value: count(t.impressions) }], text: 'Meta’s own spend. ' + src },
-      sales: { title: 'Sales credited to Meta', value: money(sales.value), rows: [{ label: 'Spend', value: money(spend.value) }, { label: 'ROAS', value: ratio(ro.value) }, { label: 'Meta’s own sales count', value: money(t.platformRevenue) }], text: 'Sales ' + this.credit + ' credits to Meta ads. ' + src },
+      sales: { title: 'Sales credited to Meta', value: money(sales.value), rows: [{ label: 'Orders', value: count(t.purchases) }, { label: 'Orders Meta claims', value: count(t.platformPurchases) }, { label: 'Spend', value: money(spend.value) }, { label: 'ROAS', value: ratio(ro.value) }, { label: 'Meta’s own sales count', value: money(t.platformRevenue) }], text: 'Sales ' + this.credit + ' credits to Meta ads. ' + src },
       orders: { title: 'Orders credited to Meta', value: count(t.purchases), rows: [{ label: 'CPA', value: cents(cp.value) }, { label: 'Orders Meta claims', value: count(t.platformPurchases) }], text: 'Orders ' + this.credit + ' credits to Meta ads. Meta’s own count is beside it, for reference only.' },
       roas: { title: 'ROAS', value: ratio(ro.value), rows: [{ label: this.gw + ', ROAS', value: this.goal ? ratio(this.goal) : 'No goal set' }, { label: 'Sales', value: money(sales.value) }, { label: 'Spend', value: money(spend.value) }], text: 'Sales ' + this.credit + ' credits to Meta over Meta spend.' },
       cpa: { title: 'CPA', value: cents(cp.value), rows: [{ label: this.gw + ', CPA', value: this.goalCost ? cents(this.goalCost) : 'No goal set' }, { label: 'Orders', value: count(t.purchases) }, { label: 'Spend', value: money(spend.value) }], text: 'Meta spend over the orders ' + this.credit + ' credits.' },
@@ -595,7 +596,11 @@ class Meta7 {
     const team = rows ? rows.filter(r => !/^meta$|facebook/i.test(r.actor || '')) : [];
     const el = card({ title: 'What changed on the account', win: winText(this.win), answer: rows == null ? 'The change log did not load.' : team.length ? team.length + (team.length === 1 ? ' change' : ' changes') + ' by the team or ' + AI_NAME + '.' : 'No team changes in this window.', cls: 'l7-chg' });
     if (team.length) {
-      el.append(h('ol', { class: 'l7-chg-l' }, team.slice(0, 8).map(r => h('li', null,
+      /* an ad's change carries the ad itself (DESIGN 7: show the creative wherever an ad is named) */
+      const adIds = team.slice(0, 8).filter(r => r.objectType === 'ad' && r.objectId && !(this.crs.get(r.objectId) || {}).thumb).map(r => r.objectId);
+      if (adIds.length && !this._chgThumbs) { this._chgThumbs = true; adCreatives(adIds, { fill: true }).then(m => { let got = 0; m.forEach((v, k) => { if (v && v.thumb) { this.crs.set(k, v); got++; } }); if (got && el.isConnected) el.replaceWith(this.changesCard()); }).catch(() => {}); }
+      const art = r => { const t = r.objectType === 'ad' ? (this.crs.get(r.objectId) || {}).thumb : null; return t ? h('img', { class: 'l7-chg-t', src: t, alt: '', loading: 'lazy' }) : null; };
+      el.append(h('ol', { class: 'l7-chg-l' }, team.slice(0, 8).map(r => h('li', { class: art(r) ? 'has-t' : null }, art(r),
         h('time', { datetime: r.at, title: r.at ? new Date(r.at).toLocaleString('en-US') : '' }, relTime(r.at)),
         h('span', { class: 'l7-chg-w' }, h('b', null, plainChange(r.summary || r.objectName || 'Change')), h('span', { class: 'l7-wn' }, (r.actor || 'Team') + (r.clientWhy || r.reason ? ' · ' + (r.clientWhy || r.reason) : '')))))));
       if (team.length > 8) el.append(h('p', { class: 'l7-note' }, 'And ' + (team.length - 8) + ' more in Changes.'));

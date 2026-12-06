@@ -68,7 +68,10 @@ function hero(d, P) {
     legend: ['Store sales so far', P.planLine ? 'Even pace to the goal' : '', P.projectionLine ? 'Where it lands, about' : '', okN(goal) ? 'Goal ' + money(goal) : ''],
     tip: i => { const run = P.running[i].value, pl = P.planLine ? P.planLine[i].value : null, pj = P.projectionLine ? P.projectionLine[i].value : null;
       return { t: dow(days[i]) + ', ' + dayName(days[i]), v: okN(run) ? money(run) + ' so far' : okN(pj) ? 'About ' + money(pj) : 'Not yet', s: okN(pl) ? 'Even pace ' + money(pl) : null }; } });
-  const lineBox = h('div', { class: 'l7-hero-line' }, line);
+  /* the table view of the hero chart (DESIGN 5d): each day, sales so far, even pace and the landing estimate */
+  const lineBox = h('div', { class: 'l7-hero-line' }, withTable(line, { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'run', label: 'Sales so far', num: true, keep: true, fmt: v => (okN(v) ? money(v) : '') },
+      { key: 'pl', label: 'Even pace', num: true, fmt: v => (okN(v) ? money(v) : '') }, { key: 'pj', label: 'Where it lands', num: true, keep: true, fmt: v => (okN(v) ? money(v) : '') }],
+    rows: P.running.map((p, i) => ({ d: dow(p.date) + ', ' + dayName(p.date), run: p.value, pl: P.planLine ? P.planLine[i].value : null, pj: P.projectionLine ? P.projectionLine[i].value : null })) }));
   /* the four tiles: a month in progress against the goal pro-rated to the days gone */
   const T = Object.fromEntries(P.tiles.map(t => [t.key, t]));
   const budgetToDate = d.current ? proRate(P.plan && P.plan.spend, P.dayN, P.dim) : P.plan && P.plan.spend;

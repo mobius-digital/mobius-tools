@@ -183,6 +183,9 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
       }
       cells.push(cell);
     }
+    /* the grid ends on a whole week: blank cells after the last day, the same sunk style as the ones before the 1st */
+    const tail = (7 - ((lead + dates.length) % 7)) % 7;
+    for (let i = 0; i < tail; i++) cells.push(h('div', { class: 'pl7-day nil', 'aria-hidden': 'true' }));
     /* the phone: the month as a list of days that have something on */
     const days = dates.filter(day => itemsOn(shown, day).some(it => it.date === day));
     const phone = h('ul', { class: 'pl7-up pl7-phone', 'aria-label': monthName(d.month) + ', day by day' }, days.length ? days.flatMap(day => itemsOn(shown, day).filter(it => it.date === day).map(it =>

@@ -15,7 +15,7 @@
    the same reads as the old look. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, fig, tile, heroPanel, posNegBars, stateChip, stateBox, btn, rise } from '../../kit/v7.js';
+import { card, fig, tile, heroPanel, posNegBars, withTable, stateChip, stateBox, btn, rise } from '../../kit/v7.js';
 import { okN, money, ratio, pct, short, isPhone } from '../store/v7parts.js';
 import { dayName, settingsHref } from './model.js';
 import { addPlan7Css, planAsk } from './style7.js';
@@ -42,10 +42,11 @@ function hero(ctx, d, client) {
       (D && D.state !== 'held' && D.days ? ' ' + (D.lossDays ? `${D.lossDays} of ${D.days} days lost money after ads.` : 'Every day made money after ads.') : '')];
   }
   const series = D && D.state !== 'held' ? (D.series || []).filter(p => p && p.date) : [];
-  const line = series.filter(p => okN(p.value)).length > 1 ? h('div', { class: 'l7-hero-line pl7-pnh' }, posNegBars({
-    points: series.map(p => ({ label: series.length > 14 ? String(+p.date.slice(8, 10)) : dayName(p.date), value: p.value,
+  const line = series.filter(p => okN(p.value)).length > 1 ? h('div', { class: 'l7-hero-line pl7-pnh' }, withTable(posNegBars({
+    points: series.map(p => ({ label: series.length > 14 || isPhone() ? String(+p.date.slice(8, 10)) : dayName(p.date), value: p.value,
       tip: { t: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? signed(p.value) + ' after ads' : 'No data', s: okN(p.value) && p.value < 0 ? 'Lost money after ads' : null } })),
-    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day' })) : null;
+    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day' }), { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'v', label: 'Profit after ads', num: true, keep: true, fmt: v => (okN(v) ? signed(v) : 'No data') }],
+    rows: series.map(p => ({ d: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? +p.value : null })) })) : null;
   const of = v => (okN(v) && okN(T.sales) && T.sales > 0 ? Math.round(v / T.sales * 100) + '% of store sales' : '');
   const s = d.sales;
   const be = d.rangeBreakEven || {}, mer = d.mer || {};
@@ -122,14 +123,14 @@ function firstOrderCard(d) {
 /* ---------- fixed costs ---------- */
 function fixedCard(d, client) {
   const S = d.now.statement, T = S.totals || {};
-  const c = card({ title: 'Fixed costs', win: d.win.dates, answer: T.fixed > 0 ? `${money(T.fixed)} of rent, software and salaries in these dates.` : null });
-  const link = client ? null : btn('Edit fixed costs', { kind: 'quiet', onClick: () => { location.hash = settingsHref(d.brand).replace(/^#/, ''); } });
+  /* Edit sits in the card's head row, so the card ends at its Total (no dead gap) */
+  const link = client ? null : btn('Edit', { kind: 'quiet', aria: 'Edit fixed costs', onClick: () => { location.hash = settingsHref(d.brand).replace(/^#/, ''); } });
+  const c = card({ title: 'Fixed costs', win: d.win.dates, head: link ? h('span', { class: 'pl7-head-act' }, link) : null, answer: T.fixed > 0 ? `${money(T.fixed)} of rent, software and salaries in these dates.` : null });
   if (S.state !== 'ok') { c.append(stateBox({ kind: 'error', title: 'Held back until the costs pass their check' })); return c; }
-  if (!(T.fixed > 0)) { c.append(stateBox({ kind: 'empty', title: 'No fixed costs set', text: 'Add rent, software or salaries and net profit shows.' })); if (link) c.append(h('div', { class: 'pl7-act' }, link)); return c; }
+  if (!(T.fixed > 0)) { c.append(stateBox({ kind: 'empty', title: 'No fixed costs set', text: 'Add rent, software or salaries and net profit shows.' })); return c; }
   const items = (T.fixedItems || []).slice().sort((a, b) => (b.amount || 0) - (a.amount || 0));
   c.append(h('ul', { class: 'pl7-fixed' }, client ? null : items.map(it => h('li', null, h('span', null, it.name || 'Fixed cost'), h('span', null, money(it.amount)))),
     h('li', { class: 't' }, h('span', null, 'Total'), h('span', null, money(T.fixed)))));
-  if (link) c.append(h('div', { class: 'pl7-act' }, link));
   return c;
 }
 

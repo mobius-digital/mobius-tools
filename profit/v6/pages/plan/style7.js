@@ -8,7 +8,7 @@ const CSS = `
 .pl7-ask { margin: 0 12px 4px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .pl7-ask b { font-size: 16px; font-weight: 600; color: var(--ink); }
 .pl7-ask span { font-size: 15px; color: var(--ink-2); }
-.pl7-say { margin: 0 24px 16px;  /* the hero's content inset: same x as its title */ max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--hero-ink-2, var(--ink-2)); }
+.l7 .pl7-say { margin: 0 12px 16px;  /* the hero's content inset: same x as its title */ max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--hero-ink, var(--ink)); }  /* full ink: the sentence sits on the glow */
 .pl7-say b { color: var(--hero-ink, var(--ink)); font-weight: 600; }
 .pl7-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .pl7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; min-width: 0; }
@@ -109,7 +109,7 @@ const CSS = `
 .pl7-up .d { font-size: 13px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 .pl7-up .d small { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
 .pl7-up .t { min-width: 0; font-size: 14px; color: var(--ink); border-left: 3px solid var(--c, var(--ink)); padding-left: 10px; }
-.pl7-up .t b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl7-up .t b { display: block; font-weight: 600; overflow-wrap: anywhere; }  /* the whole title on a phone, two lines when it needs them */
 .pl7-up .t small { font-size: 12px; color: var(--muted); }
 .pl7-sh { display: flex; flex-direction: column; gap: 16px; }
 .pl7-sh h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
@@ -127,6 +127,7 @@ const CSS = `
 .pl7-pnh { margin: 16px 12px 16px; padding-top: 16px; }  /* the top axis label sits clear of the sentence above */
 .pl7-fix { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .pl7-kv b.bad { color: var(--bad); }
+.pl7-head-act { margin-left: auto; }
 /* Profit: how far above break-even, one bar */
 .pl7-be { position: relative; margin: 16px 12px 4px; padding: 0 0 26px; }
 .pl7-be-now { position: relative; display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
@@ -142,7 +143,9 @@ const CSS = `
 .pl7-be-lb span { position: absolute; transform: translateX(-50%); white-space: nowrap; font-size: var(--t1); font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pl7-be-lb span.goal { color: var(--muted); }
 .pl7 { padding-bottom: 72px; }
-.pl7-say { margin-bottom: 22px; }
+.l7 .pl7-say { margin-bottom: 22px; }
+/* the Pace legend sits under the sentence with room above it */
+.pl7 .l7-hero .l7-hero-line { margin-top: 16px; }
 .pl7 .l7-hstat .l7-state, .pl7 .l7-hstat .l7-wn { white-space: normal; min-width: 0; max-width: 100%; }
 .pl7 .l7-hstat { min-width: 0; }
 .pl7 .l7-pace .sg { stroke: var(--hero-ink); stroke-width: 2; stroke-dasharray: 10 4 2 4; opacity: .9; }
