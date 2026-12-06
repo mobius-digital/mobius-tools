@@ -127,6 +127,9 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-ad { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rp7-th { display: block; position: relative; aspect-ratio: 4 / 5; border-radius: var(--r3); overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); padding: 0; width: 100%; }
 .rp7-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rp7-pacel-np { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rp7-pnp { display: grid; gap: 4px; padding: 12px; border-radius: var(--r2); background: color-mix(in oklab, var(--text) 4%, transparent); }
+.rp7-pnp b { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
 .rp7-noimg { display: grid; place-content: center; justify-items: center; gap: 8px; width: 100%; height: 100%; padding: 12px; color: var(--muted); text-align: center;
   background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in oklab, var(--ink) 4%, transparent) 10px 20px); border: 1px dashed var(--line-strong); border-radius: inherit; }
 .rp7-noimg small { font-size: var(--t1); font-weight: 500; line-height: 1.3; max-width: 16ch; }
@@ -168,11 +171,24 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .rp7-adg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .rp7 .l7-tbl tbody th > span, .rp7 .l7-tbl tbody td { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
   .rp7 .rp7-lng { display: none; }
+  .rp7 .l7-tbl .l7-nm-l { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   .rp7-btns .l7-btn.yes { flex: 1 1 100%; }
   .rp7-pname { font-size: 22px; }
   .rp7-hact { margin-left: 0; flex-basis: 100%; flex-wrap: wrap; }
   .rp7-hact { flex-wrap: nowrap; } .rp7-hact button { padding: 0 12px !important; } .rp7-hact button > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .rp7-hact .shr-btn.page { padding: 0 12px; } .rp7-hact .shr-btn.page > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+/* prior week marks stay readable on the glass hero in light mode */
+.rp7 .l7-prev { opacity: 1; border-width: 2px; border-color: color-mix(in oklab, var(--ink) 78%, transparent); }
+.rp7 .l7-col.up .l7-prev { border-top-color: var(--ink); }
+.rp7 .l7-legend .ds { border-width: 2px; border-color: color-mix(in oklab, var(--ink) 78%, transparent); }
+/* the Chart/Table switch sits on the legend row, not above it */
+@media (min-width: 768px) {
+  .rp7 .l7-withtbl:has(> .l7-view .l7-legend) > .l7-view-sw { position: relative; z-index: 2; height: 0; overflow: visible; display: flex; justify-content: flex-end; }
+  .rp7 .l7-withtbl:has(> .l7-view .l7-legend) > .l7-view-sw > .l7-segc { transform: translateY(6px); }
+  .rp7 .l7-withtbl .l7-legend { padding-right: 140px; min-height: 32px; align-items: center; }
+}
+/* the Meta mark's blue is too dark on dark cards */
+[data-theme=dark] .rp7 .src-logo path[fill="#0467DF"] { fill: #5AA2FF; }
 `;
 export const addReport7Css = () => addStyles('rp7-css', CSS);

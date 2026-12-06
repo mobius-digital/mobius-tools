@@ -342,6 +342,14 @@ function paceCard(S) {
   const c = card({ title: weekly ? `${mName} so far` : okN(sales.plan) && sales.plan > 0 ? `${mName} against plan` : `${mName} without a plan`, win: weekly ? datesLabel(d.pm.from, d.pm.to) : null, answer, cls: 'rp7-pace' });
   c.dataset.k = 'month_pace';
   const list = h('div', { class: 'rp7-pacel' });
+  /* no plan for the month: the money so far as two plain figures, never empty tracks with a tick */
+  if (!rows.some(r => okN(r.plan) && r.plan > 0)) {
+    list.classList.add('rp7-pacel-np');
+    for (const r of rows) list.append(h('div', { class: 'rp7-pnp' }, h('span', { class: 'rp7-mini' }, r.label + (weekly ? ' so far' : '')), h('b', { class: 'num' }, okN(r.value) ? money(r.value) : 'Not read')));
+    c.append(list);
+    if (S.team) c.append(h('p', { class: 'rp7-note' }, `Set ${mName}'s plan on Plan to see the pace here.`));
+    return c;
+  }
   for (const r of rows) {
     const has = okN(r.value) && okN(r.plan) && r.plan > 0;
     const f = has ? Math.min(1.2, r.value / r.plan) : 0;
@@ -512,6 +520,28 @@ function adsCard(S) {
 }
 
 /* ---------- What we changed ---------- */
+/* a change log line in plain words: the object's name already shows under it, so it is dropped here */
+const KIND_NOUN = { campaign: 'campaign', adset: 'ad set', 'ad set': 'ad set', ad: 'ad' };
+export function plainChange(text) {
+  let t = String(text || '').trim();
+  let undone = false;
+  const u = t.match(/^undone:\s*(.*)$/i); if (u) { undone = true; t = u[1]; }
+  const bud = t.match(/budget[^$]*\$([\d,.]+)(?:\/day)?\s+to\s+\$([\d,.]+)/i) || t.match(/^\$([\d,.]+)\/day\s+to\s+\$([\d,.]+)/i);
+  if (bud) {
+    const a = +bud[1].replace(/,/g, ''), b = +bud[2].replace(/,/g, '');
+    if (undone) return `Put the budget back to $${bud[1]} a day`;
+    return `${b >= a ? 'Raised' : 'Lowered'} the budget from $${bud[1]} to $${bud[2]} a day`;
+  }
+  const onoff = t.match(/^turn (on|off)\s+(campaign|ad set|adset|ad)\b/i);
+  if (onoff) {
+    const noun = KIND_NOUN[onoff[2].toLowerCase()] || onoff[2];
+    const on = onoff[1].toLowerCase() === 'on';
+    return undone ? `Turned the ${noun} back ${on ? 'off' : 'on'}` : `Turned ${on ? 'on' : 'off'} the ${noun}`;
+  }
+  t = t.replace(/\s*"[^"]*"/g, '').replace(/:\s*(on|off)\s+to\s+(on|off)\s*$/i, '').replace(/\s{2,}/g, ' ').replace(/:\s*$/, '').trim();
+  t = plainStatus(t);
+  return undone ? 'Undid: ' + t.charAt(0).toLowerCase() + t.slice(1) : t;
+}
 function changesCard(S) {
   const { d, team } = S;
   const all = changeSplit(d.ch.rows || []).all;
@@ -527,7 +557,7 @@ function changesCard(S) {
   c.append(h('ol', { class: 'rp7-chl' }, mine.slice(0, 8).map(r => h('li', null,
     h('span', { class: 'rp7-chd num' }, when(r.at)),
     h('span', { class: 'rp7-chm', 'aria-hidden': 'true' }, svgNode(sourceLogo(r.objectType && /google/i.test(r.objectType) ? 'google' : 'meta', 16))),
-    h('div', { class: 'rp7-cht' }, h('b', null, plainStatus(r.summary || r.category || 'Change')), h('span', { class: 'rp7-mini' }, [r.objectName, team ? r.actor : 'Our team'].filter(Boolean).join(' · ')), r.clientWhy ? h('span', { class: 'rp7-why' }, r.clientWhy) : null)))));
+    h('div', { class: 'rp7-cht' }, h('b', null, plainChange(r.summary || r.category || 'Change')), h('span', { class: 'rp7-mini' }, [r.objectName, team ? r.actor : 'Our team'].filter(Boolean).join(' · ')), r.clientWhy ? h('span', { class: 'rp7-why' }, r.clientWhy) : null)))));
   if (team && mine.length > 8) c.append(h('a', { class: 'rp7-more-l', href: `#/brand/${encodeURIComponent(d.b.slug)}/changes/index` }, `See all ${mine.length} team changes`, ic('chevron-right')));
   return c;
 }
