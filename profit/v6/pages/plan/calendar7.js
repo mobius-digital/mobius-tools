@@ -198,7 +198,7 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
   if (!client) monthCard.append(h('p', { class: 'pl7-note' }, 'Drag a date you added to move it. Sends, social posts and ads come from Klaviyo, ' + APP_NAME + ' Social and the Production board.'));
 
   /* ---------- coming up ---------- */
-  const nextCard = card({ title: 'Coming up', win: 'Today to ' + dayName(new Date(Date.parse(d.today + 'T12:00:00Z') + 14 * 864e5).toISOString().slice(0, 10)), cls: 'pl7-w7' });
+  const nextCard = card({ title: 'Coming up', win: 'Today to ' + dayName(new Date(Date.parse(d.today + 'T12:00:00Z') + 14 * 864e5).toISOString().slice(0, 10)), cls: 'pl7-w7 pl7-next' });
   const nextBox = h('div');
   function drawNext() {
     const list = comingUp(items.filter(i => layers.has(i.layer)), d.today, 14);

@@ -54,7 +54,7 @@ function hero(ctx, d, client) {
     tile({ label: 'Gross profit', text: held ? 'Held back' : signed(T.gross), cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, held ? 'Until the costs pass' : of(T.gross) + ', before ads') }),
     tile({ label: 'Net profit', text: held ? 'Held back' : okN(T.net) ? signed(T.net) : 'No fixed costs', cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, held ? 'Until the costs pass' : okN(T.net) ? 'After ' + money(T.fixed) + ' of fixed costs' : client ? 'No fixed costs set' : 'Add fixed costs to see it') }),
     tile({ label: 'Break-even MER', text: held || !okN(be.value) ? 'Held back' : ratio(be.value), cls: 'l7-hstat',
-      sub: !held && okN(be.value) && okN(mer.value) ? stateChip(mer.value >= be.value ? 'good' : 'bad', (mer.value >= be.value ? 'Above it at ' : 'Under it at ') + ratio(mer.value)) : h('div', { class: 'l7-wn' }, 'Store MER that leaves $0 after ads') }));
+      sub: !held && okN(be.value) && okN(mer.value) ? stateChip(mer.value >= be.value ? 'good' : 'bad', (mer.value >= be.value ? 'Above, at ' : 'Under, at ') + ratio(mer.value)) : h('div', { class: 'l7-wn' }, 'Store MER that leaves $0 after ads') }));
   return heroPanel({ label: 'Profit after ads, ' + d.win.dates, kids: [head, big, h('p', { class: 'pl7-say' }, ...say), line, stats] });
 }
 

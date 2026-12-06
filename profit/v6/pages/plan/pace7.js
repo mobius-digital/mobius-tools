@@ -72,17 +72,17 @@ function hero(d, P) {
   /* the four tiles: a month in progress against the goal pro-rated to the days gone */
   const T = Object.fromEntries(P.tiles.map(t => [t.key, t]));
   const budgetToDate = d.current ? proRate(P.plan && P.plan.spend, P.dayN, P.dim) : P.plan && P.plan.spend;
-  const vs = (v, ref, better, word) => (okN(v) && okN(ref) && ref > 0 ? stateChip((better === 'up' ? v >= ref : v <= ref) ? 'good' : 'bad', (v >= ref ? 'Above ' : 'Under ') + word + ' ' + money(ref)) : null);
+  const vs = (v, ref, better, word) => (okN(v) && okN(ref) && ref > 0 ? stateChip((better === 'up' ? v >= ref : v <= ref) ? 'good' : 'bad', (v >= ref ? 'Above ' : 'Under ') + word + ' ' + short(ref)) : null);
   const salesTile = tile({ label: 'Store sales so far', value: T.store_sales.value, fmt: money, cls: 'l7-hstat',
-    sub: okN(toDate) ? vs(T.store_sales.value, toDate, 'up', d.current ? 'the even pace' : 'the goal') : h('div', { class: 'l7-wn' }, 'No goal to measure against') });
+    sub: okN(toDate) ? vs(T.store_sales.value, toDate, 'up', d.current ? 'pace' : 'goal') : h('div', { class: 'l7-wn' }, 'No goal to measure against') });
   const spendTile = tile({ label: 'Ad spend so far', value: T.ad_spend.value, fmt: money, cls: 'l7-hstat',
     sub: okN(budgetToDate) ? h('div', { class: 'l7-wn' }, (d.current ? 'Budget to date ' : 'Budget ') + money(budgetToDate)) : h('div', { class: 'l7-wn' }, 'No budget set') });
   const merGoal = T.store_mer.goal;
   const merTile = tile({ label: 'Store MER', value: T.store_mer.value, fmt: ratio, cls: 'l7-hstat',
     sub: okN(merGoal) && okN(T.store_mer.value) ? (() => { const a = Math.round(T.store_mer.value * 100), b = Math.round(merGoal * 100);   // compared as printed, so 3.62x never reads under a 3.62x goal
-      return a === b ? h('div', { class: 'l7-wn' }, 'On the ' + ratio(merGoal) + ' goal') : stateChip(a > b ? 'good' : 'bad', (a > b ? 'Above' : 'Under') + ' the ' + ratio(merGoal) + ' goal'); })() : h('div', { class: 'l7-wn' }, 'No MER goal set') });
+      return a === b ? h('div', { class: 'l7-wn' }, 'On the ' + ratio(merGoal) + ' goal') : stateChip(a > b ? 'good' : 'bad', (a > b ? 'Above ' : 'Under ') + ratio(merGoal)); })() : h('div', { class: 'l7-wn' }, 'No MER goal set') });
   const needTile = d.current && P.state !== 'no_goal' && P.left > 0
-    ? tile({ label: 'Needed a day', text: P.need === 0 ? 'Goal met' : money(P.need), cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, okN(P.runRate) ? 'Last 7 days ' + money(P.runRate) + ' a day' : P.left + ' days left') })
+    ? tile({ label: 'Needed a day', text: P.need === 0 ? 'Goal met' : money(P.need), cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, okN(P.runRate) ? '7-day average ' + short(P.runRate) : P.left + ' days left') })
     : tile({ label: d.current ? 'Days left' : 'Days', text: String(d.current ? P.left : P.dim), cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, d.current ? 'in ' + monthName(d.month) : 'every day in') });
   const stats = h('div', { class: 'l7-hstats' }, salesTile, spendTile, merTile, needTile);
   return heroPanel({ label: name + ' pace', kids: [head, big, h('p', { class: 'pl7-say' }, ...say), lineBox, stats] });
@@ -122,10 +122,13 @@ function goalCard(d, client, onSaved) {
             derive = order[(order.indexOf(derive) + 1) % 3]; fieldsFor();
             const first = out.querySelector('input'); if (first) first.focus();
           } }, 'Type it instead'));
-        const fl = field({ label: f.label, type: 'number', value: vals[f.id] === '' ? '' : String(vals[f.id]), step: f.fmt === 'ratio' ? 0.1 : 1000,
+        const show = v => (v === '' || !isFinite(+v) ? String(v) : f.fmt === 'ratio' ? String(+(+v).toFixed(2)) : Math.round(+v).toLocaleString('en-US'));
+        const fl = field({ label: f.fmt === 'ratio' ? f.label : f.label + ' ($)', type: 'number', value: show(vals[f.id]), step: f.fmt === 'ratio' ? 0.1 : 1000,
           hint: f.id === 'sales' && !G.planned && G.basis ? 'Last full month: ' + money(G.basis.sales) : f.fmt === 'ratio' ? 'Store sales over all ad spend' : null,
           validate: v => (v === '' || (isFinite(+v) && +v > 0) ? '' : 'Type a number above 0.'),
           onInput: v => { vals[f.id] = String(v).replace(/[$,x\s]/g, ''); update(); } });
+        const inp = fl.el.querySelector('input');
+        if (inp) inp.addEventListener('blur', () => { inp.value = show(vals[f.id]); });
         return fl.el;
       }));
       update();
@@ -162,7 +165,8 @@ function goalCard(d, client, onSaved) {
     };
     fieldsFor();
     body.replaceChildren(
-      G.planned ? null : h('p', { class: 'l7-ans' }, `No goal for ${name} yet.` + (G.basis ? ` Starting from last full month's ${money(G.basis.sales)}.` : '')),
+      G.planned ? h('p', { class: 'pl7-typed' }, stateChip('good', 'Typed for ' + name), ' Change two numbers and save to move it.')
+        : h('p', { class: 'pl7-typed' }, stateChip('bad', 'No goal set for ' + name), G.basis ? ` Starting from last full month's ${money(G.basis.sales)}.` : ''),
       out, reach, h('div', { class: 'pl7-act' }, saveBtn, why));
   };
   const reload = async (fresh = false) => {

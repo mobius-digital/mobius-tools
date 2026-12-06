@@ -126,6 +126,20 @@ const CSS = `
 .pl7-pnh { margin: 0 12px 16px; }
 .pl7-fix { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .pl7-kv b.bad { color: var(--bad); }
+.pl7 { padding-bottom: 72px; }
+.pl7-say { margin-bottom: 22px; }
+.pl7 .l7-hstat .l7-state, .pl7 .l7-hstat .l7-wn { white-space: normal; min-width: 0; max-width: 100%; }
+.pl7 .l7-hstat { min-width: 0; }
+.pl7 .l7-pace .sg { stroke: var(--hero-ink); stroke-width: 2; stroke-dasharray: 10 4 2 4; opacity: .9; }
+.pl7 .l7-hsl .k4 { border: 0; height: 2px; background: repeating-linear-gradient(90deg, var(--hero-ink) 0 7px, transparent 7px 9px, var(--hero-ink) 9px 10px, transparent 10px 12px); }
+.pl7-typed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; color: var(--ink-2); font-size: var(--t1); }
+.pl7-goal .l7-in { border-color: color-mix(in oklab, var(--ink) 28%, transparent); background: var(--surface); }
+@media (max-width: 1000px) { .pl7 .l7-hstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1023px) {
+  .pl7-mo { display: none; }
+  .pl7-mo + .pl7-phone { display: block; }
+  .pl7-next { display: none; }
+}
 @media (max-width: 1100px) {
   .pl7-w7, .pl7-w5, .pl7-w8, .pl7-w4 { grid-column: span 12; }
 }
@@ -138,7 +152,7 @@ const CSS = `
   .pl7 .l7-hero .l7-hspark { min-height: 180px; }
   .pl7 .l7-hero .l7-hspark .l7-hsv { min-height: 140px; }
 }
-@media (min-width: 768px) { .pl7-mo + .pl7-phone { display: none; } }
+@media (min-width: 1024px) { .pl7-mo + .pl7-phone { display: none; } }
 `;
 
 export const addPlan7Css = () => addStyles('plan-v7', CSS);
