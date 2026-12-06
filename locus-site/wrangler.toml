@@ -1,0 +1,24 @@
+# mobiuslocus.com: Locus and the other static tools, on Cloudflare Workers static assets.
+# Deployed ONLY by .github/workflows/publish-mobiuslocus.yml (never by hand): it builds dist/ with
+# .github/pages/build-site.sh and passes the commit as BUILD. This folder is deliberately not named */worker so
+# deploy-workers.yml never tries to deploy it without its files.
+name = "mobiuslocus-site"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"
+run_worker_first = true
+
+[[routes]]
+pattern = "mobiuslocus.com"
+custom_domain = true
+
+[[routes]]
+pattern = "www.mobiuslocus.com"
+custom_domain = true
