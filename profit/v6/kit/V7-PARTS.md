@@ -62,7 +62,7 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `donut({ parts, fmt, center })` | Share of a total, five slices or fewer, the total in the middle. |
 | `funnel({ steps, fmt })` | Each step as a share of the first, the step rate under it, the biggest drop named in words. |
 | `rankBars({ rows, best, onPick, label })` | Ranked rows for long names (products, pages, devices): name and sub, a bar in a well, the value and an optional chip; ember on the top row; hover dims the rest; `onPick(row, el)` makes rows buttons. The bar drops under the name on a phone. |
-| `heatmap({ rows, cols, cells, fmt, tip, xTitle, yTitle, colLabel })` | Calm grey, busy ember 40%, peak ember, a dashed ring for no data, legend under it. Axis titles and `colLabel(c, i)` (return '' to skip a label). Never scrolls sideways. |
+| `heatmap({ rows, cols, cells, fmt, tip, xTitle, yTitle, colLabel, key, keyTitle })` | Calm grey, busy ember 40%, peak ember, a dashed ring for no data, legend under it. Axis titles and `colLabel(c, i)` (return '' to skip a label). `key` = the four legend words (low, mid, high, gap) and `keyTitle` = what they measure ("Sales per send:"): use them, Calm/Busy/Peak alone tells nobody what was counted. Never scrolls sideways. |
 | `cohortTable({ cohorts, cols, label, fmtSize })` | Customers grouped by first month, each later month shaded by its share. |
 | `stepChart({ points, fmt, axis, label, from, to })` | A value that changes in jumps (budgets, prices). |
 | `histogram({ values, bins, fmt, unit, label, height })` | How values spread (order sizes, cost per sale), built on `barChart`. |

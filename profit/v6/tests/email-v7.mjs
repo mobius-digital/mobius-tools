@@ -162,7 +162,7 @@ await ok('Overview: the question and sentence, one tile row, the store with the 
   assert.ok(!/ember|--data\b/.test(JSON.stringify(stk.map(e => e.style))), 'never ember on the series');
   assert.ok(parts.slice(3).every(p => has(p, 'em7-grid')), 'pairs after the main chart');
   const titles = page.byClass('l7-card').map(c => (c.querySelector('h2') || { textContent: '' }).textContent);
-  for (const t of ['Campaigns against flows', 'Email against SMS', 'Best sends', 'Flows that earn', 'What to send next', 'When our sends sold']) assert.ok(titles.includes(t), t);
+  for (const t of ['Campaigns or flows: which sold more', 'Email or SMS: which sold more', 'The campaigns that sold the most', 'The flows that sell the most', 'What to send next', 'Best times to send']) assert.ok(titles.includes(t), t);
   assert.match(page.textContent, /not when people bought/, 'the send-time view says it is send time');
   unlook();
 });
@@ -212,7 +212,7 @@ await ok('campaigns against flows on a live-shaped answer (Lucky): Triple Whale 
   const root = new El('div');
   V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, store: { series: [], state: 'ok' } });
   const split = kids(kids(root)[0])[3].byClass('l7-card')[0];
-  assert.equal(split.querySelector('h2').textContent, 'Campaigns against flows');
+  assert.equal(split.querySelector('h2').textContent, 'Campaigns or flows: which sold more');
   assert.ok(split.byClass('l7-split').length === 1, 'the split draws from Klaviyo');
   assert.ok(!/Not split/.test(split.textContent), 'no Not split');
   /* no split by day anywhere: never a row of zeros */
@@ -278,7 +278,11 @@ await ok('the old look is unchanged: "Email and SMS", three tabs, its own titles
   assert.ok(sels.every(s => s.split(',').every(x => /\.em7|^:root/.test(x.trim()) || /^\s*$/.test(x))), 'every rule is .em7-scoped');
   /* only kit parts: the page imports no old-look chart or kit part */
   assert.ok(!/from '\.\.\/metric\/v7\.js'|import \{[^}]*\b(block|dataTable|sheet)\b[^}]*\} from '\.\.\/\.\.\/kit\.js'/.test(src('v7.js')));
-  assert.ok(!/--ember|--data\b/.test(strip(src('v7.js')) + css), 'no ember or old data color on the email series');
+  /* Cole 12-05: ember is the page accent; purple (--email) only marks the channel beside the rest of the store */
+  const code = strip(src('v7.js'));
+  assert.equal((code.match(/var\(--email\)/g) || []).length, 1, 'purple only as the channel series (C.email)');
+  assert.ok(!/--email/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no purple chrome in the page styles');
+  assert.ok(!/--data\b/.test(code + css), 'no old data color');
 });
 
 done('email-v7');

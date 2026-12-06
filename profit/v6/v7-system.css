@@ -721,6 +721,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 /* channel key, split bar, donut */
 .l7-key { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: var(--t1); font-weight: 500; color: var(--ink-2); padding: 12px 4px 0; }
 .l7-key span, .l7-key button { display: inline-flex; align-items: center; gap: 6px; }
+.l7-key-t { font-weight: 600; color: var(--ink); }
 .l7-key i { width: 10px; height: 10px; border-radius: var(--pill); flex: none; }
 .l7-key b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
 .l7-key.col { flex-direction: column; flex-wrap: nowrap; gap: 4px; padding: 0; min-width: 0; }

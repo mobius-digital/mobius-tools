@@ -716,8 +716,10 @@ export function rankBars({ rows = [], best = true, onPick, label = 'Ranked' } = 
   return list;
 }
 /** A heatmap: three steps plus grey (calm, busy at ember 40%, peak at ember). A missing cell is a dashed ring.
-    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }. */
-export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel } = {}) {
+    rows / cols: labels; cells[r][c]: a number or null; tip(r, c, v) -> { t, v, s }.
+    key: the four legend words, low to high then the gap (default Calm, Busy, Peak, No data); keyTitle names what they
+    measure ("Sales per send:"). Say what the steps measure whenever the page can. */
+export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v), tip, label = 'Heatmap', xTitle, yTitle, colLabel, key: words = ['Calm', 'Busy', 'Peak', 'No data'], keyTitle } = {}) {
   const vals = cells.flat().filter(v => v != null).sort((a, b) => a - b);
   const q = f => vals[Math.min(vals.length - 1, Math.floor(f * vals.length))] ?? 0;
   const busy = q(.6), peak = q(.9);
@@ -733,7 +735,7 @@ export function heatmap({ rows = [], cols = [], cells = [], fmt = v => String(v)
       grid.append(b);
     });
   });
-  const key = h('div', { class: 'l7-key' }, h('span', null, h('i', { class: 'hk calm' }), 'Calm'), h('span', null, h('i', { class: 'hk busy' }), 'Busy'), h('span', null, h('i', { class: 'hk peak' }), 'Peak'), h('span', null, h('i', { class: 'hk gap' }), 'No data'));
+  const key = h('div', { class: 'l7-key' }, keyTitle ? h('b', { class: 'l7-key-t' }, keyTitle) : null, ...['calm', 'busy', 'peak', 'gap'].map((k, i) => h('span', null, h('i', { class: 'hk ' + k }), words[i])));
   return h('div', { class: 'l7-heatw' + (yTitle ? ' has-y' : '') }, yTitle ? h('div', { class: 'l7-ax-y', 'aria-hidden': 'true' }, yTitle) : null, grid, xTitle ? h('div', { class: 'l7-ax-x', 'aria-hidden': 'true' }, xTitle) : null, key);
 }
 /** Pick any metric from any connected platform for a pinned tile. platforms: [{ id (a SOURCES key), connected,

@@ -1,21 +1,20 @@
 /* Email / SMS on v7 (pages/email/v7.js): only the page-level rules the kit does not carry. Every rule sits under .em7
-   or the send and flow sheets' own classes; tokens from v7-system.css only. Email and SMS is the --email series, its
-   second part a darker step of it, the rest of the store neutral. */
+   or the send and flow sheets' own classes; tokens from v7-system.css only. Purple (--email) marks the channel only
+   beside the rest of the store; everything else is ember, the page accent. */
 
 export const EM7_CSS = `
-.l7.em7 { --em7-part: color-mix(in oklab, var(--email) 55%, var(--ink)); --em7-rest: color-mix(in oklab, var(--ink) 14%, var(--surface)); --em7-sms: color-mix(in oklab, var(--email) 45%, var(--surface));
+.l7.em7 { --em7-soft: color-mix(in oklab, var(--ember) 40%, var(--surface)); --em7-rest: color-mix(in oklab, var(--ink) 14%, var(--surface));
   display: flex; flex-direction: column; gap: var(--gap); min-width: 0; padding-top: 8px; }
 .em7 > * { min-width: 0; }
 .em7-ask { margin: 0 12px 4px; display: grid; gap: 6px; }
-.em7-q { margin: 0; font-size: 16px; font-weight: 600; color: var(--ink); text-wrap: balance; }
-.em7-q span { font-weight: 400; color: var(--ink-2); }
+.em7-q { margin: 0; font-size: clamp(22px, 2.4vw, 28px); line-height: 1.15; font-weight: 700; color: var(--ink); text-wrap: balance; max-width: 34ch; }
 .em7-say { margin: 0; max-width: 72ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .em7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; min-width: 0; }
 .em7-grid > * { min-width: 0; }
 .em7-w12 { grid-column: span 12; } .em7-w8 { grid-column: span 8; } .em7-w7 { grid-column: span 7; } .em7-w6 { grid-column: span 6; } .em7-w5 { grid-column: span 5; } .em7-w4 { grid-column: span 4; }
 @media (max-width: 1000px) { .em7-grid > [class*='em7-w'] { grid-column: span 12; } .em7 .em7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* two tiles a row on a phone: the label wraps instead of hiding under the source badge */
-@media (max-width: 767px) { .em7 .l7-tile .l7-lbl { align-items: flex-start; } .em7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; } }
+/* a tile label wraps instead of hiding under the source badge, at every width */
+.em7 .l7-tile .l7-lbl { align-items: flex-start; } .em7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
 .em7-note { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); max-width: 72ch; }
 .em7-note .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
 .em7-note.warn { color: var(--ink-2); }
@@ -24,8 +23,10 @@ export const EM7_CSS = `
 .em7-ext { text-decoration: none; }
 .em7-h3 { margin: 20px 0 8px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .em7-h3:first-of-type { margin-top: 4px; }
+/* the change under a tile's number gets its own row, clear of the number above and the dates below */
+.em7-delta { display: flex; margin: 10px 0 8px; }
 .em7-tag { display: inline-flex; align-items: center; height: 20px; padding: 0 8px; margin-left: 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
-  color: var(--ink); background: color-mix(in oklab, var(--email) 14%, var(--surface)); }
+  color: var(--ink); background: var(--sunk); }
 .em7 .l7-rank-l b, .em7 .l7-rank-l small { overflow-wrap: anywhere; }
 
 /* lists: scheduled sends, core flows */
@@ -43,7 +44,7 @@ export const EM7_CSS = `
 .em7-core { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; }
 .em7-core li { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; font-size: 14px; color: var(--ink); }
 .em7-core .l7-state { flex: none; white-space: nowrap; }
-.em7-next { margin: 4px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in oklab, var(--email) 8%, var(--surface)); font-size: 14px; line-height: 1.45; color: var(--ink); }
+.em7-next { margin: 4px 0 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in oklab, var(--ember) 9%, var(--surface)); box-shadow: inset 3px 0 0 var(--ember); font-size: 14px; line-height: 1.45; color: var(--ink); }
 .em7-next b { font-weight: 600; }
 .em7-core.big { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .em7-core.big li { min-height: 56px; border-top: 1px solid var(--line); }
@@ -65,9 +66,9 @@ export const EM7_CSS = `
 .em7-dn .wd { display: none; }
 .em7-today { font-size: 11px; font-weight: 600; color: var(--ink); }
 .em7-chip { display: grid; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; text-align: left; font: inherit; color: var(--ink); cursor: pointer; text-decoration: none;
-  background: color-mix(in oklab, var(--email) 12%, var(--surface)); box-shadow: inset 3px 0 0 var(--email); min-width: 0; }
-.em7-chip.sms { background: color-mix(in oklab, var(--em7-sms) 16%, var(--surface)); box-shadow: inset 3px 0 0 var(--em7-sms); }
-.em7-chip.up { background: none; box-shadow: inset 0 0 0 1px var(--line); border: 1px dashed color-mix(in oklab, var(--email) 50%, var(--line)); }
+  background: color-mix(in oklab, var(--ember) 10%, var(--surface)); box-shadow: inset 3px 0 0 var(--ember); min-width: 0; }
+.em7-chip.sms { background: color-mix(in oklab, var(--ember) 5%, var(--surface)); box-shadow: inset 3px 0 0 var(--em7-soft); }
+.em7-chip.up { background: none; box-shadow: inset 0 0 0 1px var(--line); border: 1px dashed color-mix(in oklab, var(--ember) 50%, var(--line)); }
 .em7-chip:hover { filter: brightness(.97); }
 .em7-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .em7-ct { display: flex; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
