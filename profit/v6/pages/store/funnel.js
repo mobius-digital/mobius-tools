@@ -102,8 +102,8 @@ function stepTable(list, { label, leak }) {
   const rows = list.map(s => ({ name: s.name, leak: leak && leak.seg === s ? 1 : 0, sessions: s.sessions, cart: ratioOf(s.carts, s.sessions), checkout: ratioOf(s.checkouts, s.carts), order: ratioOf(s.orders, s.checkouts), conv: ratioOf(s.orders, s.sessions), orders: s.orders }));
   const p = v => (okN(v) ? pct(v) : 'Not read');
   const hasLeak = rows.some(r => r.leak);
-  return table7({ density: 'compact', sortKey: 'sessions', cols: [{ key: 'name', label }, hasLeak ? { key: 'leak', label: 'Fix first', sort: false, keep: true, fmt: v => (v ? stateChip('bad', 'Biggest leak') : '') } : null, { key: 'sessions', label: 'Sessions', num: true, fmt: v => (okN(v) ? count(v) : 'Not read'), keep: true },
-    { key: 'cart', label: 'Add to cart, of visits', num: true, fmt: p }, { key: 'checkout', label: 'Checkout, of carts', num: true, fmt: p }, { key: 'order', label: 'Order, of checkouts', num: true, fmt: p, keep: true },
+  return table7({ density: 'compact', sortKey: 'sessions', cols: [{ key: 'name', label }, hasLeak ? { key: 'leak', label: 'Fix first', sort: false, keep: true, fmt: v => (v ? stateChip('bad', 'Biggest leak') : null) } : null, { key: 'sessions', label: 'Sessions', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') },
+    { key: 'cart', label: 'Add to cart, of visits', num: true, fmt: p }, { key: 'checkout', label: 'Checkout, of carts', num: true, fmt: p }, { key: 'order', label: 'Order, of checkouts', num: true, fmt: p },
     { key: 'conv', label: 'Conversion', num: true, fmt: p, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }].filter(Boolean), rows });
 }
 

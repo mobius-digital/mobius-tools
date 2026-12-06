@@ -56,7 +56,7 @@ const CSS = `
 /* Fix this first: the page's ember moment, its own card */
 .st7 .st7-fix { align-self: start; }
 .st7 .st7-fix > :not(.l7-card-h) { margin-left: 12px; margin-right: 12px; }
-.st7 .st7-fix > p { margin-left: 0; margin-right: 0; }
+.st7 .l7-card.st7-fix > p { margin-left: 12px; margin-right: 12px; padding-left: 0; padding-right: 0; }
 .st7 .st7-fix-k { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-top: 4px; }
 .st7 .st7-fix-n { display: block; font-size: 34px; line-height: 1.1; font-weight: 700; margin: 6px 0 12px; color: var(--ink); }
 .st7 .st7-fix-p { font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 46ch; }
@@ -103,8 +103,9 @@ const CSS = `
 @media (min-width: 768px) and (max-width: 1000px) {
   .st7 .l7-tbl { max-height: none; overflow: visible; }
   .st7 .l7-tbl td:has(.l7-state) { grid-column: 1 / -1; }
+  .st7 .l7-tbl td:empty, .st7 .l7-tbl td.st7-none { display: none; }
   .st7 .l7-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .st7 .l7-tbl tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .st7 .l7-tbl tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; padding: 12px; border-bottom: 1px solid var(--line); }
   .st7 .l7-tbl tbody th, .st7 .l7-tbl tbody td, .st7 .l7-tbl tfoot th, .st7 .l7-tbl tfoot td { height: auto; padding: 0; border: 0; position: static; }
   .st7 .l7-tbl tbody th, .st7 .l7-tbl tfoot th { grid-column: 1 / -1; max-width: none; }
   .st7 .l7-tbl td, .st7 .l7-tbl td.n { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; text-align: left; white-space: normal; color: var(--ink); }
@@ -126,15 +127,19 @@ const CSS = `
   .st7 .l7-hstat .l7-state { font-size: 12px; align-items: flex-start; padding: 4px 8px 4px 6px; line-height: 1.35; }
   .st7 .l7-hstat .l7-state .ic { width: 14px; height: 14px; margin-top: 1px; flex: none; }
 }
+/* phone and narrow boxes: a state pill (Biggest leak) takes its own line under the name, never over a number */
+@media (max-width: 767px) { .st7 .l7-tbl td:empty { display: none; } .st7 .l7-tbl td.keep:has(.l7-state) { grid-column: 1 / -1; grid-row: 2; align-items: flex-start; } .st7 .l7-tbl td.keep:has(.l7-state)::before { display: none; } }
+@container (max-width: 600px) { .st7 .l7-tbl td.keep:has(.l7-state) { grid-column: 1 / -1; grid-row: 2; align-items: flex-start; } .st7 .l7-tbl td.keep:has(.l7-state)::before { display: none; } }
 `;
 export const addStore7Css = () => addStyles('store-pages-v7', CSS);
 
-/** The one question Store answers, and this page's part of it (DESIGN.md 5i: every page names its question). */
-const PART = {
-  sales: 'Sales: how much, and which way it is going.',
-  products: 'Products: what sells, what is rising, what is fading.',
-  website: 'Website: which pages turn visits into orders.',
-  funnel: 'Funnel: where visitors drop before they buy, and where to fix it first.',
+/** Each Store tab names its own question (DESIGN.md 5i: every page names its question; one line shared by four tabs
+    said nothing about the tab you were on, review 2026-12-06). */
+const ASK = {
+  sales: 'How much is the shop selling, and which way is it going?',
+  products: 'What sells, what is rising, and what is running out?',
+  website: 'Which pages turn visits into orders?',
+  funnel: 'Where do visitors drop before they buy?',
 };
-/* the question only: the part line under it was the build brief on the page (audit 2026-12-05); PART stays for aria */
-export const storeAsk = tab => h('div', { class: 'st7-ask', title: PART[tab] || null }, h('b', null, 'Is the shop selling, and what is selling?'));
+export const storeAsk = tab => h('div', { class: 'st7-ask' }, h('b', null, ASK[tab] || 'Is the shop selling, and what is selling?'));
+
