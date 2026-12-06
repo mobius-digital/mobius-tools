@@ -235,7 +235,9 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
     const c = colEls[i]; c.classList.add('hot');
     const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
     const p = points[i];
-    showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), p.tip || { t: p.label, v: String(p.value) });
+    /* the Best flag sits on top of its bar: the tooltip goes above the flag, never over it */
+    const fl = c.querySelector('.l7-flag'), ftop = fl ? fl.getBoundingClientRect().top - 4 : Infinity;
+    showTip(cr.left + cr.width / 2, Math.min(r.top, ftop, cr.bottom - 8), p.tip || { t: p.label, v: String(p.value) });
   };
   const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
   cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
