@@ -15,9 +15,9 @@
    the same reads as the old look. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, fig, tile, heroPanel, posNegBars, stateChip, stateBox, btn, rise } from '../../kit/v7.js';
+import { card, fig, tile, heroPanel, posNegBars, withTable, stateChip, stateBox, btn, rise } from '../../kit/v7.js';
 import { okN, money, ratio, pct, short, isPhone } from '../store/v7parts.js';
-import { dayName, settingsHref } from './model.js';
+import { dayName, costsHref } from './model.js';
 import { addPlan7Css, planAsk } from './style7.js';
 
 const signed = v => (okN(v) ? (v < 0 ? '−' : '') + money(Math.abs(v)) : 'No data');
@@ -27,7 +27,7 @@ const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 
 function hero(ctx, d, client) {
   const S = d.now.statement, T = S.totals || {}, held = S.state !== 'ok';
   const then = d.then && d.then.statement.state === 'ok' ? d.then.statement.totals : null;
-  const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Kept after ads'), h('span', { class: 'l7-win' }, d.win.dates + (d.cw ? ', compared with ' + d.cw.dates : '')));
+  const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Profit after ads'), h('span', { class: 'l7-win' }, d.win.dates + (d.cw ? ', compared with ' + d.cw.dates : '')));
   const change = !held && then && okN(T.cm) && okN(then.cm) && then.cm > 0 ? Math.round((T.cm / then.cm - 1) * 100) : null;
   const big = h('div', { class: 'l7-hero-n' }, held ? h('span', { class: 'l7-hn' }, 'Held back') : fig(T.cm, signed, { cls: 'l7-hn', label: 'Profit after ads' }),
     change != null ? stateChip(change >= 0 ? 'good' : 'bad', (change >= 0 ? 'Up ' : 'Down ') + Math.abs(change) + '% vs ' + d.cw.dates) : null);
@@ -35,17 +35,18 @@ function hero(ctx, d, client) {
   let say;
   if (held) {
     say = [h('b', null, S.state === 'no_costs' ? 'No product costs yet.' : 'The costs did not pass their check.'), ' ' + (S.state === 'no_costs' ? 'Profit shows once product costs come in from Triple Whale or the brand cost rules.' : (S.stateNote || 'Profit would read wrong, so it is held back.')),
-      client ? null : h('a', { href: settingsHref(d.brand), class: 'pl7-fix' }, ' Fix the costs in Brand settings')];
+      client ? null : h('a', { href: costsHref(d.brand), class: 'pl7-fix' }, ' Fix the costs in Brand settings')];
   } else {
     const share = okN(T.sales) && T.sales > 0 && okN(T.cm) ? Math.round(T.cm / T.sales * 100) : null;
     say = [`Of `, h('b', null, money(T.sales)), ` in store sales, `, h('b', null, signed(T.cm)), ` was left after product, delivery, fees and ads` + (share != null ? `: ${share}% of every sale.` : '.') +
       (D && D.state !== 'held' && D.days ? ' ' + (D.lossDays ? `${D.lossDays} of ${D.days} days lost money after ads.` : 'Every day made money after ads.') : '')];
   }
   const series = D && D.state !== 'held' ? (D.series || []).filter(p => p && p.date) : [];
-  const line = series.filter(p => okN(p.value)).length > 1 ? h('div', { class: 'l7-hero-line pl7-pnh' }, posNegBars({
-    points: series.map(p => ({ label: series.length > 14 ? String(+p.date.slice(8, 10)) : dayName(p.date), value: p.value,
+  const line = series.filter(p => okN(p.value)).length > 1 ? h('div', { class: 'l7-hero-line pl7-pnh' }, withTable(posNegBars({
+    points: series.map(p => ({ label: series.length > 14 || isPhone() ? String(+p.date.slice(8, 10)) : dayName(p.date), value: p.value,
       tip: { t: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? signed(p.value) + ' after ads' : 'No data', s: okN(p.value) && p.value < 0 ? 'Lost money after ads' : null } })),
-    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day' })) : null;
+    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day', legend: ['Profit after ads', 'Best day', 'Lost money'] }), { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'v', label: 'Profit after ads', num: true, keep: true, fmt: v => (okN(v) ? signed(v) : 'No data') }],
+    rows: series.map(p => ({ d: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? +p.value : null })) })) : null;
   const of = v => (okN(v) && okN(T.sales) && T.sales > 0 ? Math.round(v / T.sales * 100) + '% of store sales' : '');
   const s = d.sales;
   const be = d.rangeBreakEven || {}, mer = d.mer || {};
@@ -91,11 +92,17 @@ function breakEvenCard(d) {
   const room = !held && okN(m.value) && okN(R.value) && R.value > 0 ? Math.round((m.value / R.value - 1) * 100) : null;
   const c = card({ title: 'How far above break-even', win: d.win.dates, answer: room == null ? null : room >= 0 ? `Store MER is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `Store MER is ${-room}% under break-even. Every ad dollar loses money here.` });
   if (held || !okN(R.value)) { c.append(stateBox({ kind: held ? 'error' : 'empty', title: held ? 'Held back until the costs pass their check' : 'No break-even for these dates', text: R.note || '' })); return c; }
-  c.append(h('div', { class: 'pl7-kv' },
-    h('div', null, h('small', null, 'Store MER'), h('b', { class: room != null && room >= 0 ? '' : 'bad' }, ratio(m.value))),
-    h('div', null, h('small', null, 'Break-even MER'), h('b', { class: 'hot' }, ratio(R.value))),
-    h('div', null, h('small', null, 'MER goal'), h('b', null, goal != null ? ratio(goal) : 'Not set')),
-    h('div', null, h('small', null, 'Room to spend more'), h('b', null, room == null ? 'No data' : room >= 0 ? room + '%' : 'None'))));
+  /* one bar on one scale: today's store MER as the fill, break-even and the goal as marks (audit 12-06: no tiles in a card) */
+  const marks = [{ k: 'be', v: +R.value, t: 'Break-even ' + ratio(R.value) }];
+  if (goal != null && Math.abs(goal - (+m.value || 0)) > 0.005) marks.push({ k: 'goal', v: goal, t: 'Goal ' + ratio(goal) });
+  const top = Math.max(+m.value || 0, ...marks.map(x => x.v)) * 1.15 || 1;
+  const at = v => Math.max(0, Math.min(100, v / top * 100)).toFixed(2) + '%';
+  const under = !(room != null && room >= 0);
+  c.append(h('div', { class: 'pl7-be' + (under ? ' under' : ''), role: 'img', 'aria-label': 'Store MER ' + ratio(m.value) + ', break-even ' + ratio(R.value) + (goal != null ? ', goal ' + ratio(goal) : '') },
+    h('div', { class: 'pl7-be-now', style: `--at:${at(+m.value || 0)}` }, h('b', null, ratio(m.value)), h('small', null, goal != null && Math.abs(goal - (+m.value || 0)) <= 0.005 ? 'Store MER, at goal' : 'Store MER')),
+    h('div', { class: 'pl7-be-tr' }, h('i', { class: 'fill', style: `width:${at(+m.value || 0)}` }), marks.map(x => h('i', { class: 'mk ' + x.k, style: `left:${at(x.v)}` }))),
+    h('div', { class: 'pl7-be-lb' }, marks.map(x => h('span', { class: x.k, style: `left:${at(x.v)}` }, x.t)))));
+  if (goal == null) c.append(h('p', { class: 'pl7-note' }, 'No MER goal set.'));
   if (R.note) c.append(h('p', { class: 'pl7-note' }, String(R.note).replace(/\.?$/, '.')));
   return c;
 }
@@ -116,14 +123,14 @@ function firstOrderCard(d) {
 /* ---------- fixed costs ---------- */
 function fixedCard(d, client) {
   const S = d.now.statement, T = S.totals || {};
-  const c = card({ title: 'Fixed costs', win: d.win.dates, answer: T.fixed > 0 ? `${money(T.fixed)} of rent, software and salaries in these dates.` : null });
-  const link = client ? null : btn('Edit fixed costs', { kind: 'quiet', onClick: () => { location.hash = settingsHref(d.brand).replace(/^#/, ''); } });
+  /* Edit sits in the card's head row, so the card ends at its Total (no dead gap) */
+  const link = client ? null : btn('Edit', { kind: 'quiet', aria: 'Edit fixed costs', onClick: () => { location.hash = costsHref(d.brand).replace(/^#/, ''); } });
+  const c = card({ title: 'Fixed costs', win: d.win.dates, head: link ? h('span', { class: 'pl7-head-act' }, link) : null, answer: T.fixed > 0 ? `${money(T.fixed)} of rent, software and salaries in these dates.` : null });
   if (S.state !== 'ok') { c.append(stateBox({ kind: 'error', title: 'Held back until the costs pass their check' })); return c; }
-  if (!(T.fixed > 0)) { c.append(stateBox({ kind: 'empty', title: 'No fixed costs set', text: 'Add rent, software or salaries and net profit shows.' })); if (link) c.append(h('div', { class: 'pl7-act' }, link)); return c; }
+  if (!(T.fixed > 0)) { c.append(stateBox({ kind: 'empty', title: 'No fixed costs set', text: 'Add rent, software or salaries and net profit shows.' })); return c; }
   const items = (T.fixedItems || []).slice().sort((a, b) => (b.amount || 0) - (a.amount || 0));
   c.append(h('ul', { class: 'pl7-fixed' }, client ? null : items.map(it => h('li', null, h('span', null, it.name || 'Fixed cost'), h('span', null, money(it.amount)))),
     h('li', { class: 't' }, h('span', null, 'Total'), h('span', null, money(T.fixed)))));
-  if (link) c.append(h('div', { class: 'pl7-act' }, link));
   return c;
 }
 

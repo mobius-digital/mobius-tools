@@ -8,7 +8,7 @@
      platformCount(main, { ... })   the platform's own count under the credited one, muted ("Meta 318"), only when the
                                     read carries it (Hyros: "Meta 322 vs Hyros 460"; the All channels tab's pattern) */
 
-import { h, addStyles, toast, tooltip } from '../../kit.js';
+import { h, ic, addStyles, toast, tooltip } from '../../kit.js';
 import { popover } from '../../kit/overlay.js';
 import { columnText } from '../../kit/number.js';
 import { budgetStep, budgetText } from './v7-model.js';
@@ -44,7 +44,8 @@ ${R} .tbl tr.v7-off .v7-pc small { color: var(--faint); }
 .v7-sw::before { content: ''; position: absolute; inset: -13px -8px; }
 .v7-sw i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff;
   box-shadow: 0 1px 2px rgba(0,0,0,.22); transition: transform 180ms var(--ease-out); }
-.v7-sw[aria-checked="true"] { background: var(--brand); }
+.v7-sw[aria-checked="true"] { background: var(--ink); }  /* on is ink, never ember: ember is the brand, not a state (DESIGN 9.1) */
+.v7-sw[aria-checked="true"] i { background: var(--surface); }
 .v7-sw[aria-checked="true"] i { transform: translateX(12px); }
 .v7-sw:active { transform: scale(.94); }
 .v7-sw:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -57,6 +58,11 @@ ${R} .tbl tr.v7-off .v7-pc small { color: var(--faint); }
   background: transparent; color: inherit; font: inherit; font-variant-numeric: tabular-nums; cursor: text;
   box-shadow: inset 0 -1px 0 transparent; transition: background-color 120ms ease, box-shadow 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .v7-bud:hover { background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line-strong); } }
+/* the edit affordance (audit 12-06): a quiet pencil beside the number always, a 1px edge on hover and focus */
+.v7-bud { gap: 5px; }
+.v7-bpen { width: 13px; height: 13px; flex: none; color: var(--muted); opacity: .7; transition: opacity 120ms ease, color 120ms ease; }
+@media (hover: hover) and (pointer: fine) { .v7-bud:hover .v7-bpen { opacity: 1; color: var(--ink); } }
+.v7-bud:focus-visible .v7-bpen { opacity: 1; color: var(--ink); }
 .v7-bud:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .v7-bin { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .v7-bin input { width: 92px; height: 30px; margin: -5px -8px -5px 0; padding: 0 8px; box-sizing: border-box; text-align: right; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums;
@@ -122,7 +128,7 @@ export function budgetCell({ value, cur, whole = false, name = '', check }) {
   const box = h('span', { class: 'v7-bwrap' });
   const text = () => (whole === 'cents' ? budgetText(value, cur) : columnText(value, 'money', { cur, whole }));
   const rest = () => {
-    const b = h('button', { type: 'button', class: 'v7-bud num', 'aria-label': 'Daily budget ' + text() + (name ? ' on ' + name : '') + '. Change it', title: 'Change the daily budget' }, text());
+    const b = h('button', { type: 'button', class: 'v7-bud num', 'aria-label': 'Daily budget ' + text() + (name ? ' on ' + name : '') + '. Change it', title: 'Change the daily budget' }, h('span', null, text()), ic('edit', 'v7-bpen'));
     b.addEventListener('click', e => { e.stopPropagation(); edit(); });
     box.replaceChildren(b);
     return b;

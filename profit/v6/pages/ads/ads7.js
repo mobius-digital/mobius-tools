@@ -96,23 +96,49 @@ export function platformHero({ name, logo, win, cmpName, sales, spend, roasV, go
 
 /** The page's one tile row (DESIGN.md 5i: a platform page opens on its campaigns, not a hero): Ad spend, Sales, ROAS,
     CPA as four tiles in a .l7-quad (2 across under 1000px). Each opens its metric pop-up. */
-export function platformTiles({ name, platform, spend, sales, roasV, goal, orders, cpaV, goalCpa, cur, model, onOpen }) {
+export function platformTiles({ name, platform, spend, sales, roasV, goal, orders, cpaV, goalCpa, cur, model, onOpen, days = null }) {
   const money = moneyOf(cur), src = creditSrc(model, platform), credit = creditBy(model);
-  const t = (label, v, fmt, sub, s, pop, err) => tile({ label, value: v, fmt, text: err ? 'No data' : null, src: s, sub: h('div', { class: 'l7-wn' }, sub), onClick: () => onOpen(pop) });
+  const t = (label, v, fmt, sub, s, pop, err, extra) => tile({ label, value: v, fmt, text: err ? 'No data' : null, src: s, sub: h('div', { class: 'l7-wn' }, sub, extra || null), onClick: () => onOpen(pop) });
+  /* a short range (14 days or fewer) draws its spend by day inside the Ad spend tile: 7 bars do not earn a wide card (DESIGN 5i) */
+  const short = days && days.length > 1 && days.length <= SHORT;
+  const bars = short ? dayBars(days, 'spend', money, name + ' spend') : null;
+  const sBars = short ? dayBars(days, 'sales', money, name + ' sales') : null;
+  const rBars = short ? dayBars(days.map(d => ({ ...d, roas: div(d.sales, d.spend) })), 'roas', ratio, name + ' ROAS') : null;
+  const cMeter = okN(cpaV) && okN(goalCpa) ? goalMeter(+cpaV, +goalCpa, money) : null;
   const roasSub = okN(goal) && okN(roasV) ? (+roasV >= +goal ? 'On goal ' : 'Under goal ') + ratio(goal) : okN(goal) ? 'Goal ' + ratio(goal) : 'No ' + name + ' goal set';
   const cpaSub = (okN(orders) ? count(orders) + (+orders === 1 ? ' order' : ' orders') : 'Orders not read') + (okN(goalCpa) && okN(cpaV) ? ', ' + (+cpaV <= +goalCpa ? 'on goal ' : 'over goal ') + money(goalCpa) : '');
   return h('div', { class: 'l7-quad', role: 'group', 'aria-label': name + ' totals' },
-    t('Ad spend', spend.value, money, name + '’s own count', platform, 'spend', spend.state === 'error'),
-    t('Sales', sales.value, money, credit, src, 'sales', sales.state === 'error'),
-    t('ROAS', roasV, ratio, roasSub, src, 'roas'),
-    t('CPA', cpaV, money, cpaSub, src, 'cpa'));
+    t('Ad spend', spend.value, money, name + '’s own count', platform, 'spend', spend.state === 'error', bars),
+    t('Sales', sales.value, money, credit, src, 'sales', sales.state === 'error', sBars),
+    t('ROAS', roasV, ratio, roasSub, src, 'roas', false, rBars),
+    t('CPA', cpaV, money, cpaSub, src, 'cpa', false, cMeter));
+}
+
+/** Days or fewer that fit in a tile; longer ranges get the full spend card. */
+export const SHORT = 14;
+/** True when the spend by day earns its own card (more than SHORT buckets). rows: dayRows(). */
+export const wantsSpendCard = (win, rows) => bucket(rows, grainFor(win.days || rows.length), ['spend']).length > SHORT;
+/** Thin day bars for a tile: neutral, the biggest day in ember. The tile's pop-up carries the same days as a table. */
+function dayBars(days, key, fmt, what) {
+  const v = d => (okN(d[key]) ? +d[key] : 0);
+  const top = Math.max(...days.map(v)) || 1;
+  const best = days.reduce((x, d, i) => (v(d) > v(days[x]) ? i : x), 0);
+  return h('span', { class: 'l7-tbars', role: 'img', 'aria-label': what + ' by day, highest on ' + dow(days[best].date) + ' ' + md(days[best].date) + ', ' + fmt(days[best][key]) },
+    days.map((d, i) => h('i', { class: i === best ? 'hot' : null, style: 'height:' + Math.max(8, Math.round((v(d) / top) * 100)) + '%' })));
+}
+/** CPA against its goal on one thin track: the fill is the CPA, the tick is the goal (lower is better). */
+function goalMeter(cpa, goal, money) {
+  const top = Math.max(cpa, goal) * 1.3;
+  return h('span', { class: 'l7-tmeter' + (cpa <= goal ? ' ok' : ' over'), role: 'img', 'aria-label': 'CPA ' + money(cpa) + ' against a ' + money(goal) + ' goal' },
+    h('i', { class: 'f', style: 'width:' + Math.round((cpa / top) * 100) + '%' }), h('i', { class: 'g', style: 'left:' + Math.round((goal / top) * 100) + '%' }));
 }
 
 /** The metric pop-up for a hero tile: the number, its window, what it is made of, where it comes from. */
-export function popFor(key, { name, win, cur, spend, sales, orders, cpaV, roasV, goal, goalCpa, model, platformSays }) {
+export function popFor(key, { name, win, cur, spend, sales, orders, cpaV, roasV, goal, goalCpa, model, platformSays, days }) {
   const money = moneyOf(cur), credit = creditBy(model);
+  const byDay = days && days.length > 1 && days.length <= SHORT ? days.map(d => [dow(d.date) + ', ' + md(d.date), money(d.spend)]) : [];
   const P = {
-    spend: { title: name + ' ad spend', value: money(spend), rows: [['Source', name + ', its own count']], text: 'What ' + name + ' charged for these dates.' },
+    spend: { title: name + ' ad spend', value: money(spend), rows: [['Source', name + ', its own count'], ...byDay], text: 'What ' + name + ' charged for these dates' + (byDay.length ? ', day by day.' : '.') },
     sales: { title: name + ' sales', value: money(sales), rows: [['Credit', credit]], text: 'Sales ' + credit + ' gives to ' + name + ' ads.' },
     orders: { title: name + ' orders', value: count(orders), rows: [['Credit', credit], ...(platformSays && okN(platformSays.orders) ? [[name + ' says', count(platformSays.orders)]] : [])], text: 'Orders ' + credit + ' gives to ' + name + ' ads.' },
     cpa: { title: name + ' CPA', value: money(cpaV), rows: [['Ad spend', money(spend)], ['Orders', count(orders)], ['Goal', okN(goalCpa) ? money(goalCpa) : 'No goal set']], text: 'Ad spend over the orders ' + credit + ' credits.' },
@@ -146,9 +172,3 @@ export function spendCard({ name, rows, win, cur, model, prevSpend = null }) {
   return c;
 }
 
-/** A card that lists what is not connected yet, in words (no fake numbers). */
-export function notYetCard(title, items) {
-  const c = card({ title, answer: 'These are not read yet, so nothing here is guessed.' });
-  c.append(h('ul', { class: 'l7-list' }, items.map(x => h('li', null, x))));
-  return c;
-}

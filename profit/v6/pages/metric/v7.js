@@ -395,8 +395,8 @@ async function drawParts(el, S, m, { fmt, cur, logo }) {
 }
 
 export const V7_CSS = `
-.mp.v7-mx { width: min(880px, 100vw) !important; }
-.mp.v7-mx.mx-wide { width: min(1240px, 100vw) !important; }
+.mp.v7-mx { width: min(880px, 100%) !important; }
+.mp.v7-mx.mx-wide { width: min(1240px, 100%) !important; }
 .v7-mx .mp-h { align-items: center; gap: 12px; }
 .v7-mx .mp-sub { display: none; }
 .v7-mx .mp-title { font-family: var(--font-display, inherit); font-size: 20px; font-weight: 650; letter-spacing: -.01em; }

@@ -19,7 +19,7 @@ import { sampleWrite, sampleGoogle } from './write-sample.js';
 import { v7Styles, onOff, budgetCell } from './v7-table.js';
 import { switchState, controlsFor, googleBudgetOk, budgetText } from './v7-model.js';
 import { googleSwitch, googleBudgetCheck } from './v7-write.js';
-import { root, platformTiles, popFor, spendCard, notYetCard, dayRows, moneyOf, ratio, count, pct, div, okN, creditBy, md, winText } from './ads7.js';
+import { root, platformTiles, popFor, spendCard, wantsSpendCard, dayRows, moneyOf, ratio, count, pct, div, okN, creditBy, md, winText } from './ads7.js';
 
 const G = 'Google';
 const lc = s => String(s || '').trim().toLowerCase();
@@ -74,15 +74,16 @@ export function renderGoogle7(el, ctx, d) {
       { id: sales.source ? sales.source.id : 'triple_whale', name: (sales.source ? sales.source.name : 'Triple Whale') + ' (results)', asOf: sales.asOf ? Date.parse(sales.asOf) : null, state: sales.state }] });
 
   const platformSays = { orders: (tree && tree.total && tree.total.platformPurchases) ?? rows.reduce((s, r) => s + (+r.gOrders || 0), 0), roas: div(rows.reduce((s, r) => s + (+r.gSales || 0), 0), spend.value) };
-  const hv = { name: G, win, cur, spend: spend.value, sales: sales.value, orders, cpaV: cp.value, roasV: ro.value, goal, goalCpa, model, platformSays };
+  const days = dayRows(spend.series, sales.series);
+  const hv = { name: G, win, cur, spend: spend.value, sales: sales.value, orders, cpaV: cp.value, roasV: ro.value, goal, goalCpa, model, platformSays, days };
   /* DESIGN.md 5i: Google opens on its campaigns. One tile row, then the campaigns card (on/off and budget in the
      rows), then spend by day and the campaign type table under it. */
-  page.append(byState(() => platformTiles({ name: G, platform: 'google', spend, sales, roasV: ro.value, goal, orders, cpaV: cp.value, goalCpa, cur, model, onOpen: k => popFor(k, hv) }),
+  page.append(byState(() => platformTiles({ name: G, platform: 'google', spend, sales, roasV: ro.value, goal, orders, cpaV: cp.value, goalCpa, cur, model, days, onOpen: k => popFor(k, hv) }),
   { error: stateBox({ kind: 'error', title: 'Google did not load', text: 'The Google Ads read did not answer.', action: 'Retry', onAction: () => location.reload() }) }));
   if (spend.state === 'error') page.append(stateBox({ kind: 'error', title: 'Google spend did not load', text: String(spend.stateNote || '').slice(0, 160), action: 'Retry', onAction: () => location.reload() }));
 
   /* the tabbed card */
-  const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
+  const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'PMax', title: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
   let tab = TABS.some(x => x.id === pageNow().tab) ? pageNow().tab : 'campaigns';
   const body = h('div', { role: 'tabpanel' });
   const draw = () => {
@@ -95,10 +96,12 @@ export function renderGoogle7(el, ctx, d) {
   page.append(tabsCard);
   draw();
 
-  page.append(spendCard({ name: G, rows: dayRows(spend.series, sales.series), win, cur, model }));
+  /* spend by day: a card only past 14 bars; a short range draws its days inside the Ad spend tile */
+  if (wantsSpendCard(win, days)) page.append(spendCard({ name: G, rows: days, win, cur, model }));
 
-  /* Google by campaign type */
+  /* Google by campaign type: only when a type holds more than one campaign (else it repeats the campaigns row for row) */
   const types = typeRows(rows);
+  if (camps.state === 'ok' && !types.some(t => t.campaigns > 1)) return;
   const tc = card({ title: 'Which kind of Google campaign pays?', win: winText(win),
     answer: types.length ? typeAnswer(types, money) : camps.state === 'ok' ? 'No campaign spent in these dates.' : 'Campaigns did not load.' });
   if (types.length) {
@@ -115,8 +118,6 @@ export function renderGoogle7(el, ctx, d) {
       rows: types }));
   } else tc.append(stateBox({ kind: camps.state === 'ok' ? 'empty' : 'error', title: camps.state === 'ok' ? 'No campaigns spent from ' + win.dates : 'Campaigns did not load', text: camps.state === 'ok' ? null : String(camps.stateNote || '') }));
   page.append(tc);
-
-  page.append(notYetCard('Not read from Google yet', ['Bid strategy, Learning or Limited status and impression share per campaign', 'Keywords with match type, max CPC and quality score', 'Where Performance Max spends (Search, Shopping, Display, YouTube) and its products', 'Asset labels (Best, Good, Low) and results per headline', 'Merchant Center feed issues']));
 }
 
 function typeAnswer(types, money) {
@@ -130,7 +131,9 @@ function typeAnswer(types, money) {
 function roasCell(v, goal, total) {
   if (!okN(v)) return '';
   if (total || !okN(goal)) return ratio(v);
-  return h('span', { class: 'l7-nm' }, ratio(v), +v < +goal ? stateChip('bad', 'Under goal') : null);
+  if (+v >= +goal) return ratio(v);
+  /* under goal: a red arrow in the cell with the words for screen readers and on hover, so the number keeps its column */
+  return h('span', { class: 'l7-under', title: 'Under the ' + ratio(goal) + ' goal' }, ic('arrow-down'), ratio(v), h('span', { class: 'l7-sr' }, ', under the ' + ratio(goal) + ' goal'));
 }
 
 /* ---------- Campaigns ---------- */
@@ -163,7 +166,7 @@ function campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, on
       onRow: r => campaignPop(r, { cur, goal, win, model }),
       cols: [
         { key: 'name', label: 'Campaign', fmt: nameCell, title: r => r.name },
-        { key: 'budget', label: 'Daily budget', num: true, fmt: budgetOf },
+        { key: 'budget', label: 'Daily budget', num: true, fmt: budgetOf, cls: 'bud' },
         { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
         { key: 'sales', label: 'Sales', num: true, fmt: money },
         { key: 'orders', label: 'Orders', num: true, fmt: count },

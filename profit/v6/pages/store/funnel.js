@@ -11,7 +11,7 @@
    Numbers: reads.js funnelRead -> metrics.websiteFunnelFrom + the Analytics answer's devices, landing and channels. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, funnel, withTable, table7, rankBars, lineChart, stateBox, rise } from '../../kit/v7.js';
+import { card, withTable, table7, rankBars, lineChart, stateBox, stateChip, rise } from '../../kit/v7.js';
 import { pagePath } from '../../metrics.js';
 import { pageName } from './model.js';
 import { funnelRead } from './reads.js';
@@ -99,33 +99,64 @@ export function leakSentence(L) {
 
 /** A segment table: a row per segment, each step as a share of the step before (where people drop), and conversion. */
 function stepTable(list, { label, leak }) {
-  const rows = list.map(s => ({ name: s.name + (leak && leak.seg === s ? ' (biggest leak)' : ''), sessions: s.sessions, cart: ratioOf(s.carts, s.sessions), checkout: ratioOf(s.checkouts, s.carts), order: ratioOf(s.orders, s.checkouts), conv: ratioOf(s.orders, s.sessions), orders: s.orders }));
+  const rows = list.map(s => ({ name: s.name, leak: leak && leak.seg === s ? 1 : 0, sessions: s.sessions, cart: ratioOf(s.carts, s.sessions), checkout: ratioOf(s.checkouts, s.carts), order: ratioOf(s.orders, s.checkouts), conv: ratioOf(s.orders, s.sessions), orders: s.orders }));
   const p = v => (okN(v) ? pct(v) : 'Not read');
-  return table7({ density: 'compact', sortKey: 'sessions', cols: [{ key: 'name', label }, { key: 'sessions', label: 'Sessions', num: true, fmt: v => (okN(v) ? count(v) : 'Not read'), keep: true },
+  const hasLeak = rows.some(r => r.leak);
+  return table7({ density: 'compact', sortKey: 'sessions', cols: [{ key: 'name', label }, hasLeak ? { key: 'leak', label: 'Fix first', sort: false, keep: true, fmt: v => (v ? stateChip('bad', 'Biggest leak') : null) } : null, { key: 'sessions', label: 'Sessions', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') },
     { key: 'cart', label: 'Add to cart, of visits', num: true, fmt: p }, { key: 'checkout', label: 'Checkout, of carts', num: true, fmt: p }, { key: 'order', label: 'Order, of checkouts', num: true, fmt: p },
-    { key: 'conv', label: 'Conversion', num: true, fmt: p, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }], rows });
+    { key: 'conv', label: 'Conversion', num: true, fmt: p, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }].filter(Boolean), rows });
 }
 
-function funnelCard(ctx, f, steps, leak) {
+/** The funnel itself: each step a centered bar as wide as its share of the first step, so the shape narrows; between
+    two steps the share that went no further, the biggest drop in ember with its words (never color alone). */
+export function narrowFunnel(steps) {
+  const first = okN(steps[0] && steps[0].value) && +steps[0].value > 0 ? +steps[0].value : 1;
+  const worst = biggestDrop(steps);
+  const ol = h('ol', { class: 'st7-nf', 'aria-label': 'Where visits drop, step by step' });
+  steps.forEach((s, i) => {
+    if (i) {
+      const prev = +steps[i - 1].value, lost = prev > 0 && okN(s.value) ? 1 - +s.value / prev : null, big = worst && worst.i === i;
+      ol.append(h('li', { class: 'st7-nf-drop' + (big ? ' big' : ''), 'aria-hidden': big ? null : 'true' },
+        h('span', null, lost == null ? 'Not read' : Math.round(lost * 100) + '% go no further'), big ? h('b', null, 'Biggest drop') : null));
+    }
+    const w = okN(s.value) ? Math.max(2, (+s.value / first) * 100) : 2;
+    ol.append(h('li', { class: 'st7-nf-step' },
+      h('div', { class: 'st7-nf-l' }, h('span', null, s.label), h('b', null, count(s.value)), i ? h('small', null, pct(+s.value / first) + ' of sessions') : h('small', null, 'Where it starts')),
+      h('div', { class: 'st7-nf-t' }, h('i', { style: 'width:' + w.toFixed(1) + '%' }))));
+  });
+  return ol;
+}
+
+function funnelCard(ctx, f, steps) {
   const cmp = ctx.compare && ctx.compare !== 'none' && f.hasPrev;
   const src = f.via === 'google_analytics' ? 'Google Analytics visits' : 'Triple Whale pixel';
-  const c = card({ title: 'Where visits drop', win: ctx.win.dates + ' · ' + src, answer: funnelSentence(steps), cls: 'st7-main st7-w12' });
+  const c = card({ title: 'Where visits drop', win: src, answer: funnelSentence(steps), cls: 'st7-main st7-w8' });
   const rows = steps.map((s, i) => ({ label: s.label, value: s.value, rate: i ? s.rate : null, step: i && okN(steps[i - 1].value) && +steps[i - 1].value > 0 ? +s.value / +steps[i - 1].value : null,
     prev: s.prev, prevRate: i ? s.prevRate : null }));
-  const chart = withTable(funnel({ steps: steps.map(s => ({ label: s.label, value: s.value })), fmt: count }), {
+  c.append(withTable(narrowFunnel(steps), {
     cols: [{ key: 'label', label: 'Step', sort: false }, { key: 'value', label: 'Visits', num: true, fmt: count, keep: true },
       { key: 'rate', label: 'Of sessions', num: true, fmt: v => (okN(v) ? pct(v) : 'Start'), keep: true },
       { key: 'step', label: 'Of the step before', num: true, fmt: v => (okN(v) ? pct(v) : '') },
       cmp ? { key: 'prev', label: 'Visits, period before', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') } : null,
-      cmp ? { key: 'prevRate', label: 'Of sessions, period before', num: true, fmt: v => (okN(v) ? pct(v) : '') } : null].filter(Boolean), rows });
-  const side = h('div', { class: 'st7-leak' }, h('h3', null, 'Fix this first'),
-    leak ? h('span', { class: 'st7-big' }, 'About ' + count(Math.max(1, Math.round(leak.orders))) + ' orders') : null,
-    h('p', null, leak ? leakSentence(leak) : f.via === 'google_analytics' ? 'No device or landing page falls clearly behind the rest of the site in these dates.' : 'Connect Google Analytics to see which device and page lose the most people.'));
-  c.append(h('div', { class: 'st7-fun' }, h('div', null, chart), side));
+      cmp ? { key: 'prevRate', label: 'Of sessions, period before', num: true, fmt: v => (okN(v) ? pct(v) : '') } : null].filter(Boolean), rows }, { label: 'Where visits drop' }));
   const notes = [];
   if (cmp) { const o = steps.find(s => s.id === 'orders'); if (o && okN(o.rate) && okN(o.prevRate)) notes.push('Conversion ' + pct(o.rate) + ', against ' + pct(o.prevRate) + ' ' + cmpWords(ctx.compare).replace(/^vs /, '') + '.'); }
-  notes.push(f.via === 'pixel' ? (f.source && f.source.note ? f.source.note : 'Google Analytics is not connected, so visits come from the Triple Whale pixel') + '.' : 'Each step counts sessions that reached it. "About N orders" carries the gap on to an order at the site rate from that step.');
+  notes.push(f.via === 'pixel' ? (f.source && f.source.note ? f.source.note : 'Google Analytics is not connected, so visits come from the Triple Whale pixel') + '.' : 'Each step counts sessions that reached it.');
   c.append(h('p', { class: 'st7-note' }, notes.join(' ')));
+  return c;
+}
+
+/** Fix this first: the page's one ember moment, its own card beside the funnel (never a box inside it). The biggest leak,
+    what closing it is worth, and the table that shows it. */
+function fixCard(ctx, f, leak) {
+  const c = card({ title: 'Fix this first', cls: 'st7-fix st7-w4' });
+  if (!leak) { c.append(h('p', { class: 'st7-fix-p' }, f.via === 'google_analytics' ? 'No device or landing page falls clearly behind the rest of the site in these dates.' : 'Connect Google Analytics to see which device and page lose the most people.')); return c; }
+  const who = leak.seg.name;
+  c.append(h('span', { class: 'st7-fix-k' }, who + ', ' + (leak.from === 'sessions' ? 'visit' : leak.from === 'carts' ? 'cart' : 'checkout') + ' to ' + REACH[leak.to]),
+    h('span', { class: 'st7-fix-n' }, 'About ' + count(Math.max(1, Math.round(leak.orders))) + ' orders'),
+    h('p', { class: 'st7-fix-p' }, leakSentence(leak)),
+    h('p', { class: 'st7-note' }, 'About ' + count(Math.max(1, Math.round(leak.orders))) + ' = the orders ' + (leak.kind === 'device' ? who.toLowerCase() : who) + ' would add at the ' + (leak.kind === 'device' ? 'other devices\'' : 'rest of the site\'s') + ' ' + (leak.to === 'orders' ? 'checkout' : REACH[leak.to]) + ' rate.'),
+    h('button', { type: 'button', class: 'st7-link', onclick: () => { const t = document.getElementById('st7-' + leak.kind); if (t) t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } }, leak.kind === 'device' ? 'See the steps by device' : 'See the steps by landing page'));
   return c;
 }
 
@@ -135,7 +166,7 @@ function sourcesCard(ctx, list) {
   const tot = rows.reduce((t, s) => t + s.sessions, 0);
   const big = [...rows].sort((a, b) => b.sessions - a.sessions)[0];
   const ans = big && okN(big.conv) ? `${big.name} brings ${Math.round((big.sessions / tot) * 100)}% of visits and converts at ${pct(big.conv)}; ${rows[0].name} converts best, at ${pct(rows[0].conv)}.` : null;
-  const c = card({ title: 'Conversion by source', win: ctx.win.dates, answer: ans });
+  const c = card({ title: 'Conversion by source', answer: ans });
   c.append(withTable(rankBars({ label: 'Conversion by source', rows: rows.map(s => ({ label: s.name, sub: count(s.sessions) + ' sessions · ' + (okN(s.orders) ? count(s.orders) : '0') + ' orders', value: s.conv, valueText: okN(s.conv) ? pct(s.conv) : 'Not read',
     tip: { t: s.name, v: (okN(s.conv) ? pct(s.conv) : 'Not read') + ' conversion', s: Math.round((s.sessions / tot) * 100) + '% of visits' } })) }),
     { cols: [{ key: 'name', label: 'Source' }, { key: 'sessions', label: 'Sessions', num: true, fmt: count, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }, { key: 'conv', label: 'Conversion', num: true, fmt: v => (okN(v) ? pct(v) : 'Not read'), keep: true }], rows, sortKey: 'sessions' }));
@@ -152,8 +183,8 @@ function daysCard(ctx, f) {
   const cur = days.map(d => ({ label: md(d.date), value: d.rate }));
   const prev = cmp ? days.map((_, i) => ({ label: f.prevDays[i] ? md(f.prevDays[i].date) : '', value: f.prevDays[i] && okN(f.prevDays[i].rate) ? f.prevDays[i].rate : null })) : [];
   const hi = days.reduce((a, d) => (d.rate > a.rate ? d : a)), lo = days.reduce((a, d) => (d.rate < a.rate ? d : a));
-  const c = card({ title: 'Conversion by day', win: ctx.win.dates + ' · orders per session', answer: `Best ${md(hi.date)} at ${pct(hi.rate)}, lowest ${md(lo.date)} at ${pct(lo.rate)}.` });
-  c.append(withTable(lineChart({ cur, prev: prev.some(p => okN(p.value)) ? prev : [], fmt: pct, axis: pct, from: cur[0].label, to: cur[cur.length - 1].label, legend: [ctx.win.dates, prev.length ? 'Period before' : ''] }),
+  const c = card({ cls: 'st7-cday', title: 'Conversion by day', win: 'Orders per session', answer: `Best ${md(hi.date)} at ${pct(hi.rate)}, lowest ${md(lo.date)} at ${pct(lo.rate)}.` });
+  c.append(withTable(lineChart({ tight: true, cur, prev: prev.some(p => okN(p.value)) ? prev : [], fmt: pct, axis: pct, from: cur[0].label, to: cur[cur.length - 1].label, legend: [ctx.win.dates, prev.length ? 'Period before' : ''] }),
     { cols: [{ key: 'label', label: 'Day', sort: false }, { key: 'sessions', label: 'Sessions', num: true, fmt: count }, { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'rate', label: 'Conversion', num: true, fmt: pct, keep: true }],
       rows: days.map(d => ({ label: md(d.date), sessions: d.sessions, orders: d.orders, rate: d.rate })) }));
   return c;
@@ -172,11 +203,12 @@ export function renderFunnel7(el, ctx, f, ga = null) {
   const segs = funnelSegments(f.via === 'google_analytics' ? ga : null);
   const leak = biggestLeak(site, segs);
   const grid = h('div', { class: 'st7-grid' });
-  grid.append(rise(funnelCard(ctx, f, steps, leak), 0));
-  if (segs.devices.length) { const c = card({ title: 'The steps by device', win: ctx.win.dates, cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' The row marked biggest leak is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
+  grid.append(rise(funnelCard(ctx, f, steps), 0));
+  grid.append(fixCard(ctx, f, leak));
+  if (segs.devices.length) { const c = card({ title: 'The steps by device', id: 'st7-device', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
   if (segs.pages.length) {
     const top = segs.pages.slice(0, 10);
-    const c = card({ title: 'The steps by landing page', win: ctx.win.dates + ' · top ' + top.length + ' by sessions', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' The row marked biggest leak is the one to fix first.' : '') });
+    const c = card({ title: 'The steps by landing page', win: 'Top ' + top.length + ' by sessions', id: 'st7-page', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') });
     c.append(stepTable(top, { label: 'Landing page', leak }));
     c.append(h('p', { class: 'st7-goto' }, 'See each page and the ads sending people to it on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/website' }, 'Website'), '.'));
     grid.append(c);

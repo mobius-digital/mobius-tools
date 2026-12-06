@@ -30,9 +30,9 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-st .ic { width: 13px; height: 13px; }
 .rp7-st.good { color: var(--good); background: color-mix(in oklab, var(--good) 12%, transparent); }
 .rp7-st.warn { color: var(--ink); background: color-mix(in oklab, var(--ember) 16%, transparent); }
-.rp7-lbl { margin: 28px 12px 0; font-size: var(--t1); font-weight: 600; color: var(--ink-2); position: relative; }
-.rp7-big { padding-right: 12px; }
-.rp7-say { position: relative; margin: 0 12px 12px; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
+.rp7 .rp7-lbl, .rp7-lbl { margin: 36px 12px 4px; font-size: var(--t1); font-weight: 600; color: var(--ink-2); position: relative; }
+.rp7-big { padding: 0 12px 14px; align-items: center; }
+.rp7-say { position: relative; z-index: 1; margin: 6px 12px 12px; padding: 8px 12px; margin-left: 0; border-radius: var(--r2); background: color-mix(in oklab, var(--surface) 72%, transparent); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .rp7-bars { position: relative; margin: 4px 12px 8px; }
 .rp7 .l7-col.up .l7-prev { border: 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 72%, transparent); border-radius: 0; }
 .rp7 .l7-prev { border-color: color-mix(in oklab, var(--ink) 55%, transparent); }
@@ -42,6 +42,11 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-hact { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
 .rp7-every { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: 600 var(--t1) var(--sans); cursor: pointer; }
 .rp7-every .ic { width: 14px; height: 14px; }
+.rp7-hact .rp-every-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; height: 36px; margin: 0; padding: 0 12px; border-radius: var(--pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: 600 var(--t1) var(--sans); box-shadow: none; cursor: pointer; }
+.rp7-hact .rp-every-btn .ic { width: 14px; height: 14px; }
+.rp7-hact .rp-every-btn span { display: inline; }
+@media (hover: hover) { .rp7-hact .rp-every-btn:hover { color: var(--ink); border-color: var(--line-strong); } }
+.rp7-hact .rp-every-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-hact .shr-btn.page { display: inline-flex; align-items: center; gap: 6px; width: auto; max-width: none; height: 36px; margin: 0; padding: 0 14px; border-radius: var(--pill); background: var(--surface); color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); font: 600 var(--t1) var(--sans); }
 .rp7-hact .shr-btn.page .ic { width: 14px; height: 14px; }
 @media (hover: hover) { .rp7-hact .shr-btn.page:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); } }
@@ -58,8 +63,8 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-w12 { grid-column: span 12; } .rp7-w7 { grid-column: span 7; } .rp7-w5 { grid-column: span 5; }
 .rp7-col { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
 
-/* Summary: the one place the brand color leads a card (an ember rule, the send button) */
-.rp7-readc { box-shadow: inset 0 3px 0 var(--ember), var(--sh-card, none); }
+/* Summary: the send button carries the brand color; the card itself stays neutral (12-06 review: one ember) */
+.rp7-readc { box-shadow: var(--sh-card, none); }
 .rp7-read { padding: 0 12px 4px; max-width: 68ch; }
 .rp7-read p { margin: 0 0 12px; font-size: 16px; line-height: 1.6; color: var(--ink); text-wrap: pretty; }
 .rp7-read h3 { margin: 16px 0 6px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
@@ -101,7 +106,7 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
 /* the plan */
 .rp7-steps, .rp7-need { margin: 0; padding: 0 12px 0 32px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; line-height: 1.5; color: var(--ink); }
-.rp7-steps li::marker { color: var(--ember); font-weight: 700; }
+.rp7-steps li::marker { color: var(--ink-2); font-weight: 700; }
 .l7-card.rp7-plan h3.rp7-h3 { margin: 20px 0 8px; padding: 0 12px; }
 
 /* channels and days */
@@ -117,14 +122,20 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .rp7-store .rp7-note { padding: 0 12px; }
 
 /* best ads */
-.rp7-adg { list-style: none; margin: 0; padding: 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 16px; }
+.rp7-adg { list-style: none; margin: 0; padding: 0 12px; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1099px) { .rp7-adg { grid-template-columns: repeat(var(--n2, 2), minmax(0, 1fr)); } }
 .rp7-ad { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .rp7-th { display: block; position: relative; aspect-ratio: 4 / 5; border-radius: var(--r3); overflow: hidden; background: var(--surface-2); border: 1px solid var(--line); padding: 0; width: 100%; }
 .rp7-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.rp7-noimg { display: grid; place-items: center; width: 100%; height: 100%; color: var(--muted); }
+.rp7-pacel-np { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.rp7-pnp { display: grid; gap: 4px; padding: 12px; border-radius: var(--r2); background: color-mix(in oklab, var(--text) 4%, transparent); }
+.rp7-pnp b { font-size: 24px; font-weight: 650; letter-spacing: -0.01em; }
+.rp7-noimg { display: grid; place-content: center; justify-items: center; gap: 8px; width: 100%; height: 100%; padding: 12px; color: var(--muted); text-align: center;
+  background: repeating-linear-gradient(135deg, transparent 0 10px, color-mix(in oklab, var(--ink) 4%, transparent) 10px 20px); border: 1px dashed var(--line-strong); border-radius: inherit; }
+.rp7-noimg small { font-size: var(--t1); font-weight: 500; line-height: 1.3; max-width: 16ch; }
 .rp7-noimg .ic { width: 22px; height: 22px; }
 .rp7-adb { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.rp7-adn { font-size: var(--t2); font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp7-adn { font-size: var(--t2); font-weight: 600; line-height: 1.35; color: var(--ink); overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .rp7-adb dl { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(64px, 1fr)); gap: 6px 10px; }
 .rp7-adb dl div { display: flex; flex-direction: column; min-width: 0; }
 .rp7-adb dt { font-size: 11px; color: var(--muted); }
@@ -158,9 +169,26 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .rp7-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .rp7-chl li { grid-template-columns: 64px 18px minmax(0, 1fr); gap: 8px; }
   .rp7-adg { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .rp7 .l7-tbl tbody th > span, .rp7 .l7-tbl tbody td { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .rp7 .rp7-lng { display: none; }
+  .rp7 .l7-tbl .l7-nm-l { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
   .rp7-btns .l7-btn.yes { flex: 1 1 100%; }
   .rp7-pname { font-size: 22px; }
-  .rp7-hact { margin-left: 0; flex-basis: 100%; }
+  .rp7-hact { margin-left: 0; flex-basis: 100%; flex-wrap: wrap; }
+  .rp7-hact { flex-wrap: nowrap; } .rp7-hact button { padding: 0 12px !important; } .rp7-hact button > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rp7-hact .shr-btn.page { padding: 0 12px; } .rp7-hact .shr-btn.page > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
+/* prior week marks stay readable on the glass hero in light mode */
+.rp7 .l7-prev { opacity: 1; border-width: 2px; border-color: color-mix(in oklab, var(--ink) 78%, transparent); }
+.rp7 .l7-col.up .l7-prev { border-top-color: var(--ink); }
+.rp7 .l7-legend .ds { border-width: 2px; border-color: color-mix(in oklab, var(--ink) 78%, transparent); }
+/* the Chart/Table switch sits on the legend row, not above it */
+@media (min-width: 768px) {
+  .rp7 .l7-withtbl:has(> .l7-view .l7-legend) > .l7-view-sw { position: relative; z-index: 2; height: 0; overflow: visible; display: flex; justify-content: flex-end; }
+  .rp7 .l7-withtbl:has(> .l7-view .l7-legend) > .l7-view-sw > .l7-segc { transform: translateY(6px); }
+  .rp7 .l7-withtbl .l7-legend { padding-right: 140px; min-height: 32px; align-items: center; }
+}
+/* the Meta mark's blue is too dark on dark cards */
+[data-theme=dark] .rp7 .src-logo path[fill="#0467DF"] { fill: #5AA2FF; }
 `;
 export const addReport7Css = () => addStyles('rp7-css', CSS);

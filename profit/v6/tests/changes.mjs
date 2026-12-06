@@ -17,7 +17,9 @@ import { changesFor, throughToday } from '../pages/changes/reads.js';
 await useFixtures();
 setMode('rules');
 const nl = () => session().brands.find(b => b.id === NL);
-const win = () => windowFor(nl(), { preset: '7d' });
+/* the clock is pinned: the fixture log runs Nov 25 to 29, so "last 7 days" must not move with the real date */
+const CLOCK = Date.parse('2026-11-30T18:00:00Z');
+const win = () => windowFor(nl(), { preset: '7d' }, CLOCK);
 
 await ok('writeOf, undoneSet, canUndo on the fixture log (24 hour edge, already undone)', async () => {
   const { rows } = await fixture('activities');
@@ -79,7 +81,7 @@ await ok('WRITES-2: a write changed again since is refused and named in changed;
   assert.ok(sent.every(x => x.name === 'meta.undo'));
 });
 await ok('the agency list has a brand on every row, only the changes that matter', async () => {
-  const d = await changesFor(null, windowFor(null, { preset: '7d' }));
+  const d = await changesFor(null, windowFor(null, { preset: '7d' }, CLOCK));
   assert.equal(d.agency, true);
   assert.ok(d.rows.length >= 3);
   assert.ok(d.rows.every(r => r.brandName && r.brandId), 'a brand on every row');

@@ -26,6 +26,8 @@ import { addPlan7Css, planAsk } from './style7.js';
 
 const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
+/* a missing offer is a warning (an alert mark and the word), not a goal arrow; every other status is a quiet chip */
+const statusChip = it => (it.tone === 'bad' ? h('span', { class: 'l7-state bad' }, ic('alert'), it.status) : stateChip(null, it.status));
 const cvar = layer => `--c: var(--ly-${layer})`;
 const errText = e => (e && e.message) || 'the server did not answer';
 
@@ -138,7 +140,7 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
     const body = h('div', { class: 'pl7-sh' },
       day <= d.today ? h('section', null, h('h3', null, day === d.today ? 'Today so far' : 'The day'), figs) : null,
       h('section', null, h('h3', null, 'Going out'), list.length ? h('ul', { class: 'pl7-up' }, list.map(it => h('li', null, h('button', { type: 'button', style: cvar(it.layer), onclick: () => openItem(it) },
-        h('span', { class: 'd' }, CONTENT_LAYERS.find(l => l.id === it.layer).label.split(' ')[0]), h('span', { class: 't' }, h('b', null, it.title), h('small', null, it.sub)), stateChip(null, it.status)))))
+        h('span', { class: 'd' }, CONTENT_LAYERS.find(l => l.id === it.layer).label.split(' ')[0]), h('span', { class: 't' }, h('b', null, it.title), h('small', null, it.sub)), statusChip(it)))))
         : h('p', { class: 'pl7-note' }, 'Nothing on this day.')),
       client ? null : h('div', { class: 'pl7-act' }, btn('Add a date on ' + dayName(day), { kind: 'primary', icon: 'plus', onClick: () => editSheet(null, day) })));
     sheet7({ title: dow(day) + ', ' + dayName(day), body });
@@ -171,7 +173,7 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
       const list = itemsOn(shown, day);
       const sale = day < d.today ? d.salesByDay.get(day) : null;
       const cell = h('div', { class: 'pl7-day' + (day === d.today ? ' today' : '') + (day < d.today ? ' past' : ''), role: 'gridcell', 'aria-label': dayName(day) + ': ' + (list.length ? list.length + ' going out' : 'nothing on') },
-        h('div', { class: 'pl7-dh' }, h('button', { type: 'button', class: 'pl7-more', 'aria-label': 'Open ' + dayName(day), onclick: () => openDay(day) }, h('span', { class: 'pl7-n' }, String(+day.slice(8, 10)))),
+        h('div', { class: 'pl7-dh' }, h('button', { type: 'button', class: 'pl7-more', 'aria-label': 'Open ' + dayName(day), onclick: () => openDay(day) }, h('span', { class: 'pl7-n' }, String(+day.slice(8, 10))), day === d.today ? h('span', { class: 'pl7-tdy' }, 'Today') : null),
           client ? null : h('button', { type: 'button', class: 'pl7-add', 'aria-label': 'Add a date on ' + dayName(day), onclick: () => editSheet(null, day) }, ic('plus'))),
         list.slice(0, 3).map(it => pill(it, { onOpen: openItem, drag: it.editable && it.date === day })),
         list.length > 3 ? h('button', { type: 'button', class: 'pl7-more', onclick: () => openDay(day) }, '+' + (list.length - 3) + ' more') : null,
@@ -183,10 +185,13 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
       }
       cells.push(cell);
     }
+    /* the grid ends on a whole week: blank cells after the last day, the same sunk style as the ones before the 1st */
+    const tail = (7 - ((lead + dates.length) % 7)) % 7;
+    for (let i = 0; i < tail; i++) cells.push(h('div', { class: 'pl7-day nil', 'aria-hidden': 'true' }));
     /* the phone: the month as a list of days that have something on */
     const days = dates.filter(day => itemsOn(shown, day).some(it => it.date === day));
     const phone = h('ul', { class: 'pl7-up pl7-phone', 'aria-label': monthName(d.month) + ', day by day' }, days.length ? days.flatMap(day => itemsOn(shown, day).filter(it => it.date === day).map(it =>
-      h('li', null, h('button', { type: 'button', style: cvar(it.layer), onclick: () => openItem(it) }, h('span', { class: 'd' }, dayName(day), h('small', null, dow(day))), h('span', { class: 't' }, h('b', null, it.title), h('small', null, it.sub + (it.end && it.end !== it.date ? ', to ' + dayName(it.end) : ''))), stateChip(null, it.status))))) : [h('li', null, h('p', { class: 'pl7-note' }, 'Nothing on these layers this month.'))]);
+      h('li', null, h('button', { type: 'button', style: cvar(it.layer), onclick: () => openItem(it) }, h('span', { class: 'd' }, dayName(day), h('small', null, dow(day))), h('span', { class: 't' }, h('b', null, it.title), h('small', null, it.sub + (it.end && it.end !== it.date ? ', to ' + dayName(it.end).replace(/ /g, ' ') : ''))), statusChip(it))))) : [h('li', null, h('p', { class: 'pl7-note' }, 'Nothing on these layers this month.'))]);
     monthBox.replaceChildren(h('div', { class: 'pl7-mo', role: 'grid', 'aria-label': monthName(d.month) + ' calendar' }, cells), phone);
   }
   const n = counts();
@@ -198,12 +203,12 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
   if (!client) monthCard.append(h('p', { class: 'pl7-note' }, 'Drag a date you added to move it. Sends, social posts and ads come from Klaviyo, ' + APP_NAME + ' Social and the Production board.'));
 
   /* ---------- coming up ---------- */
-  const nextCard = card({ title: 'Coming up', win: 'Today to ' + dayName(new Date(Date.parse(d.today + 'T12:00:00Z') + 14 * 864e5).toISOString().slice(0, 10)), cls: 'pl7-w7 pl7-next' });
+  const nextCard = card({ title: 'Coming up', win: 'Today to ' + dayName(new Date(Date.parse(d.today + 'T12:00:00Z') + 14 * 864e5).toISOString().slice(0, 10)), cls: 'pl7-w12 pl7-next' });
   const nextBox = h('div');
   function drawNext() {
     const list = comingUp(items.filter(i => layers.has(i.layer)), d.today, 14);
     nextBox.replaceChildren(list.length ? h('ul', { class: 'pl7-up' }, list.slice(0, 10).map(it => h('li', null, h('button', { type: 'button', style: cvar(it.layer), onclick: () => openItem(it) },
-      h('span', { class: 'd' }, it.date === d.today ? 'Today' : dayName(it.date), h('small', null, dow(it.date))), h('span', { class: 't' }, h('b', null, it.title), h('small', null, it.sub)), stateChip(it.tone === 'bad' ? 'bad' : null, it.status)))))
+      h('span', { class: 'd' }, it.date === d.today ? 'Today' : dayName(it.date), h('small', null, dow(it.date))), h('span', { class: 't' }, h('b', null, it.title), h('small', null, it.sub)), statusChip(it)))))
       : stateBox({ kind: 'empty', title: 'Nothing goes out in the next 14 days', text: client ? '' : 'Add a date on the month above.' }));
   }
   nextCard.append(nextBox);
