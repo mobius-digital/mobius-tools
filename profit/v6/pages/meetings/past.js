@@ -16,6 +16,7 @@ import { sampleWrite, SAMPLE_BRANDS } from './sample.js';
 import { pastList, typedLines, keepBody, minutes } from './model.js';
 import { finishedBlock, stamp, firstName, dayWord } from './meeting.js';
 import { CSS } from './styles.js';
+import { isV7 } from '../../look.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 const base = () => String(location.hash || '#/agency/all/meetings/past').split('?')[0];
@@ -41,8 +42,10 @@ export default {
   title: 'Past meetings',
   controls: [],
   render(root, ctx) {
-    addStyles('mt-css', CSS);
     if (STOP) STOP();
+    /* the new look has its own page (past7.js, same reads and writes); the old look below is unchanged */
+    if (isV7()) { let stop = null, gone = false; STOP = () => { gone = true; if (stop) stop(); }; import('./past7.js').then(M => { if (!gone) stop = M.runPast7(root, ctx); }); return; }
+    addStyles('mt-css', CSS);
     STOP = run(root, ctx);
   },
   cleanup() { if (STOP) STOP(); STOP = null; },

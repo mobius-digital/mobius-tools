@@ -63,7 +63,11 @@ export function sampleEconomics(month, thisMonth) {
   };
 }
 
-const addDays = (d, n) => { const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+/* dates from local date parts (never toISOString, which flips the day near midnight away from UTC) */
+const ymd = t => t.getFullYear() + '-' + String(t.getMonth() + 1).padStart(2, '0') + '-' + String(t.getDate()).padStart(2, '0');
+const addDays = (d, n) => ymd(new Date(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10) + n, 12));
+/** Today in this browser, from local date parts: the sample world and the page agree on the day. */
+export const localToday = (now = Date.now()) => ymd(new Date(now));
 /** The billing answer for one brand (the worker's shape). today: 'YYYY-MM-DD'. */
 export function sampleBilling(act, today) {
   const sub = (amount, { status = 'active', collection = 'charge_automatically', card = true, inDays, customer }) => ({

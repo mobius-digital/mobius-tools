@@ -12,7 +12,7 @@ import { read, isSample } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { reportList, reportFrozen } from '../reports/reads.js';
 import { fromFrozen, latestPeriod, stepPeriod, reportState } from '../reports/model.js';
-import { sampleOpen, samplePoll, sampleTasks, sampleBoard, sampleHistory, sampleRecordings } from './sample.js';
+import { sampleOpen, samplePoll, sampleTasks, sampleBoard, sampleHistory, sampleRecordings, sampleFigures } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -77,7 +77,9 @@ export async function reportFor(brand, today) {
   if (!row) return { ...base, read: 'none', note: null };
   const fr = await reportFrozen(brand, p, prev);
   if (!fr.data) return { ...base, read: 'error', note: fr.stateNote };
-  const f = fromFrozen(fr.data);
+  const f0 = fromFrozen(fr.data);
+  /* the sample world shares one report across brands: each sample brand gets its own week (sample.js) */
+  const f = isSample() && f0 ? sampleFigures(brand.act_id || brand.id, f0) : f0;
   /* the read a client sees: only once approved or sent */
   const approved = String(row.status || '').toLowerCase() === 'sent' || String(row.read_status || '').toLowerCase() === 'approved';
   return { ...base, frozen: f, data: fr.data, summary: approved ? fr.summary : null, scope: scopeLabel(f, fr.data), generatedAt: (f && f.generatedAt) || fr.data.generated_at || null, read: f ? 'ok' : 'error', note: f ? null : 'The report has no numbers yet' };

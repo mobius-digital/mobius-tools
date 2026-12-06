@@ -9,6 +9,9 @@ import { loadTeam, teamModel } from './reads.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
 import { addStyles } from '../../kit.js';
+import { isV7 } from '../../look.js';
+
+let TICKET = 0, V7MOD = null;
 
 const CSS = `.tm-wk{display:grid;grid-template-columns:repeat(7,minmax(28px,1fr));gap:4px;min-width:220px}
 .tm-wk i{display:grid;place-items:center;height:26px;border-radius:7px;background:var(--bg-sunk);font-style:normal;font-size:var(--fs-12);font-weight:600;color:var(--ink-2)}
@@ -82,8 +85,11 @@ export default {
     return loadTeam();
   },
   render(el, ctx, d) {
+    /* the new look has its own page (team7.js); the old look below is unchanged */
+    if (isV7()) { const my = ++TICKET; import('./team7.js').then(M => { V7MOD = M; if (my === TICKET) M.renderTeam7(el, ctx, d); }); return; }
     ctx.setHead({ title: 'Team' });
     if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'Team is for the team.', icon: 'lock' }));
     try { draw(el, d); } catch (e) { swap(el, errorState({ title: 'Could not draw Team', text: (e && e.message) || '' })); }
   },
+  cleanup() { TICKET++; if (V7MOD) V7MOD.cleanupTeam7(); },
 };

@@ -14,6 +14,31 @@ export const SAMPLE_BRANDS = Object.freeze([
 ]);
 export const SAMPLE_TEAM = Object.freeze(['Sam', 'Avery', 'Jordan', 'Riley', 'Casey']);
 
+/* each sample brand's own week (the shared sample report gives every brand the same numbers): store sales, the week
+   before, ad spend, new customers. MER and cost per new customer are worked out from these. */
+const FIGS = {
+  brand_northlake_golf: [10108, 9106, 3669, 64],
+  brand_harbor_and_pine: [6240, 6710, 2310, 41],
+  brand_tallgrass_apparel: [14820, 12090, 6150, 97],
+  brand_copper_kettle_pets: [3980, 3720, 1890, 28],
+  brand_brightside_patch: [7415, 7980, 2960, 52],
+  brand_fairway_supply: [2210, 1640, 1180, 19],
+};
+/** Put a sample brand's own figures on its report (the fromFrozen shape: store, spend, mer, nc, ncCost). */
+export function sampleFigures(act, f) {
+  const x = FIGS[act];
+  if (!x || !f) return f;
+  const [sales, prev, spend, nc] = x;
+  const r2 = n => Math.round(n * 100) / 100;
+  const scale = (m, k) => (m ? { ...m, value: m.value == null ? null : r2(m.value * k), compare: m.compare && m.compare.value != null ? { value: r2(m.compare.value * k) } : m.compare } : m);
+  const ks = f.store && f.store.value ? sales / f.store.value : 1, kp = f.spend && f.spend.value ? spend / f.spend.value : 1, kn = f.nc && f.nc.value ? nc / f.nc.value : 1;
+  const out = { ...f, store: scale(f.store, ks), spend: scale(f.spend, kp), nc: scale(f.nc, kn) };
+  if (out.store && out.store.compare) out.store = { ...out.store, compare: { value: prev } };
+  if (f.mer) out.mer = { ...f.mer, value: r2(sales / spend), compare: f.mer.compare ? { value: r2(prev / (f.spend.compare && f.spend.compare.value ? f.spend.compare.value * kp : spend)) } : null };
+  if (f.ncCost) out.ncCost = { ...f.ncCost, value: r2(spend / nc), compare: f.ncCost.compare };
+  return out;
+}
+
 const addDays = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const mondayOf = s => addDays(s, -((new Date(s + 'T12:00:00Z').getUTCDay() + 6) % 7));
 

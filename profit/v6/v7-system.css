@@ -1228,8 +1228,13 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 /* dark: the pressed chip is the light fill with dark ink (every dark block sets --chipon-*), so on and off never look alike */
 .l7 .l7-chip[aria-pressed="true"] em, .l7-sheet .l7-chip[aria-pressed="true"] em { background: color-mix(in oklab, var(--chipon-ink, #fff) 14%, transparent); }
 /* Charcoal: the on chip is an ink fill with dark text, so it reads apart from rest */
-.l7-dark .l7-chip[aria-pressed="true"], .l7-dark.l7-sheet .l7-chip[aria-pressed="true"] { background: #F2F3F5; color: #15171C; border-color: #F2F3F5; }
-.l7-dark .l7-chip[aria-pressed="true"] em { background: rgba(0,0,0,.12); }
+.l7-dark .l7-chip[aria-pressed="true"], .l7-dark.l7-sheet .l7-chip[aria-pressed="true"],
+:root[data-look="v7"][data-theme="dark"] .l7-chip[aria-pressed="true"] { background: #F2F3F5; color: #15171C; border-color: #F2F3F5; }
+.l7-dark .l7-chip[aria-pressed="true"] em, :root[data-look="v7"][data-theme="dark"] .l7-chip[aria-pressed="true"] em { background: rgba(0,0,0,.12); }
+@media (prefers-color-scheme: dark) {
+  :root[data-look="v7"]:not([data-theme="light"]) .l7-chip[aria-pressed="true"] { background: #F2F3F5; color: #15171C; border-color: #F2F3F5; }
+  :root[data-look="v7"]:not([data-theme="light"]) .l7-chip[aria-pressed="true"] em { background: rgba(0,0,0,.12); }
+}
 /* phone: an open sheet always comes up (.wide tied with .on and won) */
 @media (max-width: 767px) { .l7-sheet.on, .l7-sheet.wide.on { transform: none; } }
 /* enabled text fields look like the dropdown: a flat field with a 1px border; disabled stays sunk and faded */
