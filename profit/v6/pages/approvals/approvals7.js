@@ -2,17 +2,19 @@
    One question: what is waiting on a yes? One job: clear Monday's sends from this page alone.
 
    Top to bottom, in the order they get cleared:
-     ask + kind tiles   the answer line; each tile filters to its kind (tap again for everything)
-     Ready to send      dailies and reports that can go now: Send (sheet, the second tap sends), Edit, Do not send,
-                        and one ember "Send all N" that lists every one first and sends them one after another
+     ask + filter row   the answer line; one row of kinds with counts (tap one to show only it, again for everything)
+     Ready to send      the whole width: dailies and reports that can go now: Send (sheet, the second tap sends), Edit,
+                        Do not send, and one ember "Send all N" that lists every one first and sends them one by one
      Needs a read       reports whose How we read it is not approved: Write the read opens the editor here
                         (pages/reports/panel.js makeActions: draft, save, approve and send), no trip to Reports
-     Check first        held numbers (Send asks twice), brands with no client channel (team post only), team posts
-     Elsewhere          ad suggestions, creative, client asks, held client messages: each links where it is done
+     Check first        held numbers (Send asks twice), failed sends, no client channel (team post only), team posts,
+                        and client messages held for a read: Send to the client / Do not send here (notices.done)
+     Creative and asks  creative review opens the card pop-up here (creative/panel7.js openPanel: approve, send back);
+                        ad suggestions, cards ready to load and client asks link where they are done
    Writes are the same named writes as the v6 page (send.js, panel.js); the sample world answers them (sample.js). */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, tile, btn, sheet7, toast7, stateBox, stateChip, pageAsk, rise } from '../../kit/v7.js';
+import { card, btn, sheet7, toast7, stateBox, stateChip, pageAsk, rise } from '../../kit/v7.js';
 import { confirm as confirmBox } from '../../kit/overlay.js';
 import { session } from '../../session.js';
 import { approvalsModel, canAct, canSkip, KINDS, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, readApproved, POSTED_LINE, laneOf, batchOf } from './model.js';
@@ -20,6 +22,11 @@ import { sender, slackParts, pressOnce, editOnce, skipOnce } from './send.js';
 import { readBrief, readReport, readStatus, channelName } from './reads.js';
 import { makeActions, MAX_READ, AI_NOTE } from '../reports/panel.js';
 import { addAgency7Css } from './style7.js';
+import { noticeAnswers, noticeFoot } from '../../bell-model.js';
+import { bellWrite } from '../../bell.js';
+import { BUILT } from '../../router.js';
+import { openPanel } from '../creative/panel7.js';
+import { cardFor } from '../creative/reads.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 function setQ(patch) {
@@ -72,41 +79,44 @@ function draw() {
   const page = h('div', { class: 'l7 ag7' });
   page.append(pageAsk({ q: 'What is waiting on a yes?', a: brandObj ? brandObj.name + ': ' + a : a }));
 
-  /* kind tiles: tap to show only that kind */
-  const tiles = h('div', { class: 'ag7-tiles', role: 'group', 'aria-label': 'Waiting by kind' }, m.summary.map(c => {
+  /* the kinds as one filter row (a list page opens on the list, so no count tiles): tap one, tap again for everything */
+  const seg = h('div', { class: 'ag7-seg', role: 'group', 'aria-label': 'Show only one kind' }, m.summary.map(c => {
     const on = kind === c.kind && kind !== 'all';
-    const t = tile({ label: c.label, text: String(c.value), cls: 'ag7-kt' + (on ? ' on' : '') + (c.value ? '' : ' zero'), aria: c.label + ': ' + c.value + (on ? ', showing only these' : ', tap to show only these'),
-      onClick: () => { setQ({ kind: on ? 'all' : c.kind }); draw(); } });
-    t.setAttribute('aria-pressed', String(on));
-    return t;
+    const b = h('button', { type: 'button', class: 'ag7-segb' + (on ? ' on' : '') + (c.value ? '' : ' zero'), 'aria-pressed': String(on),
+      onclick: () => { setQ({ kind: on ? 'all' : c.kind }); draw(); } }, h('span', null, c.label), h('b', null, String(c.value)));
+    return b;
   }));
-  page.append(rise(tiles, 0));
-  if (brand || kind !== 'all') {
-    page.append(h('div', { class: 'ag7-filter' },
-      h('span', null, 'Showing ' + [kind !== 'all' ? (KINDS.find(k => k.id === kind) || {}).label : null, brandObj ? brandObj.name : brand].filter(Boolean).join(', ')),
-      btn('Show everything', { kind: 'quiet', icon: 'close', onClick: () => { setQ({ kind: null, brand: null }); draw(); } })));
-  }
+  if (brand) seg.append(btn((brandObj ? brandObj.name : brand) + ', show every brand', { kind: 'quiet', icon: 'close', onClick: () => { setQ({ brand: null }); draw(); } }));
+  page.append(rise(seg, 0));
   if (m.failed.length) page.append(h('p', { class: 'ag7-warn', role: 'status' }, 'Not read just now, so left out: ' + m.failed.join(', ') + '.'));
 
   const showMsgs = kind === 'all' || kind === 'messages';
+  const held = others.filter(r => r.kind === 'held' && noticeOf(r));
+  const elsewhere = others.filter(r => !held.includes(r));
   const grid = h('div', { class: 'ag7-grid' });
   if (showMsgs) {
-    /* Ready to send, with the one batch button in its head */
+    /* Ready to send: the whole width, the one batch button in its head */
     const batch = act ? batchOf(ready) : [];
     P.ready = batch.length > 1 ? ready : [];
     const head = batch.length > 1 ? btn('Send all ' + batch.length, { kind: 'yes', icon: 'send', onClick: () => sendAll(batch) }) : null;
     if (head) head.classList.add('ag7-headbtn');
-    const rc = card({ title: 'Ready to send', head, cls: 'ag7-ready' });
-    rc.append(ready.length ? h('div', { class: 'ag7-rows' }, ready.map(i => sendRow(i, m, act, colorOf))) : stateBox({ kind: 'empty', title: 'Nothing ready', text: reads.length || check.length ? 'What is left needs a read or a check first.' : 'Every daily update and report is sent or marked Do not send.' }));
-    const side = h('div', { class: 'ag7-col' });
-    if (reads.length) { const c = card({ title: 'Needs a read first', answer: 'A report goes to the client only with an approved read. Write it here.' }); c.append(h('div', { class: 'ag7-rows' }, reads.map(i => readRow(i, m, act, colorOf)))); side.append(c); }
-    if (check.length) { const c = card({ title: 'Check first' }); c.append(h('div', { class: 'ag7-rows' }, check.map(i => sendRow(i, m, act, colorOf)))); side.append(c); }
-    if (side.childNodes.length) { rc.classList.add('ag7-w7'); side.classList.add('ag7-w5'); grid.append(rc, side); }
-    else { rc.classList.add('ag7-w12'); grid.append(rc); }
+    const rc = card({ title: 'Ready to send', head, cls: 'ag7-w12', answer: ready.length ? (batch.length > 1 ? 'Send all lists them first, then sends them one after another.' : null) : null });
+    rc.append(ready.length ? h('div', { class: 'ag7-rows' }, ready.map(i => sendRow(i, m, act, colorOf))) : stateBox({ kind: 'empty', title: 'Nothing ready', text: reads.length || check.length || held.length ? 'What is left needs a read or a check first.' : 'Every daily update and report is sent or marked Do not send.' }));
+    grid.append(rc);
+    /* then the two that need a person first, each the whole width: a queue reads top to bottom (side by side left a
+       hole beside the shorter one) */
+    const two = [];
+    if (reads.length) { const c = card({ title: 'Needs a read first', answer: 'A report goes to the client only with an approved read. Write it here.' }); c.append(h('div', { class: 'ag7-rows' }, reads.map(i => readRow(i, m, act, colorOf)))); two.push(c); }
+    if (check.length || held.length) {
+      const c = card({ title: 'Check first', answer: 'Held numbers, failed sends, brands with no client channel, and client messages held for your read.' });
+      c.append(h('div', { class: 'ag7-rows' }, check.map(i => sendRow(i, m, act, colorOf)), held.map(r => heldRow(r, act, colorOf))));
+      two.push(c);
+    }
+    two.forEach(c => { c.classList.add('ag7-w12'); grid.append(c); });
   }
-  if (others.length) {
-    const c = card({ title: 'Waiting elsewhere', answer: 'These are done on their own page. Each button opens it.', cls: 'ag7-w12' });
-    c.append(h('div', { class: 'ag7-rows two' }, others.map(r => otherRow(r, colorOf))));
+  if (elsewhere.length) {
+    const c = card({ title: 'Creative and asks', answer: 'Review opens each card here. The rest open the page where they are done.', cls: 'ag7-w12' });
+    c.append(h('div', { class: 'ag7-rows two' }, elsewhere.map(r => otherRow(r, colorOf, act))));
     grid.append(c);
   } else if (!showMsgs) {
     grid.append(h('div', { class: 'ag7-w12' }, stateBox({ kind: 'filtered', title: 'Nothing of this kind', text: 'Nothing here waits for a yes.' })));
@@ -133,9 +143,10 @@ function sendRow(i, m, act, colorOf) {
     canSkip(i, m.canSkipReports) ? btn('Do not send', { kind: 'quiet', onClick: skipIt(i, done) }) : null) : h('div', { class: 'ag7-acts' }, stateChip(null, st.text));
   return h('div', { class: 'ag7-row' },
     h('div', { class: 'ag7-what' },
-      h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(String(i.drafted_at || i.day || '').slice(0, 10))),
+      h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(String(i.drafted_at || i.day || '').slice(0, 10)),
+        laneOf(i) === 'check' ? h('span', { class: 'ag7-chip' + (i.hold || i.status === 'error' ? ' us' : '') }, st.text) : null),
       h('b', null, titleOf(i)),
-      h('small', { class: i.hold || i.status === 'error' ? 'warn' : null }, i.hold || i.status === 'error' || i.none || i.posted ? st.text + '. ' + subOf(i) : subOf(i))),
+      h('small', null, subOf(i))),
     acts);
 }
 function readRow(i, m, act, colorOf) {
@@ -149,14 +160,76 @@ function readRow(i, m, act, colorOf) {
     act ? h('div', { class: 'ag7-acts' }, btn(drafted ? 'Approve the read' : 'Write the read', { kind: 'yes', onClick: () => readSheet(i, done) }),
       canSkip(i, m.canSkipReports) ? btn('Do not send', { kind: 'quiet', onClick: skipIt(i, done) }) : null) : h('div', { class: 'ag7-acts' }, stateChip(null, statusOf(i).text)));
 }
-function otherRow(r, colorOf) {
-  const KW = { suggestions: 'Ad suggestions', review: 'Creative', load: 'Creative', asks: 'Client asks', held: 'Held message' };
-  const go = h('a', { class: 'l7-btn', href: r.btn.href }, h('span', null, r.btn.label));
+function otherRow(r, colorOf, act) {
+  const KW = { suggestions: 'Ad suggestions', review: 'Creative review', load: 'Ready to load', asks: 'Client asks', held: 'Held message' };
+  const cards = r.kind === 'review' ? reviewCards(r.act_id) : [];
+  const go = r.kind === 'review' && cards.length && act ? btn('Review ' + cards.length, { onClick: () => reviewSheet(r, cards) })
+    : h('a', { class: 'l7-btn', href: r.btn.href }, h('span', null, r.btn.label));
   return h('div', { class: 'ag7-row' },
     h('div', { class: 'ag7-what' },
       h('div', { class: 'ag7-top' }, brandTag(r.brand || (r.act_id ? '' : 'Across brands'), colorOf(r.act_id)), h('span', { class: 'ag7-type' }, KW[r.kind] || r.kind), r.since ? age(r.since) : null),
-      h('b', null, r.title), r.sub ? h('small', null, r.sub) : null),
+      h('b', null, r.title), r.kind === 'review' && cards.length ? h('small', null, cards.map(c => '#' + (c.num || c.id) + (c.title ? ' ' + c.title : '')).join(', ')) : r.sub ? h('small', null, r.sub) : null),
     h('div', { class: 'ag7-acts' }, go));
+}
+
+/* ---------- held client messages: answered here ---------- */
+function noticeOf(r) {
+  const id = String(r.id || '').replace(/^held\|/, '');
+  return (((P.answers.notices || {}).bell) || []).find(n => n && n.id === id && n.state === 'open') || null;
+}
+function heldRow(r, act, colorOf) {
+  const n = noticeOf(r);
+  const list = noticeAnswers(n, session().brands || [], BUILT).filter(a => !a.href);
+  const yes = list.find(a => a.primary), no = list.find(a => !a.primary);
+  return h('div', { class: 'ag7-row' },
+    h('div', { class: 'ag7-what' },
+      h('div', { class: 'ag7-top' }, brandTag(r.brand, colorOf(r.act_id)), h('span', { class: 'ag7-type' }, 'Client message'), r.since ? age(r.since) : null, h('span', { class: 'ag7-chip' }, 'Held')),
+      h('b', null, String(r.title || '').replace(/^Client message to [^:]+:\s*/, '')),
+      h('small', null, r.sub + '. Read it, then send it or drop it.')),
+    act ? h('div', { class: 'ag7-acts' },
+      btn('Read', { onClick: () => heldSheet(r, n, yes, no) }),
+      yes ? btn(yes.label, { onClick: () => heldSheet(r, n, yes, no) }) : null,
+      no ? btn(no.label, { kind: 'quiet', onClick: () => answerHeld(n, no) }) : null) : h('div', { class: 'ag7-acts' }, stateChip(null, 'Held')));
+}
+function heldSheet(r, n, yes, no) {
+  const body = h('div', { class: 'ag7-sheet' });
+  const ask = h('div');
+  let sh = null;
+  fill(body,
+    h('p', { class: 'ag7-lab' }, 'What the client will read'),
+    h('div', { class: 'ag7-post' }, n.body || n.title),
+    h('p', { class: 'ag7-note' }, noticeFoot(n)), ask,
+    h('div', { class: 'l7-sh-acts wrap' },
+      yes ? btn(yes.label, { kind: 'yes', icon: 'send', onClick: async () => { if (await answerHeld(n, yes)) sh.close(); } }) : null,
+      no ? btn(no.label, { kind: 'quiet', onClick: async () => { if (await answerHeld(n, no)) sh.close(); } }) : null));
+  sh = sheet7({ title: r.brand ? r.brand + ': ' + String(r.title || '').replace(/^Client message to [^:]+:\s*/, '') : r.title, body });
+}
+async function answerHeld(n, a) {
+  try {
+    await bellWrite('notices.done', a.body);
+    n.state = 'done';
+    toast7({ text: a.said });
+    draw();
+    return true;
+  } catch (e) { toast7({ text: 'Not saved: ' + errText(e) }); return false; }
+}
+
+/* ---------- creative review: the real card pop-up, here ---------- */
+function reviewCards(act) {
+  return (((P.answers.board || {}).cards) || []).filter(c => c && c.act_id === act && c.board === 'review' && !c.needs_client);
+}
+function reviewSheet(r, cards) {
+  if (cards.length === 1) return openCard(r, cards[0]);
+  let sh = null;
+  const list = h('ul', { class: 'ag7-blist' }, cards.map(c => h('li', null,
+    h('div', null, h('b', null, '#' + (c.num || c.id) + (c.title ? ' ' + c.title : '')), h('small', null, 'In review ' + ageText(ageDays(String(c.updated_at || '').slice(0, 10), P.today)))),
+    btn('Open', { onClick: () => { sh.close(); openCard(r, c); } }))));
+  sh = sheet7({ title: r.brand + ': ' + many(cards.length, 'card') + ' to review', body: h('div', { class: 'ag7-sheet' }, h('p', { class: 'ag7-note' }, 'Each card opens with its ads. Approve or send back without leaving Approvals.'), list) });
+}
+function openCard(r, c) {
+  openPanel(P.ctx, c, { act: r.act_id, today: P.today, canWrite: true, brandName: r.brand,
+    /* after a decision the card may have moved (every ad approved = Ready): read it again and redraw the queue */
+    onChange: async () => { try { const x = await cardFor(c.id); const b = x && x.card && x.card.board; if (b) { c.board = b; draw(); } } catch {} } });
 }
 
 /** After a write: the answers this page holds change, the page draws again in place (no reload, no scroll). */

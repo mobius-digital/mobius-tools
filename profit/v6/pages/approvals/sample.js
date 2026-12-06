@@ -62,13 +62,14 @@ function world(today) {
       [NL + '|' + wk]: `*Northlake Golf, Weekly report, ${md(wk)} to ${+wkEnd.slice(8, 10)}*\n*How we read it*\nBlack Friday week did what it should: sales up with spend while MER held near 3.0x.\n\n*The numbers* (compared with the week before)\nSales $61,000 (was $42,300)\nAd spend $17,100 (was $13,200)\nMER 3.57x (was 3.20x)\n\n<https://example.com/report|Open the full report>`,
     },
     notices: [
-      { id: 'nt_s1', kind: 'proposal', state: 'open', title: 'Client message to Northlake Golf: Cyber Monday recap', brand_id: NL, created_at: at(y, 22), held_until: at(addDays(today, 1), 14), body: 'Held for your morning read.' },
+      { id: 'nt_s1', kind: 'release', state: 'open', title: 'Client message to Northlake Golf: Cyber Monday recap', brand_id: NL, created_at: at(y, 22), held_until: at(addDays(today, 1), 14), body: 'Cyber Monday did $14,200 in store sales at a 3.4x MER, the best day of the weekend. We kept the sale ads on through Tuesday and move to the gift guide on Wednesday.' },
     ],
     cards: [
-      { id: 'pc_s1', act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(addDays(today, -2), 16) },
-      { id: 'pc_s2', act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(y, 16) },
-      { id: 'pc_s3', act_id: NL, brand: NAME[NL], board: 'review', needs_client: true, updated_at: at(y, 16) },
-      { id: 'pc_s4', act_id: CK, brand: NAME[CK], board: 'ready', updated_at: at(y, 18) },
+      /* ids and titles match the Production sample (pages/creative/sample.js), so Review opens the real card pop-up */
+      { id: 'card_435', num: '435', title: 'Holiday countdown', act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(addDays(today, -2), 16) },
+      { id: 'card_434', num: '434', title: 'Holiday sale images', act_id: NL, brand: NAME[NL], board: 'review', needs_client: true, updated_at: at(y, 16) },
+      { id: 'card_214', num: '214', title: 'Coach tips video', act_id: SS, brand: NAME[SS], board: 'review', needs_client: false, updated_at: at(y, 16) },
+      { id: 'card_424', num: '424', title: 'Cyber week statics', act_id: NL, brand: NAME[NL], board: 'ready', updated_at: at(y, 18) },
     ],
     requests: [
       { id: 'rq_s1', act_id: NL, brand: NAME[NL], kind: 'request', status: 'open', title: 'New gift guide photos for the holiday ads', by: 'Pat Doyle', created_at: at(addDays(today, -3), 15) },
@@ -158,5 +159,7 @@ export async function sampleWrite(name, body = {}) {
     if (body.send) { r.status = 'sent'; r.sent_at = new Date().toISOString(); }
     return { ok: true, sample: true, status: 'approved', sent: !!body.send };
   }
+  /* a held client message answered in place (Approvals) or from Notifications: it leaves the queue */
+  if (name === 'notices.done') { const n = w.notices.find(x => x.id === body.id); if (n) { n.state = 'done'; n.answer = body.answer || 'done'; } return { ok: true, sample: true }; }
   return { ok: true, sample: true };
 }

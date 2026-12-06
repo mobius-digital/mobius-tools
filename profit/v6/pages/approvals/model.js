@@ -93,7 +93,7 @@ export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels, p
     channel, posted to the team) or 'ready'. */
 export function laneOf(i) {
   if (i.kind === 'report' && !readApproved(i.read)) return 'read';
-  if (i.hold || i.none || i.posted) return 'check';
+  if (i.hold || i.none || i.posted || i.status === 'error') return 'check';
   return 'ready';
 }
 /** What Send all sends: the ready rows only, never one that needs a second look. */

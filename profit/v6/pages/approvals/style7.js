@@ -9,13 +9,35 @@ const CSS = `
 /* tiles: one row, they wrap to 3 then 2 across; a tile that filters shows it is on with the ember ring */
 .ag7-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .ag7-tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.ag7-tiles .l7-tile { min-width: 0; text-align: left; }
+.ag7-tiles .l7-tile { min-width: 0; text-align: left; display: flex; flex-direction: column; justify-content: flex-start; }
+.ag7-tiles .l7-tile .l7-num { margin-top: 8px; }
+
+/* All brands: the MER bars; the goal is a dashed tick at 100% of goal; under goal tinted, at goal ember */
+.ag7-mer .l7-rank-t { position: relative; }
+.ag7-mer .l7-rank-t::after { content: ''; position: absolute; top: -3px; bottom: -3px; left: var(--goal-at, 100%); border-left: 2px dashed var(--ink-2); opacity: .55; pointer-events: none; }
+.ag7-mer li.under .l7-rank-t i { background: color-mix(in oklab, var(--bad) 70%, var(--surface)); }
+.ag7-mer li.at .l7-rank-t i { background: linear-gradient(90deg, var(--ember-hi), var(--ember-lo)); }
+.ag7-mer li.nogoal .l7-rank-t::after { display: none; }
+.ag7-dash { color: var(--muted); }
+.ag7-ph { display: none !important; }
+/* a name with a line under it needs a taller row than the kit's 44px, or the line touches the divider */
+@media (min-width: 641px) { .ag7 .l7-tbl tbody th, .ag7 .l7-tbl tbody td { height: 60px; padding-top: 8px; padding-bottom: 8px; } }
+@media (max-width: 640px) { .ag7-ph { display: block !important; } }
 .ag7-kt.zero .l7-num { color: var(--muted); }
 .ag7-kt.on { box-shadow: 0 0 0 2px var(--ember) inset; }
 .ag7-kt.on .l7-lbl span { color: var(--ink); }
 @media (max-width: 1100px) { .ag7-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 560px) { .ag7-tiles, .ag7-tiles.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+.ag7-seg { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 12px; }
+.ag7-segb { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: 600 var(--t1)/1 var(--sans); cursor: pointer; transition: background-color .15s, border-color .15s, transform .1s; }
+.ag7-segb b { font-variant-numeric: tabular-nums; color: var(--ink); }
+.ag7-segb.zero { color: var(--muted); } .ag7-segb.zero b { color: var(--muted); font-weight: 400; }
+.ag7-segb:hover { border-color: var(--line-strong); }
+.ag7-segb:active { transform: scale(.97); }
+.ag7-segb.on { border-color: var(--ember); background: color-mix(in oklab, var(--ember) 12%, var(--surface)); color: var(--ink); }
+.ag7-segb:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+@media (max-width: 640px) { .ag7-segb { height: 40px; } }
 .ag7-filter { display: flex; align-items: center; gap: 12px; margin: -8px 12px 0; font-size: var(--t1); color: var(--ink-2); }
 .ag7-warn { margin: -8px 12px 0; max-width: 90ch; font-size: var(--t1); line-height: 1.5; color: var(--muted); }
 

@@ -195,7 +195,16 @@ await ok('the other rows link by address, never an import', () => {
   assert.equal(rows.find(r => r.kind === 'asks').btn.href, '#/agency/all/clients/index?tab=requests');
   assert.match(rows.find(r => r.kind === 'held').btn.href, /^(#\/agency\/all\/notifications\/index\?row=|\.\.\/v5\/#\/agency\/all\/notifications\/watching$)/);
   for (const r of rows.filter(x => x.group === 'creative')) assert.match(r.btn.href, /^(#\/brand\/|\.\.\/v5\/#\/brand\/)/);
-  assert.equal(rows.find(r => r.kind === 'review').n, 2, 'a card waiting on the client is not counted');
+  assert.equal(rows.find(r => r.kind === 'review' && r.act_id === NL).n, 1, 'a card waiting on the client is not counted');
+  assert.equal(rows.filter(r => r.kind === 'review').length, 2, 'one review row per brand');
+});
+await ok('v7: a held client message is answered in place and leaves the queue', async () => {
+  resetSample(); setWriter(sampleWrite); const T7 = sampleToday();
+  const n = sampleAnswers(T7).notices.bell[0];
+  assert.equal(n.kind, 'release');
+  await sampleWrite('notices.done', { id: n.id, answer: 'send' });
+  const { rows } = otherRows(sampleAnswers(T7), BRANDS);
+  assert.ok(!rows.some(r => r.kind === 'held'), 'answered message is gone');
 });
 await ok('v7: Monday clears from Approvals alone: Send all sends only ready rows, a read is approved and sent in place', async () => {
   resetSample(); setWriter(sampleWrite); const T7 = sampleToday();
