@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useFixtures, ok, done, NL } from './_fixtures.mjs';
+import { useFixtures, ok, done, NL, NOW } from './_fixtures.mjs';
 
 /* a tiny DOM, enough for h(), svgNode() and the shared tooltip wiring (the adpop-v7 test's) */
 class El {
@@ -64,7 +64,7 @@ const draw = (b, role = 'owner') => {
 };
 const h2s = root => root.all(c => c.tagName === 'H2').map(c => c.textContent);
 const links = root => root.all(c => c.tagName === 'A');
-const live = (o = {}) => sampleBundle({ brand, team: true, ...o });
+const live = (o = {}) => sampleBundle({ brand, team: true, now: NOW, ...o });
 
 /* ---------- the pure parts ---------- */
 await ok('answer: the MER against goal and break-even, the pace, and the check-in in one sentence', () => {
@@ -117,6 +117,32 @@ await ok('team, sale day live: the question, the tile row, the call beside the l
   assert.match(ap[0].textContent, /Approve in the War Room/);
   assert.match(root.textContent, /Nothing changes until someone approves/);
   assert.match(root.textContent, /Raise 25%: \$7,500\/day to \$9,375\/day/);
+  const mv = root.byClass('sd7-moves')[0];
+  assert.equal(mv.byClass('l7-state').length, 0, 'moves are plain text rows, not pills');
+  assert.equal(mv.all(c => c.tagName === 'BUTTON' || c.tagName === 'A').length, 0, 'nothing to press in the moves');
+  assert.match(root.textContent, /Approval happens in the War Room check-in: one approval step/);
+  const chip = root.byClass('sd7-vchip')[0];
+  assert.ok(chip && /Check-in: Raises allowed/.test(chip.textContent), 'the verdict sits in the question block (shown on a phone)');
+});
+await ok('the tables keep what a phone row needs: Goal / Actual / Gap, and Ad spend for a channel with no credited sales', () => {
+  look();
+  const root = draw(live());
+  const keeps = cls => root.byClass(cls)[0].all(c => c.tagName === 'TD' && c.className.split(' ').includes('keep')).map(c => c.getAttribute('data-label'));
+  assert.deepEqual([...new Set(keeps('sd7-days'))], ['Goal', 'Actual', 'Gap']);
+  assert.deepEqual([...new Set(keeps('sd7-ch'))], ['Ad spend', 'Credited sales', 'ROAS']);
+  assert.ok(root.byClass('sd7-days')[0].all(c => c.tagName === 'TH').some(c => / \(today\)$/.test(c.textContent)), 'today reads "(today)"');
+});
+await ok('&data=cut and &data=hold reach the other calls in the sample', () => {
+  for (const [q, label, move] of [['cut', 'Cuts only', /Cut 20%: \$7,500\/day to \$6,000\/day/], ['hold', 'Hold', null]]) {
+    globalThis.location = { search: '?v7=1', hash: '#/brand/x/sale-day/index?data=' + q, pathname: '/', href: 'http://x/?v7=1' };
+    const b = live();
+    assert.equal(b.call.label, label, q);
+    const root = draw(b);
+    assert.ok(root.byClass('sd7-vchip')[0].textContent.includes(label), q);
+    if (move) assert.match(root.textContent, move);
+    else assert.ok(!/moves? wait/.test(root.textContent), 'no move waits on a hold');
+  }
+  look();
 });
 await ok('a client sees the numbers but no call, no moves and no Approve', () => {
   look();
@@ -124,6 +150,7 @@ await ok('a client sees the numbers but no call, no moves and no Approve', () =>
   const t = h2s(root);
   assert.ok(!t.includes('Raise, hold or cut?'));
   assert.ok(t.includes('Are we over break-even?'));
+  assert.equal(root.byClass('sd7-vchip').length, 0, 'no verdict chip for a client');
   assert.equal(links(root).filter(a => /sd7-approve/.test(a.className)).length, 0);
   assert.ok(!/check-in says/.test(root.byClass('sd7-say')[0].textContent));
 });
@@ -140,14 +167,14 @@ await ok('an expired or hands-off check-in loses its Approve', () => {
 await ok('a past day of the sale: no call card, titles name that day', () => {
   look();
   const b0 = live();
-  const root = draw(sampleBundle({ brand, team: true, day: b0.sale.start }));
+  const root = draw(sampleBundle({ brand, team: true, now: NOW, day: b0.sale.start }));
   const t = h2s(root);
   assert.ok(!t.includes('Raise, hold or cut?'));
   assert.ok(t.some(x => /^Where sales came from on /.test(x)), JSON.stringify(t));
 });
 await ok('after the sale: the question becomes "Did the sale pay off?" and the days come first', () => {
   look();
-  const root = draw(sampleBundle({ brand, team: true, variant: 'after' }));
+  const root = draw(sampleBundle({ brand, team: true, now: NOW, variant: 'after' }));
   const t = h2s(root);
   assert.equal(t[0], V.ASK_AFTER);
   assert.equal(t[1], 'The sale, day by day');
@@ -172,7 +199,7 @@ await ok('the page writes nothing: no write.js, no fetch, no POST; Approve is a 
 });
 await ok('styles: every rule scoped under .l7.sd7, tokens only, no em dashes, ember only as the accent', async () => {
   const css = (await import('../pages/sale-day/v7-style.js')).SD7_CSS.replace(/\/\*[\s\S]*?\*\//g, '');
-  const sels = css.replace(/@media[^{]*\{/g, '').split('}').map(b => b.split('{')[0].trim()).filter(Boolean);
+  const sels = css.replace(/@(media|container)[^{]*\{/g, '').split('}').map(b => b.split('{')[0].trim()).filter(Boolean);
   assert.ok(sels.every(s => s.split(',').every(x => /^\.l7\.sd7\b/.test(x.trim()))), 'unscoped: ' + sels.filter(s => !s.split(',').every(x => /^\.l7\.sd7\b/.test(x.trim()))).slice(0, 3).join(' | '));
   assert.ok(!/#[0-9a-f]{3,8}\b/i.test(css), 'no raw hex colors');
   for (const f of ['v7.js', 'v7-model.js', 'v7-style.js', 'reads.js', 'sample.js', 'index.js']) assert.ok(!/\u2014/.test(src(f)), 'em dash in ' + f);

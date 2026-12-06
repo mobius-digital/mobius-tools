@@ -3,10 +3,14 @@
    are goal state only (the ladder fills, the gap chips); the break-even, hold and goal ticks are ink. */
 
 export const SD7_CSS = `
+.l7.sd7 .l7-card > .l7-card-h, .l7.sd7 .l7-card > .l7-ans, .l7.sd7 .l7-card > .l7-splitw, .l7.sd7 .l7-card > p, .l7.sd7 .l7-card > small { padding-left: 0; padding-right: 0; } /* kit follow-up: .l7-card-h sits 12px inside the card body */
 .l7.sd7 { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; padding-top: 8px; }
 .l7.sd7 > * { min-width: 0; }
-.l7.sd7 .sd7-ask { margin: 0 12px 4px; display: grid; gap: 8px; }
-.l7.sd7 .sd7-q { margin: 0; font-size: clamp(22px, 2.4vw, 28px); line-height: 1.15; font-weight: 700; letter-spacing: -.015em; color: var(--ink); text-wrap: balance; max-width: 34ch; }
+.l7.sd7 .sd7-ask { margin: 0 0 4px; display: grid; gap: 8px; justify-items: start; }
+.l7.sd7 .sd7-ask > * { justify-self: stretch; }
+.l7.sd7 .sd7-vchip { display: none; justify-self: start; }
+@media (max-width: 1000px) { .l7.sd7 .sd7-vchip { display: flex; } .l7.sd7 .sd7-vchip .l7-state { font-size: 14px; padding: 6px 12px 6px 9px; } }
+.l7.sd7 .sd7-q { margin: 0; font-size: clamp(22px, 2.4vw, 28px); line-height: 1.15; font-weight: 700; color: var(--ink); text-wrap: balance; max-width: 34ch; }
 .l7.sd7 .sd7-say { margin: 0; max-width: 72ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .l7.sd7 .sd7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: stretch; min-width: 0; }
 .l7.sd7 .sd7-grid > * { min-width: 0; }
@@ -54,9 +58,12 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-mv-n { display: grid; gap: 2px; min-width: 0; }
 .l7.sd7 .sd7-mv-n b { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .l7.sd7 .sd7-mv-n small { font-size: 13px; line-height: 1.45; color: var(--muted); }
-.l7.sd7 .sd7-mv-a { justify-self: end; }
+.l7.sd7 .sd7-mv-a { justify-self: end; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; }
+.l7.sd7 .sd7-mv-a .ic { width: 16px; height: 16px; flex: none; }
+.l7.sd7 .sd7-mv-a.good .ic { color: var(--good); } .l7.sd7 .sd7-mv-a.bad .ic { color: var(--bad); }
+.l7.sd7 .sd7-moves li.hold .sd7-mv-a { font-weight: 500; color: var(--muted); }
 .l7.sd7 .sd7-moves li.hold .sd7-mv-n b { color: var(--ink-2); font-weight: 500; }
-@media (max-width: 600px) { .l7.sd7 .sd7-moves li { grid-template-columns: minmax(0, 1fr); } .l7.sd7 .sd7-mv-a { justify-self: start; } .l7.sd7 .sd7-mv-a .l7-state { white-space: normal; } }
+@media (max-width: 600px) { .l7.sd7 .sd7-moves li { grid-template-columns: minmax(0, 1fr); } .l7.sd7 .sd7-mv-a { justify-self: start; text-align: left; } }
 .l7.sd7 .sd7-approve { min-height: 44px; }
 
 /* the ladder: store MER rows on one scale with break-even, hold and goal */
@@ -69,6 +76,7 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-live { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
 .l7.sd7 .sd7-ll { display: grid; gap: 2px; min-width: 0; }
 .l7.sd7 .sd7-ll b { font-size: 14px; font-weight: 600; color: var(--ink); }
+.l7.sd7 .sd7-lsrc { display: block; margin-top: 8px; }
 .l7.sd7 .sd7-lsub { grid-column: 1 / -1; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); }
 .l7.sd7 .sd7-lv { display: grid; justify-items: end; gap: 4px; }
 .l7.sd7 .sd7-lv .l7-num { font-size: var(--t3); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -112,5 +120,37 @@ export const SD7_CSS = `
 .l7.sd7 .sd7-days .l7-state, .l7.sd7 .sd7-days .sd7-quiet { font-size: 12px; }
 .l7.sd7 .sd7-days .l7-state { padding: 3px 9px 3px 6px; }
 .l7.sd7 .sd7-days .l7-state .ic { width: 13px; height: 13px; }
+/* phone hit areas: 44px on the day buttons, the Chart / Table switch and sort headers */
+@media (max-width: 767px) {
+  .l7.sd7 .sd7-pips { gap: 8px; }
+  .l7.sd7 .sd7-pip { width: 36px; height: 36px; }
+  .l7.sd7 .sd7-pip::before { inset: -4px; }
+  .l7.sd7 .l7-view-sw .l7-segc button { height: 36px; }
+  .l7.sd7 .l7-view-sw .l7-segc button::after { inset: -4px -2px; }
+  .l7.sd7 .l7-th { min-height: 44px; position: relative; }
+}
+
+/* the day table and the channel table: the full table from 480px wide (the kit stacks them under 600px) */
+@container (min-width: 480px) and (max-width: 600px) {
+  .l7.sd7 .l7-tbl thead { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .l7.sd7 .l7-tbl tr { display: table-row; padding: 0; border: 0; }
+  .l7.sd7 .l7-tbl tbody th, .l7.sd7 .l7-tbl tbody td, .l7.sd7 .l7-tbl tfoot th, .l7.sd7 .l7-tbl tfoot td { display: table-cell; height: 44px; padding: 0 6px; border-bottom: 1px solid var(--line); font-weight: inherit; }
+  .l7.sd7 .l7-tbl thead th { padding: 0 6px; white-space: normal; line-height: 1.2; }
+  .l7.sd7 .l7-tbl tbody th span { white-space: normal; overflow: visible; }
+  .l7.sd7 .l7-tbl tbody th { max-width: 160px; }
+  .l7.sd7 .l7-tbl tbody th { font-weight: 600; }
+  .l7.sd7 .l7-tbl td { color: var(--ink-2); }
+  .l7.sd7 .l7-tbl td.keep::before { content: none; }
+  .l7.sd7 .l7-tbl tfoot th, .l7.sd7 .l7-tbl tfoot td { font-weight: 700; color: var(--ink); border-top: 1px solid var(--line-strong); border-bottom: 0; }
+}
+/* stacked on a phone: Goal, Actual and Gap (days), Ad spend, Credited sales and ROAS (channels) stay in the row; names wrap */
+@container (max-width: 479.98px) {
+  .l7.sd7 .sd7-ch .l7-tbl tr { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 2px 12px; }
+  .l7.sd7 .sd7-days .l7-tbl tr { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
+  .l7.sd7 .sd7-days .l7-tbl tr > th { grid-column: 1 / -1; }
+  .l7.sd7 .sd7-days .l7-tbl td.keep { align-items: flex-start; }
+  .l7.sd7 .sd7-days .l7-tbl tbody th span, .l7.sd7 .sd7-ch .l7-tbl tbody th span { white-space: normal; overflow: visible; }
+  .l7.sd7 .sd7-days .l7-tbl td.keep .l7-state { font-size: 12px; padding: 2px 8px 2px 5px; }
+}
 @media (prefers-reduced-motion: reduce) { .l7.sd7 .sd7-pip { transition: background var(--d-fast) linear; } .l7.sd7 .sd7-pip:active:not([disabled]) { transform: none; background: var(--row-hover); } }
 `;

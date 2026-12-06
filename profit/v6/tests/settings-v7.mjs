@@ -83,17 +83,25 @@ await ok('fixed costs: monthly total from every running line, percent lines name
   assert.deepEqual(V.fixedTotal([], '2026-12-05'), { monthly: 0, pct: [], other: 0 });
 });
 
-await ok('Shopify scopes are named in plain words with the scope id beside them', () => {
-  assert.equal(V.scopeText('read_analytics'), 'store analytics (read_analytics)');
-  assert.equal(V.scopeText('read_all_orders'), 'orders older than 60 days (read_all_orders)');
+await ok('Shopify scopes are named in plain words, no scope id', () => {
+  assert.equal(V.scopeText('read_analytics'), 'store analytics');
+  assert.equal(V.scopeText('read_all_orders'), 'orders older than 60 days');
   assert.equal(V.scopeText('read_weird'), 'read_weird', 'an unknown scope shows as is, never invented words');
 });
 
-const TITLES = ['What we aim for', 'When we wait, scale and cut', 'What every page shows now', 'Where each cost comes from', 'Fixed costs', 'Is every source connected',
-  'Where store sales come from', 'Who gets credit for a sale', 'Are ad calls on for this brand', 'Who can change what'];
+const TITLES = ['What we aim for', 'When we wait, scale and cut', 'What every page shows now', 'Where each cost comes from', 'Fixed costs', 'Is every source connected?',
+  'Where store sales come from', 'Who gets credit for a sale', 'Are ad calls on for this brand?', 'Who can change what'];
 await ok('every card title is a plain sentence in the page source', () => {
   const s = src('v7.js');
   for (const t of TITLES) assert.ok(s.includes("title: '" + t + "'"), 'missing title: ' + t);
+});
+
+await ok('copy: cost per sale, never CPA; the agency standard, never the server default', () => {
+  const s = src('v7.js');
+  assert.ok(!/Server default|server default applies|\(read_|No joined orders|may change on/.test(s));
+  assert.equal(V.saleWords('Goal CPA $35'), 'Goal cost per sale $35');
+  assert.equal(V.saleWords('Sales, ROAS and CPA credited by Triple Whale.'), 'Sales, ROAS and cost per sale credited by Triple Whale.');
+  assert.equal(V.RULE_STD.cr_cut_cpa_x, '1.5');
 });
 
 await ok('render: the question, one tile row, the section tabs, then the goals cards (sample world)', async () => {

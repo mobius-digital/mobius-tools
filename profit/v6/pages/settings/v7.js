@@ -37,6 +37,8 @@ export const ASK = 'What are we aiming for on this brand, and is everything conn
 const SAMPLE_SAID = 'Sample world: saved in this tab only. Nothing was sent.';
 const said = (j, ok = 'Saved.') => (isSample() || (j && j.sample) ? ok + ' ' + SAMPLE_SAID : ok);
 /** The goal key each goal measure judges on. */
+/** The agency standard each rule box falls back to when left blank (worker brand.js TEST_KEYS). */
+export const RULE_STD = { cr_judge_x: '2', cr_min_days: '3', cr_scale_buys: '3', cr_cut_zero_x: '3', cr_cut_spend_x: '3', cr_cut_cpa_x: '1.5', judge_days: '7' };
 export const MEASURE_KEY = { cpa: 'target_cpa', roas: 'target_roas', ncpa: 'goal_ncpa', cpl: 'goal_cpl' };
 const measureLabel = m => (GOAL_METRICS.find(x => x.id === m) || GOAL_METRICS[0]).label;
 /* the measure inside a sentence: 'cost per sale', 'ROAS' */
@@ -58,12 +60,15 @@ const fail = () => h('p', { class: 'st7-err', role: 'alert', hidden: '' });
 const showFail = (el, e) => { el.textContent = 'Not saved: ' + errText(e); el.hidden = false; };
 const span = (n, el) => { el.classList.add('st7-w' + n); return el; };
 /* a state in words with an icon (never color alone). tone: good | bad | null (neutral). */
+/* say cost per sale, never CPA (shared model words are rewritten here, at render time) */
+export const saleWords = t => String(t == null ? '' : t).replace(/\bGoal CPA\b/g, 'Goal cost per sale').replace(/\bCPAs?\b/g, 'cost per sale');
 const pill = (tone, icon, text) => h('span', { class: 'l7-state st7-pill' + (tone ? ' ' + tone : '') }, ic(icon), text);
 
 /* ---------- local parts ---------- */
 /** A number box inside a sentence: typing, arrow keys (Shift for ten steps), never a wheel. */
-export function numIn({ value, label, prefix, suffix, step = 1, onInput, disabled = false }) {
-  const input = h('input', { class: 'st7-ni', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: isSet(value) ? String(value) : '', placeholder: 'Standard', 'aria-label': label, disabled: disabled ? '' : null });
+export function numIn({ value, label, prefix, suffix, step = 1, onInput, disabled = false, std }) {
+  const ph = std != null && std !== '' ? String(std) : 'Std';
+  const input = h('input', { class: 'st7-ni', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: isSet(value) ? String(value) : '', placeholder: ph, 'aria-label': label + (std != null ? ' (blank uses the agency standard, ' + std + ')' : ''), title: std != null ? 'Blank uses the agency standard: ' + std : null, size: Math.max(2, ph.length), disabled: disabled ? '' : null });
   input.addEventListener('keydown', e => {
     if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
     e.preventDefault();
@@ -72,7 +77,10 @@ export function numIn({ value, label, prefix, suffix, step = 1, onInput, disable
     onInput && onInput(input.value);
   });
   input.addEventListener('input', () => onInput && onInput(input.value));
-  return h('span', { class: 'st7-nb' + (disabled ? ' off' : '') }, prefix ? h('i', null, prefix) : null, input, suffix ? h('i', null, suffix) : null);
+  const box = h('span', { class: 'st7-nb' + (disabled ? ' off' : '') }, prefix ? h('i', null, prefix) : null, input, suffix ? h('i', null, suffix) : null);
+  /* the whole box is the hit area: a press on the prefix or suffix focuses the number */
+  box.addEventListener('mousedown', e => { if (e.target !== input && !input.disabled) { e.preventDefault(); input.focus(); } });
+  return box;
 }
 /** An on / off switch (role=switch). onChange(next) may return a promise; the switch moves only when it resolves true. */
 export function switch7({ on, label, onChange, disabled = false }) {
@@ -106,7 +114,20 @@ export function renderV7(root, ctx) {
   const body = h('div', { class: 'st7-body', id: 'st7-panel', role: 'tabpanel' });
   const bar = tabs7({ items: list.map(s => ({ id: s.id, label: s.label })), value: cur, label: 'Settings sections', onChange: id => { cur = id; setParam('s', id); draw(); } });
   const go = id => { if (!list.some(s => s.id === id)) return; cur = id; setParam('s', id); const b = bar.querySelector('[data-id="' + id + '"]'); if (b) b.click(); else draw(); };
-  root.append(h('div', { class: 'l7 st7' }, h('div', { class: 'st7-ask' }, h('h2', { class: 'st7-q' }, ASK), say), krow, h('nav', { class: 'st7-tabs' }, bar), body));
+  const nav = h('nav', { class: 'st7-tabs' }, bar);
+  /* the active tab is always in view on a narrow strip (scrollLeft only: never moves the page) */
+  const showTab = () => {
+    const sc = bar.scrollWidth > bar.clientWidth ? bar : nav;
+    const b = bar.querySelector && bar.querySelector('[data-id="' + cur + '"]');
+    if (b && sc && sc.scrollWidth > sc.clientWidth) sc.scrollLeft = Math.max(0, b.offsetLeft - (sc.clientWidth - b.offsetWidth) / 2);
+    const max = sc ? sc.scrollWidth - sc.clientWidth : 0;
+    nav.classList.toggle('fl', !!sc && sc.scrollLeft > 2); nav.classList.toggle('fr', !!sc && sc.scrollLeft < max - 2);
+  };
+  bar.addEventListener && bar.addEventListener('scroll', showTab, { passive: true });
+  /* a link to ?s=... while already here switches the section */
+  const onHash = () => { if (stopped) return; const want = sectionFor(query().get('s'), session()); if (want !== cur) go(want); };
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('hashchange', onHash);
+  root.append(h('div', { class: 'l7 st7' }, h('div', { class: 'st7-ask' }, h('h2', { class: 'st7-q' }, ASK), say), krow, nav, body));
 
   S.refresh = () => { summary(S, say, krow, go); };
   S.redraw = () => { if (S.alive()) { draw(); S.refresh(); } };
@@ -126,11 +147,12 @@ export function renderV7(root, ctx) {
     clearTimeout(t);
     if (stopped || my !== ticket) return;
     body.replaceChildren(node);
+    showTab();
     if (landAt && cur === 'costs') { const at = body.querySelector('#st7-fixed'); landAt = null; if (at) requestAnimationFrame(() => at.scrollIntoView({ block: 'start' })); }
   }
   draw();
   S.refresh();
-  return () => { stopped = true; };
+  return () => { stopped = true; if (typeof window !== 'undefined' && window.removeEventListener) window.removeEventListener('hashchange', onHash); };
 }
 
 /* ---------- the answer line and the tile row ---------- */
@@ -166,7 +188,7 @@ async function summary(S, say, krow, go) {
     const row0 = ac && ac.data && (ac.data.accounts || []).find(a => a.act_id === brand.id);
     if (row0) {
       const ho = handsOffState(row0.goals, brand.id);
-      tiles.push(tile({ label: 'Ad calls', text: ho.on ? 'Hands off' : 'On', sub: h('span', { class: 'st7-tsub' }, ho.saved ? 'Saved on the brand' : 'Server default'), onClick: () => go('handsoff'), aria: 'Ad calls: open Hands off' }));
+      tiles.push(tile({ label: 'Ad calls', text: ho.on ? 'Hands off' : 'On', sub: h('span', { class: 'st7-tsub' }, ho.saved ? 'Saved on the brand' : 'Agency standard'), onClick: () => go('handsoff'), aria: 'Ad calls: open Hands off' }));
       if (ho.on) parts.push('Hands off: no calls are made on this brand.');
     }
   }
@@ -254,17 +276,22 @@ async function goalsSection(S) {
     aim, h('h3', { class: 'st7-h3' }, 'Per platform'), h('p', { class: 'st7-sub' }, 'Used instead of the brand goal for that platform’s ads, in the measure above.'), platWarn, plat));
 
   /* When we wait, scale and cut */
-  const rule = (key, o = {}) => numIn({ value: after[key], label: NAMES[key], disabled: ro, ...o, onInput: v => typed(key)(v) });
-  const line = (word, ...parts) => h('p', { class: 'st7-rule' }, h('b', null, word), ...parts);
+  /* a blank box shows the agency standard it falls back to (profit/worker/src/brand.js TEST_KEYS) */
+  const rule = (key, o = {}) => numIn({ value: after[key], label: NAMES[key], disabled: ro, std: key === 'judge_spend' ? spendStd() : RULE_STD[key], ...o, onInput: v => typed(key)(v) });
+  const spendStd = () => (isSet(after.target_cpa) ? String(Math.round(+after.target_cpa * 3)) : '3x');
+  /* the last box and its full stop never part at a line end */
+  const tail = (...parts) => h('span', { class: 'st7-nw' }, ...parts);
+  const line = (word, ...parts) => h('p', { class: 'st7-rule' }, h('b', null, word), ' ', ...parts);
   const ruleLines = () => [
-    line('Wait. ', 'Make no call on an ad set until it has spent ', rule('cr_judge_x', { suffix: 'x', step: 0.5 }), ' its goal and run ', rule('cr_min_days', { suffix: 'days' }), '.'),
-    line('Scale ', 'an ad set with ', rule('cr_scale_buys'), ' or more results on goal.'),
-    line('Cut ', 'when it spent ', rule('cr_cut_zero_x', { suffix: 'x', step: 0.5 }), ' the goal with no result, or ', rule('cr_cut_spend_x', { suffix: 'x', step: 0.5 }), ' the goal at more than ',
-      rule('cr_cut_cpa_x', { suffix: 'x', step: 0.1 }), ' the goal cost. Never while its ROAS beats the goal ROAS.'),
-    line('A new test ', 'is judged after ', rule('judge_days', { suffix: 'days' }), ' or once it has spent ', rule('judge_spend', { prefix: '$' }), '.'),
+    line('Wait', 'Make no call on an ad set until it has spent ', rule('cr_judge_x', { suffix: 'x', step: 0.5 }), ' its goal and run ', tail(rule('cr_min_days', { suffix: 'days' }), '.')),
+    line('Scale', 'an ad set with ', rule('cr_scale_buys'), ' or more results on goal.'),
+    line('Cut', 'when it spent ', rule('cr_cut_zero_x', { suffix: 'x', step: 0.5 }), ' the goal with no result, or ', rule('cr_cut_spend_x', { suffix: 'x', step: 0.5 }), ' the goal at more than ',
+      rule('cr_cut_cpa_x', { suffix: 'x', step: 0.1 }), ' the goal cost per sale. Never while its ROAS beats the goal ROAS.'),
+    line('A new test', 'is judged after ', rule('judge_days', { suffix: 'days' }), ' or once it has spent ', tail(rule('judge_spend', { prefix: '$' }), '.')),
   ];
   const rulesBox = h('div', { class: 'st7-rules' }, ...ruleLines());
-  const rulesCard = card({ title: 'When we wait, scale and cut', answer: (session().role === 'client' || session().asClient) ? 'The rules every ad call follows. A blank box uses the standard rule.' : 'The rules every ad call follows. A blank box uses the agency standard.' });
+  const rulesCard = card({ title: 'When we wait, scale and cut', answer: 'The rules every ad call follows. A blank box uses the agency standard, shown faint inside it.' });
+  rulesCard.classList.add('st7-rulecard');
   put(rulesCard, rulesBox);
 
   /* What every page shows now: the resolver's own answers */
@@ -272,7 +299,6 @@ async function goalsSection(S) {
   const showCard = card({ title: 'What every page shows now', answer: 'The goal Home, Ads and the call list read for ' + brand.name + ' right now. Month and sale goals are set on their own plans.' });
   put(showCard, reads, h('div', { class: 'st7-links' },
     h('a', { class: 'l7-btn', href: pageHref(brand, 'home') }, h('span', null, 'Open Home')), h('a', { class: 'l7-btn', href: pageHref(brand, 'ads', 'meta') }, h('span', null, 'Open Ads on Meta'))));
-  showCard.classList.add('st7-sticky');
   drawReads(S, reads);
 
   async function doSave() {
@@ -295,8 +321,8 @@ async function goalsSection(S) {
     saveBtn.removeAttribute('aria-busy');
   }
   paint();
-  const left = h('div', { class: 'st7-col' }, aimCard, rulesCard);
-  const grid = h('div', { class: 'st7-grid' }, span(7, left), span(5, h('div', { class: 'st7-col' }, showCard)));
+  /* the goal beside what every page reads (one row, equal height), then the rule sentences full width as the centerpiece */
+  const grid = h('div', { class: 'st7-grid st7-even' }, span(7, aimCard), span(5, showCard), span(12, rulesCard));
   return h('div', { class: 'st7-sec' }, grid,
     ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn));
 }
@@ -310,7 +336,7 @@ async function drawReads(S, box) {
   if (!S.alive()) return;
   box.replaceChildren(h('ul', { class: 'st7-list' }, rows.map(([k, g]) => h('li', null,
     h('span', { class: 'st7-lt' }, h('b', null, k), h('small', null, g ? RUNG[g.rung] || '' : 'Did not load')),
-    h('span', { class: 'st7-lv' + (g && g.value != null ? '' : ' none') }, g ? (g.value != null ? g.name.replace(/^No goal set$/, 'Not set') : 'Not set') : 'Not loaded')))));
+    h('span', { class: 'st7-lv' + (g && g.value != null ? '' : ' none') }, g ? (g.value != null ? saleWords(g.name).replace(/^No goal set$/, 'Not set') : 'Not set') : 'Not loaded')))));
 }
 
 /* ---------- 2. costs ---------- */
@@ -352,7 +378,7 @@ async function costsSection(S) {
     { key: 'amount', label: 'Amount', num: true, keep: true, fmt: (v, x) => amountText(x) },
     { key: 'start_date', label: 'Runs', drop: true, fmt: (v, x) => runsText(x) },
     { key: 'is_ad_spend', label: 'Counts as', drop: true, sort: false, fmt: v => (+v ? 'Ad spend' : 'Cost') },
-    ...(P.team ? [{ key: 'id', label: 'Change', sort: false, keep: true, fmt: (v, x) => acts(x) }] : []),
+    ...(P.team ? [{ key: 'id', label: 'Change', num: true, sort: false, keep: true, fmt: (v, x) => acts(x) }] : []),
   ];
   put(fixedCard, items.length ? table7({ cols, rows: items, sortKey: 'name', sortDir: 'asc' })
     : stateBox({ kind: 'empty', title: 'No fixed costs yet', text: P.team ? 'Add the brand’s rent, software and team costs so profit is real.' : 'The team adds the brand’s fixed costs here.', action: P.team ? 'Add a cost' : null, onAction: () => costSheet(null, run) }),
@@ -403,10 +429,10 @@ function costSheet(x, run) {
 }
 
 /* ---------- 3. connections ---------- */
-/* Shopify permission ids in words (the id stays beside it for whoever opens the app) */
+/* Shopify permission ids in words */
 export const SCOPE_WORDS = { read_analytics: 'store analytics', read_reports: 'sales reports by day', read_all_orders: 'orders older than 60 days', read_orders: 'orders', read_customers: 'customers', read_products: 'products',
   read_inventory: 'stock levels', read_marketing_events: 'marketing events', write_pixels: 'the visit pixel', read_customer_events: 'visit events' };
-export const scopeText = s => (SCOPE_WORDS[s] ? SCOPE_WORDS[s] + ' (' + s + ')' : s);
+export const scopeText = s => SCOPE_WORDS[s] || s;
 async function connectionsSection(S) {
   const { brand } = S;
   const [br, cr] = await Promise.all([brandsRead(), connectionsRead()]);
@@ -415,7 +441,7 @@ async function connectionsSection(S) {
   const rows = connectionRows(rec, shop, { plain: true });
   const tz = brand.tz || DEFAULT_TZ;
   const okN = rows.filter(r => r.tone === 'good').length;
-  const c = card({ title: 'Is every source connected', win: rows.length + (rows.length === 1 ? ' source' : ' sources'),
+  const c = card({ title: 'Is every source connected?', win: rows.length + (rows.length === 1 ? ' source' : ' sources'),
     answer: rows.length ? (okN === rows.length ? 'Every source is reading.' : `${okN} of ${rows.length} are reading. The rows that need a look come first and say what to do.`) : 'No sources yet.' });
   const order = [...rows].sort((a, b) => (a.tone === 'good') - (b.tone === 'good'));
   const word = r => (r.tone === 'good' ? pill('good', 'check', r.label) : r.tone === 'bad' ? pill('bad', 'alert', r.label) : pill(null, r.tone === 'warn' ? 'alert' : 'plug', r.label));
@@ -445,12 +471,12 @@ async function storeSection(S) {
     if (id === v.mode) return;
     const m = STORE_MODES.find(x => x.id === id);
     const back = () => { const b = control.querySelector('[data-id="' + v.mode + '"]'); if (b) b.click(); };
-    const ok = await ask7({ title: 'Read store sales from ' + m.label + '?', yes: 'Change it', body: h('p', { class: 'st7-sub' }, 'Was ' + v.modeLabel + '. ' + m.hint + ' Every page and client report reads it.') });
+    const ok = await ask7({ title: 'Read store sales from ' + m.label + '?', yes: 'Change it', body: h('p', { class: 'st7-sub' }, 'Was ' + v.modeLabel + '. ' + saleWords(m.hint) + ' Every page and client report reads it.') });
     if (!ok) { back(); return; }
     try { const j = await saveStore(brand, id); toast7({ text: said(j) }); S.redraw(); } catch (e) { showFail(failEl, e); back(); }
   } }) : h('b', { class: 'st7-ro' }, v.modeLabel);
   put(storeCard, h('div', { class: 'st7-in' }, h('div', { class: 'st7-meas' }, h('span', { class: 'st7-lbl' }, 'Read from'), h('div', { class: 'st7-segw' }, control)),
-    h('p', { class: 'st7-sub' }, (STORE_MODES.find(m => m.id === v.mode) || {}).hint),
+    h('p', { class: 'st7-sub' }, saleWords((STORE_MODES.find(m => m.id === v.mode) || {}).hint)),
     h('ul', { class: 'st7-list' }, h('li', null, h('span', { class: 'st7-lt' }, h('b', null, 'Reading now'), h('small', null, 'What the last 30 days were read from')), h('span', { class: 'st7-lv word' }, v.label || 'Not read yet')))),
   P.owner ? failEl : lock('Only the owner changes the store source.'));
   const out = [span(6, storeCard)];
@@ -462,18 +488,18 @@ function attrCard(S, r) {
   if (!r.data) return stateBox({ kind: 'error', title: 'The credit source did not load', text: errText(r.error) });
   const v = attrView(r.data);
   const failEl = fail();
-  const seen = v.share == null ? 'No joined orders yet' : Math.round(v.share * 100) + '% of ' + v.orders + ' orders';
+  const seen = v.share == null ? 'No orders matched yet' : Math.round(v.share * 100) + '% of ' + v.orders + ' orders';
   const c = card({ title: 'Who gets credit for a sale', answer: 'Sales, ROAS and cost per sale are credited by ' + v.modeLabel + '. Spend never changes.' });
   const control = P.owner ? seg({ items: ATTR_MODES.map(m => ({ id: m.id, label: m.label })), value: v.mode, label: 'Credit source', onChange: async id => {
     if (id === v.mode) return;
     const m = ATTR_MODES.find(x => x.id === id);
     const back = () => { const b = control.querySelector('[data-id="' + v.mode + '"]'); if (b) b.click(); };
-    const ok = await ask7({ title: 'Credit sales with ' + m.label + '?', yes: 'Change it', body: h('p', { class: 'st7-sub' }, 'Was ' + v.modeLabel + '. ' + m.hint + ' Spend never changes.') });
+    const ok = await ask7({ title: 'Credit sales with ' + m.label + '?', yes: 'Change it', body: h('p', { class: 'st7-sub' }, 'Was ' + v.modeLabel + '. ' + saleWords(m.hint) + ' Spend never changes.') });
     if (!ok) { back(); return; }
     try { const j = await saveAttr(brand, id); toast7({ text: said(j) }); S.redraw(); } catch (e) { showFail(failEl, e); back(); }
   } }) : h('b', { class: 'st7-ro' }, v.modeLabel);
   put(c, h('div', { class: 'st7-in' }, h('div', { class: 'st7-meas' }, h('span', { class: 'st7-lbl' }, 'Credit by'), h('div', { class: 'st7-segw' }, control)),
-    h('p', { class: 'st7-sub' }, (ATTR_MODES.find(m => m.id === v.mode) || {}).hint),
+    h('p', { class: 'st7-sub' }, saleWords((ATTR_MODES.find(m => m.id === v.mode) || {}).hint)),
     h('ul', { class: 'st7-list' }, h('li', null, h('span', { class: 'st7-lt' }, h('b', null, APP_NAME + ' tracking'), h('small', null, v.from ? 'Rows since ' + v.from + ', last 14 days' : 'No rows from our own tracking yet')), h('span', { class: 'st7-lv word' }, seen)))),
   P.owner ? failEl : lock('Only the owner changes who gets credit.'));
   return c;
@@ -488,19 +514,19 @@ async function handsOffSection(S) {
   const st = handsOffState(row0.goals, brand.id);
   const failEl = fail();
   const flip = async on => {
-    const ok = await ask7({ title: on ? 'Turn hands off on?' : 'Turn ad calls back on?', yes: on ? 'Turn hands off on' : 'Turn calls on', tone: on ? 'bad' : undefined,
+    const ok = await ask7({ title: on ? 'Turn hands off on?' : 'Turn ad calls back on?', yes: on ? 'Turn hands off on' : 'Turn calls on',
       body: h('p', { class: 'st7-sub' }, on ? 'No calls on this brand anywhere: no Yes, Approve or pause rows, only read only lines.' : 'Calls come back on every page for this brand.') });
     if (!ok) return false;
     failEl.hidden = true;
     try { await saveHandsOff(brand, on); toast7({ text: said() }); S.redraw(); return true; }
     catch (e) { showFail(failEl, e); return false; }
   };
-  const c = card({ title: 'Are ad calls on for this brand', answer: st.on ? 'Hands off: Home, Ads and the call list show read only lines and no moves.' : 'Calls are on: Home, Ads and the call list suggest moves for this brand.' });
+  const c = card({ title: 'Are ad calls on for this brand?', answer: st.on ? 'Hands off: Home, Ads and the call list show read only lines and no moves.' : 'Calls are on: Home, Ads and the call list suggest moves for this brand.' });
   put(c, h('div', { class: 'st7-ho' },
-    h('span', { class: 'st7-lt' }, h('b', { class: 'st7-big' }, st.on ? 'Hands off' : 'Calls on'), h('small', null, st.saved ? 'Saved on the brand' : 'Not saved: the server default applies')),
+    h('span', { class: 'st7-lt' }, h('b', { class: 'st7-big' }, st.on ? 'Hands off' : 'Calls on'), h('small', null, st.saved ? 'Saved on the brand' : 'Using the agency standard')),
     P.owner ? h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Hands off'), h('small', null, 'The owner only. Asks first.')), switch7({ on: st.on, label: 'Hands off', onChange: flip })) : null),
   P.owner ? failEl : lock('Only the owner changes hands off.'));
-  const who = card({ title: 'Who can change what', answer: 'What this login may change on ' + brand.name + ' is marked.' });
+  const who = card({ title: 'Who can change what', answer: 'What you can change on ' + brand.name + '.' });
   const rows = [['Goals and ad rules', 'The team and the brand’s own login', P.save], ['Fixed costs', 'The team', P.team], ['Store source and credit', 'The owner', P.owner], ['Hands off', 'The owner', P.owner]];
   put(who, h('ul', { class: 'st7-list' }, rows.map(([k, w, me]) => h('li', null, h('span', { class: 'st7-lt' }, h('b', null, k), h('small', null, w)), me ? pill(null, 'check', 'You can') : pill(null, 'lock', 'Read only')))));
   return h('div', { class: 'st7-sec' }, h('div', { class: 'st7-grid' }, span(6, c), span(6, who)));

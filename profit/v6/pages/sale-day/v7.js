@@ -59,14 +59,17 @@ export function saleDayV7(root, ctx, b, { open, redraw } = {}) {
   const hold = b.war && b.war.ladder ? b.war.ladder.hold : null;
   const L = ladder({ sb, hold });
   const dp = SD.dayPlanFor(b.war, b.day, b.today);
-  const share = b.isToday ? SD.dayShare(Date.now(), tz) : null;
+  const nowMs = b.now ?? Date.now();
+  const share = b.isToday ? SD.dayShare(nowMs, tz) : null;
   const sp = before ? null : SD.salesPace({ sales: b.dayM.sales.value, goal: dp.goal, planNow: dp.planNow });
   const pp = before ? null : SD.spendPace({ spend: b.dayM.spend.value, budget: dp.budget, dayShare: share });
   const showCall = team && b.isToday && st.state === 'live';
   const say = answer({ mer: b.dayM.mer.value, goal: b.goal && b.goal.value, be: b.breakEven && b.breakEven.value, hold, pace: sp, call: showCall ? b.call : null, tz, state: st.state, isToday: b.isToday, dayWords });
-  const C = { b, ctx, st, team, dayWords, L, sp, pp, dp, share, open, tz };
+  const C = { b, ctx, st, team, dayWords, L, sp, pp, dp, share, open, tz, nowMs };
 
-  const head = ask(st.state === 'after' ? ASK_AFTER : ASK, say, strip(C));
+  const vt = showCall && b.call ? (b.call.expired ? null : callTone(b.call)) : null;
+  const vchip = showCall && b.call ? h('div', { class: 'sd7-vchip' }, stateChip(vt, b.call.expired ? 'Old read: wait for the next check-in' : 'Check-in: ' + (b.call.label || 'Hold'))) : null;
+  const head = ask(st.state === 'after' ? ASK_AFTER : ASK, say, strip(C), vchip);
   const tiles = tileRow(C);
   const pair1 = showCall ? grid(w(7, callCard(C)), w(5, ladderCard(C))) : grid(w(6, ladderCard(C)), w(6, paceCard(C)));
   const hours = hoursCard(C);
@@ -77,7 +80,7 @@ export function saleDayV7(root, ctx, b, { open, redraw } = {}) {
 }
 
 const page = (...kids) => h('div', { class: 'l7 sd7' }, ...kids.filter(Boolean));
-const ask = (q, say, extra) => h('div', { class: 'sd7-ask' }, h('h2', { class: 'sd7-q' }, q), say ? h('p', { class: 'sd7-say' }, say) : null, extra || null);
+const ask = (q, say, extra, chip) => h('div', { class: 'sd7-ask' }, h('h2', { class: 'sd7-q' }, q), chip || null, say ? h('p', { class: 'sd7-say' }, say) : null, extra || null);
 
 /** Since the last check-in (team, today, a check-in made today and not expired): the old look's rule. */
 function sinceOf(b, team, tz) {
@@ -86,7 +89,7 @@ function sinceOf(b, team, tz) {
 }
 
 /* ---------- the sale strip ---------- */
-function strip({ b, st, ctx, open, tz }) {
+function strip({ b, st, ctx, open, tz, nowMs }) {
   const name = SD.saleName(b.war, b.day);
   const pips = SD.pips(b.sale, b.today, b.day).map(p => {
     const label = `Day ${p.n}, ${p.label}${p.state === 'today' ? ', today' : p.state === 'future' ? ', not started' : ''}`;
@@ -100,7 +103,7 @@ function strip({ b, st, ctx, open, tz }) {
     pips.length ? h('div', { class: 'sd7-pips', role: 'group', 'aria-label': 'Sale days' }, pips) : null,
     back,
     !b.isToday ? h('span', { class: 'sd7-meta' }, 'Showing ', h('b', null, SD.dayName(b.day))) : null,
-    st.state !== 'after' ? h('span', { class: 'sd7-meta', title: 'Brand time' }, ic('clock'), SD.clock(Date.now(), tz) + ' brand time') : null,
+    st.state !== 'after' ? h('span', { class: 'sd7-meta', title: 'Brand time' }, ic('clock'), SD.clock(nowMs, tz) + ' brand time') : null,
     h('span', { class: 'sd7-meta' }, 'Credited sales: ' + SD.attrWords(ctx.attribution)));
 }
 
@@ -147,7 +150,7 @@ function callCard({ b, ctx, tz }) {
         const t = x.action ? callTone(x) : null;
         return h('li', { class: x.action ? 'mv' : 'hold' },
           h('span', { class: 'sd7-mv-n' }, h('b', { title: x.objectName }, x.objectName), h('small', null, x.reason || '')),
-          h('span', { class: 'sd7-mv-a' }, x.action ? stateChip(t, x.action.summary || x.label) : h('span', { class: 'sd7-quiet' }, x.label || 'Hold')));
+          h('span', { class: 'sd7-mv-a' + (t ? ' ' + t : '') }, x.action && t ? ic(t === 'good' ? 'arrow-up' : 'arrow-down') : null, h('span', null, x.action ? x.action.summary || x.label : x.label || 'Hold')));
       })));
   }
   const slug = encodeURIComponent(ctx.brand.slug || '');
@@ -158,17 +161,16 @@ function callCard({ b, ctx, tz }) {
     foot.append(h('a', { class: 'l7-btn yes sd7-approve', href: approveHref(ctx.brand.id, b.moves && b.moves.slot), target: '_blank', rel: 'noopener' }, ic('check'), h('span', null, moves.length ? 'Approve in the War Room' : 'Open the check-in')));
   }
   foot.append(h('a', { class: 'l7-btn', href: `#/brand/${slug}/ads/meta` }, h('span', null, 'Open Ads')));
-  el.append(foot, note('Nothing changes until someone approves. ' + APP_NAME + ' never raises or cuts a budget on its own; each move is logged in Changes with undo.'));
+  el.append(foot, note('Approval happens in the War Room check-in: one approval step, each move logged in Changes with undo. Nothing changes until someone approves; ' + APP_NAME + ' never raises or cuts a budget on its own.'));
   return el;
 }
 
 /* ---------- Are we over break-even? (the ladder) ---------- */
 function ladderCard({ b, L, ctx }) {
-  const scope = M.scopeOf(b.dayM.mer).label;
   const el = card({ title: 'Are we over break-even?', win: 'Store MER', cls: 'sd7-lad' });
   const P = v => pctOf(v, L.max) + '%';
   const tone = r => (r.status === 'Over goal' ? 'good' : r.status === 'Under break-even' ? 'bad' : null);
-  const row = r => h('div', { class: 'sd7-lrow' + (r.thick ? ' thick' : '') },
+  const row = (r, sub = true) => h('div', { class: 'sd7-lrow' + (r.thick ? ' thick' : '') },
     h('div', { class: 'sd7-ll' }, h('b', null, r.label)),
     h('div', { class: 'sd7-lt' },
       h('div', { class: 'sd7-track' },
@@ -176,13 +178,17 @@ function ladderCard({ b, L, ctx }) {
           : h('i', { class: 'sd7-fill' + (tone(r) ? ' ' + tone(r) : ''), style: `width:${P(r.value)}` }),
         L.marks.map(m => h('i', { class: 'sd7-tk ' + m.id, style: `left:${P(m.value)}`, 'aria-hidden': 'true' })))),
     h('div', { class: 'sd7-lv' }, h('b', { class: 'l7-num' }, r.value == null ? '' : SD.merText(r.value)), r.status ? stateChip(tone(r), r.status) : null),
-    r.sub ? h('small', { class: 'sd7-lsub' }, r.sub) : null);
+    sub && r.sub ? h('small', { class: 'sd7-lsub' }, r.sub) : null);
   if (L.marks.length) el.append(h('div', { class: 'sd7-marks', 'aria-hidden': 'true' }, h('span'), h('div', { class: 'sd7-mk-row' }, L.marks.map((m, i) => h('span', { class: 'sd7-mk ' + m.id + (pctOf(m.value, L.max) > 78 ? ' left' : ''), style: `left:${P(m.value)};--row:${L.marks.length - 1 - i}` }, `${m.label} ${SD.merText(m.value)}`))), h('span')));
-  el.append(h('div', { class: 'sd7-ladder', role: 'list', 'aria-label': 'Store MER against ' + L.marks.map(m => `${m.label.toLowerCase()} ${SD.merText(m.value)}`).join(', ') }, L.rows.map(r => { const x = row(r); x.setAttribute('role', 'listitem'); return x; })));
-  if (L.live) el.append(h('div', { class: 'sd7-ladder sd7-live', role: 'list', 'aria-label': 'Triple Whale live since the check-in, every channel, not store MER' }, (x => { x.setAttribute('role', 'listitem'); return x; })(row(L.live))));
-  el.append(h('div', { class: 'sd7-axis', 'aria-hidden': 'true' }, h('span'), h('div', null, h('span', null, '0x'), h('span', null, SD.merText(L.max))), h('span')));
+  const last = L.live || L.rows[L.rows.length - 1];
+  const axis = h('div', { class: 'sd7-axis', 'aria-hidden': 'true' }, h('span'), h('div', null, h('span', null, '0x'), h('span', null, SD.merText(L.max))), h('span'));
+  const item = r => { const x = row(r, r !== last); x.setAttribute('role', 'listitem'); return x; };
+  el.append(h('div', { class: 'sd7-ladder', role: 'list', 'aria-label': 'Store MER against ' + L.marks.map(m => `${m.label.toLowerCase()} ${SD.merText(m.value)}`).join(', ') }, L.rows.map(item)));
+  if (L.live) el.append(h('div', { class: 'sd7-ladder sd7-live', role: 'list', 'aria-label': 'Triple Whale live since the check-in, every channel, not store MER' }, item(L.live)));
+  el.append(axis);
+  if (last && last.sub) el.append(h('small', { class: 'sd7-lsub sd7-lsrc' }, last.sub));
   const slug = encodeURIComponent((ctx.brand && ctx.brand.slug) || '');
-  el.append(note(`MER = store sales over all ad spend, ${scope.toLowerCase()}. Under break-even the sale loses money on its ads; between the hold line and the goal, hold; over the goal, raises are allowed.`));
+  el.append(note(`MER = store sales over all ad spend. Under break-even the sale loses money on its ads; between the hold line and the goal, hold; over the goal, raises are allowed.`));
   if (!L.marks.some(m => m.id === 'goal')) el.append(h('p', { class: 'sd7-note' }, 'No MER goal set for this brand. ', h('a', { href: `#/brand/${slug}/settings/index` }, 'Set a goal')));
   return el;
 }
@@ -196,11 +202,10 @@ function hoursCard({ b, dayWords }) {
   const pts = hourPoints(d, mer);
   if (!pts.length) { el.append(stateBox({ kind: 'empty', title: 'No sales yet', text: 'The first hour with a sale shows here.' })); return el; }
   const best = pts.reduce((a, p) => (p.value > a.value ? p : a), pts[0]);
-  const lastM = [...pts].reverse().find(p => p.mer != null);
-  el.querySelector('.l7-card-h').after(h('p', { class: 'l7-ans' }, `Best hour so far: ${best.tip.t}, ${usd(best.value)}.` + (lastM ? ` Running store MER ${SD.merText(lastM.mer)} at ${lastM.label}.` : '')));
+  el.querySelector('.l7-card-h').after(h('p', { class: 'l7-ans' }, `${b.isToday ? 'Best hour so far' : 'Best hour'}: ${best.tip.t}, ${usd(best.value)} in store sales.`));
   const chart = barChart({ points: pts.map(p => ({ label: p.label, value: p.value, tip: p.tip })), axis: v => (v >= 1000 ? '$' + Math.round(v / 100) / 10 + 'K' : '$' + Math.round(v)), bestLabel: 'Best hour', height: isPhone() ? 180 : 240, labelEvery: isPhone() ? 6 : 3 });
   el.append(withTable(chart, { cols: [{ key: 'label', label: 'Hour', keep: true }, { key: 'sales', label: 'Store sales', num: true, keep: true, fmt: usd }, { key: 'spend', label: 'Ad spend', num: true, fmt: usd }, { key: 'mer', label: 'Running MER', num: true, keep: true, fmt: v => (v == null ? '' : SD.merText(v)) }], rows: pts }));
-  el.append(note('Bars: store sales in each hour, brand time. Running MER is store sales so far over ad spend so far, matched to the day\'s store MER.'));
+  el.append(note('Each bar is one hour of store sales, brand time. The table adds ad spend and running MER (store sales so far over ad spend so far).'));
   return el;
 }
 
@@ -239,10 +244,10 @@ function daysCard({ b, st, open }) {
   const el = card({ title: st.state === 'after' ? 'The sale, day by day' : 'Each sale day against its goal', win: `${SD.monthDay(b.sale.start)} to ${SD.monthDay(b.sale.end)}`, cls: 'sd7-days',
     answer: T.total.gapDays ? `Finished days are ${T.total.gap >= 0 ? usd(T.total.gap) + ' over' : usd(-T.total.gap) + ' under'} their goals at ${SD.merText(T.total.mer)} MER so far. ${goalNote}.` : `No finished sale day yet. ${goalNote}.` });
   const gapCell = (v, r) => (v == null || r.future ? '' : r.today ? h('span', { class: 'sd7-quiet' }, (v >= 0 ? '+' : '-') + usd(Math.abs(v)) + ' so far') : stateChip(v >= 0 ? 'good' : 'bad', (v >= 0 ? 'Up ' : 'Down ') + usd(Math.abs(v))));
-  const rows = T.rows.map(r => ({ ...r, name: r.label + (r.today ? ', today' : '') }));
+  const rows = T.rows.map(r => ({ ...r, name: r.label + (r.today ? ' (today)' : '') }));
   el.append(table7({ cols: [
-    { key: 'name', label: 'Day', keep: true, sort: false, fmt: (v, r) => (r.date === b.day ? v + ' (showing)' : v) },
-    { key: 'goal', label: 'Goal', num: true, sort: false, fmt: usd },
+    { key: 'name', label: 'Day', keep: true, sort: false, fmt: (v, r) => (r.date === b.day && !r.today ? v + ' (showing)' : v) },
+    { key: 'goal', label: 'Goal', num: true, sort: false, keep: true, fmt: usd },
     { key: 'actual', label: 'Actual', num: true, sort: false, keep: true, fmt: (v, r) => (r.future ? '' : usd(v)) },
     { key: 'gap', label: 'Gap', num: true, sort: false, keep: true, fmt: gapCell },
     { key: 'spend', label: 'Spend', num: true, sort: false, fmt: (v, r) => (r.future ? '' : usd(v)) },
@@ -269,7 +274,7 @@ function channelsCard({ b, ctx, dayWords }) {
   if (parts.length > 1 && parts.length <= 6) el.append(stackBar({ parts, fmt: usd, label: 'Share of store sales' }));
   el.append(table7({ cols: [
     { key: 'label', label: 'Channel', keep: true },
-    { key: 'spend', label: 'Ad spend', num: true, fmt: v => (v == null ? '' : usd(v)) },
+    { key: 'spend', label: 'Ad spend', num: true, keep: true, fmt: v => (v == null ? '' : usd(v)) },
     { key: 'sales', label: 'Credited sales', num: true, keep: true, fmt: v => (v == null ? '' : usd(v)) },
     { key: 'salesShare', label: 'Share of store', num: true, fmt: v => (v == null ? '' : Math.round(v * 100) + '%') },
     { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: v => (v == null ? '' : SD.merText(v)) },

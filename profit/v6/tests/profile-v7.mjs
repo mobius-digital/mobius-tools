@@ -84,23 +84,40 @@ await ok('wiring: only the new look reaches v7.js; the old draw stays as it was'
 await ok('the one question, large at the top, then an answer line from the data and who you are', () => {
   look(true); S.resetProfileSample();
   const { root, head } = render(data());
-  assert.equal(head[0].title, 'Profile');
+  assert.equal(head[0].title, 'Profile'); assert.equal(head[0].hideTitle, true); assert.equal(head[0].sub, undefined);
   const q = one(root, '.pf7-q');
-  assert.equal(q.tagName, 'H2'); assert.equal(q.textContent, 'How should ' + APP_NAME + ' reach you, and how should it look for you?');
-  assert.match(one(root, '.pf7-say').textContent, /^Urgent alerts and a morning brief reach you by Slack DM\. The bell still has every item\. On this device:/);
+  assert.equal(q.tagName, 'H2'); assert.equal(q.textContent, 'How should ' + APP_NAME + ' reach you?');
+  /* automations off (the sample): one truth, nothing is sent until they are on */
+  assert.equal(one(root, '.pf7-say').textContent, 'Urgent alerts and a morning brief will reach you by Slack DM once automations are on. Until then nothing leaves ' + APP_NAME + '. The bell still has every item.');
+  assert.ok(!all(root, '.pf7-note').some(n => /Dec 5|copies are coming soon|Automations are off/i.test(n.textContent)), 'no second story about sending');
   assert.match(one(root, '.pf7-who').textContent, /Sam|Signed in/);
 });
 
-await ok('cards top to bottom, with plain titles; device and columns side by side', () => {
+await ok('cards top to bottom, with plain titles; the kinds table beside device and columns', () => {
   look(true); S.resetProfileSample();
   const { root } = render(data());
   const titles = all(root, '.l7-card').map(c => one(c, 'h2').textContent);
+  assert.equal(V.TITLES.kinds, 'What each alert sends');
   assert.deepEqual(titles, [V.TITLES.reach, V.TITLES.kinds, V.TITLES.device, V.TITLES.cols]);
-  assert.ok(one(root, '.pf7-device').className.includes('pf7-w7'));
-  assert.ok(one(root, '.pf7-cols').className.includes('pf7-w5'));
+  assert.ok(one(root, '.pf7-kinds').className.includes('pf7-w7'));
+  assert.ok(one(root, '.pf7-side').className.includes('pf7-w5'));
 });
 
-await ok('presets: three plus Off as radios, the saved one checked; four channel pills, the app pill locked', () => {
+await ok('kinds: a real table, one header row, a check per ready channel; no dead Email or Phone cells; no morning brief row twice', () => {
+  look(true); S.resetProfileSample();
+  const { root } = render(data());
+  const t = one(root, '.pf7-kt');
+  assert.equal(t.tagName, 'TABLE');
+  assert.deepEqual(all(one(t, 'thead'), 'th').map(x => x.textContent), ['Kind', APP_NAME, 'Slack']);
+  const rows = all(t, '.pf7-k');
+  assert.equal(rows.length, 13);
+  assert.ok(!rows.some(r => r.getAttribute('data-type') === 'morning_brief'));
+  assert.equal(all(t, '.pf7-cell').length, 13);
+  assert.ok(!/Email|Phone/.test(t.textContent));
+  assert.equal(all(root, '.pf7-sw').length, 1);
+});
+
+await ok('presets: three plus Off as radios, the saved one checked; three channel pills, Always in the app as a plain label, reasons visible', () => {
   look(true); S.resetProfileSample();
   const { root } = render(data());
   const ch = all(root, '.pf7-choice');
@@ -108,10 +125,12 @@ await ok('presets: three plus Off as radios, the saved one checked; four channel
   assert.deepEqual(ch.map(b => b.getAttribute('aria-checked')), ['false', 'true', 'false', 'false']);
   assert.equal(one(root, '.pf7-choices').getAttribute('role'), 'radiogroup');
   const pills = all(one(root, '.pf7-reach'), '.pf7-pill');
-  assert.equal(pills.length, 4);
-  assert.ok(pills[0].className.includes('locked'));
-  assert.equal(pills[1].getAttribute('aria-pressed'), 'true');
-  assert.equal(pills[2].getAttribute('aria-disabled'), 'true');
+  assert.deepEqual(pills.map(p => p.textContent.replace('Not ready', '')), ['Slack DM', 'Email', 'Phone']);
+  assert.equal(pills[0].getAttribute('aria-pressed'), 'true');
+  assert.equal(pills[1].getAttribute('aria-disabled'), 'true');
+  assert.equal(one(root, '.pf7-always').textContent, 'Always in ' + APP_NAME);
+  assert.ok(byText(one(root, '.pf7-reach'), '.pf7-note', 'Email starts when the product mailbox is set up. Phone is coming soon.'));
+  assert.ok(!byText(one(root, '.pf7-reach'), '.pf7-note', 'Email: Saved'));
   assert.equal(one(root, '.pf7-sw').getAttribute('aria-checked'), 'true');
 });
 
@@ -126,8 +145,56 @@ await ok('Off sends me.delivery then me.prefs morning_dm false; the page and the
   assert.deepEqual(sent[1].body, { morning_dm: false });
   assert.equal(byText(root, '.pf7-choice', 'Off').getAttribute('aria-checked'), 'true');
   assert.equal(one(root, '.pf7-sw').getAttribute('aria-checked'), 'false');
-  assert.match(one(root, '.pf7-say').textContent, /^Nothing leaves .+ right now\./);
+  assert.match(one(root, '.pf7-say').textContent, /^Nothing leaves .+\. Everything waits in the bell\.$/);
   assert.match(one(root, '.pf7-status').textContent, /^Saved/);
+});
+
+await ok('Off is not a trap: a preset picked after Off turns the channels back on and says so to the server', async () => {
+  look(true); S.resetProfileSample();
+  const N = await import('../pages/profile/notify.js');
+  const cat = S.sampleDelivery().catalog.types;
+  const off = N.applyOff({ preset: 'urgent_brief', channels: { slack_dm: true }, types: {} }, cat);
+  let pk = N.pickPreset(off, cat, 'only_urgent', null);
+  assert.equal(pk.next.channels.slack_dm, true); assert.equal(pk.next.types.spend_high.slack_dm, true);
+  assert.deepEqual(pk.body, { notify: { preset: 'only_urgent', channels: { slack_dm: true, email: false, push: false } } });
+  pk = N.pickPreset({ preset: 'everything', channels: { slack_dm: true }, types: {} }, cat, 'only_urgent', null);
+  assert.deepEqual(pk.body, { notify: { preset: 'only_urgent' } }, 'not Off: the old body');
+  const sent = []; setWriter(async (name, body) => { sent.push({ name, body }); return { ok: true }; });
+  const { root } = render(data());
+  await byText(root, '.pf7-choice', 'Off').click(); await tick(); await tick();
+  sent.length = 0;
+  await byText(root, '.pf7-choice', 'Only urgent').click(); await tick(); await tick();
+  setWriter(null);
+  assert.deepEqual(sent[0], { name: 'me.delivery', body: { notify: { preset: 'only_urgent', channels: { slack_dm: true, email: false, push: false } } } });
+  assert.equal(byText(root, '.pf7-choice', 'Only urgent').getAttribute('aria-checked'), 'true');
+  assert.equal(byText(root, '.pf7-choice', 'Off').getAttribute('aria-checked'), 'false');
+  assert.equal(all(one(root, '.pf7-reach'), '.pf7-pill')[0].getAttribute('aria-pressed'), 'true');
+});
+
+await ok('the preset and the morning brief switch never disagree, and the headline reads the switch', async () => {
+  look(true); S.resetProfileSample();
+  const sent = []; setWriter(async (name, body) => { sent.push({ name, body }); return { ok: true }; });
+  const { root } = render(data());
+  const sw = () => one(root, '.pf7-sw');
+  const picked = () => all(root, '.pf7-choice').find(b => b.getAttribute('aria-checked') === 'true').getAttribute('data-id');
+  /* switch off under urgent + brief: the preset moves to Only urgent */
+  await sw().click(); await tick(); await tick();
+  assert.equal(picked(), 'only_urgent'); assert.equal(sw().getAttribute('aria-checked'), 'false');
+  assert.deepEqual(sent.map(x => x.body), [{ notify: { preset: 'only_urgent' } }, { morning_dm: false }]);
+  assert.match(one(root, '.pf7-say').textContent, /^Urgent alerts will reach you/);
+  /* picking urgent + brief turns the brief on */
+  sent.length = 0;
+  await byText(root, '.pf7-choice', 'Only urgent +').click(); await tick(); await tick();
+  assert.equal(picked(), 'urgent_brief'); assert.equal(sw().getAttribute('aria-checked'), 'true');
+  assert.deepEqual(sent.map(x => x.body), [{ notify: { preset: 'urgent_brief' } }, { morning_dm: true }]);
+  assert.match(one(root, '.pf7-say').textContent, /^Urgent alerts and a morning brief/);
+  /* Off, then Slack DM back on: urgent + brief again, and the switch with it */
+  await byText(root, '.pf7-choice', 'Off').click(); await tick(); await tick();
+  assert.equal(sw().getAttribute('aria-checked'), 'false'); assert.ok(sw().hasAttribute('disabled'));
+  await all(one(root, '.pf7-reach'), '.pf7-pill')[0].click(); await tick(); await tick();
+  setWriter(null);
+  assert.equal(picked(), 'urgent_brief'); assert.equal(sw().getAttribute('aria-checked'), 'true');
+  assert.match(one(root, '.pf7-say').textContent, /^Urgent alerts and a morning brief/);
 });
 
 await ok('a cell makes the preset Custom and sends only that kind', async () => {
@@ -135,7 +202,7 @@ await ok('a cell makes the preset Custom and sends only that kind', async () => 
   const sent = []; setWriter(async (name, body) => { sent.push({ name, body }); return { ok: true }; });
   const { root } = render(data());
   const row = all(root, '.pf7-k').find(r => r.getAttribute('data-type') === 'spend_high');
-  await byText(row, '.pf7-pill', 'Slack').click(); await tick();
+  await one(row, '.pf7-cell').click(); await tick();
   setWriter(null);
   assert.deepEqual(sent, [{ name: 'me.delivery', body: { notify: { preset: 'custom', types: { spend_high: { slack_dm: false, email: false, push: false } } } } }]);
   assert.ok(one(root, '.pf7-custom'));
@@ -211,10 +278,12 @@ await ok('states: error with Retry, the client page in See as client, a server w
 await ok('answer line: every preset, Off, a client, See as client', () => {
   const cat = S.sampleDelivery().catalog;
   const st = p => ({ preset: p, channels: { slack_dm: true, email: false, push: false }, types: {} });
-  assert.match(V.answerLine(st('everything'), cat, { theme: 'dark', model: 'First click' }), /^Everything that needs you reaches you by Slack DM\. .* dark theme, credited sales use First click\.$/);
-  assert.match(V.answerLine(st('only_urgent'), cat, { theme: 'light' }), /^Urgent alerts reach you by Slack DM\./);
-  assert.match(V.answerLine({ preset: 'urgent_brief', channels: {}, types: {} }, cat, { theme: 'system' }), /^Nothing leaves .+ Everything waits in the bell\./);
-  assert.match(V.answerLine(st('urgent_brief'), cat, { client: true, theme: 'system' }), /Every item still shows here\./);
+  assert.equal(V.answerLine(st('everything'), cat), 'Everything that needs you reaches you by Slack DM. The bell still has every item.');
+  assert.match(V.answerLine(st('only_urgent'), cat, { power: false }), /^Urgent alerts will reach you by Slack DM once automations are on\./);
+  assert.match(V.answerLine({ preset: 'urgent_brief', channels: {}, types: {} }, cat), /^Nothing leaves .+ Everything waits in the bell\./);
+  assert.match(V.answerLine(st('urgent_brief'), cat, { client: true }), /Every item still shows here\./);
+  assert.equal(V.reasonOf({ name: 'Email', note: 'Saved. Email starts when the product mailbox is set up.' }), 'Email starts when the product mailbox is set up.');
+  assert.equal(V.reasonOf({ name: 'Phone', note: 'Coming soon' }), 'Phone is coming soon.');
   assert.match(V.answerLine(st('urgent_brief'), cat, { preview: true }), /read only/);
 });
 
@@ -223,13 +292,20 @@ await ok('CSS: every rule scoped under .l7.pf7, tokens only, no em dashes anywhe
   const rules = css.split('}').map(r => r.trim()).filter(r => r && !r.startsWith('@')).map(r => r.replace(/^@media[^{]*\{/, '').trim());
   for (const r of rules) { const sel = r.split('{')[0].trim(); if (!sel) continue; for (const s of sel.split(',')) assert.match(s.trim(), /^\.l7\.pf7(\s|\.|$|:|>)/, 'unscoped: ' + s); }
   assert.doesNotMatch(css, /#[0-9a-f]{6}\b/i, 'no raw hex colors');
+  assert.doesNotMatch(css, /font-size:\s*\d/, 'type only from the scale tokens');
+  /* idle control borders clear 3:1: --muted, never the kit's --line-strong */
+  assert.match(css, /\.pf7-radio \{[^}]*border: 1\.5px solid var\(--muted\)/);
+  assert.match(css, /\.pf7-cell i \{[^}]*border: 1\.5px solid var\(--muted\)/);
+  /* ember on two things only: the picked preset (card + radio) and the switch */
+  const ember = css.split('}').filter(r => r.includes('var(--ember)')).map(r => r.split('{')[0].trim());
+  for (const sel of ember) assert.match(sel, /pf7-choice\[aria-checked="true"\]|pf7-radio::after|pf7-sw\[aria-checked="true"\]/, 'ember on ' + sel);
   for (const f of ['v7.js', 'v7-style.js']) assert.ok(!src(f).includes(String.fromCharCode(8212)), 'em dash in ' + f);
   assert.doesNotMatch(strip(src('v7.js')), /purple|--email|--meta\b/);
 });
 
 await ok('writes are the old look\'s own: v7.js reuses index.js saves and adds no new write name', () => {
   const s = strip(src('v7.js'));
-  assert.match(s, /import \{ saveAccount, saveOff, saveChannel, saveMorning \} from '\.\/index\.js';/);
+  assert.match(s, /import \{ saveAccount, saveOff, saveChannel, saveMorning, channelsBeforeOff \} from '\.\/index\.js';/);
   assert.doesNotMatch(s, /bellWrite|fetch\(|write\(/);
   assert.doesNotMatch(s, /\balert\(|\bconfirm\(|\bprompt\(/);
 });
