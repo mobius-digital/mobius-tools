@@ -46,12 +46,14 @@ const cell = (v, text, { neg = false, label = 'Not available' } = {}) => (v == n
   ? h('td', { class: 'nil', 'aria-label': label }, '-')
   : h('td', { class: neg && v < 0 ? 'neg' : null }, text));
 
-let TICKET = 0, ALIVE = false, SHEET = null, UNLISTEN = null;
+let TICKET = 0, ALIVE = false, SHEET = null, UNLISTEN = null, V7MOD = null;
 
 export default {
   title: 'Money',
   controls: ['mode'],
   render(el, ctx) {
+    /* the new look has its own page (money7.js, which keeps the owner guard before any read); the old look below is unchanged */
+    if (isV7()) { ++TICKET; ALIVE = false; import('./money7.js').then(M => { V7MOD = M; M.renderMoney7(el, ctx); }); return; }
     addStyles('mn-css', CSS); abStyle();
     const my = ++TICKET;
     ALIVE = true;
@@ -242,6 +244,7 @@ export default {
   cleanup() {
     ALIVE = false;
     TICKET++;
+    if (V7MOD) V7MOD.cleanupMoney7();
     if (UNLISTEN) { UNLISTEN(); UNLISTEN = null; }
     if (SHEET) { try { SHEET.close(true); } catch {} SHEET = null; }
   },
