@@ -216,10 +216,10 @@ class Page {
   /* one share of the set's spend for the tile, the note and the sibling cards: the ad's spend over its set's spend */
   setSpendOf(a) {
     const set = a.adset || {};
-    if (okN(set.spend) && set.spend > 0) return set.spend;
-    if (!a.adsetId) return null;
-    const t = this.ads.reduce((n, x) => n + (x.adsetId === a.adsetId ? (+x.spend || 0) : 0), 0);
-    return t > 0 ? t : null;
+    /* never less than the set's own ads on screen add up to */
+    const t = a.adsetId ? this.ads.reduce((n, x) => n + (x.adsetId === a.adsetId ? (+x.spend || 0) : 0), 0) : 0;
+    const v = Math.max(okN(set.spend) ? +set.spend : 0, t);
+    return v > 0 ? v : null;
   }
   shareOf(a) {
     const t = this.setSpendOf(a);

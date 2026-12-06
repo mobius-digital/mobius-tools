@@ -114,7 +114,7 @@ export function sampleWatchAds({ to } = {}) {
       age, tags: { format: null, angle: null, hook: null, person: null, product: null, offer: null }, call: null, attribution: 'tw_pixel', window: null, source: null, asOf: null,
       obj: 'sales', format: i % 3 === 0 ? 'Video' : 'Static', angle: null, firstSpend: day(end, -age),
       setShare: id === 'ad_nl_203' ? 0.72 : +(0.05 + r() * 0.3).toFixed(2), setRank: id === 'ad_nl_203' ? 1 : 2 + (i % 4), ltv90: null,
-      adset: { id: set.id, name: set.name, spend: spend * 3, roas: id === 'ad_nl_203' ? 2.6 : +(1.5 + r() * 1.5).toFixed(2), cpa: null, purchases: null },
+      adset: { id: set.id, name: set.name, spend: null, roas: id === 'ad_nl_203' ? 2.6 : +(1.5 + r() * 1.5).toFixed(2), cpa: null, purchases: null },
     };
   });
 }

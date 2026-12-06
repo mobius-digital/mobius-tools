@@ -23,14 +23,14 @@ export const LIB7_CSS = `
 .l7-lib-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 @media (hover: hover) { .l7-lib-tile:hover .l7-lib-pic { transform: translateY(-2px); box-shadow: var(--sh-2); } }
 .l7-lib-tile:active .l7-lib-pic { transform: scale(.98); transition-duration: .08s; }
-.l7-lib-badge { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0,0,0,.62); backdrop-filter: blur(6px); }
+.l7-lib-badge { position: absolute; left: 8px; top: 8px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #fff; background: rgba(0,0,0,.62); backdrop-filter: blur(6px); }
 .l7-lib-t { font-size: 13px; font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .l7-lib-m { font-size: 12px; color: var(--muted); }
 .l7-lib-note { font-size: 12.5px; line-height: 1.4; color: var(--ink-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .l7-lib-tile.new .l7-lib-pic { box-shadow: 0 0 0 2px var(--ember); }
 .l7-lib-art { padding: 18px; font-size: 17px; font-weight: 800; line-height: 1.15; text-align: center; color: #fff; text-wrap: balance; }
 .l7-lib-face { display: grid; gap: 4px; justify-items: center; padding: 16px; text-align: center; }
-.l7-lib-face small { font-size: 11px; color: var(--muted); }
+.l7-lib-face small { font-size: 12px; color: var(--muted); }
 .l7-lib-face b { font-size: 13px; color: var(--ink); }
 .l7-lib-face.big b { font-size: 16px; }
 .l7-lib-sh { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 24px; align-items: start; }
