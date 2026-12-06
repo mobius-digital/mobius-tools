@@ -10,7 +10,7 @@
 import { h, ic } from '../../kit/v7-dom.js';
 import { card, tile, table7, rankBars, stateChip, stateBox, pageAsk, rise } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
-import { NONE, relativeTime } from '../../fmt.js';
+import { NONE } from '../../fmt.js';
 import { approvalsHref } from '../approvals/model.js';
 import { brandRows, unread, changesHref } from './model.js';
 import { addAgency7Css } from '../approvals/style7.js';
@@ -44,7 +44,7 @@ export function renderAllBrandsV7(el, ctx, d) {
     waiting.length ? many(waiting.reduce((s, r) => s + r.waiting, 0), 'row waits', 'rows wait') + ' on a yes' : null].filter(Boolean);
   page.append(pageAsk({ q: 'Which brand needs me today?', a: bits.length ? bits.join('. ') + '.' : 'Every brand is at or over its goal and nothing waits on a yes.' }));
 
-  const src = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? m.stateNote : [m.source && m.source.name, m.asOf ? 'as of ' + relativeTime(m.asOf) : null].filter(Boolean).join(', ');
+  const src = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? m.stateNote : (m.source && m.source.name) || '';
   const tiles = h('div', { class: 'ag7-tiles three' },
     tile({ label: 'Sales, 7 days', text: figText(T.week), win: src(T.week) }),
     tile({ label: 'Ad spend, 7 days', text: figText(T.spend), win: src(T.spend) }),

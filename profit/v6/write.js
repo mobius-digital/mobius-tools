@@ -74,6 +74,7 @@ export const WRITES = Object.freeze({
   'read.save': W('ah', 'PUT', '/api/report-read'),
   'me.delivery':  W('ah', 'PUT',  '/api/me/delivery'),
   'me.prefs':     W('ah', 'PUT',  '/api/me/prefs'),
+  'me.areas':     W('ah', 'PUT',  '/api/me/notify-areas'),   // what reaches me, by area (team only)
   'notices.done': W('ah', 'POST', '/api/notices/done'),
   'mywork.done':  W('ah', 'PUT',  '/api/mywork/done'),
   'mywork.plan':  W('ah', 'POST', '/api/mywork/plan'),
@@ -152,7 +153,7 @@ const RAW = Object.freeze(new Set(['prod.upload']));
 const PARTS = Object.freeze(new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']));
 
 /* What a view only teammate may still send (account-health worker.js VIEWER_MAY, by name). */
-const VIEWER_NAMES = new Set(['me.prefs', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']);
+const VIEWER_NAMES = new Set(['me.prefs', 'me.areas', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']);
 const PREVIEW_HOLD = 'See as client only looks. Go back to your own view to change things.';
 const VIEWER_HOLD = 'Your account has view-only access, so this cannot be changed. Ask an admin on your team.';
 

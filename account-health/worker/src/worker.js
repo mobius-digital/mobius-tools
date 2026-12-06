@@ -59,6 +59,7 @@ import { boardAutoTick, boardBacklogTick } from './boardauto.js';
 import { connectGet, connectPost, connectOverview, pendingTick as connectPendingTick, onboardAdsTick } from './connect.js';
 import { morningCardTick, previewCard, teamPost, tagOf, cardActionDone, cardCallMade, cardProdDone, cardBriefState, cardReaction, cardOn, morningHour, DEFAULT_MORNING_HOUR } from './morningcard.js';
 import { handlePrefs, morningPeople } from './prefs.js';
+import { handleNotifyAreas } from './notifyareas.js';
 import { morningTick, handleMorning } from './morning.js';
 import { coleMorningTick, handleColeMorning } from './colemorning.js';
 import { standingTick, handleStanding, handleClientUpdateButton } from './standing.js';
@@ -7715,7 +7716,7 @@ async function googleLogin(env, credential, invite) {
 /* The only writes a viewer's sign-in may make (the door check in handle): its own prefs and bell,
    reading and summing up, and signing in. Everything else that is not a GET is refused. */
 const VIEWER_MAY = new Set([
-  '/api/me/prefs', '/api/me/morning', '/api/me/delivery', '/api/notices/done',
+  '/api/me/prefs', '/api/me/morning', '/api/me/delivery', '/api/me/notify-areas', '/api/notices/done',
   '/api/read', '/api/daycheck', '/api/summarise',
   '/api/google-login', '/api/hq-signin', '/api/clients/signin', '/api/clients/login-link', '/api/clients/code', '/api/clients/code/verify',
 ]);
@@ -10520,6 +10521,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       /* A client's lines are the brands the guard cleared (a brand held on Get started is out), never brandsFor's all. */
       if (path === '/api/me/morning') return handleMorning(request, env, path, url, who && who !== 'admin' ? who : (await sessionEmail(env, request)), cs ? { ...morningDeps(), scope: cs.ids || new Set() } : morningDeps(), json);
       return handlePrefs(request, env, path, who, json);
+    }
+    /* What reaches me, by area (2026-12-06, notifyareas.js): the team's own picks per area. A client is refused. */
+    if (path === '/api/me/notify-areas') {
+      const cs = clientScope(request);
+      const who = cs ? cs.email : (await sessionEmail(env, request)) || ((await isAdmin(request, env)) ? 'admin' : null);
+      return handleNotifyAreas(request, env, path, who, json, { client: !!cs });
     }
     if (path === '/api/me') {
       const sess = await verifySession(env, (request.headers.get('Authorization') || '').slice(7));

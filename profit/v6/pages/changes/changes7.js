@@ -7,7 +7,6 @@
 import { h, ic, svgNode } from '../../kit/v7-dom.js';
 import { tile, stateBox, btn, seg, rise } from '../../kit/v7.js';
 import { sourceLogo } from '../../icons.js';
-import { relativeTime } from '../../fmt.js';
 import { session } from '../../session.js';
 import { canUndo } from '../ads/act-model.js';
 import { addStyles } from '../../kit.js';
@@ -93,7 +92,7 @@ export function renderChanges7(el, ctx, d, o) {
   };
   const label = (ctx.win && ctx.win.dates) || '';
   const foot = h('p', { class: 'cg7-foot' }, [label ? label + ' through today' : 'Through today', d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
-    d.capped ? 'Partial list' : null, d.asOf ? 'Read ' + relativeTime(d.asOf) : null].filter(Boolean).join(' · '));
+    d.capped ? 'Partial list' : null].filter(Boolean).join(' · '));
   [['all'], ['budget'], ['off'], ['new'], ['nowhy']].forEach(([k], i) => { const t = tiles.children[i]; if (t) t.dataset.k = k; });
   drawBar(); draw();
   page.append(rise(tiles, 0), bar, list, foot);

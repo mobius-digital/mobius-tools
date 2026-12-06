@@ -16,6 +16,7 @@ import { localDate } from './window.js';
 import { saleOn } from './goals.js';
 import { LS6 } from './config.js';
 import { isV7 } from './look.js';
+import { session } from './session.js';
 
 const t = (id, label, logo) => ({ id, label, logo: logo || null });
 const L = (id, label, icon, who, text, tabs = [t('index', label)], extra = {}) => ({ id, label, icon, who, text, tabs, ...extra });
@@ -69,10 +70,19 @@ const PREVIEW = { group: 'Preview', lines: [
   L('gallery', 'Gallery', 'chart', 'owner', 'Every chart the app uses, by page.'),
   L('kit', 'v7 parts', 'grid', 'owner', 'Every v7 shared part in light and Charcoal, on real numbers.'),
 ] };
+/* Notifications: in the new look the team also gets a Settings tab (what reaches you, by area: Production, Tasks,
+   Calendar, in the app or Slack; pages/notifications/settings.js). The old look and a client keep the one page. */
+const NOTIFY_TABS = [t('index', 'Notifications'), t('settings', 'Settings')];
+function notifyLine() {
+  const l = L('notifications', 'Notifications', 'bell', 'all', 'Needs you, Watching and Done today.');
+  const one = l.tabs;
+  Object.defineProperty(l, 'tabs', { enumerable: true, get: () => (isV7() && session().role !== 'client' && !session().asClient ? NOTIFY_TABS : one) });
+  return l;
+}
 /* lines that open by address (the top bar, the account menu) but sit in no menu group */
 const HIDDEN = [
   L('my-day', 'My day', 'day', 'all', 'What needs you today: approvals, asks and notices, one count shared with the bell.'),
-  L('notifications', 'Notifications', 'bell', 'all', 'Needs you, Watching and Done today.'),
+  notifyLine(),
   L('profile', 'Profile', 'users', 'all', 'Suggestions, theme, attribution and saved columns.'),
   L('settings', 'Brand settings', 'gear', 'all', 'Goals, costs, connections, the store source and suggestion settings for the brand.'),
   L('more', 'More', 'menu', 'all', 'Every page.'),

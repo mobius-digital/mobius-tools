@@ -18,7 +18,7 @@
      chip / seg / tabs7         filter chip, segmented control, tabs (all keyboard driven)
      table7({...})              a real <table>: sortable headers, totals row, stacked rows on a phone
      lineChart / stackBar / donut / funnel / heatmap / spark   the other chart types, all on the one tooltip
-     stateBox / skeleton7 / loading7 / staleTag / relTime      empty, filtered, loading, stale, error, no access
+     stateBox / skeleton7 / loading7 / staleTag / relTime      empty, filtered, loading, error, no access (staleTag prints nothing)
      toast7({...})              a toast from its edge, 4s or more, role=status, Undo, swipe away
      dateMenu(anchor, {...})    the date range pick list, with Custom range (customRange)
      field({...})               a labeled form field: input, select, date; checked when left; disabled says why
@@ -27,7 +27,7 @@
      stateParam / byState       ?state=empty in the address shows that state on a card, for review
    Nothing here reads data or writes anywhere; pages pass what to draw. */
 
-import { h, ic } from './v7-dom.js';
+import { h, ic, svgNode } from './v7-dom.js';
 import { sourceLogo } from '../icons.js';
 import { AI_NAME } from '../config.js';
 
@@ -297,6 +297,190 @@ export function stackBars({ series = [], points = [], axis = v => String(v), onP
     const c = colEls[i]; c.classList.add('hot');
     const r = c.querySelector('.l7-bw').getBoundingClientRect(), cr = c.getBoundingClientRect();
     showTip(cr.left + cr.width / 2, Math.min(r.top, cr.bottom - 8), points[i].tip || { t: points[i].label });
+  };
+  const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
+  cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
+  cols.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') setHot(at(e.clientX)); });
+  cols.addEventListener('pointerleave', () => setHot(-1));
+  cols.addEventListener('pointercancel', () => setHot(-1));
+  addEventListener('scroll', () => { if (hot >= 0) setHot(-1); }, { passive: true });
+  colEls.forEach((c, i) => {
+    c.addEventListener('focus', () => setHot(i));
+    c.addEventListener('blur', () => setHot(-1));
+    if (onPick) c.addEventListener('click', () => { hideTip(); onPick(i, points[i], c); });
+    else c.classList.add('ro');
+  });
+  return rise(wrap);
+}
+
+/* ---------- the Venn ---------- */
+/** Geometry for two or three sets, areas true to the counts: each circle's area is its set's total, each pair sits so
+    its lens is the pair's shared count (bisection), the third placed from its two distances. counts: Map(mask -> n),
+    bit i = sets[i]. -> [{ x, y, r }] in abstract units, or null when fewer than two sets have anything. Pure. */
+export function vennLayout(k, counts) {
+  const tot = i => [...counts].filter(([m]) => m & (1 << i)).reduce((t, [, n]) => t + n, 0);
+  const pair = (i, j) => [...counts].filter(([m]) => (m & (1 << i)) && (m & (1 << j))).reduce((t, [, n]) => t + n, 0);
+  const n = Array.from({ length: k }, (_, i) => tot(i));
+  if (n.filter(x => x > 0).length < 2) return null;
+  const R = n.map(x => Math.sqrt(Math.max(x, 1e-4) / Math.PI));
+  const lens = (r1, r2, d) => {
+    if (d >= r1 + r2) return 0;
+    if (d <= Math.abs(r1 - r2)) return Math.PI * Math.min(r1, r2) ** 2;
+    const a = Math.acos(Math.max(-1, Math.min(1, (d * d + r1 * r1 - r2 * r2) / (2 * d * r1)))), b = Math.acos(Math.max(-1, Math.min(1, (d * d + r2 * r2 - r1 * r1) / (2 * d * r2))));
+    return r1 * r1 * a + r2 * r2 * b - 0.5 * Math.sqrt(Math.max(0, (-d + r1 + r2) * (d + r1 - r2) * (d - r1 + r2) * (d + r1 + r2)));
+  };
+  const dist = (i, j) => {
+    const want = pair(i, j);
+    let lo = Math.abs(R[i] - R[j]), hi = R[i] + R[j];
+    if (want <= 0) return hi * 1.06;
+    for (let t = 0; t < 60; t++) { const mid = (lo + hi) / 2; if (lens(R[i], R[j], mid) > want) lo = mid; else hi = mid; }
+    return (lo + hi) / 2;
+  };
+  const P = [{ x: 0, y: 0 }, { x: dist(0, 1), y: 0 }];
+  if (k === 3) {
+    const d02 = dist(0, 2), d12 = dist(1, 2), d01 = P[1].x;
+    let cx = (d02 * d02 - d12 * d12 + d01 * d01) / (2 * d01), cy2 = d02 * d02 - cx * cx;
+    if (cy2 < 0) { cx = Math.max(-d02, Math.min(d02, cx)); cy2 = Math.max(0, d02 * d02 - cx * cx); }
+    P.push({ x: cx, y: Math.sqrt(cy2) });
+  }
+  return P.map((p, i) => ({ ...p, r: R[i] }));
+}
+
+/** A Venn for two or three sets (channel overlap). sets: [{ id, label, color, logo (svg string) }], two or three;
+    regions: [{ members: [set ids], value, valueText }] (each item once, by exactly the sets it is in). Areas are true
+    to the counts. Every region carries its count: inside when its words fit, else in a callout column on the right
+    with a leader line. Drawn at the box's own width in real pixels (never scaled down, so the words stay 13px and up
+    at 390), and again when the width changes. Hover or touch a region: the shared tooltip. */
+export function venn({ sets = [], regions = [], label = 'Overlap', fmt = v => String(v), name } = {}) {
+  const ids = sets.map(s => s.id).slice(0, 3), k = ids.length;
+  const maskOf = members => (members || []).reduce((m, id) => (ids.indexOf(id) >= 0 ? m | (1 << ids.indexOf(id)) : m), 0);
+  const counts = new Map(), byMask = new Map();
+  regions.forEach(r => { const m = maskOf(r.members); if (!m || !(+r.value > 0)) return; counts.set(m, (counts.get(m) || 0) + +r.value); byMask.set(m, { ...r, value: counts.get(m) }); });
+  const C0 = k >= 2 ? vennLayout(k, counts) : null;
+  const box = h('div', { class: 'l7-venn', role: 'img', 'aria-label': label + ': ' + [...byMask].sort((a, b) => b[1].value - a[1].value).map(([m, r]) => regionName(m) + ' ' + (r.valueText || fmt(r.value))).join(', ') });
+  if (!C0) return box;
+  function regionName(m) {
+    const inn = ids.filter((_, i) => m & (1 << i)).map(id => sets.find(s => s.id === id).label);
+    if (name) return name(inn);
+    return inn.length === 1 ? inn[0] + ' only' : inn.length === k && k === 3 ? 'All three' : inn.join(' + ');
+  }
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  let drawnW = 0;
+  const draw = () => {
+    const W = Math.max(300, Math.min(720, Math.round(box.clientWidth || 600)));
+    if (Math.abs(W - drawnW) < 8 && box.firstChild) return;
+    drawnW = W;
+    /* a phone draws the circles bigger: the callouts name a part by its logos, not words, so their column is narrow */
+    const phone = W < 480, CW = phone ? 96 : 160, Wc = W - CW, pad = 10;
+    let H = Math.round(Math.max(220, Math.min(380, Wc * 0.78)));
+    const minX = Math.min(...C0.map(c => c.x - c.r)), maxX = Math.max(...C0.map(c => c.x + c.r)), minY = Math.min(...C0.map(c => c.y - c.r)), maxY = Math.max(...C0.map(c => c.y + c.r));
+    const sc = Math.min((Wc - 2 * pad) / (maxX - minX), (H - 2 * pad) / (maxY - minY));
+    H = Math.round((maxY - minY) * sc + 2 * pad);
+    const ox = pad + ((Wc - 2 * pad) - (maxX - minX) * sc) / 2;
+    const C = C0.map(c => ({ x: ox + (c.x - minX) * sc, y: pad + (c.y - minY) * sc, r: c.r * sc }));
+    const maskAt = (x, y) => C.reduce((m, c, i) => ((x - c.x) ** 2 + (y - c.y) ** 2 <= c.r * c.r ? m | (1 << i) : m), 0);
+    /* each region's middle and the room around it, from a 3px grid */
+    const acc = new Map();
+    for (let x = 0; x < Wc; x += 3) for (let y = 0; y < H; y += 3) { const m = maskAt(x, y); if (!m) continue; const a = acc.get(m) || { x: 0, y: 0, n: 0 }; a.x += x; a.y += y; a.n++; acc.set(m, a); }
+    const run = (m, x, y, dx, dy) => { let t = 0; while (t < 400 && maskAt(x + dx * (t + 2), y + dy * (t + 2)) === m) t += 2; return t; };
+    let svg = `<svg class="l7-venn-s" viewBox="0 0 ${W} H_" width="${W}" height="H_" aria-hidden="true" focusable="false">`;
+    C.forEach((c, i) => { svg += `<circle class="l7-vc" cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${c.r.toFixed(1)}" style="--vc:${sets[i].color}"/>`; });
+    const outside = [];
+    const logoAt = (svgStr, x, y, size) => String(svgStr || '').replace('<svg class="src-logo"', `<svg class="src-logo" x="${(x - size / 2).toFixed(1)}" y="${(y - size / 2).toFixed(1)}"`).replace(/width="\d+" height="\d+"/, `width="${size}" height="${size}"`);
+    for (const [m, r] of [...byMask].sort((a, b) => b[1].value - a[1].value)) {
+      const a = acc.get(m); if (!a) { outside.push({ m, r, rx: null, ry: null }); continue; }
+      const rx = a.x / a.n, ry = a.y / a.n, single = (m & (m - 1)) === 0;
+      const v = esc(r.valueText || fmt(r.value)), set = single ? sets[Math.log2(m)] : null;
+      const nm = single ? set.label + ' only' : '';
+      /* on a phone a one channel part shows its logo over the count (the list under it names the part) */
+      const slim = phone && single && !!set.logo;
+      const needW = Math.max(v.length * 10, single && !slim ? nm.length * 7.4 + (set.logo ? 22 : 0) : 0, slim ? 24 : 0) + 10, needH = single ? 44 : 24;
+      const fw = 2 * Math.min(run(m, rx, ry, -1, 0), run(m, rx, ry, 1, 0)), fh = 2 * Math.min(run(m, rx, ry, 0, -1), run(m, rx, ry, 0, 1));
+      if (maskAt(rx, ry) === m && fw >= needW && fh >= needH) {
+        if (slim) {
+          svg += logoAt(set.logo, rx, ry - 10, 18);
+          svg += `<text class="l7-vn" x="${rx.toFixed(1)}" y="${(ry + 16).toFixed(1)}" text-anchor="middle">${v}</text>`;
+        } else if (single) {
+          const tw = nm.length * 7.4, lx = rx - (tw + (set.logo ? 20 : 0)) / 2;
+          if (set.logo) svg += logoAt(set.logo, lx + 8, ry - 9, 16);
+          svg += `<text class="l7-vl" x="${(lx + (set.logo ? 20 : 0)).toFixed(1)}" y="${(ry - 4).toFixed(1)}">${esc(nm)}</text>`;
+          svg += `<text class="l7-vn" x="${rx.toFixed(1)}" y="${(ry + 16).toFixed(1)}" text-anchor="middle">${v}</text>`;
+        } else svg += `<text class="l7-vn" x="${rx.toFixed(1)}" y="${(ry + 6).toFixed(1)}" text-anchor="middle">${v}</text>`;
+      } else outside.push({ m, r, rx, ry, v });
+    }
+    /* the callout column: sorted top to bottom so leader lines never cross, 30px apart */
+    if (outside.length) {
+      const colX = Math.max(...C.map(c => c.x + c.r)) + 24;
+      const items = outside.filter(o => o.rx != null).sort((p, q) => p.ry - q.ry);
+      let y = -Infinity;
+      items.forEach(o => { o.ly = Math.max(o.ry, y + (phone ? 26 : 30), 12); y = o.ly; });
+      if (y + 16 > H) H = Math.ceil(y + 16);
+      for (const o of items) {
+        svg += `<path class="l7-vlead" d="M${o.rx.toFixed(1)} ${o.ry.toFixed(1)} L${(colX - 6).toFixed(1)} ${o.ly.toFixed(1)}"/><circle class="l7-vdot" cx="${o.rx.toFixed(1)}" cy="${o.ry.toFixed(1)}" r="2.5"/>`;
+        const logos = ids.map((_, i) => i).filter(i => o.m & (1 << i)).map(i => sets[i].logo);
+        if (phone && logos.length && logos.every(Boolean)) {
+          logos.forEach((lg, j) => { svg += logoAt(lg, colX + 7 + j * 16, o.ly, 14); });
+          svg += `<text class="l7-vo" x="${(colX + logos.length * 16 + 4).toFixed(1)}" y="${(o.ly + 5).toFixed(1)}"><tspan class="l7-vo-v">${o.v}</tspan></text>`;
+        } else svg += `<text class="l7-vo" x="${colX.toFixed(1)}" y="${(o.ly + 5).toFixed(1)}"><tspan class="l7-vo-n">${esc(regionName(o.m))}</tspan><tspan class="l7-vo-v" dx="6">${o.v}</tspan></text>`;
+      }
+    }
+    svg += '</svg>';
+    const node = svgNode(svg.replace(/H_/g, String(H)));
+    const total = [...counts.values()].reduce((t, n) => t + n, 0);
+    const clear = () => { node.classList.remove('hov'); node.querySelectorAll('.l7-vc').forEach(c => c.classList.remove('on')); };
+    const hover = e => {
+      const b = node.getBoundingClientRect(); const x = (e.clientX - b.left) * (W / (b.width || W)), y = (e.clientY - b.top) * (H / (b.height || H));
+      const m = maskAt(x, y), r = m ? byMask.get(m) : null;
+      node.querySelectorAll('.l7-vc').forEach((c, i) => c.classList.toggle('on', !!(m & (1 << i))));
+      node.classList.toggle('hov', !!m);
+      if (!r) { hideTip(); return; }
+      showTip(e.clientX, e.clientY - 8, (r.tip && { t: r.tip.t || regionName(m), v: r.tip.v, s: r.tip.s }) || { t: regionName(m), v: r.valueText || fmt(r.value), s: Math.round((r.value / Math.max(1, total)) * 100) + '% of the orders drawn' });
+    };
+    node.addEventListener('pointermove', hover);
+    node.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') hover(e); });
+    node.addEventListener('pointerleave', () => { hideTip(); clear(); });
+    box.replaceChildren(node);
+  };
+  draw();
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => draw()).observe(box);
+  return box;
+}
+
+/** Grouped columns: one group per bucket (a time range), one bar per series side by side (2nd, 3rd, 4th order), so
+    the series compare in the same bucket (Wellcopy's repeat timing). series: [{ id, label, color }] in order;
+    points: [{ label, sub, values: { id: number }, tip: { t, v, s } }]. Same quiet y-axis, hover and finger scrub as
+    barChart; color says which series, so no best bar in ember. */
+export function groupBars({ series = [], points = [], axis = v => String(v), onPick, height, label = 'Grouped bars' } = {}) {
+  const n = points.length;
+  const val = (p, s) => (okN(p.values && p.values[s.id]) ? Math.max(0, +p.values[s.id]) : 0);
+  const top = niceTop(Math.max(0, ...points.flatMap(p => series.map(s => val(p, s)))));
+  const wrap = h('div', { class: 'l7-bars l7-stkw l7-grpw' });
+  wrap.append(h('div', { class: 'l7-key l7-stk-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label))));
+  const plot = h('div', { class: 'l7-plot' });
+  if (height) plot.style.height = height + 'px';
+  const grid = h('div', { class: 'l7-grid', 'aria-hidden': 'true' },
+    [0, .5, 1].map(f => h('div', { class: 'l7-gl' + (f === 0 ? ' base' : ''), style: `bottom:${f * 100}%` }, h('span', null, axis(top * f)))));
+  const cols = h('div', { class: 'l7-cols l7-grpc', role: 'list', 'aria-label': label, style: `grid-template-columns:repeat(${n},minmax(0,1fr))` });
+  const colEls = points.map((p, i) => h('button', { type: 'button', role: 'listitem', class: 'l7-col l7-grp', style: `--i:${Math.min(i, 30)}`,
+    'aria-label': p.tip ? [p.tip.t, p.tip.v, p.tip.s].filter(Boolean).join(', ') : p.label },
+    h('span', { class: 'l7-grpi' }, series.map(s => { const v = val(p, s); return h('span', { class: 'l7-bw', style: `--h:${(top > 0 ? (v / top) * 100 : 0).toFixed(2)}%` }, h('span', { class: 'l7-bar', style: `background:${s.color}` })); }))));
+  cols.append(...colEls);
+  plot.append(grid, cols);
+  wrap.append(plot);
+  const xl = h('div', { class: 'l7-xl', 'aria-hidden': 'true', style: `grid-template-columns:repeat(${n},minmax(0,1fr))` },
+    points.map(p => h('span', null, [p.label, p.sub ? h('small', null, p.sub) : null])));
+  fitLabels(xl, points, 1);
+  wrap.append(xl);
+  let hot = -1;
+  const setHot = i => {
+    if (i === hot && (i < 0 || tipOn())) return;
+    if (hot >= 0) colEls[hot].classList.remove('hot');
+    hot = i;
+    cols.classList.toggle('hov', i >= 0);
+    if (i < 0) return hideTip();
+    const c = colEls[i]; c.classList.add('hot');
+    const tops = [...c.querySelectorAll('.l7-bw')].map(b => b.getBoundingClientRect().top), cr = c.getBoundingClientRect();
+    showTip(cr.left + cr.width / 2, Math.min(...tops, cr.bottom - 8), points[i].tip || { t: points[i].label });
   };
   const at = x => { const r = cols.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor(((x - r.left) / r.width) * n))); };
   cols.addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) setHot(at(e.clientX)); });
@@ -940,9 +1124,9 @@ export function relTime(when, now = Date.now()) {
   const hr = Math.round(m / 60); if (hr < 24) return hr + (hr === 1 ? ' hour ago' : ' hours ago');
   return new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
-export function staleTag(when, { now } = {}) {
-  return h('span', { class: 'l7-stale', title: new Date(when).toLocaleString('en-US') }, ic('clock'), 'Updated ' + relTime(when, now));
-}
+/** Prints nothing in v7: the top-bar Refresh is the only freshness control, so no card says "Updated 4 min ago".
+   Kept as a no-op so an old call site cannot bring the line back. */
+export function staleTag() { return null; }
 /** A card's state: kind = empty | filtered | error | noaccess | stale. Says what happened and what to do. */
 export function stateBox({ kind = 'empty', title, text, action, onAction } = {}) {
   const icons = { empty: 'empty', filtered: 'filter', error: 'alert', noaccess: 'lock', stale: 'clock' };
