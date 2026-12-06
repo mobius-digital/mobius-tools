@@ -183,6 +183,10 @@ const CSS = `
 /* the glow stays behind the headline: a hero's table view sits on an opaque inset that scrolls (8 rows or so), and
    the profit bars sit on a light well so the best-day ember bar and the neutral bars read true, not muddy */
 .pl7 .l7-hero .l7-view > .l7-tbl { --hero-ink: var(--ink); --hero-ink-2: var(--muted); max-height: 320px; overflow: auto; background: var(--surface); color: var(--ink); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
+/* the hero's Chart/Table switch sits on a solid pill like the date chip beside it, so the unpressed word reads on the glow */
+.pl7 .l7-hero .l7-view-sw .l7-segc { background: var(--surface); border-radius: 999px; padding: 2px; box-shadow: 0 0 0 1px var(--line); }
+.pl7 .l7-hero .l7-view-sw .l7-segc button { color: var(--muted); }
+.pl7 .l7-hero .l7-view-sw .l7-segc button[aria-pressed="true"], .pl7 .l7-hero .l7-view-sw .l7-segc button[aria-checked="true"] { color: var(--ink); }
 .pl7 .l7-hero .pl7-pnh .l7-view { --hero-ink: var(--ink); --hero-ink-2: var(--muted); background: color-mix(in oklab, var(--surface) 88%, transparent); border-radius: 12px; padding: 12px 12px 8px; }
 .pl7 .l7-chip-n { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--t1); font-weight: 600; color: var(--ink-2); background: color-mix(in oklab, var(--ink) 6%, transparent); }
 `;

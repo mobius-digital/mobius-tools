@@ -17,7 +17,7 @@
 import { h } from '../../kit/v7-dom.js';
 import { card, fig, tile, heroPanel, posNegBars, withTable, stateChip, stateBox, btn, rise } from '../../kit/v7.js';
 import { okN, money, ratio, pct, short, isPhone } from '../store/v7parts.js';
-import { dayName, settingsHref } from './model.js';
+import { dayName, costsHref } from './model.js';
 import { addPlan7Css, planAsk } from './style7.js';
 
 const signed = v => (okN(v) ? (v < 0 ? '−' : '') + money(Math.abs(v)) : 'No data');
@@ -35,7 +35,7 @@ function hero(ctx, d, client) {
   let say;
   if (held) {
     say = [h('b', null, S.state === 'no_costs' ? 'No product costs yet.' : 'The costs did not pass their check.'), ' ' + (S.state === 'no_costs' ? 'Profit shows once product costs come in from Triple Whale or the brand cost rules.' : (S.stateNote || 'Profit would read wrong, so it is held back.')),
-      client ? null : h('a', { href: settingsHref(d.brand), class: 'pl7-fix' }, ' Fix the costs in Brand settings')];
+      client ? null : h('a', { href: costsHref(d.brand), class: 'pl7-fix' }, ' Fix the costs in Brand settings')];
   } else {
     const share = okN(T.sales) && T.sales > 0 && okN(T.cm) ? Math.round(T.cm / T.sales * 100) : null;
     say = [`Of `, h('b', null, money(T.sales)), ` in store sales, `, h('b', null, signed(T.cm)), ` was left after product, delivery, fees and ads` + (share != null ? `: ${share}% of every sale.` : '.') +
@@ -124,7 +124,7 @@ function firstOrderCard(d) {
 function fixedCard(d, client) {
   const S = d.now.statement, T = S.totals || {};
   /* Edit sits in the card's head row, so the card ends at its Total (no dead gap) */
-  const link = client ? null : btn('Edit', { kind: 'quiet', aria: 'Edit fixed costs', onClick: () => { location.hash = settingsHref(d.brand).replace(/^#/, ''); } });
+  const link = client ? null : btn('Edit', { kind: 'quiet', aria: 'Edit fixed costs', onClick: () => { location.hash = costsHref(d.brand).replace(/^#/, ''); } });
   const c = card({ title: 'Fixed costs', win: d.win.dates, head: link ? h('span', { class: 'pl7-head-act' }, link) : null, answer: T.fixed > 0 ? `${money(T.fixed)} of rent, software and salaries in these dates.` : null });
   if (S.state !== 'ok') { c.append(stateBox({ kind: 'error', title: 'Held back until the costs pass their check' })); return c; }
   if (!(T.fixed > 0)) { c.append(stateBox({ kind: 'empty', title: 'No fixed costs set', text: 'Add rent, software or salaries and net profit shows.' })); return c; }
