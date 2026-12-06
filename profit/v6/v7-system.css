@@ -61,7 +61,7 @@
     --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
     --hl: rgba(220,230,255,.10); --hl2: rgba(220,230,255,.14); --lo: rgba(0,0,0,.5); --shade: rgba(0,0,0,.6); --shade-s: rgba(0,0,0,.3);
     --sunk-sh: rgba(0,0,0,.65); --sunk-hl: rgba(220,230,255,.06);
-    --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --w-body: 500;
+    --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --chipon-bg: #F2F3F5; --chipon-ink: #15171C; --w-body: 500;
     --glass-bg: color-mix(in oklab, var(--ember) 72%, #FFD884); --glass-wash: 38%; --g1: .27; --g2: .10; --g3: .17;
     --btn-a: #343945; --btn-b: #292D37; --c1: .13; --c2: .03; --gc-tint: rgba(10,12,16,.44); --gc-rim: rgba(255,255,255,.14); --gc-top: rgba(255,255,255,.24);
     --surface: #1A1D23; --surface-2: #22262E; --surface-3: #0C0E12;
@@ -81,7 +81,7 @@
   --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
   --hl: rgba(220,230,255,.10); --hl2: rgba(220,230,255,.14); --lo: rgba(0,0,0,.5); --shade: rgba(0,0,0,.6); --shade-s: rgba(0,0,0,.3);
   --sunk-sh: rgba(0,0,0,.65); --sunk-hl: rgba(220,230,255,.06);
-  --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --w-body: 500;
+  --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --chipon-bg: #F2F3F5; --chipon-ink: #15171C; --w-body: 500;
   --glass-bg: color-mix(in oklab, var(--ember) 72%, #FFD884); --glass-wash: 38%; --g1: .27; --g2: .10; --g3: .17;
   --btn-a: #343945; --btn-b: #292D37; --c1: .13; --c2: .03; --gc-tint: rgba(10,12,16,.44); --gc-rim: rgba(255,255,255,.14); --gc-top: rgba(255,255,255,.24);
   --surface: #1A1D23; --surface-2: #22262E; --surface-3: #0C0E12;
@@ -845,7 +845,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
   --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
   --hl: rgba(220,230,255,.10); --hl2: rgba(220,230,255,.14); --lo: rgba(0,0,0,.5); --shade: rgba(0,0,0,.6); --shade-s: rgba(0,0,0,.3);
   --sunk-sh: rgba(0,0,0,.65); --sunk-hl: rgba(220,230,255,.06);
-  --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --w-body: 500;
+  --act-bg: rgba(220,230,255,.16); --act-ink: #FFFFFF; --chipon-bg: #F2F3F5; --chipon-ink: #15171C; --w-body: 500;
   --glass-bg: color-mix(in oklab, var(--ember) 72%, #FFD884); --glass-wash: 38%; --g1: .27; --g2: .10; --g3: .17;
   --btn-a: #343945; --btn-b: #292D37; --c1: .13; --c2: .03; --gc-tint: rgba(10,12,16,.44); --gc-rim: rgba(255,255,255,.14); --gc-top: rgba(255,255,255,.24);
   --surface: #1A1D23; --surface-2: #22262E; --surface-3: #0C0E12;
@@ -1212,7 +1212,9 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7 .l7-btn, .l7 .l7-chip, .l7-sheet .l7-btn, .l7-sheet .l7-chip, .l7 .l7-x, .l7-sheet .l7-x { border: 1px solid color-mix(in oklab, var(--ink) 13%, transparent); }
 .l7 .l7-btn.yes, .l7-sheet .l7-btn.yes { border-color: var(--ember-lo); }
 .l7 .l7-btn.quiet, .l7-sheet .l7-btn.quiet { border-color: transparent; }
-.l7 .l7-chip[aria-pressed="true"], .l7-sheet .l7-chip[aria-pressed="true"] { border-color: var(--act-bg); }
+.l7 .l7-chip[aria-pressed="true"], .l7-sheet .l7-chip[aria-pressed="true"] { background: var(--chipon-bg, var(--act-bg)); color: var(--chipon-ink, var(--act-ink)); border-color: var(--chipon-bg, var(--act-bg)); }
+/* dark: the pressed chip is the light fill with dark ink (every dark block sets --chipon-*), so on and off never look alike */
+.l7 .l7-chip[aria-pressed="true"] em, .l7-sheet .l7-chip[aria-pressed="true"] em { background: color-mix(in oklab, var(--chipon-ink, #fff) 14%, transparent); }
 /* Charcoal: the on chip is an ink fill with dark text, so it reads apart from rest */
 .l7-dark .l7-chip[aria-pressed="true"], .l7-dark.l7-sheet .l7-chip[aria-pressed="true"] { background: #F2F3F5; color: #15171C; border-color: #F2F3F5; }
 .l7-dark .l7-chip[aria-pressed="true"] em { background: rgba(0,0,0,.12); }
@@ -1478,6 +1480,7 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 /* today's call in its column: the AI ring and the move; tone carries a color only beside the word */
 .l7-callp { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: var(--pill); background: var(--surface); color: var(--ink); font: 600 var(--t1) var(--sans); cursor: pointer; white-space: nowrap; }
 .l7-callp .l7-ring, .l7-ring-s { width: 12px; height: 12px; border-width: 3px; }
+.m7-inside { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--t1); font-weight: 500; color: var(--muted); white-space: nowrap; }
 .l7-callp.l7-t-bad { color: var(--bad); } .l7-callp.l7-t-good { color: var(--good); }
 @media (hover: hover) { .l7-callp:hover { background: var(--surface-2); border-color: var(--line-strong); } }
 .l7-callp:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -1549,6 +1552,9 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-pn-c:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 .l7-pn-b { position: absolute; left: 12%; right: 12%; border-radius: 3px; background: linear-gradient(180deg, color-mix(in oklab, var(--ink) 30%, transparent), color-mix(in oklab, var(--ink) 19%, transparent)); box-shadow: inset 0 1px 0 var(--hl2); transform-origin: 50% var(--z); transition: filter var(--d-fast) var(--ease-out); }
 .l7-pn-c.neg .l7-pn-b { background: var(--bad); box-shadow: none; }
+.l7-pn-key { padding-left: 0; margin-bottom: 12px; }
+.l7-legend .pn { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in oklab, var(--ink) 26%, transparent); }
+.l7-legend .ng { width: 12px; height: 12px; border-radius: 3px; background: var(--bad); }
 /* the shared bar look (DESIGN 5g): neutral gradient, ember on the best day, red below the line */
 .l7-pn-c.best .l7-pn-b { background: linear-gradient(180deg, var(--ember-hi), var(--ember-lo)); box-shadow: inset 0 1px 0 rgba(255,255,255,.4), var(--sh-bar); }
 .l7-pn:hover .l7-pn-c:not(:hover) .l7-pn-b { filter: opacity(.45); }

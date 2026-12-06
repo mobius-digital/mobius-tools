@@ -45,7 +45,7 @@ function hero(ctx, d, client) {
   const line = series.filter(p => okN(p.value)).length > 1 ? h('div', { class: 'l7-hero-line pl7-pnh' }, withTable(posNegBars({
     points: series.map(p => ({ label: series.length > 14 || isPhone() ? String(+p.date.slice(8, 10)) : dayName(p.date), value: p.value,
       tip: { t: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? signed(p.value) + ' after ads' : 'No data', s: okN(p.value) && p.value < 0 ? 'Lost money after ads' : null } })),
-    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day' }), { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'v', label: 'Profit after ads', num: true, keep: true, fmt: v => (okN(v) ? signed(v) : 'No data') }],
+    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day', legend: ['Profit after ads', 'Best day', 'Lost money'] }), { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'v', label: 'Profit after ads', num: true, keep: true, fmt: v => (okN(v) ? signed(v) : 'No data') }],
     rows: series.map(p => ({ d: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? +p.value : null })) })) : null;
   const of = v => (okN(v) && okN(T.sales) && T.sales > 0 ? Math.round(v / T.sales * 100) + '% of store sales' : '');
   const s = d.sales;

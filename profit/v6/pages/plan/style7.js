@@ -69,6 +69,11 @@ const CSS = `
 .pl7-tools .sp { flex: 1; }
 .pl7-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .pl7-chips .l7-chip i.dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; }
+/* layer filters are a legend, not the loudest thing on the month: on = a quiet raised chip with the dot filled, off = muted with the dot hollow */
+.l7 .pl7-chips .l7-chip[aria-pressed="true"] { background: var(--surface); color: var(--ink); border-color: var(--line-strong); box-shadow: var(--sh-tile); }
+.l7 .pl7-chips .l7-chip[aria-pressed="true"] em { background: color-mix(in oklab, var(--ink) 8%, transparent); }
+.l7 .pl7-chips .l7-chip[aria-pressed="false"] { color: var(--muted); background: transparent; }
+.l7 .pl7-chips .l7-chip[aria-pressed="false"] i.dot { background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--muted); }
 .pl7-mo { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
 .pl7-mo .hd { padding: 8px; font-size: var(--t1); font-weight: 600; color: var(--muted); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 .pl7-day { position: relative; min-height: 116px; padding: 6px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -111,6 +116,10 @@ const CSS = `
 .pl7-up .t { min-width: 0; font-size: 14px; color: var(--ink); border-left: 3px solid var(--c, var(--ink)); padding-left: 10px; }
 .pl7-up .t b { display: block; font-weight: 600; overflow-wrap: anywhere; }  /* the whole title on a phone, two lines when it needs them */
 .pl7-up .t small { font-size: 12px; color: var(--muted); }
+/* Coming up runs the card width: two columns of days at desktop, so it never leaves an empty column beside it */
+@media (min-width: 1100px) { .pl7-next .pl7-up { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; } .pl7-next .pl7-up li + li { border-top: 0; } .pl7-next .pl7-up li { border-bottom: 1px solid var(--line); } }
+/* phone: the status chip moves under the title, so the title keeps the row's width */
+@media (max-width: 600px) { .pl7-up button { grid-template-columns: 4.5rem minmax(0, 1fr); } .pl7-up button > .l7-state, .pl7-up button > :last-child:not(.t):not(.d) { grid-column: 2; justify-self: start; } }
 .pl7-sh { display: flex; flex-direction: column; gap: 16px; }
 .pl7-sh h3 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .pl7-sh .l7-field + .l7-field { margin-top: 12px; }

@@ -44,6 +44,7 @@ const count = v => (!okN(v) ? 'No data' : Math.round(+v).toLocaleString('en-US')
 const pct = v => (!okN(v) ? 'No data' : (+v * 100).toFixed(+v < 0.1 ? 2 : 1) + '%');
 const short = v => (v >= 1e6 ? '$' + (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? '$' + (v / 1e3).toFixed(v >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'K' : '$' + Math.round(v));
 const num = v => (okN(v) ? +v : null);
+const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
 const div = (a, b) => (okN(a) && okN(b) && +b > 0 ? +a / +b : null);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const md = d => (d ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '');
@@ -62,12 +63,23 @@ function creditBy(id) { const m = modelOf(id); if (m && m.lc) return m.label; re
 /** The change log's API words in plain English: "ACTIVE to PAUSED" reads "turned off", no double colons. */
 function plainChange(t) {
   let x = String(t);
+  /* a budget change reads as one sentence shape, the undo as "back to" the old number */
+  const bm = x.match(/^(Undone:\s*)?Budget:\s*(?:ad set|campaign)?\s*"([^"]+)"\s*(?:daily )?budget\s*\$([\d,.]+)(?:\/day)?\s*to\s*\$([\d,.]+)(?:\/day)?\s*(?:\([+-]?\d+%\))?\s*$/i);
+  if (bm) {
+    const [, undo, name, a, b] = bm, from = +a.replace(/,/g, ''), to = +b.replace(/,/g, '');
+    const up = to > from, pct = from > 0 ? Math.round(Math.abs(to - from) / from * 100) : null;
+    return undo ? 'Undid the ' + (up ? 'raise' : 'cut') + ' on "' + name + '": back to $' + a + ' a day'
+      : (up ? 'Raised' : 'Lowered') + ' the daily budget on "' + name + '" from $' + a + ' to $' + b + (pct != null ? ' (' + (up ? '+' : '-') + pct + '%)' : '');
+  }
   const turn = /^Turn (off|on) /i.test(x);
   x = x.replace(/:\s*(ACTIVE|PAUSED) to (ACTIVE|PAUSED)\s*$/i, (m, a, b) => (turn ? '' : ', turned ' + (b.toUpperCase() === 'PAUSED' ? 'off' : 'on')))
     .replace(/^Turn (off|on) /i, (m, w) => 'Turned ' + w.toLowerCase() + ' ')
     .replace(/^Undone:\s*([^:]+):\s*/i, (m, what) => 'Undid the ' + what.trim().toLowerCase() + ' change on ');
   return x;
 }
+
+/** CPM is spend over impressions (the account's on the total row, never the last row's), Meta's own figure when impressions are missing. */
+function cpmOf(r) { return r && okN(r.spend) && okN(r.impressions) && +r.impressions > 0 ? +r.spend / +r.impressions * 1000 : num(r && r.cpm); }
 
 function toneOf(v, goal, lowerBetter) {
   if (!okN(v) || !okN(goal)) return null;
@@ -104,7 +116,7 @@ export function renderMeta7(el, ctx, d) {
 
 /* the status filter: what the tree shows */
 export const STATUS = [
-  { value: 'active', label: 'On or spent', note: 'Switched on, or spent in the range' },
+  { value: 'active', label: 'On, or spent in these dates', note: 'Switched on, or spent money in these dates' },
   { value: 'on', label: 'On', note: 'Switched on in Meta' },
   { value: 'off', label: 'Off', note: 'Switched off in Meta' },
   { value: 'all', label: 'Everything', note: 'Every row, spend or not' },
@@ -286,7 +298,7 @@ class Meta7 {
     const lead = !!r.lead;
     const n = { id: String(r.id), level: r.level, _r: r, _c: campaign, name: r.name || 'Unnamed', delivery: deliveryOf(r.status) || '', lead, on: switchState(r.status).on,
       budget: num(r.budget), spend: num(r.spend), sales: lead ? null : num(r.revenue), roas: lead ? null : num(r.roasShown ?? r.roas), cpa: lead ? null : num(r.cpaShown ?? r.cpa),
-      orders: num(r.purchases), metaOrders: num(r.platformPurchases), ctr: num(r.ctr), cpm: num(r.cpm), call: this.callOf(r) ? 1 : 0 };
+      orders: num(r.purchases), metaOrders: num(r.platformPurchases), ctr: num(r.ctr), cpm: cpmOf(r), call: this.callOf(r) ? 1 : 0 };
     if (r.children && r.children.length) n.children = r.children.map(k => this.node(k, r.level === 'campaign' ? r : campaign));
     return n;
   }
@@ -313,7 +325,7 @@ class Meta7 {
     const camps = rows.length;
     this.countEl.textContent = filtering
       ? (hits ? hits + (hits === 1 ? ' row matches' : ' rows match') + (this.f.q.trim() ? ' "' + this.f.q.trim() + '"' : '') + '.' : '')
-      : camps + (camps === 1 ? ' campaign on or spent' : ' campaigns on or spent') + '. Press a row to open it' + (this.controls ? ', the switch to turn it on or off, a budget to change it.' : '.');
+      : camps + (camps === 1 ? ' campaign is on or spent money' : ' campaigns are on or spent money') + ' in these dates. Press a row to open it' + (this.controls ? ', the switch to turn it on or off, a budget to change it.' : '.');
     this.callChip.querySelector('em')?.remove();
     let nCalls = 0; if (this.calls && !this.callsOff) { const walk = l => (l || []).forEach(x => { if (this.callOf(x)) nCalls++; walk(x.children); }); walk(this.rows); }
     this.callChip.hidden = this.callsOff; this.allCalls.hidden = this.callsOff;
@@ -329,7 +341,7 @@ class Meta7 {
     const gapOrders = okN(t.purchases) ? +t.purchases - this.rows.reduce((a, r) => a + (okN(r.purchases) ? +r.purchases : 0), 0) : 0;
     if (!filtering && (gapSales >= 1 || gapOrders >= 1)) rows.push({ id: '_gap', level: 'gap', _gap: true, name: 'Not tied to one campaign', delivery: '', spend: null, sales: gapSales >= 1 ? gapSales : null, orders: gapOrders >= 1 ? gapOrders : null, _r: {} });
     const { ro, cp } = this.d, same = !this.yest;
-    const total = filtering ? null : { name: 'Total', spend: num(t.spend), sales: num(t.revenue), roas: same && okN(ro.value) ? +ro.value : div(t.revenue, t.spend), cpa: same && okN(cp.value) ? +cp.value : div(t.spend, t.purchases), orders: num(t.purchases), metaOrders: num(t.platformPurchases), ctr: num(t.ctr), cpm: num(t.cpm), _total: true };
+    const total = filtering ? null : { name: 'Total', spend: num(t.spend), sales: num(t.revenue), roas: same && okN(ro.value) ? +ro.value : div(t.revenue, t.spend), cpa: same && okN(cp.value) ? +cp.value : div(t.spend, t.purchases), orders: num(t.purchases), metaOrders: num(t.platformPurchases), ctr: num(t.ctr), cpm: cpmOf(t), _total: true };
     const pix = pixelModel(this.model);
     const leadOr = f => (v, r) => (r && r.lead ? 'Lead ads' : f(v));
     const cols = [
@@ -339,8 +351,8 @@ class Meta7 {
       { key: 'budget', label: 'Daily budget', num: true, keep: true, cls: 'tbud', fmt: (v, r) => this.budgetCellOf(r) },
       { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => (r && r._gap ? 'No spend' : money(v)) },
       { key: 'sales', label: 'Sales', num: true, fmt: leadOr(money) },
-      { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(ratio(v), r && !r._total ? toneOf(v, this.goal, false) : null, false)) },
-      { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => (r && (r._gap || r.lead) ? '' : goalCell(cents(v), r && !r._total ? toneOf(v, this.goalCost, true) : null, true)) },
+      { key: 'roas', label: 'ROAS vs goal', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(ratio(v), r && !r._total ? toneOf(v, this.goal, false) : null, false)) },
+      { key: 'cpa', label: 'CPA vs goal', num: true, fmt: (v, r) => (r && (r._gap || r.lead) ? '' : goalCell(cents(v), r && !r._total ? toneOf(v, this.goalCost, true) : null, true)) },
       { key: 'orders', label: 'Orders', num: true, drop: true, fmt: (v, r) => (pix && r && okN(r.metaOrders) && !r._gap ? platformCount(count(v), { platform: 'Meta', count: r.metaOrders, countText: count(r.metaOrders), mainText: count(v) + ' orders', credited: this.credit }) : count(v)) },
       { key: 'cpm', label: 'CPM', num: true, drop: true, fmt: (v, r) => (r && r._gap ? '' : cents(v)) },
     ];
@@ -369,7 +381,11 @@ class Meta7 {
   nameCell(r) {
     if (!r || r._gap) return h('span', { class: 'l7-wn' }, r ? r.name : '');
     if (r._total) return h('span', null, 'Total');
-    if (r.level !== 'ad') return h('span', null, r.name);
+    if (r.level !== 'ad') {
+      /* calls further down the tree: say so on the parent, so the "Has a call" count matches what a closed tree shows */
+      let inside = 0; if (this.calls && !this.callsOff) { const walk = l => (l || []).forEach(x => { if (this.callOf(x)) inside++; walk(x.children); }); walk(r._r && r._r.children); }
+      return inside ? [h('span', null, r.name), h('span', { class: 'm7-inside' }, h('span', { class: 'l7-ring l7-ring-s', 'aria-hidden': 'true' }), many(inside, 'call') + ' inside')] : h('span', null, r.name);
+    }
     const thumb = r._r.thumb || (this.crs.get(r._r.id) || {}).thumb || null;
     return [thumb ? h('img', { class: 'l7-tthumb', src: thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-tthumb', 'aria-hidden': 'true' }, ic(r._r.mediaType === 'video' ? 'play' : 'image')), h('span', null, r.name)];
   }
@@ -571,7 +587,7 @@ class Meta7 {
       +r.budget > 0 ? { label: 'Daily budget', value: money(r.budget), src: 'meta' } : { label: 'Budget set by', value: isSet ? 'Its campaign' : 'Its ad sets', src: 'meta', sub: isSet ? 'Campaign budget (CBO)' : 'Each ad set has its own' },
       isSet ? { label: 'Active ads', value: active + ' of ' + CAP, src: 'meta', sub: active >= CAP - 5 ? 'Near Meta’s limit' : null } : { label: 'Ad sets', value: count((r.children || []).length) }] }));
     const cols = [{ key: 'name', label: isSet ? 'Ad' : 'Ad set', keep: true }, { key: 'share', label: 'Share of spend', num: true, keep: true, fmt: v => (okN(v) ? Math.round(v * 100) + '%' : 'No data') },
-      { key: 'spend', label: 'Spend', num: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(ratio(v), toneOf(v, this.goal, false), false)) }, { key: 'cpa', label: 'CPA', num: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(cents(v), toneOf(v, this.goalCost, true), true)) }];
+      { key: 'spend', label: 'Spend', num: true, fmt: money }, { key: 'roas', label: 'ROAS vs goal', num: true, keep: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(ratio(v), toneOf(v, this.goal, false), false)) }, { key: 'cpa', label: 'CPA vs goal', num: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(cents(v), toneOf(v, this.goalCost, true), true)) }];
     const rows = kids.map(x => ({ id: x.id, name: x.name || (isSet ? 'Ad' : 'Ad set'), share: div(x.spend, r.spend), spend: num(x.spend), roas: num(x.roasShown ?? x.roas), cpa: num(x.cpaShown ?? x.cpa), lead: !!x.lead, _r: x }));
     const inside = !rows.length ? null : isSet ? this.sec('Its ads', 'Biggest share of spend first. Meta runs the set as one funnel', adSetRow({
       set: { name: r.name, state: setState(r, this), stats: [{ label: 'Spend', value: money(r.spend), src: 'meta' }, { label: 'ROAS', value: r.lead ? 'Not judged' : goalCell(ratio(r.roasShown ?? r.roas), toneOf(r.roasShown ?? r.roas, this.goal, false), false) }],
