@@ -2605,13 +2605,37 @@ export async function allChannels(brand, win, opts = {}) {
     load(`/api/hub/paid?platform=all&${qs(b, win)}&cmp=prev&model=${send}`, 'profit', { maxAge: age(win), fresh: opts.fresh }),
     load(`/api/hub/sources?${qs(b, win)}`, 'profit', { maxAge: age(win), fresh: opts.fresh }),
   ]);
-  const all = paid.data && Array.isArray(paid.data.brands) ? paid.data.brands.find(x => !x.act_id || x.act_id === b.id) || null : null;
+  const all0 = paid.data && Array.isArray(paid.data.brands) ? paid.data.brands.find(x => !x.act_id || x.act_id === b.id) || null : null;
+  const all = all0 ? { ...all0, rows: await samePlatformRows(b, win, send, all0.rows, opts) } : null;
   const srcOk = srcs.data && Array.isArray(srcs.data.sources) ? srcs.data : null;
   const sErr = srcOk ? null : srcs.error ? String(srcs.error.message || srcs.error) : 'no answer';
   const made = channelRowsFrom({ all, sources: srcOk, sourcesError: sErr, send });
   return { ...made, state: paid.error ? 'error' : all ? 'ok' : 'pending', stateNote: paid.error ? String(paid.error.message || paid.error) : null,
     window: win, currency: cur(b), asOf: [paid.asOf, srcOk ? srcs.asOf : null].filter(Boolean).map(t => new Date(t).toISOString()).sort()[0] || null,
     model: { id: m.id, label: modelLabel(m.id), send, logo: m.logo || null }, cut: srcOk && srcOk.cut ? srcOk.cut : null };
+}
+
+/* ONE SOURCE PER PLATFORM (2026-12-06): a paid row on All channels reads exactly what that platform's own tab reads,
+   so the two pages never show two spends or two order counts for the same days. Spend = platformSpend (Google and
+   TikTok: the platform's own read; Meta: the settled Meta row), sales and orders = that platform's hub/paid answer
+   under the same model (the Google tab's ROAS and CPA). A read that does not answer leaves the row as hub/paid all
+   sent it. The sample world showed the gap: hub-paid-all's rows scaled by the week factor while the Google tab summed
+   its re-dated days ($4,693 vs $4,713, 173 vs 172 orders). */
+const SAME_TAB = ['meta', 'google', 'tiktok'];
+async function samePlatformRows(b, win, send, rows, opts = {}) {
+  if (!Array.isArray(rows)) return rows;
+  return Promise.all(rows.map(async r => {
+    if (!r || !SAME_TAB.includes(r.id) || !has(b, r.id)) return r;
+    const [sp, pr] = await Promise.all([
+      platformSpend(b, r.id, win, { model: opts.model, compare: 'none', breakdown: false, series: false, fresh: opts.fresh }).catch(() => null),
+      paidRow(b, r.id, win, send, { fresh: opts.fresh }).catch(() => null),
+    ]);
+    const o = { ...r };
+    if (sp && sp.state !== 'error' && okNum(sp.value)) o.spend = sp.value;
+    const c = pr && pr.row && pr.row.cur;
+    if (c) for (const k of ['revenue', 'purchases', 'platform_revenue', 'platform_purchases']) if (okNum(c[k])) o[k] = num(c[k]);
+    return o;
+  }));
 }
 
 /** channelOrders(brand, win, source): one unpaid source's newest orders (date, total, new customer; no customer or order
