@@ -21,6 +21,7 @@ import { modelLabel } from '../../sources.js';
 import { adThumbs } from '../customers/reads.js';
 import { adsStyles } from './style.js';
 import { srcChip } from './shared.js';
+import { isV7 } from '../../look.js';
 
 const R = ':root[data-look="v7"]';
 const CSS = `
@@ -171,6 +172,7 @@ export default {
     adsStyles(); styles();
     ctx.setHead({ title: 'Ads' });
     if (d && d.noBrand) { el.append(h('p', { class: 'muted' }, 'Pick a brand to see its orders.')); return; }
+    if (isV7()) { import('./orders7.js').then(V => V.renderOrders7(el, ctx, d)); return; }
     const brand = ctx.brand, win = ctx.win, first = d.first;
     const cur = first.currency || brand.currency || 'USD';
     const mName = first.model ? first.model.label : modelLabel(ctx.attribution);

@@ -13,11 +13,12 @@
 import { h, addStyles, tooltip, svgNode, ic, swap, sheet, block, dataTable, errorState, empty, skeleton } from '../../kit.js';
 import { columnText, numText, wholeColumn } from '../../kit/number.js';
 import { sourceLogo } from '../../icons.js';
-import { allChannels, channelOrders } from '../../metrics.js';
+import { allChannels, channelOrders, creditedSales, platformSpend } from '../../metrics.js';
 import { modelLabel } from '../../sources.js';
 import { pointName } from '../../kit.js';
 import { adsStyles } from './style.js';
 import { srcChip } from './shared.js';
+import { isV7 } from '../../look.js';
 
 const R = ':root[data-look="v7"]';
 const CSS = `
@@ -63,12 +64,25 @@ export default {
   async load(ctx) {
     adsStyles();
     if (!ctx.brand) return { noBrand: true };
-    return { t: await allChannels(ctx.brand, ctx.win, { model: ctx.attribution }) };
+    const t = await allChannels(ctx.brand, ctx.win, { model: ctx.attribution });
+    /* the chart (v7, 12-05): each paid platform's credited sales and own spend by day, the reads its own tab uses */
+    const opts = { model: ctx.attribution };
+    const paid = (t.rows || []).filter(r => r.kind === 'paid' && ['meta', 'google', 'tiktok'].includes(r.tab || r.id));
+    const series = await Promise.all(paid.map(async r => {
+      const p = r.tab || r.id;
+      const [sl, sp] = await Promise.all([creditedSales(ctx.brand, p, ctx.win, opts).catch(() => null), platformSpend(ctx.brand, p, ctx.win, opts).catch(() => null)]);
+      const by = new Map();
+      ((sp && sp.series) || []).forEach(x => by.set(x.date, { date: x.date, spend: x.value, sales: null }));
+      ((sl && sl.series) || []).forEach(x => { const o = by.get(x.date) || { date: x.date, spend: null }; o.sales = x.value; by.set(x.date, o); });
+      return { id: p, label: r.label, rows: [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1)) };
+    }));
+    return { t, series };
   },
   render(el, ctx, d) {
     adsStyles(); styles();
     ctx.setHead({ title: 'Ads' });
     if (d && d.noBrand) { el.append(h('p', { class: 'muted' }, 'Pick a brand to see its channels.')); return; }
+    if (isV7()) { import('./channels7.js').then(V => V.renderChannels7(el, ctx, d)); return; }
     const t = d.t, brand = ctx.brand, win = ctx.win, cur = t.currency || brand.currency || 'USD';
     const mName = t.model ? t.model.label : modelLabel(ctx.attribution);
     ctx.setHead({ title: 'Ads', asOf: t.asOf, sources: [{ id: 'meta', name: 'Each ad platform (spend)', asOf: t.asOf ? Date.parse(t.asOf) : null, state: t.state }, { id: 'triple_whale', name: 'Triple Whale (results)', asOf: t.asOf ? Date.parse(t.asOf) : null, state: t.state }] });

@@ -1,0 +1,93 @@
+{
+ "act_id": "brand_northlake_golf",
+ "terms": [
+  {
+   "term": "northlake golf",
+   "status": "NONE",
+   "campaign": "Brand Search",
+   "ad_group": "Brand",
+   "impressions": 8200,
+   "clicks": 1180,
+   "spend": 1450,
+   "conversions": 61,
+   "value": 5300
+  },
+  {
+   "term": "northlake wedges",
+   "status": "NONE",
+   "campaign": "Brand Search",
+   "ad_group": "Brand",
+   "impressions": 1900,
+   "clicks": 260,
+   "spend": 330,
+   "conversions": 14,
+   "value": 1210
+  },
+  {
+   "term": "best golf wedges 2026",
+   "status": "NONE",
+   "campaign": "Search | Wedges",
+   "ad_group": "Wedges",
+   "impressions": 3400,
+   "clicks": 140,
+   "spend": 310,
+   "conversions": 3,
+   "value": 260
+  },
+  {
+   "term": "milled wedge",
+   "status": "NONE",
+   "campaign": "Search | Wedges",
+   "ad_group": "Wedges",
+   "impressions": 2100,
+   "clicks": 96,
+   "spend": 220,
+   "conversions": 2,
+   "value": 180
+  },
+  {
+   "term": "lob wedge 60 degree",
+   "status": "NONE",
+   "campaign": "Shopping | Clubs",
+   "ad_group": "Clubs",
+   "impressions": 5600,
+   "clicks": 210,
+   "spend": 390,
+   "conversions": 6,
+   "value": 520
+  },
+  {
+   "term": "golf gifts for dad",
+   "status": "NONE",
+   "campaign": "PMax | All products",
+   "ad_group": "All",
+   "impressions": 9100,
+   "clicks": 330,
+   "spend": 610,
+   "conversions": 9,
+   "value": 780
+  },
+  {
+   "term": "cheap golf clubs",
+   "status": "EXCLUDED",
+   "campaign": "PMax | All products",
+   "ad_group": "All",
+   "impressions": 4300,
+   "clicks": 150,
+   "spend": 280,
+   "conversions": 0,
+   "value": 0
+  },
+  {
+   "term": "forged irons review",
+   "status": "NONE",
+   "campaign": "Shopping | Clubs",
+   "ad_group": "Clubs",
+   "impressions": 2700,
+   "clicks": 88,
+   "spend": 190,
+   "conversions": 1,
+   "value": 95
+  }
+ ]
+}

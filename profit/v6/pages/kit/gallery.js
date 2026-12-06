@@ -5,6 +5,7 @@
 import { h, ic } from '../../kit/v7-dom.js';
 import { APP_NAME, AI_NAME } from '../../config.js';
 import * as K from '../../kit/v7.js';
+import { sourceLogo } from '../../icons.js';
 import * as D from './data.js';
 
 /* ---------- numbers ---------- */
@@ -101,6 +102,27 @@ section('table', 'Tables', 'A real table: sortable headers, numbers right, total
   return c;
 });
 
+section('paths', 'Names, channel rows and click paths', 'A name cell carries the platform mark (a color dot here) and a quiet line under it. A logo row shows every channel an order touched, first click first; the one that got the credit has an ink ring and says so on hover and to a screen reader. A path lists the touches oldest first and ends on the order. Example orders, not a real store.', () => {
+  const c = K.card({ title: 'Orders and the clicks before them', win: 'Last 7 days', answer: 'Open an order to see its path. The ring is the credited channel under Last click.' });
+  const ch = (label, on) => ({ label, on });
+  const rows = [
+    { id: 'a', order: '#1042', when: 'Dec 4, 9:12pm', src: K.nameCell({ color: 'var(--meta)', label: 'Spring wedges, broad', sub: 'Paid ads' }), path: [ch('Meta'), ch('Google', true)], total: 212 },
+    { id: 'b', order: '#1041', when: 'Dec 4, 6:40pm', src: K.nameCell({ color: 'var(--email)', label: 'Weekend email', sub: 'No paid click' }), path: [ch('Meta', true), ch('Klaviyo')], total: 96.5 },
+    { id: 'c', order: '#1039', when: 'Dec 3, 11:02am', src: K.nameCell({ color: 'var(--tiktok-c)', label: 'Creators, US', sub: 'Paid ads' }), path: [ch('TikTok', true)], total: 148 },
+  ];
+  const steps = [
+    { title: 'Meta', when: '3 days before', body: [h('p', null, 'Holiday › Broad › Gift guide video')] },
+    { title: 'Google', when: 'Same day', flag: 'Credited: Last click', body: [h('p', null, 'Brand search'), h('p', null, 'Landed on ', h('code', null, '/products/wedge-56'))] },
+    { end: true, title: 'Bought $212.00', when: 'Dec 4, 9:12pm', body: [h('p', null, '2 products in the cart')] },
+  ];
+  c.append(K.table7({ rows, onRow: () => K.sheet7({ title: '#1042', body: K.pathList({ steps }) }),
+    cols: [{ key: 'order', label: 'Order', sort: false }, { key: 'when', label: 'When', sort: false }, { key: 'src', label: 'Last campaign', sort: false, fmt: v => v },
+      { key: 'path', label: 'Channels touched', sort: false, keep: true, fmt: v => K.logoRow({ items: v }) }, { key: 'total', label: 'Total', num: true, sort: false, keep: true, fmt: v => '$' + v.toFixed(2) }] }),
+    K.well('', K.pathList({ steps })),
+    h('p', { class: 'l7-note' }, 'Sources: ', K.srcBadge('meta'), ' ', K.srcBadge('google'), ' ', K.srcBadge('tiktok'), ' ', K.srcBadge('tw')));
+  return c;
+});
+
 section('treetable', 'Tree table and search', 'Campaigns, ad sets and ads in one table, like Ads Manager. A disclosure opens a row; the info button opens its sheet. Each level sorts inside its parent, ArrowRight opens, ArrowLeft closes. Search by name keeps the match and the rows above it. Fictional rows.', () => {
   const ad = (id, name, spend, roas) => ({ id, name, spend, roas });
   const rows = [
@@ -193,6 +215,28 @@ section('rank', 'Ranked bars', 'For names too long to sit under a column (produc
     .map(([label, n, v]) => ({ label, sub: n + ' orders', value: v, valueText: money(v), tip: { t: label, v: money(v), s: n + ' orders' } }));
   const c = K.card({ title: 'What sold most', win: 'Last 30 days', answer: 'Carver 02 Black made the most, ' + money(9214) + '.' });
   c.append(K.withTable(K.rankBars({ rows, label: 'Products by sales', onPick: () => {} }), { cols: [{ key: 'label', label: 'Product' }, { key: 'value', label: 'Sales', num: true, fmt: money }], rows }));
+  return c;
+});
+section('combo', 'Combinations (UpSet)', 'Which things happen together, when there are more than three of them and a Venn stops reading. A dot per set, joined in a row; the bar is how many. Biggest first, ember on the top row. Example numbers.', () => {
+  const sets = [{ id: 'meta', label: 'Meta', color: 'var(--meta)' }, { id: 'google', label: 'Google', color: 'var(--google)' }, { id: 'tiktok', label: 'TikTok', color: 'var(--tiktok)' }];
+  const rows = [[['meta'], 2460], [['google'], 1390], [['meta', 'google'], 600], [['tiktok'], 220], [['meta', 'tiktok'], 110], [['google', 'tiktok'], 50], [['meta', 'google', 'tiktok'], 40]]
+    .map(([members, v]) => ({ members, value: v, valueText: num(v) + ' orders', sub: Math.round((v / 4870) * 100) + '% of orders' }));
+  const c = K.card({ title: 'Which ad channels reached the same buyers', win: 'Last 30 days', answer: '800 orders clicked ads on more than one channel. Example numbers.' });
+  c.append(K.withTable(K.comboBars({ sets, rows, label: 'Orders by the ad channels they clicked', onPick: () => {} }), { cols: [{ key: 'name', label: 'Channels', sort: false }, { key: 'value', label: 'Orders', num: true, fmt: num }], rows: rows.map(r => ({ ...r, name: r.members.join(' and ') })) }));
+  return c;
+});
+section('combologo', 'Combinations with logos', 'The same combinations for ad channels, in logo mode: give every set a logo (icons.js sourceLogo) and each row leads with the logos joined by "+" and the names. Rows with hl are ember (here: more than one channel). Example numbers.', () => {
+  const sets = [['meta', 'Meta'], ['google', 'Google'], ['tiktok', 'TikTok']].map(([id, label]) => ({ id, label, logo: sourceLogo(id, 16) }));
+  const rows = [[['meta', 'google'], 600], [['meta', 'tiktok'], 110], [['google', 'tiktok'], 50], [['meta', 'google', 'tiktok'], 40], [['meta'], 2460], [['google'], 1390], [['tiktok'], 220]]
+    .map(([members, v]) => ({ members, hl: members.length > 1, name: members.length > 1 ? members.map(m => m[0].toUpperCase() + m.slice(1)).join(' + ') : members[0][0].toUpperCase() + members[0].slice(1) + ' only', value: v, valueText: num(v), sub: Math.round((v / 4870) * 100) + '%' }));
+  const c = K.card({ title: 'Buyers who clicked more than one channel', win: 'Last 30 days', answer: '800 orders came from buyers who clicked two or more channels. Example numbers.' });
+  c.append(K.comboBars({ sets, rows, label: 'Orders by the channels the buyer clicked', onPick: () => {} }));
+  return c;
+});
+section('goalbars', 'Bars against a goal line', 'A dashed ink line across the bars for a goal or a cost (cost to win a customer, a target). Its words sit at the right end. Never a color on the bars. Example numbers.', () => {
+  const pts = [['First order', 58], ['Day 30', 61], ['Day 60', 68], ['Day 90', 74], ['Day 180', 88], ['Day 365', 106]].map(([label, v]) => ({ label, value: v, tip: { t: label, v: money(v), s: v >= 39.81 ? (v / 39.81).toFixed(2) + 'x the cost to win' : 'Under the cost to win' } }));
+  const c = K.card({ title: 'What a customer is worth over time', win: 'All order history', answer: 'A new customer passes the $39.81 it costs to win them with the first order. Example numbers.' });
+  c.append(K.barChart({ points: pts, axis: v => '$' + Math.round(v), goal: { value: 39.81, label: 'Cost to win $39.81' }, best: false, height: 220 }));
   return c;
 });
 section('heat', 'Heatmap: when people buy', 'Weekday down the side, time of day across the top. Three steps plus gray: calm, busy, peak, with the legend under it. A cell with no data is a dashed ring, never a fourth color.', () => {

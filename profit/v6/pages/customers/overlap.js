@@ -14,7 +14,7 @@ import { pathsFor, adThumbs } from './reads.js';
 import { NEEDS_HISTORY, hasHistory, doubleSentence, rangeNote, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
 import { isV7 } from '../../look.js';
-import { renderOverlapV7 } from './overlap-v7.js';
+import { renderOverlapV7 } from './overlap7.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const PAID = ['meta', 'google', 'tiktok', 'pinterest'];
