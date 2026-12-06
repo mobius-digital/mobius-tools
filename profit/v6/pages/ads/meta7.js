@@ -240,8 +240,8 @@ class Meta7 {
     callsFor(this.b).then(res => {
       this.callsOff = res.mode === 'data';
       this.calls = new Map((res.calls || []).filter(c => c.objectId && (c.platform || 'meta') === 'meta' && !c.expired && !c.decided).map(c => [String(c.objectId), c]));
-      if (this.el.isConnected) this.redrawTree();
-    }).catch(() => { this.calls = new Map(); if (this.el.isConnected) this.redrawTree(); });
+      if (this.el.isConnected) this.redrawTree(false, true);
+    }).catch(() => { this.calls = new Map(); if (this.el.isConnected) this.redrawTree(false, true); });
   }
   callOf(r) { return (r && this.calls && !this.callsOff && this.calls.get(String(r.id))) || null; }
 
@@ -261,7 +261,22 @@ class Meta7 {
     this.redrawTree();
     return el;
   }
-  redrawTree(filtering = false) { if (filtering) this.autoOpen = true; if (this.treeBody) this.treeBody.replaceChildren(this.tree()); }
+  /** Redraw the tree with the same rows open, the same sort and the same focus. soft = a background redraw (calls, pictures):
+      it waits while someone is typing a budget or has its confirm open, so an edit is never torn down. */
+  redrawTree(filtering = false, soft = false) {
+    if (!this.treeBody) return;
+    const a = document.activeElement, inside = a && this.treeBody.contains(a);
+    if (soft && ((inside && a.tagName === 'INPUT') || this.treeBody.querySelector('.v7-bin'))) { clearTimeout(this.softT); this.softT = setTimeout(() => this.redrawTree(false, true), 900); return; }
+    if (filtering) this.autoOpen = true;
+    const tr = inside ? a.closest('tr') : null, rid = tr && tr.getAttribute('data-rid');
+    const what = !inside ? null : a === tr ? 'row' : a.closest('[role="switch"]') ? '[role="switch"]' : a.classList.contains('l7-tdisc') ? '.l7-tdisc' : a.classList.contains('l7-topen') ? '.l7-topen' : a.closest('.tbud') ? '.tbud button, .tbud input' : 'row';
+    this.treeBody.replaceChildren(this.tree());
+    if (rid) {
+      const row = this.treeBody.querySelector('tr[data-rid="' + CSS.escape(rid) + '"]');
+      const to = row && (what === 'row' ? row : row.querySelector(what) || row);
+      if (to && to.focus) to.focus({ preventScroll: true });
+    }
+  }
 
   /** One tree node from a Meta row, with the values the columns read. */
   node(r, campaign = null) {
@@ -318,7 +333,7 @@ class Meta7 {
       { key: 'on', label: 'On or off', ctl: true, sort: false, fmt: (v, r) => this.switchCell(r) },
       { key: 'name', label: 'Name', name: true, fmt: (v, r) => this.nameCell(r) },
       { key: 'delivery', label: 'Delivery', drop: true },
-      { key: 'budget', label: 'Daily budget', num: true, drop: true, fmt: (v, r) => this.budgetCellOf(r) },
+      { key: 'budget', label: 'Daily budget', num: true, keep: true, cls: 'tbud', fmt: (v, r) => this.budgetCellOf(r) },
       { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => (r && r._gap ? 'No spend' : money(v)) },
       { key: 'sales', label: 'Sales', num: true, fmt: leadOr(money) },
       { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(ratio(v), r && !r._total ? toneOf(v, this.goal, false) : null, false)) },
@@ -326,9 +341,9 @@ class Meta7 {
       { key: 'orders', label: 'Orders', num: true, drop: true, fmt: (v, r) => (pix && r && okN(r.metaOrders) && !r._gap ? platformCount(count(v), { platform: 'Meta', count: r.metaOrders, countText: count(r.metaOrders), mainText: count(v) + ' orders', credited: this.credit }) : count(v)) },
       { key: 'cpm', label: 'CPM', num: true, drop: true, fmt: (v, r) => (r && r._gap ? '' : cents(v)) },
     ];
-    if (!this.callsOff) cols.push({ key: 'call', label: AI_NAME, sort: false, drop: true, fmt: (v, r) => this.callCell(r) });
+    if (!this.callsOff) cols.push({ key: 'call', label: AI_NAME, sort: false, keep: true, cls: 'tcall', fmt: (v, r) => this.callCell(r) });
     const leadNote = this.rows.some(r => r.lead && +r.spend > 0) ? ' Total ROAS and CPA count sales campaigns only.' : '';
-    const tt = treeTable7({ cols, rows, total, sortKey: 'spend', sortDir: 'desc', open: [...this.opened], kids: r => KIDS[r.level] || 'rows',
+    const tt = treeTable7({ cols, rows, total, sortKey: this.sortKey || 'spend', sortDir: this.sortDir || 'desc', onSort: (k, d) => { this.sortKey = k; this.sortDir = d; }, open: [...this.opened], kids: r => KIDS[r.level] || 'rows',
       caption: 'Spend, budget, delivery and CPM: Meta. Sales, ROAS, CPA and orders: ' + this.credit + '.' + leadNote,
       onToggle: (id, isOpen) => { if (isOpen) { this.opened.add(id); this.thumbsFor(id); } else this.opened.delete(id); },
       onRow: r => {
@@ -381,6 +396,7 @@ class Meta7 {
     const after = res => {
       if (!res) return;
       if (res.decision === 'yes' && c.raw && (c.raw.do === 'pause' || c.raw.do === 'resume')) applyEdit(this.rows, { level: r.level, id: r.id, status: c.raw.do === 'pause' ? 'PAUSED' : 'ACTIVE' });
+      if (res.decision === 'yes' && res.amount > 0) applyEdit(this.rows, { level: r.level, id: r.id, budget: res.amount });
       if (res.decision) this.calls.delete(String(c.objectId));
       this.redrawTree();
       if (sh && sh.close) sh.close();
@@ -410,7 +426,7 @@ class Meta7 {
     const ids = s.ads.slice(0, 20).map(a => a.id).filter(x => !(this.crs.get(x) || {}).thumb);
     if (!ids.length) return;
     (this.asked = this.asked || new Set()).add(id);
-    adCreatives(ids, { fill: true }).then(m => { let got = 0; m.forEach((v, k) => { if (v && v.thumb) { this.crs.set(k, v); got++; } }); if (got && this.el.isConnected) this.redrawTree(); }).catch(() => {});
+    adCreatives(ids, { fill: true }).then(m => { let got = 0; m.forEach((v, k) => { if (v && v.thumb) { this.crs.set(k, v); got++; } }); if (got && this.el.isConnected) this.redrawTree(false, true); }).catch(() => {});
   }
 
   findSet(adId) { for (const s of this.sets) if ((s.children || []).some(a => String(a.id) === String(adId))) return s; return null; }

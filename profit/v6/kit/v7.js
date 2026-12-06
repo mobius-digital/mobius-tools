@@ -528,7 +528,7 @@ export function search7({ value = '', label = 'Search', placeholder = '', onInpu
     onRow(row) runs on a row with no children, and from the open button (info) on a parent; a click elsewhere on a
     parent opens or closes it. Sorting sorts each level inside its parent. kids(row) names the children for the
     button's label ("ad sets"). Same stacking and drop rules as table7. */
-export function treeTable7({ cols = [], rows = [], total = null, sortKey, sortDir = 'desc', open = [], onToggle, onRow, kids = () => 'rows', caption, density = 'comfy', empty = 'Nothing to show.' } = {}) {
+export function treeTable7({ cols = [], rows = [], total = null, sortKey, sortDir = 'desc', open = [], onToggle, onRow, kids = () => 'rows', caption, density = 'comfy', empty = 'Nothing to show.', onSort } = {}) {
   let key = sortKey || null, dir = sortDir;
   const opened = new Set((open || []).map(String));
   const wrap = h('div', { class: 'l7-tbl l7-tree' + (density === 'compact' ? ' compact' : '') });
@@ -537,11 +537,11 @@ export function treeTable7({ cols = [], rows = [], total = null, sortKey, sortDi
   const nameAt = Math.max(0, cols.findIndex(c => c.name));
   const cell = (c, r) => { const v = r[c.key]; return c.fmt ? c.fmt(v, r) : v == null ? '' : String(v); };
   const sortList = list => (key ? [...list].sort((a, b) => { const x = a[key], y = b[key]; const k = typeof x === 'number' && typeof y === 'number' ? x - y : x == null && y != null ? -1 : y == null && x != null ? 1 : String(x ?? '').localeCompare(String(y ?? '')); return dir === 'asc' ? k : -k; }) : list);
-  const cls = c => (c.num ? 'n' : '') + (c.keep || c.ctl ? ' keep' : '') + (c.drop ? ' drop' : '') + (c.ctl ? ' ctl' : '');
+  const cls = c => (c.num ? 'n' : '') + (c.keep || c.ctl ? ' keep' : '') + (c.drop ? ' drop' : '') + (c.ctl ? ' ctl' : '') + (c.cls ? ' ' + c.cls : '');
   const toggle = (r, focus) => { const id = String(r.id); const now = !opened.has(id); if (now) opened.add(id); else opened.delete(id); draw(); onToggle && onToggle(id, now); if (focus) { const b = tbody.querySelector('[data-tid="' + CSS.escape(id) + '"]'); b && b.focus(); } };
   const rowEl = (r, depth) => {
     const has = !!(r.children && r.children.length), isOpen = has && opened.has(String(r.id));
-    const tr = h('tr', { class: 'd' + Math.min(depth, 3) + (has ? ' par' : '') + (onRow || has ? ' go' : '') + (isOpen ? ' open' : ''), tabindex: onRow || has ? '0' : null, 'data-depth': String(depth) },
+    const tr = h('tr', { class: 'd' + Math.min(depth, 3) + (has ? ' par' : '') + (onRow || has ? ' go' : '') + (isOpen ? ' open' : ''), tabindex: onRow || has ? '0' : null, 'data-depth': String(depth), 'data-rid': String(r.id) },
       cols.map((c, i) => {
         if (i !== nameAt) return h('td', { class: cls(c), 'data-label': c.ctl ? null : c.label }, cell(c, r));
         const word = has ? (isOpen ? 'Hide ' : 'Show ') + kids(r) + ' in ' + (r[c.key] || '') : null;
@@ -569,7 +569,7 @@ export function treeTable7({ cols = [], rows = [], total = null, sortKey, sortDi
       const s = key === c.key ? (dir === 'asc' ? 'ascending' : 'descending') : 'none';
       const inner = c.sort === false ? c.label : h('button', { type: 'button', class: 'l7-th' }, h('span', null, c.label), ic(key === c.key ? (dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort', 'si'));
       const th = h('th', { scope: 'col', class: cls(c), 'aria-sort': c.sort === false ? null : s }, inner);
-      if (c.sort !== false) th.firstChild.addEventListener('click', () => { if (key === c.key) dir = dir === 'asc' ? 'desc' : 'asc'; else { key = c.key; dir = c.num ? 'desc' : 'asc'; } draw(); });
+      if (c.sort !== false) th.firstChild.addEventListener('click', () => { if (key === c.key) dir = dir === 'asc' ? 'desc' : 'asc'; else { key = c.key; dir = c.num ? 'desc' : 'asc'; } draw(); onSort && onSort(key, dir); });
       return th;
     })));
     const list = sortList(rows).flatMap(r => rowEl(r, 0));

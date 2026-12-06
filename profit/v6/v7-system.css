@@ -646,7 +646,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-tdisc[aria-expanded="true"] svg { transform: rotate(90deg); }
 @media (hover: hover) { .l7-tdisc:not(.none):hover { background: var(--surface-2); color: var(--ink); } }
 .l7-tdisc:focus-visible, .l7-topen:focus-visible, .l7-tree tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.l7-topen { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r1); background: none; color: var(--muted); cursor: pointer; opacity: 0; transition: opacity var(--d-fast) var(--ease-out); }
+.l7-topen { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid transparent; border-radius: var(--r1); background: none; color: var(--muted); cursor: pointer; opacity: .45; transition: opacity var(--d-fast) var(--ease-out); }
 .l7-topen svg { width: 15px; height: 15px; }
 .l7-tree tr:hover .l7-topen, .l7-tree tr:focus-within .l7-topen, .l7-topen:focus-visible { opacity: 1; }
 @media (hover: none) { .l7-topen { opacity: 1; } }
@@ -660,34 +660,34 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-tthumb { flex: none; width: 28px; height: 35px; border-radius: 6px; object-fit: cover; background: var(--surface-3); display: inline-grid; place-items: center; color: var(--muted); }
 .l7-tthumb svg { width: 14px; height: 14px; }
 @media (max-width: 767px) {
-  /* stacked: one line per row; depth shades the row, not a cell */
-  .l7-tree tr { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-  .l7-tree tbody th { min-width: 0; max-width: none; }
+  /* stacked: the name on the first line, budget / spend / ROAS under it, the AI call on a third; depth shades the row */
+  .l7-tree tr { grid-template-columns: auto repeat(3, minmax(0, 1fr)); row-gap: 6px; }
+  .l7-tree tbody th, .l7-tree tfoot th { min-width: 0; max-width: none; grid-column: 2 / -1; grid-row: 1; }
   .l7-tree tbody th span.l7-tname { padding-left: calc(var(--d, 0) * 14px); }
-  .l7-tree td.ctl { width: auto; }
+  .l7-tree td.ctl { width: auto; grid-row: 1 / span 2; align-self: start; }
   .l7-tree td.ctl::before { content: none; }
+  .l7-tree td.keep:not(.ctl):not(.tcall) { grid-row: 2; }
+  .l7-tree td.tcall { grid-column: 2 / -1; grid-row: 3; align-items: flex-start; }
+  .l7-tree td.tcall:empty, .l7-tree td.tcall::before { display: none; }
+  .l7-tree span.l7-tlab > span { white-space: normal; overflow-wrap: anywhere; }
   .l7-tree tbody tr.d1, .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 45%, var(--surface)); }
   .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 75%, var(--surface)); }
   .l7-tree tbody tr.d1 > *, .l7-tree tbody tr.d2 > * { background: none; }
 }
 @container (max-width: 600px) {
-  /* stacked: one line per row; depth shades the row, not a cell */
-  .l7-tree tr { grid-template-columns: auto minmax(0, 1fr) auto auto; }
-  .l7-tree tbody th { min-width: 0; max-width: none; }
+  /* stacked: the name on the first line, budget / spend / ROAS under it, the AI call on a third; depth shades the row */
+  .l7-tree tr { grid-template-columns: auto repeat(3, minmax(0, 1fr)); row-gap: 6px; }
+  .l7-tree tbody th, .l7-tree tfoot th { min-width: 0; max-width: none; grid-column: 2 / -1; grid-row: 1; }
   .l7-tree tbody th span.l7-tname { padding-left: calc(var(--d, 0) * 14px); }
-  .l7-tree td.ctl { width: auto; }
+  .l7-tree td.ctl { width: auto; grid-row: 1 / span 2; align-self: start; }
   .l7-tree td.ctl::before { content: none; }
+  .l7-tree td.keep:not(.ctl):not(.tcall) { grid-row: 2; }
+  .l7-tree td.tcall { grid-column: 2 / -1; grid-row: 3; align-items: flex-start; }
+  .l7-tree td.tcall:empty, .l7-tree td.tcall::before { display: none; }
+  .l7-tree span.l7-tlab > span { white-space: normal; overflow-wrap: anywhere; }
   .l7-tree tbody tr.d1, .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 45%, var(--surface)); }
   .l7-tree tbody tr.d2 { background: color-mix(in oklab, var(--surface-2) 75%, var(--surface)); }
   .l7-tree tbody tr.d1 > *, .l7-tree tbody tr.d2 > * { background: none; }
-}
-/* a narrow card (a phone): the name gets the whole first line, the kept numbers sit under it */
-@container (max-width: 460px) {
-  .l7-tree tr { grid-template-columns: auto minmax(0, 1fr) auto; row-gap: 6px; }
-  .l7-tree tbody th, .l7-tree tfoot th { grid-column: 2 / -1; grid-row: 1; }
-  .l7-tree td.ctl { grid-row: 1 / span 2; align-self: start; }
-  .l7-tree td.keep:not(.ctl) { grid-row: 2; }
-  .l7-tree span.l7-tlab > span { white-space: normal; overflow-wrap: anywhere; }
 }
 /* search box (search7) */
 .l7-search { position: relative; display: flex; align-items: center; flex: 1 1 260px; max-width: 420px; min-width: 0; height: 40px; border: 1px solid transparent; border-radius: var(--pill); background: var(--sunk); box-shadow: var(--sh-sunk); }
@@ -1410,3 +1410,5 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
   .l7-src .l7-src-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .l7-src .l7-src-s { display: inline; }
 }
+/* tiles in a row line up at the top whether or not they carry a sub line */
+.l7-krow .l7-tile { align-content: start; justify-content: stretch; }
