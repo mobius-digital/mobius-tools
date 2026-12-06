@@ -74,7 +74,7 @@ function page(el, ctx, first, alive) {
   const bodyEl = h('div', { class: 'l7-lib-body' });
   const tabsHost = h('div', { class: 'l7-lib-tabs' });
   const headActs = h('div', { class: 'l7-lib-acts' });
-  const libCard = card({ title: 'The library', head: headActs, cls: 'l7-lib-card' });
+  const libCard = card({ title: 'Photos and saved ads', head: headActs, cls: 'l7-lib-card' });
   libCard.append(tabsHost, bodyEl);
 
   const photos = () => S().photos, refs = () => S().refs, link = () => S().link;
@@ -334,7 +334,7 @@ function page(el, ctx, first, alive) {
 
   head();
   el.replaceChildren(h('div', { class: 'l7 l7-lib' },
-    pageAsk({ q: 'What do we have to make the next ad with?', a: 'Photos from the brand’s folder, tagged by what is in them, and ads the team saved to copy from. Open one to see where it came from.' }),
+    pageAsk({ q: 'Photos and ads to make the next ad from', a: 'Photos from the brand’s folder, tagged by what is in them, and ads the team saved to copy from. Open one to see where it came from.' }),
     tilesEl, libCard));
   drawTiles(); drawTabs(); drawBody();
   if (st.people !== 'all') refilter({ fresh: true });

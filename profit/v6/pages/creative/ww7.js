@@ -97,7 +97,7 @@ class Page {
     Object.assign(this, o);
     this.el = el; this.ctx = ctx; this.b = ctx.brand; this.win = o.data.win || ctx.win;
     this.ads = o.data.ads.filter(a => okN(a.spend) && +a.spend > 0);
-    if (isSample()) this.ads.forEach((a, i) => { const s = sampleThumb(a, i); if (!a.thumb) a.thumb = s.thumb; if (s.videoUrl && !a.videoUrl) a.videoUrl = s.videoUrl; if (s.mediaType && !a.mediaType) a.mediaType = s.mediaType; });
+    if (isSample()) this.ads.forEach((a, i) => { const s = sampleThumb(a, i); if (!a.thumb) a.thumb = s.thumb; if (s.videoUrl && !a.videoUrl) a.videoUrl = s.videoUrl; if (s.mediaType && !a.mediaType) a.mediaType = s.mediaType; if (s.duration && !a.duration) a.duration = s.duration; });
     this.line = sourceLine(o.model);
     const q = new URLSearchParams(location.search);
     this.st = { states: new Set((q.get('show') || '').split(',').filter(x => x in WORDS)), sort: settingNow(SORT, 'spend'), all: false, group: 'angle', watch: null, fading: new Set() };
@@ -120,11 +120,15 @@ class Page {
     this.drawWall();
     this.fillPictures(sortAds(this.ads, 'spend').slice(0, 60));
     this.startWatch();
+    /* ?ad=<id> opens that ad's sheet (a link from a call, a Slack note or a screenshot run) */
+    const want = new URLSearchParams(location.search).get('ad');
+    const hit = want && this.ads.find(a => String(a.id) === want);
+    if (hit) this.openAd(hit);
   }
 
   ask() {
     const yest = this.win.forToday ? ' Showing yesterday: Meta sends ad rows once a night, so today has none yet.' : '';
-    return pageAsk({ q: 'Which ads are making money, and which are wearing out?',
+    return pageAsk({ q: 'Which ads make money, and which are getting old?',
       a: 'Meta ads only. Google sends no ad pictures and TikTok is read by campaign, so they are not here yet. Sales by ' + this.credit() + ', spend and clicks by Meta.' + yest,
       src: [srcBadge('meta'), srcBadge(this.line.logo === 'triple_whale' ? 'tw' : null)].filter(Boolean) });
   }
@@ -139,13 +143,13 @@ class Page {
     const w = this.st.watch ? watchSummary(this.st.watch, this.ads, WATCH_MIN) : null;
     const total = this.ads.reduce((s, a) => s + (+a.spend || 0), 0);
     const tiles = [
-      tile({ label: 'Spend meeting goal', src: this.line.logo === 'triple_whale' ? 'tw' : 'meta', text: !hasGoal(this.goals) ? 'No goal' : meet ? meet.pct + '%' : '-',
+      tile({ label: 'Money on ads hitting goal', src: this.line.logo === 'triple_whale' ? 'tw' : 'meta', text: !hasGoal(this.goals) ? 'No goal' : meet ? meet.pct + '%' : '-',
         sub: h('div', { class: 'l7-wn' }, !hasGoal(this.goals) ? (this.goals.notLoaded ? 'Goal not loaded' : 'No Meta goal set in Brand settings') : meet ? money(meet.spend) + ' of ' + money(total) + ', ' + plural(meet.n, 'ad') : 'No ad has met it yet'),
         win: hasGoal(this.goals) ? 'Goal: ' + goalWords(this.goals) : winText(this.win), onClick: () => this.splitPop(split, total) }),
       tile({ label: 'Ads wearing out', src: 'meta', text: !w ? '…' : w.judged ? String(w.fading) : '-',
         sub: h('div', { class: 'l7-wn' }, !w ? 'Checking every ad with $50+ spend' : !w.done ? 'Checked ' + (w.read + w.failed) + ' of ' + w.watched : w.fading ? 'Holding ' + pct(w.share) + ' of spend' : 'Of ' + w.judged + ' checked, none is tiring'),
         win: 'CTR down 20%+ with frequency up', onClick: () => this.watchCard && this.watchCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
-      tile({ label: 'Spend on new ads', src: 'meta', text: okN(freshV) ? pct(freshV) : '-',
+      tile({ label: 'Money on new ads', src: 'meta', text: okN(freshV) ? pct(freshV) : '-',
         sub: wk.some(x => x.fresh != null) ? spark({ points: wk.map(x => ({ label: 'Week of ' + md(x.date), value: x.fresh || 0 })), fmt: v => pct(v), label: 'Share of spend on new ads, 12 weeks' }) : null,
         win: 'Ads under 14 days old, last 7 days; line is 12 weeks', onClick: () => this.weeksPop(wk) }),
       tile({ label: 'Ads that spent', src: 'meta', text: t.count == null ? '-' : t.capped ? '400+' : String(t.count), win: winText(this.win),
@@ -171,7 +175,7 @@ class Page {
     this.wallTools = h('div', { class: 'l7-ww-tools' });
     this.wallMore = h('div', { class: 'l7-ww-more' });
     this.wallAns = h('p', { class: 'l7-ans' });
-    const c = card({ title: 'The ads, biggest spend first', win: winText(this.win), cls: 'l7-ww-wallcard' });
+    const c = card({ title: 'Every ad, biggest spend first', win: winText(this.win), cls: 'l7-ww-wallcard' });
     c.append(this.wallAns, this.wallTools, this.wallBody, this.wallMore);
     return c;
   }
@@ -180,6 +184,7 @@ class Page {
     const g = this.goals, ads = this.ads;
     const n = id => (id === 'fading' ? this.st.fading.size : ads.filter(a => goalState(a, g) === id).length);
     const meeting = ads.filter(a => goalState(a, g) === 'meeting');
+    this.bestId = meeting.length ? (sortAds(meeting, g.measure === 'roas' ? 'roas' : 'cpa')[0] || {}).id : null;
     this.wallAns.textContent = !ads.length ? 'No Meta ad spent in ' + this.win.dates + '.'
       : !hasGoal(g) ? plural(ads.length, 'ad') + ' spent. Set a Meta goal in Brand settings to see which meet it.'
       : meeting.length + ' of ' + plural(ads.length, 'ad') + ' meet the goal. The best, ' + (sortAds(meeting, g.measure === 'roas' ? 'roas' : 'cpa')[0] || {}).name + ', ' + (meeting.length ? this.bestLine(sortAds(meeting, g.measure === 'roas' ? 'roas' : 'cpa')[0]) : '') ;
@@ -229,7 +234,7 @@ class Page {
     const s = this.stateOf(a);
     const setName = (a.adset && a.adset.name) || a.adsetName;
     return adTile({ ad: a, state: s ? { tone: TONE[s], text: WORDS[s] } : a.obj === 'leads' ? { tone: null, text: 'Lead ad' } : null, stats: this.statsOf(a),
-      set: setName ? { name: setName, share: this.shareOf(a) } : null, onOpen: ad => this.openAd(ad), play: (ad, done) => videoPlayer(ad, { onClose: () => done() }) });
+      set: setName ? { name: setName, share: this.shareOf(a) } : null, onOpen: ad => this.openAd(ad), best: !!this.bestId && a.id === this.bestId });
   }
   /* pictures: the creative read has none; ask the ad creative read for the ads on screen (never in the sample world) */
   fillPictures(list) {
@@ -295,7 +300,7 @@ class Page {
   watch() {
     this.watchBody = h('div', null, skeleton7('rows', { n: 4 }));
     this.watchAns = h('p', { class: 'l7-ans' }, 'Checking every ad with $50 or more spent.');
-    const c = card({ title: 'Which ads are wearing out?', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch' });
+    const c = card({ title: 'Ads people are tired of', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch' });
     c.append(this.watchAns, this.watchBody);
     return c;
   }
@@ -338,7 +343,7 @@ class Page {
   /* ---------- 4. what wins, when ads tire ---------- */
   groupCard() {
     const body = h('div');
-    const c = card({ title: 'What wins here?', win: winText(this.win), cls: 'l7-ww-groups' });
+    const c = card({ title: 'What kind of ad sells best', win: winText(this.win), cls: 'l7-ww-groups' });
     const ans = h('p', { class: 'l7-ans' });
     const draw = () => {
       const g = groupOf(this.st.group);
@@ -355,7 +360,7 @@ class Page {
   tireCard() {
     const cols = tireColumns(this.data.fatigue);
     const cross = crossesAt(cols, this.goals.cpa);
-    const c = card({ title: 'When do ads tire here?', win: winText(this.win), cls: 'l7-ww-tire' });
+    const c = card({ title: 'How long an ad lasts', win: winText(this.win), cls: 'l7-ww-tire' });
     c.append(h('p', { class: 'l7-ans' }, !cols.some(x => x.value != null) ? 'Not enough sales by age to say.' : cross ? 'Cost per sale crosses the ' + cents(this.goals.cpa) + ' goal in ' + cross.toLowerCase() + '. Have new versions ready before then.' : okN(this.goals.cpa) ? 'No age with enough sales is over the ' + cents(this.goals.cpa) + ' goal.' : 'No cost per sale goal, so no crossing point.'));
     if (cols.some(x => x.value != null)) c.append(barChart({ points: cols.map(x => ({ label: x.label, value: x.value || 0, tip: { t: x.label, v: cents(x.value), s: plural(x.ads, 'ad') + ', ' + money(x.spend) + (x.small ? ', small sample' : '') } })), axis: v => '$' + Math.round(v), best: false, inWell: true, height: 220 }));
     return c;

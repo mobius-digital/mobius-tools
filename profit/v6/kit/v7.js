@@ -1185,12 +1185,18 @@ export function pageAsk({ q, a, src = null } = {}) {
     frame and calls back when it stops), so the card itself still opens the ad's sheet. state: { tone, text } (words, an
     icon, never color alone). stats: [{ label, value (string or node) }], two at most. set: { name, share } (ad set first:
     which set it sits in and how much of that set it carries). */
-export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, play } = {}) {
+export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, play, best = false } = {}) {
   const vid = ad.mediaType === 'video' || ad.video === true;
   const fmt = vid ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Image';
   const pic = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', decoding: 'async' })
     : h('span', { class: 'l7-ad-none' }, ic(vid ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, fmt), h('small', null, 'Picture loads from Meta'));
-  const box = h('span', { class: 'l7-ad-pic' }, pic, h('span', { class: 'l7-ad-vid' }, fmt));
+  /* one even grid: every card is the same 4:5 box. A video carries a play mark and its length (when Meta gave one);
+     an image carries nothing, so the mark means one thing. */
+  const secs = okN(ad.duration) && +ad.duration > 0 ? Math.round(+ad.duration) : null;
+  const len = secs != null ? Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0') : null;
+  const mark = vid ? h('span', { class: 'l7-ad-vid l7-ad-len', 'aria-label': len ? 'Video, ' + len : 'Video' }, ic('play'), h('span', null, len || 'Video'))
+    : ad.mediaType === 'carousel' ? h('span', { class: 'l7-ad-vid' }, 'Carousel') : null;
+  const box = h('span', { class: 'l7-ad-pic' }, pic, mark, best ? h('span', { class: 'l7-ad-tag l7-ad-best' }, ic('flame'), h('span', null, 'Best ad')) : null);
   const open = h('button', { type: 'button', class: 'l7-at-open', 'aria-label': 'Open ' + (ad.name || 'the ad'), onclick: () => onOpen && onOpen(ad) });
   let playBtn = null;
   if (vid && play) {
@@ -1204,7 +1210,7 @@ export function adTile({ ad = {}, state = null, stats = [], set = null, onOpen, 
     });
   }
   const share = set && okN(set.share) ? Math.max(0, Math.min(1, +set.share)) : null;
-  return h('article', { class: 'l7-at' + (state && state.tone ? ' t-' + state.tone : '') },
+  return h('article', { class: 'l7-at' + (state && state.tone ? ' t-' + state.tone : '') + (best ? ' best' : '') },
     h('div', { class: 'l7-at-media' }, box, playBtn),
     h('div', { class: 'l7-at-body' },
       h('h3', { class: 'l7-ad-n', title: ad.name || '' }, ad.name || 'Ad'),

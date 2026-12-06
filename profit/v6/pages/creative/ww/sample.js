@@ -144,9 +144,9 @@ export function sampleWatchDays(adId, { to, age = 30 } = {}) {
    plays the Mobius intro, so playing in place can be checked with no network. Sample only. */
 const PICS = 24;
 const hashOf = s => { let x = 0; for (const c of String(s || '')) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x; };
-/** -> { thumb, videoUrl, mediaType } for a sample ad (index i keeps neighbours apart). */
+/** -> { thumb, videoUrl, mediaType, duration (seconds, videos) } for a sample ad (index i keeps neighbours apart). */
 export function sampleThumb(ad, i = 0) {
   const n = ((hashOf(ad && ad.id) + i) % PICS) + 1;
   const vid = ad && ad.mediaType === 'video';
-  return { thumb: 'pages/_sample/ads/ad-' + String(n).padStart(2, '0') + '.jpg', videoUrl: vid ? '../assets/intro/mobius-intro-square.mp4' : null, mediaType: null };
+  return { thumb: 'pages/_sample/ads/ad-' + String(n).padStart(2, '0') + '.jpg', videoUrl: vid ? '../assets/intro/mobius-intro-square.mp4' : null, mediaType: null, duration: vid ? 9 + (n * 7) % 38 : null };
 }

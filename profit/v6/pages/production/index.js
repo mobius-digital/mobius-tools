@@ -37,7 +37,7 @@ export default {
     const s = ctx.session || {};
     if (s.role === 'client' || s.asClient) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'noaccess', title: 'Production is for the team', text: 'Your brand’s ads waiting for a yes are under Creative, Production.' }))); return; }
     const host = h('div', { class: 'pr' });
-    const page = h('div', { class: 'l7 l7-prod' }, pageAsk({ q: 'What is the team making, and what is late?', a: 'Every brand’s ad cards from brief to live. Pick a brand to see only its cards, or Mine for your own.' }), host);
+    const page = h('div', { class: 'l7 l7-prod' }, pageAsk({ q: 'What the team is making, and what is late', a: 'Every brand’s ad cards from brief to live. Pick a brand to see only its cards, or Mine for your own.' }), host);
     el.replaceChildren(page);
     host.replaceChildren(skeleton7('tiles', { n: 5 }));
     /* the board works on a brand id: 'all' reads and shows every brand */
