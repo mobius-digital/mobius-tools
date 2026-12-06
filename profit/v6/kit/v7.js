@@ -116,7 +116,7 @@ export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' +
 /** good | bad | null, with its words. Color is never the only signal: the icon and the words say it too. */
 export function stateChip(tone, text) {
   // an arrow and a word, never color alone: the arrow follows the direction the words say, else the tone
-  const t = String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
+  const t = text && typeof text === 'object' ? text.textContent : String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
   return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, dirIc ? ic(dirIc) : null, text);
 }
 export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) => {
@@ -575,7 +575,7 @@ export function seg({ items = [], value, onChange, label = 'Choose' } = {}) {
 export function tabs7({ items = [], value, onChange, label = 'Sections' } = {}) {
   const wrap = h('div', { class: 'l7-tabs', role: 'tablist', 'aria-label': label });
   const line = h('i', { class: 'l7-tabs-l', 'aria-hidden': 'true' });
-  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'tab', 'data-id': id }, typeof it === 'string' ? it : it.label, it.count != null ? h('em', null, String(it.count)) : null); });
+  const btns = items.map(it => { const id = typeof it === 'string' ? it : it.id; return h('button', { type: 'button', role: 'tab', 'data-id': id, title: typeof it === 'string' ? null : it.title || null }, typeof it === 'string' ? it : it.label, it.count != null ? h('em', null, String(it.count)) : null); });
   const place = (still) => { const b = btns.find(x => x.dataset.id === value) || btns[0]; if (!b) return; if (still) line.style.transition = 'none'; line.style.width = b.offsetWidth + 'px'; line.style.transform = `translateX(${b.offsetLeft}px)`; if (still) requestAnimationFrame(() => (line.style.transition = '')); };
   const pick = (id, fire = true) => { value = id; btns.forEach(b => { const on = b.dataset.id === id; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); place(false); fire && onChange && onChange(id); };
   btns.forEach(b => b.addEventListener('click', () => pick(b.dataset.id)));
@@ -607,11 +607,11 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
       return th;
     })));
     tbody.replaceChildren(...(sorted.length ? sorted.map(r => {
-      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : r.name != null ? String(r.name) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, cell(c, r))));
+      const tr = h('tr', { class: onRow ? 'go' : '', tabindex: onRow ? '0' : null }, cols.map((c, i) => i === 0 ? (v0 => h('th', { scope: 'row', title: typeof v0 === 'string' ? v0 : c.title ? c.title(r) : r.name != null ? String(r.name) : null }, h('span', null, v0)))(cell(c, r)) : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : '') + (c.cls ? ' ' + c.cls : ''), 'data-label': c.label }, cell(c, r))));
       if (onRow) { tr.addEventListener('click', () => onRow(r, tr)); tr.addEventListener('keydown', e => { if (e.key === 'Enter') onRow(r, tr); }); }
       return tr;
     }) : [h('tr', null, h('td', { colspan: String(cols.length), class: 'l7-tbl-empty' }, empty))]));
-    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === 0 ? h('th', { scope: 'row' }, total[c.key] ?? 'Total') : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : ''), 'data-label': c.label }, total[c.key] == null ? '' : cell(c, total)))));
+    if (tfoot) tfoot.replaceChildren(h('tr', null, cols.map((c, i) => i === 0 ? h('th', { scope: 'row' }, total[c.key] ?? 'Total') : h('td', { class: (c.num ? 'n' : '') + (c.keep ? ' keep' : '') + (c.drop ? ' drop' : '') + (c.cls ? ' ' + c.cls : ''), 'data-label': c.label }, total[c.key] == null ? '' : cell(c, total)))));
   };
   draw();
   if (caption) table.append(h('caption', null, caption));
@@ -1351,7 +1351,7 @@ export function channelLines({ series = [], labels = [], fmt = v => String(v), a
   box.addEventListener('blur', () => show(-1));
   box.addEventListener('keydown', e => { if (e.key === 'ArrowRight') { show(Math.min(n - 1, k + 1)); e.preventDefault(); } else if (e.key === 'ArrowLeft') { show(Math.max(0, k < 0 ? n - 1 : k - 1)); e.preventDefault(); } else if (e.key === 'Escape') show(-1); });
   const key = h('div', { class: 'l7-key' }, series.map(s => h('span', null, h('i', { style: `background:${s.color}` }), s.label)));
-  const wrap = h('div', { class: 'l7-linec l7-mline', style: `height:${height}px` }, key, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, h('span', null, labels[0] || ''), h('span', null, labels[n - 1] || '')));
+  const wrap = h('div', { class: 'l7-linec l7-mline', style: `height:${height}px` }, key, box, h('div', { class: 'l7-hsx', 'aria-hidden': 'true' }, (n <= 2 ? [0, n - 1] : [...new Set([0, 1, 2, 3, 4, 5, 6].map(t => Math.round(t * (n - 1) / 6)))]).map(i => h('span', null, labels[i] || ''))));
   return wrap;
 }
 
