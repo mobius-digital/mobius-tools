@@ -1152,7 +1152,9 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-heat .hc { max-height: 40px; }
 
 /* ---------- 3d. an ad set and its ads (kit adSetRow, Ads > Meta): scorecard left, ads as thumbnails right ---------- */
-.l7-setrow { display: grid; grid-template-columns: minmax(220px, 3fr) minmax(0, 9fr); gap: 16px; padding: 12px; align-items: start; }
+.l7-setrow { display: grid; grid-template-columns: minmax(220px, 3fr) minmax(0, 9fr); gap: 16px; padding: 20px 12px; align-items: start; border-top: 1px solid var(--line); }
+/* set rows are flat rows on the card with a hairline between them (never card > tile > picture) */
+.l7-setrow:first-child { border-top: 0; padding-top: 8px; }
 .l7-sr-score { display: grid; gap: 12px; padding: 8px; border: 1px solid transparent; border-radius: var(--r3); background: none; text-align: left; align-content: start; transition: background var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
 @media (hover: hover) { button.l7-sr-score:hover { background: color-mix(in oklab, var(--ink) 4%, transparent); } }
 button.l7-sr-score:active { transform: scale(.985); }
@@ -1168,7 +1170,10 @@ button.l7-sr-score:active { transform: scale(.985); }
 .l7-setrow .l7-state { white-space: normal; max-width: 100%; }
 .l7-sr-call { font-size: var(--t1); line-height: 1.45; color: var(--ink); text-wrap: pretty; }
 .l7-sr-note { font-size: var(--t1); color: var(--ink-2); line-height: 1.45; text-wrap: pretty; }
-.l7-sr-ads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 220px)); gap: 12px; }
+.l7-sr-ads { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+/* one or two ads do not blow up to the full row */
+.l7-sr-ads:has(> li:only-child) { grid-template-columns: minmax(150px, 240px); }
+.l7-sr-ads:has(> li:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(150px, 240px)); }
 .l7-ad { position: relative; display: grid; gap: 6px; width: 100%; padding: 6px; border: 1px solid transparent; border-radius: var(--r3); background: none; text-align: left; color: inherit; transition: background var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
 @media (hover: hover) { button.l7-ad:hover { background: color-mix(in oklab, var(--ink) 5%, transparent); } }
 button.l7-ad:active { transform: scale(.97); }
@@ -1292,3 +1297,6 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 
 /* a stacked cell with nothing in it drops its label too */
 .l7-tbl td.keep:empty::before { content: none; }
+
+/* the campaigns table grows with its rows: no scroller inside the card */
+.l7-camps .l7-tbl { max-height: none; }

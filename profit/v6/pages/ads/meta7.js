@@ -80,7 +80,7 @@ export function setState(s, { goal, goalCost }) {
 /** Every ad set with its campaign and its ads, newest numbers merged, sorted. */
 export function setsOf(campaigns = []) {
   const out = [];
-  campaigns.forEach(c => (c.children || []).forEach(s => out.push({ ...s, lead: !!(s.lead || c.lead), campaign: c, ads: (s.children || []).slice().sort((a, b) => (+b.spend || 0) - (+a.spend || 0)) })));
+  campaigns.forEach(c => (c.children || []).forEach(s => out.push({ ...s, lead: !!(s.lead || c.lead), campaign: c, ads: (s.children || []).map(a => (s.lead || c.lead ? { ...a, lead: true } : a)).slice().sort((a, b) => (+b.spend || 0) - (+a.spend || 0)) })));
   return out;
 }
 
@@ -269,7 +269,7 @@ class Meta7 {
         this.markCalls();
         return;
       }
-      const ai = aiCard({ moves, head, read: 'Read today’s Meta ad calls for ' + this.b.name + ', ' + this.credit,
+      const ai = aiCard({ moves, head, read: 'Today’s Meta ad calls for ' + this.b.name + ', ' + this.credit,
         none: res.mode === 'data' ? 'Suggestions are off for this brand. Switch the top bar to Suggestions to see today’s calls here.' : 'No calls right now. Every ad set is inside its rules or still in its wait window.' });
       if (more > 0 || open.length) ai.append(h('div', { class: 'l7-ai-more' }, btn(more > 0 ? 'See all ' + open.length + ' calls' : 'Open the calls list', { onClick: () => import('./suggest.js').then(S => S.openSuggest(this.ctx, {})) })));
       slot.replaceChildren(ai);
@@ -329,7 +329,7 @@ class Meta7 {
         return { id: a.id, name: a.name, thumb: a.thumb || (this.crs.get(a.id) || {}).thumb || null, video: a.mediaType === 'video', share: a.share,
           tag: okN(a.share) && a.share >= 0.6 && ads.length > 1 ? 'Anchor' : null,
           stats: [{ label: 'Spend', value: money(a.spend) }, { label: 'ROAS', value: s.lead ? 'Lead' : goalCell(ratio(a.roasShown), toneOf(a.roasShown, this.goal, false), false) }],
-          call: c && c.label ? c.label : null, onClick: () => this.openAd(a, s) };
+          call: c && c.label ? AI_NAME + ': ' + c.label : null, onClick: () => this.openAd(a, s) };
       }),
       more: ads.length > showN ? { text: 'and ' + (ads.length - showN) + ' more ads', onClick: () => this.openSet(s) } : null,
     });
@@ -415,7 +415,7 @@ class Meta7 {
     const link = ad.landingUrl || (ad.creative && ad.creative.link) || null;
     const days = okN(ad.age) ? Math.round(ad.age) : null;
     const top = h('div', { class: 'l7-sh-top' },
-      h('span', { class: 'l7-ad-pic' }, thumb ? h('img', { src: thumb, alt: 'The ad ' + (ad.name || '') }) : h('span', { class: 'l7-ad-none' }, h('span', null, fmt + ', no picture yet'))),
+      h('span', { class: 'l7-ad-pic' }, thumb ? h('img', { src: thumb, alt: 'The ad ' + (ad.name || '') }) : h('span', { class: 'l7-ad-none' }, ic(ad.mediaType === 'video' ? 'play' : 'image'), h('span', { class: 'l7-ad-none-n' }, fmt), h('small', null, 'Picture loads from Meta'))),
       h('div', { class: 'l7-shs', style: 'margin:0' },
         h('div', { class: 'l7-sh-tags' }, del ? stateChip(null, del) : null, stateChip(null, fmt), days != null ? stateChip(null, days + (days === 1 ? ' day live' : ' days live')) : null),
         s ? h('p', { class: 'l7-wn' }, 'In ' + s.name + (s.campaign ? ', ' + s.campaign.name : '')) : null,
@@ -450,7 +450,7 @@ class Meta7 {
     const head = h('div', { class: 'l7-sh-tags', style: 'margin-top:8px' }, stateChip(setState(r, this).tone, setState(r, this).text), deliveryOf(r.status) ? stateChip(null, deliveryOf(r.status)) : null,
       isSet && r.campaign ? h('span', { class: 'l7-wn' }, 'In ' + r.campaign.name) : null);
     const nums = this.sec('Numbers', winText(this.rowsWin) + ', sales by ' + this.credit, this.numbers(r, { extra: [
-      +r.budget > 0 ? { label: 'Daily budget', value: money(r.budget), src: 'meta' } : { label: 'Daily budget', value: isSet ? 'Campaign' : 'Ad sets', src: 'meta', sub: isSet ? 'Set by its campaign (CBO)' : 'Each ad set sets its own' },
+      +r.budget > 0 ? { label: 'Daily budget', value: money(r.budget), src: 'meta' } : { label: 'Budget set by', value: isSet ? 'Its campaign' : 'Its ad sets', src: 'meta', sub: isSet ? 'Campaign budget (CBO)' : 'Each ad set has its own' },
       isSet ? { label: 'Active ads', value: active + ' of ' + CAP, src: 'meta', sub: active >= CAP - 5 ? 'Near Meta’s limit' : null } : { label: 'Ad sets', value: count((r.children || []).length) }] }));
     const cols = [{ key: 'name', label: isSet ? 'Ad' : 'Ad set', keep: true }, { key: 'share', label: 'Share of spend', num: true, keep: true, fmt: v => (okN(v) ? Math.round(v * 100) + '%' : 'No data') },
       { key: 'spend', label: 'Spend', num: true, fmt: money }, { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(ratio(v), toneOf(v, this.goal, false), false)) }, { key: 'cpa', label: 'CPA', num: true, fmt: (v, row) => (row.lead ? 'Lead ads' : goalCell(cents(v), toneOf(v, this.goalCost, true), true)) }];

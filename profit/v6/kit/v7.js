@@ -1021,7 +1021,7 @@ export function adSetRow({ set = {}, ads = [], more = null } = {}) {
   };
   const list = h('ul', { class: 'l7-sr-ads', 'aria-label': 'Ads in ' + (set.name || 'this set') }, ads.map(adEl),
     more ? h('li', null, h('button', { type: 'button', class: 'l7-ad l7-ad-more', onclick: more.onClick || null }, h('span', null, more.text))) : null);
-  const row = h('article', { class: 'l7-tile l7-setrow' }, score, ads.length || more ? list : h('p', { class: 'l7-empty' }, 'No ads spent in this set.'));
+  const row = h('article', { class: 'l7-setrow' }, score, ads.length || more ? list : h('p', { class: 'l7-empty' }, 'No ads spent in this set.'));
   /* the set's own move: point at an ad and the scorecard shows how much of the set it carries, its siblings step back */
   const peek = h('p', { class: 'l7-sr-peek', 'aria-hidden': 'true' }, h('span', { class: 'l7-sr-peek-bar' }, h('i')), h('span', { class: 'l7-sr-peek-t' }));
   score.append(peek);
