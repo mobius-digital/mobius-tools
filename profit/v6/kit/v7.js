@@ -28,6 +28,7 @@
    Nothing here reads data or writes anywhere; pages pass what to draw. */
 
 import { h, ic } from './v7-dom.js';
+import { sourceLogo } from '../icons.js';
 import { AI_NAME } from '../config.js';
 
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('still'); } catch { return false; } };
@@ -96,7 +97,9 @@ export function card({ title, win, answer, cls = '', ai = false, head = null, id
 export const SOURCES = { shopify: 'Shopify', meta: 'Meta', google: 'Google', tiktok: 'TikTok', tw: 'Triple Whale', klaviyo: 'Klaviyo', amazon: 'Amazon', tts: 'TikTok Shop' };
 /* the short word a phone shows, so the source is never color alone */
 export const SOURCE_SHORT = { tw: 'TW', tts: 'TikTok', klaviyo: 'Klaviyo', shopify: 'Shopify', amazon: 'Amazon' };
-export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'l7-src-l' }, SOURCES[src] || src), h('span', { class: 'l7-src-s', 'aria-hidden': 'true' }, SOURCE_SHORT[src] || SOURCES[src] || src)) : null);
+const LOGO_ID = { tw: 'triple_whale', tts: 'tiktok' };
+const srcMark = src => { const id = LOGO_ID[src] || src; const t = document.createElement('template'); t.innerHTML = sourceLogo(id, 14); return t.content.firstChild; };
+export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), srcMark(src), h('span', { class: 'l7-src-l' }, SOURCES[src] || src), h('span', { class: 'l7-src-s', 'aria-hidden': 'true' }, SOURCE_SHORT[src] || SOURCES[src] || src)) : null);
 export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', aria, src } = {}) {
   const kids = [h('div', { class: 'l7-lbl' }, h('span', null, label), srcBadge(src)), text != null ? h('span', { class: 'l7-num' }, text) : fig(value, fmt), sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
   return onClick ? h('button', { type: 'button', class: 'l7-tile ' + cls, 'aria-label': aria || null, onclick: onClick }, ...kids) : h('div', { class: 'l7-tile ' + cls }, ...kids);
@@ -115,18 +118,25 @@ export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) =>
 };
 
 /* ---------- the one chart tooltip ---------- */
-let TIP = null;
+let TIP = null, TIP_HUSH = false, PT_AT = null;
 function tipEl() {
   if (!TIP) {
     TIP = h('div', { class: 'l7-tip', role: 'status', 'aria-live': 'polite' }); document.body.append(TIP);
     /* a tooltip never outlives its page or a scroll (the pointer may not move after a route change) */
-    addEventListener('hashchange', hideTip); addEventListener('scroll', hideTip, { passive: true, capture: true });
+    addEventListener('hashchange', hideTip);
+    /* after a scroll the browser replays a mouse move at the same spot: only a move to a new spot brings the tip back */
+    addEventListener('scroll', () => { TIP_HUSH = PT_AT ? PT_AT.slice() : true; hideTip(); }, { passive: true, capture: true });
+    addEventListener('pointermove', e => { PT_AT = [e.clientX, e.clientY]; if (TIP_HUSH && (TIP_HUSH === true || Math.abs(e.clientX - TIP_HUSH[0]) + Math.abs(e.clientY - TIP_HUSH[1]) > 2)) TIP_HUSH = false; }, { passive: true, capture: true });
+    addEventListener('keydown', () => { TIP_HUSH = false; }, { capture: true });
+    addEventListener('pointerdown', e => { TIP_HUSH = false; if (e.pointerType !== 'mouse') hideTip(); }, { passive: true, capture: true });
+    addEventListener('blur', hideTip); document.addEventListener('visibilitychange', hideTip);
   }
   return TIP;
 }
 /** Show the tooltip beside a point (x, y in viewport px). parts: { t: title, v: value, s: sub }. */
 export function showTip(x, y, { t, v, s } = {}) {
   const el = tipEl();
+  if (TIP_HUSH) return;
   el.replaceChildren(t ? h('div', { class: 'tt' }, t) : '', v != null ? h('div', { class: 'tv' }, v) : '', s ? h('div', { class: 'ts' }, s) : '');
   modeFrom(document.activeElement && document.activeElement !== document.body && document.activeElement.closest && document.activeElement.closest('.l7-light, .l7-dark') && !LAST_PT?.closest?.('.l7-light, .l7-dark') ? document.activeElement : LAST_PT, el);
   el.classList.add('on');
@@ -136,6 +146,7 @@ export function showTip(x, y, { t, v, s } = {}) {
   left = Math.max(8, Math.min(vw - w - 8, left));
   el.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
 }
+const tipOn = () => !!(TIP && TIP.classList.contains('on'));
 export function hideTip() { if (TIP) TIP.classList.remove('on'); }
 
 /* ---------- bars ---------- */
@@ -204,7 +215,7 @@ export function barChart({ points = [], axis = v => String(v), legend = null, be
   /* hover: brighten the one, dim the rest, tooltip beside it; touch: scrub with the finger */
   let hot = -1;
   const setHot = i => {
-    if (i === hot) return;
+    if (i === hot && (i < 0 || tipOn())) return;
     if (hot >= 0) colEls[hot].classList.remove('hot');
     hot = i;
     cols.classList.toggle('hov', i >= 0);
@@ -263,7 +274,7 @@ export function stackBars({ series = [], points = [], axis = v => String(v), onP
     points.map((p, i) => h('span', null, i % every === 0 || i === n - 1 ? [p.label, p.sub ? h('small', null, p.sub) : null] : ''))));
   let hot = -1;
   const setHot = i => {
-    if (i === hot) return;
+    if (i === hot && (i < 0 || tipOn())) return;
     if (hot >= 0) colEls[hot].classList.remove('hot');
     hot = i;
     cols.classList.toggle('hov', i >= 0);
