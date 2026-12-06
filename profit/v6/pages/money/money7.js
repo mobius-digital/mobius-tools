@@ -59,7 +59,7 @@ const LOAN = /\bloan\b|transfer/i;
 /* ---------- pure (tests/money-v7.mjs) ---------- */
 /** Clients, worst first: the rows that can be judged (margin known), losses first, then the rest by kept $. */
 export function worstFirst(rows) {
-  return (rows || []).slice().sort((a, b) => (a.margin == null) - (b.margin == null) || (a.margin ?? 0) - (b.margin ?? 0) || String(a.name).localeCompare(String(b.name)));
+  return (rows || []).slice().sort((a, b) => (a.margin == null) - (b.margin == null) || ((b.margin ?? 0) < 0) - ((a.margin ?? 0) < 0) || (a.margin_pct ?? a.margin ?? 0) - (b.margin_pct ?? b.margin ?? 0) || (a.margin ?? 0) - (b.margin ?? 0) || String(a.name).localeCompare(String(b.name)));
 }
 /** The guard on every margin (plan, Guards 2): a client's margin shows only when its inputs are real, read from what
     the economics answer carries, never guessed. retainer: the Ledger has money in from it this month; team time: team

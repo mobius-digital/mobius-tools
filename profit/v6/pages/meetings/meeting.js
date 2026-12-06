@@ -264,7 +264,7 @@ function controller(root, ctx, kind) {
     if (finished()) { C.clock = null; swap(clockSlot); return; }
     if (!C.clock) {
       if (v7) {
-        const k = clock7(C.call, isClient ? 'client' : 'team', C.steps.length, { stepId: () => C.step && C.step.id, onNext: () => go(C.steps[C.steps.indexOf(C.step) + 1]), hasNext: () => C.steps.indexOf(C.step) < C.steps.length - 1, onPaint: () => paintAnswer() });
+        const k = clock7(C.call, isClient ? 'client' : 'team', C.steps.length, { stepId: () => C.step && C.step.id, hasNext: () => C.steps.indexOf(C.step) < C.steps.length - 1, onPaint: () => paintAnswer() });
         C.clock = k;
       } else C.clock = clockBar(C.call, isClient ? 'client' : 'team', C.steps.length);
     }

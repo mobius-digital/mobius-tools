@@ -26,7 +26,7 @@ export const TEAM7_CSS = `
 .t7-fill.over { background: var(--grad-bar); }
 .t7-late { position: absolute; left: 0; bottom: -7px; height: 3px; border-radius: 2px; background: var(--bad); }
 .t7-line { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
-.t7-nums { text-align: right; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.t7-nums { text-align: right; font-variant-numeric: proportional-nums; line-height: 1.3; }
 .t7-nums b { display: block; font-size: 15px; color: var(--ink); }
 .t7-nums small { font-size: 12px; color: var(--muted); }
 .t7-nums small.bad { color: var(--bad); font-weight: 600; }

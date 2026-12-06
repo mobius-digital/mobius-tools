@@ -236,6 +236,8 @@ ${S} .mt-fin li { font-size: var(--t2); }
 .mt7s-pull input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--ink); }
 .mt7s-pull small { display: block; font-size: var(--t1); color: var(--muted); }
 .mt7s a:focus-visible, .mt7s input:focus-visible { outline: none; box-shadow: var(--focus); border-radius: 6px; }
+/* every meeting shows: the kit caps a table box at 520px with an inner scroll, which hid the last row with no cue */
+.mt7p-list .l7-tbl { max-height: none; overflow: visible; }
 /* phone: the meeting name gets its own line (stacked rows squeezed it to "Team ..."), date and filed under it */
 @media (max-width: 599px) { .mt7p-list tbody tr { grid-template-columns: minmax(0, 1fr) auto auto !important; } .mt7p-list tbody tr > :first-child { grid-column: 1 / -1; } .mt7p-name b { white-space: normal; }
   .mt7p-list tbody tr > td.keep:nth-child(2) { align-items: flex-start; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) > th { box-shadow: none; } .mt7p .l7-tbl tbody tr:has(.mt7p-name.newest) { box-shadow: inset 3px 0 0 var(--ember); } }
