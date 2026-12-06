@@ -101,6 +101,10 @@ export const ST7_CSS = `
 .st7-nb i { font-style: normal; font-size: var(--t2); font-weight: 500; color: var(--muted); }
 .l7.st7 .st7-ni { border: 0; background: none; padding: 0; height: 100%; min-width: 0; font: 700 var(--t3) var(--sans); color: var(--ink); font-variant-numeric: tabular-nums; text-align: right; outline: none; width: 56px; }
 @supports (field-sizing: content) { .l7.st7 .st7-ni { field-sizing: content; width: auto; min-width: max(3ch, 24px); max-width: 12ch; } }
+/* the kit's field rule (.l7 :is(input:not(...) x5)) weighs 0,6,1, so the rule boxes drew a field inside the pill; four :not()s here weigh more */
+.l7.st7 .st7-nb input.st7-ni:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]) { border: 0; border-radius: 0; box-shadow: none; background: none; padding: 0 2px; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.l7.st7 .st7-nb input.st7-ni::-webkit-inner-spin-button, .l7.st7 .st7-nb input.st7-ni::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.st7-nb:focus-within { border-color: var(--ember); box-shadow: 0 0 0 3px color-mix(in oklab, var(--ember) 22%, transparent); }
 .st7-ni::placeholder { color: var(--muted); font-weight: 500; opacity: 1; } /* standard: gray at 500, a typed value: ink at 700 */
 .st7-nb:focus-within { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
 .st7-nb.off { background: var(--sunk); opacity: .7; }

@@ -516,7 +516,7 @@ function attrCard(S, r) {
     try { const j = await saveAttr(brand, id); toast7({ text: said(j) }); S.redraw(); } catch (e) { showFail(failEl, e); back(); }
   } }) : h('b', { class: 'st7-ro' }, v.modeLabel);
   put(c, h('div', { class: 'st7-in' }, h('div', { class: 'st7-meas' }, h('span', { class: 'st7-lbl' }, 'Credit by'), h('div', { class: 'st7-segw' }, control)),
-    h('p', { class: 'st7-sub' }, saleWords((ATTR_MODES.find(m => m.id === v.mode) || {}).hint)),
+    /* no hint line here: the card's answer already says who credits sales (the hint said it a second time) */
     h('ul', { class: 'st7-list' }, h('li', null, h('span', { class: 'st7-lt' }, h('b', null, APP_NAME + ' tracking'), h('small', null, v.from ? 'Rows since ' + v.from + ', last 14 days' : 'No rows from our own tracking yet')), h('span', { class: 'st7-lv word' }, seen)))),
   P.owner ? failEl : lock('Only the owner changes who gets credit.'));
   return c;
