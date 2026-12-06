@@ -297,7 +297,7 @@ export class Home7 {
     sw2.addEventListener('click', () => pickMenu(sw2));
     const open = h('button', { type: 'button', class: 'l7-gopen', 'aria-label': 'Open ' + label }, fig(v.value, fmt));
     open.addEventListener('click', () => this.openMetric(pick === 'blended_roas' ? 'ad_spend' : pick));
-    gtile.replaceChildren(sw2, open, ok ? ok.cloneNode(true) : null);
+    gtile.replaceChildren(...[sw2, open, ok ? ok.cloneNode(true) : null].filter(Boolean));
   }
 
   /* ---------- the AI card ---------- */
@@ -423,7 +423,7 @@ export class Home7 {
           { key: 'label', label: 'Channel', sort: false, fmt: (v, r) => h('span', { class: 'l7-chn' }, h('i', { class: 'mk', style: `background:${COLOR[r.id] || 'var(--muted)'}`, 'aria-hidden': 'true' }), v) },
           { key: 'sales', label: 'Sales', num: true, keep: true, fmt: v => (v != null ? money(v) : 'No data') },
           { key: 'salesShare', label: 'Share', num: true, fmt: v => (v != null ? pctTxt(v) : '') },
-          { key: 'spend', label: 'Ad spend', num: true, keep: true, fmt: v => notPaid(v) || money(v) },
+          { key: 'spend', label: 'Ad spend', num: true, fmt: v => notPaid(v) || money(v) },
           { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: v => notPaid(v) || ratio(v) }],
         rows });
       const totals = h('p', { class: 'l7-foot' }, 'Store sales ', h('b', null, money(t.total.sales)), ' · Ad spend ', h('b', null, money(t.total.spend)), t.total.mer != null ? [' · ' + this.merWord() + ' ', h('b', null, ratio(t.total.mer))] : null, t.over ? ' · Platforms claimed ' + money(t.over) + ' more than the store sold.' : '');

@@ -479,6 +479,8 @@ async function drawControls(ids, route) {
   const chip = [];
   try {
     const own = S.head.ownPeriod;
+    delete document.documentElement.dataset.pageWin;
+    if (own && own.label) document.documentElement.dataset.pageWin = own.label;
     if (own && (ids.includes('range') || own.label)) {
       const p = h('span', { class: 'tpill locked', tabindex: '0' }, ic('lock'), own.label);
       tooltip(p, own.reason || 'This page shows its own period');
@@ -488,7 +490,7 @@ async function drawControls(ids, route) {
       const brand = (S.session || {}).brand || null;
       const c = W.choice();
       const win = W.windowFor(brand, c);
-      if (ids.includes('range')) { nodes.push(dateButton({ value: { ...win, preset: c.preset }, resolve: id => W.windowFor(brand, { ...c, preset: id }), onChange: v => W.setChoice({ ...c, preset: v.preset, from: v.from, to: v.to }) })); chip.push(win.dates || win.label); }
+      if (ids.includes('range')) { document.documentElement.dataset.pageWin = [win.label, win.dates].filter(Boolean).join('|'); nodes.push(dateButton({ value: { ...win, preset: c.preset }, resolve: id => W.windowFor(brand, { ...c, preset: id }), onChange: v => W.setChoice({ ...c, preset: v.preset, from: v.from, to: v.to }) })); chip.push(win.dates || win.label); }
       if (ids.includes('compare')) { nodes.push(compareButton({ value: c.compare || 'none', window: win, resolveCompare: (w, k) => W.compareWindow(w, k), onChange: k => W.setChoice({ ...W.choice(), compare: k }) })); if (c.compare && c.compare !== 'none') chip.push(c.compare === 'year' ? 'vs last year' : c.compare === 'week' ? 'vs a week back' : win.preset === 'today' ? 'vs yesterday' : 'vs prior period'); }
     }
     if (ids.includes('attribution')) {
@@ -576,23 +578,21 @@ function moreSheet() {
     /* the agency view: the agency lines not in the tab bar, then a named way back to the brand and its lines */
     const b = doorBrand(ss);
     const areas = areaLines(r, ss).filter(l => l.id !== 'sale-day');
-    list = h('div', { class: 'more-list' }, ag.filter(l => !PHONE_AGENCY_TABS.includes(l.id)).map(l => row(l)),
+    list = h('div', { class: 'more-list' }, canNote(ss) ? h('button', { type: 'button', class: 'more-note', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null, ag.filter(l => !PHONE_AGENCY_TABS.includes(l.id)).map(l => row(l)),
       row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf('agency', 'all', 'my-day')),
       b ? h('div', { class: 'grp' }, b.name) : null,
       b ? h('a', { class: 'more-door', href: hrefOf('brand', b.slug, 'home'), onClick: () => sh && sh.close() }, isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Back to ' + b.name), ic('chevron-right', 'chev')) : null,
       ...areas.filter(l => l.id !== 'home').map(l => row(l)),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (b ? '/' + b.slug : ''))),
       h('div', { class: 'grp' }, 'Account'),
-      canNote(ss) ? h('button', { type: 'button', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null,
       row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', b ? b.slug : 'all', 'settings')));
   } else {
     const areas = areaLines(r, ss).filter(l => !PHONE_TABS.includes(l.id) && l.id !== 'sale-day');
-    list = h('div', { class: 'more-list' }, areas.map(l => row(l)),
+    list = h('div', { class: 'more-list' }, canNote(ss) ? h('button', { type: 'button', class: 'more-note', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null, areas.map(l => row(l)),
       row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf(r.view, r.brand, 'my-day')),
       ag.length ? h('div', { class: 'grp' }, 'Agency') : null, ...ag.map(l => row(l)),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
       h('div', { class: 'grp' }, 'Account'),
-      canNote(ss) ? h('button', { type: 'button', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null,
       row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')));
   }
   sh = sheet({ title: 'More', side: 'bottom', body: list });

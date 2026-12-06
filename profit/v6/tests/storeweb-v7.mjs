@@ -114,7 +114,7 @@ await ok('website, new look: the Store question, the sentence, one tile row, pag
   assert.ok(root, 'the new page draws');
   const kids = root.children.filter(c => c.nodeType === 1);
   assert.equal(kids[0].className, 'st7-ask');
-  assert.match(text(kids[0]), /Website: which pages turn visits into orders/);
+  assert.match(text(kids[0]), /^Is the shop selling, and what is selling\?$/);
   assert.equal(kids[1].className, 'st7-say');
   assert.equal(text(kids[1]), MD.websiteSentence(d.funnel, { pct: v => numText(v, 'pct') }));
   assert.equal(byCls(root, 'st7-tiles').length, 1, 'one row of tiles');
@@ -171,7 +171,7 @@ await ok('funnel page: the biggest drop in words, the kit funnel with a table vi
   const root = byCls(el, 'st7')[0];
   assert.ok(root);
   if (d.funnel.state === 'ok') {
-    assert.match(text(root), /^Is the shop selling, and what is selling\?Funnel: /);
+    assert.match(text(root), /^Is the shop selling, and what is selling\?Where visits drop/);
     const cards = byCls(root, 'l7-card');
     assert.match(text(cards[0]), /^Where visits drop/);
     assert.ok(/st7-w12/.test(cards[0].className), 'the funnel opens the page, wide');
@@ -192,7 +192,7 @@ await ok('products, new look: the Store question, what moved (more, less, runnin
   const { el, d } = await draw(products, true);
   const root = byCls(el, 'st7')[0];
   assert.ok(root);
-  assert.match(text(byCls(root, 'st7-ask')[0]), /Products: what sells, what is rising, what is fading/);
+  assert.match(text(byCls(root, 'st7-ask')[0]), /^Is the shop selling, and what is selling\?$/);
   assert.equal(byCls(root, 'st7-tiles').length, 0, 'no tile row: the page opens on what moved');
   const cards = byCls(root, 'l7-card');
   assert.match(text(cards[0]), /^Selling more/);
