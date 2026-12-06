@@ -10,6 +10,7 @@ import { loadBell, bellArgs, setCount, bellWrite, rowNode } from '../../bell.js'
 import { countOf, noticeAnswers, noticeFoot } from '../../bell-model.js';
 import { countWords } from '../my-day/model.js';
 import { css } from '../my-day/style.js';
+import { isV7 } from '../../look.js';
 
 let OFF = null;
 const rowWanted = () => { try { return new URLSearchParams(String(location.hash).split('?')[1] || '').get('row') || ''; } catch { return ''; } };
@@ -57,6 +58,7 @@ function rowFor(r, lead, brands) {
 }
 
 function draw(el, ctx, bell) {
+  if (isV7()) { ctx.setHead({ title: 'Notifications' }); const at = location.hash.split('?')[0]; import('./notify7.js').then(V => { if (location.hash.split('?')[0] !== at || !el.isConnected) return; V.renderNotify7(el, ctx, bell, { openRow, rowWanted }); }); return; }
   css();
   const s = bellArgs();
   const client = s.role === 'client';
