@@ -116,7 +116,7 @@ export function personRow(c = {}, view = {}) {
 export function videoRow(v = {}, goal = null) {
   return { sub_id: v.sub_id, creator: v.creator || 'Creator', product: v.product || '', angle: v.angle || '', thumb: safeUrl(v.thumb), art: v.art || null, line: v.line || '',
     adset: v.adset || '', ads: n(v.ads) || 0, on: n(v.on) || 0, spend: n(v.spend) || 0, orders: n(v.orders) || 0, revenue: n(v.revenue) || 0,
-    cpa: n(v.cpa), roas: n(v.roas), early: isEarly(v, goal) };
+    cpa: n(v.cpa), roas: n(v.roas), early: isEarly(v, goal), ad: v.ad_id ? String(v.ad_id) : null };
 }
 /** The Videos totals row. Cost per sale and ROAS are worked from the sums, never averaged. */
 export function totals(rows = []) {
@@ -153,7 +153,7 @@ export function board({ moves = null, view = null, goal = null } = {}) {
     for (const a of ads) {
       if (String(a.adset) !== pool) continue;
       const k = a.creator ? keyOf(a.creator) : '';
-      const r = byPool.get(k) || { key: k, name: a.creator || 'Not matched to a creator', kind: a.creator ? 'pool' : 'unmatched', setName: moves.pool.name, live: 0, spend: 0, sales: 0, ads: [] };
+      const r = byPool.get(k) || { key: k, name: a.creator || 'No creator name', kind: a.creator ? 'pool' : 'unmatched', setName: moves.pool.name, live: 0, spend: 0, sales: 0, ads: [] };
       r.live += 1; r.spend = r2(r.spend + (+a.s7 || 0)); r.sales += +a.o7 || 0; r.ads.push(a.id); byPool.set(k, r);
     }
     for (const r of byPool.values()) rows.push({ ...r, waiting: waitingBy.get(r.key) || 0, cpa: r.sales > 0 ? r2(r.spend / r.sales) : null, budget: null, verdict: null, beats: false, tone: tone(r.spend, r.sales) });
