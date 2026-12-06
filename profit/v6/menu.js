@@ -55,6 +55,10 @@ const AGENCY = [
   L('money', 'Money', 'wallet', 'owner', 'Retainers, fees and margin per client.', [t('index', 'Money')], { view: 'agency' }),
   L('clients', 'Clients', 'board', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
   L('approvals', 'Approvals', 'check', 'team', 'Everything waiting for a yes across brands, one row each.', [t('index', 'Approvals')], { view: 'agency' }),
+  /* the new look only (2026-12-06): what runs on its own. The library of ready-made automations, your own written as
+     one sentence, the builder that drafts one from plain words, the owner's workspace switch and the run log
+     (account-health automations.js; a client login is refused there too). */
+  L('automations', 'Automations', 'bolt', 'team', 'What runs on its own: ready-made automations to switch on, your own written as one sentence, a builder that drafts one from plain words, and what each one did.', [t('index', 'Automations')], { view: 'agency', v7: true }),
   L('notes', 'Notes', 'edit', 'team', 'Every note sent from the app by the team and clients, by page, with its status. The 9pm fix run takes the new ones.', [t('index', 'Notes')], { view: 'agency' }),
   L('tracking', 'Tracking', 'target', 'team', 'Our own tracking: is every live ad tagged so a sale can be tied to it, is our visit pixel on, how many web orders were tied to the clicks before them, and how our own numbers compare with Triple Whale.', [t('index', 'Tags'), t('pixel', 'Pixel'), t('coverage', 'Coverage'), t('compare', 'Side by side')], { view: 'agency' }),
 ];
