@@ -1298,6 +1298,28 @@ export function repeatTimingFrom(answer, ctx = {}) {
   return { ...base, ranges, series, state: 'ok', stateNote: null };
 }
 
+/** Repeat timing by day or by week for one order number (v7 Customers, 2026-12-06). From gap_by_order[].by_day (people
+ *  by days since the order before, slot 365 = 365 or more). grain 'day': days 0 to 59 one bar each, then "60+";
+ *  'week': weeks 1 to 26 (days 0 to 6 = week 1), then "Over 26 weeks". An answer without by_day falls back to its 15 day
+ *  bins (byDay: false), so the page can say the day view waits on the next data update.
+ *  -> { points: [{ label, from, to, value }], total, top, byDay, order, median, state } */
+export function repeatDaysFrom(answer, ctx = {}, { order = 2, grain = 'day' } = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Days from each order to the one before it'), window: historyWin(j, ctx), asOf: custAsOf(ctx), order, grain };
+  const g = j && Array.isArray(j.gap_by_order) ? j.gap_by_order.find(x => +x.order === +order) : null;
+  if (!g) return { ...base, points: [], total: 0, top: -1, byDay: false, median: null, state: j ? 'pending' : J.state, stateNote: j ? 'No repeat orders yet' : J.stateNote };
+  let points;
+  const bd = Array.isArray(g.by_day) && g.by_day.length >= 2 ? g.by_day.map(v => num(v) || 0) : null;
+  const sum = (a, b) => bd.slice(a, b == null ? undefined : b + 1).reduce((t, v) => t + v, 0);
+  if (bd && grain === 'week') points = [...Array.from({ length: 26 }, (_, w) => ({ label: 'Week ' + (w + 1), from: w * 7, to: w * 7 + 6, value: sum(w * 7, w * 7 + 6) })), { label: 'Over 26 weeks', from: 182, to: null, value: sum(182) }];
+  else if (bd) points = [...Array.from({ length: 60 }, (_, d) => ({ label: d === 0 ? 'Same day' : d === 1 ? '1 day' : d + ' days', from: d, to: d, value: bd[d] || 0 })), { label: '60+ days', from: 60, to: null, value: sum(60) }];
+  else points = (g.buckets || []).map(b => ({ label: b.to == null ? b.from + '+ days' : b.from + ' to ' + b.to + ' days', from: +b.from, to: b.to == null ? null : +b.to, value: num(b.customers) || 0 }));
+  const total = points.reduce((t, p) => t + p.value, 0);
+  /* the most common bucket among the closed ones (the open "60+" tail spans far more days, so it never wins) */
+  const top = points.reduce((m, p, i) => (p.to != null && (m < 0 || p.value > points[m].value) ? i : m), -1);
+  return { ...base, points, total, top, byDay: !!bd, median: num(g.median_days), state: total ? 'ok' : 'pending', stateNote: total ? null : 'No repeat orders yet' };
+}
+
 /** What first-time buyers of each product (or category) buy in their second order. by: 'product' | 'category'.
  *  rows[]: { key, name, customers, cameBack, backRate, medianDays, next: [{ key, name, customers, share, medianDays, same }] },
  *  share = of the customers who came back (a second order can hold more than one product, so shares can add past 100%).
@@ -1315,7 +1337,9 @@ export function productJourneyFrom(answer, ctx = {}, { by = 'product' } = {}) {
       const back = num(r.came_back);
       return { key: String(r.id != null ? r.id : r.name), name: r.name, category: r.category || null, customers: num(r.customers), cameBack: back,
         backRate: div(back, r.customers), medianDays: num(r.median_days), retired: by === 'category' && hasCategories ? false : notSold(r),
-        next: (r.next || []).map(x => ({ key: String(x.id != null ? x.id : x.name), name: x.name, customers: num(x.customers), share: div(x.customers, back), medianDays: num(x.median_days), same: !!x.same,
+        /* the same product as the first never counts as "next" (2026-12-06): Triple Whale carts carry the 1st order's
+           products into the 2nd, so on an answer from before the worker fix it read as 97 to 100% of returners */
+        next: (r.next || []).filter(x => !x.same).map(x => ({ key: String(x.id != null ? x.id : x.name), name: x.name, customers: num(x.customers), share: div(x.customers, back), medianDays: num(x.median_days), same: false,
           retired: by === 'category' && hasCategories ? false : notSold(x) })) };
     });
   } else if (j.products && Array.isArray(j.products.first) && by === 'product') {
@@ -1355,15 +1379,8 @@ export function nextOfferIdeasFrom(answer, ctx = {}) {
     ideas.push({ kind: 'cross', subject: r.name, offer: x.name, day: sendDay(median), median, customers: x.customers, of: r.cameBack, share: x.share });
     used.add(r.key);
   }
-  /* buy again: a first product people most often buy again themselves */
-  for (const r of rows) {
-    if (ideas.some(i => i.kind === 'again')) break;
-    if (!(r.cameBack >= IDEA_MIN_BACK) || !okOffer(r)) continue;   /* never "buy it again" for a product no longer sold */
-    const x = r.next.find(n => n.same && n.customers >= IDEA_MIN_PAIR && n.share >= 0.2);
-    if (!x) continue;
-    const median = x.medianDays != null ? x.medianDays : r.medianDays;
-    ideas.push({ kind: 'again', subject: r.name, offer: r.name, day: sendDay(median), median, customers: x.customers, of: r.cameBack, share: x.share });
-  }
+  /* buy again: retired 2026-12-06. Buying the same product again cannot be read from Triple Whale carts (the 2nd
+     order's carts carry the 1st order's products), so the flow has no same-product rows and no "buy it again" idea. */
   /* timing: when most 2nd orders land, from the timing chart */
   const s2 = tm.series.find(s => s.order === 2);
   if (s2 && s2.total >= IDEA_MIN_BACK) {

@@ -12,7 +12,7 @@ import { isSample } from '../../data.js';
 import { monthName, ltvSentence, countedLines, NEEDS_HISTORY, hasHistory, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
 import { isV7 } from '../../look.js';
-import { renderV7 } from './v7.js';
+import { renderV7 } from './value7.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer orders that month (the tile above uses every platform’s spend over the store’s new customers, last 90 days)';

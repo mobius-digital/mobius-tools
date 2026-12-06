@@ -24,7 +24,11 @@ const gapBuckets = repeaters => GAP_BINS.map(([from, to]) => ({ from, to, custom
 const ORDER_BINS = [...Array.from({ length: 12 }, (_, i) => [i * 15, i * 15 + 14]), [180, null]];
 const gapByOrder = people => [2, 3, 4].map(n => {
   const g = people.filter(c => c.orders.length >= n).map(c => dayDiff(c.orders[n - 2].date, c.orders[n - 1].date));
-  return { order: n, customers: g.length, median_days: median(g), buckets: ORDER_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })) };
+  /* by_day (2026-12-06, v7 Customers "by day and by week"): people by days since the order before, slot i = i days,
+     the last slot (365) holds 365 or more, so the page can draw days or weeks without a second read */
+  const byDay = new Array(366).fill(0);
+  for (const d of g) byDay[Math.max(0, Math.min(365, d))]++;
+  return { order: n, customers: g.length, median_days: median(g), buckets: ORDER_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })), by_day: byDay };
 });
 const NO_ORDERS = 'No order history from Triple Whale yet. It fills in overnight once the brand has a Triple Whale shop.';
 

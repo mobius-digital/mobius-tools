@@ -31,6 +31,21 @@ const FLOW = [[0, 1450, 420, 41, [[2, 136, 28], [1, 98, 52], [0, 61, 74], [3, 44
 const CAT_FLOW = [['Wedges', 2310, 650, 43, [['Gloves', 199, 29], ['Wedges', 240, 58], ['Towels', 66, 39], ['Head covers', 59, 62]]], ['Gloves', 760, 250, 33, [['Gloves', 104, 36], ['Towels', 41, 30], ['Wedges', 33, 45], ['Accessories', 18, 27]]],
   ['Towels', 520, 120, 38, [['Gloves', 31, 35], ['Accessories', 20, 33], ['Towels', 17, 58]]], ['Accessories', 340, 70, 35, [['Towels', 14, 29], ['Gloves', 11, 40]]], ['Head covers', 210, 26, 52, [['Wedges', 8, 61], ['Gloves', 6, 44]]]];
 
+/* by_day (the worker's gap_by_order[].by_day): each 15 day bin spread over its days, heavier early in the bin, with a
+   weekly ripple (people come back on the same weekday they bought), plus a same-day bump (split orders); slot 365 holds
+   the 180+ tail past a year. Sums back to the bins exactly. */
+function byDayOf(ns) {
+  const out = new Array(366).fill(0);
+  ns.forEach((n, j) => {
+    const from = j * 15, len = j < 12 ? 15 : 185;
+    const w = Array.from({ length: len }, (_, k) => (1.25 - k / (len * 1.6)) * (((from + k) % 7 === 0) ? 1.45 : 1) * (from + k === 0 ? 2.4 : 1));
+    const ws = w.reduce((t, v) => t + v, 0);
+    let left = n;
+    w.forEach((v, k) => { const d = Math.min(365, from + k); const c = k === len - 1 ? left : Math.round((n * v) / ws); out[d] += c; left -= c; });
+  });
+  return out;
+}
+
 /** The /api/customers answer. from/to: the range (the window block). */
 export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27') {
   const account = { act_id: act, name: act === CK ? 'Copper Kettle Pets' : act === NL ? 'Northlake Golf' : 'Summit Sticks', currency: 'USD', tz: 'America/Chicago' };
@@ -63,7 +78,7 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
       gap_buckets: gap.map(([f, t, n]) => ({ from: f, to: t, customers: n })),
       /* 15 day bins to 180, then 180+ (the server's gap_by_order bins) */
       gap_by_order: [[2, 64, [210, 260, 300, 330, 310, 260, 220, 190, 160, 130, 110, 90, 130]], [3, 52, [190, 230, 250, 220, 180, 150, 110, 90, 70, 55, 45, 35, 55]], [4, 45, [140, 170, 160, 130, 100, 75, 55, 40, 30, 22, 15, 10, 13]]]
-        .map(([order, median_days, ns]) => ({ order, median_days, customers: ns.reduce((t, n) => t + n, 0), buckets: ns.map((n, j) => ({ from: j * 15, to: j < 12 ? j * 15 + 14 : null, customers: n })) })),
+        .map(([order, median_days, ns]) => ({ order, median_days, customers: ns.reduce((t, n) => t + n, 0), buckets: ns.map((n, j) => ({ from: j * 15, to: j < 12 ? j * 15 + 14 : null, customers: n })), by_day: byDayOf(ns) })),
       curve: [[30, 9180, 61, 0.08], [60, 8810, 68, 0.13], [90, 8420, 74, 0.17], [180, 7110, 88, 0.24], [365, 4390, 106, 0.31]]
         .map(([days, customers, ltv, repeat_rate]) => ({ days, customers, ltv, repeat_rate })),
       ltv_cac: { horizon: 365, ltv: 106, cac: 38.7, ratio: 2.74, customers: 1330 },
@@ -75,9 +90,9 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
         /* the product flow (worker productflow.js): first product -> second order, gifts out, days between */
         flow: { min_price: 5,
           products: FLOW.map(([i, n, back, med, next]) => ({ id: PRODUCTS[i].id, name: PRODUCTS[i].name, ...mark(i), category: CATS[i], customers: n, came_back: back, median_days: med,
-            next: next.map(([k, m, d]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, ...mark(k), category: CATS[k], customers: m, median_days: d, same: k === i })) })),
+            next: next.filter(([k]) => k !== i).map(([k, m, d]) => ({ id: PRODUCTS[k].id, name: PRODUCTS[k].name, ...mark(k), category: CATS[k], customers: m, median_days: d, same: false })) })),
           categories: CAT_FLOW.map(([name, n, back, med, next]) => ({ name, customers: n, came_back: back, median_days: med,
-            next: next.map(([nm, m, d]) => ({ name: nm, customers: m, median_days: d, same: nm === name })) })) } },
+            next: next.filter(([nm]) => nm !== name).map(([nm, m, d]) => ({ name: nm, customers: m, median_days: d, same: false })) })) } },
       sources: { first: [['meta', 5180], ['google', 2350], ['own', 1120], ['email', 480], ['tiktok', 290]].map(([source, orders]) => ({ source, orders, share: orders / 9420 })),
         repeat: [['email', 2410], ['own', 1630], ['meta', 1150], ['google', 760], ['tiktok', 90]].map(([source, orders]) => ({ source, orders, share: orders / 6040 })) },
       window: { from, to, orders: 1039, returning_orders: 411, returning_share: 411 / 1039, revenue: 90500, returning_revenue: 35850 },

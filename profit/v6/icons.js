@@ -48,6 +48,7 @@ const ICON = {
   carousel: p('M7 5h10v14H7zM3 7v10M21 7v10'),
   link: p('M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1'),
   external: p('M14 4h6v6M20 4l-9 9M18 14v6H4V6h6'),
+  copy: p('M9 9h11v11H9zM5 15H4V4h11v1'),
   info: '<circle cx="12" cy="12" r="9"/>' + p('M12 11v6M12 7.5v.5'),
   alert: p('M12 3l10 18H2zM12 10v5M12 18v.5'),
   lock: p('M7 11V8a5 5 0 0 1 10 0v3M5 11h14v9H5z'),

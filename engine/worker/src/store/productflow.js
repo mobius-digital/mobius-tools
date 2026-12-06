@@ -8,6 +8,14 @@
    one whose second order holds only gifts counts as came back with nothing next. Orders of $0 or less (replacements,
    creator samples, free gifts) are dropped before anything is counted, so a sample is never someone's "first order".
 
+   THE SECOND ORDER COUNTS ONLY WHAT IS NEW IN IT (2026-12-06). Order products are Triple Whale add-to-cart events, and a
+   journey keeps the carts of the visits before it, so the 2nd order's list carried the 1st order's products: on Lucky
+   every first product's top "next" was itself, for 97 to 100% of the people who came back (Carver 02: 45 of 45). The
+   page read "Carver 02 buyers most often buy Carver 02 again". Now the 2nd order's keys minus the 1st order's keys are
+   what they bought next, so buying the very same product again cannot be read from carts at all (it needs Shopify order
+   lines). `same` stays in the answer, always false, so older pages keep working. A returner whose 2nd order holds only
+   carried-over products counts as came back with nothing new.
+
    The same lines live in profit/worker/src/productflow.js (the old worker answers /api/customers for brands it holds);
    profit/worker/test-productflow.mjs checks both copies give the same answer. */
 
@@ -34,7 +42,7 @@ function tally(people, keysOf, topFirst, topNext) {
     const a = keysOf(c.orders[0]);
     if (!a.size) continue;
     const back = c.orders.length > 1;
-    const b = back ? keysOf(c.orders[1]) : new Set();
+    const b = back ? new Set([...keysOf(c.orders[1])].filter(k => !a.has(k))) : new Set();
     const gap = back ? days(c.orders[0].date, c.orders[1].date) : null;
     for (const f of a) {
       let r = first.get(f);
