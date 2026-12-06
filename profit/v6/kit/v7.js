@@ -500,12 +500,13 @@ export function cardLibrary({ groups = [], onAdd, onRemove, title = 'Add a card'
 /* ---------- the AI card ---------- */
 /** moves: [{ id, title, reason, worth, worthTone ('cut' for a saving), thumb, kind, onYes, onNo, onWhy }].
     read: what it read ("Read today's Triple Whale sales and Meta spend"). head: the headline node. */
-export function aiCard({ moves = [], read, head, none = 'Nothing to change right now. It checks again with the next read.', onAllDone } = {}) {
+export function aiCard({ moves = [], read, head, none = 'Nothing to change right now. It checks again with the next read.', onAllDone, pips: showPips = true } = {}) {
   const el = card({ ai: true, cls: 'l7-aic', title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), AI_NAME) });
   el.append(h('p', { class: 'l7-ai-read' }, 'Suggested by ' + AI_NAME + (read ? '. ' + read : '')));
   if (!moves.length) { el.append(h('p', { class: 'l7-ai-none' }, none)); return el; }
   const pips = h('div', { class: 'l7-pips', 'aria-hidden': 'true' }, moves.map(() => h('i')));
-  el.append(h('div', { class: 'l7-ai-head' }, head, pips));
+  /* pips: false when no move can be done from here (read-only sources), so the progress row would never fill */
+  el.append(h('div', { class: 'l7-ai-head' }, head, showPips ? pips : null));
   let done = 0;
   const list = h('div', { class: 'l7-moves' });
   moves.forEach((m, i) => {

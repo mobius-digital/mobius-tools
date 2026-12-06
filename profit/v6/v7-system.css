@@ -1824,3 +1824,12 @@ html[data-motion="reduced"] .l7-lvl, html.still .l7-lvl { transition: opacity 14
 :root[data-look="v7"] .mstrip { border: 0; border-radius: var(--pill); background: color-mix(in oklab, var(--surface) 70%, transparent); box-shadow: 0 0 0 1px var(--ring); padding: 6px 8px 6px 20px; min-height: 44px; }
 /* the scrollbar belongs to the page: its track is the ground, its thumb a quiet line */
 :root[data-look="v7"] { scrollbar-color: color-mix(in oklab, var(--ink) 24%, transparent) var(--ground-b); }
+
+/* kit fixes asked by Email (2026-12-06): ranked rows keep their text on the card inset with the hover wash reaching past it;
+   a quiet button in an action row is an outline pill the same height as its neighbours; a key sits on the inset, in a card or under a heatmap */
+.l7-rank { padding: 0 2px 8px; }
+.l7-acts .l7-btn.quiet { flex: none; height: 36px; padding: 0 14px; margin: 0; border: 1px solid var(--line-strong); border-radius: var(--pill); background: none; box-shadow: none; color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .l7-acts .l7-btn.quiet:hover { background: var(--row-hover); } }
+.l7-acts { flex-wrap: wrap; }
+.l7-card > .l7-key { padding-left: 12px; padding-right: 12px; }
+.l7-heatw > .l7-key { padding-left: 0; padding-right: 0; }
