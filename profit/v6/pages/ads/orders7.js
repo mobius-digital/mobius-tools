@@ -1,0 +1,131 @@
+/* Ads > Orders on the v7 design system (DESIGN.md, 2026-12-05). orders.js loads; this draws.
+   The newest orders in the window as one table7: when, the order number, New customer or Returning, a logo row of every
+   channel it touched (the one the picked model credits carries the ink ring), the total. Find by number, a channel
+   menu, Everyone / New / Returning, Show more by cursor. A row opens the order's click path in a sheet (pathList),
+   oldest first; a shared link opens the same order (?panel=order-<id>). No customer name or email anywhere. Read only. */
+
+import { h } from '../../kit.js';
+import { card, table7, seg, select7, field, stateBox, sheet7, skeleton7, logoRow, pathList } from '../../kit/v7.js';
+import { setQuery, queryNow } from '../../kit/query.js';
+import { pointName } from '../../kit/ember.js';
+import { ordersPaths, orderPath, channelMeta, ORDER_FILTERS } from '../../metrics.js';
+import { modelLabel } from '../../sources.js';
+import { adThumbs } from '../customers/reads.js';
+import { clockOf } from './orders.js';
+import { numText } from '../../kit/number.js';
+import { root, mark, winText, okN } from './ads7.js';
+
+const whenOf = o => [o.date ? pointName(o.date) : null, clockOf(o.time)].filter(Boolean).join(', ');
+const itemsOf = o => o.channels.map(c => ({ mark: c.logo ? mark(c.logo) : null, label: c.label, on: o.credited.includes(c.id) }));
+
+export function renderOrders7(el, ctx, d) {
+  const brand = ctx.brand, win = ctx.win, first = d.first;
+  const cur = first.currency || brand.currency || 'USD', money = v => (okN(v) ? numText(+v, 'money', { cur }) : 'Not read'); /* an order's total, to the cent */
+  const mName = first.model ? first.model.label : modelLabel(ctx.attribution);
+  const page = root('l7-or7');
+  el.append(page);
+  ctx.setHead({ title: 'Ads', asOf: first.asOf, sources: [{ id: 'triple_whale', name: 'Triple Whale (orders and clicks)', asOf: first.asOf ? Date.parse(first.asOf) : null, state: first.state }] });
+
+  const S = { q: '', channel: null, who: null, orders: first.orders.slice(), next: first.next, busy: false };
+  const c = card({ title: 'Orders and the clicks before them', win: winText(win),
+    answer: 'Newest first. The logos are every channel an order touched, first click first; the ringed one got the credit under ' + mName + '. Open an order to see its full path.' });
+  const body = h('div'), more = h('div', { class: 'l7-bar7' }), count = h('span', { class: 'l7-count', 'aria-live': 'polite' });
+  const open = o => openPath(o, ctx, money, mName);
+
+  const draw = note => {
+    if (note) { body.replaceChildren(stateBox({ kind: 'error', title: 'Orders did not load', text: String(note) })); more.replaceChildren(); count.textContent = ''; return; }
+    if (!S.orders.length) {
+      body.replaceChildren(stateBox({ kind: S.q || S.channel || S.who ? 'filtered' : 'empty', title: S.q ? 'No order ' + S.q.replace(/^#?/, '#') + ' for ' + brand.name : S.channel || S.who ? 'No orders match' : 'No orders from ' + win.dates,
+        text: S.q ? 'Search takes the order number as Shopify shows it, or its Shopify order id.' : S.channel || S.who ? 'Try another channel, or Everyone.' : '' }));
+      more.replaceChildren(); count.textContent = ''; return;
+    }
+    body.replaceChildren(table7({ rows: S.orders.map(o => ({ ...o, when: whenOf(o), sortDate: (o.date || '') + (o.time || '') })), onRow: open,
+      cols: [
+        { key: 'label', label: 'Order', sort: false, title: r => r.label },
+        { key: 'when', label: 'When', sort: false },
+        { key: 'who', label: 'Customer', sort: false, fmt: v => v || 'Not known' },
+        { key: 'channels', label: 'Channels touched', sort: false, fmt: (v, r) => logoRow({ items: itemsOf(r) }), keep: true },
+        { key: 'total', label: 'Total', num: true, sort: false, fmt: money, keep: true }] }));
+    count.textContent = S.orders.length + (S.next ? '+ orders' : S.orders.length === 1 ? ' order' : ' orders');
+    if (S.next) {
+      const b = h('button', { type: 'button', class: 'l7-btn quiet', disabled: S.busy ? '' : null, 'aria-busy': S.busy ? 'true' : null }, S.busy ? 'Loading' : 'Show more');
+      b.addEventListener('click', loadMore);
+      more.replaceChildren(b);
+    } else more.replaceChildren();
+  };
+  const ask = () => ({ model: ctx.attribution, q: S.q || null, channel: S.channel, who: S.who });
+  let seq = 0;
+  const reload = async () => {
+    const my = ++seq;
+    body.replaceChildren(skeleton7('rows', { n: 6 }));
+    const r = await ordersPaths(brand, win, ask());
+    if (my !== seq) return;
+    S.orders = r.orders; S.next = r.next;
+    draw(r.state === 'ok' ? null : r.stateNote || 'No answer');
+  };
+  async function loadMore() {
+    if (!S.next || S.busy) return;
+    S.busy = true; draw();
+    const r = await ordersPaths(brand, win, { ...ask(), cursor: S.next });
+    S.busy = false;
+    if (r.state === 'ok') { S.orders = S.orders.concat(r.orders); S.next = r.next; }
+    draw();
+  }
+
+  let tm = null;
+  const find = field({ label: 'Find an order', type: 'search', placeholder: 'Order number', onInput: v => { clearTimeout(tm); tm = setTimeout(() => { S.q = String(v || '').trim(); reload(); }, 280); } });
+  find.input.setAttribute('inputmode', 'search');
+  const chan = select7({ value: 'all', label: 'Channel', options: [{ value: 'all', label: 'All channels' }, ...ORDER_FILTERS.map(id => ({ value: id, label: channelMeta(id).label }))],
+    onChange: v => { S.channel = v === 'all' ? null : v; reload(); } });
+  const who = seg({ label: 'Customers', value: 'all', items: [{ id: 'all', label: 'Everyone' }, { id: 'new', label: 'New' }, { id: 'returning', label: 'Returning' }],
+    onChange: v => { S.who = v === 'all' ? null : v; reload(); } });
+  c.append(h('div', { class: 'l7-bar7' }, find.el, chan.el, who, count), body, more,
+    h('p', { class: 'l7-note' }, ['Ad clicks come from Triple Whale. Email, SMS, Shop app and organic are the order’s own last source, shown last.',
+      first.cut ? 'Orders from the last ' + first.cut.days + ' days of the range.' : null, 'No customer names or emails are shown.'].filter(Boolean).join(' ')));
+  page.append(c);
+  draw(first.state === 'ok' ? null : first.stateNote || 'No answer');
+
+  const asked = new URLSearchParams(queryNow()).get('panel');
+  if (asked && asked.startsWith('order-')) {
+    const id = asked.slice(6);
+    open(S.orders.find(x => x.id === id) || { id, label: 'Order ' + id, date: null, time: null, who: null, total: null });
+  }
+}
+
+/* ---------- the click path ---------- */
+async function openPath(o, ctx, money, mName) {
+  const read = orderPath(ctx.brand, o.id, { model: ctx.attribution });
+  if (o.date == null) { const p = await read; if (p.state === 'ok') o = { ...o, ...p.order }; }
+  const body = h('div', { class: 'l7-page' }, skeleton7('rows', { n: 5 }));
+  setQuery({ panel: 'order-' + o.id });
+  sheet7({ title: o.label, body, onClose: () => setQuery({ panel: null }) });
+  const p = await read;
+  if (p.state !== 'ok') { body.replaceChildren(stateBox({ kind: 'error', title: 'This order did not load', text: String(p.stateNote || '') })); return; }
+  const ids = p.steps.map(s => s.adId).filter(Boolean);
+  const thumbs = ids.length ? await adThumbs(ids).catch(() => ({})) : {};
+  body.replaceChildren(...pathBody(p, money, mName, thumbs));
+}
+
+/** The sheet's body: one line of what it was, the path oldest first, the order at the end, one note. */
+export function pathBody(p, money, mName, thumbs = {}) {
+  const ord = p.order;
+  const clicks = p.steps.filter(s => s.kind === 'click').length;
+  const sub = [whenOf(ord), ord.who, money(ord.total)].filter(Boolean).join(' · ');
+  const steps = p.steps.map(s => {
+    const crumbs = s.path.filter(Boolean);
+    const img = s.adId && thumbs[s.adId] ? h('img', { src: thumbs[s.adId], alt: '', width: 40, height: 40, loading: 'lazy', class: 'l7-pst-th' }) : null;
+    const what = crumbs.length ? h('p', null, img, crumbs.join(' › '))
+      : h('p', null, s.kind === 'visit' ? 'A visit from ' + s.channel.label + ', not an ad' : s.kind === 'click' ? (s.adId ? s.channel.label + ' ad ' + s.adId + ' (ad names are kept for Meta only)' : 'No ad named in the click') : 'The order’s own last source: no ad click after it');
+    return { mark: s.channel.logo ? mark(s.channel.logo) : null, title: s.channel.label, when: [s.when, s.day ? pointName(s.day) : null].filter(Boolean).join(', '),
+      flag: s.credited ? 'Credited: ' + mName + (s.share != null ? ', ' + Math.round(s.share * 100) + '%' : '') : null,
+      body: [what, s.landing ? h('p', null, 'Landed on ', h('code', null, s.landing)) : null] };
+  });
+  steps.push({ end: true, title: 'Bought ' + money(ord.total), when: whenOf(ord),
+    body: [h('p', null, ord.products ? ord.products + (ord.products === 1 ? ' product' : ' products') + ' in the cart' : 'Products not read'), ord.landing ? h('p', null, 'Visit started on ', h('code', null, ord.landing)) : null] });
+  return [
+    h('p', { class: 'l7-ans' }, sub + '. ' + clicks + (clicks === 1 ? ' ad click' : ' ad clicks') + ' before buying; credit under ' + mName + '.'),
+    pathList({ steps }),
+    h('p', { class: 'l7-note' }, [p.note, 'Days are the store’s calendar days; two clicks on the same day are in no set order.',
+      ord.hasNumber ? null : 'Shown by its Shopify order id: the store has not sent its order number yet.', p.capped ? 'Only the first 60 clicks are shown.' : null].filter(Boolean).join(' ')),
+  ];
+}
