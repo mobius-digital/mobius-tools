@@ -358,6 +358,8 @@ class Meta7 {
       { key: 'orders', label: 'Orders', num: true, drop: true, fmt: (v, r) => (pix && r && okN(r.metaOrders) && !r._gap ? platformCount(count(v), { platform: 'Meta', count: r.metaOrders, countText: count(r.metaOrders), mainText: count(v) + ' orders', credited: this.credit }) : count(v)) },
       { key: 'cpm', label: 'CPM', num: true, drop: true, fmt: (v, r) => (r && r._gap ? '' : cents(v)) },
     ];
+    /* the calls column needs the room: CPM steps out (it stays on the Spend tile's sheet), or the tree scrolls sideways at 1440 */
+    if (!this.callsOff) cols.splice(cols.findIndex(c => c.key === 'cpm'), 1);
     if (!this.callsOff) cols.push({ key: 'call', label: AI_NAME, sort: false, keep: true, cls: 'tcall', fmt: (v, r) => this.callCell(r) });
     const leadNote = this.rows.some(r => r.lead && +r.spend > 0) ? ' Total ROAS and CPA count sales campaigns only.' : '';
     const tt = treeTable7({ cols, rows, total, sortKey: this.sortKey || 'spend', sortDir: this.sortDir || 'desc', onSort: (k, d) => { this.sortKey = k; this.sortDir = d; }, open: [...this.opened], kids: r => KIDS[r.level] || 'rows',

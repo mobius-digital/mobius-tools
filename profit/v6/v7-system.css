@@ -1485,7 +1485,9 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 /* today's call in its column: the AI ring and the move; tone carries a color only beside the word */
 .l7-callp { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: var(--pill); background: var(--surface); color: var(--ink); font: 600 var(--t1) var(--sans); cursor: pointer; white-space: nowrap; }
 .l7-callp .l7-ring, .l7-ring-s { width: 12px; height: 12px; border-width: 3px; }
-.m7-inside { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--t1); font-weight: 500; color: var(--muted); white-space: nowrap; }
+.m7-inside { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t1); font-weight: 500; color: var(--muted); white-space: nowrap; }
+/* the calls marker drops under the name when the column is narrow, so it never widens the tree past its card */
+.l7-meta2 .l7-tlab:has(.m7-inside) { flex-wrap: wrap; column-gap: 8px; row-gap: 2px; white-space: normal; }
 .l7-callp.l7-t-bad { color: var(--bad); } .l7-callp.l7-t-good { color: var(--good); }
 @media (hover: hover) { .l7-callp:hover { background: var(--surface-2); border-color: var(--line-strong); } }
 .l7-callp:focus-visible { outline: none; box-shadow: var(--focus); }
