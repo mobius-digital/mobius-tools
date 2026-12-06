@@ -171,7 +171,7 @@ await ok('the new look: the Store question, hero with the sentence and one tile 
   assert.equal(isV7(), true);
   const root = byCls(el, 'st7')[0];
   assert.ok(root, 'the new page draws');
-  assert.match(text(byCls(root, 'st7-ask')[0]), /^Is the shop selling, and what is selling\?Sales: /, 'the Store question first');
+  assert.match(text(byCls(root, 'st7-ask')[0]), /^Is the shop selling, and what is selling\?$/, 'the Store question first');
   const hero = byCls(root, 'l7-hero')[0];
   assert.ok(hero, 'the hero panel comes first');
   assert.equal(text(byCls(hero, 'st7-say')[0]), salesSentence(d, win), 'the sentence from the same numbers');

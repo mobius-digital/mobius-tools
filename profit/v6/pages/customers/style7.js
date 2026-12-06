@@ -17,6 +17,7 @@ const CSS = `
 .cu7-cohk { margin: 0 0 4px; text-align: right; font-size: 12px; font-weight: 600; color: var(--muted); }
 .cu7-note { margin: 12px 0 0; max-width: 72ch; font-size: 12px; line-height: 1.5; color: var(--muted); }
 /* worth vs cost: the answer figure and its two parts beside the chart */
+.cu7-worth, .cu7-ctl, .cu7-pick, .cu7-ideas, .cu7-acts { padding-left: 12px; padding-right: 12px; }
 .cu7-worth { display: grid; grid-template-columns: minmax(220px, 4fr) minmax(0, 8fr); gap: 24px; align-items: start; }
 .cu7-fig { display: flex; flex-direction: column; gap: 10px; }
 .cu7-fig .cu7-big { font-size: 44px; line-height: 1; color: var(--ember); }
@@ -32,7 +33,9 @@ const CSS = `
 .cu7-pick label { font-size: 12px; color: var(--muted); }
 /* what to offer next */
 .cu7-ideas { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.cu7-ideas li { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2, transparent); }
+.cu7-ideas { gap: 0; }
+.cu7-ideas li { padding: 12px 0; border-top: 1px solid var(--line); }
+.cu7-ideas li:first-child { border-top: 0; padding-top: 4px; }
 .cu7-ideas b { display: block; font-size: 14px; font-weight: 600; line-height: 1.4; color: var(--ink); }
 .cu7-ideas small { display: block; margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); }
 .cu7-ideas em { display: inline-block; margin-bottom: 4px; font-style: normal; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--muted); }
