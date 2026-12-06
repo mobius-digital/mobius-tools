@@ -12,7 +12,7 @@ import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable 
 import { num } from '../../fmt.js';
 import { hubFor, klaviyoFor, orError, oldest, headSources } from './reads.js';
 import { campaignsModel, ok, DIFF_WHY, CAMPAIGN_RESULT_DAYS, CAMPAIGN_MAX, EMAIL_ATTR } from './model.js';
-import { localDate } from '../../window.js';
+import { localDate, addDays } from '../../window.js';
 import { footLine, klaviyoState, openSend, query, setParam, chTag, usd, rate, when, day, windowWords, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
 import { isV7 } from '../../look.js';
@@ -23,7 +23,11 @@ let TICKET = 0, ALIVE = false, SHEET = null;
 export async function readCampaigns(ctx, { fresh = false } = {}) {
   const [camps, hub] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), hubFor(ctx.brand, ctx.win, { fresh })]);
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
-  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model: campaignsModel({ camps: storeZone(orError(camps), tz), hub: orError(hub), win: ctx.win, tz, today: localDate(tz) }) };
+  const today = localDate(tz), placed = storeZone(orError(camps), tz);
+  const model = campaignsModel({ camps: placed, hub: orError(hub), win: ctx.win, tz, today });
+  /* the new look's "when our sends sold" reads the last 90 days of sends, whatever the range */
+  const all = isV7() && !model.error ? campaignsModel({ camps: placed, hub: null, win: { from: addDays(today, -90), to: today }, tz, today }).sent : null;
+  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model, all };
 }
 /* the new look dates every send in the store's time zone, the same as the Calendar; the old look keeps Klaviyo's */
 const storeZone = (camps, tz) => (isV7() && camps && !camps.error ? { ...camps, timezone: tz } : camps);
