@@ -8,7 +8,7 @@ const CSS = `
 .st7 .l7-hero-n { padding-right: 12px; }
 .st7-say { margin: 0 12px 16px; max-width: 62ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .st7-scope { margin: 12px 12px 0; font-size: 12px; color: var(--muted); }
-.st7-note { margin: 12px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+.st7-note { margin: 16px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .st7-note.off { color: var(--ink-2); }
 .st7-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); min-width: 0; }
 .st7-pair.one { grid-template-columns: minmax(0, 1fr); }
@@ -46,7 +46,7 @@ const CSS = `
 .st7-nf-step { display: grid; grid-template-columns: minmax(140px, 200px) minmax(0, 1fr); gap: 16px; align-items: center; min-height: 56px; }
 .st7-nf-l { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .st7-nf-l span { font-size: 13px; color: var(--ink-2); }
-.st7-nf-l b { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
+.st7-nf-l b { font-size: 20px; font-weight: 650; color: var(--ink); }
 .st7-nf-l small { font-size: 12px; color: var(--muted); }
 .st7-nf-t { display: flex; justify-content: center; height: 32px; }
 .st7-nf-t i { display: block; height: 100%; border-radius: 8px; background: color-mix(in oklab, var(--ink) 62%, var(--surface)); transition: width .4s cubic-bezier(.2,.8,.2,1); }
@@ -54,21 +54,23 @@ const CSS = `
 .st7-nf-drop.big { border-left: 3px solid var(--ember, #F26411); color: var(--ink); font-weight: 600; font-size: 15px; padding-top: 10px; padding-bottom: 10px; }
 .st7-nf-drop b { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--ember-ink, var(--ink)); background: color-mix(in oklab, var(--ember, #F26411) 16%, transparent); }
 /* Fix this first: the page's ember moment, its own card */
-.st7 .st7-fix { border-color: color-mix(in oklab, var(--ember, #F26411) 55%, var(--line)); box-shadow: 0 0 0 1px color-mix(in oklab, var(--ember, #F26411) 18%, transparent), 0 10px 32px -18px color-mix(in oklab, var(--ember, #F26411) 55%, transparent); align-self: start; }
+.st7 .st7-fix { align-self: start; }
 .st7 .st7-fix > :not(.l7-card-h) { margin-left: 12px; margin-right: 12px; }
 .st7 .st7-fix > p { margin-left: 0; margin-right: 0; }
 .st7 .st7-fix-k { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin-top: 4px; }
-.st7 .st7-fix-n { display: block; font-size: 34px; line-height: 1.1; font-weight: 700; margin: 6px 0 12px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.st7 .st7-fix-n { display: block; font-size: 34px; line-height: 1.1; font-weight: 700; margin: 6px 0 12px; color: var(--ink); }
 .st7 .st7-fix-p { font-size: 15px; line-height: 1.5; color: var(--ink); max-width: 46ch; }
 .st7 button.st7-link { all: unset; display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .st7 button.st7-link:focus-visible { outline: 2px solid var(--ember, #F26411); outline-offset: 2px; border-radius: 4px; }
+/* Store line charts: ink, not ember (ember marks the one thing to act on) */
+.st7 .l7-linec .l7-hsv .sl { stroke: var(--ink); }
+.st7 .l7-hstats { margin-top: 8px; }
+.st7 .l7-tile .l7-lbl { flex-wrap: wrap; row-gap: 4px; }
 /* Conversion by day: the line alone, no filled area on a 0 to 3% axis */
 .st7-cday .l7-hsv .sa { display: none; }
 /* Website: plain signed change under a tile; the list and the open page share one height */
 .st7 .st7-delta { font-variant-numeric: tabular-nums; color: var(--ink-2); }
-.st7-web > .l7-card { display: flex; flex-direction: column; }
-@media (max-width: 1000px) { .st7-web > .st7-detail { display: none; } }
-.st7-web > .l7-card > .st7-note:last-child { margin-top: auto; padding-top: 12px; }
+.st7-web { align-items: start; }
 /* Products: Turn off the ads of a product with no stock */
 .st7-pause { margin: 0 0 16px; padding: 14px 16px; border-radius: 12px; border: 1px solid color-mix(in oklab, var(--ember, #F26411) 45%, var(--line)); background: color-mix(in oklab, var(--ember, #F26411) 6%, transparent); }
 .st7-pause p { font-size: 14px; line-height: 1.5; color: var(--ink); }
@@ -77,7 +79,7 @@ const CSS = `
 .st7-low li { display: flex; flex-direction: column; align-items: flex-start; }
 .st7-low li > .l7-btn { margin: 0 0 10px 4px; }
 /* Products: What moved, two lists in one card */
-.st7-mv2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.st7-mv2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; padding: 0 8px; }
 .st7-mvh h3 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .st7-mvbar { grid-column: 1 / -1; position: relative; height: 4px; border-radius: 2px; background: color-mix(in oklab, var(--ink) 8%, transparent); margin-top: 6px; }
 .st7-mvbar i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: color-mix(in oklab, var(--ink) 55%, var(--surface)); }
@@ -99,6 +101,8 @@ const CSS = `
 .st7-detail .l7-kv { margin: 0 0 4px; } .st7-h3.gap { margin-top: 24px; }
 /* tablet: Store tables wrap their headers and cells instead of scrolling sideways */
 @media (min-width: 768px) and (max-width: 1000px) {
+  .st7 .l7-tbl { max-height: none; overflow: visible; }
+  .st7 .l7-tbl td:has(.l7-state) { grid-column: 1 / -1; }
   .st7 .l7-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .st7 .l7-tbl tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
   .st7 .l7-tbl tbody th, .st7 .l7-tbl tbody td, .st7 .l7-tbl tfoot th, .st7 .l7-tbl tfoot td { height: auto; padding: 0; border: 0; position: static; }

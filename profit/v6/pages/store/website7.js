@@ -134,7 +134,7 @@ function pagesBlock(ctx, d) {
     { key: 'atcRate', label: 'Add to cart rate', num: true, fmt: rateTxt }, { key: 'adSpend', label: 'Meta spend', num: true, fmt: v => (okN(v) ? money(v) : L.adsState === 'error' ? 'Did not load' : 'No spend') },
     { key: 'roas', label: roasLabel, num: true, fmt: (v, r) => (okN(v) ? ratio(v) : okN(r.adSpend) ? 'No sales' : '') }];
   c.append(withTable(list, { cols, rows, sortKey: 'sessions', onRow: r => openPage7(ctx, d, r) }));
-  const notes = ['The table view lists every page, ' + rows.length + ' in all.'];
+  const notes = [(wideNow() ? '' : 'Press a page to see its picture, its days and the ads sending people there. ') + 'The table view lists every page, ' + rows.length + ' in all.'];
   if (L.adsState === 'error') notes.push(L.adsNote + '. Pages show their Analytics numbers only.');
   else if (okN(L.unreadSpend) && L.unreadSpend > 0) notes.push(money(L.unreadSpend) + ' of Meta spend is on ads whose link was not read' + (L.unread ? ` (${L.unread} ad${L.unread === 1 ? '' : 's'})` : '') + '.');
   c.append(h('p', { class: 'st7-note' }, notes.join(' ')));

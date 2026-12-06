@@ -103,7 +103,7 @@ function stepTable(list, { label, leak }) {
   const p = v => (okN(v) ? pct(v) : 'Not read');
   const hasLeak = rows.some(r => r.leak);
   return table7({ density: 'compact', sortKey: 'sessions', cols: [{ key: 'name', label }, hasLeak ? { key: 'leak', label: 'Fix first', sort: false, keep: true, fmt: v => (v ? stateChip('bad', 'Biggest leak') : '') } : null, { key: 'sessions', label: 'Sessions', num: true, fmt: v => (okN(v) ? count(v) : 'Not read'), keep: true },
-    { key: 'cart', label: 'Add to cart, of visits', num: true, fmt: p }, { key: 'checkout', label: 'Checkout, of carts', num: true, fmt: p }, { key: 'order', label: 'Order, of checkouts', num: true, fmt: p },
+    { key: 'cart', label: 'Add to cart, of visits', num: true, fmt: p }, { key: 'checkout', label: 'Checkout, of carts', num: true, fmt: p }, { key: 'order', label: 'Order, of checkouts', num: true, fmt: p, keep: true },
     { key: 'conv', label: 'Conversion', num: true, fmt: p, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }].filter(Boolean), rows });
 }
 
