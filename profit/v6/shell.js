@@ -176,6 +176,8 @@ function profileMenu(anchor) {
     /* See as client (seeas.js): real mode = the owner opens one client login of the brand on screen, so the server's
        client rules apply; sample mode = the flag. The way back sits in the same place and on the bar over the page. */
     ...seeAsItems(ss, () => pop && pop.close(false)),
+    canNote(ss) ? h('div', { class: 'menu-sep' }) : null,
+    canNote(ss) ? h('button', { type: 'button', class: 'menu-i', onClick: () => { pop && pop.close(false); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page')) : null,
     h('div', { class: 'menu-sep' }),
     h('button', { type: 'button', class: 'menu-i', onClick: () => { pop && pop.close(false); S.onSignOut && S.onSignOut(); } }, ic('signout'), h('span', null, 'Sign out')));
   pop = popover(anchor, body, { label: 'Profile and theme', placement: innerWidth < 768 ? 'bottom-end' : 'top-start', sheetOnPhone: true, onClose: () => { pop = null; anchor.setAttribute('aria-expanded', 'false'); } });
@@ -186,6 +188,16 @@ function meButton() {
   const me = (S.session || {}).me || {};
   const b = h('button', { type: 'button', class: 'me-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Profile, theme and sign out' }, isV7() ? ic('users') : initials(me.name));
   b.addEventListener('click', () => profileMenu(b));
+  return b;
+}
+/** v7: Send a note lives in the frame (rail foot, profile menu, phone More), never floating over the page. */
+const canNote = ss => isV7() && !viewOnly(ss || {});
+const openNote = () => import('./pages/notes/sheet.js').then(m => m.openNoteSheet()).catch(() => {});
+function noteButton() {
+  if (!canNote(S.session)) return null;
+  const b = h('button', { type: 'button', class: 'rbtn v7-note', 'aria-label': 'Send a note about this page', dataset: { label: 'Send a note' } }, ic('edit'));
+  tooltip(b, 'Send a note about this page');
+  b.addEventListener('click', openNote);
   return b;
 }
 function bellButton() {
@@ -218,7 +230,7 @@ function drawRail() {
       h('div', { class: 'rail-nav', 'aria-label': 'Agency' }, ag.lines.map(l => railLink(r, l))),
       h('span', { class: 'rail-sep', 'aria-hidden': 'true' }),
       h('div', { class: 'rail-nav agency' }, brandDoor(r, ss)),
-      h('div', { class: 'rail-foot' }, isV7() ? modeButton() : null, bellButton(), meButton()));
+      h('div', { class: 'rail-foot' }, noteButton(), isV7() ? modeButton() : null, bellButton(), meButton()));
     return;
   }
   swap(S.rail,
@@ -226,7 +238,7 @@ function drawRail() {
     h('div', { class: 'rail-nav' }, areas.map(l => railLink(r, l))),
     ag ? h('span', { class: 'rail-sep', 'aria-hidden': 'true' }) : null,
     ag ? h('div', { class: 'rail-nav agency', 'aria-label': 'Agency' }, agencyLink(ag)) : null,
-    h('div', { class: 'rail-foot' }, isV7() ? modeButton() : null, bellButton(), meButton()));
+    h('div', { class: 'rail-foot' }, noteButton(), isV7() ? modeButton() : null, bellButton(), meButton()));
 }
 /* Back to a brand from the agency view: the brand the brand lines point at when there are any, else the brand of
    the last brand page opened, else the first brand. */
@@ -435,10 +447,12 @@ function lookButton() {
 }
 function drawTop() {
   const r = parse(S.route);
+  /* a client (or See as client) never sees the team's switches: Data only / Suggestions and the look switch */
+  const client = (S.session || {}).role === 'client';
   S.ctlRow = h('div', { class: 'ctlrow', role: 'group', 'aria-label': 'Page controls' });
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
   const desk = h('div', { class: 'top-desk' }, brandButton(), h('span', { class: 'tsep', 'aria-hidden': 'true' }), S.ctlRow, h('span', { class: 'sp' }),
-    isV7() ? null : syncChip(false), r.top ? null : modeSwitch(), lookButton(), isV7() ? refreshButton(false) : null, askButton(), themeButton(), S.slot);
+    isV7() ? null : syncChip(false), r.top || client ? null : modeSwitch(), client ? null : lookButton(), isV7() ? refreshButton(false) : null, askButton(), themeButton(), S.slot);
   const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, isV7() ? refreshButton(true) : null, isV7() ? modeButton() : null, askButton(), themeButton(), bellButton(), meButton());
   const chip = h('button', { type: 'button', class: 'pchip', 'aria-haspopup': 'dialog' }, ic('calendar'), h('span', { class: 'pc-t' }, 'Dates and attribution'), ic('chevron'));
   chip.addEventListener('click', () => phoneControls());
@@ -569,6 +583,7 @@ function moreSheet() {
       ...areas.filter(l => l.id !== 'home').map(l => row(l)),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (b ? '/' + b.slug : ''))),
       h('div', { class: 'grp' }, 'Account'),
+      canNote(ss) ? h('button', { type: 'button', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null,
       row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', b ? b.slug : 'all', 'settings')));
   } else {
     const areas = areaLines(r, ss).filter(l => !PHONE_TABS.includes(l.id) && l.id !== 'sale-day');
@@ -577,6 +592,7 @@ function moreSheet() {
       ag.length ? h('div', { class: 'grp' }, 'Agency') : null, ...ag.map(l => row(l)),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
       h('div', { class: 'grp' }, 'Account'),
+      canNote(ss) ? h('button', { type: 'button', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null,
       row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')));
   }
   sh = sheet({ title: 'More', side: 'bottom', body: list });

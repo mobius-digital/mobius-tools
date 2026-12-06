@@ -1598,3 +1598,63 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 @media (max-width: 600px) { .l7-combo.logos .l7-combo-r { grid-template-columns: minmax(0, 1fr) auto; } }
 @media (prefers-reduced-motion: reduce) { .l7-combo-r.go:active { transform: none; } }
 @media (forced-colors: active) { .l7-combo-d.on { background: CanvasText; } .l7-goal { border-top-color: CanvasText; } }
+
+/* ---------- frame pass (2026-12-05): the badge reads, Send a note sits in the rail foot ---------- */
+:root[data-look="v7"] .rbtn .badge { min-width: 20px; height: 20px; padding: 0 5px; font-size: 12px; line-height: 20px; top: 0; right: -2px; }
+
+/* Home hero, one tile row (Home mock 12-05): over 1000px the glass floats and CAC is a tile; under it the glass is
+   the row's first tile and the CAC tile steps out (the glass can show CAC), so no figure shows twice */
+.l7-gtile { display: none; }
+@media (max-width: 1000px) {
+  .l7-home .l7-gchips { display: none; }
+  .l7-home .l7-hstat.dup { display: none; }
+  .l7-home .l7-gtile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+}
+.l7-gsw2 { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: -6px 0 0 -8px; padding: 0 8px; border: 0; border-radius: var(--pill); background: none; color: var(--muted); font: inherit; font-size: var(--t1); font-weight: 600; cursor: pointer; }
+.l7-gsw2 .ic { width: 14px; height: 14px; }
+.l7-gsw2:active, .l7-gopen:active { transform: scale(.97); }
+@media (hover: hover) { .l7-gsw2:hover { background: var(--sunk); color: var(--ink); } }
+.l7-gopen { border: 0; background: none; padding: 0; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
+.l7-gtile .l7-ok { font-size: var(--t1); }
+/* a phone keeps the four tiles two across; the breakdown lines move into each tile's pop-up */
+@media (max-width: 767px) { .l7-home .l7-hstats .l7-wn { display: none; } }
+/* Where sales came from: the channel table's name cell */
+.l7-chn { display: inline-flex; align-items: center; gap: 10px; }
+.l7-chn .mk { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.l7-phone-edit { display: none; }
+@media (max-width: 767px) {
+  .l7-home .l7-phone-edit { display: flex; justify-content: center; margin-top: var(--gap); }
+  :root[data-look="v7"] .l7-home .l7-phone-edit .v7-edit { height: 48px; padding: 0 20px; gap: 8px; }
+  :root[data-look="v7"] .top .top-phone .v7-chip { flex: none; }
+}
+
+/* the old side panel (kit/panel.js: the ad detail, the metric panel) wears the kit sheet in the new look (sheet7) */
+:root[data-look="v7"] .mp-scrim { background: var(--scrim); }
+:root[data-look="v7"] .mp.mp7 { color: var(--ink); font-family: var(--sans); background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: 0 8px 24px var(--shade-s); border: 1px solid color-mix(in oklab, var(--ink) 10%, transparent); transition: transform var(--d-sheet) var(--ease-slide); }
+:root[data-look="v7"] .mp7.mp-right { top: 16px; right: 16px; bottom: 16px; max-width: calc(100vw - 32px); border-radius: var(--r1); transform: translateX(calc(100% + 40px)); overflow: hidden; }
+:root[data-look="v7"] .mp-root.in .mp7.mp-right, :root[data-look="v7"] .mp-root.in .mp7.mp-bottom { transform: none; }
+:root[data-look="v7"] .mp-root.out .mp7.mp-right { transform: translateX(calc(100% + 40px)); transition-duration: var(--d-sheet-out); }
+:root[data-look="v7"] .mp7.mp-bottom { border-radius: var(--r1) var(--r1) 0 0; max-height: 86dvh; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+:root[data-look="v7"] .mp7 .mp-h { padding: 20px 12px 8px 24px; align-items: center; }
+:root[data-look="v7"] .mp7.mp-bottom .mp-h { padding-top: 4px; }
+:root[data-look="v7"] .mp7 .mp-title { font-family: var(--display); font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+:root[data-look="v7"] .mp7 .mp-sub { font-size: var(--t1); }
+:root[data-look="v7"] .mp7 .mp-handle { height: 32px; }
+:root[data-look="v7"] .mp7 .mp-handle i { width: 44px; background: var(--muted); opacity: .6; border-radius: var(--pill); }
+:root[data-look="v7"] .mp7 .mp-tabs { padding: 0 24px; }
+:root[data-look="v7"] .mp7 .mp-tabs button[aria-selected="true"]::after { background: var(--ink); }
+:root[data-look="v7"] .mp7 .l7-x { width: 44px; height: 44px; border-radius: var(--pill); display: grid; place-items: center; color: var(--ink-2); flex: none; cursor: pointer; }
+
+/* the top bar never cuts off (frame pass 12-05): the date, compare, attribution and scope controls fold into the
+   row 2 chip up to 1380px in the new look (the bigger 48px controls need ~1360px to sit in one row) */
+@media (min-width: 1100px) and (max-width: 1380px) {
+  :root[data-look="v7"] .top { flex-wrap: wrap; }
+  :root[data-look="v7"] .top-desk .ctlrow, :root[data-look="v7"] .top-desk .tsep { display: none; }
+  :root[data-look="v7"] .pchip-row { display: block; width: 100%; }
+  :root[data-look="v7"] .pchip-row[hidden] { display: none; }
+  :root[data-look="v7"] .top .pchip { display: flex; align-items: center; gap: 10px; width: 100%; height: 48px; padding: 0 16px; border-radius: var(--pill); border: 0; background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-tile); color: var(--ink); font-weight: 600; text-align: left; cursor: pointer; }
+  :root[data-look="v7"] .top .pchip .pc-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-look="v7"] .top .pchip .ic { color: var(--muted); }
+}
+/* Reports' Report layout button is icon only until the bar has room for its words */
+@media (max-width: 1380px) { :root[data-look="v7"] .top-slot .rp-every-btn { width: 48px; padding: 0; justify-content: center; } :root[data-look="v7"] .top-slot .rp-every-btn span { display: none; } }

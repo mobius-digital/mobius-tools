@@ -26,13 +26,16 @@ export function openPanel(o = {}) {
   /* focus lands on the title (not the close button), so a mouse open shows no ring and a reader hears the name */
   const title = h('h2', { class: 'mp-title', id: tid, tabindex: '-1' }, o.title || '');
   const sub = h('p', { class: 'mp-sub' }, [o.sub, o.source].filter(Boolean).join(' · '));
-  const closeBtn = h('button', { type: 'button', class: 'rbtn mp-x', 'aria-label': 'Close' }, ic('close'));
+  const v7 = isV7();
+  const closeBtn = h('button', { type: 'button', class: v7 ? 'l7-x mp-x' : 'rbtn mp-x', 'aria-label': 'Close' }, ic('close'));
   const tabs = (o.tabs || []).length ? h('div', { class: 'mp-tabs', role: 'tablist', 'aria-label': 'Views' }) : null;
   const body = h('div', { class: 'mp-b', role: tabs ? 'tabpanel' : null, tabindex: '-1' });
   const handle = side === 'bottom' ? h('div', { class: 'mp-handle', 'aria-hidden': 'true' }, h('i')) : null;
   /* the new look: one quiet ⋯ in the head (Copy link, Download CSV, Copy as a picture) instead of a footer of buttons */
   const more = isV7() && o.more !== false ? popupMore({ target: () => body, title: () => title.textContent, sub: () => sub.textContent, link: !!o.key }) : null;
-  const panel = h('div', { class: 'mp mp-' + side, role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, style: o.width && side === 'right' ? { width: o.width + 'px' } : null },
+  /* the new look: the same shell wears the kit sheet (sheet7): floating, rounded, its own close, and it closes when
+     the page under it changes (frame pass 12-05) */
+  const panel = h('div', { class: 'mp mp-' + side + (v7 ? ' mp7' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': tid, style: o.width && side === 'right' ? { width: o.width + 'px' } : null },
     handle, h('header', { class: 'mp-h' }, h('div', { class: 'mp-ht' }, title, sub), more, closeBtn), tabs, body);
   const scrim = h('div', { class: 'mp-scrim' });
   const root = h('div', { class: 'mp-root' }, scrim, panel);
@@ -55,8 +58,12 @@ export function openPanel(o = {}) {
     const [path] = String(location.hash || '#/').split('?'); const q = crossToQuery({ panel: o.key }, queryNow());
     try { history.pushState({ lxPanel: o.key }, '', location.pathname + location.search + path + '?' + q); pushed = true; } catch { setQuery({ panel: o.key }); }
   }
+  const pagePath = hash => String(hash || '').split('?')[0];
+  const startPath = pagePath(location.hash);
   const onPop = () => { if (OPEN === api) api.close({ fromBack: true }); };
   addEventListener('popstate', onPop);
+  const onHash = () => { if (v7 && OPEN === api && pagePath(location.hash) !== startPath) api.close({ fromBack: true }); };
+  addEventListener('hashchange', onHash);
   const onKey = e => {
     if (e.key === 'Escape') { e.preventDefault(); api.close(); }
     else if (e.key === 'Tab') { const f = [...panel.querySelectorAll(FOCUSABLE)].filter(x => x.offsetParent); if (!f.length) return; const a = f[0], z = f[f.length - 1]; if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
@@ -91,7 +98,7 @@ export function openPanel(o = {}) {
     close({ silent, keepAddress, fromBack } = {}) {
       if (OPEN !== api) return;
       OPEN = null;
-      removeEventListener('popstate', onPop); document.removeEventListener('keydown', onDocKey);
+      removeEventListener('popstate', onPop); removeEventListener('hashchange', onHash); document.removeEventListener('keydown', onDocKey);
       document.documentElement.classList.remove('scroll-lock');
       if (!keepAddress && !fromBack) { if (pushed && history.state && history.state.lxPanel) { try { history.back(); } catch { setQuery({ panel: null }); } } else setQuery({ panel: null }); }
       const done = () => root.remove();
