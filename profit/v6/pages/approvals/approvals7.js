@@ -25,7 +25,7 @@ import { addAgency7Css } from './style7.js';
 import { noticeAnswers, noticeFoot } from '../../bell-model.js';
 import { bellWrite } from '../../bell.js';
 import { BUILT } from '../../router.js';
-import { openPanel } from '../creative/panel7.js';
+import { openPanel, thumb } from '../creative/panel7.js';
 import { cardFor } from '../creative/reads.js';
 
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
@@ -168,7 +168,8 @@ function otherRow(r, colorOf, act) {
   return h('div', { class: 'ag7-row' },
     h('div', { class: 'ag7-what' },
       h('div', { class: 'ag7-top' }, brandTag(r.brand || (r.act_id ? '' : 'Across brands'), colorOf(r.act_id)), h('span', { class: 'ag7-type' }, KW[r.kind] || r.kind), r.since ? age(r.since) : null),
-      h('b', null, r.title), r.kind === 'review' && cards.length ? h('small', null, cards.map(c => '#' + (c.num || c.id) + (c.title ? ' ' + c.title : '')).join(', ')) : r.sub ? h('small', null, r.sub) : null),
+      h('b', null, r.title), r.kind === 'review' && cards.length ? h('small', null, cards.map(c => '#' + (c.num || c.id) + (c.title ? ' ' + c.title : '')).join(', ')) : r.sub ? h('small', null, r.sub) : null,
+      r.kind === 'review' && cards.length ? h('div', { class: 'ag7-thumbs' }, cards.slice(0, 4).map(c => thumb({ src: c.thumb || null, art: c.art || null, video: c.format === 'Video', alt: c.title || '' }))) : null),
     h('div', { class: 'ag7-acts' }, go));
 }
 

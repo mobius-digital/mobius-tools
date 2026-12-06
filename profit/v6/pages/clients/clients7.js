@@ -70,16 +70,15 @@ export function renderClientsV7(el, ctx, d) {
     c.never ? many(c.never, 'login has', 'logins have') + ' never signed in' : null, noLogin.length ? many(noLogin.length, 'client has', 'clients have') + ' no login' : null].filter(Boolean);
   page.append(pageAsk({ q: 'Is every client set up and looked after?', a: bits.length ? bits.join(', ').replace(/^./, s => s.toUpperCase()) + '.' : 'Yes. Every client is set up, signed in and nothing waits on us.' }));
 
-  const grid = h('div', { class: 'ag7-grid' });
+  const grid = h('div', { class: 'ag7-grid stretch' });
   /* asks: on us first, oldest first (the model's order), then on them */
   const ac = card({ title: 'Open asks', id: 'ag7-asks', answer: m.requests.length ? 'On us first, then on the client. Oldest first. Answer opens the thread.' : null });
-  const firstUs = m.requests.find(r => r.waitsOn === 'us');
-  const askRow = r => h('div', { class: 'ag7-row' },
+    const askRow = r => h('div', { class: 'ag7-row' },
     h('div', { class: 'ag7-what' },
       h('div', { class: 'ag7-top' }, h('span', { class: 'ag7-brand' }, h('span', null, r.brand)), h('span', { class: 'ag7-type' }, r.kind), h('span', { class: 'ag7-age' + (r.waitsOn === 'us' && ageDays(r.since, today) > 3 ? ' old' : '') }, r.age)),
       h('b', null, r.title), r.by ? h('small', null, 'From ' + r.by) : null),
     h('div', { class: 'ag7-acts' }, h('span', { class: 'ag7-chip' + (r.waitsOn === 'us' ? ' us' : '') }, r.waitsOn === 'us' ? 'On us' : 'On them'),
-      linkBtn(r.waitsOn === 'us' ? 'Answer' : 'Open the thread', askHref(r), r === firstUs ? 'yes' : '')));
+      linkBtn(r.waitsOn === 'us' ? 'Answer' : 'Open the thread', askHref(r), r.waitsOn === 'us' ? 'yes' : '')));
   ac.append(m.requests.length ? h('div', { class: 'ag7-rows' }, m.requests.map(askRow)) : stateBox({ kind: 'empty', title: 'No open asks', text: 'Nothing is waiting between us and a client.' }));
   const side = h('div', { class: 'ag7-col' });
   if (setup.length) {

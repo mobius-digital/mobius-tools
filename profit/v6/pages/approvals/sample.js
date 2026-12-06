@@ -66,9 +66,9 @@ function world(today) {
     ],
     cards: [
       /* ids and titles match the Production sample (pages/creative/sample.js), so Review opens the real card pop-up */
-      { id: 'card_435', num: '435', title: 'Holiday countdown', act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(addDays(today, -2), 16) },
+      { id: 'card_435', num: '435', title: 'Holiday countdown', format: 'Video', art: { kind: 'ad', text: 'Holiday countdown', bg: '#1B2433' }, act_id: NL, brand: NAME[NL], board: 'review', needs_client: false, updated_at: at(addDays(today, -2), 16) },
       { id: 'card_434', num: '434', title: 'Holiday sale images', act_id: NL, brand: NAME[NL], board: 'review', needs_client: true, updated_at: at(y, 16) },
-      { id: 'card_214', num: '214', title: 'Coach tips video', act_id: SS, brand: NAME[SS], board: 'review', needs_client: false, updated_at: at(y, 16) },
+      { id: 'card_214', num: '214', title: 'Coach tips video', format: 'Video', art: { kind: 'ad', text: 'Coach tips', bg: '#14261C' }, act_id: SS, brand: NAME[SS], board: 'review', needs_client: false, updated_at: at(y, 16) },
       { id: 'card_424', num: '424', title: 'Cyber week statics', act_id: NL, brand: NAME[NL], board: 'ready', updated_at: at(y, 18) },
     ],
     requests: [

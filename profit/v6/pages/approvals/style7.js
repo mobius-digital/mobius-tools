@@ -21,8 +21,20 @@ const CSS = `
 .ag7-dash { color: var(--muted); }
 .ag7-ph { display: none !important; }
 /* a name with a line under it needs a taller row than the kit's 44px, or the line touches the divider */
-@media (min-width: 641px) { .ag7 .l7-tbl tbody th, .ag7 .l7-tbl tbody td { height: 60px; padding-top: 8px; padding-bottom: 8px; } }
-@media (max-width: 640px) { .ag7-ph { display: block !important; } }
+/* the table box decides, as the kit's own stacking does (container 600px), never the screen */
+.ag7 .l7-tbl { max-height: none; }
+@container (min-width: 601px) { .ag7 .l7-tbl tbody th, .ag7 .l7-tbl tbody td { height: 60px; padding-top: 8px; padding-bottom: 8px; } }
+@container (max-width: 600px) { .ag7-ph { display: block !important; } }
+.ag7-grid.stretch { align-items: stretch; }
+.ag7-grid.stretch > .ag7-col > .l7-card:last-child { flex: 1; }
+/* creative review: the cards themselves, small and 4:5 */
+.ag7-thumbs { display: flex; gap: 8px; margin-top: 4px; }
+.ag7-thumbs .b7-thumb { position: relative; width: 56px; aspect-ratio: 4 / 5; border-radius: 8px; overflow: hidden; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.ag7-thumbs .b7-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.ag7-thumbs .pr-art { padding: 4px; font: 700 9px/1.15 var(--sans); color: #fff; text-align: center; }
+.ag7-thumbs .pr-play { position: absolute; right: 4px; bottom: 4px; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
+.ag7-thumbs .pr-play .ic { width: 9px; height: 9px; }
+.ag7-thumbs .ic { width: 18px; height: 18px; }
 .ag7-kt.zero .l7-num { color: var(--muted); }
 .ag7-kt.on { box-shadow: 0 0 0 2px var(--ember) inset; }
 .ag7-kt.on .l7-lbl span { color: var(--ink); }
