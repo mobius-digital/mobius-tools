@@ -22,6 +22,7 @@
   --sh-card: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 0 4px 10px -2px var(--amb), 12px 26px 56px -22px var(--shade);
   --sh-card-up: var(--sh-card);
   --sh-tile: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl2), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 6px 12px 26px -14px var(--shade);
+  --sh-inner: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl2), inset 0 -1px 0 var(--lo), 0 1px 1px var(--shade-s);
   --sh-tile-up: var(--sh-tile);
   --sh-sunk: inset 2px 2px 5px var(--sunk-sh), inset -1px -1px 0 var(--sunk-hl);
 
@@ -216,7 +217,7 @@
 /* ======================= 3. the shared parts (kit/v7.js) ======================= */
 .l7 { --gap: 24px; font-family: var(--sans); color: var(--ink); }
 .l7 *, .l7 *::before, .l7 *::after { box-sizing: border-box; }
-.l7 h2, .l7 h3, .l7 p { margin: 0; }
+:where(.l7) :where(h2, h3, p) { margin: 0; }  /* zero specificity: a page class that sets a margin always wins */
 .l7 svg { display: block; }
 .l7 .ic { width: 20px; height: 20px; flex: none; }
 .l7 button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
@@ -867,6 +868,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
   --sh-card: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 0 4px 10px -2px var(--amb), 12px 26px 56px -22px var(--shade);
   --sh-card-up: var(--sh-card);
   --sh-tile: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl2), inset 0 -1px 0 var(--lo), 0 1px 2px var(--shade-s), 6px 12px 26px -14px var(--shade);
+  --sh-inner: 0 0 0 1px var(--ring), inset 0 1px 0 var(--hl2), inset 0 -1px 0 var(--lo), 0 1px 1px var(--shade-s);
   --sh-tile-up: var(--sh-tile);
   --sh-sunk: inset 2px 2px 5px var(--sunk-sh), inset -1px -1px 0 var(--sunk-hl);
 }
@@ -1709,8 +1711,12 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
 .l7-tile > .l7-lbl { min-height: 22px; display: flex; align-items: center; gap: 8px; }
 .l7-tile > .l7-lbl:has(.l7-src) { justify-content: space-between; }
 /* a tile inside a card is a plain stat with a hairline, never a box in a box (DESIGN 5i; hero tiles excepted) */
-.l7-card .l7-tile:not(.l7-hstat) { background: none; box-shadow: none; border-radius: 0; padding: 12px; border-top: 1px solid var(--line); }
-.l7-card button.l7-tile:not(.l7-hstat):hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
+/* one tile rule (kit pass 2, DESIGN 5: hero panel, cards, tiles inside cards):
+   in the hero = glass (.l7-hstat); inside a card = an inset tile one step off the card, concentric (32 - 12 = 20);
+   a row of tiles on the page ground (.l7-krow) sits in its own card tray, so a tile is never loose on the ground */
+.l7-card .l7-tile:not(.l7-hstat), .l7-krow .l7-tile { background: linear-gradient(180deg, var(--tile-a), var(--tile-b)); box-shadow: var(--sh-inner); border: 0; border-radius: var(--r2); padding: 14px 16px 16px; }
+.l7-card button.l7-tile:not(.l7-hstat):hover, .l7-krow button.l7-tile:hover { background: linear-gradient(180deg, color-mix(in oklab, var(--tile-a) 92%, var(--ink)), color-mix(in oklab, var(--tile-b) 94%, var(--ink))); }
+.l7-krow { position: relative; padding: 12px; gap: 12px; border-radius: var(--r1); background: linear-gradient(180deg, var(--sheen), transparent 96px), linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); }
 /* source badges on a phone: the short name (TW, Meta, Shopify), never a bare dot */
 @media (max-width: 767px) {
   .l7-src { padding: 0 6px; gap: 4px; }
@@ -1860,3 +1866,42 @@ html[data-motion="reduced"] .l7-lvl, html.still .l7-lvl { transition: opacity 14
 @media (max-width: 767px) { :root[data-look="v7"] .top { background: color-mix(in oklab, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); } }
 /* the Home hero line gets enough height to read its shape at desktop widths */
 @media (min-width: 1001px) { .l7-hero .l7-hsv { min-height: 120px; } }
+
+/* ======================= 5. kit pass 2 (2026-12-06) ======================= */
+/* multi-line charts: area under the main series, an end dot and the last value per line in a right gutter */
+.l7-mlv.has-end, .l7-mline:has(.has-end) .l7-hsx { margin-right: 60px; }
+.l7-mlv .ma { stroke: none; }
+.l7-mlv .ml { stroke-width: 2.25; }
+.l7-mlv .mend { position: absolute; left: 100%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: var(--pill); box-shadow: 0 0 0 2.5px var(--surface); pointer-events: none; }
+.l7-mlv .mlast { position: absolute; left: calc(100% + 10px); transform: translateY(-50%); font-family: var(--display); font-size: var(--t1); font-weight: 750; font-variant-numeric: tabular-nums; letter-spacing: -.01em; white-space: nowrap; pointer-events: none; }
+.l7-mlv.on .mend, .l7-mlv.on .mlast { opacity: .35; transition: opacity 140ms ease; }
+/* Chart / Table: the quietest control on the card. No trough at rest, two small words; the chosen one sits on a faint
+   wash. 28px to the eye at every width, a 40px touch halo on a phone (the halo is invisible) */
+.l7-view-sw .l7-segc { padding: 0; gap: 2px; background: none; border: 0; box-shadow: none; }
+.l7-view-sw .l7-segc-t { top: 0; bottom: 0; background: color-mix(in oklab, var(--ink) 7%, transparent); box-shadow: none; }
+.l7-view-sw .l7-segc button { height: 28px; min-height: 0; padding: 0 10px; font-size: var(--t1); font-weight: 600; color: var(--muted); }
+.l7-view-sw .l7-segc button[aria-checked="true"] { color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .l7-view-sw .l7-segc button:not([aria-checked="true"]):hover { color: var(--ink-2); } }
+@media (max-width: 767px) { .l7-view-sw .l7-segc button { height: 28px; } .l7-view-sw .l7-segc button::after { content: ''; position: absolute; inset: -6px -1px; } }
+/* phone: the top bar steps out of the way while you scroll down and comes back the moment you scroll up
+   (shell.js toggles .tucked; a transform, so nothing under it moves) */
+@media (max-width: 767px) {
+  :root[data-look="v7"] .top { transition: transform 240ms var(--ease-out); will-change: transform; }
+  :root[data-look="v7"] .top.tucked { transform: translateY(calc(-100% - 4px)); }
+  :root[data-look="v7"] .top:focus-within { transform: none; }
+}
+html[data-motion="reduced"] .top, html.still .top { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :root[data-look="v7"] .top { transition: none; } }
+.l7-cohw.fade-r, .l7-tbl.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.l7-cohw.fade-l, .l7-tbl.fade-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px); mask-image: linear-gradient(90deg, transparent, #000 40px); }
+.l7-cohw.fade-l.fade-r, .l7-tbl.fade-l.fade-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+/* a pointer on the chart: the "Best day" flag steps back so the tooltip never sits on top of it */
+.l7-flag { transition: opacity 120ms ease; }
+.l7-cols.hov .l7-flag { opacity: 0; }
+/* cards in a shared row of a page grid end on one line */
+main [class*="7-grid"] > .l7-card { align-self: stretch; }
+/* ranked rows: the name column takes up to 38% so a product name wraps to two lines at most in a half card */
+.l7-rank-r { grid-template-columns: minmax(140px, 38%) minmax(0, 1fr) minmax(72px, auto); }
+@media (max-width: 600px) { .l7-rank-r { grid-template-columns: minmax(0, 1fr) auto; } }
+.l7-ask-a { color: var(--ink-2); }
+.l7-ask-meta { margin: 0 12px 4px; }
