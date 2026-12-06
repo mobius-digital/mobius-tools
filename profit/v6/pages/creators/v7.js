@@ -100,16 +100,16 @@ function drawPeople(body, ctx, st) {
   const grid = h('div', { class: 'cr7-board' });
   const thumbsBy = trybeThumbs(st.view);
   for (const r of b.rows) {
-    const chip = r.kind === 'own' ? h('span', { class: 'cr7-chip ember' }, 'Own ad set') : r.kind === 'unmatched' ? h('span', { class: 'cr7-chip' }, 'Name not read') : r.live + r.waiting >= LADDER_LINE - 1 && r.live < LADDER_LINE ? h('span', { class: 'cr7-chip warm' }, 'Close to their own set') : h('span', { class: 'cr7-chip' }, 'In the pool');
+    const chip = r.kind === 'own' ? h('span', { class: 'cr7-chip ember' }, 'Own ad set') : r.kind === 'unmatched' ? h('span', { class: 'cr7-chip' }, 'Name not read') : r.live >= LADDER_LINE - 1 && r.live < LADDER_LINE ? h('span', { class: 'cr7-chip warm' }, 'Close to their own set') : h('span', { class: 'cr7-chip' }, 'In the pool');
     const shots = r.ads.length ? r.ads.slice(0, 4).map(id => { const p = pic(r.name, null, { size: 's' }); p.dataset.ad = id; return p; })
       : (thumbsBy.get(r.key) || []).slice(0, 4).map(v => pic(r.name, v.thumb, { size: 's', art: v.art }));
     const more = Math.max(0, (r.ads.length || (thumbsBy.get(r.key) || []).length) - 4);
-    const stat = r.spend > 0 ? [money(r.spend) + ' spent', plural(r.sales, 'sale', 'sales'), r.cpa != null ? money2(r.cpa) + ' a sale' : null].filter(Boolean).join(' · ') : 'No spend yet';
+    const stat = r.spend > 0 ? [money(r.spend) + ' spent · ' + plural(r.sales, 'sale', 'sales'), r.cpa != null ? h('span', { class: 'cr7-cpa' + (r.tone ? ' ' + r.tone : '') }, ' · ' + money2(r.cpa) + ' a sale') : null] : ['No spend yet'];
     grid.append(h('article', { class: 'cr7-cc' + (r.kind === 'own' ? ' own' : ''), 'aria-label': r.name },
       h('div', { class: 'cr7-cc-h' }, h('b', null, r.name), chip),
       h('div', { class: 'cr7-cc-l' }, ladderNode(r.ladder), h('small', null, r.live + ' live' + (r.waiting ? ' · ' + r.waiting + ' waiting' : ''))),
       shots.length ? h('div', { class: 'cr7-shots' }, shots, more ? h('span', { class: 'cr7-more' }, '+' + more) : null) : null,
-      h('p', { class: 'cr7-stat' + (r.tone ? ' ' + r.tone : '') }, stat),
+      h('p', { class: 'cr7-stat' }, ...stat),
       r.verdict ? h('p', { class: 'cr7-note' }, cap(r.verdict) + '.') : r.budget ? h('p', { class: 'cr7-note' }, money(r.budget) + ' a day') : null));
   }
   boardCard.append(grid);
@@ -208,16 +208,14 @@ function drawReview(body, ctx, st) {
   const grid = h('div', { class: 'cr7-grid' });
   const main = card({ title: 'Waiting for a yes', win: 'oldest first', cls: 'cr7-w8' });
   if (!items.length) main.append(stateBox({ kind: 'empty', title: 'All caught up', text: 'New creator videos show here as they come in from Trybe.' }));
-  else main.append(...groups.map(g => h('section', { class: 'cr7-rg', 'aria-label': g.creator },
-    h('h3', null, g.creator, h('span', null, plural(g.items.length, 'video', 'videos'))),
-    h('div', { class: 'cr7-rcards' }, g.items.map(it => {
+  else main.append(h('div', { class: 'cr7-rcards' }, groups.flatMap(g => g.items).map(it => {
       const b = h('button', { type: 'button', class: 'cr7-rc', 'aria-label': `Video by ${it.creator}, ${it.product || 'no product'}, ${waitWords(it.days)}` },
         pic(it.creator, it.thumb, { size: 'l', art: it.art }), h('span', { class: 'cr7-play', 'aria-hidden': 'true' }, ic('play')),
-        h('b', null, it.product || 'No product named'), it.angle ? h('small', null, it.angle) : null,
-        stateChip(it.days != null && it.days >= 3 ? 'bad' : null, waitWords(it.days)));
+        h('b', null, it.creator), h('small', null, [it.product || 'No product named', it.angle].filter(Boolean).join(', ')),
+        stateChip(it.days != null && it.days >= 3 ? 'bad' : null, waitWords(it.days)), h('span', { class: 'cr7-go' }, 'Watch and decide'));
       b.addEventListener('click', () => st.openVideo(it));
       return b;
-    })))));
+    })));
   grid.append(main);
   const bar = card({ title: 'The bar for a yes', cls: 'cr7-w4 cr7-bar', answer: 'Approving pays the creator and puts real ad money behind the video.' });
   bar.append(h('ul', null, BAR.map(x => h('li', null, ic('check'), h('span', null, x)))), h('p', { class: 'cr7-foot' }, 'Missing one? Send it back with a note, never a decline.'));
@@ -257,7 +255,7 @@ export function renderCreatorsV7(el, ctx, tab) {
     const hasKey = !!(st.view && st.view.has_key);
     const b = board({ moves: st.moves, view: st.view, goal: st.goal });
     const vids = hasKey && (st.view.live || []).length ? st.view.live.length : st.moves ? (st.moves.live_ads || []).length : null;
-    const counts = { review: hasKey && st.review ? (st.review.items || []).length : null, videos: vids, people: b.rows.length || null };
+    const counts = { review: hasKey && st.review ? (st.review.items || []).length : null, videos: vids, people: b.rows.filter(r => r.kind !== 'unmatched').length || null };
     const shown = !hasKey && tab === 'review' ? 'people' : tab;
     const src = hasKey ? [headSource({ id: 'trybe', name: SYNC.error ? 'Trybe, the new read did not go through: ' + SYNC.error : 'Trybe', asOf: st.view.synced_at, error: SYNC.error, shelf: SHELF.hourly })] : null;
     ctx.setHead({ tabs: tabRow(ctx, shown, counts, hasKey), ...(src ? { asOf: headAsOf(src), sources: src } : {}) });
@@ -300,6 +298,16 @@ const CSS7 = `
 .cr7-ask span { font-size: 15px; color: var(--ink-2); }
 .cr7-say { margin: 0 12px 8px; max-width: 70ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .cr7-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.cr7 .l7-tile .l7-state { white-space: normal; max-width: 100%; }
+.cr7 .l7-tile .l7-lbl > span:first-child { white-space: normal; overflow: visible; text-overflow: clip; }
+@media (min-width: 768px) and (max-width: 1000px) {
+  .cr7 .l7-tbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cr7 .l7-tbl tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 6px 12px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .cr7 .l7-tbl tbody th, .cr7 .l7-tbl tbody td, .cr7 .l7-tbl tfoot th, .cr7 .l7-tbl tfoot td { height: auto; padding: 0; border: 0; position: static; }
+  .cr7 .l7-tbl tbody th, .cr7 .l7-tbl tfoot th { grid-column: 1 / -1; max-width: none; }
+  .cr7 .l7-tbl td, .cr7 .l7-tbl td.n { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; text-align: left; white-space: normal; color: var(--ink); }
+  .cr7 .l7-tbl td::before { content: attr(data-label); font-size: 12px; color: var(--muted); }
+}
 .cr7-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--gap); align-items: start; min-width: 0; }
 .cr7-grid > * { min-width: 0; }
 .cr7-w12 { grid-column: span 12; } .cr7-w8 { grid-column: span 8; } .cr7-w4 { grid-column: span 4; }
@@ -334,7 +342,7 @@ const CSS7 = `
 .cr7-shots { display: flex; gap: 6px; align-items: center; }
 .cr7-more { font-size: 12px; font-weight: 600; color: var(--muted); padding-left: 4px; }
 .cr7-stat { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
-.cr7-stat.good { color: var(--good); } .cr7-stat.bad { color: var(--bad); }
+.cr7-cpa.good { color: var(--good); } .cr7-cpa.bad { color: var(--bad); }
 /* suggestions */
 .cr7-moves { list-style: none; margin: 0; padding: 0; display: grid; }
 .cr7-moves li { padding: 12px 0; border-top: 1px solid var(--line); display: grid; gap: 4px; }
@@ -356,13 +364,12 @@ const CSS7 = `
 .cr7-wait li > span:nth-child(2) { display: grid; } .cr7-wait b { font-size: 14px; color: var(--ink); } .cr7-wait small { font-size: 12px; color: var(--muted); }
 .cr7-wait .l7-state { grid-column: 2; justify-self: start; white-space: normal; }
 /* review */
-.cr7-rg + .cr7-rg { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-.cr7-rg h3 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--ink); display: flex; gap: 10px; align-items: baseline; }
-.cr7-rg h3 span { font-size: 13px; font-weight: 500; color: var(--muted); }
 .cr7-rcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
 .cr7-rc { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; gap: 4px; cursor: pointer; border-radius: 12px; min-width: 0; }
 .cr7-rc > b { margin-top: 6px; font-size: 14px; color: var(--ink); } .cr7-rc > small { font-size: 12px; color: var(--muted); }
 .cr7-rc .l7-state { align-self: flex-start; white-space: normal; }
+.cr7-bar { order: 2; }
+.cr7-go { margin-top: 2px; font-size: 13px; font-weight: 600; color: color-mix(in oklab, var(--ember, #F26411) 80%, var(--ink)); } .cr7-rc:hover .cr7-go, .cr7-rc:focus-visible .cr7-go { text-decoration: underline; }
 .cr7-rc:active .cr7-pic { transform: scale(.98); }
 .cr7-play { position: absolute; top: 10px; right: 10px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.45); color: #fff; }
 .cr7-play svg { width: 14px; height: 14px; }

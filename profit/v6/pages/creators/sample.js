@@ -117,12 +117,12 @@ const ad = (id, creator, set, setName, s7, o7, extra = {}) => ({ id, name: (crea
 export function sampleMoves(act) {
   if (act === NL) {
     const P = 'set_nl_pool', M = 'set_nl_maya';
-    return copy({ act, mode: 'suggest', goal: 40, cbo: false, campaign: { id: 'cmp_nl', name: '[MD] ABO | Creator Campaign', status: 'ACTIVE' }, pool: { id: P, name: 'Creator Pool', live: 3 },
-      sets: [{ id: M, name: 'Creator | Maya Torres', creator: 'Maya Torres', live: 4, budget: 15, s7: 186.4, o7: 6, v7: 512, cpa: 31.07, beats: true, under_days: 0, verdict: 'ok' }],
-      live_ads: [ad('ad_nl_101', 'Maya Torres', M, 'Creator | Maya Torres', 92.1, 3), ad('ad_nl_102', 'Maya Torres', M, 'Creator | Maya Torres', 54.3, 2), ad('ad_nl_103', 'Maya Torres', M, 'Creator | Maya Torres', 28, 1), ad('ad_nl_104', 'Maya Torres', M, 'Creator | Maya Torres', 12, 0),
-        ad('ad_nl_201', 'Devin Park', P, 'Creator Pool', 71.5, 2), ad('ad_nl_202', 'Devin Park', P, 'Creator Pool', 22.4, 0), ad('ad_nl_301', 'Hannah Price', P, 'Creator Pool', 9.8, 0)],
+    return copy({ act, mode: 'suggest', goal: 35, cbo: false, campaign: { id: 'cmp_nl', name: '[MD] ABO | Creator Campaign', status: 'ACTIVE' }, pool: { id: P, name: 'Creator Pool', live: 4 },
+      sets: [{ id: M, name: 'Creator | Maya Torres', creator: 'Maya Torres', live: 3, budget: 15, s7: 174.4, o7: 6, v7: 512, cpa: 29.07, beats: true, under_days: 0, verdict: 'ok' }],
+      live_ads: [ad('ad_nl_101', 'Maya Torres', M, 'Creator | Maya Torres', 92.1, 3), ad('ad_nl_102', 'Maya Torres', M, 'Creator | Maya Torres', 54.3, 2), ad('ad_nl_103', 'Maya Torres', M, 'Creator | Maya Torres', 28, 1),
+        ad('ad_nl_201', 'Devin Park', P, 'Creator Pool', 71.5, 2), ad('ad_nl_202', 'Devin Park', P, 'Creator Pool', 22.4, 0), ad('ad_nl_301', 'Hannah Price', P, 'Creator Pool', 9.8, 0), ad('ad_nl_401', 'Luis Ortega', P, 'Creator Pool', 18.2, 0)],
       suggestions: [
-        { id: 'raise:' + M, kind: 'raise', creator: 'Maya Torres', reason: '6 sales at $31.07 each in 7 days, goal $40. +20%: $15 to $18 a day.', set_id: M, set_name: 'Creator | Maya Torres', budget_from: 15, budget_to: 18 },
+        { id: 'raise:' + M, kind: 'raise', creator: 'Maya Torres', reason: '6 sales at $29.07 each in 7 days, goal $35. +20%: $15 to $18 a day.', set_id: M, set_name: 'Creator | Maya Torres', budget_from: 15, budget_to: 18 },
         { id: 'load:q1', kind: 'load', creator: 'Hannah Price', reason: 'Approved 5 days ago, not live in the creator campaign. Into the pool (2 of 3 for their own set).', set_id: P, set_name: 'Creator Pool' }],
       builds: [], notes: [], at: new Date(Date.now() - 3 * 3600e3).toISOString() });
   }
