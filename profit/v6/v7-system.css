@@ -1028,6 +1028,11 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-withtbl { display: flex; flex-direction: column; gap: 12px; }
 .l7-view-sw { display: flex; justify-content: flex-end; }
 .l7-view-sw .l7-segc button { height: 30px; padding: 0 12px; font-size: var(--t1); }
+/* phone: the Chart / Table switch stays small (Cole 12-06: too big); the 44px touch target is an invisible halo */
+@media (max-width: 767px) {
+  .l7-view-sw .l7-segc button { min-height: 0; height: 26px; padding: 0 10px; font-size: var(--t1); }
+  .l7-view-sw .l7-segc button::after { content: ''; position: absolute; inset: -9px -2px; }
+}
 .l7-view > .l7-tbl { max-height: 360px; overflow: auto; }
 .l7-mline { gap: 8px; }
 .l7-mline .l7-key { margin: 0 0 12px; }
