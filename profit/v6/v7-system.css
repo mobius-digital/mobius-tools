@@ -2019,3 +2019,133 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 @media (max-width: 600px) { .l7-rank-r { grid-template-columns: minmax(0, 1fr) auto; } }
 .l7-ask-a { color: var(--ink-2); }
 .l7-ask-meta { margin: 0 12px 4px; }
+
+/* ======================= the top bar, one thin row (Cole, Dec 7; topbar7.js, shell drawTop7) =======================
+   Every control is one 32px pill: a flat surface fill and a 1px ring, nothing raised (DESIGN.md 4: controls are flat).
+   Ember only marks what is open or picked. The brand leads (heavier), the dates follow, the switches on the right
+   are quieter. On touch each control reaches 44px to the finger without growing. Beats every older .top rule above
+   (the 48px pills, the 1100 to 1380 fold into a second row). */
+:root[data-look="v7"] .top.tb7 { flex-wrap: nowrap; padding: 12px var(--pad-page) 6px 24px; min-height: 0; }
+:root[data-look="v7"] .top.tb7 .top-desk { gap: 6px; overflow: visible; padding: 0; margin: 0; }
+:root[data-look="v7"] .top.tb7 .top-desk .ctlrow { display: flex; align-items: center; gap: 6px; min-width: 0; }
+:root[data-look="v7"] .top.tb7 .pchip-row { display: none; }
+:root[data-look="v7"] .top.tb7 .top-desk > .brand-sw { margin-right: 6px; }
+:root[data-look="v7"] .top.tb7 .top-desk > .tseg { margin-right: 4px; }
+:root[data-look="v7"] .top.tb7 .tb-c,
+:root[data-look="v7"] .top.tb7 .brand-sw,
+:root[data-look="v7"] .top.tb7 .v7-refresh,
+:root[data-look="v7"] .top.tb7 .v7-chip,
+:root[data-look="v7"] .top.tb7 .top-desk .rbtn,
+:root[data-look="v7"] .top.tb7 .top-slot > button {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-height: 32px; padding: 0 12px;
+  border: 0; border-radius: var(--pill); background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 1px var(--shade-s);
+  font: 600 13px/1 var(--sans, inherit); letter-spacing: 0; white-space: nowrap; flex: none; cursor: pointer;
+  transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out); }
+:root[data-look="v7"] .top.tb7 .tb-c .ic, :root[data-look="v7"] .top.tb7 .brand-sw .ic, :root[data-look="v7"] .top.tb7 .v7-chip .ic { width: 14px; height: 14px; color: var(--muted); }
+:root[data-look="v7"] .top.tb7 .brand-sw { padding: 0 10px 0 14px; max-width: 220px; font-weight: 700; }
+:root[data-look="v7"] .top.tb7 .brand-sw b { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+:root[data-look="v7"] .top.tb7 .db { gap: 8px; padding: 0 10px 0 14px; }
+:root[data-look="v7"] .top.tb7 .db .db-face { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
+:root[data-look="v7"] .top.tb7 .db .db-face b { font-weight: 600; }
+:root[data-look="v7"] .top.tb7 .db .db-dates { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+:root[data-look="v7"] .top.tb7 .tb-chev { width: 12px !important; height: 12px !important; }
+:root[data-look="v7"] .top.tb7 .tb-c.locked { cursor: default; color: var(--ink-2); font-weight: 500; }
+:root[data-look="v7"] .top.tb7 .tb-ic, :root[data-look="v7"] .top.tb7 .v7-refresh.compact, :root[data-look="v7"] .top.tb7 .top-desk .rbtn { width: 32px; padding: 0; }
+:root[data-look="v7"] .top.tb7 .tb-ic .ic, :root[data-look="v7"] .top.tb7 .v7-refresh .ic { width: 16px; height: 16px; color: var(--ink-2); display: block; }
+:root[data-look="v7"] .top.tb7 .v7-refresh .v7-dot { display: block; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; box-shadow: 0 0 0 2px var(--surface); }
+:root[data-look="v7"] .top.tb7 [aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--ember), 0 1px 1px var(--shade-s); }
+:root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip, .rbtn):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ground-a, var(--bg)), 0 0 0 4px var(--ember); }
+:root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip, .rbtn):active { transform: scale(.97); }
+@media (hover: hover) {
+  :root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip, .top-desk .rbtn):not(.locked):hover { background: var(--surface-2); box-shadow: 0 0 0 1px var(--line), 0 1px 1px var(--shade-s); }
+  :root[data-look="v7"] .top.tb7 [aria-expanded="true"]:hover { box-shadow: 0 0 0 1.5px var(--ember), 0 1px 1px var(--shade-s); }
+}
+/* the Compare switch: a word and a small track, no fill of its own (it belongs to the dates beside it) */
+:root[data-look="v7"] .top.tb7 .tb-sw { background: transparent; box-shadow: none; padding: 0 10px 0 8px; gap: 8px; color: var(--muted); font-weight: 600; }
+:root[data-look="v7"] .top.tb7 .tb-sw[aria-checked="true"] { color: var(--ink); }
+:root[data-look="v7"] .tb-tr { position: relative; width: 26px; height: 16px; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 22%, transparent); transition: background-color 160ms ease; flex: none; }
+:root[data-look="v7"] .tb-th { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform 180ms var(--spring, cubic-bezier(.3,1,.5,1)); }
+:root[data-look="v7"] .tb-sw[aria-checked="true"] .tb-tr { background: var(--ember); }
+:root[data-look="v7"] .tb-sw[aria-checked="true"] .tb-th { transform: translateX(10px); }
+/* Data only / Suggestions: a sunk track and one raised pick, the same 32px */
+:root[data-look="v7"] .top.tb7 .tseg { height: 32px; padding: 3px; gap: 0; border-radius: var(--pill); background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+:root[data-look="v7"] .top.tb7 .tseg button { position: relative; height: 26px; padding: 0 11px; border-radius: var(--pill); font-size: 12.5px; font-weight: 600; color: var(--muted); background: none; box-shadow: none; transition: background-color 140ms ease, color 140ms ease; }
+:root[data-look="v7"] .top.tb7 .tseg button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 2px var(--shade-s); }
+:root[data-look="v7"] .top.tb7 .ask-btn::before { width: 12px; height: 12px; border-width: 2px; }
+/* touch: 44px to the finger, 32px to the eye */
+@media (pointer: coarse) {
+  :root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip)::after { content: ''; position: absolute; inset: -6px -3px; }
+  :root[data-look="v7"] .top.tb7 .tseg button::after { content: ''; position: absolute; inset: -9px 0; }
+}
+@media (prefers-reduced-motion: reduce) { :root[data-look="v7"] .tb-th, :root[data-look="v7"] .tb-tr { transition: none; } }
+
+/* the menus behind the date button and ⋯ */
+:root[data-look="v7"] .tb-pop { min-width: 260px; }
+.tbm { display: grid; gap: 1px; padding: 6px; }
+.tbm-h { padding: 8px 10px 4px; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.tbm-sep { height: 1px; margin: 5px 6px; background: var(--line); }
+.tbm-i { display: flex; align-items: center; gap: 18px; min-height: 34px; padding: 6px 10px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.tbm-i .tbm-l { flex: 1; font-weight: 500; }
+.tbm-i small { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; min-width: 0; }
+.tbm-i[role="menuitem"] small { max-width: 62%; }
+.tbm-i[aria-checked="true"]:not([role="menuitemradio"]) { background: var(--ember-50); }
+.tbm-i[aria-checked="true"] .tbm-l { font-weight: 700; }
+.tbm-i[role="menuitemradio"] { display: grid; grid-template-columns: 14px 1fr; column-gap: 10px; row-gap: 1px; align-items: center; }
+.tbm-i[role="menuitemradio"] small { grid-column: 2; text-align: left; }
+.tbm-r { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ink) 35%, transparent); transition: box-shadow 140ms ease; }
+.tbm-i[aria-checked="true"] .tbm-r { box-shadow: inset 0 0 0 4.5px var(--ember); }
+.tbm-i:disabled { cursor: default; color: var(--muted); }
+.tbm-i:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--ember); }
+@media (hover: hover) { .tbm-i:not(:disabled):hover { background: var(--surface-2); } .tbm-i[aria-checked="true"]:not([role="menuitemradio"]):hover { background: var(--ember-50); } }
+.tbm-src { display: grid; gap: 4px; padding: 2px 10px 6px; font-size: 13px; }
+.tbm-src > div { display: flex; align-items: center; gap: 8px; }
+.tbm-src small { margin-left: auto; color: var(--muted); }
+@media (max-width: 767px) { .tbm-i { min-height: 44px; } }
+
+/* the Store MER strip: a quiet line of chips under the bar, wrapping instead of a second big pill */
+:root[data-look="v7"] .main > .mstrip { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 6px; margin: 0; padding: 0 var(--pad-page) 4px 24px; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 12.5px; }
+:root[data-look="v7"] .main > .mstrip[hidden] { display: none; }
+:root[data-look="v7"] .mstrip .ms-h { flex: none; line-height: 26px; color: var(--muted); font-weight: 500; margin-right: 4px; }
+:root[data-look="v7"] .mstrip .ms-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; }
+:root[data-look="v7"] .mstrip .ms-none { line-height: 26px; }
+:root[data-look="v7"] .mstrip .ms-i { height: 26px; line-height: 26px; padding: 0 10px 0 22px; border-radius: var(--pill); background: var(--surface); color: var(--ink-2); box-shadow: 0 0 0 1px var(--line); text-decoration: none; }
+:root[data-look="v7"] .mstrip .ms-i.on { box-shadow: 0 0 0 1.5px var(--ember); }
+:root[data-look="v7"] .mstrip .ms-i.st-nogoal b { color: var(--ink); }
+:root[data-look="v7"] .mstrip .ms-miss { color: var(--muted); font-size: 12px; }
+:root[data-look="v7"] .mstrip .ms-none { color: var(--muted); }
+@media (hover: hover) { :root[data-look="v7"] .mstrip .ms-i:hover { background: var(--surface-2); } }
+
+/* narrower desks: the dates' days and the word Compare go first (the button's name and the hover still say them);
+   a tablet moves the date controls to a second row, so nothing is pushed off the right edge */
+@media (min-width: 768px) and (max-width: 1180px) {
+  :root[data-look="v7"] .top.tb7 .top-desk .db .db-dates { display: none; }
+  :root[data-look="v7"] .top.tb7 .top-desk .tb-sw > span:last-child { display: none; }
+  :root[data-look="v7"] .top.tb7 .top-desk .tb-sw { padding: 0 8px; }
+}
+@media (min-width: 768px) and (max-width: 1000px) {
+  :root[data-look="v7"] .top.tb7 { flex-wrap: wrap; row-gap: 8px; }
+  :root[data-look="v7"] .top.tb7 .top-desk .ctlrow { display: none; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 { display: flex; align-items: center; gap: 6px; width: 100%; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2[hidden] { display: none; }
+}
+/* phone: row 1 brand, Refresh, Ask, bell, you, ⋯ at 36px; row 2 the dates and Compare */
+@media (max-width: 767px) {
+  :root[data-look="v7"] .top.tb7 { flex-wrap: wrap; padding: calc(8px + env(safe-area-inset-top)) var(--pad-page) 8px; gap: 8px; }
+  :root[data-look="v7"] .top.tb7 .top-phone { gap: 8px; }
+  :root[data-look="v7"] .top.tb7 .top-phone .brand-sw { flex: 1 1 auto; min-width: 0; max-width: none; justify-content: flex-start; }
+  :root[data-look="v7"] .top.tb7 .top-phone .brand-sw b { flex: 1; min-width: 0; text-align: left; }
+  :root[data-look="v7"] .top.tb7 .top-phone :is(.brand-sw, .v7-refresh, .rbtn, .me-btn, .tb-c) { height: 36px; min-height: 36px; box-shadow: 0 0 0 1px var(--line), 0 1px 1px var(--shade-s); background: var(--surface); }
+  :root[data-look="v7"] .top.tb7 .top-phone :is(.v7-refresh, .rbtn, .me-btn, .tb-ic) { width: 36px; padding: 0; border-radius: var(--pill); flex: none; display: inline-grid; place-items: center; }
+  :root[data-look="v7"] .top.tb7 .top-phone .v7-refresh .v7-dot { display: block; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 { display: flex; align-items: center; gap: 6px; width: 100%; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2[hidden], :root[data-look="v7"] .top.tb7.tucked .tb7-row2 { display: none; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 .db { flex: 1 1 auto; min-width: 0; height: 36px; justify-content: flex-start; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-face { flex: 1; overflow: hidden; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-dates { overflow: hidden; text-overflow: ellipsis; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { height: 36px; }
+  :root[data-look="v7"] .main > .mstrip { padding: 0 var(--pad-page) 4px; }
+  :root[data-look="v7"] .mstrip .ms-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  :root[data-look="v7"] .main > .mstrip { flex-wrap: wrap; }
+  :root[data-look="v7"] .mstrip .ms-h { width: 100%; line-height: 20px; }
+  :root[data-look="v7"] .mstrip .ms-list { flex: 1 1 100%; }
+}

@@ -96,17 +96,17 @@ await ok('19, 29, 41: the shared panel opens from Home, the glass pick is one fo
   saveSetting('home7:glass', null);
 });
 
-await ok('30: the Store MER strip says its window', async () => {
+await ok('30: the Store MER strip says its window (Dec 7: the page dates, read live, no check-in time)', async () => {
   const { stripHead } = await import('../shell.js');
-  assert.equal(stripHead({ fresh: true, at: '2:04 PM' }), 'Store MER, today to 2:04 PM');
-  assert.equal(stripHead({ fresh: false, at: 'Sun 8:02 PM' }), 'Store MER, last check-in Sun 8:02 PM');
+  assert.equal(stripHead({ label: 'Last 7 days', dates: 'Nov 30 to Dec 6' }), 'Store MER, Last 7 days, Nov 30 to Dec 6');
+  assert.equal(stripHead({ label: 'Today', dates: 'Dec 7' }), 'Store MER, Today, Dec 7');
 });
 
-await ok('22/23: the strip says its own formula (Triple Whale live, every channel, the switch does not move it)', async () => {
+await ok('22/23: the strip says its own formula (each brand Home number for the page dates, never a check-in)', async () => {
   const { STRIP_FORMULA } = await import('../shell.js');
-  assert.equal(STRIP_FORMULA.short, 'All store sales over all ad spend');
-  assert.match(STRIP_FORMULA.long, /MER channels setting does not change it/);
-  assert.match(read('shell.js'), /class: 'ms-f' }, ' · ' \+ STRIP_FORMULA\.short/);
+  assert.equal(STRIP_FORMULA.short, 'Store sales over all ad spend');
+  assert.match(STRIP_FORMULA.long, /read in one go for every brand/);
+  assert.match(read('topbar7.js'), /M\.storeMerAll\(win, \{ fresh, cancelled: stale \}\)/);
 });
 
 await ok('44: the top bar time chip is one steady label, never a bare Refresh', () => {
