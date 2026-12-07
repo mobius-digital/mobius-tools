@@ -10,11 +10,12 @@
  *   p_shop_product_daily (act_id, day, product_id): title, qty, orig (price x quantity before discounts), sales (orig less
  *     every discount allocated to the line, order level codes included), orders (orders with the product that day), and the
  *     same three over Online Store orders only (web_qty, web_sales, web_orders).
- *   p_shop_channel_daily (act_id, day, source): orders, sales (total sales less tax, refunds out, as shopsync orderMoney).
+ *   p_shop_channel_daily (act_id, day, source): orders (classifyOrder 'paid'), sales (total sales less tax, refunds out, every
+ *     order shopsync orderMoney keeps, pending included): exactly Store > Sales's rules, so the Online store row ties.
  *     source = the order's sourceName, or `app:<sales channel app name>` when the sourceName is an app id we cannot name.
  *   p_shop_lines_day (act_id, day): read_at (when the day was last read whole), line_orders, web_line_orders,
  *     product_sales, web_product_sales. A day with a row and no products is a real zero.
- * Orders counted = shopsync classifyOrder 'paid' (the rule Store > Sales counts orders by): test, cancelled, unpaid
+ * Product lines count only shopsync classifyOrder 'paid' orders (the rule Store > Sales counts orders by): test, cancelled, unpaid
  * (pending, voided, expired) and $0 orders (creator samples) are out. Refunds come OFF product sales so Products ties to
  * Sales: each line keeps (1 - refunded / order total) of its sales, the order's refund spread over its lines by their
  * sales (Shopify's per-line refunds would need refundLineItems, a connection under a list, which bulk reads refuse).
@@ -27,7 +28,8 @@
  * 2026-12-06: with recent due every 50 minutes and an hourly tick, history never ran): the last 3 days after a history
  * chunk, a 14-day chunk of history after a recent read, back to LINES_HISTORY_DAYS (about 18 hours for 120 days); once
  * history is read, only the recent read, when over 50 minutes old. State on p_shopify: lines_op (JSON {id, from, to, tz,
- * kind}), lines_recent_at, lines_back (the oldest day read so far), lines_last (the kind last written), lines_error. Owner route: POST /api/shopify/lines-sync?act=
+ * kind}), lines_recent_at, lines_back (the oldest day read so far), lines_last (the kind last tried, written or failed),
+ * lines_tries (history fails in a row; a chunk is skipped after BACK_TRIES), lines_error. A failed read clears its op. Owner route: POST /api/shopify/lines-sync?act=
  * (starts, or finishes when one is running; &from=&to= for a chosen range).
  *
  * Covered (linesCovered): every day of the window up to yesterday was read after it ended (read_at past 08:00 UTC the next
@@ -49,7 +51,10 @@ export const LINES_DDL = [
   `CREATE TABLE IF NOT EXISTS p_shop_lines_day (act_id TEXT NOT NULL, day TEXT NOT NULL, read_at TEXT NOT NULL, line_orders INTEGER,
     web_line_orders INTEGER, product_sales REAL, web_product_sales REAL, PRIMARY KEY (act_id, day))`,
 ];
-const SHOPIFY_COLS = ['lines_op TEXT', 'lines_recent_at TEXT', 'lines_back TEXT', 'lines_last TEXT', 'lines_error TEXT'];
+const SHOPIFY_COLS = ['lines_op TEXT', 'lines_recent_at TEXT', 'lines_back TEXT', 'lines_last TEXT', 'lines_tries INTEGER', 'lines_error TEXT'];
+/** A history chunk that fails this many times in a row is skipped (its days stay unread: the page falls back), so one bad
+    week never holds the rest of history. */
+export const BACK_TRIES = 3;
 const READY = new WeakSet();
 export async function ensureLines(env) {
   if (env && env.DB && READY.has(env.DB)) return;
@@ -126,13 +131,17 @@ export function foldLines(text, { tz = 'UTC', from = '0000-00-00', to = '9999-99
   }
   const days = {};
   const dayOf = d => (days[d] ||= { products: {}, channels: {}, line_orders: 0, web_line_orders: 0, product_sales: 0, web_product_sales: 0, _seen: new Set(), _web: new Set() });
+  /* channels use Store > Sales's own rules exactly (review 2026-12-06), so the Online store row ties to the Sales tile:
+     money from every order shopsync orderMoney keeps (pending included, like ShopifyQL's sales), the order count from
+     classifyOrder 'paid' (the Orders tile) */
   for (const o of orders.values()) {
-    if (!isSale(o)) continue;
+    const m = orderMoney(o);
+    if (!m) continue;
     const day = dayIn(o.createdAt, tz);
     if (day < from || day > to) continue;
-    const m = orderMoney(o), src = channelKey(o);
-    const c = (dayOf(day).channels[src] ||= { orders: 0, sales: 0 });
-    c.orders++; c.sales = r2(c.sales + (m.total_sales - m.taxes));
+    const c = (dayOf(day).channels[channelKey(o)] ||= { orders: 0, sales: 0 });
+    if (isSale(o)) c.orders++;
+    c.sales = r2(c.sales + (m.total_sales - m.taxes));
   }
   for (const li of lines) {
     const o = orders.get(li.__parentId);
@@ -224,22 +233,21 @@ export async function linesStep(env, row, opts = {}) {
     const n = (await gql(OP_Q, { id: op.id }))?.node;
     const st = String(n?.status || '').toUpperCase();
     if (st === 'CREATED' || st === 'RUNNING' || st === 'CANCELING') return { shop: row.shop, act_id: row.act_id, step: 'running', op };
-    if (st !== 'COMPLETED') {
-      const msg = `Shopify's product read stopped (${st || 'gone'}${n?.errorCode ? ', ' + n.errorCode : ''})`;
-      await save(`lines_op = NULL, lines_error = ?2`, [msg]);
-      return { shop: row.shop, act_id: row.act_id, step: 'failed', error: msg, op };
-    }
-    let text = '';
-    if (n.url) {
-      const res = await F(n.url);
-      if (!res.ok) throw new Error('the product read file did not download (' + res.status + ')');
-      text = await res.text();
-    }
-    const days = foldLines(text, { tz: op.tz, from: op.from, to: op.to });
-    await writeLineDays(env, row.act_id, op.from, op.to, days, stamp);
+    if (st !== 'COMPLETED') return failOp(env, row, op, `Shopify's product read stopped (${st || 'gone'}${n?.errorCode ? ', ' + n.errorCode : ''})`);
+    let days;
+    try {
+      let text = '';
+      if (n.url) {
+        const res = await F(n.url);
+        if (!res.ok) throw new Error('the product read file did not download (' + res.status + ')');
+        text = await res.text();
+      }
+      days = foldLines(text, { tz: op.tz, from: op.from, to: op.to });
+      await writeLineDays(env, row.act_id, op.from, op.to, days, stamp);
+    } catch (e) { return failOp(env, row, op, String(e && e.message || e).slice(0, 300)); }
     const next = { ...row, lines_op: null };
     if (op.kind === 'recent') { await save(`lines_op = NULL, lines_error = NULL, lines_recent_at = ?2, lines_last = 'recent'`, [stamp]); next.lines_recent_at = stamp; next.lines_last = 'recent'; }
-    else if (op.kind === 'back') { const b = row.lines_back && row.lines_back < op.from ? row.lines_back : op.from; await save(`lines_op = NULL, lines_error = NULL, lines_back = ?2, lines_last = 'back'`, [b]); next.lines_back = b; next.lines_last = 'back'; }
+    else if (op.kind === 'back') { const b = row.lines_back && row.lines_back < op.from ? row.lines_back : op.from; await save(`lines_op = NULL, lines_error = NULL, lines_back = ?2, lines_last = 'back', lines_tries = 0`, [b]); next.lines_back = b; next.lines_last = 'back'; next.lines_tries = 0; }
     else await save(`lines_op = NULL, lines_error = NULL`, []);
     const written = { shop: row.shop, act_id: row.act_id, step: 'written', from: op.from, to: op.to, days: Object.keys(days).length, objects: n.objectCount ?? null };
     /* the next read starts now, so a store moves one read every tick (finish + start), never one every other tick */
@@ -258,16 +266,33 @@ export async function linesStep(env, row, opts = {}) {
     return { shop: row.shop, act_id: row.act_id, step: 'started', op: started };
   } catch (e) {
     const msg = isAccessDenied(e) ? 'Needs read_orders and read_products to read product sales' : String(e.message).slice(0, 300);
-    await save(`lines_error = ?2`, [msg]);
-    return { shop: row.shop, act_id: row.act_id, step: 'failed', error: msg };
+    return failOp(env, row, want, msg);
   }
+}
+
+/**
+ * A read that did not finish (Shopify stopped it, the file did not download, the write or the start failed): the op is
+ * cleared (never re-polled), its kind counts as the last turn so the OTHER kind runs next (a failing history chunk never
+ * blocks the recent read), and a history chunk that failed BACK_TRIES times in a row is skipped (lines_back moves past
+ * it; its days stay unread and the page falls back for them). -> { step: 'failed', error, skipped? }
+ */
+export async function failOp(env, row, op, msg) {
+  const kind = op && op.kind;
+  const tries = kind === 'back' ? (Number(row.lines_tries) || 0) + 1 : Number(row.lines_tries) || 0;
+  const skip = kind === 'back' && tries >= BACK_TRIES && op.from;
+  const error = skip ? `${msg}. Skipped ${op.from} to ${op.to} after ${tries} tries` : msg;
+  const sets = ['lines_op = NULL', 'lines_error = ?2', 'lines_tries = ?3'], binds = [error, skip ? 0 : tries];
+  if (kind === 'recent' || kind === 'back') { sets.push('lines_last = ?4'); binds.push(kind); }
+  if (skip) { sets.push(`lines_back = ?${binds.length + 2}`); binds.push(row.lines_back && row.lines_back < op.from ? row.lines_back : op.from); }
+  await env.DB.prepare(`UPDATE p_shopify SET ${sets.join(', ')} WHERE shop = ?1`).bind(row.shop, ...binds).run().catch(() => {});
+  return { shop: row.shop, act_id: row.act_id, step: 'failed', error, ...(skip ? { skipped: { from: op.from, to: op.to } } : {}), ...(op && op.id ? { op } : {}) };
 }
 
 /** The hourly pass (account-health tick, after shopDailyTick): one step per connected store while the budget lasts. */
 export async function linesTick(env, { tokenFor, F = fetch, canAfford = () => true, limit = 12, now = Date.now } = {}) {
   await ensureLines(env);
   const { results } = await env.DB.prepare(
-    `SELECT shop, act_id, lines_op, lines_recent_at, lines_back, lines_last FROM p_shopify
+    `SELECT shop, act_id, lines_op, lines_recent_at, lines_back, lines_last, lines_tries FROM p_shopify
      WHERE act_id IS NOT NULL AND uninstalled_at IS NULL AND access_token <> '' ORDER BY COALESCE(lines_recent_at, '') ASC LIMIT ?1`,
   ).bind(limit).all().catch(() => ({ results: [] }));
   const out = [];

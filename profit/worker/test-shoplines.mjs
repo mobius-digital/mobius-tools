@@ -56,8 +56,8 @@ await ok('fold: a line\'s own revenue less discounts and refunds, every product,
   assert.equal(D.product_sales, 134.87);
   assert.equal(D.web_product_sales, 34.95);
   assert.equal(D.line_orders, 4);
-  assert.deepEqual(D.channels, { web: { orders: 1, sales: 34.95 }, 'amazon-us': { orders: 1, sales: 39.92 }, pos: { orders: 1, sales: 20 }, 'app:Amazon Marketplace Connect': { orders: 1, sales: 40 } },
-    'paid orders only; a bare app id is filed under its app name');
+  assert.deepEqual(D.channels, { web: { orders: 1, sales: 69.9 }, 'amazon-us': { orders: 1, sales: 39.92 }, pos: { orders: 1, sales: 20 }, 'app:Amazon Marketplace Connect': { orders: 1, sales: 40 } },
+    'channels follow Store > Sales exactly: the pending order money is in (like the Sales tile), its count is not (like the Orders tile); a bare app id is filed under its app name');
 });
 
 await ok('channel names and the bulk query', () => {
@@ -109,7 +109,7 @@ function fakeShop({ status = 'COMPLETED', text = JSONL } = {}) {
   };
   F.calls = calls; F.starts = starts; return F;
 }
-const COLS = `shop, act_id, lines_op, lines_recent_at, lines_back, lines_last, lines_error`;
+const COLS = `shop, act_id, lines_op, lines_recent_at, lines_back, lines_last, lines_tries, lines_error`;
 
 await ok('a store: start, poll while running, write the days and start the next read in the same step; read the window back', async () => {
   const { db, DB } = makeDb();
@@ -134,7 +134,7 @@ await ok('a store: start, poll while running, write the days and start the next 
   assert.deepEqual(all.products.map(p => [p.id, p.sales]), [['9', 40], ['7', 39.92], ['8', 34.95], ['custom:Gift wrap', 20]], 'every product, by its own sales');
   assert.equal(all.products.find(p => p.id === '7').list_price, 9.98);
   assert.equal(all.product_total, 134.87);
-  assert.deepEqual(all.channels.map(c => [c.label, c.sales]), [['Amazon', 79.92], ['Online store', 34.95], ['Point of sale', 20]], 'both Amazon sources under one Amazon');
+  assert.deepEqual(all.channels.map(c => [c.label, c.sales, c.orders]), [['Amazon', 79.92, 2], ['Online store', 69.9, 1], ['Point of sale', 20, 1]], 'both Amazon sources under one Amazon');
   assert.equal(all.channels.find(c => c.label === 'Online store').id, 'web');
   const web = await readLines(env, ACT, '2026-12-01', '2026-12-01', '2026-12-06', { web: true });
   assert.deepEqual(web.products.map(p => [p.id, p.sales, p.qty]), [['8', 34.95, 1], ['7', 0, 1]], 'online store orders only');
@@ -177,6 +177,41 @@ await ok('a failed read says why and frees the store', async () => {
   const after = db.prepare(`SELECT lines_op, lines_error FROM p_shopify WHERE shop = ?`).get(SHOP);
   assert.equal(after.lines_op, null);
   assert.match(after.lines_error, /stopped \(FAILED\)/);
+});
+
+await ok('a failing history chunk never blocks the recent read, a broken download clears its op, a chunk failing 3 times is skipped', async () => {
+  const { db, DB } = makeDb();
+  const env = { DB };
+  db.prepare(`INSERT INTO p_shopify (shop, act_id, access_token) VALUES (?,?,?)`).run(SHOP, ACT, 'tok');
+  await ensureLines(env);
+  const row = () => db.prepare(`SELECT ${COLS} FROM p_shopify WHERE shop = ?`).get(SHOP);
+  const backOp = JSON.stringify({ id: 'gid://shopify/BulkOperation/5', from: '2026-11-20', to: '2026-12-03', tz: 'America/Chicago', kind: 'back' });
+  db.prepare(`UPDATE p_shopify SET lines_recent_at = ?, lines_last = 'recent', lines_op = ? WHERE shop = ?`).run('2026-12-06 16:00:00', backOp, SHOP);
+  /* 1: Shopify stops the history read: op cleared, history counted as the turn, so recent starts next */
+  let r = await linesStep(env, row(), { token: 'tok', F: fakeShop({ status: 'FAILED' }), now });
+  assert.equal(r.step, 'failed');
+  assert.deepEqual([row().lines_op, row().lines_last, row().lines_tries], [null, 'back', 1]);
+  const F = fakeShop();
+  r = await linesStep(env, row(), { token: 'tok', F, now });
+  assert.equal(r.op.kind, 'recent', 'the recent read runs next, not the same history chunk again');
+  /* 2: a finished op whose file does not download: op cleared, never re-polled */
+  db.prepare(`UPDATE p_shopify SET lines_op = ? WHERE shop = ?`).run(backOp, SHOP);
+  const broken = fakeShop(); const badF = async (url, init) => (url === 'https://files.example/lines.jsonl' ? new Response('gone', { status: 410 }) : broken(url, init));
+  r = await linesStep(env, row(), { token: 'tok', F: badF, now });
+  assert.equal(r.step, 'failed');
+  assert.match(r.error, /did not download \(410\)/);
+  assert.deepEqual([row().lines_op, row().lines_tries], [null, 2]);
+  /* 3: the third failure in a row skips the chunk: history moves on, the error names the skipped days */
+  db.prepare(`UPDATE p_shopify SET lines_op = ? WHERE shop = ?`).run(backOp, SHOP);
+  r = await linesStep(env, row(), { token: 'tok', F: fakeShop({ status: 'FAILED' }), now });
+  assert.deepEqual(r.skipped, { from: '2026-11-20', to: '2026-12-03' });
+  assert.deepEqual([row().lines_back, row().lines_tries], ['2026-11-20', 0]);
+  assert.match(row().lines_error, /Skipped 2026-11-20 to 2026-12-03 after 3 tries/);
+  assert.equal(nextRange({ ...row(), lines_last: 'recent', lines_recent_at: '2026-12-06 17:30:00' }, '2026-12-06', NOW).to, '2026-11-19', 'the next chunk is the week before the skipped one');
+  /* a recent read that fails also hands the turn over */
+  db.prepare(`UPDATE p_shopify SET lines_op = ? WHERE shop = ?`).run(JSON.stringify({ id: 'x', from: '2026-12-04', to: '2026-12-06', tz: 'America/Chicago', kind: 'recent' }), SHOP);
+  await linesStep(env, row(), { token: 'tok', F: fakeShop({ status: 'FAILED' }), now });
+  assert.equal(row().lines_last, 'recent');
 });
 
 await ok('fallback for a window the order lines do not cover: orders per product (Triple Whale), every item, never sales', async () => {

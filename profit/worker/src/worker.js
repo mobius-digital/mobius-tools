@@ -3198,7 +3198,7 @@ export default {
         if (!act || act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
         await ensureLines(env);
         const row = await env.DB.prepare(
-          `SELECT shop, act_id, lines_op, lines_recent_at, lines_back, lines_last FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+          `SELECT shop, act_id, lines_op, lines_recent_at, lines_back, lines_last, lines_tries FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
         ).bind(act).first().catch(() => null);
         if (!row) return json({ error: 'no connected store for that client' }, 404);
         const from = url.searchParams.get('from'), to = url.searchParams.get('to');

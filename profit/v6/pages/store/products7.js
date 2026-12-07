@@ -110,6 +110,9 @@ export function openProduct7(ctx, r, stock, { toAds = false, noSales = 'No sales
   }).catch(() => { clearTimeout(t); adsBox.replaceChildren(stateBox({ kind: 'error', title: 'The ads did not load', text: 'Open the product again to retry.' })); });
 }
 
+/** May this period's products be compared with the period before's? Both read, the same way, and not cart counts. */
+export const comparable = (cur, prev) => !!cur && !!prev && cur.basis === prev.basis && cur.basis !== 'cart_orders' && prev.state === 'ok';
+
 /** Each product's change against the period before (every product sold in each period; a product in only one
     period is New or Gone, never a 100% move). -> rows with prevSales, change, moved: 'new' | 'gone' | null */
 export function productMoves(rows, prevRows) {
@@ -155,7 +158,11 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
   addStore7Css();
   const { products, stock, spend } = d, win = ctx.win;
   const feed = stock.state === 'ok', adsOk = spend.state === 'ok';
-  const M = productMoves(base, d.prevProducts ? d.prevProducts.rows : null);
+  /* review 2026-12-06: compare only like with like. The earlier period of a long window can be past the order-line
+     history (Triple Whale cart counts, top 250), so a product missing there is not "New this period": no comparison,
+     no new or moved badges, unless both periods are read the same way (and never on cart counts) */
+  const cmp = comparable(products, d.prevProducts);
+  const M = productMoves(base, cmp ? d.prevProducts.rows : null);
   const rows = M.rows.map(r => ({ ...r, statusWord: r.stock ? statusOf(r.status).word : '' }));
   /* audit B-14: "No sales" only when every product was read (Shopify order lines); otherwise a missing row is "Not read" */
   const cartOnly = products.basis === 'cart_orders';   // order lines not read for these dates: orders only, no sales
@@ -171,7 +178,6 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
 
   /* what moved */
   const grid = h('div', { class: 'st7-grid' });
-  const cmp = !!d.prevProducts && !cartOnly;
   const up = rows.filter(r => r.moved === 'new' || (okN(r.change) && r.change >= 0.05)).sort((a, b) => ((b.sales || 0) - (b.prevSales || 0)) - ((a.sales || 0) - (a.prevSales || 0))).slice(0, 5);
   const down = [...rows.filter(r => okN(r.change) && r.change <= -0.05), ...M.gone].sort((a, b) => ((a.sales || 0) - (a.prevSales || 0)) - ((b.sales || 0) - (b.prevSales || 0))).slice(0, 5);
     const gain = up.reduce((t, r) => t + ((r.sales || 0) - (r.prevSales || 0)), 0), loss = down.reduce((t, r) => t + ((r.prevSales || 0) - (r.sales || 0)), 0);
@@ -184,7 +190,9 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
     grid.append(x);
   } else {
     const x = card({ title: 'Top movers', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
-    x.append(h('p', { class: 'st7-note' }, cartOnly ? 'Risers and fallers show once Shopify product sales for these dates are read.' : 'The products for ' + prevName + ' did not load, so risers and fallers can’t be named.'));
+    x.append(h('p', { class: 'st7-note' }, cartOnly ? 'Risers and fallers show once Shopify product sales for these dates are read.'
+      : d.prevProducts ? 'Product sales for ' + prevName + ' are not read from Shopify yet, so risers and fallers can’t be named.'
+      : 'The products for ' + prevName + ' did not load, so risers and fallers can’t be named.'));
     grid.append(x);
   }
   if (feed) {

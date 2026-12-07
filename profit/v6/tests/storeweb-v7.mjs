@@ -270,6 +270,24 @@ await ok('Products, order lines not read for these dates: every product by order
   assert.match(text(el), /Risers and fallers show once Shopify product sales for these dates are read/);
 });
 
+await ok('Products: no "New this period" when the period before is read another way (Triple Whale cart counts past the history)', async () => {
+  const ctx = ctxFor(WEEK(), 'previous');
+  const rows = [{ id: 'a', title: 'Carver 02', sales: 900, orders: 6, qty: 6 }, { id: 'b', title: 'Rope Hat', sales: 300, orders: 9, qty: 9 }];
+  const cur = { basis: 'shopify_lines', rows, total: 1200, note: 'From Shopify order lines', state: 'ok' };
+  const cart = { basis: 'cart_orders', rows: [{ id: 'b', title: 'Rope Hat', orders: 4, sales: null }], state: 'ok' };
+  const lines = { basis: 'shopify_lines', rows: [{ id: 'b', title: 'Rope Hat', sales: 200, orders: 6 }], state: 'ok' };
+  assert.equal(P7.comparable(cur, cart), false, 'lines against cart counts: no');
+  assert.equal(P7.comparable(cart, cart), false, 'cart counts: never');
+  assert.equal(P7.comparable(cur, lines), true, 'lines against lines: yes');
+  const base = { products: cur, stock: { state: 'none', stateNote: 'No stock feed connected' }, spend: { state: 'none' }, prevWin: { dates: 'Nov 14 to 20' } };
+  const a = new El('div'); P7.renderProductsV7(a, ctx, { ...base, prevProducts: cart }, { rows }); await tick();
+  assert.doesNotMatch(text(a), /New this period|sold this period and not in/, 'a product missing from cart counts is not new');
+  assert.match(text(a), /Product sales for Nov 14 to 20 are not read from Shopify yet/);
+  const b = new El('div'); P7.renderProductsV7(b, ctx, { ...base, prevProducts: lines }, { rows }); await tick();
+  assert.match(text(b), /New this period/, 'like with like: Carver 02 is new');
+  assert.match(src('pages/store/reads.js'), /prevProducts\.basis === products\.basis && products\.basis !== 'cart_orders'/, 'the read drops a period before read another way');
+});
+
 await ok('the old look is unchanged: Website keeps its view picker, Products its bands and table', async () => {
   const w = await draw(website, false);
   assert.equal(isV7(), false);

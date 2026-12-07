@@ -140,6 +140,7 @@ await ok('B-23 review: spend on no page splits into ads with no link and ads not
   assert.equal(notes.length, 2);
   assert.match(notes[0], /^Not on any page: \$300 of Meta spend on 1 ad with no website link/);
   assert.match(notes[1], /^Not read yet: \$200 of Meta spend on 1 ad/);
+  assert.match(notes[1], /asked for again after 6 hours\.$/, 'true to the 6 hour cache on the creative read (metrics.js askCreatives)');
   assert.deepEqual(W7.unplacedNotes({ ...L, notReadSpend: 0, notRead: 0 }).length, 1, 'nothing unread: no unread line');
 });
 

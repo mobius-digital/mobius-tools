@@ -66,7 +66,7 @@ export function unplacedNotes(L) {
   const ads = n => n + (n === 1 ? ' ad' : ' ads');
   const out = [];
   if (okN(L.noLinkSpend) && L.noLinkSpend > 0) out.push('Not on any page: ' + money(L.noLinkSpend) + ' of Meta spend on ' + ads(L.noLink) + ' with no website link in Meta (catalog, lead form or partnership ads).');
-  if (okN(L.notReadSpend) && L.notReadSpend > 0) out.push('Not read yet: ' + money(L.notReadSpend) + ' of Meta spend on ' + ads(L.notRead) + ' whose link Meta did not send. Open the page again later to read them.');
+  if (okN(L.notReadSpend) && L.notReadSpend > 0) out.push('Not read yet: ' + money(L.notReadSpend) + ' of Meta spend on ' + ads(L.notRead) + ' whose link Meta has not sent yet. Links are asked for again after 6 hours.');
   return out;
 }
 

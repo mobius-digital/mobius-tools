@@ -73,7 +73,8 @@ export async function productsRead(brand, win) {
   }
   const spend = M.productSpendFrom(stockads, { win, error: adsErr });
   const stock = M.stockRowsFrom({ brands, state, stockads, products, error: stockErr }, { win, asOf, lowDays });
-  return { products, prevProducts: prevProducts && prevProducts.state === 'ok' ? prevProducts : null, prevWin: pw, stock, spend };
+  /* review 2026-12-06: the period before is kept only when it is read the same way as this one (products7 comparable) */
+  return { products, prevProducts: prevProducts && prevProducts.state === 'ok' && prevProducts.basis === products.basis && products.basis !== 'cart_orders' ? prevProducts : null, prevWin: pw, stock, spend };
 }
 
 /** The Meta ads behind a product's row (names and numbers from the ads read, the ids from stockads). */
