@@ -192,7 +192,7 @@ await ok('the due chip: late is red, today is amber, Ready shows the launch day,
 });
 
 await ok('the old look is unchanged: the new board runs only behind isV7, and every new rule sits behind data-look="v7"', async () => {
-  assert.equal(lookFrom(null, null), 'v6'); assert.equal(isV7(), false, 'no flag: the old look');
+  assert.equal(lookFrom(null, 'v6'), 'v6'); assert.equal(lookFrom(null, null), 'v7', 'the new look is the default');
   const p = src('pages/creative/production.js');
   assert.match(p, /if \(isV7\(\)\) \{\s*teamBoard7\(/, 'the new board only behind isV7');
   assert.match(p, /teamBoard\(root, ctx, data\);/, 'the old board still draws otherwise');

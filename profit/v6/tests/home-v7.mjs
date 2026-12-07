@@ -47,7 +47,7 @@ globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) 
 globalThis.requestAnimationFrame = f => setTimeout(f, 0);
 globalThis.innerWidth = 1440; globalThis.innerHeight = 900; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
 /* the look: ?v7=1 in the address turns the new look on (look.js lookFrom), no address flag is the old look */
-const setLook = v7 => { globalThis.location = { search: v7 ? '?v7=1' : '', hash: '#/brand/' + NL + '/store/sales', href: 'http://x/' }; };
+const setLook = v7 => { globalThis.location = { search: v7 ? '?v7=1' : '?v7=0', hash: '#/brand/' + NL + '/store/sales', href: 'http://x/' }; };
 
 await useFixtures();
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');

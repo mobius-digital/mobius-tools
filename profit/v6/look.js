@@ -9,10 +9,11 @@ import { settingNow, saveSetting } from './data.js';
 export const FIRST_PAINT_KEY = 'lx6_look';
 export const LOOKS = ['v6', 'v7'];
 
-/** The look for an address flag ('1' | '0' | null) and a saved pick ('v7' | 'v6' | null). The flag wins. A client
+/** The look for an address flag ('1' | '0' | null) and a saved pick ('v7' | 'v6' | null). The flag wins. Since Dec 6 2026
+    the new look is everyone's default (Cole): only an explicit 'v6' pick (the top bar's way back) or ?v7=0 keeps the old. A client
     login (and See as client) always gets the new look, whatever was saved (audit 12-06: clients still got the old look
     with Edit layout and the clock chip; they have no look switch to change it). */
-export const lookFrom = (flag, saved, client = false) => (client ? 'v7' : flag === '1' ? 'v7' : flag === '0' ? 'v6' : saved === 'v7' ? 'v7' : 'v6');
+export const lookFrom = (flag, saved, client = false) => (client ? 'v7' : flag === '1' ? 'v7' : flag === '0' ? 'v6' : saved === 'v6' ? 'v6' : 'v7');
 let CLIENT = false;
 /** Set once the session is known (app.js, before applyLook): true for a client login or See as client. */
 export function setClientLook(on) { CLIENT = !!on; }
@@ -21,7 +22,7 @@ const urlFlag = () => { try { return new URLSearchParams(location.search).get('v
 
 /** The look on screen now. */
 export function lookNow() {
-  if (typeof location === 'undefined') return 'v6';
+  if (typeof location === 'undefined') return 'v6'; /* node tests without an address draw the old look unless they set one */
   return lookFrom(urlFlag(), settingNow('look', null), CLIENT);
 }
 export const isV7 = () => lookNow() === 'v7';
@@ -37,7 +38,7 @@ export function applyLook() {
   return look;
 }
 function keep(look) {
-  saveSetting('look', look === 'v7' ? 'v7' : null);
+  saveSetting('look', look === 'v6' ? 'v6' : 'v7');
   try { localStorage.setItem(FIRST_PAINT_KEY, look); } catch {}
 }
 /** Switch looks: saves the pick, drops an address flag that would undo it, and reloads so every page draws once in

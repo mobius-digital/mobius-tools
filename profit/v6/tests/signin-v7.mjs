@@ -88,7 +88,7 @@ await ok('the switch: ?v7=1, or the first paint\'s html flag; ?v7=0 with nothing
   look('v6'); delete html.dataset.look;
   assert.equal(signinV7(), false);
   look('v7'); assert.equal(signinV7(), true);
-  look('none'); assert.equal(signinV7(), false);
+  look('none'); assert.equal(signinV7(), true, 'nothing saved: the new look is the default');
   html.dataset.look = 'v7'; assert.equal(signinV7(), true, 'a signed out browser has only the first paint copy');
   delete html.dataset.look; look('v6');
 });

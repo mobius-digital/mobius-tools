@@ -82,7 +82,7 @@ ok('50, 51: Store source in plain words and dates; a clear line when store MER h
 
 ok('39: a client login and See as client get the new look whatever was saved', () => {
   assert.equal(lookFrom('0', 'v6', true), 'v7');
-  assert.equal(lookFrom(null, null, false), 'v6');
+  assert.equal(lookFrom(null, null, false), 'v7'); assert.equal(lookFrom(null, 'v6', false), 'v6');
   assert.match(src('app.js'), /setClientLook\(ss\.role === 'client' \|\| !!ss\.asClient\)/);
 });
 
