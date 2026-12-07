@@ -2,7 +2,20 @@
  * shows no goal for a month nobody typed one for, and a planned report comes back byte for byte.
  *   node test-nogoal.mjs      (from profit/worker) */
 import assert from 'node:assert/strict';
-import { hideUnsetGoals, goalsPlanned, pubGoals } from './src/worker.js';
+import { hideUnsetGoals, goalsPlanned, pubGoals, keepTotal } from './src/worker.js';
+
+/* keepTotal (the whole-business goal, 2026-12-07): a body without total keeps the saved one; null or '' clears it */
+{
+  assert.equal(keepTotal({ sales: 1 }, 90000), 90000, 'left out: kept');
+  assert.equal(keepTotal({}, null), null, 'left out, none saved');
+  assert.equal(keepTotal({ total: 120000 }, 90000), 120000, 'typed: set');
+  assert.equal(keepTotal({ total: '125000' }, null), 125000, 'a typed string number');
+  assert.equal(keepTotal({ total: null }, 90000), null, 'null clears');
+  assert.equal(keepTotal({ total: '' }, 90000), null, 'empty clears');
+  assert.equal(keepTotal({ total: 0 }, 90000), null, '0 is no goal');
+  assert.equal(keepTotal({ total: 'x' }, 90000), null, 'not a number');
+  assert.equal(keepTotal(null, 90000), 90000, 'no body');
+}
 
 /* pubGoals (review of PR #544): the goal stamp's via and at never leave the worker; /api/plan keeps only its month */
 {

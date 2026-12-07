@@ -10,7 +10,7 @@
 
 import { isSample } from '../../data.js';
 import { load, enc } from '../../reads.js';
-import { storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, eventResults, breakEven, dayFiguresFrom } from '../../metrics.js';
+import { wholeBusiness, storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, eventResults, breakEven, dayFiguresFrom } from '../../metrics.js';
 import { windowFor, compareWindow, localDate, addDays } from '../../window.js';
 import { monthPlan } from '../../kit/monthpace.js';
 import { changesFor } from '../changes/reads.js';
@@ -38,6 +38,9 @@ export async function loadPace(brand, month, { now = Date.now() } = {}) {
     monthPlan(brand, day), readPlan(brand, month, today), readSeason(brand),
   ]);
   const forecast = current ? await readForecast(brand, { mtd: sales.value, last7: last7 && last7.value, plan, day }) : null;
+  /* the whole business (every channel the app reads), for the whole-business goal beside the store goal; a failed read
+     is said as not read, never a $0 */
+  const whole = await wholeBusiness(brand, win).catch(e => ({ value: null, parts: [], line: 'The whole business did not load (' + String((e && e.message) || e) + ').', error: true }));
   /* the goal for the month: Home's month plan; /api/plan's goals stand in for a past month the brand record does not
      carry; planned: false always wins (nobody typed a goal for this month) */
   let goal = plan && plan.state === 'ok' ? { sales: plan.sales, spend: plan.spend } : planAns.data && planAns.data.goals ? { sales: planAns.data.goals.sales, spend: planAns.data.goals.spend } : null;
@@ -49,7 +52,7 @@ export async function loadPace(brand, month, { now = Date.now() } = {}) {
   const pace = paceFrom({ sales, spend, mer, last7, plan: goal, forecast: forecast && forecast.data, planned, day, month, current }, { brand, win });
   const history = planHistoryFrom(planAns.data, { win, month, asOf: planAns.asOf });
   const phases = ((((season.data && season.data.accounts) || []).find(a => !a.act_id || a.act_id === brand.id) || {}).phases || []).filter(p => p && p.status !== 'skip');
-  return { brand, month, today, current, win, sales, spend, mer, last7, plan: goal, planned, planState: plan ? plan.state : null, pace, history, phases, planAnswer: planAns.data || null, copiedFrom: realness.copiedFrom,
+  return { brand, month, today, current, win, sales, spend, mer, last7, whole, plan: goal, planned, planState: plan ? plan.state : null, pace, history, phases, planAnswer: planAns.data || null, copiedFrom: realness.copiedFrom,
     forecast: forecast && forecast.data ? forecast.data : null,
     forecastError: forecast && !forecast.data ? forecast.error : null, planError: planAns.data ? null : planAns.error };
 }

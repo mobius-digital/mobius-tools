@@ -184,6 +184,8 @@ function profileMenu(anchor) {
     ...seeAsItems(ss, () => pop && pop.close(false)),
     canNote(ss) ? h('div', { class: 'menu-sep' }) : null,
     canNote(ss) ? h('button', { type: 'button', class: 'menu-i', onClick: () => { pop && pop.close(false); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page')) : null,
+    /* the welcome tour again (tour.js), the new look only */
+    isV7() ? h('button', { type: 'button', class: 'menu-i', onClick: () => { pop && pop.close(false); import('./tour.js').then(m => m.startTour()).catch(() => {}); } }, ic('sparkle'), h('span', null, 'Show the tour again')) : null,
     h('div', { class: 'menu-sep' }),
     h('button', { type: 'button', class: 'menu-i', onClick: () => { pop && pop.close(false); S.onSignOut && S.onSignOut(); } }, ic('signout'), h('span', null, 'Sign out')));
   pop = popover(anchor, body, { label: 'Profile and theme', placement: innerWidth < 768 ? 'bottom-end' : 'top-start', sheetOnPhone: true, onClose: () => { pop = null; anchor.setAttribute('aria-expanded', 'false'); } });

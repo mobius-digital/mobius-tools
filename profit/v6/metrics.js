@@ -330,6 +330,44 @@ export const INCLUDE_CHANNELS = ['amazon', 'tiktok_shop'];
 export function includeChannels() {
   try { const v = settingNow('include_channels', []); return Array.isArray(v) ? v.filter(x => INCLUDE_CHANNELS.includes(x)) : []; } catch { return []; }
 }
+/* ---------- whole business sales (Plan > Pace, the whole-business goal, 2026-12-07) ----------
+   Every channel the app reads: store sales (the online store figure the store goal and MER use) plus Amazon and TikTok
+   Shop from the store read (/api/hub/store cur.amazon / cur.tiktok_shop, as Triple Whale reads them). A channel whose
+   figure the read does not carry (null or missing) is NOT counted and is named as not read, never a fake $0. Whatnot
+   is never read by the app, so it is always named as left out. Store MER is untouched by this. */
+export const WHOLE_CHANNELS = [{ id: 'amazon', label: 'Amazon' }, { id: 'tiktok_shop', label: 'TikTok Shop' }];
+export const NEVER_READ = ['Whatnot'];
+/** wholeBusinessFrom(storeValue, storeCur) -> { value, parts: [{ id, label, value }], counted, none, notRead, line }
+    value null when store sales are not read. counted = the channels in the total with sales; none = read, no sales;
+    notRead = channels the app has no figure for. line = the one plain sentence that says which channels are counted. */
+export function wholeBusinessFrom(storeValue, cur) {
+  const c = cur && typeof cur === 'object' ? cur : {};
+  if (!okNum(storeValue)) return { value: null, parts: [], counted: [], none: [], notRead: [...WHOLE_CHANNELS.map(x => x.label), ...NEVER_READ], line: 'Store sales are not read yet, so there is no whole business number.' };
+  const parts = [{ id: 'store', label: 'Store sales', value: r2(+storeValue) }];
+  const none = [], notRead = [];
+  for (const ch of WHOLE_CHANNELS) {
+    const v = c[ch.id] && typeof c[ch.id] === 'object' ? c[ch.id].sales : null;
+    if (!okNum(v)) notRead.push(ch.label);
+    else if (+v > 0) parts.push({ id: ch.id, label: ch.label, value: r2(+v) });
+    else none.push(ch.label);
+  }
+  notRead.push(...NEVER_READ);
+  const counted = parts.map(p => p.label);
+  const list = a => (a.length <= 1 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+  const line = ['Counts ' + list(counted.map((x, i) => (i === 0 ? 'store sales' : x))) + '.',
+    none.length ? list(none) + ' had no sales.' : null,
+    notRead.length ? list(notRead) + (notRead.length > 1 ? ' are' : ' is') + ' not read, so left out.' : null].filter(Boolean).join(' ');
+  return { value: r2(parts.reduce((t, p) => t + p.value, 0)), parts, counted, none, notRead, line };
+}
+/** The whole business for a window: store sales without the person's include switch (so nothing is counted twice)
+    plus the store read's Amazon and TikTok Shop. */
+export async function wholeBusiness(b, w, opts = {}) {
+  const bb = full(b), ww = winOf(bb, w);
+  const s = await storeMetric('store_sales', bb, ww, { compare: 'none', goal: false, breakdown: false, series: false, noInclude: true, fresh: opts.fresh });
+  const st = bb === 'all' ? null : await loadStore(bb, ww, opts).catch(() => ({ data: null }));
+  const row = bb === 'all' ? null : brandRow(st && st.data, bb);
+  return { ...wholeBusinessFrom(s.value, row && row.cur), state: s.state, stateNote: s.stateNote || null, source: s.source };
+}
 export const orders = (b, w, o) => storeMetric('orders', b, w, o);
 export const newCustomers = (b, w, o) => storeMetric('new_customers', b, w, o);
 export const aov = (b, w, o) => storeMetric('aov', b, w, o);
