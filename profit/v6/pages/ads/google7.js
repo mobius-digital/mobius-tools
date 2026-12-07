@@ -47,14 +47,15 @@ export function withCredit(rows, credit, tree) {
     return out(r, t ? t.revenue : read ? 0 : null, t ? t.purchases : read ? 0 : null);
   });
 }
-/** The credit Triple Whale gave Google that no one campaign holds (ads Google no longer knows, or Performance Max
-    clicks with no ad when the brand runs more than one Performance Max campaign), as one row under the campaigns.
-    No spend, no switch, no budget. Null when there is none. Pure. */
-export function restRow(credit) {
-  const x = credit && credit.state === 'ok' ? credit.rest : null;
-  if (!x || !((okN(x.revenue) && +x.revenue > 0) || (okN(x.purchases) && +x.purchases > 0))) return null;
-  return { id: 'rest', level: 'rest', name: 'Not tied to one campaign', kind: x.noAd ? 'Performance Max clicks with no ad, or ads Google no longer lists' : 'Ads Google no longer lists',
-    spend: null, sales: +x.revenue || 0, orders: +x.purchases || 0, twRoas: null, twCpa: null, gSales: null, clicks: null };
+/** The credit Triple Whale gave Google that no one campaign holds, as rows under the campaigns, each saying what it
+    is: clicks Triple Whale saw with no ad named (Performance Max and some Search clicks; never guessed onto a
+    campaign), and ads Google no longer lists. No spend, no switch, no budget. Empty when there is none. Pure. */
+export function restRows(credit) {
+  if (!credit || credit.state !== 'ok') return [];
+  const has = x => x && ((okN(x.revenue) && +x.revenue > 0) || (okN(x.purchases) && +x.purchases > 0));
+  const row = (id, name, kind, x) => ({ id, level: 'rest', name, kind, spend: null, sales: +x.revenue || 0, orders: +x.purchases || 0, twRoas: null, twCpa: null, gSales: null, clicks: null });
+  return [has(credit.noAd) ? row('rest-noad', 'Clicks with no ad named', 'Triple Whale saw the Google click but no ad id (Performance Max or Search)', credit.noAd) : null,
+    has(credit.rest) ? row('rest-gone', 'Ads Google no longer lists', 'Triple Whale credited these ads; Google did not say which campaign', credit.rest) : null].filter(Boolean);
 }
 /** Finding 26 (audit 2026-12-06): a big gap between Triple Whale and Google's own count is flagged, never hidden.
     Checked live first: Lucky's Google recorded 0 conversions Dec 3 to 5 while it spent, so Triple Whale read 165 orders
@@ -268,8 +269,7 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
   const drawTable = () => {
     const f = filterGoogle(rows, { status, q });
     f.open.forEach(id => opened.add(id));
-    const rest = status === 'all' && !q ? restRow(credit) : null;
-    if (rest) f.rows = [...f.rows, rest];
+    if (status === 'all' && !q) f.rows = [...f.rows, ...restRows(credit)];
     tableBox.replaceChildren(f.rows.length ? treeTable7({ sortKey: 'spend', total, open: [...opened], kids: r => (r.level === 'group' ? 'ads' : r.children && r.children.some(k => k.level === 'asset') ? 'asset groups' : 'ad groups and ads'),
       caption: 'Google campaigns. Spend, budget and clicks: Google. Sales, Orders, ROAS and CPA: ' + creditBy(model) + ', per campaign. Under a campaign, Google’s own count.',
       onToggle: (id, isOpen) => { if (isOpen) opened.add(id); else opened.delete(id); },
@@ -302,7 +302,9 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
     if (box.isConnected !== false) drawTable();
   }, e => { treeState = 'error'; treeNote = String((e && e.message) || e); drawSay(); });
   drawTable();
-  box.append(h('div', { class: 'l7-bar7' }, segBox, search.el), say, tableBox);
+  /* the per-campaign credit read failed: say so in plain words; the cells stay empty, never $0 (review of PR #540) */
+  const creditErr = credit && credit.state === 'error' ? h('p', { class: 'l7-note g7-credit-err', role: 'status' }, 'Sales, Orders, ROAS and CPA per campaign did not load: ' + String(credit.stateNote || 'no answer') + '. The totals above are not affected.') : null;
+  box.append(h('div', { class: 'l7-bar7' }, segBox, search.el), creditErr, say, tableBox);
   return box;
 }
 

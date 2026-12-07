@@ -373,9 +373,11 @@ export async function adsTree(env, act, from, to) {
  *  rows at all, so the page had nothing to join. Here the ad ids are summed for the window and model, then mapped to
  *  their campaign with one GAQL read by ad id (no date filter, so an ad that got credit but spent nothing in the window
  *  still finds its campaign). An ad's campaign never changes, so the map is kept for good (settings key gadmap:) and
- *  only new ids are asked. Clicks Triple Whale saw with no ad id (Performance Max, filed 'google:(no ad)', twattr.js)
- *  go to the brand's one Performance Max campaign when exactly one spent in the window; otherwise they stay apart as
- *  `rest`, with ids Google no longer knows. -> { campaigns: [{ id, revenue, purchases, no_ad }], rest, total, no_ad_to } */
+ *  only new ids are asked. An id Google does not answer for is remembered as a MISS for a day (settings gadmiss:), then
+ *  asked again (review of PR #540: a miss kept for good never recovers). Clicks Triple Whale saw with no ad id
+ *  ('google:(no ad)', twattr.js) are NOT given to any campaign: Search clicks arrive without one too, so they come back
+ *  as their own `no_ad` total. A lookup Google refused is a failed read ({ error }), never zeros on every campaign.
+ *  -> { campaigns: [{ id, revenue, purchases }], rest (ads Google does not list), no_ad, total } */
 export const CREDIT_IDS_PER_READ = 300;
 export async function adsCredit(env, act, from, to, model) {
   [from, to] = adsWindow(from, to);
@@ -398,44 +400,42 @@ export async function adsCredit(env, act, from, to, model) {
   const key = `gadmap:${act}:${cid}`;
   const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null);
   const map = safeJson(row?.value, {}) || {};
-  const missing = [...byAd.keys()].filter(id => !(id in map));
-  let mapError = null;
+  const missKey = `gadmiss:${act}:${cid}`, now = Date.now();
+  const missRow = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(missKey).first().catch(() => null);
+  const miss = safeJson(missRow?.value, {}) || {};
+  /* old maps kept a miss as '' for good: treat those as unknown so they are asked again */
+  for (const id of Object.keys(map)) if (!map[id]) delete map[id];
+  const missing = [...byAd.keys()].filter(id => !(id in map) && !(miss[id] && now - miss[id] < MISS_MS));
+  let mapError = null, missed = false;
   for (let i = 0; i < missing.length; i += CREDIT_IDS_PER_READ) {
     const part = missing.slice(i, i + CREDIT_IDS_PER_READ);
     try {
       const j = await adsSearch(env, cid, `SELECT ad_group_ad.ad.id, campaign.id FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${part.join(',')})`);
       for (const r of j.results || []) { const ad = String(r.adGroupAd?.ad?.id || ''); if (ad) map[ad] = String(r.campaign?.id || ''); }
-      /* an id Google does not answer for is kept as unknown (''), so it is not asked again every read */
-      for (const id of part) if (!(id in map)) map[id] = '';
+      /* an id Google does not answer for is a miss for a day, then asked again */
+      for (const id of part) if (!(id in map)) { miss[id] = now; missed = true; } else delete miss[id];
     } catch (e) { mapError = gaqlErr(e); break; }
   }
-  if (missing.length && !mapError) await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify(map)).run().catch(() => {});
-  /* the one Performance Max campaign that spent, for the clicks with no ad id */
-  let pmax = null;
-  if (noAd.ord > 0 || noAd.rev > 0) {
-    const rep = await adsReport(env, act, from, to).catch(() => null);
-    const pm = ((rep && rep.campaigns) || []).filter(c => c.type === 'PERFORMANCE_MAX' && c.spend > 0);
-    if (pm.length === 1) pmax = String(pm[0].id);
-  }
-  return creditByCampaign(byAd, map, noAd, pmax, mapError);
+  if (mapError) return { error: 'Google did not answer the ad lookup: ' + mapError, map_error: mapError };
+  const put = (k, v) => env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(k, JSON.stringify(v)).run().catch(() => {});
+  if (missing.length) { await put(key, map); if (missed || Object.keys(miss).length) await put(missKey, miss); }
+  return creditByCampaign(byAd, map, noAd);
 }
-/** Pure: sum the ad credit by campaign. byAd: Map(adId -> { rev, ord }); map: { adId: campaignId|'' }. */
-export function creditByCampaign(byAd, map, noAd = { rev: 0, ord: 0 }, pmax = null, mapError = null) {
+const MISS_MS = 24 * 3600e3;
+/** Pure: sum the ad credit by campaign. byAd: Map(adId -> { rev, ord }); map: { adId: campaignId }; noAd: the clicks
+    with no ad id, kept as their own total (never put on a campaign). */
+export function creditByCampaign(byAd, map, noAd = { rev: 0, ord: 0 }) {
   const by = {}; const rest = { revenue: 0, purchases: 0, unknown_ads: 0 };
   const r2 = v => Math.round(v * 100) / 100;
   for (const [id, a] of byAd) {
     const c = map[id];
     if (!c) { rest.revenue += a.rev; rest.purchases += a.ord; rest.unknown_ads++; continue; }
-    const t = by[c] ||= { id: c, revenue: 0, purchases: 0, no_ad: false }; t.revenue += a.rev; t.purchases += a.ord;
+    const t = by[c] ||= { id: c, revenue: 0, purchases: 0 }; t.revenue += a.rev; t.purchases += a.ord;
   }
-  if (noAd.rev || noAd.ord) {
-    if (pmax) { const t = by[pmax] ||= { id: pmax, revenue: 0, purchases: 0, no_ad: false }; t.revenue += noAd.rev; t.purchases += noAd.ord; t.no_ad = true; }
-    else { rest.revenue += noAd.rev; rest.purchases += noAd.ord; }
-  }
+  const na = noAd.rev || noAd.ord ? { revenue: r2(noAd.rev), purchases: r2(noAd.ord) } : null;
   const campaigns = Object.values(by).map(c => ({ ...c, revenue: r2(c.revenue), purchases: r2(c.purchases) })).sort((a, b) => b.revenue - a.revenue);
-  const total = { revenue: r2(campaigns.reduce((s, c) => s + c.revenue, 0) + rest.revenue), purchases: r2(campaigns.reduce((s, c) => s + c.purchases, 0) + rest.purchases) };
-  return { campaigns, rest: rest.revenue || rest.purchases ? { revenue: r2(rest.revenue), purchases: r2(rest.purchases), unknown_ads: rest.unknown_ads, no_ad: !pmax && !!(noAd.rev || noAd.ord) } : null,
-    total, no_ad_to: pmax && (noAd.rev || noAd.ord) ? pmax : null, map_error: mapError };
+  const total = { revenue: r2(campaigns.reduce((s, c) => s + c.revenue, 0) + rest.revenue + (na ? na.revenue : 0)), purchases: r2(campaigns.reduce((s, c) => s + c.purchases, 0) + rest.purchases + (na ? na.purchases : 0)) };
+  return { campaigns, rest: rest.revenue || rest.purchases ? { revenue: r2(rest.revenue), purchases: r2(rest.purchases), unknown_ads: rest.unknown_ads } : null, no_ad: na, total };
 }
 
 /** The top 50 search terms by spend: what people typed before they clicked (Search and Shopping). */

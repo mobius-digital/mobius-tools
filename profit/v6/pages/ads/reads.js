@@ -51,10 +51,12 @@ export async function googleCredit(brand, win, send = 'lastPlatformClick') {
   const d = r.data || {};
   const src0 = src('triple_whale', 'Triple Whale, per Google campaign');
   if (r.data && d.platform) return { rows: [], byId: new Map(), rest: null, total: null, source: src0, window: win, asOf: null, state: 'platform', stateNote: null };
-  if (r.data && d.error) return { rows: [], byId: new Map(), rest: null, total: null, source: src0, window: win, asOf: null, state: 'error', stateNote: d.error === 'not_linked' ? 'Google Ads is not connected' : String(d.error) };
+  /* a refused ad lookup (map_error) is a failed read: no zeros on every campaign (review of PR #540) */
+  if (r.data && (d.error || d.map_error)) return { rows: [], byId: new Map(), rest: null, noAd: null, total: null, source: src0, window: win, asOf: null, state: 'error', stateNote: d.error === 'not_linked' ? 'Google Ads is not connected' : String(d.error || 'Google did not answer the ad lookup: ' + d.map_error) };
   const e = envelope(r, d.campaigns || [], src0, win, 'Triple Whale credit per campaign');
-  const byId = new Map((d.campaigns || []).map(c => [String(c.id), { revenue: c.revenue, purchases: c.purchases, noAd: !!c.no_ad }]));
-  return { ...e, byId, rest: d.rest ? { revenue: d.rest.revenue, purchases: d.rest.purchases, noAd: !!d.rest.no_ad } : null, total: d.total || null, mapError: d.map_error || null };
+  const byId = new Map((d.campaigns || []).map(c => [String(c.id), { revenue: c.revenue, purchases: c.purchases }]));
+  const two = x => (x && (x.revenue || x.purchases) ? { revenue: x.revenue, purchases: x.purchases } : null);
+  return { ...e, byId, rest: two(d.rest), noAd: two(d.no_ad), total: d.total || null };
 }
 /** The Google Ads change history. */
 export async function googleChanges(brand, win) {

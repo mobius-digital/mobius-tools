@@ -1,7 +1,8 @@
 /* Offline checks for GET /api/google/ads-credit (src/google.js adsCredit, audit 2026-12-06): Ads > Google showed "No
  * data" on every campaign row because Triple Whale files Google credit under AD ids and nothing mapped them to
  * campaigns. Ad ids are summed for the window and model, mapped to their campaign by one GAQL read by id (kept for
- * good), Performance Max clicks with no ad id go to the one PMax campaign or stay apart. Google Ads is mocked.
+ * a day per miss), clicks with no ad id stay their own total, a refused lookup is a failed read (review of PR #540).
+ * Google Ads is mocked.
  *   node test-googlecredit.mjs      (from account-health/worker) */
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
@@ -37,7 +38,7 @@ A('9001', '2026-11-26', 999, 9, 'google', 'firstClick');
 A('9001', '2026-11-10', 999, 9);
 
 const seen = { gaql: [] };
-let pmaxCount = 1;
+let pmaxCount = 1, gaqlFail = false;
 const R = (j, s = 200) => new Response(JSON.stringify(j), { status: s, headers: { 'content-type': 'application/json' } });
 globalThis.fetch = async (url, init = {}) => {
   const u = String(url), body = init.body && /^\s*[{[]/.test(String(init.body)) ? JSON.parse(init.body) : null;
@@ -45,6 +46,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.includes('googleads.googleapis.com') && u.endsWith(':search')) {
     const q = body.query; seen.gaql.push(q);
     if (/FROM ad_group_ad WHERE ad_group_ad\.ad\.id IN/.test(q)) {
+      if (gaqlFail) return R({ error: { code: 429, message: 'Resource has been exhausted', status: 'RESOURCE_EXHAUSTED' } }, 429);
       const ids = /IN \(([^)]*)\)/.exec(q)[1].split(',');
       const camp = { 9001: '111', 9002: '111', 9100: '333' };
       return R({ results: ids.filter(i => camp[i]).map(i => ({ adGroupAd: { ad: { id: i } }, campaign: { id: camp[i] } })) });
@@ -69,25 +71,59 @@ await check('Triple Whale credit lands on each campaign through its ad ids (the 
   const by = Object.fromEntries(c.campaigns.map(x => [x.id, x]));
   assert.deepEqual([by['111'].revenue, by['111'].purchases], [1600, 16], 'two ads of one campaign summed; other platform, model and dates left out');
   assert.deepEqual([by['333'].revenue, by['333'].purchases], [300, 3], 'a google:<id> row is the same ad');
-  assert.deepEqual([by['222'].revenue, by['222'].purchases, by['222'].no_ad], [700, 7, true], 'no ad id: the one Performance Max campaign');
-  assert.equal(c.no_ad_to, '222');
-  assert.deepEqual(c.rest, { revenue: 50, purchases: 1, unknown_ads: 1, no_ad: false }, 'an ad Google does not know stays apart');
+  assert.equal(by['222'], undefined, 'no ad id is never put on the Performance Max campaign (Search clicks arrive without one too)');
+  assert.deepEqual(c.no_ad, { revenue: 700, purchases: 7 }, 'the no-ad clicks are their own total');
+  assert.equal(c.no_ad_to, undefined);
+  assert.deepEqual(c.rest, { revenue: 50, purchases: 1, unknown_ads: 1 }, 'an ad Google does not know stays apart');
   assert.deepEqual(c.total, { revenue: 2650, purchases: 27 });
   assert.ok(seen.gaql.some(q => /ad_group_ad\.ad\.id IN \(/.test(q) && !/segments\.date/.test(q)), 'the map read has no date filter');
 });
-await check('the ad to campaign map is kept: a second read asks Google only for ids it has never seen', async () => {
-  const before = seen.gaql.filter(q => /ad\.id IN/.test(q)).length;
+const mapReads = () => seen.gaql.filter(q => /ad\.id IN/.test(q));
+await check('the ad to campaign map is kept: a second read the same day asks Google for nothing new', async () => {
+  const before = mapReads().length;
   await G.adsCredit(env, 'brand_x', '2026-11-21', '2026-11-27', 'lastPlatformClick');
-  assert.equal(seen.gaql.filter(q => /ad\.id IN/.test(q)).length, before, 'no new map read, unknown ids remembered too');
+  assert.equal(mapReads().length, before, 'no new map read; a miss is remembered for the day');
+  const map = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key LIKE 'gadmap:brand_x:%'`).get().value);
+  assert.equal('9999' in map, false, 'a miss is never stored in the map for good');
+  const miss = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key LIKE 'gadmiss:brand_x:%'`).get().value);
+  assert.ok(miss['9999'] > 0, 'the miss carries the time it was asked');
 });
-await check('two Performance Max campaigns: the no-ad clicks are not guessed onto one', async () => {
-  db.exec(`DELETE FROM settings WHERE key LIKE 'gads2:%'`);
-  pmaxCount = 2;
+await check('review of PR #540: a miss is asked again after a day, and found then', async () => {
+  const k = db.prepare(`SELECT key FROM settings WHERE key LIKE 'gadmiss:brand_x:%'`).get().key;
+  db.prepare(`UPDATE settings SET value = ? WHERE key = ?`).run(JSON.stringify({ 9999: Date.now() - 25 * 3600e3 }), k);
+  const before = mapReads().length;
+  let c = await G.adsCredit(env, 'brand_x', '2026-11-21', '2026-11-27', 'lastPlatformClick');
+  assert.equal(mapReads().length, before + 1);
+  assert.match(mapReads().at(-1), /IN \(9999\)/, 'only the stale miss is asked');
+  assert.deepEqual(c.rest, { revenue: 50, purchases: 1, unknown_ads: 1 }, 'still unknown: stays apart, retried tomorrow');
+  /* an old map that kept the miss as '' for good is asked again too */
+  const mk = db.prepare(`SELECT key FROM settings WHERE key LIKE 'gadmap:brand_x:%'`).get().key;
+  const map = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key = ?`).get(mk).value); map['9999'] = '';
+  db.prepare(`UPDATE settings SET value = ? WHERE key = ?`).run(JSON.stringify(map), mk);
+  db.prepare(`DELETE FROM settings WHERE key = ?`).run(k);
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const body = init && init.body && /^\s*[{[]/.test(String(init.body)) ? JSON.parse(init.body) : null;
+    if (body && /ad_group_ad\.ad\.id IN \(9999\)/.test(body.query)) { seen.gaql.push(body.query); return R({ results: [{ adGroupAd: { ad: { id: '9999' } }, campaign: { id: '111' } }] }); }
+    return real(url, init);
+  };
+  G.useFetch(globalThis.fetch);
+  c = await G.adsCredit(env, 'brand_x', '2026-11-21', '2026-11-27', 'lastPlatformClick');
+  globalThis.fetch = real; G.useFetch(real);
+  const by = Object.fromEntries(c.campaigns.map(x => [x.id, x]));
+  assert.deepEqual([by['111'].revenue, by['111'].purchases], [1650, 17], 'found the next time: lands on its campaign');
+  assert.equal(c.rest, null);
+  assert.deepEqual(c.total, { revenue: 2650, purchases: 27 });
+});
+await check('review of PR #540: a refused ad lookup is a failed read, never zeros on every campaign', async () => {
+  db.exec(`DELETE FROM settings WHERE key LIKE 'gadmap:%' OR key LIKE 'gadmiss:%'`);
+  gaqlFail = true;
   const c = await G.adsCredit(env, 'brand_x', '2026-11-21', '2026-11-27', 'lastPlatformClick');
-  assert.equal(c.no_ad_to, null);
-  assert.ok(!c.campaigns.some(x => x.no_ad));
-  assert.deepEqual(c.rest, { revenue: 750, purchases: 8, unknown_ads: 1, no_ad: true });
-  pmaxCount = 1;
+  gaqlFail = false;
+  assert.match(c.error || '', /Google did not answer the ad lookup/);
+  assert.ok(c.map_error);
+  assert.equal(c.campaigns, undefined, 'no campaign rows to read as $0');
+  assert.equal(db.prepare(`SELECT COUNT(*) n FROM settings WHERE key LIKE 'gadmap:%' OR key LIKE 'gadmiss:%'`).get().n, 0, 'nothing kept from a failed lookup');
 });
 await check('the platform model and a bad model: no credit read; no Google link: not_linked', async () => {
   assert.equal((await G.adsCredit(env, 'brand_x', '2026-11-21', '2026-11-27', 'platform')).platform, true);
@@ -96,7 +132,9 @@ await check('the platform model and a bad model: no credit read; no Google link:
 });
 await check('creditByCampaign is pure: empty in, empty out', async () => {
   const c = G.creditByCampaign(new Map(), {});
-  assert.deepEqual(c.campaigns, []); assert.equal(c.rest, null); assert.deepEqual(c.total, { revenue: 0, purchases: 0 });
+  assert.deepEqual(c.campaigns, []); assert.equal(c.rest, null); assert.equal(c.no_ad, null); assert.deepEqual(c.total, { revenue: 0, purchases: 0 });
+  const d = G.creditByCampaign(new Map([['1', { rev: 10, ord: 1 }]]), { 1: '5' }, { rev: 3, ord: 1 });
+  assert.deepEqual(d.no_ad, { revenue: 3, purchases: 1 }); assert.deepEqual(d.total, { revenue: 13, purchases: 2 });
 });
 await check('the route is wired in the Google block and open to a client for its own brand (like /api/google/ads)', async () => {
   const src = fs.readFileSync(path.join(here, 'src', 'worker.js'), 'utf8');
