@@ -17,10 +17,11 @@
 import { h } from '../../kit/v7-dom.js';
 import { card, fig, tile, heroPanel, posNegBars, withTable, stateChip, stateBox, btn, rise } from '../../kit/v7.js';
 import { okN, money, ratio, pct, short, isPhone } from '../store/v7parts.js';
-import { dayName, costsHref } from './model.js';
-import { addPlan7Css, planAsk } from './style7.js';
+import { dayName, costsHref, deliveryLabel, planSuggestions } from './model.js';
+import { addPlan7Css, planAsk, suggestCard } from './style7.js';
 
-const signed = v => (okN(v) ? (v < 0 ? '−' : '') + money(Math.abs(v)) : 'No data');
+/* a missing value is a dash with words beside it, never the bare words "No data" (audit 12-06) */
+const signed = v => (okN(v) ? (v < 0 ? '−' : '') + money(Math.abs(v)) : '–');
 const sshort = v => (v < 0 ? '−' + short(-v) : short(v));
 const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
 
@@ -44,8 +45,8 @@ function hero(ctx, d, client) {
   const series = D && D.state !== 'held' ? (D.series || []).filter(p => p && p.date) : [];
   const line = series.filter(p => okN(p.value)).length > 1 ? h('div', { class: 'l7-hero-line pl7-pnh' }, withTable(posNegBars({
     points: series.map(p => ({ label: series.length > 14 || isPhone() ? String(+p.date.slice(8, 10)) : dayName(p.date), value: p.value,
-      tip: { t: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? signed(p.value) + ' after ads' : 'No data', s: okN(p.value) && p.value < 0 ? 'Lost money after ads' : null } })),
-    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day', legend: ['Profit after ads', 'Best day', 'Lost money'] }), { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'v', label: 'Profit after ads', num: true, keep: true, fmt: v => (okN(v) ? signed(v) : 'No data') }],
+      tip: { t: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? signed(p.value) + ' after ads' : 'Not read for this day', s: okN(p.value) && p.value < 0 ? 'Lost money after ads' : null } })),
+    axis: sshort, height: isPhone() ? 150 : 190, label: 'Profit after ads by day', legend: ['Profit after ads', 'Best day', 'Lost money'] }), { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'v', label: 'Profit after ads', num: true, keep: true, fmt: v => (okN(v) ? signed(v) : 'Not read') }],
     rows: series.map(p => ({ d: dow(p.date) + ', ' + dayName(p.date), v: okN(p.value) ? +p.value : null })) })) : null;
   const of = v => (okN(v) && okN(T.sales) && T.sales > 0 ? Math.round(v / T.sales * 100) + '% of store sales' : '');
   const s = d.sales;
@@ -62,10 +63,12 @@ function hero(ctx, d, client) {
 /* ---------- where each dollar of store sales goes ---------- */
 function whereCard(d) {
   const S = d.now.statement, T = S.totals || {};
+  const ct = d.now.client && d.now.client.data && d.now.client.data.totals;
+  const label = r => (r.id === 'ship_cost' ? deliveryLabel(ct) : r.label);
   const c = card({ title: 'Profit breakdown', win: d.win.dates + (okN(T.orders) ? ' · ' + Math.round(T.orders).toLocaleString('en-US') + ' orders' : '') });
   if (S.state !== 'ok') { c.append(stateBox({ kind: 'error', title: 'Held back until the costs pass their check', text: S.stateNote || '' })); return c; }
   const costs = S.rows.filter(r => r.kind === 'cost' && okN(r.value) && r.value > 0).sort((a, b) => b.value - a.value);
-  if (costs.length) c.append(h('p', { class: 'l7-ans' }, `${costs[0].label} is the biggest cost at ${money(costs[0].value)}, ${okN(T.sales) && T.sales ? Math.round(costs[0].value / T.sales * 100) : 0}% of store sales.`));
+  if (costs.length) c.append(h('p', { class: 'l7-ans' }, `${label(costs[0])} is the biggest cost at ${money(costs[0].value)}, ${okN(T.sales) && T.sales ? Math.round(costs[0].value / T.sales * 100) : 0}% of store sales.`));
   const top = Math.max(1, T.sales || 0, ...S.rows.map(r => Math.abs(r.value || 0)));
   let run = T.sales || 0;
   const list = h('ul', { class: 'pl7-walk', 'aria-label': 'From store sales to net profit' }, S.rows.map(r => {
@@ -75,9 +78,9 @@ function whereCard(d) {
     const L = Math.max(0, Math.min(a, b)) / top * 100, W = Math.abs(b - a) / top * 100;
     const isSum = r.kind !== 'cost';
     return h('li', { class: (isSum ? 'sum' : 'cost') + (isSum && r.id === 'cm' ? ' hot' : '') + (isSum && okN(shown) && shown < 0 ? ' neg' : '') },
-      h('span', { class: 'lb' }, r.label, r.note && r.value == null ? h('small', null, r.note) : null),
-      h('span', { class: 'tr', role: 'img', 'aria-label': r.label + ' ' + signed(shown) }, okN(r.value) ? h('i', { style: `left:${L.toFixed(2)}%;width:${Math.max(0.6, W).toFixed(2)}%` }) : null),
-      h('span', { class: 'v' }, okN(shown) ? signed(shown) : 'No data'),
+      h('span', { class: 'lb' }, label(r), r.note && r.value == null ? h('small', null, r.note) : null),
+      h('span', { class: 'tr', role: 'img', 'aria-label': label(r) + ' ' + (okN(shown) ? signed(shown) : (r.note || 'not set')) }, okN(r.value) ? h('i', { style: `left:${L.toFixed(2)}%;width:${Math.max(0.6, W).toFixed(2)}%` }) : null),
+      h('span', { class: 'v' }, okN(shown) ? signed(shown) : r.id === 'net' ? 'Needs fixed costs' : r.id === 'fixed' ? 'None set' : 'Not set'),
       h('span', { class: 'p' }, okN(r.pct) ? (r.kind !== 'cost' && r.pct < 0 ? '−' : '') + pct(Math.abs(r.pct)) : ''));
   }));
   c.append(list);
@@ -135,7 +138,7 @@ function fixedCard(d, client) {
 }
 
 /** renderProfitV7(el, ctx, d, { client }) */
-export function renderProfitV7(el, ctx, d, { client = false } = {}) {
+export function renderProfitV7(el, ctx, d, { client = false, mode = 'data' } = {}) {
   addPlan7Css();
   const page = h('div', { class: 'l7 pl7' });
   page.append(planAsk('Is ' + d.brand.name + ' making money?', 'What is left of store sales after product, delivery, fees, ads and fixed costs.'));
@@ -145,5 +148,8 @@ export function renderProfitV7(el, ctx, d, { client = false } = {}) {
   grid.append(h('div', { class: 'pl7-col pl7-w7' }, whereCard(d), fixedCard(d, client)));
   grid.append(h('div', { class: 'pl7-col pl7-w5' }, breakEvenCard(d), firstOrderCard(d)));
   page.append(grid);
+  /* Suggestions (the top switch): rule lines, none in Data only, never for a client */
+  const sug = client ? [] : planSuggestions('profit', d, { mode, money, ratio });
+  if (sug.length) page.append(suggestCard(sug));
   el.append(page);
 }

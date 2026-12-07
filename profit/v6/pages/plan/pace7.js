@@ -24,11 +24,11 @@ import { write } from '../../write.js';
 import { isSample } from '../../data.js';
 import { refresh } from '../../router.js';
 import { okN, money, ratio, short, isPhone } from '../store/v7parts.js';
-import { monthName, shiftMonth, dayName, goalSet, goalReach, proRate, goalMonths, goalFromAnswer, planBody, GOAL_FIELDS } from './model.js';
+import { monthName, shiftMonth, dayName, goalSet, goalReach, proRate, goalMonths, goalFromAnswer, planBody, GOAL_FIELDS, landingHow, planSuggestions } from './model.js';
 import { loadGoal } from './reads.js';
 import { sampleSaveGoals } from './sample.js';
 import { setParams } from './style.js';
-import { addPlan7Css, planAsk } from './style7.js';
+import { addPlan7Css, planAsk, suggestCard } from './style7.js';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
@@ -51,10 +51,12 @@ function hero(d, P) {
   const proj = d.current ? (P.projection ? P.projection.value : null) : P.tiles[0].value;
   const sales = P.tiles[0].value, toDate = d.current ? proRate(goal, P.dayN, P.dim) : goal;
   const gap = okN(proj) && okN(goal) ? proj - goal : null;
-  const head = h('div', { class: 'l7-card-h' }, h('h2', null, d.current ? name + ' is heading for' : name + ' finished at'), stepper(d.month, d.today),
+  /* no goal: the big number is what the store has sold, never a projection standing in for a goal (audit 12-06) */
+  const headline = d.current && okN(goal) && okN(proj);
+  const head = h('div', { class: 'l7-card-h' }, h('h2', null, !d.current ? name + ' finished at' : headline ? name + ' is heading for' : name + ' so far'), stepper(d.month, d.today),
     h('span', { class: 'l7-win' }, d.current ? `Day ${P.dayN} of ${P.dim}, today so far included` : 'Final, every day in'));
   const chip = gap != null ? stateChip(gap >= 0 ? 'good' : 'bad', (gap >= 0 ? 'Above the goal by ' : 'Under the goal by ') + money(Math.abs(gap))) : null;
-  const big = h('div', { class: 'l7-hero-n' }, fig(okN(proj) ? proj : sales, money, { cls: 'l7-hn', label: d.current ? 'Projected sales' : 'Store sales' }), chip);
+  const big = h('div', { class: 'l7-hero-n' }, fig(headline ? proj : sales, money, { cls: 'l7-hn', label: headline ? 'Projected sales' : 'Store sales' }), chip);
   const ahead = pctOff(sales, toDate);
   const say = P.state === 'no_goal'
     ? [h('b', null, `No goal for ${name} yet.`), ` Store sales are ${money(sales)} so far.` + (okN(proj) && d.current ? ` At this pace the month lands at about ${money(proj)}.` : '') + ' Set the goal below and every page reads it.']
@@ -62,6 +64,8 @@ function hero(d, P) {
       ? [`Store sales are `, h('b', null, money(sales)), ` after ${P.dayN} ${P.dayN === 1 ? 'day' : 'days'}, ` + (ahead == null ? '' : ahead === 0 ? 'right on the even pace' : `${Math.abs(ahead)}% ${ahead > 0 ? 'ahead of' : 'behind'} the even pace`) + ` to the ${money(goal)} goal.` +
         (okN(proj) ? ` ${P.projection.kind === 'forecast' ? 'If the rest of the budget is spent' : 'At this pace'}, ${name} lands at about ${money(proj)}.` : ' Not enough days in to say where it lands.')]
       : [`${name} ended at `, h('b', null, money(sales)), okN(goal) ? `, ${gap >= 0 ? money(gap) + ' over' : money(-gap) + ' under'} the ${money(goal)} goal.` : '.'];
+  /* how the landing number is worked out, in one line (audit 12-06: "$77,553, how?") */
+  const how = d.current && okN(proj) ? landingHow(P, d.forecast, money) : null;
   const days = P.running.map(p => p.date);
   const line = paceLine({ days, run: P.running.map(p => p.value), plan: P.planLine ? P.planLine.map(p => p.value) : null, proj: P.projectionLine ? P.projectionLine.map(p => p.value) : null, goal,
     fmt: money, axis: short, from: dayName(days[0]), to: dayName(days[days.length - 1]),
@@ -88,7 +92,7 @@ function hero(d, P) {
     ? tile({ label: 'Needed a day', text: P.need === 0 ? 'Goal met' : money(P.need), cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, okN(P.runRate) ? '7-day average ' + short(P.runRate) : P.left + ' days left') })
     : tile({ label: d.current ? 'Days left' : 'Days', text: String(d.current ? P.left : P.dim), cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, d.current ? 'in ' + monthName(d.month) : 'every day in') });
   const stats = h('div', { class: 'l7-hstats' }, salesTile, spendTile, merTile, needTile);
-  return heroPanel({ label: name + ' pace', kids: [head, big, h('p', { class: 'pl7-say' }, ...say), lineBox, stats] });
+  return heroPanel({ label: name + ' pace', kids: [head, big, h('p', { class: 'pl7-say' }, ...say), how ? h('p', { class: 'pl7-say pl7-how' }, how) : null, lineBox, stats].filter(Boolean) });
 }
 
 /* ---------- the goal box: set it where it is read ---------- */
@@ -100,6 +104,8 @@ function goalCard(d, client, onSaved) {
   const answers = new Map([[d.month, d.planAnswer]]);
   const draw = a => {
     const G = goalFromAnswer(a);
+    /* a goal copied from a past month's actual sales is not a plan (model.js planIsReal): show the month as unset */
+    if (month === d.month && d.copiedFrom) { G.planned = false; G.goal = null; }
     const name = monthName(month);
     if (client) {
       body.replaceChildren(G.planned
@@ -232,7 +238,7 @@ function platformCard(d) {
 
 /** renderPaceV7(el, d, { client }): the page. The hero answers the question; the goal box sits beside the days so a
     goal set here redraws the hero at once (paceFrom again with the new goal, no reload). */
-export function renderPaceV7(el, d, { client = false } = {}) {
+export function renderPaceV7(el, d, { client = false, mode = 'data' } = {}) {
   addPlan7Css();
   const page = h('div', { class: 'l7 pl7' });
   let P = d.pace;
@@ -252,6 +258,10 @@ export function renderPaceV7(el, d, { client = false } = {}) {
   put(pastCard(d), 7);
   put(platformCard(d), 5);
   page.append(grid);
+  /* Suggestions (the top switch): rule lines, none in Data only, never for a client */
+  const sug = client ? [] : planSuggestions('pace', d, { mode, money, ratio });
+  if (sug.length) page.append(suggestCard(sug));
+  if (d.copiedFrom && !client) page.append(h('p', { class: 'pl7-note' }, `The saved goal for ${monthName(d.month)} matched ${monthName(d.copiedFrom)}'s actual store sales to the dollar, so it reads as a copy, not a plan. Type ${monthName(d.month)}'s own goal above.`));
   if (d.forecastError && !client) page.append(h('p', { class: 'pl7-note' }, 'The forecast did not load (' + d.forecastError + '), so the estimate uses the pace so far.'));
   el.append(page);
 }
