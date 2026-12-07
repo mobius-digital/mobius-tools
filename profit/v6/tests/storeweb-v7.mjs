@@ -87,10 +87,12 @@ await ok('website sentence: visits that leave before a cart, mobile against desk
   assert.equal(MD.rateWords(0.8), '80% of the rate of');
 });
 await ok('products sentence: the top product share and what is low, nothing guessed', () => {
-  const P = { rows: [{}], top: { title: 'Carver 02', share: 0.34 } };
-  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 3, spendOnLow: 1200 }), 'Carver 02 makes 34% of sales; 3 products are low or out of stock, with $1,200 of Meta spend on them in the last 30 days.');
-  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 0 }), 'Carver 02 makes 34% of sales; nothing is low on stock.');
-  assert.equal(MD.productsSentence(P, null), 'Carver 02 makes 34% of sales.', 'no stock feed: no stock words');
+  /* audit B-13 (2026-12-06): the share is of product sales (Shopify order lines), and says so */
+  const P = { rows: [{}], basis: 'shopify_lines', top: { title: 'Carver 02', share: 0.34 } };
+  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 3, spendOnLow: 1200 }), 'Carver 02 makes 34% of product sales; 3 products are low or out of stock, with $1,200 of Meta spend on them in the last 30 days.');
+  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 0 }), 'Carver 02 makes 34% of product sales; nothing is low on stock.');
+  assert.equal(MD.productsSentence(P, null), 'Carver 02 makes 34% of product sales.', 'no stock feed: no stock words');
+  assert.equal(MD.productsSentence({ ...P, basis: 'cart' }, null), 'Carver 02 makes 34% of the products read.', 'an older cart read never claims a share of sales');
   assert.equal(MD.productsSentence({ rows: [] }, null), null);
 });
 
@@ -126,7 +128,14 @@ await ok('website, new look: the Store question, the sentence, one tile row, pag
   const conv = byCls(list, 'l7-rank-v').map(n => parseFloat(text(n)));
   assert.deepEqual(conv, [...conv].sort((a, b) => b - a), 'ranked by conversion');
   assert.ok(cards.some(c => /st7-detail/.test(c.className)), 'the open page beside the list');
-  assert.equal(cards.filter(c => /^Conversion by (day|device)/.test(text(c))).length, 0, 'devices and days moved to Funnel');
+  assert.equal(cards.filter(c => /^Conversion by day/.test(text(c))).length, 0, 'conversion by day lives on Funnel');
+  /* audit B-24: the sentence names mobile against desktop, so the device split is on the page, labelled GA4 */
+  const dev = cards.find(c => /^Conversion by device/.test(text(c)));
+  assert.ok(d.funnel.devices && d.funnel.devices.length, 'the sample week has a device split');
+  assert.ok(dev, 'the device split the sentence names'); assert.match(text(dev), /Google Analytics \(GA4\)/);
+  /* audit B-16: the tiles are the store read (the same as Store > Sales) */
+  assert.equal(d.funnel.via, 'store', 'the sample week has store sessions, so the headline is the store read');
+  assert.match(text(root), /Same as Store > Sales/);
   assert.doesNotMatch(text(root), /is on Funnel\./, 'no stray pointer line under the page');
   assert.equal(pickers(root).filter(n => n.attrs['aria-label'] === 'Website view').length, 0, 'no view picker');
   assert.deepEqual(W7.convertible([{ sessions: 5, conversion: 0.5 }, { sessions: 900, conversion: 0.02 }, { sessions: 400, conversion: 0.04 }]).map(r => r.sessions), [400, 900], 'a page needs enough visits to rank');
@@ -198,7 +207,9 @@ await ok('products, new look: the Store question, what moved (more, less, runnin
   assert.equal(byCls(root, 'st7-tiles').length, 0, 'no tile row: the page opens on what moved');
   const cards = byCls(root, 'l7-card');
   assert.match(text(cards[0]), /^Top movers.*Selling more.*Selling less/, 'more and less in one card');
-  if (d.stock.state === 'ok') { assert.match(text(cards[1]), /^Low stock/); assert.match(text(cards[1]), /Turn off its ads/, 'an out of stock product with ad spend can turn its ads off'); }
+  /* audit B-22: Data only (the default) shows no Turn off button on any row */
+  assert.equal(d.stock.state, 'ok', 'the sample brand has a stock feed');
+  assert.match(text(cards[1]), /^Low stock/); assert.doesNotMatch(text(cards[1]), /Turn off its ads/, 'Data only: no buttons');
   const all = cards.find(c => /^Every product/.test(text(c)));
   assert.ok(all && byCls(all, 'l7-t').length + all.all(n => n.tagName === 'TABLE').length >= 1, 'every product in a table');
   assert.equal(pickers(root).filter(n => /tbl-chooser|tbl-views/.test(n.className)).length, 0, 'no column picker');
@@ -206,6 +217,75 @@ await ok('products, new look: the Store question, what moved (more, less, runnin
   const M = P7.productMoves([{ id: 'a', title: 'A', sales: 120 }, { id: 'b', title: 'B', sales: 50 }, { id: 'c', title: 'C', sales: 30 }], [{ id: 'a', sales: 100 }, { id: 'b', sales: 100 }, { id: 'd', title: 'D', sales: 40 }]);
   assert.deepEqual(M.rows.map(r => [r.id, r.change == null ? null : Math.round(r.change * 100), r.moved]), [['a', 20, null], ['b', -50, null], ['c', null, 'new']]);
   assert.deepEqual(M.gone.map(r => r.id), ['d'], 'out of the top, not a 100% drop');
+});
+
+/* audit B-22 (review): the turn-off button is drawn for an OUT of stock row with spend in Suggestions mode, never for a
+   low row (it only warns: "1 day left" is a pace estimate), and never in Data only */
+await ok('Low stock: Turn off its ads on out of stock rows in Suggestions mode only; low rows warn; Data only has none', async () => {
+  const { setMode } = await import('../modes.js');
+  const ctx = ctxFor(WEEK(), 'none');
+  const stockOf = (status, daysLeft) => ({ status, onHand: status === 'out' ? 0 : 3, daysLeft });
+  const rows = [
+    { id: 'carver', title: 'Carver 02', sales: 9000, orders: 60, stock: stockOf('low', 1), status: 'low', daysLeft: 1, adSpend30: 23500, adIds: ['111'] },
+    { id: 'gone', title: 'Sold Out Hat', sales: 400, orders: 10, stock: stockOf('out', 0), status: 'out', daysLeft: 0, adSpend30: 900, adIds: ['222'] },
+    { id: 'idle', title: 'Quiet Out', sales: 0, orders: 0, stock: stockOf('out', 0), status: 'out', daysLeft: 0, adSpend30: 0, adIds: [] },
+  ];
+  const d = { products: { basis: 'shopify_lines', rows, total: 9400, note: 'From Shopify order lines', state: 'ok' }, stock: { state: 'ok', lowDays: 30, spendOnLow: 24400 }, spend: { state: 'ok' }, prevProducts: null, prevWin: null };
+  const lowCard = el => byCls(byCls(el, 'st7')[0], 'l7-card').find(c => /^Low stock/.test(text(c)));
+  const buttonsFor = el => lowCard(el).all(n => n.tagName === 'BUTTON' && /^Turn off its ads$/.test(text(n))).map(n => n.attrs['aria-label']);
+  try {
+    setMode('rules', { brandId: ctx.brand.id });
+    const on = new El('div'); P7.renderProductsV7(on, ctx, d, { rows }); await tick();
+    assert.deepEqual(buttonsFor(on), ['Turn off the Meta ads for Sold Out Hat'], 'Suggestions: the out row with spend only; the $23.5K low row warns');
+    assert.match(text(lowCard(on)), /Carver 02.*1 day left/, 'the low row is listed, first by spend at risk');
+    assert.equal(P7.canTurnOff(ctx.brand, rows[0]), false, 'low: never');
+    assert.equal(P7.canTurnOff(ctx.brand, rows[1]), true, 'out, Suggestions: yes');
+    setMode('data', { brandId: ctx.brand.id });
+    const off = new El('div'); P7.renderProductsV7(off, ctx, d, { rows }); await tick();
+    assert.deepEqual(buttonsFor(off), [], 'Data only: no button on any row');
+    assert.equal(P7.canTurnOff(ctx.brand, rows[1]), false, 'Data only: never');
+    /* B-21: five low rows show, the rest behind "Show all N", which draws every row */
+    const many = Array.from({ length: 7 }, (_, i) => ({ id: 'p' + i, title: 'Product ' + i, sales: 100, orders: 1, stock: stockOf('low', 5 + i), status: 'low', daysLeft: 5 + i, adSpend30: 100 * (7 - i), adIds: ['9' + i] }));
+    const m = new El('div'); P7.renderProductsV7(m, ctx, { ...d, products: { ...d.products, rows: many } }, { rows: many }); await tick();
+    const lc = lowCard(m), items = () => lc.all(n => n.tagName === 'LI').length;
+    assert.equal(items(), 5, 'five first');
+    const more = lc.all(n => n.tagName === 'BUTTON' && /^Show all 7$/.test(text(n)))[0];
+    assert.ok(more, 'a Show all 7 button');
+    await more.fire('click');
+    assert.equal(items(), 7, 'every low row after Show all');
+  } finally { setMode('data', { brandId: ctx.brand.id }); }
+});
+
+await ok('Products, order lines not read for these dates: every product by orders, sales say "Being read", never "No sales"', async () => {
+  const ctx = ctxFor(WEEK(), 'none');
+  const rows = [{ id: '7', title: 'Divot Tool', orders: 90, sales: null, share: null }, { id: '8', title: 'Rope Hat', orders: 40, sales: null, share: null }];
+  const d = { products: { basis: 'cart_orders', rows, total: null, note: 'Shopify product sales for these dates are still being read. Until then: how many orders had each product in the cart (Triple Whale), with no sales per product', state: 'ok' },
+    stock: { state: 'none', stateNote: 'No stock feed connected' }, spend: { state: 'none' }, prevProducts: { rows: [] }, prevWin: null };
+  const el = new El('div'); P7.renderProductsV7(el, ctx, d, { rows }); await tick();
+  const all = byCls(byCls(el, 'st7')[0], 'l7-card').find(c => /^Every product/.test(text(c)));
+  assert.ok(all.all(n => n.tagName === 'TABLE').length + byCls(all, 'l7-t').length >= 1, 'a table of every product');
+  assert.match(text(all), /Being read/);
+  assert.doesNotMatch(text(all), /No sales|No orders|Share of product sales/);
+  assert.match(text(all), /still being read/);
+  assert.match(text(el), /Risers and fallers show once Shopify product sales for these dates are read/);
+});
+
+await ok('Products: no "New this period" when the period before is read another way (Triple Whale cart counts past the history)', async () => {
+  const ctx = ctxFor(WEEK(), 'previous');
+  const rows = [{ id: 'a', title: 'Carver 02', sales: 900, orders: 6, qty: 6 }, { id: 'b', title: 'Rope Hat', sales: 300, orders: 9, qty: 9 }];
+  const cur = { basis: 'shopify_lines', rows, total: 1200, note: 'From Shopify order lines', state: 'ok' };
+  const cart = { basis: 'cart_orders', rows: [{ id: 'b', title: 'Rope Hat', orders: 4, sales: null }], state: 'ok' };
+  const lines = { basis: 'shopify_lines', rows: [{ id: 'b', title: 'Rope Hat', sales: 200, orders: 6 }], state: 'ok' };
+  assert.equal(P7.comparable(cur, cart), false, 'lines against cart counts: no');
+  assert.equal(P7.comparable(cart, cart), false, 'cart counts: never');
+  assert.equal(P7.comparable(cur, lines), true, 'lines against lines: yes');
+  const base = { products: cur, stock: { state: 'none', stateNote: 'No stock feed connected' }, spend: { state: 'none' }, prevWin: { dates: 'Nov 14 to 20' } };
+  const a = new El('div'); P7.renderProductsV7(a, ctx, { ...base, prevProducts: cart }, { rows }); await tick();
+  assert.doesNotMatch(text(a), /New this period|sold this period and not in/, 'a product missing from cart counts is not new');
+  assert.match(text(a), /Product sales for Nov 14 to 20 are not read from Shopify yet/);
+  const b = new El('div'); P7.renderProductsV7(b, ctx, { ...base, prevProducts: lines }, { rows }); await tick();
+  assert.match(text(b), /New this period/, 'like with like: Carver 02 is new');
+  assert.match(src('pages/store/reads.js'), /prevProducts\.basis === products\.basis && products\.basis !== 'cart_orders'/, 'the read drops a period before read another way');
 });
 
 await ok('the old look is unchanged: Website keeps its view picker, Products its bands and table', async () => {

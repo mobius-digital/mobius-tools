@@ -6,8 +6,8 @@
                a feed (no feed answers 404 on state), /api/hub/stockads (Meta spend by product, fixed last 30 days),
                /api/hub/creative on a row's sheet (ad names)
      Website   ah /api/google/website (Analytics), /api/hub/store (the pixel funnel when Analytics is missing),
-               /api/hub/creative (Meta ads by the model picked), ah /api/ad-creatives (each ad's link: up to 3 calls,
-               top spend first), ah /api/google/website-drill when a page's sheet opens
+               /api/hub/creative (Meta ads by the model picked), ah /api/ad-creatives (each spending ad's link, in rounds
+               until all are read, top spend first), ah /api/google/website-drill when a page's sheet opens
    Never /api/shopify/daily (not on the client allowlist). */
 
 import { isSample, settingNow } from '../../data.js';
@@ -37,10 +37,9 @@ export async function salesRead(brand, win, { compare = 'none', v7 = false } = {
   if (oneDay) {
     const cw = compare && compare !== 'none' ? compareWindow(win, compare) : null;
     [hours, cmpHours] = await Promise.all([M.dayHours(brand, win.to), cw ? M.dayHours(brand, cw.to) : Promise.resolve(null)]);
-  } else if (v7) {
-    /* v7 "When people buy": the range's last day by the hour (hours are kept per day, never summed over a range) */
-    hours = await M.dayHours(brand, win.to).catch(() => null);
   }
+  /* audit B-20 (2026-12-06): hours are kept per day, so "Sales by hour" shows only when one day is picked; a range
+     used to show its last day under the range's name */
   return { sales, orders, aov, nc, disc, refunds, spend, mer, walk, days, channels, goal, hours, cmpHours };
 }
 
@@ -74,7 +73,8 @@ export async function productsRead(brand, win) {
   }
   const spend = M.productSpendFrom(stockads, { win, error: adsErr });
   const stock = M.stockRowsFrom({ brands, state, stockads, products, error: stockErr }, { win, asOf, lowDays });
-  return { products, prevProducts: prevProducts && prevProducts.state === 'ok' ? prevProducts : null, prevWin: pw, stock, spend };
+  /* review 2026-12-06: the period before is kept only when it is read the same way as this one (products7 comparable) */
+  return { products, prevProducts: prevProducts && prevProducts.state === 'ok' && prevProducts.basis === products.basis && products.basis !== 'cart_orders' ? prevProducts : null, prevWin: pw, stock, spend };
 }
 
 /** The Meta ads behind a product's row (names and numbers from the ads read, the ids from stockads). */
@@ -85,13 +85,16 @@ export async function productAds(brand, win, ids) {
   return list.filter(a => want.has(a.id)).sort((x, y) => (y.spend || 0) - (x.spend || 0));
 }
 
-/** Each ad's link: the ad creative read, up to 3 calls (the worker reads at most 10 new creatives from Meta per call),
-    top spend first. Sample: sample.js. -> Map(id -> { link, thumb }) */
+/** Each ad's link: the ad creative read for EVERY spending ad (audit B-23 review: Lucky has 245), top spend first, in
+    rounds: the worker reads at most 10 new creatives from Meta per call, so each round asks again for what is still
+    missing, until everything is read or a round brings nothing new (then the rest is "not read", never "no link").
+    An answered ad with no link is in the Map with link null. Sample: sample.js. -> Map(id -> { link, thumb }) */
+export const AD_LINK_ROUNDS = 40;
 export async function adLinks(ads) {
   if (isSample()) return sampleAdLinks();
   const out = new Map();
-  let want = ads.filter(a => a.spend > 0 && /^\d{5,25}$/.test(a.id)).sort((x, y) => y.spend - x.spend).slice(0, 30).map(a => a.id);
-  for (let round = 0; round < 3 && want.length; round++) {
+  let want = ads.filter(a => a.spend > 0 && /^\d{5,25}$/.test(a.id)).sort((x, y) => y.spend - x.spend).map(a => a.id);
+  for (let round = 0; round < AD_LINK_ROUNDS && want.length; round++) {
     const got = await M.adCreatives(want, { fill: false });   // its own rounds below
     if (!got.size) break;
     got.forEach((v, id) => out.set(id, v));
@@ -114,9 +117,10 @@ export async function websiteRead(brand, win, { model } = {}) {
     const r = await load(`/api/google/website?act=${enc(act)}&from=${win.from}&to=${win.to}&pfrom=${pw.from}&pto=${pw.to}`, 'ah', { maxAge: 30 * 60e3 });
     ga = r.data; gaNote = errNote(r); asOf = iso(r.asOf);
   }
-  const [sf, ads] = await Promise.all([M.storeFunnel(brand, win), M.adsState(brand, win, { model })]);
+  const [sf, ads] = await Promise.all([M.storeFunnel(brand, win, { web: true }), M.adsState(brand, win, { model })]);
   const links = ads.rows.length ? await adLinks(ads.rows) : new Map();
-  const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true });
+  /* the headline is the store read, the same as Store > Sales (audit B-16); GA4 only for by day and by device */
+  const funnel = M.websiteFunnelFrom({ ga, gaNote, storeFunnel: sf }, { brand, win, asOf, visits: true, storeFirst: true });
   const landing = M.landingRowsFrom({ ga, gaNote, creative: ads.rows, adsState: ads.state, adsNote: ads.stateNote, links, model }, { brand, win, asOf, visits: true });
   return { ga, gaNote, funnel, landing, adsState: ads.state, adsNote: ads.stateNote };
 }

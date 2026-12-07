@@ -8,6 +8,7 @@ import { handleCategories } from './categories.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
+import { linesTick } from '../../../profit/worker/src/shoplines.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
 import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
@@ -8598,6 +8599,10 @@ const AH_APP = {
         /* Shopify daily store totals (profit shopsync.js -> p_shop_daily, 2026-11-26): the 3 stores synced longest ago,
            last 3 days each, one at a time. Tokens refresh through the profit worker (it holds the app secret). */
         if (subCanAfford(40)) ran.shopDaily = await shopDailyTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
+          tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
+        /* Order lines + channels per store day (profit shoplines.js, Store > Products and the channel split): one
+           Shopify bulk operation per store at a time, started one tick and written the next. */
+        if (subCanAfford(40)) ran.shopLines = await linesTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
           tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
         /* Shopify's customer journey per web order (profit shopjourney.js -> lc_journey, own tracking PR 3): web orders of
            the last 35 days with no journey yet, 10 per call, up to 12 calls an hour (JOURNEY_TICK_CALLS), orders under

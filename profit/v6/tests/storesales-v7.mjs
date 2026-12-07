@@ -181,10 +181,12 @@ await ok('the new look: the Store question, hero with the sentence and one tile 
   assert.match(text(cards[0]), /^Store sales by day/);
   assert.ok(byCls(cards[0], 'l7-withtbl').length === 1, 'the chart has a table view');
   assert.equal(cards.filter(c => /^(Orders|AOV)/.test(text(c))).length, 0, 'orders and AOV are tiles, never sections');
-  assert.ok(/st7-w7/.test(cards[0].className), 'a week of days is a card (7 of 12), not full width');
-  assert.equal(byCls(root, 'st7-w12').length, 0, 'nothing full width on a 7 day range');
+  /* audit B-20 (2026-12-06): a range has no Sales by hour (hours are per day; it used to show the range's last day), so
+     the day chart takes the full row */
+  assert.ok(/st7-w12/.test(cards[0].className), 'the day chart takes the row on a range');
+  assert.doesNotMatch(text(root), /Sales by hour/, 'no hours card on a 7 day range');
+  assert.equal(d.hours, null, 'a range reads no hours');
   assert.match(text(root), /% of orders came from new customers\./);
-  assert.match(text(root), /Sales by hour/);
   assert.match(text(root), /Gross to store sales/);
   assert.match(text(root), /3 cancelled orders \(\$289\) not counted/);
   assert.equal(byCls(root, 'l7-hero').length, 1, 'one hero panel on the page');
