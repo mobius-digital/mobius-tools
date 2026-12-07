@@ -154,10 +154,40 @@ const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'templ
 const ckey = (act, what) => `klv:${act}:${what}${what === 'campaigns' || what === 'flows_report' ? ':2' : ''}`;
 export async function klaviyoView(env, act, what = 'overview', bg, opts = {}) {
   if (what === 'attentive') return attentiveView(env, act, opts);
+  /* flows for the date bar's dates (2026-12-06 audit: the Flows tab was fixed to 90 days whatever the dates said):
+     its own copy per range, so the 90 day copy stays as it is */
+  const range = what === 'flows_report' ? flowRange(opts.from, opts.to) : null;
+  if (range) return cached(env, `${ckey(act, what)}:${range.from}:${range.to}`, () => klaviyoViewRaw(env, act, what, { ...opts, range }), bg);
   if (CACHED.has(what)) return cached(env, ckey(act, what), () => klaviyoViewRaw(env, act, what, opts), bg);
   if (what === 'flow') return cached(env, `klv:${act}:flow:${opts.id}`, () => klaviyoViewRaw(env, act, what, { ...opts, env, act }), bg);
   if (what === 'message') return messageView(env, act, opts);
   return klaviyoViewRaw(env, act, what, opts);
+}
+
+/** A flows_report date range from the request: two YYYY-MM-DD days, from <= to, at most a year (Klaviyo's report limit).
+    Anything else is null (the 90 day read). */
+export function flowRange(from, to) {
+  const ok = d => /^\d{4}-\d{2}-\d{2}$/.test(String(d || '')) && isFinite(Date.parse(d + 'T00:00:00Z'));
+  if (!ok(from) || !ok(to) || from > to) return null;
+  if ((Date.parse(to) - Date.parse(from)) / 864e5 > 365) return null;
+  return { from, to };
+}
+/** The UTC instant a store day starts in a time zone (ISO), for Klaviyo's custom timeframe. */
+export function dayStartIso(day, tz) {
+  const guess = Date.parse(day + 'T00:00:00Z');
+  try {
+    const wall = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz || 'UTC', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
+      return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second); };
+    let ms = guess - (wall(guess) - guess);
+    ms = guess - (wall(ms) - ms);
+    return new Date(ms).toISOString();
+  } catch { return new Date(guess).toISOString(); }
+}
+/** Klaviyo's report timeframe: the range's days in the account's zone, or its last 90 days. */
+export function flowTimeframe(range, tz) {
+  if (!range) return { key: 'last_90_days' };
+  const next = new Date(Date.parse(range.to + 'T00:00:00Z') + 864e5).toISOString().slice(0, 10);
+  return { start: dayStartIso(range.from, tz), end: dayStartIso(next, tz) };
 }
 
 /* ---------------- what the email actually looked like (2026-10-09, Cole: "am I supposed to see what these
@@ -292,7 +322,7 @@ async function klaviyoViewRaw(env, act, what = 'overview', opts = {}) {
     const by = {};
     try {
       const metric = await placedOrderMetric(k);
-      const attributes = { statistics: ['recipients', 'delivered', 'open_rate', 'click_rate', 'conversion_rate', 'conversions', 'conversion_value', 'revenue_per_recipient', 'unsubscribe_rate', 'bounce_rate', 'spam_complaint_rate'], timeframe: { key: 'last_90_days' }, conversion_metric_id: metric };
+      const attributes = { statistics: ['recipients', 'delivered', 'open_rate', 'click_rate', 'conversion_rate', 'conversions', 'conversion_value', 'revenue_per_recipient', 'unsubscribe_rate', 'bounce_rate', 'spam_complaint_rate'], timeframe: flowTimeframe(opts.range, doc.timezone || opts.tz || 'America/Chicago'), conversion_metric_id: metric };
       const r = await klaviyo(k, '/api/flow-values-reports/', { method: 'POST', body: { data: { type: 'flow-values-report', attributes } } });
       for (const row of r.data?.attributes?.results || []) {
         const id = row.groupings?.flow_id; if (!id) continue;
@@ -312,7 +342,8 @@ async function klaviyoViewRaw(env, act, what = 'overview', opts = {}) {
     /* The flows that sent nothing in 90 days (off, draft, or nobody triggered them) are listed after, with their status. */
     for (const [id, f] of Object.entries(names)) if (!by[id] && !f.archived) results.push({ id, name: f.name || id, status: f.status, trigger: f.trigger, updated: f.updated, channels: [], recipients: 0, delivered: 0, revenue: 0, conversions: 0, messages: [] });
     results.sort((x, y) => (y.revenue || 0) - (x.revenue || 0) || (y.recipients || 0) - (x.recipients || 0));
-    return { ...base, flows: results, results_note: note || 'Klaviyo placed-order attribution, last 90 days. Rates are fractions.' };
+    const r = opts.range;
+    return { ...base, flows: results, ...(r ? { from: r.from, to: r.to } : {}), results_note: note || `Klaviyo placed-order attribution, ${r ? r.from + ' to ' + r.to : 'last 90 days'}. Rates are fractions.` };
   }
   if (what === 'daily') return { ...base, ...(await dailyRead(k, doc.timezone || opts.tz || 'America/Chicago')) };
   if (what === 'flow') {

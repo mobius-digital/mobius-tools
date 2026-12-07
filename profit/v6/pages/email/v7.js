@@ -17,18 +17,19 @@
      Flows      every flow as a table with its sales as an inline bar, beside the five core flows; a flow opens its
                 messages.
 
-   Color: purple (--email) is email data everywhere; the second part of a split (flows, SMS, the rest of the store) is
-   neutral gray. Ember only for the best bar, the AI card and today's day. Read only. */
+   Color (audit 12-06, brand palette): email data is the brand's ember everywhere; the second part
+   of a split (flows, SMS, the rest of the store) is neutral gray. No title or line names a color. Read only. */
 
 import { h, ic } from '../../kit/v7-dom.js';
 import { addStyles } from '../../kit.js';
 import { numText } from '../../kit/number.js';
-import { card, tile, fig, btn, stateChip, stateBox, stackBars, splitRows, rankBars, heatmap, table7, withTable, sheet7, metricPop, statGrid, seg, skeleton7, aiCard, pageAsk } from '../../kit/v7.js';
+import { card, tile, fig, btn, stateChip, stateBox, stackBars, splitRows, rankBars, heatmap, table7, withTable, sheet7, metricPop, statGrid, seg, skeleton7, aiCard, pageAsk, barChart } from '../../kit/v7.js';
 import { ok, sendFacts, audienceText, HOW_COUNTED, DIFF_WHY } from './model.js';
 import { setParam, query } from './sheet.js';
 import { messageFor, klaviyoFor } from './reads.js';
 import { flowMessages } from './model.js';
-import { storeDays, splitDays, headline, sendSeries, flowBars, calendarModel, addMonths, monthOf, shortDay, safeDoc, FRAME_SANDBOX } from './v7-model.js';
+import { storeDays, splitDays, headline, sendSeries, flowBars, topFlows, calendarModel, addMonths, monthOf, shortDay, safeDoc, FRAME_SANDBOX,
+  oneSplit, upcomingSplit, nowLocal, audienceNames, listText } from './v7-model.js';
 import { EM7_CSS } from './v7-style.js';
 
 export const MENU_LABEL = 'Email / SMS';
@@ -59,9 +60,12 @@ const notConnected = (m, what) => stateBox(m.noKey
   ? { kind: 'noaccess', title: 'Klaviyo is not connected', text: 'Add the brand’s Klaviyo key in Brand settings to see ' + what + '.' }
   : { kind: 'error', title: 'Klaviyo did not answer', text: String(m.error || 'No answer') + '. Nothing here is a zero.' });
 
-/* colors: purple is email data wherever it shows (DESIGN 5c: channel = data series); the second part of a split is
-   neutral gray, never a pale ember (it turns brown in Charcoal). Ember is the best bar and the AI card only. */
-export const C = { email: 'var(--email)', rest: 'var(--em7-rest)', ink: 'var(--em7-ink)' };
+/* colors: email data is the brand's ember (audit 12-06 took the purple out); the second
+   part of a split is neutral gray, never a pale ember (it turns brown in Charcoal). */
+export const C = { email: 'var(--ember)', rest: 'var(--em7-rest)', ink: 'var(--em7-ink)' };
+/** Data only (the top bar switch, ctx.mode): no AI suggestion card anywhere on these tabs. */
+export const showsAi = ctx => !!ctx && ctx.mode != null && ctx.mode !== 'data';
+const plural = (k, one, many) => count(k) + ' ' + (+k === 1 ? one : many);
 
 const put = (el, ...kids) => el.append(...kids.filter(Boolean));
 /** A flow's state: a check or a cross with the word (an arrow would read as a trend). */
@@ -90,8 +94,11 @@ export function sendSlots(sent) {
   const filled = [];
   cells.forEach((row, ri) => row.forEach((v, ci) => { if (v != null) filled.push({ v, ri, ci, n: n[ri][ci] }); }));
   filled.sort((a, b) => b.v - a.v);
-  return { rows: rows.map(d => DOW[d]), names: rows.map(d => DAYNAME[d]), cells, counts: n, best: filled[0] || null, filled, sends: n.flat().reduce((a, b) => a + b, 0) };
+  /* a winner needs SLOT_MIN sends in its square (audit 12-06: "from 1 send" was called the best time) */
+  return { rows: rows.map(d => DOW[d]), names: rows.map(d => DAYNAME[d]), cells, counts: n, best: filled.find(x => x.n >= SLOT_MIN) || null, filled, sends: n.flat().reduce((a, b) => a + b, 0) };
 }
+/** Sends a day and time square needs before it can be called the best time to send, or a suggestion built on it. */
+export const SLOT_MIN = 5;
 /** Under this many filled day and time cells, the grid is mostly empty rings: rank the times that did send instead. */
 export const SPREAD_MIN = 10;
 const slotName = (s, x) => DAYNAME[[1, 2, 3, 4, 5, 6, 0][x.ri]] + ' ' + SLOTS[x.ci].label.toLowerCase();
@@ -99,7 +106,8 @@ const slotShort = (s, x) => s.rows[x.ri] + ' ' + SLOTS[x.ci].label.toLowerCase()
 export function whenCard(sent, { win } = {}) {
   const s = sendSlots(sent);
   const c = card({ title: 'Best times to send', win,
-    answer: s.best ? `${slotName(s, s.best)} sends sold the most: ${money(s.best.v)} a send on average, from ${s.best.n} ${s.best.n === 1 ? 'send' : 'sends'}.` : null });
+    answer: s.best ? `${slotName(s, s.best)} sends sold the most: ${money(s.best.v)} a send on average, from ${s.best.n} sends.`
+      : s.sends ? `Too few sends at any one day and time to pick a best one yet. A time needs ${SLOT_MIN} sends before it can be compared.` : null });
   if (!s.sends) { c.append(stateBox({ kind: 'empty', title: 'No sends with results', text: 'Klaviyo has no send with results in these dates.' })); return c; }
   const sendsWord = k => k + (k === 1 ? ' send' : ' sends');
   if (s.filled.length < SPREAD_MIN) {
@@ -109,7 +117,7 @@ export function whenCard(sent, { win } = {}) {
       value: x.v, valueText: money(x.v) + ' a send', tip: { t: slotName(s, x) + ' (' + SLOTS[x.ci].sub + ')', v: money(x.v) + ' a send', s: sendsWord(x.n) + ", Klaviyo's count" } })) }),
       { cols: [{ key: 'when', label: 'Day and time', keep: true }, { key: 'n', label: 'Sends', num: true, fmt: count }, { key: 'v', label: 'A send', num: true, fmt: money, keep: true }], rows: s.filled.map(x => ({ when: slotName(s, x), n: x.n, v: x.v })) }));
     const cols = [...new Set(s.filled.map(x => x.ci))];
-    put(c, note((cols.length === 1 ? 'Every send went out in the ' + SLOTS[cols[0]].label.toLowerCase() + ', so there is nothing to compare it with yet. Try a ' + (cols[0] === 0 ? 'midday' : 'morning') + ' send.' : 'The sends went out at only ' + s.filled.length + ' day and time slots, too few for a week grid.') + ' This is when each send went out, not when people bought.'));
+    put(c, note((cols.length === 1 ? 'Every send went out in the ' + SLOTS[cols[0]].label.toLowerCase() + ', so there is nothing to compare it with yet.' : 'The sends went out at only ' + s.filled.length + ' day and time slots, too few for a week grid.') + ' This is when each send went out, not when people bought.'));
     return c;
   }
   c.append(withTable(heatmap({ rows: s.rows, cols: SLOTS.map(x => x.label), cells: s.cells, fmt: money, label: 'Average sales per send by weekday and time of day', key: ['Lower', 'Higher', 'Highest', 'No send'], keyTitle: 'Sales per send:',
@@ -123,20 +131,32 @@ export function whenCard(sent, { win } = {}) {
 /* ---------- Overview ---------- */
 export function overviewV7(root, ctx, d) {
   styles();
-  const m = d.model;
+  const camps = d.camps || null, flows = d.flows || null;
+  /* one campaign total on every tab (audit 12-06): the split's campaigns are what the sends in these dates made */
+  const m = { ...d.model, split: oneSplit(d.model.split, camps) };
   const cmpWord = d.cw ? (d.cw.label ? d.cw.label.charAt(0).toLowerCase() + d.cw.label.slice(1) : 'the compare period') : null;
   const rows = storeDays(m.days, d.store ? d.store.series : null);
   const say = headline(m, rows, { usd: money, cmpWord });
-  const camps = d.camps || null, flows = d.flows || null;
+  const dd = { ...d, model: m, brandTz: (ctx.brand && ctx.brand.tz) || 'America/Chicago' };
+  /* Klaviyo not connected: one empty state for the page (audit 12-06: six stacked "not connected" cards on Ice & Gold) */
+  if (klaviyoOff(d)) {
+    const box = card({ title: 'Email and SMS' });
+    box.append(stateBox({ kind: 'noaccess', title: 'Klaviyo is not connected', text: 'Sends, flows and the email list come from Klaviyo. Add the brand’s Klaviyo key in Brand settings to see them.' + (ok(m.sales.lead) ? '' : ' Triple Whale has no email or SMS sales for these dates either.') }));
+    root.replaceChildren(page(ok(m.sales.lead) ? topRow(ctx, dd, say, cmpWord) : null, ok(m.sales.lead) ? storeCard(ctx, dd, rows) : null, box));
+    return;
+  }
   const sends90 = camps && !camps.error ? camps.all || camps.sent : null;
+  const ai = showsAi(ctx) ? nextCard(ctx, dd, camps, flows) : null;
   root.replaceChildren(page(
-    topRow(ctx, d, say, cmpWord),
-    storeCard(ctx, d, rows),
-    grid(w(6, nextCard(ctx, d, camps, flows)), w(6, scheduledCard(d, camps, flows))),
-    grid(w(5, splitCard(ctx, d, camps)), w(7, sends90 ? whenCard(sends90, { win: d.camps.all ? 'Last 90 days of sends' : null }) : null)),
-    grid(w(6, bestSends(ctx, camps)), w(6, earningFlows(flows))),
+    topRow(ctx, dd, say, cmpWord),
+    storeCard(ctx, dd, rows),
+    ai ? grid(w(6, ai), w(6, scheduledCard(dd, camps, flows))) : grid(w(12, scheduledCard(dd, camps, flows))),
+    grid(w(5, splitCard(ctx, dd, camps)), w(7, sends90 ? whenCard(sends90, { win: d.camps.all ? 'Last 90 days of sends' : null }) : null)),
+    grid(w(6, bestSends(ctx, camps)), w(6, earningFlows(flows, ctx))),
   ));
 }
+/** Every Klaviyo read on the page says "not connected". */
+export const klaviyoOff = d => !!(d && d.model && d.model.klaviyo && d.model.klaviyo.noKey && (!d.camps || d.camps.noKey) && (!d.flows || d.flows.noKey));
 
 /** The answer first: the page's question small, then email and SMS sales and its change, with two tiles beside it. */
 function topRow(ctx, d, say, cmpWord) {
@@ -183,7 +203,7 @@ function storeCard(ctx, d, rows) {
   const m = d.model, W = winText(ctx.win);
   const any = rows.some(r => (r.email || 0) > 0);
   const B = bucket(rows), grain = B.grain;
-  const title = 'Store sales by ' + grain + ', email and SMS in purple';
+  const title = 'Store sales by ' + grain + ', with the email and SMS part';
   if (m.tw.error) { const c = card({ title }); c.append(stateBox({ kind: 'error', title: 'Triple Whale did not answer', text: m.tw.error })); return c; }
   if (!any) { const c = card({ title }); c.append(stateBox({ kind: 'empty', title: 'No email or SMS sales', text: 'No email or SMS sales came through for these dates.' })); return c; }
   const best = B.rows.filter(r => ok(r.email)).sort((a, b) => b.email - a.email)[0];
@@ -203,7 +223,7 @@ function storeCard(ctx, d, rows) {
       { key: 'share', label: 'Share', num: true, fmt: v => pct(v) }].concat(split ? [{ key: 'campaigns', label: 'Campaigns', num: true, fmt: money }, { key: 'flows', label: 'Flows', num: true, fmt: money }] : []),
     rows: B.rows.map(r => ({ ...r, campaigns: sMap.has(r.date) ? sMap.get(r.date).campaigns : null, flows: sMap.has(r.date) ? sMap.get(r.date).flows : null })) };
   const c = card({ title, answer, cls: 'em7-main' });
-  c.append(withTable(stackBars({ series, points, axis: short, height: isPhone() ? 200 : 260, label: 'Store sales by ' + grain + ', email and SMS in purple' }), table));
+  c.append(withTable(stackBars({ series, points, axis: short, height: isPhone() ? 200 : 260, label: title }), table));
   if (d.store && d.store.state === 'error') put(c, note('Store sales by day did not load: ' + (d.store.stateNote || 'the store read failed') + '. The email part still shows.', true));
   return c;
 }
@@ -224,10 +244,10 @@ function splitCard(ctx, d, camps) {
   }
   const sends = camps && !camps.error ? camps.sent.length : null;
   const rate = r => (ok(r.sent) && r.sent > 0 && ok(r.clicked) ? pct(r.clicked / r.sent) + ' clicked' : null);
-  const line = r => [ok(r.orders) ? count(r.orders) + ' orders' : null, rate(r)].filter(Boolean).join(', ');
+  const line = r => [ok(r.orders) ? plural(r.orders, 'order', 'orders') : null, rate(r)].filter(Boolean).join(', ');
   const rows = [
     sp ? { title: 'Campaigns or flows', fmt: money, parts: [
-      { label: 'Campaigns', value: sp.campaigns, color: C.ink, more: sends != null ? count(sends) + (sends === 1 ? ' send' : ' sends') : null },
+      { label: 'Campaigns', value: sp.campaigns, color: C.ink, more: sends != null ? plural(sends, 'send', 'sends') + (sp.perSend ? ' in these dates' : '') : null },
       { label: 'Flows', value: sp.flows, color: C.rest, more: 'running on their own' }] } : null,
     chOk && chTot > 0 ? { title: 'Email or SMS', fmt: money, parts: [
       { label: 'Email', value: em.sales || 0, color: C.email, more: line(em) }, { label: 'SMS', value: sms.sales || 0, color: C.rest, more: line(sms) }] } : null].filter(Boolean);
@@ -246,7 +266,7 @@ function splitCard(ctx, d, camps) {
   });
   c.append(sp7);
   if (!chOk && m.klaviyo.error) put(c, note('Email against SMS is not shown: ' + (m.klaviyo.noKey ? 'Klaviyo is not connected.' : 'Klaviyo did not answer.'), true));
-  put(c, note((sp && sp.by === 'klaviyo' ? sp.note + '. ' : '') + (chOk ? 'Klaviyo counts these, by the day of the order in its time zone.' : '')));
+  put(c, note((sp && (sp.perSend || sp.by === 'klaviyo') ? sp.note + '. ' : '') + (chOk ? 'Email against SMS: Klaviyo counts these, by the day of the order in its time zone.' : '')));
   return c;
 }
 
@@ -267,17 +287,30 @@ function bestSends(ctx, camps) {
   return c;
 }
 
-function earningFlows(flows) {
-  const c = card({ title: 'Top flows', win: "Klaviyo's last 90 days", cls: 'em7-rk' });
+/** The pill for a flows card: none when the read covers the date bar's dates (the chip bar says them), else Klaviyo's
+    last 90 days (the read for the dates failed and the page fell back). */
+export const flowsWin = flows => (flows && flows.range ? null : "Klaviyo's last 90 days");
+/** "switched off since Nov 3" / "a draft since Oct 2": a flow that is not live, with Klaviyo's last change date. */
+export const offWords = r => (r.status === 'manual' ? 'switched off' : r.status === 'draft' ? 'a draft' : 'not live') + (r.updated ? ' since ' + shortDay(r.updated) : '');
+function earningFlows(flows, ctx) {
+  const c = card({ title: 'Top flows', win: flowsWin(flows), cls: 'em7-rk' });
   if (!flows) return null;
   if (flows.error) { c.append(notConnected(flows, 'flows')); return c; }
-  const fb = flowBars(flows.rows);
-  if (!fb.bars.length) { c.append(stateBox({ kind: 'empty', title: 'No flow sales', text: flows.failed ? 'Klaviyo did not return flow results.' : 'No flow made a sale in the last 90 days.' })); return c; }
-  c.append(h('p', { class: 'l7-ans' }, fb.bars[0].name + ' made ' + pct(fb.bars[0].share, 0) + ' of ' + money(fb.total) + ' from flows.'));
-  c.append(withTable(rankBars({ label: 'Flows by sales', onPick: r => openFlowV7(r.row), rows: fb.bars.slice(0, 5).map(r => ({ row: r, label: r.name,
-    sub: (r.status === 'live' ? 'Live' : r.status === 'manual' ? 'Switched off' : r.status === 'draft' ? 'Draft' : 'Not read') + (ok(r.per_message) ? ', ' + cents(r.per_message) + ' per person sent' : ''),
-    value: r.sales, valueText: money(r.sales), chip: r.status !== 'live' ? flowChip(r) : null,
-    tip: { t: r.name, v: money(r.sales), s: pct(r.share, 0) + ' of flow sales. Press to see its messages.' } })) }), { cols: [{ key: 'name', label: 'Flow' }, { key: 'sales', label: 'Sales', num: true, fmt: money, keep: true }, { key: 'share', label: 'Share', num: true, fmt: v => pct(v, 0) }, { key: 'per_message', label: 'Per person sent', num: true, fmt: cents }], rows: fb.bars.slice(0, 5) }));
+  const tf = topFlows(flows.rows);
+  if (!tf.bars.length) { c.append(stateBox({ kind: 'empty', title: 'No flow sales', text: flows.failed ? 'Klaviyo did not return flow results.' : 'No flow made a sale in these dates.' })); return c; }
+  /* live flows only in the ranking; one that is off now but sold in these dates is said apart, with since when */
+  const top = tf.live;
+  if (top.length) {
+    c.append(h('p', { class: 'l7-ans' }, top[0].name + ' made ' + pct(top[0].share, 0) + ' of ' + money(tf.total) + ' from flows.'));
+    c.append(withTable(rankBars({ label: 'Live flows by sales', onPick: r => openFlowV7(r.row), rows: top.map(r => ({ row: r, label: r.name,
+      sub: 'Live' + (ok(r.per_message) ? ', ' + cents(r.per_message) + ' per person sent' : ''), value: r.sales, valueText: money(r.sales),
+      tip: { t: r.name, v: money(r.sales), s: pct(r.share, 0) + ' of flow sales. Press to see its messages.' } })) }), { cols: [{ key: 'name', label: 'Flow' }, { key: 'sales', label: 'Sales', num: true, fmt: money, keep: true }, { key: 'share', label: 'Share', num: true, fmt: v => pct(v, 0) }, { key: 'per_message', label: 'Per person sent', num: true, fmt: cents }], rows: top }));
+  } else c.append(stateBox({ kind: 'empty', title: 'No live flow made a sale', text: 'Every flow that sold in these dates is off now.' }));
+  if (tf.off.length) {
+    const o = tf.off.slice(0, 3);
+    put(c, note('Off now but sold in these dates: ' + o.map(r => r.name + ', ' + offWords(r) + ', ' + money(r.sales)).join('; ') + (tf.off.length > 3 ? '; and ' + (tf.off.length - 3) + ' more' : '') + '.'));
+  }
+  if (tf.gone) put(c, note(plural(tf.gone.count, 'flow Klaviyo no longer lists', 'flows Klaviyo no longer lists') + ' made ' + money(tf.gone.sales) + '. It is in the flow total, not in the list.'));
   c.append(h('div', { class: 'em7-foot' }, btn('Every flow', { onClick: () => goTab('flows'), icon: 'chevron-right' })));
   return c;
 }
@@ -304,9 +337,9 @@ function nextCard(ctx, d, camps, flows) {
     const all = camps.all || camps.sent;
     const last = all.filter(r => r.sent).sort((a, b) => String(b.send_local || b.sent).localeCompare(String(a.send_local || a.sent)))[0];
     const ago = last && d.today ? Math.round((Date.parse(d.today + 'T12:00:00Z') - Date.parse(last.sent + 'T12:00:00Z')) / 864e5) : null;
-    const up = (camps.upcoming || []).filter(u => u.send_local);
+    const up = comingOf(camps, d.brandTz, d.now || Date.now()).future;
     const s = sendSlots(all), slot = s.best;
-    if (slot && slot.n >= 2) {
+    if (slot && slot.n >= SLOT_MIN) {
       const name = slotName(s, slot);
       const dayOf = u => [1, 2, 3, 4, 5, 6, 0].indexOf(dowOf(u.send_local)), slotOfU = u => slotOf(hourOf(u.send_local));
       const clash = up.length && !up.some(u => dayOf(u) === slot.ri && slotOfU(u) === slot.ci);
@@ -343,13 +376,18 @@ function nextCard(ctx, d, camps, flows) {
   return el;
 }
 
-/** What is scheduled in Klaviyo, and the five core flows. */
+/** The sends still to go out, by the store's clock: { future, stuck, stale, undated } (v7-model upcomingSplit). */
+export const comingOf = (camps, tz, now = Date.now()) => upcomingSplit(camps && !camps.error ? camps.upcoming || [] : [], nowLocal(tz || 'America/Chicago', now));
+/** A send Klaviyo still calls Sending after its time: a problem, said in words. */
+const stuckNote = list => (list.length ? note(list.map(u => '"' + (u.subject || u.name) + '" was set for ' + upWhen(u) + ' and Klaviyo still says Sending.').join(' ') + ' Check it in Klaviyo.', true) : null);
+/** What is scheduled in Klaviyo (future send times only), and the five core flows. */
 function scheduledCard(d, camps, flows) {
   if (!camps && !flows) return null;
-  const up = camps && !camps.error ? camps.upcoming || [] : [];
-  const c = card({ title: 'Coming up', answer: camps && !camps.error ? (up.length ? up.length + (up.length === 1 ? ' send is' : ' sends are') + ' scheduled or in draft.' : 'Nothing is scheduled.') : null });
+  const U = comingOf(camps, d.brandTz, d.now || Date.now());
+  const up = U.future;
+  const c = card({ title: 'Coming up', answer: camps && !camps.error ? (up.length ? up.length + (up.length === 1 ? ' send is' : ' sends are') + ' scheduled.' : 'Nothing is scheduled.') : null });
   if (camps && camps.error) c.append(notConnected(camps, 'scheduled sends'));
-  else if (camps) c.append(up.length ? upRows(up.slice(0, 4)) : h('p', { class: 'em7-quiet' }, 'The calendar shows what went out and when.'));
+  else if (camps) { c.append(up.length ? upRows(up.slice(0, 4)) : h('p', { class: 'em7-quiet' }, 'The calendar shows what went out and when.')); put(c, stuckNote(U.stuck)); }
   if (flows && !flows.error) {
     const live = flows.core.filter(x => x.flow && x.flow.status === 'live').length;
     c.append(h('h3', { class: 'em7-h3' }, 'Core flows: ' + live + ' of ' + flows.core.length + ' live'), coreList(flows.core));
@@ -361,27 +399,71 @@ function scheduledCard(d, camps, flows) {
 /* ---------- Campaigns ---------- */
 /** Sales as a number with a short bar after it, the best one in ember (the same on Campaigns and Flows). */
 const inlineBar = (v, top, best) => (ok(v) && v > 0 && top > 0 ? h('span', { class: 'em7-ib' + (best ? ' best' : '') }, h('span', { class: 'em7-ib-v' }, money(v)), h('span', { class: 'em7-ib-t', 'aria-hidden': 'true' }, h('i', { style: 'width:' + Math.max(2, Math.round((v / top) * 100)) + '%' }))) : money(v));
-/* one block of sends: every campaign, its sales as an inline bar; what is coming up below it. Best times to send
-   lives on Overview only. */
+/* Campaigns (audit 12-06, walkthrough "wants to SEE the emails"): sales per send as a chart first, the newest sends as
+   pictures of the email itself, then every send as a table with the lists it went to; what is coming up below. The
+   total is Klaviyo's count per send, the same number the Overview's Campaigns line shows. */
 export function campaignsV7(root, ctx, d) {
   styles();
   const m = d.model;
   if (m.error) { root.replaceChildren(page((() => { const c = card({ title: 'Every campaign' }); c.append(notConnected(m, 'sends')); return c; })())); return; }
-  const series = sendSeries(m.sent);
+  const names = audienceNames(d.aud);
+  const series = sendSeries(m.sent).map(r => ({ ...r, lists: listText(r.audiences, names) }));
   const open = r => openSendV7(r, ctx.brand);
   const read = series.filter(r => ok(r.value));
   const best = read.slice().sort((a, b) => b.value - a.value)[0];
   const tot = ok(m.totals.second) ? m.totals.second : null;
+  const chart = series.length ? salesChart(series, open, best, ctx) : null;
+  const pics = series.length ? sendPictures(series.slice().reverse().slice(0, 8), open, ctx.brand) : null;
   const every = card({ title: 'Every campaign', cls: 'em7-main',
-    answer: series.length ? count(series.length) + (series.length === 1 ? ' send' : ' sends') + (tot != null ? ' made ' + money(tot) + ", Klaviyo's count." : '.') + (best ? ' Best: ' + (best.subject || best.name) + ', ' + money(best.value) + ' on ' + shortDay(best.sent) + '.' : '') : null });
+    answer: series.length ? count(series.length) + (series.length === 1 ? ' send' : ' sends') + (tot != null ? ' made ' + money(tot) + ", Klaviyo's count." : '.') : null });
   every.append(series.length ? sendTable(series.slice().reverse(), open, best) : stateBox({ kind: 'empty', title: 'No sends', text: 'No campaign went out in these dates. Pick a longer range to see earlier sends.' }));
   put(every, note(m.reason, true));
   if (!m.covered && m.coverFrom) put(every, note(m.coverWhy === 'cap' ? 'Klaviyo lists the newest 60 sends: sends before ' + shortDay(m.coverFrom) + ' are not shown.' : 'Klaviyo keeps 90 days of send results: results before ' + shortDay(m.coverFrom) + ' are incomplete.'));
-  root.replaceChildren(page(every, m.upcoming.length ? comingCard(m) : null));
+  const U = upcomingSplit(m.upcoming, nowLocal((ctx.brand && ctx.brand.tz) || 'America/Chicago'));
+  root.replaceChildren(page(chart, pics, every, U.future.length || U.stuck.length ? comingCard(U) : null));
 }
-function comingCard(m) {
-  const c = card({ title: 'Coming up', answer: m.upcoming.length + (m.upcoming.length === 1 ? ' send is' : ' sends are') + ' scheduled or in draft in Klaviyo.' });
-  c.append(upRows(m.upcoming.slice(0, 8)));
+/** Sales per send, oldest first, one column each (the best in ember); a press opens the email. */
+function salesChart(series, open, best, ctx) {
+  const c = card({ title: 'Sales per send', answer: best ? (best.subject || best.name) + ' sold the most: ' + money(best.value) + ' on ' + shortDay(best.sent) + '.' : 'Klaviyo has not returned results for these sends yet.' });
+  const points = series.map(r => ({ label: shortDay(r.sent), value: ok(r.value) ? r.value : 0, row: r,
+    tip: { t: r.subject || r.name, v: r.notRead ? 'Not read' : money(r.value), s: whenText(r) + (r.lists ? ', to ' + r.lists : '') + '. Press to see the email.' } }));
+  c.append(withTable(barChart({ points, axis: short, best: false, bestAt: best ? series.indexOf(best) : null, bestLabel: 'Best send', height: isPhone() ? 180 : 220, onPick: (i, p) => open(p.row) }),
+    { cols: [{ key: 'name', label: 'Send' }, { key: 'sent', label: 'Sent', fmt: (v, r) => whenText(r) }, { key: 'value', label: 'Sales', num: true, fmt: (v, r) => (r.notRead ? 'Not read' : money(v)), keep: true }], rows: series.map(r => ({ ...r, name: r.subject || r.name })) }));
+  return c;
+}
+/** The newest sends as small pictures of the email itself (read one or two at a time, each kept 30 days by the worker).
+    A text shows its words. A press opens the send. */
+function sendPictures(rows, open, brand) {
+  const c = card({ title: 'The newest sends', answer: 'What went out, as people saw it. Press one to open it.' });
+  const box = h('div', { class: 'em7-pics' });
+  const slots = rows.map(r => {
+    const stage = h('div', { class: 'em7-pic-s' }, skeleton7('line'));
+    const el = h('button', { type: 'button', class: 'em7-pic', onclick: () => open(r), 'aria-label': (r.subject || r.name) + ', ' + (r.notRead ? 'results not read' : money(r.sales)) + '. Open the email' },
+      stage, h('span', { class: 'em7-pic-t' }, h('b', null, r.subject || r.name), h('small', null, whenText(r) + (r.lists ? ', ' + r.lists : '')), h('span', { class: 'em7-pic-v' }, r.notRead ? 'Not read' : money(r.sales))));
+    return { r, stage, el };
+  });
+  box.append(...slots.map(x => x.el));
+  c.append(box);
+  if (brand) {
+    let i = 0;
+    const next = () => {
+      const x = slots[i++];
+      if (!x) return;
+      messageFor(brand, x.r.message_id || x.r.id).then(res => {
+        const msg = res && res.data;
+        if (!msg || res.error) x.stage.replaceChildren(h('span', { class: 'em7-quiet' }, 'No picture from Klaviyo'));
+        else if (msg.html && x.r.channel !== 'sms') x.stage.replaceChildren(h('iframe', { class: 'em7-pic-f', title: 'The email: ' + (x.r.subject || x.r.name), sandbox: FRAME_SANDBOX, referrerpolicy: 'no-referrer', tabindex: '-1', 'aria-hidden': 'true', srcdoc: safeDoc(msg.html) }));
+        else x.stage.replaceChildren(h('span', { class: 'em7-pic-sms' }, msg.text || 'No text'));
+      }).catch(() => x.stage.replaceChildren(h('span', { class: 'em7-quiet' }, 'No picture from Klaviyo'))).finally(next);
+    };
+    next(); next();
+  }
+  return c;
+}
+function comingCard(U) {
+  const c = card({ title: 'Coming up', answer: U.future.length ? U.future.length + (U.future.length === 1 ? ' send is' : ' sends are') + ' scheduled in Klaviyo.' : 'Nothing is scheduled.' });
+  if (U.future.length) c.append(upRows(U.future.slice(0, 8)));
+  put(c, stuckNote(U.stuck));
   return c;
 }
 const textTag = () => h('span', { class: 'em7-tag' }, 'Text');
@@ -390,6 +472,7 @@ function sendTable(rows, open, best = null) {
   return table7({ onRow: r => open(r), sortKey: 'sent', sortDir: 'desc', cols: [
     { key: 'name', label: 'Send', keep: true, title: r => r.subject || r.name, fmt: (v, r) => (r.channel === 'sms' ? h('span', { class: 'em7-fname' }, h('span', null, r.subject || r.name), textTag()) : r.subject || r.name) },
     { key: 'sent', label: 'Sent', fmt: (v, r) => whenText(r), drop: true },
+    { key: 'lists', label: 'Sent to lists', fmt: v => v || 'Not named', drop: true },
     { key: 'recipients', label: 'Sent to', num: true, fmt: count },
     { key: 'open_rate', label: 'Opened', num: true, fmt: (v, r) => (r.channel === 'sms' ? h('span', { title: 'Texts have no opens', 'aria-label': 'Texts have no opens' }, '-') : pct(v)) },
     { key: 'click_rate', label: 'Clicked', num: true, fmt: v => pct(v, 2) },
@@ -398,34 +481,48 @@ function sendTable(rows, open, best = null) {
 }
 
 /* ---------- Flows ---------- */
+/* Flows (audit 12-06): the date bar's dates, a chart first (what each flow sold), then the live flows as a table, the
+   flows that are off folded under it, and the core flows that are not live above it, one line each. */
 export function flowsV7(root, ctx, d) {
   styles();
   const m = d.model;
-  if (m.error) { const c = card({ title: 'Every flow', win: "Klaviyo's last 90 days" }); c.append(notConnected(m, 'flows')); root.replaceChildren(page(c)); return; }
-  const fb = flowBars(m.rows), live = m.rows.filter(r => r.status === 'live').length;
-  /* one place per flow: the table carries each flow's sales as an inline bar (the top seller in ember) and its state as
-     a pill; core flows carry a mark */
+  const FW = flowsWin(m);
+  if (m.error) { const c = card({ title: 'Every flow', win: FW }); c.append(notConnected(m, 'flows')); root.replaceChildren(page(c)); return; }
+  const fb = flowBars(m.rows), named = m.rows.filter(r => !r.unnamed);
+  const liveRows = named.filter(r => r.status === 'live'), offRows = named.filter(r => r.status !== 'live');
   const top = fb.bars.length ? fb.bars[0].sales : 0;
-  const bar = (v, r) => inlineBar(v, top, r.id === fb.bars[0].id);
-  const every = card({ title: 'Sales by flow', win: "Klaviyo's last 90 days", cls: 'em7-main', answer: fb.bars.length ? money(fb.total) + ' from ' + fb.bars.length + (fb.bars.length === 1 ? ' flow' : ' flows') + '. ' + fb.bars[0].name + ' made ' + pct(fb.bars[0].share, 0) + ' of it.' + (fb.idle ? ' ' + fb.idle + (fb.idle === 1 ? ' flow' : ' flows') + ' made no sales.' : '') : null });
+  const bar = (v, r) => inlineBar(v, top, fb.bars.length && r.id === fb.bars[0].id);
+  /* the chart first: each flow that sold, biggest first; off flows carry their state */
+  const chart = card({ title: 'Sales by flow', win: FW, cls: 'em7-main', answer: fb.bars.length ? money(fb.total) + ' from ' + plural(fb.bars.length + (fb.gone ? fb.gone.count : 0), 'flow', 'flows') + '. ' + fb.bars[0].name + ' made ' + pct(fb.bars[0].share, 0) + ' of it.' : null });
+  if (fb.bars.length) chart.append(rankBars({ label: 'Flows by sales', onPick: r => openFlowV7(r.row, ctx.brand), rows: fb.bars.slice(0, 8).map(r => ({ row: r, label: r.name,
+    sub: (r.status === 'live' ? 'Live' : offWords(r).replace(/^./, c => c.toUpperCase())) + (ok(r.per_message) ? ', ' + cents(r.per_message) + ' per person sent' : ''),
+    value: r.sales, valueText: money(r.sales), chip: r.status !== 'live' ? flowChip(r) : null,
+    tip: { t: r.name, v: money(r.sales), s: pct(r.share, 0) + ' of flow sales. Press to see its messages.' } })) }));
+  else chart.append(stateBox({ kind: 'empty', title: 'No flow sales', text: m.failed ? 'Klaviyo did not return flow results.' : 'No flow made a sale in these dates.' }));
+  if (fb.gone) put(chart, note(plural(fb.gone.count, 'flow Klaviyo no longer lists', 'flows Klaviyo no longer lists') + ' made ' + money(fb.gone.sales) + '. It is in the total, not in the list.'));
+  if (m.fallback) put(chart, note(m.fallback + '.', true));
+  put(chart, note(m.reason, true));
   /* the five flows every store needs are a mark in the table, not a second list */
   const coreIds = new Map(m.core.filter(x => x.flow).map(x => [x.flow.id, x.label]));
   const nameCol = (v, r) => (coreIds.has(r.id) ? h('span', { class: 'em7-fname' }, h('span', null, v), h('span', { class: 'em7-tag core', title: 'One of the five flows every store needs: ' + coreIds.get(r.id) }, 'Core')) : v);
-  /* what is missing from the five sits above the table as one line each: a flow that is off or not built, with its
-     Klaviyo link (a side card was mostly empty) */
-  const gaps = m.core.filter(x => !x.flow || x.flow.status !== 'live').sort((a, b) => !!b.flow - !!a.flow);
-  if (gaps.length) every.append(h('ul', { class: 'em7-gaps', 'aria-label': 'Core flows that are not live' }, gaps.map(x => h('li', null,
-    h('span', { class: 'em7-gt' }, h('b', null, x.flow ? x.label + ' is ' + (x.flow.status === 'manual' ? 'off' : 'a draft') : 'No ' + x.label.toLowerCase() + ' flow'),
-      h('small', null, x.flow ? x.flow.name + '. A live flow sells every day without a send.' : 'One of the five flows every store needs.')),
-    extLink(x.flow ? 'Open in Klaviyo' : 'Build in Klaviyo', x.flow ? klaviyoFlow(x.flow.id) : 'https://www.klaviyo.com/flows')))));
-  if (!m.rows.length) every.append(stateBox({ kind: 'empty', title: 'No flows', text: 'Klaviyo has no flows for this brand.' }));
-  else every.append(h('div', { class: 'em7-ftbl' }, table7({ onRow: r => openFlowV7(r, ctx.brand), sortKey: 'sales', sortDir: 'desc', rows: m.rows, cols: [
+  const cols = [
     { key: 'name', label: 'Flow', keep: true, fmt: nameCol, title: r => r.name }, { key: 'status', label: 'Status', fmt: (v, r) => flowChip(r), keep: true },
     { key: 'sales', label: 'Sales', num: true, fmt: bar, keep: true }, { key: 'recipients', label: 'Sent to', num: true, fmt: count }, { key: 'click_rate', label: 'Clicked', num: true, fmt: v => pct(v, 2) },
-    { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'per_message', label: 'Per person sent', num: true, fmt: cents }] })));
-  put(every, note(m.reason, true));
-  if (!gaps.length) put(every, note('All ' + m.core.length + ' core flows are live. ' + live + ' of ' + m.rows.length + ' flows are live in all.'));
-  root.replaceChildren(page(every));
+    { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'per_message', label: 'Per person sent', num: true, fmt: cents }];
+  const live = card({ title: 'Live flows', win: FW, answer: liveRows.length ? plural(liveRows.length, 'flow is', 'flows are') + ' live.' + (offRows.length ? ' ' + plural(offRows.length, 'more is', 'more are') + ' off or a draft, folded below.' : '') : 'No flow is live.' });
+  /* what is missing from the five sits above the table as one line each: a flow that is off or not built, with its
+     Klaviyo link */
+  const gaps = m.core.filter(x => !x.flow || x.flow.status !== 'live').sort((a, b) => !!b.flow - !!a.flow);
+  if (gaps.length) live.append(h('ul', { class: 'em7-gaps', 'aria-label': 'Core flows that are not live' }, gaps.map(x => h('li', null,
+    h('span', { class: 'em7-gt' }, h('b', null, x.flow ? x.label + ' is ' + offWords(x.flow) : 'No ' + x.label.toLowerCase() + ' flow'),
+      h('small', null, x.flow ? x.flow.name + '. A live flow sells every day without a send.' : 'One of the five flows every store needs.')),
+    extLink(x.flow ? 'Open in Klaviyo' : 'Build in Klaviyo', x.flow ? klaviyoFlow(x.flow.id) : 'https://www.klaviyo.com/flows')))));
+  if (!named.length) live.append(stateBox({ kind: 'empty', title: 'No flows', text: 'Klaviyo has no flows for this brand.' }));
+  else if (liveRows.length) live.append(h('div', { class: 'em7-ftbl' }, table7({ onRow: r => openFlowV7(r, ctx.brand), sortKey: 'sales', sortDir: 'desc', rows: liveRows, cols })));
+  if (offRows.length) live.append(h('details', { class: 'em7-fold' }, h('summary', null, 'Off and draft flows (' + offRows.length + ')'),
+    h('div', { class: 'em7-ftbl' }, table7({ onRow: r => openFlowV7(r, ctx.brand), sortKey: 'sales', sortDir: 'desc', rows: offRows, cols }))));
+  if (!gaps.length) put(live, note('All ' + m.core.length + ' core flows are live.'));
+  root.replaceChildren(page(chart, live));
 }
 let BRAND = null;
 /** A flow's sheet: its numbers, then its messages (read on open), and Open in Klaviyo. */
@@ -451,7 +548,7 @@ export function openFlowV7(r, brand = BRAND) {
 export function calendarV7(root, ctx, d, { month, onMonth, klaviyoLink }) {
   styles();
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
-  const cal = calendarModel({ camps: d.camps, tz, month, today: d.today });
+  const cal = calendarModel({ camps: d.camps, tz, month, today: d.today, now: nowLocal(tz) });
   if (cal.error) { const c = card({ title: 'Send calendar' }); c.append(notConnected(cal, 'the send calendar')); root.replaceChildren(page(c)); return; }
   const prev = addMonths(month, -1), next = addMonths(month, 1);
   const open = r => openSendV7(r, ctx.brand);
@@ -469,8 +566,8 @@ export function calendarV7(root, ctx, d, { month, onMonth, klaviyoLink }) {
         h('span', { class: 'em7-ct' }, h('span', { class: 'em7-cic', style: 'color:' + (r.channel === 'sms' ? 'var(--ink-2)' : C.email) }, ic(r.channel === 'sms' ? 'send' : 'mail')), h('span', null, timeText(r.send_local))),
         h('span', { class: 'em7-cs' }, r.subject || r.name),
         h('b', { class: 'em7-cv' }, r.notRead ? 'Not read' : money(r.sales || 0)))),
-      c.upcoming.map(u => h('a', { class: 'em7-chip up', href: klaviyoLink(u.id), target: '_blank', rel: 'noopener noreferrer', title: 'Open in Klaviyo' },
-        h('span', { class: 'em7-ct' }, ic('clock'), h('span', null, String(u.status || 'Scheduled') + ' ' + timeText(u.send_local))),
+      c.upcoming.map(u => h('a', { class: 'em7-chip up' + (u.stuck ? ' stuck' : ''), href: klaviyoLink(u.id), target: '_blank', rel: 'noopener noreferrer', title: u.stuck ? 'Klaviyo still says Sending after its send time. Open in Klaviyo' : 'Open in Klaviyo' },
+        h('span', { class: 'em7-ct' }, ic(u.stuck ? 'alert' : 'clock'), h('span', null, (u.stuck ? 'Still sending, set for ' : String(u.status || 'Scheduled') + ' ') + timeText(u.send_local))),
         h('span', { class: 'em7-cs' }, u.subject || u.name))));
   };
   const c = card({ title: head, answer, cls: 'em7-calbox' });
@@ -483,6 +580,7 @@ export function calendarV7(root, ctx, d, { month, onMonth, klaviyoLink }) {
   if (cal.undated && cal.undated.length) c.append(h('h3', { class: 'em7-h3' }, 'Drafts with no send date'), upRows(cal.undated));
   if (!cal.covered && cal.coverFrom) put(c, note(cal.coverWhy === 'cap' ? 'Klaviyo lists the newest 60 sends: sends before ' + shortDay(cal.coverFrom) + ' are not shown.' : 'Klaviyo keeps 90 days of send results: results before ' + shortDay(cal.coverFrom) + ' are incomplete.'));
   put(c, note(cal.reason, true));
+  put(c, stuckNote(cal.stuck || []));
   root.replaceChildren(page(c));
 }
 

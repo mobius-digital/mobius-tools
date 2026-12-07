@@ -19,7 +19,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const msg = e => String((e && e.message) || e || 'The read failed');
 
 export const hubPath = (act, win) => `/api/hub/email?act=${enc(act)}&from=${win.from}&to=${win.to}&cmp=none`;
-export const klPath = (act, what, id) => `/api/klaviyo?act=${enc(act)}&what=${enc(what)}` + (id ? '&id=' + enc(id) : '');
+export const klPath = (act, what, id, range = null) => `/api/klaviyo?act=${enc(act)}&what=${enc(what)}` + (id ? '&id=' + enc(id) : '') + (range && range.from && range.to ? '&from=' + range.from + '&to=' + range.to : '');
 
 async function get(path, worker, { fresh = false, maxAge = 5 * 60e3 } = {}) {
   PATHS.push(worker + ' ' + path);
@@ -40,9 +40,10 @@ export async function hubFor(brand, win, { fresh = false } = {}) {
   return row ? { data: row, asOf: r.asOf, error: null } : { data: null, asOf: r.asOf, error: 'Triple Whale had no row for this brand' };
 }
 
-/** One Klaviyo read. -> { data | null, asOf, error } (error carries Klaviyo's own words, "not connected" included) */
-export async function klaviyoFor(brand, what, { id = null, fresh = false } = {}) {
-  const r = await get(klPath(brand.id, what, id), 'ah', { fresh, maxAge: what === 'flow' ? 30 * 60e3 : 10 * 60e3 });
+/** One Klaviyo read. -> { data | null, asOf, error } (error carries Klaviyo's own words, "not connected" included).
+    range { from, to }: flows_report read for those dates (the date bar) instead of Klaviyo's last 90 days. */
+export async function klaviyoFor(brand, what, { id = null, fresh = false, range = null } = {}) {
+  const r = await get(klPath(brand.id, what, id, range), 'ah', { fresh, maxAge: what === 'flow' ? 30 * 60e3 : 10 * 60e3 });
   if (r.error) return { data: null, asOf: null, error: r.error };
   if (r.data && r.data.error) return { data: null, asOf: r.asOf, error: String(r.data.error) };
   /* the worker keeps Klaviyo answers for hours: its cached_at is when Klaviyo was really read */
@@ -78,6 +79,18 @@ export async function storeDaysFor(brand, win, { fresh = false } = {}) {
 
 /** The answer a model takes: the data, or { error } so each source keeps its own state. */
 export const orError = r => (r.error ? { error: r.error } : r.data);
+
+/** Flows for the date bar's dates (what=flows_report&from&to). When Klaviyo does not answer for those dates, its last
+    90 days, with the reason, so the page never shows an empty flow list for a read that failed.
+    -> { rep: answer, fallback: null | 'why' } */
+export async function flowsFor(brand, win, { fresh = false } = {}) {
+  const ranged = win && win.from && win.to ? await klaviyoFor(brand, 'flows_report', { fresh, range: { from: win.from, to: win.to } }) : null;
+  const bad = r => !r || r.error || (r.data && /could not be read/i.test(String(r.data.results_note || '')));
+  if (ranged && !bad(ranged)) return { rep: ranged, fallback: null };
+  if (ranged && ranged.error && isNoKey(ranged.error)) return { rep: ranged, fallback: null };
+  const base = await klaviyoFor(brand, 'flows_report', { fresh });
+  return { rep: base, fallback: ranged ? 'Klaviyo did not return flow results for these dates, so these are its last 90 days' : null };
+}
 /** The oldest read time among answers (the page's one stamp). */
 export function oldest(rs) {
   const t = rs.map(r => r && r.asOf).filter(Boolean).map(Number).filter(isFinite);
