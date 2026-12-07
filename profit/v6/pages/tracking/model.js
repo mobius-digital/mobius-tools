@@ -197,9 +197,9 @@ export function googleStager(act, { owner = false, on = false, send } = {}) {
     step: () => (owner && on && st.checked ? 'apply' : 'check'),
     async check() { const r = await send('google.suffix', { act, kind: 'url_suffix', dry: true }); st.checked = r && r.before ? r.before : null; return r; },
     async apply() {
-      if (!owner) throw new Error('Only the owner can change the Google suffix.');
+      if (!owner) throw new Error('Only the owner can change the Google link tags.');
       if (!on) throw new Error('Google tags are off for this brand. Turn them on after Radhesh confirms.');
-      if (!st.checked) throw new Error('Check the suffix first.');
+      if (!st.checked) throw new Error('Check the Google links first.');
       const r = await send('google.suffix', { act, kind: 'url_suffix', dry: false, expect: st.checked });
       st.checked = null;
       return r;

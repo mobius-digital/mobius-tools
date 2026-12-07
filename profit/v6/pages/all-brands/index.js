@@ -7,7 +7,7 @@
 import { h, put, swap, statusDot, empty, errorState } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import { canOpen } from '../approvals/model.js';
-import { brandRows, unread, changesHref, totalsOf, todayUnread } from './model.js';
+import { brandRows, unread, changesHref, totalsOf, todayUnread, otherSpendLine } from './model.js';
 import { approvalsHref } from '../approvals/model.js';
 import { relativeTime } from '../../fmt.js';
 import { loadAllBrands } from './reads.js';
@@ -59,7 +59,8 @@ function render(el, ctx, d) {
     h('thead', null, h('tr', null, ['Brand', 'Status', 'Sales today', 'Sales 7 days', 'Ad spend 7 days', 'Store MER 7 days', 'Waiting', 'Changes'].map((c, i) => h('th', { scope: 'col', class: i < 2 ? 'l' : null, style: i === 1 ? { textAlign: 'left' } : null }, c)))),
     h('tbody', null, rows.map(r => h('tr', { onClick: e => { if (!e.target.closest('a')) location.hash = r.href; } },
       h('td', null, name(r)), h('td', { class: 'l' }, status(r)),
-      h('td', null, todayUnread(r) ? h('span', { class: 'ab-q' }, 'No sales read yet') : cellOf(r.metrics.today)), h('td', null, cellOf(r.metrics.week)), h('td', null, cellOf(r.metrics.spend)),
+      h('td', null, todayUnread(r) ? h('span', { class: 'ab-q' }, 'No sales read yet') : cellOf(r.metrics.today)), h('td', null, cellOf(r.metrics.week)),
+      h('td', null, cellOf(r.metrics.spend), otherSpendLine(r.metrics.spend, x => numText(x, 'money')) ? h('small', { class: 'ab-q', style: 'display:block' }, otherSpendLine(r.metrics.spend, x => numText(x, 'money'))) : null),
       h('td', null, merCell(r)), h('td', null, countLink(r.waiting, r.waitingHref, 'waiting')), h('td', null, countLink(r.changes, r.changesHref, 'changes'))))),
     h('tfoot', null, h('tr', null, h('td', null, 'All brands'), h('td', { class: 'l' }, ''), h('td', null, cellOf(T.today)), h('td', null, cellOf(T.week)), h('td', null, cellOf(T.spend)), h('td', null, cellOf(T.mer)),
       h('td', null, d.waitingTotal == null ? '' : countLink(d.waitingTotal, waitHref, 'waiting')), h('td', null, d.changesTotal == null ? '' : countLink(d.changesTotal, chHref, 'changes')))));

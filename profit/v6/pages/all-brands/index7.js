@@ -12,7 +12,7 @@ import { card, tile, table7, rankBars, stateChip, stateBox, pageAsk, rise } from
 import { numText } from '../../kit/number.js';
 import { NONE } from '../../fmt.js';
 import { approvalsHref } from '../approvals/model.js';
-import { brandRows, changesHref, totalsOf, todayUnread, amazonInSpend } from './model.js';
+import { brandRows, changesHref, totalsOf, todayUnread, otherSpendLine } from './model.js';
 import { addAgency7Css } from '../approvals/style7.js';
 
 const x = v => (v == null ? NONE : numText(v, 'ratio'));
@@ -97,9 +97,9 @@ export function renderAllBrandsV7(el, ctx, d) {
     cols: [
       { key: 'name', label: 'Brand', fmt: (v, r) => h('span', null, h('span', { class: 'ag7-name' }, h('i', { style: r.color ? `--dot:${r.color}` : null, 'aria-hidden': 'true' }), h('span', null, v)), h('span', { class: 'ag7-sub' }, r.handsOff ? 'Hands off' : ''), r.status && r.status.text ? h('span', { class: 'ag7-sub ag7-ph' }, r.status.id === 'pending' ? 'Not synced' : r.status.id === 'met' ? 'At goal' : r.status.text) : null) },
       { key: 'rank', label: 'Standing', sort: false, fmt: (v, r) => (!r.status.text ? '' : r.status.id === 'pending' ? h('span', { class: 'ag7-chip none' }, 'Not synced') : r.status.id === 'nogoal' ? h('span', { class: 'ag7-chip none' }, 'No goal set') : stateChip(TONE[r.status.tone] ?? null, r.status.id === 'met' ? 'At goal' : r.status.text)) },
-      { key: 'today', label: 'Sales today', num: true, fmt: (v, r) => (todayUnread(r) ? h('span', { class: 'ag7-dash', title: 'Today has $0 so far while the brand sold all week: the store read for today has not come in yet.' }, 'No sales read yet') : cellText(r.metrics.today)), drop: true },
+      { key: 'today', label: 'Sales today', num: true, fmt: (v, r) => (todayUnread(r) ? h('span', { class: 'ag7-dash', title: 'Today reads $0 while ads spent, or the hours stopped coming in: the store read for today is not in yet.' }, 'No sales read yet') : cellText(r.metrics.today)), drop: true },
       { key: 'week', label: 'Sales 7 days', num: true, fmt: (v, r) => cellText(r.metrics.week) },
-      { key: 'spend', label: 'Ad spend 7 days', num: true, fmt: (v, r) => { const amz = amazonInSpend(r.metrics.spend); return amz ? h('span', null, cellText(r.metrics.spend), h('span', { class: 'ag7-sub' }, 'incl. Amazon ads ' + numText(amz, 'money'))) : cellText(r.metrics.spend); }, drop: true },
+      { key: 'spend', label: 'Ad spend 7 days', num: true, fmt: (v, r) => { const line = otherSpendLine(r.metrics.spend, x => numText(x, 'money')); return line ? h('span', null, cellText(r.metrics.spend), h('span', { class: 'ag7-sub' }, line)) : cellText(r.metrics.spend); }, drop: true },
       { key: 'mer', label: 'Store MER', num: true, keep: true, fmt: (v, r) => r.mer != null ? h('span', null, x(r.mer), r.goal ? h('span', { class: 'ag7-sub' }, 'goal ' + x(r.goal.value)) : null) : cellText(r.metrics.mer) },
       { key: 'waiting', label: 'Waiting', num: true, keep: true, fmt: (v, r) => link(v, r.waitingHref, 'waiting') },
       { key: 'changes', label: 'Changes', num: true, fmt: (v, r) => link(v, r.changesHref, 'changes'), drop: true },

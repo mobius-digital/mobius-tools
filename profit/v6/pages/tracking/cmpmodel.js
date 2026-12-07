@@ -59,7 +59,7 @@ export const GATE_WHY = { joined_90: 'We need to see the visit before 9 of 10 we
   account_within_10: 'Our order count for the whole account should land close to Triple Whale.',
   top_ads_within_15: 'The ads that spend most should get about the same credit on both sides.',
   no_zero_event_day: 'A day with orders and no visits means the pixel dropped out that day.',
-  google_within_20: 'Google needs our link suffix on before we can count its orders.' };
+  google_within_20: 'Google needs our tracking tags on its links before we can count its orders.' };
 export const GATE_WORD = { joined_90: 'Orders tied to a visit, 90% or more', account_within_10: 'Account orders within 10% of Triple Whale',
   top_ads_within_15: 'Top 20 ads each within 15% or 2 orders', no_zero_event_day: 'No day with orders and no visits', google_within_20: 'Google within 20% of Triple Whale' };
 const n = v => (v == null ? '?' : String(Math.round(Number(v) * 10) / 10));
@@ -70,7 +70,7 @@ const EMPTY = { joined_90: 'No web orders in these 14 days, so nothing to judge.
 const GOOGLE_NOTE = `${APP_NAME} also counts Google clicks it cannot tie to an ad, which Triple Whale leaves out, so this leans toward ${APP_NAME}.`;
 function gateText(k, c) {
   if (c.state === 'na' && c.why === 'empty') return EMPTY[k];
-  if (c.state === 'na') return k === 'google_within_20' ? 'Starts once the Google suffix is on and the nightly tag check sees it.' : 'Only for a brand with our pixel on.';
+  if (c.state === 'na') return k === 'google_within_20' ? 'Starts once our tags are on the Google links and the nightly tag check sees them.' : 'Only for a brand with our pixel on.';
   if (k === 'google_within_20') return c.value == null ? 'No Google orders on one side yet.' : `${pctText(c.value)} of ${n(c.orders)} Google orders. ${GOOGLE_NOTE}`;
   if (k === 'joined_90') return c.value == null ? 'No web orders to judge yet.' : `${pctText(c.value)} of ${n(c.orders)} web orders tied to a visit.`;
   if (k === 'account_within_10') {

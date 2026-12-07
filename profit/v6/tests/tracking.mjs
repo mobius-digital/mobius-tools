@@ -89,7 +89,7 @@ await ok('a Check remembers the locked ads and the next Check leaves them out; A
 
 await ok('a Google Apply reads the brand again', () => {
   const src = fs.readFileSync(new URL('../pages/tracking/tags.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(applying\) \{ toast\('Google suffix set\.', \{ tone: 'good' \}\); reload\(\); return; \}/);
+  assert.match(src, /if \(applying\) \{ toast\('Google links tagged\.', \{ tone: 'good' \}\); reload\(\); return; \}/);
 });
 
 await ok('Google: check first, apply only for the owner with Google tags on, with the before value as expect', async () => {
@@ -100,7 +100,7 @@ await ok('Google: check first, apply only for the owner with Google tags on, wit
     await off.check(); assert.equal(off.step(), 'check');
     await assert.rejects(off.apply(), /off for this brand/);
     const G = googleStager(NL, { owner: true, on: true, send });
-    await assert.rejects(G.apply(), /Check the suffix first/);
+    await assert.rejects(G.apply(), /Check the Google links first/);
     await G.check(); assert.equal(G.step(), 'apply');
     await G.apply();
     assert.deepEqual(sent.at(-1).body, { act: NL, kind: 'url_suffix', dry: false, expect: { final_url_suffix: '' } });
@@ -295,7 +295,7 @@ await ok('side by side review: the age note follows the window, platforms read a
   assert.match(cm.ageNote('30'), /counts 30 days/); assert.match(cm.ageNote('7'), /counts 7 days/); assert.equal(cm.ageNote('life'), null);
   assert.equal(cm.platformName('google', { google: { name: 'Google' } }), 'Google'); assert.equal(cm.platformName('tiktok'), 'Tiktok');
   assert.match(gateView('google_within_20', { state: 'na', why: 'empty', orders: 0 }, 40).text, /nothing to judge/);
-  assert.match(gateView('google_within_20', { state: 'na', why: 'off' }, 40).text, /suffix is on/);
+  assert.match(gateView('google_within_20', { state: 'na', why: 'off' }, 40).text, /tags are on the Google links/);
   assert.match(gateView('google_within_20', { state: 'fail', value: 1.3, orders: 10 }, 40).text, /cannot tie to an ad/);
   assert.match(gateView('top_ads_within_15', { state: 'na', why: 'empty' }, 40).text, /No Meta ad spent/);
   const page = fs.readFileSync(new URL('../pages/tracking/compare.js', import.meta.url), 'utf8');

@@ -82,12 +82,12 @@ function brandBody(r, d, { owner, may = true, reload }) {
   const G = googleStager(r.act, { owner, on: !!d.google_ok, send });
   const gOut = h('p', { class: 'ap-where' });
   const gBtn = h('span');
-  const drawG = () => swap(gBtn, !may ? null : button(G.step() === 'apply' ? 'Apply the suffix' : 'Check the suffix', { size: 'sm', kind: G.step() === 'apply' ? 'primary' : 'secondary', onClick: async () => {
+  const drawG = () => swap(gBtn, !may ? null : button(G.step() === 'apply' ? 'Tag Google links' : 'Check Google links', { size: 'sm', kind: G.step() === 'apply' ? 'primary' : 'secondary', onClick: async () => {
     try {
-      if (G.step() === 'apply' && !(await confirm({ title: 'Set the Google Ads account URL suffix?', text: 'Every click on every campaign carries our tracking tags from now on. A campaign with its own suffix keeps its own.', yes: 'Apply the suffix' }))) return;
+      if (G.step() === 'apply' && !(await confirm({ title: 'Add our tags to every Google Ads link?', text: 'Every click on every campaign carries our tracking tags from now on. A campaign with its own tags keeps its own.', yes: 'Tag Google links' }))) return;
       const applying = G.step() === 'apply';
       const res = applying ? await G.apply() : await G.check(); swap(gOut, res.summary || (res.dry ? 'Checked.' : 'Done.'));
-      if (applying) { toast('Google suffix set.', { tone: 'good' }); reload(); return; }
+      if (applying) { toast('Google links tagged.', { tone: 'good' }); reload(); return; }
     } catch (e) { say(e); }
     drawG();
   } }));
@@ -102,7 +102,7 @@ function brandBody(r, d, { owner, may = true, reload }) {
     out, list,
     h('p', { class: 'ap-lab' }, 'Google'),
     h('p', { class: 'ap-where' }, g.connected === false ? 'No Google Ads account connected.' : g.error ? g.error : `${GOOGLE_WORD[g.state] || g.state}.${g.state === 'ok' ? '' : ' One account setting tags every click.'}${d.google_ok ? '' : ' Off until the owner turns it on after Radhesh confirms.'}`),
-    ...(g.overrides || []).map(o => h('p', { class: 'ap-note' }, `"${o.name}" has its own suffix or template, which wins over the account one.`)),
+    ...(g.overrides || []).map(o => h('p', { class: 'ap-note' }, `"${o.name}" has its own link tags, which win over the account ones.`)),
     ...(g.feed || []).map(o => h('p', { class: 'ap-note' }, `"${o.name}": ${o.note}`)),
     g.connected ? h('div', { class: 'ap-btns' }, gBtn) : null, gOut,
     h('p', { class: 'ap-lab' }, 'TikTok'),

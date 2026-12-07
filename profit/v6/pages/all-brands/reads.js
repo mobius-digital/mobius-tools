@@ -4,7 +4,7 @@
    those rows added up (model.js totalsOf). The waiting counts
    come from the Approvals reads, the change counts from metrics.changes('all', last 7 days). No writes. */
 
-import { storeSales, adSpend, storeMer, changes } from '../../metrics.js';
+import { storeSales, adSpend, storeMer, changes, todayByHour } from '../../metrics.js';
 import { windowFor } from '../../window.js';
 import { loadApprovals } from '../approvals/reads.js';
 import { approvalsModel, waitingByBrand } from '../approvals/model.js';
@@ -23,7 +23,14 @@ export async function brandNumbers(b, now = Date.now()) {
   const [t, w, s, m] = await Promise.all([
     storeSales(b, today, { ...O, goal: false }), storeSales(b, week, { ...O, goal: false }), adSpend(b, week, { ...O, goal: false, breakdown: true }), storeMer(b, week, O),
   ]);
-  return { brand: b, today: t, week: w, spend: s, mer: m, win: { today, week } };
+  /* a $0 today needs a second look before it is shown as $0: the hours read so far and today's ad spend (model.js
+     todayMissing). Only read when today is $0, so a brand with sales costs nothing extra. */
+  let probe = null;
+  if (t && t.state === 'ok' && t.value === 0) {
+    const [hrs, sp] = await Promise.all([todayByHour(b).catch(() => ({ hours: [] })), adSpend(b, today, { ...O, goal: false }).catch(() => null)]);
+    probe = { hours: (hrs && hrs.hours) || [], spend: sp && sp.state === 'ok' ? sp.value : null };
+  }
+  return { brand: b, today: t, week: w, spend: s, mer: m, probe, win: { today, week } };
 }
 /** -> { list, waiting, changes, failed } */
 export async function loadAllBrands(brands, { now = Date.now() } = {}) {

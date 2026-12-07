@@ -98,20 +98,31 @@ export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels, p
 }
 /* ---------- old news (audit 12-06: Send all held Nov 27 and 28 dailies on Dec 6, and Sep 28 weekly reports) ---------- */
 /** A daily update is old once its day is more than 2 days back (yesterday's goes out today; the day before is late
-    but fair); a weekly report once its week ended more than 14 days ago; a monthly one 21 days after its month. */
+    but fair); a weekly report once its week ended more than 14 days ago; a monthly one 21 days after its month.
+    The server refuses the same (profit/worker/src/sendgate.js, tests check the numbers match). */
 export const OLD_AFTER = { brief: 2, weekly: 14, monthly: 21 };
+/** The one date a row's age counts from: a daily's day, a report's last day (its week's Sunday or its month's end). */
+export function ageFrom(i) {
+  if (!i) return null;
+  if (i.kind === 'brief') return i.day ? String(i.day).slice(0, 10) : null;
+  if (i.end) return String(i.end).slice(0, 10);
+  if (!i.day) return null;
+  const d = new Date(String(i.day).slice(0, 10) + 'T12:00:00Z');
+  if (i.period === 'monthly') d.setUTCMonth(d.getUTCMonth() + 1, 0); else d.setUTCDate(d.getUTCDate() + 6);
+  return d.toISOString().slice(0, 10);
+}
 export function staleDays(i, today) {
   if (!i || !today) return null;
-  const at = i.kind === 'brief' ? i.day : (i.end || i.day);
+  const at = ageFrom(i);
   if (!at) return null;
-  const n = daysBetween(String(at).slice(0, 10), today);
+  const n = daysBetween(at, today);
   const lim = i.kind === 'brief' ? OLD_AFTER.brief : i.period === 'monthly' ? OLD_AFTER.monthly : OLD_AFTER.weekly;
   return n > lim ? n : null;
 }
-/** The v7 card a message row sits in: 'old' (past its date, or a hands off brand: never in Send all), 'read' (a report
-    with no approved read), 'check' (held numbers, no client channel, posted to the team) or 'ready'. */
+/** The v7 card a message row sits in: 'old' (past its date, or a brand with sends off: never in Send all), 'read' (a
+    report with no approved read), 'check' (held numbers, no client channel, posted to the team) or 'ready'. */
 export function laneOf(i) {
-  if (i.stale || i.handsOff) return 'old';
+  if (i.stale || i.sendsOff) return 'old';
   if (i.kind === 'report' && !readApproved(i.read)) return 'read';
   if (i.hold || i.none || i.posted || i.status === 'error') return 'check';
   return 'ready';
@@ -124,8 +135,8 @@ export const canSkip = (i, canSkipReports = true) => (i.kind === 'brief' ? isWai
 /** The one status a message row shows (v5 a-to-send statusOf). -> { tone, text } */
 export const POSTED_LINE = 'Posted to the team channel. Use Do not send to clear it.';
 export function statusOf(i) {
-  if (i.handsOff) return { tone: 'quiet', text: 'Hands off brand' };
-  if (i.stale) return { tone: 'quiet', text: i.stale + ' days old' };
+  if (i.sendsOff) return { tone: 'quiet', text: 'We do not send for this brand' };
+  if (i.stale) return { tone: 'quiet', text: 'Past its date' };
   if (i.posted) return { tone: 'quiet', text: 'Posted to the team channel' };
   if (i.status === 'error') return { tone: 'bad', text: 'Send failed' };
   if (i.kind === 'report' && !readApproved(i.read)) return { tone: 'warn', text: i.read && i.read.status === 'drafted' ? 'Summary needs approval' : 'Needs a summary' };
@@ -135,8 +146,8 @@ export function statusOf(i) {
 }
 /** The small line under a message row. */
 export function subOf(i) {
-  if (i.handsOff) return 'We do not send for a hands off brand. Do not send clears it.';
-  if (i.stale) return (i.kind === 'brief' ? 'This day is past.' : 'This period is long past.') + ' Send only if the client still wants it; Do not send clears it.';
+  if (i.sendsOff) return 'Sends are off for this brand, so it cannot go to the client. Do not send clears it.';
+  if (i.stale) return (i.kind === 'brief' ? 'This day is past.' : 'This period is long past.') + ' Send anyway only if the client still wants it; Do not send clears it.';
   if (i.posted) return 'Use Do not send to clear it.';
   if (i.hold) return i.hold + '. Check the numbers before sending.';
   if (i.status === 'error') return 'The last send failed. Send it again, or edit it first.';
@@ -275,11 +286,12 @@ export function groupByBrand(list, brands = []) {
 /** The page in one object. answers: { briefs, reports, holds, rawBrands, sampleChannels, calls, board, requests, notices }. */
 export function approvalsModel(answers = {}, { brands = [], today, kind = 'all', brand = null, now = Date.now() } = {}) {
   const items = sendItems(answers);
-  /* old news and hands off brands: marked here, where today and the brands are known (laneOf keeps them out of Send all) */
+  /* old news and brands with sends off: marked here, where today and the brands are known (laneOf keeps them out of
+     Send all). Hands off is a buying flag and has nothing to do with sending (Ice & Gold still gets its reports). */
   for (const i of items) {
     i.stale = staleDays(i, today);
     const b = (brands || []).find(x => x && x.id === i.act_id);
-    i.handsOff = !!(b && b.handsOff);
+    i.sendsOff = !!(b && b.sendsOff);
   }
   const failed = [];
   if (!answers.briefs) failed.push('daily updates');

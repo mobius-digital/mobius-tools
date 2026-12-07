@@ -36,7 +36,7 @@ export function brandRows(list, { waiting = {}, changes = {} } = {}) {
     return {
       id: b.id, name: b.name, slug: b.slug, color: b.color || null, handsOff: !!b.handsOff, connected,
       mer: val(x.mer), goal: x.mer && x.mer.goal && ok(x.mer.goal.value) ? x.mer.goal : null,
-      metrics: { today: x.today, week: x.week, spend: x.spend, mer: x.mer },
+      metrics: { today: x.today, week: x.week, spend: x.spend, mer: x.mer }, probe: x.probe || null, tz: x.brand && x.brand.tz,
       status: st, waiting: waiting[b.id] || 0, changes: changes[b.id] || 0,
       href: '#/brand/' + slug + '/home/index',
       waitingHref: approvalsHref('brand=' + slug),
@@ -68,16 +68,42 @@ export function totalsOf(rows = []) {
   return { today: m(sumOf(rows, 'today'), 'money'), week: m(sumOf(rows, 'week'), 'money'), spend: m(sumOf(rows, 'spend'), 'money'),
     mer: m(ws != null && ss ? Math.round((ws / ss) * 100) / 100 : null, 'ratio'), left };
 }
-/** Today's store sales read $0 while the brand sold all week: the day has not been read yet (audit 12-06: Yak at
-    7:30 PM showed $0.00 against $6,084 in 7 days; its live row was empty, spend $0 too). Said as "No sales read yet",
-    never a bare $0. */
-export function todayUnread(r) {
-  const t = okv(r.metrics.today), w = okv(r.metrics.week);
-  return t === 0 && w != null && w > 0;
+/** Today's store read is missing, not a day with no sales. THE SAME RULE as PR #541's home helper
+    todayStoreMissing (pages/home): $0 with no hourly read behind it; or $0 while ads spent today (live Yak: 14 hours
+    of $0 next to $151 of spend); or $0 with the hours stopping more than 3 hours before now. A $0 day hour by hour
+    with no spend and hours up to now is a real $0 (a small brand at 7am). Once #541 merges, call its helper here. */
+export function todayMissing({ sales, hours, spend, nowHour } = {}) {
+  if (!ok(sales)) return true;
+  if (+sales !== 0) return false;
+  const hs = (hours || []).filter(x => x && ok(x.sales));
+  if (!hs.length) return true;
+  if (ok(spend) && +spend > 0) return true;
+  const last = Math.max(...hs.map(x => +x.hour).filter(Number.isFinite));
+  return ok(nowHour) && Number.isFinite(last) && +nowHour - last > 3;
 }
-/** Amazon ads inside a brand's ad spend (the adSpend breakdown row 'amazon'): named under the number, so a brand whose
-    spend is mostly Amazon ads (Veterinary Formula: $20,337 of $23,763 on Dec 6, Meta $631) is not read as Meta. */
-export function amazonInSpend(m) {
-  const row = m && m.breakdown && Array.isArray(m.breakdown.rows) ? m.breakdown.rows.find(x => x && x.id === 'amazon') : null;
-  return row && ok(row.value) && row.value > 0 ? +row.value : null;
+/** The brand's hour of day now (0 to 23) in its time zone. */
+export function hourIn(tz, now = new Date()) {
+  try { const v = +new Intl.DateTimeFormat('en-US', { timeZone: tz || undefined, hour: 'numeric', hourCycle: 'h23' }).format(now); return Number.isFinite(v) ? v % 24 : null; } catch { return null; }
+}
+/** A row whose today reads $0 and whose read looks stalled (todayMissing on the probe reads.js took): said as "No
+    sales read yet", never a bare $0 (audit 12-06, Yak). A $0 with no probe (none read) stays $0. */
+export function todayUnread(r, now = new Date()) {
+  const t = okv(r.metrics.today);
+  if (t !== 0 || !r.probe) return false;
+  return todayMissing({ sales: 0, hours: r.probe.hours, spend: r.probe.spend, nowHour: hourIn(r.tz, now) });
+}
+const SPEND_NAME = { amazon: 'Amazon ads', pinterest: 'Pinterest', tiktok: 'TikTok', microsoft: 'Microsoft', bing: 'Microsoft',
+  snapchat: 'Snapchat', reddit: 'Reddit', extra: 'Custom ad spend' };
+/** Every spend inside a brand's ad spend that is not Meta or Google (the adSpend breakdown rows), named under the
+    number so a brand whose spend is mostly Amazon ads (Veterinary Formula: $20,337 of $23,763 on Dec 6, Meta $631,
+    Pinterest $685) is not read as Meta. -> [{ id, name, value }], biggest first. */
+export function otherSpend(m) {
+  const rows = m && m.breakdown && Array.isArray(m.breakdown.rows) ? m.breakdown.rows : [];
+  return rows.filter(x => x && x.id !== 'meta' && x.id !== 'google' && ok(x.value) && x.value > 0)
+    .map(x => ({ id: x.id, name: SPEND_NAME[x.id] || x.label || x.id, value: +x.value })).sort((a, b) => b.value - a.value);
+}
+/** The line under a spend number: "incl. Amazon ads $20,337, Pinterest $685", or null. money: the formatter. */
+export function otherSpendLine(m, money) {
+  const o = otherSpend(m);
+  return o.length ? 'incl. ' + o.map(x => x.name + ' ' + money(x.value)).join(', ') : null;
 }
