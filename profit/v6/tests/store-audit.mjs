@@ -57,6 +57,18 @@ await ok('B-14: a window still being read is pending, with no rows (never "No sa
   assert.deepEqual(prev.rows.map(r => [r.id, r.sales]), [['22', 150]], 'prev: the window before');
 });
 
+await ok('B-14 review: a window the order lines do not cover falls back to orders per product, never sales, never "No sales"', () => {
+  const ans = { brands: [{ act_id: NL, product_basis: 'cart_orders', product_orders: 120, products: [{ id: '8', title: 'Rope Hat', orders: 40, revenue: null }, { id: '7', title: 'Divot Tool', orders: 90, revenue: null, gift: true }] }] };
+  const p = M.productRowsFrom(ans, { brand: nl(), win: WEEK() });
+  assert.equal(p.basis, 'cart_orders');
+  assert.equal(p.state, 'ok');
+  assert.deepEqual(p.rows.map(r => [r.id, r.orders, r.sales]), [['7', 90, null], ['8', 40, null]], 'most orders first, no sales per product');
+  assert.equal(p.total, null);
+  assert.equal(p.source.id, 'triple_whale');
+  assert.match(p.note, /still being read.*120 orders Triple Whale followed.*no sales per product/);
+  assert.equal(M.productRowsFrom(ans, { brand: nl(), win: WEEK(), prev: true }).rows.length, 0, 'no window before to compare');
+});
+
 await ok('B-17/18: the channel split is Shopify\'s own, every channel that sold, shares of their total', async () => {
   const c = await M.salesChannels(nl(), WEEK());
   assert.equal(c.basis, 'shopify');
@@ -101,8 +113,7 @@ await ok('B-21: Low stock sorts by Meta spend at risk, big covers read "Over a y
   assert.equal(P7.daysLeftWords(5976), 'Over a year left');
   assert.equal(P7.daysLeftWords(1), '1 day left');
   assert.equal(P7.daysLeftWords(12), '12 days left');
-  assert.match(src('pages/store/products7.js'), /'Show all ' \+ low\.length/);
-  assert.match(src('pages/store/products7.js'), /modeFor\(ctx\.brand\) !== 'data'/, 'Data only: no buttons');
+  /* the Show all button and the turn-off rules are drawn and tested in storeweb-v7.mjs */
 });
 
 await ok('B-23: a page shows one Meta sales number beside its ROAS, and its GA4 numbers say GA4', async () => {
@@ -112,6 +123,49 @@ await ok('B-23: a page shows one Meta sales number beside its ROAS, and its GA4 
   assert.equal(meta[1], '$3,958 credited on $2,356, 1.68x');
   assert.ok(kv.find(([k]) => k === 'Page sales (GA4)'), 'GA4 page sales labelled');
   assert.equal(kv.filter(([k]) => /ROAS/.test(k)).length, 1, 'one ROAS line, under its own sales number');
+});
+
+await ok('B-23 review: spend on no page splits into ads with no link and ads not read yet, each said for what it is', async () => {
+  const W7 = await import('../pages/store/website7.js');
+  const creative = [
+    { id: '1001', name: 'Linked', spend: 500, revenue: 900 },
+    { id: '1002', name: 'Catalog', spend: 300, revenue: 0 },
+    { id: '1003', name: 'Never answered', spend: 200, revenue: 0 },
+  ];
+  const links = new Map([['1001', { link: 'https://shop.example.com/products/a' }], ['1002', { link: null }]]);
+  const L = M.landingRowsFrom({ creative, links, model: 'tw_pixel' }, { win: WEEK() });
+  assert.equal(L.unreadSpend, 500, 'every dollar on no page');
+  assert.deepEqual([L.noLinkSpend, L.noLink, L.notReadSpend, L.notRead], [300, 1, 200, 1]);
+  const notes = W7.unplacedNotes(L);
+  assert.equal(notes.length, 2);
+  assert.match(notes[0], /^Not on any page: \$300 of Meta spend on 1 ad with no website link/);
+  assert.match(notes[1], /^Not read yet: \$200 of Meta spend on 1 ad/);
+  assert.deepEqual(W7.unplacedNotes({ ...L, notReadSpend: 0, notRead: 0 }).length, 1, 'nothing unread: no unread line');
+});
+
+await ok('B-23 review: every spending ad\'s link is asked for (no 80 cap), round after round until all are read', async () => {
+  const R = await import('../pages/store/reads.js');
+  const { setReader, resetCache } = await import('../data.js');
+  const ads = Array.from({ length: 245 }, (_, i) => ({ id: String(5000000 + i), spend: 1000 - i }));
+  const never = '5000244';   // Meta never answers for this one
+  const asked = new Set();
+  setReader(async path => {
+    const p = path.split('?')[0], q = new URLSearchParams(path.split('?')[1]);
+    if (p !== '/api/ad-creatives') throw Object.assign(new Error('No fixture ' + path), { status: 404 });
+    const ids = q.get('ads').split(','); ids.forEach(id => asked.add(id));
+    /* the worker reads at most 10 new creatives a call; one has no link (a catalog ad) */
+    return { assets: Object.fromEntries(ids.filter(id => id !== never).slice(0, 10).map(id => [id, { link: id === '5000100' ? null : 'https://shop.example.com/p/' + id }])) };
+  });
+  resetCache();
+  try {
+    const links = await R.adLinks(ads);
+    assert.equal(asked.size, 245, 'every spending ad asked, not the top 80');
+    assert.equal(links.size, 244, 'everything Meta answers for is read');
+    assert.equal(links.has(never), false, 'the one never answered stays not read');
+    assert.equal(links.get('5000100').link, null, 'answered with no link: read, no link');
+    const L = M.landingRowsFrom({ creative: ads.map(a => ({ ...a, name: a.id })), links, model: 'tw_pixel' }, { win: WEEK() });
+    assert.deepEqual([L.noLink, L.notRead], [1, 1], 'the no-link ad and the unread ad are told apart');
+  } finally { setReader(null); resetCache(); }
 });
 
 done('store-audit.mjs');

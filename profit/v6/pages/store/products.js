@@ -47,14 +47,14 @@ export default {
   },
   render(el, ctx, d) {
     storeStyles();
-    ctx.setHead({ title: 'Products', asOf: d.products ? d.products.asOf : null, sources: d.products ? [{ id: d.products.basis === 'cart' ? 'triple_whale' : 'shopify', name: d.products.basis === 'cart' ? 'Triple Whale' : 'Shopify', asOf: d.products.asOf ? Date.parse(d.products.asOf) : null, state: d.products.state === 'error' ? 'error' : 'ok' }] : [] });
+    ctx.setHead({ title: 'Products', asOf: d.products ? d.products.asOf : null, sources: d.products ? [{ id: /^cart/.test(d.products.basis || '') ? 'triple_whale' : 'shopify', name: /^cart/.test(d.products.basis || '') ? 'Triple Whale' : 'Shopify', asOf: d.products.asOf ? Date.parse(d.products.asOf) : null, state: d.products.state === 'error' ? 'error' : 'ok' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
     const { products, stock, spend } = d, cur = ctx.brand.currency;
     const feed = stock.state === 'ok', adsOk = spend.state === 'ok';
     const rows = productTable(products, feed ? stock : null, spend);
     if (!rows.length) { el.append(products.state === 'error' ? errorState({ title: 'Products did not load', text: products.stateNote }) : empty({ title: 'No products in these dates', text: products.stateNote || 'Pick a longer range at the top.' })); return; }
     const top = products.top, L = stock.lowDays;
-    const lines = products.basis === 'shopify_lines', sKey = products.basis === 'cart' ? 'triple_whale' : 'shopify', sName = products.basis === 'cart' ? 'Triple Whale' : 'Shopify';
+    const lines = products.basis === 'shopify_lines', sKey = /^cart/.test(products.basis || '') ? 'triple_whale' : 'shopify', sName = /^cart/.test(products.basis || '') ? 'Triple Whale' : 'Shopify';
     const tile = (key, label, value, format, foot, logo) => kpiTile({ key, label, value, format, cur, foot: foot || '', logo, state: 'ok', cmp: ' ' });
     const tiles = [
       tile('products_sold', 'Products with a sale', products.sold, 'count', lines ? 'Every product sold, Shopify order lines' : 'Of the products read', sKey),

@@ -1468,9 +1468,10 @@ async function storeBrand(env, ctx, a, w, piv) {
     }
   }
   /* Products and sales channels (audit 2026-12-06, shoplines.js): each product's OWN order lines from Shopify (price x
-     quantity less its discounts), every product, never an order's total split across its items. Scope = the store
-     sales scope: Online Store orders when store sales are the online store's. Not wholly read yet: no product sales at
-     all (basis 'pending'), and the page says so; Triple Whale's cart adds are never shown as sales again. */
+     quantity less its discounts and refunds), every product, never an order's total split across its items. Scope = the
+     store sales scope: Online Store orders when store sales are the online store's. Not wholly read yet (a window older
+     than the history read, or while it fills): cartOrdersBlock, how many orders had each product (Triple Whale), with
+     NO sales per product; never the old split order totals. */
   const today = w.today || ctx.localDate(a.tz);
   const web = !!cur.web;
   const lines = await readLines(env, a.act_id, w.from, w.to, today, { web }).catch(() => null);
@@ -1480,11 +1481,28 @@ async function storeBrand(env, ctx, a, w, piv) {
     ? { products: lines.products.map(prodRow), product_basis: 'shopify_lines', product_scope: web ? 'web' : 'all', product_total: lines.product_total, product_orders: lines.line_orders, product_rows_max: null,
         prev_products: prevLines ? prevLines.products.map(prodRow) : null, prev_product_total: prevLines ? prevLines.product_total : null,
         channels: { rows: lines.channels, total: lines.channel_total, source: 'shopify' } }
-    : { products: null, product_basis: 'pending', product_rows_max: null, channels: null };
+    : await cartOrdersBlock(env, ctx, a, w, gifts);
   return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series,
     ...productBlock,
     /* Where the store numbers came from (storesource.js). */
     ...storeTag(sourceOf(piv)) };
+}
+
+/** The fallback while Shopify's order lines do not cover a window (review 2026-12-06): every product in the carts of
+    the orders Triple Whale followed, counted by orders (each product once per order, every item, not the first 3), with
+    no sales per product (revenue null: an order's total split across its items is the bug B-13 fixed). basis
+    'cart_orders'; no rows = 'pending'. */
+export const CART_ROWS_MAX = 250;
+export async function cartOrdersBlock(env, ctx, a, w, gifts = new Set()) {
+  const { results: ords } = await env.DB.prepare(`SELECT products_json FROM tw_orders WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3 AND products_json IS NOT NULL`).bind(a.act_id, w.from, w.to).all().catch(() => ({ results: [] }));
+  const pc = {};
+  for (const o of ords || []) { let p = []; try { p = JSON.parse(o.products_json); } catch {} for (const id of new Set((Array.isArray(p) ? p : []).map(String))) (pc[id] ||= { id, orders: 0 }).orders++; }
+  const all = Object.values(pc).sort((x, y) => y.orders - x.orders), list = all.slice(0, CART_ROWS_MAX);
+  if (!list.length) return { products: null, product_basis: 'pending', product_rows_max: null, channels: null };
+  const titles = ctx.productTitles ? await ctx.productTitles(a, list.map(t => t.id)).catch(() => ({})) : {};
+  const prices = ctx.productPrices ? await ctx.productPrices(a, list.map(t => t.id)).catch(() => ({})) : {};
+  return { products: list.map(t => ({ id: t.id, title: titles[t.id] || `Product ${t.id}`, orders: t.orders, qty: null, revenue: null, price: prices[t.id] ?? null, gift: isGift(t.id, prices[t.id] ?? null, gifts) })),
+    product_basis: 'cart_orders', product_orders: (ords || []).length, product_rows_max: all.length > CART_ROWS_MAX ? CART_ROWS_MAX : null, prev_products: null, channels: null };
 }
 
 /* NUM-8 (2026-12-01): a free gift or an add-on in the cart is not what sells. Bonk's top row was the free "Hole Out

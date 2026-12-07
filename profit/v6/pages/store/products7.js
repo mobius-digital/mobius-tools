@@ -103,8 +103,10 @@ export function openProduct7(ctx, r, stock, { toAds = false, noSales = 'No sales
     const roasLabel = 'ROAS, ' + modelLabel(ctx.attribution, 'meta');
     adsBox.replaceChildren(table7({ density: 'compact', cols: [{ key: 'name', label: 'Ad' }, { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true }, { key: 'roas', label: roasLabel, num: true, fmt: v => (okN(v) ? ratio(v) : 'No sales'), keep: true }],
       rows: list.map(a => ({ name: a.name, spend: a.spend, roas: a.roas })), sortKey: 'spend' }));
-    /* audit B-22: offered for low and out alike, never in Data only mode */
-    if ((r.status === 'out' || r.status === 'low') && modeFor(ctx.brand) !== 'data') adsBox.prepend(pauseBlock(ctx, r, list));
+    /* audit B-22 (review): offered only when the product is OUT of stock, never in Data only mode. A low read ("1 day
+       left") is a pace estimate, not a fact, so a low product only warns */
+    if (canTurnOff(ctx.brand, r)) adsBox.prepend(pauseBlock(ctx, r, list));
+    else if (r.status === 'low') adsBox.prepend(h('p', { class: 'st7-note' }, 'Stock is low (' + daysLeftWords(r.daysLeft).toLowerCase() + ' at the current pace). Check the stock before turning anything off.'));
   }).catch(() => { clearTimeout(t); adsBox.replaceChildren(stateBox({ kind: 'error', title: 'The ads did not load', text: 'Open the product again to retry.' })); });
 }
 
@@ -134,6 +136,10 @@ function moverList(list, open) {
     h('span', { class: 'st7-mvbar', 'aria-hidden': 'true' }, h('i', { style: 'width:' + (((r.sales || 0) / top) * 100).toFixed(1) + '%' }), okN(r.prevSales) ? h('em', { style: 'left:' + ((r.prevSales / top) * 100).toFixed(1) + '%' }) : null)))));
 }
 
+/** May this product's ads be turned off from Store (audit B-22 review)? Only when it is out of stock, and never in Data
+    only mode. */
+export const canTurnOff = (brand, r) => !!r && r.status === 'out' && modeFor(brand) !== 'data';
+
 /** The Low stock card's rows (audit B-21): low or out, the most Meta spend at risk first (last 30 days), then out before
     low, then fewest days left. adsOk false (no spend read): out first, then days left. */
 export function lowStockRows(rows, { adsOk = true } = {}) {
@@ -152,7 +158,8 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
   const M = productMoves(base, d.prevProducts ? d.prevProducts.rows : null);
   const rows = M.rows.map(r => ({ ...r, statusWord: r.stock ? statusOf(r.status).word : '' }));
   /* audit B-14: "No sales" only when every product was read (Shopify order lines); otherwise a missing row is "Not read" */
-  const noSales = products.basis === 'shopify_lines' ? 'No sales' : 'Not read';
+  const cartOnly = products.basis === 'cart_orders';   // order lines not read for these dates: orders only, no sales
+  const noSales = products.basis === 'shopify_lines' ? 'No sales' : cartOnly ? 'Being read' : 'Not read';
   const open = r => { const full = rows.find(x => String(x.id) === String(r.id)); if (full) openProduct7(ctx, full, stock, { noSales }); };
   const openAds = r => { const full = rows.find(x => String(x.id) === String(r.id)); if (full) openProduct7(ctx, full, stock, { toAds: true, noSales }); };
   const page = h('div', { class: 'l7 st7' });
@@ -164,7 +171,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
 
   /* what moved */
   const grid = h('div', { class: 'st7-grid' });
-  const cmp = !!d.prevProducts;
+  const cmp = !!d.prevProducts && !cartOnly;
   const up = rows.filter(r => r.moved === 'new' || (okN(r.change) && r.change >= 0.05)).sort((a, b) => ((b.sales || 0) - (b.prevSales || 0)) - ((a.sales || 0) - (a.prevSales || 0))).slice(0, 5);
   const down = [...rows.filter(r => okN(r.change) && r.change <= -0.05), ...M.gone].sort((a, b) => ((a.sales || 0) - (a.prevSales || 0)) - ((b.sales || 0) - (b.prevSales || 0))).slice(0, 5);
     const gain = up.reduce((t, r) => t + ((r.sales || 0) - (r.prevSales || 0)), 0), loss = down.reduce((t, r) => t + ((r.prevSales || 0) - (r.sales || 0)), 0);
@@ -177,16 +184,16 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
     grid.append(x);
   } else {
     const x = card({ title: 'Top movers', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
-    x.append(h('p', { class: 'st7-note' }, 'The products for ' + prevName + ' did not load, so risers and fallers can’t be named.'));
+    x.append(h('p', { class: 'st7-note' }, cartOnly ? 'Risers and fallers show once Shopify product sales for these dates are read.' : 'The products for ' + prevName + ' did not load, so risers and fallers can’t be named.'));
     grid.append(x);
   }
   if (feed) {
     const low = lowStockRows(rows, { adsOk });
     const lc = card({ title: 'Low stock', answer: low.length ? `${low.length} ${low.length === 1 ? 'product is' : 'products are'} low or out` + (okN(stock.spendOnLow) && stock.spendOnLow > 0 ? `, with ${money(stock.spendOnLow)} of Meta spend on them in the last 30 days.` : '.') : 'Nothing is low on stock.' });
     lc.className += ' ' + ('st7-w4');
-    /* audit B-22: the button is on every listed row whose ads still spend, low or out alike, and on none in Data only */
-    const canAct = modeFor(ctx.brand) !== 'data';
-    const spending = r => canAct && adsOk && okN(r.adSpend30) && r.adSpend30 > 0 && r.adIds && r.adIds.length;
+    /* audit B-22 (review): the button is on every OUT of stock row whose ads still spend, on no low row (they warn),
+       and on none in Data only */
+    const spending = r => canTurnOff(ctx.brand, r) && adsOk && okN(r.adSpend30) && r.adSpend30 > 0 && r.adIds && r.adIds.length;
     const item = r => h('li', null, h('button', { type: 'button', onclick: () => open(r), 'aria-label': r.title + ', ' + statusOf(r.status).word },
       h('b', null, r.title), h('small', null, (r.status === 'out' ? 'No stock' : daysLeftWords(r.daysLeft)) + (adsOk && okN(r.adSpend30) && r.adSpend30 > 0 ? ' · Meta ' + money(r.adSpend30) + ' in 30 days' : '')), stockChip(r)),
       spending(r) ? btn('Turn off its ads', { kind: 'yes', aria: 'Turn off the Meta ads for ' + r.title, onClick: () => openAds(r) }) : null);
@@ -199,7 +206,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
         lc.append(more);
       }
     }
-    lc.append(h('p', { class: 'st7-note' }, 'Low is under ' + L + ' days of stock at the current pace. Sorted by Meta spend at risk.'));
+    lc.append(h('p', { class: 'st7-note' }, 'Low is under ' + L + ' days of stock at the current pace. Sorted by Meta spend at risk. Ads can be turned off here only once a product is out.'));
     grid.append(lc);
   }
   page.append(rise(grid, 0));
@@ -212,12 +219,13 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
     cmp ? { key: 'change', label: 'Change', num: true, fmt: (v, r) => (r.moved === 'new' ? 'New' : okN(v) ? (v >= 0 ? '↑ ' : '↓ ') + Math.abs(Math.round(v * 100)) + '%' : ''), keep: true } : null,
     rows.some(r => okN(r.qty)) ? { key: 'qty', label: 'Units', num: true, fmt: v => (okN(v) ? count(v) : '') } : null,
     { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : noSales === 'No sales' ? 'No orders' : noSales) },
-    { key: 'share', label: 'Share of product sales', num: true, fmt: v => (okN(v) ? pct(v) : '') },
+    cartOnly ? null : { key: 'share', label: 'Share of product sales', num: true, fmt: v => (okN(v) ? pct(v) : '') },
     feed ? { key: 'statusWord', label: 'Stock', fmt: (v, r) => (r.stock ? statusOf(r.status).word : 'Not in the feed') } : null,
     feed ? { key: 'daysLeft', label: 'Days left', num: true, fmt: (v, r) => daysText(r) } : null,
     adsOk ? { key: 'adSpend30', label: 'Meta spend, 30 days', num: true, fmt: (v, r) => spendText(r) } : null,
   ].filter(Boolean);
   if (rows.some(r => okN(r.sales) && +r.sales > 0)) c.append(table7({ cols: tableCols, rows, sortKey: 'sales', onRow: open }));
+  else if (cartOnly && rows.length) c.append(table7({ cols: tableCols, rows, sortKey: 'orders', onRow: open }));
   else if (products.basis === 'pending') c.append(stateBox({ kind: 'empty', title: 'Product sales are still being read', text: 'Every order line is read from Shopify. This shows once the dates picked are read.' }));
   else c.append(stateBox({ kind: 'empty', title: 'No product sold in these dates', text: products.stateNote || 'Pick a longer range at the top.' }));
   const about = products.note ? String(products.note).replace(/^About:\s*/i, '').replace(/\.$/, '') : '';

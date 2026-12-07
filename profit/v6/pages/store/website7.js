@@ -60,6 +60,16 @@ function previewBox(ctx, url, r) {
   return box;
 }
 
+/** The Meta spend on no page, said for what it is (audit B-23 review): ads Meta answered for with no website link, and
+    ads whose creative read never answered, each with its own spend. -> [sentence] */
+export function unplacedNotes(L) {
+  const ads = n => n + (n === 1 ? ' ad' : ' ads');
+  const out = [];
+  if (okN(L.noLinkSpend) && L.noLinkSpend > 0) out.push('Not on any page: ' + money(L.noLinkSpend) + ' of Meta spend on ' + ads(L.noLink) + ' with no website link in Meta (catalog, lead form or partnership ads).');
+  if (okN(L.notReadSpend) && L.notReadSpend > 0) out.push('Not read yet: ' + money(L.notReadSpend) + ' of Meta spend on ' + ads(L.notRead) + ' whose link Meta did not send. Open the page again later to read them.');
+  return out;
+}
+
 /** A page's numbers as label/value pairs (audit B-23). The page's own visits and sales are Google Analytics (GA4) and
     say so; the Meta line is ONE sales number with its ROAS beside it: "$3,958 credited on $2,356, 1.68x", the sales
     the attribution model credits to the ads pointing here, never GA4's page sales under a Meta ROAS. */
@@ -147,8 +157,7 @@ function pagesBlock(ctx, d) {
   c.append(withTable(list, { cols, rows, sortKey: 'sessions', onRow: r => openPage7(ctx, d, r) }));
   const notes = [(wideNow() ? '' : 'Press a page to see its picture, its days and the ads sending people there. ') + 'The table view lists every page, ' + rows.length + ' in all.'];
   if (L.adsState === 'error') notes.push(L.adsNote + '. Pages show their Analytics numbers only.');
-  /* audit B-23: links are now read for every spending ad (reads.js adLinks); what is left is ads Meta gives no link for */
-  else if (okN(L.unreadSpend) && L.unreadSpend > 0) notes.push('Not on any page here: ' + money(L.unreadSpend) + ' of Meta spend on ' + (L.unread ? L.unread + (L.unread === 1 ? ' ad' : ' ads') : 'ads') + ' with no website link in Meta (catalog, lead form or partnership ads).');
+  else notes.push(...unplacedNotes(L));
   c.append(h('p', { class: 'st7-note' }, notes.join(' ')));
   if (best) setTimeout(() => { const first = list.querySelector('.l7-rank-r'); if (wideNow()) show(best, first); }, 0);
   else detail.append(h('p', { class: 'st7-note' }, 'Press a page to see it here.'));

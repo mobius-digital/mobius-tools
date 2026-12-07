@@ -11,27 +11,33 @@
  *     every discount allocated to the line, order level codes included), orders (orders with the product that day), and the
  *     same three over Online Store orders only (web_qty, web_sales, web_orders).
  *   p_shop_channel_daily (act_id, day, source): orders, sales (total sales less tax, refunds out, as shopsync orderMoney).
+ *     source = the order's sourceName, or `app:<sales channel app name>` when the sourceName is an app id we cannot name.
  *   p_shop_lines_day (act_id, day): read_at (when the day was last read whole), line_orders, web_line_orders,
  *     product_sales, web_product_sales. A day with a row and no products is a real zero.
- * Refunds stay in product sales (what was sold, less discounts); test, cancelled, voided and expired orders are out.
+ * Orders counted = shopsync classifyOrder 'paid' (the rule Store > Sales counts orders by): test, cancelled, unpaid
+ * (pending, voided, expired) and $0 orders (creator samples) are out. Refunds come OFF product sales so Products ties to
+ * Sales: each line keeps (1 - refunded / order total) of its sales, the order's refund spread over its lines by their
+ * sales (Shopify's per-line refunds would need refundLineItems, a connection under a list, which bulk reads refuse).
  * A line with no product (a custom line, a deleted product) is keyed `custom:<title>`.
  *
  * How it is read: Shopify BULK OPERATIONS (one query, Shopify writes a JSONL file, no page cap and no query cost limit;
  * an orders page with line items would fit about 8 orders under the 1,000 point cap). Each store is one step per hourly
  * tick (account-health, after shopDailyTick): a running operation is polled; a finished one is downloaded, folded by store
- * day and written; otherwise a new one starts: the last 3 days when the recent read is over 50 minutes old, else the next
- * 7-day chunk of history back to LINES_HISTORY_DAYS. State on p_shopify: lines_op (JSON {id, from, to, tz, kind}),
- * lines_recent_at, lines_back (the oldest day read so far), lines_error. Owner route: POST /api/shopify/lines-sync?act=
+ * day and written, and the NEXT one starts in the same step. What starts next ALTERNATES while history is left (review
+ * 2026-12-06: with recent due every 50 minutes and an hourly tick, history never ran): the last 3 days after a history
+ * chunk, a 14-day chunk of history after a recent read, back to LINES_HISTORY_DAYS (about 18 hours for 120 days); once
+ * history is read, only the recent read, when over 50 minutes old. State on p_shopify: lines_op (JSON {id, from, to, tz,
+ * kind}), lines_recent_at, lines_back (the oldest day read so far), lines_last (the kind last written), lines_error. Owner route: POST /api/shopify/lines-sync?act=
  * (starts, or finishes when one is running; &from=&to= for a chosen range).
  *
  * Covered (linesCovered): every day of the window up to yesterday was read after it ended (read_at past 08:00 UTC the next
  * day: after midnight in every US store), and today, when in the window, has a row. Anything less = not covered, and
  * Store > Products says so instead of printing a guess.
  */
-import { shopGql, dayIn, orderMoney, isWebOrder, isAccessDenied } from './shopsync.js';
+import { shopGql, dayIn, orderMoney, classifyOrder, isWebOrder, isAccessDenied } from './shopsync.js';
 
 export const LINES_HISTORY_DAYS = 120;
-export const LINES_CHUNK_DAYS = 7;
+export const LINES_CHUNK_DAYS = 14;
 export const RECENT_DAYS = 3;
 export const RECENT_EVERY_MIN = 50;
 
@@ -43,7 +49,7 @@ export const LINES_DDL = [
   `CREATE TABLE IF NOT EXISTS p_shop_lines_day (act_id TEXT NOT NULL, day TEXT NOT NULL, read_at TEXT NOT NULL, line_orders INTEGER,
     web_line_orders INTEGER, product_sales REAL, web_product_sales REAL, PRIMARY KEY (act_id, day))`,
 ];
-const SHOPIFY_COLS = ['lines_op TEXT', 'lines_recent_at TEXT', 'lines_back TEXT', 'lines_error TEXT'];
+const SHOPIFY_COLS = ['lines_op TEXT', 'lines_recent_at TEXT', 'lines_back TEXT', 'lines_last TEXT', 'lines_error TEXT'];
 const READY = new WeakSet();
 export async function ensureLines(env) {
   if (env && env.DB && READY.has(env.DB)) return;
@@ -64,14 +70,15 @@ const gidNum = g => (g == null ? null : String(g).split('/').pop());
 export function linesBulkQuery(from, to) {
   const M = f => `${f} { shopMoney { amount } }`;
   return `{ orders(query: "created_at:>='${addDay(from, -1)}T00:00:00Z' AND created_at:<'${addDay(to, 2)}T00:00:00Z'") { edges { node {
-  id createdAt test cancelledAt sourceName displayFinancialStatus ${M('totalPriceSet')} ${M('totalRefundedSet')} ${M('currentTotalTaxSet')} ${M('totalTipReceivedSet')}
+  id createdAt test cancelledAt sourceName app { name } displayFinancialStatus ${M('totalPriceSet')} ${M('totalRefundedSet')} ${M('currentTotalTaxSet')} ${M('totalTipReceivedSet')}
   lineItems { edges { node { id quantity title product { id } ${M('originalTotalSet')} discountAllocations { ${M('allocatedAmountSet')} } } } } } } } }`;
 }
 
-/** A sales channel's plain name from Shopify's sourceName. */
+/** A sales channel's plain name from Shopify's sourceName (or `app:<app name>`, see channelKey). */
 export function channelLabel(source) {
-  const s = String(source || '').toLowerCase();
+  const raw = String(source || ''), s = raw.toLowerCase();
   if (s === 'web') return 'Online store';
+  if (s === 'shop' || s === 'shop_app' || /\bshop app\b/.test(s)) return 'Shop app';
   if (s === 'pos') return 'Point of sale';
   if (s === 'shopify_draft_order') return 'Draft orders';
   if (s === 'iphone' || s === 'android') return 'Shopify mobile app';
@@ -80,12 +87,29 @@ export function channelLabel(source) {
   if (/whatnot/.test(s)) return 'Whatnot';
   if (/facebook|instagram|meta/.test(s)) return 'Facebook and Instagram shop';
   if (/google|youtube/.test(s)) return 'Google and YouTube';
-  if (/wholesale|b2b/.test(s)) return 'Wholesale';
-  return 'Other sales channels';
+  if (/wholesale|b2b|faire/.test(s)) return 'Wholesale';
+  if (/walmart/.test(s)) return 'Walmart';
+  if (/ebay/.test(s)) return 'eBay';
+  if (/recharge|subscription/.test(s)) return 'Subscriptions';
+  if (/^app:/.test(s)) return raw.slice(4).trim() || 'Other sales channels';
+  if (/^\d+$/.test(s) || !s || s === 'unknown') return 'Other sales channels';
+  return raw.replace(/[_-]+/g, ' ').replace(/^./, c => c.toUpperCase());
 }
 
-/** Is an order a sale (not test, not cancelled, not voided or expired)? Same rule as shopsync orderMoney. */
-const isSale = o => !!orderMoney(o);
+/** The channel key an order is filed under: its sourceName, or the sales channel app's own name when the sourceName is a
+    bare app id (Amazon, eBay and other marketplace apps send their numeric app id). */
+export function channelKey(o) {
+  const src = String(o && o.sourceName ? o.sourceName : '');
+  const app = o && o.app && o.app.name ? String(o.app.name).trim() : '';
+  if ((!src || /^\d+$/.test(src)) && app) return 'app:' + app.slice(0, 60);
+  return src || 'unknown';
+}
+
+/** Is an order counted? The rule Store > Sales counts orders by (shopsync classifyOrder): paid, above $0, not a test,
+    not cancelled. */
+const isSale = o => classifyOrder(o) === 'paid';
+/** The share of an order's money still kept after its refunds, 0..1. */
+const keptShare = o => { const t = amt(o.totalPriceSet), r = amt(o.totalRefundedSet); return t > 0 ? Math.min(1, Math.max(0, 1 - r / t)) : 1; };
 
 /**
  * JSONL text (Shopify bulk output) -> per store day: { products: { pid: {title, qty, orig, sales, orders, web_*} },
@@ -106,7 +130,7 @@ export function foldLines(text, { tz = 'UTC', from = '0000-00-00', to = '9999-99
     if (!isSale(o)) continue;
     const day = dayIn(o.createdAt, tz);
     if (day < from || day > to) continue;
-    const m = orderMoney(o), src = String(o.sourceName || 'unknown');
+    const m = orderMoney(o), src = channelKey(o);
     const c = (dayOf(day).channels[src] ||= { orders: 0, sales: 0 });
     c.orders++; c.sales = r2(c.sales + (m.total_sales - m.taxes));
   }
@@ -118,7 +142,7 @@ export function foldLines(text, { tz = 'UTC', from = '0000-00-00', to = '9999-99
     const D = dayOf(day), web = isWebOrder(o);
     const pid = li.product && li.product.id ? gidNum(li.product.id) : 'custom:' + String(li.title || 'Unnamed').slice(0, 80);
     const orig = amt(li.originalTotalSet), disc = (li.discountAllocations || []).reduce((t, a) => t + amt(a.allocatedAmountSet), 0);
-    const sales = r2(orig - disc), qty = Math.round(num(li.quantity));
+    const sales = r2((orig - disc) * keptShare(o)), qty = Math.round(num(li.quantity));
     const p = (D.products[pid] ||= { title: li.title || pid, qty: 0, orig: 0, sales: 0, orders: 0, web_qty: 0, web_sales: 0, web_orders: 0, _o: new Set(), _w: new Set() });
     p.qty += qty; p.orig = r2(p.orig + orig); p.sales = r2(p.sales + sales);
     if (!p._o.has(o.id)) { p._o.add(o.id); p.orders++; }
@@ -169,15 +193,19 @@ export async function startLinesOp(gql, { from, to, tz, kind }) {
   return { id: r.bulkOperation.id, from, to, tz, kind };
 }
 
-/** What to read next for a store with no operation running. -> { from, to, kind } | null when all is read and fresh. */
+/** What to read next for a store with no operation running. -> { from, to, kind } | null when all is read and fresh.
+    Recent first on a new store; then, while history is left, recent and history take turns (lines_last); after that,
+    recent whenever it is over RECENT_EVERY_MIN old. */
 export function nextRange(row, today, nowMs) {
-  const recentOld = !row.lines_recent_at || String(row.lines_recent_at) < stampOf(nowMs - RECENT_EVERY_MIN * 60000);
-  if (recentOld) return { from: addDay(today, -(RECENT_DAYS - 1)), to: today, kind: 'recent' };
+  const recent = { from: addDay(today, -(RECENT_DAYS - 1)), to: today, kind: 'recent' };
+  if (!row.lines_recent_at) return recent;
+  const recentOld = String(row.lines_recent_at) < stampOf(nowMs - RECENT_EVERY_MIN * 60000);
   const floor = addDay(today, -LINES_HISTORY_DAYS);
   const end = row.lines_back ? addDay(row.lines_back, -1) : addDay(today, -RECENT_DAYS);
-  if (end < floor) return null;
-  const from = addDay(end, -(LINES_CHUNK_DAYS - 1)) < floor ? floor : addDay(end, -(LINES_CHUNK_DAYS - 1));
-  return { from, to: end, kind: 'back' };
+  const back = end < floor ? null : { from: addDay(end, -(LINES_CHUNK_DAYS - 1)) < floor ? floor : addDay(end, -(LINES_CHUNK_DAYS - 1)), to: end, kind: 'back' };
+  if (recentOld && (!back || row.lines_last !== 'recent')) return recent;
+  if (back) return back;
+  return recentOld ? recent : null;
 }
 
 /**
@@ -209,10 +237,15 @@ export async function linesStep(env, row, opts = {}) {
     }
     const days = foldLines(text, { tz: op.tz, from: op.from, to: op.to });
     await writeLineDays(env, row.act_id, op.from, op.to, days, stamp);
-    if (op.kind === 'recent') await save(`lines_op = NULL, lines_error = NULL, lines_recent_at = ?2`, [stamp]);
-    else if (op.kind === 'back') await save(`lines_op = NULL, lines_error = NULL, lines_back = ?2`, [row.lines_back && row.lines_back < op.from ? row.lines_back : op.from]);
+    const next = { ...row, lines_op: null };
+    if (op.kind === 'recent') { await save(`lines_op = NULL, lines_error = NULL, lines_recent_at = ?2, lines_last = 'recent'`, [stamp]); next.lines_recent_at = stamp; next.lines_last = 'recent'; }
+    else if (op.kind === 'back') { const b = row.lines_back && row.lines_back < op.from ? row.lines_back : op.from; await save(`lines_op = NULL, lines_error = NULL, lines_back = ?2, lines_last = 'back'`, [b]); next.lines_back = b; next.lines_last = 'back'; }
     else await save(`lines_op = NULL, lines_error = NULL`, []);
-    return { shop: row.shop, act_id: row.act_id, step: 'written', from: op.from, to: op.to, days: Object.keys(days).length, objects: n.objectCount ?? null };
+    const written = { shop: row.shop, act_id: row.act_id, step: 'written', from: op.from, to: op.to, days: Object.keys(days).length, objects: n.objectCount ?? null };
+    /* the next read starts now, so a store moves one read every tick (finish + start), never one every other tick */
+    if (opts.chain === false) return written;
+    const then = await linesStep(env, next, { ...opts, range: null, chain: false }).catch(e => ({ step: 'failed', error: e.message }));
+    return { ...written, next: then.step, ...(then.op ? { next_op: { from: then.op.from, to: then.op.to, kind: then.op.kind } } : {}) };
   }
   const info = await gql(`{ shop { ianaTimezone } }`);
   const tz = info?.shop?.ianaTimezone || 'UTC';
@@ -234,7 +267,7 @@ export async function linesStep(env, row, opts = {}) {
 export async function linesTick(env, { tokenFor, F = fetch, canAfford = () => true, limit = 12, now = Date.now } = {}) {
   await ensureLines(env);
   const { results } = await env.DB.prepare(
-    `SELECT shop, act_id, lines_op, lines_recent_at, lines_back FROM p_shopify
+    `SELECT shop, act_id, lines_op, lines_recent_at, lines_back, lines_last FROM p_shopify
      WHERE act_id IS NOT NULL AND uninstalled_at IS NULL AND access_token <> '' ORDER BY COALESCE(lines_recent_at, '') ASC LIMIT ?1`,
   ).bind(limit).all().catch(() => ({ results: [] }));
   const out = [];

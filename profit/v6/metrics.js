@@ -793,6 +793,19 @@ export function productRowsFrom(answer, { brand, win, asOf = null, prev = false 
     rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
     return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: false, basis: 'shopify_lines', note, ...S_STATE({ source, window: win, asOf, state: 'ok', stateNote: rows.length ? null : 'No product sold in these dates' }) };
   }
+  /* review 2026-12-06: Shopify's order lines do not cover the window yet (older than the history read, or still
+     filling): how many orders had each product in the cart (Triple Whale), with NO sales per product, never an order's
+     total split across its items. No window before (prev): nothing to compare. */
+  if (basis === 'cart_orders') {
+    const lst = prev ? null : row.products;
+    const note = 'Shopify product sales for these dates are still being read. Until then: how many orders had each product in the cart'
+      + (okNum(row.product_orders) ? ' (' + fmtCount(+row.product_orders) + ' orders Triple Whale followed)' : ' (Triple Whale)') + ', with no sales per product';
+    const source = src('triple_whale', note);
+    if (!Array.isArray(lst) || !lst.length) return { key: 'products', rows: [], total: null, approx: true, basis: 'cart_orders', note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'Product sales from Shopify are still being read' }) };
+    const rows = lst.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), qty: null, sales: null, share: null }))
+      .sort((x, y) => y.orders - x.orders);
+    return { key: 'products', rows, total: null, sold: rows.length, top: null, approx: true, basis: 'cart_orders', note, ...S_STATE({ source, window: win, asOf, state: 'ok', stateNote: null }) };
+  }
   const list = row && Array.isArray(prev ? row.prev_products : row.products) ? (prev ? row.prev_products : row.products) : null;
   /* NUM-8 (2026-12-01): say what the table counts. Products added to the cart on the orders Triple Whale's pixel
      followed (Bonk, 30 days: 1,229 of the store's 2,008 orders), the first 3 per order, the top 12 only; a free gift or
@@ -939,7 +952,8 @@ const sHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerC
     (query and trailing slash dropped; Analytics rows on one key add up: sessions, add to carts, orders, page sales,
     previous sessions, and engagement weighted by sessions): conversion, add to cart rate, bounce and page sales from
     Analytics; the Meta ads whose link points there with their spend, credited sales and ROAS (sum over sum, the model
-    named). unreadSpend: the spend of ads whose link was not read (rows' ad spend + unreadSpend = every ad's spend).
+    named). unreadSpend: the spend of ads on no page (rows' ad spend + unreadSpend = every ad's spend), split into
+    noLinkSpend (the creative read answered with no website link) and notReadSpend (the creative read never answered).
     A failed ads read: adsState 'error', spend null (never $0). */
 export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null, visits = false } = {}) {
   /* visits (new look): a page's add to carts are visits with one (atcSessions), like the funnel; null when that read failed */
@@ -948,8 +962,10 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
   const adsFailed = adsState === 'error';
   const linkOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.link || null : v || null; };
   const thumbOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.thumb || null : null; };
+  /* audit B-23 review: an ad the creative read answered for (an entry, link or not) was READ; one with no entry was not */
+  const readOf = id => (links instanceof Map ? links.has(String(id)) : !!links && Object.prototype.hasOwnProperty.call(links, String(id)));
   const ads = adsFailed ? [] : (creative || []).filter(a => a && okNum(a.spend) && +a.spend > 0).map(a => ({ id: String(a.id), name: a.name, spend: +a.spend, revenue: num(a.revenue ?? a[m.revenue]), purchases: num(a.purchases),
-    roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null }));
+    roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null, read: readOf(a.id) }));
   const hosts = new Map();
   ads.forEach(a => { if (a.link) { const hst = sHost(a.link); if (hst) hosts.set(hst, (hosts.get(hst) || 0) + 1); } });
   const home = [...hosts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || '';
@@ -970,9 +986,9 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
     rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: cartsOf(r), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
       engagedSessions: eng, prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
   }
-  let unreadSpend = 0, unread = 0;
+  let unreadSpend = 0, unread = 0, noLinkSpend = 0, noLink = 0, notReadSpend = 0, notRead = 0;
   for (const a of ads) {
-    if (!a.link) { unreadSpend += a.spend; unread++; continue; }
+    if (!a.link) { unreadSpend += a.spend; unread++; if (a.read) { noLinkSpend += a.spend; noLink++; } else { notReadSpend += a.spend; notRead++; } continue; }
     const hst = sHost(a.link), pg = pagePath(a.link);
     const key = !home || hst === home ? pg : hst + pg;
     if (!rows.has(key)) rows.set(key, { page: key, gaPage: null, title: null, sessions: null, carts: null, orders: null, pageSales: null, engagedSessions: null, prevSessions: null, outside: !!home && hst !== home, ads: [] });
@@ -989,6 +1005,7 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
   const totalSpend = adsFailed ? null : r2(ads.reduce((t, a) => t + a.spend, 0));
   const state = list.length ? 'ok' : gs.state === 'ok' ? 'pending' : gs.state;
   return { key: 'landing_pages', rows: list, site: home ? 'https://' + home : null, unreadSpend: adsFailed ? null : r2(unreadSpend), unread: adsFailed ? null : unread, totalSpend,
+    noLinkSpend: adsFailed ? null : r2(noLinkSpend), noLink: adsFailed ? null : noLink, notReadSpend: adsFailed ? null : r2(notReadSpend), notRead: adsFailed ? null : notRead,
     model: m.id, modelLabel: modelLabel(m.id, 'meta'), modelSource: creditSource(m, 'meta', PNAME.meta).id,
     gaState: gs.state, gaNote: gs.note, adsState: adsFailed ? 'error' : 'ok', adsNote: adsFailed ? 'Meta ads did not load' + (adsNote ? ': ' + adsNote : '') : null,
     ...S_STATE({ source: src('google_analytics', 'Pages: Google Analytics; ads: Meta spend, sales by ' + m.label), window: win, asOf, state, stateNote: list.length ? null : gs.state === 'ok' ? 'No landing pages in these dates' : gs.note }) };
