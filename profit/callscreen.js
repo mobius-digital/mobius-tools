@@ -22,6 +22,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dt = iso => new Date(String(iso).slice(0, 10) + 'T12:00:00Z');
   const md = iso => iso ? dt(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+  const YMD = /^\d{4}-\d{2}-\d{2}$/;   // a Week Card due can be a phrase ("Friday"): only a real date goes through md()
   const short = iso => iso ? dt(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
   const addDays = (iso, n) => { const d = dt(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const when = iso => { try { return new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).replace(',', ''); } catch { return ''; } };
@@ -1502,8 +1503,9 @@
       /* Creator Hub v3 (2026-12-07): the Week Card, as the hub's This week tab shows it. */
       const lines = [];
       if (w.title) lines.push(`<b>${esc(w.title)}</b>`);
-      if (w.ask && w.ask.text) lines.push(`The ask: ${esc(w.ask.text)}${w.ask.due ? ` <b>Due ${esc(md(w.ask.due))}</b>` : ''}`);
-      if (w.offer && w.offer.head) lines.push(`This week's offer: ${esc(w.offer.head)}${w.offer.line ? ` ${esc(w.offer.line)}` : ''}`);
+      // A due that is a phrase ("Friday") shows as typed; only a YYYY-MM-DD date is formatted. No offer line: none goes
+      // to creators after BFCM (the worker leaves it out too).
+      if (w.ask && w.ask.text) lines.push(`The ask: ${esc(w.ask.text)}${w.ask.due ? ` <b>Due ${esc(YMD.test(w.ask.due) ? md(w.ask.due) : w.ask.due)}</b>` : ''}`);
       const recs = D.recordings || [];
       return warn + sec('What\'s new this week', 'The week\'s theme and the one ask, from the brand\'s Week Card (the hub shows the same). Type anything else new while you talk.',
         (lines.length ? `<ol class="lines">${lines.map((x, i) => `<li><i>${i + 1}</i><span>${x}</span></li>`).join('')}</ol>` : empty('No Week Card approved for this week yet. Ads, Trybe, Week cards.'))
@@ -1555,7 +1557,12 @@
       `<textarea data-cf="qs" class="big" placeholder="Type questions and answers worth keeping">${esc(STATE.qs || '')}</textarea>`);
     const canPost = !D.lucky;
     // The Week Card's ask starts the box (Creator Hub v3); typing over it changes only this call's ask.
-    if (!D.lucky && w.ask && w.ask.text && STATE.ask == null) { STATE.ask = w.ask.text; if (STATE.ask_due == null) STATE.ask_due = w.ask.due || ''; }
+    // A due that is a phrase ("Friday") cannot sit in the date box, so it rides on the ask's text instead of vanishing.
+    if (!D.lucky && w.ask && w.ask.text && STATE.ask == null) {
+      const due = w.ask.due || '', isDate = YMD.test(due);
+      STATE.ask = isDate || !due ? w.ask.text : `${w.ask.text}, by ${due}`;
+      if (STATE.ask_due == null) STATE.ask_due = isDate ? due : '';
+    }
     const rec = D.lucky ? '' : `<p class="cs-sub" style="margin-top:14px">After the call: the recording</p>
       <div class="ask"><label class="grow">Recording link<input type="url" data-crec placeholder="Paste the link to this call's recording"></label><button type="button" class="btn" data-crecgo style="align-self:flex-end">Add it to the hub</button></div><p class="cs-empty" data-crecmsg style="margin:4px 0 0"></p>`;
     return sec('One ask, one date', 'The one thing every creator does this week, with the day it is due. Reviews come back within 2 days.',

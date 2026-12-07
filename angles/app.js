@@ -189,9 +189,7 @@ function weekTab() {
     parts.push(`<section class="ask"><span class="lbl">The ask</span><p class="ask-t">${esc(w.ask.text)}</p>
       ${w.ask.due ? `<span class="due">${ic('calendar-days', 14)}Due ${esc(dateLabel(w.ask.due))}</span>` : ''}</section>`);
   }
-  if (w.offer && w.offer.head) {
-    parts.push(`<section class="offer"><span class="lbl">This week's offer</span><b>${esc(w.offer.head)}</b>${w.offer.line ? `<p>${esc(w.offer.line)}</p>` : ''}</section>`);
-  }
+  // No offer box: no offer goes to creators after BFCM (the worker leaves `offer` out of the public card).
   if (c.when || c.join || recs.length) {
     const meet = /meet\.google\.com/i.test(c.join || '');
     parts.push(`<section class="call">
@@ -264,8 +262,9 @@ function ideasTab() {
 
 /* ---------- Winners ---------- */
 let TOP = [], VAULT = [];
-/* The worker leaves sale videos and sale lines out (amb.js isSaleVideo). This is the same line check, for the old API. */
-const SALE = /black\s*friday|cyber\s*(monday|week)|\bsales?\b|discount|%\s*off|percent\s*off|\bbogo\b|buy\s+one,?\s+get\s+one|\bfree\b|\bcodes?\b|\bdeals?\b|\bbundles?\b|\$\s?\d/i;
+/* The worker leaves promo videos and promo lines out (amb.js PROMO_RE, isSaleVideo). This is the same phrase check, for
+   the old API and for ad copy that arrives with a cover: change it with amb.js and account-health trybe.js. */
+const SALE = /\b(?:use|using|my|our|promo|discount|coupon)\s+code\b|\bcode\s*:?\s*[a-z]+\d+[a-z\d]*\b|\bat\s+checkout\b|\d+\s*%\s*off\b|\bpercent\s+off\b|\$\s?\d+(?:\.\d\d)?\s*off\b|\bfree\s+(?:shipping|gifts?)\b|\bbogo\b|\bbuy\s+one,?\s+get\s+one\b|\b(?:\d+|two|three)\s+for\s+\$|\bon\s+sale\b|\bsale\s+ends\b|\bblack\s*friday\b|\bcyber\s*(?:monday|week)\b|\bbfcm\b|\bhalf\s+off\b|\boff\s+sitewide\b/i;
 function buildWinners() {
   // The hub API before v3 sent `leaders` (30 days, with counts): use its videos by rank only, sale videos left out.
   const list = D.winners || ((D.leaders && D.leaders.videos) || []).filter(v => !SALE.test(v.line || '')).map((v, k) => ({ rank: k + 1, name: v.name, product: v.product, line: v.line, thumb: v.thumb, ad_id: v.ad_id }));
@@ -595,9 +594,15 @@ async function loadCovers() {
         ? fetch(`${API}/api/ad-creatives?ads=${q}`, authed())
         : fetch(`${API}/api/ad-creatives?angles=${encodeURIComponent(SLUG)}&ads=${q}`)).then(x => x.json());
       for (const [id, v] of Object.entries(r.assets || {})) {
-        // An ad with no idea of its own takes the first line of its copy (the hook) as the caption; the headline is usually an offer.
-        const line = String(v.body || v.headline || '').split(/\n|(?<=[.!?])\s/)[0].trim().slice(0, 90);
-        if (line) document.querySelectorAll(`[data-cap-ad="${CSS.escape(id)}"]`).forEach(c => { c.textContent = line; });
+        /* An ad with no idea of its own takes the first line of its copy (the hook) as the caption; the headline is usually
+           an offer. Copy that pitches a promotion anywhere (the worker marks it `sale`; the staff preview gets raw copy, so
+           check here too) is never shown: a "Best ads in our account" tile comes off, a board tile keeps its own caption. */
+        const promo = !!v.sale || SALE.test(`${v.body || ''}\n${v.headline || ''}\n${v.description || ''}`);
+        const line = promo ? '' : String(v.body || v.headline || '').split(/\n|(?<=[.!?])\s/)[0].trim().slice(0, 90);
+        document.querySelectorAll(`[data-cap-ad="${CSS.escape(id)}"]`).forEach(c => {
+          const tile = c.closest('[data-vault]');
+          if (promo && tile) tile.remove(); else if (line) c.textContent = line;
+        });
         if (!v.thumb) continue;
         document.querySelectorAll(`[data-cover="${CSS.escape(id)}"]`).forEach(m => { if (!m.querySelector('img')) m.insertAdjacentHTML('afterbegin', `<img src="${esc(v.thumb)}" alt="" loading="lazy">`); });
       }

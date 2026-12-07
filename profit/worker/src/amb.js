@@ -78,6 +78,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 let v3Ready = false;
 export async function ensureV3(env) {
   if (v3Ready) return;
+  // Ready only when every column is there: added now, or already there ("duplicate column"). Any other failure (a busy
+  // database, a timeout) leaves the flag down so the next request tries again instead of writing to a missing column.
+  let ok = true;
   for (const sql of [
     `ALTER TABLE p_amb_brand ADD COLUMN week_json TEXT`,
     `ALTER TABLE p_amb_brand ADD COLUMN week_next_json TEXT`,
@@ -85,8 +88,11 @@ export async function ensureV3(env) {
     `ALTER TABLE p_amb_brand ADD COLUMN vault_at TEXT`,
     `ALTER TABLE p_amb_angle ADD COLUMN kind TEXT`,
     `ALTER TABLE p_amb_angle ADD COLUMN close_line TEXT`,
-  ]) await env.DB.prepare(sql).run().catch(() => {});
-  v3Ready = true;
+  ]) {
+    try { await env.DB.prepare(sql).run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) ok = false; }
+  }
+  if (ok) v3Ready = true;
 }
 const httpsUrl = (u, n = 500) => (/^https:\/\/\S+$/i.test(String(u || '').trim()) ? String(u).trim().slice(0, n) : null);
 const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,8 +101,10 @@ const ANGLE_RE = /^[a-f0-9]{16}$/;
 /** The Week Card fields added in v3. PUT /api/amb/brand {week} keeps them when the body leaves them out, so the older
  *  Home editor can never wipe a card's ask, winners or approval. */
 export const V3_KEYS = ['ask', 'winners', 'script_id', 'week_of', 'status', 'approved_at', 'approved_by'];
-export function cleanWeek(w) {
-  if (!w || typeof w !== 'object') return null;
+/** `keep` returns the empty card shape instead of null: a draft someone started on purpose ("Start next week's draft"
+ *  with no live card to copy) exists even before anything is typed into it. */
+export function cleanWeek(w, { keep = false } = {}) {
+  if (!w || typeof w !== 'object') return keep ? cleanWeek({ status: 'draft' }, { keep }) : null;
   const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
   const ask = typeof w.ask === 'string' ? { text: w.ask } : (w.ask || {});
   const seenSub = new Set();
@@ -138,7 +146,7 @@ export function cleanWeek(w) {
   };
   const empty = !out.title && !out.offer.head && !out.call.when && !out.call.join && !out.call.recordings.length && !out.daily.length && !out.same.line && !out.selling.length && !out.discord && !out.deals.length && !out.pay && !out.top_rules.length
     && !out.ask.text && !out.winners.length && !out.script_id;
-  return empty ? null : out;
+  return empty && !keep ? null : out;
 }
 /** The Monday text for a card's date ("2026-12-10" -> "Wed Dec 10"); a phrase passes through as typed. */
 export function dueLabel(due) {
@@ -153,10 +161,11 @@ const HUB = slug => `https://mobiuslocus.com/angles/${slug}/`;
 export function mondayText(week, slug, ideaTitle = () => '') {
   const w = week || {};
   const lines = [];
-  lines.push(w.title ? `This week: ${w.title}` : 'This week');
-  if (w.ask?.text) lines.push(`The ask: ${w.ask.text}${w.ask.due ? `, by ${dueLabel(w.ask.due)}` : ''}.`.replace(/\.\.$/, '.'));
+  // A line that reads like a promo stays out, the same as on the hub (publicWeek).
+  lines.push(w.title && !isSaleLine(w.title) ? `This week: ${w.title}` : 'This week');
+  if (w.ask?.text && !isSaleLine(w.ask.text)) lines.push(`The ask: ${w.ask.text}${w.ask.due ? `, by ${dueLabel(w.ask.due)}` : ''}.`.replace(/\.\.$/, '.'));
   if (w.call?.when || w.call?.join) lines.push(`Call: ${[w.call.when, w.call.join].filter(Boolean).join(' ')}`);
-  const ideas = (w.daily || []).map(d => d.title || ideaTitle(d.angle_id)).filter(Boolean).slice(0, 5);
+  const ideas = (w.daily || []).map(d => d.title || ideaTitle(d.angle_id)).filter(t => t && !isSaleLine(t)).slice(0, 5);
   if (ideas.length) { lines.push(''); lines.push('Film one of these:'); ideas.forEach((t, i) => lines.push(`${i + 1}. ${t}`)); }
   if (slug) { lines.push(''); lines.push(`Everything is here: ${HUB(slug)}`); }
   return noDash(lines.join('\n')).slice(0, 1900);
@@ -213,17 +222,29 @@ export const centralToday = (now = new Date()) => now.toLocaleDateString('en-CA'
 const shortName = n => { const p = String(n || 'Creator').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : p[0]; };
 const trybeThumb = u => (/^https:\/\/cdn\.jointrybe\.com\//.test(u || '') ? u : null);
 const firstLine = s => clip(String(s || '').split(/(?<=[.!?])\s/)[0], 110) || '';
-/* Sale talk (Cole, 2026-12-07): no creator-facing surface (hub Winners tab, the vault, the auto board, the call screen,
-   the Friday post) shows a sale video or a line that pitches a sale. SALE_RE judges a line we would show (a first
-   line, a why, Trybe's angle name); SALE_EVENT_RE judges the whole transcript, so a video that turns into a Black
-   Friday pitch after its first sentence is still a sale video. SALE_AD_RE reads our own ad names (EBF9-4H, bf2-N03,
-   cm-01), the only text Locus keeps for an account ad. The same lists live in account-health trybe.js. */
-export const SALE_RE = /black\s*friday|cyber\s*(monday|week)|\bsales?\b|discount|%\s*off|percent\s*off|\bbogo\b|buy\s+one,?\s+get\s+one|\bfree\b|\bcodes?\b|\bdeals?\b|\bbundles?\b|\$\s?\d/i;
-export const SALE_EVENT_RE = /black\s*friday|cyber\s*(monday|week)|\bbogo\b|buy\s+one,?\s+get\s+one|\d\s*%\s*off|percent\s*off|\bsale\b|discount/i;
-const SALE_AD_RE = /black\s*friday|cyber|bfcm|\be?bf\d*\b|\bcm\d*\b|\bsale\b|\bbogo\b|\bdeals?\b/i;
-export const isSaleLine = s => SALE_RE.test(String(s || ''));
-/** A Trybe video that pitches a sale: its first line, its whole transcript or its Trybe angle name says so. */
-export const isSaleVideo = s => !!s && (isSaleLine(firstLine(s.transcript)) || SALE_EVENT_RE.test(String(s.transcript || '')) || isSaleLine(s.angle));
+/* Promo talk (Cole, 2026-12-07; narrowed after the PR review the same day). No creator-facing surface (the hub's Winners
+   tab and vault, the auto board, the call screen, the Friday post, the This week card) shows a video, an ad or a line
+   that pitches a promotion. PROMO_RE is promo PHRASES only, never a bare word, so "passes any dress code", "a big deal",
+   "feel free" and "sugar free" pass. It reads the WHOLE transcript, so a video that ends on "use code GOLF20" is still a
+   promo video. AD_NAME_RE reads our own ad names (EBF9-4H, bf2-N03, cm-01). The same PROMO_RE lives in account-health
+   trybe.js and angles/app.src.js: change all three together (the Week cards screen gets it from GET /api/amb/week). */
+export const PROMO_RE = /\b(?:use|using|my|our|promo|discount|coupon)\s+code\b|\bcode\s*:?\s*[a-z]+\d+[a-z\d]*\b|\bat\s+checkout\b|\d+\s*%\s*off\b|\bpercent\s+off\b|\$\s?\d+(?:\.\d\d)?\s*off\b|\bfree\s+(?:shipping|gifts?)\b|\bbogo\b|\bbuy\s+one,?\s+get\s+one\b|\b(?:\d+|two|three)\s+for\s+\$|\bon\s+sale\b|\bsale\s+ends\b|\bblack\s*friday\b|\bcyber\s*(?:monday|week)\b|\bbfcm\b|\bhalf\s+off\b|\boff\s+sitewide\b/i;
+const AD_NAME_RE = /black\s*friday|cyber|bfcm|\be?bf\d*\b|\bcm\d*\b|\bsale\b|\bbogo\b|\bdeals?\b/i;
+/** A line (a first line, a why, a theme, an ask, an idea, ad copy) that pitches a promotion. */
+export const isSaleLine = s => PROMO_RE.test(String(s || ''));
+/** A Trybe video that pitches a promotion anywhere in its transcript, or whose Trybe angle name does. */
+export const isSaleVideo = s => !!s && (isSaleLine(s.transcript) || isSaleLine(s.angle));
+/** The lines on a card that read like a promo. publicWeek() and cardWinners() keep them from creators; the Week cards
+ *  screen lists them, so a blanked line is never a surprise. */
+export function promoWarnings(w) {
+  const out = [];
+  if (!w) return out;
+  if (isSaleLine(w.title)) out.push('the theme');
+  if (isSaleLine(w.ask?.text)) out.push('the ask');
+  (w.daily || []).forEach((d, i) => { if (d && (isSaleLine(d.title) || isSaleLine(d.opener))) out.push(`idea ${i + 1}`); });
+  (w.winners || []).forEach((x, i) => { if (x && isSaleLine(x.why)) out.push(`the why for winner ${i + 1}`); });
+  return out;
+}
 export async function weekWinners(env, actId, n = 5, day = centralToday()) {
   const from = addDays(day, -6);
   const { results } = await env.DB.prepare(
@@ -304,7 +325,10 @@ async function rankVideoAds(env, actId, days, sort, n) {
   const top = pick.slice(0, n * 3).map(r => String(r.ad_id)), sale = await saleAds(env, actId, top);
   return top.filter(id => !sale.has(id)).slice(0, n).map((ad_id, i) => ({ ad_id, rank: i + 1 }));
 }
-/** Which of these Meta ads pitch a sale: the ad's name, or the creator video it was built from. */
+/** Which of these Meta ads pitch a promotion: the ad's name, the creator video it was built from, or the ad's own copy
+ *  (body, headline, description, title) from the creative cache account-health keeps (ad_creative). An ad whose copy is
+ *  not cached yet is judged when the hub asks for its cover: account-health's /api/ad-creatives?angles= marks it `sale`
+ *  and the hub drops the tile. */
 async function saleAds(env, actId, ids) {
   const out = new Set();
   for (let i = 0; i < ids.length; i += 80) {
@@ -315,7 +339,13 @@ async function saleAds(env, actId, ids) {
          LEFT JOIN p_trybe_sub s ON s.act_id = ?1 AND s.trybe_id = t.trybe_id
         WHERE a.act_id IN ${metaOf(1)} AND a.ad_id IN (${part.map((_, k) => `?${k + 2}`).join(',')})`,
     ).bind(actId, ...part).all().catch(() => ({ results: [] }));
-    for (const r of results || []) if (SALE_AD_RE.test(String(r.name || '')) || (r.transcript && isSaleVideo(r))) out.add(String(r.ad_id));
+    for (const r of results || []) if (AD_NAME_RE.test(String(r.name || '')) || (r.transcript && isSaleVideo(r))) out.add(String(r.ad_id));
+    const copy = await env.DB.prepare(`SELECT ad_id, json FROM ad_creative WHERE ad_id IN (${part.map((_, k) => `?${k + 1}`).join(',')})`)
+      .bind(...part).all().catch(() => ({ results: [] }));
+    for (const r of copy.results || []) {
+      const c = safeJson(r.json, {}) || {};
+      if ([c.body, c.headline, c.description, c.title].some(isSaleLine)) out.add(String(r.ad_id));
+    }
   }
   return out;
 }
@@ -332,11 +362,16 @@ async function vaultAds(env, b) {
 }
 /** The live card as creators see it: no approval fields, winners resolved to names and players, script as the idea's id.
  *  The v2 fields the v3 hub no longer shows (selling, same, deals: old deal copy and "selling right now" lines) stay in
- *  Locus for the team and never go out on the public link. */
+ *  Locus for the team and never go out on the public link. Neither does the offer: no offer is shown to creators after
+ *  BFCM (review of PR #563). Typed card text that reads like a promo is dropped here, so it never reaches the page:
+ *  the theme and the ask are blanked, an idea whose title pitches a sale comes off, a promo opener is cleared. */
 function publicWeek(w, winners) {
   if (!w) return null;
   const out = { ...w, winners };
-  for (const k of ['status', 'approved_at', 'approved_by', 'selling', 'same', 'deals']) delete out[k];
+  for (const k of ['status', 'approved_at', 'approved_by', 'selling', 'same', 'deals', 'offer']) delete out[k];
+  if (isSaleLine(out.title)) out.title = '';
+  if (out.ask && isSaleLine(out.ask.text)) out.ask = { text: '', due: '' };
+  out.daily = (out.daily || []).filter(d => d && !isSaleLine(d.title)).map(d => (isSaleLine(d.opener) ? { ...d, opener: '' } : d));
   return out;
 }
 
@@ -567,8 +602,14 @@ async function publicPayload(env, slug, preview = false) {
     })).filter(s => s.angles.length),
   };
   out.brand.week = publicWeek(week, await cardWinners(env, b.act_id, week, wins7).catch(() => []));
-  // The week's script must be a live idea on the page, or it is not shown.
-  if (out.brand.week?.script_id && !liveAngles.some(a => a.id === out.brand.week.script_id)) out.brand.week.script_id = '';
+  // The week's ideas and its script must be live ideas ON THIS PAGE (live, in a switched-on section or the pinned hot
+  // list), or they are not shown: a draft or switched-off idea never reaches a creator through the card. A typed line
+  // with no idea behind it stays (publicWeek already screened it for promo talk).
+  const onPage = new Set([...((out.hot && out.hot.angles) || []), ...out.sections.flatMap(s => s.angles)].map(a => a.id));
+  if (out.brand.week) {
+    out.brand.week.daily = (out.brand.week.daily || []).filter(d => !d.angle_id || onPage.has(d.angle_id));
+    if (out.brand.week.script_id && !onPage.has(out.brand.week.script_id)) out.brand.week.script_id = '';
+  }
   return { status: 200, body: out };
 }
 
@@ -668,19 +709,29 @@ const DEFAULT_SECTIONS = [
    The team's Monday screen (Ads > Trybe > Week cards) and the Locus MCP read and write these. Team only: a client
    session gets 403 here (and brandguard does not list them). Nothing here posts or publishes on its own; the Discord
    posts go through POST /api/amb/discord/post when someone clicks Post.
-     GET    /api/amb/week?act=<brand>|all     one card, or {brands:[card]} for every brand with a hub (Lucky is its own app)
+     GET    /api/amb/week?act=<brand>|all     one card, or {brands:[card], promo} for every brand with a hub (Lucky is its
+            own app); promo = the promo-phrase check (PROMO_RE source) the screen uses to flag a line as it is typed
      PUT    /api/amb/week {act, slot:'next'|'live', week, replace?}   merge fields onto the draft (default) or the live card;
-            no draft yet = the draft starts as a copy of the live card. `replace: true` writes `week` as the whole card.
+            no draft yet = the draft starts as a copy of the live card, or as an empty card when there is no live card.
+            `replace: true` writes `week` as the whole card. A daily idea that is not live on the hub is left out, and
+            the answer's `note` says so.
      DELETE /api/amb/week?act=                drop the draft
-     POST   /api/amb/week/publish {act, week?}   the draft goes live (approved_at, approved_by); hub + call screen show it
+     POST   /api/amb/week/publish {act, week?}   the draft goes live (approved_at, approved_by); hub + call screen show it.
+            The draft owns only DRAFT_OWNS (theme, week of, ask, ideas, winners, script); every other field comes from
+            the live card, so a live edit made after the draft was copied is never reverted.
      POST   /api/amb/week/recording {act, url, title?}   add a call recording to the live card (newest first, 30 kept)
      GET    /api/amb/brand?act=               {brand, week, next} for one brand
    A card: {act_id, name, slug, live, hub_url, week, next, winners7:[{rank, sub_id, name, creator, product, line, thumb, ad_id,
-   orders, sale}], ideas:[{id, title, kind, section, live, words}], discord:{built}, messages:{monday, monday_next, friday}}.
-   winners7 carries sales counts for the team only; the messages never do. sale: true = a sale video, never shown to
-   creators (left out of the hub, the call screen and the Friday post even if picked). */
+   orders, sale}], ideas:[{id, title, kind, section, live, words}], warn:{live, next}, discord:{built},
+   messages:{monday, monday_next, friday}}. winners7 carries sales counts for the team only; the messages never do.
+   sale: true = a promo video, never shown to creators (left out of the hub, the call screen and the Friday post even
+   if picked). ideas[].live = a creator can open it on the hub. warn = the card lines creators will not see because
+   they read like a promo (publicWeek drops them). */
 const LUCKY = 'brand_lucky_golf';
 const APPROVAL = ['status', 'approved_at', 'approved_by'];
+/** What a draft card owns when it is published; every other field comes from the live card (weekRoutes publish). */
+export const DRAFT_OWNS = ['title', 'ask', 'daily', 'winners', 'script_id', 'week_of'];
+const blank = v => v == null || v === '' || (Array.isArray(v) ? !v.length : typeof v === 'object' ? Object.values(v).every(blank) : false);
 const ideaWords = a => {
   const shots = safeJson(a.shots_json, []).map(s => `${s.label || ''} ${s.text || ''}`).join(' ');
   return String([a.argument, safeJson(a.openers_json, []).slice(0, 3).join(' '), a.visual_hook, shots, a.close_line, a.dont_text].filter(Boolean).join(' ')).split(/\s+/).filter(Boolean).length;
@@ -692,40 +743,61 @@ async function weekBrand(env, act) {
   if (!b) throw Object.assign(new Error('Set this brand up on the Creators tab first.'), { status: 400 });
   return { acct, b };
 }
+/** The ideas a creator can open on the hub right now: live, and in a switched-on section or on the pinned hot list. The
+ *  same rule publicPayload uses to build the page. Map of id -> title. */
+async function ideasOnPage(env, actId) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.id, a.title FROM p_amb_angle a LEFT JOIN p_amb_section s ON s.id = a.section_id AND s.act_id = a.act_id
+      WHERE a.act_id = ?1 AND a.status = 'live'
+        AND ((COALESCE(s.enabled, 0) != 0 AND COALESCE(s.pinned, 0) = 0)
+          OR (COALESCE(a.hot, 0) != 0 AND EXISTS (SELECT 1 FROM p_amb_section p WHERE p.act_id = ?1 AND COALESCE(p.enabled, 0) != 0 AND COALESCE(p.pinned, 0) != 0)))`,
+  ).bind(actId).all().catch(() => ({ results: [] }));
+  return new Map((results || []).map(r => [r.id, r.title || '']));
+}
 async function weekCard(env, acct, b) {
   const week = safeJson(b.week_json, null), next = safeJson(b.week_next_json, null);
-  const [w7, ideaRows, dcRow] = await Promise.all([
+  const [w7, ideaRows, dcRow, onPage] = await Promise.all([
     weekWinners(env, acct.act_id, 10).catch(() => []),
     env.DB.prepare(`SELECT a.*, s.name AS sec_name FROM p_amb_angle a LEFT JOIN p_amb_section s ON s.id = a.section_id
                      WHERE a.act_id = ?1 ORDER BY a.hot DESC, s.pinned DESC, s.sort, a.sort, a.created_at`).bind(acct.act_id).all().then(r => r.results || []).catch(() => []),
     env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE act_id = ?1 AND line_id = '' AND key = 'discord'`).bind(acct.act_id).first().catch(() => null),
+    ideasOnPage(env, acct.act_id),
   ]);
-  const ideas = ideaRows.map(a => ({ id: a.id, title: a.title, kind: a.kind === 'script' ? 'script' : 'idea', section: a.sec_name || (a.hot ? 'Hot right now' : ''), live: a.status === 'live', words: ideaWords(a) }));
+  // live = a creator can open it on the hub (live AND in a switched-on section); only those can go on a card.
+  const ideas = ideaRows.map(a => ({ id: a.id, title: a.title, kind: a.kind === 'script' ? 'script' : 'idea', section: a.sec_name || (a.hot ? 'Hot right now' : ''), live: onPage.has(a.id), words: ideaWords(a) }));
   const titleOf = id => (ideas.find(i => i.id === id) || {}).title || '';
+  // The Monday message names only ideas a creator can open (the same as the hub's card).
+  const onHub = w => ({ ...w, daily: (w.daily || []).filter(d => d && (!d.angle_id || onPage.has(d.angle_id))) });
   const dc = safeJson(dcRow?.data_json, null);
   const friCard = next?.winners?.length ? next : week;
   const fri = friCard?.winners?.length ? await cardWinners(env, acct.act_id, friCard, w7).catch(() => []) : publicWinners(w7, 3).map(w => ({ ...w, why: '' }));
   return {
     act_id: acct.act_id, name: b.display_name || acct.name, slug: b.slug, live: !!b.live, hub_url: b.slug ? HUB(b.slug) : null,
     week, next, winners7: w7, ideas,
+    // The card lines creators will not see because they read like a promo (publicWeek drops them): shown on the screen.
+    warn: { live: promoWarnings(week), next: promoWarnings(next) },
     discord: { built: !!(dc && dc.built_at && dc.channels && dc.channels.announcements) },
     messages: {
-      monday: week ? mondayText(week, b.slug, titleOf) : '',
-      monday_next: next ? mondayText(next, b.slug, titleOf) : '',
+      monday: week ? mondayText(onHub(week), b.slug, titleOf) : '',
+      monday_next: next ? mondayText(onHub(next), b.slug, titleOf) : '',
       friday: fridayText(fri, b.slug, (friCard || {}).title || ''),
     },
   };
 }
-/** Fill what a draft or patch left implicit: a daily idea sent as {angle_id} only takes the idea's title, and winners
- *  must be this brand's videos. */
-async function weekFill(env, actId, w) {
+/** Fill what a draft or patch left implicit, and keep it to what creators can open: a daily idea must be live on the hub
+ *  (live, in a switched-on section; a draft idea is left out with a note), one sent as {angle_id} only takes the idea's
+ *  title, and winners must be this brand's videos. `notes` collects what was left out, for the screen. */
+async function weekFill(env, actId, w, notes = []) {
   if (Array.isArray(w.daily)) {
+    const on = await ideasOnPage(env, actId), keep = [];
     for (const d of w.daily) {
-      if (d && !String(d.title || '').trim() && ANGLE_RE.test(d.angle_id || '')) {
-        const a = await env.DB.prepare(`SELECT title FROM p_amb_angle WHERE id = ?1 AND act_id = ?2`).bind(d.angle_id, actId).first().catch(() => null);
-        if (a?.title) d.title = a.title;
-      }
+      if (!d) continue;
+      if (!ANGLE_RE.test(d.angle_id || '')) { keep.push(d); continue; }   // a typed line with no idea behind it
+      if (!on.has(d.angle_id)) { notes.push(`"${clip(String(d.title || 'An idea'), 60)}" is not live on the hub, so it was left out.`); continue; }
+      if (!String(d.title || '').trim()) d.title = on.get(d.angle_id);
+      keep.push(d);
     }
+    w.daily = keep;
   }
   if (Array.isArray(w.winners) && w.winners.length) {
     const subs = await subsBy(env, actId, 'sub_id', w.winners.map(x => x?.sub_id).filter(Boolean)).catch(() => null);
@@ -749,7 +821,8 @@ async function weekRoutes(request, env, url, path, body, act, json, opts) {
         WHERE a.active = 1 AND (a.demo IS NULL OR a.demo = 0) AND b.act_id != ?1 ORDER BY b.live DESC, a.name`).bind(LUCKY).all();
     const brands = [];
     for (const b of results || []) brands.push(await weekCard(env, { act_id: b.act_id, name: b.acct_name }, b));
-    return json({ brands });
+    // promo: the promo-phrase check itself, so the screen flags a line as it is typed with the same rule the hub uses.
+    return json({ brands, promo: PROMO_RE.source });
   }
   const { acct, b } = await weekBrand(env, act);
   const save = (col, w) => env.DB.prepare(`UPDATE p_amb_brand SET ${col} = ?2, updated_at = datetime('now') WHERE act_id = ?1`).bind(acct.act_id, w ? JSON.stringify(w) : null).run();
@@ -763,41 +836,50 @@ async function weekRoutes(request, env, url, path, body, act, json, opts) {
 
   if (path === '/api/amb/week' && method === 'PUT') {
     if (!body.week || typeof body.week !== 'object') return json({ error: 'Send the card fields as `week`.' }, 400);
-    const patch = await weekFill(env, acct.act_id, { ...body.week });
+    const notes = [];
+    const patch = await weekFill(env, acct.act_id, { ...body.week }, notes);
     if (body.slot === 'live') {
       const keep = {}; for (const k of APPROVAL) if (live && live[k]) keep[k] = live[k];
       const w = cleanWeek({ ...(body.replace ? patch : mergeWeek(live, patch)), ...keep, status: 'live' });
       await save('week_json', w);
     } else {
-      const w = cleanWeek(asDraft(body.replace ? patch : mergeWeek(next || asDraft(live), patch)));
+      // A draft always exists once started, even empty ("Start next week's draft" with no live card to copy).
+      const w = cleanWeek(asDraft(body.replace ? patch : mergeWeek(next || asDraft(live), patch)), { keep: true });
       await save('week_next_json', w);
     }
-    return json(await reload());
+    return json({ ...(await reload()), note: notes.join(' ') });
   }
 
+  /* Publish (fixed after the PR #563 review): the draft owns only the week's own fields (DRAFT_OWNS). Everything that
+     stands week to week (pay, the Discord link, the rules, the call time and link, the recordings, the old v2 fields)
+     comes from the LIVE card as it is at the moment of publishing, so a live edit made after the draft was copied is
+     never reverted by the draft's stale copy. The draft fills a standing field only where the live card has none (the
+     very first card). Recordings: the live card's first (newest first, as the recording route adds them), then any only
+     the draft has, deduplicated by link. */
   if (path === '/api/amb/week/publish' && method === 'POST') {
+    const notes = [];
     let draft = next;
-    if (body.week && typeof body.week === 'object') draft = mergeWeek(draft || asDraft(live), await weekFill(env, acct.act_id, { ...body.week }));
+    if (body.week && typeof body.week === 'object') draft = mergeWeek(draft || asDraft(live), await weekFill(env, acct.act_id, { ...body.week }, notes));
     if (!draft) return json({ error: 'There is no draft to publish. Draft next week first.' }, 400);
+    if (DRAFT_OWNS.every(k => blank(draft[k]))) return json({ error: 'The draft is empty. Add the theme, the ask or the ideas first.' }, 400);
     const prev = live || {};
-    // What stays the same week to week falls back to the live card when the draft left it empty.
-    const pick = (a, z) => (Array.isArray(a) ? (a.length ? a : z) : (a || z));
-    const recs = [...(draft.call?.recordings || []), ...(prev.call?.recordings || [])];
-    const seen = new Set();
+    const w0 = {};
+    for (const k of new Set([...Object.keys(prev), ...Object.keys(draft)])) {
+      if (DRAFT_OWNS.includes(k) || APPROVAL.includes(k) || k === 'call') continue;
+      w0[k] = blank(prev[k]) ? draft[k] : prev[k];
+    }
+    for (const k of DRAFT_OWNS) w0[k] = draft[k];
+    const pc = prev.call || {}, dc = draft.call || {}, seen = new Set();
+    w0.call = { when: pc.when || dc.when || '', join: pc.join || dc.join || null,
+      recordings: [...(pc.recordings || []), ...(dc.recordings || [])].filter(r => r && r.url && !seen.has(r.url) && seen.add(r.url)) };
     let who = '';
     try { who = (opts.who ? await opts.who() : '') || ''; } catch { who = ''; }
     if (opts.via === 'claude-code') who = who ? `${who} via Claude Code` : 'Claude Code';
-    const w = cleanWeek({
-      ...draft,
-      discord: pick(draft.discord, prev.discord), pay: pick(draft.pay, prev.pay), top_rules: pick(draft.top_rules, prev.top_rules),
-      call: { when: pick(draft.call?.when, prev.call?.when), join: pick(draft.call?.join, prev.call?.join),
-        recordings: recs.filter(r => r && r.url && !seen.has(r.url) && seen.add(r.url)) },
-      status: 'live', approved_at: new Date().toISOString(), approved_by: who || 'The team',
-    });
+    const w = cleanWeek({ ...w0, status: 'live', approved_at: new Date().toISOString(), approved_by: who || 'The team' });
     if (!w) return json({ error: 'The draft is empty.' }, 400);
     await save('week_json', w);
     await save('week_next_json', null);
-    return json(await reload());
+    return json({ ...(await reload()), note: notes.join(' ') });
   }
 
   if (path === '/api/amb/week/recording' && method === 'POST') {

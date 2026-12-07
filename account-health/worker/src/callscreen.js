@@ -514,12 +514,16 @@ async function creatorData(env, d, act, who) {
   const call = await openCall(env, 'creator', act, today, who, `${b.name} creator call ${today}`);
   const row = await env.DB.prepare(`SELECT slug, display_name, week_json FROM p_amb_brand WHERE act_id = ?1`).bind(act).first().catch(() => null);
   const week = safe(row?.week_json, null) || {};
+  // This screen is shared with creators: no offer (none goes to creators after BFCM; Lucky's own screen keeps its line),
+  // and card text that reads like a promo is left out, the same as on the hub (profit amb.js publicWeek).
+  const lucky = act === LUCKY, ok = s => (lucky || !isSaleLine(s) ? s : '');
   const out = {
-    kind: 'creator', today, act_id: act, name: b.name, when: b.when, lucky: act === LUCKY,
+    kind: 'creator', today, act_id: act, name: b.name, when: b.when, lucky,
     hub: row?.slug ? `https://mobiuslocus.com/angles/${row.slug}/` : null,
-    week: { title: week.title || '', offer: week.offer || null, call: week.call || null, daily: week.daily || [], selling: week.selling || [], same: week.same || null,
+    week: { title: ok(week.title || ''), offer: lucky ? week.offer || null : null, call: week.call || null,
+      daily: (week.daily || []).filter(x => x && ok(x.title)), selling: week.selling || [], same: week.same || null,
       // Creator Hub v3 Week Card (2026-12-07): the one ask with its date, and the approval line.
-      ask: week.ask && week.ask.text ? { text: week.ask.text, due: week.ask.due || '' } : null, approved_at: week.approved_at || '', approved_by: week.approved_by || '' },
+      ask: week.ask && ok(week.ask.text) ? { text: week.ask.text, due: week.ask.due || '' } : null, approved_at: week.approved_at || '', approved_by: week.approved_by || '' },
     recordings: ((week.call || {}).recordings || []).slice(0, 6),
     card_winners: [], script: null,
     winners: [], ideas: [], campaigns: [], warn: [], call, team: ROSTER.map(r => r.name),

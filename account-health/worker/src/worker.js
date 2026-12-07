@@ -130,7 +130,7 @@ import { handleLaunch, refreshStatus as launchRefresh } from './launch.js';
 import { handleSiteReview } from './sitereview.js';
 import { handleBuyer, buyerPostTick, buyerSettings } from './buyerlist.js';
 import { buyerAITick } from './buyerai.js';
-import { handleTrybe, trybeTick, handleTrybeJoin, discordWelcomeTick } from './trybe.js';
+import { handleTrybe, trybeTick, handleTrybeJoin, discordWelcomeTick, isSaleLine } from './trybe.js';
 import { handleCreatorEngine, creatorEngineTick } from './creatorengine.js';
 import { handleLucky } from './lucky.js';
 import { dataTools, twSql } from './stratdata.js';
@@ -9571,9 +9571,14 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (!ids.length) return json({ assets: {} });
       let assets = {};
       try { assets = await adThumbnails(env, ids, LIVE_THUMBS); } catch (e) { return json({ assets: {}, error: e.message }); }
-      // A creator link never carries money or internal names: covers and copy only.
+      // A creator link never carries money or internal names: covers and copy only. Copy that pitches a promotion
+      // (trybe.js PROMO_RE over the body, headline and description) never goes out: the ad is marked `sale` with no copy,
+      // and the hub drops it from "Best ads in our account" and keeps its own caption on a board tile (PR #563 review).
       const slim = {};
-      for (const [k, v] of Object.entries(assets)) slim[k] = { thumb: v.thumb || null, media_type: v.media_type || null, headline: v.headline || null, body: v.body || null };
+      for (const [k, v] of Object.entries(assets)) {
+        const sale = [v.body, v.headline, v.description].some(isSaleLine);
+        slim[k] = { thumb: v.thumb || null, media_type: v.media_type || null, headline: sale ? null : v.headline || null, body: sale ? null : v.body || null, ...(sale ? { sale: true } : {}) };
+      }
       return json({ assets: slim });
     }
 

@@ -465,12 +465,23 @@ ${embed.description || ''}`).replace(/(^|\s)(https:\/\/\S+)/g, '$1<$2>').slice(0
   if (!r.ok) throw new Error(`Discord answered ${r.status} posting in #${key}`);
   return (await r.json()).id;
 }
+/* The Monday post when someone posts it BY HAND through POST /api/trybe/discord-weekly {kind:'monday'} (nothing posts it
+   on a timer). Aligned with the Week Card's Monday message (profit amb.js mondayText, Creator Hub v3): the theme, the one
+   ask and its date, the call on Google Meet, the 5 ideas by name, the hub link. No offer and no deal: no offer goes to
+   creators after BFCM, and any line that reads like a promo is left out. */
+const dueText = due => (/^\d{4}-\d{2}-\d{2}$/.test(due || '')
+  ? new Date(`${due}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' })
+  : String(due || '').trim());
 export function mondayPost(name, slug, w) {
   const hub = `https://mobiuslocus.com/angles/${slug}/`;
-  const ideas = (w.daily || []).slice(0, 7).map((x, i) => `**${i + 1}. ${x.title}**${x.opener ? `\nFirst line: "${x.opener}"` : ''}`).join('\n\n');
-  const offer = w.offer && w.offer.head ? `\n\n**The deal to say:** ${w.offer.head}${w.offer.line ? ` ${w.offer.line}` : ''}` : '';
-  const call = w.call && w.call.when ? `\n\n**Monday call:** ${w.call.when}, in the Monday Call room here on Discord.` : '';
-  return { title: `${w.title || 'This week'}: the videos to film`, description: noDash(`${ideas || 'This week\'s videos are on the hub.'}${offer}\n\nExamples, the shots and the rules for each one: ${hub}${call}`).slice(0, 4000) };
+  const ok = s => s && !isSaleLine(s);
+  const lines = [];
+  if (w.ask && ok(w.ask.text)) lines.push(`**The ask:** ${w.ask.text}${w.ask.due ? `, by ${dueText(w.ask.due)}` : ''}`);
+  if (w.call && (w.call.when || w.call.join)) lines.push(`**Call:** ${[w.call.when, w.call.join].filter(Boolean).join(' ')} (Google Meet)`);
+  const ideas = (w.daily || []).map(x => x && x.title).filter(ok).slice(0, 5);
+  if (ideas.length) lines.push(`**Film one of these:**\n${ideas.map((t, i) => `${i + 1}. ${t}`).join('\n')}`);
+  lines.push(`Everything is here: ${hub}`);
+  return { title: ok(w.title) ? `This week: ${w.title}` : 'This week', description: noDash(lines.join('\n\n')).slice(0, 4000) };
 }
 export function fridayPost(wins, slug) {
   /* No counts in the creator Discord (Cole 11-13): the top videos, ranked, never how many sales. */
@@ -588,13 +599,14 @@ async function previewChannel(env, act, d) {
   await dcSave(env, act, d);
   return 'winners-preview';
 }
-/* Sale talk (Cole, 2026-12-07): no creator-facing surface (the call screen, the Friday post, the hub) shows a sale
-   video or a line that pitches a sale. SALE_RE judges a line we would show (a first line, a why, Trybe's angle name);
-   SALE_EVENT_RE judges the whole transcript. The same lists live in profit amb.js (isSaleVideo), which the hub uses. */
-export const SALE_RE = /black\s*friday|cyber\s*(monday|week)|\bsales?\b|discount|%\s*off|percent\s*off|\bbogo\b|buy\s+one,?\s+get\s+one|\bfree\b|\bcodes?\b|\bdeals?\b|\bbundles?\b|\$\s?\d/i;
-const SALE_EVENT_RE = /black\s*friday|cyber\s*(monday|week)|\bbogo\b|buy\s+one,?\s+get\s+one|\d\s*%\s*off|percent\s*off|\bsale\b|discount/i;
-export const isSaleLine = s => SALE_RE.test(String(s || ''));
-export const isSaleVideo = s => !!s && (isSaleLine(String(s.transcript || '').split(/(?<=[.!?])\s/)[0]) || SALE_EVENT_RE.test(String(s.transcript || '')) || isSaleLine(s.angle));
+/* Promo talk (Cole, 2026-12-07; narrowed after the PR #563 review): no creator-facing surface (the call screen, the
+   Friday post, the hub, a creator link's ad copy) shows a video or a line that pitches a promotion. PROMO_RE is promo
+   PHRASES only, never a bare word ("passes any dress code", "a big deal", "feel free" and "sugar free" pass), and it
+   reads the WHOLE transcript ("use code GOLF20" at the end still counts). The same PROMO_RE lives in profit amb.js and
+   angles/app.src.js: change all three together. */
+export const PROMO_RE = /\b(?:use|using|my|our|promo|discount|coupon)\s+code\b|\bcode\s*:?\s*[a-z]+\d+[a-z\d]*\b|\bat\s+checkout\b|\d+\s*%\s*off\b|\bpercent\s+off\b|\$\s?\d+(?:\.\d\d)?\s*off\b|\bfree\s+(?:shipping|gifts?)\b|\bbogo\b|\bbuy\s+one,?\s+get\s+one\b|\b(?:\d+|two|three)\s+for\s+\$|\bon\s+sale\b|\bsale\s+ends\b|\bblack\s*friday\b|\bcyber\s*(?:monday|week)\b|\bbfcm\b|\bhalf\s+off\b|\boff\s+sitewide\b/i;
+export const isSaleLine = s => PROMO_RE.test(String(s || ''));
+export const isSaleVideo = s => !!s && (isSaleLine(s.transcript) || isSaleLine(s.angle));
 /** This week's winning videos for a brand (Triple Whale, last 7 days), best first. Sale videos are left out: every
  *  reader of this list shows it to creators. */
 async function winnersOf(env, act, today) {

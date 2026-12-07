@@ -122,6 +122,7 @@
 .tb .wc-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .tb .wc-rec{display:flex;gap:8px;flex:1 1 320px;min-width:0}.tb .wc-rec input{flex:1 1 auto;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:13.5px}
 .tb .wc-msg{min-height:16px;margin:8px 0 0}.tb .wc-intro{font-size:13.5px;line-height:1.5;margin:0}
+.tb .wc-in.wc-promo{border-color:var(--bad);box-shadow:0 0 0 1px var(--bad)}.tb .wc-warn{margin:0 0 10px;font-size:13px;line-height:1.45}.tb .wc-fixed{font-size:12.5px;line-height:1.45;margin:0 0 10px}
 @media (max-width:900px){.tb .wc-cols,.tb .wc-2,.tb .wc-win{grid-template-columns:minmax(0,1fr)}.tb .wc-col[data-slot="live"]{order:2}.tb .wc-rec{flex-basis:100%}.tb .wc-in{min-height:44px;font-size:16px}}
 .tb .tb-rc{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}.tb .tb-rc-pick{padding-top:4px}.tb .tb-rc-main{display:grid;gap:6px;min-width:0}.tb .tb-rc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tb .tb-rc-row select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}.tb .tb-rc-why{flex:1 1 220px;min-width:0}.tb .tb-rc .tb-note{width:100%}.tb .tb-recut{margin-top:12px;display:grid;gap:8px}
 .tb .tb-fu-g{margin-top:14px}.tb .tb-fu{padding:12px 0;border-top:1px solid var(--line);display:grid;gap:8px}
@@ -625,7 +626,7 @@
         <span class="wc-pills">${c.live ? '<span class="v2pill good">Hub on</span>' : '<span class="v2pill warn">Hub off</span>'}${n ? '<span class="v2pill">Draft waiting</span>' : ''}${c.discord && c.discord.built ? '' : '<span class="v2pill warn">No Discord yet</span>'}</span>
         ${c.hub_url ? `<a class="v2link" href="${esc(c.hub_url)}" target="_blank" rel="noopener">Open the hub</a>` : ''}</div>
       <div class="wc-cols">
-        <div class="wc-col" data-slot="next">${n ? wcForm(c, n, 'next') : `<h4>Next week (draft)</h4><p class="v2hint">No draft yet. Claude drafts one on Friday, or start one here as a copy of the live card.</p><button type="button" class="v2btn ghost" data-wcdo="new">Start next week's draft</button>`}</div>
+        <div class="wc-col" data-slot="next">${n ? wcForm(c, n, 'next') : `<h4>Next week (draft)</h4><p class="v2hint">No draft yet. Claude drafts one on Friday, or start one here${c.week ? ' as a copy of the live card' : ''}.</p><button type="button" class="v2btn ghost" data-wcdo="new">Start next week's draft</button>`}</div>
         <div class="wc-col" data-slot="live">${wcForm(c, w, 'live')}<p class="tb-sub">${appr} ${recs ? `${recs} call recording${recs === 1 ? '' : 's'} on the hub.` : 'No call recordings yet.'}</p></div>
       </div>
       <div class="wc-foot">
@@ -647,15 +648,21 @@
     const gone = sel => ((c.winners7 || []).find(x => x.sub_id === sel) || {}).sale ? 'Sale video: creators will not see it' : 'Picked earlier (not in this week\'s top)';
     const winOpts = sel => `<option value="">Pick a winner…</option>${sel && !wins7.some(x => x.sub_id === sel) ? `<option value="${esc(sel)}" selected>${gone(sel)}</option>` : ''}${wins7.map((x, i) => `<option value="${esc(x.sub_id)}" ${x.sub_id === sel ? 'selected' : ''}>#${i + 1} ${esc(x.name)}${x.product ? `, ${esc(x.product)}` : ''} (${x.orders} sale${x.orders === 1 ? '' : 's'})</option>`).join('')}`;
     const scripts = (c.ideas || []).filter(a => a.live).sort((a, z) => (z.kind === 'script') - (a.kind === 'script'));
-    const ask = w.ask || {}, call = w.call || {}, offer = w.offer || {};
+    const ask = w.ask || {}, call = w.call || {};
     const f = (k, v, ph, max, type) => `<input class="wc-in" data-f="${k}" type="${type || 'text'}" value="${esc(v || '')}" placeholder="${esc(ph)}" ${max ? `maxlength="${max}"` : ''}>`;
+    // A due Claude drafted as a phrase ("Friday") stays a text box, so saving never blanks it; a date or nothing = a date box.
+    const duePhrase = ask.due && !/^\d{4}-\d{2}-\d{2}$/.test(ask.due);
+    // The lines creators will not see because they read like a sale or a code (the worker's promo check), named here.
+    const warn = (c.warn || {})[slot] || [], one = warn.length === 1;
     return `<h4>${slot === 'next' ? 'Next week (draft)' : 'Live now'}</h4>
+      ${warn.length ? `<p class="v2bad wc-warn">Creators will not see ${esc(warn.join(', '))}. ${one ? 'It reads' : 'They read'} like a sale or a code, so the hub and the call screen leave ${one ? 'it' : 'them'} out. Reword ${one ? 'it' : 'them'}.</p>` : ''}
       <label class="wc-l">Theme${f('title', w.title, 'Gift Week', 60)}</label>
       <label class="wc-l">Week of${f('week_of', w.week_of, '', 0, 'date')}</label>
       <label class="wc-l">The ask, one thing by a date<textarea class="wc-in wc-ta" data-f="ask" maxlength="160" placeholder="Film one gift video: who you would give it to and why.">${esc(ask.text || '')}</textarea></label>
-      <label class="wc-l">Due${f('due', ask.due, '', 0, 'date')}</label>
-      <div class="wc-2"><label class="wc-l">Call time${f('when', call.when, 'Mondays at 5:00 pm Central', 160)}</label><label class="wc-l">Google Meet link${f('join', call.join, 'https://meet.google.com/...', 500, 'url')}</label></div>
-      <label class="wc-l">Offer headline <span class="tb-sub">(empty = no offer box)</span>${f('offer', offer.head, 'Leave empty when there is no offer', 120)}</label>
+      <label class="wc-l">Due${duePhrase ? f('due', ask.due, 'A date like 2026-12-10, or a short phrase', 40) : f('due', ask.due, '', 0, 'date')}</label>
+      ${slot === 'live'
+        ? `<div class="wc-2"><label class="wc-l">Call time${f('when', call.when, 'Mondays at 5:00 pm Central', 160)}</label><label class="wc-l">Google Meet link${f('join', call.join, 'https://meet.google.com/...', 500, 'url')}</label></div>`
+        : '<p class="tb-sub wc-fixed">The call time and link, pay, rules and recordings stay as they are on the live card. Change them there.</p>'}
       <div class="wc-l">Film one of these 5</div>
       ${DAY5.map((d, i) => { const x = daily[i] || {}; return `<div class="wc-idea"><b>${i + 1}</b><select class="wc-in" data-idea="${i}" aria-label="Idea ${i + 1}">${ideaOpts(x.angle_id || '', !x.angle_id && x.title ? x.title : '')}</select>${words(x.angle_id)}</div>`; }).join('')}
       <div class="wc-l">Copy these 3 <span class="tb-sub">(this week's top creator videos${sales ? `; ${sales} sale video${sales === 1 ? '' : 's'} left out` : ''}. Counts are for you, creators see ranks only)</span></div>
@@ -665,7 +672,8 @@
         ? '<button type="button" class="v2btn" data-wcdo="publish">Approve and publish</button><button type="button" class="v2btn ghost" data-wcdo="save">Save draft</button><button type="button" class="v2link" data-wcdo="drop">Discard draft</button>'
         : '<button type="button" class="v2btn ghost" data-wcdo="save">Save live card</button>'}</div>`;
   }
-  /** The fields a form changes, as a patch the week routes merge (recordings, pay, rules and the rest stay as they are). */
+  /** The fields a form changes, as a patch the week routes merge (recordings, pay, rules and the rest stay as they are).
+   *  The draft form has no call fields: on publish the call comes from the live card. */
   function wcPatch(c, col, base) {
     const v = k => { const el = col.querySelector(`[data-f="${k}"]`); return el ? el.value.trim() : ''; };
     const daily = DAY5.map((_, i) => {
@@ -676,8 +684,9 @@
       return { angle_id: s, title: a ? a.title : '', opener: same ? same.opener || '' : '' };
     }).filter(Boolean).map((x, i) => ({ ...x, day: DAY5[i] }));
     const winners = [0, 1, 2].map(i => ({ sub_id: col.querySelector(`[data-win="${i}"]`).value, why: col.querySelector(`[data-why="${i}"]`).value.trim() })).filter(x => x.sub_id);
-    return { title: v('title'), week_of: v('week_of'), ask: { text: v('ask'), due: v('due') }, call: { when: v('when'), join: v('join') },
-      offer: { head: v('offer') }, daily, winners, script_id: v('script') };
+    const patch = { title: v('title'), week_of: v('week_of'), ask: { text: v('ask'), due: v('due') }, daily, winners, script_id: v('script') };
+    if (col.querySelector('[data-f="when"]')) patch.call = { when: v('when'), join: v('join') };
+    return patch;
   }
   function wireCard(sec) {
     const act = sec.dataset.wc;
@@ -689,18 +698,30 @@
       sec.replaceWith(fresh); wireCard(fresh);
       if (note) { const m = fresh.querySelector('[data-wcmsg]'); if (m) m.textContent = note; }
     };
-    const call = async (btn, p, opts, note) => {
+    // After a save: what the worker left out (an idea not live on the hub) and any line creators will not see, said in
+    // the message too, so nothing is blanked or dropped without a word.
+    const call = async (btn, p, opts, note, slot) => {
       btn.disabled = true; msg('Saving…');
-      try { const r = await H.api(p, opts); if (r && r.error) throw new Error(r.error); swap(r, note); }
+      try {
+        const r = await H.api(p, opts); if (r && r.error) throw new Error(r.error);
+        const hid = slot ? ((r.warn || {})[slot] || []) : [];
+        swap(r, [note, r.note, hid.length ? `Creators will not see ${hid.join(', ')} (reads like a sale or a code).` : ''].filter(Boolean).join(' '));
+      }
       catch (e) { btn.disabled = false; msg(e.message, true); }
     };
+    // Flag a line as it is typed when it reads like a sale or a code (the worker's own check, sent as WC.promo).
+    const PROMO = WC && WC.promo ? (() => { try { return new RegExp(WC.promo, 'i'); } catch { return null; } })() : null;
+    if (PROMO) sec.querySelectorAll('[data-f="title"],[data-f="ask"],[data-why]').forEach(el => {
+      const flag = () => { const bad = PROMO.test(el.value); el.classList.toggle('wc-promo', bad); el.title = bad ? 'Reads like a sale or a code: creators will not see this line.' : ''; };
+      el.addEventListener('input', flag); flag();
+    });
     sec.querySelectorAll('[data-idea]').forEach(s => { s.onchange = () => {
       const a = (cardOf(act).ideas || []).find(x => x.id === s.value), old = s.parentElement.querySelector('.wc-words'); if (old) old.remove();
       if (a) s.insertAdjacentHTML('afterend', `<span class="wc-words ${a.words > WORDS_MAX ? 'over' : ''}">${a.words} words${a.words > WORDS_MAX ? ', cut it under 140' : ''}</span>`);
     }; });
     sec.querySelectorAll('[data-wcdo]').forEach(btn => { btn.onclick = () => {
       const c = cardOf(act), col = btn.closest('[data-slot]'), k = btn.dataset.wcdo;
-      if (k === 'new') return call(btn, '/api/amb/week', { method: 'PUT', body: JSON.stringify({ act, slot: 'next', week: {} }) }, 'Draft started as a copy of the live card.');
+      if (k === 'new') return call(btn, '/api/amb/week', { method: 'PUT', body: JSON.stringify({ act, slot: 'next', week: {} }) }, c.week ? 'Draft started as a copy of the live card.' : 'Draft started. Fill it in, then approve it.', 'next');
       if (k === 'rec') {
         const u = sec.querySelector('[data-wcrec]').value.trim();
         if (!/^https:\/\//.test(u)) return msg('Paste the recording link (it starts with https://).', true);
@@ -711,8 +732,8 @@
         return call(btn, `/api/amb/week?act=${encodeURIComponent(act)}`, { method: 'DELETE' }, 'Draft discarded.');
       }
       const slot = col.dataset.slot, patch = wcPatch(c, col, (slot === 'next' ? c.next : c.week) || {});
-      if (k === 'publish') return call(btn, '/api/amb/week/publish', { method: 'POST', body: JSON.stringify({ act, week: patch }) }, 'Published. The hub and the call screen show it now.');
-      return call(btn, '/api/amb/week', { method: 'PUT', body: JSON.stringify({ act, slot, week: patch }) }, slot === 'next' ? 'Draft saved.' : 'Live card saved. Creators see it on their next load.');
+      if (k === 'publish') return call(btn, '/api/amb/week/publish', { method: 'POST', body: JSON.stringify({ act, week: patch }) }, 'Published. The hub and the call screen show it now.', 'live');
+      return call(btn, '/api/amb/week', { method: 'PUT', body: JSON.stringify({ act, slot, week: patch }) }, slot === 'next' ? 'Draft saved.' : 'Live card saved. Creators see it on their next load.', slot);
     }; });
     sec.querySelectorAll('[data-wcpost]').forEach(btn => { btn.onclick = () => wcPost(cardOf(act), btn.dataset.wcpost); });
   }
@@ -730,6 +751,8 @@
       const b = w.querySelector('#wcGo'), t = w.querySelector('#wcTxt').value.trim(), m = w.querySelector('#wcPm');
       if (!t) { m.textContent = 'Write something first.'; return; }
       if (/\$\s?\d|\b\d+\s+(sales?|orders?)\b/i.test(t)) { m.textContent = 'Take the dollar figure or the sales count out first.'; m.className = 'tb-b'; return; }
+      let promo = null; try { promo = WC && WC.promo ? new RegExp(WC.promo, 'i') : null; } catch { promo = null; }
+      if (promo && promo.test(t)) { m.textContent = 'Take the sale or code line out first. Creators never get one.'; m.className = 'tb-b'; return; }
       b.disabled = true; m.textContent = 'Posting…';
       try { const x = await H.api('/api/amb/discord/post', { method: 'POST', body: JSON.stringify({ act: c.act_id, channel: ch, text: t, ping: mon }) }); if (x && x.error) throw new Error(x.error); closePop(); toast(`Posted in ${c.name}'s #${ch}`); }
       catch (e) { b.disabled = false; m.textContent = e.message; m.className = 'tb-b'; }
