@@ -407,7 +407,7 @@ await ok('online store split: a web order and an Amazon order on one day; the we
   assert.equal(d18.web_sales, 0); assert.equal(d18.web_orders, 0);
 });
 
-await ok('online store split: the money query asks sourceName at no extra cost; a ShopifyQL money day leaves the split NULL', async () => {
+await ok('online store split: the money query asks sourceName at no extra cost; a ShopifyQL money day takes its split from the orders read', async () => {
   const q = ordersQuery({ money: true });
   assert.ok(/\bsourceName\b/.test(q));
   assert.ok(!/\bsourceName\b/.test(ordersQuery()), 'the counts-only query is unchanged');
@@ -416,13 +416,21 @@ await ok('online store split: the money query asks sourceName at no extra cost; 
   await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok',
     F: deniedShop({ orders: [money('2026-11-19T15:00:00Z', { extra: { sourceName: 'web' } })] }), wait, now, days: 3 });
   assert.equal(rows(db).find(x => x.day === '2026-11-19').web_sales, 100);
-  /* ShopifyQL answers: its days carry no split. */
-  await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok',
-    F: deniedShop({ orders: [money('2026-11-19T15:00:00Z', { extra: { sourceName: 'web' } })], sqlOk: true,
-      sqlRows: [{ day: '2026-11-19', orders: '1', total_sales: '108', taxes: '8', returns: '0' }] }), wait, now, days: 3 });
+  /* ShopifyQL answers (2026-12-06): the whole store is ShopifyQL's, the online store split still comes from the orders
+     (ShopifyQL has no split by channel), stamped web_at; the Amazon order stays out of it. */
+  const F2 = deniedShop({ orders: [money('2026-11-19T15:00:00Z', { extra: { sourceName: 'web' } }),
+    money('2026-11-19T16:00:00Z', { extra: { sourceName: 'amazon' } })], sqlOk: true,
+    sqlRows: [{ day: '2026-11-19', orders: '2', total_sales: '216', taxes: '16', returns: '0' }] });
+  await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok', F: F2, wait, now, days: 3 });
+  const orderReads = F2.calls.filter(q => /orders\(/.test(q));
+  assert.ok(orderReads.length > 0 && orderReads.every(q => /\bsourceName\b/.test(q)), 'the orders read asks the money fields on a ShopifyQL run');
   const d = rows(db).find(x => x.day === '2026-11-19');
-  assert.equal(d.money_source, 'shopifyql'); assert.equal(d.sales, 100);
-  for (const c of ['web_total_sales', 'web_taxes', 'web_shipping', 'web_gross_sales', 'web_refunds', 'web_sales', 'web_orders', 'web_new_orders', 'web_at']) assert.equal(d[c], null, c);
+  assert.equal(d.money_source, 'shopifyql'); assert.equal(d.sales, 200);
+  assert.equal(d.web_sales, 100); assert.equal(d.web_total_sales, 108); assert.equal(d.web_orders, 1);
+  assert.equal(d.web_at, d.orders_at, 'the split is stamped with the run that wrote it');
+  for (const c of ['cancelled_orders', 'cancelled_sales', 'web_cancelled_orders', 'web_cancelled_sales']) assert.equal(d[c], null, c);
+  const d18 = rows(db).find(x => x.day === '2026-11-18');
+  assert.equal(d18.web_sales, 0, 'a ShopifyQL day with no web order is a real zero');
 });
 
 /* ---- 2026-12-02: cancelled orders left out of sales and refunds are counted beside them ---- */
@@ -516,7 +524,7 @@ await ok('backfill: needs read_all_orders; reads oldest first in chunks with a c
   assert.equal(d('2024-07-04').orders, 0, 'a day with no orders is a real zero');
 });
 
-await ok('backfill keeps ShopifyQL money on a day that has it and only writes the counts there', async () => {
+await ok('backfill keeps ShopifyQL money on a day that has it and writes the counts and the online store split there', async () => {
   const { db, DB } = makeDb(); put(db, { scopes: 'read_orders,read_all_orders' }); await ensureShopDaily({ DB });
   db.prepare(`INSERT INTO p_shop_daily (act_id, day, shop, total_sales, taxes, sales, money_source, orders_source, synced_at)
     VALUES (?, '2026-01-15', ?, 999, 9, 990, 'shopifyql', 'shopifyql', '2026-01-16 00:00:00')`).run(ACT, SHOP);
@@ -524,7 +532,9 @@ await ok('backfill keeps ShopifyQL money on a day that has it and only writes th
     { token: 'tok', F: fakeShop({ orders: [money('2026-01-15T18:00:00Z')] }), wait, now, maxPages: 5 });
   const r = rows(db).find(x => x.day === '2026-01-15');
   assert.equal(r.money_source, 'shopifyql'); assert.equal(r.total_sales, 999); assert.equal(r.sales, 990);
-  assert.equal(r.orders, 1, 'the paid-order count is written'); assert.equal(r.orders_source, 'orders'); assert.equal(r.web_at, null);
+  assert.equal(r.orders, 1, 'the paid-order count is written'); assert.equal(r.orders_source, 'orders');
+  assert.equal(r.web_sales, 0, 'no web order that day: the split is a real zero (ShopifyQL has no split of its own)'); assert.ok(r.web_at);
+  assert.equal(r.cancelled_orders, null, 'the cancelled count stays ShopifyQL-day NULL');
 });
 
 await ok('the hourly tick carries the backfill on behind the regular read, only for stores holding read_all_orders', async () => {

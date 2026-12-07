@@ -52,8 +52,9 @@
  *     customerJourneySummary was not read).
  * web_at = when they were written (review S6): storesource.js webCovered trusts a day's split only when web_at is after
  * the day ended, so a later run of code that does not write the split (an old worker) never leaves a half-day split
- * looking whole. They are written only on orders-money days. A ShopifyQL-money day writes them NULL (ShopifyQL is not grouped by sales
- * channel yet), and storesource.js webCovered then says the day has no online store split.
+ * looking whole. ShopifyQL is not grouped by sales channel, so on a ShopifyQL-money day the split comes from the orders
+ * read (money fields asked on every run since 2026-12-06), by order day; the ShopifyQL write leaves it as it was. A day
+ * no orders read has reached (past the read_orders window, never backfilled) has no split, and webCovered says so.
  *
  * CANCELLED ORDERS (2026-12-02): cancelled orders stay out of sales and refunds (above), and the page says how many were
  * left out ("2 cancelled orders ($289) not counted", under Refunds on Store > Sales). On every orders-money day the read
@@ -202,9 +203,10 @@ export function orderMoney(o) {
     discounts: -disc, refunds: refunded, gross_sales: gross };
 }
 
-/* A ShopifyQL-money day has no online store split and no cancelled count (ShopifyQL counts cancelled orders in its
-   money): its web_* and cancelled columns are written NULL. */
-const WEB_NULL = [...WEB_COLS, 'web_at', ...CANCEL_COLS].map(c => `${c} = NULL`).join(', ');
+/* A ShopifyQL-money day has no cancelled count (ShopifyQL counts cancelled orders in its money): its cancelled columns
+   are written NULL. Its online store split (web_*, web_at) is left as the orders reads wrote it (2026-12-06): ShopifyQL
+   has no split of its own, and the orders read of the same run (or an earlier one, stamped web_at) writes it. */
+const SQL_NULL = CANCEL_COLS.map(c => `${c} = NULL`).join(', ');
 const MONEY_KEYS = ['gross_sales', 'discounts', 'refunds', 'shipping', 'taxes', 'total_sales'];
 const money0 = () => ({ gross_sales: 0, discounts: 0, refunds: 0, shipping: 0, taxes: 0, total_sales: 0, orders_all: 0 });
 
@@ -387,7 +389,7 @@ export async function syncShopDaily(env, row, opts = {}) {
     const clear = env.DB.prepare(
       `UPDATE p_shop_daily SET gross_sales = 0, discounts = 0, returns = 0, net_sales = 0, shipping = 0, taxes = 0,
          total_sales = 0, sales = 0, refunds = 0, orders_all = 0, money_source = 'shopifyql', synced_at = ?3,
-         ${WEB_NULL}
+         ${SQL_NULL}
        WHERE act_id = ?1 AND money_source = 'orders' AND day >= ?2`,
     ).bind(row.act_id, covered.toISOString().slice(0, 10), stamp);
     await env.DB.batch([clear, ...money.map(m => env.DB.prepare(
@@ -398,7 +400,7 @@ export async function syncShopDaily(env, row, opts = {}) {
          discounts = excluded.discounts, returns = excluded.returns, net_sales = excluded.net_sales,
          shipping = excluded.shipping, taxes = excluded.taxes, total_sales = excluded.total_sales, sales = excluded.sales,
          refunds = excluded.refunds, orders_all = excluded.orders_all, money_source = 'shopifyql',
-         currency = excluded.currency, synced_at = excluded.synced_at, ${WEB_NULL}`,
+         currency = excluded.currency, synced_at = excluded.synced_at, ${SQL_NULL}`,
     ).bind(row.act_id, m.day, row.shop, m.gross_sales, m.discounts, m.returns, m.net_sales, m.shipping, m.taxes,
       m.total_sales, m.sales, m.refunds, m.orders_all, currency, stamp))]);
   }
@@ -412,7 +414,8 @@ export async function syncShopDaily(env, row, opts = {}) {
   const read = async journey => {
     const byDay = {}, cash = {}, webDay = {}, webCash = {}, cancel = {}, webCancel = {};
     let after = null, pages = 0, more = false, lastDay = null;
-    const query = ordersQuery({ money: fromOrders, journey });
+    /* money fields always (2026-12-06): the online store split comes from the orders on a ShopifyQL-money day too */
+    const query = ordersQuery({ money: true, journey });
     do {
       const d = await gql(query, { q: filter, after });
       const page = d?.orders;
@@ -422,7 +425,7 @@ export async function syncShopDaily(env, row, opts = {}) {
         lastDay = day;
         countOrder(byDay, o, tz);
         if (fromOrders) { addMoney(cash, o, tz); addCancelled(cancel, o, tz); }
-        if (fromOrders && isWebOrder(o)) { addMoney(webCash, o, tz); countOrder(webDay, o, tz); addCancelled(webCancel, o, tz); }
+        if (isWebOrder(o)) { addMoney(webCash, o, tz); countOrder(webDay, o, tz); if (fromOrders) addCancelled(webCancel, o, tz); }
       }
       pages++;
       more = !!page?.pageInfo?.hasNextPage;
@@ -447,15 +450,19 @@ export async function syncShopDaily(env, row, opts = {}) {
   for (let d = start; d <= today && (!more || d < doneUntil); d = nextDay(d)) orderDays.push(d);
   const zero = { orders: 0, zero_orders: 0, new_orders: 0, returning_orders: 0, paid_sales: 0 };
   if (orderDays.length && !fromOrders) {
+    /* ShopifyQL money keeps the whole store; the online store split (web_*) comes from this orders read, by order day,
+       stamped web_at (2026-12-06: Store MER is the online store only, and ShopifyQL is not grouped by sales channel). */
     await env.DB.batch(orderDays.map(day => {
       const c = byDay[day] || zero, nr = journey ? c.new_orders : null, rr = journey ? c.returning_orders : null;
+      const w = webFromOrders(webCash[day], webDay[day], journey);
       return env.DB.prepare(
-        `INSERT INTO p_shop_daily (act_id, day, shop, orders, zero_orders, new_orders, returning_orders, paid_sales, orders_source, currency, synced_at, orders_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'orders',?9,?10,?10)
+        `INSERT INTO p_shop_daily (act_id, day, shop, orders, zero_orders, new_orders, returning_orders, paid_sales, orders_source, currency, synced_at, orders_at, web_at, ${WEB_COLS.join(', ')})
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'orders',?9,?10,?10,?10,${WEB_COLS.map((_, i) => `?${11 + i}`).join(',')})
          ON CONFLICT(act_id, day) DO UPDATE SET orders = excluded.orders, zero_orders = excluded.zero_orders,
            new_orders = excluded.new_orders, returning_orders = excluded.returning_orders, paid_sales = excluded.paid_sales,
-           orders_source = 'orders', synced_at = excluded.synced_at, orders_at = excluded.orders_at`,
-      ).bind(row.act_id, day, row.shop, c.orders, c.zero_orders, nr, rr, c.paid_sales, currency, stamp);
+           orders_source = 'orders', synced_at = excluded.synced_at, orders_at = excluded.orders_at,
+           web_at = excluded.web_at, ${WEB_COLS.map(k => `${k} = excluded.${k}`).join(', ')}`,
+      ).bind(row.act_id, day, row.shop, c.orders, c.zero_orders, nr, rr, c.paid_sales, currency, stamp, ...WEB_COLS.map(k => w[k]));
     }));
   }
   if (orderDays.length && fromOrders) {
@@ -696,7 +703,8 @@ export async function backfillShopOrders(env, row, opts = {}) {
   const days = [];
   for (let d = start; d < stop; d = nextDay(d)) days.push(d);
   const zero = { orders: 0, zero_orders: 0, new_orders: 0, returning_orders: 0, paid_sales: 0 };
-  /* A day whose money is ShopifyQL's keeps it: money and web columns only move on a day that is not ShopifyQL money. */
+  /* A day whose money is ShopifyQL's keeps it: money and cancelled columns only move on a day that is not ShopifyQL
+     money. The online store split (web_*) is written on every day (2026-12-06): ShopifyQL has none. */
   const keep = c => `${c} = CASE WHEN p_shop_daily.money_source = 'shopifyql' THEN p_shop_daily.${c} ELSE excluded.${c} END`;
   const cols = [...MONEY_COLS, 'orders', 'zero_orders', 'new_orders', 'returning_orders', 'paid_sales', ...SPLIT_COLS];
   for (let i = 0; i < days.length; i += 100) {
@@ -710,7 +718,8 @@ export async function backfillShopOrders(env, row, opts = {}) {
         `INSERT INTO p_shop_daily (act_id, day, shop, ${cols.join(', ')}, orders_source, money_source, currency, synced_at, orders_at, web_at)
          VALUES (?1, ?2, ?3, ${cols.map((_, j) => `?${4 + j}`).join(', ')}, 'orders', 'orders', ?${4 + n}, ?${5 + n}, ?${5 + n}, ?${5 + n})
          ON CONFLICT(act_id, day) DO UPDATE SET shop = excluded.shop,
-           ${MONEY_COLS.map(keep).join(', ')}, ${SPLIT_COLS.map(keep).join(', ')}, ${keep('web_at')},
+           ${MONEY_COLS.map(keep).join(', ')}, ${CANCEL_COLS.map(keep).join(', ')},
+           ${WEB_COLS.map(k => `${k} = excluded.${k}`).join(', ')}, web_at = excluded.web_at,
            synced_at = CASE WHEN p_shop_daily.money_source = 'shopifyql' THEN p_shop_daily.synced_at ELSE excluded.synced_at END,
            money_source = CASE WHEN p_shop_daily.money_source = 'shopifyql' THEN 'shopifyql' ELSE 'orders' END,
            orders = excluded.orders, zero_orders = excluded.zero_orders, new_orders = excluded.new_orders,
