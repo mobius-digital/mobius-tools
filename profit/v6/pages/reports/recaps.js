@@ -12,10 +12,10 @@ import { dataTable } from '../../kit/table.js';
 import { CSS } from './styles.js';
 import { session } from '../../session.js';
 import { localDate } from '../../window.js';
-import { eventResults } from '../../metrics.js';
+import { eventResults, includeChannels } from '../../metrics.js';
 import { readCalendar } from '../plan/reads.js';
 import { forViewer, ranSales, span, isClientView } from '../plan/model.js';
-import { recapRows } from './model.js';
+import { recapRows, merRuleText } from './model.js';
 
 export default {
   title: 'Reports',
@@ -48,6 +48,6 @@ export default {
       { id: 'spend', label: 'Ad spend', format: 'money' }, { id: 'mer', label: 'Store MER', format: 'ratio' }, { id: 'note', label: 'Note', format: 'text' }];
     const t = dataTable({ id: 'reports.recaps', label: 'Sale recaps', columns: cols, rows: rows.map(r => ({ ...r, dates: span(r.from, r.to) })), views: false, chooser: false });
     root.append(h('div', { class: 'rp' }, block({ title: 'Sale recaps', source: 'Sales that ran, from Plan > Calendar · Store numbers over each sale\'s own dates', share: false },
-      t.el, h('p', { class: 'rp-note muted' }, 'Store MER is online store sales over all ad spend, the same rule as every report. Sales that share days each count those days.'))));
+      t.el, h('p', { class: 'rp-note muted' }, merRuleText(includeChannels()) + ' The same rule as every report. Sales that share days each count those days.'))));
   },
 };

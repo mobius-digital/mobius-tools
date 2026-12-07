@@ -261,7 +261,7 @@ export function renderPaceV7(el, d, { client = false, mode = 'data' } = {}) {
   /* Suggestions (the top switch): rule lines, none in Data only, never for a client */
   const sug = client ? [] : planSuggestions('pace', d, { mode, money, ratio });
   if (sug.length) page.append(suggestCard(sug));
-  if (d.copiedFrom && !client) page.append(h('p', { class: 'pl7-note' }, `The saved goal for ${monthName(d.month)} matched ${monthName(d.copiedFrom)}'s actual store sales to the dollar, so it reads as a copy, not a plan. Type ${monthName(d.month)}'s own goal above.`));
+  if (d.copiedFrom && !client) page.append(h('p', { class: 'pl7-note' }, `The saved goal for ${monthName(d.month)} matches ${monthName(d.copiedFrom)}'s actual numbers and nobody set it on Plan, so it reads as a copy, not a plan. Type ${monthName(d.month)}'s own goal above.`));
   if (d.forecastError && !client) page.append(h('p', { class: 'pl7-note' }, 'The forecast did not load (' + d.forecastError + '), so the estimate uses the pace so far.'));
   el.append(page);
 }

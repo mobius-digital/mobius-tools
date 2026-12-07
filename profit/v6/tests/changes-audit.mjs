@@ -24,6 +24,12 @@ await ok('a launch is one row: 31 new ads in one minute by one person -> "Launch
   assert.equal(g.what, 'Launched 31 new ads in Warm States Test');
   assert.equal(g.items.length, 31);
   assert.equal(g.write, null, 'a launch row has no single undo');
+  /* review of PR #544: each ad inside the group keeps its own write id, so each keeps its own Undo */
+  const withWrites = groupLaunches(teamRows([1, 2].map(i => fromRaw({ id: 'w' + i, act_id: NL, event_time: '2026-12-05T19:30:0' + i + 'Z', actor: 'Cole', category: 'new_creative', object_name: 'Set | Ad ' + i, summary: 'New ad', event_type: 'locus_write', note: 'Write mw_ab' + i }))));
+  const wg = withWrites.find(r => r.count);
+  assert.equal(wg.count, 2);
+  assert.deepEqual(wg.items.map(x => x.write), ['mw_ab1', 'mw_ab2']);
+  assert.ok(wg.items.every(x => x.app), 'each part is marked made in the app, so canUndo can offer it');
   assert.ok(!rows.find(r => r.id === 'n99').count, 'one new ad stays one row');
   const c = counts(rows);
   assert.equal(c.total, 33, 'tiles count the changes, not the rows');

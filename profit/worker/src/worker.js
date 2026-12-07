@@ -565,6 +565,10 @@ export function monthPlanned(g, ym) {
 }
 /* Mutates `goals` before a save for `ym`: when default is what plans DEFAULT_LAST_MONTH, that goal moves into the
    month's own key first. Nothing to do when the save is for that month or default does not plan it. */
+/* Where a month's goal came from (review of PR #544): every save a person makes stamps the month it was typed for.
+   goals.default carries the same stamp, so a month that only inherits default (or keepDefaultMonth's copy into
+   DEFAULT_LAST_MONTH) shows another month in set.month and reads as no plan on v6 (plan/model.js planIsReal). */
+export const goalStamp = (month, via) => ({ month, via, at: new Date().toISOString() });
 export function keepDefaultMonth(goals, ym) {
   const L = DEFAULT_LAST_MONTH;
   if (ym === L || !defaultCovers(goals, L) || goals[L]?.sales != null) return goals;
@@ -2838,6 +2842,7 @@ export default {
         if (b.spend != null && b.spend !== '') m.spend = +b.spend;
         if (b.amer != null && b.amer !== '') m.amer = +b.amer;
         if (keep != null) m.cm_pct = keep;
+        m.set = goalStamp(ym, 'plan');   // provenance: a person saved THIS month's goal (v6 plan/model.js planIsReal)
         keepDefaultMonth(goals, ym);   // the legacy default goal keeps its month before default is rewritten
         goals[ym] = m;
         goals.default = { ...m };
@@ -3521,6 +3526,7 @@ export default {
         const m = {};
         for (const k of ['sales', 'spend', 'amer']) if (b[k] != null && b[k] !== '') m[k] = +b[k];
         if (keep != null) m.cm_pct = keep;
+        if (m.sales != null) m.set = goalStamp(ym, 'goals');   // provenance: a person typed THIS month's goal
         keepDefaultMonth(goals, ym);   // the legacy default goal keeps its month before default is rewritten
         goals[ym] = m;
         goals.default = { ...m };

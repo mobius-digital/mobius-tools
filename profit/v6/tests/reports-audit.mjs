@@ -2,7 +2,7 @@
 // never "ahead"), the Email row kept out of the sum when it overlaps, "Other spend" named, Sale recaps from real sales.
 import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
-import { paceWords, withEmailRow, channelSpendRows, CHANNEL_NAME, recapRows } from '../pages/reports/model.js';
+import { paceWords, withEmailRow, channelSpendRows, CHANNEL_NAME, recapRows, merRuleText } from '../pages/reports/model.js';
 
 await ok('paceWords: spend running ahead is "Over budget pace" (warn), never "ahead"', async () => {
   const s = paceWords('spend', 700, 1000, 0.5);
@@ -20,14 +20,24 @@ await ok('paceWords: sales ahead is good, behind is warn, no plan is null', asyn
   assert.equal(paceWords('sales', null, 1000, 0.5), null);
 });
 
-await ok('withEmailRow: a frozen Klaviyo count becomes its own row, kept out of the sum; a live email row is left alone', async () => {
+await ok('withEmailRow: email is Klaviyo credits, its own line, never in the channel sum (frozen and live alike)', async () => {
   const a = withEmailRow([{ id: 'meta', revenue: 100 }], { value: 40 });
-  assert.ok(a.credit.some(c => c.id === 'email' && c.revenue === 40));
+  assert.ok(a.credit.some(c => c.id === 'email' && c.revenue === 40 && c.label === 'Klaviyo credits'));
   assert.deepEqual(a.outside, ['amazon', 'email']);
-  const b = withEmailRow([{ id: 'meta', revenue: 100 }, { id: 'email', revenue: 30 }], { value: 40 });
+  /* a live report's email row is Klaviyo's own count too (hub.js), so it stays out of the total */
+  const b = withEmailRow([{ id: 'meta', revenue: 100 }, { id: 'email', label: 'Email', revenue: 30 }], { value: 40 });
   assert.equal(b.credit.filter(c => c.id === 'email').length, 1);
-  assert.deepEqual(b.outside, ['amazon']);
+  assert.equal(b.credit.find(c => c.id === 'email').label, 'Klaviyo credits');
+  assert.deepEqual(b.outside, ['amazon', 'email']);
+  assert.equal(CHANNEL_NAME.email, 'Klaviyo credits');
   assert.deepEqual(withEmailRow([], { value: 0 }).outside, ['amazon'], 'no $0 email row');
+});
+
+await ok('merRuleText: the Store MER sentence follows the Amazon / TikTok Shop switch', async () => {
+  assert.equal(merRuleText([]), 'Store MER is online store sales over ad spend on every platform.');
+  assert.match(merRuleText(['amazon']), /^Store MER is online store sales plus Amazon sales over ad spend/);
+  assert.match(merRuleText(['amazon', 'tiktok_shop']), /plus Amazon and TikTok Shop sales over ad spend/);
+  assert.ok(!/over all ad spend/.test(merRuleText([])));
 });
 
 await ok('channelSpendRows: the gap row is named, never mapped to Custom ad spend', async () => {

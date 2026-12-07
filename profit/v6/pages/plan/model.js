@@ -300,15 +300,25 @@ export function ranSales(items, today, n = 6) {
   return list.map(e => ({ ...e, overlaps: list.filter(o => o !== e && o.start <= endOf(e) && endOf(o) >= e.start).map(o => o.name) }));
 }
 
-/** Is a month plan a real plan? A goal equal (to the dollar) to a finished month's actual store sales, with no plan
-    saved on Plan behind it, is last period's sales copied forward, not a target anybody set (Lucky November: $50,254 =
-    September's sales). planAnswer: /api/plan for the month. -> { real, copiedFrom: 'YYYY-MM' | null } */
+/** Is a month plan a real plan? Decided by WHERE the goal came from, never by its value (review of PR #544: Bonk
+    November's $49,556 goal had September's spend to the dollar while September's sales had moved to $49,712, so a
+    value match missed it). Real = a person saved it: the month has a plan saved on Plan (/api/plan `plan`, a p_plan
+    row), or the goal carries the save stamp the profit worker writes on PUT /api/plan and PUT /api/goals (and the
+    Strategist's set_goals) for THIS month (`goals.set.month`). Anything else (the legacy default goal written into a
+    month by keepDefaultMonth, a goal inherited from another month, an unknown source) is no plan. copiedFrom names the
+    finished month whose sales (within 0.5%) or ad spend (within $1) the goal matches, for the note.
+    planAnswer: /api/plan for the month. -> { real, copiedFrom: 'YYYY-MM' | null, by: 'plan' | 'stamp' | null } */
 export function planIsReal(goal, planAnswer) {
-  if (!goal || !(+goal.sales > 0)) return { real: false, copiedFrom: null };
-  if (planAnswer && planAnswer.plan) return { real: true, copiedFrom: null };
-  const hist = (planAnswer && Array.isArray(planAnswer.history) ? planAnswer.history : []).filter(r => r && !r.partial && !r.empty && +r.sales > 0);
-  const hit = hist.find(r => Math.abs(Math.round(+r.sales) - Math.round(+goal.sales)) <= 1);
-  return hit ? { real: false, copiedFrom: hit.month } : { real: true, copiedFrom: null };
+  if (!goal || !(+goal.sales > 0)) return { real: false, copiedFrom: null, by: null };
+  const a = planAnswer || {};
+  const ym = a.month || null, set = a.goals && a.goals.set;
+  if (a.plan) return { real: true, copiedFrom: null, by: 'plan' };
+  if (set && typeof set === 'object' && set.month && set.month === ym && set.via !== 'copy') return { real: true, copiedFrom: null, by: 'stamp' };
+  const hist = (Array.isArray(a.history) ? a.history : []).filter(r => r && !r.partial && !r.empty && r.month !== ym);
+  const near = (x, y, tol) => x != null && y != null && isFinite(+x) && isFinite(+y) && Math.abs(+x - +y) <= tol;
+  const hit = hist.find(r => +r.sales > 0 && near(r.sales, goal.sales, Math.max(1, +goal.sales * 0.005)))
+    || (+goal.spend > 0 ? hist.find(r => +r.spend > 0 && near(r.spend, goal.spend, 1)) : null);
+  return { real: false, copiedFrom: hit ? hit.month : null, by: null };
 }
 
 /** One line on how Pace's landing number is worked out (said under the hero). P: paceFrom; fc: the /api/forecast

@@ -347,7 +347,7 @@ function paceCard(S) {
     list.classList.add('rp7-pacel-np');
     for (const r of rows) list.append(h('div', { class: 'rp7-pnp' }, h('span', { class: 'rp7-mini' }, r.label + (weekly ? ' so far' : '')), h('b', { class: 'num' }, okN(r.value) ? money(r.value) : 'Not read')));
     c.append(list);
-    if (S.team) c.append(h('p', { class: 'rp7-note' }, (pl.copiedFrom ? `The goal saved for ${mName} equals ${MONTH[+pl.copiedFrom.slice(5, 7) - 1]}'s actual store sales, so it is not used as a plan. ` : '') + `Set ${mName}'s plan on Plan to see the pace here.`));
+    if (S.team) c.append(h('p', { class: 'rp7-note' }, (pl.copiedFrom ? `The goal saved for ${mName} matches ${MONTH[+pl.copiedFrom.slice(5, 7) - 1]}'s actual numbers and nobody set it on Plan, so it is not used as a plan. ` : '') + `Set ${mName}'s plan on Plan to see the pace here.`));
     return c;
   }
   for (const r of rows) {
@@ -385,7 +385,7 @@ function channelsCard(S) {
   const t = platformRows({ store: d.store, spend: d.spend, credited: d.credited, roas: d.roas });
   const live = !d.useFrozen && d.credit && d.credit.rows && d.credit.rows.length ? d.credit.rows : null;
   const credit0 = live || Object.entries(d.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
-  /* the Email and SMS row always shows when there is an email figure (model.js withEmailRow); spend rows keep their names */
+  /* the Klaviyo credits row always shows when there is an email figure, never in the total (model.js withEmailRow); spend rows keep their names */
   const E = withEmailRow(credit0, d.useFrozen && d.frozen ? d.frozen.emailOwn : null);
   const sr = sourceRows({ spend: channelSpendRows(d.spend), credit: E.credit, store: d.store.value, newCustomers: live ? d.nc.value : null, outside: E.outside });
   const NAME = CHANNEL_NAME;
@@ -417,8 +417,8 @@ function channelsCard(S) {
     : addsUpLine(t, x => money(x));
   const model = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');
   c.append(h('p', { class: 'rp7-note' + (al.tone === 'ok' ? '' : ' off') }, al.tone === 'ok' ? ic('check') : ic('alert'), h('span', null, al.text + ` Spend is each platform's own. Sales are ${model}.` + (hasNc && sr.ncNote ? ' ' + sr.ncNote : ''))));
-  if (E.outside.includes('email')) c.append(h('p', { class: 'rp7-note' }, "Email and SMS is Klaviyo's own count: it overlaps the rows above, so it is not added."));
-  else if (!rows.some(r => r.id === 'email')) c.append(h('p', { class: 'rp7-note' }, 'Email and SMS: no email sales read for these dates. Any sit inside Direct, organic and not credited.'));
+  if (E.outside.includes('email')) c.append(h('p', { class: 'rp7-note' }, "Klaviyo credits is Klaviyo's own count of email and SMS sales: it overlaps the rows above, so it is not added to the total."));
+  else if (!rows.some(r => r.id === 'email')) c.append(h('p', { class: 'rp7-note' }, 'Klaviyo credits: no email or SMS sales read for these dates. Any sit inside Direct, organic and not credited.'));
   return c;
 }
 

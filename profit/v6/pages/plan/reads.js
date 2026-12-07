@@ -43,7 +43,8 @@ export async function loadPace(brand, month, { now = Date.now() } = {}) {
   let goal = plan && plan.state === 'ok' ? { sales: plan.sales, spend: plan.spend } : planAns.data && planAns.data.goals ? { sales: planAns.data.goals.sales, spend: planAns.data.goals.spend } : null;
   let planned = planAns.data ? planAns.data.planned !== false : true;
   /* a "goal" that is a finished month's own sales copied forward is not a plan (audit 12-06, model.js planIsReal) */
-  const realness = goal && planAns.data ? planIsReal(goal, planAns.data) : { real: true, copiedFrom: null };
+  /* fail closed: no Plan answer = nobody can say who set the goal, so Pace shows no plan rather than an unchecked one */
+  const realness = goal ? (planAns.data ? planIsReal(goal, planAns.data) : { real: false, copiedFrom: null }) : { real: true, copiedFrom: null };
   if (!realness.real) { goal = null; planned = false; }
   const pace = paceFrom({ sales, spend, mer, last7, plan: goal, forecast: forecast && forecast.data, planned, day, month, current }, { brand, win });
   const history = planHistoryFrom(planAns.data, { win, month, asOf: planAns.asOf });

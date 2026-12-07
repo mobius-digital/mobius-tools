@@ -382,7 +382,7 @@ function pace(d) {
     monthPaceRows({ day, label: 'Month pace', rows: [
       { label: title('store_sales'), kind: 'sales', value: salesV, plan: salesPlan, missing: 'Not read' },
       { label: title('ad_spend'), kind: 'spend', value: spendV, plan: spendPlan, missing: 'Not read' }] }),
-    !salesPlan && !spendPlan ? h('p', { class: 'rp-note muted' }, `No month plan set for ${mName}.` + (pl.copiedFrom ? ` The goal saved for it equals ${monthName(pl.copiedFrom + '-01')}'s actual store sales, so it is not used as a plan.` : '')) : null,
+    !salesPlan && !spendPlan ? h('p', { class: 'rp-note muted' }, `No month plan set for ${mName}.` + (TEAM && pl.copiedFrom ? ` The goal saved for it matches ${monthName(pl.copiedFrom + '-01')}'s actual numbers and nobody set it on Plan, so it is not used as a plan.` : '')) : null,
     weekly && d.mtd && !fp && !isSample() ? stateNote(d.mtd) : null);
 }
 
@@ -396,7 +396,7 @@ function salesByChannel(d, ctx, model) {
      each platform from the per platform reads, with no new customers */
   const live = !d.useFrozen && d.credit && d.credit.rows && d.credit.rows.length ? d.credit.rows : null;
   const credit0 = live || Object.entries(d.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
-  /* the Email and SMS row shows whenever there is an email figure (model.js withEmailRow); spend rows keep their names */
+  /* the Klaviyo credits row shows whenever there is an email figure, never in the total (model.js withEmailRow); spend rows keep their names */
   const E = withEmailRow(credit0, d.useFrozen && d.frozen ? d.frozen.emailOwn : null);
   const sr = sourceRows({ spend: channelSpendRows(d.spend), credit: E.credit, store: d.store.value, newCustomers: live ? d.nc.value : null, outside: E.outside });
   /* no new customers per channel (a sent report): the remainder never claims them all; the total still matches the tile */
@@ -419,8 +419,8 @@ function salesByChannel(d, ctx, model) {
   const line = h('p', { class: 'rp-adds ' + al.tone }, ic(al.tone === 'ok' ? 'check' : 'alert'), al.text);
   const hasNc = sr.rows.some(r => r.nc != null && !r.remainder);
   const notes = [stateNote(d.spend),
-    E.outside.includes('email') ? h('p', { class: 'rp-note muted' }, `Email and SMS is Klaviyo's own count: it overlaps the rows above, so it is not added.`) : null,
-    email ? null : h('p', { class: 'rp-note muted' }, 'Email and SMS: no email sales read for these dates. Any sit inside Direct, organic and not credited.'),
+    E.outside.includes('email') ? h('p', { class: 'rp-note muted' }, `Klaviyo credits is Klaviyo's own count of email and SMS sales: it overlaps the rows above, so it is not added to the total.`) : null,
+    email ? null : h('p', { class: 'rp-note muted' }, 'Klaviyo credits: no email or SMS sales read for these dates. Any sit inside Direct, organic and not credited.'),
     hasNc ? null : nc('New customers and cost per new customer by channel: not connected yet'),
     hasNc && sr.ncNote ? h('p', { class: 'rp-note muted' }, sr.ncNote) : null,
     nc('Amazon new to brand and TikTok Shop (GMV Max, affiliate commissions): not connected yet')];

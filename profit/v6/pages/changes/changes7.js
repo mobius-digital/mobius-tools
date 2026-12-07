@@ -122,12 +122,24 @@ function day(g, d, ctx, o, redraw, top) {
           h('button', { type: 'button', class: 'cg7-what', 'aria-label': 'Open: ' + plainWhat(r), title: r.what }, h('span', { class: 'cg7-plat', title: PLAT[r.platform] || 'Meta' }, svgNode(sourceLogo(r.platform || 'meta', 14))), h('b', null, plainWhat(r))),
           delta(r.what, top),
           h('div', { class: 'cg7-on' }, agency && r.brandName ? h('span', { class: 'cg7-brand' }, r.brandName) : null, h('span', { class: 'cg7-kind' }, r.level || catWord(r.cat)), r.name && !plainWhat(r).includes(r.name) ? h('span', { class: 'cg7-name' }, r.name) : null),
+          r.items ? launchParts(r, d, ctx, o, redraw, brand, s) : null,
           r.why ? h('p', { class: 'cg7-why' }, r.why) : d.client ? null : h('p', { class: 'cg7-why none' }, ic('alert'), 'No reason written yet'),
           d.client ? null : h('div', { class: 'cg7-who' }, who ? h('span', null, who) : h('span', { class: 'quiet' }, 'Not named'), r.app ? h('span', { class: 'cg7-app' }, ic('check'), 'Made in the app') : null,
             r.undone ? h('span', { class: 'cg7-undone' }, 'Undone') : null)),
         undoable ? h('div', { class: 'cg7-act' }, btn('Undo', { icon: 'undo', aria: 'Undo: ' + r.what, onClick: e => { e.stopPropagation(); o.undo(r, ctx, redraw); } })) : null);
       li.querySelector('.cg7-what').addEventListener('click', open);
       return li;
+    })));
+}
+
+/* a launch row's ads, folded: each keeps its own Undo (review of PR #544: the grouped row must not lose it) */
+function launchParts(r, d, ctx, o, redraw, brand, s) {
+  const noun = r.cat === 'new_adset' ? 'ad sets' : 'ads';
+  return h('details', { class: 'cg7-parts' }, h('summary', null, `Show the ${r.count} ${noun}`),
+    h('ul', null, r.items.map(x => {
+      const can = !d.client && !x.undone && canUndo(x, s, Date.now(), brand);
+      return h('li', null, h('span', { class: 'cg7-pn' + (x.undone ? ' undone' : '') }, x.name || x.what), x.undone ? h('span', { class: 'cg7-undone' }, 'Undone') : null,
+        can ? btn('Undo', { icon: 'undo', aria: 'Undo: ' + (x.name || x.what), onClick: e => { e.stopPropagation(); o.undo(x, ctx, redraw); } }) : null);
     })));
 }
 
@@ -187,6 +199,10 @@ function css() {
 .cg7-act { padding-top: 0; }
 .cg7-more { display: flex; justify-content: center; align-items: center; gap: 12px; }
 .cg7-pg { font-size: var(--t2); color: var(--muted); }
+.cg7-parts summary { cursor: pointer; font-size: var(--t2); color: var(--ink-2); font-weight: 600; }
+.cg7-parts ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.cg7-parts li { display: flex; align-items: center; gap: 10px; font-size: var(--t2); color: var(--ink-2); min-height: 32px; }
+.cg7-pn { flex: 1; min-width: 0; overflow-wrap: anywhere; } .cg7-pn.undone { text-decoration: line-through; color: var(--muted); }
 .cg7-count { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--pill); background: var(--surface-2); color: var(--ink); font-weight: 600; }
 .cg7-showing { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--t2); color: var(--ink-2); }
 .cg7-showing b { color: var(--ink); }

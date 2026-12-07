@@ -310,22 +310,20 @@ export const planToDate = (goal, pm) => (goal == null || !pm ? null : goal * pm.
 
 /** Sales by channel names (audit 12-06: "Other spend" named nothing). 'extra' is the brand's custom ad spend typed in
     Brand settings (metrics.js adSpend, /api/client ad_expense); anything else keeps the label its read gave it. */
-export const CHANNEL_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', snapchat: 'Snapchat', amazon: 'Amazon', email: 'Email and SMS',
+export const CHANNEL_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', snapchat: 'Snapchat', amazon: 'Amazon', email: 'Klaviyo credits',
   extra: 'Custom ad spend (Brand settings)' };
 /** The spend rows for Sales by channel: each platform's own spend; the 'other' gap row keeps its own label. */
 export const channelSpendRows = spend => ((spend && spend.breakdown && spend.breakdown.rows) || []).filter(r => !r.negative && r.value != null)
   .map(r => ({ id: r.id, label: r.id === 'other' ? (r.label && r.label !== 'Other' ? r.label : 'Spend not matched to a platform') : r.label, value: r.value }));
-/** The Email and SMS row (audit 12-06). The live hub answer carries it as a credited channel. A sent report keeps
-    Klaviyo's own count (emailOwn), which overlaps the paid rows, so it is shown as its own row but kept OUT of the
-    sum (sourceRows `outside`), never added twice. -> { credit, outside: ['amazon', ...] } */
+/** The "Klaviyo credits" row (audit 12-06, review of PR #544). The email row is ALWAYS Klaviyo's own count: the live
+    hub answer's email row (profit/worker/src/hub.js) and a sent report's emailOwn both are, and it overlaps the paid
+    rows (Lucky Nov 23-29: platforms $77,142 + email $23,817 against $78,574 of store sales). So it is shown as its
+    own line and kept OUT of the sum (sourceRows `outside`) on live and sent reports alike, never added twice.
+    -> { credit, outside: ['amazon', 'email'?] } */
 export function withEmailRow(credit, emailOwn) {
-  const list = Array.isArray(credit) ? credit.slice() : [];
-  const outside = ['amazon'];
-  if (!list.some(c => c && c.id === 'email') && emailOwn && emailOwn.value != null && +emailOwn.value > 0) {
-    list.push({ id: 'email', label: 'Email and SMS', revenue: +emailOwn.value });
-    outside.push('email');
-  }
-  return { credit: list, outside };
+  const list = (Array.isArray(credit) ? credit : []).map(c => (c && c.id === 'email' ? { ...c, label: CHANNEL_NAME.email } : c));
+  if (!list.some(c => c && c.id === 'email') && emailOwn && emailOwn.value != null && +emailOwn.value > 0) list.push({ id: 'email', label: CHANNEL_NAME.email, revenue: +emailOwn.value });
+  return { credit: list, outside: list.some(c => c && c.id === 'email') ? ['amazon', 'email'] : ['amazon'] };
 }
 
 /** Month pace in plain words (audit 12-06: "Ahead of pace by 12 points" read as good news even for ad spend, where
@@ -438,6 +436,15 @@ export function storeSpendGap(spend) {
   /* metrics.js adSpend carries it as m.gap (Cole 11-30, fix 7: never a visible line; the panel's hover note says it) */
   const g = spend && spend.gap;
   return g && g.show ? { store: g.store, platforms: g.platforms, note: g.note } : null;
+}
+
+/** The Store MER rule in words, from the same switch metrics.js storeSales uses (includeChannels: Amazon and TikTok
+    Shop join Store sales only when the person's switch says so), so the sentence stays true when the switch moves.
+    inc: includeChannels() -> 'Store MER is online store sales over ad spend on every platform.' */
+export function merRuleText(inc = []) {
+  const NAMES = { amazon: 'Amazon', tiktok_shop: 'TikTok Shop' };
+  const add = (inc || []).map(k => NAMES[k]).filter(Boolean);
+  return 'Store MER is online store sales' + (add.length ? ' plus ' + add.join(' and ') + ' sales' : '') + ' over ad spend on every platform.';
 }
 
 /** Sale recaps (audit 12-06): one row per sale that ran, from plan/model.js ranSales + metrics.js eventResults.

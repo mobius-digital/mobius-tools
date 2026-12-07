@@ -39,11 +39,21 @@ await ok('ranSales: only confirmed past sales; Plan B (penciled) is left out; ov
   assert.deepEqual(r[0].overlaps, ['Early Black Friday']);
 });
 
-await ok('planIsReal: a goal equal to a finished month\'s sales with no saved plan is a copy; a saved plan is real', async () => {
-  const ans = { plan: null, history: [{ month: '2026-09', sales: 50253.81 }, { month: '2026-10', sales: 61000 }] };
-  assert.deepEqual(planIsReal({ sales: 50254 }, ans), { real: false, copiedFrom: '2026-09' });
-  assert.deepEqual(planIsReal({ sales: 55000 }, ans), { real: true, copiedFrom: null });
-  assert.equal(planIsReal({ sales: 50254 }, { ...ans, plan: { month: '2026-11' } }).real, true);
+await ok('planIsReal: real only when someone set it (a saved plan or a stamp for this month); a copy of a past month is named; unknown is no plan', async () => {
+  /* live Bonk, November 2026 (review of PR #544): goal $49,556 / $19,785, no plan row, no stamp; September sold $49,712.69 on $19,785.48 */
+  const bonk = { month: '2026-11', plan: null, goals: { sales: 49556, spend: 19785 }, history: [{ month: '2026-09', sales: 49712.69, spend: 19785.48 }, { month: '2026-10', sales: 61000, spend: 22000 }] };
+  const b = planIsReal({ sales: 49556, spend: 19785 }, bonk);
+  assert.equal(b.real, false, 'the Bonk November goal is not a plan');
+  assert.equal(b.copiedFrom, '2026-09', 'named by the spend match even though sales are 0.3% off');
+  const ans = { month: '2026-11', plan: null, history: [{ month: '2026-09', sales: 50253.81 }, { month: '2026-10', sales: 61000 }] };
+  assert.equal(planIsReal({ sales: 50254 }, ans).copiedFrom, '2026-09', 'sales equal to a past month');
+  const unknown = planIsReal({ sales: 55000 }, ans);
+  assert.equal(unknown.real, false, 'no plan row, no stamp, no match: unknown reads as no plan');
+  assert.equal(unknown.copiedFrom, null);
+  assert.equal(planIsReal({ sales: 50254 }, { ...ans, plan: { month: '2026-11' } }).real, true, 'a saved plan row is real');
+  assert.equal(planIsReal({ sales: 49556, spend: 19785 }, { ...bonk, goals: { sales: 49556, set: { month: '2026-11', via: 'plan' } } }).real, true, 'a stamp for this month is real, even when it matches a past month');
+  assert.equal(planIsReal({ sales: 55000 }, { ...ans, goals: { sales: 55000, set: { month: '2026-10', via: 'goals' } } }).real, false, 'a stamp from another month is not this month plan');
+  assert.equal(planIsReal({ sales: 0 }, { ...ans, plan: { month: '2026-11' } }).real, false, 'no sales goal is no plan');
 });
 
 await ok('oneSpend: the Ad spend metric replaces the blended spend, profit after ads is worked again from it', async () => {

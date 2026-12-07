@@ -36,7 +36,9 @@ function openChange(r, d, ctx, redraw) {
       r.name ? kv('On', [r.level, r.name].filter(Boolean).join(' ')) : null,
       kv('When', [longDay(s.day), s.time].filter(Boolean).join(', ')),
       d.client ? null : kv('Who', whoText(r) || 'Not named'),
-      r.items ? kv(r.count + ' ' + (r.cat === 'new_adset' ? 'ad sets' : 'ads'), h('span', null, r.items.map(x => x.name || x.what).filter(Boolean).join(', '))) : null,
+      /* a launch row: each ad keeps its own Undo (review of PR #544) */
+      r.items ? kv(r.count + ' ' + (r.cat === 'new_adset' ? 'ad sets' : 'ads'), h('ul', { class: 'cg-parts' }, r.items.map(x => h('li', null, h('span', null, x.name || x.what),
+        x.undone ? h('span', { class: 'cg-undone' }, 'Undone') : !d.client && canUndo(x, session(), Date.now(), brand) ? button('Undo', { size: 'sm', icon: 'undo', onClick: () => { sh.close(); undo(x, ctx, redraw); } }) : null)))) : null,
       kv('Why', r.why || (d.client ? '' : h('span', { class: 'cg-quiet' }, 'No reason written yet'))),
       !d.client && r.clientWhy && r.clientWhy !== r.why ? kv('Client reads', r.clientWhy) : null,
       r.write && !d.client ? kv('Write id', r.write) : null,
