@@ -143,6 +143,7 @@ function mk(key, b, win, f) {
     series: f.series || null, compareSeries: f.compareSeries || null, breakdown: f.breakdown || null, includes: f.includes || null,
     attribution: f.attribution || null, ordersRoute: f.ordersRoute || null, definition: { text: f.definitionText || d.definition || null, formula: f.formula || d.formula || null }, scope: f.scope || null, parts: f.parts || null,
     compareNote: f.compareNote || null, seriesNote: f.seriesNote || null, gap: f.gap || null,
+    ...(f.amazonLeftOut ? { amazonLeftOut: f.amazonLeftOut } : {}),
     brandId: b === 'all' ? 'all' : b.id,
   };
 }
@@ -515,16 +516,25 @@ export function spendGap({ store, platforms, rows = [] } = {}) {
     note: `Triple Whale says ${money(store)} of ad spend; the platforms add up to ${money(platforms)}. ${cause}` };
 }
 
+/** Amazon ad spend counts in Ad spend (and so the bottom of Store MER) only when the person's Include Amazon switch
+    is on (Cole 12-06): switch off = online store sales over ad spend without Amazon ads; on = Amazon sales join the top
+    and Amazon ads join the bottom. opts.allSpend: always count it (the Amazon page reads its own row). */
+export function amazonSpendCounted(opts = {}) {
+  if (opts.allSpend) return true;
+  return includeChannels().includes('amazon');
+}
+
 /** Every connected platform's spend plus custom ad spend. Never Triple Whale blended spend. Rows sum to the value. */
 export async function adSpend(brand, win, opts = {}) {
   const key = 'ad_spend';
   const b = full(brand); win = winOf(b, win);
   const source = src('mixed');
+  const amzIn = amazonSpendCounted(opts);
   if (b === 'all') {
     /* Meta from Meta; Google is Triple Whale's ga_adCost; TikTok, Pinterest and Amazon ads from channels[]
        (read through Triple Whale). The prev block has no channel spend, so the compare is left out when
        channel spend is in the value. */
-    const OTHER = ['tiktok', 'pinterest', 'amazon'];
+    const OTHER = ['tiktok', 'pinterest', 'amazon'].filter(k => k !== 'amazon' || amzIn);
     const chan = (a, id) => num((((a && a.channels) || []).find(c => c.id === id) || {}).spend);
     const s = await overviewSum(key, win, opts, (w, a) => {
       const parts = { meta: num(w.meta_spend), google: num(w.google_spend), extra: num(w.ad_expense) };
@@ -553,8 +563,10 @@ export async function adSpend(brand, win, opts = {}) {
     else if (m.state !== 'not_connected') { notes.push(`${PNAME[live[i]]}: ${m.stateNote || m.state}`); missing.push(live[i]); }
   });
   const allRow = brandRow(all.data, b);
+  let amazonLeftOut = null;
   for (const r of (allRow && allRow.rows) || []) {
     if (PLATFORMS.includes(r.id) || !(num(r.spend) > 0)) continue;
+    if (r.id === 'amazon' && !amzIn) { amazonLeftOut = num(r.spend); continue; }
     rows.push({ id: r.id, label: r.label || r.id, value: num(r.spend), source: src(r.id in SOURCES ? r.id : 'triple_whale', `${r.label || r.id} spend, read through Triple Whale`) });
   }
   const t = client.data && client.data.totals;
@@ -563,6 +575,7 @@ export async function adSpend(brand, win, opts = {}) {
   const value = rows.length ? r2(rows.reduce((s, r) => s + r.value, 0)) : null;
   const stamps = [client.asOf, ...plats.map(m => Date.parse(m.asOf) || null)].filter(Boolean);
   const f = { value, source, asOf: stamps.length ? Math.min(...stamps) : null };
+  if (amazonLeftOut > 0) { f.amazonLeftOut = r2(amazonLeftOut); f.includes = 'Amazon ads left out (Include Amazon is off)'; }
   /* a connected platform whose read failed is left out of the total: say so (partial + missing ids), never a silent sum */
   if (notes.length) { f.state = value == null ? 'pending' : 'ok'; f.stateNote = notes.join('. '); }
   if (missing.length) { f.partial = value != null; f.missing = missing; }
@@ -596,7 +609,7 @@ export async function adSpend(brand, win, opts = {}) {
     const pc = await loadClient(b, cw, opts);
     let thenExtra = (pc.data && pc.data.totals && num(pc.data.totals.ad_expense)) || 0;
     /* the other platforms' prior spend (Pinterest, Amazon ads) when the hub's prev window is this one */
-    if (allRow && paidPrevOk(all.data, cw)) for (const r of allRow.rows || []) if (!PLATFORMS.includes(r.id) && num(r.spend) > 0) thenExtra += num(r.prev_spend) || 0;
+    if (allRow && paidPrevOk(all.data, cw)) for (const r of allRow.rows || []) if (!PLATFORMS.includes(r.id) && (r.id !== 'amazon' || amzIn) && num(r.spend) > 0) thenExtra += num(r.prev_spend) || 0;
     const then = thenPlats.some(v => v != null) ? thenPlats.reduce((s, v) => s + (v || 0), 0) + thenExtra : null;
     f.compare = compareOf(key, value, then, kind, cw);
   }
@@ -947,8 +960,9 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
 /* ======================= ratios over the store ======================= */
 async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   const b = full(brand); win = winOf(b, win);
-  /* noInclude: Store MER is the online store over all ad spend (Cole's rule), whatever the Include switch says */
-  const inner = { ...opts, breakdown: false, goal: false, noInclude: true };
+  /* Store MER follows the Include Amazon / TikTok Shop switch on both sides (Cole 12-06): storeSales adds the included
+     channels' sales, adSpend adds Amazon ads only when Amazon is included */
+  const inner = { ...opts, breakdown: false, goal: false };
   const [top, bottom] = await Promise.all([topFn(b, win, inner), bottomFn(b, win, inner)]);
   const n = top, d = bottom;
   const value = div(top.value, bottom.value);

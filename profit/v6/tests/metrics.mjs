@@ -211,4 +211,31 @@ await ok('review R2-1: no .tw branch in v6 outside sources.js that does not also
   assert.ok(!ids({ connections: ['meta', 'triple_whale'] }).includes('lc_first')); assert.ok(ids({ connections: ['triple_whale'], lc_from: '2026-11-20' }).includes('lc_first'));
 });
 
+await ok('Store MER follows the Include Amazon switch: off = no Amazon ads in the spend; on = Amazon ads join the spend', async () => {
+  const { saveSetting, resetCache } = await import('../data.js');
+  await useFixtures({ 'hub-paid-all': j => { const x = structuredClone(j); x.brands.forEach(b => b.rows.push({ id: 'amazon', label: 'Amazon ads', spend: 500, prev_spend: 400 })); return x; } });
+  const read = async inc => {
+    saveSetting('include_channels', inc); resetCache();
+    const spend = await M.metric('ad_spend', nl(), W(), { compare: 'previous' });
+    const mer = await M.metric('store_mer', nl(), W(), { compare: 'previous' });
+    return { spend, mer };
+  };
+  const off = await read([]);
+  assert.ok(!off.spend.breakdown.rows.some(r => r.id === 'amazon'), 'off: no Amazon row in ad spend');
+  assert.ok(off.spend.amazonLeftOut > 0, 'off: says Amazon ads were left out');
+  const on = await read(['amazon']);
+  assert.ok(on.spend.breakdown.rows.some(r => r.id === 'amazon'), 'on: the Amazon ad spend row is counted');
+  assert.ok(on.spend.value > off.spend.value, 'on: ad spend is higher by the Amazon ads');
+  for (const s of [off, on]) {
+    const bottom = s.mer.breakdown.rows.find(r => r.id === 'ad_spend');
+    close(bottom.value, s.spend.value, 'Store MER bottom is the same ad spend');
+  }
+  /* the Amazon page reads its own row whatever the switch says */
+  saveSetting('include_channels', []); resetCache();
+  const amz = await M.adSpend(nl(), W(), { allSpend: true });
+  assert.ok(amz.breakdown.rows.some(r => r.id === 'amazon'));
+  assert.equal(M.amazonSpendCounted(), false); assert.equal(M.amazonSpendCounted({ allSpend: true }), true);
+  saveSetting('include_channels', []); await useFixtures();
+});
+
 done('metrics');

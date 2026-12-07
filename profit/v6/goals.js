@@ -8,8 +8,9 @@
                worker only answers the brand's CURRENT month, so a date in another month gets no month goal.
                On Month to date the goal is the whole month's and its name says "full month".
      none      value null, 'No goal set'. Never a default, never sample data.
-   A store MER goal and an ad ROAS goal are different measures: store_mer never takes target_roas silently. When
-   only the brand ROAS goal exists it comes back as rung 'brand' named 'Goal ROAS 2.5x (no store goal set)'.
+   Store MER outside a sale takes the brand goal (target_roas, Cole's goal rule) as rung 'brand' named
+   'Goal 2.50x (Brand settings)', before the month plan's sales over spend; the month ratio is used only when the
+   brand has no goal (audit 12-06: Yak's $25,000 over a $3,000 budget read 8.33x).
    Goal = { measure, value, format, name, rung, source, setBy, setAt } */
 
 import { numText } from './kit/number.js';
@@ -88,6 +89,14 @@ export async function goalFor(brand, measure, { platform, date, from, preset, no
   if (measure === 'roas' && num(rec.target_roas) > 0) return goal(measure, +rec.target_roas, 'brand', 'Goal ROAS ' + goalText('roas', rec.target_roas), src('app', 'Brand settings'));
   if (measure === 'cpa' && num(rec.target_cpa) > 0) return goal(measure, +rec.target_cpa, 'brand', 'Goal CPA ' + goalText('cpa', rec.target_cpa), src('app', 'Brand settings'));
 
+  /* store MER: the brand's goal (Brand settings, Cole's goal rule: goal ROAS 2.5, 3.0 where margin needs it) beats a
+     ratio worked out from the month plan. The month plan's spend is a budget, not a matched plan: Yak December's
+     $25,000 sales over a $3,000 budget made an 8.33x "goal" against the brand's 2.50x (audit 12-06). The month ratio
+     stays the goal only for a brand with no goal set. */
+  if (measure === 'store_mer' && num(rec.target_roas) > 0) {
+    return goal(measure, +rec.target_roas, 'brand', `Goal ${goalText('store_mer', rec.target_roas)} (Brand settings)`, src('app', 'Brand settings'));
+  }
+
   /* 4. month: the current month only (the worker answers no other) */
   if (['sales', 'spend', 'store_mer'].includes(measure) && day.slice(0, 7) === today.slice(0, 7)) {
     const from = day.slice(0, 8) + '01';
@@ -103,10 +112,6 @@ export async function goalFor(brand, measure, { platform, date, from, preset, no
     }
   }
 
-  /* store MER with only an ad ROAS goal: say what it is compared with */
-  if (measure === 'store_mer' && num(rec.target_roas) > 0) {
-    return goal(measure, +rec.target_roas, 'brand', `Goal ROAS ${goalText('roas', rec.target_roas)} (no store goal set)`, src('app', 'Brand settings'));
-  }
   return none(measure);
 }
 
