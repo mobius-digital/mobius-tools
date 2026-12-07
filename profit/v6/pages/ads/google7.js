@@ -304,7 +304,8 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
   drawTable();
   /* the per-campaign credit read failed: say so in plain words; the cells stay empty, never $0 (review of PR #540) */
   const creditErr = credit && credit.state === 'error' ? h('p', { class: 'l7-note g7-credit-err', role: 'status' }, 'Sales, Orders, ROAS and CPA per campaign did not load: ' + String(credit.stateNote || 'no answer') + '. The totals above are not affected.') : null;
-  box.append(h('div', { class: 'l7-bar7' }, segBox, search.el), creditErr, say, tableBox);
+  /* append() writes a null as the text "null": only real nodes go in (walk Dec 6) */
+  box.append(...[h('div', { class: 'l7-bar7' }, segBox, search.el), creditErr, say, tableBox].filter(Boolean));
   return box;
 }
 

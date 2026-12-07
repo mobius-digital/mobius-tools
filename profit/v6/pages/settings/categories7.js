@@ -69,7 +69,7 @@ export async function categoriesSection(S) {
       box.addEventListener('change', () => { d.collections = box.checked ? [...d.collections, id] : d.collections.filter(x => x !== id); paint(); });
       return h('li', null, h('label', null, box, h('span', { class: 'st7-lt' }, h('b', null, c.label), h('small', null, c.count != null ? many(+c.count, 'product') : 'Products counted when saved'))));
     }) : [h('li', null, h('span', { class: 'st7-lt' }, h('small', null, 'No collection matches.')))]));
-    if (!collMounted) { collBox.replaceChildren(all.length > 8 ? h('div', { class: 'st7-cat-find' }, collFind.el) : null, h('div', { class: 'st7-cat-pick' }, collList)); collMounted = true; }
+    if (!collMounted) { collBox.replaceChildren(...[all.length > 8 ? h('div', { class: 'st7-cat-find' }, collFind.el) : null, h('div', { class: 'st7-cat-pick' }, collList)].filter(Boolean)); collMounted = true; }
   };
 
   /* ---- your own categories ---- */

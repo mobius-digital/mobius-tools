@@ -156,6 +156,14 @@ await ok('a tree read that fails leaves the campaigns and says so', async () => 
   assert.match(text(el), /Ad groups and ads did not load/);
   await useFixtures();
 });
+/* the real DOM writes a null passed to append() as the text "null" (walk Dec 6: "Off 0 / Find a campaign, ad group or ad / null") */
+await ok('render: no "null" text under the search box when the credit read is fine (append with real-DOM null handling)', async () => {
+  const keep = El.prototype.append;
+  El.prototype.append = function (...k) { keep.apply(this, k.map(c => (c === null || c === undefined ? { nodeType: 3, text: String(c) } : c))); };
+  await useFixtures({ 'google-ads-credit': { act_id: NL, campaigns: [{ id: '20240001', revenue: 900, purchases: 9 }], rest: null, total: { revenue: 900, purchases: 9 } } });
+  try { const el = await draw(); assert.ok(!el.byClass('g7-credit-err').length, 'the credit read is fine'); assert.ok(!/null|undefined/.test(text(el)), 'no null or undefined on the page'); }
+  finally { El.prototype.append = keep; await useFixtures(); }
+});
 await ok('house rules: the tree route is read only and team only on the worker; no em or en dash in the page', () => {
   const s = src('pages/ads/google7.js');
   assert.ok(!/[\u2013\u2014]/.test(s));

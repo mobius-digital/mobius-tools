@@ -42,6 +42,18 @@ export function connectionsModel(j) {
   return { asOf: (j && j.as_of) || null, agency, tools, brands: brands.length, broken: agency.filter(a => a.state === 'bad' || a.state === 'warn').length };
 }
 export const STATE_WORD = { ok: 'Working', warn: 'Needs a look', bad: 'Broken', off: 'Not connected' };
+/** A connection's fix, as the page shows it (no how-to paragraphs on pages, walk Dec 6): nothing while it works; one
+    short sentence stays inline ("To fix: ..."); anything longer or in numbered steps folds behind a closed disclosure,
+    "How to set it up" while not connected, "How to fix it" otherwise, one step per line.
+    -> null | { inline: string } | { label, steps: [string] } */
+export function fixFold(x) {
+  const fix = String((x && x.fix) || '').trim();
+  if (!fix || !x || x.state === 'ok') return null;
+  const numbered = /(^|\s)1\)\s/.test(fix) && /\s2\)\s/.test(fix);
+  if (!numbered && fix.length <= 120) return { inline: fix };
+  const steps = numbered ? fix.split(/\s*(?:^|\s)\d+\)\s+/).map(s => s.trim()).filter(Boolean) : [fix];
+  return { label: x.state === 'off' ? 'How to set it up' : 'How to fix it', steps };
+}
 /** One plain line for a tool across brands. */
 export function toolLine(t) {
   if (!t.of) return 'No brand uses it yet.';

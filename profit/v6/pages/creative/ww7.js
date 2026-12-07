@@ -227,7 +227,7 @@ class Page {
     const first = per * (innerWidth < 768 ? 3 : 2);
     const shown = this.st.all ? list : list.slice(0, first);
     this.wallBody.replaceChildren(adWall(shown.map(a => this.tileOf(a)), { label: 'Ads, ' + this.win.dates }));
-    this.wallMore.replaceChildren(list.length > shown.length ? btn('Show all ' + list.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } }) : null);
+    this.wallMore.replaceChildren(...(list.length > shown.length ? [btn('Show all ' + list.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } })] : []));
     this.fillPictures(shown);
   }
   bestLine(a) { if (!a) return ''; return plural(Math.round(+a.purchases || 0), 'sale') + ' at ' + cents(a.cpa) + ' each, ' + ratio(a.roas) + ' ROAS on ' + money(a.spend) + '.'; }
@@ -431,7 +431,8 @@ class Page {
             h('small', null, 'CTR ' + chg(r.read.ctr).toLowerCase() + ' · ' + money(r.spend))))),
       h('div', { class: 'l7-ww-sdo' }, doBtn(r)))));
     const more = all ? null : h('div', { class: 'l7-ww-more' }, btn('Show all ' + trs.length, { kind: 'quiet', onClick: () => { this.st.watchAll = true; this.drawWatch(); } }));
-    this.watchBody.replaceChildren(h('div', { class: 'l7-ww-wtbl' }, table7({ cols, rows: shown, density: 'comfy', caption: 'Fatigued ads', onRow: r => this.openAd(r._a) })), stack, more);
+    /* replaceChildren() writes a null as the text "null": Show all goes in only when there is more (walk Dec 6) */
+    this.watchBody.replaceChildren(...[h('div', { class: 'l7-ww-wtbl' }, table7({ cols, rows: shown, density: 'comfy', caption: 'Fatigued ads', onRow: r => this.openAd(r._a) })), stack, more].filter(Boolean));
   }
 
   /* ---------- 4. what wins, when ads tire ---------- */

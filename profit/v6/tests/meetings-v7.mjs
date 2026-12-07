@@ -204,5 +204,22 @@ await ok('2026-12-06 audit C-8: the Client call picker opens the call itself, an
   assert.match(start, /onSession\(/);
 });
 
+/* walk Dec 6 2026 (a Sunday): Team meeting read "week of Nov 23 to 29, Not run, closed by" the app. Checked, not a bug:
+   the worker opens the call of this week's Monday (callscreen.js mondayOf, Central date) and that call reviews the
+   last FULL week before it. On Sunday Dec 6 that is the Nov 30 call, which reviewed Nov 23 to 29 and nobody ran; the
+   call reviewing Nov 30 to Dec 6 opens Monday Dec 7. This pins the page's label to the worker's row on both days. */
+await ok('walk Dec 6: the week label matches the call the worker opens (Sunday = last Monday\'s call, Monday = the new one)', () => {
+  const m = src('meeting.js');
+  const ahSrc = fs.readFileSync(path.join(ROOT, '..', '..', 'account-health', 'worker', 'src', 'callscreen.js'), 'utf8');
+  const addDays = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  const lastMonday = new Function('addDays', 'return ' + /const lastMonday = (s => [^\n]+);/.exec(m)[1])(addDays);
+  const mondayOf = new Function('return ' + /const mondayOf = (ymd => [^\n]+);/.exec(ahSrc)[1])();
+  for (const [today, call, from] of [['2026-12-06', '2026-11-30', '2026-11-23'], ['2026-12-07', '2026-12-07', '2026-11-30'], ['2026-12-01', '2026-11-30', '2026-11-23']]) {
+    assert.equal(mondayOf(today), call, 'the call row on ' + today);
+    assert.equal(lastMonday(today), from, 'the reviewed week on ' + today);
+    assert.equal(addDays(mondayOf(today), -7), lastMonday(today), 'the label is the week before the call');
+  }
+});
+
 console.log(`meetings-v7: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
