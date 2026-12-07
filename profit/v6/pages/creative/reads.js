@@ -6,6 +6,8 @@
      photosFor()                        GET /api/production/photos  (team only; a failure is fine)
      mentionsFor()                      GET /api/production/mentions?act=all  (the new look: the comments that @mention
                                         me on every brand I can see, unread marked; null when it cannot be read)
+     alertsFor()                        GET /api/production/alerts  (team alerts for the bell: a card given to me,
+                                        changes asked, due or late, a client answer; null when it cannot be read)
      send(name, body)                   write.js write(name), but an answer of HTTP 200 with { error } throws the
                                         server's words too (several of these routes refuse that way)
      uploadVersion(id, file, ad, { onProgress, signal })
@@ -16,7 +18,7 @@
 import { read, isSample, ApiError } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
-import { sampleBoard, sampleCard, sampleMentions } from './sample.js';
+import { sampleBoard, sampleCard, sampleMentions, sampleAlerts } from './sample.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -59,4 +61,10 @@ export function uploadVersion(id, file, ad = '', { onProgress, signal } = {}) {
   if (onProgress) body.onProgress = onProgress;
   if (signal) body.signal = signal;
   return send('prod.upload', body);
+}
+/** Team alerts for the bell (prod-api.md). Never a failure: null (the bell leaves the rows out). */
+export async function alertsFor() {
+  if (isSample()) { await wait(20); return sampleAlerts(); }
+  try { return await read('/api/production/alerts', { worker: 'ah', fresh: true, maxAge: 0 }); }
+  catch { return null; }
 }

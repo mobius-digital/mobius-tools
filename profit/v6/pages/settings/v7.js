@@ -34,6 +34,7 @@ import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet,
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { addSt7Css } from './v7-style.js';
 import { categoriesSection } from './categories7.js';
+import { write } from '../../write.js';
 
 export const ASK = 'What are we aiming for on this brand, and is everything connected?';
 const SAMPLE_SAID = 'Sample world: saved in this tab only. Nothing was sent.';
@@ -489,7 +490,26 @@ async function connectionsSection(S) {
         r.error ? h('span', { class: 'bad' }, ic('alert'), r.error) : null),
       h('span', { class: 'st7-cx' }, r.install ? h('a', { class: 'l7-btn' + (r.state === 'none' ? ' yes' : ''), href: r.install, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, r.state === 'none' ? 'Install in Shopify' : 'Open in Shopify'), ic('external')) : null))))
       : stateBox({ kind: 'empty', title: 'No sources yet', text: 'Connect Meta and Triple Whale when the brand is added.' }));
-  return h('div', { class: 'st7-sec' }, c);
+  return h('div', { class: 'st7-sec' }, c, S.P.team ? frameCopyCard(S, rec) : null);
+}
+/* Production files (2026-12-07, prod-api.md): the app is where the team uploads now. Per brand, a copy of each upload
+   can still go to the brand's Frame.io project, for clients who review in Frame. One switch, the team only. */
+export const FRAME_WORDS = Object.freeze({ on: 'Each upload on a Production card is copied to this brand's Frame.io project.', off: 'Uploads stay in the app only. Turn this on if the client reviews in Frame.io.' });
+function frameCopyCard(S, rec) {
+  const on = !!(rec && rec.frame_copy);
+  const words = h('small', null, on ? FRAME_WORDS.on : FRAME_WORDS.off);
+  const sw = switch7({ on, label: 'Copy uploads to Frame.io', onChange: async next => {
+    try {
+      const j = await write('prod.framecopy', { act: S.brand.id, on: next });
+      if (j && j.error) throw new Error(String(j.error));
+      words.textContent = next ? FRAME_WORDS.on : FRAME_WORDS.off;
+      toast7({ text: said(j, next ? 'Uploads now copy to Frame.io.' : 'Uploads stay in the app only.') });
+      return true;
+    } catch (e) { toast7({ text: 'That did not save: ' + ((e && e.message) || 'try again') }); return false; }
+  } });
+  const c = card({ title: 'Production files', answer: 'Where uploads on this brand's Production cards go.' });
+  put(c, h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Copy uploads to Frame.io'), words), sw));
+  return c;
 }
 
 /* ---------- 4. store source ---------- */

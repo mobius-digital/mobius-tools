@@ -132,8 +132,8 @@ await ok('Update sends the file through prod.upload with the ad and log=1; the s
   assert.equal(r2.moved, 'review', 'a Brief card with its first ad moves to Review');
   await assert.rejects(uploadVersion('card_434', new File(['x'], 'a.pdf', { type: 'application/pdf' }), '434-1'), /image or a video/);
   const p = src('pages/creative/panel7.js');
-  assert.ok(!/button\('Update', \{[^}]*href: oldCardLink/.test(p), 'Update no longer leaves for the current app');
-  assert.match(p, /button\('Update', \{ size: 'sm', icon: 'arrow-up'/);
+  assert.ok(!/button\('Upload', \{[^}]*href: oldCardLink/.test(p), 'Upload never leaves for the current app');
+  assert.match(p, /button\('Upload', \{ size: 'sm', icon: 'arrow-up'/);
   assert.match(p, /type: 'file', accept: 'image\/\*,video\/\*'/, 'a file input');
   assert.match(p, /dropOn\.addEventListener\('drop'/, 'a drop on the pop-up');
   assert.match(p, /h\('div', \{ class: 'cap' \}, 'Versions'\)/, 'the version history');

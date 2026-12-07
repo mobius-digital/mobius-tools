@@ -132,6 +132,18 @@ export function sampleMentions() {
   out.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return copy({ person: 'Sam', mentions: out, unread: out.filter(m => m.unread).length, seen_at: w.seen, sample: true });
 }
+/* Team alerts (2026-12-07, the shape in prod-api.md as the backend pass documents it): a card given to me, changes
+   asked on a card I own, a card of mine due tomorrow or late, a client answer. Built from the sample cards. */
+export function sampleAlerts() {
+  const w = world();
+  const row = (kind, id, by, text, ago) => { const c = cardRow(id); return c ? { id: 'al_' + kind + '_' + id, kind, card_id: id, act_id: c.act_id, brand: c.brand, num: c.num, title: c.title, by, text, at: new Date(Date.now() - ago * 60e3).toISOString(), read: (w.alertsSeenIds || []).includes(id) } : null; };
+  const out = [
+    row('changes', 'card_434', 'Casey Brooks', 'asked for changes', 25),
+    row('assigned', 'card_437', 'Riley Chen', 'gave you this card', 140),
+    row('due', 'card_430', '', 'is late', 300),
+  ].filter(Boolean);
+  return copy({ alerts: out, unread: out.filter(a => !a.read).length, sample: true });
+}
 /* the server's Ready rule: every ad approved moves a card in review to Ready and clears the client's flag */
 function settle(id) {
   const c = cardRow(id), s = world().sheets[id];
@@ -209,6 +221,8 @@ export async function sampleWrite(name, body = {}) {
     w.cards.push({ act_id: String(body.act), brand: body.act === NL ? 'Northlake Golf' : '', id, num, title: text, board: 'brief', format: 'Static', assignee: String(body.owner || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(body.due || '') ? body.due : '', late: false, launch_on: '', needs_client: '', approved_by: null, since: w.today, off_on: null, versions: 0, open_notes: 0, thumb: null });
     return { ok: true, id, num: +num, url: null, local: true, by: 'Sam Rivera', sample: true };
   }
+  if (name === 'prod.alertsseen') { const w = world(); w.alertsSeenIds = [...(w.alertsSeenIds || []), String((body || {}).card_id || '')]; return { ok: true, sample: true }; }
+  if (name === 'prod.framecopy') { const b = body || {}; return { ok: true, act: b.act, on: !!b.on, sample: true }; }
   if (name === 'prod.mentionsseen') { w.seen = new Date().toISOString(); return { ok: true, seen_at: w.seen, sample: true }; }
   if (name === 'prod.upload') { if (body.onProgress) await sampleSending(body); return sampleUpload(body); }
   if (name === 'prod.commentedit' || name === 'prod.commentdelete') return sampleComment(name, body);

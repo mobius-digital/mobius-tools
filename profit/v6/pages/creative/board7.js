@@ -1,8 +1,10 @@
 /* Creative > Production in the new look (look.js isV7; production.js calls teamBoard7 only then, so the old look
    never runs a line of this). Cole, Dec 1: "Must feel like Asana / ClickUp: switch views (board, list, calendar),
    drag cards between columns, comments and @mentions on cards, a proper card detail panel, a good New card form."
-     Board     the columns with counts; drag a card to another column, or "Move to" from its ⋯ (keyboard: M on a
-               focused card, arrows in the menu). A move shows at once and goes back if the server refuses it.
+     Board     the columns with counts. Drag a card to another column (drag7.js: it lifts and follows the pointer, a
+               finger picks it up with a long press, the column shows where it lands), or Shift + Left / Right on a
+               focused card, or "Move to" from its ⋯ (M). A move shows at once, has Undo in its toast, and goes back
+               if the server refuses it.
      List      one group per column: picture, name, status, owner, due, brand.
      Calendar  a month by due date or by launch date; drag a card to another day to change its due date (Undo in the
                toast). Live cards stay put. Drag needs a mouse or pen; a touch screen uses Move to.
@@ -17,7 +19,8 @@ import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate, isStale, sta
 import { send, why, mentionsFor } from './reads.js';
 import { query, setParam, said } from './sheet.js';
 import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGroups, monthGrid, shiftMonth, monthLabel, dueChip,
-  FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith } from './board7-model.js';
+  FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith, keyStep, undoOf } from './board7-model.js';
+import { attachDrag } from './drag7.js';
 import { openPanel, thumb, moveMenu } from './panel7.js';
 import { BOARD7_CSS } from './board7-css.js';
 import { keepFocus, select7, pageAsk } from '../../kit/v7.js';
@@ -50,12 +53,18 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   /* drag needs a mouse or pen: on a touch screen the cards are not draggable and Move to does the job */
   const fine = (() => { try { return matchMedia('(pointer: fine)').matches; } catch { return true; } })();
   const dragOK = write && canDragWith(fine);
+  /* the board's drag works with every pointer (a finger by long press); the calendar keeps the mouse-only drag */
+  let detach = () => {};
 
   const wrap = h('div', { class: 'b7' });
   const barEl = h('div', { class: 'b7-bar' }), viewEl = h('div', { class: 'b7-view' });
   /* the page's question and its answer, from the cards: this week's ready count leads (the page's signature) */
   const ansEl = h('p', { class: 'b7-ans', role: 'status' });
-  wrap.append(h('div', { class: 'b7-head' }, pageAsk({ q: 'What is the team making, and what is late?' }), ansEl), barEl, viewEl);
+  /* where this sits (Cole 12-07: "the hierarchy"): Creative holds Production, the Library of made ads and What works.
+     A brand's page has those as tabs already (the shell); the every-brand board says it here, with the picked brand's
+     Library and What works one click away */
+  const placeEl = h('nav', { class: 'b7-place', 'aria-label': 'Creative' });
+  wrap.append(h('div', { class: 'b7-head' }, placeEl, pageAsk({ q: 'What is the team making, and what is late?' }), ansEl), barEl, viewEl);
   swap(root, wrap);
 
   const brandName = ctx.brand.name || '';
@@ -71,17 +80,24 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     try { const d = await readBoard(); if (!alive()) return; board = d.board || board; draw(); }
     catch (e) { toast('Could not read the board again: ' + why(e), { tone: 'bad' }); }
   }
-  async function move(id, to) {
+  /* every move has Undo in its toast (the same write with the column it came from) */
+  async function move(id, to, { undo = true } = {}) {
     const label = statusOf({ board: to }).label;
+    const c0 = (board.cards || []).find(x => x.id === id);
     const r = await moveWithRollback({ cards: board.cards || [], id, to, send, redraw: () => alive() && draw() });
-    if (r.ok) { toast(said('Moved to ' + label + '.'), { tone: 'good' }); again(); }
-    else toast(r.error, { tone: 'bad' });
+    if (r.ok) {
+      const back = undo ? undoOf(id, r.from) : null;
+      toast(said('Moved #' + ((c0 && c0.num) || '') + ' to ' + label + '.'), { tone: 'good', undo: back ? () => move(back.id, back.to, { undo: false }) : null });
+      again();
+    } else { st.landing = null; toast(r.error, { tone: 'bad' }); }
     return r;
   }
   /* at: a comment to scroll to and mark (a mention). A card of another brand (a mention) opens with its own brand. */
   function open(c, { at = null } = {}) {
     if (panel) { try { panel.close(true); } catch {} panel = null; }
     const other = c.act_id && c.act_id !== act;
+    /* opening a card clears its team alerts in the bell (prod-api.md: POST /api/production/alerts/seen { card_id }) */
+    if (write) send('prod.alertsseen', { card_id: c.id }).then(() => import('../../bell.js')).then(b => b.refreshCount()).catch(() => {});
     panel = openPanel(ctx, c, { act: other ? c.act_id : act, today, team: team(), photos, canWrite: write, brandName: other ? c.brand || '' : brandName, onChange: again, onMove: move, at });
     keep(panel);
   }
@@ -99,8 +115,19 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     drawBar();
   }
 
+  function drawPlace() {
+    if (!every) { placeEl.hidden = true; return; }
+    const b = st.brand && (s.brands || []).find(x => x.id === st.brand);
+    const href = tab => '#/brand/' + encodeURIComponent((b && (b.slug || b.id)) || '') + '/creative/' + tab;
+    swap(placeEl, h('span', { class: 'area' }, ic('image'), 'Creative'), h('span', { class: 'sep', 'aria-hidden': 'true' }, '/'),
+      h('b', { 'aria-current': 'page' }, 'Production', h('span', { class: 'b7-quiet' }, b ? ', ' + b.name : ', every brand')),
+      b ? h('span', { class: 'b7-siblings' }, h('a', { href: href('library') }, 'Library'), h('a', { href: href('what-works') }, 'What works'))
+        : h('span', { class: 'b7-quiet' }, 'Pick a brand for its Library and What works'));
+  }
+
   /* ---------- the bar ---------- */
   function drawBar() {
+    drawPlace();
     const cards = cardsAll(), n = counts(cards, today), w = dueThisWeek(cards, today);
     drawAnswer(cards, n, w);
     const views = h('div', { class: 'b7-views', role: 'group', 'aria-label': 'View' }, VIEWS.map(v => {
@@ -162,9 +189,9 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   function cardEl(c) {
     const chip = dueChip(c, today);
     const more = h('button', { type: 'button', class: 'b7-icon b7-more', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more'));
-    const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : ''), tabindex: '0', role: 'button', draggable: dragOK ? 'true' : 'false', dataset: { card: c.id },
+    const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : '') + (st.landing === c.id ? ' landing' : ''), tabindex: '0', role: 'button', dataset: { card: c.id },
       'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + (chip.label || chip.text) : ''}`,
-      'aria-keyshortcuts': write ? 'M' : null },
+      'aria-keyshortcuts': write ? 'M Shift+ArrowLeft Shift+ArrowRight' : null },
       (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }) : null,
       h('div', { class: 'b7-title' }, c.title || 'Untitled card'),
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
@@ -178,51 +205,47 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       if (e.target !== el) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(c); }
       else if (write && (e.key === 'm' || e.key === 'M' || e.key === '.')) { e.preventDefault(); menuFor(el, c); }
+      else if (write && e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        /* the keyboard move: no animation (it is a keyboard action), focus stays on the card in its new column */
+        e.preventDefault();
+        const to = keyStep(c, e.key);
+        if (!to) { toast(c.board === 'live' || c.board === 'scheduled' ? statusOf(c).label + ' follows Meta by itself.' : e.key === 'ArrowRight' ? 'Ready is the last column you move by hand.' : 'Brief is the first column.'); return; }
+        st.refocus = c.id;
+        move(c.id, to);
+      }
     });
     more.addEventListener('click', e => { e.stopPropagation(); menuFor(more, c); });
-    if (dragOK) {
-      el.addEventListener('dragstart', e => {
-        st.drag = c.id;
-        try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch {}
-        requestAnimationFrame(() => { el.classList.add('dragging'); wrap.classList.add('dragon'); });
-      });
-      el.addEventListener('dragend', () => { st.drag = null; el.classList.remove('dragging'); wrap.classList.remove('dragon'); viewEl.querySelectorAll('.drop').forEach(x => x.classList.remove('drop')); });
-    }
     return el;
   }
   function menuFor(anchor, c) {
     moveMenu(anchor, c, to => move(c.id, to), { extra: [{ label: 'Open card', onPick: () => open(c) }] });
   }
   function columnEl(col) {
-    const list = h('div', { class: 'b7-cards' }, col.cards.length ? col.cards.map(cardEl) : h('div', { class: 'b7-none' }, dragOK && col.id !== 'live' ? 'Drop a card here' : 'Nothing here'));
+    const list = h('div', { class: 'b7-cards' }, col.cards.length ? col.cards.map(cardEl) : h('div', { class: 'b7-none' }, write && col.id !== 'live' ? 'Drag a card here' : 'Nothing here'));
     const add = write && col.id === 'brief' ? h('button', { type: 'button', class: 'b7-icon b7-add', 'aria-label': 'New card in Brief' }, ic('plus')) : null;
     if (add) add.addEventListener('click', () => newCard());
     const el = h('section', { class: 'b7-col', 'aria-label': `${col.label}, ${col.cards.length} cards`, dataset: { col: col.id } },
       h('div', { class: 'b7-col-h' }, h('i', { class: 'b7-dot ' + col.id, 'aria-hidden': 'true' }), col.label, h('span', { class: 'n' }, String(col.cards.length)), add), list);
-    if (dragOK) {
-      const cardOf = () => cardsAll().find(x => x.id === st.drag);
-      el.addEventListener('dragover', e => {
-        const c = cardOf();
-        if (!c) return;
-        if (canDrop(c, col.id)) { e.preventDefault(); try { e.dataTransfer.dropEffect = 'move'; } catch {} el.classList.add('drop'); }
-      });
-      el.addEventListener('dragleave', e => { if (!el.contains(e.relatedTarget)) el.classList.remove('drop'); });
-      el.addEventListener('drop', e => {
-        e.preventDefault();
-        el.classList.remove('drop');
-        const c = cardOf();
-        if (c && canDrop(c, col.id)) move(c.id, col.id);
-        else if (c && (col.id === 'live')) toast('Live follows Meta by itself. Load the card into Meta from Ready.');
-      });
-    }
     return el;
   }
   function drawBoard(list) {
     const old = viewEl.querySelector('.b7-board');
     const keepX = old ? old.scrollLeft : 0;
     const keepY = old ? Object.fromEntries([...old.querySelectorAll('.b7-col')].map(x => [x.dataset.col, x.querySelector('.b7-cards').scrollTop])) : {};
-    const el = h('div', { class: 'b7-board' }, boardColumns(list).map(columnEl));
+    /* a redraw keeps the focused card focused (a keyboard move redraws twice: at once, then on the answer) */
+    const had = document.activeElement && viewEl.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset.card : null;
+    const cols = boardColumns(list);
+    const el = h('div', { class: 'b7-board' + (write ? ' can-drag' : '') }, cols.map(columnEl));
     swap(viewEl, el);
+    detach();
+    detach = write ? attachDrag(el, {
+      cardOf: id => cardsAll().find(x => x.id === id),
+      colCards: id => (cols.find(k => k.id === id) || { cards: [] }).cards,
+      onDrop: (c, to) => { st.landing = c.id; move(c.id, to); },
+      onSettle: id => { if (st.landing === id) st.landing = null; const n = viewEl.querySelector('.b7-card.landing[data-card="' + CSS.escape(id) + '"]'); if (n) n.classList.remove('landing'); },
+    }) : () => {};
+    const back = st.refocus || had;
+    if (back) { const n = el.querySelector('.b7-card[data-card="' + CSS.escape(back) + '"]'); if (n) { n.focus({ preventScroll: true }); if (st.refocus) n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } st.refocus = null; }
     el.scrollLeft = keepX;
     el.querySelectorAll('.b7-col').forEach(x => { const y = keepY[x.dataset.col]; if (y) x.querySelector('.b7-cards').scrollTop = y; });
     /* columns that do not fit scroll sideways; the fade on an edge says more is there */

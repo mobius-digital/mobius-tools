@@ -282,10 +282,25 @@ export function waitingRows(w) {
   return ((w && w.items) || []).map(it => ({ text: it.text, brand: it.brand || '', by: it.by || '', when: 'today', who: null, agency: true, kind: it.kind, n: it.n, btn: it.btn }));
 }
 
+/* Production team alerts (2026-12-07, prod-api.md): GET /api/production/alerts -> { alerts: [{ id, kind, card_id, num,
+   title, act_id, brand, by, text, at, read }] }. Each unread one is a Needs you row that opens the card. kind: assigned,
+   changes, due, client, mention. */
+const ALERT_URGENT = new Set(['changes', 'due']);
+export function prodAlertRows(a, { brands = [], now = Date.now() } = {}) {
+  const list = ((a && a.alerts) || []).filter(x => x && !x.read && x.card_id);
+  return list.map(x => {
+    const b = brandById(brands, x.act_id);
+    const href = (b ? '#/brand/' + enc(slugOf(b)) + '/creative/production' : agency('production')) + '?card=' + enc(x.card_id);
+    const card = '#' + (x.num || '') + (x.title ? ' ' + x.title : '');
+    const text = x.kind === 'due' ? [{ b: card }, ' ' + (x.text || 'is due')] : [x.by ? x.by.split(/\s+/)[0] + ' ' : '', x.text || 'updated', ' on ', { b: card }];
+    return { text, brand: x.brand || (b && b.name) || '', by: '', when: ago(x.at, now) || 'today', who: null, urgent: ALERT_URGENT.has(x.kind), prod: x, btn: { label: 'Open card', href, primary: true } };
+  });
+}
+
 export const AS_CLIENT_NOTE = 'This is the client\'s own list. It shows when the client is signed in.';
 
 /** The whole bell from the answers (v5 loadBell without the reads).
-    answers: { mywork, myworkError, notices, requests: { [brandId]: answer }, waiting }
+    answers: { mywork, myworkError, notices, requests: { [brandId]: answer }, waiting, prodAlerts }
     o: { role, asClient, brand, brands, built, now } */
 export function bellFrom(a = {}, { role = 'team', asClient = false, brand = null, brands = [], built, now = Date.now() } = {}) {
   const client = role === 'client';
@@ -298,7 +313,7 @@ export function bellFrom(a = {}, { role = 'team', asClient = false, brand = null
     return { ...mergeBell(merged, x), failed: [] };
   }
   const mine = a.mywork ? fromMyWork(a.mywork, { brands, built }) : { needs: [], watching: [], done: [] };
-  const out = mergeBell({ ...mine, needs: [...mine.needs, ...waitingRows(a.waiting)] }, x);
+  const out = mergeBell({ ...mine, needs: [...prodAlertRows(a.prodAlerts, { brands, now }), ...mine.needs, ...waitingRows(a.waiting)] }, x);
   const failed = (a.waiting && a.waiting.failed) || [];
   /* who and which day the worker says it is (the roster name and its own date), for My day's "+ Task" (v5 :263) */
   const mw = a.mywork || {};
