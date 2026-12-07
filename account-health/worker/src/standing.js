@@ -206,7 +206,7 @@ function opsCard(rec) {
   const win = (l, p) => p && p.sales != null ? `*${l}*   Sales ${usd(p.sales)}  ·  Ad spend ${usd(p.spend)}  ·  MER *${nx(p.mer)}*` : `*${l}*   no data yet`;
   for (const b of rec.brands || []) {
     const line = b.hold ?? (b.kpi ? b.kpi * 0.8 : null), s = b.suggest || {}, m = b.meta || {};
-    const head = `*${b.name}*   goal ${nx(b.kpi)}${line ? `, break-even ${nx(line)}` : ''}`;
+    const head = `*${b.name}*   goal ${nx(b.kpi)}${line ? `, hold line ${nx(line)}` : ''}`;
     const out = [{ type: 'section', text: { type: 'mrkdwn', text: `${head}\n${win('Last 6 hours', b.last6)}\n${win('Today', b.today)}\n${win('This week', b.week)}` } }];
     const camps = m.camps || [];
     if (camps.length) {
@@ -334,7 +334,7 @@ export function standingMessage(rec) {
     const s = b.so_far || {}, l6 = b.last6 || {}, m = b.meta || {}, g = b.suggest || {}, ap = (rec.approved || {})[b.act_id];
     const head = `${b.name}: ${ap ? `approved, ${money(ap.from)} to ${money(ap.to)}/day` : `${W[g.call] || 'Hold'}${g.to ? ` to ${money(g.to)}/day` : ''}`}${(g.call === 'scale' || g.call === 'raise') && !ap ? ' 🎉' : ''}`;
     const sub = [b.no_sales ? `Spend: ${kmoney(s.spend)} (no Triple Whale store, so no sales or MER)` : `Sales: ${kmoney(s.sales)} of ${kmoney(b.goal)} (${pctOf(s.sales, b.goal)}%)`];
-    if (!b.no_sales && s.new_mer != null) sub.push(`New customers: ${kmoney(s.new_rev)} from ${s.new_orders ?? 'n/a'} first orders${s.email_share_new != null ? ` (${Math.round(s.email_share_new * 100)}% from email left out)` : ''}, new-customer MER ${xx(s.new_mer)} (break-even ${xx(b.be_new)})`);
+    if (!b.no_sales && s.new_mer != null) sub.push(`New customers: ${kmoney(s.new_rev)} from ${s.new_orders ?? 'n/a'} first orders${s.email_share_new != null ? ` (${Math.round(s.email_share_new * 100)}% came from email or SMS)` : ''}, new-customer MER ${xx(s.new_mer)} (break-even ${xx(b.be_new)})`);
     if (!b.no_sales) sub.push(`Store MER: ${xx(s.mer)} so far, ${xx(l6.mer)} last 6 hours (KPI ${xx(b.kpi)})`);
     sub.push(m.error ? `Budget: Meta did not answer (${m.error})` : !m.camp ? 'Budget: no live sale campaign in Meta'
       : `Budget: ${m.camp.daily ? `${money(m.camp.daily)}/day` : 'ad set budgets'}${m.limit ? `, ${money(m.headroom)} room under Meta's limit${m.limit_label ? ` (${m.limit_label})` : ''}` : ''}`);
@@ -679,7 +679,7 @@ const TIER = [
   { key: 'good', color: '#2EB67D', label: 'Above goal' },   // Cole: one green, the first one (#2EB67D)
   { key: 'near', color: '#A3ADBF', label: 'Right around goal' },
   { key: 'under', color: '#ECB22E', label: 'A little under goal' },
-  { key: 'bad', color: '#E01E5A', label: 'Under break-even' }];
+  { key: 'bad', color: '#E01E5A', label: 'Under the hold line' }];
 const BLUE = '#62BDEA';   // Mobius brand blue (Locus --brand). Slack bar colors are one hex: no gradients.
 function tierOf(mer, kpi, line) {
   if (mer == null || !kpi) return TIER[2];

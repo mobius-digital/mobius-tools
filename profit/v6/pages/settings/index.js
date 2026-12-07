@@ -23,8 +23,9 @@ import { setWriter } from '../../write.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
 import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
-import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
+  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES,
+  MER_CHANNEL_CHOICES, merChannelsOf, merChannelsNext, merChannelsText } from './model.js';
+import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr, saveMerChannels } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { CSS } from './styles.js';
 import { renderV7 } from './v7.js';
@@ -189,9 +190,29 @@ async function goalsSection(S) {
         rule('cr_cut_cpa_x', { suffix: 'x', step: 0.1 }), ' the goal cost. Never while its ROAS beats the goal ROAS.'),
       say(h('b', null, 'A new test '), 'is judged after ', rule('judge_days', { suffix: 'days' }), ' or once it has spent ', rule('judge_spend', { prefix: '$', width: 64 }), '.')),
     P.save ? h('div', { class: 'st6-bar' }, sayN, h('span', { class: 'sp' }), saveBtn, fail) : null,
+    merBlock(brand, merChannelsOf(((rr.data && (rr.data.rules || rr.data)) || {}).mer_channels), !P.team),
     block({ title: 'What each page reads', range: 'The goal Home, Ads and Reports show now. Month and sale goals are set on their own plans.', share: false }, reads));
   paint();
   return box;
+}
+
+/** Sales that count in MER (Cole 2026-12-07): the brand's rule, each box saves on its own (rules.save mer_channels). */
+function merBlock(brand, saved, ro) {
+  let cur = merChannelsOf(saved);
+  const say = h('p', { class: 'muted', role: 'status' }, 'Counted now: ' + merChannelsText(cur) + '.');
+  const box = c => {
+    const b = h('input', { type: 'checkbox', class: 'cbx', 'aria-label': c.label + ' counts in MER', disabled: ro ? '' : null });
+    b.checked = cur.includes(c.id);
+    b.addEventListener('change', async () => {
+      const next = merChannelsNext(cur, c.id, b.checked);
+      try { await saveMerChannels(brand, next); cur = next; say.textContent = 'Counted now: ' + merChannelsText(cur) + '.'; toast(b.checked ? c.label + ' counts in MER now' : c.label + ' no longer counts in MER'); }
+      catch (e) { b.checked = !b.checked; toast('Not saved: ' + errText(e), { tone: 'bad' }); }
+    });
+    return b;
+  };
+  const on = h('input', { type: 'checkbox', class: 'cbx', checked: '', disabled: '', 'aria-label': 'Online store counts in MER' });
+  return block({ title: 'Sales that count in MER', range: 'Store MER is these sales over all ad spend, the same for everyone. Amazon ads count only when Amazon sales do.', share: false },
+    h('div', { class: 'st6-rows' }, row('Online store', 'Always counts.', on), ...MER_CHANNEL_CHOICES.map(c => row(c.label, c.note + '.', box(c)))), say);
 }
 
 /* ---------- 2. costs ---------- */
@@ -217,7 +238,7 @@ async function costsSection(S) {
   };
   const add = h('div', { class: 'st6-acts' }, P.team ? button('Add a cost', { kind: 'secondary', icon: 'plus', onClick: () => costSheet(null, run), disabled: items.length >= MAX_LINES, title: items.length >= MAX_LINES ? 'Up to ' + MAX_LINES + ' lines. Remove an old one first.' : null }) : null);
   const fixedBlock = block({ title: 'Fixed costs', range: items.length + (items.length === 1 ? ' line' : ' lines') + ', up to ' + MAX_LINES, share: false },
-      items.length ? h('div', { class: 'st6-rows' }, items.map(x => row(x.name, [x.category_label || x.category || 'Other', ' · ', 'from ', x.start_date, x.end_date ? ' to ' + x.end_date : '', x.is_ad_spend ? ' · counts as ad spend' : ''].join(''),
+      items.length ? h('div', { class: 'st6-rows' }, items.map(x => row(x.name, [x.category_label || x.category || 'Other', ' · ', 'from ', x.start_date, x.end_date ? ' to ' + x.end_date : '', +x.is_ad_spend ? ' · counts as ad spend' : +x.is_marketing_cost ? ' · marketing cost' : ''].join(''),
         h('span', { class: 'st6-line' }, h('b', null, lineText(x)), P.team ? button('Edit', { kind: 'ghost', size: 'sm', onClick: () => costSheet(x, run) }) : null, P.team ? button('Remove', { kind: 'ghost', size: 'sm', onClick: () => remove(x) }) : null))))
         : h('p', { class: 'muted' }, 'No fixed costs yet.'),
       add, fail);
@@ -230,7 +251,7 @@ async function costsSection(S) {
 function costSheet(x, run) {
   const isNew = !x;
   const today = new Date().toISOString().slice(0, 10);
-  const v = x ? { ...x } : { name: '', category: '', kind: 'monthly', amount: '', start_date: today.slice(0, 8) + '01', end_date: null, is_ad_spend: false, notes: '' };
+  const v = x ? { ...x } : { name: '', category: '', kind: 'monthly', amount: '', start_date: today.slice(0, 8) + '01', end_date: null, is_ad_spend: false, is_marketing_cost: false, notes: '' };
   const inp = (label, attrs) => { const i = h('input', { class: 'inp', 'aria-label': label, ...attrs }); return [h('label', { class: 'st6-fl' }, h('span', null, label), i), i]; };
   const [nameL, name] = inp('Name', { type: 'text', maxlength: 80, value: v.name || '', placeholder: 'Warehouse rent' });
   const [catL, cat] = inp('Category', { type: 'text', maxlength: 40, value: v.category_label || v.category || '', placeholder: 'Rent, software, team' });
@@ -240,11 +261,15 @@ function costSheet(x, run) {
   const [noteL, note] = inp('Note (optional)', { type: 'text', maxlength: 300, value: v.notes || '' });
   let kind = v.kind || 'monthly';
   const how = segmented(HOW.map(k => ({ id: k.id, label: k.label })), kind, id => { kind = id; }, { label: 'How often', size: 'sm' });
-  const ad = h('input', { type: 'checkbox', class: 'cbx', checked: v.is_ad_spend ? true : null });
+  const ad = h('input', { type: 'checkbox', class: 'cbx', checked: +v.is_ad_spend ? true : null });
+  const mk = h('input', { type: 'checkbox', class: 'cbx', checked: !+v.is_ad_spend && +v.is_marketing_cost ? true : null });
+  /* ad spend and marketing cost never both */
+  ad.addEventListener('change', () => { if (ad.checked) mk.checked = false; });
+  mk.addEventListener('change', () => { if (mk.checked) ad.checked = false; });
   const err = h('p', { class: 'st6-err', role: 'alert', hidden: true });
   const go = button(isNew ? 'Add the cost' : 'Save the cost', { kind: 'primary', onClick: async () => {
     if (go.getAttribute('aria-busy')) return;
-    const line = { ...(x && x.id ? { id: x.id } : {}), name: name.value.trim(), category: cat.value.trim(), kind, amount: amt.value, start_date: start.value, end_date: end.value || null, is_ad_spend: ad.checked, notes: note.value.trim() };
+    const line = { ...(x && x.id ? { id: x.id } : {}), name: name.value.trim(), category: cat.value.trim(), kind, amount: amt.value, start_date: start.value, end_date: end.value || null, is_ad_spend: ad.checked, is_marketing_cost: !ad.checked && mk.checked, notes: note.value.trim() };
     if (!line.name) { err.textContent = 'Give the cost a name.'; err.hidden = false; return; }
     if ((amt.validity && amt.validity.badInput) || !amountOk(line.amount)) { err.textContent = 'Type the amount as a plain number, like 1200 or 49.50.'; err.hidden = false; return; }
     line.amount = +line.amount;
@@ -261,7 +286,8 @@ function costSheet(x, run) {
     if (bad) { err.textContent = bad; err.hidden = false; } else sh.close();
   } });
   const sh = sheet({ title: isNew ? 'Add a fixed cost' : 'Edit ' + x.name, body: h('div', { class: 'st6-form' }, nameL, catL, h('div', { class: 'st6-fl' }, h('span', null, 'How often'), how), amtL,
-    h('div', { class: 'st6-two' }, startL, endL), h('label', { class: 'cbl' }, ad, h('span', null, 'Counts as ad spend')), noteL, err, h('div', { class: 'st6-acts' }, go)) });
+    h('div', { class: 'st6-two' }, startL, endL), h('label', { class: 'cbl' }, ad, h('span', null, 'Counts as ad spend')),
+    h('label', { class: 'cbl' }, mk, h('span', null, 'Marketing cost (counts in Fully loaded MER only)')), noteL, err, h('div', { class: 'st6-acts' }, go)) });
 }
 
 /* ---------- 3. connections ---------- */

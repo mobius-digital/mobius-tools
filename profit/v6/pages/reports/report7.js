@@ -143,7 +143,7 @@ function hero(S, withTiles) {
   const prevV = s.compare && okN(s.compare.value) ? s.compare.value : null;
   const big = h('div', { class: 'l7-hero-n rp7-big' }, fig(s.value, money, { cls: 'l7-hn', label: 'Store sales' }), change(s.value, prevV, S.unit));
   const say = sentence(S);
-  const kids = [head, h('p', { class: 'rp7-lbl' }, metricTitle('store_sales')), big, say ? h('p', { class: 'rp7-say' }, say) : null, bars(S)];
+  const kids = [head, h('p', { class: 'rp7-lbl' }, metricTitle('store_sales')), big, s.partsText ? h('p', { class: 'rp7-note rp7-parts' }, s.partsText) : null, say ? h('p', { class: 'rp7-say' }, say) : null, bars(S)];
   if (withTiles) kids.push(tiles(S));
   kids.push(frozenLine(S));
   return heroPanel({ label: KIND[d.p.kind] + ', ' + d.name, kids });
@@ -200,7 +200,7 @@ function tiles(S) {
   };
   return h('div', { class: 'l7-hstats rp7-tiles' },
     t(d.spend, 'ad_spend', money, { better: 'none', foot: gap || 'Every platform' }),
-    t(d.mer, 'store_mer', ratio, { foot: goalM ? 'Goal ' + ratio(goalM) : 'No goal set' }),
+    t(d.mer, 'store_mer', ratio, { foot: (goalM ? 'Goal ' + ratio(goalM) : 'No goal set') + (d.fully && okN(d.fully.value) ? ' · Fully loaded ' + ratio(d.fully.value) : '') }),
     t(d.nc, 'new_customers', count),
     t(d.ncCost, 'cac', cents, { better: 'down', foot: goalC ? 'Goal ' + cents(goalC) : null }));
 }

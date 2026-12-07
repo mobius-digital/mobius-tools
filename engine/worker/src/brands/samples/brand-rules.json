@@ -29,6 +29,7 @@
     "goal_metric": "cpa",
     "roas_guard": true,
     "cpa_guard": true,
+    "mer_channels": [],
     "test_cpa": 31,
     "test_roas": 2.5,
     "goal_cpl_auto": true,

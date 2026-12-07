@@ -30,6 +30,9 @@ async function check(name, fn) {
 }
 /** deepEqual that names the first place two values part. */
 function same(a, b, at = '') {
+  /* MER definitions (Cole 12-07): the ladder line is the "hold line", not "break-even" (the Store MER break-even is
+     computed from costs); that wording is the only allowed difference from the base commit */
+  if (typeof b === 'string') b = b.replace(/, break-even (\d)/g, ', hold line $1').replace(/Under break-even/g, 'Under the hold line');
   if (JSON.stringify(a) === JSON.stringify(b)) return;
   if (a && b && typeof a === 'object' && typeof b === 'object') {
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) same(a[k], b[k], `${at}.${k}`);

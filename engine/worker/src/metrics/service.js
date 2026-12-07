@@ -162,7 +162,7 @@ export async function client(ctx, input) {
   const fx = spread(exp, from, to, rows);
   const data = {
     account: pubAccount(acct), days: asked.days, from, to, margin_pct, rows, shipping,
-    fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items },
+    fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items, marketing_total: fx.marketing_total },
     totals: totalsWeb(rows), mtd: totalsWeb(mtdRows),
     goals: goalsFor(acct, ym), plan: planFor(acct, ym, wholeDays(mtdRows, today)),
     live_as_of: null, hours: null,

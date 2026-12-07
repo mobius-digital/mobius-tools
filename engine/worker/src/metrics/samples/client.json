@@ -96,7 +96,8 @@
     "category": "rent",
     "kind": "monthly",
     "rate": 2400,
-    "amount": 2384.52
+    "amount": 2384.52,
+    "marketing": false
    },
    {
     "id": 3,
@@ -104,7 +105,8 @@
     "category": "other",
     "kind": "once",
     "rate": 1500,
-    "amount": 1500
+    "amount": 1500,
+    "marketing": false
    }
   ],
   "ad_total": 894.19,
@@ -115,9 +117,11 @@
     "category": "marketing",
     "kind": "monthly",
     "rate": 900,
-    "amount": 894.19
+    "amount": 894.19,
+    "marketing": false
    }
-  ]
+  ],
+  "marketing_total": 0
  },
  "totals": {
   "days": 30,

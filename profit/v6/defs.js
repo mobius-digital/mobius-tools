@@ -14,7 +14,7 @@ export const CATALOG = Object.fromEntries([
   D('google_spend', 'Google spend', 'money', null, 'Spend as Google Ads reports it.', 'Google spend'),
   D('tiktok_spend', 'TikTok spend', 'money', null, 'Spend as TikTok reports it.', 'TikTok spend'),
   D('store_mer', 'Store MER', 'ratio', 'up', 'Store sales for each dollar of ad spend.', 'Store sales / Ad spend'),
-  D('new_customer_mer', 'New customer MER', 'ratio', 'up', 'First order sales for each dollar of ad spend. Email first orders included.', 'New customer sales / Ad spend'),
+  D('new_customer_mer', 'New customer MER', 'ratio', 'up', 'First order sales for each dollar of ad spend. Every first order counts, email and SMS included.', 'New customer sales / Ad spend'),
   D('cac', 'Cost per new customer', 'money_precise', 'down', 'Ad spend for each new customer.', 'Ad spend / New customers'),
   D('meta_sales', 'Meta sales', 'money', 'up', 'Sales credited to Meta by the attribution model in use.', 'Sales', 'team'),
   D('google_sales', 'Google sales', 'money', 'up', 'Sales credited to Google by the attribution model in use.', 'Sales', 'team'),
@@ -32,6 +32,9 @@ export const PROFIT_CATALOG = Object.freeze(Object.fromEntries([
     'Store sales - Product cost - Delivery - Handling - Payment fees - Ad spend - Fixed costs'),
   D('profit_after_ads', 'Profit after ads', 'money', 'up', 'What is left of store sales after product cost, delivery, handling, payment fees and ad spend. Fixed costs are not taken off.',
     'Store sales - Product cost - Delivery - Handling - Payment fees - Ad spend'),
+  /* POAS is a second line under Profit after ads, never its own tile; Fully loaded MER is read by the month only */
+  D('poas', 'POAS', 'ratio', 'up', 'Gross profit for each dollar of ad spend. Above 1.00 the ads paid for themselves.', 'Gross profit / Ad spend'),
+  D('fully_loaded_mer', 'Fully loaded MER', 'ratio', 'up', 'Store sales for each dollar of ad spend plus the other marketing costs (agency, creative, tools, creator retainers). Read by the month.', 'Store sales / (Ad spend + Marketing costs)'),
 ].map(d => [d.key, d])));
 /** The definition for any key: the metric catalog first, then the profit numbers. */
 export const defOf = key => CATALOG[key] || PROFIT_CATALOG[key] || null;

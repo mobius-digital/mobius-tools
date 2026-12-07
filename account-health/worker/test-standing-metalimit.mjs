@@ -298,7 +298,10 @@ if (OLD) {
       out[k] = { rec, msg: mod.standingMessage(rec) };
     }
     assert.equal(out.new.rec.brands[0].meta.limit, out.old.rec.brands[0].meta.limit);
-    assert.equal(JSON.stringify(out.new.msg), JSON.stringify(out.old.msg));
+    /* MER definitions (Cole 2026-12-07): new customer MER counts every first order, so the email note reads
+       "(N% came from email or SMS)" instead of "(N% from email left out)"; nothing else in the message moves */
+    const was = JSON.stringify(out.old.msg).replace(/(\d+)% from email left out/g, '$1% came from email or SMS');
+    assert.equal(JSON.stringify(out.new.msg), was);
     assert.equal(JSON.stringify(out.new.rec), JSON.stringify(out.old.rec));
   });
 }

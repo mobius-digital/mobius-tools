@@ -186,18 +186,21 @@ await ok('one dot (promo render only): from the ladder, the tallest hour 15 to 2
 await ok('median for the histogram mark', () => {
   assert.equal(GL.median([5, 1, 3]), 3); assert.equal(GL.median([4, 1, 3, 2]), 2.5); assert.equal(GL.median([]), null); assert.equal(GL.median([null, 7]), 7);
 });
-await ok('break-even comes from the brand data: the sale ladder for store MER, be_new for new customer MER', async () => {
+await ok('break-even: store MER is computed from the dates’ costs (one break-even everywhere), be_new for new customer MER', async () => {
   const F = await import('./_fixtures.mjs');
   const { session } = await import('../session.js');
   const { breakEven } = await import('../metrics.js');
   await F.useFixtures();
   const nl = session().brands.find(b => b.id === F.NL);
   const s = await breakEven(nl, 'store_mer');
-  assert.equal(s.value, 2); assert.equal(s.holdLine, 2.3); assert.equal(s.name, 'Break-even 2.00x');
+  assert.equal(s.rung, 'computed'); assert.ok(s.value > 1 && s.value !== 2, 'computed, not the ladder 2.0');
+  assert.equal(s.holdLine, 2.3); assert.equal(s.name, 'Break-even ' + s.value.toFixed(2) + 'x');
   const n = await breakEven(nl, 'new_customer_mer');
   assert.equal(n.value, 1.7); assert.equal(n.rung, 'brand');
   await F.useFixtures({ 'season-war': j => ({ ...j, ladder: null, war: {} }) });
-  assert.equal((await breakEven(nl, 'store_mer')).name, 'No break-even set');
+  assert.equal((await breakEven(nl, 'store_mer')).rung, 'computed', 'no ladder: still the computed break-even');
+  await F.useFixtures({ client: new Error('down') });
+  assert.equal((await breakEven(nl, 'store_mer')).name, 'No break-even set', 'no store read: no break-even, never a made up one');
 });
 await ok('all brands MER: one read, MER against the KPI, under flagged', async () => {
   const F = await import('./_fixtures.mjs');

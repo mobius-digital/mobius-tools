@@ -10,7 +10,7 @@ page session builds from the same parts instead of drawing its own. Everything s
 |---|---|
 | `v7-system.css` | 1. tokens (light and Charcoal dark; the v6 token names are mapped onto them, so pages not rebuilt yet already wear the colors, radii and shadows). 2. the shell (rail, chip bar, phone bar). 3. the parts below. 4. Home only. |
 | `kit/v7.js` | the parts, as functions that return DOM nodes. No data reads, no writes. |
-| `shell.js` | v7 only: rail labels as tooltips (`data-label`), the light / dark switch in the rail foot (`modeButton`), the Store scope chip (`scopeChip`, page control id `'scope'`), the Refresh chip that says "Updated 10:58 AM". |
+| `shell.js` | v7 only: rail labels as tooltips (`data-label`), the light / dark switch in the rail foot (`modeButton`), the Refresh chip that says "Updated 10:58 AM". |
 | `pages/home/v7.js` | the first page built on all of it. Read it as the worked example. |
 | `kit/v7-dom.js` | `h` and `ic`, the two DOM helpers the parts use, with no app state (so the kit sheet runs on its own). |
 | `pages/kit/` | the kit sheet: every part in light and Charcoal side by side on a real data snapshot (`data.js`). In the app at `#/kit` (v7, owner), standalone at `kit.html`, published at https://claude.ai/artifact/HMLpRoBkdpszcaTFtBJy7H. Add any new shared part here first. |
@@ -23,7 +23,7 @@ page session builds from the same parts instead of drawing its own. Everything s
 - Every number says its window (`win` on `card` and `tile`), and every number is touchable (`onClick` opens
   `metricPop`).
 - Color has four jobs only: ember (the AI card (`AI_NAME`), the best bar, the primary button), good, bad, and the platform marks.
-- Say ROAS and MER. MER is online store sales over all ad spend; with Amazon or TikTok Shop added through Store scope,
+- Say ROAS and MER. MER is online store sales over all ad spend; with Amazon or TikTok Shop counted in Brand settings (Sales channels that count in MER),
   say "MER incl. Amazon" and give no verdict.
 - Attribution is Triple Whale (the picked model, `modelLabel(model.id)`); spend and delivery are each platform's own.
 - The product name comes from `config.js` (`APP_NAME`, `AI_NAME`). tests/public.mjs fails on the bare word anywhere else.

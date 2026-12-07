@@ -30,8 +30,9 @@ import { isSample } from '../../data.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
 import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, badValue, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  amountOk, errText, goneError, connectionRows, asUtc, newest, readAnswer, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
-import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
+  amountOk, errText, goneError, connectionRows, asUtc, newest, readAnswer, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES,
+  MER_CHANNEL_CHOICES, merChannelsOf, merChannelsNext, merChannelsText, countsAsText } from './model.js';
+import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr, saveMerChannels } from './reads.js';
 import { addSt7Css } from './v7-style.js';
 import { categoriesSection } from './categories7.js';
 
@@ -334,8 +335,27 @@ async function goalsSection(S) {
   paint();
   /* the goal beside what every page reads, then the rule sentences full width as the centerpiece */
   const grid = h('div', { class: 'st7-grid fill' }, span(7, aimCard), span(5, showCard));
-  return h('div', { class: 'st7-sec' }, grid, rulesCard,
+  const merCard = merChannelsCard(brand, merChannelsOf(((rr.data && (rr.data.rules || rr.data)) || {}).mer_channels), { ro: !P.team, why: 'The agency team sets which sales count in MER.' });
+  return h('div', { class: 'st7-sec' }, grid, merCard, rulesCard,
     ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn));
+}
+
+/** Sales channels that count in MER (Cole 2026-12-07): the brand's one rule, so every person sees the same Store MER.
+    Online store ticked and locked; each other box saves on its own the moment it moves (rules.save mer_channels). */
+export function merChannelsCard(brand, saved, { ro = false, why = '' } = {}) {
+  let cur = merChannelsOf(saved);
+  const say = h('p', { class: 'st7-sub', role: 'status' }, 'Counted now: ' + merChannelsText(cur) + '.');
+  const row = (label, note, sw) => h('div', { class: 'st7-swl' }, h('span', null, h('b', null, label), h('small', null, note)), sw);
+  const box = c => switch7({ on: cur.includes(c.id), label: c.label + ' counts in MER', disabled: ro, onChange: async on => {
+    const next = merChannelsNext(cur, c.id, on);
+    try { await saveMerChannels(brand, next); cur = next; say.textContent = 'Counted now: ' + merChannelsText(cur) + '.'; toast7({ text: on ? c.label + ' counts in MER now' : c.label + ' no longer counts in MER' }); return true; }
+    catch (e) { toast7({ text: 'Not saved: ' + errText(e), ms: 7000 }); return false; }
+  } });
+  const c = card({ title: 'Sales that count in MER', answer: 'Store MER is these sales over all ad spend, the same for everyone who opens ' + brand.name + '. Amazon ads count only when Amazon sales do.' });
+  put(c, h('div', { class: 'st7-in' },
+    row('Online store', 'Always counts', switch7({ on: true, label: 'Online store counts in MER', disabled: true })),
+    ...MER_CHANNEL_CHOICES.map(x => row(x.label, x.note, box(x))), say, ro ? h('p', { class: 'st7-sub' }, why) : null));
+  return c;
 }
 
 /** The tracking line in plain words and plain dates (audit 12-06: "Rows since 2026-10-01, last 14 days, 100% of 1323
@@ -408,7 +428,7 @@ async function costsSection(S) {
     { key: 'name', label: 'Cost', fmt: (v, x) => h('span', { class: 'st7-lt' }, h('b', null, v), h('small', null, capFirst(x.category_label || x.category || 'Other'))) },
     { key: 'amount', label: 'Amount', num: true, keep: true, fmt: (v, x) => amountText(x) },
     { key: 'start_date', label: 'Runs', drop: true, fmt: (v, x) => runsText(x) },
-    { key: 'is_ad_spend', label: 'Counts as', drop: true, sort: false, fmt: v => (+v ? 'Ad spend' : 'Cost') },
+    { key: 'is_ad_spend', label: 'Counts as', drop: true, sort: false, fmt: (v, x) => countsAsText(x) },
     ...(P.team ? [{ key: 'id', label: 'Change', num: true, sort: false, keep: true, fmt: (v, x) => acts(x) }] : []),
   ];
   put(fixedCard, items.length ? table7({ cols, rows: items, sortKey: 'name', sortDir: 'asc' })
@@ -419,8 +439,8 @@ async function costsSection(S) {
 function costSheet(x, run) {
   const isNew = !x;
   const today = new Date().toISOString().slice(0, 10);
-  const v = x ? { ...x } : { name: '', category: '', kind: 'monthly', amount: '', start_date: today.slice(0, 8) + '01', end_date: null, is_ad_spend: false, notes: '' };
-  let kind = v.kind || 'monthly', ad = !!+v.is_ad_spend, endV = v.end_date || '';
+  const v = x ? { ...x } : { name: '', category: '', kind: 'monthly', amount: '', start_date: today.slice(0, 8) + '01', end_date: null, is_ad_spend: false, is_marketing_cost: false, notes: '' };
+  let kind = v.kind || 'monthly', ad = !!+v.is_ad_spend, mk = !ad && !!+v.is_marketing_cost, endV = v.end_date || '';
   const name = field({ label: 'Name', value: v.name || '', placeholder: 'For example, warehouse rent', required: true });
   const cat = field({ label: 'Category', value: v.category_label || v.category || '', placeholder: 'For example, rent or software' });
   const how = field({ label: 'How often', type: 'select', value: kind, options: HOW.map(k => ({ value: k.id, label: k.label })), onInput: id => { kind = id; amt.el.querySelector('.l7-hint').textContent = howOf(kind).unit === 'pct' ? 'A percentage, like 2' : 'Dollars, like 1200 or 49.50'; } });
@@ -433,12 +453,14 @@ function costSheet(x, run) {
   };
   drawEnd();
   const note2 = field({ label: 'Note (optional)', value: v.notes || '', placeholder: 'For example, billed on the 1st' });
-  const adSw = switch7({ on: ad, label: 'Counts as ad spend', onChange: n => { ad = n; return true; } });
+  /* ad spend and marketing cost never both: turning one on turns the other off */
+  const adSw = switch7({ on: ad, label: 'Counts as ad spend', onChange: n => { ad = n; if (n) { mk = false; mkSw.setAttribute('aria-checked', 'false'); } return true; } });
+  const mkSw = switch7({ on: mk, label: 'Marketing cost', onChange: n => { mk = n; if (n) { ad = false; adSw.setAttribute('aria-checked', 'false'); } return true; } });
   const err = h('p', { class: 'st7-err', role: 'alert', hidden: '' });
   const bad = t => { err.textContent = t; err.hidden = false; };
   const go = btn(isNew ? 'Add the cost' : 'Save the cost', { kind: 'yes', onClick: async () => {
     if (go.getAttribute('aria-busy')) return;
-    const line = { ...(x && x.id ? { id: x.id } : {}), name: String(name.value()).trim(), category: String(cat.value()).trim(), kind, amount: String(amt.value()).trim(), start_date: start.value(), end_date: endV || null, is_ad_spend: ad, notes: String(note2.value()).trim() };
+    const line = { ...(x && x.id ? { id: x.id } : {}), name: String(name.value()).trim(), category: String(cat.value()).trim(), kind, amount: String(amt.value()).trim(), start_date: start.value(), end_date: endV || null, is_ad_spend: ad, is_marketing_cost: !ad && mk, notes: String(note2.value()).trim() };
     if (!line.name) return bad('Give the cost a name.');
     if (!amountOk(line.amount)) return bad('Type the amount as a plain number, like 1200 or 49.50.');
     line.amount = +line.amount;
@@ -456,7 +478,8 @@ function costSheet(x, run) {
     if (said2) bad(said2); else sh.close();
   } });
   const sh = sheet7({ title: isNew ? 'Add a fixed cost' : 'Edit ' + x.name, body: h('div', { class: 'st7-form' }, name.el, cat.el, h('div', { class: 'st7-two' }, how.el, amt.el), h('div', { class: 'st7-two' }, start.el, endBox),
-    h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Counts as ad spend'), h('small', null, 'Creator fees or an agency retainer that MER should count')), adSw), note2.el, err, h('div', { class: 'l7-sh-acts' }, go)) });
+    h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Counts as ad spend'), h('small', null, 'Creator fees or an agency retainer that MER should count')), adSw),
+    h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Marketing cost'), h('small', null, 'Photo shoots, agency fees or tools that only Fully loaded MER counts')), mkSw), note2.el, err, h('div', { class: 'l7-sh-acts' }, go)) });
 }
 
 /* ---------- 3. connections ---------- */

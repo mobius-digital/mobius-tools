@@ -124,7 +124,8 @@ await ok('a client model has no check-in row and never reads the check-in; the t
   assert.equal(dayOf(bt.sale, bt.today).label, 'Day 3 of 5');
   assert.equal(bt.goal.value, 2.6, 'the sale goal from the plan');
   assert.ok(Array.isArray(bt.spendFails), 'the per-platform spend read rides along (the channels note)');
-  assert.equal(bt.breakEven.value, 2, 'break-even from the plan ladder');
+  assert.equal(bt.breakEven.rung, 'computed', 'break-even computed from the sale dates’ costs, not the plan ladder');
+  assert.ok(bt.breakEven.value > 1 && bt.breakEven.value !== 2);
 });
 
 await ok('after the sale the day table leads; live keeps the scoreboard first; every block is there', () => {

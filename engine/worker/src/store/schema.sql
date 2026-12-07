@@ -47,5 +47,5 @@ CREATE TABLE IF NOT EXISTS p_cost_rule (
 CREATE TABLE IF NOT EXISTS p_expense (
   id INTEGER PRIMARY KEY AUTOINCREMENT, act_id TEXT NOT NULL, name TEXT NOT NULL, category TEXT,
   kind TEXT NOT NULL DEFAULT 'monthly', amount REAL NOT NULL DEFAULT 0, start_date TEXT NOT NULL, end_date TEXT,
-  is_ad_spend INTEGER NOT NULL DEFAULT 0, notes TEXT, created_by TEXT, created_name TEXT,
+  is_ad_spend INTEGER NOT NULL DEFAULT 0, is_marketing_cost INTEGER NOT NULL DEFAULT 0, notes TEXT, created_by TEXT, created_name TEXT,
   created_at TEXT DEFAULT (datetime('now')), updated_by TEXT, updated_at TEXT DEFAULT (datetime('now')), legacy_id INTEGER);

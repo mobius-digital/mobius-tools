@@ -96,6 +96,12 @@ export const TEST_KEYS = { judge_spend: 0, judge_days: 7, yellow_pct: 30, min_tr
 /* What the brand is judged on (rules doc `goal_metric`): cpa = cost per sale (accounts.target_cpa), ncpa = cost per new
    customer (goal_ncpa), roas (accounts.target_roas), cpl = cost per lead (goal_cpl). */
 export const GOAL_METRICS = ['cpa', 'ncpa', 'roas', 'cpl'];
+/* SALES CHANNELS THAT COUNT IN MER (Cole 2026-12-07): a brand setting, so every person sees the same Store MER. The
+   online store always counts; these can be added. Default none (online store only). A marketplace's ads follow its
+   sales (Amazon ads count only when Amazon sales do; the front end does that, metrics.js adSpend). */
+export const MER_CHANNELS = ['amazon', 'tiktok_shop'];
+/** A saved or sent list, cleaned: known ids only, no repeats, in MER_CHANNELS order. */
+export const merChannelsOf = v => (Array.isArray(v) ? MER_CHANNELS.filter(id => v.includes(id)) : []);
 /* The agency's cost-per-lead band (Cole, 2026-11-03): under lo is cheap enough to scale hard, up to hi is on goal. */
 export const LEAD_CPL = { lo: 0.5, hi: 0.75 };
 /* Docs saved before v2 carry the OLD defaults as typed numbers (the Settings form wrote every field). Those are dropped so
@@ -117,6 +123,7 @@ export function rulesFor(acct, doc) {
   r.goal_metric = GOAL_METRICS.includes(doc?.goal_metric) ? doc.goal_metric : 'cpa';
   r.roas_guard = !(doc && doc.roas_guard === 'off');
   r.cpa_guard = !(doc && doc.cpa_guard === 'off');
+  r.mer_channels = merChannelsOf(doc && doc.mer_channels);
   /* New tests are Meta ads, so they are judged on the Meta goal when one is set (2026-10-22): test_cpa / test_roas. */
   { const gm = doc && +doc.goal_meta > 0 ? +doc.goal_meta : null;
     r.test_cpa = (r.goal_metric === 'cpa' || r.goal_metric === 'ncpa') && gm ? gm : r.target_cpa;
@@ -543,6 +550,7 @@ export async function handleStaff(request, env, url, path, json) {
         for (const k of Object.keys(TEST_KEYS)) if (k in R0) { const v = +R0[k]; if (Number.isFinite(v) && v >= 0) next[k] = v; }
         if (GOAL_METRICS.includes(R0.goal_metric)) next.goal_metric = R0.goal_metric;
         for (const k of ['roas_guard', 'cpa_guard', 'window_auto']) if (k in R0) next[k] = R0[k] === 'off' || R0[k] === false ? 'off' : 'on';
+        if ('mer_channels' in R0) next.mer_channels = merChannelsOf(R0.mer_channels);
         /* The first save under v2 drops any number still sitting at an OLD default (it was never a choice). */
         if (!(+doc.rules_v >= RULES_V)) for (const [k, v] of Object.entries(OLD_DEFAULTS)) if (+doc[k] === v && !(k in next)) delete doc[k];
         doc = { ...doc, ...next, rules_v: RULES_V };

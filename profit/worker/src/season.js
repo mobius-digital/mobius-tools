@@ -487,7 +487,10 @@ export const STAND = { from: '2026-11-26', to: '2026-11-30' };
 /* be_new = break-even NEW-CUSTOMER MER: the first order pays back what it cost to get the customer, after product
    costs (1 / first-order margin). From the break-even CACs and goal CPAs set 2026-10-15 (break-even CAC / new AOV):
    Lucky 100/154, Dartee 80/118, Bonk 35/63; Grunk from its real break-even MER (~2.05, COGS 35% + postage + fees);
-   Yak assumed 60% margin (no cost data yet). Cole set the rule 2026-11-22; change a number here, nowhere else. */
+   Yak assumed 60% margin (no cost data yet). Cole set the rule 2026-11-22; change a number here, nowhere else.
+   Since 2026-12-07 new_mer counts every first order (email and SMS included), so it reads a little higher than the
+   stricter number these were first held against. They stay hand-typed for now; a per-brand first-order margin setting
+   would replace them (listed as left over in the MER definitions PR). */
 export const STAND_BRANDS = {
   brand_lucky_golf: { goal: 150000, kpi: 2.5, be_new: 1.55 }, brand_dartee_golf: { goal: 78000, kpi: 2.5, be_new: 1.5 }, brand_bonk_golf: { goal: 130000, kpi: 2.5, be_new: 1.8 },
   brand_grunk_dolfer: { goal: 51000, kpi: 3.0, be_new: 2.0 },
@@ -498,8 +501,9 @@ export const STAND_BRANDS = {
   /* Ice & Gold: Fela runs the budgets, so updates only (no raise or cut call); its sale is live this week. */
   brand_ice_and_gold: { goal: null, kpi: 2.5, be_new: null, start: '2026-11-23', watch: 'Fela runs Ice & Gold budgets, so this is updates only.' },
 };
-/* Any first order whose last click was email or SMS is left out of new-customer revenue: giveaway entrants and list
-   sign-ups buying from the sale emails are not what the ads bought. Same grouping as Customers (srcGroup). */
+/* Email and SMS sources (same grouping as Customers, srcGroup). New customer MER counts EVERY first order, these
+   included (Cole 2026-12-07, the industry and Triple Whale definition, and what Home shows): the share is only said
+   beside the number ("X% of first orders came from email or SMS"), never taken off. */
 export const EMAIL_SRC = /klaviyo|attentive|postscript|sms|email|notify|mailchimp|omnisend|yotpo/i;
 /** THE LADDER: see the rule inside standCall (whole-store return vs goal and break-even, Cole 2026-11-24). */
 export function standCall({ soFar, last6, kpi, hold, noSales, beNew }) {
@@ -508,17 +512,24 @@ export function standCall({ soFar, last6, kpi, hold, noSales, beNew }) {
   if (!soFar || !(soFar.spend >= 150) || soFar.mer == null) return { call: 'hold', pct: 0, why: `Too early: $${Math.round(soFar ? soFar.spend : 0)} of ads so far.` };
   const l6 = last6 && last6.spend >= 50 && last6.mer != null ? last6.mer : null, line = hold ?? kpi * 0.8;
   /* THE RULE since Cole 2026-11-24 ("the 2.5 overall is the one thing"): whole-store return = store sales / all ad
-     spend, against the brand's goal (kpi) and break-even (the hold line). 1.5x the goal raise 50%, the goal raise 25%,
-     between the lines hold, under break-even cut 25%. The last 6 hours under break-even hold a raise back. New-customer
+     spend, against the brand's goal (kpi) and the hold line (the sale ladder's line; the Store MER break-even itself is computed from costs, goals.js). 1.5x the goal raise 50%, the goal raise 25%,
+     between the lines hold, under the hold line cut 25%. The last 6 hours under the hold line hold a raise back. New-customer
      return is shown, never decides. Whether a raise would get spent is checked on the Meta side (standing.js). */
     const nm = soFar.new_mer, info = beNew && nm != null ? ` New customers ${x(nm)} (break-even ${x(beNew)}).` : '';
-    const head = `Store return ${x(soFar.mer)} so far${l6 == null ? '' : `, ${x(l6)} last 6 hours`}. Goal ${x(kpi)}, break-even ${x(line)}.`;
+    const head = `Store return ${x(soFar.mer)} so far${l6 == null ? '' : `, ${x(l6)} last 6 hours`}. Goal ${x(kpi)}, hold line ${x(line)}.`;
     const l6Ok = l6 == null || l6 >= line;
     if (soFar.mer >= kpi * 1.5 && l6Ok) return { call: 'scale', pct: 0.5, why: `${head} Well over the goal. Raise 50%.${info}` };
     if (soFar.mer >= kpi && l6Ok) return { call: 'raise', pct: 0.25, why: `${head} Over the goal. Raise 25%.${info}` };
-    if (soFar.mer >= kpi) return { call: 'hold', pct: 0, why: `${head} Over the goal, but the last 6 hours fell under break-even. Hold for now.${info}` };
-    if (soFar.mer < line && (l6 == null || l6 < line)) return { call: 'cut', pct: -0.25, why: `${head} Under break-even. Cut 25%.${info}` };
-    return { call: 'hold', pct: 0, why: `${head} Between break-even and the goal. Hold.${info}` };
+    if (soFar.mer >= kpi) return { call: 'hold', pct: 0, why: `${head} Over the goal, but the last 6 hours fell under the hold line. Hold for now.${info}` };
+    if (soFar.mer < line && (l6 == null || l6 < line)) return { call: 'cut', pct: -0.25, why: `${head} Under the hold line. Cut 25%.${info}` };
+    return { call: 'hold', pct: 0, why: `${head} Between the hold line and the goal. Hold.${info}` };
+}
+/** The War Room's new-customer numbers (Cole 2026-12-07): every first order counts, email and SMS included, so this
+ *  is the same New customer MER Home shows. email_share_new is said beside it, never taken off.
+ *  -> { new_rev_all, new_rev, email_share_new, new_mer } */
+export function newCustomerSoFar(newRev, spend, es) {
+  const rev = newRev != null && isFinite(+newRev) ? +newRev : null;
+  return { new_rev_all: rev, new_rev: rev, email_share_new: es && es.share != null ? es.share : null, new_mer: rev != null && spend > 0 ? rev / spend : null };
 }
 /** Share of new-customer revenue whose first order came from email or SMS, from tw_orders (synced nightly), over
  *  finished days. A customer's first order = their earliest order in tw_orders (400 days of history). */
@@ -563,8 +574,8 @@ async function standingAll(env, accounts, today, deps) {
     }
     const withToday = mode !== 'after', tS = withToday ? (r.today.sales || 0) : 0, tP = withToday ? (r.today.spend || 0) : 0;
     const sales = noSales ? null : prev.sales + tS, spend = prev.spend + tP;
-    /* New customers: Triple Whale's new-customer revenue (paid orders), less the share whose first order came from email
-       or SMS (finished sale days, else the last 14 days, from tw_orders). */
+    /* New customers: Triple Whale's new-customer revenue (paid orders), every first order. The share whose first order
+       came from email or SMS (finished sale days, else the last 14 days, from tw_orders) rides along as a note only. */
     const lr = withToday ? (lv && lv.row) || {} : { new_rev: 0, new_orders: 0 };
     let newRev = !noSales && prev.new_ok && lr.new_rev != null ? prev.new_rev + +lr.new_rev : null;
     const newOrders = newRev != null && lr.new_orders != null ? prev.new_orders + +lr.new_orders : null;
@@ -573,9 +584,8 @@ async function standingAll(env, accounts, today, deps) {
       const started = mode !== 'plan' && to >= sale.start;
       try { es = await emailShareNew(env, a.act_id, started ? sale.start : addDays(today, -14), started ? to : addDays(today, -1)); } catch (e) { r.email_error = e.message; }
     }
-    const adj = newRev != null ? newRev * (1 - (es ? es.share : 0)) : null;
     r.so_far = { from: mode === 'plan' ? today : sale.start, days: prev.days + (withToday ? 1 : 0), sales, spend, mer: sales != null && spend > 0 ? sales / spend : null, pct_goal: sales != null && cfg.goal ? sales / cfg.goal : null,
-      new_rev_all: newRev, new_rev: adj, new_orders: newOrders, email_share_new: es ? es.share : null, new_mer: adj != null && spend > 0 ? adj / spend : null };
+      new_orders: newOrders, ...newCustomerSoFar(newRev, spend, es) };
     /* Week so far (Monday to now) for the client update (Cole 2026-11-24: "week so far, day so far, last 6 hours"). */
     if (!noSales && deps.series) {
       const dow = new Date(today + 'T12:00:00Z').getUTCDay(), mon = addDays(today, -((dow + 6) % 7));

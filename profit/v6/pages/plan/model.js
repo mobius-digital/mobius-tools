@@ -189,6 +189,10 @@ export const proRate = (v, dayN, dim) => (fin(v) && dayN > 0 && dim > 0 ? r2g(+v
 export const goalMonths = (today, n = 4) => Array.from({ length: n + 1 }, (_, i) => shiftMonth(today.slice(0, 7), i));
 /** The plan answer as the goal box reads it: the month's own goal only when somebody planned THAT month (planned
     true), the derived field it was saved with, the starting point (the last complete month) for an unplanned month. */
+/* Naming (Cole 12-07): the stored key goals.amer holds the month's STORE MER goal (store sales / all ad spend), not an
+   acquisition MER. The key stays as it is so saved plans keep reading; every page calls it Store MER (g.mer here).
+   ctx.measured.amer in goalReach above is the worker's new customer rate, used only for the reach words, never shown
+   as its own number. */
 export function goalFromAnswer(a) {
   const planned = !!(a && a.planned !== false && a.goals && fin(a.goals.sales));
   let derive = 'mer';

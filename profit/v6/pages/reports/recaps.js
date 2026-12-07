@@ -12,7 +12,7 @@ import { dataTable } from '../../kit/table.js';
 import { CSS } from './styles.js';
 import { session } from '../../session.js';
 import { localDate } from '../../window.js';
-import { eventResults, includeChannels } from '../../metrics.js';
+import { eventResults, merChannelsFor } from '../../metrics.js';
 import { readCalendar } from '../plan/reads.js';
 import { forViewer, ranSales, span, isClientView } from '../plan/model.js';
 import { recapRows, merRuleText } from './model.js';
@@ -29,7 +29,9 @@ export default {
     if (cal.error && !(cal.items || []).length) return { error: cal.error };
     const ran = ranSales(forViewer(cal, { client }).items, today, 12);
     const results = await Promise.all(ran.map(e => eventResults(b, e).catch(e2 => ({ state: 'error', stateNote: String((e2 && e2.message) || e2) }))));
-    return { rows: recapRows(ran.map((e, i) => ({ event: e, result: results[i] }))) };
+    /* the brand's MER channels (Brand settings), so the rule sentence says what the numbers counted */
+    const inc = await merChannelsFor(b).catch(() => []);
+    return { rows: recapRows(ran.map((e, i) => ({ event: e, result: results[i] }))), inc };
   },
   render(root, ctx, d) {
     addStyles('rp-css', CSS);
@@ -48,6 +50,6 @@ export default {
       { id: 'spend', label: 'Ad spend', format: 'money' }, { id: 'mer', label: 'Store MER', format: 'ratio' }, { id: 'note', label: 'Note', format: 'text' }];
     const t = dataTable({ id: 'reports.recaps', label: 'Sale recaps', columns: cols, rows: rows.map(r => ({ ...r, dates: span(r.from, r.to) })), views: false, chooser: false });
     root.append(h('div', { class: 'rp' }, block({ title: 'Sale recaps', source: 'Sales that ran, from Plan > Calendar · Store numbers over each sale\'s own dates', share: false },
-      t.el, h('p', { class: 'rp-note muted' }, merRuleText(includeChannels()) + ' The same rule as every report. Sales that share days each count those days.'))));
+      t.el, h('p', { class: 'rp-note muted' }, merRuleText((d && d.inc) || []) + ' The same rule as every report. Sales that share days each count those days.'))));
   },
 };

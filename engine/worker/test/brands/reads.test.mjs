@@ -165,3 +165,26 @@ test('leak: a teammate with a brand list gets those brands only', async () => {
   const other = await call(env, 'GET', `/pw/api/brand?act=${RIVER}`, { token });
   assert.equal(other.status, 403);
 });
+
+test('rules: the sales channels that count in MER are a brand setting, cleaned the same way as the old code', async () => {
+  const { rulesFor } = await import('../../src/brands/rules.js');
+  const { rulesFor: oldRulesFor } = await import('../../../../profit/worker/src/brand.js');
+  const acct = { target_roas: 2.5, target_cpa: 30 };
+  for (const [doc, want] of [[null, []], [{}, []], [{ mer_channels: ['amazon'] }, ['amazon']],
+    [{ mer_channels: ['tiktok_shop', 'walmart', 'amazon', 'amazon'] }, ['amazon', 'tiktok_shop']], [{ mer_channels: 'amazon' }, []]]) {
+    assert.deepEqual(rulesFor(acct, doc).mer_channels, want, JSON.stringify(doc));
+    assert.deepEqual(oldRulesFor(acct, doc).mer_channels, want, 'old: ' + JSON.stringify(doc));
+  }
+});
+
+test('PUT /api/brand/rules (old worker, forwarded): mer_channels is saved cleaned, other rules kept, and the engine read returns it', async () => {
+  const env = world();
+  const url = new URL(`https://old.test/api/brand/rules`);
+  const req = new Request(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ act: NORTH, rules: { mer_channels: ['amazon', 'nope'] } }) });
+  const r = await oldBrandRoutes(req, { DB: env.DB, MEDIA: {} }, url, '/api/brand/rules', (o, s = 200) => ({ o, s }));
+  assert.equal(r.s, 200);
+  assert.deepEqual(r.o.rules.mer_channels, ['amazon']);
+  assert.equal(r.o.rules.judge_days, 5, 'the other rules stay');
+  const mine = await call(env, 'GET', `/pw/api/brand/rules?act=${NORTH}`, { token: asCaller('owner') });
+  assert.deepEqual(mine.json.rules.mer_channels, ['amazon']);
+});

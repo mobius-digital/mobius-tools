@@ -20,6 +20,11 @@
  *        amount (money, or the percent for the % kinds), start_date, optional end_date (not for once),
  *        is_ad_spend  Triple Whale's "is ad spend": the cost is ADDED TO BLENDED AD SPEND, so MER, aMER, CAC and
  *                     contribution margin include it (an influencer fee, a podcast read, a channel with no API).
+ *        is_marketing_cost  (2026-12-07, Cole's MER definitions) a marketing cost that is not ad spend: agency fee,
+ *                     creative production, marketing tools, creator retainers. It stays a fixed cost for Net profit
+ *                     and is the extra bottom of Fully loaded MER (Store sales / (Ad spend + marketing costs), read
+ *                     by the month). A cost is ONE of: ad spend, marketing cost, or other fixed cost. Never two: a row
+ *                     sent with both flags keeps is_ad_spend (clean() below).
  *        notes, created_by (email), created_name (who added it, shown as "Added by").
  *
  * Where they flow:
@@ -40,20 +45,27 @@
  *   PUT  /api/expenses {act, items:[...]}   replaces the list (ids keep their "Added by")
  * Clients reach both on their own brand with P&L switched on (brandguard CLIENT_RULES); the team reaches any brand. */
 
-let ready = false;
+let ready = false, hasMk = false;
+async function hasColumn(env, name) {
+  try { const { results } = await env.DB.prepare(`SELECT name FROM pragma_table_info('p_expense')`).all(); return (results || []).some(r => r.name === name); } catch { return false; }
+}
 export async function ensure(env) {
   if (ready) return;
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS p_expense (id INTEGER PRIMARY KEY AUTOINCREMENT, act_id TEXT NOT NULL, name TEXT NOT NULL,
     category TEXT, kind TEXT NOT NULL DEFAULT 'monthly', amount REAL NOT NULL DEFAULT 0, start_date TEXT NOT NULL, end_date TEXT,
     is_ad_spend INTEGER NOT NULL DEFAULT 0, notes TEXT, created_by TEXT, created_name TEXT, created_at TEXT DEFAULT (datetime('now')),
     updated_by TEXT, updated_at TEXT DEFAULT (datetime('now')), legacy_id INTEGER)`).run();
+  /* is_marketing_cost (2026-12-07) is added ONLY by migrations/expenses-002-marketing-cost.sql, never here, so the
+     migration can never meet a column ensure() already made ("duplicate column"). Until it has run, saves leave the
+     flag out and every line reads as not a marketing cost. */
+  hasMk = await hasColumn(env, 'is_marketing_cost');
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS p_expense_act ON p_expense(act_id)`).run();
   await env.DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS p_expense_legacy ON p_expense(legacy_id)`).run();
   await migrateFixed(env).catch(() => {});
   ready = true;
 }
 /** For tests: forget that the table was made (a fresh database). */
-export function _reset() { ready = false; }
+export function _reset() { ready = false; hasMk = false; }
 
 const OLD_CAT = { Software: 'software', Salaries: 'team', 'Agency fee': 'agency', Rent: 'rent', Insurance: 'other', Other: 'other' };
 /** Copy the 2026-10-09 fixed expenses across once, as monthly costs. */
@@ -159,9 +171,10 @@ export function dayValue(e, d, row) {
 }
 
 /** Spread a brand's expenses over [from, to]. Pure, so the tests drive it directly.
- *  -> { total, ad_total, items, ad_items, byDate, adByDate }  (items: [{id, name, category, kind, rate, amount}]) */
+ *  -> { total, ad_total, marketing_total, items, ad_items, byDate, adByDate }
+ *     (items: [{id, name, category, kind, rate, amount, marketing}]; marketing_total is part of total) */
 export function spread(list, from, to, rows) {
-  const out = { total: 0, ad_total: 0, items: [], ad_items: [], byDate: {}, adByDate: {} };
+  const out = { total: 0, ad_total: 0, marketing_total: 0, items: [], ad_items: [], byDate: {}, adByDate: {} };
   if (!from || !to || from > to) return out;
   const R = {}; for (const r of rows || []) if (r && r.date) R[r.date] = r;
   for (const e of list || []) {
@@ -173,11 +186,11 @@ export function spread(list, from, to, rows) {
     let amt = 0;
     for (let d = lo; d <= end; d = nextDay(d)) { const v = dayValue(e, d, R[d]); if (v) { amt += v; by[d] = (by[d] || 0) + v; } }
     if (!(amt > 0)) continue;
-    const it = { id: e.id ?? null, name: e.name, category: e.category || 'other', kind: e.kind, rate: +e.amount || 0, amount: r2(amt) };
-    if (ad) { out.ad_items.push(it); out.ad_total += amt; } else { out.items.push(it); out.total += amt; }
+    const it = { id: e.id ?? null, name: e.name, category: e.category || 'other', kind: e.kind, rate: +e.amount || 0, amount: r2(amt), marketing: !ad && !!+e.is_marketing_cost };
+    if (ad) { out.ad_items.push(it); out.ad_total += amt; } else { out.items.push(it); out.total += amt; if (it.marketing) out.marketing_total += amt; }
   }
   out.items.sort((a, b) => b.amount - a.amount); out.ad_items.sort((a, b) => b.amount - a.amount);
-  out.total = r2(out.total); out.ad_total = r2(out.ad_total);
+  out.total = r2(out.total); out.ad_total = r2(out.ad_total); out.marketing_total = r2(out.marketing_total);
   return out;
 }
 
@@ -275,7 +288,7 @@ export async function expensesFor(env, acts, from, to, rowsBy = {}) {
 
 /** What a client or teammate may see of one row: never an email. */
 export const view = r => ({ id: r.id, name: r.name, category: r.category || 'other', category_label: categoryLabel(r.category), kind: r.kind, amount: r.amount, start_date: r.start_date, end_date: r.end_date || null,
-  is_ad_spend: !!+r.is_ad_spend, notes: r.notes || '', added_by: r.created_name || nameOf(r.created_by) || null, added_at: r.created_at || null, updated_at: r.updated_at || null });
+  is_ad_spend: !!+r.is_ad_spend, is_marketing_cost: !+r.is_ad_spend && !!+r.is_marketing_cost, notes: r.notes || '', added_by: r.created_name || nameOf(r.created_by) || null, added_at: r.created_at || null, updated_at: r.updated_at || null });
 
 /** Check one incoming item; returns [error] or [null, clean]. */
 export function clean(x) {
@@ -294,7 +307,7 @@ export function clean(x) {
   const category = cleanCategory(x.category);
   if (category == null) return [`${name}: a category name can be up to ${CATEGORY_MAX} characters.`];
   return [null, { name, kind, amount, start_date: start, end_date: end, category,
-    is_ad_spend: x.is_ad_spend ? 1 : 0, notes: String(x.notes || '').trim().slice(0, 300) || null, id: Number.isInteger(+x.id) && +x.id > 0 ? +x.id : null }];
+    is_ad_spend: x.is_ad_spend ? 1 : 0, is_marketing_cost: x.is_marketing_cost && !x.is_ad_spend ? 1 : 0, notes: String(x.notes || '').trim().slice(0, 300) || null, id: Number.isInteger(+x.id) && +x.id > 0 ? +x.id : null }];
 }
 
 /** ctx: { path, url, request, env, json, accountsFor, email, client (clientScope or null), sources(acct) } */
@@ -332,10 +345,13 @@ export async function handleExpenses({ path, url, request, env, json, accountsFo
     const stmts = [env.DB.prepare(`DELETE FROM p_expense WHERE act_id = ?1`).bind(acct.act_id)];
     for (const c of items) {
       const old = c.id != null ? had.get(c.id) : null;   // an id from another brand is ignored: a new row
-      stmts.push(env.DB.prepare(`INSERT INTO p_expense (id, act_id, name, category, kind, amount, start_date, end_date, is_ad_spend, notes, created_by, created_name, created_at, updated_by, updated_at, legacy_id)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')), ?14, datetime('now'), ?15)`)
-        .bind(old ? c.id : null, acct.act_id, c.name, c.category, c.kind, c.amount, c.start_date, c.end_date, c.is_ad_spend, c.notes,
-          old ? old.created_by : me, old ? old.created_name : myName, old ? old.created_at : null, me, old ? old.legacy_id : null));
+      const args = [old ? c.id : null, acct.act_id, c.name, c.category, c.kind, c.amount, c.start_date, c.end_date, c.is_ad_spend, c.notes,
+        old ? old.created_by : me, old ? old.created_name : myName, old ? old.created_at : null, me, old ? old.legacy_id : null];
+      stmts.push(hasMk
+        ? env.DB.prepare(`INSERT INTO p_expense (id, act_id, name, category, kind, amount, start_date, end_date, is_ad_spend, notes, created_by, created_name, created_at, updated_by, updated_at, legacy_id, is_marketing_cost)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')), ?14, datetime('now'), ?15, ?16)`).bind(...args, c.is_marketing_cost)
+        : env.DB.prepare(`INSERT INTO p_expense (id, act_id, name, category, kind, amount, start_date, end_date, is_ad_spend, notes, created_by, created_name, created_at, updated_by, updated_at, legacy_id)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')), ?14, datetime('now'), ?15)`).bind(...args));
     }
     await env.DB.batch(stmts);
     const { results } = await env.DB.prepare(`SELECT * FROM p_expense WHERE act_id = ?1 ORDER BY start_date DESC, id`).bind(acct.act_id).all();

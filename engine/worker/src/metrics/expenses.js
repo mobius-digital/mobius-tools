@@ -36,9 +36,10 @@ export function dayValue(e, d, row) {
 }
 
 /** Spread a brand's extra costs over [from, to].
- *  Returns { total, ad_total, items, ad_items, byDate, adByDate }. items: [{ id, name, category, kind, rate, amount }] */
+ *  Returns { total, ad_total, marketing_total, items, ad_items, byDate, adByDate }.
+ *  items: [{ id, name, category, kind, rate, amount, marketing }] */
 export function spread(list, from, to, rows) {
-  const out = { total: 0, ad_total: 0, items: [], ad_items: [], byDate: {}, adByDate: {} };
+  const out = { total: 0, ad_total: 0, marketing_total: 0, items: [], ad_items: [], byDate: {}, adByDate: {} };
   if (!from || !to || from > to) return out;
   const R = {};
   for (const r of rows || []) if (r && r.date) R[r.date] = r;
@@ -54,13 +55,16 @@ export function spread(list, from, to, rows) {
       if (v) { amt += v; by[d] = (by[d] || 0) + v; }
     }
     if (!(amt > 0)) continue;
-    const it = { id: e.id ?? null, name: e.name, category: e.category || 'other', kind: e.kind, rate: +e.amount || 0, amount: r2(amt) };
-    if (ad) { out.ad_items.push(it); out.ad_total += amt; } else { out.items.push(it); out.total += amt; }
+    /* marketing: a cost flagged "Marketing cost" (agency, creative, tools, creator retainers), still a fixed cost; the
+       extra bottom of Fully loaded MER on the front end */
+    const it = { id: e.id ?? null, name: e.name, category: e.category || 'other', kind: e.kind, rate: +e.amount || 0, amount: r2(amt), marketing: !ad && !!+e.is_marketing_cost };
+    if (ad) { out.ad_items.push(it); out.ad_total += amt; } else { out.items.push(it); out.total += amt; if (it.marketing) out.marketing_total += amt; }
   }
   out.items.sort((a, b) => b.amount - a.amount);
   out.ad_items.sort((a, b) => b.amount - a.amount);
   out.total = r2(out.total);
   out.ad_total = r2(out.ad_total);
+  out.marketing_total = r2(out.marketing_total);
   return out;
 }
 

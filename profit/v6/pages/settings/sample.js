@@ -148,13 +148,14 @@ export async function sampleWrite(name, body = {}) {
     const cur = w.rules.get(body.act), R = body.rules || {};
     for (const k of RULE_NUMBERS) if (k in R) { const v = +R[k]; if (isFinite(v) && v >= 0) cur[k] = v; }
     if (['cpa', 'ncpa', 'roas', 'cpl'].includes(R.goal_metric)) cur.goal_metric = R.goal_metric;
+    if ('mer_channels' in R) cur.mer_channels = ['amazon', 'tiktok_shop'].filter(x => Array.isArray(R.mer_channels) && R.mer_channels.includes(x));
     cover(w);
     return { ok: true, rules: copy(cur), sample: true };
   }
   if (name === 'expenses.save') {
     if (!Array.isArray(body.items) || body.items.length > 60) throw bad('items must be a list of at most 60');
     for (const x of body.items) if (!String(x.name || '').trim()) throw bad('Every expense needs a name.');
-    w.expenses[body.act] = body.items.map(x => ({ ...x, id: x.id || ++w.nextId, category_label: x.category, is_ad_spend: x.is_ad_spend ? 1 : 0 }));
+    w.expenses[body.act] = body.items.map(x => ({ ...x, id: x.id || ++w.nextId, category_label: x.category, is_ad_spend: x.is_ad_spend ? 1 : 0, is_marketing_cost: x.is_marketing_cost && !x.is_ad_spend ? 1 : 0 }));
     cover(w);
     return { ok: true, count: body.items.length, items: copy(w.expenses[body.act]), sample: true };
   }

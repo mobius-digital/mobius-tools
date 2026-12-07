@@ -211,11 +211,12 @@ await ok('review R2-1: no .tw branch in v6 outside sources.js that does not also
   assert.ok(!ids({ connections: ['meta', 'triple_whale'] }).includes('lc_first')); assert.ok(ids({ connections: ['triple_whale'], lc_from: '2026-11-20' }).includes('lc_first'));
 });
 
-await ok('Store MER follows the Include Amazon switch: off = no Amazon ads in the spend; on = Amazon ads join the spend', async () => {
-  const { saveSetting, resetCache } = await import('../data.js');
-  await useFixtures({ 'hub-paid-all': j => { const x = structuredClone(j); x.brands.forEach(b => b.rows.push({ id: 'amazon', label: 'Amazon ads', spend: 500, prev_spend: 400 })); return x; } });
+/* the brand's "Sales channels that count in MER" (Brand settings, rules doc mer_channels), over other overrides */
+const withChannels = (inc, more = {}) => useFixtures({ ...more, 'brand-rules': j => ({ ...j, rules: { ...(j.rules || {}), mer_channels: inc } }) });
+await ok('Store MER follows the brand setting: Amazon not counted = no Amazon ads in the spend; counted = Amazon ads join the spend', async () => {
+  const paid = { 'hub-paid-all': j => { const x = structuredClone(j); x.brands.forEach(b => b.rows.push({ id: 'amazon', label: 'Amazon ads', spend: 500, prev_spend: 400 })); return x; } };
   const read = async inc => {
-    saveSetting('include_channels', inc); resetCache();
+    await withChannels(inc, paid);
     const spend = await M.metric('ad_spend', nl(), W(), { compare: 'previous' });
     const mer = await M.metric('store_mer', nl(), W(), { compare: 'previous' });
     return { spend, mer };
@@ -230,40 +231,53 @@ await ok('Store MER follows the Include Amazon switch: off = no Amazon ads in th
     const bottom = s.mer.breakdown.rows.find(r => r.id === 'ad_spend');
     close(bottom.value, s.spend.value, 'Store MER bottom is the same ad spend');
   }
-  /* the Amazon page reads its own row whatever the switch says */
-  saveSetting('include_channels', []); resetCache();
+  /* the Amazon page reads its own row whatever the setting says */
+  await withChannels([], paid);
   const amz = await M.adSpend(nl(), W(), { allSpend: true });
   assert.ok(amz.breakdown.rows.some(r => r.id === 'amazon'));
-  assert.equal(M.amazonSpendCounted(), false); assert.equal(M.amazonSpendCounted({ allSpend: true }), true);
-  saveSetting('include_channels', []); await useFixtures();
+  await M.merChannelsFor(nl());
+  assert.equal(M.amazonSpendCounted({}, nl()), false); assert.equal(M.amazonSpendCounted({ allSpend: true }), true);
+  await useFixtures();
 });
 
-await ok('All brands: the total never adds Amazon sales, so Amazon ads stay out in both switch states, and it says why', async () => {
-  const { saveSetting, resetCache } = await import('../data.js');
-  await useFixtures({ overview: j => { const x = structuredClone(j); x.accounts.forEach(a => a.channels.push({ id: 'amazon', label: 'Amazon ads', spend: 700 })); return x; } });
-  const read = async inc => { saveSetting('include_channels', inc); resetCache(); return M.metric('ad_spend', 'all', W(), { compare: 'none' }); };
+await ok('MER channels are a brand setting, not a person setting: the old per person switch changes nothing', async () => {
+  const { saveSetting } = await import('../data.js');
+  await withChannels([]);
+  saveSetting('include_channels', ['amazon', 'tiktok_shop']);
+  const sales = await M.metric('store_sales', nl(), W(), { compare: 'none' });
+  assert.deepEqual(await M.merChannelsFor(nl()), [], 'brand says online store only');
+  assert.ok(!sales.channelsIncluded, 'nothing added by an old person setting');
+  saveSetting('include_channels', null);
+  await withChannels(['tiktok_shop', 'walmart', 'amazon']);
+  assert.deepEqual(await M.merChannelsFor(nl()), ['amazon', 'tiktok_shop'], 'cleaned to known channels');
+  assert.deepEqual(M.includeChannels(nl()), ['amazon', 'tiktok_shop']);
+  assert.deepEqual(M.includeChannels('all'), [], 'all brands never adds a channel');
+  await withChannels([]); await M.merChannelsFor(nl()); await useFixtures();
+});
+
+await ok('All brands: the total never adds Amazon sales, so Amazon ads stay out in both setting states, and it says why', async () => {
+  const ov = { overview: j => { const x = structuredClone(j); x.accounts.forEach(a => a.channels.push({ id: 'amazon', label: 'Amazon ads', spend: 700 })); return x; } };
+  const read = async inc => { await withChannels(inc, ov); await M.merChannelsFor(nl()); return M.metric('ad_spend', 'all', W(), { compare: 'none' }); };
   const off = await read([]), on = await read(['amazon']);
   const amz = m => m.breakdown.rows.some(r => (r.children || []).some(c => c.id === 'amazon'));
   assert.equal(amz(off), false, 'off: no Amazon ads in any brand row');
   assert.equal(amz(on), false, 'on: still no Amazon ads (the all-brands top has no Amazon sales)');
   close(on.value, off.value, 'same bottom both ways');
-  assert.equal(off.includes, M.AMAZON_OUT.off); assert.equal(on.includes, M.AMAZON_OUT.all);
+  assert.equal(off.includes, M.AMAZON_OUT.all); assert.equal(on.includes, M.AMAZON_OUT.all);
   assert.ok(on.amazonLeftOut > 0);
   /* the all-brands Store sales says the switch does not add Amazon there */
   const ss = await M.metric('store_sales', 'all', W(), { compare: 'none' });
   assert.match(ss.includes, /not added to the all-brands total/);
   const mer = await M.metric('store_mer', 'all', W(), { compare: 'none' });
   assert.match(mer.includes, /all-brands total has no Amazon sales/);
-  saveSetting('include_channels', []); await useFixtures();
+  await withChannels([]); await M.merChannelsFor(nl()); await useFixtures();
 });
 
-await ok('Include Amazon on but Amazon sales not read (Bonk live): Amazon ads stay out of Ad spend and Store MER says so', async () => {
-  const { saveSetting, resetCache } = await import('../data.js');
-  await useFixtures({
+await ok('Amazon counted in MER but Amazon sales not read (Bonk live): Amazon ads stay out of Ad spend and Store MER says so', async () => {
+  await withChannels(['amazon'], {
     'hub-paid-all': j => { const x = structuredClone(j); x.brands.forEach(b => b.rows.push({ id: 'amazon', label: 'Amazon ads', spend: 500, prev_spend: 400 })); return x; },
     'hub-store': j => { const x = structuredClone(j); x.brands.forEach(b => { if (b.cur && b.cur.amazon) b.cur.amazon.sales = null; }); return x; },
   });
-  saveSetting('include_channels', ['amazon']); resetCache();
   const spend = await M.metric('ad_spend', nl(), W(), { compare: 'none' });
   const sales = await M.metric('store_sales', nl(), W(), { compare: 'none' });
   const mer = await M.metric('store_mer', nl(), W(), { compare: 'none' });
@@ -273,15 +287,14 @@ await ok('Include Amazon on but Amazon sales not read (Bonk live): Amazon ads st
   assert.match(mer.includes, /Amazon sales are not read/);
   close(mer.breakdown.rows.find(r => r.id === 'ad_spend').value, spend.value, 'MER bottom = the spend without Amazon ads');
   /* decided by whether the read happened, not the value: a real read of $0 Amazon sales still counts the ads */
-  await useFixtures({
+  await withChannels(['amazon'], {
     'hub-paid-all': j => { const x = structuredClone(j); x.brands.forEach(b => b.rows.push({ id: 'amazon', label: 'Amazon ads', spend: 500, prev_spend: 400 })); return x; },
     'hub-store': j => { const x = structuredClone(j); x.brands.forEach(b => { if (b.cur && b.cur.amazon) b.cur.amazon.sales = 0; }); return x; },
   });
-  saveSetting('include_channels', ['amazon']); resetCache();
   const zero = await M.metric('ad_spend', nl(), W(), { compare: 'none' });
   assert.ok(zero.breakdown.rows.some(r => r.id === 'amazon'), 'a $0 read is a read: Amazon ads counted');
   assert.ok(!/not read/.test(zero.includes || ''));
-  saveSetting('include_channels', []); await useFixtures();
+  await withChannels([]); await M.merChannelsFor(nl()); await useFixtures();
 });
 
 done('metrics');

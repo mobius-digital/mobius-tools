@@ -138,6 +138,12 @@ function shownSource(m) {
   if (w.partial && s.id === 'shopify' && STORE_KEYS.includes(m.key)) return w.from === w.to ? HD.liveSource() : { ...s, name: 'Shopify and Triple Whale live (today)', note: null };
   return s;
 }
+/** 'Online store only' / 'Online store plus Amazon': the brand's MER channels in words. */
+export const merChannelWords = (cur = []) => {
+  const NAMES = { amazon: 'Amazon', tiktok_shop: 'TikTok Shop' };
+  const add = (cur || []).map(x => NAMES[x]).filter(Boolean);
+  return add.length ? 'Online store plus ' + add.join(' and ') : 'Online store only';
+};
 const STORE_DEP = ['store_sales', 'orders', 'new_customers', 'aov', 'store_mer', 'new_customer_mer', 'cac'];
 const SPEND_KEYS = ['ad_spend', 'store_mer', 'new_customer_mer', 'cac'];
 const RATE_KEYS = ['aov', 'store_mer', 'new_customer_mer', 'cac'];
@@ -156,7 +162,10 @@ export default {
   controls: ['range', 'compare', 'attribution', 'scope', 'mode'],
   async load(ctx) {
     if (!ctx.brand) return { brand: null };
-    return { brand: ctx.brand, today: localDate(ctx.brand.tz) };
+    /* the brand's "Sales channels that count in MER" (Brand settings), read before the page draws so every tile and
+       label that says which sales count (v7 merWord, scope) reads the brand's setting, never a person's */
+    const merChannels = await M.merChannelsFor(ctx.brand).catch(() => []);
+    return { brand: ctx.brand, today: localDate(ctx.brand.tz), merChannels };
   },
   render(root, ctx, data) {
     addStyles('home-v6', HOME_CSS);
@@ -222,33 +231,20 @@ class HomePage {
       actions: [isV7() ? this.pageMenu() : null, shareButton({ page: true, title: 'Home', range: this.win.dates, source: 'Store: ' + (this.storeName || 'Shopify') + ' · Spend: each platform · Sales: ' + modelLabel(this.model.id, 'meta'), brand: this.b.name, target: () => page })] });
   }
 
-  /** v7: the page settings, like Triple Whale's page menu. Include Amazon and TikTok Shop in Store sales (and so
-      Store MER), and the way to the brand's costs. Saved per person; the page reads again at once. */
+  /** v7: the page settings, like Triple Whale's page menu: which sales count in MER (read only here: it is the brand's
+      setting in Brand settings, Cole 12-07, so every person sees the same Store MER) and the way to the brand's costs. */
   pageMenu() {
     const b = h('button', { type: 'button', class: 'rbtn hm-pm', 'aria-label': 'Page settings', 'aria-haspopup': 'dialog' }, ic('more'));
     tooltip(b, 'Page settings');
     b.addEventListener('click', () => {
-      const cur = M.includeChannels();
-      const row = (id, label, note) => {
-        const box = h('input', { type: 'checkbox', id: 'hm-inc-' + id, checked: cur.includes(id) ? '' : null });
-        box.checked = cur.includes(id);
-        box.addEventListener('change', () => {
-          const now = M.includeChannels().filter(x => x !== id);
-          if (box.checked) now.push(id);
-          saveSetting('include_channels', now);
-          try { resetCache(); } catch {}
-          pop.close(true);
-          toast(box.checked ? label.replace('Include ', '') + ' is in Store sales now' : label.replace('Include ', '') + ' is out of Store sales');
-          import('../../router.js').then(R => R.refresh()).catch(() => {});
-        });
-        return h('label', { class: 'hm-pm-row', for: 'hm-inc-' + id }, box, h('span', null, h('b', null, label), h('small', null, note)));
-      };
+      const cur = M.includeChannels(this.b);
+      const words = merChannelWords(cur);
+      const goals = h('a', { class: 'hm-pm-link', href: `#/brand/${encodeURIComponent(this.b.slug)}/settings/index?s=goals` }, ic('edit'), h('span', null, words), h('small', null, 'Set for the brand in Brand settings'));
+      goals.addEventListener('click', () => pop.close(true));
       const costs = h('a', { class: 'hm-pm-link', href: `#/brand/${encodeURIComponent(this.b.slug)}/settings/index?s=costs` }, ic('edit'), h('span', null, 'Edit costs'), h('small', null, 'Product costs, shipping and fixed costs'));
       costs.addEventListener('click', () => pop.close(true));
       const body = h('div', { class: 'menu-list hm-pm-list', role: 'dialog', 'aria-label': 'Page settings' },
-        h('div', { class: 'menu-h' }, 'Store sales'),
-        row('amazon', 'Include Amazon', 'Amazon sales can take up to 3 days to arrive'),
-        row('tiktok_shop', 'Include TikTok Shop', 'Sales from TikTok Shop orders'),
+        h('div', { class: 'menu-h' }, 'Sales that count in MER'), goals,
         h('div', { class: 'menu-h' }, 'Costs'), costs);
       const pop = popover(b, body, { placement: 'bottom-end', label: 'Page settings', sheetOnPhone: true });
     });
@@ -336,11 +332,21 @@ class HomePage {
       const shown = { ...m, source: ss };
       if (m.state === 'partial_day') { shown.state = 'ok'; shown.stateNote = null; }
       const x = { open: () => this.openMetric(key), shape: opt.shape || null };
-      /* a ratio tile draws its break-even too (New customer MER reads the brand's be_new from War Room standing) */
-      if (key === 'new_customer_mer' || key === 'store_mer') { const be = await breakEvenFor(this.b, key).catch(() => null); if (be && be.value != null) x.be = +be.value; }
+      /* a ratio tile draws its break-even too: Store MER the one computed from this window's costs (goals.js), New
+         customer MER the brand's be_new from War Room standing */
+      if (key === 'new_customer_mer' || key === 'store_mer') { const be = await breakEvenFor(this.b, key, { win: this.win }).catch(() => null); if (be && be.value != null) x.be = +be.value; }
+      /* New customer MER counts every first order, email and SMS included (Cole 12-07): the share is said under it */
+      if (key === 'new_customer_mer') { const n = await this.emailShare(); if (n) x.foot = n.text; }
+      /* a brand that counts Amazon or TikTok Shop: Store sales always lists each part (Cole 12-07), "not read" never $0 */
+      if (key === 'store_sales' && m.partsText) x.foot = m.partsText;
       Object.assign(x, await this.trendFor(key, m));
       return this.tileView(key, shown, size, x);
     }, opt.title || (CATALOG[key] || {}).label || key);
+  }
+  /** The share of first orders from email or SMS (the Customers read, metrics.js firstOrderEmailShare), or null. */
+  emailShare() {
+    if (!this._es) this._es = import('../customers/reads.js').then(C => C.customersFor(this.b, this.win)).then(r => M.firstOrderEmailShare(r && r.answer)).catch(() => null);
+    return this._es;
   }
   /** The tile's trend line and, where the trend sets it, its change chip and compare line:
       -> { series, ghost, ghostLabel, chartNote, chip?, cmp? } (series empty when there is nothing to draw). */
@@ -500,6 +506,8 @@ class HomePage {
       const x = { open: () => this.openMetric(NET_KEY), shape: opt.shape || null, definition: v.definition, none: v.none, errorText: v.errorText, dataset: { np: m.mode || '' } };
       if (v.state === 'ok' && v.value != null) Object.assign(x, await this.trendFor(NET_KEY, m));
       if (v.note) x.cmp = this.profitNote(v.note);
+      /* POAS rides under Profit after ads as a second line (Cole 12-07), never its own tile */
+      if (m.mode === 'after_ads' && m.poas && m.poas.text) x.foot = m.poas.text;
       return this.tileView(NET_KEY, { ...m, value: v.value, state: v.state, compare: v.value == null ? null : m.compare }, size, x);
     }, opt.title || 'Net profit');
   }
@@ -688,7 +696,7 @@ class HomePage {
     let d, lw, cd, goal, be, spend, nc, cac, dm;
     try {
       [d, lw, cd, goal, be] = await Promise.all([HD.dayHours(b, day), HD.dayHours(b, lastDay), cmpDay && cmpDay !== lastDay ? HD.dayHours(b, cmpDay) : Promise.resolve(null),
-        goalFor(b, 'store_mer', { date: day, from: day }), breakEvenFor(b, 'store_mer')]);
+        goalFor(b, 'store_mer', { date: day, from: day }), breakEvenFor(b, 'store_mer', { win: this.win })]);
       if (cmpDay === lastDay) cd = lw;
       const w = this.dayWin(day), o = { compare: 'none', goal: false };
       [spend, nc, cac, dm] = await Promise.all([this.metric('ad_spend', w, o), this.metric('new_customers', w, o), this.metric('cac', w, o), this.metric('store_mer', w, o)]);
@@ -818,7 +826,7 @@ class HomePage {
     const el = block({ title: 'Store MER', range: `${win.dates} · ${grainLabel(g)}`, source: 'Store sales / all ad spend', brand: b.name },
       slot('chart', async () => {
         if (!HD.connected(b, 'shopify', 'triple_whale')) return notConnected('The store is not connected, so there is no MER. Connect Shopify or Triple Whale in brand settings.');
-        const [m, be, gm, fails] = await Promise.all([this.metric('store_mer', win, { ...this.opts, compare: 'none' }), breakEvenFor(b, 'store_mer').catch(() => null),
+        const [m, be, gm, fails] = await Promise.all([this.metric('store_mer', win, { ...this.opts, compare: 'none' }), breakEvenFor(b, 'store_mer', { win }).catch(() => null),
           goalFor(b, 'store_mer', { date: win.to, from: win.from, preset: win.preset }).catch(() => null), this.spendFail()]);
         if (fails.length) return incomplete(fails, 'spend did not load, so there is no MER to draw');
         const goal = gm && gm.value != null && gm.measure === 'store_mer' ? +gm.value : null;

@@ -115,7 +115,7 @@ await ok('costs: the list read fresh with one change; 61 lines refused before an
   assert.equal(name, 'expenses.save'); assert.equal(body.act, NL);
   assert.equal(body.items.length, 4);
   assert.deepEqual(body.items.slice(0, 3).map(x => x.id), [11, 12, 13], 'the lines already there keep their ids');
-  assert.deepEqual(body.items[3], { name: 'Packing tape', category: 'Supplies', kind: 'monthly', amount: 40, start_date: '2026-12-01', end_date: null, is_ad_spend: false, notes: '' });
+  assert.deepEqual(body.items[3], { name: 'Packing tape', category: 'Supplies', kind: 'monthly', amount: 40, start_date: '2026-12-01', end_date: null, is_ad_spend: false, is_marketing_cost: false, notes: '' });
   sent.length = 0;
   await assert.rejects(saveExpenses(nl(), list => [...list, ...Array.from({ length: MAX_LINES + 1 - list.length }, (_, i) => ({ name: 'Line ' + i, kind: 'monthly', amount: 1, start_date: '2026-12-01' }))]), /up to 60/);
   assert.deepEqual(sent, []);

@@ -167,7 +167,11 @@ await check('the kinds that existed before compute exactly as before: 600 random
     const list = Array.from({ length: 1 + Math.floor(rnd() * 6) }, (_, j) => { const st = Math.floor(rnd() * 240) - 20, kind = OLD[Math.floor(rnd() * OLD.length)];
       return { id: j + 1, name: 'Row ' + j, category: ['software', 'rent', 'agency', 'team', null][Math.floor(rnd() * 5)], kind, amount: kind.startsWith('pct') ? Math.round(rnd() * 3000) / 100 : Math.round(rnd() * 900000) / 100,
         start_date: day(st), end_date: rnd() > 0.6 ? day(st + Math.floor(rnd() * 120)) : null, is_ad_spend: rnd() > 0.8 ? 1 : 0 }; });
-    assert.equal(JSON.stringify(X.spread(list, from, to, rows)), JSON.stringify(spreadO(list, from, to, rows)), `case ${i}`); n++;
+    /* the Marketing cost flag (2026-12-07) only adds marketing_total and each item's marketing: false; everything else is byte for byte */
+    const nowS = X.spread(list, from, to, rows);
+    assert.equal(nowS.marketing_total, 0); assert.ok([...nowS.items, ...nowS.ad_items].every(it => it.marketing === false));
+    const { marketing_total, ...rest } = nowS, strip = a => a.map(({ marketing, ...it }) => it);
+    assert.equal(JSON.stringify({ ...rest, items: strip(rest.items), ad_items: strip(rest.ad_items) }), JSON.stringify(spreadO(list, from, to, rows)), `case ${i}`); n++;
     for (const e of list) for (const r of rows.slice(0, 5)) { assert.equal(X.dayValue(e, r.date, r), dayValueO(e, r.date, r)); assert.equal(X.dayValue(e, r.date, undefined), dayValueO(e, r.date, undefined)); values += 2; }
   }
   assert.equal(n, 600); assert.ok(values > 5000, 'and each day value on its own');
@@ -321,6 +325,41 @@ await check('the tile drill-down prices it the same way (spend, ad items, Net pr
   const b = d.j.brands[0];
   assert.equal(b.cur.spend, 1500); assert.equal(b.cur.ad_expense, 600); assert.equal(b.ad_items[0].name, 'Podcast read');
   near(b.profit.cur.fixed, 390, 'under Net profit'); near(b.profit.cur.net, b.profit.cur.cm - 390, 'net = cm - custom');
+});
+
+await check('Marketing cost (Fully loaded MER): a flag beside ad spend, never both; only non-ad costs add to marketing_total', async () => {
+  const [, c1] = X.clean({ name: 'Agency fee', kind: 'monthly', amount: 3000, start_date: '2026-10-01', is_marketing_cost: true });
+  assert.equal(c1.is_marketing_cost, 1); assert.equal(c1.is_ad_spend, 0);
+  const [, c2] = X.clean({ name: 'Creators', kind: 'monthly', amount: 900, start_date: '2026-10-01', is_marketing_cost: true, is_ad_spend: true });
+  assert.equal(c2.is_ad_spend, 1); assert.equal(c2.is_marketing_cost, 0, 'ad spend wins: never counted twice');
+  assert.equal(X.view({ id: 1, name: 'x', kind: 'monthly', amount: 1, start_date: '2026-10-01', is_ad_spend: 1, is_marketing_cost: 1 }).is_marketing_cost, false);
+  const s = X.spread([
+    { id: 1, name: 'Agency fee', kind: 'monthly', amount: 3100, start_date: '2026-10-01', is_marketing_cost: 1 },
+    { id: 2, name: 'Rent', kind: 'monthly', amount: 3100, start_date: '2026-10-01' },
+    { id: 3, name: 'Creators', kind: 'monthly', amount: 3100, start_date: '2026-10-01', is_ad_spend: 1, is_marketing_cost: 1 },
+  ], '2026-10-01', '2026-10-31', []);
+  near(s.marketing_total, 3100, 'only the agency fee'); near(s.total, 6200, 'fixed costs still carry it (net profit unchanged)'); near(s.ad_total, 3100, 'ad spend');
+  assert.equal(s.items.find(i => i.name === 'Agency fee').marketing, true); assert.equal(s.items.find(i => i.name === 'Rent').marketing, false);
+  assert.equal(s.ad_items[0].marketing, false);
+});
+await check('Marketing cost round trip: before the migration a save works and nothing is flagged; the migration runs after ensure() with no duplicate column; then PUT saves it, GET reads it back, /api/client carries fixed.marketing_total', async () => {
+  const g = await call('GET', '/api/expenses?act=brand_alpha');
+  const items = g.j.items.map(x => ({ ...x, is_ad_spend: false, is_marketing_cost: x.name === 'Podcast read' }));
+  const p0 = await call('PUT', '/api/expenses', { act: 'brand_alpha', items });
+  assert.equal(p0.status, 200, 'saves before the migration: ' + JSON.stringify(p0.j).slice(0, 300));
+  assert.ok(p0.j.items.every(x => x.is_marketing_cost === false), 'no column yet: nothing reads as a marketing cost');
+  /* ensure() has run (the table exists): the migration file must still apply cleanly */
+  const mig = fs.readFileSync(path.join(root, 'profit', 'worker', 'migrations', 'expenses-002-marketing-cost.sql'), 'utf8').split(/\r?\n/).filter(l => !l.startsWith('--')).join('\n').trim();
+  db.exec(mig);
+  X._reset();
+  const p = await call('PUT', '/api/expenses', { act: 'brand_alpha', items });
+  assert.equal(p.status, 200, JSON.stringify(p.j).slice(0, 300));
+  const back = await call('GET', '/api/expenses?act=brand_alpha');
+  assert.equal(back.j.items.find(x => x.name === 'Podcast read').is_marketing_cost, true);
+  const c = await call('GET', Q);
+  assert.equal(c.status, 200);
+  assert.ok(c.j.fixed && c.j.fixed.marketing_total > 0, 'marketing_total on the client answer: ' + JSON.stringify(c.j.fixed).slice(0, 200));
+  assert.equal(c.j.fixed.items.find(i => i.name === 'Podcast read').marketing, true);
 });
 
 const pass = checks.filter(Boolean).length;

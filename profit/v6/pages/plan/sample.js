@@ -29,6 +29,7 @@ const HIST = [[1.0, 1.0], [0.92, 0.9], [0.71, 0.74], [0.64, 0.66], [0.6, 0.62], 
 /** /api/plan?act&month: planned (a goal typed for that month), the goals and the past months. */
 /* Goals saved on Plan in the sample world (PUT /api/plan sends nothing there): kept for the tab's life so a save shows. */
 const SAVED = new Map();
+/* goals.amer = the month's Store MER goal (the stored key keeps its old name; see model.js goalFromAnswer) */
 export function sampleSaveGoals(act, month, g) { SAVED.set(act + '|' + month, { sales: +g.sales, spend: g.spend != null ? +g.spend : null, amer: g.amer != null ? +g.amer : null, total: g.total != null && +g.total > 0 ? +g.total : null, derive: g.derive || 'mer' }); }
 export function samplePlanAnswer(act, month, today = null) {
   const cur = today ? today.slice(0, 7) : month;

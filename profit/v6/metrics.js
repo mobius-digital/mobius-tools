@@ -10,7 +10,7 @@
    Nothing here touches the DOM. Tests run it in node with data.setReader(). */
 
 import { load, brandObj, enc, num, okNum } from './reads.js';
-import { isSample, setReader, settingNow } from './data.js';
+import { isSample, setReader } from './data.js';
 import { CATALOG, PROFIT_CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
@@ -146,6 +146,7 @@ function mk(key, b, win, f) {
     attribution: f.attribution || null, ordersRoute: f.ordersRoute || null, definition: { text: f.definitionText || d.definition || null, formula: f.formula || d.formula || null }, scope: f.scope || null, parts: f.parts || null,
     compareNote: f.compareNote || null, seriesNote: f.seriesNote || null, gap: f.gap || null,
     ...(f.amazonLeftOut ? { amazonLeftOut: f.amazonLeftOut } : {}),
+    ...(f.channelParts ? { channelParts: f.channelParts, partsText: f.partsText } : {}),
     brandId: b === 'all' ? 'all' : b.id,
   };
 }
@@ -221,7 +222,7 @@ async function storeMetric(key, brand, win, opts = {}) {
     const value = key === 'aov' ? div(s.total, s.rows.reduce((t, r) => t + (r.orders || 0), 0)) : s.total;
     const sc = STORE_SCOPE.all;
     /* the all-brands total never adds Amazon or TikTok Shop sales (the overview has none), whatever the switch says */
-    const incNote = includeChannels().length ? '. Amazon and TikTok Shop are not added to the all-brands total' : '';
+    const incNote = anyBrandIncludes() ? '. Amazon and TikTok Shop are not added to the all-brands total' : '';
     return mk(key, b, win, { value, source: src('shopify', 'Each brand from its own store source'), asOf: s.o.asOf, scope: sc.id, includes: sc.label + incNote, formula: key === 'store_sales' ? sc.formula : null,
       breakdown: key === 'aov' ? null : sumBreakdown(s.rows.map(r => ({ ...r, source: storeSourceOf(s.accts.find(a => a.act_id === r.id)) })), s.total, CATALOG[key].format),
       compare: s.cw && key !== 'aov' ? compareOf(key, value, s.then, opts.compare, s.cw) : null });
@@ -284,39 +285,50 @@ async function storeMetric(key, brand, win, opts = {}) {
   if (key === 'aov' && opts.breakdown !== false && t) {
     f.breakdown = formula([{ id: 'sales', label: 'Store sales', value: num(t.sales), format: 'money', source, op: null }, { id: 'orders', label: 'Orders', value: num(t.orders), format: 'count', source, op: '÷' }], value);
   }
-  /* Include Amazon and TikTok Shop (the person's switch, like Triple Whale's page settings): their sales join Store
+  /* Amazon and TikTok Shop when the brand counts them in MER (Brand settings, merChannelsFor): their sales join Store
      sales, and so Store MER, as totals for the window and the compare window. The daily bars stay the online store,
      and seriesNote says so. Nothing is added when the store read has no Amazon or TikTok Shop sales. */
   if (key === 'store_sales' && f.value != null && !opts.noInclude) {
-    const inc = includeChannels();
+    const inc = await merChannelsFor(b);
     if (inc.length) {
       const extra = async w => {
         const s = await loadStore(b, w, opts);
         const c0 = (brandRow(s.data, b) || {}).cur || {};
-        return { amazon: inc.includes('amazon') ? num(c0.amazon && c0.amazon.sales) || 0 : 0, tiktok_shop: inc.includes('tiktok_shop') ? num(c0.tiktok_shop && c0.tiktok_shop.sales) || 0 : 0,
-          amazonUnread: inc.includes('amazon') && num(c0.amazon && c0.amazon.sales) == null };
+        const read = id => (inc.includes(id) ? num(c0[id] && c0[id].sales) : 0);
+        return { amazon: read('amazon'), tiktok_shop: read('tiktok_shop') };
       };
-      const now = await extra(win).catch(() => ({ amazon: 0, tiktok_shop: 0, amazonUnread: inc.includes('amazon') }));
-      /* Include Amazon is on but the store read has no Amazon sales: said, and Ad spend leaves Amazon ads out too */
-      if (now.amazonUnread) f.includes = (f.includes ? f.includes + '. ' : '') + 'Amazon sales are not read, so Amazon is left out';
-      const add = now.amazon + now.tiktok_shop;
+      const now = await extra(win).catch(() => ({ amazon: inc.includes('amazon') ? null : 0, tiktok_shop: inc.includes('tiktok_shop') ? null : 0 }));
+      const web = f.value;
+      /* Cole 12-07: when a brand counts Amazon or TikTok Shop, Store sales ALWAYS lists each part (Online store, each
+         counted channel, the total) so the difference is visible even when a channel adds 2%. A counted channel the
+         store read does not have says "not read", never $0. */
+      f.channelParts = [{ id: 'web', label: scp.webOnly ? 'Online store' : 'Store (online store split not read)', value: r2(web) },
+        ...MER_CHANNEL_NAMES.filter(c => inc.includes(c.id)).map(c => ({ id: c.id, label: c.label, value: now[c.id] == null ? null : r2(now[c.id]) }))];
+      const unread = f.channelParts.filter(x => x.value == null).map(x => x.label);
+      /* a counted channel with no read: said, and (Amazon) Ad spend leaves Amazon ads out too */
+      if (unread.length) f.includes = (f.includes ? f.includes + '. ' : '') + unread.join(' and ') + ' sales are not read, so ' + (unread.length > 1 ? 'they are' : 'it is') + ' left out';
+      const add = (now.amazon || 0) + (now.tiktok_shop || 0);
+      const counted = f.channelParts.filter(x => x.id !== 'web' && x.value != null).map(x => x.label);
       if (add > 0) {
         f.value = r2(f.value + add);
-        const names = [now.amazon > 0 ? 'Amazon' : null, now.tiktok_shop > 0 ? 'TikTok Shop' : null].filter(Boolean);
+        const names = counted.filter(n => (n === 'Amazon' ? now.amazon : now.tiktok_shop) > 0);
         f.includes = (f.includes ? f.includes + ', plus ' : 'Plus ') + names.join(' and ');
         f.channelsIncluded = names;
         f.seriesNote = 'Daily bars are the online store; ' + names.join(' and ') + ' is in the total only';
-        if (f.breakdown && f.breakdown.kind === 'sum') {
-          if (now.amazon > 0) f.breakdown.rows.push({ id: 'amazon', label: 'Amazon', value: r2(now.amazon), format: 'money', source: src('amazon'), negative: false, children: null });
-          if (now.tiktok_shop > 0) f.breakdown.rows.push({ id: 'tiktok_shop', label: 'TikTok Shop', value: r2(now.tiktok_shop), format: 'money', source: src('tiktok'), negative: false, children: null });
-          f.breakdown.total = f.value;
-          f.breakdown.rows.forEach(r => { r.share = f.value ? r.value / f.value : null; });
-          f.breakdown.note = null;
-        }
         if (f.compare && cw && okNum(f.compare.value)) {
           const then = await extra(cw).catch(() => ({ amazon: 0, tiktok_shop: 0 }));
-          f.compare = compareOf(key, f.value, +f.compare.value + then.amazon + then.tiktok_shop, kind, cw);
+          f.compare = compareOf(key, f.value, +f.compare.value + (then.amazon || 0) + (then.tiktok_shop || 0), kind, cw);
         }
+      }
+      f.channelParts.push({ id: 'total', label: 'Total', value: f.value });
+      f.partsText = f.channelParts.map(x => x.label + ' ' + (x.value == null ? 'not read' : fmtMoney(x.value, { cur: cur(b), cents: false }))).join(', ');
+      if (f.breakdown && f.breakdown.kind === 'sum') {
+        for (const x of f.channelParts.filter(y => y.id !== 'web' && y.id !== 'total')) {
+          f.breakdown.rows.push({ id: x.id, label: x.value == null ? x.label + ' (not read)' : x.label, value: x.value, format: 'money', source: src(x.id === 'amazon' ? 'amazon' : 'tiktok'), negative: false, children: null });
+        }
+        f.breakdown.total = f.value;
+        f.breakdown.rows.forEach(r => { r.share = f.value && r.value != null ? r.value / f.value : null; });
+        f.breakdown.note = null;
       }
     }
   }
@@ -324,12 +336,35 @@ async function storeMetric(key, brand, win, opts = {}) {
   return mk(key, b, win, f);
 }
 export const storeSales = (b, w, o) => storeMetric('store_sales', b, w, o);
-/** The channels this person adds to Store sales: [] (the default, online store and Shopify channels only), or any of
-    'amazon' and 'tiktok_shop'. Saved per person through data.js (the Home page switch). */
+/** SALES CHANNELS THAT COUNT IN MER (Cole 2026-12-07): a BRAND setting (Brand settings > Goals and ad rules, saved in
+    the brand's rules doc as mer_channels, pw /api/brand/rules), so every person sees the same Store MER. It replaced
+    the per person "Include Amazon / TikTok Shop" switch on Home. [] (the default) = the online store only; any of
+    'amazon' and 'tiktok_shop' can be added. Amazon ads follow the Amazon box (amazonSpendCounted).
+      merChannelsFor(brand)   reads the setting (kept with the rules read) -> the list
+      includeChannels(brand)  the list last read for that brand, at once (a page that already read the brand's
+                              numbers); [] before the first read and for all brands */
 export const INCLUDE_CHANNELS = ['amazon', 'tiktok_shop'];
-export function includeChannels() {
-  try { const v = settingNow('include_channels', []); return Array.isArray(v) ? v.filter(x => INCLUDE_CHANNELS.includes(x)) : []; } catch { return []; }
+const MER_CHANNEL_NAMES = [{ id: 'amazon', label: 'Amazon' }, { id: 'tiktok_shop', label: 'TikTok Shop' }];
+const MER_CH = new Map();
+const cleanChannels = v => (Array.isArray(v) ? INCLUDE_CHANNELS.filter(x => v.includes(x)) : []);
+const brandIdOf = brand => (brand && typeof brand === 'object' ? brand.id : brand) || null;
+export async function merChannelsFor(brand) {
+  const id = brandIdOf(brand);
+  if (!id || id === 'all') return [];
+  try {
+    const r = await load('/api/brand/rules?act=' + enc(id), 'profit', { maxAge: 5 * 60e3 });
+    const R = r && r.data ? r.data.rules || r.data : null;
+    /* a failed read keeps what was last read (never flips the scope on a hiccup); nothing read yet = online store only */
+    if (R) MER_CH.set(id, cleanChannels(R.mer_channels));
+  } catch { /* keep the last list */ }
+  return MER_CH.get(id) || [];
 }
+export function includeChannels(brand) {
+  const id = brandIdOf(brand) || brandIdOf((() => { try { return session().brand; } catch { return null; } })());
+  return (id && MER_CH.get(id)) || [];
+}
+/** Any brand read so far that counts a channel beyond the online store (the all-brands total never adds them). */
+const anyBrandIncludes = () => [...MER_CH.values()].some(v => v.length);
 /* ---------- whole business sales (Plan > Pace, the whole-business goal, 2026-12-07) ----------
    Every channel the app reads: store sales (the online store figure the store goal and MER use) plus Amazon and TikTok
    Shop from the store read (/api/hub/store cur.amazon / cur.tiktok_shop, as Triple Whale reads them). A channel whose
@@ -568,18 +603,21 @@ export function spendGap({ store, platforms, rows = [] } = {}) {
     note: `Triple Whale says ${money(store)} of ad spend; the platforms add up to ${money(platforms)}. ${cause}` };
 }
 
-/** Amazon ad spend counts in Ad spend (and so the bottom of Store MER) only when the person's Include Amazon switch
-    is on (Cole 12-06): switch off = online store sales over ad spend without Amazon ads; on = Amazon sales join the top
-    and Amazon ads join the bottom. opts.allSpend: always count it (the Amazon page reads its own row). */
-export function amazonSpendCounted(opts = {}) {
+/** Amazon ad spend counts in Ad spend (and so the bottom of Store MER) only when the brand counts Amazon in MER
+    (Brand settings, Cole 12-07): off = online store sales over ad spend without Amazon ads; on = Amazon sales join the
+    top and Amazon ads join the bottom. opts.allSpend: always count it (the Amazon page reads its own row). brand:
+    whose setting; none = the brand on screen. */
+export function amazonSpendCounted(opts = {}, brand = null) {
   if (opts.allSpend) return true;
-  return includeChannels().includes('amazon');
+  if (opts.webOnly) return false;   // Plan > Profit: the online store only, its costs and its ads (Amazon has no cost read)
+  return includeChannels(brand).includes('amazon');
 }
 /** Why Amazon ads are out of Ad spend (and so Store MER), or null when they are in. The switch is off; or it is on but
     the store read has no Amazon sales for the window (coordinator 12-06: adding the ads with no Amazon sales on top
     only pulls MER down); or the all-brands total, whose top never carries Amazon sales. */
 export const AMAZON_OUT = {
-  off: 'Amazon ads left out (Include Amazon is off)',
+  off: 'Amazon ads left out (Amazon does not count in MER in Brand settings)',
+  web: 'Amazon ads left out (profit here is the online store only: Amazon has no costs read)',
   unread: 'Amazon ads left out: Amazon sales are not read, so Store MER leaves both out',
   all: 'Amazon ads left out: the all-brands total has no Amazon sales',
 };
@@ -598,7 +636,8 @@ export async function adSpend(brand, win, opts = {}) {
   const key = 'ad_spend';
   const b = full(brand); win = winOf(b, win);
   const source = src('mixed');
-  let amzIn = amazonSpendCounted(opts);
+  if (b !== 'all' && !opts.allSpend) await merChannelsFor(b);
+  let amzIn = amazonSpendCounted(opts, b);
   if (b === 'all') {
     /* Meta from Meta; Google is Triple Whale's ga_adCost; TikTok, Pinterest and Amazon ads from channels[]
        (read through Triple Whale). The prev block has no channel spend, so the compare is left out when
@@ -621,7 +660,7 @@ export async function adSpend(brand, win, opts = {}) {
     const fa = { value: s.total, source, asOf: s.o.asOf, breakdown: sumBreakdown(rows, s.total, 'money'), compare: s.cw && !chanSpend ? compareOf(key, s.total, s.then, opts.compare, s.cw) : null };
     if (!opts.allSpend) {
       const left = s.accts.reduce((t, a) => t + (chan(a, 'amazon') || 0), 0);
-      if (left > 0) { fa.amazonLeftOut = r2(left); fa.includes = amzIn ? AMAZON_OUT.all : AMAZON_OUT.off; }
+      if (left > 0) { fa.amazonLeftOut = r2(left); fa.includes = AMAZON_OUT.all; }
     }
     return mk(key, b, win, fa);
   }
@@ -639,7 +678,7 @@ export async function adSpend(brand, win, opts = {}) {
     else if (m.state !== 'not_connected') { notes.push(`${PNAME[live[i]]}: ${m.stateNote || m.state}`); missing.push(live[i]); }
   });
   const allRow = brandRow(all.data, b);
-  let amazonLeftOut = null, amazonWhy = 'off';
+  let amazonLeftOut = null, amazonWhy = opts.webOnly ? 'web' : 'off';
   /* switch on, but no Amazon sales read for the window: the ads stay out too (never a bottom without its top) */
   const amzRow = ((allRow && allRow.rows) || []).find(r => r.id === 'amazon' && num(r.spend) > 0);
   if (amzIn && amzRow && !opts.allSpend && (await amazonSalesRead(b, win, opts)) == null) { amzIn = false; amazonWhy = 'unread'; }
@@ -2504,8 +2543,13 @@ export function profitStatementFrom(answer, { health = null, spend = null } = {}
   ];
   const costSum = costs.reduce((a, c) => a + (c.value || 0), 0);
   const addsUp = !held && sales != null && gross != null && near(sales - costSum, gross) && cm != null && adSpend != null && near(gross - adSpend, cm) && (net == null || near(cm - fixed, net));
+  const fixedItems = fx && Array.isArray(fx.items) ? fx.items : [];
+  /* costs flagged "Marketing cost" (agency, creative, tools, creator retainers): still fixed costs for Net profit, and
+     the extra bottom of Fully loaded MER. A read whose items carry no flag (an older worker) says null, never $0. */
+  const flagged = fixedItems.some(i => i && 'marketing' in i);
+  const marketing = held ? null : flagged ? r2(fixedItems.filter(i => i && i.marketing).reduce((t, i) => t + (num(i.amount) || 0), 0)) : fixedItems.length ? null : fx ? 0 : null;
   return { ...base, state, stateNote, verdict: v, rows, flat,
-    totals: { sales, orders, gross, spend: adSpend, cm, fixed, net, fixedItems: fx && Array.isArray(fx.items) ? fx.items : [], adItems: fx && Array.isArray(fx.ad_items) ? fx.ad_items : [] },
+    totals: { sales, orders, gross, spend: adSpend, cm, fixed, net, marketing, poas: gross != null && adSpend > 0 ? r2(gross / adSpend) : null, fixedItems, adItems: fx && Array.isArray(fx.ad_items) ? fx.ad_items : [] },
     addsUp, spendNote: gap && gap.show ? gap.note : null };
 }
 
@@ -2558,11 +2602,44 @@ export function netProfitFrom({ now = null, then = null, cw = null } = {}, ctx =
   const compare = cw ? { kind: cw.kind || null, window: cw, value: okNum(prev) ? +prev : null, delta: okNum(prev) ? r2(value - prev) : null,
     deltaPct: okNum(prev) && +prev > 0 ? (value - prev) / prev : null, better: okNum(prev) && value !== +prev ? value > +prev : null } : null;
   return { key: 'net_profit', label: 'Net profit', mode, value, format: 'money', currency: cur(ctx.brand || {}),
+    poas: mode === 'net' || mode === 'after_ads' ? poasFrom(T) : null,
     source: (S && S.costSource) || src('triple_whale', 'Costs: Triple Whale cost settings and the brand cost rules'), window: win, asOf: (S && S.asOf) || null,
     state: state === 'ok' && mode !== 'no_cogs' && value == null ? 'pending' : state, stateNote,
     compare, series: seriesOf(now), compareSeries: cw && then ? seriesOf(then) : null,
     fixed: T && okNum(T.fixed) ? +T.fixed : null, sales: T ? T.sales : null,
     definition: { text: def.definition, formula: def.formula }, defKey: def.key };
+}
+
+/** poasFrom(totals): POAS, profit on ad spend = Gross profit / Ad spend (Triple Whale's definition; gross profit is
+    after product, delivery, handling and payment fees). Break-even is always 1.00: above it the ads paid for
+    themselves. Shown as the second line under Profit after ads, never its own tile (Cole 2026-12-07).
+    -> { value, breakEven: 1, text } ; value null on no gross profit read or no ad spend. */
+export function poasFrom(totals) {
+  const g = totals ? num(totals.gross != null ? totals.gross : totals.gross_profit) : null, sp = totals ? num(totals.spend) : null;
+  const value = g != null && sp != null && sp > 0 ? r2(g / sp) : null;
+  return { key: 'poas', label: 'POAS', value, breakEven: 1, format: 'ratio',
+    text: value == null ? null : `POAS ${value.toFixed(2)} (break-even 1.00)`,
+    definition: { text: 'Gross profit for each dollar of ad spend. Above 1.00 the ads paid for themselves.', formula: 'Gross profit / Ad spend' } };
+}
+
+/** A window that reads as a month: from the 1st, to a day in the same month (month to date, or the whole month).
+    Fully loaded MER is a monthly number only (costs land when an invoice lands, so a day or a week is noise). */
+export const isMonthWindow = win => !!(win && /^\d{4}-\d{2}-01$/.test(win.from || '') && String(win.to || '').slice(0, 7) === String(win.from).slice(0, 7));
+
+/** fullyLoadedMerFrom(totals, { win }): Fully loaded MER = Store sales / (Ad spend + costs flagged "Marketing cost":
+    agency fee, creative, tools, creator retainers). Monthly only (isMonthWindow), never daily (Cole 2026-12-07).
+    -> { value, state, stateNote, parts: { sales, spend, marketing } } */
+export function fullyLoadedMerFrom(totals, ctx = {}) {
+  const base = { key: 'fully_loaded_mer', label: 'Fully loaded MER', format: 'ratio', window: ctx.win || null,
+    definition: { text: 'Store sales for each dollar of ad spend plus the other marketing costs (agency, creative, tools, creator retainers). Read by the month.', formula: 'Store sales / (Ad spend + Marketing costs)' } };
+  if (ctx.win && !isMonthWindow(ctx.win)) return { ...base, value: null, state: 'monthly_only', stateNote: 'Read by the month only' };
+  const sales = totals ? num(totals.sales) : null, spend = totals ? num(totals.spend) : null, mk = totals ? num(totals.marketing) : null;
+  if (mk == null) return { ...base, value: null, state: 'pending', stateNote: 'Marketing costs are not read for these dates', parts: { sales, spend, marketing: null } };
+  /* ad spend not read = no Fully loaded MER (never read as $0 of ads) */
+  if (spend == null) return { ...base, value: null, state: 'pending', stateNote: 'Ad spend is not read for these dates', parts: { sales, spend: null, marketing: mk } };
+  const bottom = spend + mk;
+  const value = sales != null && bottom > 0 ? r2(sales / bottom) : null;
+  return { ...base, value, state: value == null ? 'pending' : 'ok', stateNote: value == null ? 'No ad spend or marketing costs for these dates' : mk > 0 ? null : 'No marketing costs set, so this equals Store MER', parts: { sales, spend, marketing: mk } };
 }
 
 /** breakEvenMerFrom(totals, ctx): the Store MER where ad spend eats all of gross profit, from this range's costs:
@@ -2573,6 +2650,22 @@ export function breakEvenMerFrom(totals, ctx = {}) {
   return { key: 'break_even_mer', label: 'Break-even MER', value: value == null ? null : r2(value), format: 'ratio', note: "From this range's costs",
     definition: { text: 'The Store MER where ad spend takes all of the gross profit.', formula: 'Store sales / Gross profit' },
     state: value == null ? 'pending' : 'ok', stateNote: value == null ? 'No gross profit in this range' : null, source: src('app', "Store sales over gross profit, this range's costs"), window: ctx.win || null, asOf: isoOf(ctx.asOf) };
+}
+
+/** firstOrderEmailShare(customersAnswer): the share of first orders whose last click was email or SMS, from the
+    Customers read's order history (journey.sources.first, Triple Whale last platform click, grouped the way Customers
+    groups them). New customer MER counts these orders (Cole 2026-12-07, the industry definition): this is only the
+    note under it. -> { share, orders, text } or null when the read has no source split or under 10 first orders
+    (too few to say). */
+export function firstOrderEmailShare(answer) {
+  const j = answer && (answer.journey || answer);
+  const first = j && j.sources && Array.isArray(j.sources.first) ? j.sources.first : null;
+  if (!first || !first.length) return null;
+  const n = first.reduce((t, r) => t + (num(r.orders) || 0), 0);
+  if (!(n >= 10)) return null;
+  const em = first.filter(r => r && r.source === 'email').reduce((t, r) => t + (num(r.orders) || 0), 0);
+  const share = em / n, p = Math.round(share * 100);
+  return { share, orders: n, text: (p === 0 && em > 0 ? 'Under 1%' : p + '%') + ' of first orders came from email or SMS' };
 }
 
 /** firstOrderProfitFrom(customersAnswer, ctx): one first order, dollar by dollar, from /api/customers headline:
@@ -2610,9 +2703,10 @@ export async function eventResults(brand, event, { now = Date.now() } = {}) {
 
 /* ---------- grain, break-even, all brands MER (batch 1b foundation) ---------- */
 export { grainFor, compareRange, stepUnit, stepPoint, bucketStart, bucketize, bucketRatio, bucketLabel, bucketTick, grainLabel, rangeDays, GRAINS } from './kit/grain.js';
-/** breakEven(brand, measure): the break-even mark for a chart or bullet. store_mer = the sale plan ladder's be
-    (holdLine = its hold line); new_customer_mer = be_new on the War Room row. -> Goal (value null, 'No break-even set'). */
-export const breakEven = (brand, measure = 'store_mer') => breakEvenFor(brand, measure);
+/** breakEven(brand, measure, { win }): the break-even mark for a chart or bullet. store_mer = computed from the
+    window's costs (Store sales / Gross profit, breakEvenMerFrom; holdLine = the sale plan's hold line);
+    new_customer_mer = be_new on the War Room row. -> Goal (value null, 'No break-even set'). */
+export const breakEven = (brand, measure = 'store_mer', o = {}) => breakEvenFor(brand, measure, o);
 
 /** allBrandsMer(): the strip under the top bar for agency and team logins. ONE read (ah /api/standing, the War Room's
     stored check-in for every brand): today's store MER so far against the brand's KPI. Hands-off brands are kept and

@@ -70,12 +70,22 @@ await ok('all brands has no goal', async () => {
   const g = await goalFor('all', 'store_mer');
   assert.equal(g.rung, 'none'); assert.equal(g.value, null);
 });
-await ok('break-even: the sale hold line only (brand rules hold none), else none (never goal / 1.25)', async () => {
+await ok('break-even: Store MER is computed from the dates’ costs, the same number Plan > Profit shows (one break-even everywhere); roas has none', async () => {
   await useFixtures();
   const r = await breakEvenFor(nl(), 'roas');
   assert.equal(r.rung, 'none'); assert.equal(r.value, null);
-  const m = await breakEvenFor(nl(), 'store_mer');
-  assert.equal(m.value, 2.0); assert.equal(m.rung, 'sale');
+  const { windowFor } = await import('../window.js');
+  const { loadProfit } = await import('../pages/plan/reads.js');
+  const win = windowFor(nl(), { preset: 'custom', from: '2026-11-21', to: '2026-11-27' }, Date.parse('2026-11-28T18:10:00Z'));
+  const m = await breakEvenFor(nl(), 'store_mer', { win });
+  assert.equal(m.rung, 'computed'); assert.ok(m.value > 1, 'a real ratio');
+  const plan = await loadProfit(nl(), win, 'none');
+  assert.equal(m.value, plan.rangeBreakEven.value, 'Home and Plan > Profit read the same break-even');
+  assert.equal(plan.breakEven.value, plan.rangeBreakEven.value, 'Plan’s own two break-evens agree');
+  assert.notEqual(m.value, 2.0, 'not the sale plan ladder be');
+  assert.equal(m.holdLine, 2.3, 'the ladder hold line rides along for Sale day');
+  const d = await breakEvenFor(nl(), 'store_mer');
+  assert.ok(d.value > 0 && d.window && d.window.from, 'no window: the last 30 days');
   await useFixtures({ 'brand-rules': noRules, 'season-war': j => ({ ...j, war: {} }) });
   const n = await breakEvenFor(nl(), 'roas');
   assert.equal(n.rung, 'none'); assert.equal(n.value, null);

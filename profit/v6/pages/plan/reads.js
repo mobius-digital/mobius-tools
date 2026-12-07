@@ -10,7 +10,7 @@
 
 import { isSample } from '../../data.js';
 import { load, enc } from '../../reads.js';
-import { wholeBusiness, storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, eventResults, breakEven, dayFiguresFrom } from '../../metrics.js';
+import { wholeBusiness, storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, merChannelsFor, poasFrom, fullyLoadedMerFrom, eventResults, breakEven, dayFiguresFrom } from '../../metrics.js';
 import { windowFor, compareWindow, localDate, addDays } from '../../window.js';
 import { monthPlan } from '../../kit/monthpace.js';
 import { changesFor } from '../changes/reads.js';
@@ -98,7 +98,10 @@ async function readCustomers(brand) {
 }
 /** One window's statement (the page's range or its compare window). */
 async function statementFor(brand, win, health) {
-  const O = { compare: 'none', goal: false, breakdown: false, series: true };
+  /* Profit is the online store only (Cole 12-07 review): its sales, its costs and ad spend WITHOUT Amazon ads, even
+     when the brand counts Amazon or TikTok Shop in MER (they have no costs read), so POAS, break-even and Fully
+     loaded MER never mix online store sales with Amazon ads. */
+  const O = { compare: 'none', goal: false, breakdown: false, series: true, webOnly: true };
   const spend = await adSpend(brand, win, O);
   const c0 = await readClient(brand, win, spend);
   /* one ad spend number per brand per window: the Ad spend metric's, the one Store MER and every other page use */
@@ -110,15 +113,29 @@ async function statementFor(brand, win, health) {
 export async function loadProfit(brand, win, compare) {
   const cw = compare && compare !== 'none' && win.preset !== 'today' ? compareWindow(win, compare) : null;
   const health = await readHealth(brand, win);
-  const [now, then, sales, mer, be, cust] = await Promise.all([
+  const [now, then, sales0, mer0, be, cust] = await Promise.all([
     statementFor(brand, win, health), cw ? statementFor(brand, cw, health) : null,
     storeSales(brand, win, { compare: cw ? compare : 'none', goal: false, breakdown: false, series: true }),
     storeMer(brand, win, { compare: 'none', breakdown: false, series: false }),
-    breakEven(brand, 'store_mer'), readCustomers(brand),
+    breakEven(brand, 'store_mer', { win }), readCustomers(brand),
   ]);
   const held = now.statement.state !== 'ok';
-  return { brand, win, cw, health, now, then, sales, mer, breakEven: be,
+  /* the brand counts Amazon or TikTok Shop in Store MER: this page stays the online store (the statement's scope), so
+     its sales and its MER are the online store's, named so, and the same sales and spend as POAS and break-even */
+  const extra = await merChannelsFor(brand);
+  let sales = sales0, mer = mer0, merWord = 'Store MER';
+  if (extra.length) {
+    const T = now.statement.totals || {};
+    sales = await storeSales(brand, win, { compare: cw ? compare : 'none', goal: false, breakdown: false, series: true, noInclude: true });
+    const okN = v => v != null && isFinite(+v);
+    mer = { ...mer0, value: okN(T.sales) && okN(T.spend) && +T.spend > 0 ? Math.round(+T.sales / +T.spend * 100) / 100 : null, stateNote: 'Online store sales over ad spend without Amazon ads' };
+    merWord = 'Online store MER';
+  }
+  return { brand, win, cw, health, now, then, sales, mer, merWord, webOnly: extra.length > 0, breakEven: be,
     rangeBreakEven: breakEvenMerFrom(now.statement.totals, { win, asOf: now.client.asOf }),
+    /* POAS rides under Profit after ads (never its own tile); Fully loaded MER shows on a month window only */
+    poas: held ? null : poasFrom(now.statement.totals),
+    fullyLoaded: held ? null : fullyLoadedMerFrom(now.statement.totals, { win }),
     firstOrder: firstOrderProfitFrom(cust.data, { held, stateNote: now.statement.stateNote, asOf: cust.asOf }), customersError: cust.error || null };
 }
 
