@@ -30,7 +30,7 @@ import { openAdPanel } from './detail.js';
 import { adCreatives, adDaysAll } from './reads.js';
 import { onOff, budgetCell, platformCount } from './v7-table.js';
 import { metaSwitch, metaBudgetCheck } from './v7-write.js';
-import { carriesBudget, switchState, controlsFor } from './v7-model.js';
+import { carriesBudget, switchState, controlsFor, paybackLine, resultsBadge, adStatusOf, adEarly, treeTotals } from './v7-model.js';
 import { applyEdit } from './edit-model.js';
 import { openEdit } from './edit.js';
 import { sampleWrite, sampleObjects } from './write-sample.js';
@@ -170,6 +170,8 @@ class Meta7 {
     this.gw = (ro.goal && ro.goal.rung === 'platform') || (cp.goal && cp.goal.rung === 'platform') ? 'Meta goal' : 'Brand goal';
     this.model = modelOf(d.model);
     this.credit = creditBy(d.model);
+    /* the badge on every sales, ROAS, CPA and order figure names who counted it: Meta when the read is Meta's own */
+    this.res = resultsBadge({ model: d.model, noTw: d.noTw, resultsId: ((d.tree && d.tree.resultsSource) || (d.sales && d.sales.source) || {}).id });
     this.rowsWin = d.rowsWin || this.win;
     this.yest = this.rowsWin !== this.win;
     const rowsTree = d.rowsTree || d.tree;
@@ -217,13 +219,9 @@ class Meta7 {
   ask() {
     const { sales, ro, cp } = this.d;
     const ok = sales.state !== 'error' && okN(ro.value);
-    const g = this.goal, gc = this.goalCost;
-    let a = null;
-    if (ok && okN(g)) {
-      const yes = ro.value >= g;
-      a = (yes ? 'Yes: ' : 'Not yet: ') + ratio(ro.value) + ' ROAS against a ' + ratio(g) + ' goal' + (okN(cp.value) && okN(gc) ? ', ' + cents(cp.value) + ' CPA against ' + cents(gc) + '.' : '.');
-    } else if (ok) a = ratio(ro.value) + ' ROAS. No Meta goal set yet.';
-    return h('div', { class: 'l7-ask l7-ask-meta' }, h('b', null, 'Is Meta paying back?'), a ? h('span', { class: 'l7-ask-a' }, a) : null);
+    /* one rule with the tiles: Yes only when every goal that is set is met; ROAS and CPA disagreeing says both */
+    const a = ok ? paybackLine({ roas: ro.value, goal: this.goal, cpa: cp.value, goalCost: this.goalCost, fmt: { ratio, money: cents } }) : null;
+    return h('div', { class: 'l7-ask l7-ask-meta' }, h('b', null, 'Is Meta paying back?'), a ? h('span', { class: 'l7-ask-a' + (a.tone ? ' l7-ask-' + a.tone : '') }, a.text) : null);
   }
 
   /* ---------- 1. one row of tiles ---------- */
@@ -240,10 +238,10 @@ class Meta7 {
     return h('div', { class: 'l7-krow l7-k4', role: 'group', 'aria-label': 'Meta, ' + winText(this.win) },
       tile({ label: 'Spend', value: spend.value, fmt: money, src: 'meta', onClick: () => this.pop('spend'), sub: cmp ? h('div', { class: 'l7-wn' }, (cmp.deltaPct >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(cmp.deltaPct * 100)) + '% on the period before') : null }),
       /* four tiles, one row down to 768 and 2 x 2 on a phone (no orphan): the order count rides under Sales and opens its own pop-up */
-      tile({ label: 'Sales', value: salesOk ? sales.value : null, fmt: money, src: 'tw', onClick: () => this.pop('sales'),
+      tile({ label: 'Sales', value: salesOk ? sales.value : null, fmt: money, src: this.res, onClick: () => this.pop('sales'),
         sub: okN(t.purchases) ? h('div', { class: 'l7-wn' }, count(t.purchases) + ' orders') : null }),
-      tile({ label: 'ROAS', value: salesOk ? ro.value : null, fmt: ratio, src: 'tw', onClick: () => this.pop('roas'), sub: goalSub(ro.value, this.goal, false) }),
-      tile({ label: 'CPA', value: salesOk ? cp.value : null, fmt: cents, src: 'tw', onClick: () => this.pop('cpa'), sub: goalSub(cp.value, this.goalCost, true) }));
+      tile({ label: 'ROAS', value: salesOk ? ro.value : null, fmt: ratio, src: this.res, onClick: () => this.pop('roas'), sub: goalSub(ro.value, this.goal, false) }),
+      tile({ label: 'CPA', value: salesOk ? cp.value : null, fmt: cents, src: this.res, onClick: () => this.pop('cpa'), sub: goalSub(cp.value, this.goalCost, true) }));
   }
 
   /** The metric pop-up behind every tile. */
@@ -309,11 +307,19 @@ class Meta7 {
   /** One tree node from a Meta row, with the values the columns read. */
   node(r, campaign = null) {
     const lead = !!r.lead;
-    const n = { id: String(r.id), level: r.level, _r: r, _c: campaign, name: r.name || 'Unnamed', delivery: deliveryOf(r.status) || '', lead, on: switchState(r.status).on,
+    const n = { id: String(r.id), level: r.level, _r: r, _c: campaign, name: r.name || 'Unnamed', delivery: (r.level === 'ad' && adStatusOf(r.status).label) || deliveryOf(r.status) || '', lead, on: r.level === 'ad' ? adStatusOf(r.status).on : switchState(r.status).on, early: r.level === 'ad' && !lead && this.early(r),
       budget: num(r.budget), spend: num(r.spend), sales: lead ? null : num(r.revenue), roas: lead ? null : num(r.roasShown ?? r.roas), cpa: lead ? null : num(r.cpaShown ?? r.cpa),
       orders: num(r.purchases), metaOrders: num(r.platformPurchases), ctr: num(r.ctr), cpm: cpmOf(r), call: this.callOf(r) ? 1 : 0 };
     if (r.children && r.children.length) n.children = r.children.map(k => this.node(k, r.level === 'campaign' ? r : campaign));
     return n;
+  }
+
+  /** Too early to judge an ad (the ad call rules, v7-model adEarly): its ROAS and CPA are not painted against the goal. */
+  early(r) { const t = this.total || {}; return adEarly(r, { goal: this.goal, goalCost: this.goalCost, aov: okN(t.revenue) && +t.purchases > 0 ? +t.revenue / +t.purchases : null }); }
+  /** The ROAS or CPA cell of a tree row: the goal read, or "Too early" on an ad that has not had the time or the spend. */
+  judged(text, v, r, goal, low) {
+    if (r && r.early) return h('span', { class: 'm7-early', title: 'Too early to judge: wait for 2x the goal cost spent and 3 days live' }, h('span', null, text), h('small', null, 'Too early'));
+    return goalCell(text, r && !r._total ? toneOf(v, goal, low) : null, low);
   }
 
   clearFilters() {
@@ -349,23 +355,23 @@ class Meta7 {
     }
     /* the sales the attribution could not tie to one campaign get their own line, so the rows add up to the total */
     const t = this.total || {};
-    const sumOf = k => this.rows.reduce((a, r) => a + (okN(r[k]) && !r.lead ? +r[k] : 0), 0);
-    const gapSales = okN(t.revenue) ? +t.revenue - sumOf('revenue') : 0;
-    const gapOrders = okN(t.purchases) ? +t.purchases - this.rows.reduce((a, r) => a + (okN(r.purchases) ? +r.purchases : 0), 0) : 0;
-    if (!filtering && (gapSales >= 1 || gapOrders >= 1)) rows.push({ id: '_gap', level: 'gap', _gap: true, name: 'Not tied to one campaign', delivery: '', spend: null, sales: gapSales >= 1 ? gapSales : null, orders: gapOrders >= 1 ? gapOrders : null, _r: {} });
-    const { ro, cp } = this.d, same = !this.yest;
-    const total = filtering ? null : { name: 'Total', spend: num(t.spend), sales: num(t.revenue), roas: same && okN(ro.value) ? +ro.value : div(t.revenue, t.spend), cpa: same && okN(cp.value) ? +cp.value : div(t.spend, t.purchases), orders: num(t.purchases), metaOrders: num(t.platformPurchases), ctr: num(t.ctr), cpm: cpmOf(t), _total: true };
+    const { ro, cp, spend } = this.d, same = !this.yest;
+    /* the Total row's spend is the tile's (Meta's account figure) on the same dates; what the rows do not hold of it
+       rides on the line below, so the rows still add up to the total (audit 12-06: $20,676 vs $20,681) */
+    const { totSpend, gap } = treeTotals({ rows: this.rows, total: t, tileSpend: spend.value, same });
+    if (!filtering && gap) rows.push({ id: '_gap', level: 'gap', _gap: true, name: 'Not tied to one campaign', delivery: '', ...gap, _r: {} });
+    const total = filtering ? null : { name: 'Total', spend: totSpend, sales: num(t.revenue), roas: same && okN(ro.value) ? +ro.value : div(t.revenue, t.spend), cpa: same && okN(cp.value) ? +cp.value : div(t.spend, t.purchases), orders: num(t.purchases), metaOrders: num(t.platformPurchases), ctr: num(t.ctr), cpm: cpmOf(t), _total: true };
     const pix = pixelModel(this.model);
     const leadOr = f => (v, r) => (r && r.lead ? 'Lead ads' : f(v));
     const cols = [
       { key: 'on', label: 'On or off', ctl: true, sort: false, fmt: (v, r) => this.switchCell(r) },
       { key: 'name', label: 'Name', name: true, fmt: (v, r) => this.nameCell(r) },
-      { key: 'delivery', label: 'Delivery', drop: true },
+      { key: 'delivery', label: 'Delivery', drop: true, cls: 'm7-wide' },
       { key: 'budget', label: 'Daily budget', num: true, keep: true, cls: 'tbud', fmt: (v, r) => this.budgetCellOf(r) },
-      { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => (r && r._gap ? 'No spend' : money(v)) },
+      { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => (r && r._gap && v == null ? 'No spend' : money(v)) },
       { key: 'sales', label: 'Sales', num: true, fmt: leadOr(money) },
-      { key: 'roas', label: 'ROAS vs goal', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : goalCell(ratio(v), r && !r._total ? toneOf(v, this.goal, false) : null, false)) },
-      { key: 'cpa', label: 'CPA vs goal', num: true, fmt: (v, r) => (r && (r._gap || r.lead) ? '' : goalCell(cents(v), r && !r._total ? toneOf(v, this.goalCost, true) : null, true)) },
+      { key: 'roas', label: 'ROAS vs goal', num: true, keep: true, fmt: (v, r) => (r && r._gap ? '' : r && r.lead ? 'Lead ads' : this.judged(ratio(v), v, r, this.goal, false)) },
+      { key: 'cpa', label: 'CPA vs goal', num: true, fmt: (v, r) => (r && (r._gap || r.lead) ? '' : r && r.early ? h('span', { class: 'm7-early' }, cents(v)) : goalCell(cents(v), r && !r._total ? toneOf(v, this.goalCost, true) : null, true)) },
       { key: 'orders', label: 'Orders', num: true, drop: true, fmt: (v, r) => (pix && r && okN(r.metaOrders) && !r._gap ? platformCount(count(v), { platform: 'Meta', count: r.metaOrders, countText: count(r.metaOrders), mainText: count(v) + ' orders', credited: this.credit }) : count(v)) },
       { key: 'cpm', label: 'CPM', num: true, drop: true, fmt: (v, r) => (r && r._gap ? '' : cents(v)) },
     ];
@@ -377,7 +383,7 @@ class Meta7 {
       caption: 'Spend, budget, delivery and CPM: Meta. Sales, ROAS, CPA and orders: ' + this.credit + '.' + leadNote,
       onToggle: (id, isOpen) => { if (isOpen) { this.opened.add(id); this.thumbsFor(id); } else this.opened.delete(id); },
       onRow: r => {
-        if (r._gap) return;
+        if (r._gap) return this.openGap(r);
         if (r.level === 'ad') this.openAd(r._r, this.findSet(r._r.id));
         else if (r.level === 'adset') this.openSet(this.sets.find(s => String(s.id) === r.id) || { ...r._r, campaign: r._c });
         else this.openCampaign(r._r);
@@ -386,12 +392,26 @@ class Meta7 {
     return tt.el;
   }
 
+  /** What "Not tied to one campaign" holds, in words (audit 12-06: it could not be opened). */
+  openGap(r) {
+    const lines = [];
+    if (okN(r.sales) || okN(r.orders)) lines.push(h('p', null, (okN(r.sales) ? money(r.sales) + ' in sales' : '') + (okN(r.sales) && okN(r.orders) ? ' and ' : '') + (okN(r.orders) ? many(Math.round(r.orders), 'order') : '') + ' that ' + this.credit + ' credits to Meta in these dates that no row above holds: mostly ads with no spend in these dates (someone clicked before the window and bought now) or ads deleted since. They count in the Meta total, so they are not left out.'));
+    if (okN(r.spend)) lines.push(h('p', null, money(r.spend) + ' of spend Meta reports for the account that its ad by ad read does not hold (a late correction or a deleted ad). The Total row uses Meta’s account figure, the same as the Spend tile.'));
+    sheet7({ title: 'Not tied to one campaign', body: h('div', { class: 'l7-why' }, ...lines) });
+  }
+
   /* ---------- the cells ---------- */
   switchCell(r) {
     if (!r || r._gap || r._total) return '';
-    const s = switchState(r._r.status);
-    if (!this.controls || !s.can) return h('span', { class: 'l7-tdot' + (s.on ? ' on' : ''), title: s.on ? 'On' : 'Off' }, h('span', { class: 'l7-sr' }, s.on ? 'On' : 'Off'));
-    return onOff({ on: s.on, name: r.name, level: r.level === 'adset' ? 'ad set' : r.level, onToggle: () => metaSwitch(this.wo, r._r) });
+    /* an ad reads its own status (audit 12-06: none was sent, so every ad drew Off with no switch); a missing one says so */
+    const a = r.level === 'ad' ? adStatusOf(r._r.status) : null;
+    const s = a || switchState(r._r.status);
+    const word = a ? a.word : s.on ? 'On' : 'Off';
+    if (a && a.state === 'unknown') return h('span', { class: 'l7-tdot unk', title: word }, h('span', { class: 'l7-sr' }, word));
+    if (!this.controls || !s.can) return h('span', { class: 'l7-tdot' + (s.on ? ' on' : ''), title: word }, h('span', { class: 'l7-sr' }, word));
+    const sw = onOff({ on: s.on, name: r.name, level: r.level === 'adset' ? 'ad set' : r.level, onToggle: () => metaSwitch(this.wo, r._r) });
+    if (a && (a.state === 'held' || a.state === 'review')) sw.title = word + '. Turn the ad off';
+    return sw;
   }
   nameCell(r) {
     if (!r || r._gap) return h('span', { class: 'l7-wn' }, r ? r.name : '');
@@ -402,7 +422,10 @@ class Meta7 {
       return inside ? [h('span', null, r.name), h('span', { class: 'm7-inside' }, h('span', { class: 'l7-ring l7-ring-s', 'aria-hidden': 'true' }), many(inside, 'call') + ' inside')] : h('span', null, r.name);
     }
     const thumb = r._r.thumb || (this.crs.get(r._r.id) || {}).thumb || null;
-    return [thumb ? h('img', { class: 'l7-tthumb', src: thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-tthumb', 'aria-hidden': 'true' }, ic(r._r.mediaType === 'video' ? 'play' : 'image')), h('span', null, r.name)];
+    /* Meta's review or issue state rides beside the name (In review, Disapproved...), so it shows even when Delivery steps out */
+    const label = adStatusOf(r._r.status).label;
+    return [thumb ? h('img', { class: 'l7-tthumb', src: thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-tthumb', 'aria-hidden': 'true' }, ic(r._r.mediaType === 'video' ? 'play' : 'image')), h('span', null, r.name),
+      label ? h('span', { class: 'm7-inside m7-review' }, label) : null].filter(Boolean);
   }
   budgetCellOf(r) {
     if (!r || r._gap || r._total || r.level === 'ad') return '';
@@ -528,9 +551,12 @@ class Meta7 {
   /** The suggestion for one object (when the brand shows suggestions), else where it stands against goal. */
   callSec(level, id, fallback) {
     const body = h('div', null, h('p', { class: 'l7-wn' }, fallback));
-    const sec = this.sec('Suggestion', AI_NAME, body);
+    /* Data only (audit 12-06): no "Suggestion" block at all; the section reads "Against goal" until a call exists */
+    const sec = this.sec('Against goal', null, body);
     callFor(this.b, level, id).then(c => {
       if (!c) return;
+      const head = sec.querySelector('h3');
+      if (head) head.replaceChildren('Suggestion', h('small', null, AI_NAME));
       // The call's own facts are left out: they come from the rule run, not this window, so they can disagree with the numbers above.
       body.replaceChildren(...[h('p', null, stateChip(c.kind === 'scale' || c.kind === 'raise' ? 'good' : c.kind === 'cut' || c.kind === 'trim' ? 'bad' : null, c.label)),
         c.reason ? h('p', null, c.reason) : null,
@@ -545,13 +571,15 @@ class Meta7 {
     return st.text + '. ' + g + '.';
   }
 
-  numbers(r, { extra = [] } = {}) {
+  numbers(r, { extra = [], early = false } = {}) {
+    /* an ad under the wait (adEarly) is never toned against the goal here either: plain number, "Too early" beside it */
+    const judge = (text, v, goal, low) => (early ? h('span', { class: 'm7-early' }, h('span', null, text), h('small', null, 'Too early')) : goalCell(text, toneOf(v, goal, low), low));
     return statGrid([
       { label: 'Spend', value: money(r.spend), src: 'meta' },
-      { label: 'Sales', value: r.lead ? 'Lead ads' : money(r.revenue), src: 'tw' },
-      r.lead ? { label: 'Leads', value: count(r.leads), src: 'meta' } : { label: 'ROAS', value: goalCell(ratio(r.roasShown ?? r.roas), toneOf(r.roasShown ?? r.roas, this.goal, false), false), src: 'tw' },
-      r.lead ? { label: 'Cost per lead', value: cents(r.cpl), src: 'meta' } : { label: 'CPA', value: goalCell(cents(r.cpaShown ?? r.cpa), toneOf(r.cpaShown ?? r.cpa, this.goalCost, true), true), src: 'tw' },
-      { label: 'Orders', value: count(r.purchases), src: 'tw', sub: okN(r.platformPurchases) ? 'Meta claims ' + count(r.platformPurchases) : null },
+      { label: 'Sales', value: r.lead ? 'Lead ads' : money(r.revenue), src: this.res },
+      r.lead ? { label: 'Leads', value: count(r.leads), src: 'meta' } : { label: 'ROAS', value: judge(ratio(r.roasShown ?? r.roas), r.roasShown ?? r.roas, this.goal, false), src: this.res },
+      r.lead ? { label: 'Cost per lead', value: cents(r.cpl), src: 'meta' } : { label: 'CPA', value: judge(cents(r.cpaShown ?? r.cpa), r.cpaShown ?? r.cpa, this.goalCost, true), src: this.res },
+      { label: 'Orders', value: count(r.purchases), src: this.res, sub: okN(r.platformPurchases) ? 'Meta claims ' + count(r.platformPurchases) : null },
       ...extra]);
   }
 
@@ -560,7 +588,7 @@ class Meta7 {
     const cr = this.crs.get(ad.id) || {};
     const thumb = ad.thumb || cr.thumb || null;
     const fmt = ad.mediaType === 'video' ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Static';
-    const del = deliveryOf(ad.status);
+    const del = adStatusOf(ad.status).label || deliveryOf(ad.status);
     const link = ad.landingUrl || (ad.creative && ad.creative.link) || null;
     const days = okN(ad.age) ? Math.round(ad.age) : null;
     const top = h('div', { class: 'l7-sh-top' },
@@ -569,7 +597,7 @@ class Meta7 {
         h('div', { class: 'l7-sh-tags' }, del ? stateChip(null, del) : null, stateChip(null, fmt), days != null ? stateChip(null, days + (days === 1 ? ' day live' : ' days live')) : null),
         s ? h('p', { class: 'l7-wn' }, 'In ' + s.name + (s.campaign ? ', ' + s.campaign.name : '')) : null,
         link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, link.replace(/^https?:\/\//, '').replace(/\/$/, '')) : null));
-    const nums = this.sec('Numbers', winText(this.rowsWin) + ', sales by ' + this.credit, this.numbers(ad, { extra: [
+    const nums = this.sec('Numbers', winText(this.rowsWin) + ', sales by ' + this.credit, this.numbers(ad, { early: this.early(ad), extra: [
       { label: 'CTR (link)', value: pct(ad.ctr), src: 'meta' }, { label: 'CPM', value: cents(ad.cpm), src: 'meta' },
       { label: 'Frequency', value: okN(ad.frequency) ? (+ad.frequency).toFixed(2) : 'No data', src: 'meta' }] }));
     const sib = s ? (s.children || []).filter(x => okN(x.spend) && +x.spend > 0).sort((x, y) => (+y.spend || 0) - (+x.spend || 0)) : [];
@@ -579,7 +607,7 @@ class Meta7 {
       ads: sib.slice(0, 6).map(x => ({ name: x.name, thumb: x.thumb || (this.crs.get(x.id) || {}).thumb || null, video: x.mediaType === 'video', share: x.share, tag: x.id === ad.id ? 'This ad' : null,
         stats: [{ label: 'Spend', value: money(x.spend) }, { label: 'ROAS', value: goalCell(ratio(x.roasShown), toneOf(x.roasShown, this.goal, false), false) }], onClick: x.id === ad.id ? null : () => this.openAd(x, s, fromSet) })) })) : null;
     const steps = [['Impressions', ad.impressions], ['Link clicks', ad.clicks], ['Adds to cart', ad.atc], ['Checkouts', ad.checkouts], ['Orders', ad.purchases]].filter(x => okN(x[1]));
-    const fun = steps.length >= 3 && +steps[0][1] > 0 ? this.sec('Funnel', 'Meta delivery, ' + this.credit + ' orders', funnel({ steps: steps.map(([label, value]) => ({ label, value: +value })), fmt: count })) : null;
+    const fun = steps.length >= 3 && +steps[0][1] > 0 ? this.sec('Funnel', 'Meta delivery, ' + this.credit + ' orders', funnel({ steps: steps.map(([label, value]) => ({ label, value: +value })), fmt: count, dropFrom: Math.max(1, steps.findIndex(x => x[0] === 'Link clicks') + 1) })) : null;
     const foot = h('div', { class: 'l7-sh-foot' }, this.controls ? btn('Turn on or off, or change its budget', { kind: 'yes', icon: 'edit', onClick: () => openEdit({ ...this.wo.editOpts, row: this.rowById(ad.id, 'ad') || ad, start: 'status' }) }) : null,
       btn('Placements, retention and orders', { onClick: () => openAdPanel({ ad, adset: s, campaign: s && s.campaign, siblings: s ? s.children : [], goal: this.goal, goalCost: this.goalCost, brand: this.b, win: this.rowsWin, model: this.d.model, onOpen: r => this.openAd(r) }) }));
     const back = fromSet && s ? h('button', { type: 'button', class: 'l7-sh-back', onclick: () => this.openSet(s) }, ic('chevron-left'), 'Back to ' + s.name) : null;

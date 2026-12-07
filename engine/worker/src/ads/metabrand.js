@@ -53,7 +53,7 @@ function campaignMap(adRows, camps, sets, byAd, model) {
     const credit = byAd[r.ad_id] || { rev: 0, ord: 0 };
     addInto(c.raw, r); addInto(s.raw, r);
     c.attr.rev += credit.rev; c.attr.ord += credit.ord; s.attr.rev += credit.rev; s.attr.ord += credit.ord;
-    s.ads.push({ id: r.ad_id, name: r.ad_name || r.ad_id, media_type: r.media_type || null,
+    s.ads.push({ id: r.ad_id, name: r.ad_name || r.ad_id, status: r.ad_status || null, media_type: r.media_type || null,
       first_spend: r.first_spend_date || (r.created_time || '').slice(0, 10) || null,
       ...metaMetrics(r, model === 'platform' ? null : credit) });
   }
