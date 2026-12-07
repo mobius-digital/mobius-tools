@@ -82,9 +82,15 @@ const SUGGEST = {
   changes: ['What did the last changes do?', 'Which change should we undo?', 'What changed this week?'],
   'all-brands': ['Which brand needs me first?', 'Who is under goal?', 'What changed across brands this week?'],
 };
-/** Three questions for the page on screen. */
-export function suggestionsFor(route, brand) {
-  const s = route && SUGGEST[route.line];
+/* a client asks about its own business: no "tell the client", no "which change should we undo" */
+const SUGGEST_CLIENT = {
+  ads: ['Which ads are working best?', 'Where is the ad money going?', 'Why did ROAS move?'],
+  reports: ['Sum up this report in three lines', 'What went well this week?', 'What changed from the week before?'],
+  changes: ['What did the last changes do?', 'Why was this change made?', 'What changed this week?'],
+};
+/** Three questions for the page on screen. client: a client login (or See as client) gets its own wording. */
+export function suggestionsFor(route, brand, { client = false } = {}) {
+  const s = route && ((client && SUGGEST_CLIENT[route.line]) || SUGGEST[route.line]);
   if (s) return s.slice(0, 3);
   return brand ? ['What changed on this page this week?', 'What should I do first here?', 'Explain these numbers in plain words']
     : ['Which brand needs me first?', 'What changed on this page this week?', 'Explain these numbers in plain words'];

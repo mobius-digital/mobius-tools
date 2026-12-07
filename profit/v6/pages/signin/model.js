@@ -7,7 +7,8 @@
      auth.verify   { invite, code } -> a session
    Every one is a named write in write.js. Sample mode sends nothing.
    The session is stored exactly as v5 and the live app store it (keepSession), so every tool on this address sees
-   the same sign in. A client signs in here and is sent on to v5 (clientForward): v6 is the team's until phase 5.
+   the same sign in. A client signs in here and stays (Cole, Dec 7 2026: every client login is on the new app); a
+   client still on setup is sent to v5's Get started (onboardForward), and a role v6 does not know goes on to v5.
    Nothing typed here is logged or kept: an email goes into the one request and nowhere else. */
 
 import { LS, V5, preview, previewLatched } from '../../config.js';
@@ -50,11 +51,31 @@ export function clientForward(loc = here()) {
   return V5 + cleanQuery(loc.search) + (loc.hash || '');
 }
 
-/** v6 is open to the team and the owner only. Anyone else ('client', a viewer, a role v6 does not know) is sent on
-    to v5 before the session is set. -> 'in' or 'forward' */
+/** v6 is open to the team, the owner and (Dec 7 2026) every client login. A role v6 does not know (a viewer role, an
+    empty answer) is sent on to v5 before the session is set; a client still on setup goes to Get started
+    (onboardForward). -> 'in' or 'forward' */
 export function gateFor(me) {
   const role = me && me.role;
+  if (role === 'client') return onboardForward(me) ? 'forward' : 'in';
   return role === 'owner' || role === 'team' ? 'in' : 'forward';
+}
+
+/** A client whose every brand is still on setup (or a colleague handed one setup step) has only Get started, which
+    lives in v5 (profit/index.html sends them the same way). -> the v5 Get started address, or null.
+    me.client.onboarding is /api/me's gate (account-health onboard.js onboardGate). */
+export function onboardForward(me) {
+  const o = me && me.role === 'client' && me.client && me.client.onboarding;
+  if (!o || !o.gated || !o.slug) return null;
+  if (!(o.all_gated || (Array.isArray(o.only) && o.only.length) || !Array.isArray(o.gated_slugs))) return null;
+  return V5 + '#/brand/' + encodeURIComponent(o.slug) + '/get-started/index';
+}
+
+/** The brands a client may open here: a brand still on setup (some brands held, not all) stays in v5's Get started and
+    is left out of the brand list. -> brands */
+export function openBrands(me, brands) {
+  const o = me && me.role === 'client' && me.client && me.client.onboarding;
+  const held = o && o.gated && Array.isArray(o.gated_brands) ? new Set(o.gated_brands.map(String)) : null;
+  return held && held.size ? (brands || []).filter(b => !held.has(String(b && (b.id || b.act_id)))) : brands || [];
 }
 
 /** v5's dropStale: the app's own key can hold an older session than the shared one (a sign in made on another
@@ -192,7 +213,7 @@ export function keysWatcher(d) {
     if (my !== run) return 'stale';
     const kind = sessionChange({ hadEmail: d.hadEmail(), hasToken: !!d.token(), me, error });
     if (kind === 'signin') { d.onSignin(); return kind; }
-    if (kind === 'gate') { d.onGate(); return kind; }
+    if (kind === 'gate') { d.onGate(me); return kind; }
     if (kind === 'keep') {
       if (d.token() !== d.builtOn()) { d.onReload(); return 'reload'; }
       return kind;

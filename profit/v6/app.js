@@ -1,9 +1,10 @@
 /* Boot: read the session, fill session.js, mount the shell, start the router.
    No token and not sample mode: v6's own sign in page (pages/signin). ?signin=<token> (an emailed link) signs
    straight in; ?invite=<token> opens the sign in page with whose invite it is.
-   v6 is a PREVIEW: in real mode only the team and the owner open it. Anyone else (a client, any other role) is sent
-   on to v5 with the same params and hash before the session is set; the keys are shared, so v5 opens signed in.
-   Do not let a client past that line before phase 5.
+   Who opens it (Cole, Dec 7 2026: every client login moves onto the new app): the team, the owner and every client
+   login, a client always in the new look with its own brands only (menu.js CLIENT_LINES decides its pages). A client
+   still on setup goes to v5's Get started (signin/model.js onboardForward); a role v6 does not know goes on to v5 with
+   the same params and hash before the session is set; the keys are shared, so v5 opens signed in.
    Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. ?sample=1&invite=1 draws the
    invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
@@ -12,7 +13,7 @@ import { read, fixture, setUser, wipeSaved, resetCache, purgeSaved } from './dat
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, checkPlatforms, setFeatures } from './menu.js';
 import * as router from './router.js';
-import { backAddress, clientForward, gateFor, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, keysWatcher, SAMPLE_INVITE } from './pages/signin/model.js';
+import { backAddress, clientForward, gateFor, onboardForward, openBrands, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, keysWatcher, SAMPLE_INVITE } from './pages/signin/model.js';
 
 const app = document.getElementById('app');
 const hideLoader = () => { const l = document.getElementById('lx-load'); if (l) l.remove(); };
@@ -113,8 +114,6 @@ async function boot() {
     if (!token()) return showSignin();
     /* See as client (seeas.js): this tab reads as the chosen client login, so its saved copies are that login's */
     setUser((preview() || {}).email || get(LS.email) || 't:' + token().slice(-16));
-    /* a client is known before /api/me answers: say so at once */
-    if (get(LS.role) === 'client') return gate();
     /* read fresh: a kept copy of /api/me must never let the shell draw over a sign in that ran out. While it is
        read, a 401 is this code's to answer (signinUp), not the listener's. */
     signinUp = true;
@@ -132,10 +131,15 @@ async function boot() {
     signinUp = false;
     builtOn = token();
     if (signinShown) return;
-    /* the owner's See as client is a client login on purpose: it stays here (seeas.js), every other client goes on */
-    if (preview() && me && me.role === 'client') { /* seen as a client by the owner, in this tab */ } else if (gateFor(me) !== 'in') return gate();
-    const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
-    brands = (b.brands || []).filter(x => !x.status || x.status === 'active');
+    /* the owner's See as client is a client login on purpose (seeas.js); a client login opens here too (Dec 7 2026).
+       A client still on setup goes to Get started, a role v6 does not know goes on to v5 */
+    if (preview() && me && me.role === 'client') { /* seen as a client by the owner, in this tab */ } else if (gateFor(me) !== 'in') return gate(me);
+    const client = me && me.role === 'client';
+    /* a client never reads the agency's settings (the guard refuses it): the features it needs are none */
+    const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), client ? {} : read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
+    brands = openBrands(me, (b.brands || []).filter(x => !x.status || x.status === 'active'));
+    /* the server answers a client's own brands only; when that read failed, the brands /api/me named are the list */
+    if (client && !brands.length) brands = openBrands(me, ((me.client || {}).brands || []).map(x => ({ id: x.id, name: x.name })));
     settings = s || {};
   }
   let asClient = false;
@@ -188,10 +192,10 @@ async function boot() {
   import('./tour.js').then(m => m.maybeStartTour()).catch(e => console.warn('The tour did not load.', e && e.message));
 }
 
-/** Anyone but the team and the owner, in real mode: on to v5, same params and hash, no token. The gate stays closed. */
-function gate() {
+/** A client still on setup: v5's Get started. A role v6 does not know: on to v5, same params and hash, no token. */
+function gate(me) {
   hideLoader();
-  location.replace(clientForward());
+  location.replace(onboardForward(me) || clientForward());
 }
 
 async function signOut() {
@@ -230,11 +234,13 @@ const watchKeys = keysWatcher({
     import('./pages/ask/panel.js').then(m => m.forgetThreads()).catch(() => {});
   },
   onSignin: () => { if (!signinShown) { app.replaceChildren(); showSignin(RAN_OUT); } },
-  onGate: () => gate(),
+  onGate: me => gate(me),
   onReload: () => location.reload(),
   onSame: me => setUser(me.email || get(LS.email) || 't:' + token().slice(-16)),
   onSwap: ({ me, brands, settings }) => {
-    setSession({ me, brands, brand: null, counts: me.counts || {}, features: settings.features || {} });
+    /* a client in, or out: the look and the menu are set at boot for a client (look.js), so the page boots again */
+    if ((session().realRole === 'client') !== ((me && me.role) === 'client')) { location.reload(); return; }
+    setSession({ me, brands: openBrands(me, brands), brand: null, counts: me.counts || {}, features: settings.features || {} });
     setFeatures(settings.features || {});
     /* the address made valid for the new person, the page drawn again for them */
     router.go(router.currentRoute() || {}, { replace: true });

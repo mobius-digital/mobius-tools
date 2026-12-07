@@ -9,7 +9,7 @@ import { ok, done } from './_fixtures.mjs';
 import { LS, V5 } from '../config.js';
 import { setWriter, WRITES } from '../write.js';
 import { setReader, ApiError, readNoStore, recentReads } from '../data.js';
-import { keepSession, backAddress, clientForward, gateFor, showsRanOut, dropStale, googleSignIn, emailLink, redeemLink, sendCode, verifyCode, readInvite } from '../pages/signin/model.js';
+import { keepSession, backAddress, clientForward, gateFor, onboardForward, openBrands, showsRanOut, dropStale, googleSignIn, emailLink, redeemLink, sendCode, verifyCode, readInvite } from '../pages/signin/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -123,19 +123,30 @@ await ok('clientForward gives a ../v5/ address with no token', () => {
   assert.equal(clientForward({ pathname: '/profit/v6/', search: '?signin=abc', hash: '' }), '../v5/');
 });
 
-await ok('only the team and the owner get in; a client never reaches setSession', () => {
+await ok('the team, the owner and a client login get in (Dec 7 2026); a client on setup goes to Get started, an unknown role on to v5', () => {
   assert.equal(gateFor({ role: 'owner' }), 'in');
   assert.equal(gateFor({ role: 'team' }), 'in');
-  for (const me of [{ role: 'client' }, { role: 'viewer' }, { role: '' }, {}, null]) assert.equal(gateFor(me), 'forward', JSON.stringify(me));
-  /* in app.js every forward check comes before the one setSession call */
+  assert.equal(gateFor({ role: 'client', client: { brands: [{ id: 'brand_a' }] } }), 'in');
+  for (const me of [{ role: 'viewer' }, { role: '' }, {}, null]) assert.equal(gateFor(me), 'forward', JSON.stringify(me));
+  /* setup: every brand held, or a colleague handed one step -> v5 Get started; one brand of two held -> in, without it */
+  const held = { gated: true, all_gated: true, slug: 'new-brand', brand: 'brand_new', only: null, gated_slugs: ['new-brand'], gated_brands: ['brand_new'] };
+  const all = { role: 'client', client: { onboarding: held } };
+  assert.equal(gateFor(all), 'forward');
+  assert.equal(onboardForward(all), '../v5/#/brand/new-brand/get-started/index');
+  assert.equal(gateFor({ role: 'client', client: { onboarding: { ...held, all_gated: false, only: ['meta'] } } }), 'forward', 'a colleague with one setup step');
+  const part = { role: 'client', client: { onboarding: { ...held, all_gated: false } } };
+  assert.equal(gateFor(part), 'in');
+  assert.equal(onboardForward(part), null);
+  assert.deepEqual(openBrands(part, [{ id: 'brand_new' }, { id: 'brand_old' }]).map(b => b.id), ['brand_old']);
+  assert.deepEqual(openBrands({ role: 'client', client: { onboarding: { gated: false } } }, [{ id: 'x' }]).map(b => b.id), ['x']);
+  assert.equal(onboardForward({ role: 'team', client: { onboarding: held } }), null, 'only a client is held');
+  /* in app.js: no early client gate before /api/me, and every forward check comes before the one setSession call */
   const app = src('app.js');
+  assert.ok(!app.includes("get(LS.role) === 'client') return gate"), 'a client is not sent away before /api/me answers');
   const set = app.indexOf('setSession({');
-  assert.ok(set > 0);
-  for (const k of ["get(LS.role) === 'client') return gate()", "gateFor(me) !== 'in') return gate()"]) {
-    const at = app.indexOf(k);
-    assert.ok(at > 0 && at < set, k + ' comes before setSession');
-  }
-  assert.match(app, /function gate\(\) \{[^}]*location\.replace\(clientForward\(\)\)/, 'the gate forwards to v5');
+  const at = app.indexOf("gateFor(me) !== 'in') return gate(me)");
+  assert.ok(set > 0 && at > 0 && at < set, 'the gate comes before setSession');
+  assert.match(app, /function gate\(me\) \{[^}]*location\.replace\(onboardForward\(me\) \|\| clientForward\(\)\)/, 'setup goes to Get started, anything else to v5');
 });
 
 await ok('a 401 on auth.redeem shows the server words and does not open the "ran out" page', async () => {
@@ -188,14 +199,14 @@ await ok('dropStale drops an older own key next to a different shared one, once'
   /* app.js: /api/me goes through readMeOnce (dropStale, then one more ask, in place) before the "ran out" page */
   const app = src('app.js');
   assert.match(app, /me = await readMeOnce\(readMe\);[\s\S]*?if \(e && e\.status === 401\) return showSignin\(RAN_OUT\);/);
-  assert.ok(!/location\.reload\(\)/.test(app.slice(app.indexOf('async function boot'), app.indexOf('function gate()'))), 'boot never reloads');
+  assert.ok(!/location\.reload\(\)/.test(app.slice(app.indexOf('async function boot'), app.indexOf('function gate(me)'))), 'boot never reloads');
 });
 
 await ok('boot never draws the app over the sign in page', () => {
   const app = src('app.js');
   assert.ok(app.includes("read('/api/me', { worker: 'ah', fresh: true })"), '/api/me is read fresh');
   const me = app.indexOf('me = await readMeOnce(readMe)'), afterMe = app.indexOf('if (signinShown) return;', me);
-  const gateAt = app.indexOf("if (gateFor(me) !== 'in') return gate();");
+  const gateAt = app.indexOf("if (gateFor(me) !== 'in') return gate(me);");
   assert.ok(afterMe > me && afterMe < gateAt, 'checked right after /api/me');
   const mount = app.indexOf('shell.mount(');
   const beforeMount = app.lastIndexOf('if (signinShown) return;', mount);

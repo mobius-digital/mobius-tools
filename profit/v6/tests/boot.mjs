@@ -47,7 +47,10 @@ await ok('2. session keys changed in another tab: what this tab does', () => {
   assert.equal(sessionChange({ hadEmail: ME.email, hasToken: true, error: e500() }), 'keep', 'could not ask: keep the page');
   assert.equal(sessionChange({ hadEmail: ME.email, hasToken: true, me: { ...ME, email: 'COLE@example.com' } }), 'same', 'a refreshed key');
   assert.equal(sessionChange({ hadEmail: ME.email, hasToken: true, me: { email: 'ahsan@example.com', role: 'team' } }), 'swap');
-  assert.equal(sessionChange({ hadEmail: ME.email, hasToken: true, me: { email: 'pat@example.com', role: 'client' } }), 'gate');
+  /* Dec 7 2026: a client login opens here too (a swap, and app.js boots again for its look); only setup goes away */
+  assert.equal(sessionChange({ hadEmail: ME.email, hasToken: true, me: { email: 'pat@example.com', role: 'client' } }), 'swap');
+  assert.equal(sessionChange({ hadEmail: ME.email, hasToken: true, me: { email: 'pat@example.com', role: 'client', client: { onboarding: { gated: true, all_gated: true, slug: 'x' } } } }), 'gate');
+  assert.equal(sessionChange({ hadEmail: ME.email, hasToken: true, me: { email: 'v@example.com', role: 'viewer' } }), 'gate');
 });
 
 await ok('2. app.js: the storage listener swaps in place, no reload of a drawn app', () => {

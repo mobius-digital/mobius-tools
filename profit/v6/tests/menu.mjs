@@ -19,7 +19,7 @@ await ok('the brand menu is the areas, in order', () => {
 });
 await ok('a client gets the same brand menu, and no agency group', () => {
   const m = ids('brand', 'client', { brand: ck() });
-  assert.deepEqual(m, [{ group: null, lines: AREAS }]);
+  assert.deepEqual(m, [{ group: null, lines: [...AREAS, 'requests'] }], 'the brand menu plus Requests (Dec 7 2026)');
 });
 await ok('the team and owner add the agency group; Money is the owner only', () => {
   const team = ids('brand', 'team', { brand: ck() }).find(g => g.group === 'Agency');
@@ -30,7 +30,7 @@ await ok('the team and owner add the agency group; Money is the owner only', () 
 });
 await ok('the agency view lists the agency lines; a client never gets it', () => {
   assert.deepEqual(ids('agency', 'team')[0].lines, ['all-brands', 'meetings', 'team', 'clients', 'approvals', 'notes', 'tracking']);
-  assert.deepEqual(ids('agency', 'client')[0].lines, AREAS);
+  assert.deepEqual(ids('agency', 'client')[0].lines, [...AREAS, 'requests']);
 });
 await ok('the preview pages are the owner only', () => {
   assert.ok(ids('brand', 'owner').some(g => g.group === 'Preview'));

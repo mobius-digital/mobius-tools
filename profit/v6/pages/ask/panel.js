@@ -156,7 +156,7 @@ function build() {
     const T = threadOf(idOf(pg.brand));
     sub.textContent = 'about ' + (pg.title || 'this page');
     swap(ctxLine, ic('target'), h('span', null, contextLine(pg)));
-    swap(sug, h('span', { class: 'lab' }, 'Try asking'), suggestionsFor(pg.route, pg.brand).map(q => {
+    swap(sug, h('span', { class: 'lab' }, 'Try asking'), suggestionsFor(pg.route, pg.brand, { client: (session() || {}).role === 'client' }).map(q => {
       const b = h('button', { type: 'button', class: 'ask-try', 'aria-disabled': T.t.busy ? 'true' : null }, q);
       b.addEventListener('click', () => ask(q));
       return b;
