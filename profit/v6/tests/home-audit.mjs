@@ -26,8 +26,20 @@ await ok('11: the hero says why there is no number, never "null" or a one-day li
 await ok('13: today with no store read is "No store read yet today", a real $0 hour by hour is a read', () => {
   assert.equal(HD.todayStoreMissing({ sales: 0, hours: [] }), true, 'Yak at 7 PM: $0 and no hours');
   assert.equal(HD.todayStoreMissing({ sales: null, hours: [{ hour: 1, sales: 20 }] }), true);
-  assert.equal(HD.todayStoreMissing({ sales: 0, hours: [{ hour: 0, sales: 0 }, { hour: 1, sales: 0 }] }), false);
+  assert.equal(HD.todayStoreMissing({ sales: 0, hours: [{ hour: 0, sales: 0 }, { hour: 1, sales: 0 }], spend: 0, nowHour: 2 }), false, 'a quiet early morning with no spend is a read');
   assert.equal(HD.todayStoreMissing({ sales: 870, hours: [] }), false);
+  /* live Yak at 8 PM: 14 hourly rows of $0 (hours 0 to 13) next to $151 of spend */
+  const yak = Array.from({ length: 14 }, (_, i) => ({ hour: i, sales: 0, spend: 11 }));
+  assert.equal(HD.todayStoreMissing({ sales: 0, hours: yak, spend: 151, nowHour: 20 }), true, 'all $0 while ads spent');
+  assert.equal(HD.todayStoreMissing({ sales: 0, hours: yak, spend: 0, nowHour: 20 }), true, 'hours stop at 1 PM at 8 PM: stalled');
+  assert.equal(HD.todayStoreMissing({ sales: 0, hours: yak, spend: 0, nowHour: 14 }), false, 'hours up to now, no spend: a real $0');
+  assert.equal(HD.hourIn('America/Chicago', new Date('2026-12-06T20:30:00Z')), 14);
+  /* Store MER's own label: all store sales until the split is read; nothing for the plain online store */
+  assert.match(HD.merNote({ value: 2.1, scope: 'all', includes: 'Uses all store sales until the online store split is read' }), /all store sales/);
+  assert.equal(HD.merNote({ value: 2.1, scope: 'web', includes: 'Online store only' }), null);
+  assert.match(HD.merNote({ value: 2.1, scope: 'web', includes: 'Online store only. Amazon ads left out: Amazon sales are not read, so Store MER leaves both out' }), /Amazon sales are not read/);
+  assert.equal(HD.merNote({ value: null, scope: 'all', includes: 'x' }), null);
+  assert.match(read('pages/home/v7.js'), /HD\.merNote\(mer\)/);
   assert.match(read('pages/home/v7.js'), /No store read yet today/);
 });
 
@@ -85,6 +97,13 @@ await ok('30: the Store MER strip says its window', async () => {
   const { stripHead } = await import('../shell.js');
   assert.equal(stripHead({ fresh: true, at: '2:04 PM' }), 'Store MER, today to 2:04 PM');
   assert.equal(stripHead({ fresh: false, at: 'Sun 8:02 PM' }), 'Store MER, last check-in Sun 8:02 PM');
+});
+
+await ok('22/23: the strip says its own formula (Triple Whale live, every channel, the switch does not move it)', async () => {
+  const { STRIP_FORMULA } = await import('../shell.js');
+  assert.equal(STRIP_FORMULA.short, 'All store sales over all ad spend');
+  assert.match(STRIP_FORMULA.long, /Include Amazon switch does not change it/);
+  assert.match(read('shell.js'), /class: 'ms-f' }, ' · ' \+ STRIP_FORMULA\.short/);
 });
 
 await ok('44: the top bar time chip is one steady label, never a bare Refresh', () => {

@@ -309,6 +309,9 @@ export function stripHead({ fresh, at } = {}) {
   if (!at) return fresh ? 'Store MER, today' : 'Store MER, last check-in';
   return fresh ? 'Store MER, today to ' + at : 'Store MER, last check-in ' + at;
 }
+/** What the strip's MER is (coordinator 12-06): the War Room's hourly read is Triple Whale's live store total, which
+    cannot split Amazon or the online store out, so the strip does not follow the Include Amazon switch and says so. */
+export const STRIP_FORMULA = { short: 'All store sales over all ad spend', long: 'Triple Whale live store sales (every channel, Amazon included when the store holds it) over all ad spend. The live read cannot split out Amazon or the online store, so the Include Amazon switch does not change it.' };
 const merText = v => (v != null && isFinite(v) ? (+v).toFixed(2) + 'x' : 'No data');
 function drawStrip() {
   if (!S.strip) return;
@@ -336,12 +339,14 @@ function drawStrip() {
         'aria-label': x.name + ': store MER ' + merText(x.mer) + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
         h('span', { class: 'ms-n' }, x.name), h('b', { class: 'num' }, merText(x.mer)),
         x.status === 'under' ? h('small', { class: 'ms-u' }, 'under') : null);
-      tooltip(a, [h('b', null, x.name), h('span', null, head + ' ' + merText(x.mer)),
+      tooltip(a, [h('b', null, x.name), h('span', null, head + ' ' + merText(x.mer)), h('span', null, STRIP_FORMULA.short),
         x.goal != null ? h('span', null, 'Goal ' + merText(x.goal)) : null,
         x.sales != null ? h('span', null, 'Store sales ' + numText(x.sales, 'money') + ', ad spend ' + numText(x.spend, 'money')) : null].filter(Boolean));
       return a;
     });
-    swap(S.strip, h('span', { class: 'ms-h' }, head), h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), null);
+    const headEl = h('span', { class: 'ms-h' }, head, h('small', { class: 'ms-f' }, ' · ' + STRIP_FORMULA.short));
+    tooltip(headEl, [h('b', null, head), h('span', null, STRIP_FORMULA.long)]);
+    swap(S.strip, headEl, h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), null);
     S.strip.hidden = false;
   }).catch(() => { S.strip.hidden = true; });
 }

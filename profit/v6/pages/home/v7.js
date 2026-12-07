@@ -253,8 +253,8 @@ export class Home7 {
       if (sales.value == null) { big.replaceChildren(h('p', { class: 'l7-hero-one' }, HD.heroEmptyText(sales))); line.replaceChildren(); return; }
       /* today at $0 with no hourly read behind it is a missing read, not a sale-less day (audit 12-06, Yak) */
       if (w.partial && !(sales.value > 0)) {
-        const hrs = await M.todayByHour(this.b).catch(() => ({ hours: [] }));
-        if (HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours })) { big.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No store read yet today.')); line.replaceChildren(); return; }
+        const [hrs, sp] = await Promise.all([M.todayByHour(this.b).catch(() => ({ hours: [] })), this.metric('ad_spend', w, { compare: 'none' }).catch(() => ({}))]);
+        if (HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours, spend: sp.value, nowHour: HD.hourIn(this.b.tz) })) { big.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No store read yet today.')); line.replaceChildren(); return; }
       }
       /* the number opens the shared metric panel (compare chart, picker, expand), like every tile */
       const openSales = h('button', { type: 'button', class: 'l7-gopen', style: 'color:inherit', 'aria-label': 'Open Store sales' }, fig(sales.value, money, { cls: 'l7-hn' }));
@@ -288,7 +288,7 @@ export class Home7 {
       stats.replaceChildren(this.gtile,
         stat('Ad spend', spend.value, money, parts, 'ad_spend'),
         stat('New customers', nc.value, count, null, 'new_customers'),
-        tile({ label: fourth === 'cac' ? 'Cost per new customer' : this.merWord(), value: four.value, fmt: fourth === 'cac' ? money : ratio, cls: 'l7-hstat dup', onClick: () => this.openMetric(fourth) }),
+        tile({ label: fourth === 'cac' ? 'Cost per new customer' : this.merWord(), value: four.value, fmt: fourth === 'cac' ? money : ratio, sub: fourth === 'store_mer' && HD.merNote(four) ? h('div', { class: 'l7-wn' }, HD.merNote(four)) : null, cls: 'l7-hstat dup', onClick: () => this.openMetric(fourth) }),
         creditTile);
       this.drawGlass(g, this.gtile, L);
     })().catch(() => {});
@@ -298,7 +298,7 @@ export class Home7 {
     const w = this.win;
     if (id === 'blended_roas') return { value: this.spendTotal > 0 && this.credited ? this.credited / this.spendTotal : null, format: 'ratio' };
     const m = await this.metric(id, w);
-    return { value: m.value, format: m.format };
+    return { value: m.value, format: m.format, note: id === 'store_mer' ? HD.merNote(m) : null };
   }
   async drawGlass(slot, gtile, L) {
     const pick = L.glass, def = GLASS.find(x => x.id === pick);
@@ -322,14 +322,15 @@ export class Home7 {
     /* the glass number opens the shared metric panel too (audit 12-06: clicking MER opened nothing) */
     const openG = h('button', { type: 'button', class: 'l7-gopen', style: 'color:inherit', 'aria-label': 'Open ' + label }, fig(v.value, fmt));
     openG.addEventListener('click', () => this.openMetric(pick === 'blended_roas' ? 'ad_spend' : pick));
-    slot.replaceChildren(glass({ switcher: sw, value: openG, ok, fill, ticks }));
+    /* the MER number's own label when its top is every store channel or Amazon is left out (coordinator 12-06) */
+    slot.replaceChildren(...[glass({ switcher: sw, value: openG, ok, fill, ticks }), v.note ? h('p', { class: 'l7-wn l7-gnote' }, v.note) : null].filter(Boolean));
     /* tablet and phone: the glass is the first tile of the one tile row; its label picks the metric, the number opens it */
     if (!gtile) return;
     const sw2 = h('button', { type: 'button', class: 'l7-gsw2', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Metric in this tile: ' + label + '. Change' }, h('span', null, label), ic('chevron'));
     sw2.addEventListener('click', () => pickMenu(sw2));
     const open = h('button', { type: 'button', class: 'l7-gopen', 'aria-label': 'Open ' + label }, fig(v.value, fmt));
     open.addEventListener('click', () => this.openMetric(pick === 'blended_roas' ? 'ad_spend' : pick));
-    gtile.replaceChildren(...[sw2, open, ok ? ok.cloneNode(true) : null].filter(Boolean));
+    gtile.replaceChildren(...[sw2, open, ok ? ok.cloneNode(true) : null, v.note ? h('div', { class: 'l7-wn' }, v.note) : null].filter(Boolean));
   }
 
   /* ---------- the AI card ---------- */
@@ -416,9 +417,12 @@ export class Home7 {
       const gv = goal && goal.value, scoped = this.scope().length > 0;
       /* no store read yet (audit 12-06: Yak at 7 PM read $0, 0 orders, 0.00x against $151 of spend): say so, never a
          fake $0 */
-      const missing = HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours });
+      const missing = HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours, spend: spend.value, nowHour: HD.hourIn(this.b.tz) });
       const NO_READ = 'No store read yet today';
-      const merSub = !missing && mer.value != null && gv && !scoped ? stateChip(mer.value >= gv ? 'good' : 'bad', (mer.value >= gv ? 'On goal ' : 'Under goal ') + ratio(gv)) : null;
+      const merChip = !missing && mer.value != null && gv && !scoped ? stateChip(mer.value >= gv ? 'good' : 'bad', (mer.value >= gv ? 'On goal ' : 'Under goal ') + ratio(gv)) : null;
+      /* the label on the number: all store sales until the online store split is read, Amazon left out (coordinator 12-06) */
+      const merNote = HD.merNote(mer);
+      const merSub = merChip || merNote ? h('div', null, merChip, merNote ? h('div', { class: 'l7-wn' }, merNote) : null) : null;
       /* on the Today window the hero already shows today's numbers: the card keeps only the hours (audit 12-06) */
       const quad = this.win.preset === 'today' ? null : h('div', { class: 'l7-quad' },
         missing ? tile({ label: 'Store ' + this.merWord(), text: 'Not read yet' }) : tile({ label: 'Store ' + this.merWord(), value: mer.value, fmt: ratio, sub: merSub, onClick: () => this.openMetric('store_mer', tw) }),

@@ -570,4 +570,85 @@ await ok('an order-webhook re-read cut short by the page cap puts the mark back 
   assert.equal(done.already, true);
 });
 
+/* ---- 2026-12-06 (coordinator, PR 541): busy stores finish their hourly read; the owner's backfill finishes ---- */
+/** A fake store that honors the created_at filter, like Shopify (fakeShop serves every order whatever the filter). */
+function filteredShop(all, per = PAGE_MONEY) {
+  const calls = [];
+  const F = async (url, init) => {
+    const { query, variables } = JSON.parse(init.body); calls.push(query);
+    const reply = data => new Response(JSON.stringify({ data, extensions: { cost: { throttleStatus: { currentlyAvailable: 1800, restoreRate: 100 } } } }));
+    if (query.includes('ianaTimezone')) return reply({ shop: { ianaTimezone: 'America/Chicago', currencyCode: 'USD' } });
+    if (query.includes('shopifyqlQuery')) return reply({ shopifyqlQuery: { tableData: { columns: [], rows: [] }, parseErrors: [] } });
+    if (query.includes('orders(')) {
+      const since = (/created_at:>='([^']+)'/.exec(variables.q) || [])[1] || '';
+      const list = all.filter(o => o.createdAt >= since);
+      const start = variables.after ? Number(variables.after) : 0, next = start + per;
+      return reply({ orders: { nodes: list.slice(start, next), pageInfo: { hasNextPage: next < list.length, endCursor: String(next) } } });
+    }
+    throw new Error('unexpected query');
+  };
+  F.calls = calls; return F;
+}
+const busyDays = (days, perDay) => days.flatMap(d => Array.from({ length: perDay }, (_, i) =>
+  money(`${d}T15:${String(Math.floor(i / 60)).padStart(2, '0')}:${String(i % 60).padStart(2, '0')}Z`, { extra: { sourceName: 'web' } })));
+const ordersReads = F => F.calls.filter(q => q.includes('orders(')).length;
+
+await ok('a store at 350 orders a day: the hourly read finishes yesterday and today, resuming where the page cap stopped', async () => {
+  const { db, DB } = makeDb(); put(db);
+  const all = busyDays(['2026-11-18', '2026-11-19', '2026-11-20'], 350);   // 1,050 orders, 24 pages of 45
+  /* A tick that can afford 20 pages (the old cap): Nov 18 and 19 finish, today is cut short and marked to resume. */
+  const F1 = filteredShop(all);
+  const a = await shopDailyTick({ DB }, { F: F1, now, tokenFor: async () => 'tok', canAfford: n => n <= 24 });
+  assert.equal(ordersReads(F1), 20);
+  assert.equal(a.stores[0].resume_from, '2026-11-20');
+  const mark = () => db.prepare(`SELECT orders_resume_day FROM p_shopify WHERE shop = ?`).get(SHOP).orders_resume_day;
+  assert.equal(mark(), '2026-11-20');
+  const day = d => rows(db).find(x => x.day === d) || {};
+  assert.equal(day('2026-11-19').web_orders, 350); assert.equal(day('2026-11-20').web_at ?? null, null, 'today not written half-read');
+  /* The next hour starts at Nov 20 (not Nov 18 again), finishes it and clears the mark. */
+  const t = NOW + 3600000, F2 = filteredShop(all);
+  const b = await shopDailyTick({ DB }, { F: F2, now: () => t, tokenFor: async () => 'tok', canAfford: n => n <= 24 });
+  assert.equal(b.stores[0].resumed_from, '2026-11-20'); assert.equal(b.stores[0].resume_from, undefined);
+  assert.equal(mark(), null);
+  assert.equal(day('2026-11-20').web_orders, 350); assert.equal(day('2026-11-20').orders, 350); assert.ok(day('2026-11-20').web_at);
+  assert.equal(day('2026-11-20').web_sales, 35000);
+  /* With the normal budget one tick reads all three days (40 pages for a ShopifyQL-money store) and leaves no mark. */
+  const { db: db2, DB: DB2 } = makeDb(); put(db2);
+  const c = await shopDailyTick({ DB: DB2 }, { F: filteredShop(all), now, tokenFor: async () => 'tok' });
+  assert.equal(c.stores[0].resume_from, undefined);
+  assert.deepEqual(db2.prepare(`SELECT day, orders FROM p_shop_daily ORDER BY day`).all().filter(x => x.day >= '2026-11-18').map(x => x.orders), [350, 350, 350]);
+});
+
+await ok('one day busier than the page cap still finishes (up to 3x the pages), so a resume never stalls on it', async () => {
+  const { db, DB } = makeDb(); put(db);
+  const all = busyDays(['2026-11-19'], 500);   // 12 pages of 45 on one day
+  const r = await syncShopDaily({ DB }, { shop: SHOP, act_id: ACT }, { token: 'tok', F: filteredShop(all), wait, now, days: 3, maxPages: 5, from: '2026-11-19' });
+  assert.equal(r.resume_from, undefined);
+  assert.equal(rows(db).find(x => x.day === '2026-11-19').orders, 500);
+});
+
+await ok('the owner backfill (orders-sync) loops until the range is done, saves where it stopped, and the next call carries on', async () => {
+  const { syncShopOrders } = await import('./src/shopsync.js');
+  const { db, DB } = makeDb(); put(db); await ensureShopDaily({ DB });
+  const days = Array.from({ length: 10 }, (_, i) => `2026-11-${String(11 + i).padStart(2, '0')}`);
+  const all = busyDays(days, 100);   // 1,000 orders, 23 pages
+  const row = () => db.prepare(`SELECT shop, act_id, scopes, orders_sync_resume FROM p_shopify WHERE shop = ?`).get(SHOP);
+  /* a small budget: stops part way, says how far it got and how much is left */
+  const a = await syncShopOrders({ DB }, row(), { token: 'tok', F: filteredShop(all), wait, now, days: 60, budgetPages: 10 });
+  assert.equal(a.done, false); assert.ok(a.resume_from); assert.equal(row().orders_sync_resume, a.resume_from);
+  assert.match(a.progress, /left from .*Call again to carry on/); assert.ok(a.days_left > 0);
+  /* the next call with no &from carries on from the saved day and finishes in several passes */
+  const b = await syncShopOrders({ DB }, row(), { token: 'tok', F: filteredShop(all), wait, now, days: 60, budgetPages: 400 });
+  assert.equal(b.continued_from, a.resume_from); assert.equal(b.done, true); assert.equal(b.days_left, 0);
+  assert.match(b.progress, /^Done: every day from/);
+  assert.equal(row().orders_sync_resume, null);
+  for (const d of days) assert.equal(rows(db).find(x => x.day === d).orders, 100, d);
+  /* one call with the default budget does the whole range in passes of up to 100 pages */
+  const { db: db2, DB: DB2 } = makeDb(); put(db2); await ensureShopDaily({ DB: DB2 });
+  const c = await syncShopOrders({ DB: DB2 }, { shop: SHOP, act_id: ACT, scopes: 'read_orders' }, { token: 'tok', F: filteredShop(all), wait, now, days: 60, budgetPages: 8 });
+  assert.equal(c.done, false); assert.ok(c.passes >= 1);
+  const d2 = await syncShopOrders({ DB: DB2 }, db2.prepare(`SELECT shop, act_id, scopes, orders_sync_resume FROM p_shopify WHERE shop = ?`).get(SHOP), { token: 'tok', F: filteredShop(all), wait, now, days: 60, restart: true });
+  assert.equal(d2.done, true); assert.equal(d2.continued_from, undefined, 'restart starts over');
+});
+
 console.log(`\n${n} passed`);

@@ -78,7 +78,9 @@ await ok('the sample world reads the online store path (sampleAnswer gives every
 await useFixtures();
 await ok('no web split in the read (today): every channel, the one label on store sales, orders and Store MER', async () => {
   const [s, o, mer] = await Promise.all([M.storeSales(nl(), W()), M.orders(nl(), W()), M.storeMer(nl(), W())]);
-  for (const m of [s, o, mer]) { assert.equal(m.scope, 'all', m.key); assert.equal(m.includes, M.STORE_SCOPE.all.label, m.key); }
+  for (const m of [s, o]) { assert.equal(m.scope, 'all', m.key); assert.equal(m.includes, M.STORE_SCOPE.all.label, m.key); }
+  /* Store MER's own label says the top is every store channel until the split is read (coordinator 12-06) */
+  assert.equal(mer.scope, 'all'); assert.ok(mer.includes.startsWith(M.MER_ALL_LABEL), mer.includes);
   assert.equal(s.definition.formula, M.STORE_SCOPE.all.formula);
   assert.ok(!/Website only|Total sales minus tax/.test(JSON.stringify([s, o, mer])), 'the old words are gone');
 });

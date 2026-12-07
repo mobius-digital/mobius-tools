@@ -245,11 +245,27 @@ export function creditedSplit(rows, store) {
 }
 
 /** Today's store read is missing (audit 12-06: Yak at 7 PM read $0 sales, 0 orders, 0.00x against $151 of ad spend):
-    no sales number, or $0 with no hourly read behind it. A real $0 hour by hour is a read, not a missing one. */
-export function todayStoreMissing({ sales, hours } = {}) {
+    no sales number; or $0 with no hourly read behind it; or $0 while ads spent today (live Yak: 14 hours of $0
+    sales next to $151 of spend is a stalled read, not a day with no orders); or $0 with the hours stopping more than
+    3 hours before now (nowHour, the brand's clock). A $0 day hour by hour with no spend and hours up to now is a read. */
+export function todayStoreMissing({ sales, hours, spend, nowHour } = {}) {
   if (!okNum(sales)) return true;
+  if (+sales !== 0) return false;
   const hs = (hours || []).filter(x => x && okNum(x.sales));
-  return +sales === 0 && hs.length === 0;
+  if (!hs.length) return true;
+  if (okNum(spend) && +spend > 0) return true;
+  const last = Math.max(...hs.map(x => +x.hour).filter(Number.isFinite));
+  return okNum(nowHour) && Number.isFinite(last) && +nowHour - last > 3;
+}
+/** The brand's hour of day now (0 to 23) in its time zone. */
+export function hourIn(tz, now = new Date()) {
+  try { const v = +new Intl.DateTimeFormat('en-US', { timeZone: tz || undefined, hour: 'numeric', hourCycle: 'h23' }).format(now); return Number.isFinite(v) ? v % 24 : null; } catch { return null; }
+}
+/** The note under a Store MER number, or null: what its top and bottom hold when that is not the plain online store
+    over all ad spend (no online store split yet, Amazon left out or not read). */
+export function merNote(m) {
+  if (!m || m.value == null || !m.includes) return null;
+  return m.scope === 'all' || /Amazon/.test(m.includes) ? m.includes : null;
 }
 
 /** The hero's line when there is no day by day line to draw: the one-day words only on a one-day window, and the
