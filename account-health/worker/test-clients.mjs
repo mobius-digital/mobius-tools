@@ -1493,6 +1493,40 @@ await check('ISO-12: the engine\'s client lists match brandguard.js (Get started
   assert.deepEqual(setOf('ONB_MAY'), bg.CLIENT_RULES.filter(r => r.onb && r.p).map(r => `${r.m} ${r.p}`).sort(), 'ONB_MAY = the onb: true rules');
 });
 
+await check('review of #547: pausing a brand and the Ask settings are the owner\'s on the server (teammate + client refused)', async () => {
+  const { ownerRefusal } = await import('./src/ownerguard.js');
+  const cur = { status: 'active' };
+  assert.equal(ownerRefusal({ path: '/api/accounts/brand_alpha', method: 'PUT', body: { active: 0 }, cur }), 'Only the owner pauses or runs a brand.');
+  assert.equal(ownerRefusal({ path: '/api/accounts/brand_alpha', method: 'PUT', body: { active: 1 }, cur }), null, 'status left as it is');
+  assert.equal(ownerRefusal({ path: '/api/accounts/brand_alpha', method: 'PUT', body: { name: 'x' }, cur }), null, 'no active key');
+  assert.equal(ownerRefusal({ path: '/api/accounts/brand_alpha', method: 'PUT', body: { active: 0 }, cur, isOwner: true }), null);
+  assert.equal(ownerRefusal({ path: '/api/accounts/brand_alpha', method: 'PUT', body: { active: 1 }, cur: { status: 'demo' } }), 'Only the owner pauses or runs a brand.');
+  assert.equal(ownerRefusal({ path: '/api/ask/settings', method: 'GET', body: {} }), null, 'reading stays open');
+  assert.equal(ownerRefusal({ path: '/api/ask/settings', method: 'PUT', body: {} }), null, 'an empty save changes nothing');
+
+  /* Through the real worker: a teammate and a client login are refused, the owner is not. */
+  for (const tok of [TEAM, CLIENT]) {
+    const r = await ah(tok, 'PUT', '/api/accounts/brand_alpha', { active: 0 });
+    assert.equal(r.status, 403, 'pause refused');
+    assert.equal(db.prepare(`SELECT status FROM brands WHERE id = 'brand_alpha'`).get().status, 'active');
+    assert.equal((await ah(tok, 'PUT', '/api/ask/settings', { model: 'quick' })).status, 403, 'ask settings refused');
+    assert.equal((await ah(tok, 'PUT', '/api/ask/settings', { instructions: 'be loud' })).status, 403);
+    assert.equal((await ah(tok, 'PUT', '/api/ask/brief', { text: 'new brief' })).status, 403, 'ask brief refused');
+  }
+  const tr = await ah(TEAM, 'PUT', '/api/accounts/brand_alpha', { active: 1, name: 'Alpha Golf' });
+  assert.equal(tr.status, 200, 'a teammate save that leaves the status as it is still works: ' + JSON.stringify(tr.j));
+  assert.equal((await ah(TEAM, 'GET', '/api/ask/settings')).status, 200, 'the team still reads the AI settings');
+  assert.notEqual(getSetting('strategistModel'), 'quick');
+
+  const op = await ah(OWNER, 'PUT', '/api/accounts/brand_alpha', { active: 0 });
+  assert.equal(op.status, 200, JSON.stringify(op.j));
+  assert.equal(db.prepare(`SELECT status FROM brands WHERE id = 'brand_alpha'`).get().status, 'paused');
+  assert.equal((await ah(OWNER, 'PUT', '/api/accounts/brand_alpha', { active: 1 })).status, 200);
+  assert.equal(db.prepare(`SELECT status FROM brands WHERE id = 'brand_alpha'`).get().status, 'active');
+  assert.equal((await ah(OWNER, 'PUT', '/api/ask/settings', { model: 'quick' })).status, 200);
+  assert.equal((await ah(OWNER, 'PUT', '/api/ask/brief', { text: 'owner brief' })).status, 200);
+});
+
 globalThis.fetch = realFetch;
 const pass = results.filter(Boolean).length;
 console.log(`\n${pass}/${results.length} passed`);

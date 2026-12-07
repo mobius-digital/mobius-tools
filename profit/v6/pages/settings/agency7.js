@@ -28,7 +28,7 @@ import { numText } from '../../kit/number.js';
 import { addSt7Css } from './v7-style.js';
 import { switch7, ask7, RULE_STD } from './v7.js';
 import { TABS, tabFor, connectionsModel, STATE_WORD, toolLine, teamModel, accessWord, brandsWord, teamBody, clientLoginsModel, inviteBody,
-  MODELS, usageModel, SWITCHES, FEATURES, settingBody, hourWord, ruleLines, senderRows, senderBody, jobRows, pauseRows, catalogGroups } from './agency-model.js';
+  MODELS, usageModel, SWITCHES, FEATURES, settingBody, hourWord, ruleLines, senderRows, senderBody, jobRows, pauseRows, catalogGroups, quietOff } from './agency-model.js';
 import { agencySample } from './agency-sample.js';
 
 export const AGENCY_ASK = 'Is the agency plugged in, and who can get in?';
@@ -303,7 +303,9 @@ async function sending({ fresh, redraw }) {
   const posts = card({ title: 'What ' + APP_NAME + ' posts on its own', answer: 'Each brand\'s team channel in Slack. Your own alerts are in Notifications, Settings.' });
   const hours = Array.from({ length: 8 }, (_, i) => i + 5);
   posts.append(h('div', { class: 'ag8-rows' },
-    SWITCHES.filter(x => !x.when || x.when(s)).map(x => swRow(x.label, x.note, s[x.key] !== false, x.key)),
+    SWITCHES.filter(x => !x.when || x.when(s)).map(x => quietOff(s, x.job)
+      ? h('div', { class: 'ag8-row' }, h('div', null, h('b', null, x.label), h('small', null, x.note)), h('span', { class: 'ag8-pill' }, 'Quiet. Switch it on under Quiet jobs.'))
+      : swRow(x.label, x.note, s[x.key] !== false, x.key)),
     h('div', { class: 'ag8-row' }, h('div', null, h('b', null, 'Morning hour'), h('small', null, 'When the morning posts go out.')),
       own ? select7({ label: 'Morning hour', value: String(s.morningHour ?? 8), options: hours.map(x => ({ value: String(x), label: hourWord(x) })), onChange: v => set('morningHour', +v) }).button : h('span', { class: 'ag8-pill' }, hourWord(s.morningHour)))));
   const clientCard = card({ title: 'Messages to clients' });
@@ -318,16 +320,19 @@ async function sending({ fresh, redraw }) {
   feats.append(h('div', { class: 'ag8-rows' }, FEATURES.map(f => swRow(f.label, f.note, !!(s.features && s.features[f.key]), f.key))));
   const sendRows = senderRows(s.senders);
   const person = s.senderPerson || 'The owner';
-  const who = sendRows.length ? card({ title: 'Who each message comes from', answer: APP_NAME + ' the app, or ' + person + '. Locked ones say why.' }) : null;
-  if (who) who.append(h('div', { class: 'ag8-rows' }, sendRows.map(x => h('div', { class: 'ag8-row' },
+  /* Never dropped (review of #547): missing fields say so instead of the card quietly disappearing. */
+  const missing = (title, what) => { const c = card({ title }); c.append(stateBox({ kind: 'error', title: 'Could not load ' + what, text: 'The settings answered without them. Reload, or try again in a minute.' })); return c; };
+  const who = s.senders && typeof s.senders === 'object' ? card({ title: 'Who each message comes from', answer: APP_NAME + ' the app, or ' + person + '. Locked ones say why.' }) : missing('Who each message comes from', 'who each message comes from');
+  if (s.senders && typeof s.senders === 'object') who.append(h('div', { class: 'ag8-rows' }, sendRows.map(x => h('div', { class: 'ag8-row' },
     h('div', null, h('b', null, x.label), x.why ? h('small', null, x.why) : null),
     own && !x.locked && !x.noApp ? seg({ items: [{ id: APP_SENDER_ID, label: APP_NAME }, { id: 'cole', label: person }], value: x.who, label: x.label, onChange: v => set('senders', senderBody(s.senders, x.kind, v)) })
       : h('span', { class: 'ag8-pill' }, x.who === 'cole' ? person : APP_NAME)))));
   const jobs = jobRows(s);
-  const quiet = jobs.length ? card({ title: 'Quiet jobs', answer: 'Off means quiet: the check still runs, only its Slack post stops.' }) : null;
-  if (quiet) quiet.append(h('div', { class: 'ag8-rows' }, jobs.map(j => swRow(j.name, j.note || (j.on ? 'Posts.' : 'Quiet.'), j.on, 'job:' + j.id))));
+  const quiet = Array.isArray(s.jobs) ? card({ title: 'Quiet jobs', answer: 'Off means quiet: the check still runs, only its Slack post stops.' }) : missing('Quiet jobs', 'the quiet jobs');
+  if (Array.isArray(s.jobs)) quiet.append(jobs.length ? h('div', { class: 'ag8-rows' }, jobs.map(j => swRow(j.name, j.note || (j.on ? 'Posts.' : 'Quiet.'), j.on, 'job:' + j.id)))
+    : stateBox({ kind: 'empty', title: 'No quiet jobs yet' }));
   posts.classList.add('ag8-w6'); clientCard.classList.add('ag8-w6');
-  wrap.append(posts, clientCard, ...(who ? [who] : []), ...(quiet ? [quiet] : []), feats);
+  wrap.append(posts, clientCard, who, quiet, feats);
   if (!own) wrap.append(lock('Only the owner changes these.'));
   return wrap;
 }

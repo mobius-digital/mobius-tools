@@ -98,5 +98,75 @@ await ok('the v5 features have a v6 home: senders, quiet jobs, pause a brand, Me
   assert.equal(ai.byClass('ag8-bars')[0].children.length, 30, 'one bar per day');
 });
 
+/* ---- re-check of #547 ---- */
+const SA = (await import('../pages/settings/agency-sample.js')).AGENCY_SAMPLE_ANSWERS;
+const { quietOff } = await import('../pages/settings/agency-model.js');
+const S7 = A.AGENCY_PARTS.SECTIONS;
+const sws = n => n.byClass('st7-sw'), segs = n => n.byClass('l7-segc');
+const label = (n, l) => n.all(x => x.getAttribute('aria-label') === l);
+
+await ok('item 1: senders or quiet jobs missing from the answer = a "Could not load" card, never a dropped one', async () => {
+  const keep = { senders: SA['/api/settings'].senders, jobs: SA['/api/settings'].jobs };
+  try {
+    delete SA['/api/settings'].senders; delete SA['/api/settings'].jobs;
+    const w = words(await S7.sending({ brands: brands(), redraw() {} }));
+    assert.match(w, /Who each message comes from[\s\S]*Could not load who each message comes from/);
+    assert.match(w, /Quiet jobs[\s\S]*Could not load the quiet jobs/);
+    assert.ok(!/undefined|NaN|\bnull\b/.test(w), w);
+  } finally { Object.assign(SA['/api/settings'], keep); }
+});
+
+await ok('item 3: as v5, Task reminders and Today\'s calls are no switch while their quiet job is off', async () => {
+  assert.equal(quietOff({ jobs: [{ id: 'taskReminders', switch_on: false, on: false }] }, 'taskReminders'), true);
+  assert.equal(quietOff({ jobs: [{ id: 'taskReminders', switch_on: true, on: false }] }, 'taskReminders'), false, 'switched on, just not posting');
+  assert.equal(quietOff({}, 'taskReminders'), false, 'no jobs list keeps the old switch');
+  const keep = SA['/api/settings'].morningCard;
+  try {
+    SA['/api/settings'].morningCard = false;   // so Today's calls would be drawn at all
+    let n = await S7.sending({ brands: brands(), redraw() {} });
+    assert.equal(label(n, 'Task reminders').filter(x => x.className.includes('st7-sw')).length, 1, 'sample: taskReminders job is off, only its Quiet jobs toggle is a switch');
+    assert.match(words(n), /Task reminders ?A Slack line the morning a task is due\. ?Quiet\. Switch it on under Quiet jobs\./);
+    assert.equal(label(n, "Today's calls post").filter(x => x.className.includes('st7-sw')).length, 2, 'todayPost job is on: the old switch stays beside its job toggle');
+    const tp = SA['/api/settings'].jobs.find(j => j.id === 'todayPost');
+    tp.switch_on = false;
+    n = await S7.sending({ brands: brands(), redraw() {} });
+    assert.equal(label(n, "Today's calls post").filter(x => x.className.includes('st7-sw')).length, 1, 'todayPost off: only the job toggle');
+    tp.switch_on = true;
+  } finally { SA['/api/settings'].morningCard = keep; }
+});
+
+await ok('item 4: the owner gets the real controls (pause, look and approve, sender pickers, job toggles)', async () => {
+  const b = brands();
+  const cl = await S7.clients({ brands: b, redraw() {} });
+  assert.ok(label(cl, 'Run Summit Sticks').some(x => x.className.includes('st7-sw')), 'pause switch per brand');
+  const change = cl.all(x => x.tagName === 'BUTTON' && /Change one/.test(words(x)))[0];
+  assert.ok(change, 'Change one button');
+  await change.fire('click');
+  const sheet = document.body.byClass('l7-sheet').slice(-1)[0];
+  assert.ok(label(sheet, 'Look and approve only').some(x => x.className.includes('st7-sw')), 'look-and-approve switch');
+  const send = await S7.sending({ brands: b, redraw() {} });
+  const st = SA['/api/settings'];
+  const pickable = Object.keys(st.senders.resolved || {}).length;
+  assert.ok(segs(send).some(x => x.getAttribute('aria-label') === 'Client daily'), 'a sender picker');
+  assert.ok(segs(send).length >= 1 && pickable >= 1);
+  for (const j of st.jobs) assert.ok(label(send, j.name).some(x => x.className.includes('st7-sw')), 'job toggle ' + j.name);
+  const ai = await S7.ai({ redraw() {} });
+  assert.ok(sws(ai).length + segs(ai).length + ai.all(x => x.tagName === 'TEXTAREA' || x.tagName === 'BUTTON').length > 0);
+});
+
+await ok('item 4: a non-owner sees the same tabs with zero controls', async () => {
+  await useFixtures({ role: 'team' });
+  try {
+    const b = brands();
+    for (const id of ['clients', 'sending']) {
+      const n = await S7[id]({ brands: b, redraw() {} });
+      assert.equal(sws(n).length, 0, id + ': no switches');
+      assert.equal(segs(n).length, 0, id + ': no pickers');
+      assert.equal(n.all(x => x.tagName === 'BUTTON' && /Change one|Add a client login|Add another|Add a login/.test(words(x))).length, 0, id + ': no login buttons');
+      assert.match(words(n), /Only the owner/);
+    }
+  } finally { await useFixtures(); }
+});
+
 done('agency-v7');
 process.exit(process.exitCode || 0);

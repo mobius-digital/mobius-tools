@@ -28,6 +28,29 @@
   "features": {
     "creatorProgram": true
   },
+  "senders": {
+    "all": null,
+    "kinds": {},
+    "mailbox": false,
+    "resolved": {
+      "client_daily": {
+        "who": "cole",
+        "def": "cole",
+        "label": "Client daily"
+      }
+    }
+  },
+  "senderPerson": "Pat",
+  "jobs": [
+    {
+      "id": "todayPost",
+      "name": "Today's calls post",
+      "switch_on": true,
+      "on": true
+    }
+  ],
+  "canEditJobs": true,
+  "notifyCopies": null,
   "checkinAutoApprove": true,
   "askInClientChannels": true,
   "slackIndexClient": true

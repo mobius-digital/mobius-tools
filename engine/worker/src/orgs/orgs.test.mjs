@@ -195,7 +195,8 @@ test('GET /ah/api/settings: same shape as the sample, and the old fallbacks when
     marketHandles: '', marketChatter: true, seasonTab: { label: 'Black Friday', mode: 'auto' }, dailyBriefsChannel: '',
     briefClientStyle: 'short', todayPost: true, actionRemind: true, minOffPost: true, buyerOwner: 'Pat', buyerChannel: 'C0AGENCY003',
     buyerPost: true, launchDays: 'mon,thu', buyerAI: true, morningHour: 5, morningCard: true, dailyBriefsError: null,
-    hasSlackToken: true, hasTwKey: false, features: { creatorProgram: true }, checkinAutoApprove: true, askInClientChannels: true, slackIndexClient: true };
+    hasSlackToken: true, hasTwKey: false, features: { creatorProgram: true },
+    senders: null, senderPerson: null, jobs: null, canEditJobs: null, notifyCopies: null, checkinAutoApprove: true, askInClientChannels: true, slackIndexClient: true };
   const { meta, ...got } = r.json;
   assert.deepEqual(got, want);
   assert.equal(meta.engine, 'new');
@@ -207,6 +208,18 @@ test('GET /ah/api/settings: features is null when the old worker sends none', as
   assert.equal(r.status, 200);
   assert.ok('features' in r.json);
   assert.equal(r.json.features, null);
+});
+
+test('GET /ah/api/settings: senders, the sender person and the quiet jobs come through from the old worker (review of #547)', async () => {
+  const senders = { all: null, kinds: { client_daily: 'cole' }, mailbox: false, resolved: { client_daily: { who: 'cole', label: 'Client daily' } } };
+  const jobs = [{ id: 'todayPost', name: "Today's calls post", switch_on: false, on: false }];
+  const env = makeEnv({ ...opts, old: { ...old, 'GET /api/settings': () => ({ senders, senderPerson: 'Pat', jobs, canEditJobs: true }) } });
+  const r = await call(env, 'GET', '/ah/api/settings', { token: TEAM });
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.senders, senders);
+  assert.equal(r.json.senderPerson, 'Pat');
+  assert.deepEqual(r.json.jobs, jobs);
+  assert.equal(r.json.canEditJobs, true);
 });
 
 test('GET /ah/api/settings: stored values are read the old way', async () => {

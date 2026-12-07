@@ -147,6 +147,7 @@ import { alarmsPass, alarmCfg, cleanAlarmCfg } from './alarms.js';
 import { markHold, recheckHolds, listHolds, holdFor } from './drafthold.js';
 import { supplyBrandOf, supplyFetch } from './stock.js';
 import { catalogPayload } from './catalog.js';
+import { ownerRefusal } from './ownerguard.js';
 import { sendGate, periodEnd, sendsOff } from '../../../profit/worker/src/sendgate.js';
 /* /api/tw-day's 60-second memo (2026-10-26, Locus speed): key = brand | shop | day -> { at, p }. */
 const TW_DAY_MEMO = new Map();
@@ -9352,6 +9353,15 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
       const { engine, h } = strategist();
       const body = request.method === 'GET' ? {} : await request.json().catch(() => ({}));
+      /* How the AI thinks (model, standing instructions, indexed channels, the agency brief) is the owner's (review of #547):
+         the admin key or Cole's own sign-in; a teammate or client login is refused here, reading stays open. */
+      if (path === '/api/ask/settings' || path === '/api/ask/brief') {
+        const at = request.headers.get('Authorization') || '';
+        const key = !!env.ADMIN_TOKEN && at === 'Bearer ' + env.ADMIN_TOKEN;
+        const me = key ? '' : String(await sessionEmail(env, request).catch(() => '') || '').toLowerCase();
+        const no = ownerRefusal({ path, method: request.method, body, isOwner: key || (!!me && me === String(env.OWNER_EMAIL || 'cole@go-mobius-digital.com').toLowerCase()) });
+        if (no) return json({ error: no }, 403);
+      }
       if (path === '/api/ask' && request.method === 'POST') {
         const findings = await engine.openFindings(env, h()).catch(() => []);
         /* Per-brand access: a limited person's question carries their brands, and the Strategist is told to
@@ -10628,6 +10638,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           cur = await acctOf(env, nb.id);
         }
         if (!cur) return json({ error: 'unknown account' }, 404);
+        /* Pausing or running a brand is the owner's (review of #547); a save that leaves the status as it is stays open */
+        { const no = ownerRefusal({ path, method: 'PUT', body, cur, isOwner }); if (no) return json({ error: no }, 403); }
         /* v6 writes audit WRITES-21 (2026-12-01): hands off (goals.hands_off) is the owner's switch, on the server too;
            a goals save that leaves it as it was stays open to the team */
         if (body.goals && typeof body.goals === 'object' && !isOwner) {

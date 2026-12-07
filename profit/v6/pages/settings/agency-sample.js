@@ -56,6 +56,8 @@ const ANSWERS = {
     { id: 'outage', group: 'Alerts when something breaks', name: 'A platform is down', who: 'The team', when: 'When a read fails twice.', status: 'move', fromLabel: 'The app' },
   ] },
 };
+/** The answers themselves, for tests that take one field away (tests/agency-v7.mjs). */
+export const AGENCY_SAMPLE_ANSWERS = ANSWERS;
 export function agencySample(path) {
   const j = ANSWERS[path];
   return j ? JSON.parse(JSON.stringify(j)) : null;

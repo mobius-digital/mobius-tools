@@ -131,8 +131,8 @@ export function usageModel(j) {
 /* Sending: what the app posts on its own. key = the /api/settings key, saved one at a time. */
 export const SWITCHES = [
   { key: 'morningCard', label: 'Morning message', note: 'One message each morning per brand: yesterday, the month and what to do today.' },
-  { key: 'todayPost', label: 'Today\'s calls post', note: 'The ad calls for the day in each brand\'s team channel. Only while the morning message is off.', when: s => s.morningCard === false },
-  { key: 'actionRemind', label: 'Task reminders', note: 'A Slack line the morning a task is due.' },
+  { key: 'todayPost', label: 'Today\'s calls post', note: 'The ad calls for the day in each brand\'s team channel. Only while the morning message is off.', when: s => s.morningCard === false, job: 'todayPost' },
+  { key: 'actionRemind', label: 'Task reminders', note: 'A Slack line the morning a task is due.', job: 'taskReminders' },
   { key: 'movedPost', label: 'What moved yesterday', note: 'Posted to each brand\'s team channel.' },
 ];
 export const FEATURES = [
@@ -171,6 +171,12 @@ export function jobRows(s) {
     /* on but not posting: say why; off but still posting: say why */
     return { id: j.id, name: j.name || j.id, on: sw, note: [j.was, sw && j.on === false ? j.off_reason : '', !sw ? j.still_posts : ''].filter(Boolean).join(' ') };
   });
+}
+/** As v5 (sending.js drawReal): Task reminders and Today's calls are quiet jobs now. While the job is off the old switch does
+    nothing, so it is not drawn as one. No jobs list from the server = the old switches stay. */
+export function quietOff(s, jobId) {
+  if (!jobId || !s || !Array.isArray(s.jobs)) return false;
+  return s.jobs.some(j => j && j.id === jobId && !(j.switch_on ?? j.on));
 }
 /** /api/brands -> the brands that can be paused (never a demo brand). */
 export function pauseRows(j) {
