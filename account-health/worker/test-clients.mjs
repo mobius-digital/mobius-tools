@@ -668,6 +668,22 @@ await check('WRITES-21 (2026-12-01): hands off is the owner\'s switch at the ser
   db.exec(`UPDATE brands SET goals_json = '{}' WHERE id = 'brand_beta'`);
 });
 
+await check('sends off is the owner\'s switch at the server too: a client login or a teammate cannot flip it', async () => {
+  db.exec(`UPDATE brands SET goals_json = '{"mer":2.5}' WHERE id IN ('brand_alpha', 'brand_beta')`);
+  const c = await ah(CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_alpha', goals: { mer: 2.5, sends_off: true } });
+  assert.equal(c.status, 403, 'a client login cannot turn sends off on');
+  const t = await ah(TEAM, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.5, sends_off: true } });
+  assert.equal(t.status, 403); assert.match(t.j.error, /Only the owner can turn sends off/);
+  const keep = await ran('ah', CLIENT, 'PUT', '/api/accounts/brand_alpha', { act: 'brand_alpha', goals: { mer: 2.6 } });
+  assert.ok(!/sends off/.test(JSON.stringify(keep.j)), 'a goals save that leaves it alone passes: ' + JSON.stringify(keep.j));
+  const o = await ran('ah', OWNER, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.5, sends_off: true } });
+  assert.ok(passed(o) && !/Only the owner/.test(JSON.stringify(o.j)), JSON.stringify(o.j));
+  db.exec(`UPDATE brands SET goals_json = '{"sends_off":true}' WHERE id = 'brand_beta'`);
+  const off = await ah(TEAM, 'PUT', '/api/accounts/brand_beta', { goals: { mer: 2.5 } });
+  assert.equal(off.status, 403, 'dropping the key turns it off: also the owner\'s');
+  db.exec(`UPDATE brands SET goals_json = '{}' WHERE id IN ('brand_alpha', 'brand_beta')`);
+});
+
 await check('inviting: owner only, Mobius emails refused, the email goes only on approval, no switches, remove works', async () => {
   assert.equal((await ah(TEAM, 'GET', '/api/clients')).status, 200, 'the team can see the list');
   assert.equal((await ah(TEAM, 'POST', '/api/clients/invite', { emails: 'x@y.com', brands: ['brand_alpha'] })).status, 403, 'only Cole invites');

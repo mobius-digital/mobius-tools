@@ -5,6 +5,7 @@
 
 import { goalStatus } from '../../metrics.js';
 import { linkFor, approvalsHref } from '../approvals/model.js';
+import { todayStoreMissing, hourIn } from '../home/homedata.js';
 
 const ok = v => v != null && isFinite(v);
 const val = m => (m && m.state !== 'error' && m.state !== 'not_connected' && ok(m.value) ? +m.value : null);
@@ -68,29 +69,16 @@ export function totalsOf(rows = []) {
   return { today: m(sumOf(rows, 'today'), 'money'), week: m(sumOf(rows, 'week'), 'money'), spend: m(sumOf(rows, 'spend'), 'money'),
     mer: m(ws != null && ss ? Math.round((ws / ss) * 100) / 100 : null, 'ratio'), left };
 }
-/** Today's store read is missing, not a day with no sales. THE SAME RULE as PR #541's home helper
-    todayStoreMissing (pages/home): $0 with no hourly read behind it; or $0 while ads spent today (live Yak: 14 hours
-    of $0 next to $151 of spend); or $0 with the hours stopping more than 3 hours before now. A $0 day hour by hour
-    with no spend and hours up to now is a real $0 (a small brand at 7am). Once #541 merges, call its helper here. */
-export function todayMissing({ sales, hours, spend, nowHour } = {}) {
-  if (!ok(sales)) return true;
-  if (+sales !== 0) return false;
-  const hs = (hours || []).filter(x => x && ok(x.sales));
-  if (!hs.length) return true;
-  if (ok(spend) && +spend > 0) return true;
-  const last = Math.max(...hs.map(x => +x.hour).filter(Number.isFinite));
-  return ok(nowHour) && Number.isFinite(last) && +nowHour - last > 3;
-}
-/** The brand's hour of day now (0 to 23) in its time zone. */
-export function hourIn(tz, now = new Date()) {
-  try { const v = +new Intl.DateTimeFormat('en-US', { timeZone: tz || undefined, hour: 'numeric', hourCycle: 'h23' }).format(now); return Number.isFinite(v) ? v % 24 : null; } catch { return null; }
-}
+/* Today's store read is missing, not a day with no sales: home's todayStoreMissing (PR #541), one rule for both
+   pages. $0 with no hourly read behind it, $0 while ads spent today, or $0 with the hours stopping more than 3 hours
+   before now. A $0 day hour by hour with no spend and hours up to now is a real $0 (a small brand at 7am). */
+export { todayStoreMissing as todayMissing, hourIn } from '../home/homedata.js';
 /** A row whose today reads $0 and whose read looks stalled (todayMissing on the probe reads.js took): said as "No
     sales read yet", never a bare $0 (audit 12-06, Yak). A $0 with no probe (none read) stays $0. */
 export function todayUnread(r, now = new Date()) {
   const t = okv(r.metrics.today);
   if (t !== 0 || !r.probe) return false;
-  return todayMissing({ sales: 0, hours: r.probe.hours, spend: r.probe.spend, nowHour: hourIn(r.tz, now) });
+  return todayStoreMissing({ sales: 0, hours: r.probe.hours, spend: r.probe.spend, nowHour: hourIn(r.tz, now) });
 }
 const SPEND_NAME = { amazon: 'Amazon ads', pinterest: 'Pinterest', tiktok: 'TikTok', microsoft: 'Microsoft', bing: 'Microsoft',
   snapchat: 'Snapchat', reddit: 'Reddit', extra: 'Custom ad spend' };
