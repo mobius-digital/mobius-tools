@@ -1330,6 +1330,17 @@ touching the creator link, Studio batches or Asana briefs from anywhere else.
   The client's Slack welcome includes it once the brand's ad account is connected. Partnership (creator page) ads
   cannot give us the file: they show Meta's own preview with "ask us for the file" (Grunk: 21 of 40 videos).
   Drive: the "Final ads" folder was dropped the same day; finals live in Frame and on this page.
+- **Your ads, full-quality downloads (2026-12-07, Fela asked for creatives to post organically).** The page used to
+  hand out Meta's copy (a ~300KB 720p MP4, or the 600px WebP cover for a picture). Now `account-health/src/yourads.js`
+  ties each ad to OUR original on its Production card (p_work_file in R2): Locus launch record, then a launched ad of
+  the same name ("- Copy"), then "14-22" -> card 14's file labelled 14-22, then "437 A-g2" -> card 437's a-g2-*.mp4,
+  then a code token found in file names on ONE card only (LG-BF19-THREE-B, CW | H02, 453 | R2-02, g-04). Never by
+  position on an unlabelled Frame card; a code on two cards stays Meta's copy. The version is the one uploaded by the
+  day after the ad first spent. Ads sharing a file show once. List rows carry `orig {f, kind, size, name}`;
+  `GET /api/your-ads/:token/file?f=&dl=1&w=` checks the file is this brand's and 302s to the signed
+  `/api/production/f/` link. Measured on the newest 400 ads: Dartee 254, Lucky 215, I&G 181, Grunk 322, Bonk 87.
+  The page is in the v6 look (tokens.css, Ember Night, light + dark), "Full quality" filter and tag, our own video
+  frame as the tile when Meta's cover is a gray 160px placeholder. Tests: `node test-yourads.mjs` (14).
 - **Hands-off additions (2026-10-03, later):** `autoConnectMeta` (worker.js, hourly + `POST /api/new-client/meta-now`)
   switches a pending new client's ad account on when exactly one untracked account name matches (normalised:
   "Ice and Gold New" = Ice & Gold), after a readable-insights check; sets name, both Slack channels, tw_shop from the
