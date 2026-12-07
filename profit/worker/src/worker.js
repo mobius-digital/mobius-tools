@@ -550,6 +550,14 @@ export function pubGoals(g, keepMonth = false) {
   const { set, ...rest } = g;
   return keepMonth && set && typeof set === 'object' && set.month ? { ...rest, set: { month: set.month } } : rest;
 }
+/* The whole-business goal (2026-12-07): an optional `total` on a month's goal, every channel (online store, Amazon,
+   TikTok Shop, Whatnot). Store sales stay the goal MER is measured on; total is shown beside it, never used in MER.
+   Both save routes (PUT /api/goals, PUT /api/plan) keep it the way they keep cm_pct: a body without `total` leaves the
+   month's saved one alone (an old client never clobbers it), `total: null` or '' clears it, a number above 0 sets it. */
+export function keepTotal(b, prev) {
+  if (b && typeof b === 'object' && 'total' in b) { const v = b.total; return v == null || v === '' || !(+v > 0) ? null : +v; }
+  return prev != null && +prev > 0 ? +prev : null;
+}
 /* /api/plan's goals: goalsFor plus only the month the shown goal was typed for (from the same key goalsFor took it from) */
 function planGoals(acct, ym) {
   const g = safeJson(acct.goals_json, {});
@@ -2857,6 +2865,8 @@ export default {
         if (b.spend != null && b.spend !== '') m.spend = +b.spend;
         if (b.amer != null && b.amer !== '') m.amer = +b.amer;
         if (keep != null) m.cm_pct = keep;
+        const tot = keepTotal(b, goals[ym]?.total);   // the whole-business goal rides along, never clobbered
+        if (tot != null) m.total = tot;
         m.set = goalStamp(ym, 'plan');   // provenance: a person saved THIS month's goal (v6 plan/model.js planIsReal)
         keepDefaultMonth(goals, ym);   // the legacy default goal keeps its month before default is rewritten
         goals[ym] = m;
@@ -3568,6 +3578,8 @@ export default {
         const m = {};
         for (const k of ['sales', 'spend', 'amer']) if (b[k] != null && b[k] !== '') m[k] = +b[k];
         if (keep != null) m.cm_pct = keep;
+        const tot = keepTotal(b, goals[ym]?.total);   // the whole-business goal rides along, never clobbered
+        if (tot != null) m.total = tot;
         if (m.sales != null) m.set = goalStamp(ym, 'goals');   // provenance: a person typed THIS month's goal
         keepDefaultMonth(goals, ym);   // the legacy default goal keeps its month before default is rewritten
         goals[ym] = m;

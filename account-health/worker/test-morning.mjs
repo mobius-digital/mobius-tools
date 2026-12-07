@@ -39,6 +39,20 @@ await check('prefs: empty by default, the switch and a snooze round-trip, a done
   assert.equal(p2.morning_dm, true, 'the switch survives a nudge-only write'); assert.deepEqual(Object.keys(p2.nudge), ['done|k']); assert.ok(p2.nudge['done|k'].until > now);
   assert.equal(prefsTest.keyOf(' Nick@Alpha.com '), 'userPrefs:nick@alpha.com');
 });
+await check('prefs: tour_seen (the welcome tour) is kept per person, left out until set, never a bad value, other prefs untouched', async () => {
+  assert.equal('tour_seen' in (await prefsFor(env, 'tour@x.com')), false, 'not set: not in the answer');
+  await updatePrefs(env, 'tour@x.com', { morning_dm: true });
+  const p = await updatePrefs(env, 'tour@x.com', { tour_seen: 'v7-welcome-1' });
+  assert.equal(p.tour_seen, 'v7-welcome-1'); assert.equal(p.morning_dm, true, 'the morning switch kept');
+  assert.equal((await prefsFor(env, 'tour@x.com')).tour_seen, 'v7-welcome-1', 'read back');
+  assert.equal('tour_seen' in (await prefsFor(env, 'other@x.com')), false, 'another person untouched');
+  const kept = await updatePrefs(env, 'tour@x.com', { morning_dm: false });
+  assert.equal(kept.tour_seen, 'v7-welcome-1', 'a save without it keeps it');
+  const bad = await updatePrefs(env, 'tour@x.com', { tour_seen: '<script>' });
+  assert.equal('tour_seen' in bad, false, 'a bad value is dropped');
+  await updatePrefs(env, 'tour@x.com', { tour_seen: 'v7-welcome-1' });
+  assert.equal('tour_seen' in (await updatePrefs(env, 'tour@x.com', { tour_seen: null })), false, 'null clears it');
+});
 await check('prefs: an entry a week past its time is dropped on read', async () => {
   const now = Date.now();   // prefsFor drops by the real clock, so the entries are relative to it (a fixed date rotted after a week)
   settings.set('userPrefs:old@x.com', JSON.stringify({ morning_dm: false, nudge: { a: { state: 'done', until: now - 8 * 86400e3 }, b: { state: 'snoozed', until: now - 3600e3 } } }));

@@ -24,7 +24,7 @@ import { write } from '../../write.js';
 import { isSample } from '../../data.js';
 import { refresh } from '../../router.js';
 import { okN, money, ratio, short, isPhone } from '../store/v7parts.js';
-import { monthName, shiftMonth, dayName, goalSet, goalReach, proRate, goalMonths, boxGoal, planBody, GOAL_FIELDS, landingHow, planSuggestions } from './model.js';
+import { monthName, shiftMonth, dayName, goalSet, goalReach, proRate, goalMonths, boxGoal, planBody, GOAL_FIELDS, landingHow, planSuggestions, WHOLE_LINE, totalCheck, wholeProgress } from './model.js';
 import { loadGoal } from './reads.js';
 import { sampleSaveGoals } from './sample.js';
 import { setParams } from './style.js';
@@ -95,6 +95,21 @@ function hero(d, P) {
   return heroPanel({ label: name + ' pace', kids: [head, big, h('p', { class: 'pl7-say' }, ...say), how ? h('p', { class: 'pl7-say pl7-how' }, how) : null, lineBox, stats].filter(Boolean) });
 }
 
+/* ---------- the whole-business goal: beside the store goal, progress only from channels the app reads ---------- */
+function wholeBox(d, month, total, { line = true } = {}) {
+  const box = h('div', { class: 'pl7-whole' });
+  const W = month === d.month ? d.whole : null;
+  const P = wholeProgress(total, W);
+  box.append(h('div', { class: 'pl7-whole-h' }, h('small', null, 'Whole business goal'), h('b', null, okN(total) ? money(total) : 'Not set')));
+  if (P) {
+    box.append(h('div', { class: 'pl7-whole-bar', role: 'img', 'aria-label': `${P.pct}% of the whole business goal` }, h('i', { style: { width: Math.min(100, P.pct) + '%' } })),
+      h('p', { class: 'pl7-whole-n' }, h('b', null, money(W.value)), (d.current && month === d.month ? ' so far, ' : ' in ' + monthName(month) + ', ') + P.pct + '% of the goal' + (P.left > 0 ? ', ' + money(P.left) + ' to go.' : '. Goal met.')));
+  } else if (okN(total) && W && W.value == null) box.append(h('p', { class: 'pl7-whole-n' }, 'No progress to show yet.'));
+  if (okN(total) && W && W.line) box.append(h('p', { class: 'pl7-note' }, W.line));
+  if (line) box.append(h('p', { class: 'pl7-note' }, WHOLE_LINE));
+  return box;
+}
+
 /* ---------- the goal box: set it where it is read ---------- */
 function goalCard(d, client, onSaved) {
   const months = goalMonths(d.today);
@@ -107,14 +122,24 @@ function goalCard(d, client, onSaved) {
     const G = boxGoal(a);
     const name = monthName(month);
     if (client) {
-      body.replaceChildren(G.planned
-        ? h('div', { class: 'pl7-ro' }, GOAL_FIELDS.map(f => h('div', null, h('small', null, f.label), h('b', null, G.goal[f.id] == null ? 'Not set' : f.fmt === 'ratio' ? ratio(G.goal[f.id]) : money(G.goal[f.id])))))
-        : h('p', { class: 'pl7-note' }, `No goal for ${name} yet. Your team sets it with you.`));
+      body.replaceChildren(...(G.planned
+        ? [h('div', { class: 'pl7-ro' }, GOAL_FIELDS.map(f => h('div', null, h('small', null, f.label), h('b', null, G.goal[f.id] == null ? 'Not set' : f.fmt === 'ratio' ? ratio(G.goal[f.id]) : money(G.goal[f.id]))))),
+          okN(G.goal.total) ? wholeBox(d, month, G.goal.total) : null].filter(Boolean)
+        : [h('p', { class: 'pl7-note' }, `No goal for ${name} yet. Your team sets it with you.`)]));
       return;
     }
     let derive = G.derive;
     const start = G.goal || (G.basis ? { sales: G.basis.sales, spend: null, mer: null } : {});
-    const vals = { sales: start.sales ?? '', spend: start.spend ?? '', mer: start.mer ?? '' };
+    const vals = { sales: start.sales ?? '', spend: start.spend ?? '', mer: start.mer ?? '', total: start.total ?? '' };
+    /* the whole-business goal: optional, every channel; typed here, saved with the month, never in the store math */
+    const totalBox = h('div', { class: 'pl7-totalbox' });
+    const totalField = field({ label: 'Whole business goal ($), optional', type: 'number', value: vals.total === '' ? '' : Math.round(+vals.total).toLocaleString('en-US'), step: 1000,
+      hint: WHOLE_LINE, validate: v => totalCheck(String(v).replace(/[$,\s]/g, ''), goalSet(vals, derive).sales),
+      onInput: v => { vals.total = String(v).replace(/[$,\s]/g, ''); update(); } });
+    const tin = totalField.el.querySelector('input');
+    if (tin) tin.addEventListener('blur', () => { tin.value = vals.total === '' || !isFinite(+vals.total) ? String(vals.total) : Math.round(+vals.total).toLocaleString('en-US'); });
+    /* the line sits under the field already (its hint), so the progress box below does not say it twice */
+    totalBox.append(totalField.el, month === d.month && okN(G.goal && G.goal.total) ? wholeBox(d, month, G.goal.total, { line: false }) : null);
     const out = h('div', { class: 'pl7-gf' });
     const reach = h('p', { class: 'pl7-reach', 'aria-live': 'polite' });
     const why = h('p', { class: 'pl7-note', role: 'status' });
@@ -148,19 +173,21 @@ function goalCard(d, client, onSaved) {
       if (calc) calc.textContent = S[derive] == null ? 'Type the other two' : D.fmt === 'ratio' ? ratio(S[derive]) : money(S[derive]);
       const R = goalReach(S, G.ctx);
       reach.replaceChildren(...(R ? [stateChip(R.word === 'achievable' ? null : R.tone, R.word === 'achievable' ? 'Within reach' : R.word === 'stretch' ? 'A stretch' : 'Out of reach'), h('span', null, R.text)] : []));
-      why.textContent = S.ok ? (G.planned ? '' : `Nothing is set for ${name} yet. Saving makes this the goal every page reads.`) : S.why || '';
-      saveBtn.disabled = !S.ok;
+      const tBad = totalCheck(vals.total, S.sales);
+      why.textContent = !S.ok ? S.why || '' : tBad || (G.planned ? '' : `Nothing is set for ${name} yet. Saving makes this the goal every page reads.`);
+      saveBtn.disabled = !S.ok || !!tBad;
     };
     const save = async () => {
-      const S = goalSet(vals, derive);
-      if (!S.ok) return;
+      const S0 = goalSet(vals, derive);
+      if (!S0.ok || totalCheck(vals.total, S0.sales)) return;
+      const S = { ...S0, total: vals.total === '' ? null : +vals.total };
       const before = G.planned ? { ...G.goal, derive: G.derive } : null;
       saveBtn.disabled = true;
       try {
         await write('plan.save', planBody(d.brand.id, month, S, a && a.plan, G.basis));
-        if (isSample()) sampleSaveGoals(d.brand.id, month, { sales: S.sales, spend: S.spend, amer: S.mer, derive: S.derive });
+        if (isSample()) sampleSaveGoals(d.brand.id, month, { sales: S.sales, spend: S.spend, amer: S.mer, total: S.total, derive: S.derive });
         const undo = before ? async () => {
-          try { await write('plan.save', planBody(d.brand.id, month, before, a && a.plan, G.basis)); if (isSample()) sampleSaveGoals(d.brand.id, month, { sales: before.sales, spend: before.spend, amer: before.mer, derive: before.derive });
+          try { await write('plan.save', planBody(d.brand.id, month, before, a && a.plan, G.basis)); if (isSample()) sampleSaveGoals(d.brand.id, month, { sales: before.sales, spend: before.spend, amer: before.mer, total: before.total, derive: before.derive });
             reload(true); if (month === d.month) onSaved(before); toast7({ text: name + "'s goal is back to " + money(before.sales) + '.' }); } catch (e) { toast7({ text: 'Undo did not go through: ' + ((e && e.message) || 'no answer') }); }
         } : null;
         toast7({ text: name + "'s goal is " + money(S.sales) + ' on ' + money(S.spend) + ' of ad spend.', undo });
@@ -175,7 +202,7 @@ function goalCard(d, client, onSaved) {
     body.replaceChildren(
       G.planned ? h('p', { class: 'pl7-typed' }, h('span', { class: 'l7-chip-n' }, 'Typed for ' + name), ' Change two numbers and save to move it.')
         : h('p', { class: 'pl7-typed' }, stateChip('bad', 'No goal set for ' + name), G.basis ? ` Starting from last full month's ${money(G.basis.sales)}.` : ''),
-      out, reach, h('div', { class: 'pl7-act' }, saveBtn, why));
+      out, totalBox, reach, h('div', { class: 'pl7-act' }, saveBtn, why));
   };
   const reload = async (fresh = false) => {
     body.replaceChildren(stateBox({ kind: 'loading', title: 'Reading ' + monthName(month) }));

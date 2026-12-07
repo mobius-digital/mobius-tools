@@ -715,6 +715,32 @@ await check('19. a save for a later month keeps the legacy default goal on its m
   } finally { db.prepare(`UPDATE brands SET goals_json = ? WHERE id = 'brand_alpha'`).run(was ?? null); }
 });
 
+await check('20. the whole-business goal (total): saved with the month, kept by a save that leaves it out, cleared by null, margin never clobbered', async () => {
+  const was = db.prepare(`SELECT goals_json FROM brands WHERE id = 'brand_alpha'`).get().goals_json;
+  const read = () => JSON.parse(db.prepare(`SELECT goals_json FROM brands WHERE id = 'brand_alpha'`).get().goals_json);
+  try {
+    db.prepare(`UPDATE brands SET goals_json = ? WHERE id = 'brand_alpha'`).run(JSON.stringify({ '2026-12': { sales: 50000, spend: 12000, cm_pct: 0.42 } }));
+    let r = await call('PUT', '/api/plan', { act: 'brand_alpha', month: '2026-12', sales: 60000, spend: 15000, amer: 4, total: 85000 });
+    assert.equal(r.status, 200, 'plan save with total');
+    let g = read();
+    assert.equal(g['2026-12'].total, 85000, 'total saved on the month'); assert.equal(g['2026-12'].cm_pct, 0.42, 'margin kept');
+    assert.equal(g['2026-12'].sales, 60000, 'store goal saved as before');
+    const pl = (await call('GET', '/api/plan?act=brand_alpha&month=2026-12')).j;
+    assert.equal(pl.goals.total, 85000, '/api/plan answers the total');
+    // an old client (no total in the body) on either route leaves it alone
+    r = await call('PUT', '/api/goals', { act: 'brand_alpha', month: '2026-12', sales: 61000, spend: 15000 });
+    assert.equal(r.status, 200); g = read();
+    assert.equal(g['2026-12'].total, 85000, '/api/goals without total keeps it'); assert.equal(g['2026-12'].cm_pct, 0.42, 'margin kept');
+    r = await call('PUT', '/api/plan', { act: 'brand_alpha', month: '2026-12', sales: 62000, spend: 15000 });
+    g = read(); assert.equal(g['2026-12'].total, 85000, '/api/plan without total keeps it');
+    // cleared on purpose
+    r = await call('PUT', '/api/goals', { act: 'brand_alpha', month: '2026-12', sales: 62000, spend: 15000, total: null });
+    g = read(); assert.equal('total' in g['2026-12'], false, 'total: null clears it'); assert.equal(g['2026-12'].cm_pct, 0.42, 'margin kept');
+    r = await call('PUT', '/api/plan', { act: 'brand_alpha', month: '2026-12', sales: 62000, spend: 15000, total: 'abc' });
+    g = read(); assert.equal('total' in g['2026-12'], false, 'a non-number is no total');
+  } finally { db.prepare(`UPDATE brands SET goals_json = ? WHERE id = 'brand_alpha'`).run(was ?? null); }
+});
+
 const pass = checks.filter(Boolean).length;
 console.log(`\n${pass}/${checks.length} passed`);
 process.exit(pass === checks.length ? 0 : 1);

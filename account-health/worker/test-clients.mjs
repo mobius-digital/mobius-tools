@@ -324,6 +324,20 @@ await check('writes: a client changes its own brand through the team\'s routes, 
   /* Goals and the plan. */
   assert.equal((await pf(CLIENT, 'PUT', '/api/plan', { act: 'brand_alpha', month: '2026-11', sales: 50000, spend: 10000 })).status, 200);
   assert.equal((await pf(CLIENT, 'PUT', '/api/goals', { act: 'brand_beta', sales: 1 })).status, 403);
+  /* The whole-business goal is the team's: a client's save sets its store goal but never sets or clears `total`. */
+  {
+    const g0 = JSON.parse(db.prepare(`SELECT goals_json FROM brands WHERE id = 'brand_alpha'`).get().goals_json || '{}');
+    g0['2026-11'] = { ...(g0['2026-11'] || {}), sales: 50000, total: 120000 };
+    db.prepare(`UPDATE brands SET goals_json = ? WHERE id = 'brand_alpha'`).run(JSON.stringify(g0));
+    const totalNow = () => JSON.parse(db.prepare(`SELECT goals_json FROM brands WHERE id = 'brand_alpha'`).get().goals_json)['2026-11'];
+    assert.equal((await pf(CLIENT, 'PUT', '/api/plan', { act: 'brand_alpha', month: '2026-11', sales: 51000, spend: 10000, total: 999999 })).status, 200);
+    assert.equal(totalNow().total, 120000, 'a client cannot set the whole business goal (plan)');
+    assert.equal(totalNow().sales, 51000, 'the store goal is still theirs');
+    assert.ok((await pf(CLIENT, 'PUT', '/api/goals', { act: 'brand_alpha', month: '2026-11', sales: 52000, total: null })).status < 400);
+    assert.equal(totalNow().total, 120000, 'a client cannot clear it either (goals)');
+    assert.ok((await pf(CLIENT, 'PUT', '/api/goals', { act: 'brand_alpha', month: '2026-11', sales: 52000, total: 5 })).status < 400);
+    assert.equal(totalNow().total, 120000, 'nor set it through /api/goals');
+  }
   /* The War Room plan: their own, without the team's notes. */
   const war = await pf(CLIENT, 'PUT', '/api/season/war', { act: 'brand_alpha', patch: { goals: [{ metric: 'revenue', target: 90000 }], notes: 'CLIENT WROTE THIS' } });
   assert.equal(war.status, 200, JSON.stringify(war.j)); assert.equal(war.j.war.notes, undefined, 'notes stay the team\'s');

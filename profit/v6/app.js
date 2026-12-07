@@ -184,6 +184,8 @@ async function boot() {
   /* the shared metric panel: click any number on any page, or open ?panel=<key> from a link */
   import('./pages/metric/index.js').catch(e => console.warn('The metric panel did not load.', e && e.message));
   import('./pages/ask/panel.js').then(m => m.mountAsk()).catch(e => console.warn('The Ask panel did not load.', e && e.message));
+  /* the welcome tour: once per person, the new look only (tour.js decides; seen is kept per login) */
+  import('./tour.js').then(m => m.maybeStartTour()).catch(e => console.warn('The tour did not load.', e && e.message));
 }
 
 /** Anyone but the team and the owner, in real mode: on to v5, same params and hash, no token. The gate stays closed. */

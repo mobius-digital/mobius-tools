@@ -195,6 +195,8 @@ export function goalFromAnswer(a) {
   try { const j = a && a.plan && a.plan.assumptions_json ? JSON.parse(a.plan.assumptions_json) : null; if (j && ['sales', 'spend', 'mer'].includes(j.derive)) derive = j.derive; } catch {}
   const g = planned ? { sales: +a.goals.sales, spend: fin(a.goals.spend) ? +a.goals.spend : null, mer: fin(a.goals.amer) ? +a.goals.amer : null } : null;
   if (g && g.mer == null && g.spend) g.mer = r2g(g.sales / g.spend);
+  /* the whole-business goal (every channel), optional, saved with the month; never part of the store arithmetic */
+  if (g) g.total = fin(a.goals.total) ? +a.goals.total : null;
   const basis = a && a.basis && fin(a.basis.sales) ? { sales: Math.round(+a.basis.sales), month: a.basis.month || null } : null;
   return { planned, goal: g, derive, basis, status: (a && a.status) || null, ctx: (a && a.ctx) || null };
 }
@@ -213,9 +215,25 @@ export function planBody(act, month, g, prev = null, basis = null) {
   const p = prev || {};
   let assumptions = {};
   try { assumptions = p.assumptions_json ? JSON.parse(p.assumptions_json) || {} : {}; } catch {}
-  return { act, month, sales: g.sales, spend: g.spend, amer: g.mer, reagree: true,
+  return { act, month, sales: g.sales, spend: g.spend, amer: g.mer, total: fin(g.total) ? Math.round(+g.total) : null, reagree: true,
     growth_pct: p.growth_pct ?? null, basis_sales: basis ? basis.sales : p.basis_sales ?? null, basis_label: basis && basis.month ? basis.month + ' actual' : p.basis_label ?? null,
     expected_cm: p.expected_cm ?? null, note: p.note ?? null, assumptions: { ...assumptions, derive: g.derive } };
+}
+
+/** The whole-business goal (2026-12-07): every channel (online store, Amazon, TikTok Shop, Whatnot). The store goal
+    stays what MER is measured on. The one line said beside it, everywhere it shows. */
+export const WHOLE_LINE = 'Store goal is what MER is measured on. Whole business adds Amazon, TikTok Shop and other channels.';
+/** A typed whole-business goal: '' (none) or a number above 0, else the words that say what is wrong. */
+export const totalCheck = (v, storeGoal) => {
+  if (v === '' || v == null) return '';
+  if (!fin(v)) return 'Type a number above 0, or leave it empty.';
+  return fin(storeGoal) && +v < +storeGoal ? 'The whole business goal includes the store, so it cannot be under the store goal.' : '';
+};
+/** Progress against the whole-business goal: { pct, left } from what was read (metrics.js wholeBusiness), or null when
+    either is missing (never a fake 0). */
+export function wholeProgress(goal, read) {
+  if (!fin(goal) || !read || read.value == null || !isFinite(+read.value)) return null;
+  return { pct: Math.round(+read.value / +goal * 100), left: Math.max(0, Math.round(+goal - +read.value)) };
 }
 
 /* ---------- the content calendar (Plan > Calendar in the new look) ----------

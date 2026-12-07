@@ -37,6 +37,18 @@ const CSS = `
 .pl7-reach { margin: 14px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
 .pl7-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; }
 .pl7-act .pl7-note { margin: 0; }
+.pl7-totalbox { display: grid; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pl7-totalbox .l7-field { max-width: 360px; }
+.pl7-whole { display: grid; gap: 6px; margin-top: 12px; padding: 12px 14px; border-radius: var(--r2, 10px); background: var(--surface-2, transparent); border: 1px solid var(--line); }
+.pl7-totalbox .pl7-whole { margin-top: 0; }
+.pl7-whole-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.pl7-whole-h small { font-size: var(--t1); font-weight: 500; color: var(--muted); }
+.pl7-whole-h b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+.pl7-whole-bar { height: 8px; border-radius: 999px; background: var(--sunk, var(--line)); overflow: hidden; }
+.pl7-whole-bar i { display: block; height: 100%; border-radius: inherit; background: var(--grad-bar, var(--ember)); }
+.pl7-whole-n { margin: 0; font-size: var(--t2); color: var(--ink-2); }
+.pl7-whole-n b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.pl7-whole .pl7-note { margin: 0; }
 .pl7-ro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .pl7-ro div { padding: 10px 12px; border-radius: var(--r2, 10px); background: var(--surface-2, transparent); border: 1px solid var(--line); }
 .pl7-ro small { display: block; font-size: var(--t1); color: var(--muted); font-weight: 500; }

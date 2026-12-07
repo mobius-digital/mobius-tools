@@ -29,7 +29,7 @@ const HIST = [[1.0, 1.0], [0.92, 0.9], [0.71, 0.74], [0.64, 0.66], [0.6, 0.62], 
 /** /api/plan?act&month: planned (a goal typed for that month), the goals and the past months. */
 /* Goals saved on Plan in the sample world (PUT /api/plan sends nothing there): kept for the tab's life so a save shows. */
 const SAVED = new Map();
-export function sampleSaveGoals(act, month, g) { SAVED.set(act + '|' + month, { sales: +g.sales, spend: g.spend != null ? +g.spend : null, amer: g.amer != null ? +g.amer : null, derive: g.derive || 'mer' }); }
+export function sampleSaveGoals(act, month, g) { SAVED.set(act + '|' + month, { sales: +g.sales, spend: g.spend != null ? +g.spend : null, amer: g.amer != null ? +g.amer : null, total: g.total != null && +g.total > 0 ? +g.total : null, derive: g.derive || 'mer' }); }
 export function samplePlanAnswer(act, month, today = null) {
   const cur = today ? today.slice(0, 7) : month;
   const saved = SAVED.get(act + '|' + month) || null;
@@ -46,7 +46,9 @@ export function samplePlanAnswer(act, month, today = null) {
   const status = month < cur ? 'past' : month === cur ? 'current' : 'future';
   /* a typed goal carries who set it for which month (worker goalStamp), the provenance planIsReal reads */
   const set = { month, via: 'plan', at: '2026-11-01T15:00:00Z' };
-  const goals = saved ? { sales: saved.sales, spend: saved.spend, amer: saved.amer, set } : planned ? { ...base, amer: r2(base.sales / base.spend), set } : null;
+  /* the whole-business goal: Northlake (Amazon seller) has one this month; the others only once somebody saves one */
+  const total = saved ? saved.total : act !== CK && act !== SS && month === cur ? Math.round(base.sales * 1.08) : null;
+  const goals = saved ? { sales: saved.sales, spend: saved.spend, amer: saved.amer, ...(total ? { total } : {}), set } : planned ? { ...base, amer: r2(base.sales / base.spend), ...(total ? { total } : {}), set } : null;
   /* what the data says (the worker's ctx): returning orders a day and acquisition MER from the last 28 days, the
      revenue basis from the last complete month */
   const last = history.find(r => !r.partial && !r.empty);
