@@ -24,7 +24,7 @@ import { write } from '../../write.js';
 import { isSample } from '../../data.js';
 import { refresh } from '../../router.js';
 import { okN, money, ratio, short, isPhone } from '../store/v7parts.js';
-import { monthName, shiftMonth, dayName, goalSet, goalReach, proRate, goalMonths, goalFromAnswer, planBody, GOAL_FIELDS, landingHow, planSuggestions } from './model.js';
+import { monthName, shiftMonth, dayName, goalSet, goalReach, proRate, goalMonths, boxGoal, planBody, GOAL_FIELDS, landingHow, planSuggestions } from './model.js';
 import { loadGoal } from './reads.js';
 import { sampleSaveGoals } from './sample.js';
 import { setParams } from './style.js';
@@ -103,9 +103,8 @@ function goalCard(d, client, onSaved) {
   let month = months.includes(d.month) ? d.month : months[0];
   const answers = new Map([[d.month, d.planAnswer]]);
   const draw = a => {
-    const G = goalFromAnswer(a);
-    /* a goal copied from a past month's actual sales is not a plan (model.js planIsReal): show the month as unset */
-    if (month === d.month && d.copiedFrom) { G.planned = false; G.goal = null; }
+    /* a goal nobody set for the month is not a plan (model.js boxGoal = planIsReal): the box shows it unset, as Pace does */
+    const G = boxGoal(a);
     const name = monthName(month);
     if (client) {
       body.replaceChildren(G.planned

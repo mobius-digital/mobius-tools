@@ -30,6 +30,17 @@ await ok('a launch is one row: 31 new ads in one minute by one person -> "Launch
   assert.equal(wg.count, 2);
   assert.deepEqual(wg.items.map(x => x.write), ['mw_ab1', 'mw_ab2']);
   assert.ok(wg.items.every(x => x.app), 'each part is marked made in the app, so canUndo can offer it');
+  /* the row reads Undone only once every ad in it was undone, and follows each part's Undo as it lands */
+  assert.equal(wg.undone, false);
+  wg.items[0].undone = true;
+  assert.equal(wg.undone, false, 'one of two undone: the row is not');
+  wg.items[1].undone = true;
+  assert.equal(wg.undone, true, 'every ad undone: the row reads Undone');
+  const undoneAll = groupLaunches(teamRows([1, 2, 3].map(i => fromRaw({ id: 'u' + i, act_id: NL, event_time: '2026-12-05T19:40:0' + i + 'Z', actor: 'Cole', category: 'new_creative', object_name: 'Set | Ad ' + i, summary: 'New ad', event_type: 'locus_write', note: 'Write mw_cd' + i })).concat(
+    [1, 2, 3].map(i => fromRaw({ id: 'x' + i, act_id: NL, event_time: '2026-12-05T20:00:0' + i + 'Z', actor: 'Cole', category: 'ad_paused', object_name: 'Set | Ad ' + i, summary: 'Undo of mw_cd' + i, event_type: 'locus_write', note: 'Undo of mw_cd' + i })))));
+  const ug = undoneAll.find(r => r.count);
+  assert.ok(ug.items.every(x => x.undone), 'the log has an undo row for each ad');
+  assert.equal(ug.undone, true, 'undo rows in the log mark the whole launch undone');
   assert.ok(!rows.find(r => r.id === 'n99').count, 'one new ad stays one row');
   const c = counts(rows);
   assert.equal(c.total, 33, 'tiles count the changes, not the rows');

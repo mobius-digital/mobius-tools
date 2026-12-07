@@ -703,6 +703,12 @@ await check('19. a save for a later month keeps the legacy default goal on its m
     /* review of PR #544: a typed goal says who set it for which month, so Plan and Reports can tell a plan from a copy */
     assert.equal(g['2026-12'].set?.month, '2026-12', 'stamped with its month'); assert.equal(g['2026-12'].set?.via, 'goals', 'stamped as typed on Goals');
     assert.equal(g['2026-11']?.set, undefined, 'the carried legacy month is not stamped as typed');
+    /* the stamp's via and at never leave the worker; only /api/plan carries the month the goal was typed for */
+    assert.deepEqual(r.j.goals.set, { month: '2026-12' }, 'the save answer: month only');
+    const pl = (await call('GET', '/api/plan?act=brand_alpha&month=2026-12')).j;
+    assert.deepEqual(pl.goals.set, { month: '2026-12' }, '/api/plan: month only, no via, no at');
+    const cl = (await call('GET', `/api/client?act=brand_alpha&${W}`)).j;
+    assert.ok(!cl.goals || !('set' in cl.goals), '/api/client: no stamp at all');
     const q2 = (await call('GET', '/api/quarter?act=brand_alpha&q=2026-Q4')).j;
     assert.deepEqual(q2.per.map(x => x.goal_sales), [40000, 40000, 61000], 'quarter after the save: November keeps its number');
     assert.deepEqual(q2.unplanned, [], 'quarter after the save: all planned');

@@ -57,8 +57,11 @@ export function groupLaunches(rows) {
     const n = r.items.length, noun = r.cat === 'new_adset' ? 'ad sets' : 'ads';
     const where = commonName(r.items.map(x => x.name));
     const why = r.items.map(x => x.why).find(Boolean) || '';
-    return { ...r, id: 'launch:' + r.items[0].id, count: n, what: `Launched ${n} new ${noun}` + (where ? ' in ' + where : ''), name: where, write: null, undone: false,
-      app: r.items.some(x => x.app), why, clientWhy: r.items.map(x => x.clientWhy).find(Boolean) || '', matters: true };
+    const { undone: _u, ...rest } = r, items = r.items;
+    return { ...rest, id: 'launch:' + items[0].id, count: n, what: `Launched ${n} new ${noun}` + (where ? ' in ' + where : ''), name: where, write: null,
+      /* the row reads Undone once every ad in it was undone, and stays live as each part's Undo lands (review of PR #544) */
+      get undone() { return items.every(x => x.undone); }, set undone(v) { /* follows the parts, never set directly */ },
+      app: items.some(x => x.app), why, clientWhy: items.map(x => x.clientWhy).find(Boolean) || '', matters: true };
   });
 }
 /* the shared start of a set of names, cut back to a whole word or separator ("Warm States | Static 1", "... 2" -> "Warm States") */
