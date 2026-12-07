@@ -6,8 +6,8 @@
      photosFor()                        GET /api/production/photos  (team only; a failure is fine)
      mentionsFor()                      GET /api/production/mentions?act=all  (the new look: the comments that @mention
                                         me on every brand I can see, unread marked; null when it cannot be read)
-     alertsFor()                        GET /api/production/alerts  (team alerts for the bell: a card given to me,
-                                        changes asked, due or late, a client answer; null when it cannot be read)
+     alertsFor()                        the sample world's team alerts for the bell (a card given to me,
+                                        changes asked, due or late); null for real: those arrive as /api/notices rows)
      send(name, body)                   write.js write(name), but an answer of HTTP 200 with { error } throws the
                                         server's words too (several of these routes refuse that way)
      uploadVersion(id, file, ad, { onProgress, signal })
@@ -65,6 +65,5 @@ export function uploadVersion(id, file, ad = '', { onProgress, signal } = {}) {
 /** Team alerts for the bell (prod-api.md). Never a failure: null (the bell leaves the rows out). */
 export async function alertsFor() {
   if (isSample()) return sampleAlerts();
-  try { return await read('/api/production/alerts', { worker: 'ah', fresh: true, maxAge: 0 }); }
-  catch { return null; }
+  return null;   // the real alerts arrive as bell notices (GET /api/notices, button kind 'card'), prod-api.md
 }

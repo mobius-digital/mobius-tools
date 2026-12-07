@@ -88,7 +88,7 @@ export function hrefFor(t, brands = [], built = new Set()) {
     /* a client's own approvals and questions: the brand's Requests page in this app (pages/requests, 2026-12-07), opened
        on the item when the row names one. Never the old app. The team without a brand opens Clients' asks. */
     case 'client-requests': return slug ? '#/brand/' + enc(slug) + '/requests/index' + (t.item ? '?item=' + enc(t.item) : '') : t.client ? agency('notifications') : agency('clients', 'tab=requests');
-    case 'card': return agency('production');
+    case 'card': return agency('production', t.card ? 'card=' + enc(t.card) : '');
     case 'onboard': { const s = t.slug || slug; return s ? '#/brand/' + enc(s) + '/settings/index?s=connections' : agency('clients'); }
     case 'alert': {
       /* the worker's alert button names a v5 page: 'meta/live-now' (a brand page) or 'a-status/index' (agency) */
@@ -190,7 +190,7 @@ export function noticeRows(n, { brands = [], brand = null, client = false, now =
       const top = !held && (waits || r.home || client);
       const toCard = !client && r.button && r.button.kind === 'card';
       (top ? out.needs : out.watching).push({ ...row, when: held ? 'waits for your morning read' : row.when,
-        btn: toCard ? { label: 'Open card', href: hrefFor({ to: 'card' }, brands, built) } : { label: waits ? 'Answer' : 'Open', href: hrefFor({ to: 'notifications', row: r.id }, brands, built), primary: waits } });
+        btn: toCard ? { label: 'Open card', href: hrefFor({ to: 'card', card: r.button.card }, brands, built) } : { label: waits ? 'Answer' : 'Open', href: hrefFor({ to: 'notifications', row: r.id }, brands, built), primary: waits } });
     }
   }
   return out;

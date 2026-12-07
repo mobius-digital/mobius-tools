@@ -26,7 +26,7 @@ import { card, tile, btn, field, seg, table7, sheet7, stateBox, skeleton7, toast
 import { sourceLogo } from '../../icons.js';
 import { goalFor } from '../../goals.js';
 import { session } from '../../session.js';
-import { isSample } from '../../data.js';
+import { isSample, read } from '../../data.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
 import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, badValue, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
@@ -496,7 +496,8 @@ async function connectionsSection(S) {
    can still go to the brand's Frame.io project, for clients who review in Frame. One switch, the team only. */
 export const FRAME_WORDS = Object.freeze({ on: "Each upload on a Production card is copied to this brand's Frame.io project.", off: "Uploads stay in the app only. Turn this on if the client reviews in Frame.io." });
 function frameCopyCard(S, rec) {
-  const on = !!(rec && rec.frame_copy);
+  /* default on (prod-api.md); the real answer comes from GET /api/production/frame-copy { brands: { id: bool } } */
+  const on = !(rec && rec.frame_copy === false);
   const words = h('small', null, on ? FRAME_WORDS.on : FRAME_WORDS.off);
   const sw = switch7({ on, label: 'Copy uploads to Frame.io', onChange: async next => {
     try {
@@ -509,6 +510,11 @@ function frameCopyCard(S, rec) {
   } });
   const c = card({ title: 'Production files', answer: "Where uploads on this brand's Production cards go." });
   put(c, h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Copy uploads to Frame.io'), words), sw));
+  if (!isSample()) read('/api/production/frame-copy', { worker: 'ah' }).then(j => {
+    const v = j && j.brands ? j.brands[S.brand.id] : undefined;
+    if (typeof v !== 'boolean') return;
+    sw.setAttribute('aria-checked', String(v)); words.textContent = v ? FRAME_WORDS.on : FRAME_WORDS.off;
+  }).catch(() => {});
   return c;
 }
 

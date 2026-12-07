@@ -2,7 +2,7 @@
      loadBell(args)       -> { needs, watching, done, failed, error? } from the reads (pages/my-day/reads.js) and the
                              pure rows (bell-model.js, a port of v5 bell.js). bellArgs() is the one set of arguments
                              every caller uses, so the badge, the panel, My day and Notifications always agree.
-     (team) Production alerts ride along: a card given to me, changes asked, due or late (bell-model prodAlertRows)
+     (team) Production alerts are notices with button kind 'card' (Open card); the sample world adds prodAlertRows
      loadWaiting(o)       what waits on the team across every brand; team only, kept 5 minutes; never throws
      forgetWaiting()      read it again next time (after a write)
      refreshCount()       read the bell and put its count in the session (counts.bell = counts.myDay = needs.length);
@@ -64,8 +64,8 @@ export async function loadBell(o = bellArgs()) {
       for (const b of list) requests[b.id] = (await R.requestsFor(b.id)).data;
       return bellFrom({ notices: n.data, requests }, opts);
     }
-    /* Production team alerts (pages/creative/reads.js alertsFor): loaded on demand, never a failure */
-    const prod = import('./pages/creative/reads.js').then(m => m.alertsFor()).catch(() => null);
+    /* Production team alerts: for real they are notices (button kind 'card'); the sample world builds its own rows */
+    const prod = isSample() ? import('./pages/creative/reads.js').then(m => m.alertsFor()).catch(() => null) : null;
     const [mw, waiting, prodAlerts] = await Promise.all([R.myWork(me.email), loadWaiting({ brands, role }), prod]);
     return bellFrom({ mywork: mw.data, myworkError: mw.data ? '' : R.msg(mw.error) || 'no answer', notices: n.data, waiting, prodAlerts }, opts);
   } catch (e) {

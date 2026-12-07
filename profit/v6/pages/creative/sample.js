@@ -221,7 +221,6 @@ export async function sampleWrite(name, body = {}) {
     w.cards.push({ act_id: String(body.act), brand: body.act === NL ? 'Northlake Golf' : '', id, num, title: text, board: 'brief', format: 'Static', assignee: String(body.owner || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(body.due || '') ? body.due : '', late: false, launch_on: '', needs_client: '', approved_by: null, since: w.today, off_on: null, versions: 0, open_notes: 0, thumb: null });
     return { ok: true, id, num: +num, url: null, local: true, by: 'Sam Rivera', sample: true };
   }
-  if (name === 'prod.alertsseen') { const w = world(); w.alertsSeenIds = [...(w.alertsSeenIds || []), String((body || {}).card_id || '')]; return { ok: true, sample: true }; }
   if (name === 'prod.framecopy') { const b = body || {}; return { ok: true, act: b.act, on: !!b.on, sample: true }; }
   if (name === 'prod.mentionsseen') { w.seen = new Date().toISOString(); return { ok: true, seen_at: w.seen, sample: true }; }
   if (name === 'prod.upload') { if (body.onProgress) await sampleSending(body); return sampleUpload(body); }
@@ -360,3 +359,5 @@ function sampleComment(name, body) {
   s.comments.push({ id: 'n' + Date.now(), who: ME, kind: 'system', body: 'Sam Rivera deleted a comment.', created_at: new Date().toISOString(), parent_id: null });
   return { ok: true, deleted: 1 + kids.length, sample: true };
 }
+/* the sample world: opening a card marks its team alerts read (for real the server answers the bell notice) */
+export function markAlertSeen(id) { const w = world(); w.alertsSeenIds = [...(w.alertsSeenIds || []), String(id || '')]; }

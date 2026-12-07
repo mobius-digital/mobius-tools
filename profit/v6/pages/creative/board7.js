@@ -14,7 +14,8 @@
    The card opens in panel7.js. Pure parts: board7-model.js. Styles: board7-css.js (only added in the new look). */
 
 import { h, swap, ic, addStyles, empty, toast, sheet, button, select, popover } from '../../kit.js';
-import { settingNow, saveSetting } from '../../data.js';
+import { settingNow, saveSetting, isSample } from '../../data.js';
+import { markAlertSeen } from './sample.js';
 import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate, isStale, staleWhy } from './model.js';
 import { send, why, mentionsFor } from './reads.js';
 import { query, setParam, said } from './sheet.js';
@@ -96,8 +97,8 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   function open(c, { at = null } = {}) {
     if (panel) { try { panel.close(true); } catch {} panel = null; }
     const other = c.act_id && c.act_id !== act;
-    /* opening a card clears its team alerts in the bell (prod-api.md: POST /api/production/alerts/seen { card_id }) */
-    if (write) send('prod.alertsseen', { card_id: c.id }).then(() => import('../../bell.js')).then(b => b.refreshCount()).catch(() => {});
+    /* the sample world: opening a card clears its alerts in the bell (for real the server answers the notice) */
+    if (isSample()) { markAlertSeen(c.id); import('../../bell.js').then(b => b.refreshCount()).catch(() => {}); }
     panel = openPanel(ctx, c, { act: other ? c.act_id : act, today, team: team(), photos, canWrite: write, brandName: other ? c.brand || '' : brandName, onChange: again, onMove: move, at });
     keep(panel);
   }

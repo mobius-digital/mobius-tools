@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { setWriter, WRITES } from '../write.js';
 import { boardFor, cardFor, send, alertsFor } from '../pages/creative/reads.js';
-import { sampleWrite, resetSample } from '../pages/creative/sample.js';
+import { sampleWrite, resetSample, markAlertSeen } from '../pages/creative/sample.js';
 import { boardColumns, briefLines } from '../pages/creative/model.js';
 import { DRAG, dragDecision, leanFor, columnAt, edgeSpeed, landIndex, dropFor, keyStep, undoOf, moveWithRollback,
   PANEL_ORDER, panelOrder, splitFeed, briefText, briefEdit, dropWords, briefHtml } from '../pages/creative/board7-model.js';
@@ -185,21 +185,36 @@ await ok('team alerts: each unread one is a Needs you row that opens its card; o
   assert.equal(r.urgent, true);
   assert.equal(r.text.map(t => (typeof t === 'string' ? t : t.b)).join(''), 'Casey asked for changes on #434 Holiday sale images');
   assert.equal(prodAlertRows(null).length, 0, 'no answer, no rows');
-  await send('prod.alertsseen', { card_id: r.prod.card_id });
+  markAlertSeen(r.prod.card_id);
   assert.equal(prodAlertRows(await alertsFor(), { brands }).length, rows.length - 1);
-  assert.match(src('pages/creative/board7.js'), /send\('prod\.alertsseen', \{ card_id: c\.id \}\)/);
-  assert.match(src('bell.js'), /alertsFor\(\)/);
+  assert.match(src('pages/creative/board7.js'), /if \(isSample\(\)\) \{ markAlertSeen\(c\.id\);/);
+  assert.match(src('bell.js'), /isSample\(\) \? import\('\.\/pages\/creative\/reads\.js'\)\.then\(m => m\.alertsFor\(\)\)/);
+});
+
+await ok('real alerts are bell notices (prod-api.md): button kind card opens that card; no extra route is read', async () => {
+  const { bellFrom } = await import('../bell-model.js');
+  const notice = { id: 'n1', kind: 'tell', state: 'open', home: true, title: 'Riley gave you #437', created_at: new Date().toISOString(), button: { kind: 'card', card: 'card_437', for: 'assigned' } };
+  const out = bellFrom({ notices: { bell: [notice] }, mywork: [], waiting: null }, { brands: [], now: Date.now(), built: () => true });
+  const row = [...out.needs, ...out.watching].find(x => x.notice && x.notice.id === 'n1');
+  assert.ok(row, 'the notice is a bell row');
+  assert.equal(row.btn.label, 'Open card');
+  assert.match(row.btn.href, /production.*card=card_437/);
+  assert.ok(!/\/api\/production\/alerts/.test(src('pages/creative/reads.js').replace(/\/\*[\s\S]*?\*\//g, '')), 'no alerts route is called');
+  assert.ok(!('prod.alertsseen' in WRITES), 'no alerts seen write: the notice is answered like any notice');
 });
 
 await ok('Brand settings: one Frame copy switch per brand, the team only, written through prod.framecopy', async () => {
   fresh();
-  assert.ok('prod.framecopy' in WRITES && 'prod.alertsseen' in WRITES);
+  assert.equal(WRITES['prod.framecopy'].method, 'PUT');
+  assert.equal(WRITES['prod.framecopy'].path, '/api/production/frame-copy');
   const j = await send('prod.framecopy', { act: NL, on: true });
   assert.equal(j.on, true);
   const v = src('pages/settings/v7.js');
   assert.match(v, /S\.P\.team \? frameCopyCard\(S, rec\) : null/);
   assert.match(v, /write\('prod\.framecopy', \{ act: S\.brand\.id, on: next \}\)/);
   assert.match(v, /label: 'Copy uploads to Frame\.io'/);
+  assert.match(v, /rec\.frame_copy === false/, 'on unless the brand turned it off (default on)');
+  assert.match(v, /read\('\/api\/production\/frame-copy'/);
 });
 
 await ok('the every-brand board says where it sits: Creative / Production, with the picked brand\'s Library and What works', () => {
