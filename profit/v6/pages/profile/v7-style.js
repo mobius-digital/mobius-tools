@@ -73,6 +73,7 @@ export const PF7_CSS = `
 /* settings rows: label and note on the left, the control on the right */
 .l7.pf7 .pf7-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 24px; align-items: center; min-height: 60px; padding: 12px 0; border-top: 1px solid var(--line); }
 .l7.pf7 .pf7-rows > .pf7-row:first-child { border-top: 0; padding-top: 0; }
+.l7.pf7 .pf7-mode { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .l7.pf7 .pf7-rl { display: grid; gap: 2px; min-width: 0; }
 .l7.pf7 .pf7-rl b { font-size: var(--t2); font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
 .l7.pf7 .pf7-rl small { font-size: var(--t1); line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }

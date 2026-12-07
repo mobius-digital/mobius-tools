@@ -128,7 +128,7 @@ function draw(el, ctx, d) {
   if (isV7()) { const at = location.hash.split('?')[0]; import('./myday7.js').then(V => { if (location.hash.split('?')[0] !== at || !el.isConnected) return; V.renderMyDay7(el, ctx, d, { act, openPlan, askOut, addTask, TICKED, clock }); }); return; }
   const failed = bell.failed && bell.failed.length ? 'Could not read: ' + bell.failed.join(', ') : null;
   const done = [...TICKED.map(t => ({ text: t.text, sub: t.at })), ...(bell.done || []).map(r => ({ text: r.text, sub: [r.brand, r.by].filter(Boolean).join(', ') }))];
-  el.replaceChildren(h('div', { class: 'md' },
+  el.replaceChildren(h('div', { class: 'md-page' },
     h('div', { class: 'md-top' },
       h('div', { class: 'md-count', role: 'status' }, h('b', { class: 'num' }, String(n)), h('span', null, countWords(n) + ' today')),
       bell.error ? h('p', { class: 'md-none' }, bell.error) : null),

@@ -52,7 +52,6 @@ export function sentenceOf(a, { brandName } = {}) {
   if (who.length) {
     T((a.do || []).length ? ', then tell ' : ', tell ');
     who.forEach((p, i) => { if (i) T(i === who.length - 1 ? ' and ' : ', '); S(`tell.who.${i}`, whoWord(p)); });
-    T(', each in their own way');
   }
   T('.');
   return { text: P.map(p => p.text).join(''), parts: P };
@@ -173,10 +172,22 @@ export function problemOf(a) {
   return '';
 }
 
+/** What the app does on its own, with no automation switched on (the account-health worker's own jobs). */
+export const ALREADY_RUNS = [
+  { what: 'Weekly and monthly reports', when: 'Drafted Monday and on the 1st, then held for a person to send.' },
+  { what: 'Client daily updates', when: 'Written each morning and held in Approvals until someone sends them.' },
+  { what: 'Team meeting', when: 'Closed at noon when nobody finished it.' },
+  { what: 'What moved yesterday', when: 'Posted to each brand\'s team channel in the morning when something moved.' },
+];
+/** The library with only what can be switched on: rows not ready are left out, and a group with none is dropped. */
+export function readyGroups(groups) {
+  return (groups || []).map(g => ({ ...g, rows: g.rows.filter(r => r.ready) })).filter(g => g.rows.length);
+}
+
 /** The page's one line under the question: how many run, and whether anything runs at all. */
 export function answerLine({ power, automations = [] } = {}) {
   const on = automations.filter(a => a.state === 'on').length;
-  if (!on) return power ? 'Switched on for the workspace, but no automation is on yet.' : 'Nothing runs yet. Every automation starts off.';
+  if (!on) return power ? 'None of your own automations is on yet. The jobs below run anyway.' : 'None of your own automations runs yet. The jobs below run anyway.';
   const n = on === 1 ? '1 automation is on' : on + ' automations are on';
   return power ? n + ' and running every hour.' : n + ', waiting for the workspace switch.';
 }

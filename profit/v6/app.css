@@ -674,6 +674,11 @@ button.mcard:active { transform: scale(.985); }
 .menu-i small { margin-left: auto; color: var(--muted); }
 @media (hover: hover) { .menu-i:hover { background: var(--row-hover); text-decoration: none; } }
 .menu-i[aria-checked="true"]::after { content: ''; margin-left: auto; width: 6px; height: 6px; border-radius: 50%; background: var(--ember-500); }
+/* the build pages, folded (audit 12-06) */
+.menu-build > summary { list-style: none; cursor: pointer; color: var(--muted); }
+.menu-build > summary::-webkit-details-marker { display: none; }
+.menu-build[open] > summary { color: var(--ink); }
+.menu-build > .menu-i:not(summary) { padding-left: calc(var(--sp-3) * 2 + 16px); }
 .menu-sep { height: 1px; background: var(--line); margin: var(--sp-1) var(--sp-2); }
 .theme-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; padding: 3px; margin: 0 var(--sp-2) var(--sp-1); border-radius: var(--r-ctl); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 .theme-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: var(--fs-12); font-weight: 500; }

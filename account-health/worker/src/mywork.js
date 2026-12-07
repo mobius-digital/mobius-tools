@@ -158,9 +158,25 @@ export async function gather(env, d, people) {
   return { today, brands, tasks, cards, call, mentions, own, dismissed, domain, onboard, goals, lines, areas, ownerEmail: env.OWNER_EMAIL || 'cole@go-mobius-digital.com', names: Object.fromEntries(people.filter(p => p.slack).map(p => [p.slack, p.name])) };
 }
 
-/* A Slack line, readable: @U123 becomes @Name, links and spaces tidied. */
-function readable(text, names) {
-  return noDash(String(text || '').replace(/@(U[A-Z0-9]{6,})/g, (m, u) => names[u] ? '@' + names[u] : m).replace(/\s+/g, ' ').trim());
+/* A Slack line, readable: @U123 becomes @Name, links, entities, :emoji: codes and spaces tidied (audit 12-06: the bell
+   showed "&amp;", "(mailto:admin@luckygolf.com)" and ":grimacing:" as typed). */
+export function readable(text, names = {}) {
+  const t = String(text || '')
+    .replace(/<mailto:([^|>]+)\|([^>]+)>/g, '$2').replace(/<mailto:([^>]+)>/g, '$1')
+    .replace(/<(https?:[^|>]+)\|([^>]+)>/g, '$2').replace(/<(https?:[^>]+)>/g, '$1')
+    .replace(/\s*\(mailto:[^)\s]+\)/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/(^|\s):[a-z0-9_+-]{2,40}:(?=\s|$|[.,!?])/gi, '$1')
+    .replace(/@(U[A-Z0-9]{6,})/g, (m, u) => names[u] ? '@' + names[u] : m);
+  return noDash(t.replace(/\s+/g, ' ').trim());
+}
+/** True when a message is written to other people only: it opens by tagging others AND never tags `tag` anywhere.
+ *  A message that tags this person anywhere is theirs ("@William and @Cole please review", "@William done. @Cole can
+ *  you approve the raise?", "... cc @Cole" all stay; review of #547). Audit 12-06: rows written to @William alone. */
+export function writtenToOthers(text, tag) {
+  const s = String(text || '');
+  const lead = (s.match(/^(\s*<?@U[A-Z0-9]{6,}>?[\s,:]*)+/) || [''])[0];
+  return !!lead && !s.includes(tag);
 }
 function slackTitle(text, name) {
   const t = text.replace(new RegExp(`^(@${name}[\\s,:]*)+`, 'i'), '').trim();
@@ -229,7 +245,7 @@ export function forPerson(g, person) {
   if (person.slack) {
     const tag = '@' + person.slack, threads = new Set();
     for (const m of g.mentions || []) {   // newest first
-      if (m.user === person.slack || !String(m.text || '').includes(tag)) continue;
+      if (m.user === person.slack || !String(m.text || '').includes(tag) || writtenToOthers(m.text, tag)) continue;
       const thread = m.thread_ts || m.ts, tk = `${m.channel}:${thread}`;
       if (threads.has(tk)) continue;
       threads.add(tk);

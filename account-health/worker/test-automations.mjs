@@ -73,13 +73,13 @@ await ok('a sentence needs a trigger and something to do or tell', () => {
 await ok('the sentence reads When, If, Do, Tell with its changeable words marked', () => {
   const a = cleanAutomation({ when: { type: 'card_status', status: 'review' }, if: [{ type: 'days', value: 'weekdays' }], do: [{ type: 'ai_check' }], tell: { who: [{ kind: 'role', role: 'maker' }] } }).automation;
   const s = sentence(a);
-  assert.equal(s.text, "When a production card moves to Review, for any brand, if it is a weekday, ask the AI checker to look at it, then tell the card's maker, each in their own way.");
+  assert.equal(s.text, "When a production card moves to Review, for any brand, if it is a weekday, ask the AI checker to look at it, then tell the card's maker.");
   assert.deepEqual(s.parts.filter(p => p.t === 'slot').map(p => p.key), ['when.status', 'brand', 'if.days', 'tell.who.0']);
   assert.equal(a.state, 'draft', 'a new automation is off');
   const m = sentence(cleanAutomation({ when: { type: 'metric', metric: 'mer', window: 'last7', compare: 'below', line: 'goal' }, tell: { who: [{ kind: 'me' }] } }).automation).text;
-  assert.equal(m, "When MER over the last 7 days is under the brand's goal, for any brand, tell me, each in their own way.");
+  assert.equal(m, "When MER over the last 7 days is under the brand's goal, for any brand, tell me.");
   assert.equal(sentence(cleanAutomation({ when: { type: 'schedule', every: 'week', day: 'mon', hour: 7 }, do: [{ type: 'draft_report' }], tell: { who: [{ kind: 'team' }] } }).automation).text,
-    'Every Monday at 7am, for any brand, draft the weekly report and hold it, then tell the whole team, each in their own way.');
+    'Every Monday at 7am, for any brand, draft the weekly report and hold it, then tell the whole team.');
 });
 await ok('only the owner can mark "stop spend alone", and it is stored, not run', () => {
   const b = { when: { type: 'card_stale', status: 'live', days: 3 }, do: [{ type: 'stop_spend', change: 'pause' }], may_act_alone: true };

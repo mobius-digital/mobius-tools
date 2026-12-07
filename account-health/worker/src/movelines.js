@@ -264,21 +264,23 @@ export function lineItems(L, person, { isPerson, strat = {}, ownerEmail = '', ch
     const load = cr.brands.filter(b => b.queue > 0 && me(laneOwner('MEDIA BUYING', (cr.team || {})[b.act])));
     const review = cr.brands.filter(b => b.review > 0 && me(laneOwner('CREATORS', (cr.team || {})[b.act])));
     const sum = (xs, k) => xs.reduce((n, b) => n + b[k], 0);
+    /* the brands a row covers, named (audit 12-06: "84 approved creator videos to load" named no brand) */
+    const names = xs => { const n = xs.map(x => noDash(x.name)); return n.length > 3 ? n.slice(0, 3).join(', ') + ' and ' + (n.length - 3) + ' more' : n.join(', '); };
     /* the asks snapshot, all for the reviewer (the CREATORS lane: review, Discord and rebooking, as the post tagged) */
     const asks = (cr.asks || []).filter(a => me(laneOwner('CREATORS', (cr.team || {})[a.act])));
     const oldOf = act => (asks.find(a => a.act === act) || {}).old_review || 0;
     if (load.length) out.push({ id: `creators:load:${today}`, source: 'creators', bucket: 'today', text: `${many(sum(load, 'queue'), 'approved creator video')} to load`,
-      detail: load.map(b => `${noDash(b.name)} ${b.queue}`).join(', ') + '.', from: 'Creators', brand: load.length === 1 ? noDash(load[0].name) : '', act_id: load.length === 1 ? load[0].act : '', due: '',
+      detail: load.map(b => `${noDash(b.name)} ${b.queue}`).join(', ') + '.', from: 'Creators', brand: names(load), act_id: load.length === 1 ? load[0].act : '', due: '',
       v5: V5.creatorsLoad, link: v5Link(V5.creatorsLoad), btn_label: 'Open Creators', done: false });
     if (review.length) {
       const old = review.reduce((n, b) => n + oldOf(b.act), 0);
       out.push({ id: `creators:review:${today}`, source: 'creators', bucket: 'today', text: `${many(sum(review, 'review'), 'creator video')} to review`,
-        detail: review.map(b => `${noDash(b.name)} ${b.review}`).join(', ') + '.' + (old ? ` ${many(old, 'video')} waiting 2 days or more.` : ''), from: 'Creators', brand: review.length === 1 ? noDash(review[0].name) : '', act_id: review.length === 1 ? review[0].act : '', due: '',
+        detail: review.map(b => `${noDash(b.name)} ${b.review}`).join(', ') + '.' + (old ? ` ${many(old, 'video')} waiting 2 days or more.` : ''), from: 'Creators', brand: names(review), act_id: review.length === 1 ? review[0].act : '', due: '',
         v5: V5.creatorsReview, link: v5Link(V5.creatorsReview), btn_label: 'Review', done: false });
     }
     const dc = asks.filter(a => a.discord > 0);
     if (dc.length) out.push({ id: `creators:discord:${today}`, source: 'creators', bucket: 'today', text: `Answer ${many(sum(dc, 'discord'), 'creator')} waiting in Discord`,
-      detail: dc.map(a => `${noDash(a.name)} ${a.discord}`).join(', ') + '. Counted this morning.', from: 'Creators', brand: dc.length === 1 ? noDash(dc[0].name) : '', act_id: dc.length === 1 ? dc[0].act : '', due: '',
+      detail: dc.map(a => `${noDash(a.name)} ${a.discord}`).join(', ') + '. Counted this morning.', from: 'Creators', brand: names(dc), act_id: dc.length === 1 ? dc[0].act : '', due: '',
       v5: V5.creatorsReview, link: v5Link(V5.creatorsReview), btn_label: 'Open Creators', done: false });
     const rb = asks.filter(a => a.rebook.length);
     if (rb.length) out.push({ id: `creators:rebook:${today}`, source: 'creators', bucket: 'today', text: `Rebook ${many(rb.reduce((n, a) => n + a.rebook.length, 0), 'creator')} this week`,

@@ -9,15 +9,20 @@ import { settingNow, saveSetting } from './data.js';
 export const FIRST_PAINT_KEY = 'lx6_look';
 export const LOOKS = ['v6', 'v7'];
 
-/** The look for an address flag ('1' | '0' | null) and a saved pick ('v7' | 'v6' | null). The flag wins. */
-export const lookFrom = (flag, saved) => (flag === '1' ? 'v7' : flag === '0' ? 'v6' : saved === 'v7' ? 'v7' : 'v6');
+/** The look for an address flag ('1' | '0' | null) and a saved pick ('v7' | 'v6' | null). The flag wins. A client
+    login (and See as client) always gets the new look, whatever was saved (audit 12-06: clients still got the old look
+    with Edit layout and the clock chip; they have no look switch to change it). */
+export const lookFrom = (flag, saved, client = false) => (client ? 'v7' : flag === '1' ? 'v7' : flag === '0' ? 'v6' : saved === 'v7' ? 'v7' : 'v6');
+let CLIENT = false;
+/** Set once the session is known (app.js, before applyLook): true for a client login or See as client. */
+export function setClientLook(on) { CLIENT = !!on; }
 
 const urlFlag = () => { try { return new URLSearchParams(location.search).get('v7'); } catch { return null; } };
 
 /** The look on screen now. */
 export function lookNow() {
   if (typeof location === 'undefined') return 'v6';
-  return lookFrom(urlFlag(), settingNow('look', null));
+  return lookFrom(urlFlag(), settingNow('look', null), CLIENT);
 }
 export const isV7 = () => lookNow() === 'v7';
 

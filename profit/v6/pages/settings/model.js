@@ -259,6 +259,33 @@ export function connectionRows(brand, shop, { plain = false } = {}) {
   return rows;
 }
 
+/* ---------- read times (audit 12-06) ---------- */
+/** A stored time as a real instant: D1's "2026-12-07 01:00:00" is UTC with no zone mark, so it read as local time
+    (Shopify showed "Dec 7, 1:00 AM" on Dec 6). A time with a zone or a Z is left as it is. */
+export function asUtc(t) {
+  const s = String(t || '').trim();
+  if (!s) return null;
+  return /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(s) ? s.replace(' ', 'T') + 'Z' : s;
+}
+/** The newer of two read times (the connection row's own stamp can sit weeks behind the sync's last read). */
+export function newest(...ts) {
+  let best = null, at = -Infinity;
+  for (const t of ts) { const u = asUtc(t), n = u ? Date.parse(u) : NaN; if (Number.isFinite(n) && n > at) { at = n; best = u; } }
+  return best;
+}
+export const FRESH_HOURS = 48;
+/** The card's answer from the reads themselves, never from "connected" alone (audit 12-06: "Every source is reading"
+    while 6 of 9 had no read reported). */
+export function readAnswer(rows, now = Date.now()) {
+  if (!rows.length) return 'No sources yet.';
+  const fresh = rows.filter(r => r.lastSync && now - Date.parse(asUtc(r.lastSync)) <= FRESH_HOURS * 36e5).length;
+  const none = rows.filter(r => !r.lastSync).length;
+  if (fresh === rows.length) return 'Every source read in the last 2 days.';
+  const parts = [fresh + ' of ' + rows.length + ' read in the last 2 days.'];
+  if (none) parts.push(none === 1 ? '1 has never reported a read.' : none + ' have never reported a read.');
+  return parts.join(' ') + ' The rows that need a look come first.';
+}
+
 /* ---------- store source ---------- */
 export const STORE_MODES = Object.freeze([
   { id: 'auto', label: 'Automatic', hint: 'Shopify once it holds every order in the dates a page reads (Shopify keeps 60 days without the extra permission), else Triple Whale.' },

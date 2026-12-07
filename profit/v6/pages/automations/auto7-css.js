@@ -8,6 +8,10 @@ export const AUTO7_CSS = `
 
 /* row 1: the workspace switch beside the builder */
 .au7-top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: var(--gap); align-items: stretch; }
+.au7-top.solo { grid-template-columns: minmax(0, 1fr); }
+.au7-rl { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.au7-rl li { display: grid; gap: 2px; }
+.au7-rl li span { color: var(--muted); font-size: 13px; }
 .au7-pw { justify-content: flex-start; }
 .au7-pw-b { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 12px 8px; }
 .au7-pw-st { font-family: var(--display); font-size: var(--t4); font-weight: 700; letter-spacing: -.02em; line-height: 1; }

@@ -51,7 +51,8 @@ function morningHourOf(set) {
 /** GET /api/settings. Same keys, same order, same fallbacks as the old answer. */
 export async function readSettings(ctx) {
   const set = await settingsOf(ctx, READ_KEYS);
-  const old = (await ctx.legacy.get('ah', '/api/settings', { cache_s: 300 })) || {};
+  /* 30 seconds, not 5 minutes: senders and quiet jobs come from here and a save must show on the next read */
+  const old = (await ctx.legacy.get('ah', '/api/settings', { cache_s: 30 })) || {};
   const text = k => set[k] ?? null;
   const on = k => text(k) !== 'off';
   const owner = squeeze(text('buyerOwner'), 40);
@@ -81,6 +82,13 @@ export async function readSettings(ctx) {
     hasSlackToken: old.hasSlackToken ?? null,
     hasTwKey: old.hasTwKey ?? null,
     features: old.features ?? null,
+    /* Agency settings > Sending in v6 (review of #547): who each message comes from and the quiet jobs live only in
+       the old worker (sender.js, jobflags.js), so they are borrowed as they are. null when the old worker sends none. */
+    senders: old.senders ?? null,
+    senderPerson: old.senderPerson ?? null,
+    jobs: Array.isArray(old.jobs) ? old.jobs : null,
+    canEditJobs: old.canEditJobs ?? null,
+    notifyCopies: old.notifyCopies ?? null,
   };
   for (const k of SWITCHES) out[k] = text(k) !== '0';
   return out;

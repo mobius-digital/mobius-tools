@@ -100,7 +100,7 @@ await ok('the rules: tokens only, scoped, 44px controls', () => {
   const sels = [...css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/@media[^{]+\{/g, '').replace(/@keyframes[^{]+\{[^}]*\{[^}]*\}\s*\}/g, '').matchAll(/(^|\})\s*([^{}@]+)\{/g)].map(m => m[2].trim()).filter(Boolean);
   assert.ok(sels.length > 30);
   for (const s of sels) for (const one of s.split(',')) assert.match(one.trim(), /^(\.ask-panel\.ask7|\.ask7 |:root\[data-look="v7"\] |html\[data-motion="reduced"\] \.ask-panel\.ask7|html\.still \.ask-panel\.ask7)/, 'scoped: ' + one);
-  for (const re of [/\.ask7 \.ask-h \.btn\.icon \{ width: 44px; height: 44px/, /\.ask7 \.ask-try \{ min-height: 44px/, /\.ask7 \.ask-card \.btn, \.ask7 \.ask-f \.btn \{ height: 44px/, /\.ask7 \.ask-row \.btn \{ height: 48px/, /\.ask7 \.ask-in \{ min-height: 48px/, /\.ask7 \.ask-open \{[^}]*min-height: 44px/])
+  for (const re of [/\.ask7 \.ask-h \.btn\.icon \{ width: 44px; height: 44px/, /\.ask7 \.ask-try \{ min-height: 44px/, /\.ask7 \.ask-card \.btn, \.ask7 \.ask-f \.btn \{ height: 44px/, /\.ask7 \.ask-row \.btn\.ask-send \{[^}]*height: 48px/, /\.ask7 \.ask-in \{ min-height: 48px/, /\.ask7 \.ask-open \{[^}]*min-height: 44px/])
     assert.match(css, re);
 });
 

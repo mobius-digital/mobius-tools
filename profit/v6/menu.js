@@ -55,7 +55,7 @@ const AGENCY = [
   L('production', 'Production', 'board', 'team', 'Every brand’s ad production in one board: what is being made, what waits for review, what is late. Filter by brand or to your own cards.', [t('index', 'Production')], { view: 'agency', v7: true }),
   L('team', 'Team', 'users', 'team', 'Who runs which brand and what is open with each person.', [t('index', 'Team')], { view: 'agency' }),
   L('money', 'Money', 'wallet', 'owner', 'Retainers, fees and margin per client.', [t('index', 'Money')], { view: 'agency' }),
-  L('clients', 'Clients', 'board', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
+  L('clients', 'Clients', 'link', 'team', 'Every client, their logins, asks and what is waiting to send.', [t('index', 'Clients')], { view: 'agency' }),
   L('approvals', 'Approvals', 'check', 'team', 'Everything waiting for a yes across brands, one row each.', [t('index', 'Approvals')], { view: 'agency' }),
   /* the new look only (2026-12-06): what runs on its own. The library of ready-made automations, your own written as
      one sentence, the builder that drafts one from plain words, the owner's workspace switch and the run log

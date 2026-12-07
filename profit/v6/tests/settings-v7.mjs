@@ -61,7 +61,8 @@ const texts = root => root.all(() => true).map(n => n.textContent);
 await ok('wiring: index.js draws the new look only behind isV7(), after the sample writer is set, and keeps the old path', () => {
   const ix = src('index.js');
   assert.match(ix, /import \{ renderV7 \} from '\.\/v7\.js';/);
-  assert.match(ix, /if \(isSample\(\)\) setWriter\(sampleWrite\);\s*\n\s*if \(isV7\(\)\) \{ STOP = renderV7\(root, ctx\); return; \}/);
+  /* the agency view (no brand) draws Agency settings first (audit 12-06), then a brand draws the new look */
+  assert.match(ix, /if \(isSample\(\)\) setWriter\(sampleWrite\);[\s\S]{0,400}?renderAgencySettings\(root, ctx\)[\s\S]{0,200}?\n\s*if \(isV7\(\)\) \{ STOP = renderV7\(root, ctx\); return; \}/);
   assert.match(ix, /class: 'st6'/, 'the old page is still drawn when the new look is off');
 });
 

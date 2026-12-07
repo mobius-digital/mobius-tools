@@ -128,7 +128,8 @@ function build() {
   const wait = h('p', { class: 'ask-wait', role: 'status', hidden: true });
   const list = h('div', { class: 'ask-list', 'aria-live': 'polite' });
   const input = h('textarea', { class: 'ask-in', rows: '1', maxlength: '600', placeholder: 'Ask about this page', 'aria-label': 'Your question' });
-  const sendBtn = button('Ask', { kind: 'primary', icon: 'ai', onClick: () => ask(input.value) });
+  const sendBtn = button('Ask', { kind: 'primary', icon: isV7() ? 'arrow-up' : 'ai', cls: 'ask-send', onClick: () => ask(input.value) });
+  sendBtn.setAttribute('aria-label', 'Ask');
   const closeBtn = iconButton('close', { label: 'Close (Esc)', onClick: () => close() });
   const body = h('div', { class: 'ask-b' }, ctxLine, sug, list, wait);
   const titleId = 'ask-title';

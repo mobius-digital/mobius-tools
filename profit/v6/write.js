@@ -144,6 +144,18 @@ export const WRITES = Object.freeze({
   'auto.power': W('ah', 'POST', '/api/automations/power'),
   'auto.test': W('ah', 'POST', '/api/automations/test'),
   'auto.draft': W('ah', 'POST', '/api/automations/draft'),
+  /* Agency settings in v6 (audit 12-06: the old app's Agency settings rebuilt, pages/settings/agency7.js). The owner
+     invites, changes or removes a teammate { email, role, brands } / { email, remove: true }; adds a client login
+     { emails, name, brands, send: false } (a sign-in link to copy, never an email from here) or removes one { email };
+     sets how the AI thinks { model } / { instructions } and what it knows { text }; switches one agency setting at a
+     time (PUT /api/settings { key: value }). The worker refuses anyone but the owner on each. */
+  'team.save': W('ah', 'PUT', '/api/team'),
+  'clients.invite': W('ah', 'POST', '/api/clients/invite'),
+  'clients.remove': W('ah', 'POST', '/api/clients/remove'),
+  'clients.access': W('ah', 'POST', '/api/clients/access'),
+  'ai.settings': W('ah', 'PUT', '/api/ask/settings'),
+  'ai.brief': W('ah', 'PUT', '/api/ask/brief'),
+  'agency.save': W('ah', 'PUT', '/api/settings'),
 });
 
 /* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the

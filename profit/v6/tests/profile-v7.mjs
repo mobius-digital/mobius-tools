@@ -257,7 +257,8 @@ await ok('the top bar Data only / Suggestions switch redraws the page Suggestion
   M.setMode('rules');
   const { root } = render(data());
   const picked = () => one(root, '.pf7-device').all(x => x.getAttribute('role') === 'radiogroup' && x.getAttribute('aria-label') === 'Suggestions')[0].all(b => b.getAttribute('aria-checked') === 'true')[0].getAttribute('data-id');
-  assert.equal(picked(), 'rules');
+  assert.equal(picked(), 'on', 'Suggestions on, as in the top bar (audit 12-06)');
+  assert.equal(one(root, '.pf7-device').all(x => x.getAttribute('role') === 'radiogroup' && x.getAttribute('aria-label') === 'AI notes')[0].all(b => b.getAttribute('aria-checked') === 'true')[0].getAttribute('data-id'), 'rules', 'rules only');
   M.setMode('data');   /* what the top bar's Data only button calls */
   assert.equal(picked(), 'data');
   assert.match(one(root, '.pf7-device').textContent, /Numbers against the goal\. No suggestions\./);

@@ -12,7 +12,7 @@ import { card, btn, field, sheet7, toast7 } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
 import { errText } from './model.js';
 import { categoriesRead, saveCategories } from './reads.js';
-import { draftOf, bodyOf, same, problems, preview, answerOf } from './categories-model.js';
+import { draftOf, bodyOf, same, problems, preview, answerOf, collectionRows } from './categories-model.js';
 
 const CSS_ID = 'st7-cat-css';
 const CSS = `
@@ -52,18 +52,24 @@ export async function categoriesSection(S) {
   const can = !!P.team;
 
   /* ---- Shopify collections ---- */
+  /* a find box and a scrolling list (audit 12-06: one long list with no search) */
   const collBox = h('div');
+  const collList = h('ul', { class: 'st7-cat-list' });
+  let cq = '', collMounted = false;
+  const collFind = field({ label: 'Find a collection', type: 'search', placeholder: 'Collection name', onInput: v => { cq = String(v || ''); drawColls(); } });
   const drawColls = () => {
     if (storeErr) { collBox.replaceChildren(note('Shopify did not answer: ' + storeErr + ' Your own categories still save.', true)); return; }
-    const list = (store && store.collections) || [];
-    if (!list.length) { collBox.replaceChildren(note('The store has no collections.')); return; }
-    collBox.replaceChildren(h('ul', { class: 'st7-cat-list' }, list.map(c => {
-      const id = String(c.id);
+    const all = (store && store.collections) || [];
+    if (!all.length) { collBox.replaceChildren(note('The store has no collections.')); return; }
+    const rows = collectionRows(store, cq);
+    collList.replaceChildren(...(rows.length ? rows.map(c => {
+      const id = c.id;
       const box = h('input', { type: 'checkbox', disabled: can ? null : '' });
       box.checked = d.collections.includes(id);
       box.addEventListener('change', () => { d.collections = box.checked ? [...d.collections, id] : d.collections.filter(x => x !== id); paint(); });
-      return h('li', null, h('label', null, box, h('span', { class: 'st7-lt' }, h('b', null, c.title || 'Collection ' + id), h('small', null, c.count != null ? many(+c.count, 'product') : 'Products counted when saved'))));
-    })));
+      return h('li', null, h('label', null, box, h('span', { class: 'st7-lt' }, h('b', null, c.label), h('small', null, c.count != null ? many(+c.count, 'product') : 'Products counted when saved'))));
+    }) : [h('li', null, h('span', { class: 'st7-lt' }, h('small', null, 'No collection matches.')))]));
+    if (!collMounted) { collBox.replaceChildren(all.length > 8 ? h('div', { class: 'st7-cat-find' }, collFind.el) : null, h('div', { class: 'st7-cat-pick' }, collList)); collMounted = true; }
   };
 
   /* ---- your own categories ---- */
@@ -115,7 +121,9 @@ export async function categoriesSection(S) {
   const showBox = h('div');
   const drawShow = () => {
     const rows = preview(d, store);
-    if (!rows.length) { showBox.replaceChildren(note('Nothing picked. Customers keeps the store’s product type.')); return; }
+    /* nothing picked: no empty card on the right (audit 12-06); the picker takes the whole width and says it instead */
+    show.hidden = !rows.length; pick.style.gridColumn = rows.length ? '' : '1 / -1';
+    if (!rows.length) { showBox.replaceChildren(); return; }
     showBox.replaceChildren(h('ol', { class: 'st7-cat-list' }, rows.map(x => h('li', null, h('span', { class: 'st7-lt' }, h('b', null, x.name),
       h('small', { class: 'st7-cat-from' }, (x.from === 'custom' ? 'Your own' : 'Shopify collection') + (x.gone ? ', no longer in the store' : '') + (x.products != null ? ', ' + many(x.products, 'product') : '')))))),
     note('A product in two categories takes the first in this list: your own first, then collections in the store’s order.'));
@@ -146,7 +154,7 @@ export async function categoriesSection(S) {
     drawColls(); drawOwn(); drawShow();
   }
 
-  const pick = card({ title: 'Categories for ' + brand.name, answer: answerOf(saved) });
+  const pick = card({ title: 'Categories for ' + brand.name, answer: answerOf(saved) + (d.collections.length || d.custom.length ? '' : ' Nothing is picked yet.') });
   put(pick, h('div', { class: 'st7-in' },
     h('h3', { class: 'st7-h3' }, 'Shopify collections'),
     h('p', { class: 'st7-sub' }, 'Tick the collections that are categories. Their products are read from the store when you save.'),

@@ -24,11 +24,12 @@ import { load } from '../../reads.js';
 import { write, setWriter } from '../../write.js';
 import { isV7 } from '../../look.js';
 import { AI_NAME } from '../../config.js';
+import { modeFor } from '../../modes.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { sampleAutomations, sampleWrite } from './sample.js';
 import { AUTO7_CSS } from './auto7-css.js';
 import {
-  sentenceOf, whoLine, lastRunOf, logRows, libraryGroups, answerLine, editable, saveBody, whenFor, everyId, everyFrom, doChoices, whoChoices, whoId, whoFrom, newAction, problemOf, CARD_TRIGGER,
+  sentenceOf, whoLine, lastRunOf, logRows, libraryGroups, answerLine, ALREADY_RUNS, readyGroups, editable, saveBody, whenFor, everyId, everyFrom, doChoices, whoChoices, whoId, whoFrom, newAction, problemOf, CARD_TRIGGER,
 } from './model.js';
 
 let ALIVE = false, TICKET = 0, SHEET = null;
@@ -134,7 +135,9 @@ function page(host, ctx, r, { alive, reread }) {
     : 'Off: nothing runs. Turning it on lets every automation switched on below run once an hour. It tells people, puts tasks on home lists and drafts reports. It never changes an ad, and a client hears nothing until a person says send.'),
   ...(d.can_power ? [] : [h('p', { class: 'au7-pw-who' }, 'The workspace owner turns this on or off.')]));
 
-  const top = h('div', { class: 'au7-top' }, pw, builder(env));
+  /* Data only = no AI blocks (audit 12-06: the AI builder sat first in Data only); building by hand stays */
+  const dataOnly = modeFor(null) === 'data';
+  const top = h('div', { class: 'au7-top' + (dataOnly ? ' solo' : '') }, pw, dataOnly ? null : builder(env));
 
   /* 3. your automations */
   const mine = card({ title: 'Your automations', win: autos.length ? autos.filter(a => a.state === 'on').length + ' of ' + autos.length + ' on' : null });
@@ -152,10 +155,10 @@ function page(host, ctx, r, { alive, reread }) {
   if (autos.length && canEdit) mine.append(h('div', { class: 'au7-bd-a' }, btn('Build one by hand', { icon: 'plus', onClick: () => openEditor(env, editable({}), { fresh: true }) })));
 
   /* 4. the library */
-  const groups = libraryGroups(d.templates || [], autos, runs);
+  /* only what can be switched on today (audit 12-06: 15 "not ready yet" rows read as a broken library) */
+  const groups = readyGroups(libraryGroups(d.templates || [], autos, runs));
   const cards = groups.map(g => {
     const c = card({ title: g.title, win: g.on ? g.on + ' on' : null, head: g.sub ? h('p', null, g.sub) : null });
-    const waiting = g.rows.filter(t => !t.ready).map(t => h('div', { class: 'au7-row wait' }, h('div', { class: 'au7-open' }, sentenceEl(t.sentence, 'dim'), h('span', { class: 'au7-meta' }, h('span', null, ic('clock'), t.waits)))));
     c.append(h('div', { class: 'au7-list' }, g.rows.filter(t => t.ready).map(t => {
       const flipT = async next => {
         try {
@@ -173,8 +176,6 @@ function page(host, ctx, r, { alive, reread }) {
           canEdit ? btn('Change the words', { kind: 'quiet', onClick: () => openEditor(env, editable(t.saved || { ...t.automation, template: t.key }), { row: t.saved, template: t }) }) : null),
         h('div', { class: 'au7-side' }, switchEl({ on: t.on, label: (t.on ? 'On: ' : 'Off: ') + t.sentence.text, disabled: !canEdit, onChange: flipT })));
     })));
-    if (waiting.length) c.append(h('details', { class: 'au7-more' }, h('summary', null, ic('chevron'), waiting.length === 1 ? '1 more, not ready yet' : waiting.length + ' more, not ready yet'), h('div', { class: 'au7-list' }, waiting)));
-    if (!g.ready) c.append(h('p', { class: 'au7-none' }, 'None of these run yet. Each says what it waits for.'));
     c.querySelectorAll('.au7-row .l7-btn.quiet').forEach(b => b.classList.add('au7-chg'));
     return c;
   });
@@ -192,14 +193,18 @@ function page(host, ctx, r, { alive, reread }) {
     { key: 'word', label: 'Result', fmt: (v, r) => h('span', { class: 'au7-tag ' + r.tone }, v), sort: false, keep: true },
   ], rows }) : stateBox({ kind: 'empty', title: 'Nothing has run yet', text: d.power ? 'Each run shows here with what it did, and when it did nothing, why.' : 'Nothing runs until the workspace switch is on and an automation is switched on.' }));
 
-  host.replaceChildren(pageAsk({ q: 'What runs on its own, and what did it do?' }), h('p', { class: 'au7-ans' }, answerLine(d)), top, mine,
-    h('div', { class: 'au7-h' }, h('h2', null, 'The library'), h('p', null, 'Ready-made automations by what they watch. Every one starts off.')), lib, log);
+  /* what the app already does on its own, without a switch here (audit 12-06: the page said "Nothing runs yet" while
+     reports, dailies and meeting wrap-ups ran) */
+  const runs0 = card({ title: 'Already running on its own', cls: 'au7-runs' });
+  runs0.append(h('ul', { class: 'au7-rl' }, ALREADY_RUNS.map(x => h('li', null, h('b', null, x.what), h('span', null, x.when)))));
+  host.replaceChildren(pageAsk({ q: 'What runs on its own, and what did it do?' }), h('p', { class: 'au7-ans' }, answerLine(d)), runs0, top, mine,
+    h('div', { class: 'au7-h' }, h('h2', null, 'The library'), h('p', null, 'Ready-made automations by what they watch. Each starts off until you switch it on.')), lib, log);
 }
 
 /* ---------- the builder (the one AI card) ---------- */
 function builder(env) {
   const c = card({ ai: true, cls: 'au7-bd', title: h('span', { class: 'l7-ai-mark' }, h('span', { class: 'l7-ring', 'aria-hidden': 'true' }), 'Describe what you want') });
-  c.append(h('p', { class: 'l7-ai-read' }, 'Drafted by ' + AI_NAME + ' from your words, using only what automations can do. Nothing saves until you check it. About a fifth of a cent a draft.'));
+  c.append(h('p', { class: 'l7-ai-read' }, 'Drafted by ' + AI_NAME + ' from your words, using only what automations can do. Nothing saves until you check it.'));
   const ta = h('textarea', { id: 'au7-bd-t', class: 'l7-in au7-ta', rows: '3', maxlength: '600', placeholder: 'When a card sits in Ready for 2 days, put "Load it" on the buyer\'s list' });
   const out = h('div', { 'aria-live': 'polite' });
   const go = btn('Draft it', { kind: 'yes', onClick: () => run() });

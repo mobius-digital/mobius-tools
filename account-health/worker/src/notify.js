@@ -40,9 +40,9 @@ export const NOTIFY_TYPES = [
   { id: 'meta_sync', name: 'Meta sync failing', note: 'Ad numbers go stale until the sync works again.', group: 'urgent', urgent: true, who: 'owner', presets: U, copy: 'dec5' },
   { id: 'outage', name: 'Shopify, Meta or Google is down', note: 'The platform says it has problems right now.', group: 'urgent', urgent: true, who: 'owner', presets: U, copy: 'dec5' },
   /* The alarms (alarms.js, round 21). copy 'now' = they also DM in Slack tonight (urgent.js DM_TONIGHT). */
-  { id: 'account_blocked', name: 'Ad account blocked or out of limit', note: 'A Meta ad account is disabled, unpaid or at its spending limit. Also a Slack DM until Dec 5.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'now' },
-  { id: 'campaign_stalled', name: 'A live campaign stopped spending', note: 'A live campaign with a budget spends far under its pace today. Also a Slack DM until Dec 5.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'now' },
-  { id: 'no_orders', name: 'Ads spending, no store orders', note: 'No store order for hours while ads spend: the store or checkout may be down. Also a Slack DM until Dec 5.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'now' },
+  { id: 'account_blocked', name: 'Ad account blocked or out of limit', note: 'A Meta ad account is disabled, unpaid or at its spending limit.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'now' },
+  { id: 'campaign_stalled', name: 'A live campaign stopped spending', note: 'A live campaign with a budget spends far under its pace today.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'now' },
+  { id: 'no_orders', name: 'Ads spending, no store orders', note: 'No store order for hours while ads spend: the store or checkout may be down.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'now' },
   { id: 'over_budget', name: "Spend far over today's budgets", note: "Today's spend is far past the daily budgets set.", group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'dec5' },
   { id: 'ad_rejected', name: 'Ads rejected in a live campaign', note: 'The first rejection of the day right away, later ones in the count.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'dec5' },
   { id: 'tracking_lost', name: 'Purchases not tracked', note: 'The store had orders but the pixel or Triple Whale recorded far fewer. Checked once a day.', group: 'urgent', urgent: true, who: 'team', presets: U, copy: 'dec5' },
