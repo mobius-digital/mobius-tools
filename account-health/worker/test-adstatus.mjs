@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { syncAdStatus, adStatusAfterWrite, AD_LIVEISH } from './src/adstatus.js';
+import { syncAdStatus, adStatusAfterWrite, storedStatus, AD_LIVEISH, AD_STATUS_FIELDS } from './src/adstatus.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const db = new DatabaseSync(':memory:');
@@ -23,7 +23,7 @@ const env = { DB: { prepare(sql) { let args = []; const st = () => db.prepare(bi
 
 const ACT = 'act_111';
 db.exec(`INSERT INTO ads (act_id, ad_id, name, adset_id, campaign_id) VALUES ('${ACT}', 'a1', 'Holiday 1', 's1', 'c1'), ('${ACT}', 'a2', 'Holiday 2', 's1', 'c1'),
-  ('${ACT}', 'a3', 'Old one', 's1', 'c1'), ('act_222', 'b1', 'Other brand', 's9', 'c9')`);
+  ('${ACT}', 'a3', 'Old one', 's1', 'c1'), ('${ACT}', 'a5', 'Archived before the first sync', 's1', 'c1'), ('act_222', 'b1', 'Other brand', 's9', 'c9')`);
 const statusOf = id => db.prepare(`SELECT status FROM ads WHERE ad_id = ?`).get(id).status;
 let n = 0; const ok = (name, fn) => fn().then(() => { n++; console.log('ok  ', name); }).catch(e => { console.error('FAIL', name, '\n', e); process.exitCode = 1; });
 
@@ -43,22 +43,48 @@ await ok('a read cut short by the page cap writes what it saw and archives nothi
 await ok('a whole read fills every ad from effective_status, pages through, archives what Meta no longer lists, never another brand', async () => {
   const seen = [];
   const r = await syncAdStatus(env, { act_id: ACT }, { now: () => '2026-12-06T16:00:00Z',
-    first: async () => ({ data: [{ id: 'a1', effective_status: 'ACTIVE' }], paging: { next: 'p2' } }),
-    next: async u => { seen.push(u); return { data: [{ id: 'a2', effective_status: 'ADSET_PAUSED' }, { id: 'zz', effective_status: 'ACTIVE' }] }; } });
+    first: async () => ({ data: [{ id: 'a1', status: 'ACTIVE', effective_status: 'ACTIVE' }], paging: { next: 'p2' } }),
+    next: async u => { seen.push(u); return { data: [{ id: 'a2', status: 'ACTIVE', effective_status: 'ADSET_PAUSED' }, { id: 'zz', status: 'ACTIVE', effective_status: 'ACTIVE' }] }; } });
   assert.deepEqual(seen, ['p2']);
   assert.equal(r.whole, true);
   assert.equal(statusOf('a1'), 'ACTIVE');
   assert.equal(statusOf('a2'), 'ADSET_PAUSED');
   assert.equal(statusOf('a3'), 'ARCHIVED');
+  assert.equal(statusOf('a5'), 'ARCHIVED', 'a row with no status yet that Meta does not list is archived too');
   assert.equal(statusOf('b1'), null);
   assert.equal(db.prepare(`SELECT COUNT(*) n FROM ads WHERE ad_id = 'zz'`).get().n, 0);   // the sync never makes rows
 });
 
 await ok('a write from Locus moves the row at once (status and name)', async () => {
-  await adStatusAfterWrite(env, 'a1', { status: 'PAUSED' });
+  await adStatusAfterWrite(env, 'a1', { status: 'PAUSED' }, () => '2026-12-06T17:00:00Z');
   assert.equal(statusOf('a1'), 'PAUSED');
   await adStatusAfterWrite(env, 'a1', { name: 'Renamed' });
   assert.equal(db.prepare(`SELECT name FROM ads WHERE ad_id = 'a1'`).get().name, 'Renamed');
+});
+
+await ok('freshness: a sync page asked for before a Locus write never puts the old status back; a later one does', async () => {
+  /* a1 was written PAUSED at 17:00 (above). A sync whose page was asked for at 16:30 still says ACTIVE: left alone. */
+  await syncAdStatus(env, { act_id: ACT }, { now: () => '2026-12-06T16:30:00Z', first: async () => ({ data: [{ id: 'a1', status: 'ACTIVE', effective_status: 'ACTIVE' }] }), next: async () => null });
+  assert.equal(statusOf('a1'), 'PAUSED');
+  assert.equal(db.prepare(`SELECT status_at FROM ads WHERE ad_id = 'a1'`).get().status_at, '2026-12-06T17:00:00Z');
+  /* nor does its archive step touch a row Locus wrote after the read began */
+  await syncAdStatus(env, { act_id: ACT }, { now: () => '2026-12-06T16:45:00Z', first: async () => ({ data: [] }), next: async () => null });
+  assert.equal(statusOf('a1'), 'PAUSED');
+  /* a page asked for after the write wins */
+  await syncAdStatus(env, { act_id: ACT }, { now: () => '2026-12-06T18:00:00Z', first: async () => ({ data: [{ id: 'a1', status: 'PAUSED', effective_status: 'PAUSED' }] }), next: async () => null });
+  assert.equal(statusOf('a1'), 'PAUSED');
+  assert.equal(db.prepare(`SELECT status_at FROM ads WHERE ad_id = 'a1'`).get().status_at, '2026-12-06T18:00:00Z');
+});
+
+await ok("what is kept: the ad's own switch when it is off or gone, else Meta's effective status (review states mean the switch is on)", async () => {
+  assert.equal(storedStatus({ status: 'ACTIVE', effective_status: 'PENDING_REVIEW' }), 'PENDING_REVIEW');
+  assert.equal(storedStatus({ status: 'ACTIVE', effective_status: 'DISAPPROVED' }), 'DISAPPROVED');
+  assert.equal(storedStatus({ status: 'PAUSED', effective_status: 'DISAPPROVED' }), 'PAUSED');
+  assert.equal(storedStatus({ status: 'PAUSED', effective_status: 'ADSET_PAUSED' }), 'PAUSED');
+  assert.equal(storedStatus({ status: 'ACTIVE', effective_status: 'CAMPAIGN_PAUSED' }), 'CAMPAIGN_PAUSED');
+  assert.equal(storedStatus({ status: 'ARCHIVED', effective_status: 'ARCHIVED' }), 'ARCHIVED');
+  assert.equal(storedStatus({}), null);
+  assert.ok(AD_STATUS_FIELDS.split(',').includes('status') && AD_STATUS_FIELDS.split(',').includes('effective_status'));
 });
 
 await ok('the read asks Meta for every status but archived and deleted', async () => {

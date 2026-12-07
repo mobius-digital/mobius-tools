@@ -15,6 +15,7 @@
 
 import { canWrite, expectOf, isBig, bigText, valueText, BIG } from './act-model.js';
 import { enoughData } from './model.js';
+import { adStatusOf } from './v7-model.js';
 
 export { canWrite, BIG };
 export const BUYER_SHARE = 0.10;
@@ -75,9 +76,9 @@ export function statusMove(row, live) {
   const map = row.level === 'ad' ? 'ads' : row.level === 'adset' ? 'adsets' : 'campaigns';
   const lv = live && live[map] && live[map][row.id];
   const status = String((lv && lv.status) || row.status || '').toUpperCase();
-  /* an ad's synced status is Meta's effective one: ADSET_PAUSED or CAMPAIGN_PAUSED means its own switch is on (audit
-     12-06), so the move from it is off, as the tree's switch shows */
-  const on = status === 'ACTIVE' || (row.level === 'ad' && /^(ADSET|CAMPAIGN)_PAUSED$/.test(status));
+  /* an ad's synced status is Meta's effective one: ADSET_PAUSED, CAMPAIGN_PAUSED or a review state (in review,
+     disapproved...) means its own switch is on (audit 12-06), so the move from it is off, as the tree's switch shows */
+  const on = row.level === 'ad' ? adStatusOf(status).on : status === 'ACTIVE';
   return { status, kind: on ? 'pause' : 'resume', to: on ? 'PAUSED' : 'ACTIVE', verb: on ? 'Turn off' : 'Turn on', gone: status === 'ARCHIVED' || status === 'DELETED' };
 }
 

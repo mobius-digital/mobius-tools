@@ -40,7 +40,7 @@ globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const { paybackLine, resultsBadge, adStatusOf } = await import('../pages/ads/v7-model.js');
+const { paybackLine, resultsBadge, adStatusOf, adEarly, treeTotals, SPEND_FLOOR, AD_REVIEW } = await import('../pages/ads/v7-model.js');
 const E = await import('../pages/ads/edit-model.js');
 const { funnel } = await import('../kit/v7.js');
 
@@ -105,18 +105,67 @@ await ok('line 15: the tree fits 1280 (Delivery steps out under 1180, names and 
   assert.match(css, /\.l7-meta2 \.l7-tree span\.l7-tlab > span:not\(\.l7-tthumb\) \{ white-space: normal/);
   assert.match(css, /\.l7-meta2 \.l7-tree td\.tcall \.l7-callp \{ white-space: normal/);
 });
-await ok('line 36: an ad under the wait reads "Too early" and is never toned red', () => {
+await ok('line 36: adEarly, a $5 ad with a ROAS-only goal and unknown age is too early; a spent one is judged', () => {
+  /* ROAS goal 2.5, AOV $100: the implied goal cost is $40, so the wait is $80 */
+  assert.equal(adEarly({ spend: 5, roas: 0, purchases: 0 }, { goal: 2.5, aov: 100 }), true);
+  assert.equal(adEarly({ spend: 60, roas: 0, purchases: 0 }, { goal: 2.5, aov: 100 }), true);
+  assert.equal(adEarly({ spend: 200, roas: 0.5, purchases: 1 }, { goal: 2.5, aov: 100 }), false);
+  /* ROAS goal with no AOV known and unknown age: the spend floor stands in */
+  assert.equal(adEarly({ spend: 5, roas: 0 }, { goal: 2.5 }), true);
+  assert.equal(adEarly({ spend: SPEND_FLOOR + 10, roas: 0.4 }, { goal: 2.5 }), false);
+  /* CPA goal: under 2x goal spent is too early, past it with 3+ days is judged */
+  assert.equal(adEarly({ spend: 60, cpa: null, purchases: 0, age: 10 }, { goalCost: 50 }), true);
+  assert.equal(adEarly({ spend: 140, cpa: 140, purchases: 1, age: 10 }, { goalCost: 50 }), false);
+  /* one day live is too early whatever was spent */
+  assert.equal(adEarly({ spend: 500, cpa: 500, purchases: 1, age: 1 }, { goalCost: 50 }), true);
+  /* lead ads are judged on cost per lead elsewhere, never "Too early" here */
+  assert.equal(adEarly({ spend: 5, lead: true }, { goal: 2.5, aov: 100 }), false);
+  assert.equal(adEarly(null, {}), false);
+});
+await ok('line 36: the tree and the ad pop-out show "Too early" instead of a goal tone', () => {
   const m = src('pages/ads/meta7.js');
-  assert.match(m, /early: r\.level === 'ad' && !lead && this\.early\(r\)/);
   assert.match(m, /'Too early'/);
-  assert.match(m, /r && r\.early \? h\('span', \{ class: 'm7-early' \}/);
+  assert.match(m, /early: this\.early\(ad\)/);
   assert.match(src('v7-system.css'), /\.m7-early \{/);
 });
-await ok('lines 37 and 38: the gap row opens, and the Total spend is the tile\'s with the gap on its own line', () => {
+await ok('lines 37 and 38: treeTotals, the Total is the tile spend and the gap line carries what the rows miss', () => {
+  const rows = [{ spend: 300, revenue: 900, purchases: 9 }, { spend: 100, revenue: 50, purchases: 2, lead: true }];
+  const total = { spend: 380, revenue: 1000, purchases: 12 };
+  const r = treeTotals({ rows, total, tileSpend: 450, same: true });
+  assert.equal(r.totSpend, 450);
+  /* spend counts every row (lead too); sales skip the lead row; orders count every row */
+  assert.deepEqual(r.gap, { spend: 50, sales: 100, orders: 1 });
+  /* rows plus the gap add up to the Total */
+  assert.equal(rows.reduce((s, x) => s + x.spend, 0) + r.gap.spend, r.totSpend);
+  /* other dates than the tile: the Total falls back to the summed total */
+  assert.equal(treeTotals({ rows, total, tileSpend: 450, same: false }).totSpend, 380);
+  /* nothing at or over $1 / 1 order missing: no gap line */
+  const even = treeTotals({ rows: [{ spend: 100, revenue: 200, purchases: 2 }], total: { spend: 100.4, revenue: 200.5, purchases: 2 }, tileSpend: 100.4 });
+  assert.equal(even.gap, null);
+  /* a gap in sales only: spend and orders read null, never 0 or negative */
+  const salesOnly = treeTotals({ rows: [{ spend: 100, revenue: 200, purchases: 2 }], total: { spend: 100, revenue: 260, purchases: 2 }, tileSpend: 100 });
+  assert.deepEqual(salesOnly.gap, { spend: null, sales: 60, orders: null });
   const m = src('pages/ads/meta7.js');
   assert.match(m, /openGap\(/);
-  assert.match(m, /const totSpend = same && okN\(spend\.value\) \? \+spend\.value : num\(t\.spend\)/);
-  assert.match(m, /spend: gapSpend >= 1 \? gapSpend : null/);
+  assert.match(m, /treeTotals\(/);
+});
+await ok('reviewer 1: an ad in review or with issues reads On with a label, and its switch pauses', () => {
+  for (const [s, label] of Object.entries(AD_REVIEW)) {
+    const a = adStatusOf(s);
+    assert.equal(a.state, 'review'); assert.equal(a.on, true); assert.equal(a.can, true); assert.equal(a.label, label);
+    assert.notEqual(a.word, 'Off');
+    assert.equal(E.statusMove({ id: '9002', level: 'ad', name: 'Just launched', status: s }, {}).kind, 'pause');
+  }
+  assert.equal(adStatusOf('PENDING_REVIEW').label, 'In review');
+  /* a paused ad still resumes; an ad set keeps reading its own status */
+  assert.equal(E.statusMove({ id: '9003', level: 'ad', name: 'Off ad', status: 'PAUSED' }, {}).kind, 'resume');
+});
+await ok('reviewer 4: a CPA-only goal with no orders is neutral, never a green Yes on 0.00x', () => {
+  const none = paybackLine({ roas: 0, goalCost: 50, cpa: null, fmt });
+  assert.equal(none.tone, null); assert.equal(none.text, 'No sales yet in these dates.');
+  const some = paybackLine({ roas: 1.2, goalCost: 50, cpa: null, fmt });
+  assert.equal(some.tone, null); assert.match(some.text, /^1\.20x ROAS\. No CPA yet/);
+  for (const r of [none, some]) { assert.doesNotMatch(r.text, /null|undefined|NaN/); assert.doesNotMatch(r.text, DASH); }
 });
 await ok('line 40: the biggest drop is named from the click onward', () => {
   const steps = [{ label: 'Impressions', value: 100000 }, { label: 'Link clicks', value: 900 }, { label: 'Adds to cart', value: 300 }, { label: 'Checkouts', value: 60 }, { label: 'Orders', value: 50 }];

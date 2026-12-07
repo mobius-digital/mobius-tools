@@ -25,12 +25,12 @@ import { setWriter } from '../../write.js';
 import { queryNow } from '../../kit/query.js';
 import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip } from '../../kit/v7.js';
 import { bucketFor, bucketSeries } from '../home/v7.js';
-import { deliveryOf, derive, withShares, chartDays, salesSpendDays, goalRead } from './model.js';
+import { deliveryOf, derive, withShares, chartDays, salesSpendDays } from './model.js';
 import { openAdPanel } from './detail.js';
 import { adCreatives, adDaysAll } from './reads.js';
 import { onOff, budgetCell, platformCount } from './v7-table.js';
 import { metaSwitch, metaBudgetCheck } from './v7-write.js';
-import { carriesBudget, switchState, controlsFor, paybackLine, resultsBadge, adStatusOf } from './v7-model.js';
+import { carriesBudget, switchState, controlsFor, paybackLine, resultsBadge, adStatusOf, adEarly, treeTotals } from './v7-model.js';
 import { applyEdit } from './edit-model.js';
 import { openEdit } from './edit.js';
 import { sampleWrite, sampleObjects } from './write-sample.js';
@@ -307,16 +307,15 @@ class Meta7 {
   /** One tree node from a Meta row, with the values the columns read. */
   node(r, campaign = null) {
     const lead = !!r.lead;
-    const n = { id: String(r.id), level: r.level, _r: r, _c: campaign, name: r.name || 'Unnamed', delivery: deliveryOf(r.status) || '', lead, on: r.level === 'ad' ? adStatusOf(r.status).on : switchState(r.status).on, early: r.level === 'ad' && !lead && this.early(r),
+    const n = { id: String(r.id), level: r.level, _r: r, _c: campaign, name: r.name || 'Unnamed', delivery: (r.level === 'ad' && adStatusOf(r.status).label) || deliveryOf(r.status) || '', lead, on: r.level === 'ad' ? adStatusOf(r.status).on : switchState(r.status).on, early: r.level === 'ad' && !lead && this.early(r),
       budget: num(r.budget), spend: num(r.spend), sales: lead ? null : num(r.revenue), roas: lead ? null : num(r.roasShown ?? r.roas), cpa: lead ? null : num(r.cpaShown ?? r.cpa),
       orders: num(r.purchases), metaOrders: num(r.platformPurchases), ctr: num(r.ctr), cpm: cpmOf(r), call: this.callOf(r) ? 1 : 0 };
     if (r.children && r.children.length) n.children = r.children.map(k => this.node(k, r.level === 'campaign' ? r : campaign));
     return n;
   }
 
-  /** Too early to judge an ad (the ad call rules): under 2x the goal cost spent, or under 3 days live. Its ROAS and CPA
-      are not painted against the goal until then (audit 12-06: $5 ads read red "0.00x, under goal"). */
-  early(r) { return goalRead({ spend: r.spend, roas: r.roasShown ?? r.roas, cpa: r.cpaShown ?? r.cpa, age: r.age, purchases: r.purchases }, { goal: this.goal, goalCost: this.goalCost }).state === 'early'; }
+  /** Too early to judge an ad (the ad call rules, v7-model adEarly): its ROAS and CPA are not painted against the goal. */
+  early(r) { const t = this.total || {}; return adEarly(r, { goal: this.goal, goalCost: this.goalCost, aov: okN(t.revenue) && +t.purchases > 0 ? +t.revenue / +t.purchases : null }); }
   /** The ROAS or CPA cell of a tree row: the goal read, or "Too early" on an ad that has not had the time or the spend. */
   judged(text, v, r, goal, low) {
     if (r && r.early) return h('span', { class: 'm7-early', title: 'Too early to judge: wait for 2x the goal cost spent and 3 days live' }, h('span', null, text), h('small', null, 'Too early'));
@@ -356,15 +355,11 @@ class Meta7 {
     }
     /* the sales the attribution could not tie to one campaign get their own line, so the rows add up to the total */
     const t = this.total || {};
-    const sumOf = k => this.rows.reduce((a, r) => a + (okN(r[k]) && (k === 'spend' || !r.lead) ? +r[k] : 0), 0);
-    const gapSales = okN(t.revenue) ? +t.revenue - sumOf('revenue') : 0;
-    const gapOrders = okN(t.purchases) ? +t.purchases - this.rows.reduce((a, r) => a + (okN(r.purchases) ? +r.purchases : 0), 0) : 0;
     const { ro, cp, spend } = this.d, same = !this.yest;
-    /* the Total row's spend is the tile's (Meta's account figure) on the same dates; what the ad rows do not hold of it
+    /* the Total row's spend is the tile's (Meta's account figure) on the same dates; what the rows do not hold of it
        rides on the line below, so the rows still add up to the total (audit 12-06: $20,676 vs $20,681) */
-    const totSpend = same && okN(spend.value) ? +spend.value : num(t.spend);
-    const gapSpend = totSpend != null ? totSpend - sumOf('spend') : 0;
-    if (!filtering && (gapSales >= 1 || gapOrders >= 1 || gapSpend >= 1)) rows.push({ id: '_gap', level: 'gap', _gap: true, name: 'Not tied to one campaign', delivery: '', spend: gapSpend >= 1 ? gapSpend : null, sales: gapSales >= 1 ? gapSales : null, orders: gapOrders >= 1 ? gapOrders : null, _r: {} });
+    const { totSpend, gap } = treeTotals({ rows: this.rows, total: t, tileSpend: spend.value, same });
+    if (!filtering && gap) rows.push({ id: '_gap', level: 'gap', _gap: true, name: 'Not tied to one campaign', delivery: '', ...gap, _r: {} });
     const total = filtering ? null : { name: 'Total', spend: totSpend, sales: num(t.revenue), roas: same && okN(ro.value) ? +ro.value : div(t.revenue, t.spend), cpa: same && okN(cp.value) ? +cp.value : div(t.spend, t.purchases), orders: num(t.purchases), metaOrders: num(t.platformPurchases), ctr: num(t.ctr), cpm: cpmOf(t), _total: true };
     const pix = pixelModel(this.model);
     const leadOr = f => (v, r) => (r && r.lead ? 'Lead ads' : f(v));
@@ -415,7 +410,7 @@ class Meta7 {
     if (a && a.state === 'unknown') return h('span', { class: 'l7-tdot unk', title: word }, h('span', { class: 'l7-sr' }, word));
     if (!this.controls || !s.can) return h('span', { class: 'l7-tdot' + (s.on ? ' on' : ''), title: word }, h('span', { class: 'l7-sr' }, word));
     const sw = onOff({ on: s.on, name: r.name, level: r.level === 'adset' ? 'ad set' : r.level, onToggle: () => metaSwitch(this.wo, r._r) });
-    if (a && a.state === 'held') sw.title = word + '. Turn the ad off';
+    if (a && (a.state === 'held' || a.state === 'review')) sw.title = word + '. Turn the ad off';
     return sw;
   }
   nameCell(r) {
@@ -427,7 +422,10 @@ class Meta7 {
       return inside ? [h('span', null, r.name), h('span', { class: 'm7-inside' }, h('span', { class: 'l7-ring l7-ring-s', 'aria-hidden': 'true' }), many(inside, 'call') + ' inside')] : h('span', null, r.name);
     }
     const thumb = r._r.thumb || (this.crs.get(r._r.id) || {}).thumb || null;
-    return [thumb ? h('img', { class: 'l7-tthumb', src: thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-tthumb', 'aria-hidden': 'true' }, ic(r._r.mediaType === 'video' ? 'play' : 'image')), h('span', null, r.name)];
+    /* Meta's review or issue state rides beside the name (In review, Disapproved...), so it shows even when Delivery steps out */
+    const label = adStatusOf(r._r.status).label;
+    return [thumb ? h('img', { class: 'l7-tthumb', src: thumb, alt: '', loading: 'lazy' }) : h('span', { class: 'l7-tthumb', 'aria-hidden': 'true' }, ic(r._r.mediaType === 'video' ? 'play' : 'image')), h('span', null, r.name),
+      label ? h('span', { class: 'm7-inside m7-review' }, label) : null].filter(Boolean);
   }
   budgetCellOf(r) {
     if (!r || r._gap || r._total || r.level === 'ad') return '';
@@ -573,12 +571,14 @@ class Meta7 {
     return st.text + '. ' + g + '.';
   }
 
-  numbers(r, { extra = [] } = {}) {
+  numbers(r, { extra = [], early = false } = {}) {
+    /* an ad under the wait (adEarly) is never toned against the goal here either: plain number, "Too early" beside it */
+    const judge = (text, v, goal, low) => (early ? h('span', { class: 'm7-early' }, h('span', null, text), h('small', null, 'Too early')) : goalCell(text, toneOf(v, goal, low), low));
     return statGrid([
       { label: 'Spend', value: money(r.spend), src: 'meta' },
       { label: 'Sales', value: r.lead ? 'Lead ads' : money(r.revenue), src: this.res },
-      r.lead ? { label: 'Leads', value: count(r.leads), src: 'meta' } : { label: 'ROAS', value: goalCell(ratio(r.roasShown ?? r.roas), toneOf(r.roasShown ?? r.roas, this.goal, false), false), src: this.res },
-      r.lead ? { label: 'Cost per lead', value: cents(r.cpl), src: 'meta' } : { label: 'CPA', value: goalCell(cents(r.cpaShown ?? r.cpa), toneOf(r.cpaShown ?? r.cpa, this.goalCost, true), true), src: this.res },
+      r.lead ? { label: 'Leads', value: count(r.leads), src: 'meta' } : { label: 'ROAS', value: judge(ratio(r.roasShown ?? r.roas), r.roasShown ?? r.roas, this.goal, false), src: this.res },
+      r.lead ? { label: 'Cost per lead', value: cents(r.cpl), src: 'meta' } : { label: 'CPA', value: judge(cents(r.cpaShown ?? r.cpa), r.cpaShown ?? r.cpa, this.goalCost, true), src: this.res },
       { label: 'Orders', value: count(r.purchases), src: this.res, sub: okN(r.platformPurchases) ? 'Meta claims ' + count(r.platformPurchases) : null },
       ...extra]);
   }
@@ -588,7 +588,7 @@ class Meta7 {
     const cr = this.crs.get(ad.id) || {};
     const thumb = ad.thumb || cr.thumb || null;
     const fmt = ad.mediaType === 'video' ? 'Video' : ad.mediaType === 'carousel' ? 'Carousel' : 'Static';
-    const del = deliveryOf(ad.status);
+    const del = adStatusOf(ad.status).label || deliveryOf(ad.status);
     const link = ad.landingUrl || (ad.creative && ad.creative.link) || null;
     const days = okN(ad.age) ? Math.round(ad.age) : null;
     const top = h('div', { class: 'l7-sh-top' },
@@ -597,7 +597,7 @@ class Meta7 {
         h('div', { class: 'l7-sh-tags' }, del ? stateChip(null, del) : null, stateChip(null, fmt), days != null ? stateChip(null, days + (days === 1 ? ' day live' : ' days live')) : null),
         s ? h('p', { class: 'l7-wn' }, 'In ' + s.name + (s.campaign ? ', ' + s.campaign.name : '')) : null,
         link ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, link.replace(/^https?:\/\//, '').replace(/\/$/, '')) : null));
-    const nums = this.sec('Numbers', winText(this.rowsWin) + ', sales by ' + this.credit, this.numbers(ad, { extra: [
+    const nums = this.sec('Numbers', winText(this.rowsWin) + ', sales by ' + this.credit, this.numbers(ad, { early: this.early(ad), extra: [
       { label: 'CTR (link)', value: pct(ad.ctr), src: 'meta' }, { label: 'CPM', value: cents(ad.cpm), src: 'meta' },
       { label: 'Frequency', value: okN(ad.frequency) ? (+ad.frequency).toFixed(2) : 'No data', src: 'meta' }] }));
     const sib = s ? (s.children || []).filter(x => okN(x.spend) && +x.spend > 0).sort((x, y) => (+y.spend || 0) - (+x.spend || 0)) : [];
