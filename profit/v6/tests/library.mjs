@@ -13,7 +13,7 @@ import { STUDIO_SOURCE } from '../config.js';
 import { canWrite } from '../pages/creative/model.js';
 import { assetsFor, inspoFor, send } from '../pages/creative/lib/reads.js';
 import { sampleWrite, sampleAssets, sampleInspo, resetSample } from '../pages/creative/lib/sample.js';
-import { assetQuery, countRow, capLine, peopleFilter, photoSrc, refFace, withSaved, saveRef, saveNote, settingChips, linkProblem, STUDIO, PHOTO_CAP, REF_CAP, peopleStart, hasLooks, olderThan, createFlow, safeHref } from '../pages/creative/lib/model.js';
+import { assetQuery, countRow, capLine, morePhotos, peopleFilter, photoSrc, refFace, withSaved, saveRef, saveNote, settingChips, linkProblem, STUDIO, PHOTO_CAP, REF_CAP, peopleStart, hasLooks, olderThan, createFlow, safeHref } from '../pages/creative/lib/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, 'pages', 'creative', f), 'utf8');
@@ -46,11 +46,24 @@ await ok('the count row: library counts from the server, the rest from the read,
   assert.deepEqual([s[0].value, s[3].value, s[4].value], [14, 3, 2]);
 });
 await ok('the filters build the exact server query; empty filters are left out', () => {
-  assert.equal(assetQuery(NL), '/api/assets?act=brand_northlake_golf&limit=400');
-  assert.equal(assetQuery(NL, { q: '  man in  a polo ', people: 'yes', setting: 'golf course' }), '/api/assets?act=brand_northlake_golf&q=man+in+a+polo&people=yes&setting=golf+course&limit=400');
-  assert.equal(assetQuery(NL, { people: 'no' }), '/api/assets?act=brand_northlake_golf&people=no&limit=400');
-  assert.equal(assetQuery(NL, { people: 'studio' }), '/api/assets?act=brand_northlake_golf&source=' + STUDIO_SOURCE + '&limit=400');
-  assert.equal(assetQuery(NL, { people: 'all', q: '   ' }), '/api/assets?act=brand_northlake_golf&limit=400');
+  assert.equal(assetQuery(NL), '/api/assets?act=brand_northlake_golf&limit=400&kind=photos');
+  assert.equal(assetQuery(NL, { q: '  man in  a polo ', people: 'yes', setting: 'golf course' }), '/api/assets?act=brand_northlake_golf&q=man+in+a+polo&people=yes&setting=golf+course&limit=400&kind=photos');
+  assert.equal(assetQuery(NL, { people: 'no' }), '/api/assets?act=brand_northlake_golf&people=no&limit=400&kind=photos');
+  assert.equal(assetQuery(NL, { people: 'studio' }), '/api/assets?act=brand_northlake_golf&source=' + STUDIO_SOURCE + '&limit=400&kind=photos');
+  assert.equal(assetQuery(NL, { people: 'all', q: '   ' }), '/api/assets?act=brand_northlake_golf&limit=400&kind=photos');
+  /* audit 2026-12-06: finished ads stay out of Photos, and the grid pages past 400 */
+  assert.equal(assetQuery(NL, { kind: 'ads' }), '/api/assets?act=brand_northlake_golf&limit=400&kind=ads');
+  assert.equal(assetQuery(NL, { kind: 'all' }), '/api/assets?act=brand_northlake_golf&limit=400');
+  assert.equal(assetQuery(NL, { offset: 400 }), '/api/assets?act=brand_northlake_golf&limit=400&kind=photos&offset=400');
+  assert.equal(countRow({ counts: { tagged: 1000, new: 80 }, ads: 300, items: [{ people: 0 }] })[0].value, 780, 'Photos leaves the finished ads out');
+  assert.equal(morePhotos(400, 400, 1080), true, 'Lucky: 400 of 1,080 shown, more to show');
+  assert.equal(morePhotos(1080, 280, 1080), false);
+  assert.equal(morePhotos(400, 400, null), true, 'a filtered read with a full page may have more');
+  assert.equal(morePhotos(120, 120, null), false);
+  /* the server wins over a total cached minutes ago (review of #537): a short page or a page that added nothing ends it */
+  assert.equal(morePhotos(400, 400, 1080, 0), false, 'a page that added 0 rows hides the button');
+  assert.equal(morePhotos(800, 400, 1080, 400), true);
+  assert.equal(morePhotos(1000, 200, 1080, 200), false, 'a short page is the end, whatever the cached total says');
   assert.deepEqual(peopleFilter('anything'), { people: '', source: '' });
   /* the sample answers the same filters the way the server does */
   resetSample();
@@ -127,7 +140,7 @@ await ok('the cap lines say the newest 400 photos and the newest 200 references'
   assert.equal(capLine(400, PHOTO_CAP), 'Showing the newest 400');
   assert.equal(capLine(200, REF_CAP), 'Showing the newest 200');
   assert.equal(capLine(12, REF_CAP), null);
-  assert.match(assetQuery(NL), /limit=400$/);
+  assert.match(assetQuery(NL), /limit=400&kind=photos$/);
 });
 await ok('a picture that is missing or will not load falls back: photos to the mark, references to site and title', () => {
   assert.equal(photoSrc('https://w.example.com/', NL, { file_id: 'f 1', thumb_key: 'k' }), 'https://w.example.com/assets-img/brand_northlake_golf/f%201');

@@ -992,7 +992,7 @@ async function metaBrand(env, a, w, model, detail) {
   const prevAttr = w.pf ? (await attrByAd(env, act, w.pf, w.pt, model, 'meta')).byDate : {};
 
   /* Campaign > ad set > ad, with names. */
-  const { results: adRows } = await env.DB.prepare(`SELECT d.ad_id, x.name ad_name, x.adset_id, x.campaign_id, x.media_type, x.first_spend_date, x.created_time, ${META_COLS}
+  const { results: adRows } = await env.DB.prepare(`SELECT d.ad_id, x.name ad_name, x.adset_id, x.campaign_id, x.media_type, x.first_spend_date, x.created_time, x.status ad_status, ${META_COLS}
     FROM ad_daily d LEFT JOIN ads x ON x.ad_id = d.ad_id WHERE d.act_id IN ${metaOf(1)} AND d.date BETWEEN ?2 AND ?3 GROUP BY d.ad_id`).bind(act, w.from, w.to).all();
   const { results: camps } = await env.DB.prepare(`SELECT campaign_id, name, objective, status, daily_budget, lifetime_budget, bid_strategy FROM meta_campaigns WHERE act_id IN ${metaOf(1)}`).bind(act).all().catch(() => ({ results: [] }));
   const { results: sets } = await env.DB.prepare(`SELECT adset_id, campaign_id, name, status, daily_budget, optimization_goal, min_spend FROM meta_adsets WHERE act_id IN ${metaOf(1)}`).bind(act).all().catch(() => ({ results: [] }));
@@ -1014,7 +1014,7 @@ async function metaBrand(env, a, w, model, detail) {
     const s = c.sets[sid] ||= { id: sid, name: sName[sid]?.name || `Ad set ${sid}`, status: sName[sid]?.status || null, budget: sName[sid]?.daily_budget ?? null, min_spend: sName[sid]?.min_spend ?? null, goal: sName[sid]?.optimization_goal || null, raw: {}, attr: { rev: 0, ord: 0 }, ads: [] };
     const at = byAd[r.ad_id] || { rev: 0, ord: 0 };
     add(c.raw, r); add(s.raw, r); c.attr.rev += at.rev; c.attr.ord += at.ord; s.attr.rev += at.rev; s.attr.ord += at.ord;
-    s.ads.push({ id: r.ad_id, name: r.ad_name || r.ad_id, media_type: r.media_type || null, first_spend: r.first_spend_date || (r.created_time || '').slice(0, 10) || null, ...metaMetrics(r, model === 'platform' ? null : at) });
+    s.ads.push({ id: r.ad_id, name: r.ad_name || r.ad_id, status: r.ad_status || null, media_type: r.media_type || null, first_spend: r.first_spend_date || (r.created_time || '').slice(0, 10) || null, ...metaMetrics(r, model === 'platform' ? null : at) });
   }
   const pm = (b) => b ? { spend: b.spend, purchases: model === 'platform' ? b.p_ord : b.ord, cpa: div(b.spend, model === 'platform' ? b.p_ord : b.ord) } : null;
   out.campaigns = Object.values(campMap).map(c => ({ id: c.id, name: c.name, objective: c.objective, obj: objKind(c.objective), status: c.status, budget: c.budget,

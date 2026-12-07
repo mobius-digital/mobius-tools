@@ -45,7 +45,7 @@ await ok('unpaid rows: dashes for spend, Triple Whale orders and sales, Klaviyo 
   assert.equal(k.twPurchases, 81); assert.equal(k.twSales, 7900); assert.equal(k.platformSales, 9800);
   assert.equal(k.platformPurchases, null); assert.equal(k.why.platformPurchases, CHANNEL_WHY.klaviyoCount);
   near(k.aov, 7900 / 81);
-  assert.equal(o.label, 'Organic, direct and not attributed'); assert.equal(t.rows[t.rows.length - 1].id, 'organic', 'organic last');
+  assert.equal(o.label, 'Direct, organic and not credited'); assert.ok(!t.rows.some(r => /^excluded$/i.test(r.label) || r.id === 'excluded' || r.id === 'direct' || r.id === 'organic_and_social'), 'Triple Whale words fold into one row'); assert.equal(t.rows[t.rows.length - 1].id, 'organic', 'organic last');
   for (const id of ['attentive', 'shop_app', 'postpilot']) assert.ok(t.rows.some(r => r.id === id), id);
   /* every null cell says why */
   for (const r of t.rows) for (const c of ['spend', 'cpm', 'cpc', 'platformPurchases', 'twPurchases', 'platformSales', 'twSales', 'roas', 'cpa', 'aov']) if (r[c] == null) assert.ok(r.why[c], `${r.id} ${c} has no why`);
@@ -122,7 +122,7 @@ await ok('the tab is in the new look only; the old look keeps its four platform 
   assert.deepEqual(lineOf('ads', null).tabs.map(t => t.id), AD_PLATFORMS.map(t => t.id));
   globalThis.location = { search: '?v7=1', href: 'http://x/?v7=1' };
   try {
-    assert.deepEqual(tabsNow(), ['channels', 'orders', 'meta', 'google'], 'new look: All channels first, then Orders');
+    assert.deepEqual(tabsNow(), ['meta', 'google', 'channels', 'orders'], 'new look: the platforms first (Ads opens on Meta), then All channels and Orders');
   } finally { delete globalThis.location; }
   assert.ok(BUILT.has('ads/channels'));
 });

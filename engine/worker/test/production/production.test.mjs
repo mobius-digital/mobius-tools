@@ -158,6 +158,33 @@ test('assets: the search, people, setting and source filters', async () => {
   assert.deepEqual(await ids('setting=white+background'), ['file_two']);
   assert.deepEqual(await ids('source=locus'), ['file_one']);
   assert.deepEqual(await ids('limit=1'), ['file_one']);
+  /* paging and finished ads (audit 2026-12-06): offset reads past the first page; kind=photos keeps the photos,
+     kind=ads only finished ads (none in this library) */
+  assert.deepEqual(await ids('limit=1&offset=1'), ['file_two']);
+  assert.deepEqual(await ids('kind=photos'), ['file_one', 'file_two']);
+  assert.deepEqual(await ids('kind=ads'), []);
+  assert.equal((await call(e, 'GET', `/ah/api/assets?act=${NORTH}`, { token })).json.ads, 0);
+});
+
+test('assets: setting chips count what the grid shows, and same-time rows page in a fixed order', async () => {
+  const extra = [
+    { act_id: NORTH, file_id: 'file_ad', name: 'cyber-week-sale.png', path: 'Photos / Cyber Week', status: 'tagged', people: 0, setting: 'graphic',
+      descr: 'Promotional graphic with headline', modified: '2026-01-04T10:00:00.000Z' },
+    { act_id: NORTH, file_id: 'file_b', name: 'b.jpg', path: 'Photos', status: 'tagged', people: 0, setting: 'studio', modified: '2026-01-01T12:00:00.000Z' },
+    { act_id: NORTH, file_id: 'file_a', name: 'a.jpg', path: 'Photos', status: 'tagged', people: 0, setting: 'studio', modified: '2026-01-01T12:00:00.000Z' },
+  ];
+  const e = makeEnv({ groups: ['production'], rows: { ...ROWS, p_asset: [...ROWS.p_asset, ...extra] } }), token = asCaller('team');
+  const get = async q => (await call(e, 'GET', `/ah/api/assets?act=${NORTH}&${q}`, { token })).json;
+  const chips = j => Object.fromEntries(j.settings.map(s => [s.setting, s.n]));
+  assert.equal(chips(await get('kind=photos')).graphic, undefined, 'no Graphic chip under Photos when its only rows are finished ads');
+  assert.equal(chips(await get('kind=ads')).graphic, 1);
+  assert.equal(chips(await get('kind=ads')).studio, undefined);
+  assert.equal(chips(await get('')).graphic, 1, 'no kind = every row');
+  /* file_b and file_a share a time: the tiebreak keeps the pages apart */
+  const p1 = (await get('kind=photos&limit=2&offset=1')).items.map(i => i.file_id);
+  const p2 = (await get('kind=photos&limit=2&offset=3')).items.map(i => i.file_id);
+  assert.deepEqual(p1, ['file_two', 'file_a']);
+  assert.deepEqual(p2, ['file_b']);
 });
 
 test('assets: a brand is needed, and "all" is not one', async () => {

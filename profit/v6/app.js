@@ -10,7 +10,7 @@
 import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview, previewEnded, latchPreviewEnded } from './config.js';
 import { read, fixture, setUser, wipeSaved, resetCache, purgeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
-import { menuFor, checkPeak, setFeatures } from './menu.js';
+import { menuFor, checkPeak, checkPlatforms, setFeatures } from './menu.js';
 import * as router from './router.js';
 import { backAddress, clientForward, gateFor, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, keysWatcher, SAMPLE_INVITE } from './pages/signin/model.js';
 
@@ -163,6 +163,8 @@ async function boot() {
     if (!b || b.id === peakFor) return;
     peakFor = b.id;
     checkPeak(b).then(changed => { if (changed) { if (shell) shell.update(session()); router.refreshMenu(); } }).catch(() => {});
+    /* which ad platforms it runs: Ads opens on the main one, Amazon and TikTok show when they spent or sold (audit 2026-12-06) */
+    checkPlatforms(b).then(changed => { if (changed) { if (shell) shell.update(session()); router.refreshMenu(); } }).catch(() => {});
   };
   onSession(peak);
   router.start(shell);

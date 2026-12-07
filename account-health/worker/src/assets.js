@@ -212,7 +212,18 @@ export async function tagAssets(env, act, limit = 25) {
   return { act, tagged: done, failed, cost: Math.round(cost * 10000) / 10000 };
 }
 
-/** Search the library. Words match the description, name, products, clothing, setting and colors. */
+/* A finished ad sitting in the photo folder (audit 2026-12-06: Cyber Week and sale graphics showed as the newest
+   "photos"): tagged as a graphic, described as an ad, or kept in a sale or ads folder. Same test as the engine's
+   production/queries.js AD_SQL; keep the two identical. */
+const DESC = `lower(COALESCE(descr,''))`, WHERE_AT = `lower(COALESCE(path,'') || ' ' || COALESCE(name,''))`;
+export const AD_SQL = `(COALESCE(setting,'') = 'graphic'
+  OR instr(${DESC}, 'advertis') > 0 OR instr(${DESC}, 'promotional') > 0 OR instr(${DESC}, 'text overlay') > 0
+  OR instr(${DESC}, 'headline') > 0 OR instr(${DESC}, '% off') > 0 OR instr(${DESC}, 'sale graphic') > 0
+  OR instr(${WHERE_AT}, 'black friday') > 0 OR instr(${WHERE_AT}, 'cyber') > 0 OR instr(${WHERE_AT}, 'bfcm') > 0
+  OR instr(${WHERE_AT}, '/ads/') > 0 OR instr(${WHERE_AT}, 'final ad') > 0 OR instr(${WHERE_AT}, 'statics') > 0)`;
+
+/** Search the library. Words match the description, name, products, clothing, setting and colors.
+    kind=photos leaves finished ads out, kind=ads keeps only them; offset pages. */
 export async function listAssets(env, act, p = {}) {
   await ensure(env);
   const where = [`act_id = ?1`, `status IN ('tagged', 'new')`], args = [act];
@@ -220,14 +231,18 @@ export async function listAssets(env, act, p = {}) {
   if (p.people === 'yes') where.push('people > 0'); if (p.people === 'no') where.push('people = 0');
   if (p.setting) add('setting = ?', p.setting);
   if (p.source === 'locus') where.push(`source = 'locus'`);
+  if (p.kind === 'photos') where.push(`NOT ${AD_SQL}`); if (p.kind === 'ads') where.push(AD_SQL);
   for (const w of String(p.q || '').toLowerCase().split(/\s+/).filter(x => x.length > 1).slice(0, 6)) add(`lower(COALESCE(descr,'') || ' ' || COALESCE(name,'') || ' ' || COALESCE(products,'') || ' ' || COALESCE(tags_json,'') || ' ' || COALESCE(path,'')) LIKE ?`, `%${w}%`);
-  const lim = Math.min(+p.limit || 120, 400);
-  const { results } = await env.DB.prepare(`SELECT file_id, name, path, w, h, status, people, setting, shot, products, colors, descr, thumb_key, modified, source, kind, cost, look_json FROM p_asset WHERE ${where.join(' AND ')} ORDER BY modified DESC LIMIT ${lim}`).bind(...args).all();
+  const lim = Math.min(+p.limit || 120, 400), off = Math.max(0, Math.floor(+p.offset || 0));
+  const { results } = await env.DB.prepare(`SELECT file_id, name, path, w, h, status, people, setting, shot, products, colors, descr, thumb_key, modified, source, kind, cost, look_json FROM p_asset WHERE ${where.join(' AND ')} ORDER BY modified DESC, file_id LIMIT ${lim} OFFSET ${off}`).bind(...args).all();
   const counts = await env.DB.prepare(`SELECT status, COUNT(*) n FROM p_asset WHERE act_id = ?1 GROUP BY status`).bind(act).all();
-  const settings = await env.DB.prepare(`SELECT setting, COUNT(*) n FROM p_asset WHERE act_id = ?1 AND status = 'tagged' GROUP BY setting ORDER BY n DESC`).bind(act).all();
+  /* the setting chips count what the grid would show: under photos, finished ads are left out of them too */
+  const kindSql = p.kind === 'photos' ? ` AND NOT ${AD_SQL}` : p.kind === 'ads' ? ` AND ${AD_SQL}` : '';
+  const settings = await env.DB.prepare(`SELECT setting, COUNT(*) n FROM p_asset WHERE act_id = ?1 AND status = 'tagged'${kindSql} GROUP BY setting ORDER BY n DESC`).bind(act).all();
   const looks = (await env.DB.prepare(`SELECT COUNT(*) n FROM p_asset WHERE act_id = ?1 AND source = 'locus' AND status = 'tagged'`).bind(act).first().catch(() => null))?.n || 0;
+  const ads = (await env.DB.prepare(`SELECT COUNT(*) n FROM p_asset WHERE act_id = ?1 AND status IN ('tagged', 'new') AND ${AD_SQL}`).bind(act).first().catch(() => null))?.n || 0;
   const at = (await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`assetsSyncAt:${act}`).first().catch(() => null))?.value || null;
-  return { act, items: (results || []).map(r => ({ ...r, look: r.look_json ? safeJson(r.look_json, null) : null, look_json: undefined })), looks, counts: Object.fromEntries((counts.results || []).map(r => [r.status, r.n])), settings: settings.results || [], synced_at: at, sources: await sourcesFor(env, act) };
+  return { act, items: (results || []).map(r => ({ ...r, look: r.look_json ? safeJson(r.look_json, null) : null, look_json: undefined })), looks, ads, counts: Object.fromEntries((counts.results || []).map(r => [r.status, r.n])), settings: settings.results || [], synced_at: at, sources: await sourcesFor(env, act) };
 }
 
 /** One library image at Studio size, for the browser to shrink and upload like a file it picked (2026-10-08).

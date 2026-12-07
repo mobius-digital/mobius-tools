@@ -11,7 +11,7 @@ import { setWriter, WRITES } from '../write.js';
 import { isSample } from '../data.js';
 import { boardFor, send } from '../pages/creative/reads.js';
 import { sampleWrite, sampleBoard, resetSample } from '../pages/creative/sample.js';
-import { createLoad, cardOutcome, counts, shown, isLate, canWrite, clientLists, boardColumns, briefLines, dueThisWeek, MAX_GO, CTAS, reviewKind, decideBody } from '../pages/creative/model.js';
+import { createLoad, cardOutcome, counts, shown, isLate, isStale, staleWhy, titleLiveDay, canWrite, clientLists, boardColumns, briefLines, dueThisWeek, MAX_GO, CTAS, reviewKind, decideBody } from '../pages/creative/model.js';
 import { loadReview } from '../pages/creative/review.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -101,16 +101,21 @@ await ok('Load refuses until the same body was checked; more than 12 refused; a 
   assert.match(L2.tick(held.file_id, true), /No headline/);
   assert.ok(!L2.picked.has(held.file_id));
 });
-await ok('counts and filters use the server\'s late and needs_client; a live card is never late', () => {
+await ok('the chips count their columns (In review, Ready), Late is the server\'s flag; a live card is never late', () => {
   const cards = [
     { id: 'a', board: 'making', late: true }, { id: 'b', board: 'review', needs_client: 'ad' }, { id: 'c', board: 'ready', assignee: 'Sam Rivera' },
     { id: 'd', board: 'live', late: true, needs_client: 'ad' }, { id: 'e', board: 'review', due: '2000-01-01' }, { id: 'f', board: 'off', late: true },
+    { id: 'g', board: 'scheduled', due: '2000-01-01' },
   ];
-  assert.deepEqual(counts(cards), { needs: 1, ready: 1, late: 1 });
+  /* audit 2026-12-06: "Needs review 0" beside a Review column holding a card; the chips now match the columns */
+  assert.deepEqual(counts(cards), { needs: 2, ready: 2, late: 1, stale: 0 });
+  const inCol = Object.fromEntries(boardColumns(cards).map(c => [c.id, c.cards.length]));
+  assert.equal(counts(cards).needs, inCol.review, 'In review = the Review column');
+  assert.equal(counts(cards).ready, inCol.ready, 'Ready = the Ready column (Scheduled sits there)');
   assert.equal(isLate(cards[3]), false, 'live is never late');
   assert.equal(isLate(cards[4]), false, 'a past due date without the server\'s flag is not late');
   assert.deepEqual(shown(cards, { filter: 'late' }).map(c => c.id), ['a']);
-  assert.deepEqual(shown(cards, { filter: 'needs' }).map(c => c.id), ['b']);
+  assert.deepEqual(shown(cards, { filter: 'needs' }).map(c => c.id), ['b', 'e']);
   assert.deepEqual(shown(cards, { mine: true, me: 'Sam Rivera' }).map(c => c.id), ['c']);
   assert.deepEqual(shown(cards, { mine: true, me: '' }), [], 'Mine with no name shows nothing');
   const cols = boardColumns(cards);
@@ -123,6 +128,30 @@ await ok('counts and filters use the server\'s late and needs_client; a live car
   assert.ok(boardColumns(sb).every(col => col.cards.length > 0), 'every column has a card');
   const w = dueThisWeek([{ board: 'ready', due: '2026-12-02' }, { board: 'making', due: '2026-12-03' }, { board: 'live', due: '2026-12-09' }], '2026-12-01');
   assert.deepEqual([w.done, w.total, w.from, w.to], [1, 2, '2026-11-30', '2026-12-06']);
+});
+await ok('old cards nobody closed: a title that says live on a past day, or no move in 30 days, with no due date', () => {
+  const T = '2026-12-06';
+  assert.equal(titleLiveDay('Bonk BF stills, live Wed Nov 4', T), '2026-11-04');
+  assert.equal(titleLiveDay('Gift guide live Dec 20', T), '2026-12-20', 'a day a little ahead stays this year');
+  assert.equal(isStale({ board: 'brief', title: 'Gift guide live Dec 20', since: '2026-12-01' }, T), false, 'a card going live later this month is not old');
+  assert.equal(titleLiveDay('Summer drop live Aug 20', '2026-03-01'), '2025-08-20', 'months ahead = last year');
+  assert.equal(titleLiveDay('New year sale live Jan 3', '2026-12-28'), '2027-01-03', 'January seen in late December is next year');
+  assert.equal(titleLiveDay('Holiday ads live Dec 28', '2027-01-05'), '2026-12-28', 'December seen in early January is last year');
+  assert.equal(titleLiveDay('Holiday stills', T), '');
+  const cards = [
+    { id: 's1', board: 'brief', title: 'BF stills, live Wed Nov 4', since: '2026-11-20' },
+    { id: 's2', board: 'making', title: 'Polo video', since: '2026-10-01' },
+    { id: 'k1', board: 'making', title: 'Polo video', since: '2026-12-01' },
+    { id: 'k2', board: 'brief', title: 'BF stills, live Wed Nov 4', due: '2026-12-10', since: '2026-10-01' },
+    { id: 'k3', board: 'live', title: 'live Nov 4', since: '2026-10-01' },
+    { id: 'k4', board: 'review', title: 'Goes live Dec 5', since: '2026-12-01' },
+  ];
+  assert.deepEqual(cards.filter(c => isStale(c, T)).map(c => c.id), ['s1', 's2']);
+  assert.equal(counts(cards, T).stale, 2);
+  assert.deepEqual(shown(cards, { filter: 'stale', today: T }).map(c => c.id), ['s1', 's2']);
+  assert.match(staleWhy(cards[0], T), /title says live Nov 4/);
+  assert.match(staleWhy(cards[1], T), /no move in 66 days/);
+  assert.equal(staleWhy(cards[2], T), '');
 });
 await ok('client and See as client cannot write; the client lists hold only needs_client cards and no owner names', () => {
   assert.equal(canWrite({ role: 'client', me: { role: 'client' } }), false);

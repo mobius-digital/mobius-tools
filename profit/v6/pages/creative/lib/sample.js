@@ -87,8 +87,8 @@ export function resetSample() { W = null; }
 
 const words = x => [x.descr, x.name, x.products, x.colors, x.setting, x.shot, x.path].join(' ').toLowerCase();
 /** GET /api/assets, filtered as listAssets does. */
-export function sampleAssets(act, { q = '', people = 'all', setting = '' } = {}) {
-  if (act !== NL) return { act, items: [], looks: 0, counts: {}, settings: [], synced_at: null, sources: [] };
+export function sampleAssets(act, { q = '', people = 'all', setting = '', kind = 'photos', offset = 0 } = {}) {
+  if (act !== NL) return { act, items: [], looks: 0, ads: 0, counts: {}, settings: [], synced_at: null, sources: [] };
   const all = world().photos;
   const f = peopleFilter(people);
   const ws = String(q || '').toLowerCase().split(/\s+/).filter(w => w.length > 1);
@@ -99,7 +99,8 @@ export function sampleAssets(act, { q = '', people = 'all', setting = '' } = {})
   const by = {};
   for (const x of tagged) by[x.setting] = (by[x.setting] || 0) + 1;
   return {
-    act, items: copy(items), looks: tagged.filter(x => x.source === STUDIO).length,
+    /* the sample folder holds no finished ads: kind=ads is empty, photos and all are the same; offset pages like the server */
+    act, items: kind === 'ads' ? [] : copy(items.slice(Math.max(0, +offset || 0))), looks: tagged.filter(x => x.source === STUDIO).length, ads: 0,
     counts: { tagged: tagged.length, new: all.filter(x => x.status === 'new').length },
     settings: Object.entries(by).map(([s, n]) => ({ setting: s, n })).sort((a, b) => b.n - a.n),
     synced_at: new Date(Date.now() - 12 * 60e3).toISOString(),

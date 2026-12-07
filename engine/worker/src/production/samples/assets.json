@@ -10,6 +10,7 @@
     }
   ],
   "looks": 1,
+  "ads": 0,
   "counts": { "tagged": 1, "new": 1, "gone": 1 },
   "settings": [{ "setting": "lifestyle outdoor", "n": 1 }],
   "synced_at": "2026-01-06T09:00:00.000Z",

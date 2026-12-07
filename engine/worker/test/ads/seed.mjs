@@ -32,8 +32,8 @@ export function seedRows() {
   return {
     brands: [{ id: NORTH, slug: 'north-kites', name: 'North Kites', legacy_key: N_ACT, target_cpa: 30, target_roas: 2.5 }],
     ads: [
-      { act_id: N_ACT, ad_id: '1001', name: '412 A | Still', adset_id: 's1', campaign_id: 'c1', first_spend_date: '2026-01-02', media_type: 'image', asset_key: 'k1' },
-      { act_id: N_ACT, ad_id: '1002', name: '412 B | Still', adset_id: 's1', campaign_id: 'c1', first_spend_date: '2025-12-30', media_type: 'image', asset_key: 'k2' },
+      { act_id: N_ACT, ad_id: '1001', name: '412 A | Still', adset_id: 's1', campaign_id: 'c1', first_spend_date: '2026-01-02', media_type: 'image', asset_key: 'k1', status: 'ACTIVE' },
+      { act_id: N_ACT, ad_id: '1002', name: '412 B | Still', adset_id: 's1', campaign_id: 'c1', first_spend_date: '2025-12-30', media_type: 'image', asset_key: 'k2', status: 'PAUSED' },
       { act_id: N_ACT, ad_id: '1003', name: 'Giveaway | Video', adset_id: 's2', campaign_id: 'c2', created_time: '2026-01-04T08:00:00', media_type: 'video' },
       { act_id: R_ACT, ad_id: '2001', name: '77 A | Still', adset_id: 's9', campaign_id: 'c9', first_spend_date: '2026-01-03' },
     ],
