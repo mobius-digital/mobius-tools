@@ -21,7 +21,7 @@ import { card, tile, fig, stateChip, barChart, groupBars, withTable, seg, select
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
-import { monthName, ltvSentence, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
+import { monthName, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
 import { addCu7Css, cuAsk } from './style7.js';
 
 const okN = v => v != null && v !== '' && isFinite(+v);
@@ -37,9 +37,13 @@ const people = n => count(n) + (+n === 1 ? ' person' : ' people');
 /* ---------- worth vs cost ---------- */
 function worthCard(ctx, d, t, curve, histWin, costWin) {
   const j = d.answer.journey;
-  const c = card({ title: 'Customer value vs cost', win: histWin, answer: ltvSentence(curve) || null });
+  /* payback is Plan > Profit's first order answer, word for word in its numbers (review 12-06): never sales over ad
+     cost, never a second payback worked out here */
+  const pc = paybackChip(d.first);
+  const c = card({ title: 'Customer value vs cost', win: histWin, answer: worthLine(curve, pc) });
   const r = t.ratio.value;
-  const state = okN(r) ? stateChip(r >= 1 ? 'good' : 'bad', r >= 1 ? 'Pays back their cost within 90 days' : 'Not paid back within 90 days') : h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.');
+  const state = !okN(r) ? h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.')
+    : pc.tone !== undefined ? stateChip(pc.tone, pc.text) : h('p', { class: 'cu7-note' }, pc.text);
   const figBox = h('div', { class: 'cu7-fig' },
     h('div', { class: 'l7-lbl' }, h('span', null, 'Sales per customer over cost to win')),
     fig(okN(r) ? r : null, v => (okN(v) ? (+v).toFixed(2) + 'x' : 'Not in yet'), { cls: 'cu7-big', label: 'LTV over cost, ' + ratio(r) }),
@@ -50,32 +54,69 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
   const pts = [];
   if (okN(j.first_aov)) pts.push({ label: 'First order', days: 0, ltv: +j.first_aov, customers: null, low: false });
   curve.points.forEach(p => pts.push(p));
-  const points = pts.map(p => ({ label: p.days === 0 ? '1st order' : 'Day ' + p.days, value: p.ltv,
-    tip: { t: p.days === 0 ? 'The first order' : 'By day ' + p.days, v: money(p.ltv) + ' per customer', s: p.customers != null ? count(p.customers) + ' customers that far in' + (p.low ? ', thin' : '') : 'Average first order' } }));
+  /* a day no customer has reached yet says so (2026-12-06 audit: Day 365 was an empty slot) */
+  const points = pts.map(p => ({ label: p.days === 0 ? '1st order' : 'Day ' + p.days + (okN(p.ltv) ? '' : ', too new'), value: p.ltv,
+    tip: okN(p.ltv) || p.days === 0 ? { t: p.days === 0 ? 'The first order' : 'By day ' + p.days, v: money(p.ltv) + ' per customer', s: p.customers != null ? count(p.customers) + ' customers that far in' + (p.low ? ', thin' : '') : 'Average first order' }
+      : { t: 'Day ' + p.days, v: 'Too new', s: 'No customer is ' + p.days + ' days past their first order yet' } }));
   const d90 = pts.findIndex(p => p.days === 90);
   const chart = barChart({ points, axis: short, best: false, bestAt: d90 >= 0 ? d90 : null, bestLabel: '90 days', height: 220, goal: okN(curve.cost) ? { value: curve.cost, label: 'Cost to win ' + money(curve.cost) } : null });
   const table = { caption: 'Sales per customer by days since the first order', cols: [
-    { key: 'label', label: 'Since the first order' }, { key: 'ltv', label: 'Sales per customer', num: true, fmt: money },
+    { key: 'label', label: 'Since the first order' }, { key: 'ltv', label: 'Sales per customer', num: true, fmt: v => (okN(v) ? money(v) : 'Too new') },
     { key: 'customers', label: 'Customers counted', num: true, fmt: v => (v == null ? 'All' : count(v)) }, { key: 'repeat', label: 'Ordered again', num: true, fmt: v => (v == null ? '' : pct(v)) }],
     rows: pts.map(p => ({ label: p.days === 0 ? 'First order' : p.days + ' days', ltv: p.ltv, customers: p.customers, repeat: p.repeat })) };
   c.classList.add('cu7-hero');
   c.append(h('div', { class: 'cu7-worth' }, figBox, h('div', null, withTable(chart, table, { label: 'Sales per customer as' }),
-    h('p', { class: 'cu7-note' }, 'Bars: what a customer spent in total by that day, first order included, among customers old enough to have reached it. The line: ad spend over new customers, ' + costWin + '.'))));
+    h('p', { class: 'cu7-note' }, 'Bars: what a customer spent in total by that day, first order included, among customers old enough to have reached it. The line: ad spend over new customers, ' + costWin + (t.cost && t.cost.from === 'profit' ? ', the same as Plan > Profit' : '') + '.'))));
   return c;
 }
 
+/** The payback line from Plan > Profit's first order (metrics.firstOrderProfitFrom via Profit's loader): what is left
+    of the first order after product, delivery, fees and the cost to win. Held or not read = a plain note, no tone.
+    -> { tone: 'good' | 'bad', text } | { text } (a note) */
+export function paybackChip(F) {
+  if (!F) return { text: 'Payback did not load. Plan > Profit works it out from product costs.' };
+  if (F.state === 'ok' && okN(F.left)) {
+    return +F.left >= 0 ? { tone: 'good', text: 'The first order pays back its cost: ' + money(F.left) + ' left after costs, as on Plan > Profit' }
+      : { tone: 'bad', text: 'The first order is ' + money(-F.left) + ' short of its cost after costs, as on Plan > Profit' };
+  }
+  if (F.state === 'held') return { text: 'Payback is held back, as on Plan > Profit: ' + (F.stateNote || 'the costs have not passed their check') + '.' };
+  return { text: 'No payback yet: ' + (F.stateNote || 'Plan > Profit has no answer') + '.' };
+}
+/** The worth card's sentence: what a customer spends in 90 days and what one costs to win, then Profit's payback. */
+export function worthLine(curve, pc) {
+  const p90 = curve && curve.points ? curve.points.find(p => p.days === 90) : null;
+  const worth = p90 && okN(p90.ltv) ? 'A new customer spends ' + money(p90.ltv) + ' in their first 90 days' : '';
+  const cost = curve && okN(curve.cost) ? (worth ? ' and costs ' : 'A new customer costs ') + money(curve.cost) + ' to win' : '';
+  const lead = worth + cost;
+  return lead ? lead + '.' : null;
+}
+
 /* ---------- this range: one tile row ---------- */
+/** The range tiles, all from Home's one store read (/api/client through metrics.js): new customers and orders, new
+    customer sales over that same new customer count, cost per new customer. Each tile names its own source (review
+    12-06: the AOV divided by a different count and borrowed the tile's label).
+    r: value.js load's range { nc, newRev, orders, cac }. -> { newCustomers, newAov, cac, orders, returningOrders,
+    returningShare, src: { nc, aov, cac, ret } } (null where a read did not answer) */
+const srcId = m => { const id = m && m.source && m.source.id; return id === 'shopify' ? 'shopify' : id === 'triple_whale' ? 'tw' : null; };
+export function rangeTilesFrom(r) {
+  const v = m => (m && m.state !== 'error' && okN(m.value) ? +m.value : null);
+  const nc = v(r && r.nc), orders = v(r && r.orders), rev = v(r && r.newRev);
+  const returning = orders != null && nc != null ? Math.max(0, orders - nc) : null;
+  return { newCustomers: nc, newAov: rev != null && nc > 0 ? rev / nc : null, cac: v(r && r.cac), orders, returningOrders: returning,
+    returningShare: orders > 0 && returning != null ? returning / orders : null,
+    src: { nc: srcId(r && r.nc), aov: srcId(r && r.newRev), cac: null, ret: srcId(r && r.orders) } };
+}
+const SRC_WORD = { shopify: 'Shopify orders', tw: 'Triple Whale' };
 function rangeTiles(ctx, d) {
-  const win = ctx.win, hd = d.answer.headline || {}, w = d.answer.journey.window || {};
-  const newOrders = okN(hd.new_orders) ? +hd.new_orders : okN(w.orders) ? +w.orders - (+w.returning_orders || 0) : null;
-  const retShare = okN(w.revenue) && +w.revenue > 0 ? (+w.returning_revenue || 0) / +w.revenue : null;
-  const pop = (title, value, rows, text) => () => metricPop({ title, value, win: win.dates, rows: [...rows, ['From', 'Triple Whale orders']], text });
-  const one = (label, value, fmt, rows, text) => tile({ label, value, fmt, src: 'tw', onClick: pop(label, fmt(value), rows, text), aria: label + ', ' + fmt(value) + ', ' + win.dates + '. Open the details' });
+  const win = ctx.win, T = rangeTilesFrom(d.range);
+  const one = (label, value, fmt, src, rows, text) => tile({ label, value, fmt, src: src || undefined,
+    onClick: () => metricPop({ title: label, value: fmt(value), win: win.dates, rows: [...rows, ['From', src ? SRC_WORD[src] : 'Ad spend over new customers']], text }),
+    aria: label + ', ' + fmt(value) + ', ' + win.dates + '. Open the details' });
   return h('div', { class: 'cu7-tiles', style: '--n:4', role: 'group', 'aria-label': 'This range, ' + win.dates },
-    one('New customers', newOrders, count, [['Orders in the range', count(w.orders)], ['From returning customers', count(w.returning_orders)]], 'First orders in the range: people who never bought before it opened.'),
-    one('New customer AOV', hd.new_aov, money, [], 'The average first order in the range: new customer sales over new customer orders.'),
-    one('Cost per new customer', hd.cac, money, [], 'Ad spend in the range over new customers in the range. The worth card uses the last 90 days.'),
-    one('Returning share', retShare, pct, [['Sales in the range', money(w.revenue)], ['From returning customers', money(w.returning_revenue)]], 'Share of sales from people who bought before the range opened. This counts orders, not people: one shopper buying three times counts three times.'));
+    one('New customers', T.newCustomers, count, T.src.nc, [['Orders in the range', count(T.orders)], ['From returning customers', count(T.returningOrders)]], 'First orders in the range: people who never bought before. The same count as Home.'),
+    one('New customer AOV', T.newAov, money, T.src.aov, [], 'New customer sales over the new customers in the tile beside it. The new and returning sales split is Triple Whale\u2019s.'),
+    one('Cost per new customer', T.cac, money, T.src.cac, [], 'Ad spend in the range over new customers in the range, the same as Home. The worth card uses the last 90 days.'),
+    one('Returning share', T.returningShare, pct, T.src.ret, [['Orders in the range', count(T.orders)], ['From returning customers', count(T.returningOrders)]], 'Share of orders from people who bought before: orders minus new customers, over orders.'));
 }
 
 /* ---------- when they come back ---------- */
@@ -87,9 +128,11 @@ export function timingLine(tm) {
   const os = tm.orders.filter(o => okN(o.median));
   if (!os.length) return null;
   const since = o => (o.order === 2 ? 'the first order' : 'the ' + nth(o.order - 1));
-  const parts = os.map((o, i) => (i === 0 ? `half of ${nth(o.order)} orders land within ${o.median} days of ${since(o)}` : `${nth(o.order)} within ${o.median} days of ${since(o)}`));
+  /* whole days (2026-12-06 audit: "4th within 12.5 days") */
+  const days = o => Math.round(+o.median);
+  const parts = os.map((o, i) => (i === 0 ? `half of ${nth(o.order)} orders land within ${days(o)} days of ${since(o)}` : `${nth(o.order)} within ${days(o)} days of ${since(o)}`));
   const lead = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
-  const m = os.map(o => o.median);
+  const m = os.map(days);
   const trend = os.length > 1 && m.every((v, i) => i === 0 || v < m[i - 1]) ? ' Each order after the first comes back sooner than the one before.'
     : os.length > 1 && m.every((v, i) => i === 0 || v > m[i - 1]) ? ' Each order after the first takes longer than the one before.' : '';
   return lead[0].toUpperCase() + lead.slice(1) + '.' + trend;
@@ -116,14 +159,14 @@ function nextCard(ctx, d, histWin) {
   const mctx = { win: ctx.win };
   const pj0 = M.productJourneyFrom(d.answer, mctx, { by: 'product' });
   if (pj0.state !== 'ok') return null;
-  const st = { by: 'product', key: pj0.rows[0].key };
+  const st = { by: 'product', key: firstPick(pj0.rows).key };
   const c = card({ title: 'Second order products', win: histWin });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
   /* where the categories come from (2026-12-06): the brand's own (Brand settings > Categories) or the store's product type */
   const catSrc = h('p', { class: 'cu7-note', hidden: '' });
   const draw = () => {
     const pj = M.productJourneyFrom(d.answer, mctx, { by: st.by });
-    const row = pj.rows.find(r => r.key === st.key) || pj.rows[0];
+    const row = pj.rows.find(r => r.key === st.key) || firstPick(pj.rows);
     st.key = row.key;
     const label = st.by === 'category' ? 'First order had' : 'First product';
     pickBox.replaceChildren(
@@ -144,6 +187,14 @@ function nextCard(ctx, d, histWin) {
     h('p', { class: 'cu7-note' }, 'Only products new in the 2nd order count. Triple Whale carts can’t show a repeat of the same product (that needs Shopify order lines). Gifts and add-ons under $5 are left out. Shares are of people who came back, so they can add past 100%.'));
   draw();
   return c;
+}
+
+/** The first product the picker opens on: the one most first-time buyers chose that the store still sells (2026-12-06
+    audit: it opened on a retired wedge). A retired or unnamed product only when nothing else is there. */
+export function firstPick(rows) {
+  const named = r => !r.retired && !!r.name && !/^Retired product \(/.test(r.name) && !/^Product \d+$/.test(r.name);
+  const pool = rows.filter(named);
+  return (pool.length ? pool : rows).slice().sort((a, b) => (b.customers || 0) - (a.customers || 0))[0];
 }
 
 /** The line under the category picker: whose categories these are, with the way to change them for the team. */
@@ -193,6 +244,9 @@ function cohortCard(ctx, d, histWin) {
   return c;
 }
 
+/** Email ideas are suggestions: never in Data only. */
+export const showIdeas = ctx => !(ctx && ctx.mode === 'data');
+
 /* ---------- the page ---------- */
 /** renderV7(el, ctx, d): appends the page. d: { answer, cost } from value.js load(); the journey is already checked ok. */
 export function renderV7(el, ctx, d) {
@@ -212,7 +266,8 @@ export function renderV7(el, ctx, d) {
   range.append(rangeTiles(ctx, d));
   put(range, 12);
   put(timingCard(ctx, d, histWin), 12);
-  const next = nextCard(ctx, d, histWin), ideas = ideasCard(ctx, d, histWin);
+  /* Data only: no suggestion cards (2026-12-06 audit) */
+  const next = nextCard(ctx, d, histWin), ideas = showIdeas(ctx) ? ideasCard(ctx, d, histWin) : null;
   put(next, next ? 7 : 12); put(ideas, next ? 5 : 12);
   put(cohortCard(ctx, d, histWin), 12);
   page.append(grid);

@@ -35,8 +35,10 @@ const mock = async (url, init = {}) => {
   if (u.pathname === '/api/campaigns/') return J([{ id: 'C1', attributes: { name: 'Oct drop', status: 'Sent', send_time: '2026-10-01T14:00:00Z' } }]);
   if (u.pathname === '/api/metrics/') return J([{ id: 'M1', attributes: { name: 'Placed Order', integration: { name: 'Shopify' } } }]);
   if (u.pathname === '/api/campaign-values-reports/') { const body = JSON.parse(init.body); assert.match(body.data.attributes.filter, /any\(campaign_id,\["C1"\]\)/); assert.equal(body.data.attributes.conversion_metric_id, 'M1'); return J({ attributes: { results: [{ groupings: { campaign_id: 'C1' }, statistics: { recipients: 9000, open_rate: 0.41, click_rate: 0.03, conversion_rate: 0.012, conversion_value: 4100 } }] } }); }
+  if (u.pathname === '/api/flow-values-reports/') { const body = JSON.parse(init.body); FLOW_TF.push(body.data.attributes.timeframe); return J({ attributes: { results: [{ groupings: { flow_id: 'F1', send_channel: 'email', flow_message_id: 'FM1' }, statistics: { recipients: 100, delivered: 99, conversion_value: 250, conversions: 3 } }] } }); }
   return new Response('{}', { status: 404 });
 };
+const FLOW_TF = [];
 const kv = await import('./src/klaviyo.js');
 kv.useFetch(mock);
 
@@ -85,6 +87,30 @@ await check('a good cached read stamps the Klaviyo connection (Connections "Last
   const after = db.prepare(`SELECT last_sync FROM connections WHERE kind = 'klaviyo' AND external_id = 'ACC1'`).get();
   assert.ok(Date.parse(after.last_sync) > Date.parse('2026-12-01T00:00:00Z'), after.last_sync);
   assert.match(after.last_sync, /Z$/);
+});
+await check('flows follow the date bar: a from/to read asks Klaviyo for those days in the account zone, kept apart from the 90 day copy', async () => {
+  assert.deepEqual(kv.flowRange('2026-11-29', '2026-12-05'), { from: '2026-11-29', to: '2026-12-05' });
+  assert.equal(kv.flowRange('2026-12-05', '2026-11-29'), null, 'backwards');
+  assert.equal(kv.flowRange('2025-01-01', '2026-12-05'), null, 'over a year');
+  assert.equal(kv.flowRange('x', '2026-12-05'), null);
+  assert.deepEqual(kv.flowTimeframe(null, 'America/Chicago'), { key: 'last_90_days' });
+  assert.deepEqual(kv.flowTimeframe({ from: '2026-11-29', to: '2026-12-05' }, 'America/Chicago'), { start: '2026-11-29T06:00:00.000Z', end: '2026-12-06T06:00:00.000Z' });
+  FLOW_TF.length = 0;
+  const r = await kv.klaviyoView(env, 'act_1', 'flows_report', null, { from: '2026-11-29', to: '2026-12-05' });
+  assert.equal(r.from, '2026-11-29'); assert.equal(r.to, '2026-12-05');
+  assert.match(r.results_note, /2026-11-29 to 2026-12-05/);
+  assert.ok(FLOW_TF.length === 1 && FLOW_TF[0].start && !FLOW_TF[0].key, 'a custom timeframe, not last_90_days');
+  assert.equal(r.flows.find(f => f.id === 'F1').revenue, 250);
+  const keys = db.prepare(`SELECT key FROM settings WHERE key LIKE 'klv:act_1:flows_report%'`).all().map(x => x.key);
+  assert.ok(keys.includes('klv:act_1:flows_report:2:2026-11-29:2026-12-05'), keys.join(','));
+  /* a write in Locus drops every copy, the per-range ones too; another brand's copies stay */
+  db.prepare(`INSERT INTO settings (key, value) VALUES ('klv:act_10:flows_report:2:2026-11-29:2026-12-05', '{}')`).run();
+  await kv.bust(env, 'act_1');
+  const left = db.prepare(`SELECT key FROM settings WHERE key LIKE 'klv:act_1%:flows_report%'`).all().map(x => x.key);
+  assert.deepEqual(left, ['klv:act_10:flows_report:2:2026-11-29:2026-12-05']);
+  FLOW_TF.length = 0;
+  await kv.klaviyoView(env, 'act_1', 'flows_report', null, { from: '2026-11-29', to: '2026-12-05' });
+  assert.equal(FLOW_TF.length, 1, 'read again from Klaviyo after the bust, not from memory');
 });
 const failed = checks.filter(c => !c.pass);
 console.log(`\n${checks.length - failed.length}/${checks.length} passed`);

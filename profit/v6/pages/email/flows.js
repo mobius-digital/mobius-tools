@@ -8,7 +8,7 @@
 
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, statusDot, toast } from '../../kit.js';
 import { money } from '../../fmt.js';
-import { klaviyoFor, oldest, headSources } from './reads.js';
+import { klaviyoFor, flowsFor, oldest, headSources } from './reads.js';
 import { flowsModel, flowMessages, ok, FLOWS_ATTR } from './model.js';
 import { footLine, klaviyoState, usd, rate, notReadLine } from './sheet.js';
 import { CSS } from './styles.js';
@@ -19,8 +19,10 @@ let TICKET = 0, ALIVE = false;
 export const LAST_90 = "Flows are read on Klaviyo's last 90 days";
 
 export async function readFlows(ctx, { fresh = false } = {}) {
-  const rep = await klaviyoFor(ctx.brand, 'flows_report', { fresh });
-  return { asOf: oldest([rep]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [rep] }]), model: flowsModel(rep.error ? { error: rep.error } : rep.data) };
+  /* the new look follows the date bar (audit 12-06: flows were fixed to 90 days whatever the dates said); the old look
+     keeps Klaviyo's last 90 days */
+  const { rep, fallback } = isV7() ? await flowsFor(ctx.brand, ctx.win, { fresh }) : { rep: await klaviyoFor(ctx.brand, 'flows_report', { fresh }), fallback: null };
+  return { asOf: oldest([rep]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [rep] }]), model: { ...flowsModel(rep.error ? { error: rep.error } : rep.data), fallback } };
 }
 
 export const flowStatus = s => (s === 'live' ? statusDot('good', 'Live') : s === 'manual' ? statusDot('warn', 'Switched off') : s === 'draft' ? statusDot('off', 'Draft') : statusDot('off', s ? String(s) : 'Not read'));
@@ -28,7 +30,8 @@ const channelWords = ch => (ch && ch.length ? ch.map(c => (c === 'sms' ? 'Text' 
 
 export default {
   title: () => (isV7() ? MENU_LABEL : 'Email and SMS'),
-  controls: [],
+  /* the date bar in the new look only (the old look reads Klaviyo's last 90 days) */
+  get controls() { return isV7() ? ['range'] : []; },
   attrLine: FLOWS_ATTR,
   render(el, ctx) {
     addStyles('em-css', CSS);

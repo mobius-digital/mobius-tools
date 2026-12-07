@@ -266,8 +266,11 @@ export const CORE = [
   { id: 'winback', label: 'Win back', name: /win.?back|lapsed/i, trigger: null },
 ];
 const FLOW_RESULTS = ['recipients', 'open_rate', 'click_rate', 'orders', 'sales', 'per_message', 'order_rate'];
+/* a flow Klaviyo no longer lists (deleted, or a report row with no flow behind it) comes back with its id as its name
+   and no status: it is marked unnamed, so no ranking leads with "W8uz7d" (audit 12-06) */
 const flowRow = f => ({
   id: String(f.id), name: f.name || String(f.id), status: f.status || null, trigger: f.trigger || null, channels: Array.isArray(f.channels) ? f.channels : [],
+  updated: /^\d{4}-\d{2}-\d{2}/.test(String(f.updated || '')) ? String(f.updated).slice(0, 10) : null, unnamed: !f.status && (!f.name || String(f.name) === String(f.id)),
   recipients: n(f.recipients), open_rate: n(f.open_rate), click_rate: n(f.click_rate), orders: n(f.conversions), sales: n(f.revenue),
   per_message: n(f.revenue_per_recipient), order_rate: n(f.conversion_rate),
 });
@@ -278,8 +281,10 @@ export function flowsModel(rep) {
   const err = rep && rep.error ? String(rep.error) : (!rep ? 'Klaviyo did not answer' : null);
   const failed = !err && failedNote(rep.results_note);
   const rows = err ? [] : (rep.flows || []).map(flowRow).map(r => (failed ? { ...r, ...Object.fromEntries(FLOW_RESULTS.map(k => [k, null])), notRead: true } : r));
+  /* the dates the results cover: the read's own from / to when it was read for the date bar, else Klaviyo's last 90 days */
+  const range = !err && /^\d{4}-\d{2}-\d{2}$/.test(String(rep.from || '')) && /^\d{4}-\d{2}-\d{2}$/.test(String(rep.to || '')) ? { from: rep.from, to: rep.to } : null;
   const core = CORE.map(c => {
-    const byName = rows.filter(r => c.name.test(r.name));
+    const byName = rows.filter(r => !r.unnamed && c.name.test(r.name));
     const trig = r => !!(c.trigger && r.trigger && c.trigger.test(r.trigger));
     const both = byName.filter(trig).sort(liveFirst);
     if (both.length) return { ...c, flow: both[0], how: 'both' };
@@ -288,7 +293,7 @@ export function flowsModel(rep) {
     if (t.length) return { ...c, flow: t[0], how: 'trigger' };
     return { ...c, flow: null, how: null };
   });
-  return { error: err, noKey: isNoKey(err), rows, core, failed, reason: failed ? 'Klaviyo answered but did not return flow results, so results show as dashes.' : null };
+  return { error: err, noKey: isNoKey(err), rows, core, failed, range, reason: failed ? 'Klaviyo answered but did not return flow results, so results show as dashes.' : null };
 }
 /** A flow's messages (what=flow&id=). */
 export const flowMessages = r => (r && !r.error && Array.isArray(r.messages) ? r.messages.map((m, i) => ({
