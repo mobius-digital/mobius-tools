@@ -117,7 +117,7 @@ ok('review 1: a client\'s request row opens a page a client can open; the team\'
   const rq = { items: [{ id: 'r1', kind: 'approval', status: 'open', title: 'Approve the BF ads', created_at: '2026-12-06T15:00:00Z' }] };
   const href = fromRequests(rq, brand, { brands: [brand] }).needs[0].btn.href;
   assert.ok(!/#\/agency\//.test(href), 'never an agency page for a client: ' + href);
-  assert.equal(href, '../v5/#/brand/bonk-golf/requests/index');
+  assert.equal(href, '#/brand/bonk-golf/requests/index?item=r1', 'v6 Requests, never the old app (2026-12-07)');
   assert.equal(hrefFor({ to: 'requests', act_id: brand.id }, [brand]), '#/agency/all/clients/index?tab=requests');
   assert.equal(v6Home('#/agency/all/a-settings/messages'), '#/agency/all/settings/index?s=messages', 'the Messages catalog has its own tab');
 });

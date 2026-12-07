@@ -57,6 +57,7 @@ const VM = await import('../pages/email/v7-model.js');
 const V = await import('../pages/email/v7.js');
 const { lineOf } = await import('../menu.js');
 const { isV7 } = await import('../look.js');
+const await_app = await import('../config.js');
 const { overviewModel, flowsModel, campaignsModel } = await import('../pages/email/model.js');
 const { messageFor, PATHS } = await import('../pages/email/reads.js');
 const brand = id => session().brands.find(b => b.id === id);
@@ -311,6 +312,95 @@ await ok('Data only: no AI card on Overview; Klaviyo not connected is one empty 
   assert.equal(kids(r2)[0].byClass('l7-card').length, 1, 'one card');
   assert.equal(kids(r2)[0].byClass('l7-sbox').length, 1, 'one empty state');
   unlook();
+});
+/* ---------- a brand on Attentive instead of Klaviyo (Dec 7 2026, Ice & Gold) ---------- */
+const SRC = { sources: [{ source: 'organic', orders: 168, revenue: 14600 }, { source: 'attentive', orders: 14, revenue: 1150 }], orders: 182, revenue: 15750 };
+await ok('Attentive: found from its connection or from Triple Whale crediting it; a zero row is not "on"', () => {
+  const plain = { ...brand(NL), connections: ['shopify', 'triple_whale'] };
+  assert.deepEqual(VM.attentiveOf(plain, SRC), { on: true, connected: false, read: true, orders: 14, sales: 1150, readFrom: null });
+  assert.equal(VM.attentiveOf({ ...plain, connections: ['attentive'] }, null).on, true);
+  assert.equal(VM.attentiveOf({ ...plain, connections: ['attentive'] }, null).sales, null, 'nothing read is not a zero');
+  assert.equal(VM.attentiveOf(plain, { sources: [{ source: 'attentive', orders: 0, revenue: 0 }] }).on, false);
+  assert.equal(VM.attentiveOf(plain, { sources: [{ source: 'klaviyo', orders: 3, revenue: 90 }] }).on, false);
+  assert.equal(VM.attentiveOf(null, null).on, false);
+});
+const noKlaviyo = (b, attentive) => {
+  const win = { from: '2026-11-21', to: '2026-11-27', dates: 'Nov 21 to 27', days: 7 };
+  const nk = 'Klaviyo is not connected for this brand.';
+  const m = overviewModel({ hub: { cur: { email: 1150, revenue: 15750 }, series: [] }, cmp: null, daily: { error: nk }, ov: { error: nk }, win });
+  const d = { model: m, cw: null, camps: campaignsModel({ camps: { error: nk }, hub: null, win }), flows: flowsModel({ error: nk }), store: { series: [], state: 'ok' }, attentive };
+  assert.ok(V.klaviyoOff(d));
+  const root = new El('div');
+  V.overviewV7(root, { brand: b, win, mode: 'data' }, d);
+  return root.textContent;
+};
+await ok('Email Overview on Attentive: what Triple Whale credits to Attentive in words, and that sends are not read from Attentive; no Klaviyo nag', () => {
+  look(true);
+  const { APP_NAME } = await_app;
+  const t = noKlaviyo({ ...brand(NL), connections: ['shopify', 'triple_whale'] }, { data: SRC, error: null });
+  assert.match(t, /Triple Whale credits Attentive with \$1,150 from 14 orders in these dates\./);
+  assert.match(t, /last click was an Attentive text or email, with no paid ad touch/);
+  assert.ok(t.includes(APP_NAME + ' does not read Attentive campaigns directly'));
+  assert.doesNotMatch(t, /Klaviyo is not connected|Klaviyo key|Connect Klaviyo/);
+  assert.doesNotMatch(t, /null|undefined|NaN|\u2014/);
+  unlook();
+});
+await ok('Email Overview, Attentive connected but Triple Whale did not answer: says so, never a zero', () => {
+  look(true);
+  const t = noKlaviyo({ ...brand(NL), connections: ['attentive'] }, { data: null, error: 'timed out' });
+  assert.match(t, /Triple Whale did not answer for Attentive: timed out\. Nothing here is a zero\./);
+  assert.doesNotMatch(t, /\$0|0 orders|Connect Klaviyo/);
+  const z = noKlaviyo({ ...brand(NL), connections: ['attentive'] }, { data: { sources: [{ source: 'organic', orders: 3, revenue: 90 }] }, error: null });
+  assert.match(z, /Triple Whale credits no orders to Attentive in these dates\./);
+  unlook();
+});
+await ok('Email Overview on Attentive, window cut by the worker: names the first day read, never a zero for days not read', () => {
+  look(true);
+  const b = { ...brand(NL), connections: ['attentive'] };
+  const cutFrom = { sources: [{ source: 'organic', orders: 3, revenue: 90 }], cut: { asked_from: '2026-11-21', from: '2026-11-25', why: 'touches' } };
+  const t = noKlaviyo(b, { data: cutFrom, error: null });
+  assert.match(t, /Triple Whale credits no orders to Attentive from Nov 25 on\./);
+  assert.match(t, /Days before Nov 25 are not read yet/);
+  assert.doesNotMatch(t, /no orders to Attentive in these dates/);
+  const credited = noKlaviyo(b, { data: { ...SRC, cut: { asked_from: '2026-11-21', from: '2026-11-24', why: 'days' } }, error: null });
+  assert.match(credited, /Triple Whale credits Attentive with \$1,150 from 14 orders from Nov 24 on\./);
+  const none = noKlaviyo(b, { data: { sources: [], cut: { asked_from: '2026-11-21', from: null, why: 'touches' } }, error: null });
+  assert.match(none, /Attentive orders for these dates are not read yet\. Nothing here is a zero\./);
+  assert.doesNotMatch(none, /credits no orders|\$0/);
+  assert.equal(VM.attentiveOf(b, { sources: [], cut: { from: null } }).read, false);
+  assert.equal(VM.attentiveOf(b, cutFrom).readFrom, '2026-11-25');
+  unlook();
+});
+await ok('Email Overview with neither tool: one plain line offering Klaviyo or Attentive', () => {
+  look(true);
+  const t = noKlaviyo({ ...brand(NL), connections: ['shopify', 'triple_whale'] }, { data: { sources: [{ source: 'organic', orders: 3, revenue: 90 }] }, error: null });
+  assert.match(t, /No email tool connected/);
+  assert.match(t, /Connect Klaviyo or Attentive in Brand settings\./);
+  assert.doesNotMatch(t, /Triple Whale credits/);
+  unlook();
+});
+await ok('Campaigns, Flows and Calendar on an Attentive brand say what is read where, never "add the Klaviyo key"', () => {
+  look(true);
+  const nk = 'Klaviyo is not connected for this brand.';
+  const win = { from: '2026-11-21', to: '2026-11-27', dates: 'Nov 21 to 27', days: 7 };
+  const m = campaignsModel({ camps: { error: nk }, hub: null, win });
+  const at = new El('div');
+  V.campaignsV7(at, { brand: { ...brand(NL), connections: ['attentive'] }, win }, { model: m });
+  assert.match(at.textContent, /This brand sends with Attentive/);
+  assert.match(at.textContent, /does not read Attentive campaigns directly/);
+  const plain = new El('div');
+  V.campaignsV7(plain, { brand: { ...brand(NL), connections: ['shopify'] }, win }, { model: m });
+  assert.match(plain.textContent, /Sends come from Klaviyo\. On Attentive instead\?/);
+  assert.doesNotMatch(at.textContent + plain.textContent, /Klaviyo key/);
+  unlook();
+});
+await ok('Email Overview reads the unpaid sources only when Klaviyo is off', async () => {
+  const O = await import('../pages/email/overview.js');
+  const on = { model: { klaviyo: { noKey: false } } };
+  assert.equal(await O.withAttentive({ brand: brand(NL), win: { from: '2026-11-21', to: '2026-11-27' } }, on, false), on);
+  const off = { model: { klaviyo: { noKey: true } }, camps: { noKey: true }, flows: { noKey: true } };
+  const r = await O.withAttentive({ brand: brand(NL), win: { from: '2026-11-21', to: '2026-11-27' } }, off, false);
+  assert.ok(r.attentive && r.attentive.data && r.attentive.data.sources.some(x => x.source === 'attentive'), JSON.stringify(r.attentive));
 });
 await ok('when our sends sold: average Klaviyo sales per send by weekday and time of day, in the store zone', () => {
   const sent = [{ send_local: '2026-11-06T18:00', sales: 100 }, { send_local: '2026-11-13T19:30', sales: 300 }, { send_local: '2026-11-10T09:00', sales: 50 }, { send_local: '2026-11-11T09:00', sales: null, notRead: true }];

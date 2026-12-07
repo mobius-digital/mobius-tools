@@ -156,6 +156,13 @@ export const WRITES = Object.freeze({
   'ai.settings': W('ah', 'PUT', '/api/ask/settings'),
   'ai.brief': W('ah', 'PUT', '/api/ask/brief'),
   'agency.save': W('ah', 'PUT', '/api/settings'),
+  /* Requests (pages/requests, 2026-12-07: the old app's Requests page in v6): a reply on a thread (both sides), a
+     client's Approve or Ask for changes on an open approval, the team's Mark done / Open again { done }, and a client's
+     new request { act, kind: 'request', title, text, link }. account-health requests.js checks the brand on each. */
+  'requests.reply': W('ah', 'POST', '/api/requests/reply'),
+  'requests.decide': W('ah', 'POST', '/api/requests/decide'),
+  'requests.done': W('ah', 'POST', '/api/requests/done'),
+  'requests.new': W('ah', 'POST', '/api/requests'),
 });
 
 /* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the

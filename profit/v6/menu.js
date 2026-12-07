@@ -87,6 +87,9 @@ const HIDDEN = [
   L('profile', 'Profile', 'users', 'all', 'Suggestions, theme, attribution and saved columns.'),
   L('settings', 'Brand settings', 'gear', 'all', 'Goals, costs, connections, the store source and suggestion settings for the brand.'),
   L('more', 'More', 'menu', 'all', 'Every page.'),
+  /* one brand's approvals, asks and requests with the conversation under each (pages/requests, 2026-12-07). Opened
+     from Agency > Clients "Answer", the bell and Slack; a client login reads and answers only its own brand */
+  L('requests', 'Requests', 'mail', 'all', 'Everything between the team and the client: approvals, asks and requests, with the conversation under each.'),
 ];
 
 /* Mobius-only switches (agency features from GET /api/settings, set in app.js). A line with { feature } shows and

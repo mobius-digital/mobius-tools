@@ -13,7 +13,7 @@ let S = { me: null, role: 'team', realRole: 'team', brands: [], brand: null, asC
 const FNS = new Set();
 
 export const slugOf = name => String(name || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'brand';
-const ALL_SOURCES = ['shopify', 'triple_whale', 'meta', 'google', 'tiktok', 'amazon', 'klaviyo'];
+const ALL_SOURCES = ['shopify', 'triple_whale', 'meta', 'google', 'tiktok', 'amazon', 'klaviyo', 'attentive'];
 /* The worker's connection kinds that differ from a source id. */
 const KIND_SOURCE = { google_ads: 'google', tiktok_ads: 'tiktok' };
 /** connections as source ids. The real /api/brands sends objects { kind, status, ... } (kind google_ads for

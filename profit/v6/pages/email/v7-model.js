@@ -230,3 +230,21 @@ export function safeDoc(html) {
   const base = '<base target="_blank">';
   return /<head\b[^>]*>/i.test(s) ? s.replace(/<head\b([^>]*)>/i, '<head$1>' + base) : base + s;
 }
+
+/* ---------- a brand on Attentive instead of Klaviyo (Dec 7 2026, Ice & Gold) ----------
+   Klaviyo is the only email tool this app reads sends and flows from. A brand on Attentive gets what Triple Whale credits
+   to Attentive instead: the Attentive row of /api/hub/sources (orders whose last click was an Attentive text or email,
+   with no paid ad touch). */
+/** Is the brand on Attentive? A connection of kind attentive, or Triple Whale crediting Attentive with any order. */
+export function attentiveOf(brand, sources) {
+  const conn = !!(brand && Array.isArray(brand.connections) && brand.connections.includes('attentive'));
+  const rows = sources && Array.isArray(sources.sources) ? sources.sources : null;
+  const row = rows ? rows.find(r => r && String(r.source || '').toLowerCase() === 'attentive') || null : null;
+  const orders = row && ok(row.orders) ? +row.orders : null, sales = row && ok(row.revenue) ? +row.revenue : null;
+  const credited = !!row && ((orders || 0) > 0 || (sales || 0) > 0);
+  /* the worker reads unpaid orders only from the first day it has touches for (cut, hub.js sourcesWindow): from = the
+     first day read, null = nothing read yet. Days before it are not read, never zero. */
+  const cut = sources && sources.cut ? sources.cut : null;
+  return { on: conn || credited, connected: conn, read: !!rows && !(cut && !cut.from), orders: credited ? orders : null, sales: credited ? sales : null,
+    readFrom: cut && cut.from ? cut.from : null };
+}
