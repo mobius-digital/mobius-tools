@@ -6,7 +6,7 @@
 import { h, block, kpiTile, lineArea, barsChart, stepChart, flowChart, dataTable, stackBar, cellBar, empty, errorState, gateChart, notConnected, numText, tooltip } from '../../kit.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
-import { customersFor, costFor } from './reads.js';
+import { customersFor, costFor, firstOrderFor, costToWin, withMargin, rangeFor } from './reads.js';
 import { productThumbs } from './sample.js';
 import { isSample } from '../../data.js';
 import { monthName, ltvSentence, countedLines, NEEDS_HISTORY, hasHistory, phoneNow, chartWidth } from './model.js';
@@ -25,8 +25,10 @@ export default {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
     /* the channel Venn moved to Channel overlap (Dec 2): Value reads no paths */
-    const [c, cost] = await Promise.all([customersFor(ctx.brand, ctx.win), costFor(ctx.brand).catch(() => null)]);
-    return { ...c, cost };
+    /* cost to win = Plan > Profit's (2026-12-06 audit); the range tiles = Home's and Store's metrics */
+    const [c, cost90, first, range] = await Promise.all([customersFor(ctx.brand, ctx.win), costFor(ctx.brand).catch(() => null),
+      firstOrderFor(ctx.brand).catch(() => null), isV7() ? rangeFor(ctx.brand, ctx.win).catch(() => null) : null]);
+    return { ...c, cost: costToWin(first, cost90), range };
   },
   render(el, ctx, d) {
     customersStyles();
@@ -43,7 +45,7 @@ export default {
     const mctx = { brand: ctx.brand, win: ctx.win, asOf: d.asOf };
     const cur = ctx.brand.currency || 'USD';
     const tiles = M.valueTilesFrom(d.answer, d.cost, mctx);
-    const curve = M.ltvCurveFrom(d.answer, tiles.cost, mctx);
+    const curve = M.ltvCurveFrom(withMargin(d.answer, d.cost), tiles.cost, mctx);
     const gaps = M.gapBinsFrom(d.answer, mctx);
     const steps = M.repeatStepsFrom(d.answer, mctx);
     const cohorts = M.cohortRowsFrom(d.answer, mctx);
