@@ -1,0 +1,209 @@
+/* The v7 top bar parts (Cole, Dec 7: "a long row of big pills that looks weird"). One thin row: brand, the date
+   button (range name and its days), a Compare switch beside it, then Data / Suggestions, Refresh with its dot and a
+   ⋯ menu. Every control is one 32px pill (44px to the finger on touch, v7-system.css .tb7).
+     dateMenuButton   the date button: a short preset list (one click applies and closes), "Pick dates…" opens the
+                      kit calendar (kit/dates.js datePicker), "Compare to" at the bottom of the same menu
+     compareSwitch    on = the last compare kind used (The period before unless another was picked), off = none
+     moreMenu         ⋯ : Ad sales credit (the attribution setting), Show the tour again, Old look
+     liveStrip        the team's Store MER row: each brand's Store MER for the page's dates (metrics.storeMer, the
+                      same read the brand's Home makes), never a stored check-in
+   The pure parts (menuPresets, compareOptions, stripHead, stripRow, stripState) run in node (tests/topbar-v7.mjs).
+   Nothing here writes to a worker: picks go through window.js and sources.js like the old controls. */
+
+import { h, ic, swap, tooltip } from './kit.js';
+import { popover } from './kit/overlay.js';
+import { datePicker } from './kit/dates.js';
+import { settingNow, saveSetting } from './data.js';
+
+/* ---------- the date menu ---------- */
+/** The short list (Cole: "the date picker opens a big pop-up he dislikes"). */
+export const SHORT_PRESETS = ['today', 'yesterday', '7d', '30d', 'mtd', 'last-month'];
+/** The presets the menu lists: the short list, plus the saved one when it is a longer preset (14 or 90 days), so the
+    pick on screen is always in the menu. A custom range shows on "Pick dates…" instead. */
+export function menuPresets(cur) {
+  return cur && cur !== 'custom' && !SHORT_PRESETS.includes(cur) ? [...SHORT_PRESETS.slice(0, 4), cur, ...SHORT_PRESETS.slice(4)] : [...SHORT_PRESETS];
+}
+/** The "Compare to" rows for a window: the period before (on Today the same hours yesterday) and the same days last
+    year, each with the real dates; A week back only while it is the pick (kept from the old picker, not offered new). */
+export function compareOptions(win, cur, resolve) {
+  const today = !!win && win.preset === 'today';
+  const r = k => { try { return (resolve && win ? resolve(win, k) : null) || {}; } catch { return {}; } };
+  const rows = [
+    { id: 'previous', label: today ? 'Same hours yesterday' : 'The period before', dates: r('previous').dates || '' },
+    { id: 'year', label: today ? 'Same hours last year' : 'Same days last year', dates: r('year').dates || '' }];
+  if (cur === 'week') rows.splice(1, 0, { id: 'week', label: r('week').label || 'A week back', dates: r('week').dates || '' });
+  return rows;
+}
+/** The kind the Compare switch turns on: the last one picked, The period before when none was. */
+export const LAST_KEY = 'compare_last';
+export const lastCompare = () => { const v = settingNow(LAST_KEY, 'previous'); return ['previous', 'week', 'year'].includes(v) ? v : 'previous'; };
+/** Words for a compare kind on a window, for the switch's tooltip. */
+export function compareWords(kind, win) {
+  if (!kind || kind === 'none') return 'Off';
+  const today = win && win.preset === 'today';
+  if (kind === 'year') return today ? 'vs the same hours last year' : 'vs the same days last year';
+  if (kind === 'week') return today ? 'vs the same hours last week' : 'vs a week back';
+  return today ? 'vs the same hours yesterday' : 'vs the period before';
+}
+
+/* arrow keys move between a menu's items, Home and End jump (menus are short, so no type-ahead) */
+function menuKeys(box) {
+  box.addEventListener('keydown', e => {
+    const items = [...box.querySelectorAll('[role^="menuitem"]:not([disabled]), .tbm-i:not([disabled])')].filter((x, i, a) => a.indexOf(x) === i);
+    const i = items.indexOf(document.activeElement);
+    let n = null;
+    if (e.key === 'ArrowDown') n = items[(i + 1) % items.length];
+    else if (e.key === 'ArrowUp') n = items[(i - 1 + items.length) % items.length];
+    else if (e.key === 'Home') n = items[0];
+    else if (e.key === 'End') n = items[items.length - 1];
+    if (n) { e.preventDefault(); n.focus(); }
+  });
+}
+export const menuItem = (label, note, { checked = null, radio = false, onPick, disabled = false, cls = '' } = {}) => {
+  const b = h('button', { type: 'button', class: 'tbm-i' + (cls ? ' ' + cls : ''), role: radio ? 'menuitemradio' : 'menuitem', 'aria-checked': checked == null ? null : String(!!checked), disabled: disabled || null },
+    radio ? h('span', { class: 'tbm-r', 'aria-hidden': 'true' }) : null, h('span', { class: 'tbm-l' }, label), note ? h('small', null, note) : null);
+  if (onPick) b.addEventListener('click', onPick);
+  return b;
+};
+
+/** dateMenuButton({ W, brand, own }): the date button. W is window.js (choice, setChoice, windowFor, compareWindow,
+    PRESETS). own: the page's own period ({ label, reason }), drawn as a locked pill. */
+export function dateMenuButton({ W, brand, compare = true }) {
+  const c = W.choice();
+  const win = W.windowFor(brand, c);
+  const face = h('span', { class: 'db-face' }, h('b', null, win.label || 'Custom'), win.dates && win.dates !== win.label ? h('span', { class: 'db-dates' }, win.dates) : null);
+  const btn = h('button', { type: 'button', class: 'tb-c db', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Dates: ' + [win.label, win.dates !== win.label ? win.dates : null].filter(Boolean).join(', ') },
+    face, ic('chevron', 'tb-chev'));
+  let pop = null;
+  const close = refocus => pop && pop.close(refocus);
+  const openCalendar = (value, onApply, label) => {
+    close(false);
+    let cal = null;
+    const body = datePicker({ value, presets: [], resolve: id => W.windowFor(brand, { ...c, preset: id }), onApply: v => { cal && cal.close(true); onApply(v); }, onCancel: () => cal && cal.close(true) });
+    cal = popover(btn, body, { label, placement: 'bottom-start', cls: 'pop-dates tb-cal', sheetOnPhone: true, onClose: () => { cal = null; } });
+    cal.el.querySelector('input')?.focus();
+  };
+  btn.addEventListener('click', () => {
+    if (pop) return close(true);
+    const now = W.choice(), w = W.windowFor(brand, now);
+    const list = h('div', { class: 'tbm', role: 'menu', 'aria-label': 'Dates' },
+      menuPresets(now.preset).map(id => {
+        const r = W.windowFor(brand, { ...now, preset: id });
+        return menuItem(r.label, r.dates !== r.label ? r.dates : null, { checked: now.preset === id, onPick: () => { close(true); if (now.preset !== id) W.setChoice({ preset: id }); } });
+      }),
+      h('div', { class: 'tbm-sep', role: 'separator' }),
+      menuItem('Pick dates…', now.preset === 'custom' ? w.dates : 'Opens the calendar', { checked: now.preset === 'custom', cls: 'tbm-pick',
+        onPick: () => openCalendar({ ...w, preset: 'custom' }, v => W.setChoice({ preset: 'custom', from: v.from, to: v.to }), 'Pick dates') }));
+    if (compare) {
+      const kind = now.compare && now.compare !== 'none' ? now.compare : lastCompare();
+      const on = !!now.compare && now.compare !== 'none';
+      list.append(h('div', { class: 'tbm-sep', role: 'separator' }), h('div', { class: 'tbm-h' }, on ? 'Compare to' : 'Compare to (turns Compare on)'),
+        ...compareOptions(w, now.compare, W.compareWindow).map(o => menuItem(o.label, o.dates, { radio: true, checked: o.id === kind, onPick: () => { saveSetting(LAST_KEY, o.id); close(true); W.setChoice({ compare: o.id }); } })));
+    }
+    menuKeys(list);
+    pop = popover(btn, list, { label: 'Dates', role: 'dialog', placement: 'bottom-start', cls: 'tb-pop', sheetOnPhone: true, onClose: () => { pop = null; btn.setAttribute('aria-expanded', 'false'); } });
+    btn.setAttribute('aria-expanded', 'true');
+    (list.querySelector('.tbm-i[aria-checked="true"]') || list.querySelector('.tbm-i'))?.focus();
+  });
+  return btn;
+}
+
+/** compareSwitch({ W, brand }): one switch beside the dates. On compares with the last kind picked. */
+export function compareSwitch({ W, brand }) {
+  const c = W.choice();
+  const on = !!c.compare && c.compare !== 'none';
+  const win = W.windowFor(brand, c);
+  const kind = on ? c.compare : lastCompare();
+  const cw = (() => { try { return W.compareWindow(win, kind); } catch { return null; } })();
+  const b = h('button', { type: 'button', class: 'tb-c tb-sw', role: 'switch', 'aria-checked': String(on), 'aria-label': 'Compare, ' + compareWords(kind, win) },
+    h('span', { class: 'tb-tr', 'aria-hidden': 'true' }, h('span', { class: 'tb-th' })), h('span', null, 'Compare'));
+  tooltip(b, () => (on ? 'On: ' : 'Off. On would show ') + compareWords(kind, win) + (cw && cw.dates ? ', ' + cw.dates : '') + '. Pick what to compare to in the date menu.');
+  b.addEventListener('click', () => {
+    const next = !(b.getAttribute('aria-checked') === 'true');
+    b.setAttribute('aria-checked', String(next));
+    if (!next && c.compare && c.compare !== 'none') saveSetting(LAST_KEY, c.compare);
+    W.setChoice({ compare: next ? lastCompare() : 'none' });
+  });
+  return b;
+}
+
+/* ---------- the ⋯ menu ---------- */
+/** moreMenu(anchor, { Src, platform, brand, ownModel, client, phoneParts, onTour, onOldLook }): the menu body.
+    Ad sales credit lists the models this page can use (sources.pickerModels, unconnected ones left out). */
+export function moreMenu(anchor, { Src, platform = null, brand = null, ownModel = false, client = false, phoneParts = [], onTour, onOldLook, onClose } = {}) {
+  let pop = null;
+  const close = r => pop && pop.close(r);
+  const cur = Src.attribution();
+  const rows = Src.pickerModels(platform, brand).filter(m => !m.disabled);
+  const credit = ownModel
+    ? [menuItem(Src.modelLabel(Src.DEFAULT_MODEL, platform), 'This page always counts this way', { radio: true, checked: true, disabled: true })]
+    : rows.map(m => menuItem(m.label, m.id === Src.DEFAULT_MODEL ? 'Triple Whale’s default' : null, { radio: true, checked: m.id === cur, onPick: () => { close(true); if (m.id !== cur) Src.setAttribution(m.id); } }));
+  const list = h('div', { class: 'tbm', role: 'menu', 'aria-label': 'More' },
+    ...phoneParts,
+    h('div', { class: 'tbm-h' }, 'Ad sales credit'), ...credit,
+    h('div', { class: 'tbm-sep', role: 'separator' }),
+    menuItem('Show the tour again', null, { onPick: () => { close(false); onTour && onTour(); } }),
+    client ? null : menuItem('Old look', 'Only you see it', { onPick: () => { close(false); onOldLook && onOldLook(); } }));
+  menuKeys(list);
+  pop = popover(anchor, list, { label: 'More', role: 'dialog', placement: 'bottom-end', cls: 'tb-pop', sheetOnPhone: true, onClose: () => { pop = null; anchor.setAttribute('aria-expanded', 'false'); onClose && onClose(); } });
+  anchor.setAttribute('aria-expanded', 'true');
+  (list.querySelector('.tbm-i[aria-checked="true"]:not([disabled])') || list.querySelector('.tbm-i:not([disabled])'))?.focus();
+  return pop;
+}
+
+/* ---------- the live Store MER strip (team only) ---------- */
+/** The strip's head names the dates: 'Store MER, Last 7 days, Nov 30 to Dec 6' ('Store MER, Nov 3 to 9' for a
+    picked range whose name is its dates). */
+export function stripHead(win) {
+  if (!win) return 'Store MER';
+  const parts = [win.label, win.dates && win.dates !== win.label ? win.dates : null].filter(Boolean);
+  return parts.length ? 'Store MER, ' + parts.join(', ') : 'Store MER';
+}
+export const STRIP_FORMULA = { short: 'Store sales over all ad spend', long: 'Each brand’s Store MER for the same dates as the page: store sales over all ad spend, the same number as the brand’s Home. It reads fresh when you open a page or press Refresh.' };
+const fin = v => v != null && isFinite(v);
+/** One chip from a brand and its storeMer Metric: the value, the goal state, and a plain reason when it is missing. */
+export function stripRow(b, m) {
+  const mer = m && fin(m.value) ? +m.value : null;
+  const goal = m && m.goal && fin(m.goal.value) ? +m.goal.value : null;
+  const status = mer == null ? 'none' : goal == null ? 'nogoal' : mer >= goal ? 'met' : 'under';
+  const note = mer != null ? null : !m ? 'Could not read' : m.state === 'not_connected' ? 'Store not connected' : (m.stateNote || 'Not read for these dates');
+  return { id: b.id, slug: b.slug || b.id, name: b.name, mer, goal, status, note, includes: (m && m.includes) || null };
+}
+/** The whole strip: ok, some missing, or nothing read (said plainly, never a row of zeros). */
+export function stripState(rows) {
+  if (!rows.length) return { state: 'empty', line: 'No brands to show.' };
+  const read = rows.filter(r => r.mer != null).length;
+  if (!read) return { state: 'none', line: 'Store MER could not be read for these dates.' };
+  return { state: read === rows.length ? 'ok' : 'some', line: null };
+}
+const merText = v => (fin(v) ? (+v).toFixed(2) + 'x' : null);
+/** liveStrip(el, { brands, current, W, M, hrefOf, isCurrent }): reads every brand's Store MER (three at a time) for
+    the page's dates and draws the chips. token() !== my drops a stale read. */
+export async function liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, token }) {
+  const live = (brands || []).filter(b => !b.status || b.status === 'active');
+  const c = W.choice();
+  const head = stripHead(W.windowFor(live[0] || null, c));
+  const O = { compare: 'none', series: false, breakdown: false };
+  const out = new Array(live.length);
+  let at = 0;
+  await Promise.all(Array.from({ length: Math.min(3, live.length) }, async () => {
+    while (at < live.length) { const i = at++; const b = live[i]; out[i] = stripRow(b, await M.storeMer(b, W.windowFor(b, c), O).catch(() => null)); }
+  }));
+  if (token() !== mine) return;
+  const st = stripState(out);
+  const headEl = h('span', { class: 'ms-h' }, head);
+  tooltip(headEl, [h('b', null, head), h('span', null, STRIP_FORMULA.long)]);
+  const chips = out.map(x => {
+    const cur = isCurrent(x.id);
+    const v = merText(x.mer);
+    const a = h('a', { class: 'ms-i st-' + x.status + (cur ? ' on' : ''), href: hrefOf(x.slug), 'aria-current': cur ? 'page' : null,
+      'aria-label': x.name + ': ' + (v ? 'Store MER ' + v : x.note) + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
+      h('span', { class: 'ms-n' }, x.name), v ? h('b', { class: 'num' }, v) : h('small', { class: 'ms-miss' }, 'Not read'));
+    tooltip(a, [h('b', null, x.name), h('span', null, v ? head + ': ' + v : x.note),
+      x.goal != null ? h('span', null, 'Goal ' + merText(x.goal) + (x.status === 'under' ? ', under' : ', met')) : v ? h('span', null, 'No goal set') : null,
+      x.includes ? h('span', null, x.includes) : null].filter(Boolean));
+    return h('div', { role: 'listitem' }, a);
+  });
+  swap(el, headEl, st.line ? h('span', { class: 'ms-none' }, st.line) : h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips));
+  el.hidden = false;
+}

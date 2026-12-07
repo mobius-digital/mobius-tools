@@ -155,7 +155,8 @@ export function datePicker({ value = {}, presets = PRESET_LIST, onApply, onCance
   };
   [fromIn, toIn].forEach(i => { i.addEventListener('change', typed); i.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (typed()) apply(); } }); });
   const apply = () => { if (from && to) onApply && onApply({ preset: 'custom', from, to }); };
-  return h('div', { class: 'dp' }, pre,
+  /* an empty preset list (the v7 top bar's "Pick dates…", topbar7.js) draws the calendar alone */
+  return h('div', { class: 'dp' + (list.length ? '' : ' dp-solo') }, list.length ? pre : null,
     h('div', { class: 'dp-main' },
       h('div', { class: 'dp-in' }, h('label', null, h('span', null, 'Start'), fromIn), h('span', { class: 'muted', 'aria-hidden': 'true' }, 'to'), h('label', null, h('span', null, 'End'), toIn)),
       err, cal,

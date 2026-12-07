@@ -24,6 +24,7 @@ import { isV7, setLook } from './look.js';
 import { resetCache, settingNow, saveSetting } from './data.js';
 import { isViewer } from './pages/ask/model.js';
 import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS, clientOldLinks } from './menu.js';
+import { dateMenuButton, compareSwitch, moreMenu, menuItem, liveStrip, stripHead, STRIP_FORMULA } from './topbar7.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -83,11 +84,11 @@ export function mount(el, opts = {}) {
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || typing()) return;
     const k = e.key.toLowerCase();
-    const pick = k === 'd' ? '.top-desk .db' : k === 'a' ? '.top-desk [aria-label="Attribution"]' : k === 'b' ? '.top-desk .brand-sw' : null;
+    const pick = k === 'd' ? '.top-desk .db' : k === 'a' ? (isV7() ? '.top-desk .tb-more' : '.top-desk [aria-label="Attribution"]') : k === 'b' ? '.top-desk .brand-sw' : null;
     const b = pick && S.top.querySelector(pick);
     if (b && b.offsetParent) { e.preventDefault(); b.click(); }
   });
-  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); if (ev === 'lx:attribution') drawAttr(); });
+  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); if (ev === 'lx:attribution') drawAttr(); if (ev === 'lx:range') drawStrip(); });
   return { body: S.body };
 }
 
@@ -304,61 +305,30 @@ function askButton() {
 }
 
 /* ---------- the All brands MER strip (agency and team logins only; never a client) ----------
-   One read (metrics.allBrandsMer: the War Room's stored check-in for every brand). Each chip opens that brand. */
+   Each brand's Store MER for the page's dates (topbar7.js liveStrip). Each chip opens that brand. */
 /* every as-of time in the top bar is the brand's own clock (the hero prints the brand's time too), never the browser's */
 const zoneOf = () => ((S.session || {}).brand && (S.session || {}).brand.tz) || 'America/Chicago';
 function zoneTime(ms, o = {}) {
   try { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: o.tz || zoneOf(), ...(o.day ? { weekday: 'short' } : {}) }); }
   catch { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
 }
-const zoneDate = (ms, tz) => { try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: tz || zoneOf() }); } catch { return new Date(ms).toISOString().slice(0, 10); } };
 let STRIP_T = 0;
-/** The strip's head with its window: 'Store MER, today to 2:04 PM' (today's check-in) or 'Store MER, last check-in
-    Sun 8:02 PM'. at: the check-in time in the brand's clock (with the day when it is not today). */
-export function stripHead({ fresh, at } = {}) {
-  if (!at) return fresh ? 'Store MER, today' : 'Store MER, last check-in';
-  return fresh ? 'Store MER, today to ' + at : 'Store MER, last check-in ' + at;
-}
-/** What the strip's MER is (coordinator 12-06): the War Room's hourly read is Triple Whale's live store total, which
-    cannot split Amazon or the online store out, so the strip does not follow the Include Amazon switch and says so. */
-export const STRIP_FORMULA = { short: 'All store sales over all ad spend', long: 'Triple Whale live store sales (every channel, Amazon included when the store holds it) over all ad spend. The live read cannot split out Amazon or the online store, so the brand’s MER channels setting does not change it.' };
-const merText = v => (v != null && isFinite(v) ? (+v).toFixed(2) + 'x' : 'No data');
+/* The strip's head and formula live with the v7 top bar parts (topbar7.js); kept here for older callers. */
+export { stripHead, STRIP_FORMULA };
+/** The Store MER strip (team only, never a client or See as client), Cole Dec 7: it read the War Room's stored
+    check-in, which stopped after Black Friday weekend ("last check-in Fri 8:01 PM"). It now reads each brand's Store
+    MER for the page's dates (metrics.storeMer, the brand's Home number), fresh on every page draw, date change and
+    Refresh (the page redraw calls frame, which calls this). A brand it cannot read says so; nothing reads as $0. */
 function drawStrip() {
   if (!S.strip) return;
   const ss = S.session || {};
-  if (ss.role === 'client' || !ss.me) { S.strip.hidden = true; swap(S.strip); return; }
+  if (ss.role === 'client' || ss.asClient || !ss.me) { S.strip.hidden = true; swap(S.strip); return; }
   const my = ++STRIP_T;
-  import('./metrics.js').then(M => M.allBrandsMer()).then(res => {
-    if (my !== STRIP_T) return;
-    if (!res || res.state !== 'ok') { S.strip.hidden = true; swap(S.strip); return; }
-    const r = parse(S.route);
-    /* the strip is the War Room's last stored check-in: "today" only when that check-in is from today (brand clock),
-       else it says when it was ("Last check-in, Sun 8:02 PM"), so the page and the strip never show two todays */
-    const atMs = res.at ? +new Date(res.at) : null;
-    const fresh = atMs != null && zoneDate(atMs) === zoneDate(Date.now());
-    const at = atMs != null ? zoneTime(atMs, { day: !fresh }) : null;
-    /* the head says its window (audit 12-06: three MERs on one screen and the strip never said which): today to the
-       check-in's time, or the day and time of the last one */
-    const head = stripHead({ fresh, at });
-    const chips = res.rows.map(x => {
-      const cur = r.view === 'brand' && !!ss.brand && ss.brand.id === x.id;
-      const slug = ((ss.brands || []).find(b => b.id === x.id) || {}).slug || x.id;
-      /* v7 colors the chip by goal state (v7.css): met, under, or no goal / no data */
-      const st = x.mer == null ? 'none' : x.status === 'under' ? 'under' : x.goal != null ? 'met' : 'none';
-      const a = h('a', { class: 'ms-i' + (x.status === 'under' ? ' under' : '') + (cur ? ' on' : '') + ' st-' + st, href: hrefOf('brand', slug, 'home'), 'aria-current': cur ? 'page' : null,
-        'aria-label': x.name + ': store MER ' + merText(x.mer) + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
-        h('span', { class: 'ms-n' }, x.name), h('b', { class: 'num' }, merText(x.mer)),
-        x.status === 'under' ? h('small', { class: 'ms-u' }, 'under') : null);
-      tooltip(a, [h('b', null, x.name), h('span', null, head + ' ' + merText(x.mer)), h('span', null, STRIP_FORMULA.short),
-        x.goal != null ? h('span', null, 'Goal ' + merText(x.goal)) : null,
-        x.sales != null ? h('span', null, 'Store sales ' + numText(x.sales, 'money') + ', ad spend ' + numText(x.spend, 'money')) : null].filter(Boolean));
-      return a;
-    });
-    const headEl = h('span', { class: 'ms-h' }, head, h('small', { class: 'ms-f' }, ' · ' + STRIP_FORMULA.short));
-    tooltip(headEl, [h('b', null, head), h('span', null, STRIP_FORMULA.long)]);
-    swap(S.strip, headEl, h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), null);
-    S.strip.hidden = false;
-  }).catch(() => { S.strip.hidden = true; });
+  const r = parse(S.route);
+  Promise.all([import('./metrics.js'), import('./window.js')])
+    .then(([M, W]) => liveStrip(S.strip, { brands: ss.brands || [], W, M, mine: my, token: () => STRIP_T,
+      hrefOf: slug => hrefOf('brand', slug, 'home'), isCurrent: id => r.view === 'brand' && !!ss.brand && ss.brand.id === id }))
+    .catch(() => { if (my === STRIP_T) S.strip.hidden = true; });
 }
 
 /* ---------- the top bar ---------- */
@@ -442,6 +412,7 @@ function lookButton() {
   return b;
 }
 function drawTop() {
+  if (isV7()) return drawTop7();
   const r = parse(S.route);
   /* a client (or See as client) never sees the team's switches: Data only / Suggestions and the look switch */
   const client = (S.session || {}).role === 'client';
@@ -455,6 +426,97 @@ function drawTop() {
   S.chipText = chip.querySelector('.pc-t');
   swap(S.top, desk, phoneRow, h('div', { class: 'pchip-row' }, chip));
   drawControls(S.ctlIds, S.route);
+}
+/* ---------- v7: one thin row (Cole, Dec 7) ----------
+   Desk: brand, the date button, the Compare switch (and the store scope chip, which moves to Brand settings with the
+   MER work), then Data only / Suggestions, Refresh with its dot, Ask, the page's own actions and ⋯.
+   Phone: row 1 brand, Refresh, Ask, bell, you, ⋯; row 2 the date button and the Compare switch. Attribution lives
+   in ⋯ (Ad sales credit) on both. Every control is a .tb-c pill (v7-system.css .tb7). */
+function drawTop7() {
+  const r = parse(S.route);
+  const client = (S.session || {}).role === 'client';
+  S.top.classList.add('tb7');
+  S.ctlRow = h('div', { class: 'ctlrow', role: 'group', 'aria-label': 'Dates' });
+  S.phoneCtl = h('div', { class: 'pchip-row tb7-row2', role: 'group', 'aria-label': 'Dates', hidden: true });
+  S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
+  const desk = h('div', { class: 'top-desk' }, brandButton(), S.ctlRow, h('span', { class: 'sp' }),
+    r.top || client ? null : modeSwitch(), refreshButton(true), askButton(), S.slot, moreButton(false));
+  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, refreshButton(true), askButton(), bellButton(), meButton(), moreButton(true));
+  swap(S.top, desk, phoneRow, S.phoneCtl);
+  drawControls7(S.ctlIds || [], S.ctlRow, S.phoneCtl);
+}
+async function drawControls7(ids, row, prow) {
+  const build = async phone => {
+    const nodes = [];
+    const own = S.head.ownPeriod;
+    if (own && (ids.includes('range') || own.label)) {
+      document.documentElement.dataset.pageWin = own.label;
+      const p = h('span', { class: 'tb-c locked', tabindex: '0' }, ic('lock'), h('span', null, own.label));
+      tooltip(p, own.reason || 'This page shows its own period');
+      nodes.push(p);
+    } else if (ids.includes('range') || ids.includes('compare')) {
+      const W = await import('./window.js');
+      const brand = (S.session || {}).brand || null;
+      if (ids.includes('range')) {
+        const win = W.windowFor(brand, W.choice());
+        document.documentElement.dataset.pageWin = [win.label, win.dates].filter(Boolean).join('|');
+        nodes.push(dateMenuButton({ W, brand, compare: ids.includes('compare') }));
+      }
+      if (ids.includes('compare')) nodes.push(compareSwitch({ W, brand }));
+    }
+    /* the store scope chip stays where it was (claude/mer-defs moves it to Brand settings); a tablet shows it in row 2,
+       a phone keeps it in ⋯ with the other set-once switches (v7-system.css hides it in row 2 under 768px) */
+    if (ids.includes('scope')) nodes.push(scopeChip());
+    return nodes;
+  };
+  delete document.documentElement.dataset.pageWin;
+  try {
+    const [d, p] = [await build(false), await build(true)];
+    swap(row, ...d); swap(prow, ...p);
+    prow.hidden = !p.length;
+  } catch (e) { /* the clock is not there yet: no controls rather than a broken bar */ }
+}
+/** ⋯: Ad sales credit (the attribution setting), Show the tour again, Old look. On a phone it also holds Data only /
+    Suggestions, which sales count and each source's read time (the hover the desk has). */
+function moreButton(phone) {
+  const b = h('button', { type: 'button', class: 'tb-c tb-ic tb-more', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More: ad sales credit, the tour and the old look' }, ic('more'));
+  tooltip(b, 'Ad sales credit, the tour, the old look');
+  b.addEventListener('click', () => openMore(b, phone));
+  return b;
+}
+async function openMore(b, phone) {
+  if (S.morePop) { S.morePop.close(true); return; }
+  const ss = S.session || {};
+  const Src = await import('./sources.js');
+  S.morePop = moreMenu(b, { Src, platform: platformOf(S.route), brand: ss.brand || null, ownModel: !!S.head.ownModel, client: ss.role === 'client',
+    phoneParts: phone ? await phoneMoreParts() : [],
+    onTour: () => import('./tour.js').then(m => m.startTour()).catch(() => {}), onOldLook: () => setLook('v6'), onClose: () => { S.morePop = null; } });
+}
+async function phoneMoreParts() {
+  const ss = S.session || {};
+  const r = parse(S.route);
+  const ids = S.ctlIds || [];
+  const parts = [];
+  const close = () => S.morePop && S.morePop.close(false);
+  if (!r.top && ss.role !== 'client') {
+    const M = await import('./modes.js');
+    const cur = M.modeFor(ss.brand || null) === 'data' ? 'data' : 'rules';
+    parts.push(h('div', { class: 'tbm-h' }, 'Show'),
+      menuItem('Data only', null, { radio: true, checked: cur === 'data', onPick: () => { close(); M.setMode('data'); } }),
+      menuItem('Suggestions', 'Below the numbers, on the pages that have them', { radio: true, checked: cur !== 'data', onPick: () => { close(); M.setMode('rules'); } }),
+      h('div', { class: 'tbm-sep', role: 'separator' }));
+  }
+  if (ids.includes('scope')) {
+    const cur = scopeNow();
+    const pick = ids2 => { close(); saveSetting('include_channels', ids2); try { resetCache(); } catch {} drawTop(); import('./router.js').then(R => R.refresh()).catch(() => {}); };
+    parts.push(h('div', { class: 'tbm-h' }, 'Which sales count'),
+      menuItem('Online store', 'Always counted', { checked: true, disabled: true }),
+      ...SCOPES.map(sc => menuItem(sc.label, sc.note, { checked: cur.includes(sc.id), onPick: () => pick(cur.includes(sc.id) ? cur.filter(x => x !== sc.id) : [...cur, sc.id]) })),
+      h('div', { class: 'tbm-sep', role: 'separator' }));
+  }
+  const src = (S.head.sources || []).filter(x => x && x.id);
+  if (src.length) parts.push(h('div', { class: 'tbm-h' }, 'Data as of'), h('div', { class: 'tbm-src' }, src.map(x => h('div', null, svgNode(sourceLogo(x.id, 14)), h('span', null, x.name || x.id), h('small', null, x.asOf ? zoneTime(x.asOf) : 'not read yet')))), h('div', { class: 'tbm-sep', role: 'separator' }));
+  return parts;
 }
 function drawViewing() {
   if (!S.viewing) return;
@@ -581,6 +643,7 @@ function moreSheet() {
    Shown on a page with the attribution picker or a page module's fixed attrLine, in the new look only (sources.js
    attrLineFor decides; tests/attrbar.mjs). Change opens the top bar's picker (the phone sheet on a phone). */
 function openPicker() {
+  if (isV7()) { const m = [...S.top.querySelectorAll('.tb-more')].find(x => x.offsetParent); if (m) { m.focus(); m.click(); } return; }
   const b = S.ctlRow && S.ctlRow.querySelector('button.sel[aria-label="Attribution"]');
   if (b && b.offsetParent) { b.focus(); b.click(); return; }
   phoneControls();
