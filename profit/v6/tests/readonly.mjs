@@ -164,6 +164,7 @@ const ALLOWED = {
   'team.save': { worker: 'ah', method: 'PUT', path: '/api/team' },
   'clients.invite': { worker: 'ah', method: 'POST', path: '/api/clients/invite' },
   'clients.remove': { worker: 'ah', method: 'POST', path: '/api/clients/remove' },
+  'clients.access': { worker: 'ah', method: 'POST', path: '/api/clients/access' },
   'ai.settings': { worker: 'ah', method: 'PUT', path: '/api/ask/settings' },
   'ai.brief': { worker: 'ah', method: 'PUT', path: '/api/ask/brief' },
   'agency.save': { worker: 'ah', method: 'PUT', path: '/api/settings' },

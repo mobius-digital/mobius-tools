@@ -5,6 +5,9 @@
 export const APP_NAME = 'Locus';
 export const APP_WORD = APP_NAME.toLowerCase();       // the wordmark beside the mark
 export const AI_NAME = APP_NAME + ' AI';
+/* The worker's id for "sent by the app" in the senders setting (account-health sender.js). An id, not a name: it
+   stays the same if the product is renamed. */
+export const APP_SENDER_ID = 'locus';
 /* The server's name for our own attribution source (GET and PUT /api/attr-source, own tracking PR 4). */
 export const OWN_ATTR_MODE = 'locus';
 /* A stored data word, not the product name: the source the account-health worker writes on a look made in Studio

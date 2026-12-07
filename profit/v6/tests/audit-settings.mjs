@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as AG from '../pages/settings/agency-model.js';
 import { agencySample } from '../pages/settings/agency-sample.js';
-import { v6Home, hrefFor, dueWord } from '../bell-model.js';
+import { v6Home, hrefFor, dueWord, fromRequests } from '../bell-model.js';
 import { asUtc, newest, readAnswer } from '../pages/settings/model.js';
 import { collectionRows } from '../pages/settings/categories-model.js';
 import { lookFrom } from '../look.js';
@@ -30,7 +30,7 @@ ok('9: Ask send button is a small round button beside a full-width box, and My d
 });
 
 ok('11: Agency settings has six tabs, an unknown tab falls back to Connections, and every sample route answers', () => {
-  assert.deepEqual(AG.TABS.map(t => t.id), ['connections', 'team', 'clients', 'ai', 'sending', 'ads']);
+  assert.deepEqual(AG.TABS.map(t => t.id), ['connections', 'team', 'clients', 'ai', 'sending', 'messages', 'ads']);
   assert.equal(AG.tabFor('nope'), 'connections');
   for (const p of ['/api/integrations', '/api/team', '/api/clients?act=all', '/api/ask/settings', '/api/settings']) assert.ok(agencySample(p), p);
   const c = AG.connectionsModel(agencySample('/api/integrations'));
@@ -109,6 +109,40 @@ ok('52: a late row says since when, in words', () => {
 ok('30: no dated "until Dec 5" line on Profile', () => {
   assert.match(src('pages/profile/v7.js'), /Also a Slack DM until/);   /* stripped from any note the worker still sends */
   assert.ok(!/until Dec 5/.test(fs.readFileSync(path.join(ROOT, '../../account-health/worker/src/notify.js'), 'utf8')));
+});
+
+/* ---------- review of #547 ---------- */
+ok('review 1: a client\'s request row opens a page a client can open; the team\'s opens Clients > Requests', () => {
+  const brand = { id: 'brand_bonk_golf', slug: 'bonk-golf', name: 'Bonk Golf' };
+  const rq = { items: [{ id: 'r1', kind: 'approval', status: 'open', title: 'Approve the BF ads', created_at: '2026-12-06T15:00:00Z' }] };
+  const href = fromRequests(rq, brand, { brands: [brand] }).needs[0].btn.href;
+  assert.ok(!/#\/agency\//.test(href), 'never an agency page for a client: ' + href);
+  assert.equal(href, '../v5/#/brand/bonk-golf/requests/index');
+  assert.equal(hrefFor({ to: 'requests', act_id: brand.id }, [brand]), '#/agency/all/clients/index?tab=requests');
+  assert.equal(v6Home('#/agency/all/a-settings/messages'), '#/agency/all/settings/index?s=messages', 'the Messages catalog has its own tab');
+});
+
+ok('review 3: the v5 Agency settings features have model homes (senders, quiet jobs, pause, Messages, usage by day)', () => {
+  const L = AG.SENDER_VALUES[0];
+  const senders = { all: null, kinds: { a: 'cole' }, mailbox: false, resolved: { a: { who: 'cole', label: 'A' }, b: { who: L, label: 'B', locked: true, why: 'x' }, c: { who: L, label: 'C', email: true } } };
+  const rows = AG.senderRows(senders);
+  assert.deepEqual(rows.map(r => [r.kind, r.who, r.locked, r.noApp]), [['a', 'cole', false, false], ['b', L, true, false], ['c', 'cole', false, true]]);
+  assert.deepEqual(AG.senderBody(senders, 'a', L), { all: null, kinds: { a: L } });
+  assert.deepEqual(AG.senderBody(senders, 'b', 'cole'), { all: null, kinds: { a: 'cole' } }, 'a locked row never changes');
+  assert.deepEqual(AG.settingBody('senders', { all: null, kinds: { a: L } }), { senders: { all: null, kinds: { a: L } } });
+  assert.deepEqual(AG.settingBody('job:todayPost', false), { jobs: { todayPost: false } });
+  assert.deepEqual(AG.jobRows({ jobs: [{ id: 'x', name: 'X', switch_on: false }] }).map(j => [j.id, j.on]), [['x', false]]);
+  assert.deepEqual(AG.pauseRows({ brands: [{ id: 'b', name: 'B', status: 'paused' }, { id: 'demo_x', name: 'D', status: 'demo' }] }), [{ id: 'b', name: 'B', paused: true }]);
+  assert.equal(AG.catalogGroups({ groups: ['G'], entries: [{ id: 'm', group: 'G', name: 'M', status: 'keep' }] })[0].rows[0].status, 'Keep');
+  assert.deepEqual(AG.usageModel({ by_day: [{ day: '2026-12-01', answers: 3, cost: 0.2 }] }).days, [{ day: '2026-12-01', answers: 3, cost: 0.2 }]);
+});
+
+ok('review 4: "last signed in" is a Chicago day, never the UTC date', () => {
+  assert.equal(AG.chicagoDay('2026-12-07T02:00:00Z'), '2026-12-06', '8pm Chicago on Dec 6');
+  assert.equal(AG.chicagoDay('2026-12-07 02:00:00'), '2026-12-06', 'a D1 time is UTC');
+  assert.equal(AG.chicagoDay('2026-12-05'), '2026-12-05');
+  const rows = AG.clientLoginsModel({ clients: [{ email: 'c@example.com', brands: ['b'], last_seen: '2026-12-07T02:00:00Z' }] }, [{ id: 'b', name: 'B' }], '2026-12-06');
+  assert.equal(rows[0].people[0].seen, 'Signed in today');
 });
 
 console.log(bad ? `audit-settings: ${n - bad} passed, ${bad} failed` : `audit-settings: ${n} passed, 0 failed`);

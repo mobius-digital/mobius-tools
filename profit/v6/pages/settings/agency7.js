@@ -6,9 +6,12 @@
    Tabs (?s=):
      connections   agency connections worst first, then every per-brand tool counted across brands (read only)
      team          who can sign in; the owner invites, changes access or brands, removes (team.save)
-     clients       client logins per brand; the owner adds one (a link to copy) or removes one
+     clients       client logins per brand; the owner adds one (a link to copy), removes one, turns look and approve
+                   only on or off per login, and pauses or runs a brand
      ai            the AI: how it thinks, what it knows about the agency, its last 30 days (owner saves)
-     sending       what the app posts on its own, who may press Send, the agency features (owner switches)
+     sending       what the app posts on its own, who each message comes from, the quiet jobs, who may press Send,
+                   the agency features (owner switches)
+     messages      every message the app sends, read only (owner only, the worker checks)
      ads           How we run ads: the rules are kept per brand; each brand's Goals and ad rules is one tap away
    Nothing here links into the old app. Everyone on the team reads; only the owner changes (the worker checks too). */
 
@@ -19,13 +22,13 @@ import { isSample } from '../../data.js';
 import { load } from '../../reads.js';
 import { write } from '../../write.js';
 import { addStyles } from '../../kit.js';
-import { APP_NAME, AI_NAME } from '../../config.js';
+import { APP_NAME, AI_NAME, APP_SENDER_ID } from '../../config.js';
 import { localDate } from '../../window.js';
 import { numText } from '../../kit/number.js';
 import { addSt7Css } from './v7-style.js';
 import { switch7, ask7, RULE_STD } from './v7.js';
 import { TABS, tabFor, connectionsModel, STATE_WORD, toolLine, teamModel, accessWord, brandsWord, teamBody, clientLoginsModel, inviteBody,
-  MODELS, usageModel, SWITCHES, FEATURES, settingBody, hourWord, ruleLines } from './agency-model.js';
+  MODELS, usageModel, SWITCHES, FEATURES, settingBody, hourWord, ruleLines, senderRows, senderBody, jobRows, pauseRows, catalogGroups } from './agency-model.js';
 import { agencySample } from './agency-sample.js';
 
 export const AGENCY_ASK = 'Is the agency plugged in, and who can get in?';
@@ -71,6 +74,10 @@ const CSS = `
 .ag8-link { display: flex; gap: 8px; align-items: center; padding: 10px 12px; border-radius: var(--r3); background: var(--sunk); font-size: var(--t1); word-break: break-all; }
 .ag8-ta { width: 100%; min-height: 120px; padding: 10px 12px; font: inherit; font-size: var(--t2); line-height: 1.5; resize: vertical; }
 .ag8-inline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 0 12px 12px; }
+.ag8-bars { display: flex; align-items: flex-end; gap: 3px; height: 96px; padding: 8px 12px 0; }
+.ag8-bars i { flex: 1 1 0; min-width: 2px; min-height: 2px; border-radius: 3px 3px 0 0; background: var(--accent, var(--ink)); opacity: .75; }
+.ag8-axis { display: flex; justify-content: space-between; padding: 4px 12px 12px; font-size: var(--t1); color: var(--muted); }
+.ag8-grp { padding: 12px 12px 4px; font-size: var(--t1); font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .ag8-rules { margin: 0; padding: 4px 12px 12px 32px; display: grid; gap: 6px; font-size: var(--t2); line-height: 1.5; color: var(--ink); }
 @media (max-width: 767px) { .ag8-row { grid-template-columns: minmax(0, 1fr); } .ag8-acts { justify-content: flex-start; } }
 `;
@@ -183,11 +190,29 @@ async function clients({ fresh, brands, redraw }) {
   const c = card({ title: 'Client logins', head: own ? btn('Add a client login', { kind: 'yes', icon: 'plus', onClick: () => inviteSheet(null, brands, redraw) }) : null,
     answer: none ? none + (none === 1 ? ' client has' : ' clients have') + ' no login yet.' : 'Every client has a login.' });
   c.append(h('div', { class: 'ag8-rows' }, rows.map(b => h('div', { class: 'ag8-row' },
-    h('div', null, h('b', null, b.name), b.people.length ? b.people.map(p => h('small', null, (p.name ? p.name + ', ' : '') + p.email + '. ' + p.seen + (p.readOnly ? '. Looks only' : '')))
+    h('div', null, h('b', null, b.name), b.people.length ? b.people.map(p => h('small', null, (p.name ? p.name + ', ' : '') + p.email + '. ' + p.seen + (p.readOnly ? '. Looks and approves only' : '')))
       : h('small', null, 'No client login yet.')),
     own ? h('div', { class: 'ag8-acts' }, btn(b.people.length ? 'Add another' : 'Add a login', { onClick: () => inviteSheet(b, brands, redraw) }),
-      b.people.length ? btn('Remove one', { kind: 'quiet', onClick: () => removeSheet(b, redraw) }) : null) : null))));
-  if (!own) c.append(lock('Only the owner adds or removes client logins.'));
+      b.people.length ? btn('Change one', { kind: 'quiet', onClick: () => removeSheet(b, redraw) }) : null) : null))));
+  if (!own) c.append(lock('Only the owner adds, changes or removes client logins.'));
+  return h('div', { class: 'ag8-grid' }, c, await pauseCard({ fresh, redraw, own }));
+}
+/* Pause or run a brand (PUT /api/accounts/<id> { active }, owner only; never a demo brand). A paused brand stops its
+   briefs, calls and client posts; its history is kept. The status shown is read back from /api/brands, never assumed. */
+async function pauseCard({ fresh, redraw, own }) {
+  const r = await get('/api/brands', { fresh });
+  const rows = pauseRows(r.data);
+  const paused = rows.filter(x => x.paused).length;
+  const c = card({ title: 'Running brands', answer: r.data ? (paused ? paused + (paused === 1 ? ' brand is' : ' brands are') + ' paused: no briefs, calls or client posts.' : 'Every brand is running.') : 'The brand list did not answer.' });
+  if (!rows.length) return c;
+  c.append(h('div', { class: 'ag8-rows' }, rows.map(b => h('div', { class: 'ag8-row' },
+    h('div', null, h('b', null, b.name), h('small', null, b.paused ? 'Paused. Running it again restarts its briefs, calls and client posts.' : 'Running.')),
+    own ? switch7({ on: !b.paused, label: 'Run ' + b.name, onChange: async on => {
+      if (!(await ask7({ title: (on ? 'Run ' : 'Pause ') + b.name + '?', body: h('p', null, on ? 'Its briefs, calls and client posts start again.' : 'Its briefs, calls and client posts stop until it runs again. Its history is kept.'), yes: on ? 'Run it' : 'Pause it', tone: on ? '' : 'bad' }))) { redraw(); return; }
+      try { const j = await write('brand.save', { id: b.id, active: !!on }); toast7({ text: said(j, on ? 'Running.' : 'Paused.') }); } catch (e) { toast7({ text: 'Not saved: ' + errText(e) }); }
+      redraw();
+    } }) : h('span', { class: 'ag8-pill ' + (b.paused ? '' : 'good') }, h('i', { 'aria-hidden': 'true' }), b.paused ? 'Paused' : 'Running')))));
+  if (!own) c.append(lock('Only the owner pauses a brand.'));
   return c;
 }
 function inviteSheet(b, brands, redraw) {
@@ -215,7 +240,11 @@ function inviteSheet(b, brands, redraw) {
 }
 function removeSheet(b, redraw) {
   let sh = null;
-  const rows = b.people.map(p => h('div', { class: 'ag8-row' }, h('div', null, h('b', null, p.name || p.email), h('small', null, p.email)),
+  const rows = b.people.map(p => h('div', { class: 'ag8-row' }, h('div', null, h('b', null, p.name || p.email), h('small', null, p.email),
+      h('div', { class: 'ag8-inline', style: 'padding:8px 0 0' }, switch7({ on: !!p.readOnly, label: 'Look and approve only', onChange: async v => {
+        try { const j = await write('clients.access', { email: p.email, read_only: !!v }); toast7({ text: said(j, v ? 'Now looks and approves only.' : 'Can change things again.') }); redraw(); }
+        catch (e) { toast7({ text: 'Not saved: ' + errText(e) }); }
+      } }), h('small', null, 'Look and approve only'))),
     btn('Remove from ' + b.name, { kind: 'no', onClick: async () => {
       sh.close();
       if (!(await ask7({ title: 'Remove ' + p.email + '?', body: h('p', null, 'They can no longer open ' + b.name + '.'), yes: 'Remove', tone: 'bad' }))) return;
@@ -245,6 +274,12 @@ async function ai({ fresh, redraw }) {
     c.append(h('div', { class: 'ag8-inline' }, ta, b));
     return c;
   };
+  if (u && u.days.length) {
+    const max = Math.max(1, ...u.days.map(d => d.answers));
+    use.append(h('div', { class: 'ag8-bars', role: 'img', 'aria-label': 'Answers by day, last ' + u.days.length + ' days' },
+      u.days.map(d => h('i', { style: 'height:' + Math.round(d.answers / max * 100) + '%', title: d.day + ': ' + numText(d.answers, 'count') + ' answers, ' + numText(d.cost, 'money') }))),
+      h('div', { class: 'ag8-axis' }, h('span', null, u.days[0].day), h('span', null, u.days[u.days.length - 1].day)));
+  }
   how.classList.add('ag8-w6'); use.classList.add('ag8-w6');
   wrap.append(how, use,
     text('About your agency', 'Every answer reads this first.', fd.data && typeof fd.data.brief === 'string' ? fd.data.brief : '', v => write('ai.brief', { text: v }), 'We run paid ads and creative for ecommerce brands. We judge every brand on MER first.'),
@@ -281,8 +316,18 @@ async function sending({ fresh, redraw }) {
         : h('span', { class: 'ag8-pill' }, s.briefClientStyle === 'full' ? 'The whole brief' : 'Short'))));
   const feats = card({ title: 'Agency features', answer: 'Pages that only show when they are on.' });
   feats.append(h('div', { class: 'ag8-rows' }, FEATURES.map(f => swRow(f.label, f.note, !!(s.features && s.features[f.key]), f.key))));
+  const sendRows = senderRows(s.senders);
+  const person = s.senderPerson || 'The owner';
+  const who = sendRows.length ? card({ title: 'Who each message comes from', answer: APP_NAME + ' the app, or ' + person + '. Locked ones say why.' }) : null;
+  if (who) who.append(h('div', { class: 'ag8-rows' }, sendRows.map(x => h('div', { class: 'ag8-row' },
+    h('div', null, h('b', null, x.label), x.why ? h('small', null, x.why) : null),
+    own && !x.locked && !x.noApp ? seg({ items: [{ id: APP_SENDER_ID, label: APP_NAME }, { id: 'cole', label: person }], value: x.who, label: x.label, onChange: v => set('senders', senderBody(s.senders, x.kind, v)) })
+      : h('span', { class: 'ag8-pill' }, x.who === 'cole' ? person : APP_NAME)))));
+  const jobs = jobRows(s);
+  const quiet = jobs.length ? card({ title: 'Quiet jobs', answer: 'Off means quiet: the check still runs, only its Slack post stops.' }) : null;
+  if (quiet) quiet.append(h('div', { class: 'ag8-rows' }, jobs.map(j => swRow(j.name, j.note || (j.on ? 'Posts.' : 'Quiet.'), j.on, 'job:' + j.id))));
   posts.classList.add('ag8-w6'); clientCard.classList.add('ag8-w6');
-  wrap.append(posts, clientCard, feats);
+  wrap.append(posts, clientCard, ...(who ? [who] : []), ...(quiet ? [quiet] : []), feats);
   if (!own) wrap.append(lock('Only the owner changes these.'));
   return wrap;
 }
@@ -297,4 +342,23 @@ async function ads({ brands }) {
   return h('div', { class: 'ag8-grid' }, c, list);
 }
 
-const SECTIONS = { connections, team, clients, ai, sending, ads };
+/* ---------- Messages: every message the app sends (read only; the worker answers the owner only) ---------- */
+async function messages({ fresh }) {
+  const r = await get('/api/messages/catalog', { fresh });
+  if (!r.data) {
+    if (!isOwner()) return stateBox({ kind: 'empty', title: 'Only the owner sees this list', text: 'Every message ' + APP_NAME + ' sends, who gets it and when.' });
+    throw r.error || new Error('The message list did not answer.');
+  }
+  const groups = catalogGroups(r.data);
+  const n = groups.reduce((t, g) => t + g.rows.length, 0);
+  const c = card({ title: 'Every message ' + APP_NAME + ' sends', answer: n + (n === 1 ? ' message' : ' messages') + '. Who gets each one, when, and who it comes from. Change the sender on Sending.' });
+  if (!n) { c.append(stateBox({ kind: 'empty', title: 'No messages listed', text: 'The list came back empty.' })); return c; }
+  for (const g of groups) c.append(h('p', { class: 'ag8-grp' }, g.group), h('div', { class: 'ag8-rows' }, g.rows.map(x => h('div', { class: 'ag8-row' },
+    h('div', null, h('b', null, x.name), h('small', null, [x.who ? 'To ' + x.who : '', x.when].filter(Boolean).join('. ')), x.from ? h('small', null, 'From ' + x.from) : null),
+    x.status ? h('span', { class: 'ag8-pill ' + (x.status === 'Keep' ? 'good' : x.status === 'Turned off' ? 'bad' : '') }, h('i', { 'aria-hidden': 'true' }), x.status) : h('span')))));
+  return c;
+}
+
+const SECTIONS = { connections, team, clients, ai, sending, messages, ads };
+/** For tests/agency-v7.mjs: every tab and every sheet, drawn without a click. */
+export const AGENCY_PARTS = { SECTIONS, personSheet, inviteSheet, removeSheet };

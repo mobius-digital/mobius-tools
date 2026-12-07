@@ -1,3 +1,4 @@
+import { APP_SENDER_ID } from '../../config.js';
 /* Agency settings in the sample world: the routes agency7.js reads, answered with made-up people and brands (the
    sample brands' ids). No network. agencySample(path) -> the answer, or null for a route it does not know. */
 
@@ -35,8 +36,25 @@ const ANSWERS = {
   },
   '/api/ask/settings': { model: 'smart', instructions: 'Short answers. Say the number first.' },
   '/api/ask/findings': { brief: 'We run paid ads and creative for golf brands. We judge every brand on MER first.' },
-  '/api/ask/usage?days=30': { answers: 214, cost: 18.4 },
-  '/api/settings': { slackSendWho: 'owner', briefClientStyle: 'short', morningCard: true, todayPost: true, actionRemind: true, movedPost: true, morningHour: 8, features: { creatorProgram: true, socialPosting: false } },
+  '/api/ask/usage?days=30': { answers: 214, cost: 18.4, by_day: Array.from({ length: 30 }, (_, i) => ({ day: '2026-11-' + String(i + 1).padStart(2, '0'), answers: 3 + ((i * 7) % 11), cost: 0.3 + ((i * 3) % 5) / 10 })) },
+  '/api/settings': { slackSendWho: 'owner', briefClientStyle: 'short', morningCard: true, todayPost: true, actionRemind: true, movedPost: true, morningHour: 8, features: { creatorProgram: true, socialPosting: false },
+    senderPerson: 'Pat',
+    senders: { all: null, kinds: { client_daily: 'cole' }, mailbox: false, resolved: {
+      client_daily: { who: 'cole', def: 'cole', label: 'Client daily' },
+      client_report: { who: 'cole', def: 'cole', label: 'Weekly and monthly reports' },
+      onboarding_email: { who: 'cole', def: 'cole', label: 'Onboarding emails', email: true },
+      internal_alert: { who: APP_SENDER_ID, def: APP_SENDER_ID, label: 'Alerts to the team', locked: true, why: 'The team alerts do not read this setting yet.' },
+    } },
+    jobs: [
+      { id: 'todayPost', name: "Today's calls post", was: "The day's ad calls in each brand channel.", switch_on: true, on: true },
+      { id: 'taskReminders', name: 'Task reminders', was: 'A Slack line the morning a task is due.', switch_on: false, on: false },
+    ], canEditJobs: true },
+  '/api/brands': { brands: [{ id: 'brand_northlake_golf', name: 'Northlake Golf', status: 'active' }, { id: 'brand_summit_sticks', name: 'Summit Sticks', status: 'paused' }, { id: 'demo_harbor', name: 'Harborline Supply', status: 'demo' }] },
+  '/api/messages/catalog': { groups: ['Client reports and updates', 'Alerts when something breaks'], entries: [
+    { id: 'client_daily', group: 'Client reports and updates', name: 'Client daily update', who: 'The client', when: 'Each morning for yesterday, when the owner taps Send.', status: 'keep', fromLabel: 'Pat' },
+    { id: 'weekly', group: 'Client reports and updates', name: 'Weekly report', who: 'The client', when: 'Mondays, after review.', status: 'keep', fromLabel: 'Pat' },
+    { id: 'outage', group: 'Alerts when something breaks', name: 'A platform is down', who: 'The team', when: 'When a read fails twice.', status: 'move', fromLabel: 'The app' },
+  ] },
 };
 export function agencySample(path) {
   const j = ANSWERS[path];

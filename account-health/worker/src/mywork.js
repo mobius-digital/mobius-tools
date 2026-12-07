@@ -170,11 +170,13 @@ export function readable(text, names = {}) {
     .replace(/@(U[A-Z0-9]{6,})/g, (m, u) => names[u] ? '@' + names[u] : m);
   return noDash(t.replace(/\s+/g, ' ').trim());
 }
-/** True when a message opens by tagging other people and not `tag`: it is written to them, so it is not this person's
- *  to answer (audit 12-06: 5 of Cole's 13 Slack rows were written to @William). */
+/** True when a message is written to other people only: it opens by tagging others AND never tags `tag` anywhere.
+ *  A message that tags this person anywhere is theirs ("@William and @Cole please review", "@William done. @Cole can
+ *  you approve the raise?", "... cc @Cole" all stay; review of #547). Audit 12-06: rows written to @William alone. */
 export function writtenToOthers(text, tag) {
-  const lead = (String(text || '').match(/^(\s*<?@U[A-Z0-9]{6,}>?[\s,:]*)+/) || [''])[0];
-  return !!lead && !lead.includes(tag);
+  const s = String(text || '');
+  const lead = (s.match(/^(\s*<?@U[A-Z0-9]{6,}>?[\s,:]*)+/) || [''])[0];
+  return !!lead && !s.includes(tag);
 }
 function slackTitle(text, name) {
   const t = text.replace(new RegExp(`^(@${name}[\\s,:]*)+`, 'i'), '').trim();

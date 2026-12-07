@@ -152,6 +152,7 @@ export const WRITES = Object.freeze({
   'team.save': W('ah', 'PUT', '/api/team'),
   'clients.invite': W('ah', 'POST', '/api/clients/invite'),
   'clients.remove': W('ah', 'POST', '/api/clients/remove'),
+  'clients.access': W('ah', 'POST', '/api/clients/access'),
   'ai.settings': W('ah', 'PUT', '/api/ask/settings'),
   'ai.brief': W('ah', 'PUT', '/api/ask/brief'),
   'agency.save': W('ah', 'PUT', '/api/settings'),

@@ -1,4 +1,4 @@
-import { AI_NAME } from '../../config.js';
+import { AI_NAME, APP_SENDER_ID } from '../../config.js';
 /* Agency settings, the pure parts (no DOM, no network; tests/audit-settings.mjs). The page is agency7.js.
    The old app's Agency settings (profit/v5/pages/a-settings) had seven pages; here each one has a v6 home:
      connections  GET /api/integrations (ah): the agency connections, and each brand's, counted per tool
@@ -7,7 +7,9 @@ import { AI_NAME } from '../../config.js';
                   never an email from here) and removes one
      ai           GET /api/ask/settings + /api/ask/findings + /api/ask/usage?days=30 (ah): how the AI thinks, what it
                   knows about the agency, what it cost; the owner saves the first two
-     sending      GET /api/settings (ah): what the app posts on its own and who may press Send; the owner switches
+     sending      GET /api/settings (ah): what the app posts on its own, who each kind of message comes from (senders),
+                  the quiet jobs and who may press Send; the owner switches
+     messages     GET /api/messages/catalog (ah, owner only): every message the app sends, read only
      ads          How we run ads: the rules are kept per brand, so this tab opens each brand's Goals and ad rules
    Your own alerts are Notifications > Settings; nothing here sends anyone into the old app. */
 
@@ -17,6 +19,7 @@ export const TABS = [
   { id: 'clients', label: 'Client logins' },
   { id: 'ai', label: AI_NAME },
   { id: 'sending', label: 'Sending' },
+  { id: 'messages', label: 'Messages' },
   { id: 'ads', label: 'How we run ads' },
 ];
 export const tabFor = id => (TABS.some(t => t.id === id) ? id : TABS[0].id);
@@ -77,11 +80,23 @@ export function teamBody({ email, viewer = false, brands = null, domain = '' } =
 export const isDemo = b => /^demo_/.test(String(b && b.id || '')) || /harborline/i.test(String(b && b.name || ''));
 /** /api/clients?act=all -> one row per running brand with its logins; brands: session brands (paused and demo left out). */
 export function clientLoginsModel(j, brands = [], today = '') {
-  const rows = ((j && j.clients) || []).map(c => ({ email: c.email, name: c.name || '', brands: (c.brands || []).map(b => b.id || b), lastSeen: String(c.last_seen || c.last_sign_in || '').slice(0, 10), readOnly: !!c.read_only }));
+  const rows = ((j && j.clients) || []).map(c => ({ email: c.email, name: c.name || '', brands: (c.brands || []).map(b => b.id || b), lastSeen: chicagoDay(c.last_seen || c.last_sign_in), readOnly: !!c.read_only }));
   const list = (brands || []).filter(b => b && !isDemo(b) && b.status !== 'paused' && b.status !== 'archived');
   return list.map(b => ({ id: b.id, name: b.name, slug: b.slug, people: rows.filter(r => r.brands.includes(b.id)).sort((x, y) => x.email.localeCompare(y.email)) }))
     .sort((a, b) => (a.people.length ? 1 : 0) - (b.people.length ? 1 : 0) || String(a.name).localeCompare(String(b.name)))
     .map(r => ({ ...r, people: r.people.map(p => ({ ...p, seen: seenWord(p.lastSeen, today) })) }));
+}
+const CHI = typeof Intl !== 'undefined' ? new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }) : null;
+/** A stamp -> its day in Chicago ('YYYY-MM-DD'). A D1 time with no zone ('2026-12-07 01:00:00') is UTC; a bare day stays.
+    (Review of #547: cutting the UTC stamp to its date made a 9pm Chicago sign-in read as tomorrow.) */
+export function chicagoDay(stamp) {
+  const s = String(stamp || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d\d-\d\d$/.test(s)) return s;
+  const iso = /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d(:\d\d(\.\d+)?)?$/.test(s) ? s.replace(' ', 'T') + 'Z' : s;
+  const t = Date.parse(iso);
+  if (!isFinite(t) || !CHI) return s.slice(0, 10);
+  return CHI.format(new Date(t));
 }
 export function seenWord(day, today) {
   if (!day) return 'Never signed in';
@@ -103,13 +118,14 @@ export const MODELS = [
   { id: 'smart', label: 'Smart', note: 'The everyday choice.' },
   { id: 'deep', label: 'Deep', note: 'Reads more, takes longer, costs the most.' },
 ];
-/** /api/ask/usage?days=30 -> { answers, cost } or null when it did not answer. */
+/** /api/ask/usage?days=30 -> { answers, cost, days: [{ day, answers, cost }] } or null when it did not answer. */
 export function usageModel(j) {
   if (!j || typeof j !== 'object') return null;
-  const days = Array.isArray(j.days) ? j.days : Array.isArray(j.byDay) ? j.byDay : [];
+  const days = Array.isArray(j.by_day) ? j.by_day : Array.isArray(j.days) ? j.days : Array.isArray(j.byDay) ? j.byDay : [];
   const answers = j.answers != null ? +j.answers : days.reduce((s, d) => s + (+d.answers || +d.n || 0), 0);
   const cost = j.cost != null ? +j.cost : j.usd != null ? +j.usd : days.reduce((s, d) => s + (+d.cost || +d.usd || 0), 0);
-  return { answers: isFinite(answers) ? answers : null, cost: isFinite(cost) ? cost : null };
+  const byDay = days.map(d => ({ day: String(d.day || d.date || ''), answers: +d.answers || +d.n || 0, cost: +d.cost || +d.usd || 0 })).filter(d => d.day);
+  return { answers: isFinite(answers) ? answers : null, cost: isFinite(cost) ? cost : null, days: byDay };
 }
 
 /* Sending: what the app posts on its own. key = the /api/settings key, saved one at a time. */
@@ -123,8 +139,56 @@ export const FEATURES = [
   { key: 'creatorProgram', label: 'Creator program', note: 'The Creators pages and their reads.' },
   { key: 'socialPosting', label: 'Social posting', note: 'Posting to a brand\'s social accounts from the app.' },
 ];
+/* Who each kind of message comes from (account-health sender.js; v5 a-settings/_senders.js). GET /api/settings answers
+   senders: { all, kinds, resolved: { kind: { who, label, locked, why, email } }, mailbox }; saved whole as { all, kinds }. */
+export const SENDER_VALUES = [APP_SENDER_ID, 'cole'];
+/** -> rows [{ kind, label, who, locked, why, noApp }], empty when the worker sends no senders. */
+export function senderRows(senders) {
+  const r = senders && senders.resolved;
+  if (!r || typeof r !== 'object') return [];
+  const kinds = (senders.kinds && typeof senders.kinds === 'object') ? senders.kinds : {};
+  return Object.entries(r).map(([kind, x]) => {
+    const locked = !!x.locked, noApp = !!(x.email && !senders.mailbox);
+    let who = locked ? APP_SENDER_ID : (SENDER_VALUES.includes(kinds[kind]) ? kinds[kind] : SENDER_VALUES.includes(senders.all) ? senders.all : x.who || x.def || APP_SENDER_ID);
+    if (noApp && who === APP_SENDER_ID) who = 'cole';
+    return { kind, label: x.label || kind, who, locked, noApp, why: x.why || (noApp ? 'Email from the app is not set up yet, so these still come from the owner.' : '') };
+  });
+}
+/** The senders value after one row changes (locked rows never change). */
+export function senderBody(senders, kind, who) {
+  const s = senders || {};
+  const kinds = {};
+  for (const [k, v] of Object.entries(s.kinds || {})) if (SENDER_VALUES.includes(v)) kinds[k] = v;
+  const lockedRow = s.resolved && s.resolved[kind] && s.resolved[kind].locked;
+  if (!lockedRow && SENDER_VALUES.includes(who)) kinds[kind] = who;
+  return { all: SENDER_VALUES.includes(s.all) ? s.all : null, kinds };
+}
+/** GET /api/settings jobs -> [{ id, name, on, note }] (on = the job's own quiet switch; off = quiet). */
+export function jobRows(s) {
+  const jobs = s && Array.isArray(s.jobs) ? s.jobs : [];
+  return jobs.filter(j => j && j.id).map(j => {
+    const sw = !!(j.switch_on ?? j.on);
+    /* on but not posting: say why; off but still posting: say why */
+    return { id: j.id, name: j.name || j.id, on: sw, note: [j.was, sw && j.on === false ? j.off_reason : '', !sw ? j.still_posts : ''].filter(Boolean).join(' ') };
+  });
+}
+/** /api/brands -> the brands that can be paused (never a demo brand). */
+export function pauseRows(j) {
+  return ((j && j.brands) || []).filter(b => b && !isDemo(b) && b.status !== 'demo' && b.status !== 'archived')
+    .map(b => ({ id: b.id, name: b.name || b.id, paused: b.status === 'paused' })).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+/** /api/messages/catalog -> [{ group, rows: [{ name, who, when, from, status }] }]; status in words. */
+export const STATUS_WORD = { keep: 'Keep', move: 'Moving', 'off after Dec 2': 'Turned off', parked: 'Parked' };
+export function catalogGroups(j) {
+  const entries = (j && Array.isArray(j.entries)) ? j.entries : [];
+  const order = (j && Array.isArray(j.groups)) ? j.groups : [...new Set(entries.map(e => e.group))];
+  return order.map(g => ({ group: g, rows: entries.filter(e => e.group === g).map(e => ({ id: e.id, name: e.name || e.id, who: e.who || '', when: e.when || '',
+    from: e.fromLabel || (e.from === 'cole' ? 'The owner' : ''), status: STATUS_WORD[e.status] || '' })) })).filter(x => x.rows.length);
+}
 /** The PUT /api/settings body for one change. */
 export function settingBody(key, value) {
+  if (key === 'senders') return value && typeof value === 'object' ? { senders: { all: SENDER_VALUES.includes(value.all) ? value.all : null, kinds: { ...(value.kinds || {}) } } } : null;
+  if (/^job:/.test(key)) return { jobs: { [key.slice(4)]: !!value } };
   if (FEATURES.some(f => f.key === key)) return { features: { [key]: !!value } };
   if (key === 'morningHour') { const n = +value; return Number.isInteger(n) && n >= 0 && n <= 23 ? { morningHour: n } : null; }
   if (key === 'slackSendWho') return { slackSendWho: value === 'anyone' ? 'anyone' : 'owner' };

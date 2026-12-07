@@ -39,7 +39,7 @@ const agency = (line, q) => '#/agency/all/' + line + '/index' + (q ? '?' + q : '
     callers; the v6 address is always the answer. */
 export function linkFor(key, built, v6) { return v6; }
 /* the old app's Agency settings pages -> the tabs of v6 Agency settings (pages/settings/agency7.js) */
-const SETTINGS_TAB = { integrations: 'connections', team: 'team', clients: 'clients', ask: 'ai', sending: 'sending', messages: 'sending', 'how-we-run-ads': 'ads' };
+const SETTINGS_TAB = { integrations: 'connections', team: 'team', clients: 'clients', ask: 'ai', sending: 'sending', messages: 'messages', 'how-we-run-ads': 'ads' };
 const brandBySlugIn = (brands, slug) => (brands || []).find(x => x && (slugOf(x) === slug || x.id === slug)) || null;
 /** A v5 address ('#/agency/all/a-settings/integrations', '#/brand/<slug>/meta/load-ads') -> its v6 home. Never v5. */
 export function v6Home(hash, brands = []) {
@@ -84,7 +84,11 @@ export function hrefFor(t, brands = [], built = new Set()) {
     case 'send': return agency('approvals', 'kind=messages');
     case 'war': return agency('all-brands');
     case 'review': case 'load': return slug ? '#/brand/' + enc(slug) + '/creative/production' : agency('production');
-    case 'requests': case 'client-requests': return agency('clients', 'tab=requests');
+    case 'requests': return agency('clients', 'tab=requests');
+    /* a client's own approvals and questions. The team answers them on Clients > Requests; a client cannot open agency
+       pages (the router sends them Home), and v6 has no client Requests page yet, so a client opens the old app's
+       Requests page for their brand, where Approve and Ask for changes work (review of #547). */
+    case 'client-requests': return t.client ? (slug ? V5 + '#/brand/' + enc(slug) + '/requests/index' : agency('notifications')) : agency('clients', 'tab=requests');
     case 'card': return agency('production');
     case 'onboard': { const s = t.slug || slug; return s ? '#/brand/' + enc(s) + '/settings/index?s=connections' : agency('clients'); }
     case 'alert': {
@@ -151,7 +155,7 @@ export function fromMyWork(mw, { brands = [], built } = {}) {
 export function fromRequests(rq, brand, { now = Date.now(), brands = [], built } = {}) {
   const items = (rq && rq.items) || [];
   const row = r => ({ text: r.title, brand: (brand && brand.name) || r.brand || '', by: cap(r.kind || 'request'), when: ago(r.created_at, now), who: null,
-    btn: { label: 'Open', href: hrefFor({ to: 'client-requests', act_id: brand && brand.id }, brands, built) }, request: r });
+    btn: { label: 'Open', href: hrefFor({ to: 'client-requests', act_id: brand && brand.id, client: true }, [...(brands || []), ...(brand ? [brand] : [])], built) }, request: r });
   return {
     needs: items.filter(r => (r.kind === 'approval' || r.kind === 'ask') && r.status === 'open').map(row),
     watching: items.filter(r => r.kind === 'request' && r.status === 'open').map(row),
