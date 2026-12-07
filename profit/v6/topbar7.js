@@ -159,15 +159,16 @@ export function stripHead(win) {
   const parts = [win.label, win.dates && win.dates !== win.label ? win.dates : null].filter(Boolean);
   return parts.length ? 'Store MER, ' + parts.join(', ') : 'Store MER';
 }
-export const STRIP_FORMULA = { short: 'Store sales over all ad spend', long: 'Each brand’s Store MER for the same dates as the page: store sales over all ad spend, the same number as the brand’s Home. It reads fresh when you open a page or press Refresh.' };
+export const STRIP_FORMULA = { short: 'Store sales over all ad spend', long: 'Each brand’s Store MER for the same dates as the page: store sales over all ad spend, read in one go for every brand (metrics.storeMerAll). It reads again when you open a page, change the dates or press Refresh.' };
+export const SCOPE_WORDS = { web: 'Online store sales over all ad spend', all: 'All store sales (every channel Triple Whale counts) over all ad spend. The brand’s Home shows the online store only.' };
 const fin = v => v != null && isFinite(v);
-/** One chip from a brand and its storeMer Metric: the value, the goal state, and a plain reason when it is missing. */
+/** One chip from a brand and its storeMerAll row: the value, the goal state, and a plain reason when it is missing. */
 export function stripRow(b, m) {
-  const mer = m && fin(m.value) ? +m.value : null;
-  const goal = m && m.goal && fin(m.goal.value) ? +m.goal.value : null;
+  const mer = m && fin(m.mer) ? +m.mer : null;
+  const goal = m && fin(m.goal) ? +m.goal : null;
   const status = mer == null ? 'none' : goal == null ? 'nogoal' : mer >= goal ? 'met' : 'under';
-  const note = mer != null ? null : !m ? 'Could not read' : m.state === 'not_connected' ? 'Store not connected' : (m.stateNote || 'Not read for these dates');
-  return { id: b.id, slug: b.slug || b.id, name: b.name, mer, goal, status, note, includes: (m && m.includes) || null };
+  const note = mer != null ? null : !m ? 'Not in the store read for these dates' : (m.note || 'Not read for these dates');
+  return { id: b.id, slug: b.slug || b.id, name: b.name, mer, goal, status, note, scope: (m && m.scope) || null };
 }
 /** The whole strip: ok, some missing, or nothing read (said plainly, never a row of zeros). */
 export function stripState(rows) {
@@ -177,22 +178,22 @@ export function stripState(rows) {
   return { state: read === rows.length ? 'ok' : 'some', line: null };
 }
 const merText = v => (fin(v) ? (+v).toFixed(2) + 'x' : null);
-/** liveStrip(el, { brands, current, W, M, hrefOf, isCurrent }): reads every brand's Store MER (three at a time) for
-    the page's dates and draws the chips. token() !== my drops a stale read. */
-export async function liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, token }) {
+/** liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, token }): ONE all-brands read (M.storeMerAll) for the page's
+    dates, then the chips. token() !== mine drops the read as soon as a newer one started (checked before the read is
+    used and before anything is drawn). */
+export async function liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, token, fresh = false }) {
+  const stale = () => token() !== mine;
   const live = (brands || []).filter(b => !b.status || b.status === 'active');
-  const c = W.choice();
-  const head = stripHead(W.windowFor(live[0] || null, c));
-  const O = { compare: 'none', series: false, breakdown: false };
-  const out = new Array(live.length);
-  let at = 0;
-  await Promise.all(Array.from({ length: Math.min(3, live.length) }, async () => {
-    while (at < live.length) { const i = at++; const b = live[i]; out[i] = stripRow(b, await M.storeMer(b, W.windowFor(b, c), O).catch(() => null)); }
-  }));
-  if (token() !== mine) return;
-  const st = stripState(out);
+  const win = W.windowFor(live[0] || null, W.choice());
+  const head = stripHead(win);
+  const res = await M.storeMerAll(win, { fresh, cancelled: stale }).catch(e => ({ state: 'error', rows: [], error: String(e && e.message || e) }));
+  if (!res || stale()) return;
+  const byId = Object.fromEntries((res.rows || []).map(r => [r.id, r]));
+  const out = live.map(b => stripRow(b, res.state === 'error' ? { note: 'Could not read: ' + (res.error || 'no answer') } : byId[b.id]));
+  const st = res.state === 'error' ? { state: 'none', line: 'Store MER could not be read for these dates.' } : stripState(out);
   const headEl = h('span', { class: 'ms-h' }, head);
-  tooltip(headEl, [h('b', null, head), h('span', null, STRIP_FORMULA.long)]);
+  const scopes = [...new Set(out.map(x => x.scope).filter(Boolean))];
+  tooltip(headEl, [h('b', null, head), h('span', null, STRIP_FORMULA.long), ...scopes.map(sc => h('span', null, SCOPE_WORDS[sc]))]);
   const chips = out.map(x => {
     const cur = isCurrent(x.id);
     const v = merText(x.mer);
@@ -201,7 +202,7 @@ export async function liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, tok
       h('span', { class: 'ms-n' }, x.name), v ? h('b', { class: 'num' }, v) : h('small', { class: 'ms-miss' }, 'Not read'));
     tooltip(a, [h('b', null, x.name), h('span', null, v ? head + ': ' + v : x.note),
       x.goal != null ? h('span', null, 'Goal ' + merText(x.goal) + (x.status === 'under' ? ', under' : ', met')) : v ? h('span', null, 'No goal set') : null,
-      x.includes ? h('span', null, x.includes) : null].filter(Boolean));
+      x.scope ? h('span', null, SCOPE_WORDS[x.scope]) : null].filter(Boolean));
     return h('div', { role: 'listitem' }, a);
   });
   swap(el, headEl, st.line ? h('span', { class: 'ms-none' }, st.line) : h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips));

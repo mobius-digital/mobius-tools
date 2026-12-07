@@ -105,8 +105,8 @@ await ok('30: the Store MER strip says its window (Dec 7: the page dates, read l
 await ok('22/23: the strip says its own formula (each brand Home number for the page dates, never a check-in)', async () => {
   const { STRIP_FORMULA } = await import('../shell.js');
   assert.equal(STRIP_FORMULA.short, 'Store sales over all ad spend');
-  assert.match(STRIP_FORMULA.long, /same number as the brand’s Home/);
-  assert.match(read('topbar7.js'), /M\.storeMer\(b, W\.windowFor\(b, c\), O\)/);
+  assert.match(STRIP_FORMULA.long, /read in one go for every brand/);
+  assert.match(read('topbar7.js'), /M\.storeMerAll\(win, \{ fresh, cancelled: stale \}\)/);
 });
 
 await ok('44: the top bar time chip is one steady label, never a bare Refresh', () => {

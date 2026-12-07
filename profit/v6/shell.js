@@ -89,6 +89,8 @@ export function mount(el, opts = {}) {
     if (b && b.offsetParent) { e.preventDefault(); b.click(); }
   });
   for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); if (ev === 'lx:attribution') drawAttr(); if (ev === 'lx:range') drawStrip(); });
+  /* a newer answer behind (data.js lx:fresh, e.g. the overview read again after 5 minutes): the strip redraws from it */
+  addEventListener('lx:fresh', () => drawStrip());
   return { body: S.body };
 }
 

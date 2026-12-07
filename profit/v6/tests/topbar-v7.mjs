@@ -145,7 +145,7 @@ await ok('⋯ holds Ad sales credit (Last click marked as the default), the tour
   assert.match(words(own.el), /This page always counts this way/);
 });
 
-await ok('the strip head names the dates; the formula is the brand Home number, never a check-in', () => {
+await ok('the strip head names the dates; never a check-in', () => {
   assert.equal(T.stripHead({ label: 'Last 7 days', dates: 'Nov 30 to Dec 6' }), 'Store MER, Last 7 days, Nov 30 to Dec 6');
   assert.equal(T.stripHead({ label: 'Nov 3 to 9', dates: 'Nov 3 to 9' }), 'Store MER, Nov 3 to 9');
   assert.doesNotMatch(T.STRIP_FORMULA.long, /check-in/);
@@ -156,36 +156,53 @@ await ok('the strip head names the dates; the formula is the brand Home number, 
 
 await ok('a strip chip: met, under, no goal, and a plain reason when a brand is not read', () => {
   const b = { id: 'a', slug: 'a', name: 'Alpha' };
-  assert.equal(T.stripRow(b, { value: 3.1, goal: { value: 2.5 } }).status, 'met');
-  assert.equal(T.stripRow(b, { value: 2.1, goal: { value: 2.5 } }).status, 'under');
-  assert.equal(T.stripRow(b, { value: 2.1, goal: null }).status, 'nogoal');
-  const miss = T.stripRow(b, { value: null, state: 'pending', stateNote: 'Not synced for this window yet' });
-  assert.equal(miss.status, 'none'); assert.equal(miss.mer, null); assert.equal(miss.note, 'Not synced for this window yet');
-  assert.equal(T.stripRow(b, null).note, 'Could not read');
-  assert.equal(T.stripRow(b, { value: null, state: 'not_connected' }).note, 'Store not connected');
+  assert.equal(T.stripRow(b, { mer: 3.1, goal: 2.5 }).status, 'met');
+  assert.equal(T.stripRow(b, { mer: 2.1, goal: 2.5 }).status, 'under');
+  assert.equal(T.stripRow(b, { mer: 2.1, goal: null }).status, 'nogoal');
+  const miss = T.stripRow(b, { mer: null, note: 'No ad spend in these dates' });
+  assert.equal(miss.status, 'none'); assert.equal(miss.mer, null); assert.equal(miss.note, 'No ad spend in these dates');
+  assert.equal(T.stripRow(b, undefined).note, 'Not in the store read for these dates');
   assert.equal(T.stripState([miss]).line, 'Store MER could not be read for these dates.');
-  assert.equal(T.stripState([T.stripRow(b, { value: 3 }), miss]).state, 'some');
+  assert.equal(T.stripState([T.stripRow(b, { mer: 3 }), miss]).state, 'some');
 });
 
-await ok('the live strip reads every brand for the page dates and says Not read, never $0 or null', async () => {
+await ok('storeMerAll: two reads for every brand (overview + brands), 5 minutes, never one read per brand', async () => {
+  const M = await import('../metrics.js');
+  const src = read('metrics.js');
+  const body = src.slice(src.indexOf('export async function storeMerAll'), src.indexOf("/* Meta's raw status words"));
+  assert.equal((body.match(/\bload\(/g) || []).length, 2, 'exactly two reads');
+  assert.match(body, /\/api\/overview\?from=/); assert.match(body, /'\/api\/brands', 'ah'/);
+  assert.doesNotMatch(body, /storeMer\(|adSpend\(|google/i, 'no per-brand metric, no Google Ads read');
+  assert.equal((body.match(/maxAge: 5 \* 60e3/g) || []).length, 2, 'no 60 second re-read on Today');
+  assert.doesNotMatch(read('topbar7.js'), /M\.storeMer\(/, 'the strip never loops storeMer per brand');
+  const r = await M.storeMerAll(W.windowFor(null, { preset: '7d' }));
+  assert.equal(r.state, 'ok');
+  const nl = r.rows.find(x => x.name === 'Northlake Golf');
+  assert.equal(+nl.mer.toFixed(2), 3.62); assert.equal(nl.goal, 2.5); assert.equal(nl.scope, 'all');
+  assert.equal(await M.storeMerAll(W.windowFor(null, { preset: '7d' }), { cancelled: () => true }), null, 'a cancelled read returns nothing');
+});
+
+await ok('the live strip draws every brand from the one read and never shows $0, null or NaN', async () => {
   const M = await import('../metrics.js');
   const el = new El('div');
-  const brands = session().brands || [];
   W.setChoice({ preset: '7d' });
-  await T.liveStrip(el, { brands, W, M, mine: 1, token: () => 1, hrefOf: s => '#/brand/' + s + '/home', isCurrent: () => false });
+  await T.liveStrip(el, { brands: session().brands || [], W, M, mine: 1, token: () => 1, hrefOf: s => '#/brand/' + s + '/home', isCurrent: () => false });
   const w = words(el);
   assert.match(w, /^Store MER, Last 7 days, /);
-  assert.ok(el.byClass('ms-i').length >= 1);
-  assert.match(w, /\d\.\d\dx/, 'at least one brand reads a MER');
+  assert.ok(el.byClass('ms-i').length >= 2);
+  assert.match(w, /\d\.\d\dx/);
   assert.doesNotMatch(w, /null|undefined|NaN|\$0/);
   assert.ok(!w.includes(EM));
 });
 
-await ok('a stale strip read is dropped (a newer date change won)', async () => {
+await ok('a strip read is dropped the moment a newer one started (checked inside the read, not after it)', async () => {
   const M = await import('../metrics.js');
   const el = new El('div');
-  await T.liveStrip(el, { brands: session().brands || [], W, M, mine: 1, token: () => 2, hrefOf: s => s, isCurrent: () => false });
-  assert.equal(el.children.length, 0);
+  let calls = 0;
+  const M2 = { storeMerAll: (win, o) => { calls++; assert.equal(typeof o.cancelled, 'function'); assert.equal(o.cancelled(), true); return M.storeMerAll(win, o); } };
+  await T.liveStrip(el, { brands: session().brands || [], W, M: M2, mine: 1, token: () => 2, hrefOf: s => s, isCurrent: () => false });
+  assert.equal(calls, 1); assert.equal(el.children.length, 0);
+  assert.match(read('shell.js'), /addEventListener\('lx:fresh', \(\) => drawStrip\(\)\)/, 'a fresh answer behind redraws the strip');
 });
 
 await ok('the bar: one row with the date button, Compare and ⋯; scope chip left in place; no em dashes', () => {

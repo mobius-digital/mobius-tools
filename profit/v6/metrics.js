@@ -2726,6 +2726,32 @@ export async function allBrandsMer() {
   return { state: rows.length ? 'ok' : 'empty', at: S.at || null, asOf: r.asOf, rows };
 }
 
+/** storeMerAll(win): the top bar's Store MER strip (Dec 7, review of #557). TWO reads for every brand, never one per brand:
+    /api/overview for the window (each brand's store sales and all ad spend, the All brands page's own read; D1 rows and
+    no Google Ads call) and ah /api/brands for each brand's goal (target_roas, Brand settings). Both are held 5 minutes
+    (no 60 second re-read on a Today window); a newer answer behind still fires lx:fresh. Sales are the online store when
+    the answer carries the split (webSales), else every channel Triple Whale counts, and each row says which (scope).
+    -> { state: 'ok'|'error'|'empty', rows: [{ id, name, mer, goal, sales, spend, scope, note }], error } */
+export async function storeMerAll(win, opts = {}) {
+  const [o, br] = await Promise.all([
+    load(`/api/overview?from=${win.from}&to=${win.to}&cmp=prev`, 'profit', { maxAge: 5 * 60e3, fresh: opts.fresh }),
+    load('/api/brands', 'ah', { maxAge: 5 * 60e3 }).catch(() => ({ data: null })),
+  ]);
+  if (opts.cancelled && opts.cancelled()) return null;
+  if (!o.data) return { state: 'error', rows: [], error: o.error || 'Store MER could not be read' };
+  const goals = Object.fromEntries((((br && br.data) || {}).brands || []).map(b => [b.id, num(b.target_roas)]));
+  const rows = (o.data.accounts || []).map(a => {
+    const w = a.window || {};
+    const web = webSales(w);
+    const sales = web != null ? web : num(w.sales), spend = num(w.spend);
+    const g = goals[a.act_id];
+    const mer = sales != null && spend > 0 ? sales / spend : null;
+    const note = mer != null ? null : spend === 0 ? 'No ad spend in these dates' : sales == null ? 'Store sales not read for these dates' : 'Ad spend not read for these dates';
+    return { id: a.act_id, name: a.name, mer, goal: g > 0 ? g : null, sales, spend, scope: web != null ? 'web' : 'all', note };
+  });
+  return { state: rows.length ? 'ok' : 'empty', rows, asOf: o.asOf || null };
+}
+
 /* Meta's raw status words read as the app's words ("ACTIVE -> PAUSED" is "On -> Off") */
 const STATUS_WORD = { ACTIVE: 'On', PAUSED: 'Off', ARCHIVED: 'Archived', DELETED: 'Deleted', PENDING_REVIEW: 'In review', DISAPPROVED: 'Rejected', IN_PROCESS: 'Processing', PENDING_PROCESS: 'Processing', CAMPAIGN_PAUSED: 'Campaign off', ADSET_PAUSED: 'Ad set off' };
 export const plainStatus = t => String(t).replace(/\b(ACTIVE|PAUSED|ARCHIVED|DELETED|PENDING_REVIEW|DISAPPROVED|IN_PROCESS|PENDING_PROCESS|CAMPAIGN_PAUSED|ADSET_PAUSED)\b/g, w => STATUS_WORD[w]);
