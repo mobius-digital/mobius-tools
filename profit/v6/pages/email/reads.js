@@ -77,6 +77,19 @@ export async function storeDaysFor(brand, win, { fresh = false } = {}) {
   } catch (e) { return { series: [], state: 'error', stateNote: msg(e) }; }
 }
 
+/** Orders with no paid ad touch, by the order's own source (profit GET /api/hub/sources, the All channels read):
+    Attentive's row is how a brand on Attentive, not Klaviyo, sees what texts and emails brought in. Read through
+    data.js in both worlds (the sample answers from its hub-sources fixture). -> { data | null, asOf, error } */
+export async function sourcesFor(brand, win, { fresh = false } = {}) {
+  const path = `/api/hub/sources?act=${enc(brand.id)}&from=${win.from}&to=${win.to}`;
+  PATHS.push('profit ' + path);
+  try {
+    const r = await load(path, 'profit', { maxAge: 5 * 60e3, fresh });
+    if (r.error) return { data: null, asOf: null, error: msg(r.error) };
+    return r.data && Array.isArray(r.data.sources) ? { data: r.data, asOf: r.asOf, error: null } : { data: null, asOf: null, error: 'No answer' };
+  } catch (e) { return { data: null, asOf: null, error: msg(e) }; }
+}
+
 /** The answer a model takes: the data, or { error } so each source keeps its own state. */
 export const orError = r => (r.error ? { error: r.error } : r.data);
 

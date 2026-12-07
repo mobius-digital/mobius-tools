@@ -10,12 +10,12 @@
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, deltaChip, barSwatch } from '../../kit.js';
 import { compareWindow, localDate, addDays } from '../../window.js';
 import { num, pct } from '../../fmt.js';
-import { hubFor, klaviyoFor, flowsFor, storeDaysFor as storeRead, orError, oldest, headSources } from './reads.js';
+import { hubFor, klaviyoFor, flowsFor, storeDaysFor as storeRead, sourcesFor, orError, oldest, headSources } from './reads.js';
 import { overviewModel, campaignsModel, flowsModel, ok, DIFF_WHY, EMAIL_ATTR } from './model.js';
 import { tile, footLine, klaviyoState, dayColumns, mirrorColumns, splitBar, usd, windowWords, notReadLine, day } from './sheet.js';
 import { CSS } from './styles.js';
 import { isV7 } from '../../look.js';
-import { overviewV7, openSendV7, closeSend, MENU_LABEL } from './v7.js';
+import { overviewV7, openSendV7, closeSend, MENU_LABEL, klaviyoOff } from './v7.js';
 
 let TICKET = 0, ALIVE = false;
 
@@ -53,6 +53,14 @@ export async function sendsAndFlows(ctx, fresh) {
   return { today, camps: { ...m, all }, flows: { ...flowsModel(rep.error ? { error: rep.error } : rep.data), fallback: fr.fallback }, extra: [camps, rep] };
 }
 
+/** No Klaviyo on the brand (every Klaviyo read says not connected): read what Triple Whale credits to each unpaid
+    source, so a brand on Attentive sees Attentive's orders (Dec 7 2026). A brand with Klaviyo makes no extra read. */
+export async function withAttentive(ctx, d, fresh) {
+  if (!klaviyoOff(d)) return d;
+  const r = await sourcesFor(ctx.brand, ctx.win, { fresh });
+  return { ...d, attentive: { data: r.data, error: r.error } };
+}
+
 export default {
   title: () => (isV7() ? MENU_LABEL : 'Email and SMS'),
   controls: ['range', 'compare'],
@@ -64,7 +72,7 @@ export default {
     const root = h('div', { class: 'em' }, skeleton('tile', 4), skeleton('chart'), skeleton('row', 3));
     swap(el, root);
     if (!ctx.brand) { swap(root, errorState({ title: 'Pick a brand', text: 'Email and SMS shows one brand. Pick a brand at the top.' })); return; }
-    const run = fresh => (isV7() ? Promise.all([readOverview(ctx, { fresh }), storeDaysFor(ctx, fresh), sendsAndFlows(ctx, fresh)]).then(([d, store, x]) => ({ ...d, store, ...x })) : readOverview(ctx, { fresh })).then(d => { if (my === TICKET && ALIVE) draw(root, ctx, d, () => run(true)); })
+    const run = fresh => (isV7() ? Promise.all([readOverview(ctx, { fresh }), storeDaysFor(ctx, fresh), sendsAndFlows(ctx, fresh)]).then(([d, store, x]) => withAttentive(ctx, { ...d, store, ...x }, fresh)) : readOverview(ctx, { fresh })).then(d => { if (my === TICKET && ALIVE) draw(root, ctx, d, () => run(true)); })
       .catch(e => { if (my === TICKET && ALIVE) swap(root, errorState({ title: 'Could not load Email and SMS', text: (e && e.message) || 'Try again.', onRetry: () => run(true) })); });
     run(false);
   },

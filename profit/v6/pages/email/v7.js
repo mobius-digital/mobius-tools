@@ -31,6 +31,8 @@ import { flowMessages } from './model.js';
 import { storeDays, splitDays, headline, sendSeries, flowBars, topFlows, calendarModel, addMonths, monthOf, shortDay, safeDoc, FRAME_SANDBOX,
   upcomingSplit, nowLocal, audienceNames, listText, BY_ORDER_DAY, BY_SEND } from './v7-model.js';
 import { EM7_CSS } from './v7-style.js';
+import { attentiveOf } from './v7-model.js';
+import { APP_NAME } from '../../config.js';
 
 export const MENU_LABEL = 'Email / SMS';
 export const ASK = 'How much do email and SMS sell, and what should we send next?';
@@ -56,9 +58,13 @@ const klaviyoFlow = id => 'https://www.klaviyo.com/flow/' + encodeURIComponent(i
 const extLink = (label, href) => h('a', { class: 'l7-btn em7-ext', href, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, label), ic('external'));
 const note = (text, warn) => (text ? h('p', { class: 'em7-note' + (warn ? ' warn' : ''), role: warn ? 'status' : null }, warn ? ic('alert') : null, text) : null);
 const goTab = tab => { try { location.hash = String(location.hash).replace(/email\/[a-z]+/, 'email/' + tab).replace(/\?.*$/, ''); } catch {} };
-const notConnected = (m, what) => stateBox(m.noKey
-  ? { kind: 'noaccess', title: 'Klaviyo is not connected', text: 'Add the brand’s Klaviyo key in Brand settings to see ' + what + '.' }
-  : { kind: 'error', title: 'Klaviyo did not answer', text: String(m.error || 'No answer') + '. Nothing here is a zero.' });
+/* Klaviyo not connected. A brand on Attentive (its connection) is told what this page can and cannot read, never asked
+   to connect Klaviyo; any other brand gets one plain line that names both tools (Dec 7 2026). */
+const notConnected = (m, what, brand = null) => stateBox(!m.noKey
+  ? { kind: 'error', title: 'Klaviyo did not answer', text: String(m.error || 'No answer') + '. Nothing here is a zero.' }
+  : attentiveOf(brand, null).connected
+    ? { kind: 'noaccess', title: 'This brand sends with Attentive', text: APP_NAME + ' reads ' + what + ' from Klaviyo, and does not read Attentive campaigns directly. Overview shows what Triple Whale credits to Attentive.' }
+    : { kind: 'noaccess', title: 'No Klaviyo on this brand', text: what.charAt(0).toUpperCase() + what.slice(1) + ' come from Klaviyo. On Attentive instead? Overview shows what Triple Whale credits to it.' });
 
 /* colors: email data is the brand's ember (audit 12-06 took the purple out); the second
    part of a split is neutral gray, never a pale ember (it turns brown in Charcoal). */
@@ -140,9 +146,8 @@ export function overviewV7(root, ctx, d) {
   const dd = { ...d, model: m, brandTz: (ctx.brand && ctx.brand.tz) || 'America/Chicago' };
   /* Klaviyo not connected: one empty state for the page (audit 12-06: six stacked "not connected" cards on Ice & Gold) */
   if (klaviyoOff(d)) {
-    const box = card({ title: 'Email and SMS' });
-    box.append(stateBox({ kind: 'noaccess', title: 'Klaviyo is not connected', text: 'Sends, flows and the email list come from Klaviyo. Add the brand’s Klaviyo key in Brand settings to see them.' + (ok(m.sales.lead) ? '' : ' Triple Whale has no email or SMS sales for these dates either.') }));
-    root.replaceChildren(page(ok(m.sales.lead) ? topRow(ctx, dd, say, cmpWord) : null, ok(m.sales.lead) ? storeCard(ctx, dd, rows) : null, box));
+    const has = ok(m.sales.lead);
+    root.replaceChildren(page(has ? topRow(ctx, dd, say, cmpWord) : null, has ? storeCard(ctx, dd, rows) : null, noKlaviyoCard(ctx, d, has)));
     return;
   }
   const sends90 = camps && !camps.error ? camps.all || camps.sent : null;
@@ -154,6 +159,28 @@ export function overviewV7(root, ctx, d) {
     grid(w(5, splitCard(ctx, dd, camps)), w(7, sends90 ? whenCard(sends90, { win: d.camps.all ? 'Last 90 days of sends' : null }) : null)),
     grid(w(6, bestSends(ctx, camps)), w(6, earningFlows(flows, ctx))),
   ));
+}
+/** No Klaviyo on the brand. On Attentive (its connection, or Triple Whale credits Attentive with orders): what Triple
+    Whale credits to Attentive, in words, and that sends are not read from Attentive. Otherwise one plain line that
+    names both tools. d.attentive: the /api/hub/sources read ({ data, error }) the page makes only when Klaviyo is off. */
+export function noKlaviyoCard(ctx, d, hasSales = true) {
+  const src = d.attentive || null, at = attentiveOf(ctx.brand, src && src.data);
+  if (!at.on) {
+    const c = card({ title: 'Email and SMS' });
+    c.append(stateBox({ kind: 'noaccess', title: 'No email tool connected', text: 'Connect Klaviyo or Attentive in Brand settings.' + (hasSales ? '' : ' Triple Whale has no email or SMS sales for these dates either.') }));
+    return c;
+  }
+  const c = card({ title: 'Attentive' });
+  const lines = [];
+  if (src && src.error) lines.push(h('p', { class: 'em7-say' }, 'Triple Whale did not answer for Attentive: ' + String(src.error) + '. Nothing here is a zero.'));
+  else if (ok(at.sales) || ok(at.orders)) {
+    const bits = [ok(at.sales) ? money(at.sales) : null, ok(at.orders) ? at.orders + (at.orders === 1 ? ' order' : ' orders') : null].filter(Boolean);
+    lines.push(h('p', { class: 'em7-say' }, 'Triple Whale credits Attentive with ' + bits.join(' from ') + ' in these dates' + '.'),
+      h('p', { class: 'em7-note' }, 'These are orders whose last click was an Attentive text or email, with no paid ad touch.'));
+  } else if (src && src.data) lines.push(h('p', { class: 'em7-say' }, 'Triple Whale credits no orders to Attentive' + ' in these dates' + '.'));
+  lines.push(h('p', { class: 'em7-note' }, APP_NAME + ' does not read Attentive campaigns directly, so sends, flows and the list are not on this page. Open Attentive for those.'));
+  c.append(h('div', { class: 'em7-attn', style: 'padding:4px 20px 18px' }, ...lines));
+  return c;
 }
 /** Every Klaviyo read on the page says "not connected". */
 export const klaviyoOff = d => !!(d && d.model && d.model.klaviyo && d.model.klaviyo.noKey && (!d.camps || d.camps.noKey) && (!d.flows || d.flows.noKey));
@@ -273,7 +300,7 @@ function splitCard(ctx, d, camps) {
 function bestSends(ctx, camps) {
   const c = card({ title: 'Top campaigns', cls: 'em7-rk' });
   if (!camps) return null;
-  if (camps.error) { c.append(notConnected(camps, 'sends')); return c; }
+  if (camps.error) { c.append(notConnected(camps, 'sends', ctx.brand)); return c; }
   const read = camps.sent.filter(r => !r.notRead && ok(r.sales)).sort((a, b) => b.sales - a.sales);
   if (!read.length) { c.append(stateBox({ kind: 'empty', title: camps.sent.length ? 'No results yet' : 'No sends', text: camps.sent.length ? 'Klaviyo has not returned results for these sends.' : 'No campaign went out in these dates. Pick a longer range.' })); return c; }
   const top = read.slice(0, 5), all = read.reduce((a, r) => a + r.sales, 0);
@@ -297,7 +324,7 @@ export const offWords = r => (r.status === 'manual' ? 'switched off' : r.status 
 function earningFlows(flows, ctx) {
   const c = card({ title: 'Top flows', win: flowsWin(flows), cls: 'em7-rk' });
   if (!flows) return null;
-  if (flows.error) { c.append(notConnected(flows, 'flows')); return c; }
+  if (flows.error) { c.append(notConnected(flows, 'flows', ctx && ctx.brand)); return c; }
   const tf = topFlows(flows.rows);
   if (!tf.bars.length) { c.append(stateBox({ kind: 'empty', title: 'No flow sales', text: flows.failed ? 'Klaviyo did not return flow results.' : 'No flow made a sale in these dates.' })); return c; }
   /* live flows only in the ranking; one that is off now but sold in these dates is said apart, with since when */
@@ -407,7 +434,7 @@ const inlineBar = (v, top, best) => (ok(v) && v > 0 && top > 0 ? h('span', { cla
 export function campaignsV7(root, ctx, d) {
   styles();
   const m = d.model;
-  if (m.error) { root.replaceChildren(page((() => { const c = card({ title: 'Every campaign' }); c.append(notConnected(m, 'sends')); return c; })())); return; }
+  if (m.error) { root.replaceChildren(page((() => { const c = card({ title: 'Every campaign' }); c.append(notConnected(m, 'sends', ctx.brand)); return c; })())); return; }
   const names = audienceNames(d.aud);
   const series = sendSeries(m.sent).map(r => ({ ...r, lists: listText(r.audiences, names) }));
   const open = r => openSendV7(r, ctx.brand);
@@ -490,7 +517,7 @@ export function flowsV7(root, ctx, d) {
   styles();
   const m = d.model;
   const FW = flowsWin(m);
-  if (m.error) { const c = card({ title: 'Every flow', win: FW }); c.append(notConnected(m, 'flows')); root.replaceChildren(page(c)); return; }
+  if (m.error) { const c = card({ title: 'Every flow', win: FW }); c.append(notConnected(m, 'flows', ctx.brand)); root.replaceChildren(page(c)); return; }
   const fb = flowBars(m.rows), named = m.rows.filter(r => !r.unnamed);
   const liveRows = named.filter(r => r.status === 'live'), offRows = named.filter(r => r.status !== 'live');
   const top = fb.bars.length ? fb.bars[0].sales : 0;
@@ -552,7 +579,7 @@ export function calendarV7(root, ctx, d, { month, onMonth, klaviyoLink }) {
   styles();
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
   const cal = calendarModel({ camps: d.camps, tz, month, today: d.today, now: nowLocal(tz) });
-  if (cal.error) { const c = card({ title: 'Send calendar' }); c.append(notConnected(cal, 'the send calendar')); root.replaceChildren(page(c)); return; }
+  if (cal.error) { const c = card({ title: 'Send calendar' }); c.append(notConnected(cal, 'scheduled and past sends', ctx.brand)); root.replaceChildren(page(c)); return; }
   const prev = addMonths(month, -1), next = addMonths(month, 1);
   const open = r => openSendV7(r, ctx.brand);
   const head = h('div', { class: 'em7-mnav' },

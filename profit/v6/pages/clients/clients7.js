@@ -1,7 +1,6 @@
 /* Agency > Clients on the v7 design system (profit/DESIGN.md 5i). Drawn by index.js render() when isV7().
    One question: is every client set up and looked after? Same reads and model as v6 (reads.js clientsModel).
-   Read only here: answering an ask, inviting a login and New client open the current app (askHref, INVITE_HREF,
-   NEW_CLIENT_HREF), which still owns those writes.
+   Answering an ask opens the brand's Requests page here (askHref); New client still opens the old app (NEW_CLIENT_HREF).
 
    Top to bottom:
      ask                the answer line names what needs someone (no tile row: the counts are in the sentence)
@@ -15,10 +14,10 @@ import { card, table7, stateBox, pageAsk, rise, sheet7 } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
 import { ageDays, ageText } from '../approvals/model.js';
 import { clientsModel, NEW_CLIENT_HREF } from './reads.js';
+import { requestsHref } from '../requests/model.js';
 
-/* where the team answers a client ask and invites a login: the current app still owns both (no v6 write yet) */
-const slugOf = r => String(r.slug || r.act_id || '').replace(/^brand_/, '').replace(/_/g, '-');
-const askHref = r => '../v5/#/brand/' + encodeURIComponent(slugOf(r)) + '/requests/index';
+/* where the team answers a client ask: the brand's Requests page in this app, opened on that item (2026-12-07) */
+const askHref = r => requestsHref(r.act_id || r.slug, r.id);
 /* inviting a client login is v6 Agency settings > Client logins now (audit 12-06: never into the old app) */
 const INVITE_HREF = '#/agency/all/settings/index?s=clients';
 import { addAgency7Css } from '../approvals/style7.js';
