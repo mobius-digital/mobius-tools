@@ -56,6 +56,24 @@ export function restRow(credit) {
   return { id: 'rest', level: 'rest', name: 'Not tied to one campaign', kind: x.noAd ? 'Performance Max clicks with no ad, or ads Google no longer lists' : 'Ads Google no longer lists',
     spend: null, sales: +x.revenue || 0, orders: +x.purchases || 0, twRoas: null, twCpa: null, gSales: null, clicks: null };
 }
+/** Finding 26 (audit 2026-12-06): a big gap between Triple Whale and Google's own count is flagged, never hidden.
+    Checked live first: Lucky's Google recorded 0 conversions Dec 3 to 5 while it spent, so Triple Whale read 165 orders
+    against Google's 65. That is Google's conversion tracking going quiet, not a bad read. days: Google's own days
+    ({ date, spend, conversions }). -> { title, text } or null. Pure. */
+export function googleGap({ twOrders, gOrders, days = [], money = v => String(v) } = {}) {
+  const md = d => { const [, m, dd] = String(d).split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1] + ' ' + +dd; };
+  const quiet = (days || []).filter(d => d && 'conversions' in d && okN(d.conversions) && +d.conversions === 0 && okN(d.spend) && +d.spend > 0);
+  const quietSpend = quiet.reduce((t, d) => t + +d.spend, 0);
+  if (quiet.length >= 2 && quietSpend >= 50) {
+    const names = quiet.map(d => md(d.date));
+    const list = names.length > 4 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more days' : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    return { title: 'Google recorded no sales on ' + quiet.length + ' days it spent', text: 'Google counted 0 conversions on ' + list + ' while it spent ' + money(quietSpend) + '. Check its conversion tracking in Google Ads. Triple Whale’s numbers here do not depend on it.' };
+  }
+  if (okN(twOrders) && okN(gOrders) && +twOrders >= 10 && +gOrders < +twOrders / 2) {
+    return { title: 'Google counts far fewer orders than Triple Whale', text: 'Triple Whale credits Google with ' + Math.round(twOrders) + ' orders; Google’s own count is ' + Math.round(gOrders) + '. A gap this big usually means Google’s conversion tracking is missing sales. Check it in Google Ads.' };
+  }
+  return null;
+}
 /** The rows summed by campaign type (Search, Brand search, Performance Max, Shopping...), sorted by spend. Pure. */
 export function typeRows(rows) {
   const m = new Map();
@@ -102,6 +120,10 @@ export function renderGoogle7(el, ctx, d) {
   page.append(byState(() => platformTiles({ name: G, platform: 'google', spend, sales, roasV: ro.value, goal, orders, cpaV: cp.value, goalCpa, cur, model, days, onOpen: k => popFor(k, hv) }),
   { error: stateBox({ kind: 'error', title: 'Google did not load', text: 'Google Ads did not respond. Try again in a minute.', action: 'Retry', onAction: () => location.reload() }) }));
   if (spend.state === 'error') page.append(stateBox({ kind: 'error', title: 'Google spend did not load', text: String(spend.stateNote || '').slice(0, 160), action: 'Retry', onAction: () => location.reload() }));
+
+  /* finding 26: a big gap between Triple Whale and Google's own count is said, not hidden */
+  const gap = googleGap({ twOrders: orders, gOrders: platformSays.orders, days: camps.days || [], money });
+  if (gap) page.append(card({ title: gap.title, answer: gap.text, cls: 'l7-warn' }));
 
   /* the tabbed card */
   const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'PMax', title: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];

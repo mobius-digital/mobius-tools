@@ -11,7 +11,7 @@ import { useFixtures, ok, done, NL, NOW } from './_fixtures.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const src = f => fs.readFileSync(path.join(here, '..', f), 'utf8');
 await useFixtures();
-const { withCredit, restRow, typeRows } = await import('../pages/ads/google7.js');
+const { withCredit, restRow, typeRows, googleGap } = await import('../pages/ads/google7.js');
 const { googleCredit } = await import('../pages/ads/reads.js');
 const { session } = await import('../session.js');
 const { windowFor } = await import('../window.js');
@@ -71,5 +71,16 @@ await ok('finding 45: no how-to paragraph under the campaigns; ROAS by campaign 
   assert.ok(!/The switch and the daily budget change the campaign in Google/.test(s));
   assert.ok(!/Ad groups and ads are read only here/.test(s));
   assert.match(s, /withTable\(typeChart\(types/);
+});
+await ok('finding 26: Google days with spend and 0 conversions are flagged by date; a 2x gap is flagged; a small one is not', () => {
+  const money = v => '$' + Math.round(v);
+  const g = googleGap({ twOrders: 165, gOrders: 65, money, days: [{ date: '2026-12-02', spend: 300, conversions: 3 }, { date: '2026-12-03', spend: 310, conversions: 0 }, { date: '2026-12-04', spend: 290, conversions: 0 }, { date: '2026-12-05', spend: 305, conversions: 0 }] });
+  assert.match(g.title, /no sales on 3 days/);
+  assert.match(g.text, /Dec 3, Dec 4 and Dec 5/); assert.match(g.text, /\$905/); assert.match(g.text, /conversion tracking/);
+  const h2 = googleGap({ twOrders: 165, gOrders: 65, days: [] });
+  assert.match(h2.text, /165 orders.*65/);
+  assert.equal(googleGap({ twOrders: 177, gOrders: 210, days: [] }), null);
+  assert.equal(googleGap({ twOrders: 4, gOrders: 0, days: [] }), null, 'too few orders to call it');
+  assert.match(src('pages/ads/google7.js'), /googleGap\(\{ twOrders: orders, gOrders: platformSays\.orders, days: camps\.days/);
 });
 done('googlecredit-v7');

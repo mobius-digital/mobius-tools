@@ -12,7 +12,8 @@
    who: 'all' (everyone), 'team' (team and owner), 'owner'. view: 'agency' on the agency lines.
    menuFor(view, role, { brand, now }) -> [{ group, lines: [{ id, label, icon, logo, tabs: [{ id, label, logo }], count, text, view }] }] */
 
-import { localDate } from './window.js';
+import { localDate, windowFor } from './window.js';
+import { load } from './reads.js';
 import { saleOn } from './goals.js';
 import { LS6 } from './config.js';
 import { isV7 } from './look.js';
@@ -129,12 +130,68 @@ export function setPeak(brandId, on, day) { PEAK.set(brandId, { on: !!on, day })
 export const ALL_CHANNELS_TAB = t('channels', 'All channels');
 /* The new look only (2026-12-02): "Orders", each order with its click path (pages/ads/orders.js), beside All channels. */
 export const ORDERS_TAB = t('orders', 'Orders');
+/* ---------- which ad platforms a brand runs (audit 2026-12-06, findings 14 and 24) ----------
+   Ads opens on the brand's main platform (Meta when it spent, else the one that spent most), with All channels and
+   Orders after the platforms. A platform shows when the brand has it connected OR it spent or sold in the last 30
+   days (Amazon and TikTok come through Triple Whale with no connection of their own). SEEN is filled by
+   checkPlatforms() (app.js, when the brand on screen changes), like the sale peak. */
+const SEEN = new Map();          // brandId -> { day, spend: { meta, google, tiktok, amazon }, sold: Set }
+const PLATFORM_IDS = ['meta', 'google', 'tiktok', 'amazon'];
+const n0 = v => (v != null && v !== '' && isFinite(+v) ? +v : 0);
+/** What one hub/paid?platform=all brand row and one hub/store brand row say about each platform. Pure. */
+export function platformsSeen(paidRow, storeRow) {
+  const spend = {}, sold = new Set();
+  for (const r of (paidRow && paidRow.rows) || []) {
+    if (!r || !PLATFORM_IDS.includes(r.id)) continue;
+    spend[r.id] = (spend[r.id] || 0) + n0(r.spend);
+    if (n0(r.revenue) > 0 || n0(r.purchases) > 0) sold.add(r.id);
+  }
+  const c = storeRow && storeRow.cur;
+  if (c && c.amazon && n0(c.amazon.sales) > 0) sold.add('amazon');
+  if (c && c.tiktok_shop && n0(c.tiktok_shop.sales) > 0) sold.add('tiktok');
+  return { spend, sold };
+}
+/** Tests and the design sheet set it by hand: spend = { meta: 100, ... }, sold = ['amazon']. */
+export function setSeen(brandId, { spend = {}, sold = [] } = {}, day = null) { SEEN.set(brandId, { day, spend: { ...spend }, sold: new Set(sold) }); }
+/** Read the last 30 days of ad spend and sales per platform for the brand. Resolves true when the answer changed. */
+export async function checkPlatforms(brand, now = Date.now()) {
+  if (!brand || !brand.id || brand.id === 'all') return false;
+  const day = localDate(brand.tz, now);
+  const before = SEEN.get(brand.id);
+  if (before && before.day === day) return false;
+  const w = windowFor(brand, { preset: '30d' }, now);
+  const q = `act=${encodeURIComponent(brand.id)}&from=${w.from}&to=${w.to}`;
+  const pick = d => (d && Array.isArray(d.brands) ? d.brands.find(x => !x.act_id || x.act_id === brand.id) || null : null);
+  const [paid, store] = await Promise.all([load(`/api/hub/paid?platform=all&${q}&model=lastPlatformClick`, 'profit', { maxAge: 30 * 60e3 }).catch(() => ({})),
+    load(`/api/hub/store?${q}`, 'profit', { maxAge: 30 * 60e3 }).catch(() => ({}))]);
+  if (!paid.data && !store.data) return false;
+  const seen = platformsSeen(pick(paid.data), pick(store.data));
+  const key = x => (x ? JSON.stringify([PLATFORM_IDS.map(id => (x.spend[id] || 0) > 0), [...x.sold].sort(), mainOf(x)]) : '');
+  SEEN.set(brand.id, { day, ...seen });
+  return key(before) !== key(SEEN.get(brand.id));
+}
+/** The platform with the most claim to open Ads: Meta when it spent, else the most spend. Pure. */
+function mainOf(seen) {
+  if (!seen) return null;
+  if ((seen.spend.meta || 0) > 0) return 'meta';
+  const top = PLATFORM_IDS.map(id => [id, seen.spend[id] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0];
+  return top ? top[0] : null;
+}
+/** The platform tabs a brand shows, main platform first. Pure on the line and what is known. */
+export function platformTabs(tabs, brand) {
+  const seen = brand && brand.id ? SEEN.get(brand.id) : null;
+  const conn = brand && Array.isArray(brand.connections) ? brand.connections : null;
+  const has = x => (conn && conn.includes(x.id)) || (seen && ((seen.spend[x.id] || 0) > 0 || seen.sold.has(x.id)));
+  let on = conn || seen ? tabs.filter(has) : tabs;
+  if (!on.length) on = tabs;
+  const main = mainOf(seen);
+  return main && on.some(x => x.id === main) ? [on.find(x => x.id === main), ...on.filter(x => x.id !== main)] : on;
+}
 const tabsFor = (line, brand) => {
   if (line.id !== 'ads') return line.tabs;
-  const lead = isV7() ? [ALL_CHANNELS_TAB, ORDERS_TAB] : [];
-  if (!brand || !Array.isArray(brand.connections)) return [...lead, ...line.tabs];
-  const on = line.tabs.filter(x => brand.connections.includes(x.id));
-  return [...lead, ...(on.length ? on : line.tabs)];
+  const plat = platformTabs(line.tabs, brand);
+  /* the new look: the platforms first (Ads opens on the main one), then All channels and Orders */
+  return isV7() ? [...plat, ALL_CHANNELS_TAB, ORDERS_TAB] : plat;
 };
 /* The new look only (Cole, Dec 1: "One menu line 'Email / SMS'"): the line reads Email / SMS and gains the send
    Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
