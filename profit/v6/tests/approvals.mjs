@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import { ok, done, NL, CK, SS } from './_fixtures.mjs';
 import { setWriter } from '../write.js';
-import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip, waitingByBrand, entries, statusOf, subOf, laneOf, batchOf } from '../pages/approvals/model.js';
-import { makeSend, sender, sendPlan, slackParts, pressOnce, editOnce, skipOnce } from '../pages/approvals/send.js';
+import { approvalsModel, isWaiting, canOpen, canAct, sendItems, otherRows, readApproved, reportsHref, EMPTY_TEXT, canSkip, waitingByBrand, entries, statusOf, subOf, laneOf, batchOf, ageFrom, OLD_AFTER } from '../pages/approvals/model.js';
+import { makeSend, sender, sendPlan, slackParts, pressOnce, editOnce, skipOnce, askWhy } from '../pages/approvals/send.js';
 import { sampleAnswers, sampleWrite, resetSample, sampleRead, sampleToday } from '../pages/approvals/sample.js';
 import { makeActions } from '../pages/reports/panel.js';
 
@@ -37,7 +37,9 @@ await ok('one unit: a waiting row. The strip, the brand filter, the per brand co
   const a = { ...answers(), calls: { rows: [{ act_id: NL, platform: 'meta', kind: 'cut' }, { act_id: NL, platform: 'meta', kind: 'cut' }, { act_id: SS, platform: 'meta', kind: 'cut' }] } };
   const m = approvalsModel(a, { brands: BRANDS, today: TODAY });
   assert.equal(m.total, m.count, 'unfiltered, every row is shown once');
-  assert.equal(m.summary.reduce((t, c) => t + c.value, 0), m.total, 'the strip counts rows');
+  /* the chips count the things a row holds (audit 12-06: "Ad suggestions 7" was 28 suggestions); the totals stay rows */
+  assert.equal(m.summary.reduce((t, c) => t + c.value, 0), m.items.length + m.rows.reduce((t, r) => t + (r.n || 1), 0), 'the chips count things');
+  assert.equal(m.summary.find(c => c.id === 'suggestions').value, 3, 'three suggestions over two brand rows');
   const by = waitingByBrand(m);
   for (const b of BRANDS) {
     const fm = approvalsModel(a, { brands: BRANDS, today: TODAY, brand: b.slug });
@@ -232,6 +234,65 @@ await ok('Slack text reads as plain parts, never HTML', () => {
   assert.deepEqual(slackParts('*Hi* <https://example.com|the report> <b>'), [{ t: 'b', s: 'Hi' }, { t: 'text', s: ' ' }, { t: 'u', s: 'the report' }, { t: 'text', s: ' ' }, { t: 'text', s: 'b' }]);
 });
 
+await ok('old news never rides in Send all: week-old dailies, long-past reports and brands with sends off (audit 12-06)', async () => {
+  const briefs = { rows: [
+    { act_id: NL, account_name: 'Northlake Golf', date: '2026-11-27', status: 'draft', text: 'team brief: :wave: *Sales* up &amp; away' },
+    { act_id: NL, account_name: 'Northlake Golf', date: '2026-12-05', status: 'draft', text: 'Yesterday was fine' },
+    { act_id: SS, account_name: 'Summit Sticks', date: '2026-12-05', status: 'draft', text: 'Fine' },
+  ] };
+  const reports = { rows: [
+    { act_id: NL, account_name: 'Northlake Golf', period: 'weekly', period_start: '2026-09-28', period_end: '2026-10-04', status: 'draft', read_status: 'approved' },
+    { act_id: NL, account_name: 'Northlake Golf', period: 'weekly', period_start: '2026-11-23', period_end: '2026-11-29', status: 'draft', read_status: 'approved' },
+  ] };
+  const brands = [{ id: NL, slug: 'nl', name: 'Northlake Golf' }, { id: SS, slug: 'ss', name: 'Summit Sticks', sendsOff: true }];
+  const m = approvalsModel({ briefs, reports, calls: { rows: [] }, board: { cards: [] }, requests: { items: [] }, notices: { bell: [] } }, { brands, today: '2026-12-06' });
+  const by = k => m.items.find(i => i.key === k);
+  assert.equal(laneOf(by('brief|' + NL + '|2026-11-27')), 'old');
+  assert.equal(by('brief|' + NL + '|2026-11-27').stale, 9);
+  assert.equal(laneOf(by('brief|' + NL + '|2026-12-05')), 'ready');
+  assert.equal(laneOf(by('brief|' + SS + '|2026-12-05')), 'old', 'a brand with sends off never sends from Send all');
+  assert.equal(laneOf(by('report|' + NL + '|weekly|2026-09-28')), 'old');
+  assert.equal(laneOf(by('report|' + NL + '|weekly|2026-11-23')), 'ready', 'last week is still fresh');
+  assert.deepEqual(batchOf(m.items).map(i => i.key).sort(), ['brief|' + NL + '|2026-12-05', 'report|' + NL + '|weekly|2026-11-23']);
+  /* one age per row: the chip says past its date, the age tag carries the number (from the same day) */
+  assert.equal(statusOf(by('brief|' + NL + '|2026-11-27')).text, 'Past its date');
+  assert.equal(ageFrom(by('brief|' + NL + '|2026-11-27')), '2026-11-27');
+  assert.equal(ageFrom(by('report|' + NL + '|weekly|2026-09-28')), '2026-10-04');
+  assert.equal(by('brief|' + NL + '|2026-11-27').preview, 'Sales up & away', 'Slack markup out of the preview');
+
+  /* Send on an old one asks first, then sends with anyway: true; sends off never writes */
+  const sent = [];
+  const fake = async (name, body) => { sent.push({ name, body }); return { ok: true }; };
+  const old = sender(by('brief|' + NL + '|2026-11-27'), { brands, send: fake });
+  assert.deepEqual(await old.press(), { ask: true }); assert.equal(sent.length, 0);
+  assert.match(askWhy(by('brief|' + NL + '|2026-11-27')), /9 days ago\. Tap Send anyway/);
+  await old.press();
+  assert.deepEqual(sent[0], { name: 'brief.send', body: { act: NL, date: '2026-11-27', anyway: true } });
+  const fresh = sender(by('brief|' + NL + '|2026-12-05'), { brands, send: fake });
+  await fresh.press();
+  assert.deepEqual(sent[1].body, { act: NL, date: '2026-12-05' }, 'a fresh one never carries anyway');
+  const off = sender(by('brief|' + SS + '|2026-12-05'), { brands, send: fake });
+  assert.equal(off.plan.go, 'off');
+  await assert.rejects(off.press(), /Sends are off/); assert.equal(sent.length, 2);
+});
+
+await ok('sends off is its own flag: Synergy by default, Ice & Gold (hands off for buying) still sends; same rule as the server', async () => {
+  const { brandOf, SENDS_OFF_DEFAULT } = await import('../session.js');
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../../worker/src/sendgate.js', import.meta.url), 'utf8');
+  const list = src.match(/SENDS_OFF_DEFAULT\s*=\s*Object\.freeze\(\[([^\]]*)\]\)/)[1].match(/'[^']+'/g).map(x => x.slice(1, -1));
+  assert.deepEqual([...SENDS_OFF_DEFAULT], list);
+  const lim = src.match(/OLD_AFTER\s*=\s*Object\.freeze\((\{[^}]*\})\)/)[1];
+  assert.deepEqual(Function('return ' + lim)(), { ...OLD_AFTER });
+  assert.equal(brandOf({ id: 'brand_ice_and_gold', name: 'Ice & Gold' }).sendsOff, false);
+  assert.equal(brandOf({ id: 'brand_ice_and_gold', name: 'Ice & Gold' }).handsOff, true);
+  assert.equal(brandOf({ id: 'brand_veterinary_formula', name: 'VF' }).sendsOff, true);
+  assert.equal(brandOf({ id: 'brand_x', name: 'X', goals_json: '{"sends_off":true}' }).sendsOff, true);
+  /* a hands off brand's report is not moved to Old */
+  const m = approvalsModel({ briefs: { rows: [] }, reports: { rows: [{ act_id: CK, account_name: 'IG', period: 'weekly', period_start: '2026-11-23', period_end: '2026-11-29', status: 'draft', read_status: 'approved' }] }, calls: { rows: [] }, board: { cards: [] }, requests: { items: [] }, notices: { bell: [] } },
+    { brands: [{ id: CK, slug: 'ck', name: 'IG', handsOff: true, sendsOff: false }], today: '2026-12-06' });
+  assert.equal(laneOf(m.items[0]), 'ready');
+});
 done('approvals');
 /* v5's modules keep a timer open: end here once the results are printed */
 process.exit(process.exitCode || 0);

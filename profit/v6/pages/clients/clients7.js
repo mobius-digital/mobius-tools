@@ -63,11 +63,15 @@ export function renderClientsV7(el, ctx, d) {
   addAgency7Css();
   ctx.setHead({ title: 'Clients' });
   if (!d || d.refused) { el.replaceChildren(h('div', { class: 'l7 ag7' }, stateBox({ kind: 'noaccess', title: 'The team\'s page', text: 'Clients is for the team.' }))); return; }
-  const m = clientsModel(d, { brands: ctx.session.brands, today: d.today });
+  const m = clientsModel(d, { brands: ctx.session.brands, today: d.today, me: ctx.session.me || null });
   const c = m.counts, today = d.today;
   const page = h('div', { class: 'l7 ag7' });
   const setup = m.rows.filter(r => r.setup);
-  const quiet = m.rows.flatMap(r => r.people.map(p => ({ p, r }))).filter(({ p }) => { const s = String(p.last_seen || p.last_sign_in || '').slice(0, 10); return !s || ageDays(s, today) > 14; });
+  /* one line per person, never once per brand (audit 12-06: Pranitha and Rob sit on VetriPaws and SpeedIn) */
+  const byEmail = new Map();
+  for (const r of m.rows) for (const p of r.people) { const k = String(p.email || p.name).toLowerCase(); const o = byEmail.get(k) || { p, rs: [] }; o.rs.push(r); byEmail.set(k, o); }
+  const quiet = [...byEmail.values()].filter(({ p }) => { const s = String(p.last_seen || p.last_sign_in || '').slice(0, 10); return !s || ageDays(s, today) > 14; })
+    .map(({ p, rs }) => ({ p, r: rs[0], names: rs.map(x => x.name).join(' and ') }));
   const noLogin = m.rows.filter(r => !r.people.length);
 
   const bits = [c.us ? many(c.us, 'ask waits', 'asks wait') + ' on us' : null, setup.length ? many(setup.length, 'client is', 'clients are') + ' still setting up' : null,
@@ -94,7 +98,7 @@ export function renderClientsV7(el, ctx, d) {
   }
   const qc = card({ title: 'Not signing in', id: 'ag7-quiet', answer: quiet.length || noLogin.length ? 'Never signed in, or not in the last two weeks. Worth a nudge on the next call.' : null });
   qc.append(quiet.length || noLogin.length ? h('div', { class: 'ag7-rows tight' },
-    ...quiet.map(({ p, r }) => h('div', { class: 'ag7-row' }, h('div', { class: 'ag7-what' }, h('b', null, p.name || p.email), h('small', null, r.name + ', ' + seen(p, today))),
+    ...quiet.map(({ p, r, names }) => h('div', { class: 'ag7-row' }, h('div', { class: 'ag7-what' }, h('b', null, p.name || p.email), h('small', null, names + ', ' + seen(p, today))),
       h('div', { class: 'ag7-acts' }, linkBtn('Open the brand', r.homeHref)))),
     ...noLogin.map(r => h('div', { class: 'ag7-row' }, h('div', { class: 'ag7-what' }, h('b', null, r.name), h('small', null, 'No client login yet')),
       h('div', { class: 'ag7-acts' }, linkBtn('Invite', INVITE_HREF)))))
@@ -105,7 +109,7 @@ export function renderClientsV7(el, ctx, d) {
 
   /* Every client: setting up and waiting on us first (the model's order); a row opens the client's sheet */
   const newBtn = h('a', { class: 'l7-btn ag7-headbtn', href: NEW_CLIENT_HREF, title: 'Opens New client in v5' }, h('span', null, 'New client'), ic('arrow'));
-  const tc = card({ title: 'Every client', head: newBtn, cls: 'ag7-w12', answer: many(c.running, 'client', 'clients') + ', ' + many(c.logins, 'person', 'people') + ' can sign in, ' + c.recent + ' looked this week.' });
+  const tc = card({ title: 'Every client', head: newBtn, cls: 'ag7-w12', answer: many(c.running, 'client', 'clients') + ', ' + many(c.logins, 'person', 'people') + ' can sign in, ' + many(c.recent, 'client', 'clients') + ' looked this week.' });
   const asks = r => (r.us ? h('span', { class: 'ag7-chip us' }, r.us + ' on us') : r.client ? h('span', { class: 'ag7-chip' }, r.client + ' on them') : h('span', { class: 'ag7-chip none' }, 'None'));
   tc.append(table7({
     cols: [
@@ -114,13 +118,13 @@ export function renderClientsV7(el, ctx, d) {
       { key: 'logins', label: 'Logins', num: true },
       { key: 'lastSeen', label: 'Last sign-in', fmt: (v, r) => r.lastText, drop: true },
       { key: 'open', label: 'Open asks', num: true, keep: true, fmt: (v, r) => asks(r) },
-      { key: 'waiting', label: 'To send', num: true, fmt: (v, r) => (v == null ? 'Not read' : h('a', { class: 'ag7-link ag7-cnt' + (v ? '' : ' zero'), href: r.waitingHref, onclick: e => e.stopPropagation(), 'aria-label': v + ' waiting in Approvals' }, String(v))) },
+      { key: 'waiting', label: 'Waiting', num: true, fmt: (v, r) => (v == null ? 'Not read' : h('a', { class: 'ag7-link ag7-cnt' + (v ? '' : ' zero'), href: r.waitingHref, onclick: e => e.stopPropagation(), 'aria-label': v + ' waiting in Approvals' }, String(v))) },
       ...(m.money ? [{ key: 'retainer', label: 'Retainer', num: true, fmt: v => (v == null ? '' : numText(v, 'money')) }] : []),
     ],
     rows: m.rows.map(r => ({ ...r, logins: r.people.length, open: r.us * 10 + r.client })),
     onRow: r => openClient(r, today),
   }));
-  if (c.paused) tc.append(h('p', { class: 'ag7-nosync' }, many(c.paused, 'paused client is', 'paused clients are') + ' not listed.'));
+  if (c.paused) tc.append(h('p', { class: 'ag7-nosync' }, many(c.paused, 'brand is', 'brands are') + ' not listed: paused, demo or archived.'));
   grid.append(tc);
   page.append(rise(grid, 1));
   el.replaceChildren(page);

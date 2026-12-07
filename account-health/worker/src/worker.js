@@ -147,6 +147,7 @@ import { alarmsPass, alarmCfg, cleanAlarmCfg } from './alarms.js';
 import { markHold, recheckHolds, listHolds, holdFor } from './drafthold.js';
 import { supplyBrandOf, supplyFetch } from './stock.js';
 import { catalogPayload } from './catalog.js';
+import { sendGate, periodEnd } from '../../../profit/worker/src/sendgate.js';
 /* /api/tw-day's 60-second memo (2026-10-26, Locus speed): key = brand | shop | day -> { at, p }. */
 const TW_DAY_MEMO = new Map();
 
@@ -3403,7 +3404,7 @@ async function draftBrief(env, acct, date, { skipIfExists = false, steer } = {})
  *  `useStored` sends the reviewed text exactly as it stands, edits included - 
  *  regenerating at send time would silently discard the wording that was
  *  approved, which is the whole point of the review step. */
-async function sendBrief(env, acct, date, { skipIfSent = false, useStored = false, ignoreHealth = false } = {}) {
+async function sendBrief(env, acct, date, { skipIfSent = false, useStored = false, ignoreHealth = false, anyway = false } = {}) {
   // The trigger fires hourly, so a brand already posted for this date must never
   // be posted again. Only a genuine 'sent' blocks a retry - a skipped or errored
   // day should still get another chance.
@@ -3414,6 +3415,9 @@ async function sendBrief(env, acct, date, { skipIfSent = false, useStored = fals
   // A skipped day is a decision, not a gap to fill. Only an explicit send from
   // the UI (skipIfSent false) may override it.
   if (skipIfSent && prior?.status === 'skipped') return { name: acct.name, skipped_by_hand: true, date };
+  /* THE SEND GATE (sendgate.js, audit 12-06): never for a brand with sends off; an old day only with Send anyway. */
+  const sg = sendGate(acct, { kind: 'brief', at: date }, localDate(acct.tz || BRIEF_TZ), { anyway });
+  if (sg) return { name: acct.name, blocked: true, gate: sg.code, date, error: sg.error };
 
   /* THE GATE. A day whose data contradicts the platforms does not reach a
      client, whichever route asked for the send - the cron, the button, or a
@@ -5482,11 +5486,17 @@ async function postReportDraft(env, acct, r) {
 /** The Send-to-client button. Posts the read + the numbers + the report page link to
  *  their channel and freezes the report. Nothing else ever posts to a client.
  *  Refuses unless How we read it is approved (2026-11-26). */
-async function sendReport(env, acct, period, start) {
+async function sendReport(env, acct, period, start, { anyway = false } = {}) {
   const row = await env.DB.prepare(
     `SELECT * FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
   ).bind(acct.act_id, period, start).first();
   if (!row) throw new Error('no report generated for that period yet');
+  /* THE SEND GATE (sendgate.js, audit 12-06): never for a brand with sends off; an old period only with Send anyway.
+     Checked before every other gate so the reason given is the one that matters. A sent report is not re-sent here. */
+  if (row.status !== 'sent') {
+    const sg = sendGate(acct, { kind: 'report', period, at: periodEnd(period, start, row.period_end) }, localDate(acct.tz || BRIEF_TZ), { anyway });
+    if (sg) throw Object.assign(new Error(sg.error), { gate: sg.code });
+  }
   // "Do not send" (POST /api/report-skip) holds on every surface: Slack and Locus both refuse it here.
   if (row.status === 'skipped') throw new Error('this report is marked Do not send, so it is not sent');
   const data = safeJson(row.data_json, null);
@@ -11437,8 +11447,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         // edit made on the draft, which is the entire point of the review step.
         // `ignore_health` is the human override: someone has looked at the
         // flagged numbers and decided they are right. The UI asks first.
-        const r = await sendBrief(env, acct, date, { useStored: b.regenerate !== true, ignoreHealth: b.ignore_health === true });
-        return r.ok ? json(r) : json({ error: r.error || r.skipped, blocked: r.blocked === true }, 400);
+        const r = await sendBrief(env, acct, date, { useStored: b.regenerate !== true, ignoreHealth: b.ignore_health === true, anyway: b.anyway === true });
+        return r.ok ? json(r) : json({ error: r.error || r.skipped, blocked: r.blocked === true, gate: r.gate || null }, 400);
       }
       /* Save an edited draft. Only a draft is editable - once it is sent, the
          client has that text and it must stay a record of what they received. */
@@ -11621,8 +11631,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         const b = await request.json().catch(() => ({}));
         const acct = await acctOf(env, b.act);
         if (!acct) return json({ error: 'unknown account' }, 404);
-        try { return json(b.to === 'team' ? await postReportToTeam(env, acct, b.period, b.start) : await sendReport(env, acct, b.period, b.start)); }
-        catch (e) { return json({ error: e.message }, 400); }
+        try { return json(b.to === 'team' ? await postReportToTeam(env, acct, b.period, b.start) : await sendReport(env, acct, b.period, b.start, { anyway: b.anyway === true })); }
+        catch (e) { return json({ error: e.message, gate: e.gate || null }, 400); }
       }
       if (path === '/api/report-link' && request.method === 'POST') {
         const b = await request.json().catch(() => ({}));
@@ -11649,6 +11659,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     }
   },
 };
+/* For the offline send gate checks (test-sendgate.mjs). */
+export { sendBrief, sendReport };
 /* For the offline dashboard checks (test-dashrange.mjs). */
 export { dashNumbers, dashBlocks, dashRange };
 /* For the offline cost checks (test-costs-brief.mjs). */

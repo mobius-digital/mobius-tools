@@ -221,8 +221,12 @@ async function storeMetric(key, brand, win, opts = {}) {
       breakdown: key === 'aov' ? null : sumBreakdown(s.rows.map(r => ({ ...r, source: storeSourceOf(s.accts.find(a => a.act_id === r.id)) })), s.total, CATALOG[key].format),
       compare: s.cw && key !== 'aov' ? compareOf(key, value, s.then, opts.compare, s.cw) : null });
   }
-  if (!has(b, 'shopify') && !has(b, 'triple_whale')) return notConnected(key, b, win, 'The store', src('shopify'));
+  /* Shopify comes in through the Mobius Digital app, never as a row in the brand's connections list, so a brand with
+     no Triple Whale can still have a store: the read says (store_source). Not connected only when neither is there
+     (audit 12-06: VetriPaws, Shopify with 103 days of orders, read "Store not connected"). */
+  const linked = has(b, 'shopify') || has(b, 'triple_whale');
   const c = await loadClient(b, win, opts);
+  if (!linked && !(c.data && c.data.store_source === 'shopify')) return notConnected(key, b, win, 'The store', src('shopify'));
   if (!c.data) return errMetric(key, b, win, c.error, src('shopify'));
   const d = c.data, t = d.totals || null, source = storeSourceOf(d, win);
   let value = t ? num(key === 'aov' ? (t.aov ?? div(t.sales, t.orders)) : t[field]) : null;
