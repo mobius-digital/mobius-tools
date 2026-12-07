@@ -42,7 +42,7 @@ import { canWrite as canMakeCards } from './model.js';
 import { openNewCard } from './newcard7.js';
 import { creativeFor, goalsFor, watchFor, aovOf } from './ww/reads.js';
 import { watchSummary, verdict, sortWatch, paintLater, WATCH_MIN } from './ww/watch.js';
-import { tileModel, goalState, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, modelFor, sourceLine, tireColumns, crossesAt, weekColumns, hasGoal, goalWords, freshNow, applyThumbs } from './ww/model.js';
+import { tileModel, goalState, bestAd, wallCounts, isOff, STATE_LABEL, groupRows, groupOf, groupName, GROUPS, SORTS, sortAds, filterAds, modelFor, sourceLine, tireColumns, crossesAt, weekColumns, hasGoal, goalWords, freshNow, applyThumbs } from './ww/model.js';
 import { sampleThumb } from './ww/sample.js';
 import { addStyles } from '../../kit.js';
 import { WW7_CSS } from './ww7-css.js';
@@ -64,7 +64,7 @@ const winText = w => (!w ? '' : w.forToday ? 'Yesterday' : !w.label || w.label =
 const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many || one + 's');
 /* Wearing out is a watch state, not a verdict: neutral. Red is for under goal only (audit 2026-12-06). */
 const TONE = { meeting: 'good', under: 'bad', early: null, fading: null };
-const WORDS = { meeting: 'Meeting goal', under: 'Under goal', early: 'Too early to judge', fading: 'Fatigued' };
+const WORDS = { meeting: 'Meeting goal', under: 'Under goal', early: 'Too early to judge', fading: 'Fatigued', other: 'No goal (lead ads)' };
 
 /** A number against its goal: an arrow and a word with the color, never color alone. */
 function goalCell(text, tone, low) {
@@ -163,7 +163,7 @@ class Page {
         sub: wk.some(x => x.fresh != null) ? spark({ points: wk.map(x => ({ label: 'Week of ' + md(x.date), value: x.fresh || 0 })), fmt: v => pct(v), label: 'Share of spend on new ads, 12 weeks' }) : one('No weeks yet'),
         onClick: () => this.weeksPop(wk) }),
       tile({ label: 'Ads with spend', text: t.count == null ? '-' : t.capped ? '400+' : String(t.count),
-        sub: one(money(total) + ' spent'), onClick: () => this.wallCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
+        sub: one(money(total) + ' spent' + (this.win.forToday ? ' yesterday' : '')), onClick: () => this.wallCard.scrollIntoView({ behavior: smooth(), block: 'start' }) }),
     ];
     const defs = [hasGoal(this.goals) ? 'Share of spend on ads meeting the goal (' + goalWords(this.goals) + '), ' + winText(this.win) + '. Open for the split.' : 'Set a Meta goal in Brand settings to judge the ads.',
       'CTR down 20% or more with frequency up, last 7 days against the 7 before. Ads with $50 or more spent.',
@@ -197,22 +197,29 @@ class Page {
   stateOf(a) { return this.st.fading.has(a.id) ? 'fading' : goalState(a, this.goals); }
   drawWall() {
     const g = this.goals, ads = this.ads;
-    const n = id => (id === 'fading' ? this.st.fading.size : ads.filter(a => goalState(a, g) === id).length);
-    const meeting = ads.filter(a => goalState(a, g) === 'meeting');
-    this.bestId = meeting.length ? (sortAds(meeting, g.measure === 'roas' ? 'roas' : 'cpa')[0] || {}).id : null;
-    this.wallAns.textContent = !ads.length ? 'No Meta ad spent in ' + this.win.dates + '.'
+    /* one bucket per ad, so the chips add up to the total (audit 2026-12-06); fatigued is a mark on top, said as such */
+    const c = wallCounts(ads, g);
+    const n = id => (id === 'fading' ? this.st.fading.size : c[id] || 0);
+    const best = bestAd(ads, g);
+    this.bestId = best ? best.id : null;
+    /* today has no ad rows until the nightly sync: the page reads yesterday then, and says so first (audit 2026-12-06) */
+    const yday = this.win.forToday ? h('span', { class: 'l7-ww-yday' }, 'Yesterday’s ads (' + (this.win.dates || md(this.win.to)) + '): today’s ad rows land after the nightly sync. ') : null;
+    const parts = hasGoal(g) ? [c.meeting + ' meet the goal', c.under + ' under', c.early + ' too early to judge', ...(c.other ? [c.other + ' with no goal (lead ads)'] : [])] : [];
+    const text = !ads.length ? 'No Meta ad spent in ' + this.win.dates + '.'
       : !hasGoal(g) ? plural(ads.length, 'ad') + ' spent. Set a Meta goal in Brand settings to see which meet it.'
-      : meeting.length + ' of ' + plural(ads.length, 'ad') + ' meet the goal. The best, ' + (sortAds(meeting, g.measure === 'roas' ? 'roas' : 'cpa')[0] || {}).name + ', ' + (meeting.length ? this.bestLine(sortAds(meeting, g.measure === 'roas' ? 'roas' : 'cpa')[0]) : '') ;
-    if (!meeting.length && hasGoal(g) && ads.length) this.wallAns.textContent = 'None of ' + plural(ads.length, 'ad') + ' meets the goal yet.';
-    const ids = [...(hasGoal(g) ? ['meeting', 'under', 'early'] : []), ...(this.st.fading.size ? ['fading'] : [])];
-    const chips = ids.map(id => chip(WORDS[id], { on: this.st.states.has(id), count: n(id), onClick: () => { this.st.states.has(id) ? this.st.states.delete(id) : this.st.states.add(id); this.st.all = false; this.keepAddress(); this.drawWall(); } }));
+      : plural(ads.length, 'ad') + ': ' + parts.join(', ') + '.'
+        + (best ? ' Best: ' + best.name + (isOff(best) ? ' (off now)' : '') + ', ' + this.bestLine(best) : c.meeting ? ' None has 3 sales on goal yet, so no best ad.' : '')
+        + (this.st.fading.size ? ' ' + this.st.fading.size + ' of them are fatigued.' : '');
+    this.wallAns.replaceChildren(...[yday, text].filter(Boolean));
+    const ids = [...(hasGoal(g) ? ['meeting', 'under', 'early', ...(c.other ? ['other'] : [])] : []), ...(this.st.fading.size ? ['fading'] : [])];
+    const chips = ids.map(id => chip(id === 'fading' ? 'Fatigued (any of these)' : WORDS[id], { on: this.st.states.has(id), count: n(id), onClick: () => { this.st.states.has(id) ? this.st.states.delete(id) : this.st.states.add(id); this.st.all = false; this.keepAddress(); this.drawWall(); } }));
     const sort = select7({ value: this.st.sort, label: 'Sort by', options: SORTS.map(s => ({ value: s.value, label: 'Sort: ' + s.label })), onChange: v => { this.st.sort = v; saveSetting(SORT, v); this.drawWall(); } });
     const back = keepFocus(this.wallTools);
     this.wallTools.replaceChildren(h('div', { class: 'l7-ww-chips', role: 'group', 'aria-label': 'Show only' }, chips), sort.el);
     back();
     if (!ads.length) { this.wallBody.replaceChildren(stateBox({ kind: 'empty', title: 'No ads spent in ' + this.win.dates, text: 'Pick a longer range at the top to see more ads.' })); this.wallMore.replaceChildren(); return; }
     const states = [...this.st.states];
-    const list = sortAds(states.length ? ads.filter(a => states.some(s => (s === 'fading' ? this.st.fading.has(a.id) : goalState(a, g) === s))) : ads, this.st.sort);
+    const list = sortAds(states.length ? ads.filter(a => states.some(s => (s === 'fading' ? this.st.fading.has(a.id) : s === 'other' ? !goalState(a, g) : goalState(a, g) === s))) : ads, this.st.sort);
     if (!list.length) { this.wallBody.replaceChildren(stateBox({ kind: 'filtered', title: 'No ads match', text: 'Clear a chip to see more ads.' })); this.wallMore.replaceChildren(); return; }
     /* two full rows of the grid at its current width (a phone shows two across, three rows) */
     const w = (this.wallBody.clientWidth || this.wallCard.clientWidth - 40 || 1000);
@@ -223,15 +230,17 @@ class Page {
     this.wallMore.replaceChildren(list.length > shown.length ? btn('Show all ' + list.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } }) : null);
     this.fillPictures(shown);
   }
-  bestLine(a) { if (!a) return ''; return this.goals.measure === 'roas' ? 'returns ' + ratio(a.roas) + ' on ' + money(a.spend) + '.' : 'has a ' + cents(a.cpa) + ' CPA on ' + money(a.spend) + '.'; }
+  bestLine(a) { if (!a) return ''; return plural(Math.round(+a.purchases || 0), 'sale') + ' at ' + cents(a.cpa) + ' each, ' + ratio(a.roas) + ' ROAS on ' + money(a.spend) + '.'; }
   keepAddress() {
     try { const u = new URL(location.href); const v = [...this.st.states].join(','); v ? u.searchParams.set('show', v) : u.searchParams.delete('show'); history.replaceState(history.state, '', u); } catch {}
   }
   statsOf(a) {
     const g = this.goals;
     if (a.obj === 'leads') return [{ label: 'Spend', value: money(a.spend) }, { label: 'Leads', value: count(a.leads) }];
-    const main = g.measure === 'roas' ? { label: 'ROAS', value: goalCell(ratio(a.roas), toneOf(a.roas, g.roas, false), false) } : { label: 'Per sale', value: goalCell(cents(a.cpa), toneOf(a.cpa, g.cpa, true), true) };
-    return [main, { label: 'Spend', value: money(a.spend) }];
+    /* CPA and sales beside ROAS and spend (audit 2026-12-06): the goal measure first, colored against its goal */
+    const roas = { label: 'ROAS', value: goalCell(ratio(a.roas), toneOf(a.roas, g.roas, false), false) };
+    const cpa = { label: 'CPA', value: goalCell(cents(a.cpa), toneOf(a.cpa, g.cpa, true), true) };
+    return [...(g.measure === 'roas' ? [roas, cpa] : [cpa, roas]), { label: 'Sales', value: count(a.purchases) }, { label: 'Spend', value: money(a.spend) }];
   }
   /* one share of the set's spend for the tile, the note and the sibling cards: the ad's spend over its set's spend */
   setSpendOf(a) {
@@ -248,8 +257,16 @@ class Page {
   tileOf(a) {
     const s = this.stateOf(a);
     const setName = (a.adset && a.adset.name) || a.adsetName;
-    return adTile({ ad: a, state: s ? { tone: TONE[s], text: WORDS[s] } : a.obj === 'leads' ? { tone: null, text: 'Lead ad' } : null, stats: this.statsOf(a),
+    const stats = this.statsOf(a);
+    const el = adTile({ ad: a, state: s ? { tone: TONE[s], text: WORDS[s] } : a.obj === 'leads' ? { tone: null, text: 'Lead ad' } : null, stats,
       set: setName ? { name: setName, share: this.shareOf(a) } : null, onOpen: ad => this.openAd(ad), best: !!this.bestId && a.id === this.bestId });
+    /* the shared tile prints two stats; the rest go in the same row here, so the kit stays as other pages use it */
+    const row = el.querySelector('.l7-ad-st');
+    if (row) stats.slice(2).forEach(x => row.append(h('span', null, h('small', null, x.label), h('b', { class: 'l7-num' }, x.value))));
+    /* an ad that is off in Meta now says so on its picture (audit 2026-12-06: Cyber Week sets read as running) */
+    const pic = el.querySelector('.l7-ad-pic');
+    if (pic && isOff(a)) pic.append(h('span', { class: 'l7-ad-tag l7-ww-off', title: 'Meta status: ' + String(a.status).toLowerCase().replace(/_/g, ' ') }, 'Off now'));
+    return el;
   }
   /* pictures: the creative read has none; ask the ad creative read for the ads on screen (never in the sample world) */
   fillPictures(list) {
@@ -278,7 +295,7 @@ class Page {
     pic.classList.add('l7-ww-shpic');
     const days = okN(a.age) ? Math.round(a.age) : null;
     const top = h('div', { class: 'l7-ww-shtop' }, pic, h('div', { class: 'l7-ww-shfacts' },
-      h('div', { class: 'l7-sh-tags' }, s ? stateChip(TONE[s], WORDS[s]) : null, days != null ? stateChip(null, plural(days, 'day') + ' live') : null, a.tags && a.tags.angle ? stateChip(null, 'Angle: ' + a.tags.angle) : null),
+      h('div', { class: 'l7-sh-tags' }, s ? stateChip(TONE[s], WORDS[s]) : null, isOff(a) ? stateChip(null, 'Off now') : null, days != null ? stateChip(null, plural(days, 'day') + ' live') : null, a.tags && a.tags.angle ? stateChip(null, 'Angle: ' + a.tags.angle) : null),
       h('p', { class: 'l7-wn' }, 'In ' + (set.name || a.adsetName || 'its ad set') + (a.campaign ? ', ' + a.campaign : '')),
       a.landingUrl ? h('a', { href: a.landingUrl, target: '_blank', rel: 'noopener noreferrer' }, a.landingUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')) : null,
       /* no badge on each number: one source line under the grid says whose numbers are whose (audit 2026-12-06) */

@@ -115,7 +115,8 @@ function assetParams(q) {
   const words = String(q.q || '').toLowerCase().split(/\s+/).filter(x => x.length > 1).slice(0, 6);
   const asked = Number(q.limit) || 120;
   const p = { people: q.people === 'yes' || q.people === 'no' ? q.people : '', setting: q.setting || '',
-    locus: q.source === 'locus' ? 1 : 0, limit: asked > 0 ? Math.min(asked, 400) : 400 };
+    locus: q.source === 'locus' ? 1 : 0, limit: asked > 0 ? Math.min(asked, 400) : 400,
+    offset: Math.max(0, Math.floor(Number(q.offset) || 0)), kind: q.kind === 'photos' || q.kind === 'ads' ? q.kind : '' };
   for (let i = 0; i < 6; i++) p[`w${i + 1}`] = words[i] ? `%${words[i]}%` : '';
   return p;
 }
@@ -131,10 +132,11 @@ export async function listAssets(ctx, input) {
   if (!isBrandId(act)) fail(400, 'act is required');
   const rows = await ctx.db.all('production.assetRows', assetParams(input.query));
   const counts = await ctx.db.all('production.assetCounts', {});
-  const settings = await ctx.db.all('production.assetSettings', {});
+  const settings = await ctx.db.all('production.assetSettings', { kind: assetParams(input.query).kind });
   const looks = await ctx.db.one('production.assetLooks', {});
+  const ads = await ctx.db.one('production.assetAds', {});
   const at = await ctx.db.one('production.assetSyncedAt', {});
-  return { act, items: rows.map(assetOut), looks: (looks && looks.n) || 0,
+  return { act, items: rows.map(assetOut), looks: (looks && looks.n) || 0, ads: (ads && ads.n) || 0,
     counts: Object.fromEntries(counts.map(r => [r.status, r.n])), settings,
     synced_at: (at && at.value) || null, sources: await sourcesFor(ctx) };
 }

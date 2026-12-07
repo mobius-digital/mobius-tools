@@ -45,6 +45,7 @@ ${R} a.b7-every { text-decoration: none; }
 ${R} .b7-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 11px; border: 0; border-radius: var(--r-pill); background: var(--surface); color: var(--ink-2); font: inherit; font-size: var(--fs-12); font-weight: 500; cursor: pointer; box-shadow: inset 0 0 0 1px var(--line-strong); transition: background-color 140ms ease, transform 140ms var(--ease-out); }
 ${R} .b7-chip b { font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
 ${R} .b7-chip.bad b { color: var(--bad); }
+${R} .b7-chip.warn b { color: var(--warn); }
 ${R} .b7-chip .ic { width: 14px; height: 14px; }
 /* the selected chip is the kit's chip (Library, What works): one style for the same control, ink fill, never ember */
 ${R} .b7-chip[aria-pressed="true"] { background: var(--act-bg); color: var(--act-ink); box-shadow: inset 0 0 0 1px var(--act-bg); }
@@ -60,8 +61,8 @@ ${R} .b7-ans .b7-sig b { font-weight: 700; color: var(--ink); }
 ${R} .b7-ans b.late { color: var(--bad); font-weight: 600; }
 
 /* ---------- Board ---------- */
-${R} .b7-board { display: flex; gap: 12px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
-${R} .b7-col { flex: 1 1 0; min-width: 216px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
+${R} .b7-board { display: flex; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scroll-snap-type: x proximity; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; align-items: flex-start; }
+${R} .b7-col { flex: 1 1 0; min-width: 164px; max-width: 340px; display: flex; flex-direction: column; max-height: calc(100dvh - 230px); border-radius: 14px; background: var(--bg-sunk); scroll-snap-align: start; transition: box-shadow 140ms ease, background-color 140ms ease; }
 ${R} .b7-col.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
 ${R} .b7-col-h { display: flex; align-items: center; gap: 8px; height: 44px; padding: 4px 10px 0 14px; font-size: var(--fs-13); font-weight: 600; color: var(--ink); }
 ${R} .b7-col-h .n { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
@@ -150,6 +151,7 @@ ${R} .b7-tray { display: grid; gap: 6px; }
 ${R} .b7-tray h4 { margin: 4px 2px 0; font-size: var(--fs-12); font-weight: 500; color: var(--muted); }
 ${R} .b7-tray .evs { display: flex; flex-wrap: wrap; gap: 6px; }
 ${R} .b7-tray .b7-ev { width: auto; max-width: 280px; }
+${R} .b7-tray.old h4 { color: var(--warn); font-weight: 600; }
 
 /* ---------- the menu (Move to) ---------- */
 ${R} .b7-menu { display: grid; padding: 4px; min-width: 200px; }
