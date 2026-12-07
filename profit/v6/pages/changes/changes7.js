@@ -10,7 +10,7 @@ import { sourceLogo } from '../../icons.js';
 import { session } from '../../session.js';
 import { canUndo } from '../ads/act-model.js';
 import { addStyles } from '../../kit.js';
-import { dayGroups, filterRows, counts, catWord, longDay, KINDS } from './model.js';
+import { dayGroups, filterRows, counts, catWord, longDay, KINDS, pageOf } from './model.js';
 
 const PLAT = { meta: 'Meta', google: 'Google', tiktok: 'TikTok' };
 
@@ -22,8 +22,8 @@ function plainWhat(r) {
   const m = MONEY.exec(w), on = r.name ? ' on ' + r.name : '';
   let t = '';
   if (m) { const a = +m[1].replace(/,/g, ''), b = +m[3].replace(/,/g, ''); t = (b >= a ? 'Raised the budget' : 'Lowered the budget') + on; }
-  else if (/ACTIVE to PAUSED/i.test(w) || /turned off/i.test(w)) t = 'Turned off' + (r.name ? ' ' + r.name : '');
-  else if (/PAUSED to ACTIVE/i.test(w) || /turned on/i.test(w)) t = 'Turned on' + (r.name ? ' ' + r.name : '');
+  else if (/ACTIVE to PAUSED|On → Off/i.test(w) || /turned off/i.test(w)) t = 'Turned off' + (r.name ? ' ' + r.name : '');
+  else if (/PAUSED to ACTIVE|Off → On/i.test(w) || /turned on/i.test(w)) t = 'Turned on' + (r.name ? ' ' + r.name : '');
   else if (/^new ad set/i.test(w)) t = 'New ad set' + (r.name ? ' ' + r.name : '');
   else if (/^new ad\b/i.test(w)) t = 'New ad' + (r.name ? ' ' + r.name : '');
   if (!t) return raw;
@@ -60,14 +60,14 @@ export function renderChanges7(el, ctx, d, o) {
     return;
   }
   const c = counts(all);
-  const noWhy = all.filter(r => !r.why).length;
+  const noWhy = all.filter(r => !r.why).reduce((s, r) => s + (r.count || 1), 0);
   const keyRows = all.filter(r => r.matters);
   const top = Math.max(0, ...all.map(r => { const m = MONEY.exec(String(r.what || '')); return m ? Math.max(+m[1].replace(/,/g, ''), +m[3].replace(/,/g, '')) : 0; }));
   let key = !d.client && !agency && keyRows.length > 0 && keyRows.length < all.length;
-  let kind = 'all', shown = 60;
+  let kind = 'all', pageNo = 0;
 
   /* the tiles: how much moved, and how many changes still have no reason (the gap the team can close) */
-  const pick = id => () => { kind = id; key = false; shown = 60; drawBar(); draw(); list.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const pick = id => () => { kind = id; key = false; pageNo = 0; drawBar(); draw(); list.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
   const tiles = h('div', { class: 'cg7-tiles' }, ...[
     tile({ label: d.client ? 'Changes made for you' : 'Changes', text: String(c.total), onClick: pick('all'), sub: h('div', { class: 'l7-wn' }, agency ? `across ${c.brands} brand${c.brands === 1 ? '' : 's'}` : d.client ? 'with the reason' : `${c.matters} that matter`) }),
     tile({ label: 'Budgets', text: String(c.budget), onClick: c.budget ? pick('budget') : null, sub: h('div', { class: 'l7-wn' }, 'raised or lowered') }),
@@ -80,18 +80,24 @@ export function renderChanges7(el, ctx, d, o) {
   const drawBar = () => {
     bar.replaceChildren(...[
       !d.client && !agency && keyRows.length && keyRows.length < all.length
-        ? seg({ items: [{ id: 'key', label: `Changes that matter ${keyRows.length}` }, { id: 'all', label: `Everything ${all.length}` }], value: key ? 'key' : 'all', label: 'Which changes', onChange: id => { key = id === 'key'; shown = 60; draw(); } }) : null,
-      kind !== 'all' ? h('p', { class: 'cg7-showing' }, 'Showing ', h('b', null, kind === 'nowhy' ? 'changes with no reason' : (KINDS.find(k => k[0] === kind) || [0, ''])[1].toLowerCase()), btn('Show every change', { icon: 'close', onClick: () => { kind = 'all'; shown = 60; drawBar(); draw(); } })) : null].filter(Boolean));
+        ? seg({ items: [{ id: 'key', label: `Changes that matter ${keyRows.length}` }, { id: 'all', label: `Everything ${all.length}` }], value: key ? 'key' : 'all', label: 'Which changes', onChange: id => { key = id === 'key'; pageNo = 0; draw(); } }) : null,
+      kind !== 'all' ? h('p', { class: 'cg7-showing' }, 'Showing ', h('b', null, kind === 'nowhy' ? 'changes with no reason' : (KINDS.find(k => k[0] === kind) || [0, ''])[1].toLowerCase()), btn('Show every change', { icon: 'close', onClick: () => { kind = 'all'; pageNo = 0; drawBar(); draw(); } })) : null].filter(Boolean));
     tiles.querySelectorAll('button.l7-tile').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.k === kind)));
   };
   const draw = () => {
     const rows = kind === 'nowhy' ? filterRows(all, { kind: 'all', key: false }).filter(r => !r.why) : filterRows(all, { kind, key });
-    const groups = dayGroups(rows.slice(0, shown), ctx.brand && ctx.brand.tz);
+    /* pages of 50 (audit 12-06: "Show all" made an endless list) */
+    const pg = pageOf(rows, pageNo);
+    pageNo = pg.page;
+    const groups = dayGroups(pg.rows, ctx.brand && ctx.brand.tz);
+    const go = n => () => { pageNo = n; draw(); list.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
     list.replaceChildren(...[...(groups.length ? groups.map(g => day(g, d, ctx, o, draw, top)) : [stateBox({ kind: 'filtered', title: 'None of these on these dates', text: 'Pick another filter or a longer range at the top.' })]),
-      rows.length > shown ? h('div', { class: 'cg7-more' }, btn(`Show all ${rows.length}`, { onClick: () => { shown = rows.length; draw(); } })) : null].filter(Boolean));
+      pg.pages > 1 ? h('nav', { class: 'cg7-more', 'aria-label': 'Pages' }, btn('Newer', { icon: 'chevron-left', onClick: pg.page > 0 ? go(pg.page - 1) : null, disabled: pg.page === 0 }),
+        h('span', { class: 'cg7-pg num' }, `${pg.from} to ${pg.to} of ${pg.total}`),
+        btn('Older', { onClick: pg.page < pg.pages - 1 ? go(pg.page + 1) : null, disabled: pg.page >= pg.pages - 1 })) : null].filter(Boolean));
   };
   const label = (ctx.win && ctx.win.dates) || '';
-  const foot = h('p', { class: 'cg7-foot' }, [label ? label + ' through today' : 'Through today', d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
+  const foot = h('p', { class: 'cg7-foot' }, [label || null, d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
     d.capped ? 'Partial list' : null].filter(Boolean).join(' · '));
   [['all'], ['budget'], ['off'], ['new'], ['nowhy']].forEach(([k], i) => { const t = tiles.children[i]; if (t) t.dataset.k = k; });
   drawBar(); draw();
@@ -179,7 +185,9 @@ function css() {
 .cg7-undone { display: inline-flex; height: 22px; align-items: center; padding: 0 8px; border-radius: var(--pill); background: var(--surface-2); color: var(--ink-2); font-weight: 600; }
 .cg7-e.undone .cg7-what b { text-decoration: line-through; text-decoration-color: var(--muted); }
 .cg7-act { padding-top: 0; }
-.cg7-more { display: flex; justify-content: center; }
+.cg7-more { display: flex; justify-content: center; align-items: center; gap: 12px; }
+.cg7-pg { font-size: var(--t2); color: var(--muted); }
+.cg7-count { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: var(--pill); background: var(--surface-2); color: var(--ink); font-weight: 600; }
 .cg7-showing { margin: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--t2); color: var(--ink-2); }
 .cg7-showing b { color: var(--ink); }
 .cg7-tiles button.l7-tile[aria-pressed=true] { box-shadow: inset 0 0 0 2px var(--ink); }

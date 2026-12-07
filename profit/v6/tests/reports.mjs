@@ -242,7 +242,9 @@ await ok('decisions: Store sales uses the Home bar component (grainChart), never
 });
 await ok('decisions: Month pace and Sales by channel are the kit components Home uses, one plan number', () => {
   const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
-  assert.ok(/from '\.\.\/\.\.\/kit\/monthpace\.js'/.test(src) && /monthPaceRows\(/.test(src) && /monthPlan\(/.test(src));
+  /* audit 12-06: the plan is read through reads.js realMonthPlan, which is kit/monthpace.js monthPlan checked as a real plan */
+  const rd = fs.readFileSync(new URL('../pages/reports/reads.js', import.meta.url), 'utf8');
+  assert.ok(/from '\.\.\/\.\.\/kit\/monthpace\.js'/.test(src) && /monthPaceRows\(/.test(src) && /realMonthPlan\(/.test(src) && /monthPlan\(brand, day\)/.test(rd));
   assert.ok(/from '\.\.\/\.\.\/kit\/channels\.js'/.test(src) && /sourceRows\(/.test(src));
   assert.ok(!/planToDate\(/.test(src), 'never a pro rata plan to date as the plan number');
   assert.ok(/title: 'Month pace'/.test(src) && /title: 'Sales by channel'/.test(src));

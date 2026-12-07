@@ -85,7 +85,7 @@ await ok('landingHow: one line that adds up (so far plus a day times the days le
   const P = { left: 10, projection: { value: 30000, kind: 'about' }, tiles: [{ value: 20000 }] };
   const t = landingHow(P, { basis: { days: 28 } }, v => '$' + Math.round(v).toLocaleString('en-US'));
   assert.match(t, /^About \$30,000: \$20,000 so far plus about \$1,000 a day for the 10 days left/);
-  assert.ok(!/—/.test(t), 'no em dash');
+  assert.ok(!t.includes(String.fromCharCode(0x2014)), 'no em dash');
   assert.equal(landingHow({ ...P, left: 0 }, null, String), null);
 });
 

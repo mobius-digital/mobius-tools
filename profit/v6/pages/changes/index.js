@@ -15,7 +15,7 @@ import { canUndo } from '../ads/act-model.js';
 import { undoSheet } from '../ads/act.js';
 import { afterUndo } from '../ads/suggest.js';
 import { changesFor } from './reads.js';
-import { dayGroups, filterRows, counts, catWord, longDay, nameOf, KINDS, stamp } from './model.js';
+import { dayGroups, filterRows, counts, catWord, longDay, nameOf, KINDS, stamp, pageOf } from './model.js';
 import { changesStyles } from './style.js';
 import { isV7 } from '../../look.js';
 
@@ -36,6 +36,7 @@ function openChange(r, d, ctx, redraw) {
       r.name ? kv('On', [r.level, r.name].filter(Boolean).join(' ')) : null,
       kv('When', [longDay(s.day), s.time].filter(Boolean).join(', ')),
       d.client ? null : kv('Who', whoText(r) || 'Not named'),
+      r.items ? kv(r.count + ' ' + (r.cat === 'new_adset' ? 'ad sets' : 'ads'), h('span', null, r.items.map(x => x.name || x.what).filter(Boolean).join(', '))) : null,
       kv('Why', r.why || (d.client ? '' : h('span', { class: 'cg-quiet' }, 'No reason written yet'))),
       !d.client && r.clientWhy && r.clientWhy !== r.why ? kv('Client reads', r.clientWhy) : null,
       r.write && !d.client ? kv('Write id', r.write) : null,
@@ -98,7 +99,7 @@ export default {
     const all = d.rows || [];
     const keyRows = all.filter(r => r.matters);
     let key = !d.client && !agency && keyRows.length > 0 && keyRows.length < all.length;
-    let kind = 'all', shown = 80;
+    let kind = 'all', page = 0;
     const c = counts(all);
     const stat = (t, v, sub) => h('div', { class: 'cg-stat' }, h('small', null, t), h('b', null, String(v)), sub ? h('span', null, sub) : null);
     const stats = h('div', { class: 'cg-stats' },
@@ -108,17 +109,21 @@ export default {
     const bar = h('div', { class: 'cg-bar' });
     const redraw = () => {
       const rows = filterRows(all, { kind, key });
-      const groups = dayGroups(rows.slice(0, shown), ctx.brand && ctx.brand.tz);
+      const pg = pageOf(rows, page);
+      page = pg.page;
+      const groups = dayGroups(pg.rows, ctx.brand && ctx.brand.tz);
       swap(list, ...(groups.length ? groups.map(g => block({ title: longDay(g.day), range: `${g.rows.length} change${g.rows.length === 1 ? '' : 's'}`, flush: true, share: false, tag: 'h3' }, dayTable(g.rows, d, ctx, redraw)))
         : [empty({ title: 'None of these on these dates', text: 'Pick another filter or a longer range at the top.' })]),
-        rows.length > shown ? h('div', { class: 'cg-more' }, button(`Show all ${rows.length}`, { onClick: () => { shown = rows.length; redraw(); } })) : null);
+        pg.pages > 1 ? h('nav', { class: 'cg-more', 'aria-label': 'Pages' }, button('Newer', { size: 'sm', disabled: pg.page === 0, onClick: () => { if (page > 0) { page -= 1; redraw(); } } }),
+          h('span', { class: 'cg-note' }, `${pg.from} to ${pg.to} of ${pg.total}`),
+          button('Older', { size: 'sm', disabled: pg.page >= pg.pages - 1, onClick: () => { if (page < pg.pages - 1) { page += 1; redraw(); } } })) : null);
     };
     const drawBar = () => swap(bar,
       !d.client && !agency && keyRows.length && keyRows.length < all.length
-        ? segmented([{ id: 'key', label: `Changes that matter ${keyRows.length}` }, { id: 'all', label: `Everything ${all.length}` }], key ? 'key' : 'all', id => { key = id === 'key'; shown = 80; redraw(); }, { label: 'Which changes', size: 'sm' }) : null,
-      segmented(KINDS.filter(k => k[0] === 'all' || all.some(r => k[2](r.cat || ''))).map(([id, l]) => ({ id, label: l })), kind, id => { kind = id; shown = 80; redraw(); }, { label: 'Kind of change', size: 'sm' }),
+        ? segmented([{ id: 'key', label: `Changes that matter ${keyRows.length}` }, { id: 'all', label: `Everything ${all.length}` }], key ? 'key' : 'all', id => { key = id === 'key'; page = 0; redraw(); }, { label: 'Which changes', size: 'sm' }) : null,
+      segmented(KINDS.filter(k => k[0] === 'all' || all.some(r => k[2](r.cat || ''))).map(([id, l]) => ({ id, label: l })), kind, id => { kind = id; page = 0; redraw(); }, { label: 'Kind of change', size: 'sm' }),
       h('span', { class: 'sp' }),
-      h('p', { class: 'cg-note' }, [label ? label + ' through today' : 'Through today', d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
+      h('p', { class: 'cg-note' }, [label || null, d.agency && d.other ? `${d.other} small edits, like renames, left out` : null,
         d.capped ? 'Partial list' : null, d.asOf ? 'read ' + relativeTime(d.asOf) : null].filter(Boolean).join(', ')));
     if (!all.length) {
       el.append(h('div', { class: 'cg' }, empty({ title: 'No changes on these dates', text: d.client ? 'When we change your ads, the change and the reason show here.' : agency && d.other ? `${d.other} small edits, like renames, were left out. Pick a longer range at the top.` : 'Pick a longer range at the top to see earlier changes.' })));

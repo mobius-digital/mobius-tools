@@ -29,7 +29,7 @@ import { setChoice } from '../../window.js';
 import { confirm as confirmBox, toast } from '../../kit/overlay.js';
 import { BLOCK, layoutOrder } from '../../kit/blocks-catalog.js';
 import { okN, money, cents, count, ratio, isPhone, short, openMetric } from '../store/v7parts.js';
-import { stepPeriod, periodName, withStart, latestPeriod, nextName, addDays, reportState, bestAds, platformRows, spendUnread, addsUpLine, isPlatformChange, weekBuckets, plainNote, liveMoved, FROZEN_MODEL } from './model.js';
+import { stepPeriod, periodName, withStart, latestPeriod, nextName, addDays, reportState, bestAds, platformRows, spendUnread, addsUpLine, isPlatformChange, weekBuckets, plainNote, liveMoved, FROZEN_MODEL, paceWords, CHANNEL_NAME, channelSpendRows, withEmailRow } from './model.js';
 import { panelModel, makeActions, madeWords, previewUrl, channelWords, MAX_READ, AI_NOTE } from './panel.js';
 import { reportFrozen } from './reads.js';
 import { adThumbs } from '../customers/reads.js';
@@ -347,7 +347,7 @@ function paceCard(S) {
     list.classList.add('rp7-pacel-np');
     for (const r of rows) list.append(h('div', { class: 'rp7-pnp' }, h('span', { class: 'rp7-mini' }, r.label + (weekly ? ' so far' : '')), h('b', { class: 'num' }, okN(r.value) ? money(r.value) : 'Not read')));
     c.append(list);
-    if (S.team) c.append(h('p', { class: 'rp7-note' }, `Set ${mName}'s plan on Plan to see the pace here.`));
+    if (S.team) c.append(h('p', { class: 'rp7-note' }, (pl.copiedFrom ? `The goal saved for ${mName} equals ${MONTH[+pl.copiedFrom.slice(5, 7) - 1]}'s actual store sales, so it is not used as a plan. ` : '') + `Set ${mName}'s plan on Plan to see the pace here.`));
     return c;
   }
   for (const r of rows) {
@@ -358,7 +358,7 @@ function paceCard(S) {
       h('div', { class: 'rp7-ptop' }, h('span', null, r.label), h('b', { class: 'num' }, okN(r.value) ? money(r.value) : 'Not read'), h('span', { class: 'rp7-mini' }, has ? 'of ' + money(r.plan) : 'No plan')),
       h('div', { class: 'rp7-ptrack', role: 'img', 'aria-label': has ? `${r.label}: ${Math.round(r.value / r.plan * 100)}% of plan, ${Math.round(gone * 100)}% of the month gone` : r.label + ': no plan' },
         h('i', { class: r.spend ? 'sp' : '', style: `width:${(Math.min(1, f) * 100).toFixed(1)}%` }), h('span', { class: 'rp7-tick', style: `left:${(gone * 100).toFixed(1)}%` })),
-      has ? h('span', { class: 'rp7-mini' }, Math.abs(ahead) < 0.03 ? 'On pace' : (ahead > 0 ? 'Ahead of pace by ' : 'Behind pace by ') + Math.abs(Math.round(ahead * 100)) + ' points') : null));
+      has ? (w => h('span', { class: 'rp7-mini' + (w.tone === 'warn' ? ' rp7-warn' : '') }, w.text))(paceWords(r.spend ? 'spend' : 'sales', r.value, r.plan, gone)) : null));
   }
   c.append(list, h('p', { class: 'rp7-note' }, 'The tick is the share of the month gone. ' + (fp ? 'As kept in the report.' : 'Plan: the month plan.')));
   return c;
@@ -384,10 +384,11 @@ function channelsCard(S) {
   const { d, ctx, team } = S;
   const t = platformRows({ store: d.store, spend: d.spend, credited: d.credited, roas: d.roas });
   const live = !d.useFrozen && d.credit && d.credit.rows && d.credit.rows.length ? d.credit.rows : null;
-  const credit = live || Object.entries(d.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
-  const spendRows = ((d.spend.breakdown && d.spend.breakdown.rows) || []).filter(r => !r.negative && r.value != null).map(r => ({ id: r.id === 'other' ? 'extra' : r.id, label: r.label, value: r.value }));
-  const sr = sourceRows({ spend: spendRows, credit, store: d.store.value, newCustomers: live ? d.nc.value : null, outside: ['amazon'] });
-  const NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', snapchat: 'Snapchat', amazon: 'Amazon', email: 'Email and SMS', extra: 'Other spend' };
+  const credit0 = live || Object.entries(d.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
+  /* the Email and SMS row always shows when there is an email figure (model.js withEmailRow); spend rows keep their names */
+  const E = withEmailRow(credit0, d.useFrozen && d.frozen ? d.frozen.emailOwn : null);
+  const sr = sourceRows({ spend: channelSpendRows(d.spend), credit: E.credit, store: d.store.value, newCustomers: live ? d.nc.value : null, outside: E.outside });
+  const NAME = CHANNEL_NAME;
   const slug = encodeURIComponent(d.b.slug);
   const mark = id => (['meta', 'google', 'tiktok', 'amazon'].includes(id) ? svgNode(sourceLogo(id, 16)) : null);
   const rows = sr.rows.map(r => ({ ...r, name: r.remainder ? 'Direct, organic and not credited' : NAME[r.id] || r.label }));
@@ -397,7 +398,7 @@ function channelsCard(S) {
   const c = card({ title: 'Sales by channel', win: d.win.dates, answer, cls: 'rp7-ch' });
   c.dataset.k = 'by_platform';
   const cols = [
-    { key: 'name', label: 'Channel', sort: false, fmt: (v, r) => nameCell({ mark: mark(r.id), color: mark(r.id) ? null : r.remainder ? 'var(--line-strong)' : 'var(--muted)', label: v, sub: r.outside ? 'Not in store sales' : null }) },
+    { key: 'name', label: 'Channel', sort: false, fmt: (v, r) => nameCell({ mark: mark(r.id), color: mark(r.id) ? null : r.remainder ? 'var(--line-strong)' : 'var(--muted)', label: v, sub: r.outside ? (r.id === 'email' ? "Klaviyo's own count, not added" : 'Not in store sales') : null }) },
     { key: 'spend', label: 'Ad spend', num: true, fmt: v => (okN(v) ? money(v) : ''), keep: true },
     { key: 'sales', label: 'Sales credited', num: true, fmt: v => (okN(v) ? money(v) : ''), keep: true },
     { key: 'roas', label: 'ROAS', num: true, fmt: v => (okN(v) ? ratio(v) : ''), keep: true },
@@ -416,6 +417,8 @@ function channelsCard(S) {
     : addsUpLine(t, x => money(x));
   const model = d.useFrozen ? modelLabel(FROZEN_MODEL, 'meta') : modelLabel(ctx.attribution, 'meta');
   c.append(h('p', { class: 'rp7-note' + (al.tone === 'ok' ? '' : ' off') }, al.tone === 'ok' ? ic('check') : ic('alert'), h('span', null, al.text + ` Spend is each platform's own. Sales are ${model}.` + (hasNc && sr.ncNote ? ' ' + sr.ncNote : ''))));
+  if (E.outside.includes('email')) c.append(h('p', { class: 'rp7-note' }, "Email and SMS is Klaviyo's own count: it overlaps the rows above, so it is not added."));
+  else if (!rows.some(r => r.id === 'email')) c.append(h('p', { class: 'rp7-note' }, 'Email and SMS: no email sales read for these dates. Any sit inside Direct, organic and not credited.'));
   return c;
 }
 

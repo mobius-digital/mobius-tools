@@ -21,7 +21,7 @@ import { dayName, costsHref, deliveryLabel, planSuggestions } from './model.js';
 import { addPlan7Css, planAsk, suggestCard } from './style7.js';
 
 /* a missing value is a dash with words beside it, never the bare words "No data" (audit 12-06) */
-const signed = v => (okN(v) ? (v < 0 ? '−' : '') + money(Math.abs(v)) : '–');
+const signed = v => (okN(v) ? (v < 0 ? '−' : '') + money(Math.abs(v)) : 'Not set');
 const sshort = v => (v < 0 ? '−' + short(-v) : short(v));
 const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
 
