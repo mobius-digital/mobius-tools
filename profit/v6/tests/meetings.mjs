@@ -204,8 +204,8 @@ await useFixtures();
 await ok('sample mode: the call opens, typing and Finish change only this tab, nothing is sent', async () => {
   let net = 0;
   globalThis.fetch = async () => { net++; throw new Error('no network'); };
-  const o = await openCall('monday', null, '2026-11-30');
-  assert.equal(o.call.id, 'monday:2026-11-30');
+  const o = await openCall('monday', null, '2030-03-04');
+  assert.equal(o.call.id, 'monday:2030-03-04');
   assert.deepEqual(o.brands.map(b => b.act_id), SAMPLE_BRANDS.map(b => b.act_id));
   setWriter(sampleWrite);
   const r = await write('calls.state', { id: o.call.id, ops: [rowOp(brandPath(NL, 'jobs'), { rid: 'x1', text: 'Sample task' }), textOp(brandPath(NL, 'client'), 'Sample line')] });

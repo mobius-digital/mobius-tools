@@ -82,6 +82,16 @@ await check('a refused part comes back as its own error, the rest answers, and t
   assert.equal(db.prepare(`SELECT COUNT(*) n FROM settings WHERE key LIKE 'gadtr:%'`).get().n, 0, 'not kept');
   refuseAds = false;
 });
+await check('no dates or a malformed date: the last 7 full days, never raw text in the GAQL', async () => {
+  const now = Date.parse('2026-12-06T18:00:00Z');
+  assert.deepEqual(G.adsWindow(null, undefined, now), ['2026-11-29', '2026-12-05']);
+  assert.deepEqual(G.adsWindow('', "2026-12-01' OR 1=1", now), ['2026-11-29', '2026-12-05']);
+  assert.deepEqual(G.adsWindow('2026-11-01', '2026-11-30', now), ['2026-11-01', '2026-11-30']);
+  assert.deepEqual(G.adsWindow('2026-11-30', '2026-11-01', now), ['2026-11-01', '2026-11-30']);
+  const src = fs.readFileSync(path.join(here, 'src', 'google.js'), 'utf8');
+  for (const f of ['adsReport', 'adsAds', 'adsTree', 'adsTerms']) assert.ok(new RegExp(`export async function ${f}\\(env, act, from, to\\) \\{\\n  \\[from, to\\] = adsWindow\\(from, to\\);`).test(src), f);
+});
+
 await check('a brand with no Google Ads customer id: not_linked, no read', async () => {
   const before = seen.gaql.length;
   const t = await G.adsTree(env, 'brand_y', '2026-11-21', '2026-11-27');

@@ -241,6 +241,7 @@ export async function searchReport(env, act, from, to, pfrom, pto, brandWords = 
 
 /** Google Ads for one brand: campaigns with type, spend, conversions, value, by day. Needs the developer token. */
 export async function adsReport(env, act, from, to) {
+  [from, to] = adsWindow(from, to);
   const link = await linkFor(env, act);
   if (!link.ads) return { error: 'not_linked', what: 'ads' };
   return cached(env, `gads2:${act}:${link.ads}:${from}:${to}`, 3600e3, async () => {
@@ -286,6 +287,15 @@ export async function adsAccounts(env) {
    back as { error, fix } (never thrown, never cached), so the screen can say what to do. */
 const adsSearch = (env, cid, query) => gfetch(env, SCOPES.ads, `https://googleads.googleapis.com/${ADS_V}/customers/${cid}/googleAds:search`, { body: { query }, headers: adsHeaders(env) });
 const gaqlErr = e => { const d = e.body?.error?.details?.[0]?.errors?.[0]; return d?.message ? `${d.message}${d.errorCode ? ` (${Object.values(d.errorCode)[0]})` : ''}` : e.message; };
+/* A missing or malformed date (anything but YYYY-MM-DD) becomes the last 7 full days, so a read with no window
+   still answers and nothing but a plain date ever reaches the GAQL text. */
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export function adsWindow(from, to, now = Date.now()) {
+  const day = n => new Date(now - n * 864e5).toISOString().slice(0, 10);
+  const t = DAY_RE.test(String(to || '')) ? to : day(1);
+  const f = DAY_RE.test(String(from || '')) ? from : new Date(Date.parse(t) - 6 * 864e5).toISOString().slice(0, 10);
+  return f <= t ? [f, t] : [t, f];
+}
 async function adsRead(env, act, prefix, from, to, fn) {
   const link = await linkFor(env, act);
   if (!link.ads) return { error: 'not_linked', what: 'ads' };
@@ -302,6 +312,7 @@ const lc = s => String(s || '').replace(/_/g, ' ').toLowerCase();
  *  type), plus Performance Max asset groups. Google's own conversions and value. Two GAQL calls in parallel
  *  (ads, asset groups), cached together; an asset-group refusal never sinks the ads list. */
 export async function adsAds(env, act, from, to) {
+  [from, to] = adsWindow(from, to);
   return adsRead(env, act, 'gadad', from, to, async cid => {
     const W = `segments.date BETWEEN '${from}' AND '${to}' AND metrics.cost_micros > 0`;
     const MET = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value';
@@ -329,6 +340,7 @@ export async function adsAds(env, act, from, to) {
  *  with a refused part is not kept, so the next read asks again. */
 export const TREE_LIMITS = { groups: 500, ads: 1000, assets: 200 };
 export async function adsTree(env, act, from, to) {
+  [from, to] = adsWindow(from, to);
   return adsRead(env, act, 'gadtr', from, to, async cid => {
     const W = `segments.date BETWEEN '${from}' AND '${to}' AND metrics.cost_micros > 0`;
     const MET = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value';
@@ -357,6 +369,7 @@ export async function adsTree(env, act, from, to) {
 
 /** The top 50 search terms by spend: what people typed before they clicked (Search and Shopping). */
 export async function adsTerms(env, act, from, to) {
+  [from, to] = adsWindow(from, to);
   return adsRead(env, act, 'gadst', from, to, async cid => {
     const j = await adsSearch(env, cid, `SELECT search_term_view.search_term, search_term_view.status, campaign.name, ad_group.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value FROM search_term_view WHERE segments.date BETWEEN '${from}' AND '${to}' AND metrics.cost_micros > 0 ORDER BY metrics.cost_micros DESC LIMIT 50`);
     return { terms: (j.results || []).map(r => ({ term: r.searchTermView?.searchTerm || '', status: lc(r.searchTermView?.status), campaign: r.campaign?.name || '', ad_group: r.adGroup?.name || '', ...M_(r) })) };
