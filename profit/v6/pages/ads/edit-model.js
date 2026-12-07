@@ -75,7 +75,9 @@ export function statusMove(row, live) {
   const map = row.level === 'ad' ? 'ads' : row.level === 'adset' ? 'adsets' : 'campaigns';
   const lv = live && live[map] && live[map][row.id];
   const status = String((lv && lv.status) || row.status || '').toUpperCase();
-  const on = status === 'ACTIVE';
+  /* an ad's synced status is Meta's effective one: ADSET_PAUSED or CAMPAIGN_PAUSED means its own switch is on (audit
+     12-06), so the move from it is off, as the tree's switch shows */
+  const on = status === 'ACTIVE' || (row.level === 'ad' && /^(ADSET|CAMPAIGN)_PAUSED$/.test(status));
   return { status, kind: on ? 'pause' : 'resume', to: on ? 'PAUSED' : 'ACTIVE', verb: on ? 'Turn off' : 'Turn on', gone: status === 'ARCHIVED' || status === 'DELETED' };
 }
 

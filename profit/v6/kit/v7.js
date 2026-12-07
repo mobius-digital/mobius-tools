@@ -947,11 +947,12 @@ export function donut({ parts = [], fmt = v => String(v), center, label = 'Share
   return h('div', { class: 'l7-donutw' }, ring, key);
 }
 /** A funnel: steps from the first, each bar as wide as its share of the first, the step rate beside it.
-    The biggest drop is named in words (never a fourth color). */
-export function funnel({ steps = [], fmt = v => String(v) } = {}) {
+    The biggest drop is named in words (never a fourth color). dropFrom: the first step the biggest drop may land on
+    (an ad's funnel names it from the click onward: impressions to clicks always loses most and says nothing). */
+export function funnel({ steps = [], fmt = v => String(v), dropFrom = 1 } = {}) {
   const first = +steps[0]?.value || 1;
   let worst = -1, worstRate = 2;
-  steps.forEach((s, i) => { if (i) { const r = (+s.value || 0) / (+steps[i - 1].value || 1); if (r < worstRate) { worstRate = r; worst = i; } } });
+  steps.forEach((s, i) => { if (i >= Math.max(1, dropFrom)) { const r = (+s.value || 0) / (+steps[i - 1].value || 1); if (r < worstRate) { worstRate = r; worst = i; } } });
   const list = h('ol', { class: 'l7-fun' }, steps.map((s, i) => {
     const pctOfFirst = ((+s.value || 0) / first) * 100, rate = i ? ((+s.value || 0) / (+steps[i - 1].value || 1)) * 100 : null;
     const row = h('li', { tabindex: '0' },

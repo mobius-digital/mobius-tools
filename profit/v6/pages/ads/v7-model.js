@@ -106,3 +106,44 @@ export function googleUndo(act, row, before) {
 }
 /** Is the row a Google campaign whose budget can change here? Not shared (it moves every campaign on it), daily only. */
 export const googleBudgetOk = row => !!row && num(row.budget) > 0 && !row.budgetShared;
+
+/* ---------- Ads > Meta, the page's one verdict (audit 2026-12-06, group A line 16) ---------- */
+/** "Is Meta paying back?" by one rule that agrees with the ROAS and CPA tiles beside it: Yes only when every goal that
+    is set is met; when ROAS and CPA disagree the line says both, with the gap. fmt: { ratio, money } text formatters.
+    -> { tone: 'good' | 'bad' | 'mixed' | null, text } or null (no ROAS to read). */
+export function paybackLine({ roas, goal, cpa, goalCost, fmt }) {
+  const r = num(roas), g = num(goal), c = num(cpa), gc = num(goalCost);
+  if (r == null) return null;
+  if (g == null && gc == null) return { tone: null, text: fmt.ratio(r) + ' ROAS. No Meta goal set yet.' };
+  const roasPart = g != null ? fmt.ratio(r) + ' ROAS against a ' + fmt.ratio(g) + ' goal' : fmt.ratio(r) + ' ROAS';
+  const cpaPart = c != null && gc != null ? fmt.money(c) + ' CPA against ' + fmt.money(gc) : null;
+  const both = [roasPart, cpaPart].filter(Boolean).join(', ') + '.';
+  const roasOk = g == null ? null : r >= g;
+  const cpaOk = c == null || gc == null ? null : c <= gc;
+  if (roasOk !== false && cpaOk !== false) return { tone: 'good', text: 'Yes: ' + both };
+  if (roasOk !== true && cpaOk !== true) return { tone: 'bad', text: 'Not yet: ' + both };
+  /* ROAS and CPA disagree: the line says which, and by how much, so it never contradicts a tile */
+  if (roasOk) return { tone: 'mixed', text: 'Yes on ROAS, but CPA is ' + fmt.money(c - gc) + ' over goal: ' + both };
+  return { tone: 'mixed', text: 'Yes on CPA, but ROAS is under goal: ' + both };
+}
+
+/** Who counted the sales on this page, for the source badge: 'meta' when the read is Meta's own count (no Triple
+    Whale for the brand, the platform model, or a results source of Meta), else 'tw'. Never a Triple Whale badge on
+    Meta's number (audit line 17, VetriPaws). */
+export function resultsBadge({ model, noTw = false, resultsId = null } = {}) {
+  if (noTw || model === 'platform' || resultsId === 'meta') return 'meta';
+  return 'tw';
+}
+
+/** An ad's own status on the tree (audit line 10): on, off, gone (archived or deleted) or unknown (Meta has not sent
+    it yet; never drawn as Off). -> { state, on, can, word } */
+export function adStatusOf(status) {
+  const s = String(status || '').trim().toUpperCase();
+  if (!s) return { state: 'unknown', on: false, can: false, word: 'Status not read yet' };
+  const st = switchState(s);
+  if (!st.can) return { state: 'gone', on: false, can: false, word: s === 'DELETED' ? 'Deleted' : 'Archived' };
+  if (st.on) return { state: 'on', on: true, can: true, word: 'On' };
+  /* Meta's effective status: the ad's own switch is on, its ad set or campaign is off (Ads Manager draws it the same) */
+  if (s === 'ADSET_PAUSED' || s === 'CAMPAIGN_PAUSED') return { state: 'held', on: true, can: true, word: 'On, but its ' + (s === 'ADSET_PAUSED' ? 'ad set' : 'campaign') + ' is off' };
+  return { state: 'off', on: false, can: true, word: 'Off' };
+}
