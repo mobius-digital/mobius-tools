@@ -280,7 +280,7 @@ function page(el, ctx, first, alive) {
     madeGrid = h('div', { class: 'l7-lib-grid made', role: 'list', 'aria-label': 'Made by us' });
     const total = +made.data.total || all.length;
     const cap = total > all.length ? 'Showing the newest ' + num(all.length) + ' of ' + num(total) : capLine(all.length, MADE_CAP);
-    bodyEl.replaceChildren(h('div', { class: 'l7-lib-tools' }, q.el, madeN), madeGrid, cap ? h('p', { class: 'l7-lib-n' }, cap) : null);
+    bodyEl.replaceChildren(...[h('div', { class: 'l7-lib-tools' }, q.el, madeN), madeGrid, cap ? h('p', { class: 'l7-lib-n' }, cap) : null].filter(Boolean));
     drawMadeGrid();
   }
   function drawMadeGrid() {

@@ -168,5 +168,38 @@ await ok('item 4: a non-owner sees the same tabs with zero controls', async () =
   } finally { await useFixtures(); }
 });
 
+/* walk Dec 6: the TikTok app row printed its whole how-to (wrangler commands and a URL) on the page */
+const TIKTOK_FIX = '1) business-api.tiktok.com: sign in with the Mobius TikTok for Business account, Become a Developer, then My Apps > Create an app (Marketing API). 2) Ask for the scopes Ad Account Management (read) and Reporting. 3) Advertiser redirect URL: https://mobius-account-health.mobius-digital.workers.dev/tiktok/callback 4) When TikTok approves it (usually a few days), run these in account-health/worker and paste each value when asked: npx.cmd wrangler secret put TIKTOK_APP_ID, then npx.cmd wrangler secret put TIKTOK_APP_SECRET. 5) Ads > TikTok > Connect TikTok, sign in, tick every ad account.';
+await ok('fixFold: nothing while working, a short fix inline, long numbered steps folded one per line', async () => {
+  const { fixFold } = await import('../pages/settings/agency-model.js');
+  assert.equal(fixFold({ state: 'ok', fix: 'x' }), null);
+  assert.equal(fixFold({ state: 'off', fix: '' }), null);
+  assert.deepEqual(fixFold({ state: 'warn', fix: 'Check the agency still has access.' }), { inline: 'Check the agency still has access.' });
+  const f = fixFold({ state: 'off', fix: TIKTOK_FIX });
+  assert.equal(f.label, 'How to set it up');
+  assert.equal(f.steps.length, 5);
+  assert.match(f.steps[0], /^business-api\.tiktok\.com/);
+  assert.match(f.steps[4], /^Ads > TikTok > Connect/);
+  assert.equal(fixFold({ state: 'bad', fix: 'x'.repeat(200) }).label, 'How to fix it');
+});
+await ok('Connections: the TikTok app row says one plain line; the steps sit in a closed "How to set it up"', async () => {
+  const keep = SA['/api/integrations'].agency;
+  try {
+    SA['/api/integrations'].agency = [...keep.filter(a => a.key !== 'tiktok'), { key: 'tiktok', name: 'TikTok app', group: 'Ads', state: 'off', note: 'No TikTok developer app yet.', fix: TIKTOK_FIX, used_by: 'Ads > TikTok' }];
+    const node = await S7.connections({ fresh: true, brands: brands(), redraw() {} });
+    const row = node.byClass('ag8-row').find(r => /TikTok app/.test(words(r)));
+    assert.ok(row, 'the TikTok row');
+    const how = row.byClass('ag8-how')[0];
+    assert.ok(how && how.tagName === 'DETAILS', 'a disclosure');
+    assert.ok(!how.hasAttribute('open'), 'closed by default');
+    assert.equal(words(how.querySelector('summary')), 'How to set it up');
+    assert.equal(how.querySelectorAll('li').length, 5);
+    assert.ok(!row.byClass('ag8-fix').length, 'no inline "To fix:" paragraph');
+    const outside = row.children.filter(c => c && c.nodeType === 1).map(c => c.all(x => true).includes(how) ? words(c).replace(words(how), '') : words(c)).join(' ');
+    assert.match(outside, /No TikTok developer app yet\./);
+    assert.ok(!/wrangler|https?:\/\//.test(outside), 'no commands or links outside the fold: ' + outside);
+  } finally { SA['/api/integrations'].agency = keep; }
+});
+
 done('agency-v7');
 process.exit(process.exitCode || 0);

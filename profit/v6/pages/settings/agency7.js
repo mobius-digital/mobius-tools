@@ -28,7 +28,7 @@ import { numText } from '../../kit/number.js';
 import { addSt7Css } from './v7-style.js';
 import { switch7, ask7, RULE_STD } from './v7.js';
 import { TABS, tabFor, connectionsModel, STATE_WORD, toolLine, teamModel, accessWord, brandsWord, teamBody, clientLoginsModel, inviteBody,
-  MODELS, usageModel, SWITCHES, FEATURES, settingBody, hourWord, ruleLines, senderRows, senderBody, jobRows, pauseRows, catalogGroups, quietOff } from './agency-model.js';
+  MODELS, usageModel, SWITCHES, FEATURES, settingBody, hourWord, ruleLines, senderRows, senderBody, jobRows, pauseRows, catalogGroups, quietOff, fixFold } from './agency-model.js';
 import { agencySample } from './agency-sample.js';
 
 export const AGENCY_ASK = 'Is the agency plugged in, and who can get in?';
@@ -60,6 +60,11 @@ const CSS = `
 .ag8-row b { display: block; font-size: var(--t2); font-weight: 700; color: var(--ink); }
 .ag8-row small { display: block; margin-top: 2px; font-size: var(--t1); line-height: 1.45; color: var(--muted); }
 .ag8-row .ag8-fix { color: var(--ink-2); }
+.ag8-how { margin-top: 4px; font-size: var(--t1); color: var(--ink-2); }
+.ag8-how summary { cursor: pointer; width: fit-content; color: var(--muted); font-weight: 600; }
+.ag8-how summary:hover { color: var(--ink); }
+.ag8-how ol { margin: 6px 0 0; padding-left: 18px; line-height: 1.45; }
+.ag8-how li { margin-top: 2px; overflow-wrap: anywhere; }
 .ag8-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .ag8-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--pill); font-size: var(--t1); font-weight: 600; white-space: nowrap;
   background: color-mix(in oklab, var(--ink) 6%, transparent); color: var(--ink-2); }
@@ -110,6 +115,13 @@ export function renderAgencySettings(root, ctx) {
 }
 
 /* ---------- Connections ---------- */
+/* the fix: a short line inline, long steps folded behind a closed "How to set it up" (no how-to paragraphs, walk Dec 6) */
+function fixNode(x) {
+  const f = fixFold(x);
+  if (!f) return null;
+  if (f.inline) return h('small', { class: 'ag8-fix' }, 'To fix: ' + f.inline);
+  return h('details', { class: 'ag8-how' }, h('summary', null, f.label), h('ol', null, f.steps.map(s => h('li', null, s))));
+}
 async function connections({ fresh }) {
   const r = await get('/api/integrations', { fresh });
   if (!r.data) throw r.error || new Error('The connections list did not answer.');
@@ -117,7 +129,7 @@ async function connections({ fresh }) {
   const wrap = h('div', { class: 'ag8-grid' });
   const a = card({ title: 'Made once for the agency', answer: m.broken ? m.broken + (m.broken === 1 ? ' connection needs' : ' connections need') + ' a look. Every brand rides on these.' : 'All working. Every brand rides on these.' });
   a.append(m.agency.length ? h('div', { class: 'ag8-rows' }, m.agency.map(x => h('div', { class: 'ag8-row' },
-    h('div', null, h('b', null, x.name), x.note ? h('small', null, x.note) : null, x.fix && x.state !== 'ok' ? h('small', { class: 'ag8-fix' }, 'To fix: ' + x.fix) : null, x.usedBy ? h('small', null, 'Used by ' + x.usedBy) : null),
+    h('div', null, h('b', null, x.name), x.note ? h('small', null, x.note) : null, fixNode(x), x.usedBy ? h('small', null, 'Used by ' + x.usedBy) : null),
     h('span', { class: 'ag8-pill ' + tone(x.state) }, h('i', { 'aria-hidden': 'true' }), STATE_WORD[x.state] || 'Not connected'))))
     : stateBox({ kind: 'empty', title: 'Nothing read yet', text: 'The agency connections did not answer. Try again in a minute.' }));
   const b = card({ title: 'Made per brand', answer: m.brands ? 'Each client gives access to their own. Counted across ' + m.brands + ' brands; open a brand\'s settings for its own list.' : null });
@@ -231,7 +243,7 @@ function inviteSheet(b, brands, redraw) {
       if (j && j.failed && j.failed.length) throw new Error(j.failed.map(f => f.error).join(' '));
       const link = j && j.links ? j.links[o.body.emails[0]] : null;
       const copy = link ? btn('Copy the link', { icon: 'copy', onClick: () => { try { navigator.clipboard.writeText(link); toast7({ text: 'Copied.' }); } catch {} } }) : null;
-      out.replaceChildren(note(link ? 'Added. Send them this sign-in link yourself (nothing was emailed):' : said(j, 'Added.')), link ? h('div', { class: 'ag8-link' }, h('span', null, link)) : null, copy);
+      out.replaceChildren(...[note(link ? 'Added. Send them this sign-in link yourself (nothing was emailed):' : said(j, 'Added.')), link ? h('div', { class: 'ag8-link' }, h('span', null, link)) : null, copy].filter(Boolean));
       redraw();
     } catch (e) { err.textContent = 'Not added: ' + errText(e); err.hidden = false; add.disabled = false; }
   } });
