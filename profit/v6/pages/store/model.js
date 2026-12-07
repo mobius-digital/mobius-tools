@@ -26,9 +26,9 @@ export const viewOf = v => (v === 'pages' ? 'pages' : 'funnel');
 /** Products: the three column bands. stock / ads false leave that band out. */
 export function productColumns({ stock = true, ads = true } = {}) {
   const sales = [
-    { id: 'orders', label: 'Orders', format: 'count', source: 'triple_whale', group: 'Sales' },
-    { id: 'sales', label: 'Sales', format: 'money', source: 'triple_whale', group: 'Sales' },
-    { id: 'share', label: 'Share', format: 'pct', source: 'triple_whale', group: 'Sales' },
+    { id: 'orders', label: 'Orders', format: 'count', source: 'shopify', group: 'Sales' },
+    { id: 'sales', label: 'Sales', format: 'money', source: 'shopify', group: 'Sales' },
+    { id: 'share', label: 'Share of product sales', format: 'pct', source: 'shopify', group: 'Sales' },
   ];
   const st = [
     { id: 'onHand', label: 'On hand', format: 'count', source: 'shopify', group: 'Stock' },
@@ -46,7 +46,7 @@ export function productColumns({ stock = true, ads = true } = {}) {
 /** One products table row from the sales row, the stock row and the Meta spend of the same product id. */
 export function productRow(p, s, sp) {
   const ad = sp && sp.state === 'ok' ? sp.byId[(p || s).id] || { adSpend30: 0, ads: 0, adIds: [] } : null;
-  return { id: p ? p.id : s.id, name: (p && p.title) || (s && s.title), title: (p && p.title) || (s && s.title), orders: p ? p.orders : null, sales: p ? p.sales : null, share: p ? p.share : null,
+  return { id: p ? p.id : s.id, name: (p && p.title) || (s && s.title), title: (p && p.title) || (s && s.title), orders: p ? p.orders : null, qty: p && p.qty != null ? p.qty : null, sales: p ? p.sales : null, share: p ? p.share : null,
     onHand: s ? s.onHand : null, daysLeft: s ? s.daysLeft : null, status: s ? s.status : null, statusWord: s ? statusOf(s.status).word : null, restock: s ? s.restock : null, incoming: s ? s.incoming : null,
     adSpend30: ad ? ad.adSpend30 : null, ads: ad ? ad.ads : null, adIds: ad ? ad.adIds : [], variants: s ? s.variants : [], stock: s || null };
 }
@@ -178,7 +178,8 @@ export function productsSentence(products, stock, { money = v => '$' + Math.roun
   if (!products || !products.rows || !products.rows.length) return null;
   const parts = [];
   const top = products.top;
-  if (top && top.title && fin(top.share)) parts.push(top.title + ' makes ' + pctW(top.share) + ' of sales');
+  /* "of product sales": the share is of every product line's own sales (Shopify order lines), not of store sales */
+  if (top && top.title && fin(top.share)) parts.push(top.title + ' makes ' + pctW(top.share) + (products.basis === 'shopify_lines' ? ' of product sales' : ' of the products read'));
   if (stock && stock.state === 'ok' && fin(stock.lowOrOut)) {
     const n = +stock.lowOrOut;
     if (n > 0) parts.push(n + (n === 1 ? ' product is' : ' products are') + ' low or out of stock'

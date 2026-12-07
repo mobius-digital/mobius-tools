@@ -89,7 +89,7 @@ await ok('a Check remembers the locked ads and the next Check leaves them out; A
 
 await ok('a Google Apply reads the brand again', () => {
   const src = fs.readFileSync(new URL('../pages/tracking/tags.js', import.meta.url), 'utf8');
-  assert.match(src, /if \(applying\) \{ toast\('Google suffix set\.', \{ tone: 'good' \}\); reload\(\); return; \}/);
+  assert.match(src, /if \(applying\) \{ toast\('Google links tagged\.', \{ tone: 'good' \}\); reload\(\); return; \}/);
 });
 
 await ok('Google: check first, apply only for the owner with Google tags on, with the before value as expect', async () => {
@@ -100,7 +100,7 @@ await ok('Google: check first, apply only for the owner with Google tags on, wit
     await off.check(); assert.equal(off.step(), 'check');
     await assert.rejects(off.apply(), /off for this brand/);
     const G = googleStager(NL, { owner: true, on: true, send });
-    await assert.rejects(G.apply(), /Check the suffix first/);
+    await assert.rejects(G.apply(), /Check the Google links first/);
     await G.check(); assert.equal(G.step(), 'apply');
     await G.apply();
     assert.deepEqual(sent.at(-1).body, { act: NL, kind: 'url_suffix', dry: false, expect: { final_url_suffix: '' } });
@@ -295,7 +295,7 @@ await ok('side by side review: the age note follows the window, platforms read a
   assert.match(cm.ageNote('30'), /counts 30 days/); assert.match(cm.ageNote('7'), /counts 7 days/); assert.equal(cm.ageNote('life'), null);
   assert.equal(cm.platformName('google', { google: { name: 'Google' } }), 'Google'); assert.equal(cm.platformName('tiktok'), 'Tiktok');
   assert.match(gateView('google_within_20', { state: 'na', why: 'empty', orders: 0 }, 40).text, /nothing to judge/);
-  assert.match(gateView('google_within_20', { state: 'na', why: 'off' }, 40).text, /suffix is on/);
+  assert.match(gateView('google_within_20', { state: 'na', why: 'off' }, 40).text, /tags are on the Google links/);
   assert.match(gateView('google_within_20', { state: 'fail', value: 1.3, orders: 10 }, 40).text, /cannot tie to an ad/);
   assert.match(gateView('top_ads_within_15', { state: 'na', why: 'empty' }, 40).text, /No Meta ad spent/);
   const page = fs.readFileSync(new URL('../pages/tracking/compare.js', import.meta.url), 'utf8');
@@ -334,6 +334,40 @@ await ok('WRITES-17: the apply toast counts tagged and errored rows; nothing tag
   assert.equal(some.tone, 'bad'); assert.match(some.text, /^1 tagged, 1 could not be\./);
   const none = applyToast({ rows: [{ result: 'error' }, { result: 'locked' }] });
   assert.equal(none.tone, 'bad'); assert.match(none.text, /^No ad was tagged\./); assert.ok(!/applied/i.test(none.text));
+});
+
+await ok('audit 12-06: each tab asks one question and answers it in plain words', async () => {
+  const { tagsAsk, pixelAsk, coverageAsk, STATE_WORD, GOOGLE_WORD, RULES, TIKTOK_NOTE } = await import('../pages/tracking/model.js');
+  const { compareAsk } = await import('../pages/tracking/cmpmodel.js');
+  const t = tagsAsk({ brands: 3, live: 10, standard: 7, legacy: 1, partial: 1, untagged: 1, unread: 1 });
+  assert.match(t.q, /\?$/); assert.match(t.a, /^2 live Meta ads need tags/);
+  assert.match(tagsAsk({ brands: 2, partial: 0, untagged: 0, unread: 1 }).a, /1 brand was not read yet/);
+  /* build words gone from what the page prints */
+  const words = [Object.values(STATE_WORD), Object.values(GOOGLE_WORD), RULES, TIKTOK_NOTE].flat().join(' ');
+  for (const bad of ['tw_adid', 'Dry run', 'suffix', 'Paste by hand']) assert.ok(!words.includes(bad), bad);
+  /* every store waiting on Shopify = one line, no dead table */
+  const p = pixelAsk(pixelTotals([{ state: 'scopes' }, { state: 'scopes' }].map(x => ({ ...x, on: false }))));
+  assert.ok(p.allWaiting); assert.match(p.a, /Shopify to approve the Mobius Digital app/);
+  assert.ok(!pixelAsk({ stores: 2, on: 1, waiting: 1, quiet: 0, visits: 5 }).allWaiting);
+  const c = coverageAsk({ web: 100, touchedPct: 68, noTouch: 32 }, [{ name: 'Grunk', touchedPct: 60 }, { name: 'Bonk', touchedPct: 90 }]);
+  assert.match(c.a, /^68% of 100 web orders were tied to a visit; 32 were not\. Under 70%: Grunk\.$/);
+  const s = compareAsk([{ name: 'Party Patch', hasLc: true, ratio: 0.09 }, { name: 'Bonk', hasLc: true, ratio: 0.95, pass: true }]);
+  assert.match(s.a, /^1 of 2 brands pass every check\. Far under Triple Whale: Party Patch 9%/);
+});
+
+await ok('audit 12-06: Coverage shows only columns with orders and No touch is the brand count', async () => {
+  const { liveVias } = await import('../pages/tracking/model.js');
+  const rows = [{ via: { pixel: 3, person: 0, none: 1 }, noTouch: 68 }, { via: { pixel: 0, landing_site: 2, none: 0 } }];
+  assert.deepEqual(liveVias(rows, ['pixel', 'checkout_token', 'person', 'landing_site']), ['pixel', 'landing_site']);
+  const cov = fs.readFileSync(new URL('../pages/tracking/coverage.js', import.meta.url), 'utf8');
+  assert.match(cov, /num\(r\.noTouch\)/); assert.ok(!/\$\{data\.cov\.from\} to/.test(cov));
+});
+
+await ok('audit 12-06: Side by side headers are short, the full label rides as the hover, checks say why', () => {
+  for (const c of cmpColumns('lastPlatformClick', '30', APP_NAME)) assert.ok(c.short && c.short.length <= 10, c.key);
+  const cmp = fs.readFileSync(new URL('../pages/tracking/compare.js', import.meta.url), 'utf8');
+  assert.match(cmp, /title: c\.label/); assert.match(cmp, /'No data'/);
+  for (const r of gateRows({ checks: {} }).rows) assert.ok(r.why && r.why.length > 10, r.key);
 });
 
 done('tracking');

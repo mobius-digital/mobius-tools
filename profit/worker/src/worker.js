@@ -27,7 +27,8 @@ const DASHBOARD_URL = 'https://mobiuslocus.com/profit/';
 import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
-import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
+import { linesStep, ensureLines } from './shoplines.js';
+import { syncShopDaily, syncShopOrders, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
@@ -539,7 +540,21 @@ function goalsFor(acct, ym) {
   const g = safeJson(acct.goals_json, {});
   // When default is what plans this month (defaultCovers), its numbers are the month's numbers: planned and the goal
   // shown always come from the same place.
-  return { ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) };
+  return pubGoals({ ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) });
+}
+/* The goal stamp (goalStamp: month, via, at) is internal provenance: no answer carries via or at, and only /api/plan
+   carries the month it was typed for (plan/model.js planIsReal reads set.month). Every goal leaving this worker goes
+   through here (review of PR #544). */
+export function pubGoals(g, keepMonth = false) {
+  if (!g || typeof g !== 'object') return g;
+  const { set, ...rest } = g;
+  return keepMonth && set && typeof set === 'object' && set.month ? { ...rest, set: { month: set.month } } : rest;
+}
+/* /api/plan's goals: goalsFor plus only the month the shown goal was typed for (from the same key goalsFor took it from) */
+function planGoals(acct, ym) {
+  const g = safeJson(acct.goals_json, {});
+  const src = { ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) };
+  return pubGoals(src, true);
 }
 const marginOverride = (acct, ym) => goalsFor(acct, ym).cm_pct ?? null;
 /* NO GOAL SET (2026-11-26): is a month PLANNED (somebody typed its sales goal) or only carrying an earlier month's?
@@ -2814,7 +2829,7 @@ export default {
             projected: fc.projected, at_pace: fc.at_current_pace?.sales ?? null,
             store_source: fc.store_source,
           } : null,
-          goals: goalsFor(acct, ym), plan: saved || null,
+          goals: planGoals(acct, ym), plan: saved || null,
           // A month only counts as planned if somebody planned THAT month. The
           // `default` block is an inheritance convenience and would otherwise make
           // every future month look like it already had a plan. And only with a sales
@@ -2884,7 +2899,7 @@ export default {
           numbersChanged ? null : (prev?.agreed_at ?? null),
           numbersChanged ? null : (prev?.agreed_by ?? null),
           prev?.share_token ?? null, b.note ?? null, assumptionsJson).run();
-        return json({ ok: true, goals: m });
+        return json({ ok: true, goals: pubGoals(m, true) });
       }
 
       /* Client sign-off, and the read-only link you take to the call. */
@@ -3174,7 +3189,7 @@ export default {
            hourly tick has not touched yet the read throws and every store reads as not connected. */
         await ensureShopDaily(env);
         const row = await env.DB.prepare(
-          `SELECT shop, act_id, scopes, orders_denied_at, orders_error FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+          `SELECT shop, act_id, scopes, orders_denied_at, orders_error, orders_sync_resume FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
         ).bind(act).first().catch(() => null);
         if (!row) return json({ error: 'no connected store for that client' }, 404);
         const days = Math.min(400, Math.max(1, Number(url.searchParams.get('days')) || 90));
@@ -3184,11 +3199,38 @@ export default {
              falls back to the orders list by itself). Inside the 6-hour hold after a ShopifyQL refusal it is not asked;
              &reprobe=1 asks it anyway (to check whether the access has arrived). */
           const money = url.searchParams.get('money') === 'orders' ? 'orders' : undefined;
-          const r = await syncShopDaily(env, row, { token, days, money, reprobe: url.searchParams.get('reprobe') === '1',
-            from: url.searchParams.get('from') || undefined });
+          /* Passes until the range is done or &pages= orders pages are spent (default 400); a call that runs out says
+             where it stopped (progress, resume_from) and the next call carries on there by itself (&restart=1: over). */
+          const r = await syncShopOrders(env, row, { token, days, money, reprobe: url.searchParams.get('reprobe') === '1',
+            from: url.searchParams.get('from') || undefined, restart: url.searchParams.get('restart') === '1',
+            budgetPages: Number(url.searchParams.get('pages')) || undefined });
           return json({ ok: true, ...r });
         } catch (e) {
           await noteSyncError(env, row.shop, e.message);
+          return json({ ok: false, shop: row.shop, act_id: row.act_id, error: e.message }, 502);
+        }
+      }
+
+      /* Product sales and sales channels per day (shoplines.js) for ONE brand's store: starts Shopify's bulk read of the
+       * next range (the last 3 days, else the next week of history), or, when one is running, checks it and writes it once
+       * done. &from=&to= reads a chosen range. Call again until step is 'written'. The hourly tick does the same. OWNER ONLY. */
+      if (path === '/api/shopify/lines-sync' && request.method === 'POST') {
+        if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+        const act = url.searchParams.get('act');
+        if (!act || act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
+        await ensureLines(env);
+        const row = await env.DB.prepare(
+          `SELECT shop, act_id, lines_op, lines_recent_at, lines_back, lines_last, lines_tries FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+        ).bind(act).first().catch(() => null);
+        if (!row) return json({ error: 'no connected store for that client' }, 404);
+        const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+        const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+        const range = isDay(from) && isDay(to) && from <= to ? { from, to } : null;
+        try {
+          const token = await shopToken(env, row.shop);
+          const r = await linesStep(env, row, { token, range: row.lines_op ? null : range });
+          return json({ ok: r.step !== 'failed', ...r });
+        } catch (e) {
           return json({ ok: false, shop: row.shop, act_id: row.act_id, error: e.message }, 502);
         }
       }
@@ -3532,7 +3574,7 @@ export default {
         goals.default = { ...m };
         await env.DB.prepare(`UPDATE brands SET goals_json = ?2 WHERE id = ?1`)
           .bind(acct.act_id, JSON.stringify(goals)).run();
-        return json({ ok: true, goals: m });
+        return json({ ok: true, goals: pubGoals(m, true) });
       }
 
       /* Per-client delivery settings. These live on the SHARED brands table, so
@@ -3617,11 +3659,25 @@ export default {
         const host = u.hostname.toLowerCase();
         if (u.protocol !== 'https:' || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || /(^|\.)(localhost|local|internal|workers\.dev)$/.test(host))
           return json({ error: 'Only a public https page can be previewed.' }, 400);
-        const ck = new Request('https://page-card.locus/' + encodeURIComponent(u.href));
+        const ck = new Request('https://page-card2.locus/' + encodeURIComponent(u.href));
         const hit = await caches.default.match(ck).catch(() => null);
         if (hit) return json(await hit.json());
         const meta = await readLink(u.href);
-        const out = { url: u.href, title: meta.title || '', image: meta.image || '', site: meta.site || host };
+        /* audit B-24 (2026-12-06): a store's share picture is often its logo. A product page shows the product's own
+           first photo (Shopify's public /products/<handle>.json); any other page drops a picture that is a logo
+           (named logo, or an svg) rather than show the brand mark as the page. */
+        let image = meta.image || '';
+        const handle = (u.pathname.match(/\/products\/([^/?#]+)/) || [])[1];
+        if (handle) {
+          try {
+            const pr = await fetch(`https://${host}/products/${encodeURIComponent(decodeURIComponent(handle))}.json`, { headers: { accept: 'application/json' }, cf: { cacheTtl: 3600 } });
+            const pj = pr.ok ? await pr.json() : null;
+            const src = pj && pj.product && ((pj.product.image && pj.product.image.src) || (pj.product.images && pj.product.images[0] && pj.product.images[0].src));
+            if (src) image = src;
+          } catch { /* keep the share picture */ }
+        }
+        if (image && !handle && (/logo/i.test(image.split('?')[0].split('/').pop() || '') || /\.svg(\?|$)/i.test(image))) image = '';
+        const out = { url: u.href, title: meta.title || '', image, site: meta.site || host };
         await caches.default.put(ck, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=86400' } })).catch(() => {});
         return json(out);
       }

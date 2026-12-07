@@ -5,6 +5,7 @@
 
 import { goalStatus } from '../../metrics.js';
 import { linkFor, approvalsHref } from '../approvals/model.js';
+import { todayStoreMissing, hourIn } from '../home/homedata.js';
 
 const ok = v => v != null && isFinite(v);
 const val = m => (m && m.state !== 'error' && m.state !== 'not_connected' && ok(m.value) ? +m.value : null);
@@ -27,14 +28,16 @@ export function standing({ mer, connected, state }) {
 export function brandRows(list, { waiting = {}, changes = {} } = {}) {
   const rows = list.map(x => {
     const b = x.brand;
-    const conns = Array.isArray(b.connections) ? b.connections : null;
-    const connected = !conns || conns.includes('shopify') || conns.includes('triple_whale');
+    /* connected = the store read itself did not say not_connected. Shopify comes through the Mobius Digital app, never
+       a row in the brand's connections list, so that list cannot say whether a store is in (audit 12-06: VetriPaws
+       read "Store not connected" with 103 days of Shopify orders). */
+    const connected = ![x.today, x.week].some(m => m && m.state === 'not_connected');
     const st = standing({ mer: x.mer, connected, state: [x.today, x.week, x.spend, x.mer].every(m => m && m.state === 'error') ? 'error' : 'ok' });
     const slug = encodeURIComponent(b.slug);
     return {
       id: b.id, name: b.name, slug: b.slug, color: b.color || null, handsOff: !!b.handsOff, connected,
       mer: val(x.mer), goal: x.mer && x.mer.goal && ok(x.mer.goal.value) ? x.mer.goal : null,
-      metrics: { today: x.today, week: x.week, spend: x.spend, mer: x.mer },
+      metrics: { today: x.today, week: x.week, spend: x.spend, mer: x.mer }, probe: x.probe || null, tz: x.brand && x.brand.tz,
       status: st, waiting: waiting[b.id] || 0, changes: changes[b.id] || 0,
       href: '#/brand/' + slug + '/home/index',
       waitingHref: approvalsHref('brand=' + slug),
@@ -50,3 +53,45 @@ const FINE = new Set(['ok', 'partial_day']);
 export const unread = rows => rows.filter(r => ['today', 'week', 'spend', 'mer'].some(k => { const m = r.metrics[k]; return !m || !FINE.has(m.state); })).map(r => r.name);
 /** Changes per brand id from metrics.changes('all', win).rows. */
 export const changesByBrand = rows => { const out = {}; for (const r of rows || []) if (r && r.brandId) out[r.brandId] = (out[r.brandId] || 0) + 1; return out; };
+
+/* ---------- the totals (audit 12-06: the totals were one agency read that disagreed with the rows, $83,423 under
+   $107,133 of rows). The total is now the rows added up, so it always equals what the table shows. ---------- */
+const okv = m => (m && m.state !== 'error' && m.state !== 'not_connected' && ok(m.value) ? +m.value : null);
+const sumOf = (list, k) => { let t = 0, any = false; for (const r of list) { const v = okv(r.metrics[k]); if (v != null) { t += v; any = true; } } return any ? Math.round(t * 100) / 100 : null; };
+/** The totals row from the rows: today, week and spend are the rows' sums; MER is the week sales over the spend of the
+    brands that have both (so a brand with no store read never drags the total MER down). -> { today, week, spend, mer,
+    left: [names of brands missing from a sum] }, Metric-like objects the page prints. */
+export function totalsOf(rows = []) {
+  const m = (value, format) => ({ value, format, state: value == null ? 'pending' : 'ok', source: { name: 'The rows added up' } });
+  const both = rows.filter(r => okv(r.metrics.week) != null && okv(r.metrics.spend) != null);
+  const ws = sumOf(both, 'week'), ss = sumOf(both, 'spend');
+  const left = rows.filter(r => ['today', 'week', 'spend'].some(k => okv(r.metrics[k]) == null)).map(r => r.name);
+  return { today: m(sumOf(rows, 'today'), 'money'), week: m(sumOf(rows, 'week'), 'money'), spend: m(sumOf(rows, 'spend'), 'money'),
+    mer: m(ws != null && ss ? Math.round((ws / ss) * 100) / 100 : null, 'ratio'), left };
+}
+/* Today's store read is missing, not a day with no sales: home's todayStoreMissing (PR #541), one rule for both
+   pages. $0 with no hourly read behind it, $0 while ads spent today, or $0 with the hours stopping more than 3 hours
+   before now. A $0 day hour by hour with no spend and hours up to now is a real $0 (a small brand at 7am). */
+export { todayStoreMissing as todayMissing, hourIn } from '../home/homedata.js';
+/** A row whose today reads $0 and whose read looks stalled (todayMissing on the probe reads.js took): said as "No
+    sales read yet", never a bare $0 (audit 12-06, Yak). A $0 with no probe (none read) stays $0. */
+export function todayUnread(r, now = new Date()) {
+  const t = okv(r.metrics.today);
+  if (t !== 0 || !r.probe) return false;
+  return todayStoreMissing({ sales: 0, hours: r.probe.hours, spend: r.probe.spend, nowHour: hourIn(r.tz, now) });
+}
+const SPEND_NAME = { amazon: 'Amazon ads', pinterest: 'Pinterest', tiktok: 'TikTok', microsoft: 'Microsoft', bing: 'Microsoft',
+  snapchat: 'Snapchat', reddit: 'Reddit', extra: 'Custom ad spend' };
+/** Every spend inside a brand's ad spend that is not Meta or Google (the adSpend breakdown rows), named under the
+    number so a brand whose spend is mostly Amazon ads (Veterinary Formula: $20,337 of $23,763 on Dec 6, Meta $631,
+    Pinterest $685) is not read as Meta. -> [{ id, name, value }], biggest first. */
+export function otherSpend(m) {
+  const rows = m && m.breakdown && Array.isArray(m.breakdown.rows) ? m.breakdown.rows : [];
+  return rows.filter(x => x && x.id !== 'meta' && x.id !== 'google' && ok(x.value) && x.value > 0)
+    .map(x => ({ id: x.id, name: SPEND_NAME[x.id] || x.label || x.id, value: +x.value })).sort((a, b) => b.value - a.value);
+}
+/** The line under a spend number: "incl. Amazon ads $20,337, Pinterest $685", or null. money: the formatter. */
+export function otherSpendLine(m, money) {
+  const o = otherSpend(m);
+  return o.length ? 'incl. ' + o.map(x => x.name + ' ' + money(x.value)).join(', ') : null;
+}

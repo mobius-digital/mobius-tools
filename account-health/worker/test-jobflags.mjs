@@ -220,7 +220,7 @@ await ok('cleanJobs refuses a non owner and ignores unknown ids; cleanFeatures k
   assert.deepEqual(cleanFeatures({ creatorProgram: false, socialPosting: true, other: true }), { creatorProgram: false, socialPosting: true });
 });
 await ok('callNudge switched off still finishes and stamps, posts no FYI, but a failed Finish still DMs', async () => {
-  fresh(); setS('jobOn:meetingFinishedDm', 'off');
+  fresh(); setS('jobOn:meetingFinishedDm', 'off'); setS('callAutoFinish', 'on');
   db.exec(`CREATE TABLE p_call (id TEXT PRIMARY KEY, kind TEXT, act_id TEXT, title TEXT, status TEXT, state_json TEXT, started_at TEXT, updated_at TEXT, date TEXT)`);
   const quietFor = new Date(Date.now() - 3 * 36e5).toISOString();
   db.prepare(`INSERT INTO p_call VALUES ('monday:2026-03-11', 'monday', NULL, 'Monday call', 'live', '{"theme":"x"}', ?, ?, '2026-03-11')`).run(quietFor, quietFor);
@@ -243,10 +243,25 @@ await ok('callNudge switched off still finishes and stamps, posts no FYI, but a 
   db.exec(`CREATE TABLE p_call (id TEXT PRIMARY KEY, kind TEXT, act_id TEXT, title TEXT, status TEXT, state_json TEXT, started_at TEXT, updated_at TEXT, date TEXT)`);
   db.prepare(`INSERT INTO p_call VALUES ('monday:2026-03-11', 'monday', NULL, 'Monday call', 'live', '{"theme":"x"}', ?, ?, '2026-03-11')`).run(quietFor, quietFor);
   finished.length = 0;
+  setS('callAutoFinish', 'on');
   await callNudgeTick(env, dep);
   assert.deepEqual(finished, ['monday:2026-03-11']);
   assert.equal(posts.filter(p => p[0] === 'chat.postMessage').length, 1);
   assert.match(posts[0][1].text, /Meetings finished at noon/);
+});
+await ok('2026-12-06 audit: by default Locus never finishes a call; a quiet call gets the "not finished" DM', async () => {
+  fresh();
+  db.exec(`CREATE TABLE p_call (id TEXT PRIMARY KEY, kind TEXT, act_id TEXT, title TEXT, status TEXT, state_json TEXT, started_at TEXT, updated_at TEXT, date TEXT)`);
+  const quietFor = new Date(Date.now() - 3 * 36e5).toISOString();
+  db.prepare(`INSERT INTO p_call VALUES ('monday:2026-03-11', 'monday', NULL, 'Monday call', 'live', '{"theme":"x"}', ?, ?, '2026-03-11')`).run(quietFor, quietFor);
+  const posts = [], finished = [];
+  const dep = { getSetting, putSetting, centralDate: () => '2026-03-11', centralHour: () => 13,
+    slackApi: async (e, m, b) => { posts.push([m, b]); return { ok: true }; }, finish: async id => { finished.push(id); } };
+  const r = await callNudgeTick(env, dep);
+  assert.deepEqual(finished, [], 'nothing finished by Locus');
+  assert.equal(posts.length, 1);
+  assert.match(posts[0][1].text, /Meetings not finished/);
+  assert.deepEqual(r.open, ['monday:2026-03-11']);
 });
 await ok('every gate sits in its file (the code is kept, only the post is gated)', () => {
   const src = f => readFileSync(new URL('./src/' + f, import.meta.url), 'utf8');

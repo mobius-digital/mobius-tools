@@ -6,6 +6,8 @@
      brief.post     { act, date, text }           save a hand edit of the client post (Edit)
      brief.post     { act, date, text: '', reset: true }   back to the built post
      report.send    { act, period, start }        Send (only once How we read it is approved)
+     brief.send / report.send with anyway: true    an old one, after the person pressed Send anyway (the server refuses
+                                                   an old one without it, and a brand with sends off always)
      report.send    { act, period, start, to: 'team' }
      report.skip    { act, period, start }        Do not send
      (a report's words are its read, edited and approved on the brand's Reports page; report.summary, which wrote
@@ -22,7 +24,7 @@ export function makeSend(i, { send = write } = {}) {
   const brief = i.kind === 'brief';
   const key = brief ? { act: i.act_id, date: i.day } : { act: i.act_id, period: i.period, start: i.day };
   return {
-    send: async ({ team = false } = {}) => checked(await send(brief ? 'brief.send' : 'report.send', team ? { ...key, to: 'team' } : { ...key })),
+    send: async ({ team = false, anyway = false } = {}) => checked(await send(brief ? 'brief.send' : 'report.send', team ? { ...key, to: 'team' } : anyway ? { ...key, anyway: true } : { ...key })),
     skip: async () => checked(await send(brief ? 'brief.skip' : 'report.skip', { ...key })),
     savePost: async text => checked(await send('brief.post', { act: i.act_id, date: i.day, text: String(text == null ? '' : text) })),
     resetPost: async () => checked(await send('brief.post', { act: i.act_id, date: i.day, text: '', reset: true })),
@@ -32,11 +34,20 @@ export function makeSend(i, { send = write } = {}) {
 /** What Send does for this item. read: the report's read (or the item's own), channel: { known, has }.
     -> { go: 'reports', href } a report whose read is not approved opens the brand's Reports page on that period
        { go: 'team' }            a brand with no client channel: the one thing it can do is post in its team channel
+       { go: 'team', off: true } a brand with sends off: the same, only the team post (internal, never the client)
        { go: 'send', twice }     twice when the numbers look held: the first press only asks again */
 export function sendPlan(i, { brands = [], read } = {}) {
   if (i.kind === 'report' && !readApproved(read !== undefined ? read : i.read)) return { go: 'reports', href: reportsHref(i, brands) };
+  if (i.sendsOff) return { go: 'team', off: true };
   if (i.none) return { go: 'team' };
-  return { go: 'send', twice: !!i.hold };
+  return { go: 'send', twice: !!i.hold || !!i.stale, anyway: !!i.stale };
+}
+/** Why the first press only asks again: held numbers, or an old one (Send anyway). */
+export function askWhy(i) {
+  const parts = [];
+  if (i.stale) parts.push((i.kind === 'brief' ? 'This daily update is for a day ' : 'This report covers a period that ended ') + i.stale + ' days ago');
+  if (i.hold) parts.push(i.hold);
+  return parts.join('. ') + '. Tap Send anyway to send it as it is.';
 }
 
 /** One Send button's presses (v5 askTwice): a held item answers { ask: true } on the first press and sends on the
@@ -52,7 +63,7 @@ export function sender(i, { brands = [], read, send = write } = {}) {
     async press() {
       if (plan.go === 'reports') return { open: plan.href };
       if (plan.go === 'send' && plan.twice && !asked) { asked = true; return { ask: true }; }
-      const answer = await w.send({ team: plan.go === 'team' });
+      const answer = await w.send({ team: plan.go === 'team', anyway: !!plan.anyway && asked });
       return { sent: true, team: plan.go === 'team', answer };
     },
   };

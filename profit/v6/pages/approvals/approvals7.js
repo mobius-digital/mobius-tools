@@ -17,8 +17,8 @@ import { h } from '../../kit/v7-dom.js';
 import { card, btn, sheet7, toast7, stateBox, stateChip, pageAsk, rise } from '../../kit/v7.js';
 import { confirm as confirmBox } from '../../kit/overlay.js';
 import { session } from '../../session.js';
-import { approvalsModel, canAct, canSkip, isKind, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, readApproved, POSTED_LINE, laneOf, batchOf } from './model.js';
-import { sender, slackParts, pressOnce, editOnce, skipOnce } from './send.js';
+import { approvalsModel, canAct, canSkip, isKind, TYPE, typeOf, titleOf, nameOf, statusOf, subOf, ageDays, ageText, ageFrom, readApproved, POSTED_LINE, laneOf, batchOf } from './model.js';
+import { sender, slackParts, pressOnce, editOnce, skipOnce, askWhy } from './send.js';
 import { readBrief, readReport, readStatus, channelName } from './reads.js';
 import { makeActions, MAX_READ, AI_NOTE } from '../reports/panel.js';
 import { addAgency7Css } from './style7.js';
@@ -71,10 +71,13 @@ function draw() {
   const sends = m.groups.flatMap(g => g.entries.filter(e => e.type === 'send'));
   const others = m.groups.flatMap(g => g.entries.filter(e => e.type !== 'send'));
   const ready = sends.filter(i => laneOf(i) === 'ready'), reads = sends.filter(i => laneOf(i) === 'read'), check = sends.filter(i => laneOf(i) === 'check');
+  /* past their date, or a brand with sends off: their own card at the bottom, never in Send all (audit 12-06) */
+  const old = sends.filter(i => laneOf(i) === 'old').sort((x, y) => (y.stale || 0) - (x.stale || 0));
 
   /* the answer line: what is here, in the order to clear it */
   const parts = [ready.length ? many(ready.length, 'ready to send', 'ready to send') : null, reads.length ? many(reads.length, 'report needs a summary', 'reports need a summary') : null,
-    check.length ? many(check.length, 'to check first', 'to check first') : null, others.length ? many(others.length, 'waiting elsewhere', 'waiting elsewhere') : null].filter(Boolean);
+    check.length ? many(check.length, 'to check first', 'to check first') : null, others.length ? many(others.length, 'waiting elsewhere', 'waiting elsewhere') : null,
+    old.length ? many(old.length, 'old one', 'old ones') + ' to clear' : null].filter(Boolean);
   const a = parts.length ? Cap(parts.join(', ')) + '.' : 'Nothing waits on a yes.';
   const page = h('div', { class: 'l7 ag7' });
   page.append(pageAsk({ q: 'What is waiting on a yes?', a: brandObj ? brandObj.name + ': ' + a : a }));
@@ -116,6 +119,11 @@ function draw() {
       two.push(c);
     }
     two.forEach(c => { c.classList.add('ag7-w12'); grid.append(c); });
+    if (old.length) {
+      const c = card({ title: 'Old, not sent', cls: 'ag7-w12', answer: 'Past their date, or for a brand with sends off. Send all never sends these. Do not send clears them.' });
+      c.append(h('div', { class: 'ag7-rows' }, old.map(i => sendRow(i, m, act, colorOf))));
+      grid.append(c);
+    }
   }
   if (elsewhere.length) {
     const c = card({ title: 'Creative and asks', answer: 'Review opens each card here. The rest open their own page.', cls: 'ag7-w12' });
@@ -132,22 +140,27 @@ function draw() {
 function brandTag(name, color) {
   return h('span', { class: 'ag7-brand' }, h('i', { style: color ? `--dot:${color}` : null, 'aria-hidden': 'true' }), h('span', null, name || 'Across brands'));
 }
-function age(since) {
+/* one age per row (audit 12-06): counted from the row's own day (a daily's day, a report's last day), the same date
+   the Old card and the server's age rule use; the draft date is not shown */
+function age(i) {
+  if (typeof i === 'string') i = { since: i };
+  const since = i.since || ageFrom(i);
   const n = ageDays(since, P.today);
-  return h('span', { class: 'ag7-age' + (n != null && n > 3 ? ' old' : ''), title: since ? 'Waiting since ' + since : null }, ageText(n));
+  return h('span', { class: 'ag7-age' + (n != null && n > 3 ? ' old' : ''), title: since ? (i.since ? 'Waiting since ' : i.kind === 'brief' ? 'For ' : 'Period ended ') + since : null }, ageText(n));
 }
 function sendRow(i, m, act, colorOf) {
   const st = statusOf(i);
   const done = what => changed(i, what);
   const acts = act ? h('div', { class: 'ag7-acts' },
-    btn(i.none ? 'Team post' : 'Send', { kind: laneOf(i) === 'ready' && !batchOf(P.ready || []).length ? 'yes' : 'solid', onClick: () => sendSheet(i, done) }),  /* the row's yes: filled ink, ember stays on Send all */
+    /* sends off: only the team post (internal); an old one: Send anyway, which asks again before it sends */
+    btn(i.none || i.sendsOff ? 'Team post' : i.stale ? 'Send anyway' : 'Send', { kind: laneOf(i) === 'ready' && !batchOf(P.ready || []).length ? 'yes' : 'solid', onClick: () => sendSheet(i, done) }),  /* the row's yes: filled ink, ember stays on Send all */
     !i.none && i.kind === 'brief' ? btn('Edit', { onClick: () => editSheet(i, done) }) : null,
     i.kind === 'report' ? btn('Read', { onClick: () => readSheet(i, done) }) : null,
     canSkip(i, m.canSkipReports) ? btn('Do not send', { kind: 'quiet', onClick: skipIt(i, done) }) : null) : h('div', { class: 'ag7-acts' }, stateChip(null, st.text));
   return h('div', { class: 'ag7-row' },
     h('div', { class: 'ag7-what' },
-      h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(String(i.drafted_at || i.day || '').slice(0, 10)),
-        laneOf(i) === 'check' ? h('span', { class: 'ag7-chip' + (i.hold || i.status === 'error' ? ' us' : '') }, st.text) : null),
+      h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(i),
+        laneOf(i) === 'check' || laneOf(i) === 'old' ? h('span', { class: 'ag7-chip' + (i.hold || i.status === 'error' ? ' us' : '') }, st.text) : null),
       h('b', null, titleOf(i)),
       h('small', null, String(subOf(i) || '').replace(/^./, c => c.toUpperCase()))),
     acts);
@@ -157,7 +170,7 @@ function readRow(i, m, act, colorOf) {
   const done = what => changed(i, what);
   return h('div', { class: 'ag7-row' },
     h('div', { class: 'ag7-what' },
-      h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(String(i.drafted_at || i.day || '').slice(0, 10))),
+      h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(i)),
       h('b', null, titleOf(i)),
       h('small', null, drafted ? 'A summary is drafted. Check it and approve.' : 'No summary yet. Draft one from the numbers or write your own.')),
     act ? h('div', { class: 'ag7-acts' }, btn(drafted ? 'Approve the summary' : 'Write the summary', { kind: 'yes', onClick: () => readSheet(i, done) }),
@@ -277,7 +290,8 @@ function sendSheet(i, done) {
         catch (e) { team.disabled = false; err.replaceChildren(h('p', { class: 'ag7-err' }, 'Not posted: ' + errText(e))); }
       });
       const text = i.kind === 'brief' ? txt.text : txt.post || txt.summary;
-      return fill(body, h('p', null, h('b', null, brand + ' has no client channel. '), 'Nothing can go to the client from here. Set a client channel in the brand\'s settings first.'),
+      return fill(body, s.plan.off ? h('p', null, h('b', null, 'Sends are off for ' + brand + '. '), 'Nothing goes to its client from here.')
+        : h('p', null, h('b', null, brand + ' has no client channel. '), 'Nothing can go to the client from here. Set a client channel in the brand\'s settings first.'),
         h('p', { class: 'ag7-note' }, 'You can post it in the brand\'s team channel instead. The client does not see that.'), text ? post(text) : null, err, h('div', { class: 'l7-sh-acts' }, team, btn('Close', { kind: 'quiet', onClick: close })));
     }
     const lines = [
@@ -303,7 +317,7 @@ function sendSheet(i, done) {
       try {
         const r = await press();
         if (r.busy) return;
-        if (r.ask) { lock(false); const l = sendB.querySelector('span'); if (l) l.textContent = 'Send anyway'; err.replaceChildren(h('p', { class: 'ag7-hold' }, i.hold + '. Tap Send anyway to send it as it is.')); return; }
+        if (r.ask) { lock(false); const l = sendB.querySelector('span'); if (l) l.textContent = 'Send anyway'; err.replaceChildren(h('p', { class: 'ag7-hold' }, askWhy(i))); return; }
         if (r.open) { close(); readSheet(i, done); return; }
         close(); toast7({ text: 'Sent to ' + brand + (where ? ', ' + where : '') }); done('sent');
       } catch (e) { lock(false); err.replaceChildren(h('p', { class: 'ag7-err' }, 'Not sent: ' + errText(e))); }

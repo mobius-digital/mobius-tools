@@ -8,6 +8,7 @@ import { handleCategories } from './categories.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
+import { linesTick } from '../../../profit/worker/src/shoplines.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
 import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
@@ -44,7 +45,7 @@ import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
 import { netAfter, netInPosts } from '../../../profit/worker/src/expenses.js';
 import { handleRequests, createAsk } from './requests.js';
-import { handleMeetings, handleFirefliesHook, meetingsTick } from './meetings.js';
+import { handleMeetings, handleFirefliesHook, meetingsTick, agencyFilter } from './meetings.js';
 import { handleCalls, finishCall } from './callscreen.js';
 import { stampLayout, layoutChange } from './reportlayout.js';
 import { handleActions, actionTick, handleActionButton, handleReaction, onActionDone, onActionPlaced, slackName, markDone } from './actions.js';
@@ -146,6 +147,7 @@ import { alarmsPass, alarmCfg, cleanAlarmCfg } from './alarms.js';
 import { markHold, recheckHolds, listHolds, holdFor } from './drafthold.js';
 import { supplyBrandOf, supplyFetch } from './stock.js';
 import { catalogPayload } from './catalog.js';
+import { sendGate, periodEnd, sendsOff } from '../../../profit/worker/src/sendgate.js';
 /* /api/tw-day's 60-second memo (2026-10-26, Locus speed): key = brand | shop | day -> { at, p }. */
 const TW_DAY_MEMO = new Map();
 
@@ -3402,7 +3404,7 @@ async function draftBrief(env, acct, date, { skipIfExists = false, steer } = {})
  *  `useStored` sends the reviewed text exactly as it stands, edits included - 
  *  regenerating at send time would silently discard the wording that was
  *  approved, which is the whole point of the review step. */
-async function sendBrief(env, acct, date, { skipIfSent = false, useStored = false, ignoreHealth = false } = {}) {
+async function sendBrief(env, acct, date, { skipIfSent = false, useStored = false, ignoreHealth = false, anyway = false } = {}) {
   // The trigger fires hourly, so a brand already posted for this date must never
   // be posted again. Only a genuine 'sent' blocks a retry - a skipped or errored
   // day should still get another chance.
@@ -3413,6 +3415,9 @@ async function sendBrief(env, acct, date, { skipIfSent = false, useStored = fals
   // A skipped day is a decision, not a gap to fill. Only an explicit send from
   // the UI (skipIfSent false) may override it.
   if (skipIfSent && prior?.status === 'skipped') return { name: acct.name, skipped_by_hand: true, date };
+  /* THE SEND GATE (sendgate.js, audit 12-06): never for a brand with sends off; an old day only with Send anyway. */
+  const sg = sendGate(acct, { kind: 'brief', at: date }, localDate(acct.tz || BRIEF_TZ), { anyway });
+  if (sg) return { name: acct.name, blocked: true, gate: sg.code, date, error: sg.error };
 
   /* THE GATE. A day whose data contradicts the platforms does not reach a
      client, whichever route asked for the send - the cron, the button, or a
@@ -3881,6 +3886,10 @@ async function dailyBriefs(env) {
       results.push({ name: a.name, date, deferred: 'out of subrequest budget - next tick picks this up' });
       continue;
     }
+
+    /* An auto-send brand with sends off (sendgate.js): the gate would refuse the send and the held path would re-draft
+       it every hour. Skip it before any Triple Whale pull. A review-first brand still gets its one draft. */
+    if (!(a.review_first || internalOnly(a)) && sendsOff(a)) { results.push({ name: a.name, date, skipped: 'sends_off' }); continue; }
 
     didWork = true;
     let r;
@@ -5481,11 +5490,17 @@ async function postReportDraft(env, acct, r) {
 /** The Send-to-client button. Posts the read + the numbers + the report page link to
  *  their channel and freezes the report. Nothing else ever posts to a client.
  *  Refuses unless How we read it is approved (2026-11-26). */
-async function sendReport(env, acct, period, start) {
+async function sendReport(env, acct, period, start, { anyway = false } = {}) {
   const row = await env.DB.prepare(
     `SELECT * FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
   ).bind(acct.act_id, period, start).first();
   if (!row) throw new Error('no report generated for that period yet');
+  /* THE SEND GATE (sendgate.js, audit 12-06): never for a brand with sends off; an old period only with Send anyway.
+     Checked before every other gate so the reason given is the one that matters. A sent report is not re-sent here. */
+  if (row.status !== 'sent') {
+    const sg = sendGate(acct, { kind: 'report', period, at: periodEnd(period, start, row.period_end) }, localDate(acct.tz || BRIEF_TZ), { anyway });
+    if (sg) throw Object.assign(new Error(sg.error), { gate: sg.code });
+  }
   // "Do not send" (POST /api/report-skip) holds on every surface: Slack and Locus both refuse it here.
   if (row.status === 'skipped') throw new Error('this report is marked Do not send, so it is not sent');
   const data = safeJson(row.data_json, null);
@@ -7351,7 +7366,9 @@ async function unsentAtNoonPass(env) {
     ...reps.filter(r => byId.has(r.act_id) && !internalOnly(byId.get(r.act_id))).map(r => ({ kind: 'report', a: byId.get(r.act_id), row: r })),
   ];
   /* Calls whose notes wait for a confirm (meetings.js no longer posts one message per call): counted here, once a day. */
-  const calls = await env.DB.prepare(`SELECT title FROM p_meeting WHERE status = 'extracted' AND date >= ?1 ORDER BY date DESC`).bind(addDays(today, -7)).all().then(r => r.results || []).catch(() => []);
+  /* 2026-12-06 audit C-23: only the agency's calls (meetings.js agencyFilter), never a hiring, demo or personal title */
+  const isAgency = await agencyFilter(env).catch(() => () => false);
+  const calls = await env.DB.prepare(`SELECT title, kind, status, attendees_json, notes_json FROM p_meeting WHERE status = 'extracted' AND date >= ?1 ORDER BY date DESC`).bind(addDays(today, -7)).all().then(r => (r.results || []).filter(isAgency)).catch(() => []);
   const label = i => i.kind === 'brief' ? `${i.a.name} daily` : `${i.a.name} ${i.row.period}`;
   const callLine = calls.length ? `${calls.length} call${calls.length === 1 ? '' : 's'} with notes to confirm (${calls.slice(0, 4).map(c => c.title).join(', ')}${calls.length > 4 ? ', ...' : ''}): <${DASHBOARD_URL}?open=calls|open Calls>` : '';
   if (!items.length && !calls.length) return { ok: true, unsent: 0 };
@@ -8598,6 +8615,10 @@ const AH_APP = {
         /* Shopify daily store totals (profit shopsync.js -> p_shop_daily, 2026-11-26): the 3 stores synced longest ago,
            last 3 days each, one at a time. Tokens refresh through the profit worker (it holds the app secret). */
         if (subCanAfford(40)) ran.shopDaily = await shopDailyTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
+          tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
+        /* Order lines + channels per store day (profit shoplines.js, Store > Products and the channel split): one
+           Shopify bulk operation per store at a time, started one tick and written the next. */
+        if (subCanAfford(40)) ran.shopLines = await linesTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
           tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
         /* Shopify's customer journey per web order (profit shopjourney.js -> lc_journey, own tracking PR 3): web orders of
            the last 35 days with no journey yet, 10 per call, up to 12 calls an hour (JOURNEY_TICK_CALLS), orders under
@@ -10610,8 +10631,11 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         /* v6 writes audit WRITES-21 (2026-12-01): hands off (goals.hands_off) is the owner's switch, on the server too;
            a goals save that leaves it as it was stays open to the team */
         if (body.goals && typeof body.goals === 'object' && !isOwner) {
-          const was = safeJson(cur.goals_json, {})?.hands_off ?? null, next = body.goals.hands_off ?? null;
+          const g0 = safeJson(cur.goals_json, {}) || {};
+          const was = g0.hands_off ?? null, next = body.goals.hands_off ?? null;
           if (JSON.stringify(was) !== JSON.stringify(next)) return json({ error: 'Only the owner can turn hands off on or off.' }, 403);
+          /* sends off (sendgate.js, audit 12-06) is the owner's switch too: a teammate or client login must not flip it */
+          if (JSON.stringify(g0.sends_off ?? null) !== JSON.stringify(body.goals.sends_off ?? null)) return json({ error: 'Only the owner can turn sends off on or off.' }, 403);
         }
         const numOrKeep = (v, keep) => v === '' ? null : (v ?? keep);
         /* active (0/1) became status; a demo brand stays a demo unless it is switched on. */
@@ -11432,8 +11456,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         // edit made on the draft, which is the entire point of the review step.
         // `ignore_health` is the human override: someone has looked at the
         // flagged numbers and decided they are right. The UI asks first.
-        const r = await sendBrief(env, acct, date, { useStored: b.regenerate !== true, ignoreHealth: b.ignore_health === true });
-        return r.ok ? json(r) : json({ error: r.error || r.skipped, blocked: r.blocked === true }, 400);
+        const r = await sendBrief(env, acct, date, { useStored: b.regenerate !== true, ignoreHealth: b.ignore_health === true, anyway: b.anyway === true });
+        return r.ok ? json(r) : json({ error: r.error || r.skipped, blocked: r.blocked === true, gate: r.gate || null }, 400);
       }
       /* Save an edited draft. Only a draft is editable - once it is sent, the
          client has that text and it must stay a record of what they received. */
@@ -11616,8 +11640,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         const b = await request.json().catch(() => ({}));
         const acct = await acctOf(env, b.act);
         if (!acct) return json({ error: 'unknown account' }, 404);
-        try { return json(b.to === 'team' ? await postReportToTeam(env, acct, b.period, b.start) : await sendReport(env, acct, b.period, b.start)); }
-        catch (e) { return json({ error: e.message }, 400); }
+        try { return json(b.to === 'team' ? await postReportToTeam(env, acct, b.period, b.start) : await sendReport(env, acct, b.period, b.start, { anyway: b.anyway === true })); }
+        catch (e) { return json({ error: e.message, gate: e.gate || null }, 400); }
       }
       if (path === '/api/report-link' && request.method === 'POST') {
         const b = await request.json().catch(() => ({}));
@@ -11644,6 +11668,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     }
   },
 };
+/* For the offline send gate checks (test-sendgate.mjs). */
+export { sendBrief, sendReport };
 /* For the offline dashboard checks (test-dashrange.mjs). */
 export { dashNumbers, dashBlocks, dashRange };
 /* For the offline cost checks (test-costs-brief.mjs). */

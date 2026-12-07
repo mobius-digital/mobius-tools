@@ -2,7 +2,16 @@
  * shows no goal for a month nobody typed one for, and a planned report comes back byte for byte.
  *   node test-nogoal.mjs      (from profit/worker) */
 import assert from 'node:assert/strict';
-import { hideUnsetGoals, goalsPlanned } from './src/worker.js';
+import { hideUnsetGoals, goalsPlanned, pubGoals } from './src/worker.js';
+
+/* pubGoals (review of PR #544): the goal stamp's via and at never leave the worker; /api/plan keeps only its month */
+{
+  const g = { sales: 100, spend: 40, set: { month: '2026-12', via: 'goals', at: '2026-12-01T00:00:00Z' } };
+  assert.deepEqual(pubGoals(g), { sales: 100, spend: 40 }, 'client answers: no stamp');
+  assert.deepEqual(pubGoals(g, true), { sales: 100, spend: 40, set: { month: '2026-12' } }, '/api/plan: the month only');
+  assert.deepEqual(pubGoals({ sales: 1 }, true), { sales: 1 }, 'no stamp, nothing added');
+  assert.equal(pubGoals(null), null);
+}
 
 /* goalsPlanned (GET /api/client goals_planned, GET /api/overview goals_planned + month, GET /api/plan planned):
    the month's own sales goal, else default's; only a previous month's goal is unplanned. The routes themselves are

@@ -28,8 +28,9 @@
  *  - SENTENCE = written from the table by rules (no model): who earns the most per hour, who costs more in AI
  *    than it pays, else who lost money or has the thinnest margin.
  *
- * WORKLOAD: every open task due this week (Monday to Sunday, Central) or overdue (due before Monday, up to 60
- * days, outside parked sections) across every live brand's Asana project, grouped by assignee. Open tasks are
+ * WORKLOAD: every open task due today or in the six days after it (Central) or past due (before today, up to 60
+ * days, outside parked sections) across every live brand's Asana project, grouped by teammate (teamBook; every
+ * teammate listed, a client's Asana user goes in one "Assigned to the client" bucket, `roster: true`). Open tasks are
  * cached 30 minutes per brand in `agencyOpen:<brand>`. Paused and test brands are skipped (Cole's rule, the
  * same list as command.js). */
 import { asanaAll, batchStats, rulesOf, getDoc } from './asana-brand.js';
@@ -269,43 +270,60 @@ export async function economics(env, d, { month, fresh = false } = {}) {
 async function openFor(env, brand, gid, fresh) {
   const key = `agencyOpen:${brand}`;
   const hit = fresh ? null : await getSetting(env, key);
-  if (hit && hit.gid === gid && Date.now() - Date.parse(hit.at) < CUR_MS) return hit;
+  if (hit && hit.v === 2 && hit.gid === gid && Date.now() - Date.parse(hit.at) < CUR_MS) return hit;
   try {
-    const tasks = await asanaAll(env, `/projects/${gid}/tasks?completed_since=now&opt_fields=name,due_on,due_at,assignee.name,memberships.section.name,memberships.project.gid,permalink_url`);
+    const tasks = await asanaAll(env, `/projects/${gid}/tasks?completed_since=now&opt_fields=name,due_on,due_at,assignee.name,assignee.email,memberships.section.name,memberships.project.gid,permalink_url`);
     const list = (tasks || []).filter(t => String(t.name || '').trim() && (t.due_on || t.due_at)).map(t => ({
-      gid: t.gid, name: String(t.name).slice(0, 140), due: t.due_on || central(new Date(t.due_at)), who: t.assignee?.gid || null, who_name: t.assignee?.name || null,
+      gid: t.gid, name: String(t.name).slice(0, 140), due: t.due_on || central(new Date(t.due_at)), who: t.assignee?.gid || null, who_name: t.assignee?.name || null, who_email: t.assignee?.email ? String(t.assignee.email).toLowerCase() : null,
       section: (t.memberships || []).find(x => x.project?.gid === gid)?.section?.name || '', url: t.permalink_url || null }));
-    const out = { gid, at: new Date().toISOString(), tasks: list };
+    const out = { v: 2, gid, at: new Date().toISOString(), tasks: list };
     await putSetting(env, key, out);
     return out;
   } catch (e) { return { gid, at: new Date().toISOString(), tasks: [], error: e.message }; }
 }
 
-export async function workload(env, { only = null, fresh = false } = {}) {
+/* 2026-12-06 Locus audit C-24: the window is TODAY and the six days after it, so "late" means past due and nothing
+   else (a Monday-to-Sunday week read on a Sunday made every task this week "late"). People are the team (teamBook):
+   a task given to a client's Asana user ("Ice and Gold") is the client's, never a teammate's, and every teammate is
+   listed even with nothing due. "Today" and "late" are Central for everyone: the roster carries no time zone per
+   person, so a teammate abroad sees a task turn late on Central's midnight. */
+/* re-check of PR #546: a roster first name anywhere in the Asana display name ("Noma Q.", "Ravo (editor)", "Hi Ravo")
+   counts as that teammate before the task is called the client's. Case-insensitive, whole words, 3+ letters. */
+export function rosterWord(team, name) {
+  const words = String(name || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3);
+  return team.find(m => m.key && m.key.length >= 3 && words.some(w => w === m.key || (m.key.length >= 4 && w.startsWith(m.key))))?.key || null;
+}
+
+export async function workload(env,{ only = null, fresh = false } = {}) {
   const today = central();
-  const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;   // Monday = 0
-  const mon = addDays(today, -dow);
-  const week = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
-  const sun = week[6], oldest = addDays(today, -OVERDUE_DAYS);
-  const book = await brandBook(env);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const last = week[6], oldest = addDays(today, -OVERDUE_DAYS);
+  const [book, team] = await Promise.all([brandBook(env), teamBook(env)]);
   const want = Object.entries(book.asana).filter(([b]) => !only || only.has(b));
   const people = {}, errors = [], seenTask = new Set();
+  const blank = (key, name, extra = {}) => ({ key, name, overdue: [], days: Object.fromEntries(week.map(x => [x, []])), n: 0, ...extra });
+  for (const m of team) people['team:' + m.key] = blank('team:' + m.key, m.name);
   await Promise.all(want.map(async ([b, a]) => {
     const r = await openFor(env, b, a.gid, fresh);
     if (r.error) errors.push({ brand: book.name[b], error: r.error });
     for (const t of r.tasks || []) {
-      if (seenTask.has(t.gid) || NOT_DUE.test(t.section) || t.due > sun || t.due < oldest) continue;
+      if (seenTask.has(t.gid) || NOT_DUE.test(t.section) || t.due > last || t.due < oldest) continue;
       seenTask.add(t.gid);
-      const key = t.who || 'none';
-      const p = people[key] ||= { key, name: t.who_name || 'Not assigned', overdue: [], days: Object.fromEntries(week.map(x => [x, []])), n: 0 };
+      /* review of PR #546: exact roster email first (Ravo and Noma use Asana names that do not start with their
+         roster name), then the Asana user id, then the name */
+      const mate = t.who ? (team.find(m => m.email && t.who_email && m.email === t.who_email)?.key
+        || team.find(m => m.asana_gid && m.asana_gid === t.who)?.key || whoIs(team, t.who_name) || rosterWord(team, t.who_name)) : null;
+      const p = !t.who ? (people.none ||= blank('none', 'Not assigned'))
+        : mate ? people['team:' + mate]
+        : (people.client ||= blank('client', 'Assigned to the client', { client: true }));
       const task = { name: t.name, brand: b, brand_name: book.name[b], due: t.due, url: t.url, section: t.section, late: t.due < today };
-      if (t.due < mon) p.overdue.push(task); else p.days[t.due].push(task);
+      if (task.late) p.overdue.push(task); else p.days[t.due].push(task);
       p.n++;
     }
   }));
-  const list = Object.values(people).map(p => ({ ...p, overdue: p.overdue.sort((x, y) => x.due.localeCompare(y.due)), late: p.overdue.length + week.filter(x => x < today).reduce((s, x) => s + p.days[x].length, 0) }))
-    .sort((a, b) => (a.key === 'none') - (b.key === 'none') || b.n - a.n || a.name.localeCompare(b.name));
-  return { as_of: new Date().toISOString(), today, week, people: list, brands: want.map(([b]) => ({ id: b, name: book.name[b] })).sort((a, b) => a.name.localeCompare(b.name)), errors,
+  const list = Object.values(people).map(p => ({ ...p, overdue: p.overdue.sort((x, y) => x.due.localeCompare(y.due)), late: p.overdue.length }))
+    .sort((a, b) => (a.key === 'none') - (b.key === 'none') || (a.key === 'client') - (b.key === 'client') || b.n - a.n || a.name.localeCompare(b.name));
+  return { as_of: new Date().toISOString(), today, week, roster: true, people: list, brands: want.map(([b]) => ({ id: b, name: book.name[b] })).sort((a, b) => a.name.localeCompare(b.name)), errors,
     total: list.reduce((s, p) => s + p.n, 0) };
 }
 

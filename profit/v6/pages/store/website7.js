@@ -4,7 +4,8 @@
    page (Store > Funnel, Cole 12-04); this page answers "which pages turn visits into orders".
 
    Top to bottom:
-     tiles     the one tile row: sessions, conversion, add to cart rate, orders (Google Analytics, else the pixel)
+     tiles     the one tile row: sessions, conversion, add to cart rate, orders, from the store read (the same source as
+               Store > Sales: Triple Whale pixel sessions, Shopify orders); GA4 only when the store read has no sessions
      pages     Which pages convert: pages with enough visits ranked by conversion (above or below the site as a chip),
                every page in the table view; the pressed page opens beside the list on desktop (a sheet on tablet and
                phone): its picture and title (worker /api/page-card reads its og:image, stores refuse a frame), "Open the
@@ -59,20 +60,40 @@ function previewBox(ctx, url, r) {
   return box;
 }
 
+/** The Meta spend on no page, said for what it is (audit B-23 review): ads Meta answered for with no website link, and
+    ads whose creative read never answered, each with its own spend. -> [sentence] */
+export function unplacedNotes(L) {
+  const ads = n => n + (n === 1 ? ' ad' : ' ads');
+  const out = [];
+  if (okN(L.noLinkSpend) && L.noLinkSpend > 0) out.push('Not on any page: ' + money(L.noLinkSpend) + ' of Meta spend on ' + ads(L.noLink) + ' with no website link in Meta (catalog, lead form or partnership ads).');
+  if (okN(L.notReadSpend) && L.notReadSpend > 0) out.push('Not read yet: ' + money(L.notReadSpend) + ' of Meta spend on ' + ads(L.notRead) + ' whose link Meta has not sent yet. Links are asked for again after 6 hours.');
+  return out;
+}
+
+/** A page's numbers as label/value pairs (audit B-23). The page's own visits and sales are Google Analytics (GA4) and
+    say so; the Meta line is ONE sales number with its ROAS beside it: "$3,958 credited on $2,356, 1.68x", the sales
+    the attribution model credits to the ads pointing here, never GA4's page sales under a Meta ROAS. */
+export function pageKv(L, r, roasLabel = 'ROAS') {
+  const credited = (r.ads || []).reduce((t, a) => t + (okN(a.revenue) ? +a.revenue : 0), 0);
+  const metaLine = okN(r.adSpend) && +r.adSpend > 0
+    ? (okN(r.roas) && +r.roas > 0 ? money(credited) + ' credited on ' + money(r.adSpend) + ', ' + ratio(r.roas) : money(r.adSpend) + ' spent, no sales credited')
+    : L.adsState === 'error' ? 'Did not load' : 'No spend';
+  return [
+    ['Sessions (GA4)', visits(r.sessions)], ['Conversion (GA4)', rateTxt(r.conversion)], ['Add to cart rate (GA4)', rateTxt(r.atcRate)], ['Bounce (GA4)', rateTxt(r.bounce)],
+    ['Page sales (GA4)', okN(r.pageSales) ? money(r.pageSales) : 'No sales'],
+    ['Meta ads to this page, ' + roasLabel, metaLine],
+  ];
+}
+
 /** A landing page's numbers: the page itself first, then its numbers, its days and the ads pointing at it. Used by the
     open-page panel beside the list (desktop) and by the sheet (tablet and phone). */
 function pageBody(ctx, d, r) {
   const L = d.landing, url = pageUrl(L, r), roasLabel = withModel('ROAS', L.model, 'meta');
-  const kv = [
-    ['Sessions', visits(r.sessions)], ['Conversion', rateTxt(r.conversion)], ['Add to cart rate', rateTxt(r.atcRate)], ['Bounce', rateTxt(r.bounce)],
-    ['Page sales', okN(r.pageSales) ? money(r.pageSales) : 'No sales'],
-    ['Meta spend', okN(r.adSpend) ? money(r.adSpend) : L.adsState === 'error' ? 'Did not load' : 'No spend'],
-    [roasLabel, okN(r.roas) ? ratio(r.roas) : okN(r.adSpend) ? 'No sales' : 'No spend'],
-  ];
+  const kv = pageKv(L, r, roasLabel);
   const daysBox = h('div', null);
   const body = h('div', { class: 'st7-sheet' }, previewBox(ctx, url, r),
     h('h3', { class: 'st7-h3' }, 'Its numbers, ' + ctx.win.dates), well('l7-kv', kv.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v)))),
-    h('h3', { class: 'st7-h3 gap' }, 'Sessions by day'), daysBox,
+    h('h3', { class: 'st7-h3 gap' }, 'Sessions by day (GA4)'), daysBox,
     h('h3', { class: 'st7-h3' }, r.ads.length ? 'Meta ads pointing here (' + r.ads.length + ')' : 'No Meta ad points here'),
     r.ads.length ? table7({ density: 'compact', sortKey: 'spend', cols: [{ key: 'name', label: 'Ad' }, { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
       { key: 'roas', label: roasLabel, num: true, fmt: v => (okN(v) ? ratio(v) : 'No sales'), keep: true }], rows: r.ads }) : null);
@@ -126,7 +147,7 @@ function pagesBlock(ctx, d) {
   };
   const best = ranked[0], worst = ranked[ranked.length - 1];
   const answer = best ? best.name + ' converts best, at ' + pct(best.conversion) + (okN(avg) ? ' against ' + pct(avg) + ' for the site' : '') + (worst && worst !== best ? '. ' + worst.name + ' converts least, at ' + pct(worst.conversion) + '.' : '.') : 'No page has enough visits to judge yet.';
-  const c = card({ title: 'Landing page conversion', win: 'Pages with 1% of visits or more', answer, cls: 'st7-w7' });
+  const c = card({ title: 'Landing page conversion', win: 'Google Analytics (GA4), pages with 1% of visits or more', answer, cls: 'st7-w7' });
   const list = ranked.length ? rankBars({ label: 'Landing pages by conversion', onPick: (x, btn) => show(x.r, btn), rows: ranked.map(r => ({ r, label: r.name, sub: count(r.sessions) + ' sessions · ' + (okN(r.orders) ? count(r.orders) : '0') + ' orders' + (okN(r.adSpend) ? ' · Meta ' + money(r.adSpend) : ''),
     value: r.conversion, valueText: pct(r.conversion), chip: okN(avg) && avg > 0 ? (r.conversion >= avg * 1.15 ? stateChip('good', 'Above site') : r.conversion <= avg * 0.85 ? stateChip('bad', 'Below site') : null) : null,
     tip: { t: r.name, v: pct(r.conversion) + ' conversion', s: [count(r.sessions) + ' sessions', okN(r.adSpend) ? 'Meta ' + money(r.adSpend) : null, 'Press to open'].filter(Boolean).join(' · ') } })) }) : h('div');
@@ -136,11 +157,30 @@ function pagesBlock(ctx, d) {
   c.append(withTable(list, { cols, rows, sortKey: 'sessions', onRow: r => openPage7(ctx, d, r) }));
   const notes = [(wideNow() ? '' : 'Press a page to see its picture, its days and the ads sending people there. ') + 'The table view lists every page, ' + rows.length + ' in all.'];
   if (L.adsState === 'error') notes.push(L.adsNote + '. Pages show their Analytics numbers only.');
-  else if (okN(L.unreadSpend) && L.unreadSpend > 0) notes.push(money(L.unreadSpend) + ' of Meta spend is on ads whose link did not load' + (L.unread ? ` (${L.unread} ad${L.unread === 1 ? '' : 's'})` : '') + '.');
+  else notes.push(...unplacedNotes(L));
   c.append(h('p', { class: 'st7-note' }, notes.join(' ')));
   if (best) setTimeout(() => { const first = list.querySelector('.l7-rank-r'); if (wideNow()) show(best, first); }, 0);
   else detail.append(h('p', { class: 'st7-note' }, 'Press a page to see it here.'));
   return [c, detail];
+}
+
+/** Visits by device (audit B-24): the split the sentence at the top talks about ("mobile converts at a third of
+    desktop"), from Google Analytics (GA4) and labelled so. Bars of conversion per device, sessions in the table view. */
+export function deviceCard(f) {
+  const rows = (f && f.devices ? f.devices : []).filter(d => okN(d.sessions) && +d.sessions > 0);
+  if (!rows.length) return null;
+  const tot = rows.reduce((t, d) => t + +d.sessions, 0);
+  const best = [...rows].filter(d => okN(d.conversion)).sort((a, b) => b.conversion - a.conversion)[0];
+  const mob = rows.find(d => /mobile/i.test(d.id)), desk = rows.find(d => /desktop/i.test(d.id));
+  const answer = mob && desk && okN(mob.conversion) && okN(desk.conversion) && desk.conversion > 0
+    ? 'Mobile converts at ' + pct(mob.conversion) + ' and desktop at ' + pct(desk.conversion) + '; mobile brings ' + pct(mob.sessions / tot) + ' of visits.'
+    : best ? best.label + ' converts best, at ' + pct(best.conversion) + '.' : null;
+  const c = card({ title: 'Conversion by device', win: 'Google Analytics (GA4)', answer });
+  const list = rankBars({ label: 'Conversion by device', rows: [...rows].sort((a, b) => (b.conversion || 0) - (a.conversion || 0)).map(d => ({ label: d.label, sub: count(d.sessions) + ' sessions · ' + (okN(d.orders) ? count(d.orders) : '0') + ' orders', value: okN(d.conversion) ? d.conversion : 0, valueText: rateTxt(d.conversion) })) });
+  c.append(withTable(list, { cols: [{ key: 'label', label: 'Device' }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'share', label: 'Of visits', num: true, fmt: pct },
+    { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'conversion', label: 'Conversion', num: true, fmt: rateTxt, keep: true }], rows: rows.map(d => ({ ...d, share: +d.sessions / tot })), sortKey: 'sessions' }));
+  c.append(h('p', { class: 'st7-note' }, 'Device numbers are Google Analytics (GA4); the tiles above are the store read, the same as Store > Sales.'));
+  return c;
 }
 
 /** renderWebsiteV7(el, ctx, d): the whole page. Shape (DESIGN.md 5i): a list page with the open item beside it. The one
@@ -157,10 +197,12 @@ export function renderWebsiteV7(el, ctx, d) {
   if (f.state === 'ok') {
     const t = websiteTiles(ctx, f);
     page.append(rise(h('div', { class: 'st7-tiles', style: '--n:' + t.length }, t), 0));
-    if (f.via === 'pixel') page.append(h('p', { class: 'st7-note' }, f.source.note + '.'));
+    if (f.via === 'pixel' || f.via === 'store') page.append(h('p', { class: 'st7-note' }, f.source.note + '.'));
   } else page.append(stateBox(f.state === 'error' ? { kind: 'error', title: 'Visits did not load', text: f.stateNote } : { kind: 'empty', title: 'No visits yet', text: f.stateNote }));
   const grid = h('div', { class: 'st7-grid stretch st7-web' });
   pagesBlock(ctx, d).forEach(x => grid.append(x));
   page.append(grid);
+  const dev = deviceCard(f);
+  if (dev) page.append(dev);
   el.append(page);
 }

@@ -3,7 +3,8 @@
    goal set" linking to Brand settings; then its campaign report. The two slider gauges are gone.
    Amazon: the "Amazon ledger" is cut (no fees or refunds in any read; its end number looked like profit). Its place is
    an Amazon tile row: Amazon ad spend is real today (read through Triple Whale); Amazon sales, ROAS and TACOS have no
-   read yet, so they are not drawn (one quiet line says so). Amazon sits outside Store MER, tagged. */
+   read yet, so they are not drawn (one quiet line says so). The tag says whether Amazon is in Store MER, following Home's
+   Include Amazon switch (Cole 12-06). */
 
 import { h } from '../../kit.js';
 import { block, notConnected, shareButton, dataTable, gateChart } from '../../kit.js';
@@ -70,7 +71,7 @@ export function renderTiktok(el, ctx, d) {
 }
 
 export async function loadAmazon(ctx) {
-  const all = await adSpend(ctx.brand, ctx.win, { compare: ctx.compare, breakdown: true, series: false, goal: false });
+  const all = await adSpend(ctx.brand, ctx.win, { compare: ctx.compare, breakdown: true, series: false, goal: false, allSpend: true });
   const row = all.breakdown && all.breakdown.rows.find(r => r.id === 'amazon' || /amazon/i.test(r.label || ''));
   return { all, row };
 }

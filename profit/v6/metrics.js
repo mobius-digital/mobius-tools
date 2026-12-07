@@ -49,6 +49,8 @@ const qs = (b, w) => `act=${enc(b.id)}&from=${w.from}&to=${w.to}`;
    each hour) it is the store sales figure everywhere and the label reads "Online store only". Until then every store
    sales and Store MER number carries the one label STORE_SCOPE.all.label. */
 export const WEB_FIELDS = ['web_sales', 'sales_web'];
+/** Store MER's own label while the online store split is not read: the top is every Shopify channel's sales. */
+export const MER_ALL_LABEL = 'Uses all store sales until the online store split is read';
 export const STORE_SCOPE = {
   web: { id: 'web', webOnly: true, formula: 'Online store sales, minus tax', label: 'Online store only' },
   /* today's online store figure (and a day's hours) is the live figure scaled by Shopify's online store share so far
@@ -143,6 +145,7 @@ function mk(key, b, win, f) {
     series: f.series || null, compareSeries: f.compareSeries || null, breakdown: f.breakdown || null, includes: f.includes || null,
     attribution: f.attribution || null, ordersRoute: f.ordersRoute || null, definition: { text: f.definitionText || d.definition || null, formula: f.formula || d.formula || null }, scope: f.scope || null, parts: f.parts || null,
     compareNote: f.compareNote || null, seriesNote: f.seriesNote || null, gap: f.gap || null,
+    ...(f.amazonLeftOut ? { amazonLeftOut: f.amazonLeftOut } : {}),
     brandId: b === 'all' ? 'all' : b.id,
   };
 }
@@ -217,12 +220,18 @@ async function storeMetric(key, brand, win, opts = {}) {
     if (s.fail) return s.fail;
     const value = key === 'aov' ? div(s.total, s.rows.reduce((t, r) => t + (r.orders || 0), 0)) : s.total;
     const sc = STORE_SCOPE.all;
-    return mk(key, b, win, { value, source: src('shopify', 'Each brand from its own store source'), asOf: s.o.asOf, scope: sc.id, includes: sc.label, formula: key === 'store_sales' ? sc.formula : null,
+    /* the all-brands total never adds Amazon or TikTok Shop sales (the overview has none), whatever the switch says */
+    const incNote = includeChannels().length ? '. Amazon and TikTok Shop are not added to the all-brands total' : '';
+    return mk(key, b, win, { value, source: src('shopify', 'Each brand from its own store source'), asOf: s.o.asOf, scope: sc.id, includes: sc.label + incNote, formula: key === 'store_sales' ? sc.formula : null,
       breakdown: key === 'aov' ? null : sumBreakdown(s.rows.map(r => ({ ...r, source: storeSourceOf(s.accts.find(a => a.act_id === r.id)) })), s.total, CATALOG[key].format),
       compare: s.cw && key !== 'aov' ? compareOf(key, value, s.then, opts.compare, s.cw) : null });
   }
-  if (!has(b, 'shopify') && !has(b, 'triple_whale')) return notConnected(key, b, win, 'The store', src('shopify'));
+  /* Shopify comes in through the Mobius Digital app, never as a row in the brand's connections list, so a brand with
+     no Triple Whale can still have a store: the read says (store_source). Not connected only when neither is there
+     (audit 12-06: VetriPaws, Shopify with 103 days of orders, read "Store not connected"). */
+  const linked = has(b, 'shopify') || has(b, 'triple_whale');
   const c = await loadClient(b, win, opts);
+  if (!linked && !(c.data && c.data.store_source === 'shopify')) return notConnected(key, b, win, 'The store', src('shopify'));
   if (!c.data) return errMetric(key, b, win, c.error, src('shopify'));
   const d = c.data, t = d.totals || null, source = storeSourceOf(d, win);
   let value = t ? num(key === 'aov' ? (t.aov ?? div(t.sales, t.orders)) : t[field]) : null;
@@ -284,9 +293,12 @@ async function storeMetric(key, brand, win, opts = {}) {
       const extra = async w => {
         const s = await loadStore(b, w, opts);
         const c0 = (brandRow(s.data, b) || {}).cur || {};
-        return { amazon: inc.includes('amazon') ? num(c0.amazon && c0.amazon.sales) || 0 : 0, tiktok_shop: inc.includes('tiktok_shop') ? num(c0.tiktok_shop && c0.tiktok_shop.sales) || 0 : 0 };
+        return { amazon: inc.includes('amazon') ? num(c0.amazon && c0.amazon.sales) || 0 : 0, tiktok_shop: inc.includes('tiktok_shop') ? num(c0.tiktok_shop && c0.tiktok_shop.sales) || 0 : 0,
+          amazonUnread: inc.includes('amazon') && num(c0.amazon && c0.amazon.sales) == null };
       };
-      const now = await extra(win).catch(() => ({ amazon: 0, tiktok_shop: 0 }));
+      const now = await extra(win).catch(() => ({ amazon: 0, tiktok_shop: 0, amazonUnread: inc.includes('amazon') }));
+      /* Include Amazon is on but the store read has no Amazon sales: said, and Ad spend leaves Amazon ads out too */
+      if (now.amazonUnread) f.includes = (f.includes ? f.includes + '. ' : '') + 'Amazon sales are not read, so Amazon is left out';
       const add = now.amazon + now.tiktok_shop;
       if (add > 0) {
         f.value = r2(f.value + add);
@@ -482,10 +494,13 @@ export async function storeFunnel(brand, win, opts = {}) {
   if (b === 'all') return { state: 'none' };
   const s = await loadStore(b, win, opts);
   const row = brandRow(s.data, b);
+  /* opts.web (Store > Website, audit B-16): the orders are the online store's own (cur.web) when the read has them, the
+     same orders Store > Sales counts, since sessions are website visits. Reports keep the store's orders. */
   const pick = c => {
     if (!c || !okNum(c.sessions) || !(+c.sessions > 0)) return null;
-    const sessions = +c.sessions, carts = okNum(c.carts) ? +c.carts : null, orders = okNum(c.orders) ? +c.orders : null;
-    return { sessions, carts, orders, conversion: orders != null ? orders / sessions : null, atcRate: carts != null ? carts / sessions : null };
+    const webO = opts.web && c.web && okNum(c.web.orders) ? +c.web.orders : null;
+    const sessions = +c.sessions, carts = okNum(c.carts) ? +c.carts : null, orders = webO != null ? webO : okNum(c.orders) ? +c.orders : null;
+    return { sessions, carts, orders, web: webO != null, conversion: orders != null ? orders / sessions : null, atcRate: carts != null ? carts / sessions : null };
   };
   const cur = pick(row && row.cur);
   if (!cur) return { state: s.error ? 'error' : 'none', note: s.error ? String(s.error.message || s.error) : null };
@@ -515,16 +530,44 @@ export function spendGap({ store, platforms, rows = [] } = {}) {
     note: `Triple Whale says ${money(store)} of ad spend; the platforms add up to ${money(platforms)}. ${cause}` };
 }
 
+/** Amazon ad spend counts in Ad spend (and so the bottom of Store MER) only when the person's Include Amazon switch
+    is on (Cole 12-06): switch off = online store sales over ad spend without Amazon ads; on = Amazon sales join the top
+    and Amazon ads join the bottom. opts.allSpend: always count it (the Amazon page reads its own row). */
+export function amazonSpendCounted(opts = {}) {
+  if (opts.allSpend) return true;
+  return includeChannels().includes('amazon');
+}
+/** Why Amazon ads are out of Ad spend (and so Store MER), or null when they are in. The switch is off; or it is on but
+    the store read has no Amazon sales for the window (coordinator 12-06: adding the ads with no Amazon sales on top
+    only pulls MER down); or the all-brands total, whose top never carries Amazon sales. */
+export const AMAZON_OUT = {
+  off: 'Amazon ads left out (Include Amazon is off)',
+  unread: 'Amazon ads left out: Amazon sales are not read, so Store MER leaves both out',
+  all: 'Amazon ads left out: the all-brands total has no Amazon sales',
+};
+/** Amazon sales for one brand and window from the store read: a number when Triple Whale sent Amazon rows ($0 included,
+    a real read), null when it sent none (not read). The hub's sumM answers null for no rows, never 0. */
+async function amazonSalesRead(b, win, opts = {}) {
+  try {
+    const s = await loadStore(b, win, opts);
+    const c0 = (brandRow(s.data, b) || {}).cur;
+    return c0 && c0.amazon ? num(c0.amazon.sales) : null;
+  } catch { return null; }
+}
+
 /** Every connected platform's spend plus custom ad spend. Never Triple Whale blended spend. Rows sum to the value. */
 export async function adSpend(brand, win, opts = {}) {
   const key = 'ad_spend';
   const b = full(brand); win = winOf(b, win);
   const source = src('mixed');
+  let amzIn = amazonSpendCounted(opts);
   if (b === 'all') {
     /* Meta from Meta; Google is Triple Whale's ga_adCost; TikTok, Pinterest and Amazon ads from channels[]
        (read through Triple Whale). The prev block has no channel spend, so the compare is left out when
        channel spend is in the value. */
-    const OTHER = ['tiktok', 'pinterest', 'amazon'];
+    /* the all-brands top (overview sales) never adds Amazon sales, so Amazon ads stay out of this bottom unless the
+       Amazon page asks for every row (allSpend) */
+    const OTHER = ['tiktok', 'pinterest', 'amazon'].filter(k => k !== 'amazon' || opts.allSpend);
     const chan = (a, id) => num((((a && a.channels) || []).find(c => c.id === id) || {}).spend);
     const s = await overviewSum(key, win, opts, (w, a) => {
       const parts = { meta: num(w.meta_spend), google: num(w.google_spend), extra: num(w.ad_expense) };
@@ -537,7 +580,12 @@ export async function adSpend(brand, win, opts = {}) {
     const rows = s.rows.map(r => ({ id: r.id, label: r.label, value: r.value, source,
       children: sumBreakdown(Object.keys(LBL).filter(k => r.parts[k] > 0).map(k => ({ id: k, label: LBL[k], value: r.parts[k], source: srcOf(k) })), r.value, 'money').rows }));
     const chanSpend = s.rows.some(r => OTHER.some(k => r.parts[k] > 0));
-    return mk(key, b, win, { value: s.total, source, asOf: s.o.asOf, breakdown: sumBreakdown(rows, s.total, 'money'), compare: s.cw && !chanSpend ? compareOf(key, s.total, s.then, opts.compare, s.cw) : null });
+    const fa = { value: s.total, source, asOf: s.o.asOf, breakdown: sumBreakdown(rows, s.total, 'money'), compare: s.cw && !chanSpend ? compareOf(key, s.total, s.then, opts.compare, s.cw) : null };
+    if (!opts.allSpend) {
+      const left = s.accts.reduce((t, a) => t + (chan(a, 'amazon') || 0), 0);
+      if (left > 0) { fa.amazonLeftOut = r2(left); fa.includes = amzIn ? AMAZON_OUT.all : AMAZON_OUT.off; }
+    }
+    return mk(key, b, win, fa);
   }
   const sub = { ...opts, compare: opts.compare, series: opts.series, breakdown: opts.breakdown !== false };
   const live = PLATFORMS.filter(p => has(b, p));
@@ -553,8 +601,13 @@ export async function adSpend(brand, win, opts = {}) {
     else if (m.state !== 'not_connected') { notes.push(`${PNAME[live[i]]}: ${m.stateNote || m.state}`); missing.push(live[i]); }
   });
   const allRow = brandRow(all.data, b);
+  let amazonLeftOut = null, amazonWhy = 'off';
+  /* switch on, but no Amazon sales read for the window: the ads stay out too (never a bottom without its top) */
+  const amzRow = ((allRow && allRow.rows) || []).find(r => r.id === 'amazon' && num(r.spend) > 0);
+  if (amzIn && amzRow && !opts.allSpend && (await amazonSalesRead(b, win, opts)) == null) { amzIn = false; amazonWhy = 'unread'; }
   for (const r of (allRow && allRow.rows) || []) {
     if (PLATFORMS.includes(r.id) || !(num(r.spend) > 0)) continue;
+    if (r.id === 'amazon' && !amzIn) { amazonLeftOut = num(r.spend); continue; }
     rows.push({ id: r.id, label: r.label || r.id, value: num(r.spend), source: src(r.id in SOURCES ? r.id : 'triple_whale', `${r.label || r.id} spend, read through Triple Whale`) });
   }
   const t = client.data && client.data.totals;
@@ -563,6 +616,7 @@ export async function adSpend(brand, win, opts = {}) {
   const value = rows.length ? r2(rows.reduce((s, r) => s + r.value, 0)) : null;
   const stamps = [client.asOf, ...plats.map(m => Date.parse(m.asOf) || null)].filter(Boolean);
   const f = { value, source, asOf: stamps.length ? Math.min(...stamps) : null };
+  if (amazonLeftOut > 0) { f.amazonLeftOut = r2(amazonLeftOut); f.includes = AMAZON_OUT[amazonWhy]; }
   /* a connected platform whose read failed is left out of the total: say so (partial + missing ids), never a silent sum */
   if (notes.length) { f.state = value == null ? 'pending' : 'ok'; f.stateNote = notes.join('. '); }
   if (missing.length) { f.partial = value != null; f.missing = missing; }
@@ -596,7 +650,7 @@ export async function adSpend(brand, win, opts = {}) {
     const pc = await loadClient(b, cw, opts);
     let thenExtra = (pc.data && pc.data.totals && num(pc.data.totals.ad_expense)) || 0;
     /* the other platforms' prior spend (Pinterest, Amazon ads) when the hub's prev window is this one */
-    if (allRow && paidPrevOk(all.data, cw)) for (const r of allRow.rows || []) if (!PLATFORMS.includes(r.id) && num(r.spend) > 0) thenExtra += num(r.prev_spend) || 0;
+    if (allRow && paidPrevOk(all.data, cw)) for (const r of allRow.rows || []) if (!PLATFORMS.includes(r.id) && (r.id !== 'amazon' || amzIn) && num(r.spend) > 0) thenExtra += num(r.prev_spend) || 0;
     const then = thenPlats.some(v => v != null) ? thenPlats.reduce((s, v) => s + (v || 0), 0) + thenExtra : null;
     f.compare = compareOf(key, value, then, kind, cw);
   }
@@ -737,6 +791,19 @@ export async function salesChannels(brand, win, opts = {}) {
   const so = { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh };
   const [st, sales, ords] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, so), orders(b, win, so)]);
   const sc = st.row && st.row.cur;
+  /* AUDIT B-17/18 (2026-12-06): Shopify's own channel split (each order's sales channel, from the order-lines read)
+     when the store read carries it, on every brand alike; never the store total less Amazon as a remainder. */
+  const ch = st.row && st.row.channels && Array.isArray(st.row.channels.rows) ? st.row.channels : null;
+  if (ch && ch.rows.length) {
+    const shop = src('shopify', 'Shopify orders by sales channel, before tax');
+    const crow = ch.rows.filter(r => okNum(r.sales) && (+r.sales > 0 || +r.orders > 0))
+      .map(r => ({ id: String(r.id), label: r.label || String(r.id), note: null, sales: r2(+r.sales), orders: num(r.orders), source: shop }));
+    const ctot = okNum(ch.total) ? r2(+ch.total) : r2(crow.reduce((t, r) => t + r.sales, 0));
+    crow.forEach(r => { r.share = sPct(r.sales, ctot); });
+    crow.sort((x, y) => y.sales - x.sales);
+    return { key: 'sales_channels', rows: crow, total: ctot, show: crow.length > 1, basis: 'shopify', scopeLabel: 'All Shopify channels',
+      ...S_STATE({ source: shop, window: win, asOf: st.asOf, state: 'ok' }) };
+  }
   const amazon = sc && sc.amazon ? { sales: num(sc.amazon.sales), orders: num(sc.amazon.orders) } : null;
   const tts = sc && sc.tiktok_shop ? { sales: num(sc.tiktok_shop.sales), orders: num(sc.tiktok_shop.orders) } : null;
   const show = !!((amazon && amazon.sales > 0) || (tts && tts.sales > 0));
@@ -747,16 +814,50 @@ export async function salesChannels(brand, win, opts = {}) {
   if (tts && tts.sales > 0) rows.push({ id: 'tiktok', label: 'TikTok Shop', note: null, sales: tts.sales, orders: tts.orders, source: tw });
   const total = rows.every(r => okNum(r.sales)) ? r2(rows.reduce((t, r) => t + r.sales, 0)) : null;
   rows.forEach(r => { r.share = sPct(r.sales, total); });
-  return { key: 'sales_channels', rows, total, show, scopeLabel: scope.label,
+  /* no Shopify split yet: say what was not read instead of drawing the store as 100% of everything */
+  const unread = st.row && st.row.channels === null && !show ? 'Channel split not read yet: Amazon and other channels not read' : null;
+  return { key: 'sales_channels', rows, total, show, basis: 'tw', unread, scopeLabel: scope.label,
     ...S_STATE({ source: sales.source || src('shopify'), window: win, asOf: st.asOf, state: sc ? 'ok' : st.error ? 'error' : 'pending' }) };
 }
 
 /** productRowsFrom(storeAnswer, { brand, win, asOf }): the store read's top products as rows { id, title, orders,
     sales, share } (share of the listed products' sales). approx: Triple Whale orders, first 3 items per cart, top 12. */
-export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
+export function productRowsFrom(answer, { brand, win, asOf = null, prev = false } = {}) {
   const b = brandObj(brand);
   const row = answer && Array.isArray(answer.brands) ? answer.brands.find(x => !x.act_id || (b !== 'all' && x.act_id === b.id)) || null : null;
-  const list = row && Array.isArray(row.products) ? row.products : null;
+  /* AUDIT B-13/14 (2026-12-06): product_basis 'shopify_lines' = each product's OWN order-line revenue from Shopify
+     (price x quantity less that line's discounts; never the order value split across its items), every product read,
+     share of all product sales. 'pending' = the lines are still being read: no rows, never "No sales". prev: true reads
+     the window before (prev_products). An answer with no basis (sample data, an older worker) keeps the cart read. */
+  const basis = row ? row.product_basis || null : null;
+  if (basis === 'shopify_lines' || basis === 'pending') {
+    const lst = prev ? row.prev_products : row.products;
+    const note = `From Shopify order lines: price times quantity less discounts, ${row.product_scope === 'web' ? 'online store orders' : 'all store orders'}`;
+    const source = src('shopify', note);
+    if (basis === 'pending' || !Array.isArray(lst)) {
+      return { key: 'products', rows: [], total: null, approx: false, basis: 'pending', note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'Product sales from Shopify are still being read' }) };
+    }
+    const rows = lst.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), qty: num(p.qty), sales: num(p.revenue ?? p.sales) }));
+    const t0 = prev ? row.prev_product_total : row.product_total;
+    const total = okNum(t0) ? r2(+t0) : r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
+    rows.forEach(r => { r.share = sPct(r.sales, total); });
+    rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
+    return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: false, basis: 'shopify_lines', note, ...S_STATE({ source, window: win, asOf, state: 'ok', stateNote: rows.length ? null : 'No product sold in these dates' }) };
+  }
+  /* review 2026-12-06: Shopify's order lines do not cover the window yet (older than the history read, or still
+     filling): how many orders had each product in the cart (Triple Whale), with NO sales per product, never an order's
+     total split across its items. No window before (prev): nothing to compare. */
+  if (basis === 'cart_orders') {
+    const lst = prev ? null : row.products;
+    const note = 'Shopify product sales for these dates are still being read. Until then: how many orders had each product in the cart'
+      + (okNum(row.product_orders) ? ' (' + fmtCount(+row.product_orders) + ' orders Triple Whale followed)' : ' (Triple Whale)') + ', with no sales per product';
+    const source = src('triple_whale', note);
+    if (!Array.isArray(lst) || !lst.length) return { key: 'products', rows: [], total: null, approx: true, basis: 'cart_orders', note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'Product sales from Shopify are still being read' }) };
+    const rows = lst.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), qty: null, sales: null, share: null }))
+      .sort((x, y) => y.orders - x.orders);
+    return { key: 'products', rows, total: null, sold: rows.length, top: null, approx: true, basis: 'cart_orders', note, ...S_STATE({ source, window: win, asOf, state: 'ok', stateNote: null }) };
+  }
+  const list = row && Array.isArray(prev ? row.prev_products : row.products) ? (prev ? row.prev_products : row.products) : null;
   /* NUM-8 (2026-12-01): say what the table counts. Products added to the cart on the orders Triple Whale's pixel
      followed (Bonk, 30 days: 1,229 of the store's 2,008 orders), the first 3 per order, the top 12 only; a free gift or
      an add-on in the cart (Bonk's divot tool, Grunk's return protection) is marked, not left to lead the table. */
@@ -767,12 +868,12 @@ export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
   const max = row && okNum(row.product_rows_max) ? +row.product_rows_max : 12;
   const note = `About: what was added to the cart on ${pOrders != null ? fmtCount(pOrders) + ' ' : ''}orders Triple Whale's pixel followed${sOrders != null ? ' (of ' + fmtCount(sOrders) + (webO != null ? ' online store orders)' : ' store orders)') : ''}, first 3 items per order, top ${max}. Free gifts and add-ons are marked`;
   const source = src('triple_whale', note);
-  if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
+  if (!list) return { key: 'products', rows: [], total: null, approx: true, basis: 'cart', note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
   const rows = list.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
   const total = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
   rows.forEach(r => { r.share = sPct(r.sales, total); });
   rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
-  return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product sold in these dates' }) };
+  return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: true, basis: 'cart', note: source.note, ...S_STATE({ source, window: win, asOf, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product sold in these dates' }) };
 }
 /** productRows(brand, win): the store read (/api/hub/store) through productRowsFrom. */
 export async function productRows(brand, win, opts = {}) {
@@ -847,11 +948,24 @@ function sGaState(ga, note) {
     rate is to sessions, now and in the previous period (one base for the chart and its previous line). Google
     Analytics event counts first; without it the Triple Whale pixel funnel (metrics.storeFunnel), its source naming
     why (not connected, or did not load); neither: the Analytics state. Also conversion by day and devices. */
-export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null, visits = false } = {}) {
+export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null, visits = false, storeFirst = false } = {}) {
   const chg = (a, b) => (okNum(a) && okNum(b) && +b !== 0 ? +a / +b - 1 : null);
   const step = (id, label, value, sessions, prev, prevSessions) => ({ id, label, value: num(value), rate: sPct(value, sessions), prev: num(prev), prevRate: sPct(prev, prevSessions),
     change: chg(value, prev), rateChange: chg(sPct(value, sessions), sPct(prev, prevSessions)) });
   const gs = sGaState(ga, gaNote);
+  /* storeFirst (Store > Website, audit B-16, 2026-12-06): the headline sessions, add to carts, orders and conversion come
+     from the store read, the same source as Store > Sales (Triple Whale pixel sessions, Shopify orders), so the two
+     pages never disagree. Google Analytics (GA4) stays only for what the store read cannot split: conversion by day
+     and by device, labelled GA4 (gaDays). */
+  if (storeFirst && sf && sf.state === 'ok') {
+    const pr = sf.prev || null;
+    const steps = [step('sessions', 'Sessions', sf.sessions, sf.sessions, pr && pr.sessions, pr && pr.sessions), step('carts', 'Add to cart', sf.carts, sf.sessions, pr && pr.carts, pr && pr.sessions),
+      step('orders', 'Orders', sf.orders, sf.sessions, pr && pr.orders, pr && pr.sessions)].filter(s => s.value != null);
+    const g = gs.state === 'ok' ? websiteFunnelFrom({ ga, gaNote }, { win, asOf, visits }) : null;
+    const ordersNote = sf.web ? 'online store orders from Shopify' : 'orders from the store';
+    return { key: 'website_funnel', via: 'store', base: 'sessions', steps, days: g ? g.days : [], prevDays: g ? g.prevDays : [], devices: g ? g.devices : [], gaDays: !!g, hasPrev: !!pr, gaState: gs.state, gaNote: gs.note,
+      ...S_STATE({ source: src('triple_whale', `Same as Store > Sales: sessions and add to carts from the Triple Whale pixel, ${ordersNote}`), window: win, asOf: sf.asOf || asOf, state: 'ok' }) };
+  }
   if (gs.state === 'ok') {
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
     /* visits (both looks since 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
@@ -889,7 +1003,8 @@ const sHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerC
     (query and trailing slash dropped; Analytics rows on one key add up: sessions, add to carts, orders, page sales,
     previous sessions, and engagement weighted by sessions): conversion, add to cart rate, bounce and page sales from
     Analytics; the Meta ads whose link points there with their spend, credited sales and ROAS (sum over sum, the model
-    named). unreadSpend: the spend of ads whose link was not read (rows' ad spend + unreadSpend = every ad's spend).
+    named). unreadSpend: the spend of ads on no page (rows' ad spend + unreadSpend = every ad's spend), split into
+    noLinkSpend (the creative read answered with no website link) and notReadSpend (the creative read never answered).
     A failed ads read: adsState 'error', spend null (never $0). */
 export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null, visits = false } = {}) {
   /* visits (new look): a page's add to carts are visits with one (atcSessions), like the funnel; null when that read failed */
@@ -898,8 +1013,10 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
   const adsFailed = adsState === 'error';
   const linkOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.link || null : v || null; };
   const thumbOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.thumb || null : null; };
+  /* audit B-23 review: an ad the creative read answered for (an entry, link or not) was READ; one with no entry was not */
+  const readOf = id => (links instanceof Map ? links.has(String(id)) : !!links && Object.prototype.hasOwnProperty.call(links, String(id)));
   const ads = adsFailed ? [] : (creative || []).filter(a => a && okNum(a.spend) && +a.spend > 0).map(a => ({ id: String(a.id), name: a.name, spend: +a.spend, revenue: num(a.revenue ?? a[m.revenue]), purchases: num(a.purchases),
-    roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null }));
+    roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null, read: readOf(a.id) }));
   const hosts = new Map();
   ads.forEach(a => { if (a.link) { const hst = sHost(a.link); if (hst) hosts.set(hst, (hosts.get(hst) || 0) + 1); } });
   const home = [...hosts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || '';
@@ -920,9 +1037,9 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
     rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: cartsOf(r), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
       engagedSessions: eng, prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
   }
-  let unreadSpend = 0, unread = 0;
+  let unreadSpend = 0, unread = 0, noLinkSpend = 0, noLink = 0, notReadSpend = 0, notRead = 0;
   for (const a of ads) {
-    if (!a.link) { unreadSpend += a.spend; unread++; continue; }
+    if (!a.link) { unreadSpend += a.spend; unread++; if (a.read) { noLinkSpend += a.spend; noLink++; } else { notReadSpend += a.spend; notRead++; } continue; }
     const hst = sHost(a.link), pg = pagePath(a.link);
     const key = !home || hst === home ? pg : hst + pg;
     if (!rows.has(key)) rows.set(key, { page: key, gaPage: null, title: null, sessions: null, carts: null, orders: null, pageSales: null, engagedSessions: null, prevSessions: null, outside: !!home && hst !== home, ads: [] });
@@ -939,6 +1056,7 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
   const totalSpend = adsFailed ? null : r2(ads.reduce((t, a) => t + a.spend, 0));
   const state = list.length ? 'ok' : gs.state === 'ok' ? 'pending' : gs.state;
   return { key: 'landing_pages', rows: list, site: home ? 'https://' + home : null, unreadSpend: adsFailed ? null : r2(unreadSpend), unread: adsFailed ? null : unread, totalSpend,
+    noLinkSpend: adsFailed ? null : r2(noLinkSpend), noLink: adsFailed ? null : noLink, notReadSpend: adsFailed ? null : r2(notReadSpend), notRead: adsFailed ? null : notRead,
     model: m.id, modelLabel: modelLabel(m.id, 'meta'), modelSource: creditSource(m, 'meta', PNAME.meta).id,
     gaState: gs.state, gaNote: gs.note, adsState: adsFailed ? 'error' : 'ok', adsNote: adsFailed ? 'Meta ads did not load' + (adsNote ? ': ' + adsNote : '') : null,
     ...S_STATE({ source: src('google_analytics', 'Pages: Google Analytics; ads: Meta spend, sales by ' + m.label), window: win, asOf, state, stateNote: list.length ? null : gs.state === 'ok' ? 'No landing pages in these dates' : gs.note }) };
@@ -947,8 +1065,9 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
 /* ======================= ratios over the store ======================= */
 async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   const b = full(brand); win = winOf(b, win);
-  /* noInclude: Store MER is the online store over all ad spend (Cole's rule), whatever the Include switch says */
-  const inner = { ...opts, breakdown: false, goal: false, noInclude: true };
+  /* Store MER follows the Include Amazon / TikTok Shop switch on both sides (Cole 12-06): storeSales adds the included
+     channels' sales, adSpend adds Amazon ads only when Amazon is included */
+  const inner = { ...opts, breakdown: false, goal: false };
   const [top, bottom] = await Promise.all([topFn(b, win, inner), bottomFn(b, win, inner)]);
   const n = top, d = bottom;
   const value = div(top.value, bottom.value);
@@ -959,7 +1078,13 @@ async function storeRatio(key, brand, win, opts, topFn, bottomFn) {
   if (bottom.value === 0) { f.state = 'pending'; f.stateNote = `No ${bottom.label.toLowerCase()} in this window`; }
   if (key === 'new_customer_mer') f.includes = 'Email first orders included';
   /* Store MER (and CAC beside it) carries its store sales scope, so the label is the same one store sales prints */
-  if (key === 'store_mer') { f.scope = n.scope || STORE_SCOPE.all.id; f.includes = STORE_SCOPE[f.scope].label; }
+  /* the label on the number itself (coordinator 12-06): with no online store split the top is every Shopify channel,
+     and it says so; the spend's Amazon note (switch off, or Amazon sales not read) rides along */
+  if (key === 'store_mer') {
+    f.scope = n.scope || STORE_SCOPE.all.id;
+    f.includes = [f.scope === 'all' ? MER_ALL_LABEL : STORE_SCOPE[f.scope].label, d.amazonLeftOut > 0 ? d.includes : null].filter(Boolean).join('. ');
+    if (d.amazonLeftOut > 0) f.amazonLeftOut = d.amazonLeftOut;
+  }
   if (opts.breakdown !== false) f.breakdown = formula([
     { id: top.key, label: top.label, value: top.value, format: top.format, source: top.source, op: null },
     { id: bottom.key, label: bottom.label, value: bottom.value, format: bottom.format, source: bottom.source, op: '÷' }], value);
