@@ -166,6 +166,28 @@ await ok('a strip chip: met, under, no goal, and a plain reason when a brand is 
   assert.equal(T.stripState([T.stripRow(b, { mer: 3 }), miss]).state, 'some');
 });
 
+await ok('one row: only brands with a number, the current brand first, the rest behind +N; the scope said', () => {
+  const r = (id, mer, note) => T.stripRow({ id, slug: id, name: id.toUpperCase() }, { mer, note, goal: 2.5, scope: 'all' });
+  const rows = [r('a', 3), r('lucky', 3.32), r('df', null, 'No ad spend in these dates'), r('sp', null, 'Store sales not read for these dates'), r('c', 2)];
+  const p = T.stripPick(rows, id => id === 'lucky');
+  assert.deepEqual(p.shown.map(x => x.id), ['lucky', 'a', 'c']);
+  assert.deepEqual(p.noSpend, ['DF']); assert.deepEqual(p.notRead, ['SP']);
+  assert.equal(T.fitCount([100, 100, 100], 400), 3, 'all fit: no +N');
+  assert.equal(T.fitCount([100, 100, 100, 100], 300, 6, 40), 2, 'room left for the +N chip');
+  assert.equal(T.fitCount([100, 100], 0), 2, 'not laid out yet: all');
+  assert.equal(T.stripScope([{ scope: 'web' }]), 'web'); assert.equal(T.stripScope([{ scope: 'web' }, { scope: 'all' }]), 'all');
+  assert.equal(T.stripHead({ label: 'Last 7 days', dates: 'Dec 1 to 7' }, 'all'), 'Store MER, all store sales, Last 7 days, Dec 1 to 7');
+  assert.equal(T.STRIP_LABEL.all, 'Store MER, all store sales');
+  assert.equal(T.STRIP_LABEL_SHORT.all, 'MER, all sales', 'the phone keeps the scope, never cut');
+  const tb = read('topbar7.js');
+  assert.match(tb, /rest\.querySelector\('a'\)\?\.focus\(\)/, 'the +N list takes focus like the other menus');
+  assert.ok(tb.indexOf("more.textContent = '+' + items.length") < tb.indexOf('more.offsetWidth'), '+N measured with its widest text');
+  assert.match(tb, /list\.clientWidth \|\| 0\) - pad/, 'the list padding is taken off the room');
+  const css = read('v7-system.css');
+  assert.match(css, /\.mstrip \.ms-list \{[^}]*flex-wrap: nowrap/, 'the row never wraps');
+  assert.doesNotMatch(css.slice(css.indexOf('.main > .mstrip')), /\.mstrip \.ms-list \{[^}]*flex-wrap: wrap/);
+});
+
 await ok('storeMerAll: two reads for every brand (overview + brands), 5 minutes, never one read per brand', async () => {
   const M = await import('../metrics.js');
   const src = read('metrics.js');
@@ -188,8 +210,9 @@ await ok('the live strip draws every brand from the one read and never shows $0,
   W.setChoice({ preset: '7d' });
   await T.liveStrip(el, { brands: session().brands || [], W, M, mine: 1, token: () => 1, hrefOf: s => '#/brand/' + s + '/home', isCurrent: () => false });
   const w = words(el);
-  assert.match(w, /^Store MER, Last 7 days, /);
+  assert.match(w, /^Store MER, all store sales/, 'the row says its sales are all store sales (no online store split in the all-brands read)');
   assert.ok(el.byClass('ms-i').length >= 2);
+  assert.doesNotMatch(w, /Not read/, 'brands with no number are left out of the row, never a "Not read" chip');
   assert.match(w, /\d\.\d\dx/);
   assert.doesNotMatch(w, /null|undefined|NaN|\$0/);
   assert.ok(!w.includes(EM));

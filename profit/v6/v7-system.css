@@ -2106,7 +2106,17 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 :root[data-look="v7"] .main > .mstrip { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 6px; margin: 0; padding: 0 var(--pad-page) 4px 24px; min-height: 0; border: 0; border-radius: 0; background: none; box-shadow: none; font-size: 12.5px; }
 :root[data-look="v7"] .main > .mstrip[hidden] { display: none; }
 :root[data-look="v7"] .mstrip .ms-h { flex: none; line-height: 26px; color: var(--muted); font-weight: 500; margin-right: 4px; }
-:root[data-look="v7"] .mstrip .ms-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; overflow: visible; }
+:root[data-look="v7"] .mstrip .ms-list { flex: 1; min-width: 0; display: flex; flex-wrap: nowrap; gap: 6px; overflow: hidden; padding: 2px; margin: -2px; }
+/* one row, never wrapped (Dec 7 live check): what does not fit goes behind the "+N" chip (topbar7.js fitCount) */
+:root[data-look="v7"] .mstrip .ms-list > [role="listitem"] { flex: none; }
+:root[data-look="v7"] .mstrip [hidden] { display: none !important; }
+:root[data-look="v7"] .mstrip .ms-hs { display: none; }
+:root[data-look="v7"] .mstrip .ms-i { white-space: nowrap; }
+:root[data-look="v7"] .mstrip .ms-more::before { display: none; }
+:root[data-look="v7"] .mstrip .ms-more { padding: 0 10px; border: 0; font: inherit; color: var(--ink-2); cursor: pointer; }
+:root[data-look="v7"] .mstrip .ms-more[aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--ember); }
+:root[data-look="v7"] .ms-pop .ms-rest { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; max-width: 360px; font-size: 12.5px; }
+:root[data-look="v7"] .ms-pop .ms-i { position: relative; height: 26px; line-height: 26px; padding: 0 10px 0 22px; border-radius: var(--pill); background: var(--surface); color: var(--ink-2); box-shadow: 0 0 0 1px var(--line); text-decoration: none; white-space: nowrap; }
 :root[data-look="v7"] .mstrip .ms-none { line-height: 26px; }
 :root[data-look="v7"] .mstrip .ms-i { height: 26px; line-height: 26px; padding: 0 10px 0 22px; border-radius: var(--pill); background: var(--surface); color: var(--ink-2); box-shadow: 0 0 0 1px var(--line); text-decoration: none; }
 :root[data-look="v7"] .mstrip .ms-i.on { box-shadow: 0 0 0 1.5px var(--ember); }
@@ -2144,8 +2154,6 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-dates { overflow: hidden; text-overflow: ellipsis; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { height: 36px; }
   :root[data-look="v7"] .main > .mstrip { padding: 0 var(--pad-page) 4px; }
-  :root[data-look="v7"] .mstrip .ms-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
-  :root[data-look="v7"] .main > .mstrip { flex-wrap: wrap; }
-  :root[data-look="v7"] .mstrip .ms-h { width: 100%; line-height: 20px; }
-  :root[data-look="v7"] .mstrip .ms-list { flex: 1 1 100%; }
+  :root[data-look="v7"] .mstrip .ms-hl { display: none; }
+  :root[data-look="v7"] .mstrip .ms-hs { display: inline; }
 }

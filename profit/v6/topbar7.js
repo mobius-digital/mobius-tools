@@ -5,9 +5,10 @@
                       kit calendar (kit/dates.js datePicker), "Compare to" at the bottom of the same menu
      compareSwitch    on = the last compare kind used (The period before unless another was picked), off = none
      moreMenu         ⋯ : Ad sales credit (the attribution setting), Show the tour again, Old look
-     liveStrip        the team's Store MER row: each brand's Store MER for the page's dates (metrics.storeMer, the
-                      same read the brand's Home makes), never a stored check-in
-   The pure parts (menuPresets, compareOptions, stripHead, stripRow, stripState) run in node (tests/topbar-v7.mjs).
+     liveStrip        the team's Store MER row: each brand's Store MER for the page's dates (metrics.storeMerAll, two
+                      reads for every brand), never a stored check-in. ONE row, never wrapped: brands with a number
+                      only, the current brand first, the rest behind a "+N" chip when the row is full
+   The pure parts (menuPresets, compareOptions, stripHead, stripRow, stripState, stripPick, fitCount) run in node (tests/topbar-v7.mjs).
    Nothing here writes to a worker: picks go through window.js and sources.js like the old controls. */
 
 import { h, ic, swap, tooltip } from './kit.js';
@@ -154,11 +155,20 @@ export function moreMenu(anchor, { Src, platform = null, brand = null, ownModel 
 /* ---------- the live Store MER strip (team only) ---------- */
 /** The strip's head names the dates: 'Store MER, Last 7 days, Nov 30 to Dec 6' ('Store MER, Nov 3 to 9' for a
     picked range whose name is its dates). */
-export function stripHead(win) {
-  if (!win) return 'Store MER';
+export function stripHead(win, scope) {
+  const name = scope === 'all' ? 'Store MER, all store sales' : 'Store MER';
+  if (!win) return name;
   const parts = [win.label, win.dates && win.dates !== win.label ? win.dates : null].filter(Boolean);
-  return parts.length ? 'Store MER, ' + parts.join(', ') : 'Store MER';
+  return parts.length ? name + ', ' + parts.join(', ') : name;
 }
+/** The words shown at the start of the row (the dates sit in the date button above it; the tooltip has them too).
+    'all' says so in the row itself (Dec 7 live check: Lucky 3.32x on the strip against 3.05x on its Home tile, which is
+    the online store): the all-brands reads carry no online store split, so the strip is all store sales, said plainly. */
+export const STRIP_LABEL = { web: 'Store MER', all: 'Store MER, all store sales' };
+/** The same on a phone, where the row is short (review of #560: a cut "all sto…" hid the point). */
+export const STRIP_LABEL_SHORT = { web: 'Store MER', all: 'MER, all sales' };
+/** The strip's one scope: 'web' only when every brand shown is the online store, else 'all'. */
+export const stripScope = rows => (rows.length && rows.every(r => r.scope === 'web') ? 'web' : 'all');
 export const STRIP_FORMULA = { short: 'Store sales over all ad spend', long: 'Each brand’s Store MER for the same dates as the page: store sales over all ad spend, read in one go for every brand (metrics.storeMerAll). It reads again when you open a page, change the dates or press Refresh.' };
 export const SCOPE_WORDS = { web: 'Online store sales over all ad spend', all: 'All store sales (every channel Triple Whale counts) over all ad spend. The brand’s Home follows its own MER channels setting.' };
 const fin = v => v != null && isFinite(v);
@@ -177,34 +187,97 @@ export function stripState(rows) {
   if (!read) return { state: 'none', line: 'Store MER could not be read for these dates.' };
   return { state: read === rows.length ? 'ok' : 'some', line: null };
 }
+/** stripPick(rows, isCurrent): the chips the row shows (Dec 7 live check: 12 brands wrapped into 3 rows). Only brands
+    with a number, the current brand first, the rest in the order given. The brands left out are named in the head's
+    tooltip: no ad spend in these dates, or not read. */
+export function stripPick(rows, isCurrent = () => false) {
+  const shown = rows.filter(r => r.mer != null);
+  const left = rows.filter(r => r.mer == null);
+  const noSpend = left.filter(r => /no ad spend/i.test(r.note || ''));
+  return { shown: [...shown.filter(r => isCurrent(r.id)), ...shown.filter(r => !isCurrent(r.id))],
+    noSpend: noSpend.map(r => r.name), notRead: left.filter(r => !noSpend.includes(r)).map(r => r.name) };
+}
+/** fitCount(widths, avail, gap, moreW): how many chips fit on one row of width avail, leaving room for the "+N" chip
+    when not all of them fit. 0 widths (not laid out) = all. */
+export function fitCount(widths, avail, gap = 6, moreW = 40) {
+  if (!avail) return widths.length;
+  const total = widths.reduce((t, w, i) => t + w + (i ? gap : 0), 0);
+  if (total <= avail) return widths.length;
+  let used = 0, n = 0;
+  for (const w of widths) {
+    const next = used + (n ? gap : 0) + w;
+    if (next + gap + moreW > avail) break;
+    used = next; n++;
+  }
+  return n;
+}
 const merText = v => (fin(v) ? (+v).toFixed(2) + 'x' : null);
 /** liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, token }): ONE all-brands read (M.storeMerAll) for the page's
-    dates, then the chips. token() !== mine drops the read as soon as a newer one started (checked before the read is
-    used and before anything is drawn). */
+    dates, then one row of chips. token() !== mine drops the read as soon as a newer one started (checked inside the
+    read and before anything is drawn). */
 export async function liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, token, fresh = false }) {
   const stale = () => token() !== mine;
   const live = (brands || []).filter(b => !b.status || b.status === 'active');
   const win = W.windowFor(live[0] || null, W.choice());
-  const head = stripHead(win);
   const res = await M.storeMerAll(win, { fresh, cancelled: stale }).catch(e => ({ state: 'error', rows: [], error: String(e && e.message || e) }));
   if (!res || stale()) return;
   const byId = Object.fromEntries((res.rows || []).map(r => [r.id, r]));
   const out = live.map(b => stripRow(b, res.state === 'error' ? { note: 'Could not read: ' + (res.error || 'no answer') } : byId[b.id]));
   const st = res.state === 'error' ? { state: 'none', line: 'Store MER could not be read for these dates.' } : stripState(out);
-  const headEl = h('span', { class: 'ms-h' }, head);
-  const scopes = [...new Set(out.map(x => x.scope).filter(Boolean))];
-  tooltip(headEl, [h('b', null, head), h('span', null, STRIP_FORMULA.long), ...scopes.map(sc => h('span', null, SCOPE_WORDS[sc]))]);
-  const chips = out.map(x => {
-    const cur = isCurrent(x.id);
-    const v = merText(x.mer);
+  const pick = stripPick(out, isCurrent);
+  const scope = stripScope(pick.shown);
+  const head = stripHead(win, scope);
+  const headEl = h('span', { class: 'ms-h' }, h('span', { class: 'ms-hl' }, STRIP_LABEL[scope]), h('span', { class: 'ms-hs', 'aria-hidden': 'true' }, STRIP_LABEL_SHORT[scope]));
+  tooltip(headEl, [h('b', null, head), h('span', null, SCOPE_WORDS[scope]), h('span', null, STRIP_FORMULA.long),
+    pick.noSpend.length ? h('span', null, 'Not shown, no ad spend in these dates: ' + pick.noSpend.join(', ')) : null,
+    pick.notRead.length ? h('span', null, 'Not shown, not read: ' + pick.notRead.join(', ')) : null].filter(Boolean));
+  const chip = x => {
+    const cur = isCurrent(x.id), v = merText(x.mer);
     const a = h('a', { class: 'ms-i st-' + x.status + (cur ? ' on' : ''), href: hrefOf(x.slug), 'aria-current': cur ? 'page' : null,
-      'aria-label': x.name + ': ' + (v ? 'Store MER ' + v : x.note) + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
-      h('span', { class: 'ms-n' }, x.name), v ? h('b', { class: 'num' }, v) : h('small', { class: 'ms-miss' }, 'Not read'));
-    tooltip(a, [h('b', null, x.name), h('span', null, v ? head + ': ' + v : x.note),
-      x.goal != null ? h('span', null, 'Goal ' + merText(x.goal) + (x.status === 'under' ? ', under' : ', met')) : v ? h('span', null, 'No goal set') : null,
+      'aria-label': x.name + ': Store MER ' + v + (x.goal != null ? ', goal ' + merText(x.goal) : '') + (x.status === 'under' ? ', under goal' : '') },
+      h('span', { class: 'ms-n' }, x.name), h('b', { class: 'num' }, v));
+    tooltip(a, [h('b', null, x.name), h('span', null, head + ': ' + v),
+      h('span', null, x.goal != null ? 'Goal ' + merText(x.goal) + (x.status === 'under' ? ', under' : ', met') : 'No goal set'),
       x.scope ? h('span', null, SCOPE_WORDS[x.scope]) : null].filter(Boolean));
-    return h('div', { role: 'listitem' }, a);
+    return a;
+  };
+  if (st.line || !pick.shown.length) {
+    swap(el, headEl, h('span', { class: 'ms-none' }, st.line || 'No brand has ad spend in these dates.'));
+    el.hidden = false;
+    return;
+  }
+  const items = pick.shown.map(x => h('div', { role: 'listitem' }, chip(x)));
+  const more = h('button', { type: 'button', class: 'ms-i ms-more', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', hidden: true }, '+0');
+  const moreItem = h('div', { role: 'listitem', class: 'ms-mi', hidden: true }, more);
+  const list = h('div', { class: 'ms-list', role: 'list', 'aria-label': head }, ...items, moreItem);
+  let pop = null, shown = items.length;
+  more.addEventListener('click', () => {
+    if (pop) { pop.close(); return; }
+    const rest = h('div', { class: 'ms-rest', role: 'list', 'aria-label': 'More brands' }, ...pick.shown.slice(shown).map(x => h('div', { role: 'listitem' }, chip(x))));
+    pop = popover(more, rest, { label: 'More brands', role: 'dialog', placement: 'bottom-end', cls: 'tb-pop ms-pop', sheetOnPhone: true,
+      onClose: () => { pop = null; more.setAttribute('aria-expanded', 'false'); } });
+    more.setAttribute('aria-expanded', 'true');
+    rest.querySelector('a')?.focus();
   });
-  swap(el, headEl, st.line ? h('span', { class: 'ms-none' }, st.line) : h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips));
+  /* never wrap: measure, keep what fits, the rest behind "+N" (again whenever the row changes width) */
+  const fit = () => {
+    items.forEach(i => { i.hidden = false; });
+    moreItem.hidden = false; more.hidden = false;
+    /* measured with its widest text ("+" and every brand), inside the list's padding, so "+10" never clips */
+    more.textContent = '+' + items.length;
+    const cs = typeof getComputedStyle === 'function' && list.isConnected !== false ? getComputedStyle(list) : null;
+    const pad = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0;
+    const avail = Math.max(0, (list.clientWidth || 0) - pad);
+    const n = fitCount(items.map(i => i.offsetWidth || 0), avail, 6, more.offsetWidth || 40);
+    shown = n;
+    items.forEach((it, i) => { it.hidden = i >= n; });
+    more.textContent = '+' + (items.length - n);
+    more.setAttribute('aria-label', (items.length - n) + ' more brands');
+    more.hidden = n >= items.length; moreItem.hidden = more.hidden;
+  };
+  swap(el, headEl, list);
   el.hidden = false;
+  fit();
+  if (el._msRo) el._msRo.disconnect();
+  if (typeof ResizeObserver === 'function') { let raf = 0; el._msRo = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(fit); }); el._msRo.observe(el); }
 }
