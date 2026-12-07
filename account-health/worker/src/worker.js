@@ -56,7 +56,8 @@ import { callNudgeTick } from './callnudge.js';
 import { handleMyWork, myWorkDmTick } from './mywork.js';
 import { handleProduction, listBoard, moveCard as prodMove, formatOf as prodFormat } from './production.js';
 import { readDoc as prodReadDoc } from './asana-brand.js';
-import { serveFile as prodFile, handleReviewLink, savePhoto, mirrorOn as prodMirrorOn } from './prodwork.js';
+import { serveFile as prodFile, fileUrl as prodFileUrl, handleReviewLink, savePhoto, mirrorOn as prodMirrorOn } from './prodwork.js';
+import { originalsFor, withOriginals } from './yourads.js';
 import { boardAutoTick, boardBacklogTick } from './boardauto.js';
 import { connectGet, connectPost, connectOverview, pendingTick as connectPendingTick, onboardAdsTick } from './connect.js';
 import { morningCardTick, previewCard, teamPost, tagOf, cardActionDone, cardCallMade, cardProdDone, cardBriefState, cardReaction, cardOn, morningHour, DEFAULT_MORNING_HOUR } from './morningcard.js';
@@ -9676,9 +9677,19 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       return new Response(body, { headers: { ...CORS, 'Content-Type': 'application/json' } });
     }
     let yam;
-    if ((yam = path.match(/^\/api\/your-ads\/([a-f0-9]{16,})(\/thumb)?$/)) && request.method === 'GET') {
+    if ((yam = path.match(/^\/api\/your-ads\/([a-f0-9]{16,})(\/thumb|\/file)?$/)) && request.method === 'GET') {
       const actId = await resolveBrandId(env, safeJson(await getSetting(env, 'reportTokens'), {})?.[yam[1]]?.act_id);
       if (!actId) return json({ error: 'This link is not valid. Ask your Mobius contact for a new one.' }, 404);
+      /* 2026-12-07: our ORIGINAL file of an ad (yourads.js), from its Production card in R2. Any file of this brand's
+         cards may be handed to this brand; the redirect goes to a signed link that lives 12 to 24 hours. */
+      if (yam[2] === '/file') {
+        const fid = url.searchParams.get('f') || '';
+        const f = /^[a-f0-9]{16}$/.test(fid) && await env.DB.prepare(`SELECT id FROM p_work_file WHERE id = ?1 AND act_id = ?2 AND deleted_at IS NULL`).bind(fid, actId).first().catch(() => null);
+        if (!f) return new Response('not found', { status: 404, headers: CORS });
+        const w = +url.searchParams.get('w') || 0;
+        const to = await prodFileUrl(env, url.origin, fid, 12) + (url.searchParams.get('dl') ? '&dl=1' : '') + ([600, 1600].includes(w) ? `&w=${w}` : '');
+        return new Response(null, { status: 302, headers: { ...CORS, Location: to, 'Cache-Control': 'private, max-age=3600' } });
+      }
       if (yam[2]) {
         const adId = url.searchParams.get('ad') || '';
         const own = /^\d+$/.test(adId) && await env.DB.prepare(`SELECT 1 FROM ads WHERE act_id IN ${metaOf(1)} AND ad_id = ?2`).bind(actId, adId).first().catch(() => null);
@@ -9704,17 +9715,20 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       const recent = new Date(Date.now() - 3 * 864e5).toISOString().slice(0, 10);
       const { results } = await env.DB.prepare(`SELECT d.ad_id, a.name, a.media_type, MIN(d.date) AS first, MAX(d.date) AS last
           FROM ad_daily d JOIN ads a ON a.act_id = d.act_id AND a.ad_id = d.ad_id
-          WHERE d.act_id IN ${metaOf(1)} AND d.date >= ?2 AND d.spend > 0 GROUP BY d.ad_id ORDER BY first DESC, last DESC LIMIT 400`).bind(actId, since).all();
+          WHERE d.act_id IN ${metaOf(1)} AND d.date >= ?2 AND d.spend > 0 GROUP BY d.ad_id ORDER BY first DESC, last DESC LIMIT 800`).bind(actId, since).all();
       /* Our ad names carry test numbers and format tags ("326-5 | Still"); the client reads what is left. */
       const label = n => {
-        let t = String(n || '').replace(/^\s*(?:[A-Za-z]{2,4}_)?#?\d{1,4}(?:[-.]\s*\d+)?\s*[-:|.]?\s*/, '').split('|').map(x => x.trim()).filter(Boolean)[0] || '';
+        let t = String(n || '').replace(/^\s*\d{1,2}\/\d{1,2}\s+/, '').replace(/^\s*(?:[A-Za-z]{2,4}_)?#?\d{1,4}(?:[-.]\s*\d+)?\s*[-:|.]?\s*/, '').split('|').map(x => x.trim()).filter(Boolean)[0] || '';
         /* Creator uploads arrive as file names: CalebSchroeder_FairwayPalms_..._20260925_trybe=dcac0b10 */
         t = t.replace(/(?:^|[_\s-])(?:trybe|utm_\w+|id)\s*[=:]\s*\w+/gi, '').replace(/(?:^|[_\s-])20\d{6}(?=$|[_\s-])/g, '').replace(/\.(mp4|mov|jpe?g|png|webp)$/i, '')
           .replace(/_+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\s{2,}/g, ' ').trim();
         /* A bare format tag ("Still", "UGC") says nothing to a client: the page names it by type. */
         return /^(still|static|ugc|video|image|carousel|gif|reel|story)$/i.test(t) ? '' : t;
       };
-      return json({ brand: acct?.name || '', ads: (results || []).map(r => ({ id: r.ad_id, name: label(r.name), type: r.media_type || null, from: r.first, to: r.last, live: r.last >= recent })) });
+      const rows = (results || []).map(r => ({ id: r.ad_id, raw: r.name, name: label(r.name), type: r.media_type || null, from: r.first, to: r.last, live: r.last >= recent }));
+      const matches = await originalsFor(env, actId, rows.map(r => ({ id: r.id, name: r.raw, from: r.from }))).catch(() => new Map());
+      const ads = withOriginals(rows, matches).slice(0, 400).map(({ raw, ...a }) => a);
+      return json({ brand: acct?.name || '', ads, originals: ads.filter(a => a.orig).length });
     }
     /* Locus: the link to a brand's Your ads page (admin). */
     if (path === '/api/your-ads-link' && request.method === 'GET') {

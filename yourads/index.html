@@ -3,66 +3,112 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
 <title>Your ads · Mobius Digital</title>
 <link rel="icon" href="../favicon.png">
+<!--
+  Your ads (2026-10-03, rebuilt 2026-12-07 in the Locus v6 look): every ad Mobius ran for a client, newest first.
+  One link per brand (?t=<their report token>), no login, no money. Data: account-health /api/your-ads/<token>.
+  An ad with `orig` downloads OUR original file from its Production card (/api/your-ads/<t>/file?f=); the rest fall
+  back to Meta's copy and say so.
+-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../profit/v6/tokens.css">
+<script>try{var t=new URLSearchParams(location.search).get("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
-/* Your ads (2026-10-03): every ad Mobius ran for a client, newest first. One link per brand
-   (?t=<their report token>), no login, no numbers. Data: account-health /api/your-ads/<token>. */
-:root{
-  --bg:#F4F7F9; --surface:#FFFFFF; --ink:#13202B; --ink-2:#3B4A57; --muted:#6B7A88;
-  --line:#E1E8ED; --line-strong:#C9D4DC; --acc:#2F9AD6; --acc-ink:#FFFFFF; --acc-soft:#E6F3FB;
-  --live:#1C7A46; --live-bg:#E4F2E9;
-  --sans:'Instrument Sans',system-ui,-apple-system,Segoe UI,sans-serif; --serif:'Instrument Serif',Georgia,serif;
-}
-@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0E161C;--surface:#16212A;--ink:#EAF1F5;--ink-2:#C2CED7;--muted:#8FA0AD;--line:#243139;--line-strong:#33434E;--acc:#6CC3F0;--acc-ink:#0E161C;--acc-soft:#1B2E3B;--live:#5FD292;--live-bg:#15301F}}
-*{box-sizing:border-box}
-html,body{margin:0}
-body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;padding-bottom:env(safe-area-inset-bottom,0px)}
-button{font:inherit;color:inherit;cursor:pointer}
-.wrap{max-width:1120px;margin:0 auto;padding:0 16px 60px}
-header{padding:28px 0 8px;display:flex;flex-direction:column;gap:10px}
-.logo{height:28px;width:auto;align-self:flex-start}
-.logo.d{display:none}
-@media (prefers-color-scheme:dark){.logo.l{display:none}.logo.d{display:block}}
-h1{font-family:var(--serif);font-weight:400;font-size:clamp(30px,6vw,42px);line-height:1.08;margin:6px 0 0;text-wrap:balance}
-.lede{color:var(--ink-2);margin:0;max-width:62ch}
-.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:18px 0 16px}
-.chip{border:1px solid var(--line-strong);background:var(--surface);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:600}
-.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.count{margin-left:auto;font-size:13px;color:var(--muted)}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;min-width:0}
-.media{position:relative;aspect-ratio:4/5;background:var(--acc-soft);border:0;padding:0;width:100%;display:block}
-.media img{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
-.media .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted)}
-.play{z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:52px;height:52px;border-radius:50%;background:rgba(19,32,43,.72);display:flex;align-items:center;justify-content:center}
-.play::after{content:"";border-left:16px solid #fff;border-top:10px solid transparent;border-bottom:10px solid transparent;margin-left:4px}
-.tag{z-index:2;position:absolute;left:10px;top:10px;font-size:11.5px;font-weight:700;letter-spacing:.02em;padding:3px 9px;border-radius:999px;background:var(--live-bg);color:var(--live)}
-.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:4px}
-.name{font-weight:600;font-size:14.5px;overflow-wrap:anywhere}
-.when{font-size:12.5px;color:var(--muted)}
-.empty,.center{text-align:center;padding:60px 0;color:var(--muted)}
-.more{display:block;margin:22px auto 0;border:1px solid var(--line-strong);background:var(--surface);border-radius:10px;padding:10px 20px;font-weight:600}
-.view{position:fixed;inset:0;background:rgba(10,16,22,.82);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding-bottom:env(safe-area-inset-bottom,0px)}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px 72px}
+@media (min-width:760px){.wrap{padding:0 32px 88px}}
+
+/* the hero: an ember glow field behind the brand's name */
+.hero{position:relative;margin:16px 0 0;padding:28px 22px 26px;border-radius:24px;background:var(--surface);box-shadow:var(--sh-1);overflow:hidden;isolation:isolate}
+.hero::before{content:"";position:absolute;inset:-40% -10% auto auto;width:70%;height:180%;background:radial-gradient(closest-side,rgba(255,122,26,calc(var(--glow-a) * .9)),rgba(255,77,0,0) 70%);z-index:-1;pointer-events:none}
+.hero::after{content:"";position:absolute;inset:0;background:var(--wash);z-index:-1;pointer-events:none}
+@media (min-width:760px){.hero{margin-top:28px;padding:40px 40px 36px}}
+.mark{display:flex;align-items:center;gap:10px;font-size:12.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.mark img{height:22px;width:auto}
+.mark .d{display:none}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .mark .l{display:none}:root:not([data-theme="light"]) .mark .d{display:block}}
+:root[data-theme="dark"] .mark .l{display:none}:root[data-theme="dark"] .mark .d{display:block}
+h1{font-family:var(--display);font-weight:600;font-size:clamp(34px,26px + 3vw,60px);line-height:1.02;letter-spacing:-.025em;margin:14px 0 0;text-wrap:balance}
+h1 span{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{color:var(--ink-2);margin:12px 0 0;max-width:60ch;font-size:15.5px}
+.stats{display:flex;flex-wrap:wrap;gap:22px;margin-top:22px}
+.stat b{display:block;font-family:var(--display);font-size:30px;font-weight:600;letter-spacing:-.02em;line-height:1.05;color:var(--data);font-variant-numeric:tabular-nums}
+.stat small{font-size:12.5px;color:var(--muted);font-weight:500}
+
+/* the chip toolbar */
+.bar{position:sticky;top:0;z-index:5;display:flex;gap:8px;align-items:center;margin:18px -16px 18px;padding:10px 16px;background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);overflow-x:auto;scrollbar-width:none}
+.bar::-webkit-scrollbar{display:none}
+@media (min-width:760px){.bar{margin:22px -32px 22px;padding:12px 32px}}
+.chip{flex:none;height:36px;border:0;background:var(--surface);box-shadow:var(--sh-1);border-radius:var(--r-pill);padding:0 15px;font-size:13.5px;font-weight:600;color:var(--ink-2);transition:transform var(--dur-1) var(--ease-out),background var(--dur-2)}
+.chip:active{transform:scale(.97)}
+.chip[aria-pressed="true"]{background:var(--grad);color:var(--on-brand);box-shadow:var(--sh-ember)}
+.chip .n{opacity:.7;font-weight:500;margin-left:4px;font-variant-numeric:tabular-nums}
+.count{margin-left:auto;flex:none;font-size:13px;color:var(--muted);padding-left:8px}
+
+/* the grid */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (min-width:640px){.grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:18px}}
+.card{background:var(--surface);border-radius:var(--r-card);box-shadow:var(--sh-1);overflow:hidden;display:flex;flex-direction:column;min-width:0;transition:transform var(--dur-2) var(--ease-out),box-shadow var(--dur-2)}
+@media (hover:hover){.card:hover{transform:translateY(-2px);box-shadow:var(--sh-2)}}
+.media{position:relative;aspect-ratio:4/5;background:var(--bg-sunk);border:0;padding:0;width:100%;display:block;overflow:hidden}
+.media img,.media video{width:100%;height:100%;object-fit:cover;display:block;position:relative;z-index:1}
+.media .none{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12.5px;color:var(--faint);background:linear-gradient(110deg,var(--sk-a) 30%,var(--sk-b) 50%,var(--sk-a) 70%);background-size:300% 100%;animation:sk 1.6s linear infinite}
+@keyframes sk{to{background-position:-150% 0}}
+@media (prefers-reduced-motion:reduce){.media .none{animation:none}}
+.play{z-index:2;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:rgba(14,12,11,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.play::after{content:"";border-left:14px solid #fff;border-top:9px solid transparent;border-bottom:9px solid transparent;margin-left:4px}
+.tags{z-index:2;position:absolute;left:8px;top:8px;right:8px;display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:11px;font-weight:700;letter-spacing:.02em;padding:3px 8px;border-radius:var(--r-pill);background:rgba(14,12,11,.62);color:#fff;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tag.live{background:var(--grad);color:var(--on-brand)}
+.tag.live::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:5px;vertical-align:1px}
+.body{padding:11px 12px 12px;display:flex;gap:8px;align-items:flex-start}
+.txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.name{font-weight:600;font-size:14px;line-height:1.3;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.when{font-size:12px;color:var(--muted)}
+.dl{flex:none;width:36px;height:36px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--surface-3);color:var(--ink);text-decoration:none;transition:transform var(--dur-1) var(--ease-out),background var(--dur-2)}
+.dl:active{transform:scale(.94)}
+.dl.full{background:var(--grad);color:var(--on-brand);box-shadow:var(--sh-ember)}
+.dl svg{width:18px;height:18px}
+.empty,.center{text-align:center;padding:72px 16px;color:var(--muted)}
+.more{display:block;margin:28px auto 0;height:44px;border:0;background:var(--surface);box-shadow:var(--sh-1);border-radius:var(--r-pill);padding:0 22px;font-weight:600}
+.foot{margin-top:36px;font-size:12.5px;color:var(--faint);text-align:center}
+
+/* the viewer */
+.view{position:fixed;inset:0;background:var(--scrim);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:16px;z-index:20;opacity:0;transition:opacity var(--dur-2) var(--ease-out)}
+.view.on{opacity:1}
 .view[hidden]{display:none}
-.panel{background:var(--surface);border-radius:14px;max-width:min(560px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column}
-.panel video,.panel img{display:block;width:100%;max-height:72vh;object-fit:contain;background:#000}
-.panel iframe{width:min(500px,90vw);height:72vh;border:0;background:#fff}
-.panel .row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:12px 14px;flex-wrap:wrap}
-.panel .row .name{flex:1;min-width:0}
-.btn{border:1px solid var(--line-strong);background:var(--surface);border-radius:9px;padding:8px 14px;font-weight:600;font-size:13.5px;text-decoration:none;color:inherit}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
-.msg{padding:14px;font-size:13.5px;color:var(--muted)}
-.btn:focus-visible,.chip:focus-visible,.media:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.panel{background:var(--surface);border-radius:22px;box-shadow:var(--sh-3);width:min(600px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;transform:translateY(10px) scale(.985);transition:transform var(--dur-3) var(--ease-out)}
+.view.on .panel{transform:none}
+@media (max-width:640px){.view{align-items:flex-end;padding:0}.panel{border-radius:22px 22px 0 0;width:100%;max-height:94vh;padding-bottom:env(safe-area-inset-bottom,0px);transform:translateY(40px)}}
+@media (prefers-reduced-motion:reduce){.view,.panel{transition:none}}
+.stage{background:#000;display:flex;align-items:center;justify-content:center;min-height:200px}
+.stage video,.stage img{display:block;width:100%;max-height:70vh;object-fit:contain}
+.stage iframe{width:min(500px,100%);height:70vh;border:0;background:#fff}
+.vrow{padding:14px 16px 16px;display:grid;gap:12px}
+.vname{font-family:var(--display);font-size:20px;font-weight:600;letter-spacing:-.01em;line-height:1.2;overflow-wrap:anywhere}
+.vmeta{font-size:13px;color:var(--muted)}
+.vbtns{display:flex;gap:8px;flex-wrap:wrap}
+.btn{height:44px;border:0;border-radius:14px;padding:0 18px;font-weight:600;font-size:14.5px;display:inline-flex;align-items:center;gap:8px;text-decoration:none;background:var(--surface-3);color:var(--ink)}
+.btn.pri{background:var(--grad);color:var(--on-brand);box-shadow:var(--sh-ember);flex:1;justify-content:center}
+.btn svg{width:18px;height:18px}
+.note{font-size:12.5px;color:var(--muted);line-height:1.45}
+.msg{padding:28px 16px;font-size:13.5px;color:var(--muted);text-align:center}
+.chip:focus-visible,.media:focus-visible,.dl:focus-visible,.btn:focus-visible,.more:focus-visible{outline:none;box-shadow:var(--focus)}
 </style>
 </head>
 <body>
 <div class="wrap" id="app"><div class="center">Loading your ads…</div></div>
-<div class="view" id="view" hidden><div class="panel" id="panel"></div></div>
+<div class="view" id="view" hidden><div class="panel" id="panel" role="dialog" aria-modal="true" aria-label="Ad"></div></div>
 <script>
 'use strict';
 (function () {
@@ -71,9 +117,12 @@ const T = (new URLSearchParams(location.search).get('t') || '').replace(/[^a-f0-
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const day = s => { const d = new Date(String(s).slice(0, 10) + 'T12:00:00Z'); return isNaN(d) ? s : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };
-const img = id => `${AH}/api/your-ads/${T}/thumb?ad=${encodeURIComponent(id)}`;
+const cover = id => `${AH}/api/your-ads/${T}/thumb?ad=${encodeURIComponent(id)}`;
+const orig = (a, q = '') => `${AH}/api/your-ads/${T}/file?f=${encodeURIComponent(a.orig.f)}${q}`;
+const mb = n => !n ? '' : n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`;
+const DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg>';
 const PAGE = 24;
-let D = null, show = 'all', limit = PAGE;
+let D = null, show = 'all', limit = PAGE, lastFocus = null;
 
 async function boot() {
   if (!T) return fatal('This link is missing its code. Ask your Mobius contact for your ads link.');
@@ -86,62 +135,99 @@ async function boot() {
 }
 function fatal(m) { $('#app').innerHTML = `<div class="center">${esc(m)}</div>`; }
 
-const isVideo = a => a.type === 'video';
+const isVideo = a => a.type === 'video' || a.orig?.kind === 'video';
+const isImage = a => !isVideo(a) && (a.type || a.orig);
 const title = a => a.name || (isVideo(a) ? 'Video ad' : a.type === 'carousel' ? 'Carousel ad' : 'Image ad');
-function list() {
-  return D.ads.filter(a => show === 'all' || (show === 'live' && a.live) || (show === 'video' && isVideo(a)) || (show === 'image' && a.type && !isVideo(a)));
-}
+const FILTERS = {
+  all: () => true, live: a => a.live, full: a => !!a.orig, video: isVideo, image: isImage,
+};
+const list = () => D.ads.filter(FILTERS[show]);
+
 function paint() {
-  const all = list();
-  const shown = all.slice(0, limit);
-  const live = D.ads.filter(a => a.live).length;
-  const chip = (k, l) => `<button class="chip" data-f="${k}" aria-pressed="${show === k}">${l}</button>`;
-  $('#app').innerHTML = `<header>
-      <img class="logo l" src="../brand/mobius-logo.webp" alt="Mobius Digital"><img class="logo d" src="../brand/mobius-logo-white.webp" alt="Mobius Digital">
-      <h1>${esc(D.brand)}: your ads</h1>
-      <p class="lede">Every ad we have run for you, newest first. Tap one to watch it or see it full size, and download any you want to use elsewhere.</p>
+  const all = list(), shown = all.slice(0, limit);
+  const n = k => D.ads.filter(FILTERS[k]).length;
+  const chip = (k, l) => `<button class="chip" data-f="${k}" aria-pressed="${show === k}">${l}<span class="n">${n(k)}</span></button>`;
+  const live = n('live'), full = n('full');
+  $('#app').innerHTML = `<header class="hero">
+      <div class="mark"><img class="l" src="../brand/mobius-logo.webp" alt="Mobius Digital"><img class="d" src="../brand/mobius-logo-white.webp" alt="Mobius Digital"></div>
+      <h1>${esc(D.brand)}: <span>your ads</span></h1>
+      <p class="lede">Every ad we've run for you, newest first. Tap one to watch it or see it full size. Download any of them to post on your own pages.</p>
+      <div class="stats">
+        <div class="stat"><b>${D.ads.length}</b><small>ads</small></div>
+        ${live ? `<div class="stat"><b>${live}</b><small>running now</small></div>` : ''}
+        ${full ? `<div class="stat"><b>${full}</b><small>full quality files</small></div>` : ''}
+      </div>
     </header>
-    <div class="bar">${chip('all', 'All')}${live ? chip('live', `Running now (${live})`) : ''}${D.ads.some(isVideo) ? chip('video', 'Videos') : ''}${D.ads.some(a => a.type && !isVideo(a)) ? chip('image', 'Images') : ''}
-      <span class="count">${all.length} ad${all.length === 1 ? '' : 's'}</span></div>
+    <nav class="bar" aria-label="Filter">${chip('all', 'All')}${live ? chip('live', 'Running now') : ''}${full ? chip('full', 'Full quality') : ''}${n('video') ? chip('video', 'Videos') : ''}${n('image') ? chip('image', 'Images') : ''}
+      <span class="count">${all.length} ad${all.length === 1 ? '' : 's'}</span></nav>
     ${shown.length ? `<div class="grid">${shown.map(card).join('')}</div>` : `<div class="empty">${D.ads.length ? 'No ads match this filter.' : 'Your first ads show up here as soon as they go live.'}</div>`}
-    ${all.length > shown.length ? `<button class="more" id="more">Show more (${all.length - shown.length} left)</button>` : ''}`;
+    ${all.length > shown.length ? `<button class="more" id="more">Show more (${all.length - shown.length} left)</button>` : ''}
+    <p class="foot">Full quality = the original file we made. The rest are Meta's copy, which is smaller. Need one of those in full quality? Ask us.</p>`;
   document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { show = b.dataset.f; limit = PAGE; paint(); });
-  document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => open(D.ads.find(a => a.id === b.dataset.ad)));
-  document.querySelectorAll('.media img').forEach(i => i.onerror = () => { i.remove(); });
+  document.querySelectorAll('[data-ad]').forEach(b => b.onclick = () => { lastFocus = b; open(D.ads.find(a => a.id === b.dataset.ad)); });
+  document.querySelectorAll('.media img').forEach(i => { i.onerror = () => fallback(i); i.onload = () => i.parentNode?.querySelector('.none')?.remove(); });
+  /* a video tile loads its first frame only when it comes near the screen: 100+ at once stalls a phone */
+  const io = 'IntersectionObserver' in window ? new IntersectionObserver(es => es.forEach(e => { if (!e.isIntersecting) return; const v = e.target; io.unobserve(v); v.preload = 'metadata'; v.src = v.dataset.src; }), { rootMargin: '300px 0px' }) : null;
+  document.querySelectorAll('.media video').forEach(v => { if (io) io.observe(v); else { v.preload = 'metadata'; v.src = v.dataset.src; } });
+  document.querySelectorAll('.media video').forEach(v => { v.onloadeddata = () => v.parentNode?.querySelector('.none')?.remove(); v.onerror = () => { const i = document.createElement('img'); i.dataset.id = v.dataset.id; i.dataset.step = 'orig'; i.alt = ''; i.onerror = () => i.remove(); i.src = cover(v.dataset.id); v.replaceWith(i); }; });
   const m = $('#more'); if (m) m.onclick = () => { limit += PAGE; paint(); };
+}
+/* a tile with no Meta cover: our own picture, or the first frame of our own video */
+function fallback(i) {
+  const a = D.ads.find(x => x.id === i.dataset.id);
+  if (a?.orig && i.dataset.step !== 'orig') {
+    if (a.orig.kind === 'image') { i.dataset.step = 'orig'; i.src = orig(a, '&w=600'); return; }
+    const v = document.createElement('video'); v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = orig(a) + '#t=0.5';
+    i.replaceWith(v); return;
+  }
+  i.remove();
 }
 function card(a) {
   const when = a.live ? `Running since ${day(a.from)}` : (a.from === a.to ? `Ran ${day(a.from)}` : `Ran ${day(a.from)} to ${day(a.to)}`);
+  /* our own file when we have it (Meta's cover of a new video is often a 160px gray frame), else Meta's cover */
+  const pic = a.orig?.kind === 'video' ? `<video muted playsinline preload="none" data-id="${esc(a.id)}" data-src="${orig(a)}#t=0.5"></video>`
+    : `<img loading="lazy" decoding="async" data-id="${esc(a.id)}" src="${a.orig?.kind === 'image' ? orig(a, '&w=600') : cover(a.id)}" alt="">`;
+  const dl = a.orig ? `<a class="dl full" href="${orig(a, '&dl=1')}" aria-label="Download ${esc(title(a))}, full quality" title="Download (full quality${a.orig.size ? ', ' + mb(a.orig.size) : ''})">${DL}</a>`
+    : isImage(a) ? `<a class="dl" href="${cover(a.id)}&dl=1" aria-label="Download ${esc(title(a))}" title="Download (Meta's smaller copy)">${DL}</a>` : '';
   return `<div class="card"><button class="media" data-ad="${esc(a.id)}" aria-label="Open ${esc(title(a))}">
-      <span class="none">Preview loading</span><img loading="lazy" src="${img(a.id)}" alt="">
-      ${isVideo(a) ? '<span class="play" aria-hidden="true"></span>' : ''}${a.live ? '<span class="tag">Running now</span>' : ''}</button>
-    <div class="body"><div class="name">${esc(title(a))}</div><div class="when">${esc(when)}</div></div></div>`;
+      <span class="none">Preview loading</span>${pic}
+      ${isVideo(a) ? '<span class="play" aria-hidden="true"></span>' : ''}
+      <span class="tags">${a.live ? '<span class="tag live">Running now</span>' : ''}${a.orig ? '<span class="tag">Full quality</span>' : ''}</span></button>
+    <div class="body"><div class="txt"><div class="name">${esc(title(a))}</div><div class="when">${esc(when)}</div></div>${dl}</div></div>`;
 }
 
-/* The full view: a video plays (or Meta's own preview when the file is not ours to hand out),
-   an image shows full size. Download sits under it. */
+/* the full view: our file when we have it (plays or shows in full), else Meta's copy or Meta's own preview */
 async function open(a) {
   if (!a) return;
   const v = $('#view'), p = $('#panel');
-  const row = extra => `<div class="row"><div class="name">${esc(title(a))}</div>${extra}<button class="btn" id="vClose">Close</button></div>`;
-  p.innerHTML = `<div class="msg">Loading…</div>${row('')}`;
-  v.hidden = false;
-  const close = () => { v.hidden = true; p.innerHTML = ''; };
+  const when = a.live ? `Running since ${day(a.from)}` : `Ran ${day(a.from)}${a.from === a.to ? '' : ' to ' + day(a.to)}`;
+  const row = (btns, note) => `<div class="vrow"><div><div class="vname">${esc(title(a))}</div><div class="vmeta">${esc(when)}</div></div>
+      <div class="vbtns">${btns}<button class="btn" id="vClose">Close</button></div>${note ? `<div class="note">${note}</div>` : ''}</div>`;
+  const close = () => { v.classList.remove('on'); setTimeout(() => { v.hidden = true; p.innerHTML = ''; }, 180); document.onkeydown = null; lastFocus?.focus(); };
+  const wire = () => { $('#vClose').onclick = close; };
   v.onclick = e => { if (e.target === v) close(); };
   document.onkeydown = e => { if (e.key === 'Escape') close(); };
-  $('#vClose').onclick = close;
-  if (!isVideo(a)) {
-    p.innerHTML = `<img src="${img(a.id)}" alt="">${row(`<a class="btn pri" href="${img(a.id)}&dl=1">Download</a>`)}`;
-    $('#vClose').onclick = close; return;
+  v.hidden = false; requestAnimationFrame(() => v.classList.add('on'));
+  p.setAttribute('aria-label', title(a));
+
+  if (a.orig) {
+    const media = a.orig.kind === 'video' ? `<video src="${orig(a)}" controls autoplay playsinline></video>` : `<img src="${orig(a, '&w=1600')}" alt="">`;
+    p.innerHTML = `<div class="stage">${media}</div>${row(`<a class="btn pri" href="${orig(a, '&dl=1')}">${DL}Download${a.orig.size ? ` · ${mb(a.orig.size)}` : ''}</a>`, 'The original file we made, full quality.')}`;
+    wire(); $('#vClose').focus(); return;
   }
+  if (!isVideo(a)) {
+    p.innerHTML = `<div class="stage"><img src="${cover(a.id)}" alt=""></div>${row(`<a class="btn pri" href="${cover(a.id)}&dl=1">${DL}Download</a>`, 'This is Meta\'s smaller copy. Ask us if you need the full quality file.')}`;
+    wire(); $('#vClose').focus(); return;
+  }
+  p.innerHTML = `<div class="msg">Loading…</div>${row('')}`; wire();
   try {
     const r = await fetch(`${AH}/api/ad-video?ad=${encodeURIComponent(a.id)}&yours=${T}`);
     const j = await r.json();
-    if (j.src) p.innerHTML = `<video src="${esc(j.src)}" controls autoplay playsinline></video>${row(`<a class="btn pri" href="${esc(j.src)}" target="_blank" rel="noopener" download>Download</a>`)}`;
-    else if (j.preview) p.innerHTML = `<iframe src="${esc(j.preview)}" title="Ad preview"></iframe>${row('<span class="note" style="font-size:12.5px;color:var(--muted)">This one plays in Meta\'s preview, so it cannot be downloaded here. Ask us for the file.</span>')}`;
-    else p.innerHTML = `<img src="${img(a.id)}" alt=""><div class="msg">${esc(j.reason || j.error || 'This video cannot be played here. Ask us for the file.')}</div>${row('')}`;
+    if (j.src) p.innerHTML = `<div class="stage"><video src="${esc(j.src)}" controls autoplay playsinline></video></div>${row(`<a class="btn pri" href="${esc(j.src)}" target="_blank" rel="noopener" download>${DL}Open to save</a>`, 'This is Meta\'s smaller copy. It opens in a new tab, where you can save it. Ask us if you need the full quality file.')}`;
+    else if (j.preview) p.innerHTML = `<div class="stage"><iframe src="${esc(j.preview)}" title="Ad preview"></iframe></div>${row('', 'This one plays in Meta\'s preview (a creator\'s post), so it can\'t be downloaded here. Ask us for the file.')}`;
+    else p.innerHTML = `<div class="stage"><img src="${cover(a.id)}" alt=""></div>${row('', esc(j.reason || j.error || 'This video can\'t be played here. Ask us for the file.'))}`;
   } catch { p.innerHTML = `<div class="msg">Could not load this video. Try again in a moment.</div>${row('')}`; }
-  $('#vClose').onclick = close;
+  wire(); $('#vClose').focus();
 }
 boot();
 })();
