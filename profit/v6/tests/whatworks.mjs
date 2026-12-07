@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL, calls } from './_fixtures.mjs';
 import { resetCache, setReader } from '../data.js';
 import { session } from '../session.js';
-import { goalState, goalsOf, stateSplit, wholePercents, tileModel, fadeRead, fadeState, fadingPick, fadingSummary, groupRows, sourceLine, modelFor, runLimited, sortAds, filterAds, crossesAt, tireColumns, firstRows, cardGoal, applyThumbs, rebindFadeRows, countText, meetingText, freshNow, DASH } from '../pages/creative/ww/model.js';
+import { goalState, goalsOf, stateSplit, wholePercents, tileModel, fadeRead, fadeState, fadingPick, fadingSummary, groupRows, sourceLine, modelFor, runLimited, sortAds, filterAds, crossesAt, tireColumns, firstRows, cardGoal, applyThumbs, rebindFadeRows, countText, meetingText, freshNow, bestAd, wallCounts, isOff, BEST_MIN_SALES, DASH } from '../pages/creative/ww/model.js';
 import { creativeFor, goalsFor, fadingFor, creativePath, thumbsFor } from '../pages/creative/ww/reads.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -272,6 +272,34 @@ await ok('the wall: sort, the state and group filters, three rows', () => {
   assert.equal(firstRows(350, { phone: true }), 6);
   assert.equal(crossesAt(tireColumns([{ label: 'Week 2', cpa: 30, orders: 40 }, { label: 'Week 3', cpa: 40, orders: 3 }, { label: 'Week 4', cpa: 45, orders: 20 }]), 35), 'Week 4', 'a small sample bucket is skipped');
 });
+await ok('audit 35: the wall buckets add up, the best ad has real spend and sales, off ads are marked', async () => {
+  const g = goalsOf({ value: 25, name: 'Goal CPA $25' }, { value: 2.5, name: 'Goal ROAS 2.5x' }, { metric: 'cpa' });
+  const ads = [
+    { id: 'a', spend: 104, roas: 11.62, cpa: 20.8, purchases: 5, age: 2, status: 'ACTIVE' },   /* the audit's case: 2 days live = too early */
+    { id: 'b', spend: 60, roas: 9, cpa: 12, purchases: 5, age: 10, status: 'ACTIVE' },        /* past the $50 floor, 5 sales */
+    { id: 'c', spend: 900, roas: 3, cpa: 20, purchases: 45, age: 30, status: 'PAUSED' },      /* most sales on goal, off now */
+    { id: 'd', spend: 120, roas: 6, cpa: 6, purchases: 2, age: 9, status: 'ACTIVE' },         /* on goal, only 2 sales */
+    { id: 'e', spend: 300, roas: 1, cpa: 100, purchases: 3, age: 20 },                        /* under */
+    { id: 'f', spend: 80, obj: 'leads', age: 20 },                                            /* a lead ad: no state */
+  ];
+  const c = wallCounts(ads, g);
+  assert.deepEqual(c, { total: 6, meeting: 3, under: 1, early: 1, other: 1 });
+  assert.equal(c.meeting + c.under + c.early + c.other, c.total, 'the chips add up to the total');
+  assert.equal(BEST_MIN_SALES, 3);
+  assert.equal(bestAd(ads, g).id, 'c', 'most sales on goal wins, never the 2 day 11.62x');
+  assert.equal(bestAd(ads.filter(a => a.id !== 'c'), g).id, 'b');
+  assert.equal(bestAd(ads.filter(a => a.id === 'a' || a.id === 'd'), g), null, 'too early or under 3 sales = no best ad');
+  assert.equal(bestAd(ads, goalsOf(null, null)), null, 'no goal = no best ad');
+  /* a ROAS-only brand with no AOV has no floor: the 3 sales bar still keeps a thin ad out */
+  const r = goalsOf({ value: null }, { value: 2.5 }, { metric: 'roas' });
+  assert.equal(bestAd([{ id: 'x', spend: 104, roas: 11.62, cpa: 52, purchases: 2, age: 10 }], r), null);
+  assert.equal(isOff(ads[2]), true); assert.equal(isOff(ads[0]), false); assert.equal(isOff(ads[4]), false, 'no status = not known, no mark');
+  const src = fs.readFileSync(path.join(ROOT, 'pages', 'creative', 'ww7.js'), 'utf8');
+  assert.match(src, /label: 'CPA'[\s\S]*?label: 'Sales'[\s\S]*?label: 'Spend'/, 'tiles show CPA, sales and spend beside ROAS');
+  assert.match(src, /'Off now'/, 'an off ad is marked');
+  assert.match(src, /this\.win\.forToday \? h\('span', \{ class: 'l7-ww-yday' \}, 'Yesterday’s ads/, 'audit 28: the Today window says it shows yesterday');
+});
+
 await ok('the page has no load(); no write import, no innerHTML, no fetch in the page or its folder', async () => {
   const page = (await import('../pages/creative/what-works.js')).default;
   assert.ok(page && typeof page.render === 'function' && !('load' in page));

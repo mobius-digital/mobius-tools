@@ -150,7 +150,9 @@ await ok('a client, view only or See as client: no switch and no budget box anyw
 await ok('a tree read that fails leaves the campaigns and says so', async () => {
   await useFixtures({ 'google-ads-tree': new Error('Google said no') });
   const el = await draw();
-  assert.equal(rowsOf(el).length, 4);
+  /* the 4 campaigns plus the sample's own "Clicks with no ad named" row (no-ad credit is never put on a campaign) */
+  assert.deepEqual(rowsOf(el).map(r => r.attrs['data-rid']).filter(id => !id.startsWith('rest-')).length, 4);
+  assert.ok(rowsOf(el).some(r => r.attrs['data-rid'] === 'rest-noad'));
   assert.match(text(el), /Ad groups and ads did not load/);
   await useFixtures();
 });

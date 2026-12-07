@@ -1,0 +1,11 @@
+{
+  "act_id": "brand_northlake_golf",
+  "campaigns": [
+    { "id": "20240002", "revenue": 6200, "purchases": 71 },
+    { "id": "20240001", "revenue": 6100, "purchases": 70 },
+    { "id": "20240003", "revenue": 1900, "purchases": 22 }
+  ],
+  "rest": null,
+  "no_ad": { "revenue": 1200, "purchases": 14 },
+  "total": { "revenue": 15400, "purchases": 177 }
+}

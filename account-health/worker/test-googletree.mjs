@@ -89,7 +89,7 @@ await check('no dates or a malformed date: the last 7 full days, never raw text 
   assert.deepEqual(G.adsWindow('2026-11-01', '2026-11-30', now), ['2026-11-01', '2026-11-30']);
   assert.deepEqual(G.adsWindow('2026-11-30', '2026-11-01', now), ['2026-11-01', '2026-11-30']);
   const src = fs.readFileSync(path.join(here, 'src', 'google.js'), 'utf8');
-  for (const f of ['adsReport', 'adsAds', 'adsTree', 'adsTerms']) assert.ok(new RegExp(`export async function ${f}\\(env, act, from, to\\) \\{\\n  \\[from, to\\] = adsWindow\\(from, to\\);`).test(src), f);
+  for (const f of ['adsReport', 'adsAds', 'adsTree', 'adsTerms']) assert.ok(new RegExp(`export async function ${f}\\(env, act, from, to\\) \\{\\r?\\n  \\[from, to\\] = adsWindow\\(from, to\\);`).test(src), f);
 });
 
 await check('a brand with no Google Ads customer id: not_linked, no read', async () => {

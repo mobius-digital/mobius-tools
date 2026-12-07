@@ -20,9 +20,9 @@ export const routes = [
 
   { method: 'GET', path: '/ah/api/assets',
     access: { team: true, client: true, brand: 'need' },
-    input: { query: { act: 'brand?', q: 'string?', people: 'string?', setting: 'string?', source: 'string?', limit: 'string?' } },
+    input: { query: { act: 'brand?', q: 'string?', people: 'string?', setting: 'string?', source: 'string?', limit: 'string?', offset: 'string?', kind: 'string?' } },
     handler: s.listAssets,
-    doc: 'The photo library of one brand: the pictures that match the search, counts by state and setting, and where it is read from.',
+    doc: 'The photo library of one brand: the pictures that match the search (kind=photos leaves finished ads out, kind=ads keeps only them; offset pages), counts by state and setting, how many are finished ads, and where it is read from.',
     source: { old: 'ah', file: `${AH}assets.js`, engine: 'new' } },
 
   { method: 'GET', path: '/pw/api/inspo',

@@ -59,6 +59,14 @@ test('hub/paid meta: totals, credited sales and the lead split come out of the f
   assert.equal(b.changes.length, 3);
 });
 
+test('hub/paid meta: each ad carries its own status (audit 12-06: every ad read Off because none was sent)', async () => {
+  const b = (await get(env(), `/pw/api/hub/paid?platform=meta&act=${NORTH}&${WINDOW}`)).json.brands[0];
+  const ads = Object.fromEntries(b.campaigns.flatMap(c => c.adsets.flatMap(s => s.ads)).map(a => [a.id, a.status]));
+  assert.equal(ads['1001'], 'ACTIVE');
+  assert.equal(ads['1002'], 'PAUSED');
+  assert.equal(ads['1003'], null);   // no status read yet: null, never a made up Off
+});
+
 test('hub/paid meta under the platform model uses the platform count', async () => {
   const r = await get(env(), `/pw/api/hub/paid?platform=meta&model=platform&act=${NORTH}&${WINDOW}`);
   assert.equal(r.json.model_label, 'Platform reported');

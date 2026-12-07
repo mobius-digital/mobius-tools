@@ -86,4 +86,7 @@ export const WW7_CSS = `
   .l7-ww .l7-krow .l7-tile:last-child:nth-child(odd) { grid-column: auto; }
 }
 @media (min-width: 768px) and (max-width: 1099px) { .l7-ww .l7-krow { grid-template-columns: repeat(2, minmax(0, 1fr)); } .l7-ww .l7-krow .l7-tile:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.l7-ww .l7-ww-off { left: 8px; right: auto; }
+.l7-ww .l7-ww-wall .l7-ad-st { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.l7-ww .l7-ww-yday { font-weight: 600; }
 `;

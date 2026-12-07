@@ -24,6 +24,8 @@ export const LIB7_CSS = `
 }
 .l7-lib-k { font-size: 12px; color: var(--muted); min-width: 56px; }
 .l7-lib-n { margin: 0; font-size: 13px; color: var(--muted); }
+.l7-lib-more { display: flex; justify-content: center; }
+.l7-lib-more:empty { display: none; }
 .l7-lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 16px; align-items: start; }
 .l7-lib-grid.refs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
 .l7-lib-grid > .l7-sbox { grid-column: 1 / -1; }
