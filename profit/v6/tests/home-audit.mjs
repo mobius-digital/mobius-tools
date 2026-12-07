@@ -40,6 +40,9 @@ await ok('13: today with no store read is "No store read yet today", a real $0 h
   assert.match(HD.merNote({ value: 2.1, scope: 'web', includes: 'Online store only. Amazon ads left out: Amazon sales are not read, so Store MER leaves both out' }), /Amazon sales are not read/);
   assert.equal(HD.merNote({ value: null, scope: 'all', includes: 'x' }), null);
   assert.match(read('pages/home/v7.js'), /HD\.merNote\(mer\)/);
+  /* phones hide the tile sub lines (767px and under) but never the MER label (Fable 12-06) */
+  assert.equal((read('pages/home/v7.js').match(/l7-mernote/g) || []).length, 4, 'every MER label carries l7-mernote');
+  assert.match(read('v7-system.css'), /\.l7-home \.l7-hstats \.l7-wn\.l7-mernote \{ display: block; \}/);
   assert.match(read('pages/home/v7.js'), /No store read yet today/);
 });
 

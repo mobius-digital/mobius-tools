@@ -272,6 +272,15 @@ await ok('Include Amazon on but Amazon sales not read (Bonk live): Amazon ads st
   assert.match(sales.includes, /Amazon sales are not read/);
   assert.match(mer.includes, /Amazon sales are not read/);
   close(mer.breakdown.rows.find(r => r.id === 'ad_spend').value, spend.value, 'MER bottom = the spend without Amazon ads');
+  /* decided by whether the read happened, not the value: a real read of $0 Amazon sales still counts the ads */
+  await useFixtures({
+    'hub-paid-all': j => { const x = structuredClone(j); x.brands.forEach(b => b.rows.push({ id: 'amazon', label: 'Amazon ads', spend: 500, prev_spend: 400 })); return x; },
+    'hub-store': j => { const x = structuredClone(j); x.brands.forEach(b => { if (b.cur && b.cur.amazon) b.cur.amazon.sales = 0; }); return x; },
+  });
+  saveSetting('include_channels', ['amazon']); resetCache();
+  const zero = await M.metric('ad_spend', nl(), W(), { compare: 'none' });
+  assert.ok(zero.breakdown.rows.some(r => r.id === 'amazon'), 'a $0 read is a read: Amazon ads counted');
+  assert.ok(!/not read/.test(zero.includes || ''));
   saveSetting('include_channels', []); await useFixtures();
 });
 

@@ -538,7 +538,8 @@ export const AMAZON_OUT = {
   unread: 'Amazon ads left out: Amazon sales are not read, so Store MER leaves both out',
   all: 'Amazon ads left out: the all-brands total has no Amazon sales',
 };
-/** Amazon sales for one brand and window from the store read, or null when the read has none. */
+/** Amazon sales for one brand and window from the store read: a number when Triple Whale sent Amazon rows ($0 included,
+    a real read), null when it sent none (not read). The hub's sumM answers null for no rows, never 0. */
 async function amazonSalesRead(b, win, opts = {}) {
   try {
     const s = await loadStore(b, win, opts);

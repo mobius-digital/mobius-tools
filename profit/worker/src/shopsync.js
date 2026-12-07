@@ -258,6 +258,19 @@ export function webFromOrders(cash, counts, journey = true) {
     web_refunds: m.refunds, web_sales: m.sales, web_orders: c.orders, web_new_orders: journey ? c.new_orders : null };
 }
 
+/** The UTC instant (ISO) a store day starts in the store's time zone: '2026-11-20' in Chicago -> '2026-11-20T06:00:00.000Z'.
+    The orders filter starts here (Fable 12-06: starting a whole UTC day early made a resumed read of a busy store page
+    through ~30 hours of orders it then dropped, and never reached the day it resumed). */
+export function dayStartUtc(day, tz) {
+  const guess = Date.parse(day + 'T00:00:00Z');
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz || 'UTC', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const off = ms => { const p = fmt.formatToParts(new Date(ms)), g = k => +p.find(x => x.type === k).value; return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - ms; };
+    let t = guess - off(guess); t = guess - off(t);
+    return new Date(t).toISOString();
+  } catch { return new Date(guess - 864e5).toISOString(); }
+}
+
 /** The calendar day of an ISO timestamp in the store's time zone. */
 export function dayIn(iso, tz) {
   const d = new Date(iso);
@@ -415,9 +428,8 @@ export async function syncShopDaily(env, row, opts = {}) {
   /* 2. Paid orders per day (and, orders-only, the money), read order by order inside the read_orders window. */
   let start = ordersStart(today, days, row.scopes);
   if (opts.from && /^\d{4}-\d{2}-\d{2}$/.test(opts.from) && opts.from > start) start = opts.from;
-  /* created_at with the store's offset is not known here, so read from a day early in UTC and drop what is outside. */
-  const since = new Date(start + 'T00:00:00Z'); since.setUTCDate(since.getUTCDate() - 1);
-  const filter = `created_at:>='${since.toISOString()}'`;
+  /* from the start day's first second in the store's time zone (the day test below still drops anything outside) */
+  const filter = `created_at:>='${dayStartUtc(start, tz)}'`;
   const read = async journey => {
     const byDay = {}, cash = {}, webDay = {}, webCash = {}, cancel = {}, webCancel = {};
     let after = null, pages = 0, more = false, lastDay = null;
@@ -593,7 +605,8 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
     /* ShopifyQL-money stores read money fields too (the online store split), so 45 orders a page: 40 pages = 1,800
        orders, three days of a 600-a-day store (coordinator 12-06: 20 pages left a 300-a-day store unfinished) */
     const want = !fromOrders ? 40 : wide ? 80 : 30;
-    const maxPages = [want, 40, 20, 8].filter(p => p <= want).find(p => canAfford(p + 4));
+    /* reserve the whole read: one very busy first day may take 3x the pages (hardPages in syncShopDaily) */
+    const maxPages = [want, 40, 20, 8].filter(p => p <= want).find(p => canAfford(p * 3 + 4));
     if (!maxPages) { out.push({ shop: row.shop, deferred: 'out of subrequest budget' }); break; }
     await env.DB.prepare(`UPDATE p_shopify SET orders_try_at = ?2 WHERE shop = ?1`).bind(row.shop, stampOf(now())).run().catch(() => {});
     try {
@@ -609,16 +622,25 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
       const back = resume ? daysBack(resume, now()) + 2 : 0;
       const useResume = resume && back <= reachDays;
       const r = await syncShopDaily(env, row, { token, F, days: useResume ? Math.max(base, back) : base, maxPages, now, ...(useResume ? { from: resume } : {}) });
-      const nextResume = r.resume_from || null;
+      let nextResume = r.resume_from || null, skipped = null;
+      /* A resumed read that finished no day (one day over 3x the pages) would loop on that day every hour: move on to
+         the next day (or start over when it was today) and say so, never burn the same pages forever. */
+      if (useResume && nextResume === resume) {
+        skipped = resume;
+        const next = addDay(resume, 1);
+        nextResume = next <= dayIn(new Date(now()).toISOString(), r.tz) ? next : null;
+        console.log(`shopsync: ${row.shop} skipped ${resume} (more orders than ${maxPages * 3} pages); moving on`);
+      }
       if (nextResume !== (row.orders_resume_day || null)) {
         await env.DB.prepare(`UPDATE p_shopify SET orders_resume_day = ?2 WHERE shop = ?1`).bind(row.shop, nextResume).run().catch(() => {});
       }
-      /* Stamp the wide read only when it covered all 14 days; a read the page cap cut short goes again next hour. */
-      if (wide && r.money_source === 'orders' && !r.resume_from) {
+      /* Stamp the wide read only when THIS read covered all 14 days: not cut short, and not a resumed read (which starts
+         part way in); a resumed finish leaves the wide read due, so the next hour reads the 14 days whole. */
+      if (wide && r.money_source === 'orders' && !r.resume_from && !useResume) {
         await env.DB.prepare(`UPDATE p_shopify SET orders_wide_at = ?2 WHERE shop = ?1`).bind(row.shop, stampOf(now())).run().catch(() => {});
       }
       out.push({ shop: r.shop, money_source: r.money_source, money_days: r.money_days, order_days: r.order_days,
-        ...(r.resume_from ? { resume_from: r.resume_from } : {}), ...(useResume ? { resumed_from: resume } : {}), ...(r.access ? { access: r.access } : {}) });
+        ...(r.resume_from ? { resume_from: r.resume_from } : {}), ...(useResume ? { resumed_from: resume } : {}), ...(skipped ? { skipped_day: skipped } : {}), pages: r.pages, ...(r.access ? { access: r.access } : {}) });
       /* An order webhook changed money on an older day (a refund, a cancel, an edit): re-read from that day in a pass of
          its own. The mark is taken (cleared only if it still holds the value read, so a webhook landing meanwhile keeps
          its own mark) and, when the page cap cuts the pass short, put back at the day it stopped so the next hour moves
@@ -628,7 +650,7 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
         await env.DB.prepare(`UPDATE p_shopify SET orders_dirty_day = NULL WHERE shop = ?1 AND orders_dirty_day = ?2`).bind(row.shop, dirty).run().catch(() => {});
         const reach = holdsAllOrders(row.scopes) ? 400 : ORDERS_WINDOW_DAYS;
         const back = daysBack(dirty, now()) + 2;
-        const dp = [20, 8].find(p => canAfford(p + 4));
+        const dp = [20, 8].find(p => canAfford(p * 3 + 4));
         if (back > (wide ? 14 : 3) && back <= reach + 2 && dp) {
           const d = await syncShopDaily(env, row, { token, F, days: Math.min(reach, back), maxPages: dp, now }).catch(e => ({ error: e.message }));
           if (d.resume_from || d.error) {
