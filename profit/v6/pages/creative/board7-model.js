@@ -332,12 +332,50 @@ export function splitFeed(comments = []) {
 export function briefText(lines = []) {
   return lines.map(l => (l.label ? l.label + ': ' : '') + (l.text || '')).join('\n');
 }
-/** The brief write for an edit (the app is the source now, prod-api.md): the html from the lines typed, the type and
-    sizes kept. -> { ok, error, body } */
-export function briefEdit(id, text, brief = {}) {
-  const t = String(text || '');
-  if (t.length > 8000) return { ok: false, error: 'Keep the brief under 8,000 characters.' };
-  return { ok: true, body: { id, brief: { ...(brief || {}), v: 2, html: briefHtml(t), format: (brief && brief.format) || '', sizes: (brief && brief.sizes) || [] } } };
+/* The brief's own html, cleaned to draw and to save (review of PR 559: the brief is edited WHOLE, links, pictures and
+   length kept; it goes on to Asana as it is). Every tag is rebuilt from an allow list, every other tag dropped (script,
+   style and the like with their insides), only safe attributes kept (href http/https/mailto, src http/https/data:image),
+   and a stray "<" in the text is escaped. Pure, so it runs in the tests without a page. */
+const BRIEF_TAGS = new Set(['p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'b', 'strong', 'i', 'em', 'u', 's', 'a', 'img', 'span', 'blockquote', 'code', 'pre', 'hr', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'sub', 'sup']);
+const BRIEF_VOID = new Set(['br', 'img', 'hr']);
+const BRIEF_DROP = /<(script|style|iframe|object|embed|template|noscript|svg|math|textarea|select|title|head)\b[\s\S]*?<\/\1\s*>/gi;
+const attrEsc = s => String(s).replace(/&(?!(?:[a-z]+|#\d+|#x[0-9a-f]+);)/gi, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const safeUrl = (u, img) => {
+  const v = String(u || '').replace(/&amp;/g, '&').trim(), low = v.replace(/[\s\u0000-\u001f]/g, '').toLowerCase();
+  if (/^https?:\/\//.test(low) || (!img && /^mailto:/.test(low))) return v;
+  if (img && /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(v)) return v;
+  return '';
+};
+export function cleanBrief(html) {
+  const src = String(html || '').replace(/<!--[\s\S]*?-->/g, '').replace(BRIEF_DROP, '');
+  const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+  let out = '', last = 0, m;
+  while ((m = tag.exec(src))) {
+    out += src.slice(last, m.index).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    last = tag.lastIndex;
+    const close = m[1] === '/', name = m[2].toLowerCase();
+    if (!BRIEF_TAGS.has(name)) continue;
+    if (close) { if (!BRIEF_VOID.has(name)) out += '</' + name + '>'; continue; }
+    const at = {};
+    for (const a of m[3].matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) at[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4] ?? '';
+    let keep = '';
+    if (name === 'a' && at.href && safeUrl(at.href, false)) keep += ' href="' + attrEsc(safeUrl(at.href, false)) + '" target="_blank" rel="noopener noreferrer"';
+    if (name === 'img') { const u = safeUrl(at.src, true); if (!u) continue; keep += ' src="' + attrEsc(u) + '" alt="' + attrEsc(at.alt || '') + '" loading="lazy"'; }
+    if (at.title) keep += ' title="' + attrEsc(at.title) + '"';
+    out += '<' + name + keep + '>';
+  }
+  return out + src.slice(last).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+/** Has the brief anything in it (words or a picture)? */
+export const briefHasBody = html => /<img\b/i.test(String(html || '')) || !!String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;|\s/g, '');
+/** The brief write for an edit (the app is the source now, prod-api.md): the WHOLE brief as edited, cleaned, never cut;
+    the type and sizes kept. -> { ok, error, body } */
+export const BRIEF_MAX = 1000000;
+export function briefEdit(id, html, brief = {}) {
+  const clean = cleanBrief(html);
+  if (!briefHasBody(clean)) return { ok: false, error: 'The brief is empty. Write what to make first.' };
+  if (clean.length > BRIEF_MAX) return { ok: false, error: 'This brief is too big to save (over 1 MB). Link the big pictures instead of pasting them.' };
+  return { ok: true, body: { id, brief: { ...(brief || {}), v: 2, html: clean, format: (brief && brief.format) || '', sizes: (brief && brief.sizes) || [] } } };
 }
 /** What the upload zone says: where the file goes. */
 export function dropWords(sheet, ad, num) {

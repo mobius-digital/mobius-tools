@@ -25,8 +25,8 @@ import { briefLines, lineOf, adState, fileOf, isLate } from './model.js';
 import { cardFor, send, why, uploadVersion } from './reads.js';
 import { openLoad } from './load.js';
 import { mark, said, setParam, query, oldCardLink, approveAllWords, commentWords, plural } from './sheet.js';
-import { panelFields, cardLinks, statusOf, moveChoices, mentionAt, mentionText, FORMATS, shortDay, threads, briefShown,
-  versionsOf, nextAdName, uploadProblem, dragHasFiles, progressWords, briefText, briefEdit, splitFeed, panelOrder, dropWords } from './board7-model.js';
+import { panelFields, cardLinks, statusOf, moveChoices, mentionAt, mentionText, FORMATS, shortDay, threads,
+  versionsOf, nextAdName, uploadProblem, dragHasFiles, progressWords, briefEdit, cleanBrief, briefHasBody, splitFeed, panelOrder, dropWords } from './board7-model.js';
 
 /* The brief write. prod.save is the route the current app saves the brief through; the backend source-of-truth
    pass (claude/prod-replace-asana, prod-api.md) keeps that shape, so the panel writes the same body either way. */
@@ -36,7 +36,9 @@ export const BRIEF_WRITE = 'prod.save';
 export function thumb({ src, art, video = false, alt = '' } = {}) {
   const el = h('div', { class: 'b7-thumb', style: art && art.bg ? { background: art.bg } : null });
   if (src) {
-    const img = h('img', { src, alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+    /* draggable false: a mouse drag on the picture must move the card, not start the browser's own image drag */
+    const img = h('img', { src, alt, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer', draggable: 'false' });
+    img.addEventListener('dragstart', e => e.preventDefault());
     img.addEventListener('error', () => img.replaceWith(ic(video ? 'video' : 'image')), { once: true });
     el.append(img);
   } else if (art && art.kind === 'ad' && art.text) el.append(h('span', { class: 'pr-art' }, art.text));
@@ -187,8 +189,10 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     const x = el.querySelector('.b7p-upx'); if (x) x.style.display = whole ? 'none' : '';
   }
 
+  /* one request per press: the button is really disabled while it runs (a double click never sends twice) */
   async function run(btn, name, bodyIn, ok) {
-    if (btn) btn.setAttribute('aria-disabled', 'true');
+    if (btn && (btn.disabled || btn.dataset.busy)) return null;
+    if (btn) { btn.disabled = true; btn.dataset.busy = '1'; btn.setAttribute('aria-disabled', 'true'); }
     try {
       const r = await send(name, bodyIn);
       await reread();
@@ -197,9 +201,10 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
       return r;
     } catch (e) {
       toast(why(e), { tone: 'bad' });
-      if (btn) btn.removeAttribute('aria-disabled');
       paint();
       return null;
+    } finally {
+      if (btn) { btn.disabled = false; delete btn.dataset.busy; btn.removeAttribute('aria-disabled'); }
     }
   }
 
@@ -402,34 +407,43 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   }
 
   /* ---------- 3. the brief: what to make. Edit in place (the app holds it now, not Asana) ---------- */
+  /* The brief is drawn and edited WHOLE (its own html, cleaned by cleanBrief): links, pictures and length kept, never
+     cut to a few lines. A long one folds behind "Show the whole brief". */
   function briefBlock(s) {
-    const all = briefLines(s.brief && s.brief.html);
-    const lines = briefShown(all, (s.ads || []).length > 0);
-    const editB = canWrite && !st.briefEdit ? button(all.length ? 'Edit' : 'Write the brief', { kind: 'ghost', size: 'sm', icon: 'edit', onClick: () => { st.briefEdit = true; st.briefText = briefText(all); paint(); } }) : null;
+    const html = cleanBrief(s.brief && s.brief.html);
+    const has = briefHasBody(html);
+    const editB = canWrite && !st.briefEdit ? button(has ? 'Edit' : 'Write the brief', { kind: 'ghost', size: 'sm', icon: 'edit', onClick: () => { st.briefEdit = true; st.briefHtml = html; paint(); } }) : null;
     const sec = h('section', { class: 'b7p-sec', 'aria-label': 'Brief' }, h('h3', null, 'Brief', h('span', { class: 'sp', style: { flex: '1' } }), editB));
     if (st.briefEdit) { sec.append(briefEditor(s)); return sec; }
-    sec.append(lines.length ? h('dl', { class: 'b7p-brief' }, lines.map(l => [h('dt', null, l.label || ''), h('dd', null, l.text)]))
-      : h('p', { class: 'b7p-quiet' }, canWrite ? 'No brief yet. Write what to make: the idea, the offer, what must show.' : 'No brief written yet.'));
+    if (!has) { sec.append(h('p', { class: 'b7p-quiet' }, canWrite ? 'No brief yet. Write what to make: the idea, the offer, what must show.' : 'No brief written yet.')); return sec; }
+    const body = h('div', { class: 'b7p-briefhtml' + (st.briefOpen ? ' open' : '') });
+    body.innerHTML = html;
+    sec.append(body);
+    requestAnimationFrame(() => {
+      if (st.briefOpen || body.scrollHeight <= body.clientHeight + 4) { body.classList.add('open'); return; }
+      const more = button('Show the whole brief', { kind: 'ghost', size: 'sm', onClick: () => { st.briefOpen = true; body.classList.add('open'); more.remove(); } });
+      body.after(more);
+    });
     return sec;
   }
   function briefEditor(s) {
-    const ta = h('textarea', { class: 'b7p-edit b7p-briefta', rows: '8', 'aria-label': 'The brief, one line per part', placeholder: 'Idea: ...\nOffer: ...\nMust show: ...\nHeadline: ...\nText: ...' });
-    ta.value = st.briefText || '';
-    ta.addEventListener('input', () => { st.briefText = ta.value; });
-    const stop = () => { st.briefEdit = false; st.briefText = ''; paint(); };
+    const ed = h('div', { class: 'b7p-edit b7p-briefed', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': 'The brief', 'data-ph': 'The idea, the offer, what must show, the headline and text. Paste links and pictures right in.' });
+    ed.innerHTML = st.briefHtml || '';
+    ed.addEventListener('input', () => { st.briefHtml = ed.innerHTML; });
+    const stop = () => { st.briefEdit = false; st.briefHtml = ''; paint(); };
     const save = button('Save brief', { kind: 'primary', size: 'sm', onClick: async () => {
-      const w = briefEdit(id, ta.value, s.brief || {});
-      if (!w.ok) { toast(w.error, { tone: 'bad' }); ta.focus(); return; }
+      const w = briefEdit(id, ed.innerHTML, s.brief || {});
+      if (!w.ok) { toast(w.error, { tone: 'bad' }); ed.focus(); return; }
       const r = await run(save, BRIEF_WRITE, w.body, 'Brief saved.');
-      if (r) { st.briefEdit = false; st.briefText = ''; paint(); }
+      if (r) { st.briefEdit = false; st.briefHtml = ''; paint(); }
     } });
-    ta.addEventListener('keydown', e => {
+    ed.addEventListener('keydown', e => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); }
       else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); }
     });
-    setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 30);
-    return h('div', { class: 'b7p-editbox' }, ta,
-      h('div', { class: 'row' }, save, button('Cancel', { kind: 'ghost', size: 'sm', onClick: stop }), h('span', { class: 'b7p-quiet hint' }, 'One line per part, like "Offer: Buy one, get one".')));
+    setTimeout(() => { ed.focus(); try { const r = document.createRange(); r.selectNodeContents(ed); r.collapse(false); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); } catch {} }, 30);
+    return h('div', { class: 'b7p-editbox' }, ed,
+      h('div', { class: 'row' }, save, button('Cancel', { kind: 'ghost', size: 'sm', onClick: stop }), h('span', { class: 'b7p-quiet hint' }, 'The whole brief, links and pictures kept. Ctrl+Enter saves.')));
   }
 
   /* ---------- activity and comments ---------- */
@@ -541,10 +555,13 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     });
     ta.addEventListener('blur', () => setTimeout(hide, 120));
     const post = button('Comment', { kind: 'primary', size: 'sm', onClick: async () => {
+      if (post.disabled || st.posting) return;   // one comment per press, even on a double click
       const text = ta.value.trim();
       if (!text) { ta.focus(); toast('Write the comment first.'); return; }
       st.note = ''; st.feedEnd = true;
+      st.posting = true;
       const r = await run(post, 'prod.comment', { id, body: text }, x => commentWords(x, text).replace('Note added', 'Comment added'));
+      st.posting = false;
       if (!r) { st.note = text; paint(); }
     } });
     return h('div', { class: 'b7p-compose' }, pick, ta, h('div', { class: 'row' }, h('span', { class: 'hint' }, '@name sends them a Slack message'), h('span', { style: { flex: '1' } }), post));

@@ -110,7 +110,7 @@ ${R} .b7-why { margin: 0 8px 6px; padding: 6px 8px; border-radius: 8px; font-siz
 ${R}.b7-dragging, ${R}.b7-dragging * { cursor: grabbing !important; }
 @media (prefers-reduced-motion: reduce) { ${R} .b7-card.pressing { transition: box-shadow 140ms ease; transform: none; } }
 ${R} .b7-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--surface-3); display: grid; place-items: center; color: var(--muted); }
-${R} .b7-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+${R} .b7-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; user-select: none; }
 ${R} .b7-thumb .ic { width: 20px; height: 20px; }
 ${R} .b7-thumb .pr-art { padding: 8% 9%; color: #fff; font-weight: 700; font-size: var(--fs-12); line-height: 1.15; align-self: end; justify-self: start; }
 ${R} .b7-thumb .pr-play { position: absolute; left: 6px; bottom: 6px; width: 20px; height: 20px; border-radius: 50%; background: rgba(22,19,15,.72); color: #fff; display: grid; place-items: center; }
@@ -280,7 +280,31 @@ ${R} .b7p-sec { padding: 22px 0 4px; }
 ${R} .b7p-sec + .b7p-sec { box-shadow: inset 0 1px 0 var(--line); margin-top: 18px; }
 ${R} .b7p-sec > h3 { margin: 0 0 12px; font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
 ${R} .b7p-sec > h3 .btn { margin: -4px 0; }
-${R} .b7p-briefta { min-height: 160px; font-family: inherit; }
+${R} .b7p-briefed { min-height: 180px; max-height: 60vh; overflow: auto; white-space: normal; overflow-wrap: anywhere; cursor: text; }
+${R} .b7p-briefed:empty::before { content: attr(data-ph); color: var(--muted); pointer-events: none; }
+${R} .b7p-briefhtml, ${R} .b7p-briefed { font-size: var(--fs-13); line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+${R} .b7p-briefhtml { max-height: 320px; overflow: hidden; position: relative; max-width: 72ch; }
+${R} .b7p-briefhtml:not(.open) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
+${R} .b7p-briefhtml.open { max-height: none; }
+${R} .b7p-briefhtml p, ${R} .b7p-briefed p { margin: 0 0 8px; }
+${R} .b7p-briefhtml div, ${R} .b7p-briefed div { margin: 0 0 8px; }
+${R} .b7p-briefhtml ul, ${R} .b7p-briefed ul { margin: 0 0 8px; }
+${R} .b7p-briefhtml ol, ${R} .b7p-briefed ol { margin: 0 0 8px; }
+${R} .b7p-briefhtml blockquote, ${R} .b7p-briefed blockquote { margin: 0 0 8px; }
+${R} .b7p-briefhtml pre, ${R} .b7p-briefed pre { margin: 0 0 8px; }
+${R} .b7p-briefhtml h1, ${R} .b7p-briefed h1 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h2, ${R} .b7p-briefed h2 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h3, ${R} .b7p-briefed h3 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h4, ${R} .b7p-briefed h4 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h5, ${R} .b7p-briefed h5 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h6, ${R} .b7p-briefed h6 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml ul, ${R} .b7p-briefed ul { padding-left: 20px; }
+${R} .b7p-briefhtml ol, ${R} .b7p-briefed ol { padding-left: 20px; }
+${R} .b7p-briefhtml strong, ${R} .b7p-briefhtml b { font-weight: 650; }
+${R} .b7p-briefhtml a, ${R} .b7p-briefed a { color: var(--ember-600, var(--ember-500)); text-decoration: underline; text-underline-offset: 2px; }
+${R} .b7p-briefhtml img, ${R} .b7p-briefed img { display: block; max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
+${R} .b7p-briefhtml table { border-collapse: collapse; display: block; overflow-x: auto; }
+${R} .b7p-briefhtml td, ${R} .b7p-briefhtml th { border: 1px solid var(--line); padding: 4px 8px; }
 ${R} .b7p-editbox .row { align-items: center; flex-wrap: wrap; }
 ${R} .b7p-editbox .hint { font-size: var(--fs-12); }
 /* Files: the drop zone first and big; the ads; the chosen ad big with its decisions beside it */

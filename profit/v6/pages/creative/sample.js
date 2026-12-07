@@ -31,6 +31,9 @@ const ADSETS = [
 ];
 const LINK = 'https://northlake.example.com/collections/holiday';
 
+/* a real picture on one card, so the board is tried with a real <img> thumbnail (a drag that starts on it) */
+const SHOT = new URL('../../../assets/screenshots/2-daily.png', import.meta.url).href;
+
 let W = null;
 function world() {
   if (W) return W;
@@ -41,7 +44,7 @@ function world() {
     row({ id: 'card_438', num: '438', title: 'Holiday gift guide', board: 'brief', format: 'Carousel', assignee: 'Sam Rivera', due: d(3), art: ART.warm, needs_client: 'idea', client_sent_at: iso(d(-1)), client_due: d(2) }),
     row({ id: 'card_437', num: '437', title: 'Shopping photos, belts', board: 'brief', format: 'Static', assignee: '', due: d(4) }),
     row({ id: 'card_431', num: '431', title: 'The belt that does more than a $150 one', board: 'making', format: 'Video', assignee: 'Riley Chen', due: d(2), art: ART.green }),
-    row({ id: 'card_430', num: '430', title: 'Christmas order by ads', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(-2), late: true, art: ART.warm }),
+    row({ id: 'card_430', num: '430', title: 'Christmas order by ads', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(-2), late: true, art: ART.warm, thumb: SHOT }),
     row({ id: 'card_434', num: '434', title: 'Holiday sale images', board: 'review', format: 'Static', assignee: 'Casey Brooks', due: d(1), launch_on: d(3), needs_client: 'ad', client_sent_at: iso(d(-3)), client_due: d(1), versions: 4, open_notes: 2, art: ART.bf }),
     row({ id: 'card_435', num: '435', title: 'Holiday countdown', board: 'review', format: 'Video', assignee: 'Sam Rivera', due: d(1), versions: 2, art: ART.slate }),
     row({ id: 'card_424', num: '424', title: 'Cyber week statics', board: 'ready', format: 'Static', assignee: 'Jordan Lee', due: d(0), versions: 3, art: ART.cm }),

@@ -16,7 +16,7 @@ import { boardFor, cardFor, send, alertsFor } from '../pages/creative/reads.js';
 import { sampleWrite, resetSample, markAlertSeen } from '../pages/creative/sample.js';
 import { boardColumns, briefLines } from '../pages/creative/model.js';
 import { DRAG, dragDecision, leanFor, columnAt, edgeSpeed, landIndex, dropFor, keyStep, undoOf, moveWithRollback,
-  PANEL_ORDER, panelOrder, splitFeed, briefText, briefEdit, dropWords, briefHtml } from '../pages/creative/board7-model.js';
+  PANEL_ORDER, panelOrder, splitFeed, briefEdit, dropWords, briefHtml, cleanBrief, briefHasBody, BRIEF_MAX } from '../pages/creative/board7-model.js';
 import { prodAlertRows } from '../bell-model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -114,7 +114,7 @@ await ok('a drop moves the card at once with Undo in the toast; Undo is the same
 await ok('the drag code: pointer events (no HTML drag on the board), 1:1 transform, a long press for a finger, reduce motion, Escape', () => {
   const d = src('pages/creative/drag7.js');
   assert.match(d, /addEventListener\('pointerdown'/);
-  assert.ok(!/dragstart|draggable/.test(d), 'no HTML drag and drop');
+  assert.ok(!/draggable\s*[:=]\s*['"]?true|addEventListener\('(dragover|drop)'/.test(d),'no HTML drag and drop (dragstart is only ever cancelled)');
   assert.match(d, /translate3d\(\$\{x - d\.ox - d\.r\.left\}px/, 'the copy sits under the pointer');
   assert.ok(!/transition[^;\n]*\n?[^;\n]*track\(/.test(d), 'no transition while held');
   assert.match(d, /touchmove', stopScroll, \{ passive: false \}/, 'a carried card stops the page scrolling');
@@ -149,21 +149,50 @@ await ok('comments are people talking; activity is what happened, newest first',
   assert.deepEqual(t, [...t].sort().reverse());
 });
 
-await ok('the brief edits as plain lines and saves the same body the app reads back', async () => {
+await ok('the brief is edited and saved WHOLE: links, pictures and length kept, never cut to a few lines', async () => {
   fresh();
   const s = await cardFor('card_434');
-  const lines = briefLines(s.brief && s.brief.html);
-  const text = briefText(lines);
-  assert.ok(text.split('\n').length === lines.length);
-  const w = briefEdit('card_434', text + '\nMust show: the gift box', s.brief);
+  /* a long Asana brief: 40 parts, a link and a picture */
+  const long = Array.from({ length: 40 }, (_, k) => '<p><strong>Part ' + (k + 1) + ':</strong> ' + 'words '.repeat(40) + '</p>').join('')
+    + '<p>Inspo: <a href="https://www.example.com/ref?a=1&amp;b=2">the reference ad</a></p><p><img src="https://cdn.example.com/brief/shot.jpg" alt="Shot"></p>';
+  assert.ok(briefLines(long).length < 40, 'the old plain-line reading cut it (why the edit no longer uses it)');
+  const w = briefEdit('card_434', long + '<p>Must show: the gift box</p>', s.brief);
   assert.equal(w.ok, true);
   assert.equal(w.body.brief.format, s.brief.format, 'the type is kept');
+  assert.equal(w.body.brief.v, 2);
+  for (let k = 1; k <= 40; k++) assert.ok(w.body.brief.html.includes('Part ' + k + ':'), 'part ' + k + ' kept');
+  assert.ok(w.body.brief.html.includes('<a href="https://www.example.com/ref?a=1&amp;b=2" target="_blank" rel="noopener noreferrer">the reference ad</a>'), 'the link kept');
+  assert.ok(w.body.brief.html.includes('<img src="https://cdn.example.com/brief/shot.jpg" alt="Shot" loading="lazy">'), 'the picture kept');
+  assert.ok(w.body.brief.html.length > 10000, 'no 8,000 character cut');
   await send('prod.save', w.body);
-  const back = briefLines((await cardFor('card_434')).brief.html);
-  assert.equal(back.at(-1).label, 'Must show'); assert.equal(back.at(-1).text, 'the gift box');
-  assert.equal(briefEdit('x', 'a'.repeat(8001)).ok, false);
-  assert.equal(briefHtml('<b>x</b>'), '<p>&lt;b&gt;x&lt;/b&gt;</p>', 'typed html is text');
-  assert.match(src('pages/creative/panel7.js'), /run\(save, BRIEF_WRITE, w\.body, 'Brief saved\.'\)/);
+  const back = (await cardFor('card_434')).brief.html;
+  assert.equal(back, w.body.brief.html, 'what is saved is what comes back, whole');
+  assert.equal(cleanBrief(back), back, 'a second save changes nothing');
+  assert.equal(briefEdit('x', '<p> </p>').ok, false, 'an empty brief is refused, not saved');
+  assert.equal(briefEdit('x', 'x'.repeat(BRIEF_MAX + 1)).ok, false, 'too big is refused, never cut');
+  assert.equal(briefHasBody('<p><img src="https://a.b/c.png"></p>'), true, 'a picture alone is a brief');
+  const src2 = src('pages/creative/panel7.js');
+  assert.ok(src2.includes("run(save, BRIEF_WRITE, w.body, 'Brief saved.')"));
+  assert.ok(src2.includes('briefEdit(id, ed.innerHTML, s.brief || {})'), 'the editor saves its whole html');
+  assert.ok(!src2.includes('briefText('), 'no plain-line rebuild in the panel');
+});
+
+await ok('the brief html is cleaned: no scripts, handlers or javascript links; typed text stays text', () => {
+  const dirty = '<p onclick="x()">Hi <script>alert(1)</script><b>bold</b> <a href="javascript:alert(1)">bad</a> <a href=" JaVaScRiPt:alert(1)">bad2</a> <img src=x onerror=alert(1)><img src="data:image/svg+xml;base64,PHN2Zz4="> <iframe src="https://e.com"></iframe><style>p{}</style>a < b &amp; c</p>';
+  const c = cleanBrief(dirty);
+  assert.ok(!/script|onclick|onerror|javascript|iframe|style|svg/i.test(c), c);
+  assert.equal(c, '<p>Hi <b>bold</b> <a>bad</a> <a>bad2</a>  a &lt; b &amp; c</p>');
+  assert.equal(cleanBrief('<p>2 < 3 <img src="https://a.b/x.png" alt=\'q"t\'></p>'), '<p>2 &lt; 3 <img src="https://a.b/x.png" alt="q&quot;t" loading="lazy"></p>');
+  assert.ok(!/<script/i.test(cleanBrief('<scr<script>x</script>ipt>alert(1)</p>')), 'a split tag never rebuilds a script');
+  assert.equal(briefHtml('<b>x</b>'), '<p>&lt;b&gt;x&lt;/b&gt;</p>', 'New card lines typed as text stay text');
+});
+
+await ok('a button press sends once: run() really disables the button while it runs; Comment ignores a double click', () => {
+  const p = src('pages/creative/panel7.js');
+  assert.ok(p.includes('if (btn && (btn.disabled || btn.dataset.busy)) return null;'));
+  assert.ok(p.includes("btn.disabled = true; btn.dataset.busy = '1';"));
+  assert.ok(p.includes('} finally {\n      if (btn) { btn.disabled = false;'), 'and gives it back after, whatever the answer');
+  assert.ok(p.includes('if (post.disabled || st.posting) return;'));
 });
 
 await ok('the upload zone says where the file goes: the next version of an ad, or a new ad', () => {

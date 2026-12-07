@@ -17,9 +17,10 @@ import { DRAG, dragDecision, leanFor, columnAt, edgeSpeed, landIndex, dropFor } 
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
-export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () => {} } = {}) {
+export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () => {}, onIdle = () => {} } = {}) {
   let press = null;   // { el, card, id, x, y, t, type, timer }
   let drag = null;    // the live drag
+  let flying = 0;     // copies still settling
 
   const cols = () => [...boardEl.querySelectorAll('.b7-col')].map(el => { const r = el.getBoundingClientRect(); return { id: el.dataset.col, el, left: r.left, right: r.right }; });
 
@@ -49,13 +50,13 @@ export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () =>
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', cancelPress);
   }
-  function cancelPress() { if (drag) end(null); clearPress(); unlisten(); }
+  function cancelPress() { if (drag) end(null); clearPress(); unlisten(); if (!drag && !flying) onIdle(); }
 
   function move(e) {
     if (press && !drag) {
       if (e.pointerId !== press.id) return;
       const k = dragDecision({ pointerType: press.type, dx: e.clientX - press.x, dy: e.clientY - press.y, ms: performance.now() - press.t });
-      if (k === 'cancel') { clearPress(); unlisten(); return; }
+      if (k === 'cancel') { clearPress(); unlisten(); if (!flying) onIdle(); return; }
       if (k === 'start') begin(e.clientX, e.clientY);
       else { press.lx = e.clientX; press.ly = e.clientY; }
       return;
@@ -87,8 +88,6 @@ export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () =>
     press = null;
     drag.homeCol.classList.add('from');
     boardEl.classList.add('dragon');
-    /* a finger: stop the page scrolling under the carried card (the listener has to be non-passive) */
-    window.addEventListener('touchmove', stopScroll, { passive: false });
     window.addEventListener('keydown', key, true);
     track(x, y);
     drag.raf = requestAnimationFrame(scroll);
@@ -157,7 +156,7 @@ export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () =>
   }
 
   function up(e) {
-    if (press && !drag) { clearPress(); unlisten(); return; }  // a click: the card's own click opens it
+    if (press && !drag) { clearPress(); unlisten(); if (!flying) onIdle(); return; }  // a click: the card's own click opens it
     if (!drag || e.pointerId !== drag.id) return;
     const res = dropFor(drag.card, columnAt(cols(), e.clientX));
     end(res.ok ? res.to : null);
@@ -169,8 +168,8 @@ export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () =>
     const d = drag;
     if (!d) return;
     drag = null;
+    flying++;
     cancelAnimationFrame(d.raf);
-    window.removeEventListener('touchmove', stopScroll);
     window.removeEventListener('keydown', key, true);
     /* a click fires after pointerup on the card under it: swallow that one */
     const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
@@ -185,6 +184,7 @@ export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () =>
       boardEl.querySelectorAll('.b7-why').forEach(n => n.remove());
       empties();
     };
+    const idle = () => { flying = Math.max(0, flying - 1); if (!drag && !press && !flying) onIdle(); };
     const fly = (r, done) => {
       if (reduced()) { d.ghost.style.transition = 'opacity 120ms linear'; d.ghost.style.opacity = '0'; setTimeout(done, 120); return; }
       d.ghost.style.transition = `transform ${DRAG.settleMs}ms ${EASE}, box-shadow ${DRAG.settleMs}ms ${EASE}`;
@@ -194,13 +194,22 @@ export function attachDrag(boardEl, { cardOf, colCards, onDrop, onSettle = () =>
       d.ghost.addEventListener('transitionend', go, { once: true });
       setTimeout(go, DRAG.settleMs + 60);
     };
-    if (!to) { fly(land, () => { settle(); d.el.focus({ preventScroll: true }); }); return; }
-    fly(land, () => { settle(); onSettle(d.card.id); });
+    if (!to) { fly(land, () => { settle(); d.el.focus({ preventScroll: true }); idle(); }); return; }
+    fly(land, () => { settle(); onSettle(d.card.id); idle(); });
     onDrop(d.card, to);
   }
 
   boardEl.addEventListener('pointerdown', down);
+  /* a finger: stop the page scrolling under the carried card. Registered ONCE here, non-passive, before any touch (iOS
+     Safari ignores a touchmove listener added in the middle of a touch); it only stops the scroll while a card is carried */
+  window.addEventListener('touchmove', stopScroll, { passive: false });
+  /* a picture in a card: never the browser's own image or link drag (it would steal the pointer and the card flies home) */
+  const noNative = e => { if (e.target && e.target.closest && e.target.closest('.b7-card')) e.preventDefault(); };
+  boardEl.addEventListener('dragstart', noNative);
   /* a long press on a phone must not open the text menu or select words */
   boardEl.addEventListener('contextmenu', e => { if (e.target.closest('.b7-card') && (drag || (press && press.type === 'touch'))) e.preventDefault(); });
-  return () => { boardEl.removeEventListener('pointerdown', down); if (drag) end(null); clearPress(); unlisten(); };
+  const detach = () => { boardEl.removeEventListener('pointerdown', down); boardEl.removeEventListener('dragstart', noNative); window.removeEventListener('touchmove', stopScroll); if (drag) end(null); clearPress(); unlisten(); };
+  /* busy while a card is held, carried or still flying to its place: the board waits to redraw until then (onIdle) */
+  detach.active = () => !!(drag || press || flying);
+  return detach;
 }

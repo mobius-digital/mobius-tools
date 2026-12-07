@@ -230,6 +230,9 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     return el;
   }
   function drawBoard(list) {
+    /* never under a held card: a redraw (an answer, a reread) waits until the drag is over and the card has landed,
+       then draws the newest state (review of PR 559: a second card picked up right after a drop flew home) */
+    if (detach.active && detach.active()) { st.redraw = true; return; }
     const old = viewEl.querySelector('.b7-board');
     const keepX = old ? old.scrollLeft : 0;
     const keepY = old ? Object.fromEntries([...old.querySelectorAll('.b7-col')].map(x => [x.dataset.col, x.querySelector('.b7-cards').scrollTop])) : {};
@@ -244,6 +247,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       colCards: id => (cols.find(k => k.id === id) || { cards: [] }).cards,
       onDrop: (c, to) => { st.landing = c.id; move(c.id, to); },
       onSettle: id => { if (st.landing === id) st.landing = null; const n = viewEl.querySelector('.b7-card.landing[data-card="' + CSS.escape(id) + '"]'); if (n) n.classList.remove('landing'); },
+      onIdle: () => { if (st.redraw) { st.redraw = false; draw(); } },
     }) : () => {};
     const back = st.refocus || had;
     if (back) { const n = el.querySelector('.b7-card[data-card="' + CSS.escape(back) + '"]'); if (n) { n.focus({ preventScroll: true }); if (st.refocus) n.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } st.refocus = null; }
