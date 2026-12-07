@@ -10,7 +10,7 @@ import { h } from '../../kit.js';
 import { card, table7, seg, select7, field, stateBox, sheet7, skeleton7, logoRow, pathList, nameCell, stackBar } from '../../kit/v7.js';
 import { setQuery, queryNow } from '../../kit/query.js';
 import { pointName } from '../../kit/ember.js';
-import { ordersPaths, orderPath, channelMeta, ORDER_FILTERS } from '../../metrics.js';
+import { ordersPaths, orderPath, channelMeta, ORDER_FILTERS, allChannels } from '../../metrics.js';
 import { modelLabel } from '../../sources.js';
 import { adThumbs } from '../customers/reads.js';
 import { clockOf } from './orders.js';
@@ -24,6 +24,23 @@ const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tik
   shop_app: '#0EA5E9', postpilot: '#94A3B8', other_app: '#CBD5E1', organic: 'var(--direct)', none: '#475569' };
 const itemsOf = o => o.channels.map(c => ({ mark: c.logo ? mark(c.logo) : null, label: c.label, on: o.credited.includes(c.id) }));
 
+/** Finding 27 (audit 2026-12-06): the answer line and the split cover the WHOLE window, not the newest 25 orders. rows:
+    All channels' rows for the same dates and model (Triple Whale's orders and sales per channel, paid and unpaid).
+    -> [{ id, label, paid, n, sales }] by sales, or null when the read did not answer. Pure. */
+export function windowCredit(rows) {
+  if (!Array.isArray(rows)) return null;
+  return rows.filter(r => r && (okN(r.twPurchases) && +r.twPurchases > 0 || okN(r.twSales) && +r.twSales > 0))
+    .map(r => ({ id: r.id, label: r.label, paid: r.kind === 'paid', n: okN(r.twPurchases) ? +r.twPurchases : 0, sales: okN(r.twSales) ? +r.twSales : 0 }))
+    .sort((a, b) => b.sales - a.sales);
+}
+/** The answer line for the whole window. Paid credit can overlap (one order credited to two platforms), so no grand
+    total of orders is claimed; the unpaid rows are orders with no ad click and do not overlap. Pure. */
+export function windowAnswer(list, money) {
+  if (!list || !list.length) return 'No orders to read in these dates.';
+  const top = list[0], unpaid = list.filter(x => !x.paid).reduce((a, x) => a + x.n, 0);
+  return 'In these dates, ' + top.label + ' got credit for the most sales: ' + money(top.sales) + ' from ' + Math.round(top.n) + (Math.round(top.n) === 1 ? ' order' : ' orders') + '. ' +
+    (unpaid ? Math.round(unpaid) + (Math.round(unpaid) === 1 ? ' order' : ' orders') + ' had no ad click (email, organic and so on).' : 'Every order came from an ad.');
+}
 export function renderOrders7(el, ctx, d) {
   const brand = ctx.brand, win = ctx.win, first = d.first;
   const cur = first.currency || brand.currency || 'USD', money = v => (okN(v) ? numText(+v, 'money', { cur }) : 'Not read'); /* an order's total, to the cent */
@@ -44,17 +61,26 @@ export function renderOrders7(el, ctx, d) {
     const ch = id ? o.channels.find(x => x.id === id) || channelMeta(id) : null;
     return ch;
   };
+  /* the whole window: All channels' rows for the same dates and model (finding 27); the list below stays paged */
+  let whole = null;
+  allChannels(brand, win, { model: ctx.attribution }).then(t => { whole = t && t.state === 'ok' ? windowCredit(t.rows) : null; summary(); }, () => {});
   const summary = () => {
+    if (whole && !S.q && !S.channel && !S.who) {
+      answer.textContent = windowAnswer(whole, money);
+      split.replaceChildren(whole.length ? stackBar({ label: 'Share of sales, by who got the credit', fmt: money,
+        parts: whole.map(x => ({ label: x.label, value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }) : '');
+      return;
+    }
     const by = new Map();
     S.orders.forEach(o => { const ch = creditOf(o); const k = ch ? ch.id : 'none'; const t = by.get(k) || { label: ch ? ch.label : 'No credit', paid: ch ? ch.paid : false, n: 0, sales: 0 }; t.n++; t.sales += okN(o.total) ? +o.total : 0; by.set(k, t); });
     const list = [...by.entries()].map(([id, t]) => ({ id, ...t })).sort((x, y) => y.sales - x.sales);
     const all = S.orders.length, paidN = list.filter(x => x.paid).reduce((a, x) => a + x.n, 0);
     if (!all) { answer.textContent = 'No orders to read in these dates.'; split.replaceChildren(); return; }
     const top = list[0];
-    answer.textContent = 'Of the newest ' + all + ' orders, ' + top.label + ' got credit for the most: ' + top.n + (top.n === 1 ? ' order' : ' orders') + ', ' + money(top.sales) + '. ' +
+    answer.textContent = 'Of the ' + all + ' orders listed, ' + top.label + ' got credit for the most: ' + top.n + (top.n === 1 ? ' order' : ' orders') + ', ' + money(top.sales) + '. ' +
       (paidN === all ? 'Every one came from an ad.' : paidN === 0 ? 'None came from an ad click.' : (all - paidN) + ' had no ad click (email, organic and so on).');
     split.replaceChildren(stackBar({ label: 'Share of sales, by who got the credit', fmt: money,
-      parts: list.map(x => ({ label: x.label + ', ' + x.n + (x.n === 1 ? ' order' : ' orders'), value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }));
+      parts: list.map(x => ({ label: x.label, value: x.sales, color: COLOR[x.id] || (x.paid ? 'var(--muted)' : 'var(--line-strong)') })) }));
   };
   const creditCell = (v, r) => {
     const ch = creditOf(r);

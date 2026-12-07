@@ -173,6 +173,7 @@
                 {
                   "id": "1001",
                   "name": "412 A | Still",
+                  "status": "ACTIVE",
                   "media_type": "image",
                   "first_spend": "2026-01-02",
                   "spend": 120,
@@ -210,6 +211,7 @@
                 {
                   "id": "1002",
                   "name": "412 B | Still",
+                  "status": "ACTIVE",
                   "media_type": "image",
                   "first_spend": "2025-12-30",
                   "spend": 75,
@@ -319,6 +321,7 @@
                 {
                   "id": "1003",
                   "name": "Giveaway | Video",
+                  "status": "ACTIVE",
                   "media_type": "video",
                   "first_spend": "2026-01-04",
                   "spend": 30,

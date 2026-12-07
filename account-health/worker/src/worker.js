@@ -1,3 +1,4 @@
+import { syncAdStatus, adStatusAfterWrite, AD_STATUS_FIELDS, AD_STATUS_PAGE, AD_LIVEISH } from './adstatus.js';
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
@@ -118,7 +119,7 @@ import { storeKey as klaviyoStore, forgetKey as klaviyoForget, useFetch as klavi
 import { klaviyoWriteRoute, klaviyoCan } from './klaviyowrite.js';
 import { handleLeaks, leaksFor } from './leaks.js';
 import { adsInvite as googleAdsInvite } from './google.js';
-import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
+import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsCredit, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
 import { handleDrops, dropsTick } from './drops.js';
 import { handleAdTags, googleSuffixWrite, tagSnapshot, metaWriteGate } from './adtags.js';
@@ -449,8 +450,13 @@ async function syncMetaStructure(env, acct, force = false) {
       daily_budget = excluded.daily_budget, optimization_goal = excluded.optimization_goal, min_spend = excluded.min_spend, start_time = excluded.start_time, end_time = excluded.end_time, synced_at = excluded.synced_at`)
     .bind(acct.act_id, String(a.id), a.campaign_id ? String(a.campaign_id) : null, a.name || null, a.effective_status || a.status || null, cents(a.daily_budget), a.optimization_goal || null, cents(a.daily_min_spend_target), a.created_time || null, a.start_time || null, a.end_time || null));
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50).map(x => x.__raw || x));
+  /* audit 2026-12-06: each ad's own status (ads.status was never written, so every ad read Off in the Ads > Meta tree) */
+  const adStatus = await syncAdStatus(env, acct, {
+    first: () => meta(env, `${acct.act_id}/ads`, { fields: AD_STATUS_FIELDS, effective_status: AD_LIVEISH, limit: AD_STATUS_PAGE }),
+    next: async u => { const pg = await (await xfetch(u)).json(); if (pg.error) throw new MetaError(pg.error.message, pg.error.code); return pg; },
+  }).catch(e => ({ error: e.message }));
   await putSetting(env, key, new Date().toISOString());
-  return { campaigns: camps.length, adsets: sets.length };
+  return { campaigns: camps.length, adsets: sets.length, ads: adStatus };
 }
 
 const PURCHASE_TYPES = ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase'];
@@ -9126,20 +9132,21 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (path === '/api/meta/undo' && /^xw_/.test(String(body.write || ''))) return json(await googleLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who }));
         if (path === '/api/meta/undo') {
           const r = await metaLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who });
-          if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);
+          if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset' || r.level === 'ad')) await syncedRow(r.level, r.object, r.before);
           if (r.ok && r.after?.created) await env.DB.prepare(`UPDATE meta_adsets SET status = 'ARCHIVED' WHERE adset_id = ?1`).bind(String(r.after.created)).run().catch(() => {});
           return json(r);
         }
         /* a tag write on a live ad is only previewed here; the real one goes through /api/adtags/apply (adtags.js) */
         const gate = metaWriteGate(body); if (gate) return json({ error: gate }, 400);
         const r = await metaLocusWrite(env, md, { ...body, act }, { who });
-        if (r.ok && !r.dry && r.after && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.after);
+        if (r.ok && !r.dry && r.after && (r.level === 'campaign' || r.level === 'adset' || r.level === 'ad')) await syncedRow(r.level, r.object, r.after);
         /* A Today's call made on the page counts on the morning card's calls line (all made = struck through). */
         if (r.ok && !r.dry && r.object) await cardCallMade(env, cardDeps(), act, r.object).catch(() => {});
         /* Changes made here reach the client in the next 6-hour update's "What we did" (standing.js, client_why). */
         return json(r);
       } catch (e) { return json({ error: e.message }, 502); }
       async function syncedRow(level, id, vals) {
+        if (level === 'ad') return adStatusAfterWrite(env, id, vals);
         const t = level === 'campaign' ? 'meta_campaigns' : 'meta_adsets', k = level === 'campaign' ? 'campaign_id' : 'adset_id';
         const map = { status: ['status', v => v], name: ['name', v => v], daily_budget: ['daily_budget', v => (+v > 0 ? +v / 100 : null)], lifetime_budget: ['lifetime_budget', v => (+v > 0 ? +v / 100 : null)], daily_min_spend_target: ['min_spend', v => (+v > 0 ? +v / 100 : null)] };
         for (const [f, v] of Object.entries(vals || {})) {
@@ -10143,7 +10150,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (path === '/api/assets/sync' && request.method === 'POST') { const s1 = await syncAssets(env, act); const t1 = s1.error ? null : await tagAssets(env, act, Math.min(+url.searchParams.get('tag') || 30, 60)); return json({ sync: s1, tag: t1 }); }
         if (path === '/api/assets/folders' && request.method === 'PUT') { const b = await request.json().catch(() => ({})); const folders = (Array.isArray(b.folders) ? b.folders : String(b.folders || '').split(/[\s,]+/)).filter(Boolean).slice(0, 10);
           await env.DB.prepare(`INSERT INTO p_br_doc (act_id, line_id, key, data_json, status, source, updated_at) VALUES (?1, '', 'assets', ?2, 'approved', 'staff', datetime('now')) ON CONFLICT(act_id, line_id, key) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`).bind(act, JSON.stringify({ folders })).run(); return json({ ok: true, folders }); }
-        if (path === '/api/assets') return json(await listAssets(env, act, { q: url.searchParams.get('q'), people: url.searchParams.get('people'), setting: url.searchParams.get('setting'), source: url.searchParams.get('source'), limit: url.searchParams.get('limit') }));
+        if (path === '/api/assets') return json(await listAssets(env, act, { q: url.searchParams.get('q'), people: url.searchParams.get('people'), setting: url.searchParams.get('setting'), source: url.searchParams.get('source'), limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset'), kind: url.searchParams.get('kind') }));
         /* Studio "From the library" (2026-10-08): one image at Studio size; the browser shrinks and uploads it like a picked file. */
         if (path === '/api/assets/file' && request.method === 'GET') { const f = await assetFile(env, act, url.searchParams.get('id') || ''); return new Response(f.buf, { headers: { 'Content-Type': f.type, 'Cache-Control': 'private, max-age=3600', ...CORS } }); }
         if (path === '/api/assets/remove' && request.method === 'POST') { const b = await request.json().catch(() => ({})); return json(await removeLook(env, act, String(b.id || ''))); }
@@ -10211,6 +10218,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         /* Ads > Google > Campaigns as a tree: every ad group, ad and Performance Max asset group with spend, by campaign
            id (Google's own count; read only). Team only: not on brandguard CLIENT_RULES, so a client login is refused there. */
         if (path === '/api/google/ads-tree') return json(await adsTree(env, act, q('from'), q('to')));
+        /* Triple Whale's credit per Google campaign: tw_ad_attr's Google ad ids mapped to their campaign (google.js adsCredit,
+           audit 2026-12-06: campaign rows read "No data"). Clients may read their own brand (brandguard CLIENT_RULES). */
+        if (path === '/api/google/ads-credit') return json(await adsCredit(env, act, q('from'), q('to'), q('model')));
         /* Google Ads top 50 search terms by spend for the window */
         if (path === '/api/google/ads-terms') return json(await adsTerms(env, act, q('from'), q('to')));
         /* Google Ads change history in plain words (who, what, old to new), last 30 days only */

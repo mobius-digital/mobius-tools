@@ -1,6 +1,6 @@
 /* Creative > Production: the pure parts (no DOM, no network), so node tests can run them.
      COLS, columnOf(card)        the five columns people read (Scheduled sits in Ready with a mark; Off is not drawn)
-     counts, FILTERS, shown      the three count tiles and the Mine chip, from the server's own late and needs_client
+     counts, FILTERS, shown      the chips: In review and Ready count their columns, Late is the server's flag, Old = isStale
      dueThisWeek                 "Due this week N of M ready"
      canWrite(session)           false for a client, See as client and a read only viewer
      clientLists(answer)         the client's Needs you and Coming up, with no owner names
@@ -36,20 +36,60 @@ export function boardColumns(cards = []) {
   }));
 }
 
+/* The chips count the same cards the columns hold (audit 2026-12-06: "Needs review 0" sat beside a Review column
+   with a card in it). Old is the one chip that is not a column: cards nobody closed (isStale), drawn only when some. */
 export const FILTERS = Object.freeze([
-  { id: 'needs', label: 'Needs review', test: needsClient },
-  { id: 'ready', label: 'Ready to load', test: readyToLoad },
+  { id: 'needs', label: 'In review', test: c => columnOf(c) === 'review' },
+  { id: 'ready', label: 'Ready', test: c => columnOf(c) === 'ready' },
   { id: 'late', label: 'Late', test: isLate },
+  { id: 'stale', label: 'Old, close them', test: (c, today) => isStale(c, today), hideZero: true },
 ]);
-/** The three tile counts. */
-export function counts(cards = []) {
-  return Object.fromEntries(FILTERS.map(f => [f.id, cards.filter(f.test).length]));
+
+export const LIVE_AHEAD_DAYS = 60;
+const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+/** The day a card's title says it went live, e.g. "BF stills, live Wed Nov 4" -> '2026-11-04' (the latest such day
+    this year, or last year when this year's would be more than LIVE_AHEAD_DAYS ahead), or ''. A day still ahead is not old. */
+export function titleLiveDay(title, today) {
+  const m = /\blive\b[^0-9]{0,24}?\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i.exec(String(title || ''));
+  if (!m || !today) return '';
+  const mo = MON.indexOf(m[1].toLowerCase()) + 1, d = +m[2];
+  if (!mo || d < 1 || d > 31) return '';
+  const y = +String(today).slice(0, 4), pad = n => String(n).padStart(2, '0');
+  const iso = `${y}-${pad(mo)}-${pad(d)}`;
+  /* the nearest year: a date a little ahead stays ahead (later this month, or January seen in late December) and is
+     not old; only a date months ahead is last year's */
+  const gap = daysBetween(today, iso);
+  if (gap > LIVE_AHEAD_DAYS) return `${y - 1}-${pad(mo)}-${pad(d)}`;
+  if (gap < -(365 - LIVE_AHEAD_DAYS)) return `${y + 1}-${pad(mo)}-${pad(d)}`;
+  return iso;
 }
-/** The cards on screen: a tile filter (or none) and the Mine chip (the card's owner is this person). */
-export function shown(cards = [], { filter = null, mine = false, me = '' } = {}) {
+export const STALE_DAYS = 30;
+/** A card nobody closed: still on the board (not Scheduled, Live or Off), no due date, and either its title says it
+    went live more than 2 days ago or it has not moved in STALE_DAYS days. Marked and given its own chip, never hidden. */
+export function isStale(c, today) {
+  if (!c || !today || DONE.includes(c.board) || c.board === 'scheduled' || c.due) return false;
+  const said = titleLiveDay(c.title, today);
+  if (said && daysBetween(said, today) > 2) return true;
+  return !!c.since && daysBetween(String(c.since).slice(0, 10), today) > STALE_DAYS;
+}
+/** Why a card reads as old, in words, or ''. */
+export function staleWhy(c, today) {
+  if (!isStale(c, today)) return '';
+  const said = titleLiveDay(c.title, today);
+  if (said && daysBetween(said, today) > 2) return 'The title says live ' + MONTH_NAME[+said.slice(5, 7) - 1] + ' ' + +said.slice(8, 10) + ', but the card never moved to Live. Close it or move it.';
+  return 'No due date and no move in ' + daysBetween(String(c.since).slice(0, 10), today) + ' days. Close it or give it a date.';
+}
+const MONTH_NAME = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The chip counts (today: for Old). */
+export function counts(cards = [], today = '') {
+  return Object.fromEntries(FILTERS.map(f => [f.id, cards.filter(c => f.test(c, today)).length]));
+}
+/** The cards on screen: a chip filter (or none) and the Mine chip (the card's owner is this person). */
+export function shown(cards = [], { filter = null, mine = false, me = '', today = '' } = {}) {
   const f = FILTERS.find(x => x.id === filter);
   const name = String(me || '').trim().toLowerCase();
-  return cards.filter(c => (!f || f.test(c)) && (!mine || (!!name && String(c.assignee || c.owner || '').trim().toLowerCase() === name)));
+  return cards.filter(c => (!f || f.test(c, today)) && (!mine || (!!name && String(c.assignee || c.owner || '').trim().toLowerCase() === name)));
 }
 
 const at = d => Date.parse(String(d).slice(0, 10) + 'T12:00:00Z');

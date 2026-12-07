@@ -43,6 +43,21 @@ export async function googleTree(brand, win) {
   return { ...e, groups: d.groups || [], ads: d.ads || [], assetGroups: d.asset_groups || [],
     errors: [d.groups_error, d.ads_error, d.asset_groups_error].filter(Boolean), cut: d.cut || {} };
 }
+/** Triple Whale's credit per Google campaign (ah /api/google/ads-credit): Triple Whale files Google credit under the ad
+    id it saw, so the worker maps ad ids to campaigns. send: the model's send value. -> envelope with
+    { byId: Map(campaign id -> { revenue, purchases, noAd }), rest: { revenue, purchases, noAd } | null, total } */
+export async function googleCredit(brand, win, send = 'lastPlatformClick') {
+  const r = await load(`/api/google/ads-credit?${qs(brand, win)}&model=${enc(send)}`, 'ah', { maxAge: age(win) });
+  const d = r.data || {};
+  const src0 = src('triple_whale', 'Triple Whale, per Google campaign');
+  if (r.data && d.platform) return { rows: [], byId: new Map(), rest: null, total: null, source: src0, window: win, asOf: null, state: 'platform', stateNote: null };
+  /* a refused ad lookup (map_error) is a failed read: no zeros on every campaign (review of PR #540) */
+  if (r.data && (d.error || d.map_error)) return { rows: [], byId: new Map(), rest: null, noAd: null, total: null, source: src0, window: win, asOf: null, state: 'error', stateNote: d.error === 'not_linked' ? 'Google Ads is not connected' : String(d.error || 'Google did not answer the ad lookup: ' + d.map_error) };
+  const e = envelope(r, d.campaigns || [], src0, win, 'Triple Whale credit per campaign');
+  const byId = new Map((d.campaigns || []).map(c => [String(c.id), { revenue: c.revenue, purchases: c.purchases }]));
+  const two = x => (x && (x.revenue || x.purchases) ? { revenue: x.revenue, purchases: x.purchases } : null);
+  return { ...e, byId, rest: two(d.rest), noAd: two(d.no_ad), total: d.total || null };
+}
 /** The Google Ads change history. */
 export async function googleChanges(brand, win) {
   const r = await load(`/api/google/ads-changes?${qs(brand, win)}`, 'ah', { maxAge: age(win) });
