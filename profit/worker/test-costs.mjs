@@ -131,7 +131,14 @@ function beforeGoalsPlanned(k, text0) {
   if (k === 'profit_mtd') return withoutNoGoal(text);
   if (k !== 'client' && k !== 'overview') return text;
   const j = JSON.parse(text);
-  if (k === 'client') { assert.equal(typeof j.goals_planned, 'boolean'); delete j.goals_planned; }
+  if (k === 'client') {
+    assert.equal(typeof j.goals_planned, 'boolean'); delete j.goals_planned;
+    /* MARKETING COST (2026-12-07, Fully loaded MER) added fixed.marketing_total and each fixed line's marketing flag */
+    if (j.fixed && 'marketing_total' in j.fixed) {
+      assert.equal(j.fixed.marketing_total, 0); delete j.fixed.marketing_total;
+      for (const it of [...(j.fixed.items || []), ...(j.fixed.ad_items || [])]) { assert.equal(it.marketing, false); delete it.marketing; }
+    }
+  }
   else for (const a of j.accounts) { assert.equal(typeof a.goals_planned, 'boolean'); assert.match(a.month, /^\d{4}-\d{2}$/); delete a.goals_planned; delete a.month; }
   return JSON.stringify(j);
 }

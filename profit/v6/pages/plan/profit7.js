@@ -32,6 +32,7 @@ function hero(ctx, d, client) {
   const change = !held && then && okN(T.cm) && okN(then.cm) && then.cm > 0 ? Math.round((T.cm / then.cm - 1) * 100) : null;
   const big = h('div', { class: 'l7-hero-n' }, held ? h('span', { class: 'l7-hn' }, 'Held back') : fig(T.cm, signed, { cls: 'l7-hn', label: 'Profit after ads' }),
     change != null ? stateChip(change >= 0 ? 'good' : 'bad', (change >= 0 ? 'Up ' : 'Down ') + Math.abs(change) + '% vs ' + d.cw.dates) : null);
+  const poasLine = !held && d.poas && d.poas.text ? h('p', { class: 'pl7-note pl7-poas' }, d.poas.text) : null;
   const D = d.now.days;
   let say;
   if (held) {
@@ -57,7 +58,7 @@ function hero(ctx, d, client) {
     tile({ label: 'Net profit', text: held ? 'Held back' : okN(T.net) ? signed(T.net) : 'No fixed costs', cls: 'l7-hstat', sub: h('div', { class: 'l7-wn' }, held ? 'Until the costs pass' : okN(T.net) ? 'After ' + money(T.fixed) + ' of fixed costs' : client ? 'No fixed costs set' : 'Add fixed costs to see it') }),
     tile({ label: 'Break-even MER', text: held || !okN(be.value) ? 'Held back' : ratio(be.value), cls: 'l7-hstat',
       sub: !held && okN(be.value) && okN(mer.value) ? stateChip(mer.value >= be.value ? 'good' : 'bad', (mer.value >= be.value ? 'Above, at ' : 'Under, at ') + ratio(mer.value)) : h('div', { class: 'l7-wn' }, 'Store MER that leaves $0 after ads') }));
-  return heroPanel({ label: 'Profit after ads, ' + d.win.dates, kids: [head, big, h('p', { class: 'pl7-say' }, ...say), line, stats] });
+  return heroPanel({ label: 'Profit after ads, ' + d.win.dates, kids: [head, big, poasLine, h('p', { class: 'pl7-say' }, ...say), line, stats] });
 }
 
 /* ---------- where each dollar of store sales goes ---------- */
@@ -89,6 +90,13 @@ function whereCard(d) {
 }
 
 /* ---------- break-even ---------- */
+/** Fully loaded MER in words, on a month window only (metrics.js fullyLoadedMerFrom); null otherwise. */
+export function fullyLoadedLine(d) {
+  const F = d && d.fullyLoaded;
+  if (!F || F.state !== 'ok' || !okN(F.value)) return null;
+  const mk = F.parts && okN(F.parts.marketing) ? +F.parts.marketing : 0;
+  return 'Fully loaded MER ' + ratio(F.value) + (mk > 0 ? ', counting ' + money(mk) + ' of marketing costs on top of ad spend.' : ', the same as Store MER: no marketing costs are flagged in Brand settings.');
+}
 function breakEvenCard(d) {
   const m = d.mer || {}, R = d.rangeBreakEven || {}, held = d.now.statement.state !== 'ok';
   const goal = m.goal && okN(m.goal.value) ? +m.goal.value : null;
@@ -106,6 +114,8 @@ function breakEvenCard(d) {
     h('div', { class: 'pl7-be-tr' }, h('i', { class: 'fill', style: `width:${at(+m.value || 0)}` }), marks.map(x => h('i', { class: 'mk ' + x.k, style: `left:${at(x.v)}` }))),
     h('div', { class: 'pl7-be-lb' }, marks.map(x => h('span', { class: x.k, style: `left:${at(x.v)}` }, x.t)))));
   if (goal == null) c.append(h('p', { class: 'pl7-note' }, 'No MER goal set.'));
+  const fl = fullyLoadedLine(d);
+  if (fl) c.append(h('p', { class: 'pl7-note pl7-fl' }, fl));
   if (R.note) c.append(h('p', { class: 'pl7-note' }, String(R.note).replace(/\.?$/, '.')));
   return c;
 }

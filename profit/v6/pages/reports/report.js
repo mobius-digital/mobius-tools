@@ -23,7 +23,7 @@ import { block, heroNumber, notConnected, clientView } from '../../kit/blocks.js
 import { grainChart, phoneWidth } from '../../kit/ember.js';
 import { kpiTile, changeChip } from '../../kit/tile.js';
 import { title } from '../../defs.js';
-import { creditBySource } from '../../metrics.js';
+import { creditBySource, fullyLoadedMerFrom } from '../../metrics.js';
 import { salesByChannel as channelTable } from '../../kit/channels.js';
 import { monthPlan, monthPaceRows } from '../../kit/monthpace.js';
 import { dayTable } from './parts.js';
@@ -112,6 +112,18 @@ function sampleFit(m, p) {
 }
 const daysIn = p => Math.round((Date.parse(p.to) - Date.parse(p.from)) / 864e5);
 
+/** Fully loaded MER for a month (metrics.js fullyLoadedMerFrom on Plan > Profit's statement); null when the costs are
+    held or the read fails, so the tile never shows a made up number. */
+export async function fullyLoadedFor(b, win) {
+  try {
+    const { profitFor } = await import('../plan/reads.js');
+    const r = await profitFor(b, win, 'none');
+    const S = r && r.now && r.now.statement;
+    if (!S || S.state !== 'ok') return null;
+    const F = fullyLoadedMerFrom(S.totals, { win });
+    return F.state === 'ok' ? F : null;
+  } catch { return null; }
+}
 /** The page module for one report kind ('weekly' | 'monthly'). */
 export function reportPage(kind) {
   let onQ = null;
@@ -134,17 +146,20 @@ export function reportPage(kind) {
         storeSales(b, win, o), adSpend(b, win, o), storeMer(b, win, o), newCustomers(b, win, o), cac(b, win, o), aov(b, win, o), orders(b, win, o),
         Promise.all(plat.map(id => creditedSales(b, id, win, { ...o, breakdown: false }))),
         Promise.all(plat.map(id => roas(b, id, win, { ...o, breakdown: false, series: false }))),
-        adsWithState(b, win, o), allChanges(b, p.from, p.to), reportList(b, today), breakEvenFor(b, 'store_mer').catch(() => null),
+        adsWithState(b, win, o), allChanges(b, p.from, p.to), reportList(b, today), breakEvenFor(b, 'store_mer', { win }).catch(() => null),
         mtdWin ? storeSales(b, mtdWin, { compare: 'none', breakdown: false, series: false }) : null,
       ]);
       /* Month pace: ad spend so far and its plan (one plan number per month, the same read Home uses); Sales by
          channel: new customers and each platform's own number per channel (the hub read Home uses) */
-      const [mtdSpend, plan, credit, funnel] = await Promise.all([
+      const [mtdSpend, plan, credit, funnel, fully] = await Promise.all([
         mtdWin ? adSpend(b, mtdWin, { compare: 'none', breakdown: false, series: false }) : null,
         realMonthPlan(b, pm ? pm.to : p.to).catch(() => null),
         modelOf(ctx.attribution).send ? creditBySource(b, win, modelOf(ctx.attribution).send).catch(() => null) : null,
         /* the store strip's conversion and add to cart rates (the hub store read, GET) */
         storeFunnel(b, win).catch(() => null),
+        /* Fully loaded MER: a monthly report only (store sales over ad spend plus the costs flagged Marketing cost),
+           from Plan > Profit's statement for the month so the two pages agree; held costs show nothing */
+        kind === 'monthly' ? fullyLoadedFor(b, win) : null,
       ]);
       const by = arr => Object.fromEntries(plat.map((id, i) => [id, arr[i]]));
       /* thumbnails for the ads that spent most (the ad creative read, GET); an ad without one keeps the placeholder */
@@ -173,7 +188,7 @@ export function reportPage(kind) {
       const useFrozen = !!(frozen && ctx.attribution === FROZEN_MODEL);
       /* the goal objects ride on the live metrics (goals.js); the frozen copy keeps them */
       const shown = useFrozen ? { ...frozen, mer: { ...frozen.mer, goal: live.mer.goal }, ncCost: { ...frozen.ncCost, goal: live.ncCost.goal } } : live;
-      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, panel, layouts, layout, ads: adList, ch, list, be, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
+      return { b, today, p, prevP, name, win, ...shown, live, frozen, frozenRead, useFrozen, sent, row, panel, layouts, layout, ads: adList, ch, list, be, fully, mtd, mtdWin, mtdSpend, plan, credit, funnel, pm, adGoal, adRoasGoal, attr: ctx.attribution };
     },
     render(root, ctx, d) {
       addStyles('rp-css', CSS);
@@ -265,6 +280,8 @@ function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null
     heroNumber({ value: s.value, format: 'money', label: title('store_sales'), sub: s.value != null ? (d.useFrozen ? d.frozen.scope.label : scopeOf(s).label) : null }),
     h('div', { class: 'rp-vs' }, s.compare ? changeChip({ key: 'store_sales', value: s.value, prev: s.compare.value, label: 'vs ' + datesLabel(d.prevP.from, d.prevP.to) }) : null,
       h('span', { class: 'muted' }, s.compare ? `${PREV_WORD[d.p.kind]} ${whole(s.compare.value)}` : d.useFrozen && d.frozen.noCompare ? d.frozen.previousNote : 'No earlier period to compare')),
+    /* a brand counting Amazon or TikTok Shop in MER: each part and the total, always (Cole 12-07) */
+    s.partsText ? h('p', { class: 'muted rp-parts' }, s.partsText) : null,
     salesBars(d),
     stateNote(s),
     frozenLine(d, ctx, moved),
@@ -279,7 +296,7 @@ function cover(d, ctx, st, srcLine, busy, top = ['numbers', 'read'], chip = null
   const hasNum = top.includes('numbers'), hasRead = top.includes('read');
   const tiles = !hasNum ? null : h('div', { class: 'rp-tiles' },
     tile(d.spend, d, { key: 'ad_spend', gap, foot: 'Each platform' }),
-    tile(d.mer, d, { key: 'store_mer', gap, goal: goalMer, foot: ['Store sales / all ad spend', goalMer ? gName(goalMer) : 'No goal set', be ? 'Break-even ' + rx(be.value) : null].filter(Boolean).join(' · '), missing: tileMissing('store_mer', { spend: spendV }) }),
+    tile(d.mer, d, { key: 'store_mer', gap, goal: goalMer, foot: ['Store sales / all ad spend', goalMer ? gName(goalMer) : 'No goal set', be ? 'Break-even ' + rx(be.value) : null, d.fully && d.fully.value != null ? 'Fully loaded ' + rx(d.fully.value) : null].filter(Boolean).join(' · '), missing: tileMissing('store_mer', { spend: spendV }) }),
     tile(d.nc, d, { key: 'new_customers', foot: d.useFrozen ? asSent(d) : d.nc.source ? d.nc.source.name : '' }),
     tile(d.ncCost, d, { key: 'cac', gap, goal: cacGoal, foot: ['Ad spend / new customers', cacGoal ? gName(cacGoal) : null].filter(Boolean).join(' · '), missing: tileMissing('cac', { spend: spendV, newCustomers: ncV }) }));
   /* a long read (past about 8 lines) runs full width under the cover so the left column never ends in a hole */

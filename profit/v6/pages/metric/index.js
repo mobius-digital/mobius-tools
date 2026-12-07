@@ -149,9 +149,9 @@ async function mount(body) {
     return;
   }
   if (!S || my !== S.run) return;
-  /* break-even: the sale plan's hold line, store MER only (goals.js); a quiet tick when the brand has one */
+  /* break-even: Store MER's is computed from this window's costs (goals.js, the one Plan > Profit shows); a quiet tick when the brand has one */
   let be = null;
-  if ((S.key === 'store_mer' || S.key === 'new_customer_mer') && S.brand && S.brand !== 'all') { try { const b = await breakEvenFor(S.brand, S.key); be = b && b.value != null ? b.value : null; } catch {} }
+  if ((S.key === 'store_mer' || S.key === 'new_customer_mer') && S.brand && S.brand !== 'all') { try { const b = await breakEvenFor(S.brand, S.key, { win: S.win }); be = b && b.value != null ? b.value : null; } catch {} }
   if (!S || my !== S.run) return;
   /* a total or ratio built on ad spend is not a number to print while a platform's own spend read failed (Home's
      "Incomplete" rule): no ratio, no delta, no goal, no bars until it loads */

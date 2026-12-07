@@ -438,9 +438,9 @@ export function storeSpendGap(spend) {
   return g && g.show ? { store: g.store, platforms: g.platforms, note: g.note } : null;
 }
 
-/** The Store MER rule in words, from the same switch metrics.js storeSales uses (includeChannels: Amazon and TikTok
-    Shop join Store sales only when the person's switch says so), so the sentence stays true when the switch moves.
-    inc: includeChannels() -> 'Store MER is online store sales over ad spend on every platform.' */
+/** The Store MER rule in words, from the same brand setting metrics.js storeSales uses (merChannelsFor: Amazon and
+    TikTok Shop join Store sales only when Brand settings counts them), so the sentence stays true when it changes.
+    inc: await merChannelsFor(brand) -> 'Store MER is online store sales over ad spend on every platform.' */
 export function merRuleText(inc = []) {
   const NAMES = { amazon: 'Amazon', tiktok_shop: 'TikTok Shop' };
   const add = (inc || []).map(k => NAMES[k]).filter(Boolean);

@@ -321,7 +321,7 @@ export function stripHead({ fresh, at } = {}) {
 }
 /** What the strip's MER is (coordinator 12-06): the War Room's hourly read is Triple Whale's live store total, which
     cannot split Amazon or the online store out, so the strip does not follow the Include Amazon switch and says so. */
-export const STRIP_FORMULA = { short: 'All store sales over all ad spend', long: 'Triple Whale live store sales (every channel, Amazon included when the store holds it) over all ad spend. The live read cannot split out Amazon or the online store, so the Include Amazon switch does not change it.' };
+export const STRIP_FORMULA = { short: 'All store sales over all ad spend', long: 'Triple Whale live store sales (every channel, Amazon included when the store holds it) over all ad spend. The live read cannot split out Amazon or the online store, so the brand’s MER channels setting does not change it.' };
 const merText = v => (v != null && isFinite(v) ? (+v).toFixed(2) + 'x' : 'No data');
 function drawStrip() {
   if (!S.strip) return;
@@ -404,39 +404,8 @@ function modeButton() {
   });
   return b;
 }
-/** v7: Store scope, which stores count as Store sales (and so in MER). Online store is the default (Cole's rule);
-    Amazon and TikTok Shop can be added per person. Same setting the v6 page menu writes ('include_channels'). */
-const SCOPES = [
-  { id: 'amazon', label: '+ Amazon', note: 'Amazon orders count as Store sales, and Amazon ads as ad spend, in MER' },
-  { id: 'tiktok_shop', label: '+ TikTok Shop', note: 'TikTok Shop orders count as Store sales and in MER' },
-];
-const scopeNow = () => { const v = settingNow('include_channels', []); return Array.isArray(v) ? v.filter(x => SCOPES.some(s => s.id === x)) : []; };
-const scopeLabel = cur => (!cur.length ? 'Online store' : 'Online store ' + cur.map(id => SCOPES.find(s => s.id === id).label).join(' '));
-function scopeChip() {
-  const cur = scopeNow();
-  const b = h('button', { type: 'button', class: 'v7-chip v7-scope', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Store scope: ' + scopeLabel(cur) }, h('span', null, scopeLabel(cur)), ic('chevron'));
-  b.addEventListener('click', () => {
-    let pop = null;
-    const set = ids => {
-      saveSetting('include_channels', ids);
-      try { resetCache(); } catch {}
-      pop && pop.close(true);
-      drawTop();
-      import('./router.js').then(R => R.refresh()).catch(() => {});
-    };
-    const item = (label, note, checked, onPick) => {
-      const it = h('button', { type: 'button', class: 'menu-i', role: 'menuitemcheckbox', 'aria-checked': String(checked) }, ic('check'), h('span', null, label, h('small', null, note)));
-      it.addEventListener('click', onPick);
-      return it;
-    };
-    const list = h('div', { class: 'menu-list v7-scope-list', role: 'menu' }, h('div', { class: 'menu-h' }, 'Which sales count'),
-      item('Online store', 'Your website orders. MER is online store sales over ad spend without Amazon ads.', !cur.length, () => set([])),
-      SCOPES.map(sc => item(sc.label, sc.note, cur.includes(sc.id), () => set(cur.includes(sc.id) ? cur.filter(x => x !== sc.id) : [...cur, sc.id]))));
-    pop = popover(b, list, { label: 'Store scope', placement: 'bottom-start', sheetOnPhone: true, onClose: () => b.setAttribute('aria-expanded', 'false') });
-    b.setAttribute('aria-expanded', 'true');
-  });
-  return b;
-}
+/* The v7 Store scope chip is gone (Cole 12-07): which sales count in MER is the BRAND's setting ("Sales channels that
+   count in MER", Brand settings > Goals and ad rules), so every person sees the same Store MER. */
 /** The one Refresh (v7, Cole Dec 1): forgets every saved copy and redraws the page and any open pop-up from fresh
     reads. A green dot when every source the page reads is current, amber when one is behind; hover gives each
     source's time. No time is printed anywhere else on the page. */
@@ -527,7 +496,6 @@ async function drawControls(ids, route) {
       else nodes.push(attributionPicker({ value: Src.attribution(), models: Src.pickerModels(plat, (S.session || {}).brand || null), onChange: id => Src.setAttribution(id), help: isV7() }));
       chip.push(Src.modelLabel(Src.attribution(), plat));
     }
-    if (ids.includes('scope') && isV7()) { nodes.push(scopeChip()); const cur = scopeNow(); if (cur.length) chip.push(scopeLabel(cur)); }
   } catch (e) { /* the clock or the source registry is not there yet: no controls rather than a broken bar */ }
   if (S.ctlRow) swap(S.ctlRow, ...nodes);
   const asOf = S.head.asOf;
@@ -555,26 +523,6 @@ async function phoneControls() {
     set(box, rows, Src.attribution(), id => { Src.setAttribution(id); drawHelp(id); });
     drawHelp(Src.attribution());
     parts.push(h('section', null, h('h4', null, 'Attribution'), box, help, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'Changes Sales, ROAS and CPA. Never Ad spend, CPM, CTR or hook rate.')));
-  }
-  if (ids.includes('scope') && isV7()) {
-    /* v7: which sales count, the desktop Store scope chip as toggles (Online store always counts) */
-    const box = h('div', { class: 'chipset' });
-    const draw = () => {
-      const cur = scopeNow();
-      swap(box, h('button', { type: 'button', 'aria-pressed': 'true', disabled: '' }, 'Online store'), ...SCOPES.map(sc => {
-        const b = h('button', { type: 'button', 'aria-pressed': String(cur.includes(sc.id)) }, sc.label);
-        b.addEventListener('click', () => {
-          const now = scopeNow();
-          saveSetting('include_channels', now.includes(sc.id) ? now.filter(x => x !== sc.id) : [...now, sc.id]);
-          try { resetCache(); } catch {}
-          draw(); drawTop();
-          import('./router.js').then(R => R.refresh()).catch(() => {});
-        });
-        return b;
-      }));
-    };
-    draw();
-    parts.push(h('section', null, h('h4', null, 'Which sales count'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'MER is online store sales over all ad spend. Adding Amazon or TikTok Shop counts their orders too.')));
   }
   /* a client (and See as client) is always Data only (modes.js): no switch that does nothing */
   if (!((S.session || {}).role === 'client' || (S.session || {}).asClient)) { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }

@@ -1,7 +1,8 @@
 /* Ads > Amazon in the new look (audit 2026-12-06, findings 24 and 46). The tab shows when the brand spent or sold on
    Amazon (menu.js platformTabs). One tile row: Amazon ad spend (Triple Whale), Amazon sales (Triple Whale's Amazon
    sales), Amazon ad sales (Amazon's own count, named so) and TACOS (ad spend over Amazon sales). The Store MER tag
-   reads Home's "Include Amazon" switch (metrics.js includeChannels), never fixed text (Cole, 2026-12-06). Nothing to
+   reads the brand's "Sales channels that count in MER" (Brand settings, metrics.js merChannelsFor, Cole 12-07),
+   never fixed text. Nothing to
    show = the same empty state as TikTok, with "Open Brand settings". No Share button. Read only. */
 
 import { h } from '../../kit.js';
@@ -10,9 +11,10 @@ import { includeChannels, salesChannels } from '../../metrics.js';
 import { load } from '../../reads.js';
 import { root, moneyOf, okN, div, pct, winText } from './ads7.js';
 
-/** The Store MER tag's words: Home's "Include Amazon" switch decides both Amazon ad spend and Amazon sales. Pure. */
+/** The Store MER tag's words: the brand's MER channels (Brand settings) decide both Amazon ad spend and Amazon sales.
+    Pure. included: the page read's amazonInMer (other-view.js loadAmazon). */
 export function merTag(included = includeChannels().includes('amazon')) {
-  return included ? 'In Store MER (Include Amazon is on, on Home)' : 'Not in Store MER (Include Amazon is off, on Home)';
+  return included ? 'In Store MER (counted in Brand settings)' : 'Not in Store MER (not counted in Brand settings)';
 }
 
 /** Amazon's own sales from its ads (hub/paid all, the amazon row's revenue: Amazon's count passed through Triple Whale). */
@@ -43,7 +45,7 @@ export function renderAmazon7(el, ctx, d) {
   }
   ctx.setHead({ title: 'Ads', asOf: d.all && d.all.asOf, sources: [{ id: 'amazon', name: 'Amazon (through Triple Whale)', asOf: d.all && d.all.asOf ? Date.parse(d.all.asOf) : null, state: d.all ? d.all.state : 'ok' }] });
   const tacos = div(spend, d.amzSales);
-  const c = card({ title: 'Amazon', win: winText(win), head: h('span', { class: 'ads-tag' }, merTag()) });
+  const c = card({ title: 'Amazon', win: winText(win), head: h('span', { class: 'ads-tag' }, merTag(d.amazonInMer != null ? d.amazonInMer : undefined)) });
   c.append(h('div', { class: 'l7-quad', role: 'group', 'aria-label': 'Amazon totals' },
     tile({ label: 'Amazon ad spend', value: spend, fmt: money, src: 'amazon', sub: h('div', { class: 'l7-wn' }, 'Read through Triple Whale') }),
     tile({ label: 'Amazon sales', value: d.amzSales, fmt: money, text: okN(d.amzSales) ? null : 'Not read', src: 'tw', sub: h('div', { class: 'l7-wn' }, okN(d.amzOrders) ? Math.round(d.amzOrders) + ' orders, Triple Whale' : 'Triple Whale has no Amazon sales for these dates') }),

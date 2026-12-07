@@ -10,7 +10,7 @@
 
 import { isSample } from '../../data.js';
 import { load, enc } from '../../reads.js';
-import { wholeBusiness, storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, eventResults, breakEven, dayFiguresFrom } from '../../metrics.js';
+import { wholeBusiness, storeSales, adSpend, storeMer, storeRead, paceFrom, planHistoryFrom, profitStatementFrom, profitByDayFrom, breakEvenMerFrom, firstOrderProfitFrom, poasFrom, fullyLoadedMerFrom, eventResults, breakEven, dayFiguresFrom } from '../../metrics.js';
 import { windowFor, compareWindow, localDate, addDays } from '../../window.js';
 import { monthPlan } from '../../kit/monthpace.js';
 import { changesFor } from '../changes/reads.js';
@@ -114,11 +114,14 @@ export async function loadProfit(brand, win, compare) {
     statementFor(brand, win, health), cw ? statementFor(brand, cw, health) : null,
     storeSales(brand, win, { compare: cw ? compare : 'none', goal: false, breakdown: false, series: true }),
     storeMer(brand, win, { compare: 'none', breakdown: false, series: false }),
-    breakEven(brand, 'store_mer'), readCustomers(brand),
+    breakEven(brand, 'store_mer', { win }), readCustomers(brand),
   ]);
   const held = now.statement.state !== 'ok';
   return { brand, win, cw, health, now, then, sales, mer, breakEven: be,
     rangeBreakEven: breakEvenMerFrom(now.statement.totals, { win, asOf: now.client.asOf }),
+    /* POAS rides under Profit after ads (never its own tile); Fully loaded MER shows on a month window only */
+    poas: held ? null : poasFrom(now.statement.totals),
+    fullyLoaded: held ? null : fullyLoadedMerFrom(now.statement.totals, { win }),
     firstOrder: firstOrderProfitFrom(cust.data, { held, stateNote: now.statement.stateNote, asOf: cust.asOf }), customersError: cust.error || null };
 }
 

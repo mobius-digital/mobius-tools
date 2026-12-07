@@ -41,6 +41,20 @@ export const RULE_NUMBERS = Object.freeze(['goal_ncpa', 'goal_cpl', 'goal_meta',
   'cr_judge_x', 'cr_min_days', 'cr_scale_buys', 'cr_cut_zero_x', 'cr_cut_spend_x', 'cr_cut_cpa_x', 'judge_days', 'judge_spend']);
 export const RULE_KEYS = Object.freeze(['goal_metric', ...RULE_NUMBERS]);
 
+/* SALES CHANNELS THAT COUNT IN MER (Cole 2026-12-07): a brand setting in the rules doc (mer_channels), saved on its
+   own (rules.save { act, rules: { mer_channels } }) the moment a box is ticked. The online store always counts and is
+   shown ticked and locked. Amazon ads follow the Amazon box (metrics.js adSpend). Replaces the per person switch Home had. */
+export const MER_CHANNEL_CHOICES = Object.freeze([
+  { id: 'amazon', label: 'Amazon', note: 'Amazon sales join Store sales, and Amazon ads join Ad spend' },
+  { id: 'tiktok_shop', label: 'TikTok Shop', note: 'TikTok Shop orders join Store sales' },
+]);
+/** The saved list, cleaned (known ids only, in order). */
+export const merChannelsOf = v => (Array.isArray(v) ? MER_CHANNEL_CHOICES.map(c => c.id).filter(id => v.includes(id)) : []);
+/** The list after one box changes. */
+export const merChannelsNext = (cur, id, on) => merChannelsOf(on ? [...merChannelsOf(cur), id] : merChannelsOf(cur).filter(x => x !== id));
+/** 'Online store only' / 'Online store plus Amazon and TikTok Shop'. */
+export const merChannelsText = cur => { const n = merChannelsOf(cur).map(id => MER_CHANNEL_CHOICES.find(c => c.id === id).label); return n.length ? 'Online store plus ' + n.join(' and ') : 'Online store only'; };
+
 /* how each value prints, and its plain name. A platform goal is in the brand's goal measure (platformKind). */
 const KIND = { target_roas: 'ratio', cr_judge_x: 'x', cr_cut_zero_x: 'x', cr_cut_spend_x: 'x', cr_cut_cpa_x: 'x',
   target_cpa: 'money', goal_ncpa: 'money', goal_cpl: 'cents', judge_spend: 'money', cr_min_days: 'days', judge_days: 'days', cr_scale_buys: 'count' };
@@ -192,7 +206,9 @@ export const HOW = Object.freeze([
 export const howOf = id => HOW.find(k => k.id === id) || HOW[0];
 /** A line as PUT /api/expenses takes it (the worker's clean() reads exactly these). */
 export const itemBody = x => ({ ...(x.id ? { id: x.id } : {}), name: x.name, category: x.category_label || x.category || '', kind: x.kind, amount: +x.amount,
-  start_date: x.start_date, end_date: x.end_date || null, is_ad_spend: !!x.is_ad_spend, notes: x.notes || '' });
+  start_date: x.start_date, end_date: x.end_date || null, is_ad_spend: !!+x.is_ad_spend, is_marketing_cost: !+x.is_ad_spend && !!+x.is_marketing_cost, notes: x.notes || '' });
+/** What a cost line counts as, in words. Ad spend and Marketing cost never both: ad spend wins. */
+export const countsAsText = x => (x && +x.is_ad_spend ? 'Ad spend' : x && +x.is_marketing_cost ? 'Marketing cost' : 'Cost');
 /** Typed amount text the worker reads as the same number: digits with at most one point ("1e3" and "-5" refused). */
 export const amountOk = t => /^(\d+(\.\d+)?|\.\d+)$/.test(String(t == null ? '' : t).trim());
 /** The whole list with one change applied to the list read fresh: change(items) -> items. Refused over 60 lines. */

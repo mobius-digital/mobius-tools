@@ -74,7 +74,7 @@ export async function liveBundle(brand, { day = null, team = false, model, fresh
     M.changes(brand, win),
     M.adsState(brand, win, { model, fresh }),
     goalFor(brand, 'store_mer', { date: shown, from: shown, now }),
-    breakEvenFor(brand, 'store_mer'),
+    breakEvenFor(brand, 'store_mer', { win: saleWin, now }),
     team && isToday ? warRoomCall(brand, { now }).catch(() => null) : Promise.resolve(null),
     /* metrics.adSpend leaves a failed platform out without saying so: ask each platform's own spend read (Home's way) */
     spendFailures(brand, win).catch(() => []),

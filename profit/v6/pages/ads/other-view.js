@@ -8,7 +8,7 @@
 
 import { h } from '../../kit.js';
 import { block, notConnected, shareButton, dataTable, gateChart } from '../../kit.js';
-import { platformSpend, creditedSales, roas, cpa, adsTable, adSpend, includeChannels } from '../../metrics.js';
+import { platformSpend, creditedSales, roas, cpa, adsTable, adSpend, merChannelsFor } from '../../metrics.js';
 import { modelLabel, withModel } from '../../sources.js';
 import { tiktokCampaigns } from './reads.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, fmtv, platformEmpty, pageCompare } from './shared.js';
@@ -73,7 +73,9 @@ export function renderTiktok(el, ctx, d) {
 export async function loadAmazon(ctx) {
   const all = await adSpend(ctx.brand, ctx.win, { compare: ctx.compare, breakdown: true, series: false, goal: false, allSpend: true });
   const row = all.breakdown && all.breakdown.rows.find(r => r.id === 'amazon' || /amazon/i.test(r.label || ''));
-  return { all, row };
+  /* whether Amazon counts in Store MER: the brand's own setting (Brand settings, Cole 12-07), read with the page */
+  const amazonInMer = (await merChannelsFor(ctx.brand).catch(() => [])).includes('amazon');
+  return { all, row, amazonInMer };
 }
 
 const AMAZON_HOLDS = ['Amazon by ad type (Sponsored Products, Brands, Display)', 'Amazon campaigns with ACoS on every row', 'Amazon search terms', 'Products: ad sales against organic sales and TACOS per ASIN', 'Listing health: suppressed listings, buy box, stranded stock'];
@@ -86,8 +88,8 @@ export function renderAmazon(el, ctx, d) {
     actions: [shareButton({ page: true, title: 'Ads, Amazon', range: win.dates, source: 'Amazon ad spend, read through Triple Whale', brand: brand.name, target: () => el })] });
   /* the Amazon tile row (replaces the cut ledger): only what a read carries. Amazon sales, ROAS and TACOS need
      Triple Whale's Amazon sales in a read the app makes (open item); until then they are not drawn. */
-  /* Home's "Include Amazon" switch decides whether Amazon counts in Store MER (Cole, 2026-12-06) */
-  const tag = h('span', { class: 'ads-tag' }, includeChannels().includes('amazon') ? 'In Store MER' : 'Not in Store MER (Include Amazon is off, on Home)');
+  /* the brand's "Sales channels that count in MER" (Brand settings) decides whether Amazon counts in Store MER */
+  const tag = h('span', { class: 'ads-tag' }, d.amazonInMer ? 'In Store MER' : 'Not in Store MER (not counted in Brand settings)');
   const tiles = tileRow({ name: 'Amazon', logo: 'amazon', sub: win.dates, cur, extra: tag,
     tiles: [{ key: 'amazon_spend', label: 'Amazon ad spend', logo: 'amazon', value: r.value, format: 'money', foot: (r.source && r.source.note) || 'Read through Triple Whale' }] });
   el.append(h('div', { class: 'ads' },

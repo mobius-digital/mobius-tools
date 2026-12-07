@@ -794,7 +794,7 @@ export async function openIdsFor(env, email) {
    person (p_notice): the owner and the team on the brand's latest New client run. Only the NEW values are named (the
    guard never reads the before value). Never throws: the change itself already happened. */
 const AUDIT_WORDS = { target_roas: 'the goal ROAS', target_cpa: 'the goal cost', monthly_budget: 'the monthly ad budget', budgets: 'the monthly budgets', name: 'the brand name', tz: 'the time zone', goals: 'the monthly goals',
-  sales: 'the sales goal', spend: 'the spend goal', amer: 'the new customer MER goal', judge_spend: 'the spend before an ad is judged', judge_days: 'the days before an ad is judged', goal_metric: 'the goal measure',
+  sales: 'the sales goal', spend: 'the spend goal', amer: 'the Store MER goal' /* the plan's stored key amer holds the Store MER goal (Cole 12-07) */, judge_spend: 'the spend before an ad is judged', judge_days: 'the days before an ad is judged', goal_metric: 'the goal measure',
   /* The ad call rules (profit brand.js TEST_KEYS), in plain words. */
   cr_judge_x: 'how many goals an ad set spends before it is judged', cr_min_days: 'the days an ad set runs before it is judged',
   cr_scale_buys: 'the sales on goal before an ad set is scaled', cr_cut_zero_x: 'how many goals an ad set spends with no sale before it is cut',

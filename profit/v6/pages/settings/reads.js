@@ -23,7 +23,7 @@ import { ApiError, isSample, read } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
 import { setSession, session } from '../../session.js';
-import { goalWrites, handsOffBody, nextExpenses, savedNames } from './model.js';
+import { goalWrites, handsOffBody, nextExpenses, savedNames, merChannelsOf } from './model.js';
 import { sampleGet, sampleOwns } from './sample.js';
 
 async function get(path, worker, { fresh = false } = {}) {
@@ -85,6 +85,13 @@ export async function saveGoals(brand, before, after) {
     }
   }
   return { sent, saved };
+}
+
+/** The brand's "Sales channels that count in MER" (rules doc mer_channels), saved alone; the rules read fresh after,
+    so metrics.js merChannelsFor (the same cached read) and every page see the new list at once. */
+export async function saveMerChannels(brand, list) {
+  try { return await send('rules.save', { act: brand.id, rules: { mer_channels: merChannelsOf(list) } }); }
+  finally { await rulesRead(brand.id, { fresh: true }); }
 }
 
 export async function saveHandsOff(brand, on) {

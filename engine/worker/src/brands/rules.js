@@ -38,6 +38,11 @@ function testGoalsInto(r, doc) {
   if (r.test_roas) { r.win_roas = r.test_roas; r.lose_roas = round2(r.test_roas * 0.6); }
 }
 
+/* Sales channels that count in MER (Cole 2026-12-07), a brand setting: the online store always counts, these can be
+   added. Same list and cleaning as profit/worker/src/brand.js MER_CHANNELS. */
+export const MER_CHANNELS = ['amazon', 'tiktok_shop'];
+export const merChannelsOf = v => (Array.isArray(v) ? MER_CHANNELS.filter(id => v.includes(id)) : []);
+
 /** acct = the brand row (target_cpa, target_roas). doc = the saved rules doc, or null. */
 export function rulesFor(acct, doc) {
   const r = { ...DEFAULT_RULES, ...TEST_KEYS, target_cpa: null };
@@ -51,6 +56,7 @@ export function rulesFor(acct, doc) {
   r.goal_metric = GOAL_METRICS.includes(doc && doc.goal_metric) ? doc.goal_metric : 'cpa';
   r.roas_guard = !(doc && doc.roas_guard === 'off');
   r.cpa_guard = !(doc && doc.cpa_guard === 'off');
+  r.mer_channels = merChannelsOf(doc && doc.mer_channels);
   testGoalsInto(r, doc);
   /* A brand with no lead goal of its own gets the top of the band. */
   r.goal_cpl_auto = !(r.goal_cpl > 0);

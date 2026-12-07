@@ -15,7 +15,7 @@
 
 import { numText } from './kit/number.js';
 import { load, brandObj, enc, num } from './reads.js';
-import { localDate } from './window.js';
+import { localDate, windowFor } from './window.js';
 import { money } from './fmt.js';
 import { src, SOURCES } from './sources.js';
 
@@ -116,20 +116,25 @@ export async function goalFor(brand, measure, { platform, date, from, preset, no
 }
 
 /** Break-even for a measure, read from the brand data the app already reads:
-     store_mer          the sale plan's ladder (pw /api/season/war ladder.be, the store MER under which the plan backs
-                        off; ladder.hold rides along as holdLine), else the older war.thresholds.hold
+     store_mer          ONE break-even everywhere (Cole 2026-12-07): computed from the same dates' costs, Store sales
+                        over Gross profit (metrics.js breakEvenMerFrom over pages/plan/reads.js profitFor, the very
+                        statement Plan > Profit draws), so Home, Reports, Sale day and Plan cannot disagree. win: the
+                        page's window ({ from, to }); none = the last 30 days. Costs that fail their check, or no product
+                        cost, give no break-even (said 'No break-even set'), never a guess. The sale plan ladder's hold
+                        line rides along as holdLine (Sale day draws it as Hold, not as break-even).
      new_customer_mer   be_new on the brand's War Room row (ah /api/standing: first order pays back what it cost)
    rung 'none' otherwise (never goal / 1.25). /api/brand/rules holds no break-even field. */
-export async function breakEvenFor(brand, measure) {
+export async function breakEvenFor(brand, measure, { win = null, now = null } = {}) {
   const b = brandObj(brand);
   if (b === 'all') return none(measure);
   if (measure === 'store_mer') {
-    const war = await warOf(b);
-    const L = (war && war.ladder) || {};
-    const be = num(L.be), hold = num(L.hold);
-    const old = war && war.war && war.war.thresholds && num(war.war.thresholds.hold);
-    const v = be > 0 ? be : old > 0 ? old : null;
-    if (v) return goal(measure, v, 'sale', 'Break-even ' + goalText(measure, v), src('app', 'Sale plan'), { holdLine: be > 0 && hold > 0 ? hold : null });
+    const w = win && win.from && win.to ? win : windowFor(b, { preset: '30d' }, now || Date.now());
+    const [{ profitFor }, { breakEvenMerFrom }, war] = await Promise.all([import('./pages/plan/reads.js'), import('./metrics.js'), warOf(b).catch(() => null)]);
+    const p = await profitFor(b, w, 'none').catch(() => null);
+    const be = p && p.now && p.now.statement ? breakEvenMerFrom(p.now.statement.totals, { win: w }) : null;
+    const hold = war && war.ladder ? num(war.ladder.hold) : null;
+    if (be && be.value > 0) return goal(measure, be.value, 'computed', 'Break-even ' + goalText(measure, be.value), src('app', "Store sales over gross profit, these dates' costs"), { holdLine: hold > 0 ? hold : null, window: w });
+    return { ...none(measure), name: 'No break-even set', stateNote: (p && p.now && p.now.statement && p.now.statement.stateNote) || (be && be.stateNote) || null };
   }
   if (measure === 'new_customer_mer') {
     const r = await load('/api/standing?act=' + enc(b.id), 'ah', { maxAge: 5 * 60e3 });

@@ -105,7 +105,7 @@ await ok('30: the Store MER strip says its window', async () => {
 await ok('22/23: the strip says its own formula (Triple Whale live, every channel, the switch does not move it)', async () => {
   const { STRIP_FORMULA } = await import('../shell.js');
   assert.equal(STRIP_FORMULA.short, 'All store sales over all ad spend');
-  assert.match(STRIP_FORMULA.long, /Include Amazon switch does not change it/);
+  assert.match(STRIP_FORMULA.long, /MER channels setting does not change it/);
   assert.match(read('shell.js'), /class: 'ms-f' }, ' · ' \+ STRIP_FORMULA\.short/);
 });
 

@@ -97,7 +97,8 @@ export class Home7 {
     if (!prev || (m.asOf && (!prev.asOf || m.asOf < prev.asOf))) this.sources.set(s.id, { id: s.id, name: s.name || s.id, asOf: m.asOf, state: m.state === 'stale' ? 'stale' : 'ok' });
     clearTimeout(this._h); this._h = setTimeout(() => this.head(), 120);
   }
-  scope() { return M.includeChannels(); }
+  /* the brand's MER channels (Brand settings), read in index.js load() before this draws */
+  scope() { return M.includeChannels(this.b); }
   merWord() { const s = this.scope(); return s.length ? 'MER incl. ' + s.map(x => SCOPE_NAME[x] || x).join(' and ') : 'MER'; }
 
   /* ---------- the saved layout ---------- */
@@ -298,7 +299,12 @@ export class Home7 {
     const w = this.win;
     if (id === 'blended_roas') return { value: this.spendTotal > 0 && this.credited ? this.credited / this.spendTotal : null, format: 'ratio' };
     const m = await this.metric(id, w);
-    return { value: m.value, format: m.format, note: id === 'store_mer' ? HD.merNote(m) : null };
+    /* New customer MER counts every first order (Cole 12-07); the email and SMS share is its note */
+    if (id === 'new_customer_mer') {
+      const es = await import('../customers/reads.js').then(C => C.customersFor(this.b, w)).then(r => M.firstOrderEmailShare(r && r.answer)).catch(() => null);
+      return { value: m.value, format: m.format, note: es ? es.text : null };
+    }
+    return { value: m.value, format: m.format, note: id === 'store_mer' ? HD.merNote(m) : id === 'store_sales' ? m.partsText || null : null };
   }
   async drawGlass(slot, gtile, L) {
     const pick = L.glass, def = GLASS.find(x => x.id === pick);
@@ -311,7 +317,7 @@ export class Home7 {
     const fmt = asFmt(v.format);
     let ok = null, fill = null, ticks = [];
     if (pick === 'store_mer' && !scoped && v.value != null) {
-      const [goal, be] = await Promise.all([goalFor(this.b, 'store_mer', { from: this.win.from }).catch(() => null), breakEvenFor(this.b, 'store_mer').catch(() => null)]);
+      const [goal, be] = await Promise.all([goalFor(this.b, 'store_mer', { from: this.win.from }).catch(() => null), breakEvenFor(this.b, 'store_mer', { win: this.win }).catch(() => null)]);
       const gv = goal && goal.value, bv = be && be.value;
       const top = Math.max(v.value, gv || 0, bv || 0) * 1.25 || 1;
       fill = (v.value / top) * 100;

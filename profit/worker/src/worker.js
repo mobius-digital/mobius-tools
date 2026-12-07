@@ -2721,7 +2721,7 @@ export default {
         const fx = spread(exp, from, to, rows);
         return json({
           account: pubAccount(acct), days, from, to, margin_pct, rows, shipping,
-          fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items },
+          fixed: { total: fx.total, items: fx.items, ad_total: fx.ad_total, ad_items: fx.ad_items, marketing_total: fx.marketing_total },
           totals: totalsWeb(rows), mtd: totalsWeb(mtdRows),
           goals: goalsFor(acct, ym), plan,
           live_as_of: liveAsOf, hours,

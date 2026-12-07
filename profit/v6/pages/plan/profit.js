@@ -22,7 +22,7 @@ import { relativeTime, NONE } from '../../fmt.js';
 import { loadProfit } from './reads.js';
 import { dayName, settingsHref, isClientView } from './model.js';
 import { style, hashQuery } from './style.js';
-import { renderProfitV7 } from './profit7.js';
+import { renderProfitV7, fullyLoadedLine } from './profit7.js';
 
 const money = (v, cur) => (v == null ? NONE : numText(v, 'money', { cur }));
 const ratio = v => (v == null ? NONE : numText(v, 'ratio'));
@@ -54,7 +54,7 @@ function tiles(d, S, T, cur, client) {
       cmp: s.compare && s.compare.value != null ? 'Was ' + money(s.compare.value, cur) : '', foot: d.win.dates,
       trend: s.series && s.series.filter(p => p.value != null).length > 1 ? { series: s.series.map(p => p.value), labels: s.series.map(p => dayName(p.date)) } : null, trendKind: 'day' }),
     one('gross_profit', 'Gross profit', T.gross, then && then.gross, { foot: 'After product, delivery, handling and fees' }),
-    one('profit_after_ads', 'Profit after ads', T.cm, then && then.cm, { foot: 'Gross profit minus ad spend' }),
+    one('profit_after_ads', 'Profit after ads', T.cm, then && then.cm, { foot: 'Gross profit minus ad spend' + (d.poas && d.poas.text ? '. ' + d.poas.text : '') }),
     /* No fixed costs set: net profit is missing for a known reason (metrics.js profitStatementFrom needs fixed costs above
        $0), so the tile says so in its number and compare line; the v7 look hides the foot that used to carry it. */
     one('net_profit', 'Net profit', T.net, then && then.net, { state: held ? 'error' : 'ok', foot: T.net == null && !held ? 'Add fixed costs to see net profit' : 'After fixed costs',
@@ -110,7 +110,8 @@ function breakEvenBlock(d) {
       m.value != null ? bullet({ value: m.value, goal: g, breakEven: be, label: 'Store MER', width: 520 }) : h('p', { class: 'pl-fn' }, m.stateNote || 'No Store MER for these dates'),
       h('dl', null, h('dt', null, 'Store MER'), h('dd', null, ratio(m.value)),
         h('dt', null, 'Break-even MER, this range'), h('dd', null, ratio(R.value)),
-        h('dt', null, R.note), h('dd', { class: 'pl-fn', style: { fontWeight: 400, fontSize: '12px' } }, g != null ? 'Goal ' + ratio(g) : 'No MER goal set'))));
+        h('dt', null, R.note), h('dd', { class: 'pl-fn', style: { fontWeight: 400, fontSize: '12px' } }, g != null ? 'Goal ' + ratio(g) : 'No MER goal set')),
+      fullyLoadedLine(d) ? h('p', { class: 'pl-fn' }, fullyLoadedLine(d)) : null));
 }
 
 function firstOrderBlock(d, cur) {

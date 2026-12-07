@@ -172,7 +172,7 @@ section('chan', 'Channels on one chart', 'One line per channel, colored by the c
   const em = last(D.EMAIL, n), meta = base.map((v, i) => Math.max(0, Math.round(v * 0.45 * wobble(i, 3))));
   const labels = Array.from({ length: n }, (_, i) => md(dateAt(N - n + i)));
   const series = [{ label: 'Meta', color: 'var(--meta)', values: meta }, { label: 'Email', color: 'var(--email)', values: em }, { label: 'Amazon', color: 'var(--amz)', values: amz }, { label: 'TikTok Shop', color: 'var(--tts)', values: tts }];
-  const c = K.card({ title: 'Sales by channel', win: WIN30, answer: 'Meta is Triple Whale last platform click, email is Klaviyo. The Amazon and TikTok Shop lines are example numbers until Store scope adds them.' });
+  const c = K.card({ title: 'Sales by channel', win: WIN30, answer: 'Meta is Triple Whale last platform click, email is Klaviyo. The Amazon and TikTok Shop lines are example numbers until Brand settings counts them in MER.' });
   c.append(K.withTable(K.channelLines({ series, labels, fmt: money, axis: short }),
     { cols: [{ key: 'k', label: 'Day', sort: false }, ...series.map((s, j) => ({ key: 's' + j, label: s.label, num: true, fmt: money }))], rows: labels.map((l, i) => Object.fromEntries([['k', l], ...series.map((s, j) => ['s' + j, s.values[i]])])) }));
   return c;
@@ -381,7 +381,7 @@ section('pop', 'Metric pop-up, bottom sheet, card library, date range menu', 'Ea
   const kv = rows => K.well('l7-kv', rows.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, v))));
   const s7 = sum(last(D.SALES, 7)), sp7 = sum(last(D.SPEND, 7));
   const popStatic = h('div', { class: 'l7-sheet on kx-static', role: 'group', 'aria-label': 'Metric pop-up' }, h('div', { class: 'l7-sh-h' }, h('h2', null, 'MER'), h('span', { class: 'l7-x', 'aria-hidden': 'true' }, ic('close'))),
-    h('div', { class: 'l7-sh-b' }, h('span', { class: 'l7-num' }, x2(s7 / sp7)), h('span', { class: 'l7-win' }, 'Last 7 days'), kv([['Online store sales', money(s7)], ['All ad spend', money(sp7)], ['Goal', '2.50x']]), h('p', null, 'Online store sales over all ad spend. Amazon and TikTok Shop are left out unless Store scope adds them.')));
+    h('div', { class: 'l7-sh-b' }, h('span', { class: 'l7-num' }, x2(s7 / sp7)), h('span', { class: 'l7-win' }, 'Last 7 days'), kv([['Online store sales', money(s7)], ['All ad spend', money(sp7)], ['Goal', '2.50x']]), h('p', null, 'Online store sales over all ad spend. Amazon and TikTok Shop are left out unless Brand settings counts them in MER.')));
   const rStatic = K.rangePicker(null, { inline: true, months: 1, value: { id: '30d' }, today: D.AS_OF.slice(0, 10), first: D.FROM });
   const lib = () => K.cardLibrary({ groups: [
     { name: 'Store', items: [{ id: 'sales', label: 'Sales by day', note: 'Online store, by day', on: true, preview: last(D.SALES, 7) }, { id: 'orders', label: 'Orders', note: 'Paid orders', preview: last(D.ORDERS, 7) }, { id: 'aov', label: 'AOV', note: 'Sales over orders', preview: last(D.SALES, 7).map((v, i) => v / last(D.ORDERS, 7)[i]) }] },
