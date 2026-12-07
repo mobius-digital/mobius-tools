@@ -178,6 +178,11 @@ await ok('one row: only brands with a number, the current brand first, the rest 
   assert.equal(T.stripScope([{ scope: 'web' }]), 'web'); assert.equal(T.stripScope([{ scope: 'web' }, { scope: 'all' }]), 'all');
   assert.equal(T.stripHead({ label: 'Last 7 days', dates: 'Dec 1 to 7' }, 'all'), 'Store MER, all store sales, Last 7 days, Dec 1 to 7');
   assert.equal(T.STRIP_LABEL.all, 'Store MER, all store sales');
+  assert.equal(T.STRIP_LABEL_SHORT.all, 'MER, all sales', 'the phone keeps the scope, never cut');
+  const tb = read('topbar7.js');
+  assert.match(tb, /rest\.querySelector\('a'\)\?\.focus\(\)/, 'the +N list takes focus like the other menus');
+  assert.ok(tb.indexOf("more.textContent = '+' + items.length") < tb.indexOf('more.offsetWidth'), '+N measured with its widest text');
+  assert.match(tb, /list\.clientWidth \|\| 0\) - pad/, 'the list padding is taken off the room');
   const css = read('v7-system.css');
   assert.match(css, /\.mstrip \.ms-list \{[^}]*flex-wrap: nowrap/, 'the row never wraps');
   assert.doesNotMatch(css.slice(css.indexOf('.main > .mstrip')), /\.mstrip \.ms-list \{[^}]*flex-wrap: wrap/);

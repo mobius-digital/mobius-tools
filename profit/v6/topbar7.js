@@ -165,6 +165,8 @@ export function stripHead(win, scope) {
     'all' says so in the row itself (Dec 7 live check: Lucky 3.32x on the strip against 3.05x on its Home tile, which is
     the online store): the all-brands reads carry no online store split, so the strip is all store sales, said plainly. */
 export const STRIP_LABEL = { web: 'Store MER', all: 'Store MER, all store sales' };
+/** The same on a phone, where the row is short (review of #560: a cut "all sto…" hid the point). */
+export const STRIP_LABEL_SHORT = { web: 'Store MER', all: 'MER, all sales' };
 /** The strip's one scope: 'web' only when every brand shown is the online store, else 'all'. */
 export const stripScope = rows => (rows.length && rows.every(r => r.scope === 'web') ? 'web' : 'all');
 export const STRIP_FORMULA = { short: 'Store sales over all ad spend', long: 'Each brand’s Store MER for the same dates as the page: store sales over all ad spend, read in one go for every brand (metrics.storeMerAll). It reads again when you open a page, change the dates or press Refresh.' };
@@ -225,7 +227,7 @@ export async function liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, tok
   const pick = stripPick(out, isCurrent);
   const scope = stripScope(pick.shown);
   const head = stripHead(win, scope);
-  const headEl = h('span', { class: 'ms-h' }, STRIP_LABEL[scope]);
+  const headEl = h('span', { class: 'ms-h' }, h('span', { class: 'ms-hl' }, STRIP_LABEL[scope]), h('span', { class: 'ms-hs', 'aria-hidden': 'true' }, STRIP_LABEL_SHORT[scope]));
   tooltip(headEl, [h('b', null, head), h('span', null, SCOPE_WORDS[scope]), h('span', null, STRIP_FORMULA.long),
     pick.noSpend.length ? h('span', null, 'Not shown, no ad spend in these dates: ' + pick.noSpend.join(', ')) : null,
     pick.notRead.length ? h('span', null, 'Not shown, not read: ' + pick.notRead.join(', ')) : null].filter(Boolean));
@@ -255,12 +257,18 @@ export async function liveStrip(el, { brands, W, M, hrefOf, isCurrent, mine, tok
     pop = popover(more, rest, { label: 'More brands', role: 'dialog', placement: 'bottom-end', cls: 'tb-pop ms-pop', sheetOnPhone: true,
       onClose: () => { pop = null; more.setAttribute('aria-expanded', 'false'); } });
     more.setAttribute('aria-expanded', 'true');
+    rest.querySelector('a')?.focus();
   });
   /* never wrap: measure, keep what fits, the rest behind "+N" (again whenever the row changes width) */
   const fit = () => {
     items.forEach(i => { i.hidden = false; });
     moreItem.hidden = false; more.hidden = false;
-    const n = fitCount(items.map(i => i.offsetWidth || 0), list.clientWidth || 0, 6, more.offsetWidth || 40);
+    /* measured with its widest text ("+" and every brand), inside the list's padding, so "+10" never clips */
+    more.textContent = '+' + items.length;
+    const cs = typeof getComputedStyle === 'function' && list.isConnected !== false ? getComputedStyle(list) : null;
+    const pad = cs ? (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0) : 0;
+    const avail = Math.max(0, (list.clientWidth || 0) - pad);
+    const n = fitCount(items.map(i => i.offsetWidth || 0), avail, 6, more.offsetWidth || 40);
     shown = n;
     items.forEach((it, i) => { it.hidden = i >= n; });
     more.textContent = '+' + (items.length - n);

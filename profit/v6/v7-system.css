@@ -2110,6 +2110,7 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 /* one row, never wrapped (Dec 7 live check): what does not fit goes behind the "+N" chip (topbar7.js fitCount) */
 :root[data-look="v7"] .mstrip .ms-list > [role="listitem"] { flex: none; }
 :root[data-look="v7"] .mstrip [hidden] { display: none !important; }
+:root[data-look="v7"] .mstrip .ms-hs { display: none; }
 :root[data-look="v7"] .mstrip .ms-i { white-space: nowrap; }
 :root[data-look="v7"] .mstrip .ms-more::before { display: none; }
 :root[data-look="v7"] .mstrip .ms-more { padding: 0 10px; border: 0; font: inherit; color: var(--ink-2); cursor: pointer; }
@@ -2153,5 +2154,6 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-dates { overflow: hidden; text-overflow: ellipsis; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { height: 36px; }
   :root[data-look="v7"] .main > .mstrip { padding: 0 var(--pad-page) 4px; }
-  :root[data-look="v7"] .mstrip .ms-h { max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  :root[data-look="v7"] .mstrip .ms-hl { display: none; }
+  :root[data-look="v7"] .mstrip .ms-hs { display: inline; }
 }
