@@ -118,7 +118,7 @@ import { storeKey as klaviyoStore, forgetKey as klaviyoForget, useFetch as klavi
 import { klaviyoWriteRoute, klaviyoCan } from './klaviyowrite.js';
 import { handleLeaks, leaksFor } from './leaks.js';
 import { adsInvite as googleAdsInvite } from './google.js';
-import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
+import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsCredit, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
 import { handleDrops, dropsTick } from './drops.js';
 import { handleAdTags, googleSuffixWrite, tagSnapshot, metaWriteGate } from './adtags.js';
@@ -10130,7 +10130,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (path === '/api/assets/sync' && request.method === 'POST') { const s1 = await syncAssets(env, act); const t1 = s1.error ? null : await tagAssets(env, act, Math.min(+url.searchParams.get('tag') || 30, 60)); return json({ sync: s1, tag: t1 }); }
         if (path === '/api/assets/folders' && request.method === 'PUT') { const b = await request.json().catch(() => ({})); const folders = (Array.isArray(b.folders) ? b.folders : String(b.folders || '').split(/[\s,]+/)).filter(Boolean).slice(0, 10);
           await env.DB.prepare(`INSERT INTO p_br_doc (act_id, line_id, key, data_json, status, source, updated_at) VALUES (?1, '', 'assets', ?2, 'approved', 'staff', datetime('now')) ON CONFLICT(act_id, line_id, key) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at`).bind(act, JSON.stringify({ folders })).run(); return json({ ok: true, folders }); }
-        if (path === '/api/assets') return json(await listAssets(env, act, { q: url.searchParams.get('q'), people: url.searchParams.get('people'), setting: url.searchParams.get('setting'), source: url.searchParams.get('source'), limit: url.searchParams.get('limit') }));
+        if (path === '/api/assets') return json(await listAssets(env, act, { q: url.searchParams.get('q'), people: url.searchParams.get('people'), setting: url.searchParams.get('setting'), source: url.searchParams.get('source'), limit: url.searchParams.get('limit'), offset: url.searchParams.get('offset'), kind: url.searchParams.get('kind') }));
         /* Studio "From the library" (2026-10-08): one image at Studio size; the browser shrinks and uploads it like a picked file. */
         if (path === '/api/assets/file' && request.method === 'GET') { const f = await assetFile(env, act, url.searchParams.get('id') || ''); return new Response(f.buf, { headers: { 'Content-Type': f.type, 'Cache-Control': 'private, max-age=3600', ...CORS } }); }
         if (path === '/api/assets/remove' && request.method === 'POST') { const b = await request.json().catch(() => ({})); return json(await removeLook(env, act, String(b.id || ''))); }
@@ -10198,6 +10198,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         /* Ads > Google > Campaigns as a tree: every ad group, ad and Performance Max asset group with spend, by campaign
            id (Google's own count; read only). Team only: not on brandguard CLIENT_RULES, so a client login is refused there. */
         if (path === '/api/google/ads-tree') return json(await adsTree(env, act, q('from'), q('to')));
+        /* Triple Whale's credit per Google campaign: tw_ad_attr's Google ad ids mapped to their campaign (google.js adsCredit,
+           audit 2026-12-06: campaign rows read "No data"). Clients may read their own brand (brandguard CLIENT_RULES). */
+        if (path === '/api/google/ads-credit') return json(await adsCredit(env, act, q('from'), q('to'), q('model')));
         /* Google Ads top 50 search terms by spend for the window */
         if (path === '/api/google/ads-terms') return json(await adsTerms(env, act, q('from'), q('to')));
         /* Google Ads change history in plain words (who, what, old to new), last 30 days only */

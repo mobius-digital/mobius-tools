@@ -13,7 +13,7 @@
 
 import { h, swap, ic, addStyles, empty, toast, sheet, button, select, popover } from '../../kit.js';
 import { settingNow, saveSetting } from '../../data.js';
-import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate } from './model.js';
+import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate, isStale, staleWhy } from './model.js';
 import { send, why, mentionsFor } from './reads.js';
 import { query, setParam, said } from './sheet.js';
 import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGroups, monthGrid, shiftMonth, monthLabel, dueChip,
@@ -65,7 +65,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   const team = () => board.team || [];
   const allCards = () => board.cards || [];
   const cardsAll = () => (every ? allCards().filter(c => !st.brand || c.act_id === st.brand) : allCards().filter(c => !c.act_id || c.act_id === act));
-  const cardsShown = () => shown(cardsAll(), { filter: st.filter, mine: st.mine, me });
+  const cardsShown = () => shown(cardsAll(), { filter: st.filter, mine: st.mine, me, today });
 
   async function again() {
     try { const d = await readBoard(); if (!alive()) return; board = d.board || board; draw(); }
@@ -101,15 +101,15 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
 
   /* ---------- the bar ---------- */
   function drawBar() {
-    const cards = cardsAll(), n = counts(cards), w = dueThisWeek(cards, today);
+    const cards = cardsAll(), n = counts(cards, today), w = dueThisWeek(cards, today);
     drawAnswer(cards, n, w);
     const views = h('div', { class: 'b7-views', role: 'group', 'aria-label': 'View' }, VIEWS.map(v => {
       const b = h('button', { type: 'button', 'aria-pressed': String(st.view === v.id && !ment.open) }, ic(v.icon), v.label);
       b.addEventListener('click', () => { if (st.view === v.id && !ment.open) return; st.view = v.id; ment.open = false; saveSetting(VIEW_KEY, v.id === 'board' ? null : v.id); draw(); });
       return b;
     }));
-    const chips = h('div', { class: 'b7-chips', role: 'group', 'aria-label': 'Filter the cards' }, FILTERS.map(f => {
-      const b = h('button', { type: 'button', class: 'b7-chip' + (f.id === 'late' && n.late ? ' bad' : ''), 'aria-pressed': String(st.filter === f.id) }, h('b', null, String(n[f.id])), f.label);
+    const chips = h('div', { class: 'b7-chips', role: 'group', 'aria-label': 'Filter the cards' }, FILTERS.filter(f => !f.hideZero || n[f.id] || st.filter === f.id).map(f => {
+      const b = h('button', { type: 'button', class: 'b7-chip' + (f.id === 'late' && n.late ? ' bad' : f.id === 'stale' && n.stale ? ' warn' : ''), 'aria-pressed': String(st.filter === f.id) }, h('b', null, String(n[f.id])), f.label);
       b.addEventListener('click', () => { st.filter = st.filter === f.id ? null : f.id; draw(); });
       return b;
     }), (() => {
@@ -141,16 +141,19 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     back();
   }
 
-  /** The answer line: this week's ready count first, then what is late and what waits on review, in words. */
+  /** The answer line, in the chips' own numbers (one "ready" count, the Ready column's): what is due this week and
+      how much of it is done, then what is in the works, in review, ready, late, and old cards nobody closed. */
   function drawAnswer(cards, n, w) {
     const making = cards.filter(c => c.board === 'brief' || c.board === 'making' || c.board === 'review').length;
     const late = n.late ? h('b', { class: 'late' }, n.late + ' late') : null;
     const parts = [];
-    if (w.total) parts.push(h('span', { class: 'b7-sig' }, 'This week ', h('b', null, `${w.done} of ${w.total} ready`)));
+    if (w.total) parts.push(h('span', { class: 'b7-sig' }, 'Due this week: ', h('b', null, `${w.done} of ${w.total} done`)));
     else parts.push(h('span', { class: 'b7-sig' }, 'Nothing is due this week'));
     const rest = [];
     rest.push(making === 1 ? '1 card in the works' : making + ' cards in the works');
-    if (n.needs) rest.push(n.needs + ' waiting on review');
+    if (n.needs) rest.push(n.needs + ' in review');
+    rest.push(n.ready + ' in Ready');
+    if (n.stale) rest.push((n.stale === 1 ? '1 old card' : n.stale + ' old cards') + ' to close');
     const tail = h('span', null, '. ', late, late ? ', ' : '', rest.join(', ') + (n.late ? '' : ', nothing late') + '.');
     swap(ansEl, ...parts, tail);
   }
@@ -165,6 +168,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }) : null,
       h('div', { class: 'b7-title' }, c.title || 'Untitled card'),
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
+      isStale(c, today) ? h('span', { class: 'b7-flag', title: staleWhy(c, today) }, ic('clock'), 'Old card, close it?') : null,
       h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn', title: c.brand }, c.brand) : c.format ? h('span', null, c.format) : null,
         c.open_notes ? h('span', { class: 'b7-notes', title: c.open_notes + ' open notes', 'aria-label': c.open_notes + ' open notes' }, ic('edit'), String(c.open_notes)) : null,
         h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone, title: chip.label || null }, chip.text) : null, person(c.assignee)),
@@ -309,10 +313,15 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       grid.append(cell);
     }
     const undated = g.undated.filter(c => st.calBy === 'due' ? c.board !== 'live' : true);
+    /* old cards nobody closed (a title that says live on a past day, or no move in a month) get their own row first,
+       so they read as "close these", not as work still coming */
+    const old = undated.filter(c => isStale(c, today)), rest = undated.filter(c => !isStale(c, today));
+    const tray = (title, list, cls = '') => h('div', { class: 'b7-tray' + cls }, h('h4', null, title + ', ' + list.length), h('div', { class: 'evs' }, list.map(evEl)));
     swap(viewEl, h('div', { class: 'b7-cal' },
       h('div', { class: 'b7-cal-h' }, h('h3', null, monthLabel(g.month)), prev, now, next, h('span', { class: 'sp', style: { flex: '1' } }), by),
       grid,
-      undated.length ? h('div', { class: 'b7-tray' }, h('h4', null, (st.calBy === 'due' ? 'No due date' : 'No launch date') + ', ' + undated.length), h('div', { class: 'evs' }, undated.map(evEl))) : null));
+      old.length ? tray('Old cards to close or move (no date, never moved to Live)', old, ' old') : null,
+      rest.length ? tray(st.calBy === 'due' ? 'No due date' : 'No launch date', rest) : null));
   }
 
   /* ---------- New card ---------- */

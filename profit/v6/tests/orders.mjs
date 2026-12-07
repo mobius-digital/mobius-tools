@@ -130,7 +130,7 @@ await ok('the tab is in the new look only; the old look keeps its platform tabs'
   assert.deepEqual(tabsNow(), ['meta', 'google'], 'old look unchanged');
   assert.deepEqual(lineOf('ads', null).tabs.map(t => t.id), AD_PLATFORMS.map(t => t.id));
   globalThis.location = { search: '?v7=1', href: 'http://x/?v7=1' };
-  try { assert.deepEqual(tabsNow(), ['channels', 'orders', 'meta', 'google']); } finally { delete globalThis.location; }
+  try { assert.deepEqual(tabsNow(), ['meta', 'google', 'channels', 'orders']); } finally { delete globalThis.location; }
   assert.ok(BUILT.has('ads/orders'));
   const src = read('pages/ads/orders.js');
   assert.match(src, /data-look="v7"/, 'every style sits behind the new look');
@@ -163,7 +163,7 @@ await ok('All channels: Snapchat and Pinterest are paid rows read through Triple
 });
 
 await ok('unpaid touches are visits with their own name, Organic folds the no source words, no "Other ads"', () => {
-  for (const w of ['excluded', 'organic_and_social', 'direct', 'non-attributed']) assert.equal(M.channelMeta(w).label, 'Organic, direct and not attributed', w);
+  for (const w of ['excluded', 'organic_and_social', 'direct', 'non-attributed']) assert.equal(M.channelMeta(w).label, 'Direct, organic and not credited', w);
   assert.equal(M.channelMeta('copytopasteboard').label, 'Copied link'); assert.equal(M.channelMeta('{{site_source_name}}').label, 'Other app');
   const p = { order: { label: '#1', date: '2026-11-26', total: 70, products: 1, who: 'New customer', hasNumber: true }, note: null, capped: false,
     steps: M.pathStepsFrom({ steps: [{ kind: 'click', channel: 'meta', days_before: 4, day: '2026-11-22', ad_id: '1', ad: 'X', credited: false }, { kind: 'visit', channel: 'klaviyo', days_before: 1, day: '2026-11-25', credited: true }] }) };

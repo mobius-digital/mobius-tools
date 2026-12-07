@@ -412,6 +412,7 @@ export const CLIENT_RULES = [
   R('GET', '/api/google/ads-ads'),
   R('GET', '/api/google/ads-terms'),
   R('GET', '/api/google/ads-changes'),
+  R('GET', '/api/google/ads-credit'),
   R('POST', '/api/google/write'),
   /* The leak finder (2026-10-13, leaks.js): the brand's own ranked list, and the negative keyword Apply / Undo (a Google
      write, the same reach as /api/google/write). A client's ?fresh=1 is ignored, so the hourly judge is never re-bought. */

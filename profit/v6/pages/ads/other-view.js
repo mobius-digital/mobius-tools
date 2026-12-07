@@ -8,7 +8,7 @@
 
 import { h } from '../../kit.js';
 import { block, notConnected, shareButton, dataTable, gateChart } from '../../kit.js';
-import { platformSpend, creditedSales, roas, cpa, adsTable, adSpend, amazonSpendCounted } from '../../metrics.js';
+import { platformSpend, creditedSales, roas, cpa, adsTable, adSpend, includeChannels } from '../../metrics.js';
 import { modelLabel, withModel } from '../../sources.js';
 import { tiktokCampaigns } from './reads.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, fmtv, platformEmpty, pageCompare } from './shared.js';
@@ -86,8 +86,8 @@ export function renderAmazon(el, ctx, d) {
     actions: [shareButton({ page: true, title: 'Ads, Amazon', range: win.dates, source: 'Amazon ad spend, read through Triple Whale', brand: brand.name, target: () => el })] });
   /* the Amazon tile row (replaces the cut ledger): only what a read carries. Amazon sales, ROAS and TACOS need
      Triple Whale's Amazon sales in a read the app makes (open item); until then they are not drawn. */
-  /* matches Home's Include Amazon switch: on = Amazon ads join Store MER's ad spend and Amazon sales its top */
-  const tag = h('span', { class: 'ads-tag' }, amazonSpendCounted() ? 'In Store MER' : 'Not in Store MER');
+  /* Home's "Include Amazon" switch decides whether Amazon counts in Store MER (Cole, 2026-12-06) */
+  const tag = h('span', { class: 'ads-tag' }, includeChannels().includes('amazon') ? 'In Store MER' : 'Not in Store MER (Include Amazon is off, on Home)');
   const tiles = tileRow({ name: 'Amazon', logo: 'amazon', sub: win.dates, cur, extra: tag,
     tiles: [{ key: 'amazon_spend', label: 'Amazon ad spend', logo: 'amazon', value: r.value, format: 'money', foot: (r.source && r.source.note) || 'Read through Triple Whale' }] });
   el.append(h('div', { class: 'ads' },
