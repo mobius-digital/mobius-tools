@@ -8,8 +8,8 @@
                 cost from the last 90 days
      range      one tile row for the picked range: new customers, new customer AOV, cost per new customer, share of
                 sales from returning customers (orders, never a returning-customer rate). Each opens the metric pop-up
-     timing     when they come back: Days / Weeks, 2nd / 3rd / 4th order, people by days since the order before
-                (metrics.js repeatDaysFrom, from gap_by_order.by_day), the most common day in ember
+     timing     when they come back: the 2nd, 3rd and 4th order side by side (kit groupBars) by days since the order
+                before, each as a share of its own people (metrics.js repeatGroupsFrom), Wellcopy style, no switch
      next       pick a first product: what the ones who came back bought new in their 2nd order (rankBars), beside
                 What to offer next (nextOfferIdeasFrom), which copies text for the email team and sends nothing
      cohorts    the cohort triangle: first order month rows (oldest first) by months since, kit cohortTable, ember
@@ -17,9 +17,10 @@
    Every card names its window. Every number comes from metrics.js shapers; nothing here works one out beyond shares. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, tile, fig, stateChip, barChart, withTable, seg, select7, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
+import { card, tile, fig, stateChip, barChart, groupBars, withTable, seg, select7, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
+import { session } from '../../session.js';
 import { monthName, ltvSentence, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
 import { addCu7Css, cuAsk } from './style7.js';
 
@@ -78,43 +79,35 @@ function rangeTiles(ctx, d) {
 }
 
 /* ---------- when they come back ---------- */
+/* Wellcopy style (Cole, Dec 1): the 2nd, 3rd and 4th order side by side in the same time buckets, never a switch.
+   Each order's bars are shares of its own people (metrics.js repeatGroupsFrom), so they compare at a glance. One
+   neutral ramp by order number; the darkest is the latest order. */
+const ORDER_TONE = ['color-mix(in oklab, var(--ink) 30%, var(--surface))', 'color-mix(in oklab, var(--ink) 58%, var(--surface))', 'color-mix(in oklab, var(--ink) 88%, var(--surface))'];
+export function timingLine(tm) {
+  const os = tm.orders.filter(o => okN(o.median));
+  if (!os.length) return null;
+  const since = o => (o.order === 2 ? 'the first order' : 'the ' + nth(o.order - 1));
+  const parts = os.map((o, i) => (i === 0 ? `half of ${nth(o.order)} orders land within ${o.median} days of ${since(o)}` : `${nth(o.order)} within ${o.median} days of ${since(o)}`));
+  const lead = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
+  const m = os.map(o => o.median);
+  const trend = os.length > 1 && m.every((v, i) => i === 0 || v < m[i - 1]) ? ' Each order after the first comes back sooner than the one before.'
+    : os.length > 1 && m.every((v, i) => i === 0 || v > m[i - 1]) ? ' Each order after the first takes longer than the one before.' : '';
+  return lead[0].toUpperCase() + lead.slice(1) + '.' + trend;
+}
 function timingCard(ctx, d, histWin) {
-  const j = d.answer.journey;
-  const orders = (j.gap_by_order || []).map(g => +g.order).filter(n => n >= 2 && n <= 4).sort();
-  if (!orders.length) return null;
-  const st = { order: orders[0], grain: 'week' };   /* weeks first on every screen: 26 bars read at a glance, 60 day bars are hairlines */
-  const c = card({ title: 'Time to second order', win: histWin });
-  const say = h('p', { class: 'cu7-say' }), body = h('div'), note = h('p', { class: 'cu7-note' });
-  const draw = () => {
-    const tm = M.repeatDaysFrom(d.answer, { win: ctx.win }, st);
-    if (tm.state !== 'ok') { say.textContent = ''; body.replaceChildren(stateBox({ title: 'No repeat orders yet', text: tm.stateNote })); note.textContent = ''; return; }
-    const top = tm.points[tm.top];
-    const before = st.order === 2 ? 'the first order' : 'the ' + nth(st.order - 1) + ' order';
-    /* the open tail ("60+ days", "Over 26 weeks") spans far more time than one bar: it is said in words, not drawn */
-    const shown = tm.points.filter(p => p.to != null), tail = tm.points.find(p => p.to == null);
-    const when = p => (st.grain === 'week' ? (p.from === 0 ? 'in the first week after' : 'in ' + p.label.toLowerCase() + ' after') : p.from === 0 ? 'the same day as' : p.label + ' after');
-    /* the headline reads the busiest WEEK on both views: one busy day (a same-day bump) is noise next to a week */
-    const wk = M.repeatDaysFrom(d.answer, { win: ctx.win }, { ...st, grain: 'week' });
-    const wTop = wk.state === 'ok' && wk.byDay ? wk.points[wk.top] : top;
-    const span = wTop.to != null ? (wTop.from === 0 ? 'within a week of' : `${wTop.from} to ${wTop.to} days after`) : when(wTop);
-    const line = `${nth(st.order)} orders land most often ${span} ${before} (${people(wTop.value)}, ${pct(wTop.value / (wk.total || tm.total))}).` + (okN(tm.median) ? ` Half come back within ${tm.median} days.` : '');
-    say.textContent = line[0].toUpperCase() + line.slice(1);
-    const points = shown.map(p => ({ label: st.grain === 'week' ? String(p.from / 7 + 1) : String(p.from), value: p.value,
-      tip: { t: st.grain === 'week' ? p.label + ' after ' + before : p.from === 0 ? 'Same day as ' + before : p.label + ' after ' + before, v: people(p.value), s: pct(p.value / tm.total) + ' of ' + nth(st.order) + ' orders' } }));
-    /* day view: mark the busiest day inside the busiest week, so the orange bar and the headline agree */
-    let dayAt = null;
-    if (st.grain !== 'week' && tm.byDay && wTop && wTop.to != null) { for (let i = wTop.from; i <= Math.min(wTop.to, points.length - 1); i++) if (dayAt == null || points[i].value > points[dayAt].value) dayAt = i; }
-    const chart = barChart({ points, axis: v => String(Math.round(v)), best: st.grain === 'week' || !tm.byDay, bestAt: dayAt, bestLabel: st.grain === 'week' || !tm.byDay ? 'Busiest week' : 'Busiest day', height: 200, labelEvery: st.grain === 'week' ? 4 : 7 });
-    body.replaceChildren(withTable(chart, { caption: nth(st.order) + ' orders by time since ' + before, cols: [{ key: 'label', label: st.grain === 'week' ? 'Weeks after' : 'Days after' }, { key: 'value', label: 'People', num: true, fmt: count }, { key: 'share', label: 'Share', num: true, fmt: pct }],
-      rows: tm.points.map(p => ({ label: p.label, value: p.value, share: p.value / tm.total })) }, { label: 'Repeat timing as' }));
-    note.textContent = (st.grain === 'day' ? 'Days after ' + before + ', 0 to 59. ' : 'Weeks after ' + before + ', 1 to 26. ') + count(tm.total) + ' people placed a ' + nth(st.order) + ' order' +
-      (tail && tail.value ? '. ' + people(tail.value) + ' (' + pct(tail.value / tm.total) + ') came back later than the chart shows (in the table).' : '.') + (tm.byDay ? '' : ' Day by day shows after the next customer data update. These are 15 day steps.');
-  };
-  c.append(h('div', { class: 'cu7-ctl' },
-    seg({ items: [{ id: 'week', label: 'Weeks' }, { id: 'day', label: 'Days' }], value: st.grain, label: 'Show by', onChange: v => { st.grain = v; draw(); } }),
-    orders.length > 1 ? seg({ items: orders.map(n => ({ id: String(n), label: nth(n) + ' order' })), value: String(st.order), label: 'Which order', onChange: v => { st.order = +v; draw(); } }) : null),
-    say, body, note);
-  draw();
+  const tm = M.repeatGroupsFrom(d.answer, { win: ctx.win });
+  if (tm.state !== 'ok') return null;
+  const c = card({ title: 'Time between orders', win: histWin, answer: timingLine(tm) });
+  const series = tm.orders.map((o, i) => ({ id: String(o.order), label: nth(o.order) + ' order', color: ORDER_TONE[Math.min(i, 2) + (tm.orders.length < 3 ? 1 : 0)] || ORDER_TONE[2] }));
+  const before = o => (+o === 2 ? 'the first order' : 'the ' + nth(+o - 1) + ' order');
+  const span = b => (b.to == null ? b.from + '+' : b.from + ' to ' + b.to);
+  const points = tm.buckets.map(b => ({ label: span(b), values: Object.fromEntries(series.map(s => [s.id, b.values[s.id]])),
+    tip: { t: b.label + ' after the order before', v: series.map(s => s.label.replace(' order', '') + ' ' + pct(b.values[s.id])).join(', '), s: series.map(s => people(b.people[s.id])).join(', ') } }));
+  const chart = groupBars({ series, points, axis: v => Math.round(v * 100) + '%', height: 220, label: 'Share of each order by days since the order before' });
+  const cols = [{ key: 'label', label: 'Days after the order before' }, ...series.flatMap(s => [{ key: 'p' + s.id, label: s.label + ', people', num: true, fmt: count }, { key: 's' + s.id, label: 'Share', num: true, fmt: pct }])];
+  const rows = tm.buckets.map(b => Object.assign({ label: b.label }, ...series.map(s => ({ ['p' + s.id]: b.people[s.id], ['s' + s.id]: b.values[s.id] }))));
+  c.append(withTable(chart, { caption: 'Orders by days since the order before', cols, rows }, { label: 'Repeat timing as' }),
+    h('p', { class: 'cu7-note' }, 'Days from each order to the one before it: ' + series.map(s => s.label + ' after ' + before(s.id) + ' (' + people(tm.orders.find(o => String(o.order) === s.id).total) + ')').join(', ') + '. Each color adds to 100%.'));
   return c;
 }
 
@@ -126,6 +119,8 @@ function nextCard(ctx, d, histWin) {
   const st = { by: 'product', key: pj0.rows[0].key };
   const c = card({ title: 'Second order products', win: histWin });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
+  /* where the categories come from (2026-12-06): the brand's own (Brand settings > Categories) or the store's product type */
+  const catSrc = h('p', { class: 'cu7-note', hidden: '' });
   const draw = () => {
     const pj = M.productJourneyFrom(d.answer, mctx, { by: st.by });
     const row = pj.rows.find(r => r.key === st.key) || pj.rows[0];
@@ -136,6 +131,8 @@ function nextCard(ctx, d, histWin) {
       h('div', { class: 'cu7-field' }, h('label', { for: 'cu7-first' }, label),
       select7({ id: 'cu7-first', value: row.key, label, options: pj.rows.map(r => ({ value: r.key, label: r.name, note: count(r.customers) + ' first-time buyers' + (r.cameBack != null ? ', ' + count(r.cameBack) + ' came back' : '') })), onChange: v => { st.key = v; draw(); } }).el));
     say.textContent = journeySentence(row, st.by);
+    catSrc.replaceChildren(...categorySource(ctx, d.answer));
+    catSrc.hidden = st.by !== 'category';
     const next = row.next.slice(0, 5);
     body.replaceChildren(next.length && !(row.cameBack != null && row.cameBack < MIN_BACK)
       ? rankBars({ label: 'What they bought next', rows: next.map(x => ({ label: x.name, value: x.customers, valueText: x.share != null ? pct(x.share) : count(x.customers),
@@ -143,10 +140,22 @@ function nextCard(ctx, d, histWin) {
         tip: { t: x.name, v: people(x.customers), s: x.share != null ? pct(x.share) + ' of the ' + count(row.cameBack) + ' who came back' : null } })) })
       : stateBox({ title: 'Too few came back to say', text: row.cameBack != null ? count(row.cameBack) + ' of ' + count(row.customers) + ' came back. It needs ' + MIN_BACK + '.' : 'Needs more repeat buyers.' }));
   };
-  c.append(pickBox, say, body,
+  c.append(pickBox, say, catSrc, body,
     h('p', { class: 'cu7-note' }, 'Only products new in the 2nd order count. Triple Whale carts can’t show a repeat of the same product (that needs Shopify order lines). Gifts and add-ons under $5 are left out. Shares are of people who came back, so they can add past 100%.'));
   draw();
   return c;
+}
+
+/** The line under the category picker: whose categories these are, with the way to change them for the team. */
+export function categorySource(ctx, answer) {
+  const f = answer && answer.journey && answer.journey.products && answer.journey.products.flow;
+  const own = !!(f && f.category_source === 'brand');
+  const s = session() || {};
+  const team = !!s.role && s.role !== 'client' && !s.asClient;
+  const words = own ? 'Categories: the ones set in Brand settings.' : 'Categories: the store’s product types.';
+  if (!team || !ctx.brand) return [words];
+  const href = '#/brand/' + encodeURIComponent(ctx.brand.slug || ctx.brand.id) + '/settings/index?s=categories';
+  return [words + ' ', h('a', { href }, own ? 'Change them' : 'Pick collections or make your own')];
 }
 
 /* ---------- what to offer next ---------- */

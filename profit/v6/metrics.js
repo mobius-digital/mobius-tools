@@ -1320,6 +1320,34 @@ export function repeatDaysFrom(answer, ctx = {}, { order = 2, grain = 'day' } = 
   return { ...base, points, total, top, byDay: !!bd, median: num(g.median_days), state: total ? 'ok' : 'pending', stateNote: total ? null : 'No repeat orders yet' };
 }
 
+/** Repeat timing for the 2nd, 3rd and 4th order side by side (v7 Customers, 2026-12-06, Cole: "Wellcopy style, by
+ *  order number, side by side"). The same people as repeatDaysFrom, in buckets that every answer can fill (by_day, or
+ *  the older 15 day bins): 0 to 14 days, 15 to 29, 30 to 59, 60 to 89, 90 to 119, 120 to 179, 180 and over. Each
+ *  order's bars are shares of that order's own people, so a 4th order bucket reads against a 2nd order one.
+ *  -> { orders: [{ order, total, median }], buckets: [{ label, from, to, values: { [order]: share }, people: { [order]: n } }], state } */
+export const REPEAT_BUCKETS = [[0, 14], [15, 29], [30, 59], [60, 89], [90, 119], [120, 179], [180, null]];
+export function repeatGroupsFrom(answer, ctx = {}, { orders = [2, 3, 4] } = {}) {
+  const J = journeyOf(answer), j = J.journey;
+  const base = { source: CUST_SRC('Days from each order to the one before it'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
+  const gs = j && Array.isArray(j.gap_by_order) ? orders.map(o => j.gap_by_order.find(x => +x.order === +o)).filter(Boolean) : [];
+  const per = gs.map(g => {
+    const bd = Array.isArray(g.by_day) && g.by_day.length >= 2 ? g.by_day.map(v => num(v) || 0) : null;
+    const bins = (g.buckets || []).map(b => ({ from: +b.from, to: b.to == null ? null : +b.to, n: num(b.customers) || 0 }));
+    /* people in [from, to]: by day when the answer has it, else the 15 day bins that start inside the range */
+    const count = (from, to) => (bd ? bd.slice(from, to == null ? undefined : to + 1).reduce((t, v) => t + v, 0)
+      : bins.filter(b => b.from >= from && (to == null || b.from <= to)).reduce((t, b) => t + b.n, 0));
+    const total = bd ? bd.reduce((t, v) => t + v, 0) : bins.reduce((t, b) => t + b.n, 0);
+    return { order: +g.order, total, median: num(g.median_days), count };
+  }).filter(p => p.total > 0);
+  if (!per.length) return { ...base, orders: [], buckets: [], state: j ? 'pending' : J.state, stateNote: j ? 'No repeat orders yet' : J.stateNote };
+  const buckets = REPEAT_BUCKETS.map(([from, to]) => {
+    const values = {}, people = {};
+    per.forEach(p => { const n = p.count(from, to); people[p.order] = n; values[p.order] = n / p.total; });
+    return { label: to == null ? from + '+ days' : from + ' to ' + to + ' days', from, to, values, people };
+  });
+  return { ...base, orders: per.map(({ order, total, median }) => ({ order, total, median })), buckets, state: 'ok', stateNote: null };
+}
+
 /** What first-time buyers of each product (or category) buy in their second order. by: 'product' | 'category'.
  *  rows[]: { key, name, customers, cameBack, backRate, medianDays, next: [{ key, name, customers, share, medianDays, same }] },
  *  share = of the customers who came back (a second order can hold more than one product, so shares can add past 100%).

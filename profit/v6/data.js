@@ -51,6 +51,7 @@ export const ROUTE_FIXTURES = [
   { worker: 'ah', path: '/api/google/ads-terms', fixture: 'google-ads-terms', byAct: true },
   { worker: 'ah', path: '/api/google/ads-ads', fixture: 'google-ads-ads', byAct: true },
   { worker: 'ah', path: '/api/google/ads-changes', fixture: 'google-ads-changes', byAct: true },
+  { worker: 'ah', path: '/api/google/ads-tree', fixture: 'google-ads-tree', byAct: true },
   { worker: 'ah', path: '/api/tiktok/report', fixture: 'tiktok-report', byAct: true },
   { worker: 'engine', path: '/v1/metrics/definitions', fixture: 'definitions' },
 ];

@@ -36,6 +36,7 @@ import { laneBlocks, laneWho, fyi } from './lane.js';
 import { cardDelivery } from './boardauto.js';
 import { tellHandoff, clearClientHandoff } from './handoff.js';
 import { jobOn } from './jobflags.js';
+import { allows, choiceOf } from './notifyareas.js';
 
 const LOCUS = 'https://mobiuslocus.com/profit/';
 const AI_MODEL = 'claude-sonnet-5-5';
@@ -52,6 +53,8 @@ const err = (status, message) => Object.assign(new Error(message), { status });
 const firstName = s => clean(s, 40).split(' ')[0];
 const nameOfEmail = e => ROSTER.find(r => r.email && r.email === String(e || '').toLowerCase())?.name || String(e || 'Someone').split('@')[0];
 const OWNER_EMAIL = 'cole@go-mobius-digital.com';
+/** A teammate on the roster by the name a card or a tag carries (first name), for their notification choice. */
+const rosterOf = name => { const n = firstName(name).toLowerCase(); return n ? ROSTER.find(r => r.name && (r.name.toLowerCase() === n || (r.name.length >= 4 && n.startsWith(r.name.toLowerCase())))) || null : null; };
 const isTeamEmail = e => /@go-mobius-digital\.com$/i.test(String(e || '')) || ROSTER.some(r => r.email && r.email === String(e || '').toLowerCase());
 
 /* ================================================================================================================ */
@@ -907,21 +910,36 @@ export async function addComment(env, d, body, who, scope, opts = {}) {
   const out = { id, mentions: [], asana: false, slack: false };
   if (opts.quiet) return out;
   /* the comment is saved: answer now, tell people after (2026-10-14, Cole: "adding comments takes too long") */
-  if (d && d.waitUntil && !opts.wait) { d.waitUntil(notifyComment(env, d, r, { id, text, kind, fileId, at, name, role }, out).catch(() => {})); return { ...out, later: true }; }
-  return notifyComment(env, d, r, { id, text, kind, fileId, at, name, role }, out);
+  const author = who && /@/.test(who) ? String(who).toLowerCase() : null;
+  if (d && d.waitUntil && !opts.wait) { d.waitUntil(notifyComment(env, d, r, { id, text, kind, fileId, at, name, role, author }, out).catch(() => {})); return { ...out, later: true }; }
+  return notifyComment(env, d, r, { id, text, kind, fileId, at, name, role, author }, out);
 }
-async function notifyComment(env, d, r, { id, text, kind, fileId, at, name, role }, out) {
+async function notifyComment(env, d, r, { id, text, kind, fileId, at, name, role, author = null }, out) {
   const label = `${r.num ? `#${r.num} ` : ''}"${clean(r.title, 60)}"`;
   /* @Name: a Slack DM to that person, never a channel post. */
   /* 2026-11-26 (move lines): the tagged person's My day shows it (movelines.js comments); jobOn:cardCommentDm = 'off' stops the DM. */
-  const named = (await jobOn(env, 'cardCommentDm')) ? mentionedPeople(text) : [];
+  /* 2026-12-06 (notifyareas.js): a person who saved Production decides for themselves (Mentions, Slack on); everyone
+     else gets exactly what they got before, the job switch included. */
+  const dmOn = await jobOn(env, 'cardCommentDm');
+  const choices = new Map();
+  const choice = async p => { const e = p && p.email ? p.email.toLowerCase() : ''; if (!e) return null; if (!choices.has(e)) choices.set(e, await choiceOf(env, e)); return choices.get(e); };
+  const named = mentionedPeople(text);
   let brandRow;
   const brandOf = async () => (brandRow !== undefined ? brandRow : (brandRow = d.listBrands ? (await d.listBrands(env).catch(() => [])).find(b => b.act_id === r.act_id) || null : null));
   for (const p of named) {
+    if (!allows(await choice(p), 'production', 'mentions', 'slack', dmOn)) continue;
     /* 2026-11-09 (the lane format, lane.js): an ask in the DM, the card one tap away. */
     const m = laneBlocks({ lane: 'CREATIVE', brand: (await brandOf())?.name || 'Agency', who: p.name, ask: `Answer ${pEsc(name)} on ${pEsc(label)}`, why: `"${pEsc(clean(text, 300))}"`, buttons: [{ label: 'Open the card', url: cardUrl(r.id) }] });
     const sent = await dm(env, d, p.name, m.text, m.blocks);
     out.mentions.push({ name: p.name, sent });
+  }
+  /* A plain comment on a card you make: nothing before these settings, so only for a maker who picked Comments (or
+     Everything) with Slack on. Not for their own comment, and not twice when the comment also tags them. */
+  const maker = rosterOf(r.assignee_name);
+  if (maker && ['comment', 'note', 'reply'].includes(kind) && !named.includes(maker) && !(author && maker.email && maker.email.toLowerCase() === author) && !(role === 'team' && firstName(name).toLowerCase() === maker.name.toLowerCase())
+    && allows(await choice(maker), 'production', 'comments', 'slack', false)) {
+    const m = laneBlocks({ lane: 'CREATIVE', brand: (await brandOf())?.name || 'Agency', who: maker.name, ask: `${pEsc(name)} commented on ${pEsc(label)}`, why: `"${pEsc(clean(text, 300))}"`, buttons: [{ label: 'Open the card', url: cardUrl(r.id) }] });
+    out.comments = [{ name: maker.name, sent: await dm(env, d, maker.name, m.text, m.blocks) }];
   }
   if (r.asana_gid && d.asana && role === 'team' && kind !== 'system' && await mirrorOn(env)) {
     try {
@@ -1176,7 +1194,12 @@ export async function decide(env, d, body, who, scope, opts = {}) {
   } else {
     if (idea || !waiting) await env.DB.prepare(`UPDATE p_br_batch SET needs_client = NULL, updated_at = datetime('now') WHERE id = ?1`).bind(r.id).run();
     if (!idea) moved = await move('making');
-    if (r.assignee_name) tell.push(jobOn(env, 'cardCommentDm').then(on => on && dm(env, d, r.assignee_name, `${name} asked for changes on ${what} of #${r.num} "${clean(r.title, 60)}": "${clean(text, 300)}" <${cardUrl(r.id)}|Open the card>`)));
+    /* 2026-12-06 (notifyareas.js): a maker who saved Production gets this DM only with Approvals and Slack on. */
+    if (r.assignee_name) tell.push((async () => {
+      const mk = rosterOf(r.assignee_name);
+      if (!allows(mk && mk.email ? await choiceOf(env, mk.email) : null, 'production', 'approvals', 'slack', await jobOn(env, 'cardCommentDm'))) return false;
+      return dm(env, d, r.assignee_name, `${name} asked for changes on ${what} of #${r.num} "${clean(r.title, 60)}": "${clean(text, 300)}" <${cardUrl(r.id)}|Open the card>`);
+    })());
   }
   /* The client's bell row for this card is done once the card no longer waits on them. */
   if (!reset) {

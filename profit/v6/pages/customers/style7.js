@@ -12,6 +12,8 @@ const CSS = `
 .cu7-grid > * { min-width: 0; }
 .cu7-w12 { grid-column: span 12; } .cu7-w7 { grid-column: span 7; } .cu7-w5 { grid-column: span 5; } .cu7-w6 { grid-column: span 6; }
 .cu7-grid.stretch { align-items: stretch; }
+.cu7-venn { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 32px; align-items: center; }
+@media (max-width: 1000px) { .cu7-venn { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
 .cu7-tiles { display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 1fr)); gap: 12px; }
 .cu7-say { margin: 0 0 16px; max-width: 64ch; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
 .cu7-cohk { margin: 0 0 4px; text-align: right; font-size: 12px; font-weight: 600; color: var(--muted); }

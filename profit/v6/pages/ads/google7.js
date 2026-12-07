@@ -6,14 +6,18 @@
    per campaign (metrics.js adsTable, the same read as the tiles), with Google's own count beside it as "Google says".
    Search terms, asset groups and ads have no Triple Whale credit in any read, so they show Google's count, named.
    Writes: a campaign's on or off switch and daily budget, for someone who may (v7-model.js controlsFor, v7-write.js:
-   POST /api/google/write, pause, resume and budget; a shared budget is not offered). Everything else is read only. */
+   POST /api/google/write, pause, resume and budget; a shared budget is not offered). Everything else is read only.
+   THE TREE (2026-12-06, Cole): Campaigns opens each campaign onto its ad groups and their ads (a Performance Max
+   campaign onto its asset groups), like the Meta tree (kit treeTable7). One more read, GET /api/google/ads-tree (team
+   only), lands behind the campaigns, which paint first. Below a campaign every number is Google's own count; ad groups
+   and ads have a status dot, not a switch: the write route moves campaigns only. */
 
 import { h, ic } from '../../kit.js';
-import { card, table7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, staleTag, byState } from '../../kit/v7.js';
+import { card, table7, treeTable7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, byState } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { googleRows, typeRowOf, termRows, searchSplit, deliveryOf, matches } from './model.js';
-import { googleTerms, googleAds, googleChanges } from './reads.js';
+import { googleTerms, googleAds, googleChanges, googleTree } from './reads.js';
 import { pageNow, setPage } from './shared.js';
 import { sampleWrite, sampleGoogle } from './write-sample.js';
 import { v7Styles, onOff, budgetCell } from './v7-table.js';
@@ -91,7 +95,7 @@ export function renderGoogle7(el, ctx, d) {
     const v = { campaigns: () => campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, onChange: draw }), terms: () => termsTab({ brand, win, cur, rows }), pmax: () => pmaxTab({ brand, win, cur }), ads: () => adsTab({ brand, win, cur }), changes: () => changesTab({ brand, win }) }[tab];
     Promise.resolve(v()).then(n => body.replaceChildren(n), e => body.replaceChildren(stateBox({ kind: 'error', title: 'This tab did not load', text: String((e && e.message) || e), action: 'Retry', onAction: draw })));
   };
-  const tabsCard = card({ title: 'Google Ads', win: winText(win), head: camps.asOf ? staleTag(camps.asOf) : null });
+  const tabsCard = card({ title: 'Google Ads', win: winText(win) });
   tabsCard.append(h('div', { class: 'l7-bar7' }, tabs7({ items: TABS, value: tab, label: 'Google views', onChange: id => { tab = id; setPage({ tab: id === 'campaigns' ? null : id }); draw(); } })), body);
   page.append(tabsCard);
   draw();
@@ -136,53 +140,127 @@ function roasCell(v, goal, total) {
   return h('span', { class: 'l7-under', title: 'Under the ' + ratio(goal) + ' goal' }, ic('arrow-down'), ratio(v), h('span', { class: 'l7-sr' }, ', under the ' + ratio(goal) + ' goal'));
 }
 
-/* ---------- Campaigns ---------- */
-function campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, onChange }) {
+/* ---------- Campaigns (a tree: campaign > ad group > ad; a Performance Max campaign > asset group) ---------- */
+const AD_TYPE = { 'responsive search ad': 'Responsive search ad', 'responsive display ad': 'Responsive display ad', 'demand gen multi asset ad': 'Demand Gen ad',
+  'demand gen video responsive ad': 'Demand Gen video ad', 'video responsive ad': 'Video ad', 'shopping product ad': 'Shopping ad', 'expanded text ad': 'Text ad' };
+const adLabel = a => (a.headlines && a.headlines.length ? a.headlines.join(' · ') : a.name || AD_TYPE[String(a.type || '').toLowerCase()] || 'Ad');
+const childNode = (level, x, extra = {}) => ({ id: level + ':' + x.id, level, gid: String(x.id), name: x.name || '', status: x.status || null, strength: x.strength || null,
+  spend: n0(x.spend), clicks: n0(x.clicks), impressions: n0(x.impressions), gSales: n0(x.value), gOrders: n0(x.conversions), sales: null, orders: null, twRoas: null, twCpa: null, ...extra });
+/** The campaign rows with what sits under each hung on as children (the tree read, GET /api/google/ads-tree): ad groups
+    with their ads, and a Performance Max campaign's asset groups. A child carries Google's own count only (gSales,
+    gOrders): Triple Whale credits campaigns, never an ad group or an ad. An ad whose ad group is not in the read sits
+    under its campaign. Pure; the campaign rows are copied, never changed. */
+export function withTree(rows, t) {
+  if (!t) return rows.map(r => ({ ...r }));
+  const groups = new Map(), byCamp = new Map();
+  const push = (cid, n) => { const k = String(cid); if (!byCamp.has(k)) byCamp.set(k, []); byCamp.get(k).push(n); };
+  (t.groups || []).forEach(g => { const n = childNode('group', g, { kind: 'Ad group', children: [] }); groups.set(String(g.id), n); push(g.campaign_id, n); });
+  (t.ads || []).forEach(a => { const n = childNode('ad', a, { name: adLabel(a), kind: AD_TYPE[String(a.type || '').toLowerCase()] || 'Ad' }); const g = groups.get(String(a.group_id)); if (g) g.children.push(n); else push(a.campaign_id, n); });
+  (t.assetGroups || []).forEach(x => push(x.campaign_id, childNode('asset', x, { kind: 'Asset group' })));
+  groups.forEach(g => { if (!g.children.length) delete g.children; });
+  return rows.map(r => { const k = byCamp.get(String(r.id)); return k && k.length ? { ...r, level: 'campaign', children: k } : { ...r, level: 'campaign' }; });
+}
+/** The tree filtered: Live or Off and words in a name at any level. A campaign stays when it or anything under it
+    matches; open lists the campaigns to open so a match under one shows. Pure. */
+export function filterGoogle(rows, { status = 'all', q = '' } = {}) {
+  const needle = String(q || '').trim().toLowerCase();
+  const hit = n => !!needle && String(n.name || '').toLowerCase().includes(needle);
+  const below = n => (n.children || []).some(k => hit(k) || below(k));
+  const open = new Set();
+  const out = rows.filter(r => {
+    if (status !== 'all' && (deliveryOf(r.status) || 'Off') !== status) return false;
+    if (!needle || hit(r)) return true;
+    if (below(r)) { open.add(String(r.id)); (r.children || []).forEach(k => { if (below(k)) open.add(String(k.id)); }); return true; }
+    return false;
+  });
+  return { rows: out, open };
+}
+
+function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tree, onChange }) {
   const money = moneyOf(cur);
-  if (!rows.length) return stateBox({ kind: 'empty', title: 'No campaigns spent from ' + win.dates });
-  let status = 'all', q = '';
+  if (!flat.length) return stateBox({ kind: 'empty', title: 'No campaigns spent from ' + win.dates });
+  let status = 'all', q = '', rows = withTree(flat, null), treeState = 'loading', treeNote = '';
+  const opened = new Set();
   const box = h('div');
-  const moved = e => { const r = rows.find(x => String(x.id) === String(e.id)); if (!r) return; if (e.status) r.status = e.status; if (e.budget != null) r.budget = e.budget; drawTable(); };
+  const moved = e => { [flat, rows].forEach(list => { const r = list.find(x => String(x.id) === String(e.id)); if (!r) return; if (e.status) r.status = e.status; if (e.budget != null) r.budget = e.budget; }); drawTable(); };
   const go = { brand, onDone: moved, onUndo: moved };
   const stop = n => { n.addEventListener('click', e => e.stopPropagation()); n.addEventListener('keydown', e => e.stopPropagation()); return n; };
+  const dot = on => h('span', { class: 'l7-tdot' + (on ? ' on' : ''), title: on ? 'On' : 'Off' }, h('span', { class: 'l7-sr' }, on ? 'On' : 'Off'));
+  const switchOf = r => {
+    if (!r || !r.level) return '';
+    const s = switchState(r.status);
+    if (r.level !== 'campaign' || !ctl || !s.can) return dot(s.on);
+    return stop(onOff({ on: s.on, name: r.name, level: 'Google campaign', onToggle: next => googleSwitch(go, r, next) }));
+  };
   const nameCell = (v, r) => {
-    const nm = h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, r.name), h('small', null, [typeRowOf(r), deliveryOf(r.status) || 'Off'].join(' · ')));
-    if (!ctl || !switchState(r.status).can) return nm;
-    return h('span', { class: 'l7-nm' }, stop(onOff({ on: switchState(r.status).on, name: r.name, level: 'Google campaign', onToggle: next => googleSwitch(go, r, next) })), nm);
+    if (!r.level) return h('span', null, 'Total');
+    const sub = r.level === 'campaign' ? [typeRowOf(r), deliveryOf(r.status) || 'Off'] : [r.kind, deliveryOf(r.status) || 'Off', r.strength ? 'Strength ' + r.strength : null];
+    return h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, r.name), h('small', null, sub.filter(Boolean).join(' · ')));
   };
   const budgetOf = (v, r) => {
-    if (!okN(r.budget)) return '';
+    if (!r.level || r.level !== 'campaign' || !okN(r.budget)) return '';
     if (ctl && googleBudgetOk(r)) return stop(budgetCell({ value: r.budget, cur, whole: 'cents', name: r.name, check: amt => googleBudgetCheck(go, r, amt) }));
     return budgetText(r.budget, cur) + (r.budgetShared ? ' shared' : '');
   };
-  const counts = s => rows.filter(r => (s === 'all' || (deliveryOf(r.status) || 'Off') === s) && matches(r.name, q)).length;
+  const counts = s => filterGoogle(rows, { status: s, q }).rows.length;
   const segBox = h('span');
   const tableBox = h('div');
+  const say = h('p', { class: 'l7-note g7-tree-say', 'aria-live': 'polite' });
   const drawSeg = () => segBox.replaceChildren(seg({ label: 'Delivery', value: status, items: [{ id: 'all', label: 'All ' + counts('all') }, { id: 'Live', label: 'Live ' + counts('Live') }, { id: 'Off', label: 'Off ' + counts('Off') }], onChange: v => { status = v; drawTable(); } }));
-  const total = tree && tree.total ? { name: 'Total', spend: spend.value, sales: tree.total.revenue, orders: tree.total.purchases, twRoas: div(tree.total.revenue, spend.value), twCpa: div(spend.value, tree.total.purchases), gSales: rows.reduce((s, r) => s + (+r.gSales || 0), 0), clicks: rows.reduce((s, r) => s + (+r.clicks || 0), 0) } : null;
+  const total = tree && tree.total ? { name: 'Total', spend: spend.value, sales: tree.total.revenue, orders: tree.total.purchases, twRoas: div(tree.total.revenue, spend.value), twCpa: div(spend.value, tree.total.purchases), gSales: flat.reduce((s, r) => s + (+r.gSales || 0), 0), clicks: flat.reduce((s, r) => s + (+r.clicks || 0), 0) } : null;
+  const drawSay = () => {
+    const nKids = rows.reduce((s, r) => s + (r.children ? r.children.length : 0), 0);
+    say.textContent = treeState === 'loading' ? 'Reading the ad groups and ads under each campaign.'
+      : treeState === 'error' ? 'Ad groups and ads did not load: ' + treeNote + '. The campaigns are all here.'
+      : nKids ? 'Open a campaign for its ad groups and ads (Performance Max: its asset groups).' + (treeNote ? ' ' + treeNote : '')
+      : 'No ad group or ad spent from ' + win.dates + '.';
+  };
   const drawTable = () => {
-    const shown = rows.filter(r => (status === 'all' || (deliveryOf(r.status) || 'Off') === status) && matches(r.name, q));
-    tableBox.replaceChildren(shown.length ? table7({ sortKey: 'spend', total,
-      onRow: r => campaignPop(r, { cur, goal, win, model }),
+    const f = filterGoogle(rows, { status, q });
+    f.open.forEach(id => opened.add(id));
+    tableBox.replaceChildren(f.rows.length ? treeTable7({ sortKey: 'spend', total, open: [...opened], kids: r => (r.level === 'group' ? 'ads' : r.children && r.children.some(k => k.level === 'asset') ? 'asset groups' : 'ad groups and ads'),
+      caption: 'Google campaigns. Spend, budget and clicks: Google. Sales, Orders, ROAS and CPA: ' + creditBy(model) + ', per campaign. Under a campaign, Google’s own count.',
+      onToggle: (id, isOpen) => { if (isOpen) opened.add(id); else opened.delete(id); },
+      onRow: r => (r.level === 'campaign' ? campaignPop(r, { cur, goal, win, model }) : r.level ? childPop(r, { cur, win }) : null),
       cols: [
-        { key: 'name', label: 'Campaign', fmt: nameCell, title: r => r.name },
+        { key: 'on', label: 'On or off', ctl: true, sort: false, fmt: (v, r) => switchOf(r) },
+        { key: 'name', label: 'Campaign', name: true, fmt: nameCell },
         { key: 'budget', label: 'Daily budget', num: true, fmt: budgetOf, cls: 'bud' },
         { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
         { key: 'sales', label: 'Sales', num: true, fmt: money },
         { key: 'orders', label: 'Orders', num: true, fmt: count },
-        { key: 'twRoas', label: 'ROAS', num: true, fmt: (v, r) => roasCell(v, goal, r.name === 'Total'), keep: true },
+        { key: 'twRoas', label: 'ROAS', num: true, fmt: (v, r) => roasCell(v, goal, !r.level), keep: true },
         { key: 'twCpa', label: 'CPA', num: true, fmt: money },
         { key: 'gSales', label: 'Sales, Google says', num: true, fmt: money },
         { key: 'clicks', label: 'Clicks', num: true, fmt: count }],
-      rows: shown }) : stateBox({ kind: 'filtered', title: q ? 'No campaign matches “' + q + '”' : 'No campaigns here', action: 'Clear', onAction: () => { status = 'all'; q = ''; search.input.value = ''; drawSeg(); drawTable(); } }));
-    drawSeg();
+      rows: f.rows }).el : stateBox({ kind: 'filtered', title: q ? 'Nothing matches “' + q + '”' : 'No campaigns here', action: 'Clear', onAction: () => { status = 'all'; q = ''; search.input.value = ''; drawSeg(); drawTable(); } }));
+    drawSeg(); drawSay();
   };
   let tm = 0;
-  const search = field({ label: 'Find a campaign', type: 'search', placeholder: 'Campaign name', onInput: v => { clearTimeout(tm); tm = setTimeout(() => { q = String(v || '').trim(); drawTable(); }, 160); } });
+  const search = field({ label: 'Find a campaign, ad group or ad', type: 'search', placeholder: 'Name or headline', onInput: v => { clearTimeout(tm); tm = setTimeout(() => { q = String(v || '').trim(); drawTable(); }, 160); } });
+  /* first paint: the campaign with the most spend opens once its ad groups land, so the tree shows its depth */
+  googleTree(brand, win).then(t => {
+    if (t.state !== 'ok') { treeState = 'error'; treeNote = String(t.stateNote || 'Google did not answer'); drawSay(); return; }
+    rows = withTree(flat, t);
+    treeState = 'ok';
+    const cut = t.cut || {};
+    treeNote = [t.errors.length ? 'Part of it did not load: ' + t.errors.join('; ') + '.' : '', cut.ads || cut.groups ? 'Only the top ad groups and ads by spend are listed.' : ''].filter(Boolean).join(' ');
+    const top = rows.filter(r => r.children).sort((a, b) => (+b.spend || 0) - (+a.spend || 0))[0];
+    if (top && !opened.size) opened.add(String(top.id));
+    if (box.isConnected !== false) drawTable();
+  }, e => { treeState = 'error'; treeNote = String((e && e.message) || e); drawSay(); });
   drawTable();
-  box.append(h('div', { class: 'l7-bar7' }, segBox, search.el), tableBox,
-    h('p', { class: 'l7-note' }, 'Sales, Orders, ROAS and CPA: ' + creditBy(model) + ', per campaign. Sales, Google says: Google’s own conversion value, for comparison.' + (ctl ? ' The switch and the daily budget change the campaign in Google, with Undo.' : '')));
+  box.append(h('div', { class: 'l7-bar7' }, segBox, search.el), say, tableBox,
+    h('p', { class: 'l7-note' }, 'Sales, Orders, ROAS and CPA: ' + creditBy(model) + ', per campaign. Sales, Google says: Google’s own conversion value, for comparison. Ad groups, ads and asset groups show Google’s own count; Triple Whale credits the campaign.' + (ctl ? ' The switch and the daily budget change the campaign in Google, with Undo. Ad groups and ads are read only here.' : '')));
   return box;
+}
+
+/** An ad group, ad or asset group: Google's own numbers in the shared pop-up. */
+function childPop(r, { cur, win }) {
+  const money = moneyOf(cur);
+  metricPop({ title: r.name, value: money(r.spend), win: winText(win), text: r.kind + ', ' + (deliveryOf(r.status) || 'Off') + '. Spend and results as Google counts them; Triple Whale credits the campaign.',
+    rows: [['Spend', money(r.spend)], ['Sales, Google says', money(r.gSales)], ['Conversions, Google says', count(r.gOrders)], ['ROAS, Google says', ratio(div(r.gSales, r.spend))],
+      ['Clicks', count(r.clicks)], ['CTR', pct(div(r.clicks, r.impressions))], ['Cost per click', money(div(r.spend, r.clicks))], ...(r.strength ? [['Strength', r.strength]] : [])] });
 }
 
 function campaignPop(r, { cur, goal, win, model }) {

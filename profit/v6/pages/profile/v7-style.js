@@ -10,6 +10,12 @@ export const PF7_CSS = `
 .l7.pf7 > * { min-width: 0; }
 .l7.pf7 .pf7-ask { margin: 0 24px 4px; display: grid; gap: 8px; }
 .l7.pf7 .pf7-q { margin: 0; font-family: var(--display); font-size: var(--t4); line-height: 1.1; font-weight: 700; letter-spacing: -.02em; color: var(--ink); text-wrap: balance; max-width: 34ch; }
+.l7.pf7 .pf7-areas { display: inline-grid; grid-template-columns: 20px minmax(0, 1fr) 16px; gap: 12px; align-items: center; justify-self: start; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r3); background: var(--surface); color: var(--ink); text-decoration: none; max-width: 100%; }
+.l7.pf7 .pf7-areas .ic { width: 16px; height: 16px; color: var(--ink-2); }
+.l7.pf7 .pf7-areas b { display: block; font-size: var(--t2); font-weight: 600; }
+.l7.pf7 .pf7-areas small { display: block; font-size: var(--t1); color: var(--muted); }
+.l7.pf7 .pf7-areas:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (hover: hover) and (pointer: fine) { .l7.pf7 .pf7-areas:hover { background: var(--row-hover); } }
 .l7.pf7 .pf7-say { margin: 0; max-width: 72ch; font-size: var(--t2); line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
 .l7.pf7 .pf7-who { margin: 0; display: flex; align-items: flex-start; gap: 8px; font-size: var(--t1); color: var(--muted); min-width: 0; overflow-wrap: anywhere; }
 .l7.pf7 .pf7-who .ic { width: 14px; height: 14px; flex: none; margin-top: 1px; }

@@ -468,6 +468,7 @@
     "products": {
       "coverage": 1,
       "flow": {
+        "category_source": "type",
         "min_price": 5,
         "products": [
           {

@@ -321,6 +321,40 @@ export async function adsAds(env, act, from, to) {
   });
 }
 
+/** Ads > Google > Campaigns as a tree (2026-12-06): every ad group and ad with spend in the window, each with its
+ *  campaign id (and the ad's ad group id) so the page hangs it under its campaign, plus the Performance Max asset groups
+ *  (a PMax campaign has no ad groups). Google's own conversions and value; Triple Whale credits campaigns only. Read
+ *  only: /api/google/write moves campaigns (pause, resume, budget) and nothing under them. Three GAQL calls in parallel,
+ *  cached an hour (prefix gadtr:). A part Google refuses comes back as <part>_error and never sinks the rest; an answer
+ *  with a refused part is not kept, so the next read asks again. */
+export const TREE_LIMITS = { groups: 500, ads: 1000, assets: 200 };
+export async function adsTree(env, act, from, to) {
+  return adsRead(env, act, 'gadtr', from, to, async cid => {
+    const W = `segments.date BETWEEN '${from}' AND '${to}' AND metrics.cost_micros > 0`;
+    const MET = 'metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value';
+    const soft = p => p.catch(e => ({ error: gaqlErr(e) }));
+    const [groups, ads, assets] = await Promise.all([
+      soft(adsSearch(env, cid, `SELECT campaign.id, ad_group.id, ad_group.name, ad_group.status, ad_group.type, ${MET} FROM ad_group WHERE ${W} ORDER BY metrics.cost_micros DESC LIMIT ${TREE_LIMITS.groups}`)),
+      soft(adsSearch(env, cid, `SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.name, ad_group_ad.status, ad_group_ad.ad_strength, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.demand_gen_multi_asset_ad.headlines, ad_group_ad.ad.responsive_display_ad.headlines, ${MET} FROM ad_group_ad WHERE ${W} ORDER BY metrics.cost_micros DESC LIMIT ${TREE_LIMITS.ads}`)),
+      soft(adsSearch(env, cid, `SELECT campaign.id, asset_group.id, asset_group.name, asset_group.status, asset_group.ad_strength, ${MET} FROM asset_group WHERE ${W} ORDER BY metrics.cost_micros DESC LIMIT ${TREE_LIMITS.assets}`)),
+    ]);
+    if (groups.error && ads.error && assets.error) return { error: groups.error, _nocache: true };
+    const strength = s => (s && !/UNSPECIFIED|UNKNOWN|PENDING/.test(s) ? lc(s) : null);
+    const heads = ad => { const x = ad.responsiveSearchAd || ad.demandGenMultiAssetAd || ad.responsiveDisplayAd || {}; return (x.headlines || []).map(h => h.text).filter(Boolean).slice(0, 3); };
+    const full = (r, cap) => !r.error && (r.results || []).length >= cap;
+    const out = {
+      groups: groups.error ? [] : (groups.results || []).map(r => ({ id: String(r.adGroup?.id || ''), campaign_id: String(r.campaign?.id || ''), name: r.adGroup?.name || '', status: r.adGroup?.status || null, type: lc(r.adGroup?.type), ...M_(r) })),
+      ads: ads.error ? [] : (ads.results || []).map(r => { const a = r.adGroupAd || {}, ad = a.ad || {};
+        return { id: String(ad.id || ''), campaign_id: String(r.campaign?.id || ''), group_id: String(r.adGroup?.id || ''), type: lc(ad.type), name: ad.name || '', status: a.status || null, strength: strength(a.adStrength), headlines: heads(ad), ...M_(r) }; }),
+      asset_groups: assets.error ? [] : (assets.results || []).map(r => ({ id: String(r.assetGroup?.id || ''), campaign_id: String(r.campaign?.id || ''), name: r.assetGroup?.name || '', status: r.assetGroup?.status || null, strength: strength(r.assetGroup?.adStrength), ...M_(r) })),
+      groups_error: groups.error || null, ads_error: ads.error || null, asset_groups_error: assets.error || null,
+      cut: { groups: full(groups, TREE_LIMITS.groups), ads: full(ads, TREE_LIMITS.ads), asset_groups: full(assets, TREE_LIMITS.assets) },
+    };
+    if (groups.error || ads.error || assets.error) out._nocache = true;
+    return out;
+  });
+}
+
 /** The top 50 search terms by spend: what people typed before they clicked (Search and Shopping). */
 export async function adsTerms(env, act, from, to) {
   return adsRead(env, act, 'gadst', from, to, async cid => {

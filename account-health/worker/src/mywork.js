@@ -54,6 +54,7 @@ import { permalink } from './slackindex.js';
 import { onboardLines, lineFor, myWorkItem } from './onboard.js';
 import { allSavedNotify, cleanNotify, catalogTypes, wants } from './notify.js';
 import { gatherLines, lineItems, LINE_SOURCES } from './movelines.js';
+import { allChoices, allows } from './notifyareas.js';
 
 const LOCUS = 'https://mobiuslocus.com/profit/';
 const LOCUS_V5 = `${LOCUS}v5/`;
@@ -153,7 +154,8 @@ export async function gather(env, d, people) {
   const onboard = await (d.onboardLines || onboardLines)(env).catch(() => []);
   const goals = ((await env.DB.prepare(`SELECT act_id, name, goals_json, brief_enabled FROM brand_accounts WHERE active = 1`).all().catch(() => ({ results: [] }))).results) || [];
   const lines = await (d.gatherLines || gatherLines)(env, d, { today, brands }).catch(() => null);
-  return { today, brands, tasks, cards, call, mentions, own, dismissed, domain, onboard, goals, lines, ownerEmail: env.OWNER_EMAIL || 'cole@go-mobius-digital.com', names: Object.fromEntries(people.filter(p => p.slack).map(p => [p.slack, p.name])) };
+  const areas = await allChoices(env).catch(() => ({}));
+  return { today, brands, tasks, cards, call, mentions, own, dismissed, domain, onboard, goals, lines, areas, ownerEmail: env.OWNER_EMAIL || 'cole@go-mobius-digital.com', names: Object.fromEntries(people.filter(p => p.slack).map(p => [p.slack, p.name])) };
 }
 
 /* A Slack line, readable: @U123 becomes @Name, links and spaces tidied. */
@@ -201,11 +203,17 @@ export function forPerson(g, person) {
   const bn = id => (g.brands.find(b => b.act_id === id) || {}).name || (id ? id : 'Agency');
   const done = new Set((g.dismissed || []).filter(x => x.who === person.name).map(x => x.key));
   const items = [];
+  /* What reaches me, by area (2026-12-06, notifyareas.js): a card or task the person's saved choice keeps out of the
+     app stays on My day (it is still their work) as a quiet row (nudge: the bell and its count skip it). */
+  const choice = (g.areas && person.email && g.areas[String(person.email).toLowerCase()]) || null;
+  const bellOk = (area, ev) => allows(choice, area, ev, 'in_app');
 
   for (const t of g.tasks || []) {
     if (t.status !== 'open' || !isPerson(t.owner, person.name)) continue;
     const due = /^\d{4}-\d{2}-\d{2}$/.test(t.due || '') ? t.due : '';
-    items.push({ id: `task:${t.id}`, ref: t.id, source: 'task', bucket: due && due < today ? 'late' : !due || due <= today ? 'today' : 'week',
+    const tb = due && due < today ? 'late' : !due || due <= today ? 'today' : 'week';
+    const tq = !bellOk('tasks', due && due <= today ? 'due' : 'assigned');
+    items.push({ id: `task:${t.id}`, ref: t.id, source: 'task', bucket: tb, ...(tq ? { nudge: true, quiet: 'tasks' } : {}),
       text: clean(t.text, 200), detail: clean(t.detail, 600), brand: bn(t.act_id), act_id: t.act_id || '', due, from: SRC[t.source] || '',
       when: t.created_at ? dayLabel(String(t.created_at).slice(0, 10)) : '', link: t.url || '', done: false });
   }
@@ -213,7 +221,7 @@ export function forPerson(g, person) {
     if (!OPEN_COLS.includes(c.board) || !isPerson(c.assignee, person.name)) continue;
     const due = c.due || '', late = !!due && due < today && c.board !== 'ready';
     const key = `card:${c.id}:${due}`;   // a new due date brings a ticked-off card back
-    items.push({ id: key, ref: c.id, source: 'card', bucket: late ? 'late' : due && due <= tomorrow ? 'today' : 'week',
+    items.push({ id: key, ref: c.id, source: 'card', bucket: late ? 'late' : due && due <= tomorrow ? 'today' : 'week', ...(bellOk('production', 'assigned') ? {} : { nudge: true, quiet: 'production' }),
       text: clean(c.title, 200) || 'Untitled brief', num: c.num || '', column: c.board, format: c.format || '', brand: c.brand || bn(c.act_id), act_id: c.act_id || '', due,
       detail: `${c.format ? c.format + ', ' : ''}${c.board[0].toUpperCase() + c.board.slice(1)} column${c.open_notes ? `, ${c.open_notes} open note${c.open_notes === 1 ? '' : 's'}` : ''}.`,
       link: `${LOCUS}?open=production&card=${encodeURIComponent(c.id)}`, done: done.has(key) });
@@ -249,7 +257,7 @@ export function forPerson(g, person) {
   for (const l of g.onboard || []) if (lineFor(l, person, g.ownerEmail)) items.push(myWorkItem(l, done.has(l.id)));
   items.push(...goalItems(g, person));
   /* The move lines (movelines.js): one grouped row each, cleared by the data itself. */
-  if (g.lines) items.push(...lineItems(g.lines, person, { isPerson, strat: STRAT, ownerEmail: g.ownerEmail }));
+  if (g.lines) items.push(...lineItems(g.lines, person, { isPerson, strat: STRAT, ownerEmail: g.ownerEmail, choice }));
   /* One line said twice shows once: tasks, then cards, then Slack, then the plan. */
   const seen = new Set(), ids = new Set(), out = [];
   for (const it of items) { const n = norm(it.text); if (ids.has(it.id) || (n && seen.has(n))) continue; ids.add(it.id); if (n) seen.add(n); out.push(it); }

@@ -9,7 +9,7 @@
      ask        the question, the answer sentence from the data
      tiles      one row: the goal the calls judge on, goal ROAS, fixed costs, sources connected, ad calls on or off;
                 each opens its section
-     tabs       ?s=goals|costs|connections|store|handsoff (a client gets Goals and Costs only)
+     tabs       ?s=goals|costs|connections|store|handsoff|categories (a client gets Goals and Costs only)
      goals      What we aim for (the goal sheet) and When we wait, scale and cut (the ad rules as sentences) on the
                 left, What every page shows now (goals.js goalFor, the resolver Home, Ads and the calls use) on the
                 right; a save bar that opens the before and after review, then brand.save and rules.save
@@ -17,6 +17,7 @@
      connections  one row per source, Shopify's missing permissions in words
      store      Where store sales come from beside Who gets credit for a sale (owner changes, team reads)
      handsoff   Are ad calls on (one switch, owner only) beside Who can change what
+     categories Shopify collections and custom categories that Customers > Value groups by (categories7.js, team)
    Local parts (no kit part does these): numIn (a number box inside a sentence), switch7 (role=switch), ask7 (an
    in-app yes / no sheet). */
 
@@ -32,6 +33,7 @@ import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet,
   amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { addSt7Css } from './v7-style.js';
+import { categoriesSection } from './categories7.js';
 
 export const ASK = 'What are we aiming for on this brand, and is everything connected?';
 const SAMPLE_SAID = 'Sample world: saved in this tab only. Nothing was sent.';
@@ -150,7 +152,7 @@ export function renderV7(root, ctx) {
       if (st === 'loading') { clearTimeout(t); body.replaceChildren(skeleton7('rows')); return; }
       if (st === 'error') throw new Error('Review state: the reads did not answer.');
       if (st === 'noaccess') node = stateBox({ kind: 'noaccess', title: 'This part is the agency’s', text: 'Connections, the store source and hands off are kept by the agency. Goals and costs are yours to read.' });
-      else node = await ({ goals: goalsSection, costs: costsSection, connections: connectionsSection, store: storeSection, handsoff: handsOffSection }[cur])(S);
+      else node = await ({ goals: goalsSection, costs: costsSection, connections: connectionsSection, store: storeSection, handsoff: handsOffSection, categories: categoriesSection }[cur])(S);
     } catch (e) { node = stateBox({ kind: 'error', title: 'This section did not load', text: errText(e) + ' Nothing is shown rather than a wrong number.', action: 'Retry', onAction: () => draw() }); }
     clearTimeout(t);
     if (stopped || my !== ticket) return;

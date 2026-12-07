@@ -28,12 +28,18 @@
  *                                                 Monday: "Rebook N creators this week"               settings trybeAsks) no longer lists it
  *   weekplan is also behind the agency switch feature:weekPlan (a54; missing = on, as today).
  *
- * Reads are quiet: one that fails leaves its line out and never breaks My day. No client names, no em dashes. */
+ * Reads are quiet: one that fails leaves its line out and never breaks My day. No client names, no em dashes.
+ *
+ * What reaches me, by area (2026-12-06, notifyareas.js): lineItems takes the person's saved choice (`choice`). A
+ * Production or Calendar area they saved decides its lines in the app: changes asked = Approvals, a tag = Mentions,
+ * a date tomorrow = The day before or My dates, a date a week out = My dates. A plain comment on a card they make is a
+ * line only for someone who picked Comments. An area never saved = the lines as before. */
 import { DEFAULT_PEOPLE, DEFAULT_CHANNEL } from './checkin.js';
 import { morningHour } from './morningcard.js';
 import { laneOwner } from './lane.js';
 import { teamOf } from './calendar.js';
 import { featureOn } from './jobflags.js';
+import { allows } from './notifyareas.js';
 
 export const LINE_SOURCES = ['checkin', 'weekplan', 'dates', 'comments', 'newmeta', 'connect', 'creators'];
 const LOCUS = 'https://mobiuslocus.com/profit/';
@@ -149,7 +155,7 @@ export async function gatherLines(env, d, { today, brands = [] } = {}) {
 
 /* ---------- the lines for one person (pure) ---------- */
 /** lineItems(lines, person, { isPerson, strat, ownerEmail }) -> mywork items (source in LINE_SOURCES). */
-export function lineItems(L, person, { isPerson, strat = {}, ownerEmail = '' } = {}) {
+export function lineItems(L, person, { isPerson, strat = {}, ownerEmail = '', choice = null } = {}) {
   const out = [];
   if (!L || !person) return out;
   const today = L.today, tomorrow = addDays(today, 1);
@@ -185,6 +191,7 @@ export function lineItems(L, person, { isPerson, strat = {}, ownerEmail = '' } =
     for (const e of cd.items) {
       if (!e || !e.start || e.start <= today || !Array.isArray(e.steps) || !e.steps.length) continue;
       if (!(meAny(e.who) || (owner && !e.who))) continue;
+      if (!allows(choice, 'calendar', e.start === tomorrow ? ['reminders', 'mine'] : 'mine', 'in_app')) continue;
       const when = e.start === tomorrow ? 'tomorrow' : dayLabel(e.start);
       out.push({ id: `date:${e.id || e.event}:${e.start}:${clean(e.who, 30)}`, source: 'dates', bucket: e.start === tomorrow ? 'today' : 'week',
         text: `${noDash(clean(e.event, 80))} goes live ${when}: ${many(e.steps.length, 'step')} open`, detail: noDash(e.steps.join(', ')) + '.',
@@ -210,17 +217,21 @@ export function lineItems(L, person, { isPerson, strat = {}, ownerEmail = '' } =
       if (cm.kind === 'change_request' && isPerson(cm.assignee_name, person.name)) {
         const moved = !!stage && !['brief', 'making'].includes(stage);       // left Making: review, ready, scheduled, live, off, done
         const newer = (L.versions || {})[cm.batch_id] && tkey(L.versions[cm.batch_id]) > at;
-        if (!moved && !newer) why = 'changes';
-      } else if (tag && at >= tagFrom && !['live', 'off', 'done'].includes(stage) && tag.test(String(cm.body || ''))) why = 'tag';
+        if (!moved && !newer && allows(choice, 'production', 'approvals', 'in_app')) why = 'changes';
+      } else if (at >= tagFrom && !['live', 'off', 'done'].includes(stage)) {
+        if (tag && tag.test(String(cm.body || '')) && allows(choice, 'production', 'mentions', 'in_app')) why = 'tag';
+        else if (['comment', 'note', 'reply'].includes(cm.kind) && isPerson(cm.assignee_name, person.name) && allows(choice, 'production', 'comments', 'in_app', false)) why = 'comment';
+      }
       if (!why) continue;
       open.set(cm.batch_id, { id: cm.batch_id, num: cm.num, title: cm.title, act: cm.act_id, by: clean(String(cm.author_name || '').split(' ')[0], 30) || 'Someone', why });
     }
     const list = [...open.values()];
     if (list.length) {
+      const said = x => (x.why === 'changes' ? 'Changes asked' : x.why === 'comment' ? `${x.by} commented` : `${x.by} tagged you`);
       const one = list[0], label = x => `card ${String(x.num || '').trim() || ''} "${noDash(clean(x.title, 60))}"`.replace('card  ', 'card ');
       out.push({ id: `comments:${today}`, source: 'comments', bucket: 'today',
-        text: list.length === 1 ? (one.why === 'changes' ? `Changes asked on ${label(one)}` : `${one.by} tagged you on ${label(one)}`) : `${many(list.length, 'card')} with comments or changes for you`,
-        detail: list.slice(0, 5).map(x => `${x.why === 'changes' ? 'Changes asked' : `${x.by} tagged you`} on ${label(x)}`).join('; ') + (list.length > 5 ? `; and ${list.length - 5} more` : '') + '.',
+        text: list.length === 1 ? `${said(one)} on ${label(one)}` : `${many(list.length, 'card')} with comments or changes for you`,
+        detail: list.slice(0, 5).map(x => `${said(x)} on ${label(x)}`).join('; ') + (list.length > 5 ? `; and ${list.length - 5} more` : '') + '.',
         from: 'Card comments', brand: '', act_id: list.length === 1 ? one.act || '' : '', due: '',
         ...(list.length === 1 ? { link: `${LOCUS}?open=production&card=${encodeURIComponent(one.id)}`, btn_label: 'Open card' } : { v5: V5.production, link: v5Link(V5.production), btn_label: 'Open the pipeline' }), done: false });
     }

@@ -89,6 +89,7 @@ export const BUILT = new Set([
   'creative/what-works',
   'my-day/index',
   'notifications/index',
+  'notifications/settings',
   'profile/index',
   'creative/library',
   'reports/weekly',

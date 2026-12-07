@@ -42,6 +42,8 @@ export const expensesRead = (act, o = {}) => get('/api/expenses?act=' + enc(act)
 export const connectionsRead = (o = {}) => get('/api/connections', 'profit', o);
 export const storeRead = (act, o = {}) => get('/api/store-source?act=' + enc(act) + '&days=30', 'profit', o);
 export const attrRead = (act, o = {}) => get('/api/attr-source?act=' + enc(act), 'profit', o);
+/* Brand settings > Categories (categories7.js): the saved set, and with store the collections and products to pick from */
+export const categoriesRead = (act, { store = false, ...o } = {}) => get('/api/product-categories?act=' + enc(act) + (store ? '&store=1' : ''), 'ah', o);
 
 /** One named write; a 200 answer with { error } throws too (some routes answer that way). */
 export async function send(name, body) {
@@ -112,4 +114,11 @@ export async function saveStore(brand, mode) {
 export async function saveAttr(brand, mode) {
   try { return await send('attr.save', { act: brand.id, mode }); }
   finally { await attrRead(brand.id, { fresh: true }); }
+}
+
+/** The categories, saved: { act, collections, custom } (categories-model.js bodyOf). The worker reads the picked
+    collections' products from the store first, and saves nothing when the store does not answer. */
+export async function saveCategories(brand, body) {
+  try { return await send('categories.save', body); }
+  finally { await categoriesRead(brand.id, { fresh: true }); }
 }

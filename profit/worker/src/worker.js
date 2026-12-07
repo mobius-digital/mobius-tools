@@ -43,7 +43,7 @@ import { handleInspo, readLink } from './inspo.js';
 import { snapshotPublic, handleSnapshot } from './snapshot.js';
 import { clientPagePublic, handleClientPage } from './clientpage.js';
 import { handleHub, isGift, giftIds } from './hub.js';
-import { productFlow, flowIds, flowNameIds, nameFlow, retiredMark } from './productflow.js';
+import { productFlow, flowIds, flowNameIds, nameFlow, retiredMark, categoryLookup } from './productflow.js';
 import { handleExpenses, loadExpenses, spread, applyAdSpend, netAfter, netInPosts } from './expenses.js';
 import { handleCosts, costsPage, loadCostRules, ruleCosts, shippingRuled, partlyCosted } from './costs.js';
 // The account-health worker is the Mobius auth server (it mints the Google sessions).
@@ -1612,6 +1612,11 @@ async function productTitles(env, acct, ids) {
   try { await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify({ at: Date.now(), map, prices, types, status, asked })).run(); } catch { /* cache only */ }
   return { ...map, ...manual };
 }
+/** The brand's own product categories (account-health categories.js, settings productCategories:<brand>), or null. */
+async function productCategorySet(env, act) {
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productCategories:${act}`).first().catch(() => null);
+  try { return row ? JSON.parse(row.value) : null; } catch { return null; }
+}
 /** The store product type of each product id that productTitles has read (its cached copy), { id: type }. */
 async function productTypes(env, acct, ids) {
   if (!acct.tw_shop || !ids.length) return {};
@@ -1732,8 +1737,11 @@ async function customerJourney(env, acct, winFrom, winTo) {
   /* first product -> second order, by product and category, gifts left out (additive, v7 Customers 2026-12-02) */
   try {
     const all = flowIds(certain);
-    const [prices, gifts, types] = await Promise.all([productPrices(env, acct, all).catch(() => ({})), giftIds(env, acct.act_id).catch(() => new Set()), productTypes(env, acct, all).catch(() => ({}))]);
-    let raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] });
+    const [prices, gifts, types, catSet] = await Promise.all([productPrices(env, acct, all).catch(() => ({})), giftIds(env, acct.act_id).catch(() => new Set()), productTypes(env, acct, all).catch(() => ({})), productCategorySet(env, acct.act_id).catch(() => null)]);
+    /* the brand's own categories (Brand settings > Categories: collections and custom) when it set any, else the product type */
+    const own = categoryLookup(catSet);
+    const typeOf = own || (id => types[id]);
+    let raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf });
     /* the ids the flow names may be unpriced on a first load (an unlisted add-on): read them (one store read at most,
        misses are kept a day), then filter again with their prices so a protection line never shows as "next" */
     /* ids with no title, and ids with a title but no status yet (a title carried from an older copy): ask about them */
@@ -1741,11 +1749,12 @@ async function customerJourney(env, acct, winFrom, winTo) {
     const named = more.length ? await productTitles(env, acct, more).catch(() => ({})) : {};
     if (more.length) {
       const late = await productPrices(env, acct, more).catch(() => ({}));
-      if (more.some(id => prices[id] == null && isGift(id, late[id], gifts))) { Object.assign(prices, late); raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf: id => types[id] }); }
+      if (more.some(id => prices[id] == null && isGift(id, late[id], gifts))) { Object.assign(prices, late); raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf }); }
     }
     /* read again only when the extra ids made productTitles renew its copy */
     if (more.length) st = await productStatuses(env, acct).catch(() => st);
     products.flow = nameFlow(raw, { ...titles, ...named }, st.statuses);
+    products.flow.category_source = own ? 'brand' : 'type';
   } catch { /* the flow is extra: the rest of the journey still answers */ }
 
   /* Where orders come from: first orders vs repeat orders, by last-platform-click source,
