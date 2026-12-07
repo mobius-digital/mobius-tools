@@ -367,6 +367,77 @@ export async function adsTree(env, act, from, to) {
   });
 }
 
+/** Triple Whale's credit per Google campaign (Ads > Google, audit 2026-12-06: every campaign row read "No data").
+ *  The cause: tw_ad_attr files Google credit under the AD id Triple Whale saw on the click (Google's ad_group_ad.ad.id,
+ *  e.g. Bonk 832543806159), never a campaign id, and the Google read (/api/hub/paid?platform=google) sends no campaign
+ *  rows at all, so the page had nothing to join. Here the ad ids are summed for the window and model, then mapped to
+ *  their campaign with one GAQL read by ad id (no date filter, so an ad that got credit but spent nothing in the window
+ *  still finds its campaign). An ad's campaign never changes, so the map is kept for good (settings key gadmap:) and
+ *  only new ids are asked. Clicks Triple Whale saw with no ad id (Performance Max, filed 'google:(no ad)', twattr.js)
+ *  go to the brand's one Performance Max campaign when exactly one spent in the window; otherwise they stay apart as
+ *  `rest`, with ids Google no longer knows. -> { campaigns: [{ id, revenue, purchases, no_ad }], rest, total, no_ad_to } */
+export const CREDIT_IDS_PER_READ = 300;
+export async function adsCredit(env, act, from, to, model) {
+  [from, to] = adsWindow(from, to);
+  const m = String(model || 'lastPlatformClick');
+  if (m === 'platform') return { campaigns: [], rest: null, total: null, platform: true };
+  if (!/^[A-Za-z:_]{3,40}$/.test(m)) return { error: 'unknown model' };
+  const link = await linkFor(env, act);
+  if (!link.ads) return { error: 'not_linked', what: 'ads' };
+  const cid = String(link.ads).replace(/\D/g, '');
+  const { results } = await env.DB.prepare(`SELECT ad_id, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE act_id = ?1 AND model = ?2 AND date BETWEEN ?3 AND ?4 AND platform = 'google' GROUP BY ad_id`)
+    .bind(act, m, from, to).all();
+  const byAd = new Map(); let noAd = { rev: 0, ord: 0 };
+  for (const r of results || []) {
+    const raw = String(r.ad_id || '');
+    const id = raw.startsWith('google:') ? raw.slice(7) : raw;
+    if (!/^\d{3,25}$/.test(id)) { noAd = { rev: noAd.rev + (+r.rev || 0), ord: noAd.ord + (+r.ord || 0) }; continue; }
+    const a = byAd.get(id) || { rev: 0, ord: 0 }; a.rev += +r.rev || 0; a.ord += +r.ord || 0; byAd.set(id, a);
+  }
+  /* the kept map, then Google for the ids it does not hold yet */
+  const key = `gadmap:${act}:${cid}`;
+  const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null);
+  const map = safeJson(row?.value, {}) || {};
+  const missing = [...byAd.keys()].filter(id => !(id in map));
+  let mapError = null;
+  for (let i = 0; i < missing.length; i += CREDIT_IDS_PER_READ) {
+    const part = missing.slice(i, i + CREDIT_IDS_PER_READ);
+    try {
+      const j = await adsSearch(env, cid, `SELECT ad_group_ad.ad.id, campaign.id FROM ad_group_ad WHERE ad_group_ad.ad.id IN (${part.join(',')})`);
+      for (const r of j.results || []) { const ad = String(r.adGroupAd?.ad?.id || ''); if (ad) map[ad] = String(r.campaign?.id || ''); }
+      /* an id Google does not answer for is kept as unknown (''), so it is not asked again every read */
+      for (const id of part) if (!(id in map)) map[id] = '';
+    } catch (e) { mapError = gaqlErr(e); break; }
+  }
+  if (missing.length && !mapError) await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(key, JSON.stringify(map)).run().catch(() => {});
+  /* the one Performance Max campaign that spent, for the clicks with no ad id */
+  let pmax = null;
+  if (noAd.ord > 0 || noAd.rev > 0) {
+    const rep = await adsReport(env, act, from, to).catch(() => null);
+    const pm = ((rep && rep.campaigns) || []).filter(c => c.type === 'PERFORMANCE_MAX' && c.spend > 0);
+    if (pm.length === 1) pmax = String(pm[0].id);
+  }
+  return creditByCampaign(byAd, map, noAd, pmax, mapError);
+}
+/** Pure: sum the ad credit by campaign. byAd: Map(adId -> { rev, ord }); map: { adId: campaignId|'' }. */
+export function creditByCampaign(byAd, map, noAd = { rev: 0, ord: 0 }, pmax = null, mapError = null) {
+  const by = {}; const rest = { revenue: 0, purchases: 0, unknown_ads: 0 };
+  const r2 = v => Math.round(v * 100) / 100;
+  for (const [id, a] of byAd) {
+    const c = map[id];
+    if (!c) { rest.revenue += a.rev; rest.purchases += a.ord; rest.unknown_ads++; continue; }
+    const t = by[c] ||= { id: c, revenue: 0, purchases: 0, no_ad: false }; t.revenue += a.rev; t.purchases += a.ord;
+  }
+  if (noAd.rev || noAd.ord) {
+    if (pmax) { const t = by[pmax] ||= { id: pmax, revenue: 0, purchases: 0, no_ad: false }; t.revenue += noAd.rev; t.purchases += noAd.ord; t.no_ad = true; }
+    else { rest.revenue += noAd.rev; rest.purchases += noAd.ord; }
+  }
+  const campaigns = Object.values(by).map(c => ({ ...c, revenue: r2(c.revenue), purchases: r2(c.purchases) })).sort((a, b) => b.revenue - a.revenue);
+  const total = { revenue: r2(campaigns.reduce((s, c) => s + c.revenue, 0) + rest.revenue), purchases: r2(campaigns.reduce((s, c) => s + c.purchases, 0) + rest.purchases) };
+  return { campaigns, rest: rest.revenue || rest.purchases ? { revenue: r2(rest.revenue), purchases: r2(rest.purchases), unknown_ads: rest.unknown_ads, no_ad: !pmax && !!(noAd.rev || noAd.ord) } : null,
+    total, no_ad_to: pmax && (noAd.rev || noAd.ord) ? pmax : null, map_error: mapError };
+}
+
 /** The top 50 search terms by spend: what people typed before they clicked (Search and Shopping). */
 export async function adsTerms(env, act, from, to) {
   [from, to] = adsWindow(from, to);
