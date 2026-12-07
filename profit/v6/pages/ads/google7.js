@@ -13,7 +13,7 @@
    and ads have a status dot, not a switch: the write route moves campaigns only. */
 
 import { h, ic } from '../../kit.js';
-import { card, table7, treeTable7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, byState } from '../../kit/v7.js';
+import { card, table7, treeTable7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, byState, rankBars, withTable } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { googleRows, typeRowOf, termRows, searchSplit, deliveryOf, matches } from './model.js';
@@ -28,16 +28,52 @@ import { root, platformTiles, popFor, spendCard, wantsSpendCard, dayRows, moneyO
 const G = 'Google';
 const lc = s => String(s || '').trim().toLowerCase();
 
-/** Google's campaign rows with Triple Whale's credit joined on (by campaign id, then by name). Pure. */
-export function withCredit(rows, tree) {
+/** Google's campaign rows with Triple Whale's credit joined on. credit = the per-campaign read (GET
+    /api/google/ads-credit: Triple Whale credits Google AD ids, the worker maps them to campaigns; audit 2026-12-06,
+    the hub sends no Google campaign rows, so every row read "No data"). A campaign the read did not credit sold 0 by
+    that model; a read that failed leaves every row empty (null), never a made-up 0. The platform model takes
+    Google's own count. tree.campaigns is the older hub shape, kept as a fallback by id then name. Pure. */
+export function withCredit(rows, credit, tree) {
+  const out = (r, sales, orders) => ({ ...r, sales, orders, twRoas: div(sales, r.spend), twCpa: div(r.spend, orders), gSales: r.value, gOrders: r.conversions });
+  if (credit && credit.state === 'platform') return rows.map(r => out(r, okN(r.value) ? +r.value : null, okN(r.conversions) ? +r.conversions : null));
+  if (credit && credit.state === 'ok' && credit.byId) {
+    return rows.map(r => { const c = credit.byId.get(String(r.id)); return out(r, c ? c.revenue : 0, c ? c.purchases : 0); });
+  }
   const tw = (tree && tree.campaigns) || [];
   const byId = new Map(tw.map(c => [String(c.id), c])), byName = new Map(tw.map(c => [lc(c.name), c]));
   const read = tw.length > 0;
   return rows.map(r => {
     const t = byId.get(String(r.id)) || byName.get(lc(r.name)) || null;
-    const sales = t ? t.revenue : read ? 0 : null, orders = t ? t.purchases : read ? 0 : null;
-    return { ...r, sales, orders, twRoas: div(sales, r.spend), twCpa: div(r.spend, orders), gSales: r.value, gOrders: r.conversions };
+    return out(r, t ? t.revenue : read ? 0 : null, t ? t.purchases : read ? 0 : null);
   });
+}
+/** The credit Triple Whale gave Google that no one campaign holds, as rows under the campaigns, each saying what it
+    is: clicks Triple Whale saw with no ad named (Performance Max and some Search clicks; never guessed onto a
+    campaign), and ads Google no longer lists. No spend, no switch, no budget. Empty when there is none. Pure. */
+export function restRows(credit) {
+  if (!credit || credit.state !== 'ok') return [];
+  const has = x => x && ((okN(x.revenue) && +x.revenue > 0) || (okN(x.purchases) && +x.purchases > 0));
+  const row = (id, name, kind, x) => ({ id, level: 'rest', name, kind, spend: null, sales: +x.revenue || 0, orders: +x.purchases || 0, twRoas: null, twCpa: null, gSales: null, clicks: null });
+  return [has(credit.noAd) ? row('rest-noad', 'Clicks with no ad named', 'Triple Whale saw the Google click but no ad id (Performance Max or Search)', credit.noAd) : null,
+    has(credit.rest) ? row('rest-gone', 'Ads Google no longer lists', 'Triple Whale credited these ads; Google did not say which campaign', credit.rest) : null].filter(Boolean);
+}
+/** Finding 26 (audit 2026-12-06): a big gap between Triple Whale and Google's own count is flagged, never hidden.
+    Checked live first: Lucky's Google recorded 0 conversions Dec 3 to 5 while it spent, so Triple Whale read 165 orders
+    against Google's 65. That is Google's conversion tracking going quiet, not a bad read. days: Google's own days
+    ({ date, spend, conversions }). -> { title, text } or null. Pure. */
+export function googleGap({ twOrders, gOrders, days = [], money = v => String(v) } = {}) {
+  const md = d => { const [, m, dd] = String(d).split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1] + ' ' + +dd; };
+  const quiet = (days || []).filter(d => d && 'conversions' in d && okN(d.conversions) && +d.conversions === 0 && okN(d.spend) && +d.spend > 0);
+  const quietSpend = quiet.reduce((t, d) => t + +d.spend, 0);
+  if (quiet.length >= 2 && quietSpend >= 50) {
+    const names = quiet.map(d => md(d.date));
+    const list = names.length > 4 ? names.slice(0, 3).join(', ') + ' and ' + (names.length - 3) + ' more days' : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+    return { title: 'Google recorded no sales on ' + quiet.length + ' days it spent', text: 'Google counted 0 conversions on ' + list + ' while it spent ' + money(quietSpend) + '. Check its conversion tracking in Google Ads. Triple Whale’s numbers here do not depend on it.' };
+  }
+  if (okN(twOrders) && okN(gOrders) && +twOrders >= 10 && +gOrders < +twOrders / 2) {
+    return { title: 'Google counts far fewer orders than Triple Whale', text: 'Triple Whale credits Google with ' + Math.round(twOrders) + ' orders; Google’s own count is ' + Math.round(gOrders) + '. A gap this big usually means Google’s conversion tracking is missing sales. Check it in Google Ads.' };
+  }
+  return null;
 }
 /** The rows summed by campaign type (Search, Brand search, Performance Max, Shopping...), sorted by spend. Pure. */
 export function typeRows(rows) {
@@ -65,11 +101,11 @@ export function renderGoogle7(el, ctx, d) {
     return;
   }
   v7Styles();
-  const { spend, sales, ro, cp, tree, camps } = d;
+  const { spend, sales, ro, cp, tree, camps, credit } = d;
   const goal = ro.goal && okN(ro.goal.value) ? +ro.goal.value : null;
   const goalCpa = cp.goal && okN(cp.goal.value) ? +cp.goal.value : null;
   const orders = tree && tree.total ? tree.total.purchases : null;
-  const rows = withCredit(googleRows(camps.rows), tree);
+  const rows = withCredit(googleRows(camps.rows), credit, tree);
   const ctl = controlsFor(ctx.session, brand);
   if (isSample()) { setWriter(sampleWrite); sampleGoogle(rows); }
 
@@ -86,13 +122,17 @@ export function renderGoogle7(el, ctx, d) {
   { error: stateBox({ kind: 'error', title: 'Google did not load', text: 'Google Ads did not respond. Try again in a minute.', action: 'Retry', onAction: () => location.reload() }) }));
   if (spend.state === 'error') page.append(stateBox({ kind: 'error', title: 'Google spend did not load', text: String(spend.stateNote || '').slice(0, 160), action: 'Retry', onAction: () => location.reload() }));
 
+  /* finding 26: a big gap between Triple Whale and Google's own count is said, not hidden */
+  const gap = googleGap({ twOrders: orders, gOrders: platformSays.orders, days: camps.days || [], money });
+  if (gap) page.append(card({ title: gap.title, answer: gap.text, cls: 'l7-warn' }));
+
   /* the tabbed card */
   const TABS = [{ id: 'campaigns', label: 'Campaigns', count: rows.length }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'PMax', title: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
   let tab = TABS.some(x => x.id === pageNow().tab) ? pageNow().tab : 'campaigns';
   const body = h('div', { role: 'tabpanel' });
   const draw = () => {
     body.replaceChildren(skeleton7('rows'));
-    const v = { campaigns: () => campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, onChange: draw }), terms: () => termsTab({ brand, win, cur, rows }), pmax: () => pmaxTab({ brand, win, cur }), ads: () => adsTab({ brand, win, cur }), changes: () => changesTab({ brand, win }) }[tab];
+    const v = { campaigns: () => campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, credit, onChange: draw }), terms: () => termsTab({ brand, win, cur, rows }), pmax: () => pmaxTab({ brand, win, cur }), ads: () => adsTab({ brand, win, cur }), changes: () => changesTab({ brand, win }) }[tab];
     Promise.resolve(v()).then(n => body.replaceChildren(n), e => body.replaceChildren(stateBox({ kind: 'error', title: 'This tab did not load', text: String((e && e.message) || e), action: 'Retry', onAction: draw })));
   };
   const tabsCard = card({ title: 'Google Ads', win: winText(win) });
@@ -109,21 +149,30 @@ export function renderGoogle7(el, ctx, d) {
   const tc = card({ title: 'ROAS by campaign type', win: winText(win),
     answer: types.length ? typeAnswer(types, money) : camps.state === 'ok' ? 'No campaign spent in these dates.' : 'Campaigns did not load.' });
   if (types.length) {
-    tc.append(table7({ sortKey: 'spend', caption: 'Google by campaign type. Spend is Google’s own. Sales, Orders, ROAS and CPA are ' + creditBy(model) + '.',
-      cols: [
-        { key: 'name', label: 'Campaign type', fmt: (v, r) => h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, v), h('small', null, r.campaigns + (r.campaigns === 1 ? ' campaign' : ' campaigns'))), title: r => r.name },
-        { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
-        { key: 'share', label: 'Share', num: true, fmt: v => (okN(v) ? Math.round(v * 100) + '%' : '') },
-        { key: 'sales', label: 'Sales', num: true, fmt: money },
-        { key: 'orders', label: 'Orders', num: true, fmt: count },
-        { key: 'roas', label: 'ROAS', num: true, fmt: (v, r) => roasCell(v, goal, r.name === 'Total'), keep: true },
-        { key: 'cpa', label: 'CPA', num: true, fmt: money },
-        { key: 'gSales', label: 'Sales, Google says', num: true, fmt: money }],
-      rows: types }));
+    /* finding 45 (audit 2026-12-06): the chart first, ROAS per type as ranked bars, the table one switch away */
+    const cols = [
+      { key: 'name', label: 'Campaign type', fmt: (v, r) => h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, v), h('small', null, r.campaigns + (r.campaigns === 1 ? ' campaign' : ' campaigns'))), title: r => r.name },
+      { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
+      { key: 'share', label: 'Share', num: true, fmt: v => (okN(v) ? Math.round(v * 100) + '%' : '') },
+      { key: 'sales', label: 'Sales', num: true, fmt: money },
+      { key: 'orders', label: 'Orders', num: true, fmt: count },
+      { key: 'roas', label: 'ROAS', num: true, fmt: (v, r) => roasCell(v, goal, r.name === 'Total'), keep: true },
+      { key: 'cpa', label: 'CPA', num: true, fmt: money },
+      { key: 'gSales', label: 'Sales, Google says', num: true, fmt: money }];
+    tc.append(withTable(typeChart(types, { money, goal }), { sortKey: 'spend', caption: 'Google by campaign type. Spend is Google’s own. Sales, Orders, ROAS and CPA are ' + creditBy(model) + '.', cols, rows: types }));
   } else tc.append(stateBox({ kind: camps.state === 'ok' ? 'empty' : 'error', title: camps.state === 'ok' ? 'No campaigns spent from ' + win.dates : 'Campaigns did not load', text: camps.state === 'ok' ? null : String(camps.stateNote || '') }));
   page.append(tc);
 }
 
+/** ROAS by campaign type as ranked bars, best ROAS first; a type with no credited sales sits last with its spend. */
+export function typeChart(types, { money, goal } = {}) {
+  const rows = [...types].sort((a, b) => (okN(b.roas) ? +b.roas : -1) - (okN(a.roas) ? +a.roas : -1)).map(t => ({
+    label: t.name, sub: money(t.spend) + ' spent' + (okN(t.share) ? ', ' + Math.round(t.share * 100) + '% of Google' : ''),
+    value: okN(t.roas) ? +t.roas : null, valueText: okN(t.roas) ? ratio(t.roas) : 'No sales credited',
+    chip: okN(t.roas) && okN(goal) && +t.roas < +goal ? h('small', { class: 'l7-under' }, 'under goal') : null,
+    tip: { t: t.name, v: okN(t.roas) ? ratio(t.roas) + ' ROAS' : 'No sales credited', s: money(t.spend) + ' spent, ' + money(t.sales) + ' in sales' } }));
+  return rankBars({ rows, label: 'ROAS by campaign type' });
+}
 function typeAnswer(types, money) {
   const paid = types.filter(t => okN(t.roas));
   if (!paid.length) return types[0].name + ' took the most: ' + money(types[0].spend) + '.';
@@ -176,7 +225,7 @@ export function filterGoogle(rows, { status = 'all', q = '' } = {}) {
   return { rows: out, open };
 }
 
-function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tree, onChange }) {
+function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tree, credit, onChange }) {
   const money = moneyOf(cur);
   if (!flat.length) return stateBox({ kind: 'empty', title: 'No campaigns spent from ' + win.dates });
   let status = 'all', q = '', rows = withTree(flat, null), treeState = 'loading', treeNote = '';
@@ -187,13 +236,14 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
   const stop = n => { n.addEventListener('click', e => e.stopPropagation()); n.addEventListener('keydown', e => e.stopPropagation()); return n; };
   const dot = on => h('span', { class: 'l7-tdot' + (on ? ' on' : ''), title: on ? 'On' : 'Off' }, h('span', { class: 'l7-sr' }, on ? 'On' : 'Off'));
   const switchOf = r => {
-    if (!r || !r.level) return '';
+    if (!r || !r.level || r.level === 'rest') return '';
     const s = switchState(r.status);
     if (r.level !== 'campaign' || !ctl || !s.can) return dot(s.on);
     return stop(onOff({ on: s.on, name: r.name, level: 'Google campaign', onToggle: next => googleSwitch(go, r, next) }));
   };
   const nameCell = (v, r) => {
     if (!r.level) return h('span', null, 'Total');
+    if (r.level === 'rest') return h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, r.name), h('small', null, r.kind));
     const sub = r.level === 'campaign' ? [typeRowOf(r), deliveryOf(r.status) || 'Off'] : [r.kind, deliveryOf(r.status) || 'Off', r.strength ? 'Strength ' + r.strength : null];
     return h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, r.name), h('small', null, sub.filter(Boolean).join(' · ')));
   };
@@ -207,7 +257,8 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
   const tableBox = h('div');
   const say = h('p', { class: 'l7-note g7-tree-say', 'aria-live': 'polite' });
   const drawSeg = () => segBox.replaceChildren(seg({ label: 'Delivery', value: status, items: [{ id: 'all', label: 'All ' + counts('all') }, { id: 'Live', label: 'Live ' + counts('Live') }, { id: 'Off', label: 'Off ' + counts('Off') }], onChange: v => { status = v; drawTable(); } }));
-  const total = tree && tree.total ? { name: 'Total', spend: spend.value, sales: tree.total.revenue, orders: tree.total.purchases, twRoas: div(tree.total.revenue, spend.value), twCpa: div(spend.value, tree.total.purchases), gSales: flat.reduce((s, r) => s + (+r.gSales || 0), 0), clicks: flat.reduce((s, r) => s + (+r.clicks || 0), 0) } : null;
+  const tot = credit && credit.state === 'ok' && credit.total ? credit.total : tree && tree.total ? tree.total : null;
+  const total = tot ? { name: 'Total', spend: spend.value, sales: tot.revenue, orders: tot.purchases, twRoas: div(tot.revenue, spend.value), twCpa: div(spend.value, tot.purchases), gSales: flat.reduce((s, r) => s + (+r.gSales || 0), 0), clicks: flat.reduce((s, r) => s + (+r.clicks || 0), 0) } : null;
   const drawSay = () => {
     const nKids = rows.reduce((s, r) => s + (r.children ? r.children.length : 0), 0);
     say.textContent = treeState === 'loading' ? 'Reading the ad groups and ads under each campaign.'
@@ -218,10 +269,11 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
   const drawTable = () => {
     const f = filterGoogle(rows, { status, q });
     f.open.forEach(id => opened.add(id));
+    if (status === 'all' && !q) f.rows = [...f.rows, ...restRows(credit)];
     tableBox.replaceChildren(f.rows.length ? treeTable7({ sortKey: 'spend', total, open: [...opened], kids: r => (r.level === 'group' ? 'ads' : r.children && r.children.some(k => k.level === 'asset') ? 'asset groups' : 'ad groups and ads'),
       caption: 'Google campaigns. Spend, budget and clicks: Google. Sales, Orders, ROAS and CPA: ' + creditBy(model) + ', per campaign. Under a campaign, Google’s own count.',
       onToggle: (id, isOpen) => { if (isOpen) opened.add(id); else opened.delete(id); },
-      onRow: r => (r.level === 'campaign' ? campaignPop(r, { cur, goal, win, model }) : r.level ? childPop(r, { cur, win }) : null),
+      onRow: r => (r.level === 'campaign' ? campaignPop(r, { cur, goal, win, model }) : r.level && r.level !== 'rest' ? childPop(r, { cur, win }) : null),
       cols: [
         { key: 'on', label: 'On or off', ctl: true, sort: false, fmt: (v, r) => switchOf(r) },
         { key: 'name', label: 'Campaign', name: true, fmt: nameCell },
@@ -250,8 +302,9 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
     if (box.isConnected !== false) drawTable();
   }, e => { treeState = 'error'; treeNote = String((e && e.message) || e); drawSay(); });
   drawTable();
-  box.append(h('div', { class: 'l7-bar7' }, segBox, search.el), say, tableBox,
-    h('p', { class: 'l7-note' }, 'Sales, Orders, ROAS and CPA: ' + creditBy(model) + ', per campaign. Sales, Google says: Google’s own conversion value, for comparison. Ad groups, ads and asset groups show Google’s own count; Triple Whale credits the campaign.' + (ctl ? ' The switch and the daily budget change the campaign in Google, with Undo. Ad groups and ads are read only here.' : '')));
+  /* the per-campaign credit read failed: say so in plain words; the cells stay empty, never $0 (review of PR #540) */
+  const creditErr = credit && credit.state === 'error' ? h('p', { class: 'l7-note g7-credit-err', role: 'status' }, 'Sales, Orders, ROAS and CPA per campaign did not load: ' + String(credit.stateNote || 'no answer') + '. The totals above are not affected.') : null;
+  box.append(h('div', { class: 'l7-bar7' }, segBox, search.el), creditErr, say, tableBox);
   return box;
 }
 

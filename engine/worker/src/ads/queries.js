@@ -94,7 +94,7 @@ const one = {
           SUM(d.link_clicks) clicks FROM ad_daily d WHERE d.act_id IN ${META_OF} AND d.date BETWEEN :from AND :to
           GROUP BY d.date ORDER BY d.date` },
   metaAdRows: { scope: 'brands',
-    sql: `SELECT d.ad_id, x.name ad_name, x.adset_id, x.campaign_id, x.media_type, x.first_spend_date, x.created_time, ${COLS}
+    sql: `SELECT d.ad_id, x.name ad_name, x.adset_id, x.campaign_id, x.media_type, x.first_spend_date, x.created_time, x.status ad_status, ${COLS}
           FROM ad_daily d LEFT JOIN ads x ON x.ad_id = d.ad_id WHERE d.act_id IN ${META_OF} AND d.date BETWEEN :from AND :to
           GROUP BY d.ad_id` },
   campaigns: { scope: 'brands',
