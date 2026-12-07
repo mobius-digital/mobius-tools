@@ -17,7 +17,7 @@
 import { h, ic } from '../../kit/v7-dom.js';
 import { addStyles } from '../../kit.js';
 import { card, btn, seg, stateBox, skeleton7, toast7, stateParam } from '../../kit/v7.js';
-import { session } from '../../session.js';
+import { session, whoName } from '../../session.js';
 import { APP_NAME } from '../../config.js';
 import { MODES, modeFor, setMode, onMode } from '../../modes.js';
 import { themePick, setTheme } from '../../theme.js';
@@ -215,7 +215,7 @@ function kindsCard(m) {
       if (!list.length) return [];
       return [h('tr', { class: 'pf7-gr' }, h('th', { scope: 'colgroup', colspan: String(1 + cols.length) }, groupTitle(g, client)))]
         .concat(list.map(t => h('tr', { class: 'pf7-k', 'data-type': t.id },
-          h('th', { scope: 'row' }, h('b', null, t.name), t.note ? h('small', null, t.note) : null),
+          h('th', { scope: 'row' }, h('b', null, t.name), t.note ? h('small', null, String(t.note).replace(/\s*Also a Slack DM until [^.]*\./, '')) : null),
           ...cols.map(ch => cell(t, ch)))));
     }).flat();
     body.replaceChildren(...[
@@ -249,12 +249,20 @@ function deviceCard(ctx) {
   const modeNow = () => modeFor(ctx.brand);
   const modeText = id => (MODES.find(x => x.id === id) || MODES[0]).text;
   const modeNote = noteEl(modeText(modeNow()));
-  const modeSeg = () => seg({ items: MODES.map(x => ({ id: x.id, label: x.label })), value: modeNow(), label: 'Suggestions', onChange: id => { setMode(id); modeNote.textContent = modeText(id); toast1({ text: 'Suggestions: ' + (MODES.find(x => x.id === id) || {}).label + '. Saved in this browser.' }); } });
+  /* the same two choices as the top bar, Data only and Suggestions (audit 12-06: three here, two there); with
+     Suggestions on, a second switch says whether the AI's notes come too (modes.js rules / ai) */
+  const pick = id => { setMode(id); modeNote.textContent = modeText(id); toast1({ text: 'Suggestions: ' + (MODES.find(x => x.id === id) || {}).label + '. Saved in this browser.' }); };
+  const modeSeg = () => {
+    const id = modeNow();
+    const main = seg({ items: SHOW_ITEMS, value: id === 'data' ? 'data' : 'on', label: 'Suggestions', onChange: v => pick(v === 'data' ? 'data' : 'rules') });
+    const ai = id === 'data' ? null : seg({ items: AI_ITEMS, value: id === 'ai' ? 'ai' : 'rules', label: 'AI notes', onChange: v => pick(v) });
+    return h('div', { class: 'pf7-mode', 'data-mode': id }, main, ai);
+  };
   let mode = modeSeg();
   const stop = onMode(() => {
     if (mode.isConnected === false) { stop(); return; }   /* the page was left: let go of the listener */
     const id = modeNow();
-    if ((mode.querySelector('[aria-checked="true"]') || { getAttribute: () => null }).getAttribute('data-id') === id) return;
+    if (mode.getAttribute('data-mode') === id) return;
     const next = modeSeg(); mode.replaceWith(next); mode = next; modeNote.textContent = modeText(id);
   });
   c.append(h('div', { class: 'pf7-body pf7-rows' },
@@ -263,6 +271,10 @@ function deviceCard(ctx) {
     row('Suggestions', modeNote, mode)));
   return c;
 }
+
+/** Profile's Suggestions choices: the top bar's two, then (Suggestions on) rules alone or rules with AI notes. */
+export const SHOW_ITEMS = [{ id: 'data', label: 'Data only' }, { id: 'on', label: 'Suggestions' }];
+export const AI_ITEMS = [{ id: 'rules', label: 'Rules only' }, { id: 'ai', label: 'With AI notes' }];
 
 /* ---------- Your saved columns ---------- */
 const COL_LIMIT = 6;
@@ -336,7 +348,7 @@ export function profileV7(root, ctx, d) {
   const paintSay = () => { say.textContent = answerLine(m && m.st, m && m.cat, { client, preview, failed: !dl || forced === 'error', power: d && d.power }); };
   if (m) m.paints.push(paintSay);
   paintSay();
-  const who = h('p', { class: 'pf7-who' }, ic('users'), h('span', null, [me.name || 'Signed in', me.email, role].filter(Boolean).join(', ')));
+  const who = h('p', { class: 'pf7-who' }, ic('users'), h('span', null, [whoName(me) || 'Signed in', me.email, role].filter(Boolean).join(', ')));
   const device = deviceCard(ctx), cols = columnsCard({ preview });
 
   root.replaceChildren(h('div', { class: 'l7 pf7' },

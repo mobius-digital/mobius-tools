@@ -10,7 +10,7 @@ import { useFixtures, ok, done } from './_fixtures.mjs';
 import { WRITES } from '../write.js';
 import { menuFor } from '../menu.js';
 import * as W from '../../../account-health/worker/src/automations.js';
-import { sentenceOf, whoLine, lastRunOf, logRows, libraryGroups, answerLine, editable, saveBody, whenFor, everyId, everyFrom, doChoices, whoChoices, whoId, whoFrom, problemOf, blank } from '../pages/automations/model.js';
+import { sentenceOf, whoLine, lastRunOf, logRows, libraryGroups, answerLine, editable, saveBody, whenFor, everyId, everyFrom, doChoices, whoChoices, whoId, whoFrom, problemOf, blank, readyGroups, ALREADY_RUNS } from '../pages/automations/model.js';
 import { SAMPLE_TEMPLATES, SAMPLE_OPTIONS, SAMPLE_MODES } from '../pages/automations/sample-data.js';
 import { sampleAutomations, sampleWrite, resetSample } from '../pages/automations/sample.js';
 
@@ -120,7 +120,9 @@ await ok('the log keeps the last 50 with names; the last run line', () => {
   assert.equal(lastRunOf({ id: 'zz' }, runs), null);
 });
 await ok('the answer line', () => {
-  assert.match(answerLine({ power: false, automations: [] }), /Nothing runs yet/);
+  /* audit 12-06: never "Nothing runs yet" while reports, dailies and meeting wrap-ups run on their own */
+  assert.match(answerLine({ power: false, automations: [] }), /The jobs below run anyway/);
+  assert.doesNotMatch(answerLine({ power: false, automations: [] }), /Nothing runs/);
   assert.equal(answerLine({ power: false, automations: [{ state: 'on' }, { state: 'paused' }] }), '1 automation is on, waiting for the workspace switch.');
   assert.equal(answerLine({ power: true, automations: [{ state: 'on' }, { state: 'on' }] }), '2 automations are on and running every hour.');
 });
@@ -169,6 +171,16 @@ await ok('ember is the builder\'s alone: one yes button, one AI card, ink switch
   assert.equal((page.match(/kind: 'yes'/g) || []).length, 1, 'one ember button');
   assert.equal((page.match(/ai: true/g) || []).length, 1, 'one AI card');
   assert.ok(!/--ember/.test(css), 'the page CSS never paints ember');
+});
+
+await ok('audit 12-06: only ready templates show, the jobs that run anyway are listed, Data only drops the builder, plain sentences', () => {
+  const g = readyGroups([{ id: 'a', rows: [{ ready: true }, { ready: false }] }, { id: 'b', rows: [{ ready: false }] }]);
+  assert.deepEqual(g.map(x => [x.id, x.rows.length]), [['a', 1]], 'not-ready rows and empty groups are left out');
+  assert.ok(ALREADY_RUNS.length >= 3 && ALREADY_RUNS.every(x => x.what && x.when));
+  assert.ok(!/each in their own way/.test(JSON.stringify(W.gallery())), 'no "each in their own way"');
+  const page = src('pages/automations/index.js');
+  assert.match(page, /dataOnly \? null : builder\(env\)/, 'Data only = no AI builder');
+  assert.ok(!/fifth of a cent/.test(page));
 });
 
 done('automations-v7');

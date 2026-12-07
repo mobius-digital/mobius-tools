@@ -19,7 +19,8 @@ import { clientsModel, NEW_CLIENT_HREF } from './reads.js';
 /* where the team answers a client ask and invites a login: the current app still owns both (no v6 write yet) */
 const slugOf = r => String(r.slug || r.act_id || '').replace(/^brand_/, '').replace(/_/g, '-');
 const askHref = r => '../v5/#/brand/' + encodeURIComponent(slugOf(r)) + '/requests/index';
-const INVITE_HREF = '../v5/#/agency/all/a-clients/index';
+/* inviting a client login is v6 Agency settings > Client logins now (audit 12-06: never into the old app) */
+const INVITE_HREF = '#/agency/all/settings/index?s=clients';
 import { addAgency7Css } from '../approvals/style7.js';
 
 const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');

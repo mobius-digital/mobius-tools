@@ -68,6 +68,21 @@ export function preview(draft, store) {
   return rows;
 }
 
+/** The store's collections a find box shows, each with a label that tells twins apart (audit 12-06: two "Apparel"
+    rows on Bonk): a title the store uses twice carries its handle, else its product count, else its id. */
+export function collectionRows(store, q = '') {
+  const list = (store && store.collections) || [];
+  const n = new Map();
+  list.forEach(c => { const k = clean(c.title).toLowerCase(); n.set(k, (n.get(k) || 0) + 1); });
+  const want = clean(q).toLowerCase();
+  return list.map(c => {
+    const title = clean(c.title) || 'Collection ' + c.id;
+    const twin = n.get(title.toLowerCase()) > 1;
+    const tell = c.handle ? c.handle : c.count != null ? c.count + ' products' : 'id ' + c.id;
+    return { id: String(c.id), title, label: twin ? title + ' (' + tell + ')' : title, count: c.count };
+  }).filter(r => !want || r.label.toLowerCase().includes(want));
+}
+
 export function answerOf(set) {
   const cats = (set && set.categories) || [];
   if (!cats.length) return 'None set. Customers groups second orders by the store’s product type.';

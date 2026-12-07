@@ -169,7 +169,7 @@ export function otherRows({ calls, board, requests, notices } = {}, brands = [],
     for (const [id, o] of ready) {
       const slug = slugFor(brands, id);
       rows.push({ id: 'load|' + id, kind: 'load', group: 'creative', act_id: id, brand: nameIn(brands, id, o.brand), n: o.n, since: o.oldest,
-        title: many(o.n, 'approved card') + ' ready to load into Meta', sub: 'Approved in Production', btn: { label: 'Load ads', href: linkFor('ads/load', { slug, v6: '#/brand/' + enc(slug) + '/ads/load', v5: '#/brand/<slug>/meta/load-ads' }) } });
+        title: many(o.n, 'approved card') + ' ready to load into Meta', sub: 'Approved in Production', btn: { label: 'Load ads', href: linkFor('creative/production', { slug, v6: '#/brand/' + enc(slug) + '/creative/production', v5: '#/brand/<slug>/meta/load-ads' }) } });
     }
   } else failed.push('creative');
   /* client asks that sit with the team (v5 bell.js: a request open, or an approval sent back with changes) */

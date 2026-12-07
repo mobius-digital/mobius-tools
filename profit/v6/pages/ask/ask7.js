@@ -85,7 +85,15 @@ export const CSS = `
 .ask7 .ask-in { min-height: 48px; padding: 13px 18px; border-radius: 24px; background: var(--sunk); box-shadow: var(--sh-sunk); font-size: var(--t2); line-height: 1.5; color: var(--ink); }
 .ask7 .ask-in::placeholder { color: var(--muted); }
 .ask7 .ask-in:focus-visible { box-shadow: var(--sh-sunk), 0 0 0 2px var(--ink); }
-.ask7 .ask-row .btn { height: 48px; flex: none; }
+/* the row is the text box (every width left) and a 48px round ember send; display and width are set here on purpose,
+   so no page's class (My day's old .md root once turned every md button into a full width grid) can squeeze the box */
+.ask7 .ask-row { display: flex; align-items: flex-end; }
+.ask7 .ask-row .ask-in { flex: 1 1 auto; width: auto; min-width: 0; }
+.ask7 .ask-row .btn.ask-send { display: inline-flex; flex: 0 0 48px; width: 48px; min-width: 48px; height: 48px; padding: 0; border-radius: var(--pill); grid-template-columns: none;
+  background: linear-gradient(180deg, var(--ember-hi), var(--ember) 60%, var(--ember-lo)); color: var(--on-ember); box-shadow: var(--sh-tile); }
+.ask7 .ask-send .ic { width: 20px; height: 20px; margin: 0; }
+.ask7 .ask-send .btn-l { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ask7 .ask-send[aria-disabled="true"] { opacity: .5; }
 .ask7 .ask-note { padding: 0 8px; font-size: var(--t1); line-height: 1.4; color: var(--muted); }
 
 @media (max-width: 767px) {

@@ -31,7 +31,7 @@ const CSS = `
 .bl-sub .bl-row { padding: var(--sp-2) 0; }
 .bl-sub .bl-t p { font-weight: 500; font-size: var(--fs-13); }
 
-.md { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); grid-column: 1 / -1; width: 100%; min-width: 0; }
+.md-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); grid-column: 1 / -1; width: 100%; min-width: 0; }
 .md-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
 .md-count { display: flex; align-items: baseline; gap: var(--sp-2); }
 .md-count b { font-family: var(--display); font-size: var(--fs-32, 32px); line-height: 1; }

@@ -1841,8 +1841,10 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
   :root[data-look="v7"] .rail-logo { width: 44px; height: 44px; margin-bottom: 6px; }
 }
 @media (max-height: 780px) { :root[data-look="v7"] .rail-foot .v7-note, :root[data-look="v7"] .rail-foot .v7-mode { display: none; } }
-@media (max-height: 640px) {
+/* 720px (audit 12-06: at 1280 x 665 the profile button sat under the window's edge): the page list scrolls first */
+@media (max-height: 720px) {
   :root[data-look="v7"] .rail > .rail-nav:first-of-type { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  :root[data-look="v7"] .rail > .rail-foot, :root[data-look="v7"] .rail > .rail-logo { flex: none; }
   :root[data-look="v7"] .rail-l[data-label]::after { display: none; }
 }
 /* the phone Edit home button sits under the cards, outside the top bar: it carries the chip look itself */

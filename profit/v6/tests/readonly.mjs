@@ -161,6 +161,12 @@ const ALLOWED = {
   'auto.power': { worker: 'ah', method: 'POST', path: '/api/automations/power' },
   'auto.test': { worker: 'ah', method: 'POST', path: '/api/automations/test' },
   'auto.draft': { worker: 'ah', method: 'POST', path: '/api/automations/draft' },
+  'team.save': { worker: 'ah', method: 'PUT', path: '/api/team' },
+  'clients.invite': { worker: 'ah', method: 'POST', path: '/api/clients/invite' },
+  'clients.remove': { worker: 'ah', method: 'POST', path: '/api/clients/remove' },
+  'ai.settings': { worker: 'ah', method: 'PUT', path: '/api/ask/settings' },
+  'ai.brief': { worker: 'ah', method: 'PUT', path: '/api/ask/brief' },
+  'agency.save': { worker: 'ah', method: 'PUT', path: '/api/settings' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);

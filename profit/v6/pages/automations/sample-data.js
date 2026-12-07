@@ -50,7 +50,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": false,
   "note": null,
   "automation": {
-   "name": "When MER over the last 7 days is under the brand's goal, for any brand, tell the brand owner, each in their own way.",
+   "name": "When MER over the last 7 days is under the brand's goal, for any brand, tell the brand owner.",
    "brand": "all",
    "when": {
     "type": "metric",
@@ -75,7 +75,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When MER over the last 7 days is under the brand's goal, for any brand, tell the brand owner, each in their own way.",
+   "text": "When MER over the last 7 days is under the brand's goal, for any brand, tell the brand owner.",
    "parts": [
     {
      "t": "text",
@@ -130,10 +130,6 @@ export const SAMPLE_TEMPLATES = fill([
      "t": "slot",
      "key": "tell.who.0",
      "text": "the brand owner"
-    },
-    {
-     "t": "text",
-     "text": ", each in their own way"
     },
     {
      "t": "text",
@@ -308,7 +304,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": true,
   "note": null,
   "automation": {
-   "name": "When a production card moves to Review, for any brand, ask the AI checker to look at it, then tell the card's maker, each in their own way.",
+   "name": "When a production card moves to Review, for any brand, ask the AI checker to look at it, then tell the card's maker.",
    "brand": "all",
    "when": {
     "type": "card_status",
@@ -334,7 +330,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When a production card moves to Review, for any brand, ask the AI checker to look at it, then tell the card's maker, each in their own way.",
+   "text": "When a production card moves to Review, for any brand, ask the AI checker to look at it, then tell the card's maker.",
    "parts": [
     {
      "t": "text",
@@ -374,10 +370,6 @@ export const SAMPLE_TEMPLATES = fill([
      "t": "slot",
      "key": "tell.who.0",
      "text": "the card's maker"
-    },
-    {
-     "t": "text",
-     "text": ", each in their own way"
     },
     {
      "t": "text",
@@ -421,7 +413,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": false,
   "note": null,
   "automation": {
-   "name": "When a card has sat in Making for 5 days, for any brand, tell the card's maker and the brand owner, each in their own way.",
+   "name": "When a card has sat in Making for 5 days, for any brand, tell the card's maker and the brand owner.",
    "brand": "all",
    "when": {
     "type": "card_stale",
@@ -448,7 +440,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When a card has sat in Making for 5 days, for any brand, tell the card's maker and the brand owner, each in their own way.",
+   "text": "When a card has sat in Making for 5 days, for any brand, tell the card's maker and the brand owner.",
    "parts": [
     {
      "t": "text",
@@ -501,10 +493,6 @@ export const SAMPLE_TEMPLATES = fill([
     },
     {
      "t": "text",
-     "text": ", each in their own way"
-    },
-    {
-     "t": "text",
      "text": "."
     }
    ]
@@ -519,7 +507,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": false,
   "note": null,
   "automation": {
-   "name": "When a card has sat in Ready for 2 days, for any brand, put \"Load it\" on the home list, due in 0 days, then tell the buyer, each in their own way.",
+   "name": "When a card has sat in Ready for 2 days, for any brand, put \"Load it\" on the home list, due in 0 days, then tell the buyer.",
    "brand": "all",
    "when": {
     "type": "card_stale",
@@ -548,7 +536,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When a card has sat in Ready for 2 days, for any brand, put \"Load it\" on the home list, due in 0 days, then tell the buyer, each in their own way.",
+   "text": "When a card has sat in Ready for 2 days, for any brand, put \"Load it\" on the home list, due in 0 days, then tell the buyer.",
    "parts": [
     {
      "t": "text",
@@ -611,10 +599,6 @@ export const SAMPLE_TEMPLATES = fill([
      "t": "slot",
      "key": "tell.who.0",
      "text": "the buyer"
-    },
-    {
-     "t": "text",
-     "text": ", each in their own way"
     },
     {
      "t": "text",
@@ -772,7 +756,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": false,
   "note": null,
   "automation": {
-   "name": "Every Monday at 8am, for any brand, put \"Plan this week's sends\" on the home list, due in 1 day, then tell the email owner, each in their own way.",
+   "name": "Every Monday at 8am, for any brand, put \"Plan this week's sends\" on the home list, due in 1 day, then tell the email owner.",
    "brand": "all",
    "when": {
     "type": "schedule",
@@ -802,7 +786,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "Every Monday at 8am, for any brand, put \"Plan this week's sends\" on the home list, due in 1 day, then tell the email owner, each in their own way.",
+   "text": "Every Monday at 8am, for any brand, put \"Plan this week's sends\" on the home list, due in 1 day, then tell the email owner.",
    "parts": [
     {
      "t": "slot",
@@ -860,10 +844,6 @@ export const SAMPLE_TEMPLATES = fill([
     },
     {
      "t": "text",
-     "text": ", each in their own way"
-    },
-    {
-     "t": "text",
      "text": "."
     }
    ]
@@ -909,7 +889,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": true,
   "note": null,
   "automation": {
-   "name": "Every Monday at 7am, for any brand, draft the weekly report and hold it, then tell the brand owner, each in their own way.",
+   "name": "Every Monday at 7am, for any brand, draft the weekly report and hold it, then tell the brand owner.",
    "brand": "all",
    "when": {
     "type": "schedule",
@@ -938,7 +918,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "Every Monday at 7am, for any brand, draft the weekly report and hold it, then tell the brand owner, each in their own way.",
+   "text": "Every Monday at 7am, for any brand, draft the weekly report and hold it, then tell the brand owner.",
    "parts": [
     {
      "t": "slot",
@@ -991,10 +971,6 @@ export const SAMPLE_TEMPLATES = fill([
     },
     {
      "t": "text",
-     "text": ", each in their own way"
-    },
-    {
-     "t": "text",
      "text": "."
     }
    ]
@@ -1009,7 +985,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": true,
   "note": null,
   "automation": {
-   "name": "On the 1st of the month at 7am, for any brand, draft the monthly report and hold it, then tell the brand owner, each in their own way.",
+   "name": "On the 1st of the month at 7am, for any brand, draft the monthly report and hold it, then tell the brand owner.",
    "brand": "all",
    "when": {
     "type": "schedule",
@@ -1037,7 +1013,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "On the 1st of the month at 7am, for any brand, draft the monthly report and hold it, then tell the brand owner, each in their own way.",
+   "text": "On the 1st of the month at 7am, for any brand, draft the monthly report and hold it, then tell the brand owner.",
    "parts": [
     {
      "t": "slot",
@@ -1090,10 +1066,6 @@ export const SAMPLE_TEMPLATES = fill([
     },
     {
      "t": "text",
-     "text": ", each in their own way"
-    },
-    {
-     "t": "text",
      "text": "."
     }
    ]
@@ -1108,7 +1080,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": false,
   "note": null,
   "automation": {
-   "name": "When a report is still unsent at 12pm, for any brand, tell the brand owner, each in their own way.",
+   "name": "When a report is still unsent at 12pm, for any brand, tell the brand owner.",
    "brand": "all",
    "when": {
     "type": "report_unsent",
@@ -1130,7 +1102,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When a report is still unsent at 12pm, for any brand, tell the brand owner, each in their own way.",
+   "text": "When a report is still unsent at 12pm, for any brand, tell the brand owner.",
    "parts": [
     {
      "t": "text",
@@ -1162,10 +1134,6 @@ export const SAMPLE_TEMPLATES = fill([
      "t": "slot",
      "key": "tell.who.0",
      "text": "the brand owner"
-    },
-    {
-     "t": "text",
-     "text": ", each in their own way"
     },
     {
      "t": "text",
@@ -1205,7 +1173,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": false,
   "note": "Pick \"Only if missing\" and you hear nothing on a day every plan is in.",
   "automation": {
-   "name": "When a daily plan is missing by 10am, for any brand, tell me, each in their own way.",
+   "name": "When a daily plan is missing by 10am, for any brand, tell me.",
    "brand": "all",
    "when": {
     "type": "plan_missing",
@@ -1226,7 +1194,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When a daily plan is missing by 10am, for any brand, tell me, each in their own way.",
+   "text": "When a daily plan is missing by 10am, for any brand, tell me.",
    "parts": [
     {
      "t": "text",
@@ -1258,10 +1226,6 @@ export const SAMPLE_TEMPLATES = fill([
      "t": "slot",
      "key": "tell.who.0",
      "text": "me"
-    },
-    {
-     "t": "text",
-     "text": ", each in their own way"
     },
     {
      "t": "text",
@@ -1331,7 +1295,7 @@ export const SAMPLE_TEMPLATES = fill([
   "ai": false,
   "note": "Once, with the fixed repeat rule: the day, a day later, three days later, a week later, then quiet.",
   "automation": {
-   "name": "When a brand's numbers have not synced for 30 hours, for any brand, tell the brand owner, each in their own way.",
+   "name": "When a brand's numbers have not synced for 30 hours, for any brand, tell the brand owner.",
    "brand": "all",
    "when": {
     "type": "sync_failing",
@@ -1353,7 +1317,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When a brand's numbers have not synced for 30 hours, for any brand, tell the brand owner, each in their own way.",
+   "text": "When a brand's numbers have not synced for 30 hours, for any brand, tell the brand owner.",
    "parts": [
     {
      "t": "text",
@@ -1385,10 +1349,6 @@ export const SAMPLE_TEMPLATES = fill([
      "t": "slot",
      "key": "tell.who.0",
      "text": "the brand owner"
-    },
-    {
-     "t": "text",
-     "text": ", each in their own way"
     },
     {
      "t": "text",

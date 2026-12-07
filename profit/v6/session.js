@@ -61,6 +61,13 @@ export function brandOf(b) {
 }
 
 export function session() { return S; }
+/** The signed-in person's name: the sign-in name, else the first part of the email with a capital ("cole@..." -> "Cole"). */
+export function whoName(me) {
+  const m = me || {};
+  if (m.name) return String(m.name);
+  const e = String(m.email || '').split('@')[0].split(/[._+-]/)[0];
+  return e ? e[0].toUpperCase() + e.slice(1) : '';
+}
 
 const low = v => String(v == null ? '' : v).toLowerCase();
 /** A view only teammate: /api/me says access: 'viewer' (older answers and fixtures: role viewer, viewer, read_only). */

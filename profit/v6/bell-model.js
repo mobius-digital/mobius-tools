@@ -12,11 +12,11 @@
      mergeBell(base, x)      v5 withNotices order: alerts, other notices, my own list, agency waiting
      bellFrom(answers, o)    the whole bell from the answers
      countOf(bell)           bell.needs.length: rows, not items. The ONE count (bell badge, panel, My day, Notifications)
-     hrefFor(target, brands, built)   a v5 target as a v6 address, or a ../v5/ address where v6 has no page yet
+     hrefFor(target, brands, built)   a v5 target as its v6 address (v6Home); never an address in v5
 
    Rows carry v5's shape ({ text, brand, by, when, who, btn }) plus `item` / `items` (the My work item behind a row,
    so My day can tick it) and `notice` (the notice itself, so a page can draw its answer buttons). btn.href is
-   always resolved here (v6 address, ../v5/ address or an outside link). */
+   always resolved here (a v6 address or an outside link). */
 
 const DAY = 864e5;
 const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
@@ -34,8 +34,42 @@ export const LINE_SOURCES = ['checkin', 'weekplan', 'dates', 'comments', 'newmet
 const brandById = (brands, id) => (brands || []).find(x => x && x.id === id) || null;
 const slugOf = b => (b && (b.slug || String(b.name || b.id || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''))) || '';
 const agency = (line, q) => '#/agency/all/' + line + '/index' + (q ? '?' + q : '');
-/** The v6 page when its module is built (router.js BUILT), else the v5 address. */
-export function linkFor(key, built, v6, v5) { return built && built.has(key) ? v6 : V5 + v5; }
+/** The v6 page for a row. Every page a bell row opens is built in v6 now, so v5 is never a destination (audit 12-06:
+    "Open Integrations" dropped the team into the old app, which froze the tab for 20 seconds). `built` is kept for
+    callers; the v6 address is always the answer. */
+export function linkFor(key, built, v6) { return v6; }
+/* the old app's Agency settings pages -> the tabs of v6 Agency settings (pages/settings/agency7.js) */
+const SETTINGS_TAB = { integrations: 'connections', team: 'team', clients: 'clients', ask: 'ai', sending: 'sending', messages: 'sending', 'how-we-run-ads': 'ads' };
+const brandBySlugIn = (brands, slug) => (brands || []).find(x => x && (slugOf(x) === slug || x.id === slug)) || null;
+/** A v5 address ('#/agency/all/a-settings/integrations', '#/brand/<slug>/meta/load-ads') -> its v6 home. Never v5. */
+export function v6Home(hash, brands = []) {
+  const m = /#\/(brand|agency)\/([^/?]+)\/([a-z-]+)(?:\/([a-z-]+))?/.exec(String(hash || ''));
+  if (!m) return agency('my-day');
+  const [, view, slug, line, tab = 'index'] = m;
+  if (view === 'agency' || slug === 'all') {
+    switch (line) {
+      case 'a-settings': return agency('settings', 's=' + (SETTINGS_TAB[tab] || 'connections'));
+      case 'a-production': return agency('production');
+      case 'a-clients': return agency('clients');
+      case 'a-requests': return agency('clients', 'tab=requests');
+      case 'a-to-send': return agency('approvals', 'kind=messages');
+      case 'a-meta': case 'a-creators': return agency('approvals');
+      case 'a-status': case 'a-black-friday': case 'a-platforms': return agency('all-brands');
+      case 'a-team': return agency('team');
+      default: return agency('my-day');
+    }
+  }
+  const b = brandBySlugIn(brands, slug);
+  const s = enc(b ? slugOf(b) : slug);
+  switch (line) {
+    case 'production': return '#/brand/' + s + '/creative/production';
+    case 'meta': return '#/brand/' + s + '/ads/meta';
+    case 'google': return '#/brand/' + s + '/ads/google';
+    case 'requests': return agency('clients', 'tab=requests');
+    case 'get-started': case 'brand-settings': return '#/brand/' + s + '/settings/index?s=connections';
+    default: return '#/brand/' + s + '/home/index';
+  }
+}
 
 /** Where a row's button goes, in v6. brands: session brands ({ id, slug, name }). built: router.js BUILT. */
 export function hrefFor(t, brands = [], built = new Set()) {
@@ -46,30 +80,32 @@ export function hrefFor(t, brands = [], built = new Set()) {
     case 'my-day': return agency('my-day');
     case 'notifications': return agency('notifications', t.row ? 'row=' + enc(t.row) : '');
     case 'calls': return slug ? '#/brand/' + enc(slug) + '/ads/meta' + (t.mode === 'data' ? '' : '?sg=side&sgmode=' + (t.mode === 'ai' ? 'ai' : 'rules'))
-      : linkFor('approvals/index', built, agency('approvals'), '#/agency/all/a-meta/suggestions');
-    case 'send': return linkFor('approvals/index', built, agency('approvals', 'kind=messages'), '#/agency/all/a-to-send/index');
-    case 'war': return V5 + '#/agency/all/a-black-friday/war-room';
-    case 'review': return V5 + (slug ? '#/brand/' + enc(slug) + '/production/board' : '#/agency/all/a-production/pipeline');
-    case 'load': return V5 + (slug ? '#/brand/' + enc(slug) + '/meta/load-ads' : '#/agency/all/a-meta/load-ads');
-    case 'requests': return linkFor('clients/index', built, agency('clients', 'tab=requests'), '#/agency/all/a-requests/index');
-    case 'client-requests': return V5 + '#/brand/' + enc(slug || 'all') + '/requests/index';
-    case 'card': return V5 + '#/agency/all/a-production/pipeline';
-    case 'onboard': return V5 + '#/brand/' + enc(t.slug || slug || 'all') + '/get-started/index';
+      : agency('approvals');
+    case 'send': return agency('approvals', 'kind=messages');
+    case 'war': return agency('all-brands');
+    case 'review': case 'load': return slug ? '#/brand/' + enc(slug) + '/creative/production' : agency('production');
+    case 'requests': case 'client-requests': return agency('clients', 'tab=requests');
+    case 'card': return agency('production');
+    case 'onboard': { const s = t.slug || slug; return s ? '#/brand/' + enc(s) + '/settings/index?s=connections' : agency('clients'); }
     case 'alert': {
-      /* v5 alertHref: button.page is a v5 page, 'meta/live-now' (a brand page) or 'a-status/index' (agency) */
+      /* the worker's alert button names a v5 page: 'meta/live-now' (a brand page) or 'a-status/index' (agency) */
       const page = String(t.page || 'a-status/index').replace(/^\/+|\/+$/g, '');
-      const [line, tab] = page.split('/');
-      if (/^a-/.test(line)) return V5 + '#/agency/all/' + enc(line) + '/' + enc(tab || 'index');
-      return slug ? V5 + '#/brand/' + enc(slug) + '/' + enc(line) + '/' + enc(tab || 'index') : V5 + '#/agency/all/a-status/index';
+      return /^a-/.test(page) ? v6Home('#/agency/all/' + page, brands) : slug ? v6Home('#/brand/' + slug + '/' + page, brands) : agency('all-brands');
     }
     default: break;
   }
-  if (t.v5) return V5 + String(t.v5).replace(/^\.?\/?(?=#)/, '');
+  if (t.v5) return v6Home(t.v5, brands);
   if (t.href) return t.href;
   return agency('my-day');
 }
 
 /* ---------- my own list (GET /api/mywork) ---------- */
+/** A due date in words: "2026-12-04" -> "Fri, Dec 4"; a date already in words stays as it is. */
+export function dueWord(d) {
+  const s = String(d || '');
+  if (!/^\d{4}-\d\d-\d\d$/.test(s)) return s;
+  return new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
 /** Late and due tasks as ONE row with a count, opening My day. One task stays its own row. (v5 bell.js:32-42) */
 export function groupTasks(rows) {
   const tasks = rows.filter(i => i.source === 'task' && (i.bucket === 'late' || i.bucket === 'today'));
@@ -95,7 +131,8 @@ export function fromMyWork(mw, { brands = [], built } = {}) {
   const row = it => ({
     text: it.text, brand: it.brand || '',
     by: it.source === 'onboard' ? 'New client setup' : it.source === 'slack' ? (it.from || 'Slack') : it.source === 'card' ? 'Card ' + String(it.num || '').trim() : it.source === 'call' ? 'Monday call' : (it.from || 'Task'),
-    when: it.bucket === 'late' ? 'late' : it.when || (it.due ? 'due ' + it.due : ''),
+    /* one wording for a date (audit 12-06: "late" on some rows, "due Thu, Nov 19" on others): late rows say since when */
+    when: it.bucket === 'late' ? (it.due ? 'late, was due ' + dueWord(it.due) : 'late') : it.when || (it.due ? 'due ' + dueWord(it.due) : ''),
     who: it.source === 'slack' && it.from ? { name: it.from, photo: it.from_photo || null } : null,
     ...(it.n ? { n: it.n, kind: it.source } : {}),
     ...(LINE_SOURCES.includes(it.source) ? { kind: it.source, detail: it.detail || '' } : {}),

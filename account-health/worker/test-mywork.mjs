@@ -137,5 +137,15 @@ ok((await handleMyWork(req(), env, url(''), '/api/mywork', json, hd({ clientScop
 ok((await handleMyWork(req(), env, url('?who=Noma'), '/api/mywork', json, hd())).status === 403, 'Ahsan asking for Noma is refused');
 ok((await handleMyWork(req(), env, url(''), '/api/other', json, hd())) === null, 'other paths are not this handler');
 
+// 7. Slack rows read clean, and a message written to someone else is not mine (audit 12-06).
+const { readable, writtenToOthers } = await import('./src/mywork.js');
+ok(readable('Q&amp;A with admin@luckygolf.com (mailto:admin@luckygolf.com) :grimacing: ok') === 'Q&A with admin@luckygolf.com ok', 'entities, mailto and emoji codes are cleaned');
+ok(readable('see <https://x.test|the doc> <mailto:a@b.co|a@b.co>') === 'see the doc a@b.co', 'Slack links read as their label');
+ok(readable('hi @U06K732S4BD', { U06K732S4BD: 'Ahsan' }) === 'hi @Ahsan', 'ids become names');
+ok(writtenToOthers('@U0WILLIAM1 can you fix this? cc @' + NOMA, '@' + NOMA), 'opens on someone else: not mine');
+ok(!writtenToOthers('@' + NOMA + ' can you look', '@' + NOMA), 'opens on me: mine');
+ok(!writtenToOthers('Can @' + NOMA + ' look', '@' + NOMA), 'no lead tag: mine');
+ok(!writtenToOthers('<@U0WILLIAM1> <@' + NOMA + '> both of you', '@' + NOMA), 'both tagged up front: mine');
+
 console.log(bad ? `${bad} of ${n} FAILED` : `${n}/${n} passed`);
 process.exit(bad ? 1 : 0);

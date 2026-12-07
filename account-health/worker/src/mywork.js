@@ -158,9 +158,23 @@ export async function gather(env, d, people) {
   return { today, brands, tasks, cards, call, mentions, own, dismissed, domain, onboard, goals, lines, areas, ownerEmail: env.OWNER_EMAIL || 'cole@go-mobius-digital.com', names: Object.fromEntries(people.filter(p => p.slack).map(p => [p.slack, p.name])) };
 }
 
-/* A Slack line, readable: @U123 becomes @Name, links and spaces tidied. */
-function readable(text, names) {
-  return noDash(String(text || '').replace(/@(U[A-Z0-9]{6,})/g, (m, u) => names[u] ? '@' + names[u] : m).replace(/\s+/g, ' ').trim());
+/* A Slack line, readable: @U123 becomes @Name, links, entities, :emoji: codes and spaces tidied (audit 12-06: the bell
+   showed "&amp;", "(mailto:admin@luckygolf.com)" and ":grimacing:" as typed). */
+export function readable(text, names = {}) {
+  const t = String(text || '')
+    .replace(/<mailto:([^|>]+)\|([^>]+)>/g, '$2').replace(/<mailto:([^>]+)>/g, '$1')
+    .replace(/<(https?:[^|>]+)\|([^>]+)>/g, '$2').replace(/<(https?:[^>]+)>/g, '$1')
+    .replace(/\s*\(mailto:[^)\s]+\)/g, '')
+    .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+    .replace(/(^|\s):[a-z0-9_+-]{2,40}:(?=\s|$|[.,!?])/gi, '$1')
+    .replace(/@(U[A-Z0-9]{6,})/g, (m, u) => names[u] ? '@' + names[u] : m);
+  return noDash(t.replace(/\s+/g, ' ').trim());
+}
+/** True when a message opens by tagging other people and not `tag`: it is written to them, so it is not this person's
+ *  to answer (audit 12-06: 5 of Cole's 13 Slack rows were written to @William). */
+export function writtenToOthers(text, tag) {
+  const lead = (String(text || '').match(/^(\s*<?@U[A-Z0-9]{6,}>?[\s,:]*)+/) || [''])[0];
+  return !!lead && !lead.includes(tag);
 }
 function slackTitle(text, name) {
   const t = text.replace(new RegExp(`^(@${name}[\\s,:]*)+`, 'i'), '').trim();
@@ -229,7 +243,7 @@ export function forPerson(g, person) {
   if (person.slack) {
     const tag = '@' + person.slack, threads = new Set();
     for (const m of g.mentions || []) {   // newest first
-      if (m.user === person.slack || !String(m.text || '').includes(tag)) continue;
+      if (m.user === person.slack || !String(m.text || '').includes(tag) || writtenToOthers(m.text, tag)) continue;
       const thread = m.thread_ts || m.ts, tk = `${m.channel}:${thread}`;
       if (threads.has(tk)) continue;
       threads.add(tk);

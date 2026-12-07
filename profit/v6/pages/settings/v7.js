@@ -30,7 +30,7 @@ import { isSample } from '../../data.js';
 import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
 import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, badValue, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
-  amountOk, errText, goneError, connectionRows, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
+  amountOk, errText, goneError, connectionRows, asUtc, newest, readAnswer, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES } from './model.js';
 import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr } from './reads.js';
 import { addSt7Css } from './v7-style.js';
 import { categoriesSection } from './categories7.js';
@@ -48,7 +48,7 @@ const measureWords = m => (m === 'roas' ? 'ROAS' : measureLabel(m).toLowerCase()
 /* Klaviyo's flag mark, the glyph the old look already draws (profit/index.html #b-klaviyo); Triple Whale has no mark in the app yet */
 const KLAVIYO = '<svg class="src-logo" width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><title>Klaviyo</title><path fill="var(--ink)" d="M2 4.5h20l-5.2 7.5L22 19.5H2z"/></svg>';
 const logo = id => svgNode(id === 'klaviyo' ? KLAVIYO : sourceLogo(id, 20));
-const stamp = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleString('en-US', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
+const stamp = (iso, tz = DEFAULT_TZ) => { try { return new Date(asUtc(iso)).toLocaleString('en-US', { timeZone: tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 const query = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
 function setParam(k, v) {
   const [path, q] = String(location.hash || '#/').split('?');
@@ -192,7 +192,7 @@ async function summary(S, say, krow, go) {
     const shop = cr && cr.data ? (cr.data.clients || []).find(c => c.act_id === brand.id) || null : null;
     const rows = connectionRows(rec, shop, { plain: true });
     const okN = rows.filter(reading).length, badRow = rows.find(r => !reading(r)), askRow = rows.find(r => r.state === 'scopes');
-    tiles.push(tile({ label: 'Sources connected', text: rows.length ? okN + ' of ' + rows.length : 'None', sub: h('span', { class: 'st7-tsub' }, badRow ? badRow.name + ' needs a look' : askRow ? '1 needs a step' : 'All reading'), onClick: () => go('connections'), aria: 'Sources connected: open Connections' }));
+    tiles.push(tile({ label: 'Sources connected', text: rows.length ? okN + ' of ' + rows.length : 'None', sub: h('span', { class: 'st7-tsub' }, badRow ? badRow.name + ' needs a look' : askRow ? '1 needs a step' : 'All connected'), onClick: () => go('connections'), aria: 'Sources connected: open Connections' }));
     if (badRow) parts.push(`${okN} of ${rows.length} sources are connected; ${badRow.name} needs a look.`);
     else if (rows.length) parts.push(`All ${rows.length} sources are connected.` + (askRow ? ' Shopify reads orders and asks its store owner to open the app once for one more permission.' : ''));
     const row0 = ac && ac.data && (ac.data.accounts || []).find(a => a.act_id === brand.id);
@@ -338,6 +338,18 @@ async function goalsSection(S) {
     ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn));
 }
 
+/** The tracking line in plain words and plain dates (audit 12-06: "Rows since 2026-10-01, last 14 days, 100% of 1323
+    orders" was hard to read). */
+export const plainDay = d => { const s = String(d || ''); return /^\d{4}-\d\d-\d\d/.test(s) ? new Date(s.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : s; };
+export const trackSince = v => (v && v.from ? 'Tracking since ' + plainDay(v.from) + '. Checked over the last 14 days.' : 'No orders from our own tracking yet.');
+export const trackSeen = v => (!v || v.share == null ? 'No orders matched yet' : Math.round(v.share * 100) + '% of ' + Number(v.orders || 0).toLocaleString('en-US') + ' orders matched');
+
+/** Store MER has no box here: it comes from the month's plan. When none is typed, one plain line says what stands in. */
+export function storeMerLine(g) {
+  if (!g || g.rung === 'sale' || g.rung === 'month') return null;
+  return g.rung === 'brand' ? 'No store MER goal for this month, so pages use the goal ROAS. Set the month’s sales and spend on Plan.'
+    : 'No store MER goal for this month. Set the month’s sales and spend on Plan.';
+}
 const RUNG = { sale: 'The sale plan', month: 'The monthly plan', platform: 'Set here for this platform', brand: 'Set here for the brand', none: '' };
 async function drawReads(S, box) {
   const b = session().brands.find(x => x.id === S.brand.id) || S.brand;
@@ -351,7 +363,9 @@ async function drawReads(S, box) {
     /* a plan's goal names itself ('December goal, the monthly plan'); a goal set here says only where it was set */
     const plan = g && (g.rung === 'sale' || g.rung === 'month');
     const where = !g ? 'Did not load' : !sp ? '' : plan ? [sp.label, RUNG[g.rung].toLowerCase()].filter(Boolean).join(', ') : RUNG[g.rung] || sp.label;
-    return h('li', null, h('span', { class: 'st7-lt' }, h('b', null, k), where ? h('small', null, where) : null),
+    /* the store MER standing in for itself with the ad ROAS goal says so, and where its own goal is set (audit 12-06) */
+    const merLine = k === 'Store MER' ? storeMerLine(g) : null;
+    return h('li', null, h('span', { class: 'st7-lt' }, h('b', null, k), merLine ? h('small', null, merLine, ' ', h('a', { href: '#/brand/' + (b.slug || S.brand.slug) + '/plan/index' }, 'Open Plan')) : where ? h('small', null, where) : null),
       h('span', { class: 'st7-lv' + (sp ? '' : ' none') }, sp ? sp.value : g ? 'Not set' : 'Not loaded'));
   })));
 }
@@ -457,12 +471,12 @@ async function connectionsSection(S) {
   const shop = cr.data ? (cr.data.clients || []).find(c => c.act_id === brand.id) || null : null;
   /* last_reads ({ meta: iso }) fills the read time a plain id list cannot carry */
   const lr = rec && rec.last_reads && typeof rec.last_reads === 'object' ? rec.last_reads : {};
-  const rows = connectionRows(rec, shop, { plain: true }).map(r => (r.lastSync || r.id === 'shopify' ? r : { ...r, lastSync: lr[r.id] || lr[r.id + '_ads'] || null }));
+  /* the newest read we know of: the connection's own stamp, else the sync's last read (audit 12-06: Meta said Oct 8 while it synced minutes ago) */
+  const rows = connectionRows(rec, shop, { plain: true }).map(r => (r.id === 'shopify' ? r : { ...r, lastSync: newest(r.lastSync, lr[r.id], lr[r.id + '_ads']) }));
   const tz = brand.tz || DEFAULT_TZ;
-  const okN = rows.filter(reading).length;
   const c = card({ title: 'Connections', win: rows.length + (rows.length === 1 ? ' source' : ' sources'),
-    answer: rows.length ? (okN === rows.length ? 'Every source is reading.' + (rows.some(r => r.state === 'scopes') ? ' Shopify asks for one more permission. Its row says how.' : '') : `${okN} of ${rows.length} are reading. The rows that need a look come first and say what to do.`) : 'No sources yet.' });
-  const order = [...rows].sort((a, b) => (a.tone === 'good') - (b.tone === 'good'));
+    answer: readAnswer(rows) + (rows.some(r => r.state === 'scopes') ? ' Shopify asks for one more permission. Its row says how.' : '') });
+  const order = [...rows].sort((a, b) => (a.tone === 'good' && !!a.lastSync) - (b.tone === 'good' && !!b.lastSync));
   const word = r => (r.tone === 'good' ? pill('good', 'check', r.label) : r.tone === 'bad' ? pill('bad', 'alert', r.label) : pill(null, r.tone === 'warn' ? 'alert' : 'plug', r.label));
   put(c, cr.error && !cr.data ? note('Shopify did not respond: ' + errText(cr.error), true) : null,
     rows.length ? h('ul', { class: 'st7-cons' }, order.map(r => h('li', { class: r.tone === 'good' ? '' : 'look' },
@@ -507,7 +521,7 @@ function attrCard(S, r) {
   if (!r.data) return stateBox({ kind: 'error', title: 'The credit source did not load', text: errText(r.error) });
   const v = attrView(r.data);
   const failEl = fail();
-  const seen = v.share == null ? 'No orders matched yet' : Math.round(v.share * 100) + '% of ' + v.orders + ' orders';
+  const seen = trackSeen(v);
   const c = card({ title: 'Attribution', answer: 'Sales, ROAS and cost per sale are credited by ' + v.modeLabel + '. Spend never changes.' });
   const control = P.owner ? seg({ items: ATTR_MODES.map(m => ({ id: m.id, label: m.label })), value: v.mode, label: 'Credit source', onChange: async id => {
     if (id === v.mode) return;
@@ -519,7 +533,7 @@ function attrCard(S, r) {
   } }) : h('b', { class: 'st7-ro' }, v.modeLabel);
   put(c, h('div', { class: 'st7-in' }, h('div', { class: 'st7-meas' }, h('span', { class: 'st7-lbl' }, 'Credit by'), h('div', { class: 'st7-segw' }, control)),
     /* no hint line here: the card's answer already says who credits sales (the hint said it a second time) */
-    h('ul', { class: 'st7-list' }, h('li', null, h('span', { class: 'st7-lt' }, h('b', null, APP_NAME + ' tracking'), h('small', null, v.from ? 'Rows since ' + v.from + ', last 14 days' : 'No rows from our own tracking yet')), h('span', { class: 'st7-lv word' }, seen)))),
+    h('ul', { class: 'st7-list' }, h('li', null, h('span', { class: 'st7-lt' }, h('b', null, APP_NAME + ' tracking'), h('small', null, trackSince(v))), h('span', { class: 'st7-lv word' }, seen)))),
   P.owner ? failEl : lock('Only the owner changes who gets credit.'));
   return c;
 }

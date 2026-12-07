@@ -36,7 +36,8 @@ function v5Bell(a, brands) {
   const alerts = x.needs.filter(r => r.urgent), rest = x.needs.filter(r => !r.urgent);
   return { needs: [...alerts, ...rest, ...mine.needs, ...agency], watching: [...mine.watching, ...x.watching], done: [...mine.done, ...x.done] };
 }
-const words = rows => rows.map(r => [[].concat(r.text).map(p => (p && p.b) || p).join(''), r.brand, r.by, r.when].join(' | '));
+/* v6 late rows add since when ("late, was due Fri, Dec 4"; audit 12-06), so the v5 comparison reads the first word */
+const words = rows => rows.map(r => [[].concat(r.text).map(p => (p && p.b) || p).join(''), r.brand, r.by, /^late/.test(r.when || '') ? 'late' : String(r.when || '').replace(/\d{4}-\d\d-\d\d/, M.dueWord)].join(' | '));
 /* the ad suggestion row: the copy rule ("Suggestions") and the mode decide its words, so only its count, place and
    brand are compared with v5; every other row is compared word for word */
 const shape = rows => rows.map(r => (r.kind === 'calls' ? ['SUGGESTIONS', r.n, r.brand, r.when].join(' | ') : words([r])[0]));
@@ -106,7 +107,7 @@ await ok('one failed source leaves the rest and names itself', async () => {
   /* and v5 says the same on a missing answer (its "ad calls" reads "ad suggestions" here, the copy rule) */
   assert.deepEqual(M.waitingFrom({}, BRANDS).failed, V5.waitingFrom({}, BRANDS).failed.map(x => (x === 'ad calls' ? 'ad suggestions' : x)));
 });
-await ok('every address is a v6 page or a ../v5/ page or an outside link', async () => {
+await ok('every address is a v6 page or an outside link, never the old app (audit 12-06)', async () => {
   const hrefs = [];
   for (const p of PEOPLE) { as(p.email); const b = await loadBell(bellArgs()); for (const k of ['needs', 'watching', 'done']) for (const r of b[k]) if (r.btn) hrefs.push(r.btn.href); }
   for (const to of ['my-day', 'notifications', 'calls', 'send', 'war', 'review', 'load', 'requests', 'client-requests', 'card', 'onboard', 'alert']) {
@@ -114,13 +115,17 @@ await ok('every address is a v6 page or a ../v5/ page or an outside link', async
   }
   hrefs.push(M.hrefFor({ to: 'alert', page: 'a-status/index' }, BRANDS), M.hrefFor({ v5: '#/brand/northlake-golf/meta/live-now' }, BRANDS));
   assert.ok(hrefs.length > 20);
-  /* an ad row for a brand not in the session falls back to v5 until Approvals is built (plan 0.7) */
-  assert.equal(M.hrefFor({ to: 'calls', act_id: 'brand_unknown' }, BRANDS, new Set()), '../v5/#/agency/all/a-meta/suggestions');
-  assert.equal(M.hrefFor({ to: 'calls', act_id: 'brand_unknown' }, BRANDS, new Set(['approvals/index'])), '#/agency/all/approvals/index');
+  /* an ad row for a brand not in the session opens Approvals; the bell's Open Integrations opens v6 Agency settings */
+  assert.equal(M.hrefFor({ to: 'calls', act_id: 'brand_unknown' }, BRANDS, new Set()), '#/agency/all/approvals/index');
+  assert.equal(M.hrefFor({ v5: '#/agency/all/a-settings/integrations' }, BRANDS), '#/agency/all/settings/index?s=connections');
+  assert.equal(M.hrefFor({ v5: '#/agency/all/a-production/pipeline' }, BRANDS), '#/agency/all/production/index');
+  assert.equal(M.hrefFor({ to: 'load', act_id: 'brand_northlake_golf' }, BRANDS), '#/brand/northlake-golf/creative/production');
+  for (const v5 of ['#/agency/all/a-calendar/index', '#/agency/all/a-clients/new', '#/agency/all/a-creators/to-review', '#/agency/all/a-creators/by-brand', '#/brand/northlake-golf/meta/load-ads', '#/brand/northlake-golf/get-started/index', '#/agency/all/a-whatever/x'])
+    hrefs.push(M.hrefFor({ v5 }, BRANDS));
   for (const u of hrefs) {
     assert.ok(typeof u === 'string' && u, 'an address');
     if (/^https?:\/\//.test(u)) continue;
-    if (u.startsWith('../v5/')) { assert.ok(/^\.\.\/v5\/#\/(brand|agency)\/[^/]+\/[a-z-]+\/[a-z-]+$/.test(u), u); continue; }
+    assert.ok(!/v5\//.test(u), 'never the old app: ' + u);
     const m = /^#\/(brand|agency)\/([^/?]+)\/([a-z-]+)\/([a-z-]+)(\?.*)?$/.exec(u);
     assert.ok(m, 'v6 address: ' + u);
     const line = lineOf(m[3]);

@@ -19,7 +19,7 @@ import { attributionPicker, modelHelpNode } from './kit/table.js';
 import { relativeTime } from './fmt.js';
 import { numText } from './kit/number.js';
 import { THEMES, themePick, themeNow, setTheme, applyTheme, watchSystem } from './theme.js';
-import { viewOnly } from './session.js';
+import { viewOnly, whoName } from './session.js';
 import { isV7, setLook } from './look.js';
 import { resetCache, settingNow, saveSetting } from './data.js';
 import { isViewer } from './pages/ask/model.js';
@@ -166,13 +166,19 @@ function profileMenu(anchor) {
   }));
   const link = (label, ico, href, extra) => h('a', { class: 'menu-i', href, onClick: () => pop && pop.close(false) }, ic(ico), h('span', null, label), extra || null);
   const body = h('div', { class: 'menu-list', role: 'menu' },
-    h('div', { class: 'menu-who' }, isV7() ? null : h('span', { class: 'me-btn', 'aria-hidden': 'true' }, initials(me.name)), h('div', null, h('b', null, me.name || 'Signed in'), h('small', null, ss.role === 'client' ? 'Client' : ss.role === 'owner' ? 'Owner' : 'Team'))),
+    /* the person's name (audit 12-06: "Signed in, Owner" named nobody): the sign-in name, else the email's first part */
+    h('div', { class: 'menu-who' }, isV7() ? null : h('span', { class: 'me-btn', 'aria-hidden': 'true' }, initials(whoName(me))), h('div', null, h('b', null, whoName(me) || 'Signed in'), h('small', null, [ss.role === 'client' ? 'Client' : ss.role === 'owner' ? 'Owner' : 'Team', me.email].filter(Boolean).join(', ')))),
     h('div', { class: 'menu-h' }, 'Theme'), themeSeg,
     h('div', { class: 'menu-sep' }),
     link('My day', 'day', hrefOf(r.view, r.brand, 'my-day')),
     link('Profile', 'users', hrefOf(r.view, r.brand, 'profile')),
     r.view === 'brand' ? link('Brand settings', 'gear', hrefOf('brand', r.brand, 'settings')) : null,
-    ...(previewLines(r, ss).length ? [h('div', { class: 'menu-sep' }), h('div', { class: 'menu-h' }, 'Preview'), ...previewLines(r, ss).map(l => link(l.id === 'design' ? 'Design sheet' : l.label, l.icon, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : '')))] : []),
+    /* Agency settings (audit 12-06: v6 had none, the bell sent the team into the old app): the team and owner */
+    ss.role !== 'client' && !ss.asClient ? link('Agency settings', 'plug', hrefOf('agency', 'all', 'settings')) : null,
+    /* the build pages (Data, Design sheet, Gallery, v7 parts) fold into one closed line (audit 12-06: they sat in the
+       owner's menu like pages; they are for checking the build) */
+    ...(previewLines(r, ss).length ? [h('details', { class: 'menu-build' }, h('summary', { class: 'menu-i' }, ic('grid'), h('span', null, 'Build pages')),
+      ...previewLines(r, ss).map(l => link(l.id === 'design' ? 'Design sheet' : l.label, l.icon, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))))] : []),
     /* See as client (seeas.js): real mode = the owner opens one client login of the brand on screen, so the server's
        client rules apply; sample mode = the flag. The way back sits in the same place and on the bar over the page. */
     ...seeAsItems(ss, () => pop && pop.close(false)),
@@ -585,7 +591,8 @@ function moreSheet() {
       ...areas.filter(l => l.id !== 'home').map(l => row(l)),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (b ? '/' + b.slug : ''))),
       h('div', { class: 'grp' }, 'Account'),
-      row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', b ? b.slug : 'all', 'settings')));
+      row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', b ? b.slug : 'all', 'settings')),
+      row({ id: 'agency-settings', label: 'Agency settings', icon: 'plug' }, hrefOf('agency', 'all', 'settings')));
   } else {
     const areas = areaLines(r, ss).filter(l => !PHONE_TABS.includes(l.id) && l.id !== 'sale-day');
     list = h('div', { class: 'more-list' }, canNote(ss) ? h('button', { type: 'button', class: 'more-note', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null, areas.map(l => row(l)),
@@ -593,7 +600,8 @@ function moreSheet() {
       ag.length ? h('div', { class: 'grp' }, 'Agency') : null, ...ag.map(l => row(l)),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
       h('div', { class: 'grp' }, 'Account'),
-      row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')));
+      row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')),
+      ss.role !== 'client' && !ss.asClient ? row({ id: 'agency-settings', label: 'Agency settings', icon: 'plug' }, hrefOf('agency', 'all', 'settings')) : null);
   }
   sh = sheet({ title: 'More', side: 'bottom', body: list });
 }

@@ -286,7 +286,6 @@ export function sentence(a, { brandName } = {}) {
   if (who.length) {
     T((a.do || []).length ? ', then tell ' : ', tell ');
     who.forEach((p, i) => { if (i) T(i === who.length - 1 ? ' and ' : ', '); S(`tell.who.${i}`, p.kind === 'me' ? 'me' : p.kind === 'team' ? 'the whole team' : p.kind === 'clients' ? 'the client\'s people' : p.kind === 'role' ? ROLES[p.role] : p.email); });
-    T(', each in their own way');
   }
   T('.');
   return { text: P.map(p => p.text).join(''), parts: P };
