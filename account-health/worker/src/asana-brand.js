@@ -467,7 +467,9 @@ async function syncTasks(env, act, doc, { full = false } = {}) {
     /* LOCUS WINS (2026-12-07): a field edited in Locus that Asana does not have yet, or edited after this read began, is
        kept (and pushed by pushLocusEdits below); every other field still follows an Asana edit during the move. */
     const hold = f => !!row && locusHolds(row, f, started);
-    const holdColumn = !!row && (hold('column') || (!!row.board_stage && !['done', 'off'].includes(row.board_stage) && !!row.asana_section && !!boardOf(row.asana_section, null) && !sectionFits(row.asana_section, row.board_stage)));
+    /* the column is held only by a Locus move stamp (moveCard): one Asana could not take is tried PUSH_TRIES times, then
+       marked 'unpushable' and Asana's section, completion and verdict come in again */
+    const holdColumn = hold('column');
     if (row && hold('brief')) notes = null;
     if (row && row.brief_json && notes != null) {
       const h = await briefHash(t.notes || '');
@@ -475,7 +477,7 @@ async function syncTasks(env, act, doc, { full = false } = {}) {
       else {
         let old = null; try { old = JSON.parse(row.brief_json); } catch {}
         const back = briefFromAsana(old, t.html_notes, t.notes || '');
-        st.push(env.DB.prepare(`UPDATE p_br_batch SET brief_json = ?2, brief_hash = ?3, brief_at = ?4 WHERE id = ?1`).bind(row.id, JSON.stringify(back), h, new Date().toISOString()));
+        st.push(env.DB.prepare(`UPDATE p_br_batch SET brief_json = ?2, brief_hash = ?3, brief_at = ?4 WHERE id = ?1 AND COALESCE(locus_edits, '') = ?5`).bind(row.id, JSON.stringify(back), h, new Date().toISOString(), row.locus_edits || ''));
       }
     }
     const angleText = (cf[fields.angle]?.text_value || '').trim();
@@ -498,18 +500,20 @@ async function syncTasks(env, act, doc, { full = false } = {}) {
       const ownerIn = keepOwner ? row.assignee_name : (clip(t.assignee?.name, 80) || null);
       /* a card Asana gave to someone new: the alert Asana used to send now comes from Locus (prodalerts.js), once */
       if (!keepOwner && ownerIn && personOf(ownerIn) && personOf(ownerIn) !== personOf(row.assignee_name)) alerts.push({ card: { id: row.id, act_id: act, num: n, title: keepTitle ? row.title : titleOf(t.name), due_on: keepDue ? row.due_on : t.due_on }, owner: ownerIn, was: row.assignee_name });
-      st.push(env.DB.prepare(`UPDATE p_br_batch SET title = ?3, stage = ?4, asana_gid = ?5, asana_url = ?6, asana_section = ?7,
-          brief_url = COALESCE(?8, brief_url), asset_url = COALESCE(?9, asset_url), assignee_gid = CASE WHEN ?22 = 1 THEN assignee_gid ELSE ?10 END,
+      /* ?23 = locus_edits as read above. Each Locus-editable field is written only while it is still that (2026-12-07): a
+         Locus edit made between this read and the batch keeps its value; the next sync sees it. */
+      st.push(env.DB.prepare(`UPDATE p_br_batch SET title = CASE WHEN COALESCE(locus_edits, '') = ?23 THEN ?3 ELSE title END, stage = CASE WHEN COALESCE(locus_edits, '') = ?23 THEN ?4 ELSE stage END, asana_gid = ?5, asana_url = ?6, asana_section = ?7,
+          brief_url = COALESCE(?8, brief_url), asset_url = COALESCE(?9, asset_url), assignee_gid = CASE WHEN ?22 = 1 OR COALESCE(locus_edits, '') != ?23 THEN assignee_gid ELSE ?10 END,
           verdict = CASE WHEN ?11 IS NOT NULL AND (?4 = 'done') THEN ?11 ELSE verdict END,
           verdict_by = CASE WHEN ?11 IS NOT NULL AND (?4 = 'done') THEN 'Asana' ELSE verdict_by END,
           verdict_at = CASE WHEN ?11 IS NOT NULL AND (?4 = 'done') AND verdict_at IS NULL THEN datetime('now') ELSE verdict_at END,
-          learning = COALESCE(?12, learning), asana_result = ?13, check_again = ?14, keep_reason = ?15, brief_text = COALESCE(?16, brief_text),
-          board_stage = CASE WHEN ?21 = 1 THEN board_stage WHEN ?17 = 'done' AND board_stage = 'off' THEN 'off' WHEN ?17 = 'done' THEN 'done' WHEN asana_section IS ?7 AND board_stage IS NOT NULL THEN board_stage ELSE ?17 END,
-          board_at = CASE WHEN ?21 = 1 THEN board_at WHEN board_stage IS (CASE WHEN ?17 = 'done' AND board_stage = 'off' THEN 'off' WHEN ?17 = 'done' THEN 'done' WHEN asana_section IS ?7 AND board_stage IS NOT NULL THEN board_stage ELSE ?17 END) THEN board_at ELSE datetime('now') END,
-          assignee_name = ?18, due_on = ?19, asana_raw = COALESCE(?20, asana_raw),
+          learning = COALESCE(?12, learning), asana_result = ?13, check_again = ?14, keep_reason = ?15, brief_text = CASE WHEN COALESCE(locus_edits, '') = ?23 THEN COALESCE(?16, brief_text) ELSE brief_text END,
+          board_stage = CASE WHEN ?21 = 1 OR COALESCE(locus_edits, '') != ?23 THEN board_stage WHEN ?17 = 'done' AND board_stage = 'off' THEN 'off' WHEN ?17 = 'done' THEN 'done' WHEN asana_section IS ?7 AND board_stage IS NOT NULL THEN board_stage ELSE ?17 END,
+          board_at = CASE WHEN ?21 = 1 OR COALESCE(locus_edits, '') != ?23 THEN board_at WHEN board_stage IS (CASE WHEN ?17 = 'done' AND board_stage = 'off' THEN 'off' WHEN ?17 = 'done' THEN 'done' WHEN asana_section IS ?7 AND board_stage IS NOT NULL THEN board_stage ELSE ?17 END) THEN board_at ELSE datetime('now') END,
+          assignee_name = CASE WHEN COALESCE(locus_edits, '') = ?23 THEN ?18 ELSE assignee_name END, due_on = CASE WHEN COALESCE(locus_edits, '') = ?23 THEN ?19 ELSE due_on END, asana_raw = COALESCE(?20, asana_raw),
           updated_at = datetime('now') WHERE id = ?1 AND act_id = ?2`)
         .bind(row.id, act, keepTitle ? row.title : clip(titleOf(t.name), 300), holdColumn ? row.stage : stage, t.gid, t.permalink_url, clip(section, 80), brief, asset, t.assignee?.gid || null,
-          v, learning, resKey, checkAgain, keepReason, notes, board, ownerIn, keepDue ? row.due_on : (t.due_on || null), t.notes != null ? clip(t.notes, 30000) : null, holdColumn ? 1 : 0, keepOwner ? 1 : 0));
+          v, learning, resKey, checkAgain, keepReason, notes, board, ownerIn, keepDue ? row.due_on : (t.due_on || null), t.notes != null ? clip(t.notes, 30000) : null, holdColumn ? 1 : 0, keepOwner ? 1 : 0, row.locus_edits || ''));
       updated++;
     } else {
       st.push(env.DB.prepare(`INSERT INTO p_br_batch (id, act_id, num, title, stage, asana_gid, asana_url, asana_section, brief_url, asset_url, assignee_gid, verdict, verdict_by, learning, asana_result, check_again, keep_reason, brief_text, source, created_at, board_stage, assignee_name, due_on, board_at, asana_raw)
@@ -540,8 +544,8 @@ async function syncTasks(env, act, doc, { full = false } = {}) {
 export async function pushLocusEdits(env, act, doc, { limit = 20, asanaFn = asana, asanaAllFn = asanaAll } = {}) {
   if (!doc?.project_gid || !(await mirrorOn(env))) return { pushed: 0, failed: [] };
   await ensureWork(env);
-  const rows = (await env.DB.prepare(`SELECT id, num, title, assignee_name, due_on, brief_json, board_stage, asana_gid, locus_edits FROM p_br_batch
-    WHERE act_id = ?1 AND asana_gid IS NOT NULL AND locus_edits LIKE '%"pushed":false%' LIMIT ${Math.max(1, Math.min(60, limit))}`).bind(act).all().catch(() => ({ results: [] }))).results || [];
+  const rows = (await env.DB.prepare(`SELECT id, num, title, assignee_name, due_on, brief_json, board_stage, asana_gid, locus_edits, updated_at, created_at FROM p_br_batch
+    WHERE act_id = ?1 AND asana_gid IS NOT NULL AND locus_edits LIKE '%"pushed":false%' ORDER BY COALESCE(updated_at, created_at, '') ASC LIMIT ${Math.max(1, Math.min(60, limit))}`).bind(act).all().catch(() => ({ results: [] }))).results || [];
   let pushed = 0, users = null;
   const failed = [];
   for (const r of rows) {
@@ -572,10 +576,20 @@ export async function pushLocusEdits(env, act, doc, { limit = 20, asanaFn = asan
       }
       if (done.length) await markEdit(env, r.id, done, true);
       if (kept) await markEdit(env, r.id, ['owner'], 'kept');
-      /* an open column is pushBoard's (it compares the column with the stored section); marked done once they agree */
-      if (waiting.includes('column') && !done.includes('column') && sectionFits((await env.DB.prepare(`SELECT asana_section FROM p_br_batch WHERE id = ?1`).bind(r.id).first().catch(() => null))?.asana_section, r.board_stage)) await markEdit(env, r.id, ['column'], true);
+      /* an open column is pushBoard's (it compares the column with the stored section): done once they agree, else one
+         more try; a column pushBoard can never move (no such section, a task two cards share) gives up after PUSH_TRIES */
+      if (waiting.includes('column') && !done.includes('column')) {
+        const now = (await env.DB.prepare(`SELECT asana_section FROM p_br_batch WHERE id = ?1`).bind(r.id).first().catch(() => null))?.asana_section;
+        await markEdit(env, r.id, ['column'], sectionFits(now, r.board_stage) ? true : 'try');
+      }
       if (Object.keys(put).length) pushed++;
-    } catch (e) { failed.push({ num: r.num, why: e.message }); }
+    } catch (e) {
+      failed.push({ num: r.num, why: e.message });
+      /* Asana said no for good (a 4xx: the task is gone, no access, a bad value): one more try, and after PUSH_TRIES the
+         edit is 'unpushable' so it stops taking a slot. Asana down, rate limited or a dead token (5xx, 429, 502) is not
+         counted: the edit waits however long the outage lasts. */
+      if (e.status >= 400 && e.status < 500 && e.status !== 429) await markEdit(env, r.id, waiting, 'try');
+    }
   }
   return { pushed, failed };
 }
@@ -587,11 +601,13 @@ export async function pushLocusEdits(env, act, doc, { limit = 20, asanaFn = asan
 export async function pushBoard(env, act, doc, { limit = 25, asanaFn = asana } = {}) {
   if (!doc?.project_gid) return { moved: 0, failed: [] };
   await ensureBoard(env);
-  const rows = (await env.DB.prepare(`SELECT id, num, board_stage, asana_section, asana_gid FROM p_br_batch WHERE act_id = ?1 AND asana_gid IS NOT NULL
+  await ensureWork(env);
+  const rows = (await env.DB.prepare(`SELECT id, num, board_stage, asana_section, asana_gid, locus_edits FROM p_br_batch WHERE act_id = ?1 AND asana_gid IS NOT NULL
     AND asana_section IS NOT NULL AND stage != 'done' AND board_stage IN ('brief', 'making', 'review', 'ready', 'scheduled', 'live') ORDER BY CAST(num AS INTEGER) DESC`).bind(act).all()).results || [];
   /* A task two rows share is left alone: the rows could disagree and push it back and forth. */
   const seen = new Map(); for (const r of rows) seen.set(r.asana_gid, (seen.get(r.asana_gid) || 0) + 1);
-  const off = rows.filter(r => { const at = boardOf(r.asana_section, null); return seen.get(r.asana_gid) === 1 && at && at !== 'done' && !sectionFits(r.asana_section, r.board_stage); });
+  /* a column Asana could never take (pushLocusEdits marked it 'unpushable' after PUSH_TRIES) is not tried again */
+  const off = rows.filter(r => { const at = boardOf(r.asana_section, null); return seen.get(r.asana_gid) === 1 && at && at !== 'done' && !sectionFits(r.asana_section, r.board_stage) && editsOf(r).column?.pushed !== 'unpushable'; });
   const cache = {}, failed = [];
   let moved = 0;
   for (const r of off.slice(0, limit)) {

@@ -337,5 +337,124 @@ await check('personOf reads Asana full names and roster first names', () => {
   assert.ok(ROSTER.length >= 5);
 });
 
+/* ---------------- PR #558 review fixes ---------------- */
+const BETA = [...BRANDS, { act_id: 'brand_beta', name: 'Beta Golf' }, { act_id: 'brand_gamma', name: 'Gamma Golf' }];
+const addTo = (act, id, num, title, gid) => db.prepare(`INSERT INTO p_br_batch (id, act_id, num, title, stage, asana_section, asana_gid, asana_url, created_at, updated_at) VALUES (?, ?, ?, ?, 'production', 'Creative Studio', ?, ?, '2026-11-01', '2026-11-01')`).run(id, act, num, title, gid, `https://app.asana.com/0/P1/${gid}`);
+
+await check('fix 1: an Asana file for an ad that already has a Locus version comes in as an attachment, never a newer version', async () => {
+  addTo('brand_gamma', 'g1', '72', 'Already made in Locus', 'TG1');
+  db.prepare(`INSERT INTO p_work_file (id, batch_id, act_id, kind, version, ad, r2_key, name, mime, size, by_name, created_at) VALUES ('lv1', 'g1', 'brand_gamma', 'version', 2, '72-1', 'work/x', '72-1 final.png', 'image/png', 10, 'William', '2026-12-05 10:00:00')`).run();
+  ATTACH.TG1 = [
+    { gid: '901', name: '72-1 old draft.png', host: 'asana', download_url: 'https://s3.test/901', size: 100, created_at: '2026-11-10T09:00:00.000Z' },
+    { gid: '902', name: '72-2 new ad.png', host: 'asana', download_url: 'https://s3.test/902', size: 100, created_at: '2026-11-10T09:00:00.000Z' },
+    { gid: '903', name: '72-2 second try.png', host: 'asana', download_url: 'https://s3.test/903', size: 100, created_at: '2026-11-11T09:00:00.000Z' }];
+  const dG = { ...d, listBrands: async () => BETA, xfetch: async () => new Response(Buffer.from('PNG'), { status: 200, headers: { 'Content-Type': 'image/png' } }) };
+  const dry = await asanaImport(env, dG, { act: 'brand_gamma' });
+  assert.equal(dry.counts.attachments_as_versions, 1, 'only 72-2 (no Locus version) is a version, once'); assert.equal(dry.counts.attachments_as_files, 2);
+  const real = await asanaImport(env, dG, { act: 'brand_gamma', dry_run: false });
+  assert.deepEqual(real.errors, []);
+  const fs = db.prepare(`SELECT name, kind, version, ad FROM p_work_file WHERE batch_id = 'g1' ORDER BY name`).all().map(x => ({ ...x }));
+  assert.deepEqual(fs.map(f => [f.name, f.kind, f.version, f.ad]), [['72-1 final.png', 'version', 2, '72-1'], ['72-1 old draft.png', 'attachment', null, null], ['72-2 new ad.png', 'version', 1, '72-2'], ['72-2 second try.png', 'attachment', null, null]]);
+  const cur = db.prepare(`SELECT name FROM p_work_file WHERE batch_id = 'g1' AND ad = '72-1' AND kind = 'version' ORDER BY version DESC LIMIT 1`).get();
+  assert.equal(cur.name, '72-1 final.png', 'the Locus upload stays the current 72-1');
+});
+
+await check('fix 2: the download is streamed into R2 when its length is known; bigger than the cap, or no length and over 25 MB, is left in Asana', async () => {
+  const { storeBody } = await import('./src/asanaimport.js');
+  const MB = 1024 * 1024;
+  const noWhole = (len, body) => ({ headers: new Headers(len ? { 'Content-Length': String(len) } : {}), body, async arrayBuffer() { throw new Error('read whole'); } });
+  /* over 95 MB: never read */
+  assert.deepEqual(await storeBody(env, 'k/huge', noWhole(96 * MB, new ReadableStream({ start(c) { c.close(); } })), 'video/mp4'), { skip: true });
+  /* known length, streamed: arrayBuffer is never called, the bytes land in R2 */
+  const before = globalThis.FixedLengthStream;
+  globalThis.FixedLengthStream = class extends TransformStream { constructor(n) { super(); this.n = n; } };
+  try {
+    const bytes = Buffer.alloc(3 * MB, 7);
+    const s = await storeBody(env, 'k/stream', noWhole(bytes.length, new Response(bytes).body), 'video/mp4');
+    assert.equal(s.size, bytes.length); assert.equal(R2.get('k/stream').length, bytes.length);
+  } finally { if (before) globalThis.FixedLengthStream = before; else delete globalThis.FixedLengthStream; }
+  /* no FixedLengthStream (or no length): read whole only up to 25 MB */
+  assert.deepEqual(await storeBody(env, 'k/big', noWhole(30 * MB, new ReadableStream({ start(c) { c.close(); } })), 'video/mp4'), { skip: true });
+  assert.deepEqual(await storeBody(env, 'k/nolen', new Response(Buffer.alloc(26 * MB)), 'video/mp4'), { skip: true });
+  assert.equal(R2.has('k/big') || R2.has('k/nolen') || R2.has('k/huge'), false);
+  assert.equal((await storeBody(env, 'k/small', new Response(Buffer.from('tiny')), 'image/png')).size, 4);
+});
+
+await check('fix 3: a card\'s ids are read once (not once per comment), and a failing card stops the run with next_offset AT it', async () => {
+  addTo('brand_beta', 'z1', '92', 'Many comments', 'TB1');
+  addTo('brand_beta', 'z2', '91', 'File will fail', 'TB2');
+  addTo('brand_beta', 'z3', '90', 'After the failure', 'TB3');
+  STORIES.TB1 = Array.from({ length: 40 }, (_, i) => ({ gid: `95${i}`, resource_subtype: 'comment_added', text: `note ${i}`, created_by: { name: 'Ahsan Khan' }, created_at: '2026-11-20T15:04:00.000Z' }));
+  STORIES.TB3 = [{ gid: '990', resource_subtype: 'comment_added', text: 'after', created_by: { name: 'Ravo' }, created_at: '2026-11-20T15:04:00.000Z' }];
+  ATTACH.TB2 = [{ gid: '991', name: 'reference.pdf', host: 'asana', download_url: 'https://s3.test/991', size: 100, created_at: '2026-11-10T09:00:00.000Z' }];
+  let down = true, reads = 0;
+  const realPrepare = env.DB.prepare;
+  env.DB.prepare = sql => { if (/^\s*SELECT[\s\S]*FROM p_work_(comment|file)/.test(sql)) reads++; return realPrepare(sql); };
+  const dB = { ...d, listBrands: async () => BETA, xfetch: async () => down ? new Response('no', { status: 500 }) : new Response(Buffer.from('PDF'), { status: 200, headers: { 'Content-Type': 'application/pdf' } }) };
+  try {
+    const r1 = await asanaImport(env, dB, { act: 'brand_beta', dry_run: false });
+    assert.equal(reads, 6, 'three reads a card (comments, files, versions) for the two cards it reached, whatever the comment count');
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM p_work_comment WHERE batch_id = 'z1'`).get().n, 40);
+    assert.equal(r1.next_offset, 1, 'next_offset points at the failing card'); assert.equal(r1.stopped_at.num, '91'); assert.match(r1.stopped_at.why, /HTTP 500/);
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM p_work_comment WHERE batch_id = 'z3'`).get().n, 0, 'the card after it is not skipped past: not touched yet');
+    down = false;
+    const r2 = await asanaImport(env, dB, { act: 'brand_beta', dry_run: false, offset: r1.next_offset });
+    assert.equal(r2.stopped_at, null); assert.equal(r2.next_offset, null);
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM p_work_file WHERE batch_id = 'z2'`).get().n, 1);
+    assert.equal(db.prepare(`SELECT COUNT(*) n FROM p_work_comment WHERE batch_id = 'z3'`).get().n, 1);
+  } finally { env.DB.prepare = realPrepare; }
+});
+
+await check('fix 4: a column Asana can never take gives up after 3 syncs (unpushable), then Asana\'s completion comes in; waiting edits are pushed oldest first', async () => {
+  add('u1', '15', 'No such section', 'Creative Studio', 'TU1');
+  const dFail = { ...d, asana: async (e, p, i) => { if (p.includes('/addTask')) throw new Error('Asana 500'); return dAsana(e, p, i); } };
+  await moveCard(env, dFail, { id: 'u1', to: 'ready' }, 'cole@go-mobius-digital.com');
+  assert.equal(editsOf(row('u1')).column.pushed, false);
+  const s3 = SECTIONS.splice(SECTIONS.findIndex(x => x.gid === 'S3'), 1);   // the board has no Ready to Launch section
+  try {
+    TASKS = [task('TU1', '15 - No such section', 'Creative Studio')];
+    await sync(); assert.equal(editsOf(row('u1')).column.tries, 1); assert.equal(row('u1').board_stage, 'ready');
+    await sync(); assert.equal(editsOf(row('u1')).column.tries, 2);
+    await sync(); assert.equal(editsOf(row('u1')).column.pushed, 'unpushable');
+    asanaPuts = [];
+    TASKS = [task('TU1', '15 - No such section', 'Completed Tasks', { completed: true })];
+    await sync();
+    assert.equal(row('u1').board_stage, 'done', 'Asana\'s completion comes in again'); assert.equal(row('u1').stage, 'done');
+    assert.equal(asanaPuts.filter(x => /addTask/.test(x.p)).length, 0, 'never tried again');
+  } finally { SECTIONS.splice(2, 0, ...s3); }
+  /* a transient Asana outage (500) does not count toward giving up */
+  add('u2', '16', 'Outage', 'Creative Studio', 'TU2');
+  db.exec(`UPDATE p_br_batch SET locus_edits = '{"title":{"at":"2026-12-07T10:00:00Z","pushed":false}}', updated_at = '2026-12-07 10:00:00' WHERE id = 'u2'`);
+  failPut = true;
+  for (let i = 0; i < 4; i++) await (await import('./src/asana-brand.js')).pushLocusEdits(env, 'brand_alpha', { project_gid: 'P1', workspace: 'W1' });
+  failPut = false;
+  assert.equal(editsOf(row('u2')).title.pushed, false); assert.equal(editsOf(row('u2')).title.tries, undefined);
+  /* a 404 (the task is gone) does */
+  const gone = async () => { throw Object.assign(new Error('Asana 404: not found'), { status: 404 }); };
+  const { pushLocusEdits } = await import('./src/asana-brand.js');
+  for (let i = 0; i < 3; i++) await pushLocusEdits(env, 'brand_alpha', { project_gid: 'P1', workspace: 'W1' }, { asanaFn: gone });
+  assert.equal(editsOf(row('u2')).title.pushed, 'unpushable');
+  /* oldest first */
+  add('u3', '17', 'Newer edit', 'Creative Studio', 'TU3'); add('u4', '18', 'Older edit', 'Creative Studio', 'TU4');
+  db.exec(`UPDATE p_br_batch SET locus_edits = '{"title":{"at":"2026-12-07T10:00:00Z","pushed":false}}', updated_at = '2026-12-07 12:00:00' WHERE id = 'u3'`);
+  db.exec(`UPDATE p_br_batch SET locus_edits = '{"title":{"at":"2026-12-01T10:00:00Z","pushed":false}}', updated_at = '2026-12-01 10:00:00' WHERE id = 'u4'`);
+  const seen = [];
+  await pushLocusEdits(env, 'brand_alpha', { project_gid: 'P1', workspace: 'W1' }, { limit: 1, asanaFn: async (e, p) => { seen.push(p); return {}; } });
+  assert.deepEqual(seen, ['/tasks/TU4?opt_fields=notes']);
+});
+
+await check('fix 5: a Locus edit saved while the sync is running is not overwritten by that sync', async () => {
+  add('zm1', '19', 'Before', 'Creative Studio', 'TM1');
+  TASKS = [task('TM1', '19 - Asana name', 'Creative Studio', { due_on: '2026-12-30' })];
+  const realBatch = env.DB.batch;
+  let once = false;
+  env.DB.batch = async list => {
+    if (!once) { once = true; db.exec(`UPDATE p_br_batch SET title = 'Typed mid sync', due_on = '2026-12-24' WHERE id = 'zm1'`); await markEdit(env, 'zm1', ['title', 'due'], true); }
+    return realBatch(list);
+  };
+  try { await sync(); } finally { env.DB.batch = realBatch; }
+  assert.equal(row('zm1').title, 'Typed mid sync'); assert.equal(row('zm1').due_on, '2026-12-24');
+});
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

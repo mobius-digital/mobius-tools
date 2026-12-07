@@ -118,15 +118,26 @@ export async function mirrorOn(env) {
 export const EDIT_FIELDS = ['title', 'owner', 'due', 'brief', 'column'];
 export const editsOf = row => { const e = safe(row && row.locus_edits, {}); return e && typeof e === 'object' && !Array.isArray(e) ? e : {}; };
 /** True when the sync must keep Locus's value of `field` (not in Asana yet, or edited after `started`). */
-export const locusHolds = (row, field, started) => { const e = editsOf(row)[field]; return !!e && (e.pushed !== true || (!!started && String(e.at || '') >= String(started))); };
+export const locusHolds = (row, field, started) => { const e = editsOf(row)[field]; return !!e && (e.pushed === false || e.pushed === 'kept' || (!!started && String(e.at || '') >= String(started))); };
+/** A Locus edit the sync tried to push this many times without Asana taking it is marked 'unpushable': it stops holding
+ *  the field (Asana's value, completion and verdict come in again) and stops taking a push slot. */
+export const PUSH_TRIES = 3;
 /** Stamp Locus edits on a card. `pushed`: true = Asana has it (or there is no task), false = push it on the next sync,
- *  'kept' = Asana cannot hold it (an owner with no Asana login): Locus keeps it and nothing is pushed. Never throws. */
+ *  'kept' = Asana cannot hold it (an owner with no Asana login): Locus keeps it and nothing is pushed; 'try' = count one
+ *  more failed push (PUSH_TRIES of them make it 'unpushable'). Never throws. */
 export async function markEdit(env, id, fields, pushed, at = new Date().toISOString()) {
   try {
     const r = await env.DB.prepare(`SELECT locus_edits FROM p_br_batch WHERE id = ?1`).bind(String(id || '')).first();
     if (!r) return;
     const e = editsOf(r);
-    for (const f of [].concat(fields)) if (EDIT_FIELDS.includes(f)) e[f] = { at, pushed: pushed === 'kept' ? 'kept' : !!pushed };
+    for (const f of [].concat(fields)) {
+      if (!EDIT_FIELDS.includes(f)) continue;
+      if (pushed === 'try') {   // one more failed push of the edit already there (its time is kept)
+        const cur = e[f]; if (!cur || cur.pushed !== false) continue;
+        const tries = (cur.tries || 0) + 1;
+        e[f] = { ...cur, tries, ...(tries >= PUSH_TRIES ? { pushed: 'unpushable' } : {}) };
+      } else e[f] = { at, pushed: pushed === 'kept' || pushed === 'unpushable' ? pushed : !!pushed };
+    }
     await env.DB.prepare(`UPDATE p_br_batch SET locus_edits = ?2 WHERE id = ?1`).bind(String(id), JSON.stringify(e)).run();
   } catch (e) { console.log('markEdit: ' + e.message); }
 }
