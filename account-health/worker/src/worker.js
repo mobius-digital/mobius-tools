@@ -4820,7 +4820,20 @@ async function reportData(env, acct, period, start, end) {
      compare. Else every channel, exactly as before. Brand setting reportScope:<brand> = 'all' keeps every channel. */
   const webOn = (await getSetting(env, reportScopeKey(acct.act_id)).catch(() => null)) !== 'all';
   const curFrom = start < monthStart ? start : monthStart;
-  const storeSrc = await storeSwitch(env, acct, piv, histFrom, end, webOn ? { web: { from: prevStart < curFrom ? prevStart : curFrom, or: curFrom, to: end } } : {});
+  const webOpt = webOn ? { web: { from: prevStart < curFrom ? prevStart : curFrom, or: curFrom, to: end } } : {};
+  let storeSrc = await storeSwitch(env, acct, piv, histFrom, end, webOpt);
+  /* ONE Store MER rule for weekly and monthly (audit 12-06). The whole-store decision above covers histFrom, the 29 day
+     margin lead-in, which on a monthly reaches past Shopify's 60 day orders read; that turned every monthly back to
+     every channel while the weekly beside it was the online store. When the lead-in is all that stops it, the switch is
+     asked again from the compare window, then from the report window, on a copy of the pivot so a try that does not
+     reach the online store leaves the numbers exactly as they were. The margin lead-in days stay Triple Whale's. */
+  if (webOn && storeSrc?.scope !== 'web' && storeSrc?.source !== 'shopify') {
+    for (const f of [...new Set([webOpt.web.from, curFrom])]) {
+      const trial = JSON.parse(JSON.stringify(piv));
+      const d = await storeSwitch(env, acct, trial, f, end, webOpt);
+      if (d?.scope === 'web') { for (const k of Object.keys(trial)) piv[k] = trial[k]; storeSrc = d; break; }
+    }
+  }
   const scope = webOn && storeSrc?.scope === 'web' ? 'web' : 'all';
   const noCompare = scope === 'web' && storeSrc.web.from > prevStart;
   const { results: metaRows } = await env.DB.prepare(

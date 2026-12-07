@@ -41,8 +41,8 @@ import { fmtValue, datesLabel, relativeTime, NONE } from '../../fmt.js';
 import { refresh, currentRoute } from '../../router.js';
 import { can } from '../../session.js';
 import { periodFor, stepPeriod, latestPeriod, periodName, nextName, startFromQuery, withStart, platformRows, spendUnread, isPlatformChange, addsUpLine, reportRowFor, reportState, bestAds, addDays, plainNote,
-  fromFrozen, FROZEN_MODEL, liveMoved, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
-import { reportList, reportFrozen, adsWithState, reportLayouts } from './reads.js';
+  fromFrozen, FROZEN_MODEL, liveMoved, withEmailRow, channelSpendRows, everyDayRead, onPeriodDays, weekBuckets, paceMonth, tileMissing, goalName, splitDates, mergeChanges } from './model.js';
+import { reportList, reportFrozen, adsWithState, reportLayouts, realMonthPlan } from './reads.js';
 import { BLOCK, DEFAULT_ORDER, layoutOrder } from '../../kit/blocks-catalog.js';
 import { usedLayout, liveFrom } from './layout.js';
 import { openBuilder, onReportOf } from './builder.js';
@@ -141,7 +141,7 @@ export function reportPage(kind) {
          channel: new customers and each platform's own number per channel (the hub read Home uses) */
       const [mtdSpend, plan, credit, funnel] = await Promise.all([
         mtdWin ? adSpend(b, mtdWin, { compare: 'none', breakdown: false, series: false }) : null,
-        monthPlan(b, pm ? pm.to : p.to).catch(() => null),
+        realMonthPlan(b, pm ? pm.to : p.to).catch(() => null),
         modelOf(ctx.attribution).send ? creditBySource(b, win, modelOf(ctx.attribution).send).catch(() => null) : null,
         /* the store strip's conversion and add to cart rates (the hub store read, GET) */
         storeFunnel(b, win).catch(() => null),
@@ -382,7 +382,7 @@ function pace(d) {
     monthPaceRows({ day, label: 'Month pace', rows: [
       { label: title('store_sales'), kind: 'sales', value: salesV, plan: salesPlan, missing: 'Not read' },
       { label: title('ad_spend'), kind: 'spend', value: spendV, plan: spendPlan, missing: 'Not read' }] }),
-    !salesPlan && !spendPlan ? h('p', { class: 'rp-note muted' }, `No month plan set for ${mName}.`) : null,
+    !salesPlan && !spendPlan ? h('p', { class: 'rp-note muted' }, `No month plan set for ${mName}.` + (TEAM && pl.copiedFrom ? ` The goal saved for it matches ${monthName(pl.copiedFrom + '-01')}'s actual numbers and nobody set it on Plan, so it is not used as a plan.` : '')) : null,
     weekly && d.mtd && !fp && !isSample() ? stateNote(d.mtd) : null);
 }
 
@@ -395,9 +395,10 @@ function salesByChannel(d, ctx, model) {
      customers and the platform's own number from the hub read; a sent report (or a hub read that failed) credits
      each platform from the per platform reads, with no new customers */
   const live = !d.useFrozen && d.credit && d.credit.rows && d.credit.rows.length ? d.credit.rows : null;
-  const credit = live || Object.entries(d.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
-  const spendRows = ((d.spend.breakdown && d.spend.breakdown.rows) || []).filter(r => !r.negative && r.value != null).map(r => ({ id: r.id === 'other' ? 'extra' : r.id, label: r.label, value: r.value }));
-  const sr = sourceRows({ spend: spendRows, credit, store: d.store.value, newCustomers: live ? d.nc.value : null, outside: ['amazon'] });
+  const credit0 = live || Object.entries(d.credited || {}).filter(([, m]) => m && m.value != null).map(([id, m]) => ({ id, label: id, revenue: m.value }));
+  /* the Klaviyo credits row shows whenever there is an email figure, never in the total (model.js withEmailRow); spend rows keep their names */
+  const E = withEmailRow(credit0, d.useFrozen && d.frozen ? d.frozen.emailOwn : null);
+  const sr = sourceRows({ spend: channelSpendRows(d.spend), credit: E.credit, store: d.store.value, newCustomers: live ? d.nc.value : null, outside: E.outside });
   /* no new customers per channel (a sent report): the remainder never claims them all; the total still matches the tile */
   sr.total = { ...sr.total, nc: d.nc.value, cpn: d.ncCost.value };
   const links = Object.fromEntries(['meta', 'google', 'tiktok', 'amazon'].map(id => [id, `#/brand/${slug}/ads/${id}`]));
@@ -418,8 +419,8 @@ function salesByChannel(d, ctx, model) {
   const line = h('p', { class: 'rp-adds ' + al.tone }, ic(al.tone === 'ok' ? 'check' : 'alert'), al.text);
   const hasNc = sr.rows.some(r => r.nc != null && !r.remainder);
   const notes = [stateNote(d.spend),
-    d.useFrozen && d.frozen.emailOwn ? h('p', { class: 'rp-note muted' }, `${d.frozen.emailOwn.label} by its own count: ${whole(d.frozen.emailOwn.value)}. Its count overlaps the rows above, so it is not added.`) : null,
-    email ? null : nc('Email and SMS as their own row: not connected yet. They sit inside Not credited to an ad.'),
+    E.outside.includes('email') ? h('p', { class: 'rp-note muted' }, `Klaviyo credits is Klaviyo's own count of email and SMS sales: it overlaps the rows above, so it is not added to the total.`) : null,
+    email ? null : h('p', { class: 'rp-note muted' }, 'Klaviyo credits: no email or SMS sales read for these dates. Any sit inside Direct, organic and not credited.'),
     hasNc ? null : nc('New customers and cost per new customer by channel: not connected yet'),
     hasNc && sr.ncNote ? h('p', { class: 'rp-note muted' }, sr.ncNote) : null,
     nc('Amazon new to brand and TikTok Shop (GMV Max, affiliate commissions): not connected yet')];

@@ -8,6 +8,7 @@
 
 import { localDate, addDays, DEFAULT_TZ } from '../../window.js';
 import { BUILT } from '../../router.js';
+import { campaignsModel } from '../email/model.js';
 
 export const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const monthName = ym => MONTHS[+String(ym).slice(5, 7) - 1] || '';
@@ -224,6 +225,8 @@ export function contentLayersFrom(query) {
   const ids = String(v || '').split(',').filter(x => CONTENT_LAYERS.some(l => l.id === x));
   return new Set(ids.length ? ids : CONTENT_LAYERS.map(l => l.id));
 }
+/** "14:05" -> "2:05 PM" */
+export const timeWord = hm => { const m = /^(\d{1,2}):(\d{2})/.exec(String(hm || '')); if (!m) return ''; const H = +m[1]; return `${H % 12 || 12}:${m[2]} ${H < 12 ? 'AM' : 'PM'}`; };
 const PLAT = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', pinterest: 'Pinterest', x: 'X', threads: 'Threads', linkedin: 'LinkedIn' };
 /** Every dated thing as one list: { key, layer, date, end, title, sub, status, tone, src, editable, ref }. A client
     gets the whitelist: titles, kinds, dates and status (forViewer already trimmed the events and sends). */
@@ -231,8 +234,12 @@ export function contentItems(view, { social = [], cards = [], client = false } =
   const out = [];
   for (const e of view.items || []) out.push({ key: e.key, layer: layerOf(e), date: e.start, end: endOf(e), title: e.name, sub: e.kind_label || KIND_LABEL[e.kind] || 'Date',
     status: statusWord(e.status), tone: (STATUS[e.status] || {}).tone || 'quiet', src: e.src || null, editable: !client && e.src === 'cal' && e.editable !== false, ref: e });
-  (view.sends || []).forEach((s, i) => out.push({ key: 's' + i, layer: 'sends', date: s.date, end: s.date, title: s.name, sub: (s.channel === 'sms' ? 'Text' : 'Email') + (s.planned ? ', planned' : ', sent'),
-    status: s.planned ? 'Planned' : 'Sent', tone: s.planned ? 'quiet' : 'good', planned: !!s.planned, channel: s.channel, ref: s }));
+  (view.sends || []).forEach((s, i) => {
+    /* a send dated after today is never "Sent" (audit 12-06: Bonk's Dec 7 and 8 emails read "Sent" on Dec 6) */
+    const status = s.status || (s.planned || (view.today && s.date > view.today) ? 'Scheduled' : 'Sent');
+    out.push({ key: 's' + i, layer: 'sends', date: s.date, end: s.date, title: s.name, sub: [s.channel === 'sms' ? 'Text' : 'Email', s.time ? timeWord(s.time) : null].filter(Boolean).join(' · '),
+      status, tone: status === 'Sent' ? 'good' : status === 'Stuck sending' ? 'bad' : 'quiet', planned: status !== 'Sent', channel: s.channel, ref: s });
+  });
   (social || []).forEach((p, i) => { if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(p.day || '')) return;
     const plats = (p.plats || []).map(x => PLAT[x] || x);
     out.push({ key: 'p' + i, layer: 'social', date: p.day, end: p.day, title: client ? 'Social post' : (p.caption || 'Social post'), sub: [plats.join(', '), p.hm].filter(Boolean).join(' · '),
@@ -258,4 +265,139 @@ export function eventBody(act, f, prev = null) {
 export function movedBy(e, start) {
   const n = Math.round((Date.parse(start + 'T12:00:00Z') - Date.parse(e.start + 'T12:00:00Z')) / 864e5);
   return { start, end: e.end ? addDays(e.end, n) : null, days: n };
+}
+
+/* ---------- audit 12-06: sends from the one Klaviyo read, sales that ran, the real month plan, suggestions ---------- */
+
+const plannedOf = (planned, win) => (planned || []).map(s => ({ name: s.name || 'Planned send', date: String(s.date || '').slice(0, 10), channel: s.channel === 'sms' ? 'sms' : 'email', planned: true, status: 'Planned' }))
+  .filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s.date) && (!win || (s.date >= win.from && s.date <= win.to)));
+/** The sends on the calendar from Klaviyo's campaign list (what=campaigns), the SAME read and the same placing as
+    Email > Calendar (pages/email/v7-model.js calendarModel): each send on its day in the STORE's time zone (brand.tz,
+    never Klaviyo's account zone), named by its subject line. A send dated after today is never "Sent": it is
+    Scheduled (a draft says Draft, a send stuck in Sending past its day says so). planned: the calendar's own planned
+    sends, outlined. win: { from, to }. -> [{ id, name, subject, date, time, channel, planned, status }] */
+export function klaviyoSends(camps, { tz = DEFAULT_TZ, win = null, today = null, planned = [] } = {}) {
+  if (!camps || camps.error) return plannedOf(planned, win);
+  const m = campaignsModel({ camps: { ...camps, timezone: tz }, hub: null, win, tz, today });
+  const sent = m.sent.map(r => {
+    const future = !!(today && r.sent > today);
+    return { id: r.id, name: r.subject || r.name, subject: r.subject || null, date: r.sent, time: r.send_local ? r.send_local.slice(11, 16) : null, channel: r.channel,
+      planned: future, status: future ? 'Scheduled' : 'Sent' };
+  });
+  const up = m.upcoming.filter(u => u.send_local && (!win || (u.send_local.slice(0, 10) >= win.from && u.send_local.slice(0, 10) <= win.to)))
+    .map(u => { const day = u.send_local.slice(0, 10);
+      return { id: u.id, name: u.subject || u.name, subject: u.subject || null, date: day, time: u.send_local.slice(11, 16), channel: u.channel, planned: true,
+        status: /draft/i.test(u.status) ? 'Draft' : /sending/i.test(u.status) && today && day < today ? 'Stuck sending' : 'Scheduled' }; });
+  return [...sent, ...up, ...plannedOf(planned, win)].filter(s => /^\d{4}-\d{2}-\d{2}$/.test(s.date || ''))
+    .sort((a, b) => a.date.localeCompare(b.date) || String(a.time || '').localeCompare(String(b.time || '')));
+}
+
+/** The sales that RAN: past and confirmed on the plan (a penciled-in "Plan B" or a sale with no offer written never
+    ran). Newest first, up to n. Each carries `overlaps`: the other listed sales sharing a day with it, so a shared day
+    is said, never silently counted twice. */
+export function ranSales(items, today, n = 6) {
+  const list = pastOffers((items || []).filter(e => e && e.status === 'conf'), today, n);
+  return list.map(e => ({ ...e, overlaps: list.filter(o => o !== e && o.start <= endOf(e) && endOf(o) >= e.start).map(o => o.name) }));
+}
+
+/** Is a month plan a real plan? Decided by WHERE the goal came from, never by its value (review of PR #544: Bonk
+    November's $49,556 goal had September's spend to the dollar while September's sales had moved to $49,712, so a
+    value match missed it). Real = a person saved it: the month has a plan saved on Plan (/api/plan `plan`, a p_plan
+    row), or the goal carries the save stamp the profit worker writes on PUT /api/plan and PUT /api/goals (and the
+    Strategist's set_goals) for THIS month (`goals.set.month`). Anything else (the legacy default goal written into a
+    month by keepDefaultMonth, a goal inherited from another month, an unknown source) is no plan. copiedFrom names the
+    finished month whose sales (within 0.5%) or ad spend (within $1) the goal matches, for the note.
+    planAnswer: /api/plan for the month. -> { real, copiedFrom: 'YYYY-MM' | null, by: 'plan' | 'stamp' | null } */
+export function planIsReal(goal, planAnswer) {
+  if (!goal || !(+goal.sales > 0)) return { real: false, copiedFrom: null, by: null };
+  const a = planAnswer || {};
+  const ym = a.month || null, set = a.goals && a.goals.set;
+  if (a.plan) return { real: true, copiedFrom: null, by: 'plan' };
+  if (set && typeof set === 'object' && set.month && set.month === ym && set.via !== 'copy') return { real: true, copiedFrom: null, by: 'stamp' };
+  const hist = (Array.isArray(a.history) ? a.history : []).filter(r => r && !r.partial && !r.empty && r.month !== ym);
+  const near = (x, y, tol) => x != null && y != null && isFinite(+x) && isFinite(+y) && Math.abs(+x - +y) <= tol;
+  const hit = hist.find(r => +r.sales > 0 && near(r.sales, goal.sales, Math.max(1, +goal.sales * 0.005)))
+    || (+goal.spend > 0 ? hist.find(r => +r.spend > 0 && near(r.spend, goal.spend, 1)) : null);
+  return { real: false, copiedFrom: hit ? hit.month : null, by: null };
+}
+
+/** One line on how Pace's landing number is worked out (said under the hero). P: paceFrom; fc: the /api/forecast
+    answer; money: the formatter. null when there is no estimate. */
+export function landingHow(P, fc, money) {
+  const pr = P && P.projection;
+  if (!pr || !(P.left > 0)) return null;
+  const so = P.tiles && P.tiles[0] ? P.tiles[0].value : null;
+  if (so == null) return null;
+  const perDay = (pr.value - so) / P.left;
+  const days = fc && fc.basis && fc.basis.days ? fc.basis.days : 28;
+  const head = `About ${money(pr.value)}: ${money(so)} so far plus about ${money(perDay)} a day for the ${P.left} ${P.left === 1 ? 'day' : 'days'} left`;
+  if (pr.kind === 'forecast') return `${head}, from returning customers at their usual rate and new customers bought with the rest of the ${money(P.plan && P.plan.spend)} budget at the last ${days} days' return.`;
+  return `${head}, from returning customers at their usual rate and new customers at the last ${days} days' ad spend and return. An estimate, not a goal.`;
+}
+
+/** Plan's Suggestions (the top switch; Data only shows none). Rule suggestions only, each with the rule that fired and
+    the goal or line it used, never an AI block. kind: 'pace' | 'profit' | 'calendar'. -> [{ text, rule }] */
+export function planSuggestions(kind, d, { mode = 'data', money = v => '$' + Math.round(v).toLocaleString('en-US'), ratio = v => (+v).toFixed(2) + 'x' } = {}) {
+  if (mode === 'data' || !d) return [];
+  const out = [];
+  if (kind === 'pace') {
+    const P = d.pace || {}, name = monthName(d.month);
+    if (P.state === 'no_goal') out.push({ text: `Set ${name}'s goal so every page can say ahead or behind.`, rule: 'No goal typed for the month.' });
+    else if (d.current && P.left > 0 && P.need > 0 && P.runRate > 0) {
+      const gap = P.need / P.runRate - 1;
+      out.push(gap > 0.1
+        ? { text: `Each day left needs ${money(P.need)}, ${Math.round(gap * 100)}% above the last 7 days. Raise spend where Store MER holds, or move the goal.`, rule: `Needed a day is more than 10% over the 7-day average. Goal ${money(P.plan.sales)}.` }
+        : { text: `On track: the last 7 days averaged ${money(P.runRate)} against ${money(P.need)} needed a day. Keep the budget where it is.`, rule: `Needed a day is within 10% of the 7-day average. Goal ${money(P.plan.sales)}.` });
+    }
+    const mer = (P.tiles || []).find(t => t.key === 'store_mer');
+    if (mer && mer.goal > 0 && mer.value > 0 && mer.value < mer.goal) out.push({ text: `Store MER is ${ratio(mer.value)}, under the ${ratio(mer.goal)} goal. Cut the ad sets furthest under goal before adding budget.`, rule: `Store MER under its ${ratio(mer.goal)} goal.` });
+  } else if (kind === 'profit') {
+    const st = d.now && d.now.statement, T = (st && st.totals) || {}, be = d.rangeBreakEven || {}, m = d.mer || {};
+    if (st && st.state !== 'ok') out.push({ text: 'Fix the product costs in Brand settings so profit can show.', rule: 'The cost check did not pass.' });
+    else {
+      if (be.value > 0 && m.value > 0) out.push(m.value < be.value
+        ? { text: `Store MER ${ratio(m.value)} is under break-even ${ratio(be.value)}: lower ad spend until it is back above.`, rule: `Store MER under the ${ratio(be.value)} break-even.` }
+        : { text: `Store MER ${ratio(m.value)} is ${Math.round((m.value / be.value - 1) * 100)}% above break-even ${ratio(be.value)}: there is room to raise spend while it stays above.`, rule: `Store MER above the ${ratio(be.value)} break-even.` });
+      if (!(T.fixed > 0)) out.push({ text: 'Add fixed costs (rent, software, salaries) in Brand settings to see net profit.', rule: 'No fixed costs set.' });
+    }
+  } else if (kind === 'calendar') {
+    const items = d.upcoming || [];
+    if (!items.some(i => i.layer === 'sends')) out.push({ text: 'No email or text is scheduled in the next 14 days. Schedule one in Klaviyo.', rule: 'No send dated in the next 14 days.' });
+    if (!items.some(i => i.layer === 'sales' || i.layer === 'launches')) out.push({ text: 'No sale or launch is dated in the next 14 days. Pencil one in, or note that none is planned.', rule: 'No sale or launch dated in the next 14 days.' });
+  }
+  return out;
+}
+
+/** ONE ad spend per brand per window (audit 12-06: Profit said $25,347 of ad spend while the Store MER beside it, and
+    Store > Sales and Home, were built on $25,001). The store read carries Triple Whale's blended spend; every other
+    page uses the Ad spend metric (each platform's own). This puts the Ad spend metric's figure into the store read,
+    day by day when the metric has days, and works Profit after ads again from it, so the statement, the days and the
+    Store MER against break-even all use the same spend. clientData: storeRead(/api/client); spend: the Ad spend Metric.
+    Unchanged when the metric has no value. -> clientData (a copy) */
+export function oneSpend(clientData, spend) {
+  if (!clientData || !clientData.totals || !spend || spend.value == null || !isFinite(+spend.value)) return clientData;
+  const by = new Map(((spend.series || []).filter(p => p && p.date && p.value != null)).map(p => [p.date, +p.value]));
+  /* the days take the metric's spend only when it has every day, so the days still add up to the total */
+  const whole = Array.isArray(clientData.rows) && clientData.rows.every(r => !r || by.has(r.date));
+  const rows = whole ? clientData.rows.map(r => {
+    if (!r || !by.has(r.date)) return r;
+    const s = by.get(r.date);
+    return { ...r, spend: s, cm: r.gross_profit != null && isFinite(+r.gross_profit) ? Math.round((+r.gross_profit - s) * 100) / 100 : r.cm };
+  }) : clientData.rows;
+  const t = clientData.totals, s = +spend.value;
+  const totals = { ...t, spend: s, store_spend: t.spend, cm: t.gross_profit != null && isFinite(+t.gross_profit) ? Math.round((+t.gross_profit - s) * 100) / 100 : t.cm };
+  return { ...clientData, totals, rows };
+}
+
+/** Weeks start on Sunday (American calendars): the blank cells before the 1st. */
+export const leadDays = first => new Date(first + 'T12:00:00Z').getUTCDay();
+export const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/** The Delivery line's label (audit 12-06): when the delivery cost equals what customers were charged for shipping
+    (within 1%), the cost is the charge booked as the cost, not a measured rate; say so. clientTotals: /api/client
+    totals (ship_cost, ship_rev). -> 'Delivery' | 'Delivery (assumed = shipping charged)' */
+export function deliveryLabel(clientTotals) {
+  const t = clientTotals || {}, c = +t.ship_cost, r = +t.ship_rev;
+  if (!(c > 0) || !(r > 0)) return 'Delivery';
+  return Math.abs(c - r) <= Math.max(1, r * 0.01) ? 'Delivery (assumed = shipping charged)' : 'Delivery';
 }

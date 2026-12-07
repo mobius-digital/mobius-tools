@@ -8,6 +8,7 @@ const CSS = `
 .rp7-ask { margin: 0 12px 4px; }
 .rp7-ask b { font-size: 16px; font-weight: 600; color: var(--ink); text-wrap: balance; }
 .rp7-mini { font-size: var(--t1); color: var(--muted); display: inline-flex; align-items: center; gap: 6px; }
+.rp7-mini.rp7-warn { color: var(--warn, #B54708); font-weight: 600; }
 .rp7-mini .ic { width: 14px; height: 14px; }
 .rp7-note { margin: 12px 0 0; display: flex; gap: 6px; align-items: flex-start; font-size: var(--t1); line-height: 1.5; color: var(--muted); }
 .rp7-note .ic { width: 14px; height: 14px; flex: none; margin-top: 2px; }
