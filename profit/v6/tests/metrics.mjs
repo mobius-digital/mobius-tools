@@ -238,4 +238,16 @@ await ok('Store MER follows the Include Amazon switch: off = no Amazon ads in th
   saveSetting('include_channels', []); await useFixtures();
 });
 
+await ok('All brands: Amazon ad spend follows the Include Amazon switch too', async () => {
+  const { saveSetting, resetCache } = await import('../data.js');
+  await useFixtures({ overview: j => { const x = structuredClone(j); x.accounts.forEach(a => a.channels.push({ id: 'amazon', label: 'Amazon ads', spend: 700 })); return x; } });
+  const read = async inc => { saveSetting('include_channels', inc); resetCache(); return M.metric('ad_spend', 'all', W(), { compare: 'none' }); };
+  const off = await read([]), on = await read(['amazon']);
+  const amz = m => m.breakdown.rows.some(r => (r.children || []).some(c => c.id === 'amazon'));
+  assert.equal(amz(off), false, 'off: no Amazon ads in any brand row');
+  assert.equal(amz(on), true, 'on: Amazon ads counted');
+  assert.ok(on.value > off.value);
+  saveSetting('include_channels', []); await useFixtures();
+});
+
 done('metrics');

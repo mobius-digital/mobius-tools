@@ -3,8 +3,8 @@
    Today so far, Where sales came from, What a new customer is worth. Edit home: drag or move, Remove, and
    "Add a card" opens the card library; saved per person and brand (setting home7:<brand id>).
    Numbers: metrics.js only. Attribution: the picked model (Triple Whale last click by default). MER: online store
-   sales over all ad spend (Cole's rule); with Amazon or TikTok Shop added in Store scope it reads "MER incl. ...",
-   with no verdict. Every number says its window. Read only, except Yes / Not now on an AI move, which go
+   sales over ad spend without Amazon ads; the Include Amazon / TikTok Shop switch adds their sales to the top and
+   Amazon ads to the bottom (Cole 12-06), and it reads "MER incl. ..." with no verdict. Every number says its window. Read only, except Yes / Not now on an AI move, which go
    through pages/ads/act.js (the Meta check, the write and the decision, the same as Ads). */
 
 import { h, ic } from '../../kit.js';
@@ -53,6 +53,9 @@ const GLASS = [
   { id: 'blended_roas', label: 'Blended ROAS', note: 'Ad sales Triple Whale credits, over all ad spend' },
   { id: 'cac', label: 'Cost per new customer', note: 'All ad spend over new customers' },
 ];
+
+/** The glass pick, saved per person for every brand. */
+export const GLASS_KEY = 'home7:glass';
 
 /** Bucket a daily series by the range: up to 60 days by day, up to a year by week, past that by month. */
 export function bucketFor(days) { return days <= 60 ? 'day' : days <= 366 ? 'week' : 'month'; }
@@ -103,9 +106,16 @@ export class Home7 {
     const v = settingNow(this.layoutKey(), null) || {};
     const order = Array.isArray(v.order) ? v.order.filter(x => DEFAULT_ORDER.includes(x) || /^m:/.test(x)) : DEFAULT_ORDER.slice();
     DEFAULT_ORDER.forEach(k => { if (!order.includes(k) && !(v.hidden || []).includes(k)) order.push(k); });
-    return { order, hidden: Array.isArray(v.hidden) ? v.hidden : [], ai: v.ai !== false, glass: GLASS.some(g => g.id === v.glass) ? v.glass : 'store_mer' };
+    /* the glass metric is one pick for every brand (audit 12-06: a pick saved on Bonk alone made Bonk's hero CAC
+       while every other brand showed MER); an old per-brand pick is ignored */
+    const gp = settingNow(GLASS_KEY, null);
+    return { order, hidden: Array.isArray(v.hidden) ? v.hidden : [], ai: v.ai !== false, glass: GLASS.some(g => g.id === gp) ? gp : 'store_mer' };
   }
-  saveLayout(patch) { saveSetting(this.layoutKey(), { ...this.layout(), ...patch }); }
+  saveLayout(patch) {
+    const { glass: gp, ...rest } = patch;
+    if (gp !== undefined) saveSetting(GLASS_KEY, gp);
+    if (Object.keys(rest).length) { const { glass: _g, ...cur } = this.layout(); saveSetting(this.layoutKey(), { ...cur, ...rest }); }
+  }
 
   head() {
     this.ctx.setHead({ title: 'Home', hideTitle: true, sources: [...this.sources.values()], actions: [this.editButton()], phoneAction: null });
@@ -218,7 +228,7 @@ export class Home7 {
   slot(fn, hgt = 220) {
     const el = h('div', { class: 'l7-slot' }, h('div', { class: 'l7-skel', style: `height:${hgt}px`, 'aria-hidden': 'true' }));
     const run = () => Promise.resolve().then(fn).then(n => el.replaceChildren(n || ''), e => {
-      el.replaceChildren(h('div', { class: 'l7-empty' }, h('p', null, 'Could not load this. ' + String((e && e.message) || '').slice(0, 120)), btn('Try again', { onClick: () => { el.replaceChildren(h('div', { class: 'l7-skel', style: `height:${hgt}px` })); run(); } })));
+      el.replaceChildren(h('div', { class: 'l7-empty' }, h('p', null, 'Could not load this. ' + HD.cleanError(e && e.message)), btn('Try again', { onClick: () => { el.replaceChildren(h('div', { class: 'l7-skel', style: `height:${hgt}px` })); run(); } })));
     });
     run();
     return el;
@@ -239,28 +249,47 @@ export class Home7 {
       const sales = await this.metric('store_sales', w, { series: true, compare: cmp });
       const c = sales.compare;
       const dp = c && c.deltaPct != null ? c.deltaPct : null;
-      big.replaceChildren(fig(sales.value, money, { cls: 'l7-hn' }),
-        dp != null ? stateChip(dp >= 0 ? 'good' : 'bad', (dp >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(dp * 100)) + '% ' + (cmp === 'year' ? 'vs last year' : cmp === 'week' ? 'vs a week back' : 'vs the period before')) : null);
+      /* no number: a plain line that says why, never "No data" in giant type (audit 12-06, VetriPaws) */
+      if (sales.value == null) { big.replaceChildren(h('p', { class: 'l7-hero-one' }, HD.heroEmptyText(sales))); line.replaceChildren(); return; }
+      /* today at $0 with no hourly read behind it is a missing read, not a sale-less day (audit 12-06, Yak) */
+      if (w.partial && !(sales.value > 0)) {
+        const hrs = await M.todayByHour(this.b).catch(() => ({ hours: [] }));
+        if (HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours })) { big.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No store read yet today.')); line.replaceChildren(); return; }
+      }
+      /* the number opens the shared metric panel (compare chart, picker, expand), like every tile */
+      const openSales = h('button', { type: 'button', class: 'l7-gopen', style: 'color:inherit', 'aria-label': 'Open Store sales' }, fig(sales.value, money, { cls: 'l7-hn' }));
+      openSales.addEventListener('click', () => this.openMetric('store_sales'));
+      big.replaceChildren(...[openSales,
+        dp != null ? stateChip(dp >= 0 ? 'good' : 'bad', (dp >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(dp * 100)) + '% ' + (cmp === 'year' ? 'vs last year' : cmp === 'week' ? 'vs a week back' : 'vs the period before')) : null].filter(Boolean));
       const cur = (sales.series || []).map(p => ({ label: dow(p.date) + ', ' + md(p.date), value: p.value }));
       const prev = (sales.compareSeries || []).map(p => ({ label: md(p.date), value: p.value }));
       const prevName = cmp === 'none' ? '' : cmp === 'year' ? 'Last year' : 'The period before';
       if (cur.length > 1) line.replaceChildren(withTable(heroLine({ cur, prev, fmt: money, axis: short, from: md(w.from), to: md(w.to), legend: [winText(w), prevName] }), {
         caption: 'Store sales by day', cols: [{ key: 'name', label: 'Day', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: money, keep: true }, ...(prev.length ? [{ key: 'p', label: prevName, num: true, fmt: money, keep: true }] : [])],
         rows: (sales.series || []).map((p, i) => ({ name: dow(p.date) + ', ' + md(p.date), v: p.value, p: prev[i] ? prev[i].value : null })) }));
-      else line.replaceChildren(h('p', { class: 'l7-hero-one' }, w.partial ? 'Today so far. The day by hour is in Today so far below.' : 'One day: the hours are in Today so far below.'));
-    })().catch(() => big.replaceChildren(h('span', { class: 'l7-num l7-hn' }, 'No data')));
+      else line.replaceChildren(h('p', { class: 'l7-hero-one' }, HD.heroOneDayLine({ days: daysIn(w), partial: !!w.partial, todayCard: L.order.includes('today') })));
+    })().catch(e => big.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No store sales: ' + HD.cleanError(e && e.message))));
     (async () => {
-      const [spend, nc, cac, credit] = await Promise.all([this.metric('ad_spend', w, { breakdown: true }), this.metric('new_customers', w), this.metric('cac', w), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] }))]);
+      /* the fourth tile is whichever of Cost per new customer and MER the glass is not showing, so no number shows
+         twice (audit 12-06: Bonk's glass and tile both read $16.47) */
+      const fourth = L.glass === 'cac' ? 'store_mer' : 'cac';
+      const [spend, nc, four, credit, store] = await Promise.all([this.metric('ad_spend', w, { breakdown: true }), this.metric('new_customers', w), this.metric(fourth, w), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] })), this.metric('store_sales', w, { series: true, compare: cmp })]);
       const parts = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative && r.value > 0).map(r => r.label + ' ' + money(r.value)).slice(0, 2).join(' · ') : '';
-      const credited = (credit.rows || []).filter(r => r.id !== 'rest' && r.id !== 'amazon').reduce((t, r) => t + (r.revenue || 0), 0);
-      this.credited = credited; this.spendTotal = spend.value;
+      /* ads only: email and SMS are not ad sales (audit 12-06: Lucky's $93,078 was ads $79,903 plus email $13,176) */
+      const split = HD.creditedSplit(credit.rows, store.value);
+      this.credited = split.ads; this.spendTotal = spend.value;
       const stat = (label, v, fmt, sub, key) => tile({ label, value: v, fmt, sub: sub ? h('div', { class: 'l7-wn' }, sub) : null, cls: 'l7-hstat', onClick: key ? () => this.openMetric(key) : null });
       this.gtile = h('div', { class: 'l7-tile l7-hstat l7-gtile' });
+      const creditSub = [split.adsShare != null ? pctTxt(split.adsShare) + ' of store sales' : null, split.email ? 'Email and SMS ' + money(split.email) + ' apart' : null, 'Credit: ' + creditBy(this.model.id)].filter(Boolean).join(' · ');
+      /* today: Triple Whale credits orders after the fact, so an empty count is "not credited yet", never $0 */
+      const creditTile = w.partial && !(split.ads > 0)
+        ? tile({ label: 'Ad sales credited', text: 'Not credited yet', sub: h('div', { class: 'l7-wn' }, 'Credit for today lands through the day'), cls: 'l7-hstat' })
+        : stat('Ad sales credited', split.ads, money, creditSub, null);
       stats.replaceChildren(this.gtile,
         stat('Ad spend', spend.value, money, parts, 'ad_spend'),
         stat('New customers', nc.value, count, null, 'new_customers'),
-        tile({ label: 'Cost per new customer', value: cac.value, fmt: money, cls: 'l7-hstat dup', onClick: () => this.openMetric('cac') }),
-        stat('Ad sales credited', credited || null, money, 'Credit: ' + creditBy(this.model.id), null));
+        tile({ label: fourth === 'cac' ? 'Cost per new customer' : this.merWord(), value: four.value, fmt: fourth === 'cac' ? money : ratio, cls: 'l7-hstat dup', onClick: () => this.openMetric(fourth) }),
+        creditTile);
       this.drawGlass(g, this.gtile, L);
     })().catch(() => {});
     return panel;
@@ -276,7 +305,7 @@ export class Home7 {
     const scoped = this.scope().length > 0;
     const label = pick === 'store_mer' ? this.merWord() : def.label;
     const sw = h('button', { type: 'button', class: 'l7-gsw', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, h('span', null, label), ic('chevron'));
-    const pickMenu = anchor => menu(anchor, { title: 'Show in the glass', items: GLASS.map(x => ({ label: x.id === 'store_mer' ? this.merWord() : x.label, note: x.note, checked: x.id === pick, onPick: () => { this.saveLayout({ glass: x.id }); this.drawGlass(slot, gtile, this.layout()); } })) });
+    const pickMenu = anchor => menu(anchor, { title: 'Show in the glass', items: GLASS.map(x => ({ label: x.id === 'store_mer' ? this.merWord() : x.label, note: x.note, checked: x.id === pick, onPick: () => { this.saveLayout({ glass: x.id }); this.draw(); } })) });
     sw.addEventListener('click', () => pickMenu(sw));
     const v = await this.glassValue(pick);
     const fmt = asFmt(v.format);
@@ -290,7 +319,10 @@ export class Home7 {
       if (bv) ticks.push({ kind: 'be', at: (bv / top) * 100, label: 'Break-even ' + ratio(bv) });
       if (gv) ok = h('span', { class: 'l7-ok' }, ic(v.value >= gv ? 'arrow-up' : 'arrow-down'), v.value >= gv ? 'On goal' : 'Under goal');
     }
-    slot.replaceChildren(glass({ switcher: sw, value: fig(v.value, fmt), ok, fill, ticks }));
+    /* the glass number opens the shared metric panel too (audit 12-06: clicking MER opened nothing) */
+    const openG = h('button', { type: 'button', class: 'l7-gopen', style: 'color:inherit', 'aria-label': 'Open ' + label }, fig(v.value, fmt));
+    openG.addEventListener('click', () => this.openMetric(pick === 'blended_roas' ? 'ad_spend' : pick));
+    slot.replaceChildren(glass({ switcher: sw, value: openG, ok, fill, ticks }));
     /* tablet and phone: the glass is the first tile of the one tile row; its label picks the metric, the number opens it */
     if (!gtile) return;
     const sw2 = h('button', { type: 'button', class: 'l7-gsw2', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Metric in this tile: ' + label + '. Change' }, h('span', null, label), ic('chevron'));
@@ -325,11 +357,11 @@ export class Home7 {
       });
       const sum = moves.every(m => m.worthN) ? moves.reduce((t, m) => t + m.worthN, 0) : null;
       const head = moves.length ? h('div', null, h('p', null, moves.length === 1 ? '1 move for today' : moves.length + ' moves for today'), sum ? h('span', { class: 'l7-num' }, (sum > 0 ? '+' : '') + money(sum), h('small', null, 'a day, if you say yes to all')) : null) : null;
-      /* Data only: nothing to suggest, so the card drops to one line under the hero and the hero takes the row */
+      /* Data only: no AI block at all (product rule; audit 12-06 called the "Suggestions are off" card noise), and the
+         hero takes the row */
       if (res.mode === 'data') {
         const top = slot.closest('.l7-top'); if (top) top.classList.add('solo');
-        slot.classList.add('l7-ai-off');
-        slot.replaceChildren(aiCard({ moves: [], none: 'Suggestions are off for this brand. Turn them on in the top bar to see today’s moves.' }));
+        slot.remove();
         return;
       }
       slot.replaceChildren(aiCard({ moves, head, read: "Today's ad calls for " + this.b.name + ', Triple Whale attribution', none: 'No moves right now. Every ad set is inside its rules or still in its wait window.' }));
@@ -345,7 +377,7 @@ export class Home7 {
     el.append(this.slot(async () => {
       const m = await this.metric('store_sales', w, { series: true, compare: this.opts.compare });
       const s = m.series || [];
-      if (!s.length) return h('p', { class: 'l7-empty' }, m.stateNote || 'No store sales for these dates yet.');
+      if (!s.length) return h('p', { class: 'l7-empty' }, HD.heroEmptyText(m));
       const cur = bucketSeries(s, grain), prev = bucketSeries(m.compareSeries || [], grain);
       const showPrev = cur.length <= 14 && prev.length > 0;
       const total = cur.reduce((t, p) => t + p.value, 0), avg = total / cur.length;
@@ -358,11 +390,12 @@ export class Home7 {
         from: p.from, to: p.to,
       }));
       el.querySelector('.l7-ans')?.remove();
-      el.insertBefore(h('p', { class: 'l7-ans' }, 'Best ' + word + ': ', h('b', null, pts[bi].tip.t + ', ' + money(cur[bi].value)), '. Average ' + money(avg) + ' a ' + word + '.'), el.lastChild);
+      /* a best and an average need more than one bar (audit 12-06, Today read "Best day: Sun, Dec 6") */
+      if (cur.length > 1) el.insertBefore(h('p', { class: 'l7-ans' }, 'Best ' + word + ': ', h('b', null, pts[bi].tip.t + ', ' + money(cur[bi].value)), '. Average ' + money(avg) + ' a ' + word + '.'), el.lastChild);
       const W = word[0].toUpperCase() + word.slice(1);
       return withTable(barChart({
-        points: pts, axis: v => (v === 0 ? '$0' : short(v)), bestLabel: 'Best ' + word,
-        legend: [h('span', null, h('i', { class: 'sw' }), 'Store sales'), h('span', null, h('i', { class: 'sb' }), 'Best ' + word), showPrev ? h('span', null, h('i', { class: 'ds' }), 'The period before') : null],
+        points: pts, axis: v => (v === 0 ? '$0' : short(v)), bestLabel: cur.length > 1 ? 'Best ' + word : null, best: cur.length > 1,
+        legend: [h('span', null, h('i', { class: 'sw' }), 'Store sales'), cur.length > 1 ? h('span', null, h('i', { class: 'sb' }), 'Best ' + word) : null, showPrev ? h('span', null, h('i', { class: 'ds' }), 'The period before (dashed, or a line in a taller bar)') : null],
         onPick: (i, p) => metricPop({ title: p.tip.t, value: money(p.value), win: p.from === p.to ? md(p.from) : md(p.from) + ' to ' + md(p.to),
           rows: [['Store sales', money(p.value)], p.prev != null ? ['The period before', money(p.prev)] : null, ['Share of the range', total > 0 ? pctTxt(p.value / total) : 'No data']].filter(Boolean),
           text: 'Online store sales' + (this.scope().length ? ' plus ' + this.scope().map(x => SCOPE_NAME[x]).join(' and ') : '') + ', Shopify total sales less tax.' }),
@@ -381,12 +414,18 @@ export class Home7 {
         M.todayByHour(this.b).catch(() => ({ hours: [] })), this.metric('orders', tw, { compare: 'none' }), this.metric('store_mer', tw, { compare: 'none' }),
         this.metric('store_sales', tw, { compare: 'none' }), this.metric('ad_spend', tw, { compare: 'none' }), goalFor(this.b, 'store_mer', { from: this.today }).catch(() => null)]);
       const gv = goal && goal.value, scoped = this.scope().length > 0;
-      const merSub = mer.value != null && gv && !scoped ? stateChip(mer.value >= gv ? 'good' : 'bad', (mer.value >= gv ? 'On goal ' : 'Under goal ') + ratio(gv)) : null;
-      const quad = h('div', { class: 'l7-quad' },
-        tile({ label: 'Store ' + this.merWord(), value: mer.value, fmt: ratio, sub: merSub, onClick: () => this.openMetric('store_mer', tw) }),
-        tile({ label: 'Sales', value: sales.value, fmt: money, onClick: () => this.openMetric('store_sales', tw) }),
+      /* no store read yet (audit 12-06: Yak at 7 PM read $0, 0 orders, 0.00x against $151 of spend): say so, never a
+         fake $0 */
+      const missing = HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours });
+      const NO_READ = 'No store read yet today';
+      const merSub = !missing && mer.value != null && gv && !scoped ? stateChip(mer.value >= gv ? 'good' : 'bad', (mer.value >= gv ? 'On goal ' : 'Under goal ') + ratio(gv)) : null;
+      /* on the Today window the hero already shows today's numbers: the card keeps only the hours (audit 12-06) */
+      const quad = this.win.preset === 'today' ? null : h('div', { class: 'l7-quad' },
+        missing ? tile({ label: 'Store ' + this.merWord(), text: 'Not read yet' }) : tile({ label: 'Store ' + this.merWord(), value: mer.value, fmt: ratio, sub: merSub, onClick: () => this.openMetric('store_mer', tw) }),
+        missing ? tile({ label: 'Sales', text: 'Not read yet' }) : tile({ label: 'Sales', value: sales.value, fmt: money, onClick: () => this.openMetric('store_sales', tw) }),
         tile({ label: 'Ad spend', value: spend.value, fmt: money, onClick: () => this.openMetric('ad_spend', tw) }),
-        tile({ label: 'Orders', value: orders.value, fmt: count, onClick: () => this.openMetric('orders', tw) }));
+        missing ? tile({ label: 'Orders', text: 'Not read yet' }) : tile({ label: 'Orders', value: orders.value, fmt: count, onClick: () => this.openMetric('orders', tw) }));
+      if (missing) return h('div', { class: 'l7-today-b' }, quad, h('p', { class: 'l7-empty' }, NO_READ + '. ' + (sales.stateNote ? HD.cleanError(sales.stateNote).replace(/\.?$/, '. ') : '') + 'Sales, orders and MER show once the store answers.'));
       const by = new Map((hrs.hours || []).map(x => [x.hour, x]));
       const nowH = hrs.hours && hrs.hours.length ? Math.max(...hrs.hours.map(x => x.hour)) : -1;
       const pts = Array.from({ length: 24 }, (_, i) => {
@@ -410,30 +449,32 @@ export class Home7 {
     el.append(this.slot(async () => {
       const [store, spend, nc, credit] = await Promise.all([this.metric('store_sales', w, { compare: 'none' }), this.metric('ad_spend', w, { breakdown: true, compare: 'none' }), this.metric('new_customers', w, { compare: 'none' }), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] }))]);
       const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
-      const t = HD.sourceRows({ spend: spendRows, credit: credit.rows || [], store: store.value, newCustomers: nc.value, outside: ['amazon'] });
-      const rows = t.rows.filter(r => !r.outside && (r.sales > 0 || r.spend > 0));
-      if (!rows.length) return h('p', { class: 'l7-empty' }, 'No spend and no sales for these dates.');
+      const t = HD.sourceRows({ spend: spendRows, credit: credit.rows || [], store: store.value, newCustomers: nc.value, outside: this.scope().includes('amazon') ? [] : ['amazon'] });
+      /* the same rows on every brand (Meta, Google, Email and SMS, Direct, plus any channel with spend or sales; Amazon when
+         the Include Amazon switch counts it), shares of the rows' sales that add up to 100% (audit 12-06: Lucky read 108%) */
+      const rows = HD.channelTable(t);
+      if (!rows.some(r => r.sales > 0 || r.spend > 0)) return h('p', { class: 'l7-empty' }, 'No spend and no sales for these dates.');
       const best = rows.filter(r => !r.remainder).reduce((b, r) => (b == null || (r.sales || 0) > (b.sales || 0) ? r : b), null);
       el.querySelector('.l7-ans')?.remove();
       el.insertBefore(h('p', { class: 'l7-ans' }, best ? [h('b', null, best.label), ' brought the most credited sales, ', h('b', null, money(best.sales)), best.roas != null ? ' at ' + ratio(best.roas) + ' ROAS.' : '.'] : 'No channel was credited with sales.', ' Credit: ' + creditBy(this.model.id) + '.'), el.lastChild);
       const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tiktok-c)', email: 'var(--email)', direct: 'var(--direct)', amazon: 'var(--amz)' };
-      const stack = well('l7-stack', h('div', { class: 'l7-stack-bar', role: 'img', 'aria-label': rows.map(r => r.label + ' ' + pctTxt(r.salesShare)).join(', ') },
-        rows.filter(r => r.salesShare > 0).map(r => h('i', { style: `flex:${r.salesShare};background:${COLOR[r.id] || 'var(--muted)'}` }))));
+      const stack = well('l7-stack', h('div', { class: 'l7-stack-bar', role: 'img', 'aria-label': rows.map(r => r.label + ' ' + pctTxt(r.share)).join(', ') },
+        rows.filter(r => r.share > 0).map(r => h('i', { style: `flex:${r.share};background:${COLOR[r.id] || 'var(--muted)'}` }))));
       /* a real table (Home mock, DESIGN 5d): one row per channel, the row opens that channel */
       const openRow = r => metricPop({ title: r.label, value: money(r.sales), win: winText(w),
-        rows: [['Sales credited', money(r.sales)], ['Share of store sales', r.salesShare != null ? pctTxt(r.salesShare) : 'No data'], ['Ad spend', r.spend != null ? money(r.spend) : 'Not paid'], ['ROAS', r.roas != null ? ratio(r.roas) : 'Not paid'], r.nc != null ? ['New customers credited', count(r.nc)] : null].filter(Boolean),
+        rows: [['Sales credited', money(r.sales)], ['Share of the channels', r.share != null ? pctTxt(r.share) : 'No data'], ['Ad spend', r.spend != null ? money(r.spend) : 'Not paid'], ['ROAS', r.roas != null ? ratio(r.roas) : 'Not paid'], r.nc != null ? ['New customers credited', count(r.nc)] : null].filter(Boolean),
         text: r.remainder ? 'Store sales no ad platform was credited with: people who came direct, from search or from a post, and orders the pixel could not tie to an ad.' : 'Sales ' + creditBy(this.model.id) + ' credits to ' + r.label + '. Spend is the platform’s own.',
         actions: !r.remainder && ['meta', 'google', 'tiktok'].includes(r.id) ? [h('a', { class: 'l7-btn', href: `#/brand/${encodeURIComponent(this.b.slug)}/ads/${r.id}` }, 'Open ' + r.label)] : [] });
       const notPaid = v => (v == null ? h('span', { class: 'l7-nil' }, 'Not paid') : null);
       const list = table7({ caption: 'Sales by channel: sales, share, ad spend and ROAS', onRow: openRow,
         cols: [
           { key: 'label', label: 'Channel', sort: false, fmt: (v, r) => h('span', { class: 'l7-chn' }, h('i', { class: 'mk', style: `background:${COLOR[r.id] || 'var(--muted)'}`, 'aria-hidden': 'true' }), v) },
-          { key: 'sales', label: 'Sales', num: true, keep: true, fmt: v => (v != null ? money(v) : 'No data') },
-          { key: 'salesShare', label: 'Share', num: true, fmt: v => (v != null ? pctTxt(v) : '') },
+          { key: 'sales', label: 'Sales', num: true, keep: true, fmt: v => (v != null ? money(v) : h('span', { class: 'l7-nil' }, 'Not credited')) },
+          { key: 'share', label: 'Share', num: true, fmt: v => (v != null ? pctTxt(v) : '') },
           { key: 'spend', label: 'Ad spend', num: true, fmt: v => notPaid(v) || money(v) },
           { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: v => notPaid(v) || ratio(v) }],
         rows });
-      const totals = h('p', { class: 'l7-foot' }, 'Store sales ', h('b', null, money(t.total.sales)), ' · Ad spend ', h('b', null, money(t.total.spend)), t.total.mer != null ? [' · ' + this.merWord() + ' ', h('b', null, ratio(t.total.mer))] : null, t.over ? ' · Platforms claimed ' + money(t.over) + ' more than the store sold.' : '');
+      const totals = h('p', { class: 'l7-foot' }, 'Store sales ', h('b', null, money(t.total.sales)), ' · Ad spend ', h('b', null, money(t.total.spend)), t.total.mer != null ? [' · ' + this.merWord() + ' ', h('b', null, ratio(t.total.mer))] : null, t.over ? ' · Platforms claimed ' + money(t.over) + ' more than the store sold, so Direct reads $0 and the shares are of the credited sales.' : '');
       return h('div', null, stack, list, totals);
     }, 280));
     return el;
@@ -444,7 +485,11 @@ export class Home7 {
     const el = card({ title: 'New customer value', win: 'Customers from the last 12 months', cls: 'l7-cust' });
     el.append(this.slot(async () => {
       const w90 = windowFor(this.b, { preset: '90d' });
-      const [c, cost] = await Promise.all([customersFor(this.b, w90), costFor(this.b).catch(() => null)]);
+      let [c, cost] = await Promise.all([customersFor(this.b, w90), costFor(this.b).catch(() => null)]);
+      /* a read that did not reach the server (Lucky's twelve months is a big answer: "Failed to fetch", audit 12-06)
+         is tried once more, then shown as a plain error with Try again (slot), never the browser's own words */
+      if (!c.answer && c.state === 'error') c = await customersFor(this.b, w90);
+      if (!c.answer && c.state === 'error') throw new Error(HD.cleanError(c.stateNote));
       if (!c.answer) return h('p', { class: 'l7-empty' }, c.stateNote || 'No customer data for this brand yet.');
       const v = M.valueTilesFrom(c.answer, cost, { brand: this.b, win: w90 });
       const curve = M.ltvCurveFrom(c.answer, cost, { brand: this.b, win: w90 });
@@ -495,6 +540,12 @@ export class Home7 {
 
   /* ---------- the metric pop-up ---------- */
   async openMetric(key, win = this.win) {
+    /* the shared metric panel (pages/metric): the compare chart, the compare picker and expand by the title, the same
+       panel every page opens (audit 12-06: Home opened a small list). The small pop-up is only the fallback. */
+    try {
+      const mod = await import('../metric/index.js');
+      if (mod.openMetric(key, { brand: this.b, win, compare: this.opts.compare && this.opts.compare !== 'none' ? this.opts.compare : undefined, model: this.opts.model })) return;
+    } catch {}
     const m = await this.metric(key, win, { breakdown: true });
     const f = asFmt(m.format);
     const rows = m.breakdown && m.breakdown.rows ? m.breakdown.rows.filter(r => r.value != null).map(r => [r.label, asFmt(r.format || m.format)(r.value)]) : [];

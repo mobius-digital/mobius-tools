@@ -196,3 +196,73 @@ export function rangeTotals({ sales, spend, nc, bk, cb } = {}) {
     nc: val(nc),
   };
 }
+
+/* ======================= Home v7 audit fixes (2026-12-06) ======================= */
+
+/** Whole percents that add up to exactly 100 (largest remainder). values: numbers (null or under 0 count as 0).
+    -> [fractions] (0.59 = 59%), all null when nothing is above 0. */
+export function sharesTo100(values) {
+  const v = (values || []).map(x => (okNum(x) && +x > 0 ? +x : 0));
+  const tot = v.reduce((a, x) => a + x, 0);
+  if (!(tot > 0)) return v.map(() => null);
+  const raw = v.map(x => (x / tot) * 100), base = raw.map(Math.floor);
+  let left = 100 - base.reduce((a, x) => a + x, 0);
+  raw.map((x, i) => ({ i, f: x - base[i] })).sort((a, b) => b.f - a.f).forEach(({ i }) => { if (left > 0 && v[i] > 0) { base[i]++; left--; } });
+  return base.map(x => x / 100);
+}
+
+/** The channels Home's Sales by channel always lists, so every brand reads the same rows (audit 12-06). */
+export const CHANNEL_CORE = ['meta', 'google', 'email', 'direct'];
+/** sourceRows' answer as the table rows: the core channels always (a $0 row when nothing came through), any other
+    channel with spend or sales, the Direct row even when platforms claimed more than the store sold (then $0).
+    Share = of the rows' sales, so it adds up to 100%. outside rows (sales not in store sales) stay out. */
+export function channelTable(t) {
+  const rows = ((t && t.rows) || []).filter(r => !r.outside);
+  const has = new Set(rows.map(r => r.id));
+  const out = rows.filter(r => CHANNEL_CORE.includes(r.id) || r.remainder || (r.sales > 0 || r.spend > 0));
+  const LABEL = { meta: 'Meta', google: 'Google', email: 'Email and SMS', direct: 'Direct, organic and not credited' };
+  for (const id of CHANNEL_CORE) if (!has.has(id)) out.push(id === 'direct' ? { id, label: LABEL[id], remainder: true, spend: null, sales: 0, roas: null } : { id, label: LABEL[id], spend: null, sales: 0, roas: null });
+  const ORDER = ['meta', 'google', 'tiktok', 'pinterest', 'snapchat', 'amazon', 'email', 'extra'];
+  out.sort((a, b) => (a.remainder ? 1 : 0) - (b.remainder ? 1 : 0) || (ORDER.indexOf(a.id) + 1 || 99) - (ORDER.indexOf(b.id) + 1 || 99));
+  const sh = sharesTo100(out.map(r => r.sales));
+  return out.map((r, i) => ({ ...r, share: sh[i] }));
+}
+
+/** Not ad platforms: their credited sales are not "ad sales". */
+const NOT_ADS = new Set(['email', 'sms', 'klaviyo', 'attentive', 'postscript', 'omnisend', 'rest', 'amazon', 'organic', 'direct', 'extra']);
+/** Credited sales split: ads (Meta, Google, TikTok, ...) apart from email and SMS (audit 12-06: Lucky's "Ad sales
+    credited" $93,078 was ads $79,903 plus email $13,176). store: store sales, for the share. Pure.
+    -> { ads, email, adsShare } (null where nothing came through) */
+export function creditedSplit(rows, store) {
+  let ads = 0, email = 0, anyAds = false, anyEmail = false;
+  for (const r of rows || []) {
+    if (!r || !okNum(r.revenue)) continue;
+    if (/^(email|sms|klaviyo|attentive|postscript|omnisend)$/.test(r.id)) { email += +r.revenue; anyEmail = true; }
+    else if (!NOT_ADS.has(r.id)) { ads += +r.revenue; anyAds = true; }
+  }
+  ads = anyAds ? r2(ads) : null; email = anyEmail ? r2(email) : null;
+  return { ads, email, adsShare: ads != null && okNum(store) && +store > 0 ? ads / +store : null };
+}
+
+/** Today's store read is missing (audit 12-06: Yak at 7 PM read $0 sales, 0 orders, 0.00x against $151 of ad spend):
+    no sales number, or $0 with no hourly read behind it. A real $0 hour by hour is a read, not a missing one. */
+export function todayStoreMissing({ sales, hours } = {}) {
+  if (!okNum(sales)) return true;
+  const hs = (hours || []).filter(x => x && okNum(x.sales));
+  return +sales === 0 && hs.length === 0;
+}
+
+/** The hero's line when there is no day by day line to draw: the one-day words only on a one-day window, and the
+    pointer to Today so far only when that card is on the page (audit 12-06: a 7-day window said "One day"). */
+export function heroOneDayLine({ days, partial, todayCard } = {}) {
+  if (days === 1) return partial ? (todayCard ? 'Today so far. The day by hour is in Today so far below.' : 'Today so far.') : (todayCard ? 'One day: the day by hour is in Today so far below.' : 'One day.');
+  return 'No day by day numbers for these dates yet.';
+}
+
+/** The hero's words when Store sales has no number (audit 12-06, VetriPaws): why, in plain words. m: the metric. */
+export function heroEmptyText(m) {
+  const note = m && m.stateNote ? cleanError(m.stateNote) : null;
+  if (m && m.state === 'not_connected') return 'No store sales: ' + (note ? note.replace(/\.$/, '') : 'the store is not connected') + '.';
+  if (m && m.state === 'error') return 'No store sales: the store read did not answer. ' + (note || '');
+  return 'No store sales for these dates yet' + (note ? ': ' + note.replace(/^./, c => c.toLowerCase()).replace(/\.$/, '') : '') + '.';
+}

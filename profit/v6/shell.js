@@ -303,6 +303,12 @@ function zoneTime(ms, o = {}) {
 }
 const zoneDate = (ms, tz) => { try { return new Date(ms).toLocaleDateString('en-CA', { timeZone: tz || zoneOf() }); } catch { return new Date(ms).toISOString().slice(0, 10); } };
 let STRIP_T = 0;
+/** The strip's head with its window: 'Store MER, today to 2:04 PM' (today's check-in) or 'Store MER, last check-in
+    Sun 8:02 PM'. at: the check-in time in the brand's clock (with the day when it is not today). */
+export function stripHead({ fresh, at } = {}) {
+  if (!at) return fresh ? 'Store MER, today' : 'Store MER, last check-in';
+  return fresh ? 'Store MER, today to ' + at : 'Store MER, last check-in ' + at;
+}
 const merText = v => (v != null && isFinite(v) ? (+v).toFixed(2) + 'x' : 'No data');
 function drawStrip() {
   if (!S.strip) return;
@@ -318,7 +324,9 @@ function drawStrip() {
     const atMs = res.at ? +new Date(res.at) : null;
     const fresh = atMs != null && zoneDate(atMs) === zoneDate(Date.now());
     const at = atMs != null ? zoneTime(atMs, { day: !fresh }) : null;
-    const head = fresh ? 'Store MER today' : 'Store MER, last check-in';
+    /* the head says its window (audit 12-06: three MERs on one screen and the strip never said which): today to the
+       check-in's time, or the day and time of the last one */
+    const head = stripHead({ fresh, at });
     const chips = res.rows.map(x => {
       const cur = r.view === 'brand' && !!ss.brand && ss.brand.id === x.id;
       const slug = ((ss.brands || []).find(b => b.id === x.id) || {}).slug || x.id;
@@ -333,7 +341,7 @@ function drawStrip() {
         x.sales != null ? h('span', null, 'Store sales ' + numText(x.sales, 'money') + ', ad spend ' + numText(x.spend, 'money')) : null].filter(Boolean));
       return a;
     });
-    swap(S.strip, h('span', { class: 'ms-h' }, head), h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), at ? h('span', { class: 'ms-at' }, (fresh ? 'Checked ' : 'Last check-in, ') + at) : null);
+    swap(S.strip, h('span', { class: 'ms-h' }, head), h('div', { class: 'ms-list', role: 'list', 'aria-label': head + ', every brand' }, chips.map(c => h('div', { role: 'listitem' }, c))), null);
     S.strip.hidden = false;
   }).catch(() => { S.strip.hidden = true; });
 }
@@ -384,7 +392,7 @@ function modeButton() {
 /** v7: Store scope, which stores count as Store sales (and so in MER). Online store is the default (Cole's rule);
     Amazon and TikTok Shop can be added per person. Same setting the v6 page menu writes ('include_channels'). */
 const SCOPES = [
-  { id: 'amazon', label: '+ Amazon', note: 'Amazon orders count as Store sales and in MER' },
+  { id: 'amazon', label: '+ Amazon', note: 'Amazon orders count as Store sales, and Amazon ads as ad spend, in MER' },
   { id: 'tiktok_shop', label: '+ TikTok Shop', note: 'TikTok Shop orders count as Store sales and in MER' },
 ];
 const scopeNow = () => { const v = settingNow('include_channels', []); return Array.isArray(v) ? v.filter(x => SCOPES.some(s => s.id === x)) : []; };
@@ -407,7 +415,7 @@ function scopeChip() {
       return it;
     };
     const list = h('div', { class: 'menu-list v7-scope-list', role: 'menu' }, h('div', { class: 'menu-h' }, 'Which sales count'),
-      item('Online store', 'Your website orders. MER is online store sales over all ad spend.', !cur.length, () => set([])),
+      item('Online store', 'Your website orders. MER is online store sales over ad spend without Amazon ads.', !cur.length, () => set([])),
       SCOPES.map(sc => item(sc.label, sc.note, cur.includes(sc.id), () => set(cur.includes(sc.id) ? cur.filter(x => x !== sc.id) : [...cur, sc.id]))));
     pop = popover(b, list, { label: 'Store scope', placement: 'bottom-start', sheetOnPhone: true, onClose: () => b.setAttribute('aria-expanded', 'false') });
     b.setAttribute('aria-expanded', 'true');
@@ -421,15 +429,18 @@ function refreshButton(compact) {
   const head = S.head || {};
   const list = (head.sources || []).filter(x => x && x.id);
   const behind = list.some(x => x.state && x.state !== 'ok');
-  const times = list.map(x => x.asOf).filter(Boolean).map(t => +new Date(t)).filter(n => !isNaN(n));
-  const newest = times.length ? new Date(Math.min(...times)) : head.asOf ? new Date(head.asOf) : null;
-  const upd = newest && !isNaN(+newest) ? zoneTime(newest.toISOString()) : null;
-  const b = h('button', { type: 'button', class: 'v7-refresh' + (compact ? ' compact' : ''), 'aria-label': upd ? `Updated ${upd}. Refresh every number on this page` : 'Refresh every number on this page' },
+  /* one steady label (audit 12-06: the time jumped page to page, 6:04, 7:02, then 6:36 PM, and sometimes read only
+     Refresh): the time the app last read fresh, set when it opens and on every press. Each source's own time stays
+     in the hover, and the dot still turns amber when one is behind. */
+  if (!S.readAt) S.readAt = Date.now();
+  const upd = zoneTime(new Date(S.readAt).toISOString());
+  const b = h('button', { type: 'button', class: 'v7-refresh' + (compact ? ' compact' : ''), 'aria-label': `Refreshed ${upd}. Refresh every number on this page` },
     h('span', { class: 'v7-dot' + (behind ? ' behind' : head.checking ? ' checking' : ''), 'aria-hidden': 'true' }), ic('refresh'),
-    compact ? null : upd ? h('span', { class: 'v7-upd' }, h('em', null, 'Updated '), upd, h('small', null, ' · Refresh')) : h('span', null, 'Refresh'));
+    compact ? null : h('span', { class: 'v7-upd' }, h('em', null, 'Refreshed '), upd));
   tooltip(b, () => (list.length ? list.map(x => `${x.name || x.id}: ${x.asOf ? zoneTime(x.asOf) : 'not read yet'}${x.state && x.state !== 'ok' ? ' (' + String(x.state).replace('_', ' ') + ')' : ''}`).join('\n') : 'Read every number on this page again'));
   b.addEventListener('click', () => {
     b.classList.add('spinning');
+    S.readAt = Date.now();
     try { resetCache(); } catch {}
     try { window.dispatchEvent(new CustomEvent('lx:refresh')); } catch {}
     import('./router.js').then(R => R.refresh()).catch(() => {});
