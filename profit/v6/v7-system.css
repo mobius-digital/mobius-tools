@@ -2143,7 +2143,6 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-face { flex: 1; overflow: hidden; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-dates { overflow: hidden; text-overflow: ellipsis; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { height: 36px; }
-  :root[data-look="v7"] .top.tb7 .tb7-row2 .v7-scope { display: none; }
   :root[data-look="v7"] .main > .mstrip { padding: 0 var(--pad-page) 4px; }
   :root[data-look="v7"] .mstrip .ms-list { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
   :root[data-look="v7"] .main > .mstrip { flex-wrap: wrap; }

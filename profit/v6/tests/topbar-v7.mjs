@@ -205,14 +205,13 @@ await ok('a strip read is dropped the moment a newer one started (checked inside
   assert.match(read('shell.js'), /addEventListener\('lx:fresh', \(\) => drawStrip\(\)\)/, 'a fresh answer behind redraws the strip');
 });
 
-await ok('the bar: one row with the date button, Compare and ⋯; scope chip left in place; no em dashes', () => {
+await ok('the bar: one row with the date button, Compare and ⋯; no store scope chip; no em dashes', () => {
   const sh = read('shell.js'), tb = read('topbar7.js'), css = read('v7-system.css');
   assert.match(sh, /function drawTop7\(\)/);
   assert.match(sh, /if \(isV7\(\)\) return drawTop7\(\);/);
   assert.match(sh, /dateMenuButton\(\{ W, brand, compare: ids\.includes\('compare'\) \}\)/);
   assert.match(sh, /nodes\.push\(compareSwitch\(\{ W, brand \}\)\)/);
-  assert.match(sh, /if \(ids\.includes\('scope'\)\) nodes\.push\(scopeChip\(\)\);/, 'the store scope chip stays in the bar');
-  assert.match(css, /\.tb7-row2 \.v7-scope \{ display: none; \}/, 'a phone has it in ⋯ instead');
+  assert.doesNotMatch(sh, /scopeChip|scopeNow|SCOPES/, 'the store scope chip is gone (a brand setting since #556)');
   assert.match(css, /\.top\.tb7 \.tb-c,[\s\S]*?height: 32px/, 'every control is 32px');
   assert.match(css, /@media \(pointer: coarse\)[\s\S]*?inset: -6px -3px/, '44px to the finger on touch');
   for (const s of [tb]) assert.ok(!s.includes(EM));

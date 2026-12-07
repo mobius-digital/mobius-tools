@@ -160,7 +160,7 @@ export function stripHead(win) {
   return parts.length ? 'Store MER, ' + parts.join(', ') : 'Store MER';
 }
 export const STRIP_FORMULA = { short: 'Store sales over all ad spend', long: 'Each brand’s Store MER for the same dates as the page: store sales over all ad spend, read in one go for every brand (metrics.storeMerAll). It reads again when you open a page, change the dates or press Refresh.' };
-export const SCOPE_WORDS = { web: 'Online store sales over all ad spend', all: 'All store sales (every channel Triple Whale counts) over all ad spend. The brand’s Home shows the online store only.' };
+export const SCOPE_WORDS = { web: 'Online store sales over all ad spend', all: 'All store sales (every channel Triple Whale counts) over all ad spend. The brand’s Home follows its own MER channels setting.' };
 const fin = v => v != null && isFinite(v);
 /** One chip from a brand and its storeMerAll row: the value, the goal state, and a plain reason when it is missing. */
 export function stripRow(b, m) {

@@ -430,8 +430,7 @@ function drawTop() {
   drawControls(S.ctlIds, S.route);
 }
 /* ---------- v7: one thin row (Cole, Dec 7) ----------
-   Desk: brand, the date button, the Compare switch (and the store scope chip, which moves to Brand settings with the
-   MER work), then Data only / Suggestions, Refresh with its dot, Ask, the page's own actions and ⋯.
+   Desk: brand, the date button, the Compare switch, then Data only / Suggestions, Refresh with its dot, Ask, the page's own actions and ⋯.
    Phone: row 1 brand, Refresh, Ask, bell, you, ⋯; row 2 the date button and the Compare switch. Attribution lives
    in ⋯ (Ad sales credit) on both. Every control is a .tb-c pill (v7-system.css .tb7). */
 function drawTop7() {
@@ -466,9 +465,6 @@ async function drawControls7(ids, row, prow) {
       }
       if (ids.includes('compare')) nodes.push(compareSwitch({ W, brand }));
     }
-    /* the store scope chip stays where it was (claude/mer-defs moves it to Brand settings); a tablet shows it in row 2,
-       a phone keeps it in ⋯ with the other set-once switches (v7-system.css hides it in row 2 under 768px) */
-    if (ids.includes('scope')) nodes.push(scopeChip());
     return nodes;
   };
   delete document.documentElement.dataset.pageWin;
@@ -479,7 +475,7 @@ async function drawControls7(ids, row, prow) {
   } catch (e) { /* the clock is not there yet: no controls rather than a broken bar */ }
 }
 /** ⋯: Ad sales credit (the attribution setting), Show the tour again, Old look. On a phone it also holds Data only /
-    Suggestions, which sales count and each source's read time (the hover the desk has). */
+    Suggestions and each source's read time (the hover the desk has). */
 function moreButton(phone) {
   const b = h('button', { type: 'button', class: 'tb-c tb-ic tb-more', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More: ad sales credit, the tour and the old look' }, ic('more'));
   tooltip(b, 'Ad sales credit, the tour, the old look');
@@ -507,14 +503,6 @@ async function phoneMoreParts() {
     parts.push(h('div', { class: 'tbm-h' }, 'Show'),
       menuItem('Data only', null, { radio: true, checked: cur === 'data', onPick: () => { close(); M.setMode('data'); } }),
       menuItem('Suggestions', 'Below the numbers, on the pages that have them', { radio: true, checked: cur !== 'data', onPick: () => { close(); M.setMode('rules'); } }),
-      h('div', { class: 'tbm-sep', role: 'separator' }));
-  }
-  if (ids.includes('scope')) {
-    const cur = scopeNow();
-    const pick = ids2 => { close(); saveSetting('include_channels', ids2); try { resetCache(); } catch {} drawTop(); import('./router.js').then(R => R.refresh()).catch(() => {}); };
-    parts.push(h('div', { class: 'tbm-h' }, 'Which sales count'),
-      menuItem('Online store', 'Always counted', { checked: true, disabled: true }),
-      ...SCOPES.map(sc => menuItem(sc.label, sc.note, { checked: cur.includes(sc.id), onPick: () => pick(cur.includes(sc.id) ? cur.filter(x => x !== sc.id) : [...cur, sc.id]) })),
       h('div', { class: 'tbm-sep', role: 'separator' }));
   }
   const src = (S.head.sources || []).filter(x => x && x.id);
