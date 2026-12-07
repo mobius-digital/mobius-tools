@@ -69,7 +69,7 @@ const ASANA = {
   P1: { done: [done('a1', 'u1', 'Ravo', `${LAST_M}-03T15:00:00.000Z`), done('a2', 'u1', 'Ravo', `${LAST_M}-10T15:00:00.000Z`), done('a3', 'u1', 'Ravo', `${LAST_M}-20T15:00:00.000Z`),
         done('a4', 'u2', 'Ahsan', `${LAST_M}-12T15:00:00.000Z`), done('a5', 'u1', 'Ravo', `${BEFORE_M}-28T15:00:00.000Z`), { gid: 'a6', name: 'still open', completed: false }],
     open: [open('o1', 'u1', 'Ravo', TODAY), open('o2', 'u1', 'Ravo', addDays(TODAY, -3)), open('o3', 'u1', 'Ravo', addDays(TODAY, 9)), open('o4', 'u1', 'Ravo', TODAY, 'Backlog'),
-      open('o5', null, null, SUN), open('o8', 'u9', 'Ice and Gold', addDays(TODAY, 1)), open('o6', 'u1', 'Ravo', addDays(TODAY, -90)), open('o9', 'u7', 'Schubert Channel', addDays(TODAY, 2), 'In progress', 'P1', 'SchubertChannel123@gmail.com'), { gid: 'o7', name: 'no date', due_on: null }] },
+      open('o5', null, null, SUN), open('o8', 'u9', 'Ice and Gold', addDays(TODAY, 1)), open('o6', 'u1', 'Ravo', addDays(TODAY, -90)), open('o9', 'u7', 'Schubert Channel', addDays(TODAY, 2), 'In progress', 'P1', 'SchubertChannel123@gmail.com'), open('o10', 'u8', 'Designer Noma', addDays(TODAY, 3), 'In progress', 'P1', 'noma.other@yahoo.com'), { gid: 'o7', name: 'no date', due_on: null }] },
   P2: { done: [done('b1', 'u1', 'Ravo', `${LAST_M}-04T15:00:00.000Z`), done('b2', 'u2', 'Ahsan', `${LAST_M}-05T15:00:00.000Z`), done('b3', 'u2', 'Ahsan', `${LAST_M}-06T15:00:00.000Z`), done('b4', 'u2', 'Ahsan', `${LAST_M}-07T15:00:00.000Z`)],
     open: [open('p1', 'u2', 'Ahsan', SUN, 'Editing', 'P2')] },
   P3: { done: [done('c1', 'u1', 'Ravo', `${LAST_M}-04T15:00:00.000Z`)], open: [open('q1', 'u1', 'Ravo', TODAY, 'In progress', 'P3')] },
@@ -210,6 +210,9 @@ await check('workload: this week by day plus overdue, by person, brand chips and
   assert.ok(client && client.client && client.n === 1);
   for (const n of ['Radhesh', 'Ravo', 'Hamza', 'Noma']) assert.ok(w.people.some(p => p.name === n), n + ' is listed');
   assert.equal(w.people.find(p => p.name === 'Radhesh').n, 0);
+  /* re-check of #546: an Asana email that differs from the roster still lands on the teammate by name, never the client */
+  assert.equal(w.people.find(p => p.name === 'Noma').n, 1, 'Designer Noma with another email is Noma');
+  assert.equal(client.n, 1, 'only the real client task is in the client bucket');
 });
 
 await check('workload for a teammate limited to one brand shows only that brand', async () => {

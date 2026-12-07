@@ -36,6 +36,17 @@ ok('a client on the call keeps it, even with "demo" or "private" in the title or
   assert.equal(agencyMeeting({ title: 'Dartee private sale demo', kind: 'other', attendees_json: att([COLE, 'james@darteegolf.com']) }, CTX), true);
   assert.equal(agencyMeeting({ title: 'Chat', kind: 'other', attendees_json: att([COLE, 'fela@iceandgold.com']) }, CTX), true);
 });
+ok('re-check: Lucky logins are not client domains; a call naming a client brand is kept whatever the title', () => {
+  const live = { 'cole@luckygolf.com': { brands: ['brand_lucky_golf'] }, 'dan@luckygolf.com': { brands: ['brand_lucky_golf'] }, 'admin@hq.luckygolf.com': { brands: ['brand_lucky_golf'] },
+    'james@darteegolf.com': { brands: ['brand_dartee'] } };
+  const doms = clientDomainsOf(live);
+  assert.ok(!doms.includes('luckygolf.com') && !doms.includes('hq.luckygolf.com'), 'own-brand logins skipped');
+  assert.ok(doms.includes('darteegolf.com'));
+  const ctx = { clientDomains: doms };
+  assert.equal(agencyMeeting({ title: "Lucky's BF Prep", kind: 'client_call', attendees_json: att([COLE, 'dan@luckygolf.com']) }, ctx), false, "Lucky's own call");
+  assert.equal(agencyMeeting({ title: 'Dartee private sale', kind: 'client_call', notes_json: notes(['brand_dartee']), attendees_json: att([COLE, 'justin.d@gmail.com']) }, ctx), true, 'Gmail client, notes name Dartee');
+  assert.equal(agencyMeeting({ title: 'Private sale plan', kind: 'other', brand_id: 'brand_dartee', attendees_json: att([COLE]) }, ctx), true, 'row names a client brand');
+});
 ok('a recording not read yet (new or error, no kind) stays visible', () => {
   assert.equal(agencyMeeting({ title: 'Recording', kind: null, status: 'error' }, CTX), true);
   assert.equal(agencyMeeting({ title: 'Recording', kind: null, status: 'new' }, CTX), true);

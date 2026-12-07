@@ -287,7 +287,14 @@ async function openFor(env, brand, gid, fresh) {
    a task given to a client's Asana user ("Ice and Gold") is the client's, never a teammate's, and every teammate is
    listed even with nothing due. "Today" and "late" are Central for everyone: the roster carries no time zone per
    person, so a teammate abroad sees a task turn late on Central's midnight. */
-export async function workload(env, { only = null, fresh = false } = {}) {
+/* re-check of PR #546: a roster first name anywhere in the Asana display name ("Noma Q.", "Ravo (editor)", "Hi Ravo")
+   counts as that teammate before the task is called the client's. Case-insensitive, whole words, 3+ letters. */
+export function rosterWord(team, name) {
+  const words = String(name || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 3);
+  return team.find(m => m.key && m.key.length >= 3 && words.some(w => w === m.key || (m.key.length >= 4 && w.startsWith(m.key))))?.key || null;
+}
+
+export async function workload(env,{ only = null, fresh = false } = {}) {
   const today = central();
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const last = week[6], oldest = addDays(today, -OVERDUE_DAYS);
@@ -305,7 +312,7 @@ export async function workload(env, { only = null, fresh = false } = {}) {
       /* review of PR #546: exact roster email first (Ravo and Noma use Asana names that do not start with their
          roster name), then the Asana user id, then the name */
       const mate = t.who ? (team.find(m => m.email && t.who_email && m.email === t.who_email)?.key
-        || team.find(m => m.asana_gid && m.asana_gid === t.who)?.key || whoIs(team, t.who_name)) : null;
+        || team.find(m => m.asana_gid && m.asana_gid === t.who)?.key || whoIs(team, t.who_name) || rosterWord(team, t.who_name)) : null;
       const p = !t.who ? (people.none ||= blank('none', 'Not assigned'))
         : mate ? people['team:' + mate]
         : (people.client ||= blank('client', 'Assigned to the client', { client: true }));

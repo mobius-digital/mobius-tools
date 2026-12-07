@@ -30,9 +30,10 @@ export function agencyRows(rows, oldList) {
      private title or a call about the owner's own brand alone is out; a client brand or a Monday call is in */
   return (rows || []).filter(m => {
     if (!m.kind && ['new', 'error'].includes(m.status)) return true;
-    if (PRIVATE_TITLE.test(String(m.title || ''))) return false;
     const brands = ((parse(m.notes_json, null) || {}).brands || []).map(b => b && b.brand_id).filter(Boolean);
-    if (brands.length) return brands.some(id => !OWN_BRANDS.includes(id));
+    if (brands.some(id => !OWN_BRANDS.includes(id))) return true;
+    if (PRIVATE_TITLE.test(String(m.title || ''))) return false;
+    if (brands.length) return false;
     return m.kind === 'monday_call';
   });
 }

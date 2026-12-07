@@ -625,7 +625,10 @@ const FREE_MAIL = /^(gmail|googlemail|yahoo|outlook|hotmail|live|icloud|me|aol|p
 /** The client domains from the client logins (settings clientUsers {email: {...}}), free mail left out. */
 export function clientDomainsOf(users) {
   const u = typeof users === 'string' ? safe(users, {}) : users || {};
-  return [...new Set(Object.keys(u || {}).map(e => domainOf({ email: e })).filter(d => d && !FREE_MAIL.test(d) && d !== 'go-mobius-digital.com'))];
+  /* re-check of PR #546: a login that only reaches our own brands (Lucky's cole@luckygolf.com, dan@, admin@hq.) is not a
+     client, so its domain never marks a call as a client call */
+  const ownOnly = v => { const b = (v && Array.isArray(v.brands)) ? v.brands.filter(Boolean) : []; return b.length > 0 && b.every(id => OWN_BRANDS.includes(id)); };
+  return [...new Set(Object.entries(u || {}).filter(([, v]) => !ownOnly(v)).map(([e]) => domainOf({ email: e })).filter(d => d && !FREE_MAIL.test(d) && d !== 'go-mobius-digital.com'))];
 }
 /** A person's name as the list prints it: the display name, else the mailbox tidied ("james.smith2" -> "James Smith"). */
 export function personName(a) {
@@ -652,11 +655,12 @@ export function agencyMeeting(m, ctx = {}) {
   const outside = people.filter(a => !onTeam(a));
   const clientDom = new Set(ctx.clientDomains || []);
   if (outside.some(a => clientDom.has(domainOf(a)))) return true;
-  if (PRIVATE_TITLE.test(String(m.title || ''))) return false;
+  /* a call whose notes (or row) name a client brand is kept whatever the title says ("Dartee private sale") */
   const notes = safe(m.notes_json, null);
-  const brands = ((notes && notes.brands) || []).map(b => b && b.brand_id).filter(Boolean);
-  if (brands.length && brands.every(id => OWN_BRANDS.includes(id))) return false;
-  if (brands.length) return true;
+  const brands = [...((notes && notes.brands) || []).map(b => b && b.brand_id), m.brand_id].filter(Boolean);
+  if (brands.some(id => !OWN_BRANDS.includes(id))) return true;
+  if (PRIVATE_TITLE.test(String(m.title || ''))) return false;
+  if (brands.length) return false;
   if (m.kind === 'monday_call') return true;
   return outside.length === 0 && people.length >= 2;
 }
