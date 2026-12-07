@@ -15,6 +15,7 @@
 import { h, ic } from '../../kit.js';
 import { card, table7, treeTable7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, byState, rankBars, withTable } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
+import { clientView } from '../../kit/blocks.js';
 import { setWriter } from '../../write.js';
 import { googleRows, typeRowOf, termRows, searchSplit, deliveryOf, matches } from './model.js';
 import { googleTerms, googleAds, googleChanges, googleTree } from './reads.js';
@@ -228,7 +229,10 @@ export function filterGoogle(rows, { status = 'all', q = '' } = {}) {
 function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tree, credit, onChange }) {
   const money = moneyOf(cur);
   if (!flat.length) return stateBox({ kind: 'empty', title: 'No campaigns spent from ' + win.dates });
-  let status = 'all', q = '', rows = withTree(flat, null), treeState = 'loading', treeNote = '';
+  /* the ad groups and ads under each campaign are the team's read (ah /api/google/ads-tree is not open to a client
+     login): a client reads the campaigns, with no "did not load" line */
+  const teamTree = !clientView();
+  let status = 'all', q = '', rows = withTree(flat, null), treeState = teamTree ? 'loading' : 'off', treeNote = '';
   const opened = new Set();
   const box = h('div');
   const moved = e => { [flat, rows].forEach(list => { const r = list.find(x => String(x.id) === String(e.id)); if (!r) return; if (e.status) r.status = e.status; if (e.budget != null) r.budget = e.budget; }); drawTable(); };
@@ -261,7 +265,8 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
   const total = tot ? { name: 'Total', spend: spend.value, sales: tot.revenue, orders: tot.purchases, twRoas: div(tot.revenue, spend.value), twCpa: div(spend.value, tot.purchases), gSales: flat.reduce((s, r) => s + (+r.gSales || 0), 0), clicks: flat.reduce((s, r) => s + (+r.clicks || 0), 0) } : null;
   const drawSay = () => {
     const nKids = rows.reduce((s, r) => s + (r.children ? r.children.length : 0), 0);
-    say.textContent = treeState === 'loading' ? 'Reading the ad groups and ads under each campaign.'
+    say.textContent = treeState === 'off' ? 'Every campaign that spent from ' + win.dates + '.'
+      : treeState === 'loading' ? 'Reading the ad groups and ads under each campaign.'
       : treeState === 'error' ? 'Ad groups and ads did not load: ' + treeNote + '. The campaigns are all here.'
       : nKids ? 'Open a campaign for its ad groups and ads (Performance Max: its asset groups).' + (treeNote ? ' ' + treeNote : '')
       : 'No ad group or ad spent from ' + win.dates + '.';
@@ -291,7 +296,7 @@ function campaignsTab({ rows: flat, ctl, brand, cur, goal, win, model, spend, tr
   let tm = 0;
   const search = field({ label: 'Find a campaign, ad group or ad', type: 'search', placeholder: 'Name or headline', onInput: v => { clearTimeout(tm); tm = setTimeout(() => { q = String(v || '').trim(); drawTable(); }, 160); } });
   /* first paint: the campaign with the most spend opens once its ad groups land, so the tree shows its depth */
-  googleTree(brand, win).then(t => {
+  if (teamTree) googleTree(brand, win).then(t => {
     if (t.state !== 'ok') { treeState = 'error'; treeNote = String(t.stateNote || 'Google did not answer'); drawSay(); return; }
     rows = withTree(flat, t);
     treeState = 'ok';

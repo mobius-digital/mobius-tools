@@ -352,6 +352,9 @@ function sayRefused(raw, route) {
     text = null;
   } else if (!raw.top && raw.view === 'agency' && route.view !== 'agency') {
     text = 'That page is not open to your login. Showing your brand.';
+  } else if (session().role === 'client' && !route.top && (raw.top || (raw.line && raw.line !== route.line))) {
+    /* a client typed or followed a team page (Creators, Clients, the build pages): its own Home, said plainly */
+    text = 'That page is not available on your login. Showing your Home.';
   }
   if (text) import('./kit/overlay.js').then(O => O.toast(text, { tone: 'warn', ms: 6000 })).catch(() => {});
 }

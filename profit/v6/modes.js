@@ -6,7 +6,7 @@
    Where suggestions show when a mode is on: an optional side panel or a lower section of the page, never above the
    numbers and never as a menu line. On screen the word is "Suggestions".
    Per person: 'suggest.mode'. Per brand: 'suggest.mode:brand:<id>' (wins over the person's own). The same rule for
-   owner, team and client. Local to this browser in v6 (risk R6). */
+   owner and team; a client (and See as client) is always Data only. Local to this browser in v6 (risk R6). */
 
 import { settingNow, saveSetting } from './data.js';
 import { session } from './session.js';
@@ -26,6 +26,9 @@ export const defaultMode = () => DEFAULT_MODE;
 
 /** The mode in force for this person and brand. The only reader. */
 export function modeFor(brand, s = session()) {
+  /* a client login (and See as client) is always Data only (Dec 7 2026, clients on the new app): the ad calls are the
+     team's, as in the old app, and a mode kept in this browser by a teammate never carries over to a client */
+  if (s && (s.role === 'client' || s.asClient)) return DEFAULT_MODE;
   const id = idOf(brand);
   const own = id && id !== 'all' ? valid(settingNow('suggest.mode:brand:' + id, null)) : null;
   return own || valid(settingNow('suggest.mode', null)) || defaultMode(s && s.role);

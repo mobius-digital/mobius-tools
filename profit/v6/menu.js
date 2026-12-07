@@ -15,7 +15,7 @@
 import { localDate, windowFor } from './window.js';
 import { load } from './reads.js';
 import { saleOn } from './goals.js';
-import { LS6 } from './config.js';
+import { LS6, V5, APP_NAME } from './config.js';
 import { isV7 } from './look.js';
 import { session } from './session.js';
 
@@ -91,6 +91,7 @@ const HIDDEN = [
      from Agency > Clients "Answer", the bell and Slack; a client login reads and answers only its own brand */
   L('requests', 'Requests', 'mail', 'all', 'Everything between the team and the client: approvals, asks and requests, with the conversation under each.'),
 ];
+const REQUESTS = HIDDEN.find(l => l.id === 'requests');
 
 /* Mobius-only switches (agency features from GET /api/settings, set in app.js). A line with { feature } shows and
    opens only when that flag is exactly true; v6 never writes a flag. */
@@ -102,7 +103,14 @@ const CREATORS = L('creators', 'Creators', 'video', 'team', 'Creator videos wait
   [t('review', 'To review'), t('videos', 'Videos'), t('people', 'People')], { feature: 'creatorProgram' });
 AREAS.splice(AREAS.findIndex(l => l.id === 'creative') + 1, 0, CREATORS);
 
-const canSee = (who, role) => (who === 'owner' ? role === 'owner' : who === 'all' || role !== 'client');
+/* A client login (and See as client) opens ONLY these lines (Cole, Dec 7 2026: every client login is on the new app).
+   An allowlist on purpose: a new line marked 'all' stays off a client's screen until someone checks it is client safe
+   (its own brand only, no other brand's name, number or count, no team-only button, Data only holds) and adds it here.
+   Left off: Creators (the team's review queue), every agency line, the build pages. */
+export const CLIENT_LINES = Object.freeze(['sale-day', 'home', 'ads', 'creative', 'store', 'email', 'customers', 'plan', 'reports', 'changes',
+  'requests', 'my-day', 'notifications', 'profile', 'settings', 'more']);
+const canSee = (who, role, id) => (role === 'client' ? who === 'all' && (!id || CLIENT_LINES.includes(id))
+  : who === 'owner' ? role === 'owner' : true);
 
 /* ---------- Sale day: peak days only ---------- */
 const PEAK = new Map();          // brandId -> { day, on }
@@ -206,12 +214,13 @@ const shape = (l, brand) => (l.id === 'email' && isV7() ? { ...l, ...EMAIL_V7, c
 
 /** The menu for a view and a role. Everyone gets the same brand menu; the team and owner add the agency group. */
 export function menuFor(view, role, { brand, now } = {}) {
-  const agency = role !== 'client' ? [{ group: 'Agency', lines: AGENCY.filter(l => canSee(l.who, role)) }] : [];
+  const agency = role !== 'client' ? [{ group: 'Agency', lines: AGENCY.filter(l => canSee(l.who, role, l.id)) }] : [];
+  /* a client's menu ends on Requests: its approvals and questions with the team (the old app's menu line) */
   const groups = view === 'agency' && role !== 'client'
     ? [...agency]
-    : [{ group: null, lines: [...(peakOn(brand, now) ? [SALE_DAY] : []), ...AREAS] }, ...agency];
+    : [{ group: null, lines: [...(peakOn(brand, now) ? [SALE_DAY] : []), ...AREAS, ...(role === 'client' ? [REQUESTS] : [])] }, ...agency];
   return [...groups, PREVIEW]
-    .map(g => ({ group: g.group, lines: g.lines.filter(l => canSee(l.who, role) && featOn(l)).map(l => shape(l, brand)) }))
+    .map(g => ({ group: g.group, lines: g.lines.filter(l => canSee(l.who, role, l.id) && featOn(l)).map(l => shape(l, brand)) }))
     .filter(g => g.lines.length);
 }
 /** The brand areas the rail and the phone tab bar show, for any view. In the agency view they stay, opening the
@@ -251,7 +260,7 @@ export function lineOf(id, brand) {
   for (const l of [SALE_DAY, ...AREAS, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
   return null;
 }
-export const canOpen = (line, role) => !!line && canSee(line.who, role) && featOn(line);
+export const canOpen = (line, role) => !!line && canSee(line.who, role, line.id) && featOn(line);
 /** Lines that open by address even when they are not in the menu: the top bar and account menu lines, and Sale day
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */
 export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id, 'changes'];
@@ -264,4 +273,18 @@ export const TOP = ['design', 'data', 'gallery', 'kit'];
 export function accountsFor(brand, platform) {
   const a = brand && brand.accounts && brand.accounts[platform];
   return Array.isArray(a) ? a.filter(x => x && x.id) : [];
+}
+
+/** What a client login used in the old app that this one has no page for yet (Cole, Dec 7 2026): plain links, never a
+    copy. A brand still on setup finishes in v5's Get started; Documents, Assets, Creators, the Brand and Integrations
+    settings and Offers stay in the old app for now. Only for a REAL client login: See as client would open the old
+    app as the owner. -> [{ id, label, href, icon }] */
+export function clientOldLinks(s) {
+  if (!s || s.realRole !== 'client' || s.preview) return [];
+  const o = ((s.me || {}).client || {}).onboarding;
+  const out = [];
+  const held = o && o.gated && o.slug ? (((s.me || {}).client || {}).brands || []).find(b => b && b.id === o.brand) : null;
+  if (o && o.gated && o.slug) out.push({ id: 'get-started', label: 'Finish setting up ' + ((held && held.name) || 'your brand'), href: V5 + '#/brand/' + encodeURIComponent(o.slug) + '/get-started/index', icon: 'check' });
+  out.push({ id: 'old-app', label: 'Documents, assets and integrations (old ' + APP_NAME + ')', href: V5, icon: 'external' });
+  return out;
 }

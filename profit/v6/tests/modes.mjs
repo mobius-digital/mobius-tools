@@ -15,11 +15,11 @@ await ok('defaults: Data only for every role', () => {
   as('team'); assert.equal(modeFor(nl()), 'data');
   as('client'); assert.equal(modeFor(nl()), 'data');
 });
-await ok('a client picks the same way as the team: the brand value wins, then their own', () => {
+await ok('a client is always Data only (Dec 7 2026): no switch on its screen, and a mode kept in the browser never carries over', () => {
   as('client');
-  setMode('ai'); assert.equal(modeFor(nl()), 'ai');
-  setMode('rules', { brandId: NL }); assert.equal(modeFor(nl()), 'rules');
-  assert.equal(modeFor({ id: 'brand_harbor_and_pine' }), 'ai');
+  setMode('ai'); assert.equal(modeFor(nl()), 'data');
+  setMode('rules', { brandId: NL }); assert.equal(modeFor(nl()), 'data');
+  assert.equal(modeFor({ id: 'brand_harbor_and_pine' }), 'data');
   setMode(null, { brandId: NL }); setMode(null);
   assert.equal(modeFor(nl()), 'data');
 });

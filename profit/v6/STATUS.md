@@ -1,5 +1,24 @@
 # v6 status
 
+## 2026-12-07: client logins on the new app (claude/v7-clients)
+
+Cole: every client login moves onto the new app (v6, always the new look). The gate is open for `role: 'client'`.
+- `pages/signin/model.js`: `gateFor` lets a client in; `onboardForward(me)` sends a client whose every brand is on
+  setup (or a colleague handed one setup step) to v5's Get started (the same test profit/index.html uses);
+  `openBrands(me, brands)` leaves a brand still on setup out of a client's list. `app.js` has no early client gate, a
+  client never reads `/api/settings` (refused to clients), and a team/client swap in another tab reloads (the look).
+- `menu.js` `CLIENT_LINES`: an allowlist. A client's menu = Home, Ads, Creative, Store, Email / SMS, Customers, Plan,
+  Reports, Changes, Requests (+ Sale day on a peak day); My day, the bell, Profile, Brand settings open by address.
+  Hidden: Creators and every agency and build page. A typed team page lands on the client's Home with "That page is
+  not available on your login." `clientOldLinks`: "Finish setting up <brand>" (v5 Get started) and one plain link to
+  the old app for Documents, Assets, the Brand and Integrations settings, Creators and Offers.
+- A client is always Data only (`modes.js`): no ad calls on Home or Ads, whatever this browser kept.
+- Client-only fixes: Ads > Google never asks `/api/google/ads-tree` (team only), Store > Products' "Turn off its ads"
+  needs `can()`, Creative > Library no longer prints "null" when the Add button is off, Ask starters in client words.
+- profit/index.html forwards `?open=requests` / `?open=adupdates` for everyone; a client's `act=all` opens its brand.
+- Test: `tests/clients-v7.mjs`.
+
+
 ## 2026-12-01: Creators (P6), a brand menu line behind the creatorProgram switch
 
 Brand menu line **Creators** after Creative, three tabs: To review (`creators/review`), Videos (`creators/videos`),
@@ -1125,8 +1144,8 @@ Built:
   `readNoStore()` (new in `data.js`): never kept in memory, sessionStorage or IndexedDB (the path carries a 30 day token).
 - **`app.js`**: no token draws the sign in page; `?signin=<token>` redeems and reloads; `?invite=<token>` opens the
   invite page; a 401 opens the sign in page with "Your sign in ran out. Sign in again to carry on." (not while the
-  sign in page is up); sign out lands on `./`. **The gate stays closed**: a client, or any role not team or owner, is
-  sent on to `../v5/` with the same params and hash and no token, before the session is set.
+  sign in page is up); sign out lands on `./`. The gate (2026-12-07): the team, the owner and a client login open
+  here; a client on setup goes to v5's Get started, any other role on to `../v5/` with the same params and hash.
 - `config.js`: `GOOGLE_CLIENT_ID`, `GOOGLE_SCRIPT`, `SIGNIN_LINK_MIN`.
 
 Cut: the example card, "Start a brand", "Used last time", the welcome sheet, the teammate invite header, the old

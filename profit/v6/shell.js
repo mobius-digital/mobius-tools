@@ -23,7 +23,7 @@ import { viewOnly, whoName } from './session.js';
 import { isV7, setLook } from './look.js';
 import { resetCache, settingNow, saveSetting } from './data.js';
 import { isViewer } from './pages/ask/model.js';
-import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS } from './menu.js';
+import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS, clientOldLinks } from './menu.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -175,6 +175,8 @@ function profileMenu(anchor) {
     r.view === 'brand' ? link('Brand settings', 'gear', hrefOf('brand', r.brand, 'settings')) : null,
     /* Agency settings (audit 12-06: v6 had none, the bell sent the team into the old app): the team and owner */
     ss.role !== 'client' && !ss.asClient ? link('Agency settings', 'plug', hrefOf('agency', 'all', 'settings')) : null,
+    /* a client login: what the old app still holds (setup, documents, assets), as plain links */
+    ...clientOldLinks(ss).map(l => link(l.label, l.icon, l.href)),
     /* the build pages (Data, Design sheet, Gallery, v7 parts) fold into one closed line (audit 12-06: they sat in the
        owner's menu like pages; they are for checking the build) */
     ...(previewLines(r, ss).length ? [h('details', { class: 'menu-build' }, h('summary', { class: 'menu-i' }, ic('grid'), h('span', null, 'Build pages')),
@@ -620,7 +622,8 @@ function moreSheet() {
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''))),
       h('div', { class: 'grp' }, 'Account'),
       row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', r.brand, 'settings')),
-      ss.role !== 'client' && !ss.asClient ? row({ id: 'agency-settings', label: 'Agency settings', icon: 'plug' }, hrefOf('agency', 'all', 'settings')) : null);
+      ss.role !== 'client' && !ss.asClient ? row({ id: 'agency-settings', label: 'Agency settings', icon: 'plug' }, hrefOf('agency', 'all', 'settings')) : null,
+      ...clientOldLinks(ss).map(l => row(l, l.href)));
   }
   sh = sheet({ title: 'More', side: 'bottom', body: list });
 }

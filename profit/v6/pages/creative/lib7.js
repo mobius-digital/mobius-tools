@@ -111,9 +111,10 @@ function page(el, ctx, first, alive) {
       { id: 'refs', label: 'Reference ads', count: refCount() == null ? null : num(refCount()) }];
     tabsHost.replaceChildren(tabs7({ items, value: S().view, label: 'Library views', onChange: v => setView(v) }));
     const l = link();
-    headActs.replaceChildren(
+    /* native replaceChildren writes a null as the word "null" (a client has no Add button): only real nodes go in */
+    headActs.replaceChildren(...[
       l && safeHref(l.url) ? h('a', { class: 'l7-btn quiet', href: safeHref(l.url), target: '_blank', rel: 'noopener noreferrer' }, ic('external'), h('span', null, l.label || (l.kind === 'frame' ? 'Frame folder' : 'Drive folder'))) : null,
-      write ? btn('Add a reference ad', { kind: 'yes', icon: 'plus', onClick: openAdd }) : null);
+      write ? btn('Add a reference ad', { kind: 'yes', icon: 'plus', onClick: openAdd }) : null].filter(Boolean));
   }
 
   function drawBody() { return S().view === 'refs' ? drawRefs() : S().view === 'made' ? drawMade() : drawPhotos(); }

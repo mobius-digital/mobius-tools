@@ -193,7 +193,7 @@ await ok('the router knows the page and the menu keeps it off the menu (opens by
   assert.match(m, /L\('requests', 'Requests'/);
 });
 
-await ok('a Slack "Open" on a request and the client Updates link forward the TEAM to this app; a client or nobody signed in stays in the old app', () => {
+await ok('a Slack "Open" on a request and the client Updates link open in this app for the team, a client login and nobody signed in (Dec 7 2026)', () => {
   const html = fs.readFileSync(path.join(ROOT, '..', 'index.html'), 'utf8');
   const code = html.match(/<script>(\/\* Dec 6 2026[\s\S]*?)<\/script>/)[1];
   const TEAMLS = { pf_token: 'tok' }, CLIENTLS = { mobius_session: 's', mobius_session_role: 'client' };
@@ -207,9 +207,11 @@ await ok('a Slack "Open" on a request and the client Updates link forward the TE
   assert.equal(go('?open=requests&act=all'), 'v6/#/agency/all/clients/index?tab=requests');
   assert.equal(go('?open=adupdates&act=brand_bonk_golf'), 'v6/#/brand/brand_bonk_golf/changes/index');
   assert.equal(go('?open=adupdates'), 'v6/#/brand/all/changes/index', 'no brand: Changes with the brand picker, not Clients');
-  assert.equal(go('?open=requests&act=brand_bonk_golf', { ls: CLIENTLS }), null, 'a client login stays (v6 would send it back to v5)');
-  assert.equal(go('?open=adupdates&act=brand_bonk_golf', { ls: CLIENTLS }), null);
-  assert.equal(go('?open=requests&act=brand_bonk_golf', { ls: {} }), null, 'nobody signed in stays (it may be a client)');
+  assert.equal(go('?open=requests&act=brand_bonk_golf', { ls: CLIENTLS }), 'v6/#/brand/brand_bonk_golf/requests/index', 'a client login goes to v6 too');
+  assert.equal(go('?open=adupdates&act=brand_bonk_golf', { ls: CLIENTLS }), 'v6/#/brand/brand_bonk_golf/changes/index');
+  assert.equal(go('?open=requests&act=all', { ls: CLIENTLS }), 'v6/#/brand/all/requests/index', 'for a client, all is its own brand, never the agency Clients page');
+  assert.equal(go('?open=adupdates', { ls: CLIENTLS }), 'v6/#/brand/all/changes/index');
+  assert.equal(go('?open=requests&act=brand_bonk_golf', { ls: {} }), 'v6/#/brand/brand_bonk_golf/requests/index', 'nobody signed in: v6 signs them in and keeps the address');
   assert.equal(go('?open=constructor&act=x'), null, 'only the two names forward, never an Object property');
   assert.equal(go('?open=toString'), null);
   assert.equal(go(''), 'v6/');

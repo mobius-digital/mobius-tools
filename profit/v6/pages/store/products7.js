@@ -18,6 +18,7 @@ import { productsSentence, statusOf } from './model.js';
 import { productAds } from './reads.js';
 import { modelLabel } from '../../sources.js';
 import { modeFor } from '../../modes.js';
+import { can } from '../../session.js';
 import { okN, money, count, pct, ratio } from './v7parts.js';
 import { addStore7Css, storeAsk } from './style7.js';
 
@@ -141,7 +142,8 @@ function moverList(list, open) {
 
 /** May this product's ads be turned off from Store (audit B-22 review)? Only when it is out of stock, and never in Data
     only mode. */
-export const canTurnOff = (brand, r) => !!r && r.status === 'out' && modeFor(brand) !== 'data';
+/* a Meta write: the team and the owner only (never a client, See as client or a viewer) */
+export const canTurnOff = (brand, r) => !!r && r.status === 'out' && modeFor(brand) !== 'data' && can();
 
 /** The Low stock card's rows (audit B-21): low or out, the most Meta spend at risk first (last 30 days), then out before
     low, then fewest days left. adsOk false (no spend read): out first, then days left. */
