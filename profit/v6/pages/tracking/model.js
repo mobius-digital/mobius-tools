@@ -4,19 +4,28 @@
    only) is open only after a Check of the same body, and sends only the ads that Check said are ready. */
 
 export const STATE_ORDER = ['untagged', 'partial', 'legacy', 'standard'];
-export const STATE_WORD = { standard: 'Standard', legacy: 'Old tags', partial: 'Some tags', untagged: 'No tags', locked: 'Meta will not let us', ready: 'Ready', done: 'Tagged', skipped: 'Skipped', later: 'Next run', error: 'Error' };
+export const STATE_WORD = { standard: 'Tagged', legacy: 'Old tags', partial: 'Some tags', untagged: 'No tags', locked: 'Meta will not let us', ready: 'Ready', done: 'Tagged', skipped: 'Skipped', later: 'Next run', error: 'Error' };
 export const STATE_TONE = { standard: 'good', legacy: 'quiet', partial: 'warn', untagged: 'bad', locked: 'bad', ready: 'good', done: 'good', skipped: 'quiet', later: 'quiet', error: 'bad' };
 export const STATE_HELP = {
   standard: 'Carries the ad id in utm_content and lc_adid. Shopify and our pixel can credit this ad.',
-  legacy: 'Carries tw_adid. Our pixel can credit it; Shopify only by ad name. Left alone unless you ask.',
+  legacy: 'Carries the older Triple Whale tag. Our pixel can credit it; Shopify only by the ad name. Left alone unless you ask.',
   partial: 'Some UTM tags, no ad id. Shopify cannot tell which ad sold.',
   untagged: 'No tags at all. Nothing can tell which ad sold.',
 };
-export const GOOGLE_WORD = { ok: 'Our suffix on', other: 'Another suffix', none: 'No suffix', not_connected: 'Not connected', error: 'Could not read' };
+export const GOOGLE_WORD = { ok: 'Tagged', other: 'Tagged by someone else', none: 'Not tagged', not_connected: 'Not connected', error: 'Could not read' };
 export const GOOGLE_TONE = { ok: 'good', other: 'warn', none: 'bad', not_connected: 'quiet', error: 'bad' };
 export const WARNING = 'Meta reviews the ad again and the ad set may re-enter Learning.';
-export const RULES = 'Dry run first. At most 10 ads per run and 3 per ad set a day. Ad sets in Learning are skipped. Ads that already carry tw_adid are left alone.';
-export const TIKTOK_NOTE = 'TikTok is pasted by hand on each ad. The macro names are not checked against a live click yet.';
+export const RULES = 'Check comes first: it shows what would change and sends nothing. At most 10 ads a run and 3 per ad set a day. Ad sets still learning are skipped. Ads with the older tags are left alone.';
+export const TIKTOK_NOTE = 'TikTok tags go on each ad by hand. They are not checked against a real click yet.';
+const many = (n, one, more) => n + ' ' + (n === 1 ? one : more || one + 's');
+/** The Tags tab's one question and its answer, from the totals. */
+export function tagsAsk(t) {
+  const need = t.partial + t.untagged;
+  const a = !t.brands ? 'No brand has been checked yet.'
+    : need ? `${many(need, 'live Meta ad needs', 'live Meta ads need')} tags, so their sales cannot be tied to them. Open a brand to check and tag them.`
+      : `Yes. Every live Meta ad that was read carries tags.${t.unread ? ` ${many(t.unread, 'brand was', 'brands were')} not read yet.` : ''}`;
+  return { q: 'Can every live ad be tied to the sales it makes?', a };
+}
 
 const n0 = v => (Number.isFinite(+v) ? +v : 0);
 /** The overview: one row per brand from the nightly snapshot. */
@@ -99,12 +108,12 @@ export function stager(act, { owner = false, send } = {}) {
 }
 
 /* ---------- Tracking > Pixel (own tracking PR 3): profit shoppixel.js, GET /api/shopify/pixel?act=all ---------- */
-export const PIXEL_WORD = { on: 'On', quiet: 'On, no visits yet', scopes: 'Needs permission', off: 'Off' };
+export const PIXEL_WORD = { on: 'On', quiet: 'On, no visits yet', scopes: 'Waiting on Shopify', off: 'Off' };
 export const PIXEL_TONE = { on: 'good', quiet: 'warn', scopes: 'bad', off: 'quiet' };
 export const PIXEL_HELP = {
   on: 'Visits are arriving. Each order can be tied to the clicks before it.',
   quiet: 'The pixel is on but no visit has arrived in 24 hours. Check the theme embed is switched on in the store.',
-  scopes: 'The store has not allowed the two pixel permissions yet. Open the Mobius Digital app inside Shopify and press Turn on there.',
+  scopes: 'The store has not allowed the two pixel permissions yet. That waits on Shopify approving the Mobius Digital app; then the store owner opens the app inside Shopify and presses Turn on.',
   off: 'Visit tracking is off for this store.',
 };
 /** One brand's pixel state in a word: on (visits in 24 hours), quiet (on, none), scopes (cannot turn on yet), off. */
@@ -122,7 +131,17 @@ export function pixelRows(brands = []) {
   }).sort((a, b) => rank[a.state] - rank[b.state] || String(a.name).localeCompare(b.name));
 }
 export function pixelTotals(rows = []) {
-  return { stores: rows.length, on: rows.filter(r => r.on).length, visits: rows.reduce((s, r) => s + (r.events24h || 0), 0), quiet: rows.filter(r => r.state === 'quiet').length };
+  return { stores: rows.length, on: rows.filter(r => r.on).length, visits: rows.reduce((s, r) => s + (r.events24h || 0), 0), quiet: rows.filter(r => r.state === 'quiet').length,
+    waiting: rows.filter(r => r.state === 'scopes').length };
+}
+/** The Pixel tab's one question and its answer. allWaiting: every store waits on the permissions (nothing to show). */
+export function pixelAsk(t) {
+  const allWaiting = t.stores > 0 && t.waiting === t.stores;
+  const a = !t.stores ? 'No store has the Mobius Digital app yet.'
+    : allWaiting ? `Not yet. All ${t.stores} stores wait on Shopify to approve the Mobius Digital app. Once it is approved, each store owner opens the app inside Shopify and presses Turn on. Nothing to do here until then.`
+      : t.quiet ? `${many(t.on, 'store has', 'stores have')} it on; ${many(t.quiet, 'gets', 'get')} no visits yet. Check the theme embed is switched on in that store.`
+        : `${many(t.on, 'store has', 'stores have')} it on${t.waiting ? `, ${t.waiting} wait on Shopify` : ''}.`;
+  return { q: 'Is our visit pixel on in every store?', a, allWaiting };
 }
 /** The owner's Turn on / Turn off: the named write pixel.set, { act, on }. Never for the team. */
 export async function pixelSet(act, on, { owner = false, send } = {}) {
@@ -156,6 +175,15 @@ export function coverageLine(l = {}) {
 export function coverageBrands(answer, names = {}) {
   return ((answer && answer.brands) || []).map(b => ({ act: b.act_id, name: names[b.act_id] || b.act_id, ...coverageLine(b) }))
     .sort((a, b) => (a.touchedPct ?? 101) - (b.touchedPct ?? 101) || String(a.name).localeCompare(b.name));
+}
+/** The via columns worth a column: any with an order on some row (audit 12-06: four columns were all zeros). */
+export const liveVias = (rows, list = VIAS) => list.filter(v => (rows || []).some(r => r.via && r.via[v] > 0));
+/** The Coverage tab's one question and its answer. */
+export function coverageAsk(sum, rows = []) {
+  const low = rows.filter(r => r.touchedPct != null && r.touchedPct < 70).map(r => r.name);
+  const a = !sum.web ? 'No web orders joined yet.'
+    : `${sum.touchedPct}% of ${sum.web} web orders were tied to a visit; ${sum.noTouch} were not.${low.length ? ' Under 70%: ' + low.join(', ') + '.' : ''}`;
+  return { q: 'Can we see where each web order came from?', a };
 }
 /** One brand: per day, oldest first, and the total. */
 export function coverageDays(answer) {

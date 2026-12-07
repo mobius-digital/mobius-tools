@@ -23,17 +23,26 @@ export function cmpColumns(model = 'lastPlatformClick', win = '30', app = APP_NA
   const m = MODEL_WORD[model] || model;
   const w = WIN_WORD[win] || WIN_WORD[30];
   return [
-    { key: 'tw_orders', source: 'triple_whale', format: 'count', label: `Orders, Triple Whale ${m}, clicks of any age` },
-    { key: 'lc_orders', source: 'app', format: 'count', label: `Orders, ${app} ${m}, ${w}` },
-    { key: 'ratio_orders', source: 'app', format: 'ratio', label: `${app} as a share of Triple Whale, orders, ${m}` },
-    { key: 'tw_revenue', source: 'triple_whale', format: 'money', label: `Sales, Triple Whale ${m}, clicks of any age` },
-    { key: 'lc_revenue', source: 'app', format: 'money', label: `Sales, ${app} ${m}, ${w}` },
+    { key: 'tw_orders', source: 'triple_whale', format: 'count', short: 'Orders', label: `Orders, Triple Whale ${m}, clicks of any age` },
+    { key: 'lc_orders', source: 'app', format: 'count', short: 'Orders', label: `Orders, ${app} ${m}, ${w}` },
+    { key: 'ratio_orders', source: 'app', format: 'ratio', short: 'Our share', label: `${app} as a share of Triple Whale, orders, ${m}` },
+    { key: 'tw_revenue', source: 'triple_whale', format: 'money', short: 'Sales', label: `Sales, Triple Whale ${m}, clicks of any age` },
+    { key: 'lc_revenue', source: 'app', format: 'money', short: 'Sales', label: `Sales, ${app} ${m}, ${w}` },
   ];
 }
 /** The per ad columns: spend is Meta's, the two orders columns name their model and source. */
 export function adColumns(model = 'lastPlatformClick', win = '30', app = APP_NAME) {
   const c = cmpColumns(model, win, app);
-  return [{ key: 'spend', source: 'meta', format: 'money', label: 'Spend, Meta' }, c[0], c[1]];
+  return [{ key: 'spend', source: 'meta', format: 'money', short: 'Spend', label: 'Spend, Meta' }, c[0], c[1]];
+}
+/** The Side by side tab's one question and its answer (audit 12-06: the tab never said what it was for). */
+export function compareAsk(rows = []) {
+  const read = rows.filter(r => r.hasLc && r.ratio != null);
+  const low = read.filter(r => r.ratio < 0.5).map(r => `${r.name} ${pctText(r.ratio)}`);
+  const ready = rows.filter(r => r.pass).length;
+  const a = !read.length ? `No brand has ${APP_NAME} orders to compare yet.`
+    : `${ready ? `${ready} of ${rows.length} brands pass every check.` : 'No brand passes every check yet.'}${low.length ? ` Far under Triple Whale: ${low.join(', ')}. That is usually our pixel not on yet, so most orders have no visit to tie to, plus older clicks Triple Whale keeps.` : ''}`;
+  return { q: `Can ${APP_NAME} count ad sales as well as Triple Whale?`, a };
 }
 
 /** A share as a whole percent, or '' when unknown (never a made up zero). */
@@ -45,6 +54,12 @@ export function adMark(a) {
 }
 
 export const GATE_ORDER = ['joined_90', 'account_within_10', 'top_ads_within_15', 'no_zero_event_day', 'google_within_20'];
+/** Each check before switching, in plain words: what it asks and why it matters. */
+export const GATE_WHY = { joined_90: 'We need to see the visit before 9 of 10 web orders, or ads go uncredited.',
+  account_within_10: 'Our order count for the whole account should land close to Triple Whale.',
+  top_ads_within_15: 'The ads that spend most should get about the same credit on both sides.',
+  no_zero_event_day: 'A day with orders and no visits means the pixel dropped out that day.',
+  google_within_20: 'Google needs our link suffix on before we can count its orders.' };
 export const GATE_WORD = { joined_90: 'Orders tied to a visit, 90% or more', account_within_10: 'Account orders within 10% of Triple Whale',
   top_ads_within_15: 'Top 20 ads each within 15% or 2 orders', no_zero_event_day: 'No day with orders and no visits', google_within_20: 'Google within 20% of Triple Whale' };
 const n = v => (v == null ? '?' : String(Math.round(Number(v) * 10) / 10));
@@ -75,7 +90,7 @@ export function gateView(k, c = {}, daysRun = 0) {
   const pill = state === 'pass' ? { tone: 'good', word: 'Pass' } : state === 'na' ? { tone: 'quiet', word: 'Does not apply yet' } : { tone: state === 'fail' ? 'warn' : 'quiet', word: 'Not yet' };
   let text = gateText(k, c);
   if (state !== 'pass' && state !== 'na' && daysRun < 28) text += ` ${daysRun} of 28 days run.`;
-  return { key: k, label: GATE_WORD[k], ...pill, state, text };
+  return { key: k, label: GATE_WORD[k], why: GATE_WHY[k], ...pill, state, text };
 }
 /** The gate strip: every gate in order and the counts for the headline. */
 export function gateRows(gates = {}) {

@@ -336,4 +336,38 @@ await ok('WRITES-17: the apply toast counts tagged and errored rows; nothing tag
   assert.equal(none.tone, 'bad'); assert.match(none.text, /^No ad was tagged\./); assert.ok(!/applied/i.test(none.text));
 });
 
+await ok('audit 12-06: each tab asks one question and answers it in plain words', async () => {
+  const { tagsAsk, pixelAsk, coverageAsk, STATE_WORD, GOOGLE_WORD, RULES, TIKTOK_NOTE } = await import('../pages/tracking/model.js');
+  const { compareAsk } = await import('../pages/tracking/cmpmodel.js');
+  const t = tagsAsk({ brands: 3, live: 10, standard: 7, legacy: 1, partial: 1, untagged: 1, unread: 1 });
+  assert.match(t.q, /\?$/); assert.match(t.a, /^2 live Meta ads need tags/);
+  assert.match(tagsAsk({ brands: 2, partial: 0, untagged: 0, unread: 1 }).a, /1 brand was not read yet/);
+  /* build words gone from what the page prints */
+  const words = [Object.values(STATE_WORD), Object.values(GOOGLE_WORD), RULES, TIKTOK_NOTE].flat().join(' ');
+  for (const bad of ['tw_adid', 'Dry run', 'suffix', 'Paste by hand']) assert.ok(!words.includes(bad), bad);
+  /* every store waiting on Shopify = one line, no dead table */
+  const p = pixelAsk(pixelTotals([{ state: 'scopes' }, { state: 'scopes' }].map(x => ({ ...x, on: false }))));
+  assert.ok(p.allWaiting); assert.match(p.a, /Shopify to approve the Mobius Digital app/);
+  assert.ok(!pixelAsk({ stores: 2, on: 1, waiting: 1, quiet: 0, visits: 5 }).allWaiting);
+  const c = coverageAsk({ web: 100, touchedPct: 68, noTouch: 32 }, [{ name: 'Grunk', touchedPct: 60 }, { name: 'Bonk', touchedPct: 90 }]);
+  assert.match(c.a, /^68% of 100 web orders were tied to a visit; 32 were not\. Under 70%: Grunk\.$/);
+  const s = compareAsk([{ name: 'Party Patch', hasLc: true, ratio: 0.09 }, { name: 'Bonk', hasLc: true, ratio: 0.95, pass: true }]);
+  assert.match(s.a, /^1 of 2 brands pass every check\. Far under Triple Whale: Party Patch 9%/);
+});
+
+await ok('audit 12-06: Coverage shows only columns with orders and No touch is the brand count', async () => {
+  const { liveVias } = await import('../pages/tracking/model.js');
+  const rows = [{ via: { pixel: 3, person: 0, none: 1 }, noTouch: 68 }, { via: { pixel: 0, landing_site: 2, none: 0 } }];
+  assert.deepEqual(liveVias(rows, ['pixel', 'checkout_token', 'person', 'landing_site']), ['pixel', 'landing_site']);
+  const cov = fs.readFileSync(new URL('../pages/tracking/coverage.js', import.meta.url), 'utf8');
+  assert.match(cov, /num\(r\.noTouch\)/); assert.ok(!/\$\{data\.cov\.from\} to/.test(cov));
+});
+
+await ok('audit 12-06: Side by side headers are short, the full label rides as the hover, checks say why', () => {
+  for (const c of cmpColumns('lastPlatformClick', '30', APP_NAME)) assert.ok(c.short && c.short.length <= 10, c.key);
+  const cmp = fs.readFileSync(new URL('../pages/tracking/compare.js', import.meta.url), 'utf8');
+  assert.match(cmp, /title: c\.label/); assert.match(cmp, /'No data'/);
+  for (const r of gateRows({ checks: {} }).rows) assert.ok(r.why && r.why.length > 10, r.key);
+});
+
 done('tracking');

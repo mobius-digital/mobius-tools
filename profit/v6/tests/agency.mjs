@@ -5,9 +5,10 @@
 import assert from 'node:assert/strict';
 import { ok, done, useFixtures, NL, CK, NOW } from './_fixtures.mjs';
 import { session } from '../session.js';
+import { setReader } from '../data.js';
 import { storeSales, adSpend, storeMer } from '../metrics.js';
 import { windowFor } from '../window.js';
-import { brandRows, standing, changesHref, unread } from '../pages/all-brands/model.js';
+import { brandRows, standing, changesHref, unread, totalsOf, amazonInSpend, todayUnread } from '../pages/all-brands/model.js';
 import { loadAllBrands } from '../pages/all-brands/reads.js';
 import { clientsModel } from '../pages/clients/reads.js';
 import { sampleClients } from '../pages/clients/sample.js';
@@ -46,7 +47,7 @@ await ok('All brands: worst first (goal standing from metrics.goalStatus)', () =
   assert.equal(rows.find(r => r.id === 'b2').waiting, 3);
   assert.deepEqual(unread(rows), ['Not Connected'], 'a row with a not ok number is named');
 });
-await ok('All brands: rows are the Home reads; the totals strip is metrics.js \'all\' with source and as-of', async () => {
+await ok('All brands: rows are the Home reads; the totals row is the rows added up (audit 12-06)', async () => {
   await useFixtures();
   const d = await loadAllBrands(session().brands, { now: NOW });
   const rows = brandRows(d.list, d);
@@ -56,16 +57,48 @@ await ok('All brands: rows are the Home reads; the totals strip is metrics.js \'
   assert.equal(nl.mer, (await storeMer(b, week, O)).value);
   assert.ok(nl.metrics.week.value > 0 && nl.mer > 0);
   assert.equal(rows.length, session().brands.length);
-  const aw = windowFor(null, { preset: '7d' }, NOW);
-  const [sales, spend, mer] = await Promise.all([storeSales('all', aw, { ...O, goal: false }), adSpend('all', aw, { ...O, goal: false }), storeMer('all', aw, O)]);
-  assert.equal(d.totals.week.value, sales.value);
-  assert.equal(d.totals.spend.value, spend.value);
-  assert.equal(d.totals.mer.value, mer.value, 'the totals MER is metrics.js storeMer for all brands');
-  assert.ok(d.totals.mer.value > 0 && d.totals.mer.source && d.totals.mer.asOf, 'with a source and an as-of');
-  /* every brand, not only the ones whose own read answered: more than Northlake and Copper Kettle together */
-  assert.ok(d.totals.week.value > nl.metrics.week.value + (rows.find(r => r.id === CK).metrics.week.value || 0));
+  /* the totals equal the rows: never a second agency read that disagrees with them (VF $23,763 row, $83,423 total vs
+     $107,133 of rows) */
+  const add = k => Math.round(rows.reduce((t, r) => t + (r.metrics[k] && r.metrics[k].state !== 'error' && r.metrics[k].state !== 'not_connected' && r.metrics[k].value != null ? +r.metrics[k].value : 0), 0) * 100) / 100;
+  assert.equal(d.totals.week.value, add('week'));
+  assert.equal(d.totals.spend.value, add('spend'));
+  assert.ok(d.totals.mer.value > 0);
   for (const r of rows) for (const href of [r.href, r.waitingHref, r.changesHref]) assert.ok(validHref(href), href);
   assert.ok(!/\?/.test(changesHref()), 'no ?brand= on the agency Changes link');
+});
+await ok('All brands: totals add up, MER over brands with both, Amazon named, today not read, store connected by the read', () => {
+  const list = [
+    { brand: B('a', 'A'), today: M(100), week: M(1000), spend: M(400), mer: M(2.5, 2.5) },
+    { brand: B('vf', 'Vet Formula'), today: M(50), week: M(1000), spend: { ...M(23763), breakdown: { rows: [{ id: 'meta', value: 338 }, { id: 'amazon', value: 20337 }] } }, mer: M(0.04, null) },
+    { brand: B('y', 'Yak', { connections: ['meta', 'triple_whale'] }), today: M(0), week: M(6084), spend: M(2000), mer: M(3, 2.5) },
+    { brand: B('vp', 'VetriPaws', { connections: ['meta', 'klaviyo'] }), today: M(38.94), week: M(774.81), spend: M(1103.98), mer: M(0.7, null) },
+    { brand: B('n', 'No Store'), today: M(null, null, 'not_connected'), week: M(null, null, 'not_connected'), spend: M(80), mer: M(null, null, 'pending') },
+  ];
+  const rows = brandRows(list);
+  const T = totalsOf(rows);
+  assert.equal(T.spend.value, 400 + 23763 + 2000 + 1103.98 + 80, 'total spend = the rows');
+  assert.equal(T.week.value, 1000 + 1000 + 6084 + 774.81);
+  assert.equal(T.mer.value, Math.round(((1000 + 1000 + 6084 + 774.81) / (400 + 23763 + 2000 + 1103.98)) * 100) / 100, 'MER only over brands with both');
+  assert.deepEqual(T.left, ['No Store']);
+  assert.equal(amazonInSpend(rows.find(r => r.id === 'vf').metrics.spend), 20337);
+  assert.equal(amazonInSpend(rows.find(r => r.id === 'a').metrics.spend), null);
+  assert.equal(todayUnread(rows.find(r => r.id === 'y')), true, 'Yak $0 today against a selling week = not read yet');
+  assert.equal(todayUnread(rows.find(r => r.id === 'a')), false);
+  /* a Shopify store with no Triple Whale and no shopify row in connections is connected (VetriPaws) */
+  assert.equal(rows.find(r => r.id === 'vp').connected, true);
+  assert.equal(rows.find(r => r.id === 'n').connected, false);
+});
+await ok('a store with Shopify through the app and no Triple Whale reads its sales (VetriPaws, audit 12-06)', async () => {
+  const win = { from: '2026-11-30', to: '2026-12-06', days: 7, preset: 'custom', partial: false };
+  const rows = ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06'].map(date => ({ date, sales: 100, orders: 2 }));
+  const client = store => ({ account: { act_id: 'brand_vp' }, rows, totals: { sales: 700, orders: 14 }, store_source: store });
+  const vp = { id: 'brand_vp', slug: 'vp', name: 'VP', connections: ['meta', 'klaviyo'] };
+  setReader(async path => (/\/api\/client\?/.test(path) ? client('shopify') : {}));
+  const s = await storeSales(vp, win, { ...O, goal: false });
+  assert.equal(s.state, 'ok'); assert.equal(s.value, 700);
+  setReader(async path => (/\/api\/client\?/.test(path) ? client('triple_whale') : {}));
+  assert.equal((await storeSales({ ...vp, id: 'brand_vp2' }, win, { ...O, goal: false })).state, 'not_connected', 'no store source of its own: not connected');
+  setReader(null);
 });
 await ok('one waiting unit: All brands, Approvals and Clients show the same number per brand', async () => {
   await useFixtures();
@@ -97,6 +130,20 @@ await ok('Clients: no money column unless the answer carries one; asks and login
   assert.equal(owner.rows[0].retainer, 3000);
   assert.ok(m.requests.every(r => r.waitsOn === 'us' || r.waitsOn === 'client'));
   assert.equal(m.requests[0].waitsOn, 'us');
+});
+await ok('Clients: demo and paused brands out, the owner\'s own login out, looked this week counts clients (audit 12-06)', () => {
+  const brands = [B('brand_lucky', 'Lucky Golf'), B('brand_vp', 'VetriPaws'), B('brand_si', 'SpeedIn'), B('brand_demo', 'Harborline Supply', { status: 'demo' }), B('brand_p', 'Paused Co', { status: 'paused' })];
+  const clients = { clients: [
+    { email: 'sam@example.com', name: 'Sam Owner', brands: [{ id: 'brand_lucky' }], last_seen: '2026-12-05' },
+    { email: 'dan@example.com', name: 'Dan', brands: [{ id: 'brand_lucky' }], last_seen: '2026-10-23' },
+    { email: 'p@example.com', name: 'Pranitha', brands: [{ id: 'brand_vp' }, { id: 'brand_si' }], last_seen: '2026-12-03' },
+  ] };
+  const m = clientsModel({ brands, clients, requests: { items: [] }, onboard: { clients: [] } }, { brands, today: '2026-12-06', me: { email: 'sam@example.com', name: 'Sam Owner' } });
+  assert.deepEqual(m.rows.map(r => r.name).sort(), ['Lucky Golf', 'SpeedIn', 'VetriPaws']);
+  assert.equal(m.counts.paused, 2, 'demo and paused are counted as not listed');
+  assert.equal(m.counts.logins, 2, 'the owner\'s own login is not a client login');
+  assert.deepEqual(m.rows.find(r => r.name === 'Lucky Golf').people.map(p => p.name), ['Dan']);
+  assert.equal(m.counts.recent, 2, 'two clients (VetriPaws, SpeedIn) looked this week, by row');
 });
 await ok('Team: no owner block unless the answer carries one; the No owner list and who does what', () => {
   const s = sampleTeam(TODAY);

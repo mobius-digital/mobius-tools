@@ -54,12 +54,12 @@ function openClient(r, today) {
 let OFF = null;
 function draw(el, ctx, d) {
   abStyle(); apStyle();
-  const m = clientsModel(d, { brands: ctx.session.brands, today: d.today });
+  const m = clientsModel(d, { brands: ctx.session.brands, today: d.today, me: ctx.session.me || null });
   const tab = query().get('tab') === 'requests' ? 'requests' : 'all';
   const body = h('div');
   const c = m.counts;
   const strip = h('div', { class: 'ab-strip' },
-    h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Clients running'), h('span', { class: 'v' }, String(c.running)), h('span', { class: 's' }, c.paused ? c.paused + ' paused, not listed' : 'none paused')),
+    h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Clients running'), h('span', { class: 'v' }, String(c.running)), h('span', { class: 's' }, c.paused ? c.paused + ' paused or demo, not listed' : 'none paused')),
     h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Client logins'), h('span', { class: 'v' }, String(c.logins)), h('span', { class: 's' }, c.recent + ' looked this week')),
     h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Never signed in'), h('span', { class: 'v' }, String(c.never)), h('span', { class: 's' }, c.never ? 'invited, not in yet' : 'everyone is in')),
     h('a', { class: 'ab-fig', href: '#/agency/all/clients/index?tab=requests', onClick: e => { e.preventDefault(); setTab('requests'); window.dispatchEvent(new CustomEvent('lx:query')); } }, h('span', { class: 'l' }, 'Asks waiting for us'), h('span', { class: 'v' }, String(c.us)), h('span', { class: 's' }, c.client + ' waiting for them')));

@@ -40,14 +40,23 @@ const OPEN_US = i => (i.kind === 'request' && i.status === 'open') || (i.kind ==
 const OPEN_CLIENT = i => (i.kind === 'approval' || i.kind === 'ask') && i.status === 'open';
 const KIND_WORD = { request: 'Request', approval: 'Approval', ask: 'Ask' };
 
-/** The page model. Rows drop money when the answer carries none. */
-export function clientsModel(d, { brands = [], today } = {}) {
+/* Not a client (audit 12-06): a demo brand (Harborline Supply), a paused one, an archived one. Only status 'active'
+   is a client; the rest are counted once in "not listed". */
+const isClient = b => !b.status || b.status === 'active';
+/* The signed-in owner's own login on a brand (Cole on Lucky Golf) is not a client login. */
+const localOf = e => String(e || '').toLowerCase().split('@')[0];
+const isMe = (p, me) => !!me && ((me.name && p.name && String(p.name).trim().toLowerCase() === String(me.name).trim().toLowerCase())
+  || (me.email && localOf(p.email) === localOf(me.email) && localOf(me.email).length > 2));
+
+/** The page model. Rows drop money when the answer carries none. me: the signed-in person ({ name, email }). */
+export function clientsModel(d, { brands = [], today, me = null } = {}) {
   const known = new Map((brands || []).map(b => [b.id, b]));
   const src = Array.isArray(d.brands) && d.brands.length ? d.brands : brands;
   const all = src.map(b => ({ id: b.id, name: b.name || (known.get(b.id) || {}).name || b.id, slug: slugOf(b, known.get(b.id)), status: b.status || 'active', color: b.color || (known.get(b.id) || {}).color || null,
     ...('retainer' in b ? { retainer: b.retainer } : {}) }));
-  const running = all.filter(b => b.status !== 'paused' && b.status !== 'archived');
-  const logins = ((d.clients && d.clients.clients) || []).map(({ email, name, brands: bs, invited_at, last_sign_in, last_seen }) => ({ email, name, brands: bs || [], invited_at, last_sign_in, last_seen }));
+  const running = all.filter(isClient);
+  const logins = ((d.clients && d.clients.clients) || []).map(({ email, name, brands: bs, invited_at, last_sign_in, last_seen }) => ({ email, name, brands: bs || [], invited_at, last_sign_in, last_seen }))
+    .filter(p => !isMe(p, me));
   const items = (d.requests && d.requests.items) || [];
   const onb = new Map(((d.onboard && d.onboard.clients) || []).map(o => [o.act, o]));
   const of = id => logins.filter(p => (p.brands || []).some(b => (b.id || b) === id));
@@ -69,8 +78,10 @@ export function clientsModel(d, { brands = [], today } = {}) {
     .sort((a, b) => (a.waitsOn === 'us' ? 0 : 1) - (b.waitsOn === 'us' ? 0 : 1) || a.since.localeCompare(b.since));
   return {
     rows, requests, money,
-    counts: { running: running.length, paused: all.filter(b => b.status === 'paused').length, logins: logins.length,
-      recent: logins.filter(p => seenDay(p) && ageDays(seenDay(p), today) <= 7).length, never: logins.filter(p => !p.last_sign_in && !p.last_seen).length,
+    /* recent = CLIENTS (rows) someone looked at in the last 7 days, the same thing the Last sign-in column shows per row
+       (audit 12-06: "2 looked this week" counted people while 3 rows showed a sign-in inside 7 days) */
+    counts: { running: running.length, paused: all.length - running.length, logins: logins.length,
+      recent: rows.filter(r => r.lastSeen && ageDays(r.lastSeen, today) <= 7).length, never: logins.filter(p => !p.last_sign_in && !p.last_seen).length,
       us: requests.filter(r => r.waitsOn === 'us').length, client: requests.filter(r => r.waitsOn === 'client').length },
   };
 }

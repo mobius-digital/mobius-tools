@@ -10,13 +10,21 @@ import { numText } from '../../kit/number.js';
 import { APP_NAME } from '../../config.js';
 import { style as abStyle } from '../all-brands/style.js';
 import { style as apStyle } from '../approvals/style.js';
-import { cmpColumns, adColumns, adMark, gateRows, coverageStrip, compareBrands, pctText, platformName, ageNote, CMP_WINS, AGE_NOTE, WHY_NOTE } from './cmpmodel.js';
+import { cmpColumns, adColumns, adMark, gateRows, coverageStrip, compareBrands, compareAsk, pctText, platformName, ageNote, CMP_WINS, AGE_NOTE, WHY_NOTE } from './cmpmodel.js';
+import { span as dates } from '../approvals/model.js';
 import { SOURCES } from '../../sources.js';
 import { loadCompare, loadCompareAll } from './reads.js';
 
 const fig = (label, value, sub) => h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, label), h('span', { class: 'v' }, value), sub ? h('span', { class: 's' }, sub) : null);
-const val = (v, f) => (v == null ? '' : f === 'ratio' ? pctText(v) : numText(v, f === 'money' ? 'money' : 'count'));
-const th = c => h('th', { scope: 'col' }, c.source ? srcIcon(c.source, { size: 12 }) : null, c.source ? ' ' : null, c.label);
+/* a blank cell read as broken (audit 12-06): an unknown value says No data */
+const val = (v, f) => (v == null ? 'No data' : f === 'ratio' ? pctText(v) : numText(v, f === 'money' ? 'money' : 'count'));
+/* short header, the logo says whose; the full label (model and window) is the hover title */
+const th = c => h('th', { scope: 'col', title: c.label }, c.source ? srcIcon(c.source, { size: 12 }) : null, c.source ? ' ' : null, c.short || c.label);
+/** Our share of Triple Whale as a small bar to 100% (the line is parity). */
+const shareBar = v => (v == null ? 'No data' : h('span', { style: 'display:inline-flex;align-items:center;gap:8px;white-space:nowrap' },
+  h('span', { style: 'position:relative;display:inline-block;width:72px;height:6px;border-radius:3px;background:var(--line,rgba(127,127,127,.25));overflow:hidden' },
+    h('span', { style: `position:absolute;left:0;top:0;bottom:0;width:${Math.max(2, Math.min(100, Math.round(v * 100)))}%;border-radius:3px;background:${v >= 0.9 ? 'var(--good,#3fb950)' : v >= 0.5 ? 'var(--warn,#d29922)' : 'var(--bad,#f85149)'}` })),
+  pctText(v)));
 
 export function comparePage(el, ctx, data) {
   const rows = compareBrands(data);
@@ -24,20 +32,22 @@ export function comparePage(el, ctx, data) {
   const head = h('div', { class: 'ab-strip' },
     fig('Brands', numText(rows.length, 'count'), `${withLc} with our own data`),
     fig('Ready to switch', numText(passing, 'count'), 'every check passed, 28 days run'),
-    fig('Window', data && data.from ? `${data.from} to ${data.to}` : '', 'last platform click'));
-  const notes = [h('p', { class: 'ap-note' }, AGE_NOTE), h('p', { class: 'ap-note' }, WHY_NOTE)];
-  if (!rows.length) return swap(el, h('div', { class: 'ab' }, head, empty({ title: 'No brands to compare yet', text: 'Brands show here once their store sends orders.', icon: 'grid' })));
+    fig('Window', data && data.from ? dates(data.from, data.to) : 'Not read yet', 'last platform click'));
+  const ask = compareAsk(rows);
+  const q = h('div', null, h('p', { class: 'ap-lab' }, ask.q), h('p', { class: 'ap-where' }, ask.a));
+  const notes = [h('p', { class: 'ap-note' }, AGE_NOTE)];
+  if (!rows.length) return swap(el, h('div', { class: 'ab' }, q, head, empty({ title: 'No brands to compare yet', text: 'Brands show here once their store sends orders.', icon: 'grid' })));
   const cols = cmpColumns('lastPlatformClick', '30', APP_NAME);
   const table = h('div', { class: 'ab-card' }, h('div', { class: 'ab-scroll' }, h('table', { class: 'ab-t' },
     h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Brand'), th(cols[0]), th(cols[1]), th(cols[2]),
-      h('th', { scope: 'col' }, 'Orders tied to a visit'), h('th', { scope: 'col' }, 'Checks'), h('th', { scope: 'col' }, 'Days run'))),
+      h('th', { scope: 'col', title: 'Web orders we saw the visit for' }, 'Visit seen'), h('th', { scope: 'col', title: 'The 5 checks before we switch from Triple Whale. Open a brand to see each one.' }, 'Checks'), h('th', { scope: 'col', title: 'Days of our own data, 28 needed' }, 'Days'))),
     h('tbody', null, rows.map(r => h('tr', { onClick: () => openBrand(r) },
       h('td', null, h('span', { class: 'ab-name' }, h('span', null, r.name))),
-      h('td', null, val(r.tw, 'count')), h('td', null, r.hasLc ? val(r.lc, 'count') : 'No data yet'), h('td', null, val(r.ratio, 'ratio')),
-      h('td', null, pctText(r.coverage)),
+      h('td', null, val(r.tw, 'count')), h('td', null, r.hasLc ? val(r.lc, 'count') : 'No data yet'), h('td', null, shareBar(r.ratio)),
+      h('td', null, val(r.coverage, 'ratio')),
       h('td', null, r.pass ? pill('good', 'Ready') : pill('quiet', `${r.passed} of ${r.apply} pass`)),
       h('td', null, numText(r.daysRun, 'count'))))))));
-  swap(el, h('div', { class: 'ab' }, head, ...notes, table));
+  swap(el, h('div', { class: 'ab' }, q, head, table, ...notes));
 }
 
 function openBrand(r) {
@@ -65,9 +75,9 @@ export function brandBody(d, win = '30') {
   const cov = coverageStrip(d.coverage);
   const ads = adColumns(d.model, win, APP_NAME);
   return [
-    h('p', { class: 'ap-where' }, d.lc_from ? `Our own data from ${d.lc_from}${d.pixel_from ? `, our pixel from ${d.pixel_from}` : ''}. ${d.from} to ${d.to}.` : `No ${APP_NAME} data for this brand yet. ${d.from} to ${d.to}.`),
+    h('p', { class: 'ap-where' }, d.lc_from ? `Our own data from ${dates(d.lc_from)}${d.pixel_from ? `, our pixel from ${dates(d.pixel_from)}` : ''}. ${dates(d.from, d.to)}.` : `No ${APP_NAME} data for this brand yet. ${dates(d.from, d.to)}.`),
     h('p', { class: 'ap-lab' }, `Checks before switching: ${g.pass ? 'all pass' : `${g.passed} of ${g.apply} pass`}, ${g.daysRun} of 28 days run`),
-    ...g.rows.map(x => h('div', { class: 'ap-row' }, h('span', { class: 'ap-what' }, h('b', null, x.label), h('small', null, x.text)), h('span', { class: 'ap-acts' }, pill(x.tone, x.word)))),
+    ...g.rows.map(x => h('div', { class: 'ap-row' }, h('span', { class: 'ap-what' }, h('b', null, x.label), h('small', null, x.why ? `${x.why} ${x.text}` : x.text)), h('span', { class: 'ap-acts' }, pill(x.tone, x.word)))),
     h('p', { class: 'ap-lab' }, 'Per platform'),
     table(cols, d.platforms || [], { label: 'Platform', cell: x => platformName(x.platform, SOURCES) }),
     ageNote(win) ? h('p', { class: 'ap-note' }, ageNote(win)) : null,

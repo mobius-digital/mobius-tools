@@ -71,10 +71,13 @@ function draw() {
   const sends = m.groups.flatMap(g => g.entries.filter(e => e.type === 'send'));
   const others = m.groups.flatMap(g => g.entries.filter(e => e.type !== 'send'));
   const ready = sends.filter(i => laneOf(i) === 'ready'), reads = sends.filter(i => laneOf(i) === 'read'), check = sends.filter(i => laneOf(i) === 'check');
+  /* past their date, or a hands off brand: their own card at the bottom, never in Send all (audit 12-06) */
+  const old = sends.filter(i => laneOf(i) === 'old').sort((x, y) => (y.stale || 0) - (x.stale || 0));
 
   /* the answer line: what is here, in the order to clear it */
   const parts = [ready.length ? many(ready.length, 'ready to send', 'ready to send') : null, reads.length ? many(reads.length, 'report needs a summary', 'reports need a summary') : null,
-    check.length ? many(check.length, 'to check first', 'to check first') : null, others.length ? many(others.length, 'waiting elsewhere', 'waiting elsewhere') : null].filter(Boolean);
+    check.length ? many(check.length, 'to check first', 'to check first') : null, others.length ? many(others.length, 'waiting elsewhere', 'waiting elsewhere') : null,
+    old.length ? many(old.length, 'old one', 'old ones') + ' to clear' : null].filter(Boolean);
   const a = parts.length ? Cap(parts.join(', ')) + '.' : 'Nothing waits on a yes.';
   const page = h('div', { class: 'l7 ag7' });
   page.append(pageAsk({ q: 'What is waiting on a yes?', a: brandObj ? brandObj.name + ': ' + a : a }));
@@ -116,6 +119,11 @@ function draw() {
       two.push(c);
     }
     two.forEach(c => { c.classList.add('ag7-w12'); grid.append(c); });
+    if (old.length) {
+      const c = card({ title: 'Old, not sent', cls: 'ag7-w12', answer: 'Past their date, or for a hands off brand. Send all never sends these. Do not send clears them.' });
+      c.append(h('div', { class: 'ag7-rows' }, old.map(i => sendRow(i, m, act, colorOf))));
+      grid.append(c);
+    }
   }
   if (elsewhere.length) {
     const c = card({ title: 'Creative and asks', answer: 'Review opens each card here. The rest open their own page.', cls: 'ag7-w12' });
@@ -147,7 +155,7 @@ function sendRow(i, m, act, colorOf) {
   return h('div', { class: 'ag7-row' },
     h('div', { class: 'ag7-what' },
       h('div', { class: 'ag7-top' }, brandTag(i.brand, colorOf(i.act_id)), h('span', { class: 'ag7-type' }, TYPE[typeOf(i)]), age(String(i.drafted_at || i.day || '').slice(0, 10)),
-        laneOf(i) === 'check' ? h('span', { class: 'ag7-chip' + (i.hold || i.status === 'error' ? ' us' : '') }, st.text) : null),
+        laneOf(i) === 'check' || laneOf(i) === 'old' ? h('span', { class: 'ag7-chip' + (i.hold || i.status === 'error' ? ' us' : '') }, st.text) : null),
       h('b', null, titleOf(i)),
       h('small', null, String(subOf(i) || '').replace(/^./, c => c.toUpperCase()))),
     acts);

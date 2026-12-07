@@ -37,7 +37,9 @@ await ok('one unit: a waiting row. The strip, the brand filter, the per brand co
   const a = { ...answers(), calls: { rows: [{ act_id: NL, platform: 'meta', kind: 'cut' }, { act_id: NL, platform: 'meta', kind: 'cut' }, { act_id: SS, platform: 'meta', kind: 'cut' }] } };
   const m = approvalsModel(a, { brands: BRANDS, today: TODAY });
   assert.equal(m.total, m.count, 'unfiltered, every row is shown once');
-  assert.equal(m.summary.reduce((t, c) => t + c.value, 0), m.total, 'the strip counts rows');
+  /* the chips count the things a row holds (audit 12-06: "Ad suggestions 7" was 28 suggestions); the totals stay rows */
+  assert.equal(m.summary.reduce((t, c) => t + c.value, 0), m.items.length + m.rows.reduce((t, r) => t + (r.n || 1), 0), 'the chips count things');
+  assert.equal(m.summary.find(c => c.id === 'suggestions').value, 3, 'three suggestions over two brand rows');
   const by = waitingByBrand(m);
   for (const b of BRANDS) {
     const fm = approvalsModel(a, { brands: BRANDS, today: TODAY, brand: b.slug });
@@ -232,6 +234,29 @@ await ok('Slack text reads as plain parts, never HTML', () => {
   assert.deepEqual(slackParts('*Hi* <https://example.com|the report> <b>'), [{ t: 'b', s: 'Hi' }, { t: 'text', s: ' ' }, { t: 'u', s: 'the report' }, { t: 'text', s: ' ' }, { t: 'text', s: 'b' }]);
 });
 
+await ok('old news never rides in Send all: week-old dailies, long-past reports and hands off brands (audit 12-06)', () => {
+  const briefs = { rows: [
+    { act_id: NL, account_name: 'Northlake Golf', date: '2026-11-27', status: 'draft', text: 'team brief: :wave: *Sales* up &amp; away' },
+    { act_id: NL, account_name: 'Northlake Golf', date: '2026-12-05', status: 'draft', text: 'Yesterday was fine' },
+    { act_id: SS, account_name: 'Summit Sticks', date: '2026-12-05', status: 'draft', text: 'Fine' },
+  ] };
+  const reports = { rows: [
+    { act_id: NL, account_name: 'Northlake Golf', period: 'weekly', period_start: '2026-09-28', period_end: '2026-10-04', status: 'draft', read_status: 'approved' },
+    { act_id: NL, account_name: 'Northlake Golf', period: 'weekly', period_start: '2026-11-23', period_end: '2026-11-29', status: 'draft', read_status: 'approved' },
+  ] };
+  const brands = [{ id: NL, slug: 'nl', name: 'Northlake Golf' }, { id: SS, slug: 'ss', name: 'Summit Sticks', handsOff: true }];
+  const m = approvalsModel({ briefs, reports, calls: { rows: [] }, board: { cards: [] }, requests: { items: [] }, notices: { bell: [] } }, { brands, today: '2026-12-06' });
+  const by = k => m.items.find(i => i.key === k);
+  assert.equal(laneOf(by('brief|' + NL + '|2026-11-27')), 'old');
+  assert.equal(by('brief|' + NL + '|2026-11-27').stale, 9);
+  assert.equal(laneOf(by('brief|' + NL + '|2026-12-05')), 'ready');
+  assert.equal(laneOf(by('brief|' + SS + '|2026-12-05')), 'old', 'a hands off brand never sends from Send all');
+  assert.equal(laneOf(by('report|' + NL + '|weekly|2026-09-28')), 'old');
+  assert.equal(laneOf(by('report|' + NL + '|weekly|2026-11-23')), 'ready', 'last week is still fresh');
+  assert.deepEqual(batchOf(m.items).map(i => i.key).sort(), ['brief|' + NL + '|2026-12-05', 'report|' + NL + '|weekly|2026-11-23']);
+  assert.match(statusOf(by('brief|' + NL + '|2026-11-27')).text, /9 days old/);
+  assert.equal(by('brief|' + NL + '|2026-11-27').preview, 'Sales up & away', 'Slack markup out of the preview');
+});
 done('approvals');
 /* v5's modules keep a timer open: end here once the results are printed */
 process.exit(process.exitCode || 0);

@@ -7,7 +7,7 @@
 import { h, put, swap, statusDot, empty, errorState } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import { canOpen } from '../approvals/model.js';
-import { brandRows, unread, changesHref } from './model.js';
+import { brandRows, unread, changesHref, totalsOf, todayUnread } from './model.js';
 import { approvalsHref } from '../approvals/model.js';
 import { relativeTime } from '../../fmt.js';
 import { loadAllBrands } from './reads.js';
@@ -39,8 +39,8 @@ function render(el, ctx, d) {
   if (!d || d.refused) return put(el, empty({ title: 'The team\'s page', text: 'All brands is for the team.', icon: 'lock' }));
   const rows = brandRows(d.list, { waiting: d.waiting, changes: d.changes });
   if (!rows.length) return put(el, empty({ title: 'No brands yet', text: 'Brands show here once they are connected.' }));
-  /* the totals are metrics.js 'all' Metrics (one agency read, every brand): drawn with their state, source and as-of */
-  const T = d.totals || {};
+  /* the totals are the rows added up (model.js totalsOf), so the total row equals the rows */
+  const T = totalsOf(rows);
   const wk = d.week ? d.week.dates : 'Last 7 days';
   const under = rows.filter(r => r.status.id === 'under').length;
   const missing = unread(rows);
@@ -59,7 +59,7 @@ function render(el, ctx, d) {
     h('thead', null, h('tr', null, ['Brand', 'Status', 'Sales today', 'Sales 7 days', 'Ad spend 7 days', 'Store MER 7 days', 'Waiting', 'Changes'].map((c, i) => h('th', { scope: 'col', class: i < 2 ? 'l' : null, style: i === 1 ? { textAlign: 'left' } : null }, c)))),
     h('tbody', null, rows.map(r => h('tr', { onClick: e => { if (!e.target.closest('a')) location.hash = r.href; } },
       h('td', null, name(r)), h('td', { class: 'l' }, status(r)),
-      h('td', null, cellOf(r.metrics.today)), h('td', null, cellOf(r.metrics.week)), h('td', null, cellOf(r.metrics.spend)),
+      h('td', null, todayUnread(r) ? h('span', { class: 'ab-q' }, 'No sales read yet') : cellOf(r.metrics.today)), h('td', null, cellOf(r.metrics.week)), h('td', null, cellOf(r.metrics.spend)),
       h('td', null, merCell(r)), h('td', null, countLink(r.waiting, r.waitingHref, 'waiting')), h('td', null, countLink(r.changes, r.changesHref, 'changes'))))),
     h('tfoot', null, h('tr', null, h('td', null, 'All brands'), h('td', { class: 'l' }, ''), h('td', null, cellOf(T.today)), h('td', null, cellOf(T.week)), h('td', null, cellOf(T.spend)), h('td', null, cellOf(T.mer)),
       h('td', null, d.waitingTotal == null ? '' : countLink(d.waitingTotal, waitHref, 'waiting')), h('td', null, d.changesTotal == null ? '' : countLink(d.changesTotal, chHref, 'changes')))));
@@ -74,7 +74,7 @@ function render(el, ctx, d) {
       h('span', null, h('small', null, 'Changes 7 days'), h('b', null, countLink(r.changes, r.changesHref, 'changes')))))));
   put(el, h('div', { class: 'ab' }, strip,
     d.failed && d.failed.length ? h('p', { class: 'ab-warn' }, 'Not read just now: ' + d.failed.join(', ') + '. Those counts show 0.') : null,
-    missing.length ? h('p', { class: 'ab-warn' }, 'Not read in full on their own row (not synced, not connected or not read): ' + missing.join(', ') + '. The totals are the agency read of every brand, so they are more than the rows below add up to.') : null,
+    missing.length ? h('p', { class: 'ab-warn' }, 'Not read in full on their own row (not synced, not connected or not read): ' + missing.join(', ') + '. The totals add up the numbers that were read.') : null,
     h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Every brand'), h('p', null, 'Worst first: not connected, then under its MER goal. Store MER is store sales over all ad spend, ' + wk + '.')),
       h('div', { class: 'ab-scroll' }, table), list)));
 }

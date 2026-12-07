@@ -68,7 +68,14 @@ export function channelOf(actId, rawBrands, sampleChannels) {
   return { known: true, has: !!b.client_channel, id: b.client_channel || null };
 }
 
-const first = s => String(s || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+/** A preview line as a person reads it: Slack markup out (audit 12-06: ":wave:" and "*" showed as typed). */
+export function plainPreview(s) {
+  return String(s || '')
+    .replace(/<([^|>]+)\|([^>]+)>/g, '$2').replace(/<(https?:[^>]+)>/g, '$1').replace(/<[@#!][^>]*>/g, '')
+    .replace(/:[a-z0-9_+-]+:/gi, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/(^|\s)[*_~]+(?=\S)|(?<=\S)[*_~]+(?=\s|$|[.,!?:;])/g, '$1').replace(/\s+/g, ' ').trim();
+}
+const first = s => plainPreview(s).slice(0, 140);
 /** The waiting messages from the two lists (v5 a-to-send load): skipped rows dropped, reports carry their read
     status when the list has it (read: null when the server is older and did not say). */
 export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels, posted } = {}) {
@@ -89,9 +96,22 @@ export function sendItems({ briefs, reports, holds, rawBrands, sampleChannels, p
   }
   return items;
 }
-/** The v7 card a message row sits in: 'read' (a report with no approved read), 'check' (held numbers, no client
-    channel, posted to the team) or 'ready'. */
+/* ---------- old news (audit 12-06: Send all held Nov 27 and 28 dailies on Dec 6, and Sep 28 weekly reports) ---------- */
+/** A daily update is old once its day is more than 2 days back (yesterday's goes out today; the day before is late
+    but fair); a weekly report once its week ended more than 14 days ago; a monthly one 21 days after its month. */
+export const OLD_AFTER = { brief: 2, weekly: 14, monthly: 21 };
+export function staleDays(i, today) {
+  if (!i || !today) return null;
+  const at = i.kind === 'brief' ? i.day : (i.end || i.day);
+  if (!at) return null;
+  const n = daysBetween(String(at).slice(0, 10), today);
+  const lim = i.kind === 'brief' ? OLD_AFTER.brief : i.period === 'monthly' ? OLD_AFTER.monthly : OLD_AFTER.weekly;
+  return n > lim ? n : null;
+}
+/** The v7 card a message row sits in: 'old' (past its date, or a hands off brand: never in Send all), 'read' (a report
+    with no approved read), 'check' (held numbers, no client channel, posted to the team) or 'ready'. */
 export function laneOf(i) {
+  if (i.stale || i.handsOff) return 'old';
   if (i.kind === 'report' && !readApproved(i.read)) return 'read';
   if (i.hold || i.none || i.posted || i.status === 'error') return 'check';
   return 'ready';
@@ -104,6 +124,8 @@ export const canSkip = (i, canSkipReports = true) => (i.kind === 'brief' ? isWai
 /** The one status a message row shows (v5 a-to-send statusOf). -> { tone, text } */
 export const POSTED_LINE = 'Posted to the team channel. Use Do not send to clear it.';
 export function statusOf(i) {
+  if (i.handsOff) return { tone: 'quiet', text: 'Hands off brand' };
+  if (i.stale) return { tone: 'quiet', text: i.stale + ' days old' };
   if (i.posted) return { tone: 'quiet', text: 'Posted to the team channel' };
   if (i.status === 'error') return { tone: 'bad', text: 'Send failed' };
   if (i.kind === 'report' && !readApproved(i.read)) return { tone: 'warn', text: i.read && i.read.status === 'drafted' ? 'Summary needs approval' : 'Needs a summary' };
@@ -113,6 +135,8 @@ export function statusOf(i) {
 }
 /** The small line under a message row. */
 export function subOf(i) {
+  if (i.handsOff) return 'We do not send for a hands off brand. Do not send clears it.';
+  if (i.stale) return (i.kind === 'brief' ? 'This day is past.' : 'This period is long past.') + ' Send only if the client still wants it; Do not send clears it.';
   if (i.posted) return 'Use Do not send to clear it.';
   if (i.hold) return i.hold + '. Check the numbers before sending.';
   if (i.status === 'error') return 'The last send failed. Send it again, or edit it first.';
@@ -204,9 +228,10 @@ export const KINDS = [
 /* ONE UNIT everywhere (Approvals, All brands, Clients): a waiting ROW, the way the bell counts. A message is a row;
    ad suggestions, creative review and ready to load are one row per brand; held messages one row each; client asks
    one row. A row's own title says how many things it holds. */
-/** The counts strip, by kind: rows. */
+/** The filter chips, by kind: the THINGS each holds (audit 12-06: "Ad suggestions 7" was 28 suggestions, "Creative 7"
+    was 19 cards to load plus 7 to review). A row per brand holds n things; the agency waiting count stays rows. */
 export function summary(items, rows) {
-  const n = k => rows.filter(r => r.kind === k).length;
+  const n = k => rows.filter(r => r.kind === k).reduce((t, r) => t + (r.n || 1), 0);
   return [
     { id: 'daily', label: 'Daily updates', value: items.filter(i => i.kind === 'brief').length, kind: 'messages' },
     { id: 'reports', label: 'Reports', value: items.filter(i => i.kind === 'report').length, kind: 'messages' },
@@ -250,6 +275,12 @@ export function groupByBrand(list, brands = []) {
 /** The page in one object. answers: { briefs, reports, holds, rawBrands, sampleChannels, calls, board, requests, notices }. */
 export function approvalsModel(answers = {}, { brands = [], today, kind = 'all', brand = null, now = Date.now() } = {}) {
   const items = sendItems(answers);
+  /* old news and hands off brands: marked here, where today and the brands are known (laneOf keeps them out of Send all) */
+  for (const i of items) {
+    i.stale = staleDays(i, today);
+    const b = (brands || []).find(x => x && x.id === i.act_id);
+    i.handsOff = !!(b && b.handsOff);
+  }
   const failed = [];
   if (!answers.briefs) failed.push('daily updates');
   if (!answers.reports) failed.push('reports');

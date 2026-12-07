@@ -6,7 +6,7 @@
 import { h, swap, button, pill, empty } from '../../kit.js';
 import { sheet, toast, confirm } from '../../kit/overlay.js';
 import { numText } from '../../kit/number.js';
-import { overviewRows, totals, adRows, resultLine, applyToast, stager, googleStager, STATE_WORD, STATE_TONE, STATE_HELP, GOOGLE_WORD, GOOGLE_TONE, WARNING, RULES, TIKTOK_NOTE } from './model.js';
+import { overviewRows, totals, adRows, resultLine, applyToast, stager, googleStager, tagsAsk, STATE_WORD, STATE_TONE, STATE_HELP, GOOGLE_WORD, GOOGLE_TONE, WARNING, RULES, TIKTOK_NOTE } from './model.js';
 import { loadBrand, send } from './reads.js';
 import { can } from '../../session.js';
 import { isV7 } from '../../look.js';
@@ -18,21 +18,23 @@ const say = e => toast((e && e.message) || 'Something went wrong.', { tone: 'bad
 export function overview(el, ctx, data) {
   const rows = overviewRows((data && data.brands) || []);
   const t = totals(rows);
+  const ask = tagsAsk(t);
   const head = h('div', { class: 'ab-strip' },
-    fig('Live Meta ads', num(t.live), t.unread ? `${t.unread} brands not read yet` : `${t.brands} brands`),
-    fig('Standard tags', num(t.standard), 'credited by ad id'),
-    fig('Old tags', num(t.legacy), 'tw_adid, left alone'),
+    fig('Live Meta ads', num(t.live), t.unread ? `${t.unread} ${t.unread === 1 ? 'brand' : 'brands'} not read yet` : `${t.brands} brands`),
+    fig('Tagged', num(t.standard), 'each sale tied to its ad'),
+    fig('Old tags', num(t.legacy), 'the older style, left alone'),
     fig('Need tags', num(t.partial + t.untagged), `${t.untagged} with none`));
-  const note = h('p', { class: 'ap-note' }, `New ads get the standard tags at launch. ${WARNING} ${RULES}`);
-  if (!rows.length) return swap(el, h('div', { class: 'ab' }, head, empty({ title: 'No brands to show', text: 'Brands with a Meta ad account show here after the nightly tag check.', icon: 'grid' })));
+  const note = h('p', { class: 'ap-note' }, `New ads get our tags at launch. ${WARNING}`);
+  const q = h('div', null, h('p', { class: 'ap-lab' }, ask.q), h('p', { class: 'ap-where' }, ask.a));
+  if (!rows.length) return swap(el, h('div', { class: 'ab' }, q, head, empty({ title: 'No brands to show', text: 'Brands with a Meta ad account show here after the nightly tag check.', icon: 'grid' })));
   const table = h('div', { class: 'ab-card' }, h('div', { class: 'ab-scroll' }, h('table', { class: 'ab-t' },
-    h('thead', null, h('tr', null, ['Brand', 'Live ads', 'Standard', 'Old tags', 'Some tags', 'No tags', 'Google', 'TikTok'].map(x => h('th', { scope: 'col' }, x)))),
+    h('thead', null, h('tr', null, ['Brand', 'Live ads', 'Tagged', 'Old tags', 'Some tags', 'No tags', 'Google', 'TikTok'].map(x => h('th', { scope: 'col' }, x)))),
     h('tbody', null, rows.map(r => h('tr', { onClick: () => openBrand(r, ctx) },
       h('td', null, h('span', { class: 'ab-name' }, h('span', null, r.name))),
       ...(r.counts ? ['live', 'standard', 'legacy', 'partial', 'untagged'].map(k => h('td', null, num(r.counts[k]))) : [h('td', { colspan: '5' }, r.meta ? 'Not read yet' : 'No Meta account')]),
       h('td', null, r.google ? pill(GOOGLE_TONE[r.google] || 'quiet', GOOGLE_WORD[r.google] || r.google) : ''),
-      h('td', null, r.tiktok === 'connected' ? pill('good', 'Connected') : r.tiktok ? pill('quiet', 'Paste by hand') : '')))))));
-  swap(el, h('div', { class: 'ab' }, head, note, table));
+      h('td', null, r.tiktok === 'connected' ? pill('good', 'Connected') : r.tiktok ? pill('quiet', 'Tagged by hand') : '')))))));
+  swap(el, h('div', { class: 'ab' }, q, head, note, table));
 }
 
 function openBrand(r, ctx) {
@@ -104,7 +106,7 @@ function brandBody(r, d, { owner, may = true, reload }) {
     ...(g.feed || []).map(o => h('p', { class: 'ap-note' }, `"${o.name}": ${o.note}`)),
     g.connected ? h('div', { class: 'ap-btns' }, gBtn) : null, gOut,
     h('p', { class: 'ap-lab' }, 'TikTok'),
-    h('p', { class: 'ap-where' }, t.connected && t.linked ? `${num(t.untagged || 0)} enabled ads without the standard tags.` : 'Not connected here. Paste this on each ad\'s landing page:'),
+    h('p', { class: 'ap-where' }, t.connected && t.linked ? `${num(t.untagged || 0)} live ads without our tags.` : 'Not connected here. Add this to the end of each ad\'s website link:'),
     t.paste ? h('code', { class: 'ap-note', style: { overflowWrap: 'anywhere' } }, t.paste) : null,
     h('p', { class: 'ap-note' }, TIKTOK_NOTE),
   ];

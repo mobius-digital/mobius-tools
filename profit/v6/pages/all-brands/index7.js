@@ -12,7 +12,7 @@ import { card, tile, table7, rankBars, stateChip, stateBox, pageAsk, rise } from
 import { numText } from '../../kit/number.js';
 import { NONE } from '../../fmt.js';
 import { approvalsHref } from '../approvals/model.js';
-import { brandRows, unread, changesHref } from './model.js';
+import { brandRows, changesHref, totalsOf, todayUnread, amazonInSpend } from './model.js';
 import { addAgency7Css } from '../approvals/style7.js';
 
 const x = v => (v == null ? NONE : numText(v, 'ratio'));
@@ -31,7 +31,11 @@ export function renderAllBrandsV7(el, ctx, d) {
   if (!d || d.refused) { el.replaceChildren(h('div', { class: 'l7 ag7' }, stateBox({ kind: 'noaccess', title: 'The team\'s page', text: 'All brands is for the team.' }))); return; }
   const rows = brandRows(d.list, { waiting: d.waiting, changes: d.changes });
   if (!rows.length) { el.replaceChildren(h('div', { class: 'l7 ag7' }, stateBox({ kind: 'empty', title: 'No brands yet', text: 'Brands show here once they are connected.' }))); return; }
-  const T = d.totals || {};
+  /* the brands the table shows (a brand with no MER, nothing waiting and no change folds into one line under it);
+     the totals are exactly those rows added up, so the total row always equals the rows above it */
+  const folded = rows.filter(r => r.mer == null && !r.waiting && !r.changes);
+  const shown = rows.filter(r => !folded.includes(r)).sort((a, b) => (b.waiting || 0) - (a.waiting || 0) || (a.mer == null) - (b.mer == null) || a.status.rank - b.status.rank);
+  const T = totalsOf(shown);
   const wk = d.week ? d.week.dates : 'Last 7 days';
   const under = rows.filter(r => r.status.id === 'under');
   const off = rows.filter(r => r.status.rank === 0);
@@ -44,7 +48,7 @@ export function renderAllBrandsV7(el, ctx, d) {
     waiting.length ? many(waiting.reduce((s, r) => s + r.waiting, 0), 'row waits', 'rows wait') + ' on a yes' : null].filter(Boolean);
   page.append(pageAsk({ q: 'Which brand needs me today?', a: bits.length ? bits.join('. ') + '.' : 'Every brand is at or over its goal and nothing waits on a yes.' }));
 
-  const src = m => !m ? 'Not read' : m.state !== 'ok' && m.state !== 'partial_day' && m.stateNote ? m.stateNote : (m.source && m.source.name) || '';
+  const src = () => (T.left.length ? 'Leaves out ' + T.left.join(', ') + ' (not read)' : 'Every brand in the table');
   const tiles = h('div', { class: 'ag7-tiles three' },
     tile({ label: 'Sales, 7 days', text: figText(T.week), win: src(T.week) }),
     tile({ label: 'Ad spend, 7 days', text: figText(T.spend), win: src(T.spend) }),
@@ -89,15 +93,13 @@ export function renderAllBrandsV7(el, ctx, d) {
   const num = m => (ok(m) ? +m.value : null);
   const link = (n, href, word) => h('a', { class: 'ag7-link ag7-cnt' + (n ? '' : ' zero'), href, 'aria-label': n + ' ' + word, onclick: e => e.stopPropagation() }, String(n));
   if (warn.length) tc.append(h('p', { class: 'ag7-warn in', role: 'status' }, warn.join(' ')));
-  const folded = rows.filter(r => r.mer == null && !r.waiting && !r.changes);
-  const shown = rows.filter(r => !folded.includes(r)).sort((a, b) => (b.waiting || 0) - (a.waiting || 0) || (a.mer == null) - (b.mer == null) || a.status.rank - b.status.rank);
   tc.append(table7({
     cols: [
       { key: 'name', label: 'Brand', fmt: (v, r) => h('span', null, h('span', { class: 'ag7-name' }, h('i', { style: r.color ? `--dot:${r.color}` : null, 'aria-hidden': 'true' }), h('span', null, v)), h('span', { class: 'ag7-sub' }, r.handsOff ? 'Hands off' : ''), r.status && r.status.text ? h('span', { class: 'ag7-sub ag7-ph' }, r.status.id === 'pending' ? 'Not synced' : r.status.id === 'met' ? 'At goal' : r.status.text) : null) },
       { key: 'rank', label: 'Standing', sort: false, fmt: (v, r) => (!r.status.text ? '' : r.status.id === 'pending' ? h('span', { class: 'ag7-chip none' }, 'Not synced') : r.status.id === 'nogoal' ? h('span', { class: 'ag7-chip none' }, 'No goal set') : stateChip(TONE[r.status.tone] ?? null, r.status.id === 'met' ? 'At goal' : r.status.text)) },
-      { key: 'today', label: 'Sales today', num: true, fmt: (v, r) => cellText(r.metrics.today), drop: true },
+      { key: 'today', label: 'Sales today', num: true, fmt: (v, r) => (todayUnread(r) ? h('span', { class: 'ag7-dash', title: 'Today has $0 so far while the brand sold all week: the store read for today has not come in yet.' }, 'No sales read yet') : cellText(r.metrics.today)), drop: true },
       { key: 'week', label: 'Sales 7 days', num: true, fmt: (v, r) => cellText(r.metrics.week) },
-      { key: 'spend', label: 'Ad spend 7 days', num: true, fmt: (v, r) => cellText(r.metrics.spend), drop: true },
+      { key: 'spend', label: 'Ad spend 7 days', num: true, fmt: (v, r) => { const amz = amazonInSpend(r.metrics.spend); return amz ? h('span', null, cellText(r.metrics.spend), h('span', { class: 'ag7-sub' }, 'incl. Amazon ads ' + numText(amz, 'money'))) : cellText(r.metrics.spend); }, drop: true },
       { key: 'mer', label: 'Store MER', num: true, keep: true, fmt: (v, r) => r.mer != null ? h('span', null, x(r.mer), r.goal ? h('span', { class: 'ag7-sub' }, 'goal ' + x(r.goal.value)) : null) : cellText(r.metrics.mer) },
       { key: 'waiting', label: 'Waiting', num: true, keep: true, fmt: (v, r) => link(v, r.waitingHref, 'waiting') },
       { key: 'changes', label: 'Changes', num: true, fmt: (v, r) => link(v, r.changesHref, 'changes'), drop: true },
@@ -106,7 +108,7 @@ export function renderAllBrandsV7(el, ctx, d) {
     total: { name: 'All brands', today: num(T.today), week: num(T.week), spend: num(T.spend), mer: num(T.mer), waiting: d.waitingTotal, changes: d.changesTotal, metrics: { today: T.today, week: T.week, spend: T.spend, mer: T.mer }, status: { tone: 'quiet', text: '' }, color: null, waitingHref: approvalsHref(''), changesHref: changesHref() },
     onRow: r => go(r.href),
   }));
-  if (folded.length) tc.append(h('p', { class: 'ag7-nosync' }, many(folded.length, 'brand', 'brands') + ' not synced yet, so the totals can run higher than the rows: ',
+  if (folded.length) tc.append(h('p', { class: 'ag7-nosync' }, many(folded.length, 'brand', 'brands') + ' not synced yet, so not in the table or the totals: ',
     ...folded.flatMap((r, i) => [i ? ', ' : '', h('a', { class: 'ag7-link', href: r.href }, r.name)]), '.'));
   grid.append(tc);
   page.append(rise(grid, 1));
