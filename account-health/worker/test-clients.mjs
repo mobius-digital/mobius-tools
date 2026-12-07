@@ -1447,8 +1447,9 @@ await check('ISO-3: a client reads ad pictures only with its brand named, and v6
   assert.equal(bare.status, 403, 'the rule needs a brand'); assert.match(bare.j.error, /Pick your brand/);
   assert.ok(passed(await ran('ah', CLIENT, 'GET', '/api/ad-creatives?ads=9001&act=brand_alpha')), 'its own ad with its brand');
   assert.equal((await ah(CLIENT, 'GET', '/api/ad-creatives?ads=9002&act=brand_alpha')).status, 403, 'another brand\'s ad under its own brand');
-  const line = fs.readFileSync(path.join(root, 'profit', 'v6', 'metrics.js'), 'utf8').split('\n').find(l => l.includes('/api/ad-creatives?ads='));
-  assert.ok(line && /&act=\$\{enc\(session\(\)\.brand\.id\)\}/.test(line), 'v6 adCreatives sends &act=<brand id>');
+  const src = fs.readFileSync(path.join(root, 'profit', 'v6', 'metrics.js'), 'utf8');
+  const ask = src.slice(src.indexOf('async function askCreatives'), src.indexOf('/api/ad-creatives?ads=') + 80);
+  assert.ok(/&act=\$\{enc\(session\(\)\.brand\.id\)\}/.test(ask) && /\$\{act\}/.test(ask), 'v6 adCreatives sends &act=<brand id>');
 });
 
 await check('ISO-9: a failed read of the client list is a 503 for a non-team login, never "not a client"; team and owner are not held', async () => {
