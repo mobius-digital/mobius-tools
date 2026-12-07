@@ -257,6 +257,12 @@ export const CATALOG = [
     why: 'A person waits on the answer.',
     where: ['prodwork.js:notifyComment', 'prodwork.js:dm', 'prodwork.js:decide'],
     example: () => lane({ lane: 'CLIENT', brand: B1, who: U2, ask: 'Make the changes asked on card 412', why: '"Can the price be bigger on slide 2?"', buttons: [OPEN('Open card')] }) }),
+  E('card_alert', TEAM, 'A production card needs you', {
+    channel: 'Slack DM', who: 'The person on the card, the tagged person, the reviewer or the buyer', kind: 'team_notice', status: 'keep', onRenderer: true,
+    when: 'Once per change: a card is given to you, is due tomorrow, today or went late, someone tags you in a comment, or a card waits on your review (Review) or your load (Ready). Held through quiet hours.',
+    why: 'Locus replaced Asana for production, so the alerts Asana sent come from Locus. The bell row is always written; the DM follows What reaches me.',
+    where: ['prodalerts.js:sendAlert'],
+    example: () => lane({ lane: 'CREATIVE', brand: B1, who: U1, ask: 'Make #412 "Gift guide stills"', why: 'Ahsan gave it to you. Due 2026-12-09.', buttons: [OPEN('Open the card')] }) }),
 
   /* ---------------- Alerts when something breaks ---------------- */
   E('spend_low', ALERTS, 'Spend well below normal', {
@@ -720,7 +726,7 @@ export const TRANSPORTS = [
   'sender.js:postAs', 'sender.js:slackPostWith', 'sender.js:buyerSlackPost',
   'lane.js:lanePost', 'morningcard.js:teamPost', 'morning.js:dmPerson',
   'mail.js:sendMail', 'mail.js:sendProductMail', 'clients.js:sendMail', 'contract.js:sendMail', 'newclient.js:sendMail', 'onboard.js:sendMail',
-  'alerts.js:postTo', 'requests.js:tellTeam', 'automations.js:slackDm', 'trybe.js:dcHookSay', 'trybe.js:dcHookPost',
+  'alerts.js:postTo', 'requests.js:tellTeam', 'automations.js:slackDm', 'prodalerts.js:dmPerson', 'trybe.js:dcHookSay', 'trybe.js:dcHookPost',
   'worker.js:slackUpdate', 'profit/discord.js:hookPost', 'worker.js:notesDeps',
 ];
 /* The function names the scanner treats as a send (besides the raw sends below). */

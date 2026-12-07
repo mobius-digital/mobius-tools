@@ -15,11 +15,23 @@
  *   GET  /api/production/files?act=<brand>  every finished file on the brand's cards, newest first (prodfiles.js; a client: its own brand)
  * Production v2 (2026-10-14, prodwork.js): the card's sheet (brief, notes, files), approve / ask for changes, the
  * client's own Production (GET /api/production for a client = Needs you + Coming up), the Asana mirror switch.
+ *
+ * 2026-12-07 (Cole: Locus replaces Asana and Frame): LOCUS IS WHERE PEOPLE TYPE. A move, a field, a new card made here is
+ * the source; each is stamped as a Locus edit (prodwork.js markEdit) and copied to Asana one way while the mirror is on.
+ * The hourly sync still reads Asana edits during the move, and Locus wins a conflict. Alerts (prodalerts.js): a card given
+ * to someone, a card moved to Review (the reviewer) or Ready (the buyer).
+ *   POST /api/production/asana-import {act|all, dry_run, limit, offset}  one time copy of open cards' Asana comments,
+ *        attachments and Google Doc briefs into Locus (asanaimport.js). Safe to run again.
+ *   GET  /api/production/frame-copy            {brands: {<brand id>: bool}} the per-brand Frame copy switch (framesync.js)
+ *   PUT  /api/production/frame-copy {act, on}  turn one brand's Frame copy on or off
  */
 import { boardOf, ensureBoard, readDoc, moveTaskTo, sectionFits } from './asana-brand.js';
 import { makeBrief, asanaUserFor } from './meetings.js';
 import { ROSTER } from './actions.js';
-import { ensureWork, mirrorOn, workRoutes, clientBoard, fileUrl, templateHtml, saveCard, normBrief } from './prodwork.js';
+import { ensureWork, mirrorOn, workRoutes, clientBoard, fileUrl, templateHtml, saveCard, normBrief, markEdit } from './prodwork.js';
+import { assignedAlert, moveAlert } from './prodalerts.js';
+import { asanaImport } from './asanaimport.js';
+import { frameCopyMap, setFrameCopy } from './framesync.js';
 import { autoRoutes, pauseOf, ensureAuto } from './boardauto.js';
 import { listBrandFiles } from './prodfiles.js';
 
@@ -117,7 +129,7 @@ export async function listBoard(env, d, { act = 'all' } = {}) {
  *  Creative Studio, so a card that jumps from Brief straight to Review (a version upload, a send to the client) moves
  *  its task to Creative Studio; one already there is left alone. A move Asana refused is pushed again by the hourly sync
  *  (asana-brand.js pushBoard), because the stored Asana section then still disagrees with the column. */
-export async function moveCard(env, d, { id, to }, who) {
+export async function moveCard(env, d, { id, to, alert_from = null, told = false }, who) {
   if (!COLUMNS.includes(to)) throw Object.assign(new Error('Pick a column.'), { status: 400 });
   await ensureBoard(env);
   const r = await env.DB.prepare(`SELECT id, act_id, num, title, stage, board_stage, asana_section, asana_gid, asana_url FROM p_br_batch WHERE id = ?1`).bind(String(id || '')).first();
@@ -147,6 +159,15 @@ export async function moveCard(env, d, { id, to }, who) {
   /* No Slack line per drag any more (2026-10-13, the morning card): the board is the record. A late card that moves
      on is struck through on today's morning card instead. */
   if (from !== to && d.onProdMoved) await d.onProdMoved(env, r.id).catch(() => {});
+  /* Locus is the source (2026-12-07): the column is a Locus edit; pushed = Asana has it (Review sitting in Creative Studio
+     counts, it has no section of its own). A move Asana did not take is pushed by the next sync (pushBoard). */
+  if (r.asana_gid) await markEdit(env, r.id, ['column'], asana.moved || sectionFits(r.asana_section, to));
+  /* Review asks the reviewer, Ready asks the buyer (one alert per move; never the person who moved it). */
+  const before = alert_from && COLUMNS.concat('done').includes(alert_from) ? alert_from : from;
+  if (before !== to && (to === 'review' || to === 'ready')) {
+    const p = moveAlert(env, d, { id: r.id, act_id: r.act_id, num: r.num, title: r.title }, to, { by: who, from: before, told: !!told });
+    if (d.waitUntil) d.waitUntil(p); else await p;
+  }
   return { id: r.id, from, to, asana, slack: false };
 }
 
@@ -175,6 +196,18 @@ export async function handleProduction(request, env, url, path, json, d) {
     if (auto) return auto;
     /* Archived (2026-10-15 polish): the cards deleted from the board in the last 60 days, so a deletion is never final. */
     if (path === '/api/production/archived' && request.method === 'GET') return json(await listArchived(env, dd, { act: url.searchParams.get('act') || 'all' }));
+    /* The per-brand Frame copy switch (2026-12-07): uploads to a card are the source; Frame gets a copy while it is on. */
+    if (path === '/api/production/frame-copy' && request.method === 'GET') {
+      const m = await frameCopyMap(env);
+      return json({ ok: true, brands: Object.fromEntries((await d.listBrands(env)).map(b => [b.act_id, m[b.act_id] !== false])) });
+    }
+    if (path === '/api/production/frame-copy' && request.method === 'PUT') {
+      const b = await request.json().catch(() => ({}));
+      const act = String(b.act || '');
+      if (!(await d.listBrands(env)).some(x => x.act_id === act)) return json({ error: 'Pick the brand.' }, 400);
+      const m = await setFrameCopy(env, act, b.on !== false);
+      return json({ ok: true, act, on: m[act] !== false, by: nameOfEmail(who) });
+    }
     if (request.method !== 'POST') return json({ error: 'not found' }, 404);
     const body = await request.json().catch(() => ({}));
     if (path === '/api/production/move') {
@@ -190,10 +223,11 @@ export async function handleProduction(request, env, url, path, json, d) {
       if (!text) return json({ error: 'Name the brief.' }, 400);
       const it = { text, owner: clean(body.owner, 40), due: /^\d{4}-\d{2}-\d{2}$/.test(body.due || '') ? body.due : '' };
       /* With the Asana mirror off, or a brand with no Asana project, the brief is made in Locus only. */
-      if (!(await mirrorOn(env)) || !(await hasAsana(env, act))) return json({ ok: true, ...(await localBrief(env, act, it, nameOfEmail(who))) });
+      const tellOwner = made => { if (it.owner && made && made.id) { const p = assignedAlert(env, dd, { id: made.id, act_id: act, num: made.num, title: it.text, due_on: it.due }, it.owner, { by: who }); if (d.waitUntil) d.waitUntil(p); } return made; };
+      if (!(await mirrorOn(env)) || !(await hasAsana(env, act))) return json({ ok: true, ...tellOwner(await localBrief(env, act, it, nameOfEmail(who))) });
       /* The card at once; the Asana task is made in the background and linked to the card when it exists. */
       const made = await makeBrief(env, d, act, it, null, nameOfEmail(who), { later: d.waitUntil || null });
-      return json({ ok: true, ...made });
+      return json({ ok: true, ...tellOwner(made) });
     }
     /* The board from the outside (2026-10-15, the Asana-grade board): one field from a card's popover, a card archived
        from the board's menu or the bulk bar, put back, or duplicated as an iteration. Team only (a client was refused above). */
@@ -204,6 +238,8 @@ export async function handleProduction(request, env, url, path, json, d) {
     if (path === '/api/production/reuse') return json(await reuseCard(env, dd, body, who));
     /* Stale cards off the board (2026-10-26): {act?, days?, dry?}; each one through archiveCard, so Undo / Put back works. */
     if (path === '/api/production/archive-stale') return json(await archiveStale(env, dd, body, who));
+    /* One time Asana import (2026-12-07, asanaimport.js): {act|all, dry_run, limit, offset}. Idempotent. */
+    if (path === '/api/production/asana-import') return json(await asanaImport(env, dd, body, who));
     return json({ error: 'not found' }, 404);
   } catch (e) { return json({ error: e.message }, e.status >= 400 && e.status < 600 ? e.status : 500); }
 }
@@ -251,6 +287,18 @@ export async function setField(env, d, body, who) {
     }
   } else if (('assignee' in put || 'due_on' in put || 'name' in put) && !r.asana_gid) asana.why = 'This card has no Asana task.';
   await env.DB.prepare(`UPDATE p_br_batch SET ${set.map((k, i) => `${k} = ?${i + 2}`).join(', ')}, updated_at = datetime('now') WHERE id = ?1`).bind(r.id, ...vals).run();
+  /* Locus edits (2026-12-07): stamped so the hourly sync keeps them and pushes any Asana did not take. An owner Asana has
+     no login for stays in Locus ('kept'). */
+  const edited = [...('owner' in body ? ['owner'] : []), ...('due' in body ? ['due'] : []), ...('title' in body ? ['title'] : []), ...('format' in body ? ['brief'] : [])];
+  if (edited.length) {
+    const kept = 'owner' in body && !!put.assignee && /^No "/.test(asana.why || '');
+    await markEdit(env, r.id, edited.filter(f => !(kept && f === 'owner')), !r.asana_gid || asana.written || (edited.length === 1 && edited[0] === 'brief'));
+    if (kept) await markEdit(env, r.id, ['owner'], 'kept');
+  }
+  if ('owner' in body && put.assignee && (put.assignee || null) !== (r.assignee_name || null)) {
+    const p = assignedAlert(env, d, { id: r.id, act_id: r.act_id, num: r.num, title: 'title' in body ? clean(body.title, 300) : r.title, due_on: 'due' in body ? body.due : r.due_on }, put.assignee, { by: who, was: r.assignee_name });
+    if (d.waitUntil) d.waitUntil(p); else await p;
+  }
   const row = await rowById(env, r.id);
   return { ok: true, card: cardOf(row, await d.listBrands(env), d.centralDate ? d.centralDate() : centralToday()), asana, by: nameOfEmail(who) };
 }

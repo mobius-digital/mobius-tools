@@ -100,6 +100,7 @@ import { handleResearch } from './research.js';
 import { handleVoice } from './voice.js';
 import { handleStudioAI } from './studio-ai.js';
 import { serveVideo, serveRef } from './studio-video.js';
+import { prodAlertTick } from './prodalerts.js';
 import { handleBrandAsana, handleAsanaHook, brandAsanaTick, unifyGoals, mondayTick, runMondayPlan, testMinimumsDue, refreshAccountAvg, useFetch as brandAsanaFetch, asana, asanaAll, readDoc as brandReadDoc } from './asana-brand.js';
 import { ideaStart, runIdeaJob, handleIdeaAction, adminIdea, useExits, useFetch as ideasFetch } from './ideas.js';
 import { handleAtria, useFetch as atriaFetch } from './atria.js';
@@ -8642,6 +8643,9 @@ const AH_APP = {
         ran.acctAvg = await refreshAccountAvg(env).catch(e => ({ error: e.message }));
         ran.monday = await mondayTick(env).catch(e => ({ error: e.message }));
         ran.brandAsana = await brandAsanaTick(env, subCanAfford).catch(e => ({ error: e.message }));
+        /* Production alerts (prodalerts.js, 2026-12-07): due tomorrow / today / late, and every alert still waiting (an
+           Asana assignment the sync queued, a DM held through quiet hours). After the sync so its assignments go out now. */
+        if (subCanAfford(40)) ran.prodAlerts = await prodAlertTick(env, actionDeps()).catch(e => ({ error: e.message }));
         /* The board runs itself (boardauto.js, 2026-11-11): Meta delivery moves cards to Scheduled / Live / Off, Asana briefs
            get the Locus layout, Frame links become files on the card. After the Asana sync so a fresh task is there. */
         if (subCanAfford(120)) ran.boardAuto = await boardAutoTick(env, { ...actionDeps(), mirrorOn: prodMirrorOn }, n => subCanAfford(n)).catch(e => ({ error: e.message }));

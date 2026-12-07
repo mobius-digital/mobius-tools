@@ -49,6 +49,7 @@ export const QUIET_JOBS = [
   { id: 'mondayPlansPost', name: 'Monday brands with no plan', was: 'A Monday 7am post tagging the strategists for brands with no week plan', instead: "The strategist's My day line on Mondays" },
   { id: 'calendarCountdown', name: 'Calendar countdown', was: 'Live tomorrow and a week out lines for steps still open', instead: "The step owner's My day line" },
   { id: 'cardCommentDm', name: 'Card comments and changes asked', was: 'A DM to the person tagged or the card maker, and the client changes line in the brand channel', instead: "The maker's My day line" },
+  { id: 'prodAlertDm', name: 'Production card alerts', was: 'A DM when a card is given to you, is due tomorrow, today or late, or waits on your review or load', instead: 'The bell row (always written)' },
   { id: 'requestPost', name: 'Client request line', was: 'A line in the brand channel when a client writes a request or replies', instead: 'The bell client requests row' },
   { id: 'connectAskPost', name: 'Client connect asks', was: 'A line when a client invited us or a Google request failed', instead: "The owner's My day line" },
   { id: 'newAccountPost', name: 'New ad account to match', was: 'A post in the new business channel for a new ad account, and the system user ask', instead: "The owner's My day line until it is matched" },

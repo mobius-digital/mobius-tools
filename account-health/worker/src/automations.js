@@ -384,6 +384,13 @@ function nextHour(tz, hour, from) {
   return new Date(from.getTime() + 864e5).toISOString();
 }
 
+/** Production alerts (prodalerts.js, 2026-12-07): null when this person may be messaged now, else the ISO time their
+ *  quiet hours end (their morning read hour), so a Slack DM waits and the bell row is written at once. Pure. */
+export function quietHold(choice, now = new Date()) {
+  const c = choice || DEFAULT_DELIVERY, tz = c.tz || ORG_TZ;
+  return inQuiet(c, clockIn(tz, now).hour) ? nextHour(tz, c.read_hour ?? 7, now) : null;
+}
+
 /** What reaches one person for one event, decided from their choice. Pure: no reads, no writes.
  *  ev.problem = it did NOT go as planned. ev.must = a waiting tap on money or something down (never muted below the bell).
  *  Returns { skip: why } or { notice: { home, hold_until, held_why }, send: ['slack', 'email'] }. */

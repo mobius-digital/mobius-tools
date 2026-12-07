@@ -385,7 +385,7 @@ await check('2026-10-14 night: a new brief answers at once (Asana task in waitUn
   const u = new URL('https://ah.test/api/production/brief');
   const r = await (await handleProduction(new Request(u, { method: 'POST', headers: new Headers({ authorization: 'Bearer x' }), body: JSON.stringify({ act: 'brand_alpha', text: 'Belt as a gift, part two', owner: 'Ravo', due: '2026-10-20' }) }), env, u, u.pathname, json, d3)).json();
   assert.equal(r.ok, true); assert.equal(r.asana_later, true); assert.equal(r.num, 50); assert.ok(r.id); assert.equal(r.url, null);
-  assert.ok(!asanaCalls.some(c => c.init && c.init.method === 'POST' && c.path.startsWith('/tasks?')), 'answered before the Asana task is made'); assert.equal(later.length, 1, 'the Asana half runs in waitUntil');
+  assert.ok(!asanaCalls.some(c => c.init && c.init.method === 'POST' && c.path.startsWith('/tasks?')), 'answered before the Asana task is made'); assert.equal(later.length, 2, 'the Asana half and the owner alert (prodalerts.js) run in waitUntil');
   const fresh = { ...db.prepare(`SELECT num, title, board_stage, assignee_name, due_on, source, asana_gid FROM p_br_batch WHERE id = ?`).get(r.id) };
   assert.deepEqual(fresh, { num: '50', title: 'Belt as a gift, part two', board_stage: 'brief', assignee_name: 'Ravo', due_on: '2026-10-20', source: 'locus', asana_gid: null }, 'the card is on the board at once');
   await Promise.all(later);

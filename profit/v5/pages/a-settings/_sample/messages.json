@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 103,
+  "total": 104,
   "notOnRenderer": 71,
-  "keep": 57,
+  "keep": 58,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -1858,6 +1858,65 @@
      }
     },
     "mrkdwn": "*CLIENT · Northlake Golf*\n<@U0SAMPLE2>  Make the changes asked on card 412\nWhy: \"Can the price be bigger on slide 2?\""
+   }
+  },
+  {
+   "id": "card_alert",
+   "group": "Team day (plans, check-ins, tasks, meetings)",
+   "name": "A production card needs you",
+   "channel": "Slack DM",
+   "who": "The person on the card, the tagged person, the reviewer or the buyer",
+   "kind": "team_notice",
+   "status": "keep",
+   "onRenderer": true,
+   "when": "Once per change: a card is given to you, is due tomorrow, today or went late, someone tags you in a comment, or a card waits on your review (Review) or your load (Ready). Held through quiet hours.",
+   "why": "Locus replaced Asana for production, so the alerts Asana sent come from Locus. The bell row is always written; the DM follows What reaches me.",
+   "where": [
+    "prodalerts.js:sendAlert"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Team notices",
+   "example": {
+    "text": "CREATIVE · Northlake Golf: Make #412 \"Gift guide stills\". Ahsan gave it to you. Due 2026-12-09.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "CREATIVE · Northlake Golf: Make #412 \"Gift guide stills\""
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "<@U0SAMPLE1>  Ahsan gave it to you. Due 2026-12-09."
+      }
+     },
+     {
+      "type": "actions",
+      "elements": [
+       {
+        "type": "button",
+        "action_id": "noop_open",
+        "text": {
+         "type": "plain_text",
+         "text": "Open the card"
+        },
+        "url": "https://example.test/locus"
+       }
+      ]
+     }
+    ],
+    "head": {
+     "type": "section",
+     "text": {
+      "type": "mrkdwn",
+      "text": "*CREATIVE · Northlake Golf*\n<@U0SAMPLE1>  Make #412 \"Gift guide stills\"\nWhy: Ahsan gave it to you. Due 2026-12-09."
+     }
+    },
+    "mrkdwn": "*CREATIVE · Northlake Golf*\n<@U0SAMPLE1>  Make #412 \"Gift guide stills\"\nWhy: Ahsan gave it to you. Due 2026-12-09."
    }
   },
   {

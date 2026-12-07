@@ -41,7 +41,7 @@ const ok = (name, fn) => Promise.resolve().then(fn).then(() => { n++; }, e => { 
 
 await ok('default = today: every QUIET_JOBS id runs with nothing saved, and goes quiet only on "off"', async () => {
   fresh();
-  assert.equal(QUIET_JOBS.length, 29);
+  assert.equal(QUIET_JOBS.length, 30);
   for (const j of QUIET_JOBS) {
     assert.ok(j.id && j.name && j.was && j.instead, j.id);
     assert.equal(await jobOn(env, j.id), true, j.id + ' runs by default, as it does live today');
@@ -58,7 +58,7 @@ await ok('default = today: every QUIET_JOBS id runs with nothing saved, and goes
   assert.equal(await jobOn(env, 'x', async () => { throw new Error('db down'); }), true, 'a failed read never silences a post that runs today');
   fresh();
   const v = await jobsView(env);
-  assert.equal(v.length, 29); assert.ok(v.every(j => j.switch_on === true), 'every quiet switch is on by default (a deploy changes no post)');
+  assert.equal(v.length, 30); assert.ok(v.every(j => j.switch_on === true), 'every quiet switch is on by default (a deploy changes no post)');
   /* The real state with nothing saved: the older switches that already keep these posts off today. */
   const offNow = v.filter(j => !j.on).map(j => j.id).sort();
   /* trybePost: the creator morning post runs only when trybeAlerts is 'on', so with nothing saved it is off today too */
@@ -270,7 +270,9 @@ await ok('every gate sits in its file (the code is kept, only the post is gated)
     morningLineDm: 'morning.js', coleMorningDm: 'colemorning.js', askSchedules: 'askschedule.js', mondayReview: 'review.js', mondayTestPost: 'asana-brand.js', autoApprove: 'checkin.js',
     /* the move lines (movelines.js, 2026-11-26) */
     noPlanDm: 'checkin.js', mondayPlansPost: 'callnudge.js', calendarCountdown: 'calendar.js', cardCommentDm: 'prodwork.js', requestPost: 'requests.js',
-    connectAskPost: 'connect.js', newAccountPost: 'worker.js', trybePost: 'trybe.js', outagePost: 'pulse.js', unsentNoonPost: 'worker.js' };
+    connectAskPost: 'connect.js', newAccountPost: 'worker.js', trybePost: 'trybe.js', outagePost: 'pulse.js', unsentNoonPost: 'worker.js',
+    /* 2026-12-07: Production card alerts (Locus replaces Asana) */
+    prodAlertDm: 'prodalerts.js' };
   assert.deepEqual(Object.keys(where).sort(), QUIET_JOBS.map(j => j.id).sort());
   for (const [id, f] of Object.entries(where)) assert.ok(src(f).includes(`jobOn(env, '${id}'`), `${id} gated in ${f}`);
   const w = src('worker.js');

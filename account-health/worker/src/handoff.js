@@ -35,7 +35,7 @@ async function brandIdOf(env, id) {
   return b?.id || s;
 }
 
-async function teamFor(env, brand, to) {
+export async function teamFor(env, brand, to) {
   const roles = (await setting(env, 'automationRoles', {})) || {};
   const one = (roles[brand] && typeof roles[brand] === 'object' ? roles[brand] : {}) || {};
   const all = (roles.all && typeof roles.all === 'object' ? roles.all : {}) || {};
