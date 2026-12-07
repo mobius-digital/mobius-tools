@@ -4,7 +4,7 @@
 // Delivery label, and the one line that explains where the month lands.
 import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
-import { klaviyoSends, ranSales, planIsReal, oneSpend, planSuggestions, leadDays, WEEKDAYS, deliveryLabel, landingHow } from '../pages/plan/model.js';
+import { klaviyoSends, ranSales, planIsReal, boxGoal, oneSpend, planSuggestions, leadDays, WEEKDAYS, deliveryLabel, landingHow } from '../pages/plan/model.js';
 
 await ok('klaviyoSends: a send at 11pm Central on the 4th is the 4th (not the UTC 5th), named by its subject; a future send is Scheduled', async () => {
   const camps = { campaigns: [
@@ -54,6 +54,18 @@ await ok('planIsReal: real only when someone set it (a saved plan or a stamp for
   assert.equal(planIsReal({ sales: 49556, spend: 19785 }, { ...bonk, goals: { sales: 49556, set: { month: '2026-11', via: 'plan' } } }).real, true, 'a stamp for this month is real, even when it matches a past month');
   assert.equal(planIsReal({ sales: 55000 }, { ...ans, goals: { sales: 55000, set: { month: '2026-10', via: 'goals' } } }).real, false, 'a stamp from another month is not this month plan');
   assert.equal(planIsReal({ sales: 0 }, { ...ans, plan: { month: '2026-11' } }).real, false, 'no sales goal is no plan');
+});
+
+await ok('boxGoal: the goal box agrees with Pace: a goal nobody set for the month shows unset, a stamped one shows', async () => {
+  const hist = [{ month: '2026-09', sales: 49712.69, spend: 19785.48 }];
+  const copy = boxGoal({ month: '2026-11', planned: true, plan: null, goals: { sales: 49556, spend: 19785 }, history: hist });
+  assert.equal(copy.planned, false); assert.equal(copy.goal, null); assert.equal(copy.copiedFrom, '2026-09');
+  const unknown = boxGoal({ month: '2026-12', planned: true, plan: null, goals: { sales: 70000, spend: 20000 }, history: hist });
+  assert.equal(unknown.planned, false, 'not a copy of anything, but nobody set it: unset all the same');
+  assert.equal(unknown.copiedFrom, null);
+  const set = boxGoal({ month: '2026-12', planned: true, plan: null, goals: { sales: 70000, spend: 20000, set: { month: '2026-12' } }, history: hist });
+  assert.equal(set.planned, true); assert.equal(set.goal.sales, 70000); assert.equal(set.goal.mer, 3.5);
+  assert.equal(boxGoal({ month: '2026-12', planned: false, goals: null }).planned, false, 'no goal stays no goal');
 });
 
 await ok('oneSpend: the Ad spend metric replaces the blended spend, profit after ads is worked again from it', async () => {

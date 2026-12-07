@@ -198,6 +198,15 @@ export function goalFromAnswer(a) {
   const basis = a && a.basis && fin(a.basis.sales) ? { sales: Math.round(+a.basis.sales), month: a.basis.month || null } : null;
   return { planned, goal: g, derive, basis, status: (a && a.status) || null, ctx: (a && a.ctx) || null };
 }
+/** The goal box's goal: goalFromAnswer checked by planIsReal, so the box and Pace agree. A goal nobody set for the
+    month (no saved plan, no stamp for it: a copy, an inherited goal, an unknown source) reads as unset, the box
+    offers "Set", and copiedFrom names the month it matches. -> goalFromAnswer's shape + { copiedFrom } */
+export function boxGoal(a) {
+  const G = goalFromAnswer(a);
+  if (!G.planned) return { ...G, copiedFrom: null };
+  const r = planIsReal(G.goal, a);
+  return r.real ? { ...G, copiedFrom: null } : { ...G, planned: false, goal: null, copiedFrom: r.copiedFrom };
+}
 /** PUT /api/plan's body for a saved goal: the numbers, which one is worked out, and the story fields the saved row
     already had (the route rewrites them all, so they are sent back as they were). */
 export function planBody(act, month, g, prev = null, basis = null) {

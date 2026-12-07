@@ -540,7 +540,21 @@ function goalsFor(acct, ym) {
   const g = safeJson(acct.goals_json, {});
   // When default is what plans this month (defaultCovers), its numbers are the month's numbers: planned and the goal
   // shown always come from the same place.
-  return { ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) };
+  return pubGoals({ ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) });
+}
+/* The goal stamp (goalStamp: month, via, at) is internal provenance: no answer carries via or at, and only /api/plan
+   carries the month it was typed for (plan/model.js planIsReal reads set.month). Every goal leaving this worker goes
+   through here (review of PR #544). */
+export function pubGoals(g, keepMonth = false) {
+  if (!g || typeof g !== 'object') return g;
+  const { set, ...rest } = g;
+  return keepMonth && set && typeof set === 'object' && set.month ? { ...rest, set: { month: set.month } } : rest;
+}
+/* /api/plan's goals: goalsFor plus only the month the shown goal was typed for (from the same key goalsFor took it from) */
+function planGoals(acct, ym) {
+  const g = safeJson(acct.goals_json, {});
+  const src = { ...inheritedGoals(g, ym), ...(defaultCovers(g, ym) ? g.default : {}), ...(g[ym] || {}) };
+  return pubGoals(src, true);
 }
 const marginOverride = (acct, ym) => goalsFor(acct, ym).cm_pct ?? null;
 /* NO GOAL SET (2026-11-26): is a month PLANNED (somebody typed its sales goal) or only carrying an earlier month's?
@@ -2815,7 +2829,7 @@ export default {
             projected: fc.projected, at_pace: fc.at_current_pace?.sales ?? null,
             store_source: fc.store_source,
           } : null,
-          goals: goalsFor(acct, ym), plan: saved || null,
+          goals: planGoals(acct, ym), plan: saved || null,
           // A month only counts as planned if somebody planned THAT month. The
           // `default` block is an inheritance convenience and would otherwise make
           // every future month look like it already had a plan. And only with a sales
@@ -2885,7 +2899,7 @@ export default {
           numbersChanged ? null : (prev?.agreed_at ?? null),
           numbersChanged ? null : (prev?.agreed_by ?? null),
           prev?.share_token ?? null, b.note ?? null, assumptionsJson).run();
-        return json({ ok: true, goals: m });
+        return json({ ok: true, goals: pubGoals(m, true) });
       }
 
       /* Client sign-off, and the read-only link you take to the call. */
@@ -3557,7 +3571,7 @@ export default {
         goals.default = { ...m };
         await env.DB.prepare(`UPDATE brands SET goals_json = ?2 WHERE id = ?1`)
           .bind(acct.act_id, JSON.stringify(goals)).run();
-        return json({ ok: true, goals: m });
+        return json({ ok: true, goals: pubGoals(m, true) });
       }
 
       /* Per-client delivery settings. These live on the SHARED brands table, so
