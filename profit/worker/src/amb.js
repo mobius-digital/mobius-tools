@@ -68,17 +68,57 @@ const today = () => new Date().toISOString().slice(0, 10);
 /* ---------------- read models ---------------- */
 
 /* "This week" (2026-11-05, the Trybe program): the block at the top of the creator hub. The column is added on the
-   first save; reads work without it (week = null). */
-let weekReady = false;
-async function ensureWeek(env) {
-  if (weekReady) return;
-  await env.DB.prepare(`ALTER TABLE p_amb_brand ADD COLUMN week_json TEXT`).run().catch(() => {});
-  weekReady = true;
+   first save (ensureV3); reads work without it (week = null).
+   CREATOR HUB v3 (2026-12-07, plan https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb): the Week Card. One card per brand
+   fills the hub's This week tab, the Monday creator call screen and the Monday / Friday Discord drafts. Columns are
+   added on first use (no migration has to run first; migrations/amb-010-week-cards.sql is the reference):
+     p_amb_brand.week_next_json   the drafted next week, beside the live card and never shown to creators
+     p_amb_brand.vault_json / vault_at   the hub's "Best ads in our account" (top Meta video ads, 90 days), ids + rank
+     p_amb_angle.kind ('script' or null) and close_line (the idea's last line) */
+let v3Ready = false;
+export async function ensureV3(env) {
+  if (v3Ready) return;
+  // Ready only when every column is there: added now, or already there ("duplicate column"). Any other failure (a busy
+  // database, a timeout) leaves the flag down so the next request tries again instead of writing to a missing column.
+  let ok = true;
+  for (const sql of [
+    `ALTER TABLE p_amb_brand ADD COLUMN week_json TEXT`,
+    `ALTER TABLE p_amb_brand ADD COLUMN week_next_json TEXT`,
+    `ALTER TABLE p_amb_brand ADD COLUMN vault_json TEXT`,
+    `ALTER TABLE p_amb_brand ADD COLUMN vault_at TEXT`,
+    `ALTER TABLE p_amb_angle ADD COLUMN kind TEXT`,
+    `ALTER TABLE p_amb_angle ADD COLUMN close_line TEXT`,
+  ]) {
+    try { await env.DB.prepare(sql).run(); }
+    catch (e) { if (!/duplicate column/i.test(String((e && e.message) || e))) ok = false; }
+  }
+  if (ok) v3Ready = true;
 }
 const httpsUrl = (u, n = 500) => (/^https:\/\/\S+$/i.test(String(u || '').trim()) ? String(u).trim().slice(0, n) : null);
-export function cleanWeek(w) {
-  if (!w || typeof w !== 'object') return null;
+const YMD_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SUB_RE = /^[A-Za-z0-9_-]{4,64}$/;
+const ANGLE_RE = /^[a-f0-9]{16}$/;
+/** The Week Card fields added in v3. PUT /api/amb/brand {week} keeps them when the body leaves them out, so the older
+ *  Home editor can never wipe a card's ask, winners or approval. */
+export const V3_KEYS = ['ask', 'winners', 'script_id', 'week_of', 'status', 'approved_at', 'approved_by'];
+/** `keep` returns the empty card shape instead of null: a draft someone started on purpose ("Start next week's draft"
+ *  with no live card to copy) exists even before anything is typed into it. */
+export function cleanWeek(w, { keep = false } = {}) {
+  if (!w || typeof w !== 'object') return keep ? cleanWeek({ status: 'draft' }, { keep }) : null;
   const t = (v, n) => String(v == null ? '' : v).trim().slice(0, n);
+  const ask = typeof w.ask === 'string' ? { text: w.ask } : (w.ask || {});
+  const seenSub = new Set();
+  const v3 = {
+    // The one ask with its date ("Film 2 gift videos" / "2026-12-10"). due is a YYYY-MM-DD date, or a short phrase.
+    ask: { text: t(ask.text, 160), due: t(ask.due, 40) },
+    // The 3 winners to copy, picked from the 7-day creator winners, each with one line on why it worked. Ranks only.
+    winners: (Array.isArray(w.winners) ? w.winners : []).map(x => ({ sub_id: String(x?.sub_id || '').trim(), why: t(x?.why, 120) }))
+      .filter(x => SUB_RE.test(x.sub_id) && !seenSub.has(x.sub_id) && seenSub.add(x.sub_id)).slice(0, 3),
+    script_id: ANGLE_RE.test(w.script_id || '') ? w.script_id : '',   // an idea shown as this week's script
+    week_of: YMD_RE.test(w.week_of || '') ? w.week_of : '',           // the Monday the card is for
+    status: w.status === 'draft' ? 'draft' : 'live',
+    approved_at: t(w.approved_at, 40), approved_by: t(w.approved_by, 80),
+  };
   const out = {
     title: t(w.title, 60),
     offer: { head: t(w.offer?.head, 120), line: t(w.offer?.line, 300) },
@@ -102,9 +142,50 @@ export function cleanWeek(w) {
       note: t(d?.note, 160), dark: !!d?.dark,
     })).filter(d => d.name).slice(0, 3),
     top_rules: (Array.isArray(w.top_rules) ? w.top_rules : []).map(x => ({ title: t(x?.title, 60), text: t(x?.text, 120) })).filter(x => x.title).slice(0, 4),
+    ...v3,
   };
-  const empty = !out.title && !out.offer.head && !out.call.when && !out.call.join && !out.call.recordings.length && !out.daily.length && !out.same.line && !out.selling.length && !out.discord && !out.deals.length && !out.pay && !out.top_rules.length;
-  return empty ? null : out;
+  const empty = !out.title && !out.offer.head && !out.call.when && !out.call.join && !out.call.recordings.length && !out.daily.length && !out.same.line && !out.selling.length && !out.discord && !out.deals.length && !out.pay && !out.top_rules.length
+    && !out.ask.text && !out.winners.length && !out.script_id;
+  return empty && !keep ? null : out;
+}
+/** The Monday text for a card's date ("2026-12-10" -> "Wed Dec 10"); a phrase passes through as typed. */
+export function dueLabel(due) {
+  if (!YMD_RE.test(due || '')) return String(due || '').trim();
+  const d = new Date(`${due}T12:00:00Z`);
+  return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+const noDash = s => String(s || '').replace(/\s*[—–]\s*/g, ', ');
+const HUB = slug => `https://mobiuslocus.com/angles/${slug}/`;
+/** The Monday #announcements post, built from the LIVE card: theme, the ask and its date, the call, the 5 ideas by name,
+ *  the hub link. Staff see it in an editable box first; it posts only when someone clicks Post (with @everyone). */
+export function mondayText(week, slug, ideaTitle = () => '') {
+  const w = week || {};
+  const lines = [];
+  // A line that reads like a promo stays out, the same as on the hub (publicWeek).
+  lines.push(w.title && !isSaleLine(w.title) ? `This week: ${w.title}` : 'This week');
+  if (w.ask?.text && !isSaleLine(w.ask.text)) lines.push(`The ask: ${w.ask.text}${w.ask.due ? `, by ${dueLabel(w.ask.due)}` : ''}.`.replace(/\.\.$/, '.'));
+  if (w.call?.when || w.call?.join) lines.push(`Call: ${[w.call.when, w.call.join].filter(Boolean).join(' ')}`);
+  const ideas = (w.daily || []).map(d => d.title || ideaTitle(d.angle_id)).filter(t => t && !isSaleLine(t)).slice(0, 5);
+  if (ideas.length) { lines.push(''); lines.push('Film one of these:'); ideas.forEach((t, i) => lines.push(`${i + 1}. ${t}`)); }
+  if (slug) { lines.push(''); lines.push(`Everything is here: ${HUB(slug)}`); }
+  return noDash(lines.join('\n')).slice(0, 1900);
+}
+/** The Friday winners post: top 3 by rank, first name and last initial, the why line. NEVER a sales count or a dollar
+ *  figure (Cole's rule for creator-facing text). winners = [{rank, name, product, why}]. */
+export function fridayText(winners, slug, title = '') {
+  const list = (winners || []).filter(x => x && !x.sale).slice(0, 3);
+  const lines = [title ? `This week's winners (${title})` : "This week's winners"];
+  if (!list.length) lines.push('No winners picked yet.');
+  list.forEach((x, i) => {
+    lines.push('');
+    lines.push(`#${x.rank || i + 1} ${x.name || 'Creator'}${x.product ? `, ${x.product}` : ''}`);
+    if (x.why && !isSaleLine(x.why)) lines.push(x.why);   // no sale talk in a creator post
+  });
+  lines.push('');
+  lines.push('Copy what worked and make your version.');
+  if (slug) lines.push(`Watch them: ${HUB(slug)}#winners`);
+  // Belt and braces: drop any line that slipped in a dollar figure or a sales count.
+  return noDash(lines.filter(l => !/\$\s?\d|\b\d+\s+(sales?|orders?)\b/i.test(l)).join('\n')).slice(0, 1900);
 }
 
 /* The brief (2026-11-05, hub v2): the parts of Phil Kiel's creator brief that do not change week to week. The product in
@@ -131,32 +212,167 @@ export function cleanBrief(b) {
   return out.features.length || out.names.length || out.offer_dont.length || out.broll.length || out.label || out.final.length ? out : null;
 }
 
-/* Top creators and top videos for the hub (2026-11-05): Triple Whale sales, last 30 days, from the ads Trybe built
-   (p_trybe_ad / p_trybe_sub, filled by the account-health Trybe sync). Sales counts only, never money. First name and
-   last initial, because the page needs no sign-in. No Trybe key or no sales = null, and the section is not drawn. */
-export async function trybeLeaders(env, actId, days = 30) {
-  const from = addDays(today(), -(days - 1));
+/* The hub's old "leaders" (30-day sales counts and first lines, trybeLeaders) were removed in Creator Hub v3: ranks only,
+   7 days, no sale videos. */
+/* Creator Hub v3 winners (2026-12-07): the creator videos that sold in the LAST 7 DAYS (Central dates, today and the 6
+   days before), the same window and the same sum as the call screen's winners (account-health trybe.js winnersOf), so the
+   hub, the call and the Discord post agree. Triple Whale last-platform-click Meta orders over every ad built from the
+   video. Rows carry `orders` and `sale` for the team; publicWinners() strips both and leaves sale videos out. */
+export const centralToday = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+const shortName = n => { const p = String(n || 'Creator').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : p[0]; };
+const trybeThumb = u => (/^https:\/\/cdn\.jointrybe\.com\//.test(u || '') ? u : null);
+const firstLine = s => clip(String(s || '').split(/(?<=[.!?])\s/)[0], 110) || '';
+/* Promo talk (Cole, 2026-12-07; narrowed after the PR review the same day). No creator-facing surface (the hub's Winners
+   tab and vault, the auto board, the call screen, the Friday post, the This week card) shows a video, an ad or a line
+   that pitches a promotion. PROMO_RE is promo PHRASES only, never a bare word, so "passes any dress code", "a big deal",
+   "feel free" and "sugar free" pass. It reads the WHOLE transcript, so a video that ends on "use code GOLF20" is still a
+   promo video. AD_NAME_RE reads our own ad names (EBF9-4H, bf2-N03, cm-01). The same PROMO_RE lives in account-health
+   trybe.js and angles/app.src.js: change all three together (the Week cards screen gets it from GET /api/amb/week). */
+export const PROMO_RE = /\b(?:use|using|my|our|promo|discount|coupon)\s+code\b|\bcode\s*:?\s*[a-z]+\d+[a-z\d]*\b|\bat\s+checkout\b|\d+\s*%\s*off\b|\bpercent\s+off\b|\$\s?\d+(?:\.\d\d)?\s*off\b|\bfree\s+(?:shipping|gifts?)\b|\bbogo\b|\bbuy\s+one,?\s+get\s+one\b|\b(?:\d+|two|three)\s+for\s+\$|\bon\s+sale\b|\bsale\s+ends\b|\bblack\s*friday\b|\bcyber\s*(?:monday|week)\b|\bbfcm\b|\bhalf\s+off\b|\boff\s+sitewide\b/i;
+const AD_NAME_RE = /black\s*friday|cyber|bfcm|\be?bf\d*\b|\bcm\d*\b|\bsale\b|\bbogo\b|\bdeals?\b/i;
+/** A line (a first line, a why, a theme, an ask, an idea, ad copy) that pitches a promotion. */
+export const isSaleLine = s => PROMO_RE.test(String(s || ''));
+/** A Trybe video that pitches a promotion anywhere in its transcript, or whose Trybe angle name does. */
+export const isSaleVideo = s => !!s && (isSaleLine(s.transcript) || isSaleLine(s.angle));
+/** The lines on a card that read like a promo. publicWeek() and cardWinners() keep them from creators; the Week cards
+ *  screen lists them, so a blanked line is never a surprise. */
+export function promoWarnings(w) {
+  const out = [];
+  if (!w) return out;
+  if (isSaleLine(w.title)) out.push('the theme');
+  if (isSaleLine(w.ask?.text)) out.push('the ask');
+  (w.daily || []).forEach((d, i) => { if (d && (isSaleLine(d.title) || isSaleLine(d.opener))) out.push(`idea ${i + 1}`); });
+  (w.winners || []).forEach((x, i) => { if (x && isSaleLine(x.why)) out.push(`the why for winner ${i + 1}`); });
+  return out;
+}
+export async function weekWinners(env, actId, n = 5, day = centralToday()) {
+  const from = addDays(day, -6);
   const { results } = await env.DB.prepare(
-    `SELECT s.sub_id, s.creator_id, s.creator, s.product, s.transcript, s.thumb, a.ad_id, SUM(t.orders) AS orders
-       FROM p_trybe_ad a JOIN p_trybe_sub s ON s.act_id = a.act_id AND s.trybe_id = a.trybe_id
-       JOIN tw_ad_attr t ON t.act_id = a.act_id AND t.ad_id = a.ad_id
-      WHERE a.act_id = ?1 AND s.status = 'approved' AND t.model = 'lastPlatformClick' AND t.date >= ?2 AND (t.platform = 'meta' OR t.platform IS NULL)
-      GROUP BY s.sub_id, a.ad_id HAVING SUM(t.orders) > 0 LIMIT 600`).bind(actId, from).all();
-  const short = n => { const p = String(n || 'Creator').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : p[0]; };
-  const vids = new Map();   // one row per video: its sales across its ads, and the ad that sold most (the one the page plays)
+    `SELECT a.trybe_id, a.ad_id, SUM(t.orders) AS orders
+       FROM p_trybe_ad a JOIN tw_ad_attr t ON t.act_id = a.act_id AND t.ad_id = a.ad_id
+      WHERE a.act_id = ?1 AND a.trybe_id IS NOT NULL AND t.model = 'lastPlatformClick' AND t.date >= ?2 AND (t.platform = 'meta' OR t.platform IS NULL)
+      GROUP BY a.trybe_id, a.ad_id HAVING SUM(t.orders) > 0 LIMIT 600`).bind(actId, from).all().catch(() => ({ results: [] }));
+  const vids = new Map();
   for (const r of results || []) {
-    const v = vids.get(r.sub_id) || { creator_id: r.creator_id, name: short(r.creator), product: String(r.product || '').split(', ').slice(0, 2).join(', '), line: clip(String(r.transcript || '').split(/(?<=[.!?])\s/)[0], 110), thumb: /^https:\/\/cdn\.jointrybe\.com\//.test(r.thumb || '') ? r.thumb : null, sales: 0, ad_id: null, best: 0 };
-    v.sales += +r.orders || 0;
+    const v = vids.get(r.trybe_id) || { trybe_id: r.trybe_id, orders: 0, ad_id: null, best: 0 };
+    v.orders += +r.orders || 0;
     if ((+r.orders || 0) > v.best) { v.best = +r.orders || 0; v.ad_id = String(r.ad_id); }
-    vids.set(r.sub_id, v);
+    vids.set(r.trybe_id, v);
   }
-  const list = [...vids.values()].filter(v => v.sales >= 1).sort((a, b) => b.sales - a.sales);
-  if (!list.length) return null;
-  const by = new Map();
-  for (const v of list) { const g = by.get(v.creator_id) || { name: v.name, sales: 0, videos: 0, ad_id: v.ad_id }; g.sales += v.sales; g.videos++; by.set(v.creator_id, g); }
-  return { days,
-    creators: [...by.values()].sort((a, b) => b.sales - a.sales).slice(0, 5).map(g => ({ name: g.name, sales: Math.round(g.sales), videos: g.videos, ad_id: g.ad_id })),
-    videos: list.slice(0, 6).map(v => ({ name: v.name, product: v.product, line: v.line, thumb: v.thumb, sales: Math.round(v.sales), ad_id: v.ad_id })) };
+  const list = [...vids.values()].sort((a, z) => z.orders - a.orders).slice(0, Math.max(n, 1));
+  if (!list.length) return [];
+  const subs = await subsBy(env, actId, 'trybe_id', list.map(v => v.trybe_id));
+  return list.map((v, i) => {
+    const s = subs.get(v.trybe_id) || {};
+    return { rank: i + 1, sub_id: s.sub_id || null, trybe_id: v.trybe_id, creator_id: s.creator_id || null, creator: s.creator || 'A creator',
+      name: shortName(s.creator), product: String(s.product || '').split(', ').slice(0, 2).join(', '), line: firstLine(s.transcript),
+      thumb: trybeThumb(s.thumb), ad_id: v.ad_id, orders: Math.round(v.orders), sale: isSaleVideo(s) };
+  });
+}
+/** The winners creators see: sale videos left out, ranks renumbered 1..n, no sales count, no sale line. */
+export const publicWinners = (wins, n = 5) => (wins || []).filter(w => !w.sale).slice(0, n)
+  .map((w, i) => ({ rank: i + 1, name: w.name, product: w.product, line: isSaleLine(w.line) ? '' : w.line, thumb: w.thumb, ad_id: w.ad_id }));
+async function subsBy(env, actId, col, ids) {
+  const out = new Map();
+  const list = [...new Set(ids.filter(Boolean))];
+  for (let i = 0; i < list.length; i += 80) {
+    const part = list.slice(i, i + 80);
+    const { results } = await env.DB.prepare(`SELECT sub_id, trybe_id, creator_id, creator, product, angle, transcript, thumb FROM p_trybe_sub WHERE act_id = ?1 AND ${col} IN (${part.map((_, k) => `?${k + 2}`).join(',')})`)
+      .bind(actId, ...part).all().catch(() => ({ results: [] }));
+    for (const r of results || []) out.set(r[col], r);
+  }
+  return out;
+}
+/** The card's 3 picked winners, resolved for a page: [{rank, sub_id, name, product, thumb, ad_id, why}]. The ad played is
+ *  the one that sold most this week, else the video's newest ad, else none (the page shows the cover only). */
+export async function cardWinners(env, actId, week, wins7 = null) {
+  const picks = (week?.winners || []).filter(x => x?.sub_id);
+  if (!picks.length) return [];
+  const subs = await subsBy(env, actId, 'sub_id', picks.map(x => x.sub_id));
+  const by7 = new Map((wins7 || []).filter(w => w.sub_id).map(w => [w.sub_id, w]));
+  const out = [];
+  for (const p of picks) {
+    const s = subs.get(p.sub_id) || {};
+    if (isSaleVideo(s)) continue;   // a sale video never reaches a creator, even when picked
+    let ad = by7.get(p.sub_id)?.ad_id || null;
+    if (!ad && s.trybe_id) ad = (await env.DB.prepare(`SELECT ad_id FROM p_trybe_ad WHERE act_id = ?1 AND trybe_id = ?2 ORDER BY COALESCE(start_time, created_time) DESC LIMIT 1`).bind(actId, s.trybe_id).first().catch(() => null))?.ad_id || null;
+    out.push({ rank: out.length + 1, sub_id: p.sub_id, name: shortName(s.creator), product: String(s.product || '').split(', ').slice(0, 2).join(', '),
+      thumb: trybeThumb(s.thumb), ad_id: ad ? String(ad) : null, why: isSaleLine(p.why) ? '' : (p.why || '') });
+  }
+  return out;
+}
+
+/** The brand's Meta VIDEO ads ranked over `days` (shared by the auto board and the hub's "Best ads in our account"). */
+async function rankVideoAds(env, actId, days, sort, n) {
+  const { results } = await env.DB.prepare(
+    `WITH v AS (SELECT ad_id FROM ads WHERE act_id IN ${metaOf(1)} AND media_type = 'video'),
+          tw AS (SELECT ad_id, SUM(orders) ord, SUM(revenue) rev FROM tw_ad_attr
+                  WHERE act_id = ?1 AND model = 'lastPlatformClick' AND date >= ?2 AND (platform = 'meta' OR platform IS NULL) GROUP BY ad_id),
+          m AS (SELECT ad_id, SUM(spend) sp, SUM(impressions) im, SUM(video_3s) v3 FROM ad_daily
+                  WHERE act_id IN ${metaOf(1)} AND date >= ?2 GROUP BY ad_id)
+     SELECT v.ad_id, COALESCE(tw.ord, 0) ord, COALESCE(tw.rev, 0) rev, COALESCE(m.sp, 0) sp, COALESCE(m.im, 0) im, COALESCE(m.v3, 0) v3
+       FROM v LEFT JOIN tw ON tw.ad_id = v.ad_id LEFT JOIN m ON m.ad_id = v.ad_id
+      WHERE COALESCE(tw.ord, 0) > 0 OR COALESCE(m.im, 0) > 0`,
+  ).bind(actId, addDays(today(), -days)).all().catch(() => ({ results: [] }));
+  const rows = results || [];
+  const pick = {
+    orders: () => rows.filter(r => r.ord > 0).sort((x, y) => y.ord - x.ord || y.rev - x.rev),
+    revenue: () => rows.filter(r => r.rev > 0).sort((x, y) => y.rev - x.rev || y.ord - x.ord),
+    roas: () => rows.filter(r => r.sp >= 50 && r.ord > 0).sort((x, y) => y.rev / y.sp - x.rev / x.sp),
+    hook: () => rows.filter(r => r.im >= 1000).sort((x, y) => y.v3 / y.im - x.v3 / x.im),
+  }[sort]();
+  // Creators see these: leave out sale ads (by our ad name, or the Trybe video's transcript when a creator video).
+  const top = pick.slice(0, n * 3).map(r => String(r.ad_id)), sale = await saleAds(env, actId, top);
+  return top.filter(id => !sale.has(id)).slice(0, n).map((ad_id, i) => ({ ad_id, rank: i + 1 }));
+}
+/** Which of these Meta ads pitch a promotion: the ad's name, the creator video it was built from, or the ad's own copy
+ *  (body, headline, description, title) from the creative cache account-health keeps (ad_creative). An ad whose copy is
+ *  not cached yet is judged when the hub asks for its cover: account-health's /api/ad-creatives?angles= marks it `sale`
+ *  and the hub drops the tile. */
+async function saleAds(env, actId, ids) {
+  const out = new Set();
+  for (let i = 0; i < ids.length; i += 80) {
+    const part = ids.slice(i, i + 80);
+    const { results } = await env.DB.prepare(
+      `SELECT a.ad_id, a.name, s.transcript, s.angle FROM ads a
+         LEFT JOIN p_trybe_ad t ON t.act_id = ?1 AND t.ad_id = a.ad_id
+         LEFT JOIN p_trybe_sub s ON s.act_id = ?1 AND s.trybe_id = t.trybe_id
+        WHERE a.act_id IN ${metaOf(1)} AND a.ad_id IN (${part.map((_, k) => `?${k + 2}`).join(',')})`,
+    ).bind(actId, ...part).all().catch(() => ({ results: [] }));
+    for (const r of results || []) if (AD_NAME_RE.test(String(r.name || '')) || (r.transcript && isSaleVideo(r))) out.add(String(r.ad_id));
+    const copy = await env.DB.prepare(`SELECT ad_id, json FROM ad_creative WHERE ad_id IN (${part.map((_, k) => `?${k + 1}`).join(',')})`)
+      .bind(...part).all().catch(() => ({ results: [] }));
+    for (const r of copy.results || []) {
+      const c = safeJson(r.json, {}) || {};
+      if ([c.body, c.headline, c.description, c.title].some(isSaleLine)) out.add(String(r.ad_id));
+    }
+  }
+  return out;
+}
+/** "Best ads in our account" on the hub's Winners tab: the top 12 Meta video ads by Triple Whale orders over 90 days.
+ *  Ids and rank only. Cached 6 hours on the brand row (vault_json), which account-health also reads to allow playback. */
+export const VAULT_N = 12;
+async function vaultAds(env, b) {
+  const fresh = b.vault_at && (Date.now() - Date.parse(String(b.vault_at).replace(' ', 'T') + 'Z')) < 6 * 3600e3;
+  if (fresh && b.vault_json) return safeJson(b.vault_json, []);
+  const list = await rankVideoAds(env, b.act_id, 90, 'orders', VAULT_N);
+  await ensureV3(env);
+  await env.DB.prepare(`UPDATE p_amb_brand SET vault_json = ?2, vault_at = datetime('now') WHERE act_id = ?1`).bind(b.act_id, JSON.stringify(list)).run().catch(() => {});
+  return list;
+}
+/** The live card as creators see it: no approval fields, winners resolved to names and players, script as the idea's id.
+ *  The v2 fields the v3 hub no longer shows (selling, same, deals: old deal copy and "selling right now" lines) stay in
+ *  Locus for the team and never go out on the public link. Neither does the offer: no offer is shown to creators after
+ *  BFCM (review of PR #563). Typed card text that reads like a promo is dropped here, so it never reaches the page:
+ *  the theme and the ask are blanked, an idea whose title pitches a sale comes off, a promo opener is cleared. */
+function publicWeek(w, winners) {
+  if (!w) return null;
+  const out = { ...w, winners };
+  for (const k of ['status', 'approved_at', 'approved_by', 'selling', 'same', 'deals', 'offer']) delete out[k];
+  if (isSaleLine(out.title)) out.title = '';
+  if (out.ask && isSaleLine(out.ask.text)) out.ask = { text: '', due: '' };
+  out.daily = (out.daily || []).filter(d => d && !isSaleLine(d.title)).map(d => (isSaleLine(d.opener) ? { ...d, opener: '' } : d));
+  return out;
 }
 
 async function loadAll(env, actId) {
@@ -203,6 +419,8 @@ function shapeAngle(a) {
     // 2026-10-06: how to hold attention, and what to steal when we have no proof of our own.
     visual_hook: a.visual_hook, rehook: a.rehook, why: a.why, inspo: safeJson(a.inspo_json, []),
     alt_hooks: safeJson(a.alt_hooks_json, []),
+    // Creator Hub v3 (2026-12-07): a script (shown with a "Script" badge) or a plain idea, and the line to end on.
+    kind: a.kind === 'script' ? 'script' : 'idea', close: a.close_line || '',
   };
 }
 function shapeBrand(b, acct) {
@@ -306,24 +524,7 @@ async function autoBoard(env, b) {
   if (fresh && b.board_json) return safeJson(b.board_json, []);
   const n = Math.min(Math.max(+b.board_n || 20, 4), 50);
   const sort = BOARD_SORTS.has(b.board_sort) ? b.board_sort : 'orders';
-  const { results } = await env.DB.prepare(
-    `WITH v AS (SELECT ad_id FROM ads WHERE act_id IN ${metaOf(1)} AND media_type = 'video'),
-          tw AS (SELECT ad_id, SUM(orders) ord, SUM(revenue) rev FROM tw_ad_attr
-                  WHERE act_id = ?1 AND model = 'lastPlatformClick' AND date >= ?2 AND (platform = 'meta' OR platform IS NULL) GROUP BY ad_id),
-          m AS (SELECT ad_id, SUM(spend) sp, SUM(impressions) im, SUM(video_3s) v3 FROM ad_daily
-                  WHERE act_id IN ${metaOf(1)} AND date >= ?2 GROUP BY ad_id)
-     SELECT v.ad_id, COALESCE(tw.ord, 0) ord, COALESCE(tw.rev, 0) rev, COALESCE(m.sp, 0) sp, COALESCE(m.im, 0) im, COALESCE(m.v3, 0) v3
-       FROM v LEFT JOIN tw ON tw.ad_id = v.ad_id LEFT JOIN m ON m.ad_id = v.ad_id
-      WHERE COALESCE(tw.ord, 0) > 0 OR COALESCE(m.im, 0) > 0`,
-  ).bind(b.act_id, addDays(today(), -30)).all().catch(() => ({ results: [] }));
-  const rows = results || [];
-  const pick = {
-    orders: () => rows.filter(r => r.ord > 0).sort((x, y) => y.ord - x.ord || y.rev - x.rev),
-    revenue: () => rows.filter(r => r.rev > 0).sort((x, y) => y.rev - x.rev || y.ord - x.ord),
-    roas: () => rows.filter(r => r.sp >= 50 && r.ord > 0).sort((x, y) => y.rev / y.sp - x.rev / x.sp),
-    hook: () => rows.filter(r => r.im >= 1000).sort((x, y) => y.v3 / y.im - x.v3 / x.im),
-  }[sort]();
-  const board = pick.slice(0, n).map((r, i) => ({ ad_id: r.ad_id, rank: i + 1 }));
+  const board = await rankVideoAds(env, b.act_id, 30, sort, n);
   await env.DB.prepare(`UPDATE p_amb_brand SET board_json = ?2, board_at = datetime('now') WHERE act_id = ?1`)
     .bind(b.act_id, JSON.stringify(board)).run().catch(() => {});
   return board;
@@ -377,11 +578,19 @@ async function publicPayload(env, slug, preview = false) {
   const shownClip = new Set(proof.filter(p => p.shown && p.kind === 'upload').map(p => p.id));
   const hooks = safeJson(b.hooks_json, []).map(h => ({ title: h.title, how: h.how, kind: h.kind || 'shared', url: h.url || null, file: h.clip && shownClip.has(h.clip) ? `/api/angles-file/${h.clip}` : null }));
   const pinned = onSecs.find(s => s.pinned);
+  // Creator Hub v3: winners are RANKS ONLY (no sales count anywhere on the page), last 7 days, the same list as the call.
+  // Ten ranked, so five are left once sale videos come out (publicWinners).
+  const wins7 = await weekWinners(env, b.act_id, 10).catch(() => []);
+  const week = safeJson(b.week_json, null);
   const out = {
     live: true,
     preview: !b.live,
-    brand: (() => { const x = shapeBrand(b, acct); delete x.act_id; delete x.live; x.hooks = hooks; return x; })(),
-    leaders: await trybeLeaders(env, b.act_id).catch(() => null),
+    brand: (() => {
+      const x = shapeBrand(b, acct); delete x.act_id; delete x.live; x.hooks = hooks;
+      return x;
+    })(),
+    winners: publicWinners(wins7, 5),
+    vault: await vaultAds(env, b).catch(() => []),
     board: b.board_mode === 'auto' ? await autoBoard(env, b) : null,
     picks: (proofBy.get(BOARD) || []).filter(p => p.kind === 'meta' || p.kind === 'upload'),   // videos put straight on the board (ads and uploads), in the team's order
     season_chart: (() => { const se = safeJson(b.season_json, null); return se?.mode === 'custom' ? customShape(se.custom) : null; })()
@@ -392,6 +601,15 @@ async function publicPayload(env, slug, preview = false) {
       angles: liveAngles.filter(a => a.section_id === s.id).map(pub),
     })).filter(s => s.angles.length),
   };
+  out.brand.week = publicWeek(week, await cardWinners(env, b.act_id, week, wins7).catch(() => []));
+  // The week's ideas and its script must be live ideas ON THIS PAGE (live, in a switched-on section or the pinned hot
+  // list), or they are not shown: a draft or switched-off idea never reaches a creator through the card. A typed line
+  // with no idea behind it stays (publicWeek already screened it for promo talk).
+  const onPage = new Set([...((out.hot && out.hot.angles) || []), ...out.sections.flatMap(s => s.angles)].map(a => a.id));
+  if (out.brand.week) {
+    out.brand.week.daily = (out.brand.week.daily || []).filter(d => !d.angle_id || onPage.has(d.angle_id));
+    if (out.brand.week.script_id && !onPage.has(out.brand.week.script_id)) out.brand.week.script_id = '';
+  }
   return { status: 200, body: out };
 }
 
@@ -487,13 +705,210 @@ const DEFAULT_SECTIONS = [
   { name: 'Always works', line: 'Angles that sell every month of the year', icon: 'leaf', color: '#15803D', pinned: 0 },
 ];
 
-export async function handleStaff(request, env, url, path, json) {
+/* ---------------- Week cards (Creator Hub v3, 2026-12-07) ----------------
+   The team's Monday screen (Ads > Trybe > Week cards) and the Locus MCP read and write these. Team only: a client
+   session gets 403 here (and brandguard does not list them). Nothing here posts or publishes on its own; the Discord
+   posts go through POST /api/amb/discord/post when someone clicks Post.
+     GET    /api/amb/week?act=<brand>|all     one card, or {brands:[card], promo} for every brand with a hub (Lucky is its
+            own app); promo = the promo-phrase check (PROMO_RE source) the screen uses to flag a line as it is typed
+     PUT    /api/amb/week {act, slot:'next'|'live', week, replace?}   merge fields onto the draft (default) or the live card;
+            no draft yet = the draft starts as a copy of the live card, or as an empty card when there is no live card.
+            `replace: true` writes `week` as the whole card. A daily idea that is not live on the hub is left out, and
+            the answer's `note` says so.
+     DELETE /api/amb/week?act=                drop the draft
+     POST   /api/amb/week/publish {act, week?}   the draft goes live (approved_at, approved_by); hub + call screen show it.
+            The draft owns only DRAFT_OWNS (theme, week of, ask, ideas, winners, script); every other field comes from
+            the live card, so a live edit made after the draft was copied is never reverted.
+     POST   /api/amb/week/recording {act, url, title?}   add a call recording to the live card (newest first, 30 kept)
+     GET    /api/amb/brand?act=               {brand, week, next} for one brand
+   A card: {act_id, name, slug, live, hub_url, week, next, winners7:[{rank, sub_id, name, creator, product, line, thumb, ad_id,
+   orders, sale}], ideas:[{id, title, kind, section, live, words}], warn:{live, next}, discord:{built},
+   messages:{monday, monday_next, friday}}. winners7 carries sales counts for the team only; the messages never do.
+   sale: true = a promo video, never shown to creators (left out of the hub, the call screen and the Friday post even
+   if picked). ideas[].live = a creator can open it on the hub. warn = the card lines creators will not see because
+   they read like a promo (publicWeek drops them). */
+const LUCKY = 'brand_lucky_golf';
+const APPROVAL = ['status', 'approved_at', 'approved_by'];
+/** What a draft card owns when it is published; every other field comes from the live card (weekRoutes publish). */
+export const DRAFT_OWNS = ['title', 'ask', 'daily', 'winners', 'script_id', 'week_of'];
+const blank = v => v == null || v === '' || (Array.isArray(v) ? !v.length : typeof v === 'object' ? Object.values(v).every(blank) : false);
+const ideaWords = a => {
+  const shots = safeJson(a.shots_json, []).map(s => `${s.label || ''} ${s.text || ''}`).join(' ');
+  return String([a.argument, safeJson(a.openers_json, []).slice(0, 3).join(' '), a.visual_hook, shots, a.close_line, a.dont_text].filter(Boolean).join(' ')).split(/\s+/).filter(Boolean).length;
+};
+async function weekBrand(env, act) {
+  const acct = await mustAccount(env, act);
+  await ensureV3(env);
+  const b = await env.DB.prepare(`SELECT * FROM p_amb_brand WHERE act_id = ?1`).bind(acct.act_id).first();
+  if (!b) throw Object.assign(new Error('Set this brand up on the Creators tab first.'), { status: 400 });
+  return { acct, b };
+}
+/** The ideas a creator can open on the hub right now: live, and in a switched-on section or on the pinned hot list. The
+ *  same rule publicPayload uses to build the page. Map of id -> title. */
+async function ideasOnPage(env, actId) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.id, a.title FROM p_amb_angle a LEFT JOIN p_amb_section s ON s.id = a.section_id AND s.act_id = a.act_id
+      WHERE a.act_id = ?1 AND a.status = 'live'
+        AND ((COALESCE(s.enabled, 0) != 0 AND COALESCE(s.pinned, 0) = 0)
+          OR (COALESCE(a.hot, 0) != 0 AND EXISTS (SELECT 1 FROM p_amb_section p WHERE p.act_id = ?1 AND COALESCE(p.enabled, 0) != 0 AND COALESCE(p.pinned, 0) != 0)))`,
+  ).bind(actId).all().catch(() => ({ results: [] }));
+  return new Map((results || []).map(r => [r.id, r.title || '']));
+}
+async function weekCard(env, acct, b) {
+  const week = safeJson(b.week_json, null), next = safeJson(b.week_next_json, null);
+  const [w7, ideaRows, dcRow, onPage] = await Promise.all([
+    weekWinners(env, acct.act_id, 10).catch(() => []),
+    env.DB.prepare(`SELECT a.*, s.name AS sec_name FROM p_amb_angle a LEFT JOIN p_amb_section s ON s.id = a.section_id
+                     WHERE a.act_id = ?1 ORDER BY a.hot DESC, s.pinned DESC, s.sort, a.sort, a.created_at`).bind(acct.act_id).all().then(r => r.results || []).catch(() => []),
+    env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE act_id = ?1 AND line_id = '' AND key = 'discord'`).bind(acct.act_id).first().catch(() => null),
+    ideasOnPage(env, acct.act_id),
+  ]);
+  // live = a creator can open it on the hub (live AND in a switched-on section); only those can go on a card.
+  const ideas = ideaRows.map(a => ({ id: a.id, title: a.title, kind: a.kind === 'script' ? 'script' : 'idea', section: a.sec_name || (a.hot ? 'Hot right now' : ''), live: onPage.has(a.id), words: ideaWords(a) }));
+  const titleOf = id => (ideas.find(i => i.id === id) || {}).title || '';
+  // The Monday message names only ideas a creator can open (the same as the hub's card).
+  const onHub = w => ({ ...w, daily: (w.daily || []).filter(d => d && (!d.angle_id || onPage.has(d.angle_id))) });
+  const dc = safeJson(dcRow?.data_json, null);
+  const friCard = next?.winners?.length ? next : week;
+  const fri = friCard?.winners?.length ? await cardWinners(env, acct.act_id, friCard, w7).catch(() => []) : publicWinners(w7, 3).map(w => ({ ...w, why: '' }));
+  return {
+    act_id: acct.act_id, name: b.display_name || acct.name, slug: b.slug, live: !!b.live, hub_url: b.slug ? HUB(b.slug) : null,
+    week, next, winners7: w7, ideas,
+    // The card lines creators will not see because they read like a promo (publicWeek drops them): shown on the screen.
+    warn: { live: promoWarnings(week), next: promoWarnings(next) },
+    discord: { built: !!(dc && dc.built_at && dc.channels && dc.channels.announcements) },
+    messages: {
+      monday: week ? mondayText(onHub(week), b.slug, titleOf) : '',
+      monday_next: next ? mondayText(onHub(next), b.slug, titleOf) : '',
+      friday: fridayText(fri, b.slug, (friCard || {}).title || ''),
+    },
+  };
+}
+/** Fill what a draft or patch left implicit, and keep it to what creators can open: a daily idea must be live on the hub
+ *  (live, in a switched-on section; a draft idea is left out with a note), one sent as {angle_id} only takes the idea's
+ *  title, and winners must be this brand's videos. `notes` collects what was left out, for the screen. */
+async function weekFill(env, actId, w, notes = []) {
+  if (Array.isArray(w.daily)) {
+    const on = await ideasOnPage(env, actId), keep = [];
+    for (const d of w.daily) {
+      if (!d) continue;
+      if (!ANGLE_RE.test(d.angle_id || '')) { keep.push(d); continue; }   // a typed line with no idea behind it
+      if (!on.has(d.angle_id)) { notes.push(`"${clip(String(d.title || 'An idea'), 60)}" is not live on the hub, so it was left out.`); continue; }
+      if (!String(d.title || '').trim()) d.title = on.get(d.angle_id);
+      keep.push(d);
+    }
+    w.daily = keep;
+  }
+  if (Array.isArray(w.winners) && w.winners.length) {
+    const subs = await subsBy(env, actId, 'sub_id', w.winners.map(x => x?.sub_id).filter(Boolean)).catch(() => null);
+    if (subs) w.winners = w.winners.filter(x => subs.has(x?.sub_id));
+  }
+  return w;
+}
+const mergeWeek = (base, patch) => {
+  const out = { ...(base || {}) };
+  for (const [k, v] of Object.entries(patch || {})) {
+    out[k] = v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) ? { ...out[k], ...v } : v;
+  }
+  return out;
+};
+async function weekRoutes(request, env, url, path, body, act, json, opts) {
+  const method = request.method;
+  if (path === '/api/amb/week' && method === 'GET' && act === 'all') {
+    await ensureV3(env);
+    const { results } = await env.DB.prepare(
+      `SELECT b.*, a.name AS acct_name FROM p_amb_brand b JOIN brand_accounts a ON a.act_id = b.act_id
+        WHERE a.active = 1 AND (a.demo IS NULL OR a.demo = 0) AND b.act_id != ?1 ORDER BY b.live DESC, a.name`).bind(LUCKY).all();
+    const brands = [];
+    for (const b of results || []) brands.push(await weekCard(env, { act_id: b.act_id, name: b.acct_name }, b));
+    // promo: the promo-phrase check itself, so the screen flags a line as it is typed with the same rule the hub uses.
+    return json({ brands, promo: PROMO_RE.source });
+  }
+  const { acct, b } = await weekBrand(env, act);
+  const save = (col, w) => env.DB.prepare(`UPDATE p_amb_brand SET ${col} = ?2, updated_at = datetime('now') WHERE act_id = ?1`).bind(acct.act_id, w ? JSON.stringify(w) : null).run();
+  const reload = async () => weekCard(env, acct, await env.DB.prepare(`SELECT * FROM p_amb_brand WHERE act_id = ?1`).bind(acct.act_id).first());
+  const live = safeJson(b.week_json, null), next = safeJson(b.week_next_json, null);
+  const asDraft = w => { const o = { ...(w || {}) }; for (const k of APPROVAL) delete o[k]; return { ...o, status: 'draft' }; };
+
+  if (path === '/api/amb/brand' && method === 'GET') return json({ brand: shapeBrand(b, acct), week: live, next });
+  if (path === '/api/amb/week' && method === 'GET') return json(await reload());
+  if (path === '/api/amb/week' && method === 'DELETE') { await save('week_next_json', null); return json(await reload()); }
+
+  if (path === '/api/amb/week' && method === 'PUT') {
+    if (!body.week || typeof body.week !== 'object') return json({ error: 'Send the card fields as `week`.' }, 400);
+    const notes = [];
+    const patch = await weekFill(env, acct.act_id, { ...body.week }, notes);
+    if (body.slot === 'live') {
+      const keep = {}; for (const k of APPROVAL) if (live && live[k]) keep[k] = live[k];
+      const w = cleanWeek({ ...(body.replace ? patch : mergeWeek(live, patch)), ...keep, status: 'live' });
+      await save('week_json', w);
+    } else {
+      // A draft always exists once started, even empty ("Start next week's draft" with no live card to copy).
+      const w = cleanWeek(asDraft(body.replace ? patch : mergeWeek(next || asDraft(live), patch)), { keep: true });
+      await save('week_next_json', w);
+    }
+    return json({ ...(await reload()), note: notes.join(' ') });
+  }
+
+  /* Publish (fixed after the PR #563 review): the draft owns only the week's own fields (DRAFT_OWNS). Everything that
+     stands week to week (pay, the Discord link, the rules, the call time and link, the recordings, the old v2 fields)
+     comes from the LIVE card as it is at the moment of publishing, so a live edit made after the draft was copied is
+     never reverted by the draft's stale copy. The draft fills a standing field only where the live card has none (the
+     very first card). Recordings: the live card's first (newest first, as the recording route adds them), then any only
+     the draft has, deduplicated by link. */
+  if (path === '/api/amb/week/publish' && method === 'POST') {
+    const notes = [];
+    let draft = next;
+    if (body.week && typeof body.week === 'object') draft = mergeWeek(draft || asDraft(live), await weekFill(env, acct.act_id, { ...body.week }, notes));
+    if (!draft) return json({ error: 'There is no draft to publish. Draft next week first.' }, 400);
+    if (DRAFT_OWNS.every(k => blank(draft[k]))) return json({ error: 'The draft is empty. Add the theme, the ask or the ideas first.' }, 400);
+    const prev = live || {};
+    const w0 = {};
+    for (const k of new Set([...Object.keys(prev), ...Object.keys(draft)])) {
+      if (DRAFT_OWNS.includes(k) || APPROVAL.includes(k) || k === 'call') continue;
+      w0[k] = blank(prev[k]) ? draft[k] : prev[k];
+    }
+    for (const k of DRAFT_OWNS) w0[k] = draft[k];
+    const pc = prev.call || {}, dc = draft.call || {}, seen = new Set();
+    w0.call = { when: pc.when || dc.when || '', join: pc.join || dc.join || null,
+      recordings: [...(pc.recordings || []), ...(dc.recordings || [])].filter(r => r && r.url && !seen.has(r.url) && seen.add(r.url)) };
+    let who = '';
+    try { who = (opts.who ? await opts.who() : '') || ''; } catch { who = ''; }
+    if (opts.via === 'claude-code') who = who ? `${who} via Claude Code` : 'Claude Code';
+    const w = cleanWeek({ ...w0, status: 'live', approved_at: new Date().toISOString(), approved_by: who || 'The team' });
+    if (!w) return json({ error: 'The draft is empty.' }, 400);
+    await save('week_json', w);
+    await save('week_next_json', null);
+    return json({ ...(await reload()), note: notes.join(' ') });
+  }
+
+  if (path === '/api/amb/week/recording' && method === 'POST') {
+    const u = httpsUrl(body.url);
+    if (!u) return json({ error: 'Paste the recording link (it starts with https://).' }, 400);
+    const cur = live || { status: 'live' };
+    const day = centralToday();
+    const title = String(body.title || '').trim().slice(0, 80) || `Call, ${dueLabel(day)}`;
+    const recs = [{ title, url: u }, ...((cur.call || {}).recordings || []).filter(r => r.url !== u)].slice(0, 30);
+    const w = cleanWeek({ ...cur, call: { ...(cur.call || {}), recordings: recs } });
+    await save('week_json', w);
+    return json(await reload());
+  }
+  return json({ error: 'Unknown week card route.' }, 404);
+}
+
+export async function handleStaff(request, env, url, path, json, opts = {}) {
   if (!path.startsWith('/api/amb')) return null;
   const method = request.method;
   const body = method === 'GET' || method === 'DELETE' ? {} : await request.json().catch(() => ({}));
   const act = url.searchParams.get('act') || body.act;
   // The creator Discord (bot token, a brand's server, build, read, post): discord.js.
   if (path.startsWith('/api/amb/discord')) return handleDiscord(request, env, url, path, body, json, mustAccount, !!clientScope(request));
+  // Week cards (Creator Hub v3): team only.
+  if (path === '/api/amb/week' || path.startsWith('/api/amb/week/') || (path === '/api/amb/brand' && method === 'GET')) {
+    if (clientScope(request)) return json({ error: 'Week cards are for the Mobius team.' }, 403);
+    try { return await weekRoutes(request, env, url, path, body, act, json, opts); }
+    catch (e) { return json({ error: e.message }, e.status || 500); }
+  }
   try {
     // Every brand, for the all-clients view.
     if (path === '/api/amb/overview' && method === 'GET') {
@@ -586,7 +1001,21 @@ export async function handleStaff(request, env, url, path, json) {
           say: lines(c.say), skip: lines(c.skip),
         })).run();
       }
-      if (has('week')) { await ensureWeek(env); const w = cleanWeek(body.week); await env.DB.prepare(`UPDATE p_amb_brand SET week_json = ?2, updated_at = datetime('now') WHERE act_id = ?1`).bind(acct.act_id, w ? JSON.stringify(w) : null).run(); }
+      if (has('week')) {
+        // A full replace, except the v3 Week Card fields (ask, winners, script, approval): an editor that does not know
+        // them leaves them as they were.
+        await ensureV3(env);
+        const prev = safeJson(cur.week_json, null) || {};
+        const inW = body.week && typeof body.week === 'object' ? { ...body.week } : null;
+        if (inW) for (const k of V3_KEYS) if (!(k in inW) && k in prev) inW[k] = prev[k];
+        const w = cleanWeek(inW);
+        await env.DB.prepare(`UPDATE p_amb_brand SET week_json = ?2, updated_at = datetime('now') WHERE act_id = ?1`).bind(acct.act_id, w ? JSON.stringify(w) : null).run();
+      }
+      if (has('next') && !clientScope(request)) {
+        await ensureV3(env);
+        const n = cleanWeek(body.next ? { ...body.next, status: 'draft' } : null);
+        await env.DB.prepare(`UPDATE p_amb_brand SET week_next_json = ?2 WHERE act_id = ?1`).bind(acct.act_id, n ? JSON.stringify(n) : null).run();
+      }
       if (has('brief')) { await ensureBrief(env); const br = cleanBrief(body.brief); await env.DB.prepare(`UPDATE p_amb_brand SET brief_json = ?2, updated_at = datetime('now') WHERE act_id = ?1`).bind(acct.act_id, br ? JSON.stringify(br) : null).run(); }
       if (has('skip')) await env.DB.prepare(`UPDATE p_amb_brand SET skip_json = ?2 WHERE act_id = ?1`).bind(acct.act_id, JSON.stringify(arr(body.skip, 12, 300))).run();
       if (has('board_mode') || has('board_n') || has('board_sort')) {
@@ -684,6 +1113,12 @@ export async function handleStaff(request, env, url, path, json) {
              openers_json, shots_json, on_screen, do_text, dont_text, trend, visual_hook, rehook, why, inspo_json, alt_hooks_json, sort, hot_sort)
            VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)`,
         ).bind(id, acct.act_id, ...vals, mx?.n || 1, mx?.h || 1).run();
+      }
+      // Creator Hub v3: script or idea, and the close line. Only the fields sent are written.
+      if ('kind' in body || 'close' in body) {
+        await ensureV3(env);
+        if ('kind' in body) await env.DB.prepare(`UPDATE p_amb_angle SET kind = ?3 WHERE id = ?1 AND act_id = ?2`).bind(id, acct.act_id, body.kind === 'script' ? 'script' : null).run();
+        if ('close' in body) await env.DB.prepare(`UPDATE p_amb_angle SET close_line = ?3 WHERE id = ?1 AND act_id = ?2`).bind(id, acct.act_id, clip(String(body.close || '').trim(), 200) || null).run();
       }
       const out = await staffPayload(env, acct);
       return json({ ...out, saved_id: id });

@@ -3539,7 +3539,7 @@ export default {
          One hop over the service binding; no secret is duplicated. */
       /* Ambassadors: the staff side of the creator link. */
       {
-        const r = await ambStaff(request, env, url, path, json);
+        const r = await ambStaff(request, env, url, path, json, { who: () => sessionEmail(env, request), via: request.headers.get('X-Via') });
         if (r) return r;
       }
       /* Brand: research, angles, roadmap, onboarding answers. */

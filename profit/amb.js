@@ -731,71 +731,47 @@ function openAtria() {
 
 /* ---------- Checklist ---------- */
 const SKIP_START = /^\s*(never|don'?t|do not|avoid|skip|no\b)/i;
-/* This week (2026-11-05): the block at the top of the creator hub. Offer, Monday call and its recordings, one idea a
-   day (picked from the brand's ideas or typed), and the line creators re-film. Empty fields are not drawn. */
+/* This week (2026-11-05): the standing parts of the creator hub's Week Card: the title, the offer, the Monday call and
+   its recordings, the 5 videos to film, what creators earn, the Discord and the 4 rules. Creator Hub v3 (2026-12-07): the
+   weekly parts (the ask and its date, the 3 winners, the script, approval) are drafted and approved in Ads > Trybe >
+   Week cards. Saving here keeps them, and keeps the older fields the v3 hub no longer shows (selling, same, deals). */
 function paintWeek(body) {
   boardCss();
-  const w = S.data.brand.week || {}, c = w.call || {}, o = w.offer || {}, sm = w.same || {};
+  const w = S.data.brand.week || {}, c = w.call || {}, o = w.offer || {};
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   const daily = DAYS.map(d => (w.daily || []).find(x => x.day === d) || { day: d, title: '', opener: '' });
   const ideas = (S.data.angles || []).filter(a => a.status === 'live');
   const inp = (id, v, ph, max) => `<input class="wk-in" id="${id}" value="${esc(v || '')}" placeholder="${esc(ph)}" maxlength="${max}">`;
   const recs = (c.recordings || []).map(r => `${r.title} | ${r.url}`).join('\n');
   body.innerHTML = `<style>.wk-in,.wk-ta{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;margin:0 0 8px}.wk-ta{min-height:96px;resize:vertical}.wk-dayrow{display:grid;grid-template-columns:44px minmax(0,1fr);gap:8px;align-items:start}.wk-dayrow>b{padding-top:9px}.wk-pick{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;margin:0 0 6px}</style>
-    <p class="hint" style="margin:6px 0 14px">This screen fills the creator hub's <b>Home</b>: what creators earn, the deals (each its own section), the call, the Discord and the 4 rules. Update it every Monday. Anything left empty is not shown.</p>
+    <p class="hint" style="margin:6px 0 14px">This fills the creator hub's <b>This week</b> and <b>Start here</b> tabs. The ask, the 3 winners and the script are set in <b>Ads &gt; Trybe &gt; Week cards</b>, where Monday's card is approved. Anything left empty is not shown.</p>
     <div class="avc">
-      <section class="avc-card"><h3>${ic('megaphone', 17)}The offer</h3><p>Word for word from the site, so every creator says it the same way.</p>
-        ${inp('wkTitle', w.title, 'Week of Nov 9', 60)}${inp('wkHead', o.head, 'Early Black Friday: buy one, get one 50% off.', 120)}${inp('wkLine', o.line, 'What it covers, the code, the end date', 300)}</section>
-      <section class="avc-card"><h3>${ic('target', 17)}What is selling right now</h3><p>Up to five lines, one per line, each with a number from the ad account. Example: Videos that open on the print get 2x more people to keep watching.</p>
-        <textarea class="wk-ta" id="wkSell" placeholder="One line each, with a number">${esc((w.selling || []).join('\n'))}</textarea></section>
-      <section class="avc-card"><h3>${ic('video', 17)}Weekly call</h3><p>The join link, then every recording so nobody misses one.</p>
-        ${inp('wkWhen', c.when, 'Mondays 12:00 CT, 30 minutes, live with Cole', 160)}${inp('wkJoin', c.join, 'https://meet.google.com/...', 500)}
-        <textarea class="wk-ta" id="wkRecs" placeholder="One recording per line: Nov 9 call | https://...">${esc(recs)}</textarea>
+      <section class="avc-card"><h3>${ic('megaphone', 17)}Title and offer</h3><p>The title is the week's theme. The offer shows as "This week's offer" only when it has a headline.</p>
+        ${inp('wkTitle', w.title, 'Gift Week: order by Dec 13', 60)}${inp('wkHead', o.head, 'Leave empty when there is no offer', 120)}${inp('wkLine', o.line, 'What it covers, the end date', 300)}</section>
+      <section class="avc-card"><h3>${ic('video', 17)}Weekly call</h3><p>When, the Google Meet link, then every recording, newest first.</p>
+        ${inp('wkWhen', c.when, 'Mondays at 5:00 pm Central', 160)}${inp('wkJoin', c.join, 'https://meet.google.com/...', 500)}
+        <textarea class="wk-ta" id="wkRecs" placeholder="One recording per line, newest first: Call, Mon Dec 7 | https://...">${esc(recs)}</textarea>
         <p style="margin:6px 0 6px"><b>Creator Discord invite link</b></p>${inp('wkDiscord', w.discord, 'https://discord.gg/...', 500)}</section>
-      <section class="avc-card"><h3>${ic('calendar-days', 17)}Videos to film this week</h3><p>Up to five. Pick from this brand's video ideas so each one shows its example video and how to film it. A typed one shows as text only.</p>
-        ${daily.map((x, i) => `<div class="wk-dayrow" data-day="${x.day}"><b>${x.day}</b><div><select class="wk-pick" data-pick="${i}"><option value="">Pick an idea…</option>${ideas.map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select>${inp('wkT' + i, x.title, 'The idea', 120)}${inp('wkO' + i, x.opener, 'The opening line', 220)}</div></div>`).join('')}</section>
-      <section class="avc-card"><h3>${ic('shuffle', 17)}A first line that sold</h3><p>A winning opening line for other creators to use.</p>
-        ${inp('wkSame', sm.line, 'Golf is a drinking sport. This is Chunkman, not Jumpman.', 220)}${inp('wkWho', sm.who, 'Who said it first', 80)}</section>
+      <section class="avc-card"><h3>${ic('calendar-days', 17)}Film one of these 5</h3><p>Pick from this brand's video ideas so each one opens its example and how to film it. A typed one shows as text only.</p>
+        ${daily.map((x, i) => `<div class="wk-dayrow" data-day="${x.day}"><b>${i + 1}</b><div><select class="wk-pick" data-pick="${i}"><option value="">Pick an idea…</option>${ideas.map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select>${inp('wkT' + i, x.title, 'The idea', 120)}${inp('wkO' + i, x.opener, 'The opening line', 220)}</div></div>`).join('')}</section>
     </div>
     <div class="avc" style="margin-top:14px">
-      <section class="avc-card"><h3>${ic('target', 17)}What creators earn</h3><p>Shows in the headline: "Film it. We run it as an ad. You get 15% of every sale." Empty = "You earn on every sale."</p>
+      <section class="avc-card"><h3>${ic('target', 17)}What creators earn</h3><p>Shows on Start here: "You get 15% of every sale your video makes." Empty = "You earn on every sale your video makes."</p>
         ${inp('wkPay', w.pay, '15%', 40)}</section>
-      <section class="avc-card"><h3>${ic('shuffle', 17)}The 4 rules on Home</h3><p>One per line: the rule | one short line under it. Empty = the first 4 from the checklist.</p>
+      <section class="avc-card"><h3>${ic('shuffle', 17)}The 4 rules</h3><p>One per line: the rule | one short line under it. Empty = the first 4 from the checklist.</p>
         <textarea class="wk-ta" id="wkRules" placeholder="Wear it in the first 2 seconds | The piece on you, in good light.">${esc((w.top_rules || []).map(x => `${x.title}${x.text ? ' | ' + x.text : ''}`).join('\n'))}</textarea></section>
     </div>
-    <h3 style="margin:22px 0 4px">Deals on Home</h3>
-    <p class="hint" style="margin:0 0 10px">Each deal is its own section on the creator hub's Home, in this order: its line to say, up to 4 ideas and an upload button. Up to 3. A deal with no name is not shown. With no deals, Home shows the offer and this week's videos instead.</p>
-    <div class="avc">${[0, 1, 2].map(k => { const d = (w.deals || [])[k] || {}; const ids = d.ideas || []; return `<section class="avc-card" data-deal="${k}"><h3>${ic('megaphone', 17)}Deal ${k + 1}</h3>
-      ${inp(`dlN${k}`, d.name, 'Pick any 4 for $150', 80)}
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${inp(`dlB${k}`, d.badge, 'Live now', 40)}${inp(`dlF${k}`, d.film_by, 'Film by: Friday, Nov 13', 60)}</div>
-      <label style="display:flex;gap:14px;margin:0 0 8px;font-size:13px"><span><input type="checkbox" id="dlL${k}" ${d.live ? 'checked' : ''}> Green "live" dot</span><span><input type="checkbox" id="dlD${k}" ${d.dark ? 'checked' : ''}> Dark section (sales)</span></label>
-      <textarea class="wk-ta" id="dlLn${k}" style="min-height:60px" placeholder="One or two plain sentences about the deal" maxlength="300">${esc(d.line || '')}</textarea>
-      ${inp(`dlS${k}`, d.say, 'The line to say first', 160)}
-      <textarea class="wk-ta" id="dlHk${k}" style="min-height:60px" placeholder="More openers, one per line (up to 4)">${esc((d.hooks || []).join('\n'))}</textarea>
-      <textarea class="wk-ta" id="dlC${k}" style="min-height:60px" placeholder="End with (the call to action), one per line: Tap the link and pick your 4.">${esc((d.cta || []).join('\n'))}</textarea>
-      <textarea class="wk-ta" id="dlT${k}" style="min-height:60px" placeholder="Money tiers, one per line: Spend $100 | Save $25 | + free studs">${esc((d.tiers || []).map(x => [x.spend, x.save, x.extra].filter(Boolean).join(' | ')).join('\n'))}</textarea>
-      <p style="margin:4px 0 6px"><b>Ideas</b> (pick one so it shows its example video)</p>
-      ${[0, 1, 2, 3].map(i => { const x = ids[i] || {}; return `<div style="border-top:1px solid var(--line);padding-top:6px"><select class="wk-pick" data-dpick="${k}-${i}" data-angle="${esc(x.angle_id || '')}"><option value="">${x.angle_id ? 'Keep the linked idea' : 'Pick an idea…'}</option>${ideas.map(a => `<option value="${esc(a.id)}">${esc(a.title)}</option>`).join('')}</select>${inp(`dlI${k}-${i}`, x.title, 'Title on the card', 80)}${inp(`dlH${k}-${i}`, x.how, 'One line: what to do', 120)}</div>`; }).join('')}
-      ${inp(`dlNt${k}`, d.note, 'Small note under the ideas', 160)}</section>`; }).join('')}</div>
-    <div class="av-save"><span class="am-msg" id="wkMsg"></span><button class="btn primary" id="wkSave" type="button">Save this week</button></div>
+    <div class="av-save"><span class="am-msg" id="wkMsg"></span><button class="btn primary" id="wkSave" type="button">Save</button></div>
     <section class="avc-card" id="dcCard" style="margin-top:18px"><h3>${ic('users', 17)}Creator Discord</h3><p>Checking what is connected.</p></section>`;
   paintDiscord();
-  body.querySelectorAll('[data-dpick]').forEach(s => s.onchange = () => { const a = ideas.find(x => x.id === s.value); if (!a) return; s.dataset.angle = a.id; const [k, i] = s.dataset.dpick.split('-'); $(`#dlI${k}-${i}`).value = a.title.slice(0, 80); if (!$(`#dlH${k}-${i}`).value) $(`#dlH${k}-${i}`).value = (a.openers || [])[0] ? `Say: ${(a.openers || [])[0]}`.slice(0, 120) : ''; });
-  body.querySelectorAll('[data-pick]').forEach(s => s.onchange = () => { const a = ideas.find(x => x.id === s.value); const i = s.dataset.pick; s.dataset.angle = a ? a.id : ''; if (!a) return; $('#wkT' + i).value = `${a.title}${a.format ? ` (${String(a.format).toLowerCase()})` : ''}`.slice(0, 120); $('#wkO' + i).value = (a.openers || [])[0] || ''; });
+  body.querySelectorAll('[data-pick]').forEach(s => s.onchange = () => { const a = ideas.find(x => x.id === s.value); const i = s.dataset.pick; s.dataset.angle = a ? a.id : ''; if (!a) return; $('#wkT' + i).value = a.title.slice(0, 120); $('#wkO' + i).value = (a.openers || [])[0] || ''; });
   $('#wkSave').onclick = async () => {
     const v = id => $('#' + id).value.trim();
-    const week = { title: v('wkTitle'), offer: { head: v('wkHead'), line: v('wkLine') },
+    const week = { ...w, title: v('wkTitle'), offer: { head: v('wkHead'), line: v('wkLine') },
       call: { when: v('wkWhen'), join: v('wkJoin'), recordings: v('wkRecs').split('\n').map(l => { const k = l.lastIndexOf('|'); return k < 0 ? null : { title: l.slice(0, k).trim(), url: l.slice(k + 1).trim() }; }).filter(Boolean) },
       daily: DAYS.map((d, i) => ({ day: d, title: v('wkT' + i), opener: v('wkO' + i), angle_id: body.querySelector(`[data-pick="${i}"]`).dataset.angle || (daily[i].title === v('wkT' + i) ? daily[i].angle_id : '') || '' })).filter(x => x.title),
-      same: { line: v('wkSame'), who: v('wkWho') },
-      selling: v('wkSell').split('\n').map(l => l.trim()).filter(Boolean), discord: v('wkDiscord'),
-      pay: v('wkPay'),
-      top_rules: v('wkRules').split('\n').map(l => { const [title, ...r] = l.split('|'); return { title: (title || '').trim(), text: r.join('|').trim() }; }).filter(x => x.title),
-      deals: [0, 1, 2].map(k => ({ name: v(`dlN${k}`), badge: v(`dlB${k}`), film_by: v(`dlF${k}`), live: $(`#dlL${k}`).checked, dark: $(`#dlD${k}`).checked,
-        line: v(`dlLn${k}`), say: v(`dlS${k}`), note: v(`dlNt${k}`),
-        hooks: v(`dlHk${k}`).split('\n').map(s => s.trim()).filter(Boolean), cta: v(`dlC${k}`).split('\n').map(s => s.trim()).filter(Boolean),
-        tiers: v(`dlT${k}`).split('\n').map(l => l.split('|').map(s => s.trim())).filter(p => p[0]).map(([spend, save, extra]) => ({ spend, save: save || '', extra: extra || '' })),
-        ideas: [0, 1, 2, 3].map(i => ({ title: v(`dlI${k}-${i}`), how: v(`dlH${k}-${i}`), angle_id: body.querySelector(`[data-dpick="${k}-${i}"]`).dataset.angle || '' })).filter(x => x.title) })).filter(d => d.name) };
+      discord: v('wkDiscord'), pay: v('wkPay'),
+      top_rules: v('wkRules').split('\n').map(l => { const [title, ...r] = l.split('|'); return { title: (title || '').trim(), text: r.join('|').trim() }; }).filter(x => x.title) };
     try { S.data = await post('/api/amb/brand', { week }, 'PUT'); flashMsg($('#wkMsg'), 'Saved. Creators see it on their next load.'); }
     catch (e) { flashMsg($('#wkMsg'), e.message, false); }
   };
@@ -1532,7 +1508,10 @@ function paintEditor(keep) {
       <label class="am-f">Who it is for<textarea class="am-in" id="eWho" style="min-height:56px" placeholder="Partners who film each other.">${esc(a.who || '')}</textarea></label>
       <label class="am-f">Show <small>the product or line to film, in plain words</small><textarea class="am-in" id="eProd" style="min-height:56px" placeholder="Any Muni belt, in the box">${esc(a.products || '')}</textarea></label>
     </div>
-    <div class="am-f">Where it shows<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:38px">${sw('eHot', a.hot, 'Hot: leads the link')}${sw('eLive', a.status !== 'draft', 'Live on the link')}</div></div>
+    <div class="am-g2">
+      <div class="am-f">Where it shows<div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;min-height:38px">${sw('eHot', a.hot, 'Hot: leads the link')}${sw('eLive', a.status !== 'draft', 'Live on the link')}</div></div>
+      <label class="am-f">Kind <small>a script gets a "Script" badge on the hub</small><select class="am-in" id="eKind"><option value="idea">Idea</option><option value="script" ${a.kind === 'script' ? 'selected' : ''}>Script</option></select></label>
+    </div>
   </section>
 
   <section class="v2card am-c" id="edFilm">
@@ -1544,6 +1523,7 @@ function paintEditor(keep) {
     <div class="am-f"><span class="am-step">4</span>Then <small>the rest of the shots, one box per beat (Middle, Close)</small>
       <div class="am-g2" id="eShots">${shots.map((s, i) => `<div style="display:flex;flex-direction:column;gap:6px"><input class="am-in" data-shl="${i}" value="${esc(s.label || '')}" placeholder="Middle"><textarea class="am-in" data-sht="${i}" style="min-height:64px">${esc(s.text || '')}</textarea></div>`).join('')}</div>
       <div><button class="btn am-sm" id="eAddShot" type="button">${ic('plus', 13)} Add a beat</button></div></div>
+    <label class="am-f">Close with <small>the last line to say. Empty = the brand's call-to-action rule from its 4 rules</small><input class="am-in" id="eClose" value="${esc(a.close || '')}" maxlength="200" placeholder="Tap the link and get his before the 13th."></label>
     <label class="am-f">Text on screen <small>optional</small><input class="am-in" id="eOver" value="${esc(a.on_screen || '')}" placeholder="Let's see how long it takes him"></label>
     <div class="am-g2">
       <label class="am-f"><span class="good">Do</span><textarea class="am-in" id="eDo" style="min-height:56px">${esc(a.do_text || '')}</textarea></label>
@@ -1568,7 +1548,7 @@ function paintEditor(keep) {
     </div>
   </section>
   </div>
-  <div class="am-df"><span class="am-msg" id="eMsg"></span><button type="button" class="btn" id="eCancel">Cancel</button><button type="button" class="btn primary" id="eSave">${isNew ? 'Save idea' : 'Save changes'}</button></div>
+  <div class="am-df"><span class="am-msg" id="eWords" aria-live="polite"></span><span class="am-msg" id="eMsg"></span><button type="button" class="btn" id="eCancel">Cancel</button><button type="button" class="btn primary" id="eSave">${isNew ? 'Save idea' : 'Save changes'}</button></div>
   </aside>`);
 
   const body = document.getElementById('amDrawer');
@@ -1584,6 +1564,17 @@ function paintEditor(keep) {
   S._mo.observe($('#main'), { childList: true });
   document.getElementById('amScrim').onclick = requestClose;
   body.addEventListener('input', e => { if (!e.target.closest('.am-nodirty')) S.dirty = true; });
+  /* Creator Hub v3 (2026-12-07): the idea sheet a creator reads (the idea, 3 hooks, the first-second picture, the beats,
+     the close, what to skip) should stay near 120 words. Warn past 140, the same count the Week cards screen shows. */
+  const countWords = () => {
+    const shotsTxt = [...body.querySelectorAll('[data-sht]')].map(t => `${body.querySelector(`[data-shl="${t.dataset.sht}"]`)?.value || ''} ${t.value}`).join(' ');
+    const txt = [$('#eArg').value, $('#eOpen').value.split('\n').filter(s => s.trim()).slice(0, 3).join(' '), $('#eVis').value, shotsTxt, $('#eClose').value, $('#eDont').value].join(' ');
+    const n = txt.split(/\s+/).filter(Boolean).length, el = $('#eWords');
+    el.textContent = n > 140 ? `${n} words on the creator's sheet. Aim for 120, cut it under 140.` : `${n} words on the creator's sheet`;
+    el.style.color = n > 140 ? 'var(--bad)' : '';
+  };
+  countWords();
+  body.addEventListener('input', countWords);
   body.querySelectorAll('[data-jump]').forEach(b => b.onclick = () => { const t = body.querySelector('#' + b.dataset.jump); if (t) scroller.scrollTo({ top: t.offsetTop - 8, behavior: 'smooth' }); });
   if (!keep) setTimeout(() => (isNew ? $('#eTitle') : scroller)?.focus?.(), 40);
 
@@ -1623,6 +1614,7 @@ function paintEditor(keep) {
       shots: shotsOut, on_screen: $('#eOver').value.trim(), trend: $('#eTrend').value.trim(),
       do_text: $('#eDo').value.trim(), dont_text: $('#eDont').value.trim(),
       visual_hook: $('#eVis').value.trim(), rehook: $('#eRe').value.trim(), why: $('#eWhy').value.trim(),
+      kind: $('#eKind').value, close: $('#eClose').value.trim(),
       alt_hooks: $('#eAlt').value.split('\n').map(x => x.trim()).filter(Boolean).slice(0, 4),
       inspo: [...body.querySelectorAll('#eInspo .am-li')].map(li => ({ brand: li.querySelector('[data-ib]').value.trim(), what: li.querySelector('[data-iw]').value.trim(), url: li.querySelector('[data-iu]').value.trim() })).filter(x => x.brand || x.what),
     };

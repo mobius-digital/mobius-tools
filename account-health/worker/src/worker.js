@@ -130,7 +130,7 @@ import { handleLaunch, refreshStatus as launchRefresh } from './launch.js';
 import { handleSiteReview } from './sitereview.js';
 import { handleBuyer, buyerPostTick, buyerSettings } from './buyerlist.js';
 import { buyerAITick } from './buyerai.js';
-import { handleTrybe, trybeTick, handleTrybeJoin, discordWelcomeTick } from './trybe.js';
+import { handleTrybe, trybeTick, handleTrybeJoin, discordWelcomeTick, isSaleLine } from './trybe.js';
 import { handleCreatorEngine, creatorEngineTick } from './creatorengine.js';
 import { handleLucky } from './lucky.js';
 import { dataTools, twSql } from './stratdata.js';
@@ -9571,9 +9571,14 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (!ids.length) return json({ assets: {} });
       let assets = {};
       try { assets = await adThumbnails(env, ids, LIVE_THUMBS); } catch (e) { return json({ assets: {}, error: e.message }); }
-      // A creator link never carries money or internal names: covers and copy only.
+      // A creator link never carries money or internal names: covers and copy only. Copy that pitches a promotion
+      // (trybe.js PROMO_RE over the body, headline and description) never goes out: the ad is marked `sale` with no copy,
+      // and the hub drops it from "Best ads in our account" and keeps its own caption on a board tile (PR #563 review).
       const slim = {};
-      for (const [k, v] of Object.entries(assets)) slim[k] = { thumb: v.thumb || null, media_type: v.media_type || null, headline: v.headline || null, body: v.body || null };
+      for (const [k, v] of Object.entries(assets)) {
+        const sale = [v.body, v.headline, v.description].some(isSaleLine);
+        slim[k] = { thumb: v.thumb || null, media_type: v.media_type || null, headline: sale ? null : v.headline || null, body: sale ? null : v.body || null, ...(sale ? { sale: true } : {}) };
+      }
       return json({ assets: slim });
     }
 
@@ -11715,6 +11720,10 @@ async function anglesBoardAds(env, slug) {
   /* The hub's Top videos (2026-11-05) are the brand's own creator ads, named trybe= by Trybe's Build Ads. */
   const tr = await env.DB.prepare(`SELECT a.ad_id FROM p_trybe_ad a JOIN p_amb_brand b ON b.act_id = a.act_id WHERE b.slug = ?1 AND b.live = 1`).bind(slug).all().catch(() => ({ results: [] }));
   for (const r of tr.results || []) ids.push(String(r.ad_id));
+  /* Creator Hub v3 (2026-12-07): "Best ads in our account" on the Winners tab, the top video ads over 90 days that
+     profit amb.js vaultAds caches on the brand row (vault_json). Same rule: ids on a LIVE page only. */
+  const v = await env.DB.prepare(`SELECT vault_json FROM p_amb_brand WHERE slug = ?1 AND live = 1`).bind(slug).first().catch(() => null);
+  try { for (const x of JSON.parse(v?.vault_json || '[]') || []) if (x && x.ad_id) ids.push(String(x.ad_id)); } catch { /* no vault yet */ }
   return ids;
 }
 

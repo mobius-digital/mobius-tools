@@ -5041,3 +5041,58 @@ team presses Reopen.
 - Post-merge job: `account-health/worker/scripts/web-backfill.mjs` (dry run by default; `--go`): 59-day orders-sync per
   store, then report-generate for every unsent draft whose read is not approved. Tests: `node test-shopsync.mjs`,
   `node test-storesource.mjs` (profit/worker), `test-reportweb.mjs` (account-health/worker, wasm stub loader).
+
+## 2026-12-07: CREATOR HUB V3 (the Week Card). Read before touching amb.js week routes, the hub, or the creator call.
+
+Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Golf is not part of it (its creators use the Lucky app).
+
+- **The Week Card** is `p_amb_brand.week_json` (live) plus `week_next_json` (the draft). `cleanWeek` keeps every v2 field
+  and adds `ask {text <=160, due}`, `winners [{sub_id, why <=120}]` (3 max, deduped), `script_id` (a live idea),
+  `week_of`, `status` (draft/live), `approved_at`, `approved_by`. Columns come from runtime ALTERs (`ensureV3`; reference
+  file `migrations/amb-010-week-cards.sql`): `week_next_json`, `vault_json`, `vault_at`, `p_amb_angle.kind`, `close_line`.
+  `ensureV3` sets its ready flag only when every ALTER worked or said "duplicate column"; anything else retries next time.
+- **Staff routes, team only** (a client login gets 403; brandguard lists none of them). Plain JSON for the screen and the MCP:
+  `GET /api/amb/week?act=<brand>|all` (`all` also sends `promo`, the PROMO_RE source), `PUT /api/amb/week {act,
+  slot:'next'|'live', week, replace?}` (merge onto the draft; no draft yet = a copy of the live card, or an EMPTY draft
+  when there is no live card), `DELETE /api/amb/week?act=` (drop the draft), `POST /api/amb/week/publish {act, week?}`
+  (draft goes live with approved_at/by; `X-Via: claude-code` adds "via Claude Code"), `POST /api/amb/week/recording
+  {act, url, title?}`, `GET /api/amb/brand?act=` -> `{brand, week, next}`. A card carries `winners7` (counts and a `sale`
+  flag, team only), `ideas[].live` (a creator can open it: live AND in a switched-on section or on the pinned hot list),
+  `warn {live, next}` (lines creators will not see because they read like a promo) and `messages {monday, monday_next,
+  friday}`. PUT and publish answer with `note` when weekFill left an idea out.
+- **Publish: the draft owns only `DRAFT_OWNS`** (title, week_of, ask, daily, winners, script_id). Every other field (pay,
+  Discord link, rules, call time and link, the old v2 fields) comes from the LIVE card as it is when publishing, so a
+  live edit made after the draft was copied is never reverted; the draft fills a field only where live has none (the
+  first card). Recordings: live first (newest first), then any only the draft has, deduped by link. The draft form on
+  Week cards has no call fields for this reason (they are edited on the live column).
+- **Ideas on a card must be on the hub.** `weekFill` keeps a daily row only when its idea is live in a switched-on
+  section (`ideasOnPage`); a typed line with no idea stays. `publicPayload` drops any daily row or script whose idea is
+  not on the page, so a draft idea never reaches a creator through the card. The Monday message uses the same rule.
+- **Nothing posts or publishes by itself.** Ads > Trybe > Week cards shows the exact Discord text first; Post sends it
+  through `POST /api/amb/discord/post` (Monday = #announcements with @everyone, Friday = #winners).
+- **The hub** (`angles/app.src.js` -> `python angles/build.py`, V 30): four tabs, This week / Ideas / Winners / Start
+  here, bottom bar on a phone. Old hashes (#rules, #checklist, #how, #sold, #top, #videos, #home) land on the new tabs.
+  `?idea=<id>` or `#a=<id>` opens an idea. No offer box: no offer goes to creators after BFCM (`publicWeek` deletes
+  `offer`; the call screen leaves it out for every brand but Lucky).
+- **Ranks only, no promo talk, on every creator surface.** The public payload has `winners` (7 days, Central, same sum as
+  the call screen) and `vault` (top 12 account video ads, 90 days, ids and rank, cached 6h in `vault_json`); `leaders`
+  and its sales counts are gone. `PROMO_RE` (amb.js; the SAME regex in account-health trybe.js and angles/app.src.js,
+  change all three together) is promo PHRASES only, never a bare word: my/use/promo/discount code, "code GOLF20",
+  at checkout, N% off, $N off, free shipping, free gift, BOGO, buy one get one, N for $, on sale, sale ends, Black
+  Friday, Cyber Monday/Week, BFCM, half off, off sitewide. "Dress code", "big deal", "feel free", "sugar free" pass.
+  `isSaleVideo` reads the WHOLE transcript plus the Trybe angle. Sale-named ads (EBF9, bf2-, cm-) and ads whose cached
+  copy (`ad_creative` body/headline/description) is promo leave the vault and the auto board; account-health's
+  `/api/ad-creatives?angles=` marks promo copy `sale` and sends no copy, and the hub drops that vault tile and never uses
+  promo copy as a caption. `publicWeek` strips the approval fields, the offer and the old selling/same/deals copy,
+  blanks a promo theme or ask, drops a promo idea line and clears a promo opener; a promo why is blanked. The Week
+  cards screen names every such line (`warn`) and flags it as it is typed, so nothing is blanked silently.
+- **The creator call** (account-health callscreen.js `creatorData`, profit callscreen.js) shows the card: the ask and
+  its date (a phrase due like "Friday" shows as typed), the 3 picks with why, the 7-day top by rank, the 5 ideas, the
+  script, past calls, and a box to paste the recording link (appends to `week.call.recordings`). Lucky's call screen
+  is unchanged. The by-hand Monday post (`POST /api/trybe/discord-weekly {kind:'monday'}`, account-health `mondayPost`)
+  matches the Week Card's Monday message: no offer, no "deal to say", Google Meet.
+- **The routine** (trybe.js This week): Friday Claude drafts every card plus both posts; Monday 8am Cole approves in
+  Week cards and taps Post; calls on Google Meet 4:30 to 7:00 Central; Tuesday to Thursday review (Claude), launch
+  within 48 hours, #questions, late videos; Thursday follow ups; first Monday of the month audit, ideas, scripts,
+  themes, recuts.
+- Tests: `node test-amb-week.mjs` (from profit/worker).

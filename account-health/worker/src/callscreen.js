@@ -56,7 +56,7 @@ import { listBoard, setField, moveCard } from './production.js';
 import { addComment, ensureWork } from './prodwork.js';
 import { launchedRows } from './buyerlist.js';
 import { resolveBrandId } from './brands.js';
-import { callWinners, callClipUrl, postCallAsk } from './trybe.js';
+import { callWinners, callClipUrl, postCallAsk, isSaleLine, isSaleVideo } from './trybe.js';
 import { luckyThisWeek } from './lucky.js';
 
 const HAIKU = 'claude-haiku-5-5';
@@ -491,11 +491,12 @@ async function clientData(env, d, act, who) {
 }
 
 /* ---------- creator (2026-11-09) ----------
-   The Monday creator call on Discord, one brand at a time (Grunk 4:30, Dartee 5:00, Ice & Gold 5:30, Party Patch 6:00,
-   Lucky on its Stage). Cole: "Here's what you go over. Here's what you do." Everything shown comes from what Locus
-   already has: the brand's week on its creator hub (p_amb_brand.week_json: the deal, the call time, the videos to film,
-   what is selling), this week's winning creator videos (trybe.js callWinners, Triple Whale, last 7 days), and for Lucky
-   the app's own "this week" feed. Typed on the call: the news, what to skip, questions, and the one ask with its date. */
+   The Monday creator call, one brand at a time (since 2026-12-07 on Google Meet, Central: VetriPaws 4:30, Dartee 5:00,
+   Ice & Gold 5:30, Party Patch 6:00, Lucky 6:30). Cole: "Here's what you go over. Here's what you do." Everything shown
+   comes from what Locus already has: the brand's Week Card on its creator hub (p_amb_brand.week_json: the ask and its
+   date, the call time, the 5 videos to film, the 3 winners with why, the script, past recordings), this week's winning
+   creator videos (trybe.js callWinners, Triple Whale, last 7 days, the same list the hub and the Friday post use), and
+   for Lucky the app's own "this week" feed. Typed on the call: the news, what to skip, questions, and the one ask. */
 async function creatorBrands(env) {
   const rows = ((await env.DB.prepare(`SELECT b.act_id, b.display_name, b.week_json FROM p_amb_brand b WHERE b.act_id IN (SELECT act_id FROM p_br_doc WHERE line_id = '' AND key = 'discord' AND act_id != 'agency')`).all().catch(() => ({ results: [] }))).results) || [];
   const out = rows.map(r => ({ act_id: r.act_id, name: r.display_name || r.act_id, when: (safe(r.week_json, {}) || {}).call?.when || '' }));
@@ -513,12 +514,24 @@ async function creatorData(env, d, act, who) {
   const call = await openCall(env, 'creator', act, today, who, `${b.name} creator call ${today}`);
   const row = await env.DB.prepare(`SELECT slug, display_name, week_json FROM p_amb_brand WHERE act_id = ?1`).bind(act).first().catch(() => null);
   const week = safe(row?.week_json, null) || {};
+  // This screen is shared with creators: no offer (none goes to creators after BFCM; Lucky's own screen keeps its line),
+  // and card text that reads like a promo is left out, the same as on the hub (profit amb.js publicWeek).
+  const lucky = act === LUCKY, ok = s => (lucky || !isSaleLine(s) ? s : '');
   const out = {
-    kind: 'creator', today, act_id: act, name: b.name, when: b.when, lucky: act === LUCKY,
+    kind: 'creator', today, act_id: act, name: b.name, when: b.when, lucky,
     hub: row?.slug ? `https://mobiuslocus.com/angles/${row.slug}/` : null,
-    week: { title: week.title || '', offer: week.offer || null, call: week.call || null, daily: week.daily || [], selling: week.selling || [], same: week.same || null },
+    week: { title: ok(week.title || ''), offer: lucky ? week.offer || null : null, call: week.call || null,
+      daily: (week.daily || []).filter(x => x && ok(x.title)), selling: week.selling || [], same: week.same || null,
+      // Creator Hub v3 Week Card (2026-12-07): the one ask with its date, and the approval line.
+      ask: week.ask && ok(week.ask.text) ? { text: week.ask.text, due: week.ask.due || '' } : null, approved_at: week.approved_at || '', approved_by: week.approved_by || '' },
+    recordings: ((week.call || {}).recordings || []).slice(0, 6),
+    card_winners: [], script: null,
     winners: [], ideas: [], campaigns: [], warn: [], call, team: ROSTER.map(r => r.name),
   };
+  if (act !== LUCKY && ANGLE_ID.test(week.script_id || '')) {
+    const a = await env.DB.prepare(`SELECT id, title, argument, kind, status FROM p_amb_angle WHERE id = ?1 AND act_id = ?2`).bind(week.script_id, act).first().catch(() => null);
+    if (a && a.status === 'live') out.script = { id: a.id, title: a.title || '', argument: a.argument || '', link: out.hub ? `${out.hub}?idea=${a.id}` : null };
+  }
   if (act === LUCKY) {
     try {
       const t = await luckyThisWeek(env);
@@ -528,8 +541,26 @@ async function creatorData(env, d, act, who) {
     } catch (e) { out.warn.push(`The Lucky app did not answer: ${e.message}`); }
   } else {
     out.winners = await callWinners(env, act, today).catch(e => { out.warn.push(`Winners did not load: ${e.message}`); return []; });
+    out.card_winners = await cardWinnersFor(env, act, week, out.winners).catch(() => []);
   }
   return out;
+}
+/* The Week Card's 3 picked winners, in the card's order, each with its why line. Names are first name and last initial
+   (the call screen is shared with creators); no sales counts. */
+const ANGLE_ID = /^[a-f0-9]{16}$/;
+const shortName = n => { const p = String(n || 'A creator').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : p[0]; };
+async function cardWinnersFor(env, act, week, wins7) {
+  const picks = (Array.isArray(week.winners) ? week.winners : []).filter(x => x && /^[\w-]{4,64}$/.test(x.sub_id || '')).slice(0, 3);
+  if (!picks.length) return [];
+  const rows = ((await env.DB.prepare(`SELECT sub_id, trybe_id, creator, product, thumb, angle, transcript FROM p_trybe_sub WHERE act_id = ?1 AND sub_id IN (${picks.map((_, i) => `?${i + 2}`).join(',')})`)
+    .bind(act, ...picks.map(x => x.sub_id)).all().catch(() => ({ results: [] }))).results) || [];
+  const by = new Map(rows.map(r => [r.sub_id, r])), w7 = new Map((wins7 || []).filter(w => w.sub_id).map(w => [w.sub_id, w]));
+  // A sale video never goes on the shared screen, even when picked; a why that pitches a sale is not read out.
+  return picks.filter(p => !isSaleVideo(by.get(p.sub_id))).map((p, i) => {
+    const s = by.get(p.sub_id) || {}, w = w7.get(p.sub_id) || {}, angle = s.angle || w.angle || '';
+    return { rank: i + 1, sub_id: p.sub_id, name: shortName(s.creator || w.creator), product: String(s.product || w.product || '').split(', ').slice(0, 2).join(', '),
+      thumb: s.thumb || w.thumb || null, angle: isSaleLine(angle) ? '' : angle, why: isSaleLine(p.why) ? '' : String(p.why || '') };
+  });
 }
 
 /* ---------- kickoff ---------- */

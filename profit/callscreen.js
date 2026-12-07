@@ -22,6 +22,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dt = iso => new Date(String(iso).slice(0, 10) + 'T12:00:00Z');
   const md = iso => iso ? dt(iso).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
+  const YMD = /^\d{4}-\d{2}-\d{2}$/;   // a Week Card due can be a phrase ("Friday"): only a real date goes through md()
   const short = iso => iso ? dt(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
   const addDays = (iso, n) => { const d = dt(iso); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
   const when = iso => { try { return new Date(iso).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }).replace(',', ''); } catch { return ''; } };
@@ -1481,9 +1482,10 @@
   }
 
   /* ======================= CREATOR ======================= */
-  /* 20 minutes on Discord for a Trybe brand, 45 for Lucky's Stage (the playbook's times). Nothing here is written for
-     the creators by Locus: what shows is what the hub and the app already tell them, and the one ask posts to #this-week
-     only when "Post it" is ticked. */
+  /* 20 minutes on Google Meet for a Trybe brand, 45 for Lucky's Stage (the playbook's times). Nothing here is written
+     for the creators by Locus: what shows is what the hub and the app already tell them (for the hub brands, the
+     approved Week Card: the ask, the 3 winners with why, the 5 ideas, the script, past calls), and the one ask posts to
+     #this-week only when "Post it" is ticked. This screen is shared with creators: ranks only, never sales counts. */
   function creatorSteps() {
     const L = !!(D && D.lucky);
     return [{ id: 'news', name: 'What\'s new', mins: L ? 5 : 2 }, { id: 'sold', name: 'What sold', mins: L ? 10 : 5 }, ...(layout2() && !L ? [{ id: 'review', name: 'Waiting on a decision', mins: 6 }] : []), { id: 'want', name: 'What we want', mins: L ? 10 : 6 },
@@ -1497,6 +1499,19 @@
     }
     const w = D.week || {}, warn = (D.warn || []).map(x => `<p class="warnline">${esc(x)}</p>`).join('');
     const hubBtn = D.hub ? `<div class="cs-acts"><a class="btn" href="${esc(D.hub)}" target="_blank" rel="noopener">${D.lucky ? 'Open the shoot list (new tab)' : 'Open the creator hub (new tab)'}</a></div>` : '';
+    if (id === 'news' && !D.lucky) {
+      /* Creator Hub v3 (2026-12-07): the Week Card, as the hub's This week tab shows it. */
+      const lines = [];
+      if (w.title) lines.push(`<b>${esc(w.title)}</b>`);
+      // A due that is a phrase ("Friday") shows as typed; only a YYYY-MM-DD date is formatted. No offer line: none goes
+      // to creators after BFCM (the worker leaves it out too).
+      if (w.ask && w.ask.text) lines.push(`The ask: ${esc(w.ask.text)}${w.ask.due ? ` <b>Due ${esc(YMD.test(w.ask.due) ? md(w.ask.due) : w.ask.due)}</b>` : ''}`);
+      const recs = D.recordings || [];
+      return warn + sec('What\'s new this week', 'The week\'s theme and the one ask, from the brand\'s Week Card (the hub shows the same). Type anything else new while you talk.',
+        (lines.length ? `<ol class="lines">${lines.map((x, i) => `<li><i>${i + 1}</i><span>${x}</span></li>`).join('')}</ol>` : empty('No Week Card approved for this week yet. Ads, Trybe, Week cards.'))
+        + (recs.length ? `<p class="cs-sub">Past calls</p><ul class="chk">${recs.map(r => `<li><span class="tx"><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title || 'Call recording')}</a></span></li>`).join('')}</ul>` : '')
+        + `<textarea data-cf="news" class="big" style="min-height:120px" placeholder="Type anything else new">${esc(STATE.news || '')}</textarea>`);
+    }
     if (id === 'news') {
       const lines = [];
       if (w.title) lines.push(w.title);
@@ -1505,6 +1520,19 @@
       return warn + sec('What\'s new this week', 'The deal and the dates, from the brand\'s creator hub' + (D.lucky ? ' and the Lucky app' : '') + '. Type anything else new while you talk: a contest, a product, a date.',
         (lines.length ? `<ol class="lines">${lines.map((x, i) => `<li><i>${i + 1}</i><span>${esc(x)}</span></li>`).join('')}</ol>` : empty('Nothing on the hub for this week yet.'))
         + `<textarea data-cf="news" class="big" style="min-height:120px" placeholder="Type anything else new">${esc(STATE.news || '')}</textarea>`);
+    }
+    if (id === 'sold' && !D.lucky) {
+      /* Ranks only on this screen (it is shared with creators): never a sales count. Sale videos never reach it (the
+         worker leaves them out). First: the 3 the Week Card picked, with why. Then this week's top creator videos. */
+      const short = n => { const p = String(n || 'A creator').trim().split(/\s+/); return p.length > 1 ? `${p[0]} ${p[p.length - 1][0].toUpperCase()}.` : p[0]; };
+      const tile = (x, rank, why) => `<button type="button" class="ad" data-clip="${esc(x.sub_id || '')}" title="Play it"><div class="th" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ''}>${x.thumb ? '' : 'Video'}<span class="play">▶</span></div><div class="m"><span>#${rank}</span></div><div class="n">${esc(x.name || short(x.creator))}</div><div class="s">${esc(x.product || x.angle || '')}</div>${why ? `<div class="s" style="white-space:normal"><b>Why it worked:</b> ${esc(why)}</div>` : ''}</button>`;
+      const cw = D.card_winners || [], picked = new Set(cw.map(x => x.sub_id));
+      const ws = (D.winners || []).map((x, i) => ({ ...x, rank: i + 1 })).filter(x => !picked.has(x.sub_id));   // keeps its 7-day rank
+      return warn + sec('What sold this week', 'Ranks only, never sales counts. First the 3 on this week\'s card with why they worked, then the rest of this week\'s top creator videos (last 7 days). Click one to play it here.',
+        (cw.length ? `<p class="cs-sub">Copy these 3</p><div class="ads">${cw.map((x, i) => tile(x, i + 1, x.why)).join('')}</div>` : '')
+        + (ws.length ? `<p class="cs-sub">${cw.length ? 'Also in this week\'s top' : 'This week\'s top creator videos'}</p><div class="ads">${ws.map(x => tile(x, x.rank, '')).join('')}</div>` : '')
+        + (cw.length || ws.length ? '' : empty('No creator video made a sale in the last 7 days. Show last week\'s best from the hub instead.'))
+        + `<textarea data-cf="why" placeholder="Type why they worked, if worth keeping">${esc(STATE.why || '')}</textarea>`);
     }
     if (id === 'sold') {
       if (D.lucky) return sec('What sold', 'Lucky\'s winners live in the Lucky app (the leaderboard and the Friday post). Play two or three from there.', `<div class="cs-acts"><a class="btn" href="https://creators.luckygolf.com" target="_blank" rel="noopener">Open the Lucky app (new tab)</a></div>`
@@ -1519,16 +1547,28 @@
       const ideas = D.lucky
         ? ((D.ideas || []).length ? `<div class="ideas">${D.ideas.map(x => `<a class="idea" href="${esc(x.link || D.hub || '#')}" target="_blank" rel="noopener"><div class="th" ${x.thumb ? `style="background-image:url('${esc(x.thumb)}')"` : ''}></div><b>${esc(x.title)}</b><span>${esc(x.opener ? `"${x.opener}"` : x.format)}</span></a>`).join('')}</div>` : empty('No hot ideas in the app this week.'))
         : ((w.daily || []).length ? `<ol class="lines">${w.daily.map((x, i) => `<li><i>${i + 1}</i><span><b>${esc(x.title)}</b>${x.opener ? `<br><span style="color:var(--ink-2);font-size:.85em">First line: "${esc(x.opener)}"</span>` : ''}</span></li>`).join('')}</ol>` : empty('No videos on the hub for this week yet.'));
-      const sell = (w.selling || []).length ? `<p class="cs-sub">Selling right now</p><ul class="chk">${w.selling.map(x => `<li><span class="tx">${esc(x)}</span></li>`).join('')}</ul>` : '';
-      return sec('The videos we want this week', D.lucky ? 'The hot ideas in the Lucky app, with the first line to say. Each opens its page with the example and the shots.' : 'From the brand\'s creator hub: the videos to film and the first line of each. The hub has the examples and the shots.',
-        ideas + sell + hubBtn + `<textarea data-cf="skip" placeholder="Type what to skip this week (what we will not approve)">${esc(STATE.skip || '')}</textarea>`);
+      // Lucky keeps its "Selling right now" list; the v3 hub brands show the week's script instead (no sale lists).
+      const sell = D.lucky && (w.selling || []).length ? `<p class="cs-sub">Selling right now</p><ul class="chk">${w.selling.map(x => `<li><span class="tx">${esc(x)}</span></li>`).join('')}</ul>` : '';
+      const sc = !D.lucky && D.script ? `<p class="cs-sub">This week's script</p><ol class="lines"><li><i>S</i><span><b>${esc(D.script.title)}</b>${D.script.argument ? `<br><span style="color:var(--ink-2);font-size:.85em">${esc(D.script.argument)}</span>` : ''}${D.script.link ? `<br><a href="${esc(D.script.link)}" target="_blank" rel="noopener">Open it on the hub</a>` : ''}</span></li></ol>` : '';
+      return sec(D.lucky ? 'The videos we want this week' : 'Film one of these 5', D.lucky ? 'The hot ideas in the Lucky app, with the first line to say. Each opens its page with the example and the shots.' : 'From this week\'s card on the hub: the videos to film and the first line of each. The hub has the examples and the shots.',
+        ideas + sell + sc + hubBtn + `<textarea data-cf="skip" placeholder="Type what to skip this week (what we will not approve)">${esc(STATE.skip || '')}</textarea>`);
     }
     if (id === 'qs') return sec(D.lucky ? 'Guest, then questions' : 'Questions', D.lucky ? 'The guest creator first (their numbers, their ads, how they think), then open questions. Type anything worth keeping.' : 'Open questions from the creators. Type anything worth keeping.',
       `<textarea data-cf="qs" class="big" placeholder="Type questions and answers worth keeping">${esc(STATE.qs || '')}</textarea>`);
     const canPost = !D.lucky;
+    // The Week Card's ask starts the box (Creator Hub v3); typing over it changes only this call's ask.
+    // A due that is a phrase ("Friday") cannot sit in the date box, so it rides on the ask's text instead of vanishing.
+    if (!D.lucky && w.ask && w.ask.text && STATE.ask == null) {
+      const due = w.ask.due || '', isDate = YMD.test(due);
+      STATE.ask = isDate || !due ? w.ask.text : `${w.ask.text}, by ${due}`;
+      if (STATE.ask_due == null) STATE.ask_due = isDate ? due : '';
+    }
+    const rec = D.lucky ? '' : `<p class="cs-sub" style="margin-top:14px">After the call: the recording</p>
+      <div class="ask"><label class="grow">Recording link<input type="url" data-crec placeholder="Paste the link to this call's recording"></label><button type="button" class="btn" data-crecgo style="align-self:flex-end">Add it to the hub</button></div><p class="cs-empty" data-crecmsg style="margin:4px 0 0"></p>`;
     return sec('One ask, one date', 'The one thing every creator does this week, with the day it is due. Reviews come back within 2 days.',
       `<div class="ask"><label class="grow">The ask<input type="text" data-cf="ask" value="${esc(STATE.ask || '')}" placeholder="Type the ask, like: 2 videos from this week's list"></label><label>Due<input type="date" data-cf="ask_due" value="${esc(STATE.ask_due || '')}"></label></div>`
       + (canPost ? `<label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" data-cpost ${STATE.post ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--brand);margin:0"> Post it in #this-week on the brand's Discord</label>` : '<p class="cs-empty">Lucky: post the ask from the Lucky app.</p>')
+      + rec
       + `<div class="cs-acts"><button type="button" class="btn pri" data-finish ${BUSY ? 'disabled' : ''}>Finish</button></div>`);
   }
   function pickCreator(list) {
@@ -1826,6 +1866,19 @@
         if (!r || !r.url) throw new Error((r && r.error) || 'No video.');
         if (th) th.outerHTML = `<video class="vid" src="${esc(r.url)}" controls autoplay playsinline></video>`;
       } catch (e) { delete b.dataset.playing; if (th) th.textContent = 'Did not play'; toast(e.message); }
+    });
+    /* The call's recording goes on the live Week Card (profit /api/amb/week/recording): the hub lists it under Past calls. */
+    $$('[data-crecgo]', root).forEach(b => b.onclick = async () => {
+      const inp = $('[data-crec]', root), m = $('[data-crecmsg]', root), u = inp ? inp.value.trim() : '';
+      if (!/^https:\/\//.test(u)) { if (m) m.textContent = 'Paste the recording link (it starts with https://).'; return; }
+      b.disabled = true; if (m) m.textContent = 'Adding…';
+      try {
+        const r = await H.api('/api/amb/week/recording', { method: 'POST', body: JSON.stringify({ act: D.act_id, url: u }) });
+        if (r && r.error) throw new Error(r.error);
+        D.recordings = (((r.week || {}).call || {}).recordings || []).slice(0, 6);
+        if (inp) inp.value = ''; if (m) m.textContent = 'Added. Creators see it on the hub under Past calls.';
+      } catch (e) { if (m) m.textContent = e.message; }
+      b.disabled = false;
     });
     wireLayout2(root);
     $$('[data-finish]', root).forEach(wireFinish);

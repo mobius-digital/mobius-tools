@@ -514,6 +514,12 @@ ALTER TABLE p_amb_proof ADD COLUMN section_id TEXT;
 ALTER TABLE p_amb_proof ADD COLUMN board_sort INTEGER;
 ALTER TABLE p_amb_brand ADD COLUMN skip_json TEXT;
 ALTER TABLE p_amb_brand ADD COLUMN checklist_json TEXT;
+-- amb-010 (2026-12-07, Creator Hub v3 Week Cards; also added at runtime by src/amb.js ensureV3)
+ALTER TABLE p_amb_brand ADD COLUMN week_next_json TEXT;
+ALTER TABLE p_amb_brand ADD COLUMN vault_json TEXT;
+ALTER TABLE p_amb_brand ADD COLUMN vault_at TEXT;
+ALTER TABLE p_amb_angle ADD COLUMN kind TEXT;
+ALTER TABLE p_amb_angle ADD COLUMN close_line TEXT;
 
 -- Client report pages (2026-11-19): a hand-built page for a client on a public link, profit/r.html?t=<token>.
 -- Also created on first use by src/clientpage.js ensure(). Upsert by slug keeps the token (and the link) stable.
