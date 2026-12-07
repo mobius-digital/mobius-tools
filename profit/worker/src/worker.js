@@ -28,7 +28,7 @@ import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
 import { linesStep, ensureLines } from './shoplines.js';
-import { syncShopDaily, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
+import { syncShopDaily, syncShopOrders, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
@@ -3189,7 +3189,7 @@ export default {
            hourly tick has not touched yet the read throws and every store reads as not connected. */
         await ensureShopDaily(env);
         const row = await env.DB.prepare(
-          `SELECT shop, act_id, scopes, orders_denied_at, orders_error FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+          `SELECT shop, act_id, scopes, orders_denied_at, orders_error, orders_sync_resume FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
         ).bind(act).first().catch(() => null);
         if (!row) return json({ error: 'no connected store for that client' }, 404);
         const days = Math.min(400, Math.max(1, Number(url.searchParams.get('days')) || 90));
@@ -3199,8 +3199,11 @@ export default {
              falls back to the orders list by itself). Inside the 6-hour hold after a ShopifyQL refusal it is not asked;
              &reprobe=1 asks it anyway (to check whether the access has arrived). */
           const money = url.searchParams.get('money') === 'orders' ? 'orders' : undefined;
-          const r = await syncShopDaily(env, row, { token, days, money, reprobe: url.searchParams.get('reprobe') === '1',
-            from: url.searchParams.get('from') || undefined });
+          /* Passes until the range is done or &pages= orders pages are spent (default 400); a call that runs out says
+             where it stopped (progress, resume_from) and the next call carries on there by itself (&restart=1: over). */
+          const r = await syncShopOrders(env, row, { token, days, money, reprobe: url.searchParams.get('reprobe') === '1',
+            from: url.searchParams.get('from') || undefined, restart: url.searchParams.get('restart') === '1',
+            budgetPages: Number(url.searchParams.get('pages')) || undefined });
           return json({ ok: true, ...r });
         } catch (e) {
           await noteSyncError(env, row.shop, e.message);

@@ -52,8 +52,9 @@
  *     customerJourneySummary was not read).
  * web_at = when they were written (review S6): storesource.js webCovered trusts a day's split only when web_at is after
  * the day ended, so a later run of code that does not write the split (an old worker) never leaves a half-day split
- * looking whole. They are written only on orders-money days. A ShopifyQL-money day writes them NULL (ShopifyQL is not grouped by sales
- * channel yet), and storesource.js webCovered then says the day has no online store split.
+ * looking whole. ShopifyQL is not grouped by sales channel, so on a ShopifyQL-money day the split comes from the orders
+ * read (money fields asked on every run since 2026-12-06), by order day; the ShopifyQL write leaves it as it was. A day
+ * no orders read has reached (past the read_orders window, never backfilled) has no split, and webCovered says so.
  *
  * CANCELLED ORDERS (2026-12-02): cancelled orders stay out of sales and refunds (above), and the page says how many were
  * left out ("2 cancelled orders ($289) not counted", under Refunds on Store > Sales). On every orders-money day the read
@@ -106,7 +107,11 @@ const SHOPIFY_COLS = ['orders_sync_at TEXT', 'orders_days INTEGER', 'orders_erro
   'orders_denied_at TEXT', 'orders_wide_at TEXT',
   /* orders_dirty_day: the earliest store day an order webhook touched since the last sync (shoporders.js markDirty).
      backfill_cursor / backfill_done_at / backfill_error: the read_all_orders history backfill (backfillShopOrders). */
-  'orders_dirty_day TEXT', 'backfill_cursor TEXT', 'backfill_done_at TEXT', 'backfill_error TEXT'];
+  'orders_dirty_day TEXT', 'backfill_cursor TEXT', 'backfill_done_at TEXT', 'backfill_error TEXT',
+  /* orders_resume_day: where the hourly read stopped when the page cap cut it short (a busy store: Bonk ~300 orders a
+     day); the next tick starts there, so yesterday and today always get finished. orders_sync_resume: the same for the
+     owner's orders-sync route (a 60-day backfill), so a call that runs out of pages carries on at the next call. */
+  'orders_resume_day TEXT', 'orders_sync_resume TEXT'];
 
 /* The plain lines written to p_shopify.orders_error when Shopify refuses a field. Both start with "Needs read_". */
 export const ACCESS_REPORTS = 'Needs read_reports and Shopify protected customer data Level 2';
@@ -202,9 +207,10 @@ export function orderMoney(o) {
     discounts: -disc, refunds: refunded, gross_sales: gross };
 }
 
-/* A ShopifyQL-money day has no online store split and no cancelled count (ShopifyQL counts cancelled orders in its
-   money): its web_* and cancelled columns are written NULL. */
-const WEB_NULL = [...WEB_COLS, 'web_at', ...CANCEL_COLS].map(c => `${c} = NULL`).join(', ');
+/* A ShopifyQL-money day has no cancelled count (ShopifyQL counts cancelled orders in its money): its cancelled columns
+   are written NULL. Its online store split (web_*, web_at) is left as the orders reads wrote it (2026-12-06): ShopifyQL
+   has no split of its own, and the orders read of the same run (or an earlier one, stamped web_at) writes it. */
+const SQL_NULL = CANCEL_COLS.map(c => `${c} = NULL`).join(', ');
 const MONEY_KEYS = ['gross_sales', 'discounts', 'refunds', 'shipping', 'taxes', 'total_sales'];
 const money0 = () => ({ gross_sales: 0, discounts: 0, refunds: 0, shipping: 0, taxes: 0, total_sales: 0, orders_all: 0 });
 
@@ -250,6 +256,19 @@ export function webFromOrders(cash, counts, journey = true) {
   const m = moneyFromOrders(cash), c = counts || { orders: 0, new_orders: 0 };
   return { web_total_sales: m.total_sales, web_taxes: m.taxes, web_shipping: m.shipping, web_gross_sales: m.gross_sales,
     web_refunds: m.refunds, web_sales: m.sales, web_orders: c.orders, web_new_orders: journey ? c.new_orders : null };
+}
+
+/** The UTC instant (ISO) a store day starts in the store's time zone: '2026-11-20' in Chicago -> '2026-11-20T06:00:00.000Z'.
+    The orders filter starts here (Fable 12-06: starting a whole UTC day early made a resumed read of a busy store page
+    through ~30 hours of orders it then dropped, and never reached the day it resumed). */
+export function dayStartUtc(day, tz) {
+  const guess = Date.parse(day + 'T00:00:00Z');
+  try {
+    const fmt = new Intl.DateTimeFormat('en-US', { timeZone: tz || 'UTC', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    const off = ms => { const p = fmt.formatToParts(new Date(ms)), g = k => +p.find(x => x.type === k).value; return Date.UTC(g('year'), g('month') - 1, g('day'), g('hour'), g('minute'), g('second')) - ms; };
+    let t = guess - off(guess); t = guess - off(t);
+    return new Date(t).toISOString();
+  } catch { return new Date(guess - 864e5).toISOString(); }
 }
 
 /** The calendar day of an ISO timestamp in the store's time zone. */
@@ -338,6 +357,8 @@ export async function moneyMode(env, act) {
  */
 export async function syncShopDaily(env, row, opts = {}) {
   const { token, F = fetch, wait = sleep, maxPages = 40, now = Date.now } = opts;
+  /* one very busy first day (over maxPages of orders) may read up to 3x the pages, so a resume never stalls on it */
+  const hardPages = Math.max(maxPages, Math.min(600, maxPages * 3));
   const days = Math.min(400, Math.max(1, Math.floor(Number(opts.days) || 3)));
   if (!token) throw new Error('the store has to open the Mobius Digital app in Shopify once to reconnect');
   await ensureShopDaily(env);
@@ -354,7 +375,8 @@ export async function syncShopDaily(env, row, opts = {}) {
   const held = !opts.reprobe && reportsHeld(row, now());
   let fromOrders = mode === 'orders' || held, access = held && mode !== 'orders' ? ACCESS_REPORTS : null;
   let money = [], qlDays = days, seamFrom = null;
-  if (!fromOrders) {
+  /* opts.skipShopifyQL: a continuation of a run that already read ShopifyQL money for the range (syncShopOrders) */
+  if (!fromOrders && !opts.skipShopifyQL) {
     /* The seam: days still carrying orders money (booked by order day) are all re-read from ShopifyQL in this run,
        so a refund is never counted on its order day by orders and again on its refund day by ShopifyQL. */
     /* Only orders-money days ShopifyQL can still reach (400 days): older days written by the history backfill stay
@@ -387,7 +409,7 @@ export async function syncShopDaily(env, row, opts = {}) {
     const clear = env.DB.prepare(
       `UPDATE p_shop_daily SET gross_sales = 0, discounts = 0, returns = 0, net_sales = 0, shipping = 0, taxes = 0,
          total_sales = 0, sales = 0, refunds = 0, orders_all = 0, money_source = 'shopifyql', synced_at = ?3,
-         ${WEB_NULL}
+         ${SQL_NULL}
        WHERE act_id = ?1 AND money_source = 'orders' AND day >= ?2`,
     ).bind(row.act_id, covered.toISOString().slice(0, 10), stamp);
     await env.DB.batch([clear, ...money.map(m => env.DB.prepare(
@@ -398,7 +420,7 @@ export async function syncShopDaily(env, row, opts = {}) {
          discounts = excluded.discounts, returns = excluded.returns, net_sales = excluded.net_sales,
          shipping = excluded.shipping, taxes = excluded.taxes, total_sales = excluded.total_sales, sales = excluded.sales,
          refunds = excluded.refunds, orders_all = excluded.orders_all, money_source = 'shopifyql',
-         currency = excluded.currency, synced_at = excluded.synced_at, ${WEB_NULL}`,
+         currency = excluded.currency, synced_at = excluded.synced_at, ${SQL_NULL}`,
     ).bind(row.act_id, m.day, row.shop, m.gross_sales, m.discounts, m.returns, m.net_sales, m.shipping, m.taxes,
       m.total_sales, m.sales, m.refunds, m.orders_all, currency, stamp))]);
   }
@@ -406,13 +428,13 @@ export async function syncShopDaily(env, row, opts = {}) {
   /* 2. Paid orders per day (and, orders-only, the money), read order by order inside the read_orders window. */
   let start = ordersStart(today, days, row.scopes);
   if (opts.from && /^\d{4}-\d{2}-\d{2}$/.test(opts.from) && opts.from > start) start = opts.from;
-  /* created_at with the store's offset is not known here, so read from a day early in UTC and drop what is outside. */
-  const since = new Date(start + 'T00:00:00Z'); since.setUTCDate(since.getUTCDate() - 1);
-  const filter = `created_at:>='${since.toISOString()}'`;
+  /* from the start day's first second in the store's time zone (the day test below still drops anything outside) */
+  const filter = `created_at:>='${dayStartUtc(start, tz)}'`;
   const read = async journey => {
     const byDay = {}, cash = {}, webDay = {}, webCash = {}, cancel = {}, webCancel = {};
     let after = null, pages = 0, more = false, lastDay = null;
-    const query = ordersQuery({ money: fromOrders, journey });
+    /* money fields always (2026-12-06): the online store split comes from the orders on a ShopifyQL-money day too */
+    const query = ordersQuery({ money: true, journey });
     do {
       const d = await gql(query, { q: filter, after });
       const page = d?.orders;
@@ -422,12 +444,12 @@ export async function syncShopDaily(env, row, opts = {}) {
         lastDay = day;
         countOrder(byDay, o, tz);
         if (fromOrders) { addMoney(cash, o, tz); addCancelled(cancel, o, tz); }
-        if (fromOrders && isWebOrder(o)) { addMoney(webCash, o, tz); countOrder(webDay, o, tz); addCancelled(webCancel, o, tz); }
+        if (isWebOrder(o)) { addMoney(webCash, o, tz); countOrder(webDay, o, tz); if (fromOrders) addCancelled(webCancel, o, tz); }
       }
       pages++;
       more = !!page?.pageInfo?.hasNextPage;
       after = page?.pageInfo?.endCursor || null;
-    } while (more && after && pages < maxPages);
+    } while (more && after && (pages < maxPages || (!lastDay || lastDay <= start) && pages < hardPages));
     return { byDay, cash, webDay, webCash, cancel, webCancel, pages, more, lastDay, journey };
   };
   let got;
@@ -447,15 +469,19 @@ export async function syncShopDaily(env, row, opts = {}) {
   for (let d = start; d <= today && (!more || d < doneUntil); d = nextDay(d)) orderDays.push(d);
   const zero = { orders: 0, zero_orders: 0, new_orders: 0, returning_orders: 0, paid_sales: 0 };
   if (orderDays.length && !fromOrders) {
+    /* ShopifyQL money keeps the whole store; the online store split (web_*) comes from this orders read, by order day,
+       stamped web_at (2026-12-06: Store MER is the online store only, and ShopifyQL is not grouped by sales channel). */
     await env.DB.batch(orderDays.map(day => {
       const c = byDay[day] || zero, nr = journey ? c.new_orders : null, rr = journey ? c.returning_orders : null;
+      const w = webFromOrders(webCash[day], webDay[day], journey);
       return env.DB.prepare(
-        `INSERT INTO p_shop_daily (act_id, day, shop, orders, zero_orders, new_orders, returning_orders, paid_sales, orders_source, currency, synced_at, orders_at)
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'orders',?9,?10,?10)
+        `INSERT INTO p_shop_daily (act_id, day, shop, orders, zero_orders, new_orders, returning_orders, paid_sales, orders_source, currency, synced_at, orders_at, web_at, ${WEB_COLS.join(', ')})
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,'orders',?9,?10,?10,?10,${WEB_COLS.map((_, i) => `?${11 + i}`).join(',')})
          ON CONFLICT(act_id, day) DO UPDATE SET orders = excluded.orders, zero_orders = excluded.zero_orders,
            new_orders = excluded.new_orders, returning_orders = excluded.returning_orders, paid_sales = excluded.paid_sales,
-           orders_source = 'orders', synced_at = excluded.synced_at, orders_at = excluded.orders_at`,
-      ).bind(row.act_id, day, row.shop, c.orders, c.zero_orders, nr, rr, c.paid_sales, currency, stamp);
+           orders_source = 'orders', synced_at = excluded.synced_at, orders_at = excluded.orders_at,
+           web_at = excluded.web_at, ${WEB_COLS.map(k => `${k} = excluded.${k}`).join(', ')}`,
+      ).bind(row.act_id, day, row.shop, c.orders, c.zero_orders, nr, rr, c.paid_sales, currency, stamp, ...WEB_COLS.map(k => w[k]));
     }));
   }
   if (orderDays.length && fromOrders) {
@@ -494,6 +520,40 @@ export async function syncShopDaily(env, row, opts = {}) {
     ...(more ? { resume_from: doneUntil } : {}), ...(access ? { access } : {}), rows: cnt?.[0]?.n ?? null, as_of: stamp };
 }
 
+/**
+ * The owner's backfill (POST /api/shopify/orders-sync): syncShopDaily again and again from where the last pass stopped
+ * until the range is done or `budgetPages` orders pages are spent (default 400, about 18,000 orders with money fields).
+ * Coordinator 12-06: one pass stopped at 40 pages (~1,800 orders), so a 60-day backfill of a busy store never finished.
+ * A call that runs out of pages saves where it stopped (p_shopify.orders_sync_resume) and the next call without &from
+ * carries on there by itself (&restart=1 starts over). ShopifyQL money is read once, on the first pass.
+ * Returns { done, resume_from?, done_through, days_left, passes, pages, order_days, money_source, orders_from, progress }.
+ */
+export async function syncShopOrders(env, row, opts = {}) {
+  await ensureShopDaily(env);
+  const budget = Math.min(2000, Math.max(1, Math.floor(Number(opts.budgetPages) || 400)));
+  const saved = !opts.restart && /^\d{4}-\d{2}-\d{2}$/.test(String(row.orders_sync_resume || '')) ? row.orders_sync_resume : null;
+  let from = opts.from || saved || undefined, used = 0, passes = 0, orderDays = 0, first = null, last = null;
+  while (used < budget) {
+    const cont = last ? { skipShopifyQL: last.money_source === 'shopifyql', ...(last.money_source === 'orders' ? { money: 'orders' } : {}) } : {};
+    const r = await syncShopDaily(env, row, { ...opts, maxPages: Math.min(budget - used, 100), ...(from ? { from } : {}), ...cont });
+    passes++; used += r.pages || 0; orderDays += r.order_days || 0;
+    first = first || r; last = r;
+    if (!r.resume_from || r.resume_from === from) break;   // done, or no day finished (never loop in place)
+    from = r.resume_from;
+  }
+  const resume = last.resume_from || null;
+  await env.DB.prepare(`UPDATE p_shopify SET orders_sync_resume = ?2 WHERE shop = ?1`).bind(row.shop, resume).run().catch(() => {});
+  const today = dayIn(new Date((opts.now || Date.now)()).toISOString(), last.tz);
+  const daysLeft = resume ? Math.max(1, Math.round((Date.parse(today) - Date.parse(resume)) / 864e5) + 1) : 0;
+  const through = resume ? addDay(resume, -1) : today;
+  return { shop: row.shop, act_id: row.act_id, days: first.days, money_source: first.money_source, orders_from: first.orders_from,
+    ...(saved && !opts.from ? { continued_from: saved } : {}), done: !resume, ...(resume ? { resume_from: resume } : {}),
+    done_through: through, days_left: daysLeft, passes, pages: used, order_days: orderDays,
+    ...(first.access ? { access: first.access } : {}), ...(first.seam_from ? { seam_from: first.seam_from } : {}),
+    progress: resume ? `Read through ${through}; ${daysLeft} day${daysLeft === 1 ? '' : 's'} left from ${resume}. Call again to carry on.` : `Done: every day from ${first.orders_from} to ${today} is read.`,
+    rows: last.rows, as_of: last.as_of };
+}
+
 const stampOf = ms => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
 function nextDay(d) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); }
 
@@ -526,7 +586,7 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
   await ensureShopDaily(env);
   const cutoff = stampOf(now() - minMinutes * 60000), hold = stampOf(now() - DENIED_HOLD_HOURS * 3600000);
   const { results } = await env.DB.prepare(
-    `SELECT shop, act_id, scopes, orders_denied_at, orders_error, orders_wide_at, orders_dirty_day,
+    `SELECT shop, act_id, scopes, orders_denied_at, orders_error, orders_wide_at, orders_dirty_day, orders_resume_day,
             backfill_cursor, backfill_done_at, backfill_error FROM p_shopify
      WHERE act_id IS NOT NULL AND uninstalled_at IS NULL AND access_token <> ''
        AND COALESCE(orders_try_at, orders_sync_at, '') < ?1
@@ -542,21 +602,45 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
     const fromOrders = (row.orders_error === ACCESS_REPORTS && !!row.orders_denied_at) || (await moneyMode(env, row.act_id)) === 'orders';
     const wide = fromOrders && String(row.orders_wide_at || '') < stampOf(now() - 24 * 3600000);
     /* Pages this store may read: the most the budget allows (each page is one call, plus about 4 around them). */
-    const want = !fromOrders ? 20 : wide ? 80 : 30;
-    const maxPages = [want, 40, 20, 8].filter(p => p <= want).find(p => canAfford(p + 4));
+    /* ShopifyQL-money stores read money fields too (the online store split), so 45 orders a page: 40 pages = 1,800
+       orders, three days of a 600-a-day store (coordinator 12-06: 20 pages left a 300-a-day store unfinished) */
+    const want = !fromOrders ? 40 : wide ? 80 : 30;
+    /* reserve the whole read: one very busy first day may take 3x the pages (hardPages in syncShopDaily) */
+    const maxPages = [want, 40, 20, 8].filter(p => p <= want).find(p => canAfford(p * 3 + 4));
     if (!maxPages) { out.push({ shop: row.shop, deferred: 'out of subrequest budget' }); break; }
     await env.DB.prepare(`UPDATE p_shopify SET orders_try_at = ?2 WHERE shop = ?1`).bind(row.shop, stampOf(now())).run().catch(() => {});
     try {
       const token = await tokenFor(row.shop);
       if (!token) { await noteSyncError(env, row.shop, 'not connected: the store has to open the app once'); out.push({ shop: row.shop, error: 'not connected' }); continue; }
       /* The normal read first, always the same size, so recent days never wait on an older re-read. */
-      const r = await syncShopDaily(env, row, { token, F, days: wide ? 14 : 3, maxPages, now });
-      /* Stamp the wide read only when it covered all 14 days; a read the page cap cut short goes again next hour. */
-      if (wide && r.money_source === 'orders' && !r.resume_from) {
+      /* Carry on where the last tick's page cap stopped (busy stores, coordinator 12-06: at ~300 orders a day the 3-day
+         read ran out of pages before yesterday and today and never got there): start at that day, reaching back far
+         enough to hold it. A run that finishes clears the mark; one cut short again moves it on. */
+      const base = wide ? 14 : 3;
+      const resume = /^\d{4}-\d{2}-\d{2}$/.test(String(row.orders_resume_day || '')) ? row.orders_resume_day : null;
+      const reachDays = holdsAllOrders(row.scopes) ? 400 : ORDERS_WINDOW_DAYS - 1;
+      const back = resume ? daysBack(resume, now()) + 2 : 0;
+      const useResume = resume && back <= reachDays;
+      const r = await syncShopDaily(env, row, { token, F, days: useResume ? Math.max(base, back) : base, maxPages, now, ...(useResume ? { from: resume } : {}) });
+      let nextResume = r.resume_from || null, skipped = null;
+      /* A resumed read that finished no day (one day over 3x the pages) would loop on that day every hour: move on to
+         the next day (or start over when it was today) and say so, never burn the same pages forever. */
+      if (useResume && nextResume === resume) {
+        skipped = resume;
+        const next = addDay(resume, 1);
+        nextResume = next <= dayIn(new Date(now()).toISOString(), r.tz) ? next : null;
+        console.log(`shopsync: ${row.shop} skipped ${resume} (more orders than ${maxPages * 3} pages); moving on`);
+      }
+      if (nextResume !== (row.orders_resume_day || null)) {
+        await env.DB.prepare(`UPDATE p_shopify SET orders_resume_day = ?2 WHERE shop = ?1`).bind(row.shop, nextResume).run().catch(() => {});
+      }
+      /* Stamp the wide read only when THIS read covered all 14 days: not cut short, and not a resumed read (which starts
+         part way in); a resumed finish leaves the wide read due, so the next hour reads the 14 days whole. */
+      if (wide && r.money_source === 'orders' && !r.resume_from && !useResume) {
         await env.DB.prepare(`UPDATE p_shopify SET orders_wide_at = ?2 WHERE shop = ?1`).bind(row.shop, stampOf(now())).run().catch(() => {});
       }
       out.push({ shop: r.shop, money_source: r.money_source, money_days: r.money_days, order_days: r.order_days,
-        ...(r.resume_from ? { resume_from: r.resume_from } : {}), ...(r.access ? { access: r.access } : {}) });
+        ...(r.resume_from ? { resume_from: r.resume_from } : {}), ...(useResume ? { resumed_from: resume } : {}), ...(skipped ? { skipped_day: skipped } : {}), pages: r.pages, ...(r.access ? { access: r.access } : {}) });
       /* An order webhook changed money on an older day (a refund, a cancel, an edit): re-read from that day in a pass of
          its own. The mark is taken (cleared only if it still holds the value read, so a webhook landing meanwhile keeps
          its own mark) and, when the page cap cuts the pass short, put back at the day it stopped so the next hour moves
@@ -566,7 +650,7 @@ export async function shopDailyTick(env, { tokenFor, F = fetch, canAfford = () =
         await env.DB.prepare(`UPDATE p_shopify SET orders_dirty_day = NULL WHERE shop = ?1 AND orders_dirty_day = ?2`).bind(row.shop, dirty).run().catch(() => {});
         const reach = holdsAllOrders(row.scopes) ? 400 : ORDERS_WINDOW_DAYS;
         const back = daysBack(dirty, now()) + 2;
-        const dp = [20, 8].find(p => canAfford(p + 4));
+        const dp = [20, 8].find(p => canAfford(p * 3 + 4));
         if (back > (wide ? 14 : 3) && back <= reach + 2 && dp) {
           const d = await syncShopDaily(env, row, { token, F, days: Math.min(reach, back), maxPages: dp, now }).catch(e => ({ error: e.message }));
           if (d.resume_from || d.error) {
@@ -696,7 +780,8 @@ export async function backfillShopOrders(env, row, opts = {}) {
   const days = [];
   for (let d = start; d < stop; d = nextDay(d)) days.push(d);
   const zero = { orders: 0, zero_orders: 0, new_orders: 0, returning_orders: 0, paid_sales: 0 };
-  /* A day whose money is ShopifyQL's keeps it: money and web columns only move on a day that is not ShopifyQL money. */
+  /* A day whose money is ShopifyQL's keeps it: money and cancelled columns only move on a day that is not ShopifyQL
+     money. The online store split (web_*) is written on every day (2026-12-06): ShopifyQL has none. */
   const keep = c => `${c} = CASE WHEN p_shop_daily.money_source = 'shopifyql' THEN p_shop_daily.${c} ELSE excluded.${c} END`;
   const cols = [...MONEY_COLS, 'orders', 'zero_orders', 'new_orders', 'returning_orders', 'paid_sales', ...SPLIT_COLS];
   for (let i = 0; i < days.length; i += 100) {
@@ -710,7 +795,8 @@ export async function backfillShopOrders(env, row, opts = {}) {
         `INSERT INTO p_shop_daily (act_id, day, shop, ${cols.join(', ')}, orders_source, money_source, currency, synced_at, orders_at, web_at)
          VALUES (?1, ?2, ?3, ${cols.map((_, j) => `?${4 + j}`).join(', ')}, 'orders', 'orders', ?${4 + n}, ?${5 + n}, ?${5 + n}, ?${5 + n})
          ON CONFLICT(act_id, day) DO UPDATE SET shop = excluded.shop,
-           ${MONEY_COLS.map(keep).join(', ')}, ${SPLIT_COLS.map(keep).join(', ')}, ${keep('web_at')},
+           ${MONEY_COLS.map(keep).join(', ')}, ${CANCEL_COLS.map(keep).join(', ')},
+           ${WEB_COLS.map(k => `${k} = excluded.${k}`).join(', ')}, web_at = excluded.web_at,
            synced_at = CASE WHEN p_shop_daily.money_source = 'shopifyql' THEN p_shop_daily.synced_at ELSE excluded.synced_at END,
            money_source = CASE WHEN p_shop_daily.money_source = 'shopifyql' THEN 'shopifyql' ELSE 'orders' END,
            orders = excluded.orders, zero_orders = excluded.zero_orders, new_orders = excluded.new_orders,

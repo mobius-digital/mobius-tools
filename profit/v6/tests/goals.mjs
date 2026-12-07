@@ -29,9 +29,9 @@ await ok('brand: no platform goal, the brand ROAS goal', async () => {
   const g = await goalFor(nl(), 'roas', { platform: 'meta', date: IN_SALE });
   assert.equal(g.rung, 'brand'); assert.equal(g.name, 'Goal ROAS 2.50x');
 });
-await ok('month: after the sale, the store MER goal is the month plan', async () => {
+await ok('month: after the sale, a brand with no goal set takes the month plan for store MER', async () => {
   await useFixtures();
-  const g = await goalFor(nl(), 'store_mer', { date: AFTER, now: DEC });
+  const g = await goalFor(noBrand(), 'store_mer', { date: AFTER, now: DEC });
   assert.equal(g.rung, 'month'); assert.equal(g.name.startsWith('December goal'), true);
   const s = await goalFor(nl(), 'sales', { date: AFTER, now: DEC });
   assert.equal(s.rung, 'month'); assert.equal(s.value, 380000);
@@ -46,10 +46,18 @@ await ok('sale: a window that only ends in the sale gets no sale goal', async ()
   const g = await goalFor(nl(), 'sales', { date: IN_SALE, from: '2026-10-30' });
   assert.notEqual(g.rung, 'sale');
 });
-await ok('store_mer never takes target_roas silently', async () => {
+await ok('store_mer takes the brand goal and names Brand settings', async () => {
   await useFixtures({ client: j => ({ ...j, goals_planned: false }) });
   const g = await goalFor(nl(), 'store_mer', { date: AFTER, now: DEC });
-  assert.equal(g.rung, 'brand'); assert.equal(g.value, 2.5); assert.equal(g.name, 'Goal ROAS 2.50x (no store goal set)');
+  assert.equal(g.rung, 'brand'); assert.equal(g.value, 2.5); assert.equal(g.name, 'Goal 2.50x (Brand settings)');
+});
+await ok('store_mer: the brand goal beats a month ratio from a sales goal over a spend budget (Yak 8.33x, audit 12-06)', async () => {
+  /* Yak December: sales goal $25,000, spend budget $3,000, target_roas 2.5. The month ratio would be 8.33x. */
+  await useFixtures({ client: j => ({ ...j, goals_planned: true, goals: { ...(j.goals || {}), sales: 25000, spend: 3000 } }) });
+  const g = await goalFor(nl(), 'store_mer', { date: AFTER, now: DEC });
+  assert.equal(g.rung, 'brand'); assert.equal(g.value, 2.5);
+  const none = await goalFor(noBrand(), 'store_mer', { date: AFTER, now: DEC });
+  assert.equal(none.rung, 'month'); assert.ok(Math.abs(none.value - 25000 / 3000) < 0.001, 'no brand goal: the month ratio still shows');
 });
 await ok('none: value null and No goal set, never a default', async () => {
   await useFixtures({ client: j => ({ ...j, goals_planned: false }), 'brand-rules': noRules });

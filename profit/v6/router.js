@@ -42,6 +42,9 @@ export function normalise(r) {
   const role = s.role;
   let view = r.view === 'agency' && role !== 'client' ? 'agency' : 'brand';
   let brand = r.brand && r.brand !== 'all' ? brandBySlug(r.brand) : null;
+  /* a brand slug this login does not have: "Brand not found" on that address, never another brand's numbers under
+     it (audit 12-06: #/brand/ice_gold/... loaded Bonk Golf and rewrote the address) */
+  if (!r.top && r.brand && r.brand !== 'all' && !brand && s.brands && s.brands.length) return { view: 'brand', brand: String(r.brand), line: 'home', tab: 'index', missing: true };
   if (r.top) {
     const line = lineOf(r.top);
     /* the sample world opens the design sheet and the gallery for the team; never for a client (they say "All brands") */
@@ -219,6 +222,7 @@ async function showPage(route, { soft = false } = {}) {
   const my = ++ticket, t0 = Date.now();
   if (mod && mod.cleanup) { try { mod.cleanup(); } catch {} }
   mod = null;
+  if (route.missing) return showMissing(route, my);
   const line = lineOf(route.line, brandBySlug(route.brand)), tabDef = line.tabs.find(t => t.id === route.tab)
     /* v7: an Ads platform the brand has not connected opens its own page (the not-connected state), as normalise() promises */
     || (isV7() && line.id === 'ads' && AD_PLATFORMS.find(p => p.id === route.tab)) || line.tabs[0];
@@ -315,10 +319,35 @@ const textNode = t => { const p = document.createElement('p'); p.textContent = t
 function scrollTop() { try { window.scrollTo(0, 0); } catch {} }
 
 /* An address this person may not open was typed or followed: say so instead of quietly opening another page. */
+/** The "Brand not found" page: the frame with no brand, one plain line and a way to a brand this login has. */
+async function showMissing(route, my) {
+  const s = session();
+  if (s.brand) setSession({ brand: null });
+  const line = lineOf('home', null) || { id: 'home', label: 'Home', tabs: [{ id: 'index' }] };
+  const frame = SHELL ? SHELL.frame(route, { line, tab: line.tabs[0], controls: [] }) : plainFrame(document.getElementById('app'));
+  currentCtx = { route, session: session(), brand: null, setHead: o => frame.setHead(o || {}) }; currentFrame = frame;
+  document.title = 'Brand not found · ' + APP_NAME;
+  frame.setHead({ title: 'Brand not found' });
+  const S = await states();
+  if (my !== ticket) return;
+  const first = (s.brands || [])[0];
+  const text = missingText(route.brand);
+  frame.body.replaceChildren(S ? S.empty({ title: 'Brand not found', text, icon: 'search', action: first ? pickLink(s, first) : null }) : textNode(text));
+}
+/** One link out of the Brand not found page: All brands for the team, their own brand for a client. */
+function pickLink(s, first) {
+  const a = document.createElement('a'); a.className = 'btn primary';
+  const client = s.role === 'client';
+  a.href = client ? href({ view: 'brand', brand: first.slug, line: 'home', tab: 'index' }) : href({ view: 'agency', brand: 'all', line: 'all-brands', tab: 'index' });
+  a.textContent = client ? 'Open ' + first.name : 'Open All brands'; return a;
+}
+/** The plain words for a brand address this login does not have. */
+export const missingText = slug => `No brand "${String(slug || '').slice(0, 40)}" on your account. Check the address, or pick a brand.`;
+
 function sayRefused(raw, route) {
   let text = null;
-  if (raw.brand && raw.brand !== 'all' && !raw.top && !brandBySlug(raw.brand) && route.brand && route.brand !== 'all') {
-    text = `No brand "${String(raw.brand).slice(0, 40)}" on your account. Showing ${(brandBySlug(route.brand) || {}).name || route.brand}.`;
+  if (route.missing) {
+    text = null;
   } else if (!raw.top && raw.view === 'agency' && route.view !== 'agency') {
     text = 'That page is not open to your login. Showing your brand.';
   }

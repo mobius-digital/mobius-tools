@@ -373,9 +373,13 @@ profit/
   `orders_try_at` before every try (so a store that keeps failing goes to the back of the line, never starving the
   rest). Per day, `synced_at` moves whenever the money is rewritten; `orders_at` moves only when the orders pass
   finished that day, so "are the counts whole?" reads `orders_at`. Backfill one store (OWNER ONLY):
-  `POST /api/shopify/orders-sync?act=<brand>&days=90` (answers `resume_from` on a very busy store: call again with
-  `&from=`). Read: `GET /api/shopify/daily?act=<brand>&days=30`. Incremental: account-health's hourly tick
-  (`shopDailyTick`, 3 stores tried longest ago, last 3 days, no new cron). Tests: `node test-shopsync.mjs`.
+  `POST /api/shopify/orders-sync?act=<brand>&days=90` (2026-12-06, `syncShopOrders`: passes until the range is done or
+  `&pages=` orders pages are spent, default 400; answers `done`, `progress`, `days_left`; a call that runs out saves
+  `p_shopify.orders_sync_resume` and the next call carries on by itself, `&restart=1` starts over). Read:
+  `GET /api/shopify/daily?act=<brand>&days=30`. Incremental: account-health's hourly tick (`shopDailyTick`, 3 stores
+  tried longest ago, last 3 days, 40 pages on a ShopifyQL-money store, no new cron). A tick cut short by the page cap
+  saves `orders_resume_day` and the next tick starts there (busy stores: Bonk ~300 orders a day never reached
+  yesterday and today); one day over the cap reads up to 3x the pages. Tests: `node test-shopsync.mjs`.
   ORDERS-ONLY MONEY (2026-11-26): ShopifyQL needs `read_reports` AND protected customer data Level 2, which the app
   lacks ("Access denied for shopifyqlQuery field"). On that refusal, or setting `settings.shopMoney:<brand>` =
   `orders`, the money comes from the orders list (order money fields only, no customer fields) for the last 59 days
