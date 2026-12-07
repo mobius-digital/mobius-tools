@@ -150,7 +150,7 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   const camps = { ...campaignsModel({ camps: CAMPS, hub: null, win: { from: '2026-11-01', to: '2026-11-30' }, tz: 'America/Chicago', today: '2026-11-20' }) };
   camps.all = camps.sent;
   const flows = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'w', name: 'Win back, 120 days', status: 'manual', revenue: 0 }] });
-  V.overviewV7(root, { brand: brand(NL), win }, { model: m, cw: null, today: '2026-11-20', camps, flows, store: { series: [{ date: '2026-11-21', value: 3000 }, { date: '2026-11-22', value: 2500 }], state: 'ok' } });
+  V.overviewV7(root, { brand: brand(NL), win, mode: 'rules' }, { model: m, cw: null, today: '2026-11-20', camps, flows, store: { series: [{ date: '2026-11-21', value: 3000 }, { date: '2026-11-22', value: 2500 }], state: 'ok' } });
   const page = kids(root)[0], parts = kids(page);
   assert.ok(has(page, 'em7') && has(page, 'l7'));
   assert.equal(parts[0].className, 'em7-top');
@@ -158,14 +158,21 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.equal(kids(ans)[0].className, 'l7-ask', 'the question is the small page line');
   assert.equal(ans.byClass('l7-ask')[0].textContent, V.ASK);
   assert.ok(has(kids(ans)[1], 'em7-big') && /^\$1,0\d\d$/.test(ans.byClass('em7-big-n')[0].byClass('l7-num')[0].textContent), 'the sales number is the first big thing');
+  /* one basis (review 12-06): the order-day split, 600 + 400, adds up to the 1,000 headline, so the share is "of it" */
   assert.match(ans.byClass('em7-say')[0].textContent, /^Campaigns made 60% of it\./, 'the sentence carries on from the number, never repeats it (the share is the tile)');
+  /* the store chart's table: Campaigns and Flows by day from the same split, adding to the split card's figures */
+  const sd = VM.splitDays(m);
+  assert.deepEqual(sd.map(r => r.campaigns), [200, 201, 202], 'the chart table reads the split own series');
+  assert.equal(m.split.by, 'tw');
+  assert.ok(!/\$500/.test(page.textContent), 'no per-send campaign total anywhere on Overview');
   assert.ok(parts[0].byClass('l7-krow').length === 1 && parts[0].byClass('l7-tile').length === 2, 'one tile row of two');
   assert.equal(page.byClass('l7-krow').length, 1, 'never a second tile row');
   assert.ok(!/Campaigns \/ flows/.test(page.textContent), 'no tile that repeats the split card');
   assert.ok(has(parts[1], 'em7-main') && parts[1].byClass('l7-stkw').length === 1, 'the store with the email part stacked inside it');
   const stk = parts[1].byClass('l7-stk');
-  assert.ok(stk.some(e => /var\(--email\)/.test(e.style.background || e.getAttribute('style') || '')), 'email is the --email series');
-  assert.ok(!/ember|--data\b/.test(JSON.stringify(stk.map(e => e.style))), 'never ember on the series');
+  assert.ok(stk.some(e => /var\(--ember\)/.test(e.style.background || e.getAttribute('style') || '')), 'email is the brand ember series');
+  assert.ok(!/--email/.test(JSON.stringify(stk.map(e => e.style))), 'never purple on the series');
+  assert.ok(!/purple/i.test(page.textContent), 'no title or line names a color');
   assert.ok(parts.slice(2).every(p => has(p, 'em7-grid')), 'pairs after the main chart');
   /* the AI card: ember rim, "Suggested by", what it read, the clash with what is scheduled named */
   const ai = parts[2].byClass('l7-aic')[0];
@@ -179,13 +186,14 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.equal(split.querySelector('h2').textContent, 'Campaigns vs flows');
   assert.equal(split.byClass('l7-splits').length, 1, 'the kit splitRows');
   const segs = split.byClass('l7-split-s').map(e => e.getAttribute('style'));
-  assert.ok(segs.length && segs.every(x => /var\(--email\)|var\(--em7-rest\)|var\(--em7-ink\)/.test(x)) && !segs.some(x => /ember/.test(x)), 'purple and grays, never ember');
+  assert.ok(segs.length && segs.every(x => /var\(--ember\)|var\(--em7-rest\)|var\(--em7-ink\)/.test(x)) && !segs.some(x => /--email/.test(x)), 'ember and grays, never purple');
   const [cf, es] = split.byClass('l7-splits')[0].children;
-  assert.ok(!/--email/.test(JSON.stringify(cf.byClass('l7-split-s').map(e => e.getAttribute('style')))), 'campaigns against flows is a gray pair: purple means email only');
-  if (es) assert.ok(es.byClass('l7-split-s').some(e => /--email/.test(e.getAttribute('style'))), 'email is purple in the email or SMS split');
+  assert.ok(!/--ember/.test(JSON.stringify(cf.byClass('l7-split-s').map(e => e.getAttribute('style')))), 'campaigns against flows is a gray pair: the ember means email only');
+  if (es) assert.ok(es.byClass('l7-split-s').some(e => /--ember/.test(e.getAttribute('style'))), 'email is ember in the email or SMS split');
   assert.ok(!ai.byClass('l7-pips').length, 'no empty progress pips on a Why-only AI card');
   assert.ok(!split.byClass('l7-sgrid').length, 'no stat grid repeating the split');
-  assert.match(split.byClass('em7-sk')[0].textContent, /^Campaigns \d+%, \$[\d,]+/, 'the legend line carries the share and the dollars');
+  assert.match(split.byClass('em7-sk')[0].textContent, /^Campaigns 60%, \$600, by the day of the order/, 'the legend line carries the share and the dollars, by the day of the order');
+  assert.match(split.textContent, /The Campaigns tab counts each send.s sales to the send/, 'says how the other tab counts');
   const winRow = ai.byClass('l7-move').find(r => /Win back/.test(r.textContent));
   assert.ok(winRow.byClass('em7-ext').some(a => /flow\/w\/edit/.test(a.getAttribute('href'))), 'Win back opens that flow in Klaviyo');
   assert.ok(!/A person/.test(page.textContent), 'no "A person" label');
@@ -203,46 +211,105 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.match(page.textContent, /not when people bought/, 'the send-time view says it is send time');
   unlook();
 });
-await ok('Campaigns: sales per send on top, every send as a table below; Flows: ranked bars on top, the table below', () => {
+await ok('Campaigns: sales per send as a chart first, the newest sends as pictures, every send as a table with its lists', () => {
   look(true);
   const win = { from: '2026-11-01', to: '2026-11-30', dates: 'Nov' };
   const cm = campaignsModel({ camps: CAMPS, hub: null, win, tz: 'America/Chicago', today: '2026-11-20' });
+  cm.sent.forEach(r => { r.audiences = { included: ['list_news', 'seg_x'] }; });
   const root = new El('div');
-  V.campaignsV7(root, { brand: brand(NL), win }, { model: cm });
+  V.campaignsV7(root, { brand: null, win }, { model: cm, aud: { lists: [{ id: 'list_news', name: 'Newsletter' }], segments: [] } });
   const cp = kids(kids(root)[0]);
-  /* one block of sends: every campaign with inline bars in Sales, then what is coming up; no chart card, no best times */
-  assert.equal(cp[0].querySelector('h2').textContent, 'Every campaign', 'every campaign is the main block');
-  assert.ok(cp[0].querySelector('table') && cp[0].byClass('em7-ib').length >= 1 && cp[0].byClass('best').length === 1, 'inline bars in Sales, ember on the best');
-  assert.ok(!kids(root)[0].byClass('l7-bars').length && !kids(root)[0].byClass('l7-heat').length, 'no chart card above it');
+  assert.equal(cp[0].querySelector('h2').textContent, 'Sales per send', 'the chart first');
+  assert.ok(cp[0].byClass('l7-bars').length === 1, 'a column per send');
+  assert.match(cp[0].textContent, /After midnight in New York sold the most: \$420/);
+  assert.equal(cp[1].querySelector('h2').textContent, 'The newest sends');
+  assert.equal(cp[1].byClass('em7-pic').length, 2, 'a picture per send');
+  assert.equal(cp[2].querySelector('h2').textContent, 'Every campaign');
+  assert.match(cp[2].textContent, /2 sends made \$500, Klaviyo's count\./, 'the per-send total');
+  assert.match(cp[2].textContent, /Overview counts campaigns by the day of the order/, 'says how Overview counts');
+  assert.ok(cp[2].querySelector('table') && cp[2].byClass('em7-ib').length >= 1 && cp[2].byClass('best').length === 1, 'inline bars in Sales, ember on the best');
+  assert.match(cp[2].textContent, /Newsletter and 1 more/, 'the lists a send went to, by name; an id is never shown');
+  assert.ok(!/seg_x/.test(kids(root)[0].textContent));
   assert.ok(!/Best times/.test(kids(root)[0].textContent), 'best times to send lives on Overview only');
-  assert.match(cp[1].querySelector('h2').textContent, /Coming up/);
-  const txt = cp[0].byClass('em7-tag').find(e => e.textContent === 'Text');
+  assert.ok(!cp.some(c => /Coming up/.test((c.querySelector('h2') || {}).textContent || '')), 'a send dated before now is not coming up');
+  const txt = cp[2].byClass('em7-tag').find(e => e.textContent === 'Text');
   assert.ok(txt, 'the Text tag sits beside the name');
   const walk = n => [n].concat(...(n.children || []).filter(c => c && c.nodeType === 1).map(walk));
-  const dash = walk(cp[0].querySelector('table')).filter(e => e.getAttribute && e.getAttribute('title') === 'Texts have no opens');
+  const dash = walk(cp[2].querySelector('table')).filter(e => e.getAttribute && e.getAttribute('title') === 'Texts have no opens');
   assert.ok(dash.length === 1 && dash[0].textContent === '-', 'a text shows a dash under Opened, titled "Texts have no opens"');
   assert.deepEqual(VM.sendSeries(cm.sent).map(r => r.id), ['late', 'txt'], 'oldest first');
-  const fm = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'c', name: 'Win back', status: 'manual', revenue: 0 }] });
+  unlook();
+});
+await ok('Flows: the chart first, live flows as the table, off and draft flows folded, a flow Klaviyo no longer lists never named', () => {
+  look(true);
+  const fm = flowsModel({ flows: [{ id: 'a', name: 'Cart', status: 'live', revenue: 100 }, { id: 'b', name: 'Welcome', status: 'live', revenue: 300 }, { id: 'c', name: 'Win back', status: 'manual', updated: '2026-11-03', revenue: 0 },
+    { id: 'd', name: 'Old welcome', status: 'draft', updated: '2026-10-02', revenue: 50 }, { id: 'W8uz7d', name: 'W8uz7d', revenue: 900 }] });
   const fr = new El('div');
   V.flowsV7(fr, { brand: brand(NL) }, { model: fm });
   const fp = kids(kids(fr)[0]);
-  assert.equal(fp.length, 1, 'one card: the gaps as a banner above the table, no side card');
-  const tbl = fp[0];
-  assert.equal(tbl.querySelector('h2').textContent, 'Sales by flow');
-  assert.ok(tbl.querySelector('table'), 'the table holds every flow');
-  assert.ok(!fp[0].byClass('l7-rank').length, 'no separate bar card: the bars are inside the table');
-  const ib = tbl.byClass('em7-ib');
-  assert.equal(ib.length, 2, 'an inline bar for each flow that sold');
-  assert.equal(tbl.byClass('best').length, 1, 'ember on the top seller only');
+  assert.equal(fp.length, 2);
+  assert.equal(fp[0].querySelector('h2').textContent, 'Sales by flow');
+  assert.ok(fp[0].byClass('l7-rank').length === 1 && !fp[0].querySelector('table'), 'the chart first');
+  assert.ok(!/W8uz7d/.test(kids(fr)[0].textContent), 'no raw flow id');
+  assert.match(fp[0].textContent, /1 flow Klaviyo no longer lists made \$900/);
+  const tbl = fp[1];
+  assert.equal(tbl.querySelector('h2').textContent, 'Live flows');
+  const fold = tbl.querySelector('details');
+  assert.ok(fold && /Off and draft flows \(2\)/.test(fold.textContent), 'off and draft flows folded');
   assert.ok(tbl.byClass('core').length >= 1 && /Core/.test(tbl.textContent), 'core is a mark in the table');
-  assert.ok(tbl.byClass('keep').some(td => /Switched off/.test(td.textContent)) && tbl.byClass('l7-state').length >= 3, 'Status is a pill and stays on the stacked rows');
-  assert.ok(!fp[0].byClass('em7-core').length, 'no second list of the core flows');
   const gap = tbl.byClass('em7-gaps')[0];
-  assert.ok(gap, 'the gaps sit in the table card');
-  assert.match(gap.children[0].textContent, /Win back is off/, 'a flow that is off comes first, in one line');
+  assert.match(gap.children[0].textContent, /Win back is switched off \(last edited Nov 3\)/, 'Klaviyo has no switch-off date: the last edit, named as such');
+  assert.doesNotMatch(gap.children[0].textContent, /since/);
   assert.ok(gap.byClass('em7-ext').some(a => /Open in Klaviyo/.test(a.textContent) && /flow\/c\/edit/.test(a.getAttribute('href'))), 'Open in Klaviyo on the gap');
   const fb = VM.flowBars(fm.rows);
-  assert.deepEqual(fb.bars.map(b => b.name), ['Welcome', 'Cart']); assert.equal(fb.idle, 1); assert.equal(fb.bars[0].share, 0.75);
+  assert.deepEqual(fb.bars.map(b => b.name), ['Welcome', 'Cart', 'Old welcome']); assert.equal(fb.gone.sales, 900);
+  const tf = VM.topFlows(fm.rows);
+  assert.deepEqual(tf.live.map(b => b.name), ['Welcome', 'Cart'], 'top flows rank live flows only');
+  assert.deepEqual(tf.off.map(b => b.name), ['Old welcome']);
+  unlook();
+});
+await ok('flows follow the date bar: the read asks Klaviyo for the dates, and falls back to 90 days with the reason', async () => {
+  const { flowsFor } = await import('../pages/email/reads.js');
+  const n = PATHS.length;
+  const r = await flowsFor(brand(NL), { from: '2026-11-29', to: '2026-12-05' });
+  assert.match(PATHS.slice(n)[0], /what=flows_report&from=2026-11-29&to=2026-12-05$/);
+  assert.equal(r.fallback, null);
+  const m = flowsModel(r.rep.data);
+  assert.deepEqual(m.range, { from: '2026-11-29', to: '2026-12-05' });
+  assert.equal(V.flowsWin(m), null, 'no pill when the chip bar says the dates');
+  assert.equal(V.flowsWin(flowsModel({ flows: [] })), "Klaviyo's last 90 days");
+});
+await ok('coming up: future sends only; a send past its time still Sending is a problem; old drafts drop out', () => {
+  const U = VM.upcomingSplit([{ id: 'a', status: 'Draft', send_local: '2025-07-29T10:00' }, { id: 'b', status: 'Sending', send_local: '2026-12-04T19:00' },
+    { id: 'c', status: 'Scheduled', send_local: '2026-12-08T09:00' }, { id: 'd', status: 'Draft', send_local: null }], '2026-12-06T19:00');
+  assert.deepEqual(U.future.map(u => u.id), ['c']); assert.deepEqual(U.stuck.map(u => u.id), ['b']); assert.deepEqual(U.stale.map(u => u.id), ['a']); assert.deepEqual(U.undated.map(u => u.id), ['d']);
+  const cal = VM.calendarModel({ camps: { campaigns: [], upcoming: [{ id: 'b', status: 'Sending', send_at: '2026-12-05T01:00:00+00:00' }, { id: 'c', status: 'Scheduled', send_at: '2026-12-08T15:00:00+00:00' }] }, tz: 'America/Chicago', month: '2026-12', today: '2026-12-06', now: '2026-12-06T19:00' });
+  assert.equal(cal.upcomingCount, 1, 'only the future send counts as scheduled');
+  assert.equal(cal.stuck.length, 1);
+});
+await ok('the split sentence: a share of the headline only when the split adds up to it, else the split names its own total', () => {
+  const usd = v => '$' + Math.round(v).toLocaleString('en-US');
+  assert.equal(VM.splitClause(1000, { campaigns: 600, flows: 400 }, usd), 'Campaigns made 60% of it.');
+  assert.equal(VM.splitClause(1010, { campaigns: 300, flows: 700 }, usd), 'Flows made 70% of it.', 'within 2%');
+  assert.equal(VM.splitClause(13176, { campaigns: 9946, flows: 3230 }, usd).replace(/\s+/g, ' '), 'Campaigns made 75% of it.');
+  assert.equal(VM.splitClause(20000, { campaigns: 9946, flows: 3230 }, usd), 'Of the $13,176 Klaviyo splits into campaigns and flows, campaigns made 75%.');
+  assert.equal(VM.splitClause(1000, null, usd), null);
+});
+await ok('Data only: no AI card on Overview; Klaviyo not connected is one empty state', () => {
+  look(true);
+  const win = { from: '2026-11-21', to: '2026-11-23', dates: 'Nov 21 to 23', days: 3 };
+  const m = overviewModel({ hub: hubOf(), cmp: null, daily: { error: 'x' }, ov: { error: 'x' }, win });
+  const camps = { ...campaignsModel({ camps: CAMPS, hub: null, win, tz: 'America/Chicago', today: '2026-11-20' }) };
+  const flows = flowsModel({ flows: [{ id: 'w', name: 'Win back', status: 'manual', revenue: 0 }] });
+  const root = new El('div');
+  V.overviewV7(root, { brand: brand(NL), win, mode: 'data' }, { model: m, cw: null, camps, flows, store: { series: [], state: 'ok' } });
+  assert.ok(!kids(root)[0].byClass('l7-aic').length, 'no AI card in Data only');
+  const nk = 'Klaviyo is not connected for this brand.';
+  const m2 = overviewModel({ hub: { cur: { email: null, revenue: 5000 }, series: [] }, cmp: null, daily: { error: nk }, ov: { error: nk }, win });
+  const r2 = new El('div');
+  V.overviewV7(r2, { brand: brand(NL), win, mode: 'rules' }, { model: m2, cw: null, camps: campaignsModel({ camps: { error: nk }, hub: null, win }), flows: flowsModel({ error: nk }), store: { series: [], state: 'ok' } });
+  assert.equal(kids(r2)[0].byClass('l7-card').length, 1, 'one card');
+  assert.equal(kids(r2)[0].byClass('l7-sbox').length, 1, 'one empty state');
   unlook();
 });
 await ok('when our sends sold: average Klaviyo sales per send by weekday and time of day, in the store zone', () => {
@@ -252,8 +319,11 @@ await ok('when our sends sold: average Klaviyo sales per send by weekday and tim
   assert.equal(s.cells[4][3], 200, 'Friday evening: two sends, 200 on average');
   assert.equal(s.cells[1][0], 50, 'Tuesday morning');
   assert.equal(s.cells[2][0], null, 'a send not read is not a zero');
-  assert.equal(s.sends, 3); assert.deepEqual([s.best.ri, s.best.ci, s.best.n], [4, 3, 2]);
+  assert.equal(s.sends, 3); assert.equal(s.best, null, 'no best time under ' + V.SLOT_MIN + ' sends in a square');
   assert.equal(s.filled.length, 2, 'two filled day and time cells');
+  const five = Array.from({ length: 5 }, (_, i) => ({ send_local: '2026-11-' + String(6 + 7 * (i % 3)).padStart(2, '0') + 'T18:00', sales: 100 }));
+  assert.equal(V.sendSlots(five).best.n, 5, 'five sends in one square make a best time');
+  assert.match(V.whenCard(sent).textContent, /Too few sends at any one day and time/);
 });
 await ok('best times to send: thin data ranks the times that sent; a spread of sends gets the weekday by time grid', () => {
   look(true);
@@ -261,11 +331,15 @@ await ok('best times to send: thin data ranks the times that sent; a spread of s
   const w1 = V.whenCard(thin);
   assert.ok(has(w1, 'em7-thin') && w1.byClass('l7-rank').length === 1 && !w1.byClass('l7-heat').length, 'a ranked list, no grid');
   assert.match(w1.textContent, /Fri evening/); assert.match(w1.textContent, /\$4,350 a send/);
+  assert.equal(w1.byClass('best').length, 0, 'under the 5-send floor no row is painted best');
+  const five = Array.from({ length: 5 }, (_, i) => ({ send_local: '2026-11-' + String(6 + 7 * (i % 3)).padStart(2, '0') + 'T17:00', sales: 100 })).concat(thin);
+  assert.equal(V.whenCard(five).byClass('best').length, 1, 'a square with 5 sends is painted best');
   const wide = [];
   for (let d = 2; d <= 13; d++) wide.push({ send_local: '2026-11-' + String(d).padStart(2, '0') + 'T' + ['08', '12', '15', '18', '22'][d % 5] + ':00', sales: 100 * d });
   assert.ok(V.sendSlots(wide).filled.length >= V.SPREAD_MIN);
   const w2 = V.whenCard(wide);
   assert.ok(!has(w2, 'em7-thin') && !w2.byClass('l7-rank').length, 'the grid for a brand with spread');
+  assert.ok(!/Highest/.test(w2.textContent), 'the key shades, it never crowns');
   unlook();
 });
 await ok('store days: the share is email over store sales that day; a day with no store read has no share', () => {
@@ -353,7 +427,8 @@ await ok('the old look is unchanged: "Email and SMS", three tabs, its own titles
   assert.ok(!/from '\.\.\/metric\/v7\.js'|import \{[^}]*\b(block|dataTable|sheet)\b[^}]*\} from '\.\.\/\.\.\/kit\.js'/.test(src('v7.js')));
   /* Cole 12-05: ember is the page accent; purple (--email) only marks the channel beside the rest of the store */
   const code = strip(src('v7.js'));
-  assert.equal((code.match(/var\(--email\)/g) || []).length, 1, 'purple only as the channel series (C.email)');
+  assert.equal((code.match(/var\(--email\)/g) || []).length, 0, 'no purple: email is the brand ember (audit 12-06)');
+  assert.ok(!/purple/i.test(code), 'no line names a color');
   assert.ok(!/--email/.test(css.replace(/\/\*[\s\S]*?\*\//g, '')), 'no purple chrome in the page styles');
   assert.ok(!/--data\b/.test(code + css), 'no old data color');
   /* audit 12-06: plain words, no pale ember second series, no side stripes, the calendar Monday first with an ember today */

@@ -1,7 +1,7 @@
 /* Email / SMS on v7 (pages/email/v7.js): only the page-level rules the kit does not carry. Every rule sits under .em7
-   or the send and flow sheets' own classes; tokens from v7-system.css only. Email data is purple, set from v7.js (C);
-   the second part of a split is the neutral gray --em7-rest (campaigns against flows is the gray pair --em7-ink and
-   --em7-rest, so purple means email only); ember is the best bar, the AI card and today's ring. */
+   or the send and flow sheets' own classes; tokens from v7-system.css only. Email data is the brand's data color
+   (--data, ember), set from v7.js (C); the second part of a split is the neutral gray --em7-rest (campaigns against
+   flows is the gray pair --em7-ink and --em7-rest). */
 
 export const EM7_CSS = `
 .l7.em7 { --em7-rest: color-mix(in oklab, var(--ink) 22%, var(--surface)); --em7-ink: color-mix(in oklab, var(--ink) 58%, var(--surface));
@@ -209,4 +209,21 @@ export const EM7_CSS = `
   .em7-bar { display: none; }
   .em7-frame { height: 64vh; min-height: 360px; }
 }
+/* Campaigns: the newest sends as pictures of the email (audit 12-06) */
+.em7-pics { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.em7-pic { display: grid; grid-template-rows: auto 1fr; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--r3); background: var(--surface); text-align: left; font: inherit; color: var(--ink); cursor: pointer; min-width: 0; }
+.em7-pic:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .em7-pic:hover { background: var(--row-hover); } }
+.em7-pic-s { position: relative; height: 180px; overflow: hidden; border-radius: 8px; background: var(--row-hover); display: grid; place-items: center; }
+.em7-pic-f { position: absolute; top: 0; left: 0; width: 400%; height: 400%; border: 0; transform: scale(.25); transform-origin: 0 0; pointer-events: none; background: #fff; }
+.em7-pic-sms { padding: 10px; font-size: var(--t1); color: var(--ink-2); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 8; -webkit-box-orient: vertical; }
+.em7-pic-t { display: grid; gap: 2px; min-width: 0; }
+.em7-pic-t b { font-size: var(--t2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em7-pic-t small { font-size: var(--t1); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.em7-pic-v { font-weight: 600; font-variant-numeric: tabular-nums; }
+/* a send Klaviyo still calls Sending after its time */
+.em7-chip.up.stuck { border-style: solid; border-color: var(--em7-bad); color: var(--em7-bad); }
+/* Flows: the off and draft flows folded under the live ones */
+.em7-fold { margin-top: 12px; }
+.em7-fold > summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
 `;

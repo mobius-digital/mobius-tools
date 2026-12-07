@@ -20,6 +20,58 @@ export const GROUP = c => (/budget|bid/.test(c) ? 'budget' : /paused|relaunched/
 export const KINDS = [['all', 'All'], ['budget', 'Budgets', c => c === 'budget' || c === 'bid_strategy'], ['off', 'Turned off', c => /paused/.test(c)], ['on', 'Turned on', c => /relaunched/.test(c)],
   ['new', 'New ads and sets', c => /^new_/.test(c)], ['audience', 'Audience', c => c === 'targeting']];
 export const LEVEL = t => { const s = String(t || '').toUpperCase(); return /ADSET|AD_SET/.test(s) ? 'Ad set' : /CAMPAIGN/.test(s) ? 'Campaign' : /(^|_)AD$/.test(s) ? 'Ad' : /ACCOUNT/.test(s) ? 'Account' : ''; };
+/* The level a change is tagged with (audit 12-06: "New ad set Warm States" was tagged Campaign, because Meta logs an
+   ad set's creation on its campaign). The kind of change says the level first; the object type only when it does not. */
+const CAT_LEVEL = { new_adset: 'Ad set', adset_paused: 'Ad set', new_creative: 'Ad', ad_paused: 'Ad', ad_relaunched: 'Ad', new_campaign: 'Campaign', campaign_paused: 'Campaign', campaign_relaunched: 'Campaign' };
+export const levelOf = (cat, objectType) => CAT_LEVEL[cat] || LEVEL(objectType);
+/** Meta's own words in plain words (audit 12-06): "PAUSED → ACTIVE" reads "Off → On", "campaign_group" reads
+    "campaign", and the other status words lose their capitals. */
+const STATUS_WORD = { ACTIVE: 'On', PAUSED: 'Off', ARCHIVED: 'Archived', DELETED: 'Deleted', CAMPAIGN_PAUSED: 'Off', ADSET_PAUSED: 'Off', IN_PROCESS: 'Processing', WITH_ISSUES: 'With issues' };
+export function plainWords(s) {
+  return String(s || '')
+    .replace(/\b(ACTIVE|PAUSED|ARCHIVED|DELETED|CAMPAIGN_PAUSED|ADSET_PAUSED|IN_PROCESS|WITH_ISSUES)\s*(?:→|->|=>|\bto\b)\s*(ACTIVE|PAUSED|ARCHIVED|DELETED|CAMPAIGN_PAUSED|ADSET_PAUSED|IN_PROCESS|WITH_ISSUES)\b/g, (m, a, b) => `${STATUS_WORD[a]} → ${STATUS_WORD[b]}`)
+    .replace(/\bcampaign_groups?\b/gi, 'campaign').replace(/\bad_sets?\b/gi, m => (/s$/i.test(m) ? 'ad sets' : 'ad set'))
+    .replace(/\b(ACTIVE|PAUSED|ARCHIVED|DELETED)\b/g, m => STATUS_WORD[m].toLowerCase());
+}
+/* Boilerplate the log writes in the reason field: not a reason, so it counts as missing (audit 12-06). */
+const NOT_A_REASON = /^(changed (by hand|manually)( in [a-z ]+)?|made in [a-z ]+|no reason|n\/a|-)\.?$/i;
+export const realReason = s => { const t = String(s || '').trim(); return t && !NOT_A_REASON.test(t) ? t : ''; };
+
+/** A launch is one row (audit 12-06: one 1:28 PM launch was 37 rows of "New ad"). New ads (or new ad sets) made by the
+    same person on the same brand in the same minute fold into one row with a count: "Launched 31 new ads in Warm States
+    Test". The row keeps its parts in `items`; a single new ad stays as it was. Undo stays on each part's own write. */
+export function groupLaunches(rows) {
+  const out = [], seen = new Map();
+  for (const r of rows || []) {
+    const isNew = r && (r.cat === 'new_creative' || r.cat === 'new_adset');
+    const key = isNew ? [r.brandId, r.who || '', r.cat, String(r.at || '').slice(0, 16)].join('|') : null;
+    if (!key) { out.push(r); continue; }
+    const g = seen.get(key);
+    if (g) { g.items.push(r); continue; }
+    const first = { ...r, items: [r] };
+    seen.set(key, first); out.push(first);
+  }
+  return out.map(r => {
+    if (!r.items) return r;
+    if (r.items.length === 1) { const { items, ...one } = r; return one; }
+    const n = r.items.length, noun = r.cat === 'new_adset' ? 'ad sets' : 'ads';
+    const where = commonName(r.items.map(x => x.name));
+    const why = r.items.map(x => x.why).find(Boolean) || '';
+    return { ...r, id: 'launch:' + r.items[0].id, count: n, what: `Launched ${n} new ${noun}` + (where ? ' in ' + where : ''), name: where, write: null, undone: false,
+      app: r.items.some(x => x.app), why, clientWhy: r.items.map(x => x.clientWhy).find(Boolean) || '', matters: true };
+  });
+}
+/* the shared start of a set of names, cut back to a whole word or separator ("Warm States | Static 1", "... 2" -> "Warm States") */
+function commonName(names) {
+  const list = (names || []).filter(Boolean);
+  if (list.length < 2) return list[0] || '';
+  let p = list[0];
+  for (const s of list) while (p && !s.startsWith(p)) p = p.slice(0, -1);
+  /* names differ: keep whole name parts (Meta names split on "|"), else whole words */
+  if (!list.every(s => s === p)) p = p.includes('|') ? p.slice(0, p.lastIndexOf('|')) : list.every(s => s.length === p.length || /[\s\-_:#]/.test(s[p.length])) ? p : p.replace(/\S*$/, '');
+  p = p.replace(/[\s|\-_:#,]+$/, '').trim();
+  return p.length >= 3 ? p : '';
+}
 export const platOf = r => (/^google/i.test(r.eventType || '') || /^GOOGLE/.test(r.objectType || '') ? 'google' : /^tiktok/i.test(r.eventType || '') || /^TIKTOK/.test(r.objectType || '') ? 'tiktok' : 'meta');
 const APP = /^(locus_write|strategist_write|google_write)$/;
 
@@ -37,8 +89,8 @@ export function teamRows(rows, { names = {} } = {}) {
     const app = APP.test(String(a.eventType || '')), write = writeOf(a);
     const cat = a.manual && !a.category ? 'manual' : a.category;
     return { id: a.id, at: a.at, brandId: a.brandId || null, brandName: a.brandName || names[a.brandId] || null, who: a.actor || null, app, write,
-      undone: !!(write && undone.has(write)), by_hand: !!a.manual && !app, cat, what: a.summary || catWord(cat), name: a.objectName || '', level: LEVEL(a.objectType),
-      why: a.reason || a.clientWhy || '', clientWhy: a.clientWhy || '', matters: !!a.manual || MATTERS.has(cat), platform: platOf(a),
+      undone: !!(write && undone.has(write)), by_hand: !!a.manual && !app, cat, what: plainWords(a.summary) || catWord(cat), name: a.objectName || '', level: levelOf(cat, a.objectType),
+      why: realReason(a.reason) || realReason(a.clientWhy), clientWhy: a.clientWhy || '', matters: !!a.manual || MATTERS.has(cat), platform: platOf(a),
       via: app ? 'in the app' : a.manual ? 'added by hand' : '' };
   });
 }
@@ -55,8 +107,8 @@ export const clientRows = rows => (rows || []).filter(r => r.clientWhy && !r.und
 /** The client's own read, GET /api/ad-updates (v5 :46). Meta and Google (2026-12-02: a Google campaign change made from a
     table carries its client line too); TikTok's never come through this route. */
 export const fromUpdates = (changes = []) => changes.filter(c => ['meta', 'google'].includes(c.platform || 'meta'))
-  .map(c => ({ id: c.id, at: c.at, brandId: null, brandName: null, who: null, via: '', app: false, write: null, undone: false, cat: c.category, what: c.summary || catWord(c.category),
-    name: c.name || '', level: LEVEL(c.level), why: c.why || '', matters: true, platform: c.platform || 'meta' }));
+  .map(c => ({ id: c.id, at: c.at, brandId: null, brandName: null, who: null, via: '', app: false, write: null, undone: false, cat: c.category, what: plainWords(c.summary) || catWord(c.category),
+    name: c.name || '', level: levelOf(c.category, c.level), why: c.why || '', matters: true, platform: c.platform || 'meta' }));
 
 /** Rows for a kind filter and the matters toggle. */
 export function filterRows(rows, { kind = 'all', key = false } = {}) {
@@ -65,9 +117,16 @@ export function filterRows(rows, { kind = 'all', key = false } = {}) {
 }
 /** The four counts over the list. */
 export function counts(rows) {
-  const r = rows || [], n = f => r.filter(f).length;
-  return { total: r.length, matters: n(a => a.matters), budget: n(a => a.cat === 'budget'), off: n(a => /paused/.test(a.cat || '')), fresh: n(a => a.cat === 'new_creative' || a.cat === 'new_adset'),
+  /* a launch row counts each of its ads (groupLaunches), so the tiles say how many changes, not how many rows */
+  const r = rows || [], n = f => r.filter(f).reduce((s, a) => s + (a.count || 1), 0);
+  return { total: n(() => true), matters: n(a => a.matters), budget: n(a => a.cat === 'budget'), off: n(a => /paused/.test(a.cat || '')), fresh: n(a => a.cat === 'new_creative' || a.cat === 'new_adset'),
     brands: new Set(r.map(a => a.brandId).filter(Boolean)).size };
+}
+/** One page of the list (audit 12-06: "Show all" opened an endless list). -> { rows, page (0-based), pages, from, to, total } */
+export const PAGE_SIZE = 50;
+export function pageOf(rows, page = 0, size = PAGE_SIZE) {
+  const all = rows || [], pages = Math.max(1, Math.ceil(all.length / size)), p = Math.min(Math.max(0, page | 0), pages - 1);
+  return { rows: all.slice(p * size, p * size + size), page: p, pages, from: all.length ? p * size + 1 : 0, to: Math.min(all.length, p * size + size), total: all.length };
 }
 /** The local date and time of a change in a time zone. */
 export function stamp(at, tz) {

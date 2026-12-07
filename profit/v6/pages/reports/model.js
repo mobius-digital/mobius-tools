@@ -308,6 +308,40 @@ export function paceMonth(p) {
 /** The plan to date, pro rata: goal x days reached / days in the month. */
 export const planToDate = (goal, pm) => (goal == null || !pm ? null : goal * pm.daysElapsed / pm.daysInMonth);
 
+/** Sales by channel names (audit 12-06: "Other spend" named nothing). 'extra' is the brand's custom ad spend typed in
+    Brand settings (metrics.js adSpend, /api/client ad_expense); anything else keeps the label its read gave it. */
+export const CHANNEL_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', snapchat: 'Snapchat', amazon: 'Amazon', email: 'Klaviyo credits',
+  extra: 'Custom ad spend (Brand settings)' };
+/** The spend rows for Sales by channel: each platform's own spend; the 'other' gap row keeps its own label. */
+export const channelSpendRows = spend => ((spend && spend.breakdown && spend.breakdown.rows) || []).filter(r => !r.negative && r.value != null)
+  .map(r => ({ id: r.id, label: r.id === 'other' ? (r.label && r.label !== 'Other' ? r.label : 'Spend not matched to a platform') : r.label, value: r.value }));
+/** The "Klaviyo credits" row (audit 12-06, review of PR #544). The email row is ALWAYS Klaviyo's own count: the live
+    hub answer's email row (profit/worker/src/hub.js) and a sent report's emailOwn both are, and it overlaps the paid
+    rows (Lucky Nov 23-29: platforms $77,142 + email $23,817 against $78,574 of store sales). So it is shown as its
+    own line and kept OUT of the sum (sourceRows `outside`) on live and sent reports alike, never added twice.
+    -> { credit, outside: ['amazon', 'email'?] } */
+export function withEmailRow(credit, emailOwn) {
+  const list = (Array.isArray(credit) ? credit : []).map(c => (c && c.id === 'email' ? { ...c, label: CHANNEL_NAME.email } : c));
+  if (!list.some(c => c && c.id === 'email') && emailOwn && emailOwn.value != null && +emailOwn.value > 0) list.push({ id: 'email', label: CHANNEL_NAME.email, revenue: +emailOwn.value });
+  return { credit: list, outside: list.some(c => c && c.id === 'email') ? ['amazon', 'email'] : ['amazon'] };
+}
+
+/** Month pace in plain words (audit 12-06: "Ahead of pace by 12 points" read as good news even for ad spend, where
+    running ahead means overspending). value / plan against the share of the month gone, within 3 points = on pace.
+    kind 'sales' | 'spend' -> { text, tone: 'good' | 'warn' | null } */
+export function paceWords(kind, value, plan, gone) {
+  if (!(value != null && isFinite(+value)) || !(+plan > 0) || !(gone > 0)) return null;
+  const used = Math.round(+value / +plan * 100), month = Math.round(gone * 100), off = +value / +plan - gone;
+  const tail = ` with ${month}% of the month gone`;
+  if (kind === 'spend') {
+    if (Math.abs(off) < 0.03) return { text: `On budget: ${used}% of the budget spent${tail}.`, tone: null };
+    return off > 0 ? { text: `Over budget pace: ${used}% of the budget spent${tail}.`, tone: 'warn' }
+      : { text: `Under budget: ${used}% of the budget spent${tail}.`, tone: null };
+  }
+  if (Math.abs(off) < 0.03) return { text: `On pace: ${used}% of the plan${tail}.`, tone: null };
+  return off > 0 ? { text: `Ahead of plan: ${used}% of the plan${tail}.`, tone: 'good' } : { text: `Behind plan: ${used}% of the plan${tail}.`, tone: 'warn' };
+}
+
 /* ---------- tile words ---------- */
 /** The words under a tile when its value is missing: a zero denominator is a fact, not a failed read. */
 export function tileMissing(key, { spend, newCustomers, note } = {}) {
@@ -402,4 +436,29 @@ export function storeSpendGap(spend) {
   /* metrics.js adSpend carries it as m.gap (Cole 11-30, fix 7: never a visible line; the panel's hover note says it) */
   const g = spend && spend.gap;
   return g && g.show ? { store: g.store, platforms: g.platforms, note: g.note } : null;
+}
+
+/** The Store MER rule in words, from the same switch metrics.js storeSales uses (includeChannels: Amazon and TikTok
+    Shop join Store sales only when the person's switch says so), so the sentence stays true when the switch moves.
+    inc: includeChannels() -> 'Store MER is online store sales over ad spend on every platform.' */
+export function merRuleText(inc = []) {
+  const NAMES = { amazon: 'Amazon', tiktok_shop: 'TikTok Shop' };
+  const add = (inc || []).map(k => NAMES[k]).filter(Boolean);
+  return 'Store MER is online store sales' + (add.length ? ' plus ' + add.join(' and ') + ' sales' : '') + ' over ad spend on every platform.';
+}
+
+/** Sale recaps (audit 12-06): one row per sale that ran, from plan/model.js ranSales + metrics.js eventResults.
+    [{ event, result }] -> [{ id, name, from, to, sales, spend, mer, note }]. A number that did not come back is null
+    (the table prints a dash), never a $0; a sale still partly to come says "Numbers through yesterday"; sales that
+    shared days name each other. */
+export function recapRows(list = []) {
+  const v = m => (m && m.value != null && isFinite(m.value) ? +m.value : null);
+  return (list || []).filter(x => x && x.event).map(({ event: e, result: r }, i) => {
+    const notes = [];
+    if (r && r.state === 'error') notes.push('Numbers did not load' + (r.stateNote ? ': ' + r.stateNote : ''));
+    if (r && r.clipped) notes.push('Numbers through yesterday');
+    if (e.overlaps && e.overlaps.length) notes.push('Shared days with ' + e.overlaps.join(', '));
+    return { id: e.key || e.id || 'r' + i, name: e.name || 'Sale', from: e.start, to: e.end || e.start,
+      sales: v(r && r.sales), spend: v(r && r.spend), mer: v(r && r.mer), note: notes.join('. ') };
+  });
 }

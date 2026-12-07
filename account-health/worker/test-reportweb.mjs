@@ -30,11 +30,12 @@ load(path.join(here, 'schema.sql'));
 let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('PASS ', name); };
 const addDay = (d, k) => { const t = new RealDate(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + k); return t.toISOString().slice(0, 10); };
 const TZ = 'America/Chicago', SYNCED = '2026-12-01 17:00:00';
-const BRANDS = { brand_web: 'Web Golf', brand_gap: 'Gap Socks', brand_off: 'Off Hats' };
+const BRANDS = { brand_web: 'Web Golf', brand_gap: 'Gap Socks', brand_off: 'Off Hats', brand_old: 'Old Putters' };
 db.exec(`INSERT INTO brands (id, slug, name, status, currency, tz, source) VALUES
   ('brand_web', 'web', 'Web Golf', 'active', 'USD', '${TZ}', 'locus'),
   ('brand_gap', 'gap', 'Gap Socks', 'active', 'USD', '${TZ}', 'locus'),
-  ('brand_off', 'off', 'Off Hats', 'active', 'USD', '${TZ}', 'locus')`);
+  ('brand_off', 'off', 'Off Hats', 'active', 'USD', '${TZ}', 'locus'),
+  ('brand_old', 'old', 'Old Putters', 'active', 'USD', '${TZ}', 'locus')`);
 const ACCT = id => ({ act_id: id, name: BRANDS[id], currency: 'USD', tz: TZ, goals_json: '{}', brief_enabled: 1 });
 
 /* Every day Sep 1 to Nov 30: Triple Whale has the store at $3,000 total sales and $500 ad spend (so a report that still
@@ -57,6 +58,9 @@ const ACCT = id => ({ act_id: id, name: BRANDS[id], currency: 'USD', tz: TZ, goa
     }
   }
   db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?)`).run('reportScope:brand_off', 'all');
+  /* brand_old: Shopify read September as money only (ShopifyQL, no paid orders read order by order), as a real store
+     past the 60 day orders read looks, so the monthly report's 29 day margin lead-in is not Shopify-covered */
+  db.prepare(`UPDATE p_shop_daily SET orders_source = 'shopifyql' WHERE act_id = 'brand_old' AND day < '2026-10-01'`).run();
 }
 
 const AH = await import('./src/worker.js');
@@ -106,6 +110,15 @@ await ok('the November monthly: web for November, no compare with October (Octob
   assert.equal(r.previous, null);
   assert.equal(r.previous_note, 'No compare: the earlier period was counted on every channel.');
   assert.ok(r.weeks.every(w => w.sales % 1425 === 0));
+});
+
+await ok('weekly and monthly use the same Store MER rule (audit 12-06): the monthly is the online store even when its margin lead-in is older than Shopify covers', async () => {
+  const w = await AH.reportData(env, ACCT('brand_old'), 'weekly', ...WEEK);
+  const m = await AH.reportData(env, ACCT('brand_old'), 'monthly', '2026-11-01', '2026-11-30');
+  assert.equal(w.store_scope, 'web');
+  assert.equal(m.store_scope, 'web', 'the monthly no longer falls back to every channel');
+  close(m.totals.mer, 1425 / 500, 'monthly Store MER = online store sales over all ad spend, like the weekly');
+  close(w.totals.mer, m.totals.mer, 'one rule');
 });
 
 await ok('no compare: the client post, the headline and the read\'s facts print no compare when previous is null', async () => {

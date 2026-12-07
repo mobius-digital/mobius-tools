@@ -11,7 +11,7 @@
      safeDoc         the email's HTML made safe for a sandboxed srcdoc frame (FRAME_SANDBOX has no allow-scripts) */
 
 import { addDays } from '../../window.js';
-import { campaignsModel, ok } from './model.js';
+import { campaignsModel, ok, localOf } from './model.js';
 
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -39,14 +39,17 @@ export const shortDay = d => (ISO.test(String(d || '')) ? MON[+d.slice(5, 7) - 1
     on its day, never Klaviyo's account zone; month: 'YYYY-MM'; today: the store's today.
     -> { month, label, weeks: [[{ date, day, inMonth, today, sends, upcoming }]], undated (drafts with no send time), total, count, error, noKey, reason,
          covered, coverFrom, first, last } */
-export function calendarModel({ camps, tz = 'America/Chicago', month, today = null }) {
+export function calendarModel({ camps, tz = 'America/Chicago', month, today = null, now = null }) {
   const win = monthWin(month);
   /* the store's zone places the sends: campaignsModel dates every send in the zone it is given */
   const placed = camps && !camps.error ? { ...camps, timezone: tz } : camps;
   const m = campaignsModel({ camps: placed, hub: null, win, tz, today });
+  /* scheduled = a send time still ahead (audit 12-06: a Dec 4 send still "Sending" on Dec 6 is not "1 more scheduled");
+     one stuck in Sending stays on its day as a problem */
+  const U = upcomingSplit(m.upcoming, now || (today ? today + 'T00:00' : null));
   const byDay = new Map(), upDay = new Map();
   for (const r of m.sent) { if (!byDay.has(r.sent)) byDay.set(r.sent, []); byDay.get(r.sent).push(r); }
-  for (const u of m.upcoming) {
+  for (const u of U.future.concat(U.stuck)) {
     const d = u.send_local ? u.send_local.slice(0, 10) : null;
     if (!d || d < win.from || d > win.to) continue;
     if (!upDay.has(d)) upDay.set(d, []); upDay.get(d).push(u);
@@ -71,10 +74,64 @@ export function calendarModel({ camps, tz = 'America/Chicago', month, today = nu
   const all = camps && !camps.error ? (camps.campaigns || []).map(x => x.send_time || x.sent).filter(Boolean).map(s => String(s).slice(0, 10)) : [];
   const span = dates.concat(all, today ? [today] : []).sort();
   return {
-    month, label: monthLabel(month), weeks, undated: m.upcoming.filter(u => !u.send_local), total, count: m.sent.length, upcomingCount: [...upDay.values()].reduce((t, l) => t + l.length, 0),
+    month, label: monthLabel(month), weeks, undated: m.upcoming.filter(u => !u.send_local), total, count: m.sent.length, upcomingCount: [...upDay.values()].reduce((t, l) => t + l.filter(u => !u.stuck).length, 0),
+    stuck: U.stuck,
     error: m.error, noKey: m.noKey, reason: m.reason, covered: m.covered, coverFrom: m.coverFrom, coverWhy: m.coverWhy,
     first: span.length ? monthOf(span[0]) : month, last: span.length ? monthOf(span[span.length - 1]) : month,
   };
+}
+
+/* ---------- what is coming up ---------- */
+/** The store's clock now as 'YYYY-MM-DDTHH:MM' (the same form as send_local). */
+export const nowLocal = (tz, ms = Date.now()) => localOf(new Date(ms).toISOString(), tz).local;
+/** Klaviyo's not-sent campaigns split by the store's clock (audit 12-06: "Coming up" listed 2025 drafts and a send two
+    days old still "Sending"). future: a send time still ahead, soonest first. stuck: a past send time Klaviyo still calls
+    Sending (a problem to flag, never "coming up"). stale: any other past date (an old draft). undated: no send time.
+    now: 'YYYY-MM-DDTHH:MM' in the store's zone; with none, every dated send counts as future. */
+export function upcomingSplit(upcoming, now) {
+  const out = { future: [], stuck: [], stale: [], undated: [] };
+  for (const u of upcoming || []) {
+    if (!u.send_local) out.undated.push(u);
+    else if (!now || u.send_local >= now) out.future.push(u);
+    else if (/sending/i.test(String(u.status || ''))) out.stuck.push({ ...u, stuck: true });
+    else out.stale.push(u);
+  }
+  out.future.sort((a, b) => a.send_local.localeCompare(b.send_local));
+  return out;
+}
+
+/* ---------- one basis per tab ---------- */
+/* Two campaign counts exist and both are right (audit 12-06, review): Overview counts campaigns and flows by the day of
+   the order (one read for both parts, the split's), the Campaigns tab counts each send's sales to the send. The page
+   never mixes them: Overview shows only the order-day split, and both tabs say how the other one counts. */
+export const BY_ORDER_DAY = 'Campaigns and flows here are counted by the day of the order. The Campaigns tab counts each send\u2019s sales to the send, so its total for the same dates can differ.';
+export const BY_SEND = 'Each send\u2019s sales are counted to the send. Overview counts campaigns by the day of the order, so its total for the same dates can differ.';
+/** The headline's split clause: a share OF THE HEADLINE only when the split adds up to it (within 2%); otherwise the
+    split's own total is named, so "of it" never points at a different number. */
+export function splitClause(lead, sp, usd) {
+  if (!sp || !(sp.campaigns + sp.flows > 0)) return null;
+  const sum = sp.campaigns + sp.flows, fs = Math.round((sp.flows / sum) * 100);
+  const part = fs >= 50 ? 'flows made ' + fs + '%' : 'campaigns made ' + (100 - fs) + '%';
+  if (ok(lead) && lead > 0 && Math.abs(sum - lead) / lead <= 0.02) return part.charAt(0).toUpperCase() + part.slice(1) + ' of it.';
+  return 'Of the ' + usd(sum) + ' Klaviyo splits into campaigns and flows, ' + part + '.';
+}
+
+/* ---------- list names ---------- */
+/** Klaviyo's audiences answer (what=audiences) as id -> name. */
+export function audienceNames(aud) {
+  const m = new Map();
+  if (!aud || aud.error) return m;
+  for (const x of (aud.lists || []).concat(aud.segments || [])) if (x && x.id && x.name) m.set(String(x.id), String(x.name));
+  return m;
+}
+/** "Newsletter, Engaged 90 days" for one send (its included lists and segments by name; ids Klaviyo did not name are
+    counted, never shown raw). */
+export function listText(audiences, names) {
+  const inc = audiences && Array.isArray(audiences.included) ? audiences.included.map(String) : [];
+  if (!inc.length) return null;
+  const named = inc.map(id => names.get(id)).filter(Boolean), rest = inc.length - named.length;
+  if (!named.length) return inc.length + (inc.length === 1 ? ' list or segment' : ' lists or segments');
+  return named.join(', ') + (rest ? ' and ' + rest + ' more' : '');
 }
 
 /* ---------- Overview ---------- */
@@ -114,11 +171,8 @@ export function headline(m, rows, { usd, cmpWord = null } = {}) {
     first += ch === 0 ? ', flat on ' + (cmpWord || 'the compare period') : ', ' + (ch > 0 ? 'up ' : 'down ') + Math.abs(ch) + '% on ' + (cmpWord || 'the compare period');
   }
   parts.push(first + '.');
-  const sp = m.split;
-  if (sp && sp.campaigns + sp.flows > 0) {
-    const fs = Math.round((sp.flows / (sp.campaigns + sp.flows)) * 100);
-    parts.push(fs >= 50 ? 'Flows made ' + fs + '% of it.' : 'Campaigns made ' + (100 - fs) + '% of it.');
-  }
+  const sc = splitClause(s.lead, m.split, usd);
+  if (sc) parts.push(sc);
   const best = (rows || []).filter(r => ok(r.email)).sort((a, b) => b.email - a.email)[0];
   if (best && best.email > 0 && rows.length > 2) parts.push('The biggest day was ' + shortDay(best.date) + ', at ' + usd(best.email) + '.');
   return parts.join(' ');
@@ -130,11 +184,24 @@ export const sendSeries = sent => (sent || []).slice().sort((a, b) => String(a.s
   .map(r => ({ ...r, value: r.notRead ? null : n(r.sales) }));
 
 /* ---------- Flows ---------- */
-/** Flows with sales, biggest first, and how many earned nothing (they stay in the table under the chart). */
+/** Flows with sales, biggest first, and how many earned nothing (they stay in the table under the chart). A flow
+    Klaviyo no longer lists (unnamed: its id for a name, no status) is never a bar: its sales are counted apart in
+    `gone` so the total still adds up. */
 export function flowBars(rows) {
-  const earned = (rows || []).filter(r => !r.notRead && ok(r.sales) && r.sales > 0).sort((a, b) => b.sales - a.sales);
-  const total = earned.reduce((t, r) => t + r.sales, 0);
-  return { bars: earned.map(r => ({ ...r, share: total ? r.sales / total : null })), total, idle: (rows || []).length - earned.length };
+  const earnedAll = (rows || []).filter(r => !r.notRead && ok(r.sales) && r.sales > 0);
+  const earned = earnedAll.filter(r => !r.unnamed).sort((a, b) => b.sales - a.sales);
+  const lost = earnedAll.filter(r => r.unnamed);
+  const total = earnedAll.reduce((t, r) => t + r.sales, 0);
+  return { bars: earned.map(r => ({ ...r, share: total ? r.sales / total : null })), total, idle: (rows || []).filter(r => !r.unnamed).length - earned.length,
+    gone: lost.length ? { count: lost.length, sales: lost.reduce((t, r) => t + r.sales, 0) } : null };
+}
+/** Top flows for the Overview (audit 12-06: 3 of the top 5 carried a red Draft badge beside "Core flows: 5 of 5 live"):
+    live flows ranked by sales; flows that are off now but still sold in these dates, said apart with since when. */
+export function topFlows(rows, n = 5) {
+  const fb = flowBars(rows);
+  const live = fb.bars.filter(r => r.status === 'live');
+  const off = fb.bars.filter(r => r.status !== 'live');
+  return { ...fb, live: live.slice(0, n), off, liveTotal: live.reduce((t, r) => t + r.sales, 0) };
 }
 
 /* ---------- the email itself ---------- */

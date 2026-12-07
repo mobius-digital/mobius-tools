@@ -700,6 +700,9 @@ await check('19. a save for a later month keeps the legacy default goal on its m
     const g = read();
     assert.equal(g['2026-11']?.sales, 40000, 'November got its own key with the legacy goal');
     assert.equal(g['2026-12'].sales, 61000, 'December saved'); assert.equal(g.default.sales, 61000, 'default rewritten');
+    /* review of PR #544: a typed goal says who set it for which month, so Plan and Reports can tell a plan from a copy */
+    assert.equal(g['2026-12'].set?.month, '2026-12', 'stamped with its month'); assert.equal(g['2026-12'].set?.via, 'goals', 'stamped as typed on Goals');
+    assert.equal(g['2026-11']?.set, undefined, 'the carried legacy month is not stamped as typed');
     const q2 = (await call('GET', '/api/quarter?act=brand_alpha&q=2026-Q4')).j;
     assert.deepEqual(q2.per.map(x => x.goal_sales), [40000, 40000, 61000], 'quarter after the save: November keeps its number');
     assert.deepEqual(q2.unplanned, [], 'quarter after the save: all planned');

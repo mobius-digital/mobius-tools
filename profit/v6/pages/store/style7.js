@@ -10,6 +10,10 @@ const CSS = `
 .st7-scope { margin: 12px 12px 0; font-size: 12px; color: var(--muted); }
 .st7-note { margin: 16px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .st7-note.off { color: var(--ink-2); }
+/* audit B-19: the period-before marker is one dashed ink outline in every bar, the same as the legend's dashed box
+   (the kit draws a solid ground-colored line inside a bar that beat it; Reports overrides it the same way) */
+.st7 .l7-prev, .st7 .l7-legend .ds { border-color: color-mix(in oklab, var(--ink) 55%, transparent); }
+.st7 .l7-col.up .l7-prev { z-index: 2; border: 0; border-top: 2px dashed color-mix(in oklab, var(--ink) 72%, transparent); border-radius: 0; }
 .st7-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); min-width: 0; }
 .st7-pair.one { grid-template-columns: minmax(0, 1fr); }
 .st7-half { min-width: 0; }

@@ -25,7 +25,7 @@ import { renderCalendarV7 } from './calendar7.js';
 
 const money = (v, cur) => (v == null ? NONE : numText(v, 'money', { cur }));
 const fig = (m, cur) => (m && m.value != null && m.state !== 'error' ? numText(m.value, m.format, { cur }) : (m && m.state === 'not_connected' ? 'Not connected' : NONE));
-const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];  /* weeks start on Sunday (audit 12-06) */
 const away = (today, d) => { const n = Math.round((Date.parse(d + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) / 864e5); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n > 0 ? `in ${n} days` : n === -1 ? 'yesterday' : `${-n} days ago`; };
 
 function stepper(month, today) {
@@ -87,7 +87,7 @@ function monthBlock(d, client, view, layers) {
       return swap(box, rows.length ? dataTable({ id: 'plan.calendar.list', label: 'Dates this month', columns: cols, rows, views: false, chooser: false, onRow: r => openDay(d, r.e.start < dates[0] ? dates[0] : r.e.start, client) }).el
         : h('p', { class: 'pl-fn' }, 'Nothing on these layers this month.'));
     }
-    const lead = (new Date(dates[0] + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    const lead = new Date(dates[0] + 'T12:00:00Z').getUTCDay();
     const cells = [...WD.map(w => h('div', { class: 'hd', role: 'columnheader' }, w)), ...Array.from({ length: lead }, () => h('div', { class: 'pl-cd nil', 'aria-hidden': 'true' }))];
     for (const date of dates) {
       const list = byDay.get(date) || [], sd = sends.filter(s => s.date === date), ch = layers.has('changes') ? d.changesByDay[date] || 0 : 0;
@@ -142,7 +142,7 @@ function render(el, ctx, d) {
   if (d.error && !d.cal.items.length) return put(el, errorState({ title: 'The calendar did not answer', text: d.error, onRetry: () => refresh() }));
   const q = hashQuery();
   /* the new look: the content calendar on the v7 kit (calendar7.js), dates added and moved right on the month */
-  if (isV7()) { el.replaceChildren(); renderCalendarV7(el, d, { client, query: q }); return; }
+  if (isV7()) { el.replaceChildren(); renderCalendarV7(el, d, { client, query: q, mode: ctx.mode }); return; }
   const head = h('div', { class: 'pl-tools' }, stepper(d.month, d.today), h('span', { class: 'sp' }),
     client ? null : button('Add or move a date', { href: editCalendarHref(d.brand), icon: 'calendar', kind: 'secondary', size: 'sm' }));
   put(el, h('div', { class: 'pl' }, head, liveStrip(d, client), monthBlock(d, client, viewFrom(q), layersFrom(q)), offersBlock(d),
@@ -151,7 +151,7 @@ function render(el, ctx, d) {
 
 export default {
   title: 'Calendar',
-  controls: [],
+  controls: ['mode'],
   async load(ctx) {
     if (!ctx.brand) return null;
     const today = localDate(ctx.brand.tz);

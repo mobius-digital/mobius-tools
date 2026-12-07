@@ -7,7 +7,7 @@ import { fixture } from '../data.js';
 import { write, setWriter } from '../write.js';
 import { session, setSession } from '../session.js';
 import { setMode } from '../modes.js';
-import { windowFor } from '../window.js';
+import { windowFor, localDate } from '../window.js';
 import { callsFor } from '../calls.js';
 import { sampleWrite, resetSample, sampleLog } from '../pages/ads/write-sample.js';
 import { writeOf, undoneSet, canUndo, actRow, checkMove, makeMove, undoMoves, clientLine, UNDO_MS } from '../pages/ads/act-model.js';
@@ -20,6 +20,8 @@ const nl = () => session().brands.find(b => b.id === NL);
 /* the clock is pinned: the fixture log runs Nov 25 to 29, so "last 7 days" must not move with the real date */
 const CLOCK = Date.parse('2026-11-30T18:00:00Z');
 const win = () => windowFor(nl(), { preset: '7d' }, CLOCK);
+/* a window through today, for the rows a sample Yes writes now (the list follows the date bar's dates, audit 12-06) */
+const winNow = () => windowFor(nl(), { preset: 'custom', from: '2026-11-23', to: localDate(nl().tz) });
 
 await ok('writeOf, undoneSet, canUndo on the fixture log (24 hour edge, already undone)', async () => {
   const { rows } = await fixture('activities');
@@ -49,7 +51,7 @@ await ok('after a sample Yes the brand list holds the new row first: in the app,
   const why = clientLine(c);
   const r = await makeMove(write, c, plan, why);
   assert.equal(r.writeId, 'mw_s1');
-  const d = await changesFor(nl(), win());
+  const d = await changesFor(nl(), winNow());
   const first = d.rows[0];
   assert.equal(first.app, true); assert.equal(first.write, 'mw_s1'); assert.equal(first.clientWhy, why); assert.equal(first.undone, false);
   assert.equal(first.cat, 'ad_paused'); assert.match(first.what, /Turn off ad "Driver drop \| UGC"/);
@@ -59,7 +61,7 @@ await ok('after a sample Yes the brand list holds the new row first: in the app,
 await ok('after Undo the row reads Undone and an Undone row follows', async () => {
   const u = await undoMoves(write, NL, ['mw_s1']);
   assert.equal(u.ok, true);
-  const d = await changesFor(nl(), win());
+  const d = await changesFor(nl(), winNow());
   const row = d.rows.find(r => r.write === 'mw_s1');
   assert.equal(row.undone, true);
   assert.equal(canUndo(row, session(), Date.now(), nl()), false);

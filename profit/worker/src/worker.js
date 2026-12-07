@@ -27,6 +27,7 @@ const DASHBOARD_URL = 'https://mobiuslocus.com/profit/';
 import { handleSeason, seasonPublic } from './season.js';
 import { handleShopifyApp, REQUIRED_SCOPES, missingScopes } from './shopifyapp.js';
 import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
+import { linesStep, ensureLines } from './shoplines.js';
 import { syncShopDaily, syncShopOrders, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
 import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
@@ -565,6 +566,10 @@ export function monthPlanned(g, ym) {
 }
 /* Mutates `goals` before a save for `ym`: when default is what plans DEFAULT_LAST_MONTH, that goal moves into the
    month's own key first. Nothing to do when the save is for that month or default does not plan it. */
+/* Where a month's goal came from (review of PR #544): every save a person makes stamps the month it was typed for.
+   goals.default carries the same stamp, so a month that only inherits default (or keepDefaultMonth's copy into
+   DEFAULT_LAST_MONTH) shows another month in set.month and reads as no plan on v6 (plan/model.js planIsReal). */
+export const goalStamp = (month, via) => ({ month, via, at: new Date().toISOString() });
 export function keepDefaultMonth(goals, ym) {
   const L = DEFAULT_LAST_MONTH;
   if (ym === L || !defaultCovers(goals, L) || goals[L]?.sales != null) return goals;
@@ -2838,6 +2843,7 @@ export default {
         if (b.spend != null && b.spend !== '') m.spend = +b.spend;
         if (b.amer != null && b.amer !== '') m.amer = +b.amer;
         if (keep != null) m.cm_pct = keep;
+        m.set = goalStamp(ym, 'plan');   // provenance: a person saved THIS month's goal (v6 plan/model.js planIsReal)
         keepDefaultMonth(goals, ym);   // the legacy default goal keeps its month before default is rewritten
         goals[ym] = m;
         goals.default = { ...m };
@@ -3191,6 +3197,30 @@ export default {
         }
       }
 
+      /* Product sales and sales channels per day (shoplines.js) for ONE brand's store: starts Shopify's bulk read of the
+       * next range (the last 3 days, else the next week of history), or, when one is running, checks it and writes it once
+       * done. &from=&to= reads a chosen range. Call again until step is 'written'. The hourly tick does the same. OWNER ONLY. */
+      if (path === '/api/shopify/lines-sync' && request.method === 'POST') {
+        if (!(await isOwner(request, env))) return json({ error: 'owner only' }, 403);
+        const act = url.searchParams.get('act');
+        if (!act || act === 'all') return json({ error: 'one brand at a time: ?act=<brand id>' }, 400);
+        await ensureLines(env);
+        const row = await env.DB.prepare(
+          `SELECT shop, act_id, lines_op, lines_recent_at, lines_back, lines_last, lines_tries FROM p_shopify WHERE act_id = ?1 AND uninstalled_at IS NULL AND access_token <> '' ORDER BY installed_at DESC LIMIT 1`,
+        ).bind(act).first().catch(() => null);
+        if (!row) return json({ error: 'no connected store for that client' }, 404);
+        const from = url.searchParams.get('from'), to = url.searchParams.get('to');
+        const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '');
+        const range = isDay(from) && isDay(to) && from <= to ? { from, to } : null;
+        try {
+          const token = await shopToken(env, row.shop);
+          const r = await linesStep(env, row, { token, range: row.lines_op ? null : range });
+          return json({ ok: r.step !== 'failed', ...r });
+        } catch (e) {
+          return json({ ok: false, shop: row.shop, act_id: row.act_id, error: e.message }, 502);
+        }
+      }
+
       /* The read_all_orders history backfill (shopsync.js backfillShopOrders) for ONE brand's store, one chunk per
        * call: ?act=<brand>&pages=20 (max 200), &restart=1 starts again from the store's first order. The hourly
        * account-health tick carries on from the cursor by itself. OWNER ONLY. */
@@ -3524,6 +3554,7 @@ export default {
         const m = {};
         for (const k of ['sales', 'spend', 'amer']) if (b[k] != null && b[k] !== '') m[k] = +b[k];
         if (keep != null) m.cm_pct = keep;
+        if (m.sales != null) m.set = goalStamp(ym, 'goals');   // provenance: a person typed THIS month's goal
         keepDefaultMonth(goals, ym);   // the legacy default goal keeps its month before default is rewritten
         goals[ym] = m;
         goals.default = { ...m };
@@ -3614,11 +3645,25 @@ export default {
         const host = u.hostname.toLowerCase();
         if (u.protocol !== 'https:' || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || /(^|\.)(localhost|local|internal|workers\.dev)$/.test(host))
           return json({ error: 'Only a public https page can be previewed.' }, 400);
-        const ck = new Request('https://page-card.locus/' + encodeURIComponent(u.href));
+        const ck = new Request('https://page-card2.locus/' + encodeURIComponent(u.href));
         const hit = await caches.default.match(ck).catch(() => null);
         if (hit) return json(await hit.json());
         const meta = await readLink(u.href);
-        const out = { url: u.href, title: meta.title || '', image: meta.image || '', site: meta.site || host };
+        /* audit B-24 (2026-12-06): a store's share picture is often its logo. A product page shows the product's own
+           first photo (Shopify's public /products/<handle>.json); any other page drops a picture that is a logo
+           (named logo, or an svg) rather than show the brand mark as the page. */
+        let image = meta.image || '';
+        const handle = (u.pathname.match(/\/products\/([^/?#]+)/) || [])[1];
+        if (handle) {
+          try {
+            const pr = await fetch(`https://${host}/products/${encodeURIComponent(decodeURIComponent(handle))}.json`, { headers: { accept: 'application/json' }, cf: { cacheTtl: 3600 } });
+            const pj = pr.ok ? await pr.json() : null;
+            const src = pj && pj.product && ((pj.product.image && pj.product.image.src) || (pj.product.images && pj.product.images[0] && pj.product.images[0].src));
+            if (src) image = src;
+          } catch { /* keep the share picture */ }
+        }
+        if (image && !handle && (/logo/i.test(image.split('?')[0].split('/').pop() || '') || /\.svg(\?|$)/i.test(image))) image = '';
+        const out = { url: u.href, title: meta.title || '', image, site: meta.site || host };
         await caches.default.put(ck, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=86400' } })).catch(() => {});
         return json(out);
       }
