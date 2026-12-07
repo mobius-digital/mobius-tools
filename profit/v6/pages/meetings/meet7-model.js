@@ -9,6 +9,7 @@
    ({ at, min }) and adds held (minutes already run, in ms, while paused); v6 reads at and min only. */
 
 import { clockState, CLOCK_MINUTES, clockDefault } from './model.js';
+import { APP_NAME } from '../../config.js';
 
 const plural = (n, one, many = one + 's') => `${n} ${n === 1 ? one : many}`;
 
@@ -42,16 +43,53 @@ export function clockPause(saved = {}, now = Date.now()) {
 }
 export const clockReset = (saved = {}, kind = 'team') => ({ min: saved.min || clockDefault(kind), at: null, held: null });
 
-/** The stepper. -> { items: [{ id, label, n, cur, state: 'done'|'now'|'ahead' }], count: "Step 3 of 9", index } */
-export function stepRow(list = [], currentId, { finished = false } = {}) {
+/** Was this call closed by the app rather than a person? (finished_by from the old noon auto finish starts with the app's name) */
+const APP_RE = new RegExp('^\\s*' + APP_NAME + '\\b', 'i');
+export const byApp = who => APP_RE.test(String(who || ''));
+const hasText = v => (Array.isArray(v) ? v.some(r => r && r.on !== false && String(r.text || '').trim()) : String(v || '').trim().length > 0);
+/** The steps that carry typed lines: a brand step when any of its boxes has words, Agency when a top box does.
+    Pure. -> Set of step ids */
+export function ranSteps(state = {}, list = []) {
+  const st = state || {}, out = new Set();
+  const topTyped = ['theme', 'news', 'agency', 'promised', 'asks'].some(k => hasText(st[k]));
+  for (const s of list || []) {
+    if (!s) continue;
+    if (s.kind === 'brand') { const b = (st.brands || {})[s.act] || {}; if (Object.values(b).some(hasText)) out.add(s.id); }
+    else if (s.kind === 'agency' && topTyped) out.add(s.id);
+  }
+  return out;
+}
+
+/* the platform names a meeting prints; 'extra' is spend typed into Triple Whale by hand (not an ad platform) */
+const PLAT = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', snapchat: 'Snapchat', pinterest: 'Pinterest', amazon: 'Amazon ads', email: 'Email and SMS', extra: 'Other spend, typed into Triple Whale' };
+const PLAT_LOGO = { email: 'klaviyo', extra: null };
+const r2 = v => Math.round(v * 100) / 100;
+/** By platform on a brand step, from metrics.js sourceRows: the rows as printed and a Total that is the sum of those
+    rows (2026-12-06 audit C-20: the total printed store sales, $1,625 under Meta + Google). The remainder row stays when
+    the store took more than the platforms were credited; an outside row (Amazon marketplace) is listed, never totaled.
+    Pure. -> { rows, total: { spend, sales }, over, outside } */
+export function platSplit(sr = {}) {
+  const rows = (sr.rows || []).map(r => ({ ...r, label: r.remainder ? 'Not credited to an ad' : PLAT[r.id] || r.label || r.id,
+    logo: r.remainder ? null : PLAT_LOGO[r.id] !== undefined ? PLAT_LOGO[r.id] : r.id }));
+  const add = (k, keep) => { const v = rows.filter(keep).map(r => r[k]).filter(v => v != null && isFinite(+v)); return v.length ? r2(v.reduce((a, b) => a + +b, 0)) : null; };
+  const out = rows.filter(r => r.outside).map(r => r.label);
+  return { rows, total: { spend: add('spend', r => !r.remainder), sales: add('sales', r => !r.outside) }, over: sr.over != null ? sr.over : null, outside: out.length ? out.join(' and ') : null };
+}
+
+/** The stepper. ->{ items: [{ id, label, n, cur, state: 'done'|'now'|'ahead'|'notrun' }], count: "Step 3 of 9", index }
+    ran (a Set of step ids, or null): on a finished call nobody ran (the app closed it), only those steps are done and the
+    rest say "Not run" (2026-12-06 audit C-18: 14 steps marked done with nothing decided). */
+export function stepRow(list = [], currentId, { finished = false, ran = null } = {}) {
   const i = Math.max(0, list.findIndex(s => s && s.id === currentId));
   /* cur: the step on screen (ember). On a finished call every step is done and the one on screen is still marked */
-  const items = list.map((s, k) => ({ id: s.id, label: s.label, n: k + 1, cur: k === i, state: finished || k < i ? 'done' : k === i ? 'now' : 'ahead' }));
+  const items = list.map((s, k) => ({ id: s.id, label: s.label, n: k + 1, cur: k === i,
+    state: finished && ran ? (ran.has(s.id) ? 'done' : 'notrun') : finished || k < i ? 'done' : k === i ? 'now' : 'ahead' }));
   return { items, index: i, count: list.length ? `Step ${i + 1} of ${list.length}` : '' };
 }
 
 /** The answer line live: "Step 3 of 9, Harbor & Pine. 42 min left of 60." */
-export function answerLine({ list = [], currentId, clock = null, finished = false, made = '' } = {}) {
+export function answerLine({ list = [], currentId, clock = null, finished = false, made = '', app = false } = {}) {
+  if (finished && app) return made ? `Not run. ${app} closed it, nobody pressed Finish. Typed before then: ${made}.` : `Not run. ${app} closed it and nothing was decided.`;
   if (finished) return made ? `Finished. ${made}.` : 'Finished. Nothing was typed on this call.';
   const r = stepRow(list, currentId);
   const s = list[r.index];
@@ -106,9 +144,21 @@ export function pastRows7(rows = [], { detail = new Map(), recordings = [], cloc
     return { ...row, acts, minutes, lengthFrom, filed: f, open: f && open ? stillOpen(f.texts, open) : null };
   });
 }
-/** The chips: type 'all'|'team'|'client'|'recording', brand '' or an act id. */
-export function filterRows7(rows = [], { type = 'all', brand = '' } = {}) {
+/** A recording that filed nothing. 2026-12-06 audit C-22: 80 of 90 rows were these, so the All view folds them
+    (they stay under the Recordings chip). */
+export const quietRec = r => !!r && r.type === 'recording' && !(r.filed && r.filed.total) && !['new', 'error'].includes(r.status);
+/** What a recording filed, in words: not read yet and failed reads say so (never folded away). */
+export const recFiledWord = r => (r.status === 'error' ? 'Could not read it' : r.status === 'new' ? 'Not read yet' : 'Nothing filed');
+/** The Who column: "Finished by X" on a call, the outside people on a recording, else the team. name = a first name. */
+export function whoWord(r, name = x => x) {
+  if (!r) return '';
+  if (r.type === 'call') return r.who ? 'Finished by ' + name(r.who) : 'Finished';
+  return (r.with || []).length ? r.with.join(', ') : 'Team only';
+}
+/** The chips: type 'all'|'team'|'client'|'recording', brand '' or an act id. fold = All leaves out quiet recordings. */
+export function filterRows7(rows = [], { type = 'all', brand = '', fold = false } = {}) {
   return rows.filter(r => {
+    if (fold && type === 'all' && quietRec(r)) return false;
     if (type === 'team' && !(r.type === 'call' && r.kind !== 'client')) return false;
     if (type === 'client' && !(r.type === 'call' && r.kind === 'client')) return false;
     if (type === 'recording' && r.type !== 'recording') return false;

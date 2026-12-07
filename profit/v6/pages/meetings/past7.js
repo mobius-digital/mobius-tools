@@ -12,7 +12,7 @@
    Reads, the same as past.js plus two GETs it already had: GET /api/calls/history, GET /api/meetings?open=0,
    GET /api/calls/open?id= per finished call (the result and the typed lines; six at a time), GET /api/actions
    (open tasks, for "still open"). How long: the recording's length when the call made one, else this browser's
-   meeting clock (its start to Finish), else "Not kept". Writes: Pull tasks on a recording (meetings.pull,
+   meeting clock (its start to Finish), else "Not timed". Writes: Pull tasks on a recording (meetings.pull,
    meetings.keep), team only, exactly as past.js. */
 
 import { h, ic } from '../../kit/v7-dom.js';
@@ -25,7 +25,7 @@ import { localDate, DEFAULT_TZ } from '../../window.js';
 import { historyFor, recordingsFor, pollCall, tasksFor } from './reads.js';
 import { sampleWrite, SAMPLE_BRANDS } from './sample.js';
 import { pastList, typedLines, keepBody } from './model.js';
-import { pastRows7, filterRows7, filedWords, pastAnswer, filed as filedOf } from './meet7-model.js';
+import { pastRows7, filterRows7, filedWords, pastAnswer, quietRec, whoWord, recFiledWord, filed as filedOf } from './meet7-model.js';
 import { stamp, firstName, dayWord } from './meeting.js';
 import { MEET7_CSS } from './meeting7-css.js';
 
@@ -103,9 +103,15 @@ export function runPast7(root, ctx) {
   function swap(...kids) { page.replaceChildren(...kids.filter(Boolean)); }
 
   function draw() {
-    const shown = filterRows7(rows, { type, brand });
+    /* 2026-12-06 audit C-22: All leads with what decided something; recordings that filed nothing fold under the
+       Recordings chip, with one line that says how many and opens them */
+    const shown = filterRows7(rows, { type, brand, fold: true });
+    const folded = type === 'all' ? filterRows7(rows, { type: 'recording', brand }).filter(quietRec).length : 0;
+    const lead = rows.filter(r => !quietRec(r));
+    const quietN = rows.length - lead.length;
+    const answer = rows.length ? pastAnswer(lead, dayWord) + (quietN ? ' ' + plural(quietN, 'recording') + ' filed nothing.' : '') : pastAnswer(rows, dayWord);
     const brands = [...new Set(rows.flatMap(r => r.acts || []))].map(a => ({ id: a, name: names[a] || (brandOf(a) || {}).name || 'Another brand' })).sort((a, b) => a.name.localeCompare(b.name));
-    const count = id => filterRows7(rows, { type: id, brand }).length;
+    const count = id => filterRows7(rows, { type: id, brand, fold: true }).length;
     const chips = h('div', { class: 'mt7p-chips', role: 'group', 'aria-label': 'Filter the meetings' });
     const paintChips = () => {
       const back = keepFocus(chips);
@@ -118,9 +124,9 @@ export function runPast7(root, ctx) {
     const cols = [
       { key: 'sortName', label: 'Meeting', fmt: (v, r) => h('span', { class: 'mt7p-name' + (r.open > 0 ? ' work' : '') }, h('b', null, r.label), h('small', { class: r.firstLine ? null : 'none', title: r.firstLine || null }, r.firstLine || r.subWord)), title: r => r.label + (r.firstLine ? ': ' + r.firstLine : '') },
       { key: 'date', label: 'Date', fmt: v => (v ? dayWord(v) : 'No date'), keep: true },
-      { key: 'who', label: 'Finished by', fmt: (v, r) => (r.type === 'call' ? (v ? firstName(v) : 'Not kept') : (r.with || []).length ? 'With ' + r.with.join(', ') : 'Recording'), drop: true },
-      { key: 'minutes', label: 'Length', num: true, fmt: v => (v == null ? 'Not kept' : v + ' min'), drop: true },
-      { key: 'filedN', label: 'Filed', num: true, fmt: (v, r) => (r.type === 'recording' && !r.filed ? (r.status === 'new' ? 'Not filed yet' : 'Nothing filed') : filedWords(r.filed)), keep: true },
+      { key: 'who', label: 'Who', fmt: (v, r) => whoWord(r, firstName), drop: true },
+      { key: 'minutes', label: 'Length', num: true, fmt: v => (v == null ? 'Not timed' : v + ' min'), drop: true },
+      { key: 'filedN', label: 'Filed', num: true, fmt: (v, r) => (r.type === 'recording' && !r.filed ? recFiledWord(r) : filedWords(r.filed)), keep: true },
       { key: 'openN', label: 'Still open', num: true, keep: true, fmt: (v, r) => (r.open == null ? (r.type === 'recording' ? h('span', { class: 'mt7p-dash', 'aria-label': 'Not tracked for a recording' }, '-') : 'Not read') : r.open ? h('span', { class: 'mt7p-open warn' }, ic('clock'), r.open + ' open') : h('span', { class: 'mt7p-open' }, ic('check'), 'All done')) },
     ];
     /* under each name: the first line it decided (the type is already in the name), else "Nothing filed yet";
@@ -128,13 +134,15 @@ export function runPast7(root, ctx) {
     const tableRows = shown.map(r => ({ ...r, label: labelOf(r), firstLine: r.type === 'call' ? firstDecided(r) : '',
       subWord: r.type === 'recording' ? 'Recording' + (r.kind === 'monday' ? ', team' : r.kind === 'client' ? ', client' : '') : 'Nothing filed yet',
       sortName: labelOf(r), filedN: r.filed ? r.filed.total : -1, openN: r.open == null ? -1 : r.open }));
-    const list = card({ title: 'Past meetings', win: 'Last 30 calls, 60 days of recordings', cls: 'mt7p-list' });
-    /* the page's answer (pageAsk shows the question only): every meeting listed, so it agrees with the rows */
-    list.append(h('p', { class: 'mt7p-ans', role: 'status' }, pastAnswer(rows, dayWord)), latestBlock(), chips, ...notes.map(n => h('p', { class: 'mt7p-err', role: 'status' }, ic('alert'), h('span', null, n))),
+    const list = card({ title: 'Past meetings', win: 'Last 60 days', cls: 'mt7p-list' });
+    /* the page's answer (pageAsk shows the question only): the meetings that count, plus how many recordings filed nothing */
+    const foldLine = folded ? h('p', { class: 'mt7p-fold' }, h('span', null, plural(folded, 'recording') + ' filed nothing, so ' + (folded === 1 ? 'it is' : 'they are') + ' folded away.'),
+      btn('Show ' + (folded === 1 ? 'it' : 'them'), { kind: 'quiet', icon: 'chevron-right', onClick: () => pick({ type: 'recording' }) })) : null;
+    list.append(h('p', { class: 'mt7p-ans', role: 'status' }, answer), latestBlock(), chips, ...notes.map(n => h('p', { class: 'mt7p-err', role: 'status' }, ic('alert'), h('span', null, n))),
       rows.length ? (tableRows.length ? table7({ cols, rows: tableRows, sortKey: 'date', sortDir: 'desc', onRow: r => openSheet(r), caption: plural(tableRows.length, 'meeting') + ', newest first. A row opens what it decided.' })
-        : stateBox({ kind: 'filtered', title: 'No meeting matches', text: 'Nothing here for these filters.', action: 'Show all', onAction: () => pick({ type: 'all', brand: '' }) }))
-        : stateBox({ kind: 'empty', title: 'No past meetings yet', text: 'A meeting shows here once it is finished.' }));
-    swap(pageAsk({ q: 'What did our meetings decide?', a: pastAnswer(rows, dayWord) }), list);
+        : stateBox({ kind: 'filtered', title: 'No meeting matches', text: folded ? 'Only recordings that filed nothing.' : 'Nothing here for these filters.', action: folded ? 'Show the recordings' : 'Show all', onAction: () => pick(folded ? { type: 'recording' } : { type: 'all', brand: '' }) }))
+        : stateBox({ kind: 'empty', title: 'No past meetings yet', text: 'A meeting shows here once it is finished.' }), foldLine);
+    swap(pageAsk({ q: 'What did our meetings decide?', a: answer }), list);
     /* the newest filed call's decisions, the first three lines, with a way into its sheet */
     function latestBlock() {
       const r = rows.filter(x => x.type === 'call' && x.filed && x.filed.total).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
@@ -188,8 +196,8 @@ export function runPast7(root, ctx) {
     const f = filedOf(call.result);
     const lengthSub = r.lengthFrom === 'recording' ? 'From the recording' : r.lengthFrom === 'clock' ? 'From the meeting clock in this browser' : 'Start the meeting clock to keep it';
     const grid = statGrid([
-      { label: 'Finished by', value: call.finished_by ? firstName(call.finished_by) : 'Not kept', sub: call.finished_at ? stamp(call.finished_at) : null },
-      { label: 'Length', value: r.minutes == null ? 'Not kept' : r.minutes + ' min', sub: lengthSub },
+      { label: 'Finished by', value: call.finished_by ? firstName(call.finished_by) : 'Not recorded', sub: call.finished_at ? stamp(call.finished_at) : null },
+      { label: 'Length', value: r.minutes == null ? 'Not timed' : r.minutes + ' min', sub: lengthSub },
       { label: 'Filed', value: f.total ? plural(f.total, 'decision') : 'Nothing filed', sub: filedWords(f) },
       { label: 'Still open', value: r.open == null ? 'Not read' : r.open ? plural(r.open, 'task') : 'All done', sub: r.open == null ? 'Tasks did not load' : 'Tasks this call made that are not ticked off' },
     ]);
@@ -245,9 +253,9 @@ export function runPast7(root, ctx) {
   function recordingBody(r, body) {
     const grid = statGrid([
       { label: 'Date', value: r.date ? dayWord(r.date) : 'No date' },
-      { label: 'Length', value: r.minutes == null ? 'Not kept' : r.minutes + ' min', sub: 'From the recording' },
-      { label: 'With', value: (r.with || []).length ? r.with.join(', ') : 'The team' },
-      { label: 'Filed', value: r.filed ? filedWords(r.filed) : r.status === 'new' ? 'Not filed yet' : 'Nothing filed' },
+      { label: 'Length', value: r.minutes == null ? 'Not timed' : r.minutes + ' min', sub: 'From the recording' },
+      { label: 'With', value: (r.with || []).length ? r.with.join(', ') : 'Team only' },
+      { label: 'Filed', value: r.filed ? filedWords(r.filed) : recFiledWord(r) },
     ]);
     const box = h('div', { class: 'mt7s-pull' });
     const pullBtn = can(ctx.session) ? btn('Pull tasks', { icon: 'plus', onClick: () => pull(r, box, pullBtn) }) : null;

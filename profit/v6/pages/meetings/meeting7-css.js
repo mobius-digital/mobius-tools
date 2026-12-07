@@ -69,6 +69,8 @@ ${S} .mt7-st-dot { display: inline-grid; place-items: center; width: 28px; heigh
 ${S} .mt7-st-dot .ic { width: 14px; height: 14px; stroke-width: 2.4; }
 ${S} .mt7-st.done { color: var(--ink); }
 ${S} .mt7-st.done .mt7-st-dot { background: var(--ink); color: var(--surface); box-shadow: none; }
+${S} .mt7-st.notrun { color: var(--muted); }
+${S} .mt7-st.notrun .mt7-st-dot { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); color: var(--muted); }
 ${S} .mt7-st.cur { color: var(--on-ember); background: linear-gradient(180deg, var(--ember-hi), var(--ember) 60%, var(--ember-lo)); }
 ${S} .mt7-st.cur .mt7-st-dot { background: rgba(255,255,255,.32); color: var(--on-ember); box-shadow: none; }
 ${S} .mt7-st:focus-visible { outline: none; box-shadow: var(--focus); }
@@ -113,6 +115,8 @@ ${S} .mt-sb tbody tr:focus-visible { outline: none; box-shadow: var(--focus); }
 ${S} .mt-sb tbody tr:active > * { background: var(--row-hover); }
 ${S} .mt-sb .under { color: var(--bad); }
 ${S} .mt-sb small { font-size: var(--t1); }
+${S} .mt-sb .c-brand .c-strat, ${S} .mt-sb .c-mer small { display: block; margin-left: 0; color: var(--muted); font-weight: 400; line-height: 1.3; }
+${S} .mt-sb td.c-none { color: var(--muted); text-align: left; white-space: normal; }
 /* the scoreboard card: the v7 card (no inset rim), room under the last row, and the title on the 28px card padding */
 ${S} .eb.eb-flush:has(.mt-sb) { background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); border: 0; padding-bottom: 14px; }
 ${S} .eb.eb-flush:has(.mt-sb) > .eb-h { padding: 24px 28px 12px; }
@@ -154,7 +158,7 @@ ${S} .mt-fin li { font-size: var(--t2); }
   ${S} .mt-sb tbody th, ${S} .mt-sb tbody td { height: auto; padding: 0; border-bottom: 0; white-space: normal; text-align: left; }
   ${S} .mt-sb .c-brand { flex: 1 1 60%; }
   ${S} .mt-sb .c-rep { flex: none; }
-  ${S} .mt-sb .c-strat, ${S} .mt-sb .c-nc, ${S} .mt-sb .c-cac { display: none; }
+  ${S} .mt-sb .c-brand .c-strat, ${S} .mt-sb .c-nc, ${S} .mt-sb .c-cac { display: none; }
   ${S} .mt-sb .c-sales { order: 2; } ${S} .mt-sb .c-vs { order: 3; color: var(--muted); } ${S} .mt-sb .c-spend { order: 4; } ${S} .mt-sb .c-mer { order: 5; } ${S} .mt-sb .c-tasks { order: 6; }
   ${S} .mt-sb td[data-l]::before { content: attr(data-l) ' '; color: var(--muted); font-size: var(--t1); }
   ${S} .mt-sb tr::after { content: ''; order: 1; flex-basis: 100%; height: 0; }
@@ -237,6 +241,7 @@ ${S} .mt-fin li { font-size: var(--t2); }
 .mt7p-note { margin: 0 0 12px; font-size: var(--t1); color: var(--muted); }
 .mt7p-err { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: var(--t2); color: var(--ink-2); }
 .mt7p-err .ic { width: 16px; height: 16px; color: var(--bad); flex: none; }
+.mt7p-fold { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: var(--t2); color: var(--ink-2); }
 /* the sheet */
 .mt7s { display: grid; gap: 24px; }
 .mt7s h3 { margin: 0 0 8px; font-size: var(--t2); font-weight: 700; color: var(--ink); }

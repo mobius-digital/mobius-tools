@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clock7State, clockStart, clockPause, clockReset, stepRow, answerLine, filed, stillOpen, filedWords, pastRows7, filterRows7, pastAnswer } from '../pages/meetings/meet7-model.js';
+import { clock7State, clockStart, clockPause, clockReset, stepRow, answerLine, filed, stillOpen, filedWords, pastRows7, filterRows7, pastAnswer, byApp, ranSteps, platSplit, quietRec, whoWord, recFiledWord } from '../pages/meetings/meet7-model.js';
 import { steps, pastList } from '../pages/meetings/model.js';
 import { APP_NAME } from '../config.js';
 
@@ -92,6 +92,20 @@ await ok('Past rows: what Finish filed, still open by the same words, length fro
   assert.equal(pastAnswer([{ type: 'call', filed: { tasks: 2, asks: 0, total: 2 }, open: null }]), '1 meeting, 2 tasks filed, open tasks did not load.');
   assert.equal(pastAnswer([{ type: 'call', filed: null, open: null }]), '1 meeting, nothing filed yet.');
   assert.match(pastAnswer([]), /No finished meeting yet/);
+  /* 2026-12-06 audit C-22: All folds recordings that filed nothing; the Recordings chip still lists them */
+  const quiet = [...rows, { id: 'm5', type: 'recording', with: [], filed: null, acts: [] }];
+  assert.equal(quietRec(quiet.find(r => r.id === 'm5')), true); assert.equal(quietRec(by('m9')), false);
+  assert.ok(!filterRows7(quiet, { fold: true }).some(r => r.id === 'm5'), 'All folds it');
+  assert.ok(filterRows7(quiet, { type: 'recording', fold: true }).some(r => r.id === 'm5'), 'Recordings still shows it');
+  assert.equal(whoWord({ type: 'call', who: 'sam@example.com' }, w => w.split('@')[0]), 'Finished by sam');
+  assert.equal(whoWord({ type: 'recording', with: ['Justin Lee'] }), 'Justin Lee');
+  assert.equal(whoWord({ type: 'recording', with: [] }), 'Team only');
+  /* review of #546: a recording not read yet, or that failed, is never folded away and says so */
+  const failed = { id: 'm6', type: 'recording', status: 'error', with: [], filed: null, acts: [] };
+  assert.equal(quietRec(failed), false); assert.ok(filterRows7([failed], { fold: true }).length === 1);
+  assert.equal(recFiledWord(failed), 'Could not read it'); assert.equal(recFiledWord({ status: 'new' }), 'Not read yet');
+  const past = src('past7.js');
+  assert.ok(!/Not kept|60 days of recordings|label: 'Finished by', fmt/.test(past), 'plain labels on the list');
 });
 await ok('handoffs: v6 never loads a v7 file; the call screen keeps its writes, the 4s poll and Finish', () => {
   const m = src('meeting.js'), p = src('past.js');
@@ -124,7 +138,7 @@ await ok('review fixes: scoreboard stacks under 1100px, decided blocks cap near 
   assert.match(css, /\.mt7-dec-g \{ display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 280px\), 60ch\)\)/);
   assert.match(css, /\.mt7-steps\.fade-r \{ --fr:/); assert.match(m, /classList\.toggle\('fade-r'/);
   assert.match(m, /const row = v7 \? pillsEl\.querySelector\('\.mt7-steps'\) : pillsEl/, 'v7 scrolls the list that actually scrolls');
-  assert.match(m, /t === 'Read drafted' \? 'Report drafted'/);
+  assert.match(m, /t === 'Read drafted' \? 'Summary drafted' : t === 'Drafted' \? 'Report drafted'/, 'one wording per report state (2026-12-06 audit C-48)');
   assert.match(p7, /key: 'openN'[^\n]*keep: true/, 'Still open stays on the phone');
   assert.match(p7, /class: 'mt7p-open warn' \}, ic\('clock'\)/);
   assert.match(p7, /'Nothing filed yet'/); assert.match(p7, /function firstDecided/);
@@ -139,6 +153,55 @@ await ok('copy: no em dash, no exclamation mark, the product name never typed', 
     assert.ok(!/'[^'\n]*[a-z]![^'\n]*'/i.test(s), f + ' has an exclamation mark in a string');
     assert.ok(!s.includes(APP_NAME), f + ' types the product name');
   }
+});
+
+await ok('2026-12-06 audit C-18: a call the app closed says Not run; only steps with typed lines count as done', () => {
+  assert.equal(byApp(APP_NAME + ' (finished at noon)'), true); assert.equal(byApp('sam@example.com'), false); assert.equal(byApp(''), false);
+  const BR = [{ act_id: 'brand_a', name: 'Alpha' }, { act_id: 'brand_b', name: 'Beta' }];
+  const list = steps('team', BR);
+  const st = { brands: { brand_a: { jobs: [{ rid: '1', text: 'Hooks' }] }, brand_b: { client: '   ', jobs: [{ rid: '2', text: 'gone', on: false }] } } };
+  const ran = ranSteps(st, list);
+  assert.deepEqual([...ran], ['alpha'], 'a blank box or a removed row is not a run step');
+  const row = stepRow(list, 'scoreboard', { finished: true, ran });
+  assert.deepEqual(row.items.map(i => i.state), ['notrun', 'done', 'notrun', 'notrun', 'notrun']);
+  assert.deepEqual(stepRow(list, 'scoreboard', { finished: true }).items.map(i => i.state), ['done', 'done', 'done', 'done', 'done'], 'a person pressed Finish: every step done');
+  assert.ok(ranSteps({ news: 'New store' }, list).has('agency'));
+  assert.equal(answerLine({ list, finished: true, app: APP_NAME }), 'Not run. ' + APP_NAME + ' closed it and nothing was decided.');
+  assert.match(answerLine({ list, finished: true, made: 'Alpha: 1 task', app: APP_NAME }), new RegExp('^Not run\\. ' + APP_NAME + ' closed it, nobody pressed Finish\\. Typed before then: Alpha: 1 task\\.$'));
+  const m = src('meeting.js');
+  assert.match(m, /pill\('warn', 'Not run, closed by ' \+ APP_NAME \+ ' '/);
+  assert.match(src('clock7.js'), /', not run'/);
+});
+await ok('2026-12-06 audit C-20: By platform Total is the sum of its rows; new customers said once for the store; no empty column', () => {
+  /* Dartee shape: Meta + Google credited more than the store took */
+  const sr = { rows: [{ id: 'meta', label: 'meta', spend: 9000, sales: 38926, roas: 4.3 }, { id: 'google', label: 'google', spend: 3000, sales: 18927, roas: 6.3 }, { id: 'extra', label: 'Custom', spend: 120, sales: null }], over: 1625 };
+  const p = platSplit(sr);
+  assert.equal(p.total.sales, 57853, 'Meta + Google, never the store figure');
+  assert.equal(p.total.spend, 12120);
+  assert.equal(p.rows[2].label, 'Other spend, typed into Triple Whale');
+  assert.equal(p.over, 1625);
+  /* the store took more: the remainder row is part of the sum, so the total is the store */
+  const q = platSplit({ rows: [{ id: 'meta', spend: 100, sales: 300 }, { id: 'amazon', spend: 50, sales: 90, outside: true }, { id: 'direct', remainder: true, spend: null, sales: 700 }] });
+  assert.equal(q.total.sales, 1000, 'Amazon marketplace is listed, never totaled'); assert.equal(q.total.spend, 150); assert.equal(q.outside, 'Amazon ads');
+  assert.equal(q.rows[2].label, 'Not credited to an ad');
+  const m = src('meeting.js');
+  assert.match(m, /New customers are not split by platform: /);
+  assert.doesNotMatch(m, /Platform reports/, 'no empty Platform reports column on a meeting');
+});
+await ok('2026-12-06 audit C-19 and C-21: the strategist rides under the brand name; a brand with no report gets one line across the numbers', () => {
+  const m = src('meeting.js');
+  assert.match(m, /\['Brand', title\('store_sales'\), 'vs last week'/, 'no Strategist column');
+  assert.match(m, /h\('small', \{ class: 'c-strat' \}, b\.strat\)/);
+  assert.match(m, /cells\[0\]\.colSpan = 6/);
+  assert.match(m, /No numbers yet: this week\\'s report is not made/);
+});
+await ok('2026-12-06 audit C-8: the Client call picker opens the call itself, and waits for the brands when the address names one', () => {
+  const m = src('meeting.js');
+  const pick = m.slice(m.indexOf('function pickBrand()'), m.indexOf('/* ---------- head, pills, foot'));
+  assert.match(pick, /e\.preventDefault\(\);\s*setParam\('brand', b\.slug\);\s*restart\(\);/);
+  const start = m.slice(m.indexOf('if (isClient) {'), m.indexOf('C.act = b.id;'));
+  assert.match(start, /window\.addEventListener\('lx:query', onQuery\);/, 'the listener is on before the picker returns');
+  assert.match(start, /onSession\(/);
 });
 
 console.log(`meetings-v7: ${pass} passed, ${fail} failed`);

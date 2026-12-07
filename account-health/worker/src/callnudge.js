@@ -85,8 +85,12 @@ export async function callNudgeTick(env, d) {
       /* 2026-11-10 (Cole: "build everything", the auto-finish answer was yes): a meeting typed on and left quiet for an
          hour after noon is FINISHED by Locus, exactly as if someone pressed Finish, and Cole gets one line saying so.
          A meeting that fails to finish falls back to the old DM asking him to press it. */
+      /* 2026-12-06 (Locus audit C-18): OFF by default. A call finishes only when a person presses Finish; the Dec 1 team
+         meeting was finished by Locus with every step marked done and nothing decided. The quiet call gets the
+         "not finished" DM below instead. settings.callAutoFinish = 'on' brings the old auto finish back. */
+      const autoFinish = !!d.finish && (await d.getSetting(env, 'callAutoFinish')) === 'on';
       const done = [], failed = [];
-      if (d.finish) for (const c of due) { try { await d.finish(c.id); done.push(c); } catch (e) { failed.push(c); } }
+      if (autoFinish) for (const c of due) { try { await d.finish(c.id); done.push(c); } catch (e) { failed.push(c); } }
       /* 2026-11-26: the "finished at noon" DM is a quiet job (jobflags.js jobOn:meetingFinishedDm). Finish and the stamps still run. */
       const dmOn = await jobOn(env, 'meetingFinishedDm', d.getSetting);
       if (done.length && !dmOn) {
@@ -98,7 +102,7 @@ export async function callNudgeTick(env, d) {
         for (const c of done) await d.putSetting(env, `callNudge:open:${c.id}`, new Date().toISOString());
         out.finished = done.map(c => c.id);
       }
-      const ask = d.finish ? failed : due;
+      const ask = autoFinish ? failed : due;
       /* The "not finished" DM is NOT quiet: until Finish, nothing from the meeting reaches a task, a request or the
          client's report, so a failed Finish always tells Cole. Only the "finished at noon" DM above is FYI. */
       if (ask.length) {
