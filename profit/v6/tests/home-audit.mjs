@@ -106,7 +106,8 @@ await ok('22/23: the strip says its own formula (each brand Home number for the 
   const { STRIP_FORMULA } = await import('../shell.js');
   assert.equal(STRIP_FORMULA.short, 'Store sales over all ad spend');
   assert.match(STRIP_FORMULA.long, /read in one go for every brand/);
-  assert.match(read('topbar7.js'), /M\.storeMerAll\(win, \{ fresh, cancelled: stale \}\)/);
+  assert.match(STRIP_FORMULA.long, /only when you press Show Store MER/);
+  assert.match(read('topbar7.js'), /M\.storeMerAll\(win, \{ fresh, cancelled \}\)/);
 });
 
 await ok('44: the top bar time chip is one steady label, never a bare Refresh', () => {
