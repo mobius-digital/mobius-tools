@@ -1555,6 +1555,19 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 /* on or off for someone who cannot write: a dot and the word for a screen reader */
 .l7-tdot { display: inline-block; width: 8px; height: 8px; margin-left: 11px; border-radius: 50%; background: var(--line-strong); }
 .l7-tdot.on { background: var(--good); }
+/* an ad whose status Meta has not sent yet: a hollow dot, never drawn as Off (audit 12-06, line 10) */
+.l7-tdot.unk { background: none; border: 1.5px dashed var(--line-strong); }
+/* an ad under the ad call rules' wait (2x goal CPA spent and 3 days): the number stays plain ink, never red */
+.m7-early { display: inline-flex; align-items: baseline; gap: 6px; color: var(--ink-2); font-weight: 500; white-space: nowrap; }
+.m7-early small { font-size: var(--t1); font-weight: 600; color: var(--muted); }
+.l7-ask-mixed { color: var(--ink); }
+/* the Meta tree fits its card at 1280 (audit 12-06, line 15): a narrower name, and Delivery steps out under 1180 */
+.l7-meta2 .l7-tree tbody th { min-width: 200px; }
+/* a long name wraps to two lines instead of widening the tree (the full name is the row's title) */
+.l7-meta2 .l7-tree span.l7-tlab > span:not(.l7-tthumb) { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+@container (max-width: 1180px) { .l7-meta2 .l7-tbl .m7-wide { display: none !important; } }
+/* a long call ("Take the minimum off and pause") wraps inside its pill rather than pushing Orders off the card */
+.l7-meta2 .l7-tree td.tcall .l7-callp { white-space: normal; max-width: 168px; text-align: left; line-height: 1.25; padding-top: 4px; padding-bottom: 4px; }
 /* today's call in its column: the AI ring and the move; tone carries a color only beside the word */
 .l7-callp { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px 0 8px; border: 1px solid var(--line); border-radius: var(--pill); background: var(--surface); color: var(--ink); font: 600 var(--t1) var(--sans); cursor: pointer; white-space: nowrap; }
 .l7-callp .l7-ring, .l7-ring-s { width: 12px; height: 12px; border-width: 3px; }

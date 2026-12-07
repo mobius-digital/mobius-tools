@@ -44,7 +44,9 @@ export function samplePlanAnswer(act, month, today = null) {
   for (const [s, p] of HIST.slice(0, 6)) { m = prevMonth(m); history.push(row(m, s, p, false)); }
   m = prevMonth(m); history.push({ month: m, empty: true });
   const status = month < cur ? 'past' : month === cur ? 'current' : 'future';
-  const goals = saved ? { sales: saved.sales, spend: saved.spend, amer: saved.amer } : planned ? { ...base, amer: r2(base.sales / base.spend) } : null;
+  /* a typed goal carries who set it for which month (worker goalStamp), the provenance planIsReal reads */
+  const set = { month, via: 'plan', at: '2026-11-01T15:00:00Z' };
+  const goals = saved ? { sales: saved.sales, spend: saved.spend, amer: saved.amer, set } : planned ? { ...base, amer: r2(base.sales / base.spend), set } : null;
   /* what the data says (the worker's ctx): returning orders a day and acquisition MER from the last 28 days, the
      revenue basis from the last complete month */
   const last = history.find(r => !r.partial && !r.empty);

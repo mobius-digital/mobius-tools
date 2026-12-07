@@ -19,12 +19,16 @@ import { card, chip, seg, btn, field, sheet7, toast7, table7, stateBox, stateChi
 import { write } from '../../write.js';
 import { refresh } from '../../router.js';
 import { okN, money, ratio, short } from '../store/v7parts.js';
-import { monthName, monthDates, shiftMonth, dayName, span, CONTENT_LAYERS, contentLayersFrom, contentItems, itemsOn, comingUp, eventBody, movedBy, KIND_LABEL, statusWord, workDue, endOf } from './model.js';
+import { monthName, monthDates, shiftMonth, dayName, span, CONTENT_LAYERS, contentLayersFrom, contentItems, itemsOn, comingUp, eventBody, movedBy, KIND_LABEL, statusWord, workDue, endOf,
+  WEEKDAYS, leadDays, planSuggestions } from './model.js';
 import { dayNumbers } from './reads.js';
 import { setParams } from './style.js';
-import { addPlan7Css, planAsk } from './style7.js';
+import { addPlan7Css, planAsk, suggestCard } from './style7.js';
 
-const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+/* weeks start on Sunday, as American calendars do (audit 12-06) */
+const WD = WEEKDAYS;
+/* a sale or launch over several days is one bar across its days in each week, never a pill repeated in every cell */
+const multi = it => (it.layer === 'sales' || it.layer === 'launches') && it.end && it.end > it.date;
 const dow = d => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
 /* a missing offer is a warning (an alert mark and the word), not a goal arrow; every other status is a quiet chip */
 const statusChip = it => (it.tone === 'bad' ? h('span', { class: 'l7-state bad' }, ic('alert'), it.status) : stateChip(null, it.status));
@@ -55,7 +59,7 @@ function pill(it, { onOpen, drag }) {
 }
 
 /** renderCalendarV7(el, d, { client }) */
-export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
+export function renderCalendarV7(el, d, { client = false, query = '', mode = 'data' } = {}) {
   addPlan7Css();
   const page = h('div', { class: 'l7 pl7' });
   const layers = contentLayersFrom(query);
@@ -167,15 +171,30 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
   function drawMonth() {
     drawChips();
     const shown = items.filter(i => layers.has(i.layer));
-    const lead = (new Date(dates[0] + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    const lead = leadDays(dates[0]);
     const cells = [...WD.map(w => h('div', { class: 'hd', role: 'columnheader' }, w)), ...Array.from({ length: lead }, () => h('div', { class: 'pl7-day nil', 'aria-hidden': 'true' }))];
+    const last = dates[dates.length - 1];
+    const order = (a, b) => (multi(b) - multi(a)) || a.date.localeCompare(b.date) || String(a.key).localeCompare(String(b.key));
     for (const day of dates) {
-      const list = itemsOn(shown, day);
+      const list = itemsOn(shown, day).sort(order);
       const sale = day < d.today ? d.salesByDay.get(day) : null;
+      const sunday = new Date(day + 'T12:00:00Z').getUTCDay() === 0;
+      /* a several-day item draws once per week row: on its first day, or on Sunday / the 1st when it carries over */
+      const slot = it => {
+        if (!multi(it)) return pill(it, { onOpen: openItem, drag: it.editable && it.date === day });
+        if (!(it.date === day || sunday || day === dates[0])) return h('span', { class: 'pl7-gap', 'aria-hidden': 'true' });
+        const sat = new Date(Date.parse(day + 'T12:00:00Z') + (6 - new Date(day + 'T12:00:00Z').getUTCDay()) * 864e5).toISOString().slice(0, 10);
+        const stop = [it.end, sat, last].sort()[0];
+        const n = Math.round((Date.parse(stop + 'T12:00:00Z') - Date.parse(day + 'T12:00:00Z')) / 864e5) + 1;
+        const p = pill(it, { onOpen: openItem, drag: it.editable && it.date === day });
+        p.classList.add('span'); p.style.setProperty('--span', String(n));
+        if (it.date < day) p.classList.add('cont');
+        return p;
+      };
       const cell = h('div', { class: 'pl7-day' + (day === d.today ? ' today' : '') + (day < d.today ? ' past' : ''), role: 'gridcell', 'aria-label': dayName(day) + ': ' + (list.length ? list.length + ' going out' : 'nothing on') },
         h('div', { class: 'pl7-dh' }, h('button', { type: 'button', class: 'pl7-more', 'aria-label': 'Open ' + dayName(day), onclick: () => openDay(day) }, h('span', { class: 'pl7-n' }, String(+day.slice(8, 10))), day === d.today ? h('span', { class: 'pl7-tdy' }, 'Today') : null),
           client ? null : h('button', { type: 'button', class: 'pl7-add', 'aria-label': 'Add a date on ' + dayName(day), onclick: () => editSheet(null, day) }, ic('plus'))),
-        list.slice(0, 3).map(it => pill(it, { onOpen: openItem, drag: it.editable && it.date === day })),
+        list.slice(0, 3).map(slot),
         list.length > 3 ? h('button', { type: 'button', class: 'pl7-more', onclick: () => openDay(day) }, '+' + (list.length - 3) + ' more') : null,
         okN(sale) ? h('span', { class: 'pl7-sale' }, short(sale) + ' sold') : null);
       if (!client) {
@@ -213,21 +232,47 @@ export function renderCalendarV7(el, d, { client = false, query = '' } = {}) {
   }
   nextCard.append(nextBox);
 
-  /* ---------- how past sales did ---------- */
+  /* ---------- how past sales did: only sales that ran (confirmed on the plan); numbers fill in after the first paint ---------- */
   const pastCard = card({ title: 'Past sales', win: 'Store numbers over each one\'s dates', cls: 'pl7-w5' });
-  if (!d.offers.length) pastCard.append(stateBox({ kind: 'empty', title: 'No sale has ended yet in the dates read' }));
-  else {
-    const rows = d.offers.map(({ event: e, result: r }) => ({ name: e.name, dates: span(e.start, e.end), sales: r && r.sales ? r.sales.value : null, mer: r && r.mer ? r.mer.value : null }));
+  const pastBox = h('div');
+  pastCard.append(pastBox);
+  const drawPast = offers => {
+    if (!offers.length) { pastBox.replaceChildren(stateBox({ kind: 'empty', title: 'No sale has ended yet in the dates read' })); return; }
+    const waiting = offers.every(o => !o.result);
+    const rows = offers.map(({ event: e, result: r }) => ({ name: e.name, dates: span(e.start, e.end) + (e.overlaps && e.overlaps.length ? ', shares days with ' + e.overlaps.join(' and ') : ''),
+      sales: r && r.sales ? r.sales.value : null, mer: r && r.mer ? r.mer.value : null, read: !!r }));
     const best = rows.filter(r => okN(r.mer)).sort((a, b) => b.mer - a.mer)[0];
-    if (best) pastCard.append(h('p', { class: 'l7-ans' }, `${best.name} ran the best Store MER at ${ratio(best.mer)}.`));
-    pastCard.append(table7({ cols: [{ key: 'name', label: 'Sale', sort: false, fmt: (v, r) => h('span', null, v, h('small', { style: 'display:block;color:var(--muted);font-size:12px' }, r.dates)) }, { key: 'sales', label: 'Store sales', num: true, fmt: v => (okN(v) ? money(v) : 'No data'), keep: true }, { key: 'mer', label: 'MER', num: true, fmt: v => (okN(v) ? ratio(v) : 'No data'), keep: true }], rows, density: 'compact' }));
-  }
+    const none = r => (r.read ? 'Not read' : 'Reading');
+    pastBox.replaceChildren(...[best ? h('p', { class: 'l7-ans' }, `${best.name} ran the best Store MER at ${ratio(best.mer)}.`) : waiting ? h('p', { class: 'l7-ans' }, 'Reading the store numbers for each sale.') : null,
+      table7({ cols: [{ key: 'name', label: 'Sale', sort: false, fmt: (v, r) => h('span', null, v, h('small', { style: 'display:block;color:var(--muted);font-size:12px' }, r.dates)) },
+        { key: 'sales', label: 'Store sales', num: true, fmt: (v, r) => (okN(v) ? money(v) : none(r)), keep: true }, { key: 'mer', label: 'MER', num: true, fmt: (v, r) => (okN(v) ? ratio(v) : none(r)), keep: true }], rows, density: 'compact' }),
+      rows.some(r => /shares days/.test(r.dates)) ? h('p', { class: 'pl7-note' }, 'Sales that share days each count those days.') : null].filter(Boolean));
+  };
+  drawPast(d.offers);
 
   drawMonth(); drawNext();
   page.append(planAsk('What goes out, and when?', client ? 'Sales, launches, emails, social posts and ads on one month.' : 'Sales, launches, emails, social posts and ads on one month. Add or move a date right here.'));
   const grid = h('div', { class: 'pl7-grid' }, monthCard, nextCard, pastCard);
   page.append(grid);
-  if (d.fullError && !client) page.append(h('p', { class: 'pl7-note' }, 'The getting-ready steps and the sends did not load (' + d.fullError + '). The dates are shown.'));
-  if (d.cardsError && !client) page.append(h('p', { class: 'pl7-note' }, 'Ads going live did not load: ' + d.cardsError + '.'));
+  /* Suggestions (the top switch): rule lines under the numbers, none in Data only */
+  const sug = client ? [] : planSuggestions('calendar', { upcoming: comingUp(items, d.today, 14) }, { mode, money, ratio });
+  if (sug.length) page.append(suggestCard(sug));
+  const notes = h('div');
+  page.append(notes);
+  const note = t => notes.append(h('p', { class: 'pl7-note' }, t));
+  if (d.cal.sendsError && !client) note('Emails and texts: Klaviyo did not answer (' + d.cal.sendsError + ').');
+  if (d.fullError && !client) note('The getting-ready steps did not load (' + d.fullError + '). The dates are shown.');
+  if (d.cardsError && !client) note('Ads going live did not load: ' + d.cardsError + '.');
   el.append(page);
+  /* after the first paint: the getting-ready steps, the planned sends, the past sales' numbers */
+  if (d.later) {
+    d.later.full.then(f => {
+      if (!page.isConnected) return;
+      if (f.error) { if (!client) note('The getting-ready steps did not load (' + f.error + '). The dates are shown.'); return; }
+      for (const e of d.cal.items) if (f.steps.has(e.key)) e.steps = f.steps.get(e.key);
+      if (f.planned && f.planned.length) d.cal.sends = [...d.cal.sends, ...f.planned];
+      redrawAll();
+    });
+    d.later.offers.then(o => { if (page.isConnected) drawPast(o); }).catch(() => {});
+  }
 }

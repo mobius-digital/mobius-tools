@@ -144,7 +144,7 @@ function render(el, ctx, d) {
   ctx.setHead({ title: 'Profit', asOf: S.asOf });
   if (S.state === 'error') return put(el, errorState({ title: 'Profit did not load', text: S.stateNote }));
   /* the new look: its own page on the v7 kit (profit7.js) */
-  if (isV7()) { el.replaceChildren(); renderProfitV7(el, ctx, d, { client }); return; }
+  if (isV7()) { el.replaceChildren(); renderProfitV7(el, ctx, d, { client, mode: ctx.mode }); return; }
   put(el, h('div', { class: 'pl' },
     h('p', { class: 'pl-head' }, h('b', null, d.win.dates), d.cw ? h('span', null, 'compared with ' + d.cw.dates) : null, h('span', null, 'Store sales: ' + [S.source && S.source.name, d.sales.asOf ? 'as of ' + relativeTime(d.sales.asOf) : null].filter(Boolean).join(' · '))),
     costStrip(d, S), tiles(d, S, S.totals, cur, client), statement(d, S, cur, client), dayChart(d, cur), breakEvenBlock(d), firstOrderBlock(d, cur), fixedBlock(d, S, cur, client)));
@@ -152,7 +152,7 @@ function render(el, ctx, d) {
 
 export default {
   title: 'Profit',
-  controls: ['range', 'compare'],
+  controls: ['range', 'compare', 'mode'],
   async load(ctx) {
     if (!ctx.brand) return null;
     return loadProfit(ctx.brand, ctx.win, ctx.compare);

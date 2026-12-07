@@ -1607,6 +1607,8 @@ const ACTIONS = (d) => {
         const next = { ...cur }; const lines = [];
         for (const k of ['sales', 'spend', 'amer', 'cm_pct']) if (input[k] !== undefined) { next[k] = Number(input[k]); lines.push(`${k} ${cur[k] ?? 'unset'} → ${next[k]}`); }
         if (!lines.length) return { error: 'Nothing to change.' };
+        /* provenance: a person approved THIS month's goal (profit worker goalStamp; v6 plan/model.js planIsReal) */
+        if (/^\d{4}-\d{2}$/.test(month) && next.sales != null) next.set = { month, via: 'strategist', at: new Date().toISOString() };
         return { summary: input.summary, detail: `${acct.name}, ${month}: ${lines.join(', ')}.`, patch: { act_id: acct.act_id, month, goals: next } };
       },
       apply: async (env, patch) => {

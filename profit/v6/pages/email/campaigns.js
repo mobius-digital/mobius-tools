@@ -21,13 +21,14 @@ import { campaignsV7, openSendV7, closeSend, MENU_LABEL } from './v7.js';
 let TICKET = 0, ALIVE = false, SHEET = null;
 
 export async function readCampaigns(ctx, { fresh = false } = {}) {
-  const [camps, hub] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), hubFor(ctx.brand, ctx.win, { fresh })]);
+  /* the new look names each send's lists (what=audiences: lists and segments by name; a failed read only drops the names) */
+  const [camps, hub, aud] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), hubFor(ctx.brand, ctx.win, { fresh }), isV7() ? klaviyoFor(ctx.brand, 'audiences', { fresh }) : Promise.resolve(null)]);
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
   const today = localDate(tz), placed = storeZone(orError(camps), tz);
   const model = campaignsModel({ camps: placed, hub: orError(hub), win: ctx.win, tz, today });
   /* the new look's "when our sends sold" reads the last 90 days of sends, whatever the range */
   const all = isV7() && !model.error ? campaignsModel({ camps: placed, hub: null, win: { from: addDays(today, -90), to: today }, tz, today }).sent : null;
-  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model, all };
+  return { asOf: oldest([camps, hub]), sources: headSources([{ id: 'klaviyo', name: 'Klaviyo', reads: [camps] }, { id: 'triple_whale', name: 'Triple Whale', reads: [hub] }]), model, all, aud: aud && !aud.error ? aud.data : null };
 }
 /* the new look dates every send in the store's time zone, the same as the Calendar; the old look keeps Klaviyo's */
 const storeZone = (camps, tz) => (isV7() && camps && !camps.error ? { ...camps, timezone: tz } : camps);

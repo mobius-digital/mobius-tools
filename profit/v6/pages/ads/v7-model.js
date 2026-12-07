@@ -13,6 +13,7 @@
      budgetText(v, cur)            a budget in a cell or the confirm: cents when it has them ($171.50), else whole ($171) */
 
 import { canWrite, BIG } from './act-model.js';
+import { goalRead } from './model.js';
 
 export { BIG };
 const num = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
@@ -106,3 +107,82 @@ export function googleUndo(act, row, before) {
 }
 /** Is the row a Google campaign whose budget can change here? Not shared (it moves every campaign on it), daily only. */
 export const googleBudgetOk = row => !!row && num(row.budget) > 0 && !row.budgetShared;
+
+/* ---------- Ads > Meta, the page's one verdict (audit 2026-12-06, group A line 16) ---------- */
+/** "Is Meta paying back?" by one rule that agrees with the ROAS and CPA tiles beside it: Yes only when every goal that
+    is set is met; when ROAS and CPA disagree the line says both, with the gap. fmt: { ratio, money } text formatters.
+    -> { tone: 'good' | 'bad' | 'mixed' | null, text } or null (no ROAS to read). */
+export function paybackLine({ roas, goal, cpa, goalCost, fmt }) {
+  const r = num(roas), g = num(goal), c = num(cpa), gc = num(goalCost);
+  if (r == null) return null;
+  if (g == null && gc == null) return { tone: null, text: fmt.ratio(r) + ' ROAS. No Meta goal set yet.' };
+  const roasPart = g != null ? fmt.ratio(r) + ' ROAS against a ' + fmt.ratio(g) + ' goal' : fmt.ratio(r) + ' ROAS';
+  const cpaPart = c != null && gc != null ? fmt.money(c) + ' CPA against ' + fmt.money(gc) : null;
+  const both = [roasPart, cpaPart].filter(Boolean).join(', ') + '.';
+  const roasOk = g == null ? null : r >= g;
+  const cpaOk = c == null || gc == null ? null : c <= gc;
+  /* nothing could be judged (a CPA goal and no orders, so no CPA): neutral, never a green Yes on 0.00x */
+  if (roasOk === null && cpaOk === null) return { tone: null, text: r > 0 ? fmt.ratio(r) + ' ROAS. No CPA yet to judge against the goal.' : 'No sales yet in these dates.' };
+  if (roasOk !== false && cpaOk !== false) return { tone: 'good', text: 'Yes: ' + both };
+  if (roasOk !== true && cpaOk !== true) return { tone: 'bad', text: 'Not yet: ' + both };
+  /* ROAS and CPA disagree: the line says which, and by how much, so it never contradicts a tile */
+  if (roasOk) return { tone: 'mixed', text: 'Yes on ROAS, but CPA is ' + fmt.money(c - gc) + ' over goal: ' + both };
+  return { tone: 'mixed', text: 'Yes on CPA, but ROAS is under goal: ' + both };
+}
+
+/** Who counted the sales on this page, for the source badge: 'meta' when the read is Meta's own count (no Triple
+    Whale for the brand, the platform model, or a results source of Meta), else 'tw'. Never a Triple Whale badge on
+    Meta's number (audit line 17, VetriPaws). */
+export function resultsBadge({ model, noTw = false, resultsId = null } = {}) {
+  if (noTw || model === 'platform' || resultsId === 'meta') return 'meta';
+  return 'tw';
+}
+
+/** Meta's review and issue states for an ad. The sync stores PAUSED for any ad whose own switch is off, so one of
+    these means the ad's own switch is ON (a just-launched ad sits in review): the switch reads on, the state is a label. */
+export const AD_REVIEW = { PENDING_REVIEW: 'In review', IN_PROCESS: 'Processing', PREAPPROVED: 'Preapproved', WITH_ISSUES: 'Has issues', DISAPPROVED: 'Disapproved', PENDING_BILLING_INFO: 'Billing issue' };
+
+/** An ad's own status on the tree (audit line 10): on, held (its ad set or campaign is off), review (on, with Meta's
+    review or issue state as a label), off, gone (archived or deleted) or unknown (Meta has not sent it yet; never drawn
+    as Off). -> { state, on, can, word, label } */
+export function adStatusOf(status) {
+  const s = String(status || '').trim().toUpperCase();
+  if (!s) return { state: 'unknown', on: false, can: false, word: 'Status not read yet', label: null };
+  const st = switchState(s);
+  if (!st.can) return { state: 'gone', on: false, can: false, word: s === 'DELETED' ? 'Deleted' : 'Archived', label: null };
+  if (st.on) return { state: 'on', on: true, can: true, word: 'On', label: null };
+  /* Meta's effective status: the ad's own switch is on, its ad set or campaign is off (Ads Manager draws it the same) */
+  if (s === 'ADSET_PAUSED' || s === 'CAMPAIGN_PAUSED') return { state: 'held', on: true, can: true, word: 'On, but its ' + (s === 'ADSET_PAUSED' ? 'ad set' : 'campaign') + ' is off', label: null };
+  if (AD_REVIEW[s]) return { state: 'review', on: true, can: true, word: 'On. ' + AD_REVIEW[s] + ' at Meta', label: AD_REVIEW[s] };
+  return { state: 'off', on: false, can: true, word: 'Off', label: null };
+}
+
+/** Too early to judge an ad (the ad call rules: 2x the goal CPA spent AND 3 days live). Its ROAS and CPA are not painted
+    against the goal until then (audit line 36: $5 ads read red "0.00x, under goal"). With a ROAS goal only, the cost per
+    order that would meet it (the account's AOV / goal ROAS) stands in for the goal CPA, so a small ad still waits for
+    its spend; with neither, an ad of unknown age waits for SPEND_FLOOR. */
+export const SPEND_FLOOR = 50;
+export function adEarly(ad, { goal = null, goalCost = null, aov = null } = {}) {
+  if (!ad || ad.lead) return false;
+  const g = num(goal), gc = num(goalCost), a = num(aov);
+  const cost = gc != null ? gc : g > 0 && a > 0 ? a / g : null;
+  const read = goalRead({ spend: ad.spend, roas: ad.roasShown ?? ad.roas, cpa: ad.cpaShown ?? ad.cpa, age: ad.age, purchases: ad.purchases }, { goal: g, goalCost: cost });
+  if (read.state === 'early') return true;
+  if (num(ad.age) == null && cost == null && !(num(ad.spend) >= SPEND_FLOOR)) return true;
+  return false;
+}
+
+/** The tree's Total row and its "Not tied to one campaign" line (audit lines 37, 38). The Total spend is the Spend
+    tile's (Meta's account figure) when the rows cover the same dates; what the rows do not hold of the total spend,
+    sales and orders rides on the gap line, so the rows always add up to the Total. Lead campaigns count in spend only.
+    -> { totSpend, gap: { spend, sales, orders } | null } (null: nothing to show, under $1 / 1 order everywhere) */
+export function treeTotals({ rows = [], total = {}, tileSpend = null, same = true } = {}) {
+  const t = total || {};
+  const sum = (k, all) => rows.reduce((s, r) => s + (num(r[k]) != null && (all || !r.lead) ? +r[k] : 0), 0);
+  const totSpend = same && num(tileSpend) != null ? +tileSpend : num(t.spend);
+  const spend = totSpend != null ? totSpend - sum('spend', true) : 0;
+  const sales = num(t.revenue) != null ? +t.revenue - sum('revenue', false) : 0;
+  const orders = num(t.purchases) != null ? +t.purchases - sum('purchases', true) : 0;
+  const gap = spend >= 1 || sales >= 1 || orders >= 1 ? { spend: spend >= 1 ? spend : null, sales: sales >= 1 ? sales : null, orders: orders >= 1 ? orders : null } : null;
+  return { totSpend, gap };
+}

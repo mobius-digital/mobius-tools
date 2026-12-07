@@ -15,7 +15,7 @@ import { platformSpend, creditedSales, roas, cpa, adsTable } from '../../metrics
 import { modelLabel, modelOf, withModel, pixelModel } from '../../sources.js';
 import { fmtValue, relativeTime, NONE } from '../../fmt.js';
 import { dailyChart, fitChart } from './chart.js';
-import { googleCampaigns, googleTerms, googleAds, googleChanges } from './reads.js';
+import { googleCampaigns, googleTerms, googleAds, googleChanges, googleCredit } from './reads.js';
 import { googleRows, byType, typeRowOf, termRows, searchSplit, remainderRow, sumRows, deliveryOf, chartDays, matches, grainDays, zeroResult, tileSeries } from './model.js';
 import { changeList } from './changes.js';
 import { tileRow, goalUnder, srcChip, healthLine, syncedItem, shortNote, pageNow, setPage, fmtv, platformEmpty, pageCompare, hintAbove, dayHourChart } from './shared.js';
@@ -36,7 +36,10 @@ export async function loadGoogle(ctx) {
   const b = ctx.brand, win = ctx.win, opts = { compare: ctx.compare, model: ctx.attribution };
   const spend = await platformSpend(b, 'google', win, opts);
   if (spend.state === 'not_connected') return { notConnected: true, spend };
-  const [sales, ro, cp, tree, camps] = await Promise.all([creditedSales(b, 'google', win, opts), roas(b, 'google', win, opts), cpa(b, 'google', win, opts), adsTable(b, 'google', win, opts), googleCampaigns(b, win)]);
+  const send = (modelOf(ctx.attribution) || {}).send || 'lastPlatformClick';
+  const [sales, ro, cp, tree, camps, credit] = await Promise.all([creditedSales(b, 'google', win, opts), roas(b, 'google', win, opts), cpa(b, 'google', win, opts), adsTable(b, 'google', win, opts), googleCampaigns(b, win),
+    /* Triple Whale's credit per campaign (audit 2026-12-06: hub/paid sends no Google campaign rows) */
+    googleCredit(b, win, send).catch(e => ({ state: 'error', stateNote: String((e && e.message) || e), byId: new Map(), rest: null }))]);
   /* the chart's compare line: the same-length earlier period's credited sales by day */
   let cmpSeries = sales.compareSeries && sales.compareSeries.length ? sales.compareSeries : null;
   if (!cmpSeries && win.days > 1 && ctx.compare && ctx.compare !== 'none') {
@@ -44,7 +47,7 @@ export async function loadGoogle(ctx) {
     const c = cw ? await creditedSales(b, 'google', cw, { compare: 'none', model: ctx.attribution, breakdown: false }).catch(() => null) : null;
     if (c && c.state !== 'error' && (c.series || []).length) cmpSeries = c.series;
   }
-  return { spend, sales, ro, cp, tree, camps, cmpSeries };
+  return { spend, sales, ro, cp, tree, camps, credit, cmpSeries };
 }
 
 export function renderGoogle(el, ctx, d) {

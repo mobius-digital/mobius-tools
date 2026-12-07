@@ -242,10 +242,27 @@ await ok('decisions: Store sales uses the Home bar component (grainChart), never
 });
 await ok('decisions: Month pace and Sales by channel are the kit components Home uses, one plan number', () => {
   const src = fs.readFileSync(new URL('../pages/reports/report.js', import.meta.url), 'utf8');
-  assert.ok(/from '\.\.\/\.\.\/kit\/monthpace\.js'/.test(src) && /monthPaceRows\(/.test(src) && /monthPlan\(/.test(src));
+  /* audit 12-06: the plan is read through reads.js realMonthPlan (its behavior is tested below) */
+  assert.ok(/from '\.\.\/\.\.\/kit\/monthpace\.js'/.test(src) && /monthPaceRows\(/.test(src) && /realMonthPlan\(/.test(src));
   assert.ok(/from '\.\.\/\.\.\/kit\/channels\.js'/.test(src) && /sourceRows\(/.test(src));
   assert.ok(!/planToDate\(/.test(src), 'never a pro rata plan to date as the plan number');
   assert.ok(/title: 'Month pace'/.test(src) && /title: 'Sales by channel'/.test(src));
+});
+await ok('realMonthPlan: a failed plan read prints no plan (fails closed); a copy prints no plan; a real plan passes through', async () => {
+  const { realMonthPlan } = await import('../pages/reports/reads.js');
+  const plan = { sales: 49556, spend: 19785, state: 'set' };
+  const monthPlan = async () => ({ ...plan });
+  const failed = await realMonthPlan({ id: 'b' }, '2026-11-20', { monthPlan, loadGoal: async () => { throw new Error('down'); } });
+  assert.equal(failed.sales, null); assert.equal(failed.spend, null); assert.equal(failed.state, 'none'); assert.equal(failed.unchecked, true);
+  const empty = await realMonthPlan({ id: 'b' }, '2026-11-20', { monthPlan, loadGoal: async () => ({}) });
+  assert.equal(empty.sales, null, 'an answer with no data also fails closed');
+  const hist = [{ month: '2026-09', sales: 49712.69, spend: 19785.48 }];
+  const copy = await realMonthPlan({ id: 'b' }, '2026-11-20', { monthPlan, loadGoal: async () => ({ data: { month: '2026-11', plan: null, planned: true, goals: { sales: 49556, spend: 19785 }, history: hist } }) });
+  assert.equal(copy.sales, null); assert.equal(copy.copiedFrom, '2026-09');
+  const real = await realMonthPlan({ id: 'b' }, '2026-11-20', { monthPlan, loadGoal: async () => ({ data: { month: '2026-11', plan: { month: '2026-11' }, planned: true, history: hist } }) });
+  assert.equal(real.sales, 49556); assert.equal(real.spend, 19785);
+  const none = await realMonthPlan({ id: 'b' }, '2026-11-20', { monthPlan: async () => ({ sales: null, spend: null, state: 'none' }), loadGoal: async () => { throw new Error('not asked'); } });
+  assert.equal(none.state, 'none', 'no plan number: nothing to check');
 });
 await ok('decisions: Day by day is a table with in-cell bars, Under below goal, weeks on a monthly', async () => {
   const { underGoal } = await import('../pages/reports/parts.js');

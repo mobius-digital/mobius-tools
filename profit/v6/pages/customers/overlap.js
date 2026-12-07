@@ -14,7 +14,7 @@ import { pathsFor, adThumbs } from './reads.js';
 import { NEEDS_HISTORY, hasHistory, doubleSentence, rangeNote, phoneNow, chartWidth } from './model.js';
 import { customersStyles } from './style.js';
 import { isV7 } from '../../look.js';
-import { renderOverlapV7 } from './overlap7.js';
+import { renderOverlapV7, withStoreOrders } from './overlap7.js';
 
 const isClient = () => { const s = session(); return s.role === 'client' || !!s.asClient; };
 const PAID = ['meta', 'google', 'tiktok', 'pinterest'];
@@ -57,6 +57,8 @@ export default {
     if (!ctx.brand) return { agency: true };
     if (!hasHistory(ctx.brand)) return { noHistory: true };
     const p = await pathsFor(ctx.brand, ctx.win);
+    /* the store order count from Store > Sales' read (2026-12-06 audit), when the range is not cut to 92 days */
+    if (p.paths && !(p.range && p.range.cut)) p.storeOrders = await M.orders(ctx.brand, ctx.win, { compare: 'none', series: false, goal: false, breakdown: false }).catch(() => null);
     if (p.paths && flowNow() === 'ads') p.thumbs = await adThumbs((p.paths.ad_flow || []).flatMap(l => [l.from.id, l.to.id])).catch(() => ({}));
     return p;
   },
@@ -69,7 +71,7 @@ export default {
     if (d.state === 'error') { el.append(errorState({ title: 'Channel overlap did not answer', text: d.stateNote || 'Nothing was read. Try again in a minute.' })); return; }
     const mctx = { brand: ctx.brand, win: ctx.win, asOf: d.asOf };
     const P = d.paths, cur = ctx.brand.currency || 'USD';
-    const ov = M.overlapFrom(P, mctx);
+    const ov = withStoreOrders(M.overlapFrom(P, mctx), d.storeOrders);
     if (ov.state !== 'ok' || !ov.real) { el.append(empty({ title: 'No ad clicks behind orders in this range', text: 'Pick a longer range at the top. Paths fill in overnight from Triple Whale.' })); return; }
     const when = rangeNote(d.range, ctx.win.dates);
     const missing = [];
