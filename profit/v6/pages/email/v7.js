@@ -172,14 +172,17 @@ export function noKlaviyoCard(ctx, d, hasSales = true) {
   }
   const c = card({ title: 'Attentive' });
   const lines = [];
+  const span = at.readFrom ? ' from ' + shortDay(at.readFrom) + ' on' : ' in these dates';
+  const before = at.readFrom ? h('p', { class: 'em7-note' }, 'Days before ' + shortDay(at.readFrom) + ' are not read yet, so they are not counted here.') : null;
   if (src && src.error) lines.push(h('p', { class: 'em7-say' }, 'Triple Whale did not answer for Attentive: ' + String(src.error) + '. Nothing here is a zero.'));
+  else if (src && src.data && !at.read) lines.push(h('p', { class: 'em7-say' }, 'Attentive orders for these dates are not read yet. Nothing here is a zero.'));
   else if (ok(at.sales) || ok(at.orders)) {
     const bits = [ok(at.sales) ? money(at.sales) : null, ok(at.orders) ? at.orders + (at.orders === 1 ? ' order' : ' orders') : null].filter(Boolean);
-    lines.push(h('p', { class: 'em7-say' }, 'Triple Whale credits Attentive with ' + bits.join(' from ') + ' in these dates' + '.'),
-      h('p', { class: 'em7-note' }, 'These are orders whose last click was an Attentive text or email, with no paid ad touch.'));
-  } else if (src && src.data) lines.push(h('p', { class: 'em7-say' }, 'Triple Whale credits no orders to Attentive' + ' in these dates' + '.'));
+    lines.push(h('p', { class: 'em7-say' }, 'Triple Whale credits Attentive with ' + bits.join(' from ') + span + '.'),
+      h('p', { class: 'em7-note' }, 'These are orders whose last click was an Attentive text or email, with no paid ad touch.'), before);
+  } else if (src && src.data) lines.push(h('p', { class: 'em7-say' }, 'Triple Whale credits no orders to Attentive' + span + '.'), before);
   lines.push(h('p', { class: 'em7-note' }, APP_NAME + ' does not read Attentive campaigns directly, so sends, flows and the list are not on this page. Open Attentive for those.'));
-  c.append(h('div', { class: 'em7-attn', style: 'padding:4px 20px 18px' }, ...lines));
+  c.append(h('div', { class: 'em7-attn', style: 'padding:4px 20px 18px' }, ...lines.filter(Boolean)));
   return c;
 }
 /** Every Klaviyo read on the page says "not connected". */

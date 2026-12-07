@@ -317,7 +317,7 @@ await ok('Data only: no AI card on Overview; Klaviyo not connected is one empty 
 const SRC = { sources: [{ source: 'organic', orders: 168, revenue: 14600 }, { source: 'attentive', orders: 14, revenue: 1150 }], orders: 182, revenue: 15750 };
 await ok('Attentive: found from its connection or from Triple Whale crediting it; a zero row is not "on"', () => {
   const plain = { ...brand(NL), connections: ['shopify', 'triple_whale'] };
-  assert.deepEqual(VM.attentiveOf(plain, SRC), { on: true, connected: false, read: true, orders: 14, sales: 1150 });
+  assert.deepEqual(VM.attentiveOf(plain, SRC), { on: true, connected: false, read: true, orders: 14, sales: 1150, readFrom: null });
   assert.equal(VM.attentiveOf({ ...plain, connections: ['attentive'] }, null).on, true);
   assert.equal(VM.attentiveOf({ ...plain, connections: ['attentive'] }, null).sales, null, 'nothing read is not a zero');
   assert.equal(VM.attentiveOf(plain, { sources: [{ source: 'attentive', orders: 0, revenue: 0 }] }).on, false);
@@ -352,6 +352,23 @@ await ok('Email Overview, Attentive connected but Triple Whale did not answer: s
   assert.doesNotMatch(t, /\$0|0 orders|Connect Klaviyo/);
   const z = noKlaviyo({ ...brand(NL), connections: ['attentive'] }, { data: { sources: [{ source: 'organic', orders: 3, revenue: 90 }] }, error: null });
   assert.match(z, /Triple Whale credits no orders to Attentive in these dates\./);
+  unlook();
+});
+await ok('Email Overview on Attentive, window cut by the worker: names the first day read, never a zero for days not read', () => {
+  look(true);
+  const b = { ...brand(NL), connections: ['attentive'] };
+  const cutFrom = { sources: [{ source: 'organic', orders: 3, revenue: 90 }], cut: { asked_from: '2026-11-21', from: '2026-11-25', why: 'touches' } };
+  const t = noKlaviyo(b, { data: cutFrom, error: null });
+  assert.match(t, /Triple Whale credits no orders to Attentive from Nov 25 on\./);
+  assert.match(t, /Days before Nov 25 are not read yet/);
+  assert.doesNotMatch(t, /no orders to Attentive in these dates/);
+  const credited = noKlaviyo(b, { data: { ...SRC, cut: { asked_from: '2026-11-21', from: '2026-11-24', why: 'days' } }, error: null });
+  assert.match(credited, /Triple Whale credits Attentive with \$1,150 from 14 orders from Nov 24 on\./);
+  const none = noKlaviyo(b, { data: { sources: [], cut: { asked_from: '2026-11-21', from: null, why: 'touches' } }, error: null });
+  assert.match(none, /Attentive orders for these dates are not read yet\. Nothing here is a zero\./);
+  assert.doesNotMatch(none, /credits no orders|\$0/);
+  assert.equal(VM.attentiveOf(b, { sources: [], cut: { from: null } }).read, false);
+  assert.equal(VM.attentiveOf(b, cutFrom).readFrom, '2026-11-25');
   unlook();
 });
 await ok('Email Overview with neither tool: one plain line offering Klaviyo or Attentive', () => {

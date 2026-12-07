@@ -42,7 +42,7 @@ class El {
   }
   closest() { return null; }
 }
-globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: t => ({ nodeType: 3, text: String(t) }), getElementById: () => null, body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener() {}, removeEventListener() {}, contains: () => true, activeElement: null, querySelector: () => null };
+globalThis.document = { createElement: t => new El(t), createElementNS: (ns, t) => new El(t), createTextNode: t => ({ nodeType: 3, text: String(t) }), getElementById: () => null, body: new El('body'), head: new El('head'), documentElement: new El('html'), addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, contains: () => true, activeElement: null, querySelector: () => null };
 globalThis.requestAnimationFrame = f => setTimeout(f, 0);
 globalThis.innerWidth = 1440; globalThis.innerHeight = 900; globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
 globalThis.location = { hash: '#/brand/northlake-golf/requests/index', pathname: '/profit/v6/', search: '', href: 'http://x/' };
@@ -193,17 +193,50 @@ await ok('the router knows the page and the menu keeps it off the menu (opens by
   assert.match(m, /L\('requests', 'Requests'/);
 });
 
-await ok('a Slack "Open" on a request and the client Updates link (/profit/?open=...) forward to this app; other old links stay', () => {
+await ok('a Slack "Open" on a request and the client Updates link forward the TEAM to this app; a client or nobody signed in stays in the old app', () => {
   const html = fs.readFileSync(path.join(ROOT, '..', 'index.html'), 'utf8');
   const code = html.match(/<script>(\/\* Dec 6 2026[\s\S]*?)<\/script>/)[1];
-  const go = (search, host = 'mobiuslocus.com', hash = '') => { let to = null; new Function('location', 'URLSearchParams', code)({ search, hash, hostname: host, replace: u => { to = u; } }, URLSearchParams); return to; };
+  const TEAMLS = { pf_token: 'tok' }, CLIENTLS = { mobius_session: 's', mobius_session_role: 'client' };
+  const go = (search, { host = 'mobiuslocus.com', hash = '', ls = TEAMLS } = {}) => {
+    let to = null;
+    const win = { localStorage: { getItem: k => (k in ls ? ls[k] : null) } };
+    new Function('location', 'URLSearchParams', 'window', code)({ search, hash, hostname: host, replace: u => { to = u; } }, URLSearchParams, win);
+    return to;
+  };
   assert.equal(go('?open=requests&act=brand_bonk_golf'), 'v6/#/brand/brand_bonk_golf/requests/index');
   assert.equal(go('?open=requests&act=all'), 'v6/#/agency/all/clients/index?tab=requests');
   assert.equal(go('?open=adupdates&act=brand_bonk_golf'), 'v6/#/brand/brand_bonk_golf/changes/index');
+  assert.equal(go('?open=adupdates'), 'v6/#/brand/all/changes/index', 'no brand: Changes with the brand picker, not Clients');
+  assert.equal(go('?open=requests&act=brand_bonk_golf', { ls: CLIENTLS }), null, 'a client login stays (v6 would send it back to v5)');
+  assert.equal(go('?open=adupdates&act=brand_bonk_golf', { ls: CLIENTLS }), null);
+  assert.equal(go('?open=requests&act=brand_bonk_golf', { ls: {} }), null, 'nobody signed in stays (it may be a client)');
+  assert.equal(go('?open=constructor&act=x'), null, 'only the two names forward, never an Object property');
+  assert.equal(go('?open=toString'), null);
   assert.equal(go(''), 'v6/');
   assert.equal(go('?open=reports&act=x'), null, 'other old links stay in the old app');
   assert.equal(go('?plan=abc'), null);
-  assert.equal(go('?open=requests&act=x', 'localhost'), null, 'local work on the old app stays put');
+  assert.equal(go('?open=requests&act=x', { host: 'localhost' }), null, 'local work on the old app stays put');
+});
+await ok('phone: a thread closed in its sheet does not open again when the filter changes', async () => {
+  globalThis.matchMedia = () => ({ matches: true });
+  try {
+    location.hash = '#/brand/northlake-golf/requests/index';
+    const root = new El('div');
+    P.draw(root, { brand, session: TEAM }, sampleRequests(NL, TODAY));
+    await root.byClass('rq7-row')[0].click();
+    const sheet = document.body.byClass('l7-sheet')[0];
+    assert.ok(sheet, 'the row opened a sheet');
+    assert.match(location.hash, /item=/);
+    await new Promise(r => setTimeout(r, 20));
+    await sheet.byClass('l7-x')[0].click();
+    assert.doesNotMatch(location.hash, /item=/, 'closing drops the item from the address');
+    sheet.className = 'closed-marker';
+    const segBtn = root.all(x => x.tagName === 'BUTTON' && /^Done/.test(x.textContent.trim()))[0];
+    await segBtn.click();
+    const back = root.all(x => x.tagName === 'BUTTON' && /^Open/.test(x.textContent.trim()))[0];
+    await back.click();
+    assert.equal(sheet.className, 'closed-marker', 'the sheet stayed closed');
+  } finally { delete globalThis.matchMedia; }
 });
 
 setSession({ asClient: false });

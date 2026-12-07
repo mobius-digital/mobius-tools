@@ -150,7 +150,7 @@ export function draw(root, ctx, d, reread = () => {}) {
     const it = m.items.find(x => x.id === id);
     listBox.querySelectorAll('.rq7-row').forEach(r => r.setAttribute('aria-current', String(r.dataset.id === id)));
     if (!it) { pane.replaceChildren(stateBox({ kind: 'empty', title: 'Pick a request', text: 'Its conversation opens here.' })); return; }
-    if (fromList && phone()) { sheet7({ title: it.title, body: thread(it, ctx, { client, KIND, today, onSaved: redraw, inSheet: true }), onClose: () => setItem(null) }); return; }
+    if (fromList && phone()) { sheet7({ title: it.title, body: thread(it, ctx, { client, KIND, today, onSaved: redraw, inSheet: true }), onClose: () => { openId = null; setItem(null); } }); return; }
     pane.replaceChildren(thread(it, ctx, { client, KIND, today, onSaved: redraw }));
   }
   function paint() {

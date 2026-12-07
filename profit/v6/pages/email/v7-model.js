@@ -242,5 +242,9 @@ export function attentiveOf(brand, sources) {
   const row = rows ? rows.find(r => r && String(r.source || '').toLowerCase() === 'attentive') || null : null;
   const orders = row && ok(row.orders) ? +row.orders : null, sales = row && ok(row.revenue) ? +row.revenue : null;
   const credited = !!row && ((orders || 0) > 0 || (sales || 0) > 0);
-  return { on: conn || credited, connected: conn, read: !!rows, orders: credited ? orders : null, sales: credited ? sales : null };
+  /* the worker reads unpaid orders only from the first day it has touches for (cut, hub.js sourcesWindow): from = the
+     first day read, null = nothing read yet. Days before it are not read, never zero. */
+  const cut = sources && sources.cut ? sources.cut : null;
+  return { on: conn || credited, connected: conn, read: !!rows && !(cut && !cut.from), orders: credited ? orders : null, sales: credited ? sales : null,
+    readFrom: cut && cut.from ? cut.from : null };
 }
