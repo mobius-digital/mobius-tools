@@ -354,7 +354,7 @@ function sayRefused(raw, route) {
     text = 'That page is not open to your login. Showing your brand.';
   } else if (session().role === 'client' && !route.top && (raw.top || (raw.line && raw.line !== route.line))) {
     /* a client typed or followed a team page (Creators, Clients, the build pages): its own Home, said plainly */
-    text = 'That page is not available on your login. Showing your Home.';
+    text = 'That page is not available on your login. ' + (route.line === 'sale-day' ? 'Showing Sale day.' : 'Showing your Home.');
   }
   if (text) import('./kit/overlay.js').then(O => O.toast(text, { tone: 'warn', ms: 6000 })).catch(() => {});
 }
@@ -379,6 +379,18 @@ const rerun = what => () => { if (current && mod && (mod.controls || []).include
 let lastQ = '';
 function sameQueryOnly() { const q = String(location.hash).split('?')[1] || ''; if (q !== lastQ) { lastQ = q; try { window.dispatchEvent(new CustomEvent('lx:query', { detail: q })); } catch {} } return true; }
 
+/** The saved last address, only when this login may open it as it stands. LS6.last is per browser, so a client on a
+    computer the team used would otherwise open on the team's last brand ("Brand not found") or a refused page. Anything
+    this login lacks is dropped silently and the app opens on its default. */
+export function lastFor(last) {
+  if (!last || SAMPLE) return null;
+  try {
+    const raw = parse(last), route = normalise(raw);
+    if (route.missing || href(route) !== String(last).split('?')[0]) return null;
+    return last;
+  } catch { return null; }
+}
+
 /** Start routing. shell: the shell.js module, or null for the plain frame. */
 export function start(shell) {
   SHELL = shell || null;
@@ -400,7 +412,7 @@ export function start(shell) {
   window.addEventListener('lx:fresh', () => { if (document.querySelector('.ad-th.playing')) return; update(); });
   if (!location.hash || location.hash === '#' || location.hash === '#/') {
     let last = null; try { last = localStorage.getItem(LS6.last); } catch {}
-    history.replaceState(null, '', last && !SAMPLE ? last : href(normalise({})));
+    history.replaceState(null, '', lastFor(last) || href(normalise({})));
   }
   onHash();
 }

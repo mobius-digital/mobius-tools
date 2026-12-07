@@ -74,7 +74,7 @@ await ok('a typed team page sends a client to its own Home, with a plain "not av
   }
   const ok7 = normalise({ view: 'brand', brand: OWN.slug, line: 'requests', tab: 'index' });
   assert.equal(ok7.line, 'requests', 'Requests opens for a client');
-  assert.match(src('router.js'), /session\(\)\.role === 'client' && !route\.top && \(raw\.top \|\| \(raw\.line && raw\.line !== route\.line\)\)\) \{[^}]*'That page is not available on your login\. Showing your Home\.'/);
+  assert.match(src('router.js'), /session\(\)\.role === 'client' && !route\.top && \(raw\.top \|\| \(raw\.line && raw\.line !== route\.line\)\)\) \{[^}]*'That page is not available on your login\. '/);
 });
 
 await ok('what the old app still holds: one plain link (and Get started for a brand on setup), a real client only', () => {
@@ -113,6 +113,22 @@ await ok('team-only reads and writes stay off a client page: Google ad groups, T
 
 await ok('Creative > Library: a client (no Add button) never reads the word "null" in the card head', () => {
   assert.match(src('pages/creative/lib7.js'), /headActs\.replaceChildren\(\.\.\.\[[\s\S]*?write \? btn\('Add a reference ad'[^\]]*\]\.filter\(Boolean\)\)/);
+});
+
+await ok('follow-up nits: the last address is per login, the note names Sale day, no dead Suggestions switch', async () => {
+  const R = await import('../router.js');
+  asClient();
+  const own = R.href(R.normalise({ view: 'brand', brand: OWN.slug, line: 'ads', tab: 'index' }));
+  assert.equal(R.lastFor(own), own, 'the client\'s own last page opens');
+  assert.equal(R.lastFor('#/brand/' + OTHER.slug + '/home/index'), null, 'the team\'s last brand on this browser: silently dropped');
+  assert.equal(R.lastFor('#/brand/' + OWN.slug + '/creators/review'), null, 'a team page: silently dropped');
+  assert.equal(R.lastFor(null), null);
+  asTeam();
+  assert.equal(R.lastFor('#/brand/' + OTHER.slug + '/home/index'), '#/brand/' + OTHER.slug + '/home/index', 'the team keeps its last brand');
+  assert.match(src('router.js'), /route\.line === 'sale-day' \? 'Showing Sale day\.' : 'Showing your Home\.'/);
+  assert.match(src('router.js'), /history\.replaceState\(null, '', lastFor\(last\) \|\| href\(normalise\(\{\}\)\)\)/);
+  assert.match(src('shell.js'), /if \(!\(\(S\.session \|\| \{\}\)\.role === 'client' \|\| \(S\.session \|\| \{\}\)\.asClient\)\) \{ const box = h\('div', \{ class: 'chipset' \}\); set\(box, \[\{ id: 'data', label: 'Data only' \}/);
+  assert.match(src('pages/profile/v7.js'), /fixedData \? null : row\('Suggestions', modeNote, mode\)/);
 });
 
 done('clients-v7.mjs');

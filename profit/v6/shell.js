@@ -576,7 +576,8 @@ async function phoneControls() {
     draw();
     parts.push(h('section', null, h('h4', null, 'Which sales count'), box, h('p', { class: 'muted', style: { marginTop: '8px' } }, 'MER is online store sales over all ad spend. Adding Amazon or TikTok Shop counts their orders too.')));
   }
-  { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
+  /* a client (and See as client) is always Data only (modes.js): no switch that does nothing */
+  if (!((S.session || {}).role === 'client' || (S.session || {}).asClient)) { const box = h('div', { class: 'chipset' }); set(box, [{ id: 'data', label: 'Data only' }, { id: 'rules', label: 'Suggestions' }], M.modeFor(brand) === 'data' ? 'data' : 'rules', id => M.setMode(id)); parts.push(h('section', null, h('h4', null, 'Show'), box)); }
   const src = (S.head.sources || []).filter(x => x && x.id);
   if (src.length) parts.push(h('section', null, h('h4', null, 'Sources'), h('div', { class: 'more-list' }, src.map(x => h('div', { class: 'menu-i' }, svgNode(sourceLogo(x.id, 16)), h('span', null, x.name || x.id), h('small', null, x.asOf ? zoneTime(x.asOf) : 'not read'))))));
   sheet({ title: 'Dates and attribution', side: 'bottom', body: h('div', { class: 'psheet' }, parts) });

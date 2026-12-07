@@ -265,10 +265,13 @@ function deviceCard(ctx) {
     if (mode.getAttribute('data-mode') === id) return;
     const next = modeSeg(); mode.replaceWith(next); mode = next; modeNote.textContent = modeText(id);
   });
+  /* a client (and See as client) is always Data only (modes.js): the Suggestions row would do nothing, so it is left out */
+  const ss = session() || {};
+  const fixedData = ss.role === 'client' || !!ss.asClient;
   c.append(h('div', { class: 'pf7-body pf7-rows' },
     row('Theme', themeNote, theme),
     row('Credited sales', attrNote, attr),
-    row('Suggestions', modeNote, mode)));
+    fixedData ? null : row('Suggestions', modeNote, mode)));
   return c;
 }
 
