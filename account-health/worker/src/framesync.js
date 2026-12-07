@@ -20,6 +20,10 @@
  * Files are matched to ads by the number prefix in their name (prodwork.js adOf), to versions by title: the name without
  * the ad number, the extension and a trailing "v2" / "final" / "(1)".
  * Tests: node test-production2.mjs (Frame mocked).
+ *
+ * 2026-12-07 (Cole: Locus replaces Frame): uploads to a card are the source. Media buyers load from Locus (launch.js reads
+ * the card's files). This copy to Frame runs only while the brand still uses Frame: a per-brand switch, "Frame copy",
+ * settings.frameCopy = { <brand id>: false } turns it off (missing = on). GET / PUT /api/production/frame-copy.
  */
 import { frameApi, frameToken } from './frame.js';
 import { adOf, fileUrl, isCarousel } from './prodwork.js';
@@ -151,11 +155,27 @@ async function note(env, r, body) {
     .bind(crypto.randomUUID().replace(/-/g, '').slice(0, 16), r.id, r.act_id, body).run().catch(() => {});
 }
 
+/** The per-brand "Frame copy" switch: true unless the brand's entry in settings.frameCopy is false. */
+export async function frameCopyMap(env) {
+  return safeJson((await env.DB.prepare(`SELECT value FROM settings WHERE key = 'frameCopy'`).first().catch(() => null))?.value, {}) || {};
+}
+export async function frameCopyOn(env, act) { return (await frameCopyMap(env))[act] !== false; }
+/** Turn one brand's Frame copy on or off. Answers every brand's switch as {act: bool} (only the ones turned off are stored). */
+export async function setFrameCopy(env, act, on) {
+  if (!act) throw Object.assign(new Error('Pick the brand.'), { status: 400 });
+  const m = await frameCopyMap(env);
+  if (on) delete m[act]; else m[act] = false;
+  await env.DB.prepare(`INSERT INTO settings (key, value) VALUES ('frameCopy', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(JSON.stringify(m)).run();
+  if (!on) await env.DB.prepare(`UPDATE p_br_batch SET frame_json = REPLACE(frame_json, '"pending":[', '"was_pending":[') WHERE act_id = ?1 AND frame_json LIKE '%"pending":["%'`).bind(act).run().catch(() => {});
+  return m;
+}
+
 /** Put Frame in step for these ads of one card. Returns {moved, back, uploaded, kept, skipped?, error?}. */
 export async function frameSync(env, d, cardId, ads, { origin } = {}) {
   await ensure(env);
   const r = await env.DB.prepare(`SELECT id, act_id, num, title, asset_url, frame_json, brief_json FROM p_br_batch WHERE id = ?1`).bind(cardId).first();
   if (!r) return { skipped: 'no card' };
+  if (!(await frameCopyOn(env, r.act_id))) return { skipped: 'Frame copy is off for this brand' };
   /* a carousel's uploads are its cards, not versions: never move one to the old-versions folder (2026-10-21) */
   if (isCarousel(r.brief_json)) return { skipped: 'carousel' };
   let fj = safeJson(r.frame_json, {}) || {};

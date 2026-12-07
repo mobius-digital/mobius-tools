@@ -1,0 +1,146 @@
+/* THE ONE TIME ASANA IMPORT (2026-12-07, Cole: Locus replaces Asana and Frame for creative production).
+ *
+ * POST /api/production/asana-import {act: <brand id> | 'all', dry_run, limit, offset}   team only (production.js)
+ *
+ * For every OPEN card (not archived, not Off) that has an Asana task, what still lives only in Asana comes into Locus:
+ *   comments     every comment on the task (not the ones Locus itself wrote there, "From Locus" / "Locus:"), into the
+ *                card's thread with the original author, email and time (id asana:<story gid>, the same id the hourly
+ *                pullStories uses, so nothing is ever there twice).
+ *   attachments  a file uploaded to Asana is copied into R2 as a card file (p_work_file.src = asana:<attachment gid>).
+ *                It becomes an ad VERSION only when it is clearly the ad: an image or video named with this card's ad
+ *                number ("339-2 Wife review.png"); everything else is kind 'attachment' (a reference, a PDF, a doc). A
+ *                file linked from Google Drive, Dropbox or a link (no bytes in Asana) becomes one history line with
+ *                the link. A file over 95 MB is left in Asana and counted.
+ *   the brief    a card with no page yet gets its Google Doc (brief_url) or its Asana task page, kept on the card once
+ *                (prodwork.js keepImportedBrief, the same as a first open).
+ * Idempotent: run it as many times as you like; each item is checked before it is written. dry_run (the default, unless
+ * dry_run is false) only reads Asana and counts. A run takes `limit` cards from `offset` (Worker request budget: 20
+ * cards for a real run, 60 for a dry run) and answers next_offset until it is null. */
+import { ensureWork, adOf, keepImportedBrief, asanaToHtml, textToHtml, htmlBlank, convertFile } from './prodwork.js';
+import { mirrorOn } from './prodwork.js';
+
+const MAX_BYTES = 95 * 1024 * 1024;
+const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+const keep = (s, n) => String(s ?? '').replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').trim().slice(0, n);
+const rid = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+const atOf = s => String(s || '').replace('T', ' ').slice(0, 19) || null;
+const LOCUS_WROTE = /^(From Locus|Locus:)/;
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', pdf: 'application/pdf' };
+const mimeOf = (type, name) => {
+  const m = String(type || '').split(';')[0].trim().toLowerCase();
+  if (m && m !== 'application/octet-stream' && m !== 'binary/octet-stream') return m;
+  return MIME[String((/\.([a-z0-9]{2,5})$/i.exec(name || '') || [])[1] || '').toLowerCase()] || 'application/octet-stream';
+};
+/** True when the attachment is clearly this card's ad: an image or a video named with this card's ad number. */
+export function isTheAd(name, mime, num) {
+  if (!/^(image|video)\//.test(mime || '')) return false;
+  const ad = adOf(name, num);
+  return !!ad && ad.split('-')[0] === String(parseInt(num, 10));
+}
+const docIdOf = url => (/docs\.google\.com\/document\/d\/([\w-]{20,})/.exec(url || '') || [])[1] || null;
+
+/** Open cards with a task, oldest brand first, newest card first inside a brand (a stable order, so offsets page). */
+async function openCards(env, act) {
+  const where = act && act !== 'all' ? 'AND act_id = ?1' : '';
+  const q = env.DB.prepare(`SELECT id, act_id, num, title, asana_gid, brief_url, brief_json, asana_raw FROM p_br_batch
+    WHERE asana_gid IS NOT NULL AND asana_gid != '' AND stage != 'done' AND COALESCE(board_stage, '') NOT IN ('done', 'off') ${where}
+    ORDER BY act_id, CAST(num AS INTEGER) DESC, id`);
+  return ((act && act !== 'all' ? await q.bind(act).all() : await q.all()).results) || [];
+}
+
+export async function asanaImport(env, d, body = {}, who = 'the team') {
+  const dry = body.dry_run !== false && body.dry_run !== 'false';
+  const act = String(body.act || '').trim();
+  if (!act) throw Object.assign(new Error('Say which brand, or all.'), { status: 400 });
+  if (act !== 'all' && d.listBrands && !(await d.listBrands(env)).some(b => b.act_id === act)) throw Object.assign(new Error('Pick the brand.'), { status: 400 });
+  if (!d.asana || !d.asanaAll) throw Object.assign(new Error('Asana is not connected on this worker.'), { status: 400 });
+  if (!dry && !env.MEDIA) throw Object.assign(new Error('The file store is not connected on the worker.'), { status: 500 });
+  await ensureWork(env);
+  const all = await openCards(env, act);
+  const limit = Math.max(1, Math.min(dry ? 60 : 20, parseInt(body.limit, 10) || (dry ? 60 : 20)));
+  const offset = Math.max(0, parseInt(body.offset, 10) || 0);
+  const cards = all.slice(offset, offset + limit);
+  const fetchFn = d.xfetch || fetch;
+  const c = { cards: cards.length, comments_new: 0, comments_already: 0, attachments_new: 0, attachments_as_versions: 0, attachments_as_files: 0, attachments_links: 0, attachments_too_big: 0, attachments_already: 0, briefs_from_doc: 0, briefs_from_asana: 0 };
+  const perCard = [], errors = [];
+  for (const r of cards) {
+    const one = { id: r.id, act_id: r.act_id, num: r.num, title: clean(r.title, 80), comments: 0, attachments: 0, brief: null };
+    try {
+      /* ---- comments ---- */
+      const stories = (await d.asanaAll(env, `/tasks/${r.asana_gid}/stories?opt_fields=resource_subtype,text,created_by.name,created_by.email,created_at`)) || [];
+      for (const s of stories) {
+        if (s.resource_subtype !== 'comment_added' || !s.text || LOCUS_WROTE.test(s.text)) continue;
+        const id = `asana:${s.gid}`.slice(0, 40);
+        const seen = await env.DB.prepare(`SELECT id FROM p_work_comment WHERE id = ?1 OR asana_story_gid = ?2`).bind(id, s.gid).first();
+        if (seen) { c.comments_already++; continue; }
+        c.comments_new++; one.comments++;
+        if (dry) continue;
+        await env.DB.prepare(`INSERT INTO p_work_comment (id, batch_id, act_id, author_email, author_name, author_role, body, kind, asana_story_gid, created_at) VALUES (?1, ?2, ?3, ?4, ?5, 'team', ?6, 'comment', ?7, ?8)
+          ON CONFLICT(id) DO NOTHING`).bind(id, r.id, r.act_id, s.created_by?.email ? String(s.created_by.email).toLowerCase() : null, clean(s.created_by?.name, 60) || 'Asana', keep(s.text, 4000), s.gid, atOf(s.created_at) || new Date().toISOString()).run();
+      }
+      /* ---- attachments ---- */
+      const atts = (await d.asanaAll(env, `/tasks/${r.asana_gid}/attachments?opt_fields=name,host,download_url,view_url,permanent_url,size,created_at,resource_subtype`)) || [];
+      for (const a of atts) {
+        const src = `asana:${a.gid}`;
+        const had = await env.DB.prepare(`SELECT id FROM p_work_file WHERE batch_id = ?1 AND src = ?2`).bind(r.id, src).first()
+          || await env.DB.prepare(`SELECT id FROM p_work_comment WHERE id = ?1`).bind(`asanafile:${a.gid}`.slice(0, 40)).first();
+        if (had) { c.attachments_already++; continue; }
+        const name = clean(a.name, 120).replace(/[\\/]+/g, '_') || 'attachment';
+        const link = a.view_url || a.permanent_url || null;
+        if (a.host && a.host !== 'asana') {
+          /* Drive, Dropbox, a link: no bytes in Asana. One history line keeps the link on the card. */
+          c.attachments_new++; c.attachments_links++; one.attachments++;
+          if (!dry) await env.DB.prepare(`INSERT INTO p_work_comment (id, batch_id, act_id, author_name, author_role, body, kind, created_at) VALUES (?1, ?2, ?3, 'Asana', 'team', ?4, 'system', ?5) ON CONFLICT(id) DO NOTHING`)
+            .bind(`asanafile:${a.gid}`.slice(0, 40), r.id, r.act_id, `From Asana, a linked file: ${name}${link ? ` ${link}` : ''}`, atOf(a.created_at) || new Date().toISOString()).run();
+          continue;
+        }
+        if (a.size && a.size > MAX_BYTES) { c.attachments_too_big++; continue; }
+        const guess = mimeOf('', name);
+        const asAd = isTheAd(name, guess, r.num);
+        c.attachments_new++; one.attachments++;
+        if (asAd) c.attachments_as_versions++; else c.attachments_as_files++;
+        if (dry) continue;
+        /* the download link Asana hands out lasts a few minutes: read the attachment fresh, then fetch the bytes */
+        const full = a.download_url ? a : await d.asana(env, `/attachments/${a.gid}?opt_fields=name,download_url,size`).catch(() => null);
+        if (!full || !full.download_url) { errors.push({ num: r.num, why: `no download link for ${name}` }); continue; }
+        const res = await fetchFn(full.download_url);
+        if (!res.ok) { errors.push({ num: r.num, why: `Asana file ${name}: HTTP ${res.status}` }); continue; }
+        const buf = await res.arrayBuffer();
+        if (buf.byteLength > MAX_BYTES) { c.attachments_too_big++; continue; }
+        const mime = mimeOf(res.headers.get('Content-Type'), name);
+        const kind = isTheAd(name, mime, r.num) ? 'version' : 'attachment';
+        const fid = rid();
+        const key = `work/${r.act_id}/${r.id}/${fid}-${name.replace(/[^\w.-]+/g, '_')}`;
+        await env.MEDIA.put(key, buf, { httpMetadata: { contentType: mime } });
+        const ad = kind === 'version' ? adOf(name, r.num) : null;
+        const version = kind === 'version' ? ((await env.DB.prepare(`SELECT MAX(version) AS v FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND COALESCE(ad, '') = ?2`).bind(r.id, ad || '').first())?.v || 0) + 1 : null;
+        await env.DB.prepare(`INSERT INTO p_work_file (id, batch_id, act_id, kind, version, ad, r2_key, name, mime, size, by_email, by_name, src, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, NULL, 'Asana import', ?11, ?12)`)
+          .bind(fid, r.id, r.act_id, kind, version, ad, key, name, mime, buf.byteLength, src, atOf(a.created_at) || new Date().toISOString()).run();
+        if (kind === 'version' && d.origin) await convertFile(env, d.origin, fid, mime, name).catch(() => {});
+      }
+      /* ---- the brief, once ---- */
+      if (!r.brief_json) {
+        const docId = docIdOf(r.brief_url);
+        const notesText = String(r.asana_raw || '').replace(/https?:\/\/\S+/g, '').trim();
+        if (docId && notesText.length < 40) {
+          if (dry) { c.briefs_from_doc++; one.brief = 'doc'; }
+          else if (d.readDoc) {
+            const text = await d.readDoc(env, docId).catch(() => null);
+            if (text && await keepImportedBrief(env, r, { v: 2, html: textToHtml(text), format: d.formatOf ? d.formatOf(r.title, text) : 'Static', sizes: [] }, 'doc', r.asana_raw)) { c.briefs_from_doc++; one.brief = 'doc'; }
+            else errors.push({ num: r.num, why: 'the brief Google Doc could not be read as Cole or Ahsan' });
+          }
+        } else if (notesText.length >= 40) {
+          if (dry) { c.briefs_from_asana++; one.brief = 'asana'; }
+          else {
+            const t = await d.asana(env, `/tasks/${r.asana_gid}?opt_fields=html_notes,notes`).catch(() => null);
+            const html = t && t.html_notes ? asanaToHtml(t.html_notes) : textToHtml(r.asana_raw);
+            if (html && !htmlBlank(html) && await keepImportedBrief(env, r, { v: 2, html, format: d.formatOf ? d.formatOf(r.title, r.asana_raw) : 'Static', sizes: [] }, 'asana', t && t.notes != null ? t.notes : r.asana_raw)) { c.briefs_from_asana++; one.brief = 'asana'; }
+          }
+        }
+      }
+    } catch (e) { errors.push({ num: r.num, act_id: r.act_id, why: clean(e.message, 200) }); }
+    if (one.comments || one.attachments || one.brief) perCard.push(one);
+  }
+  const next = offset + cards.length < all.length ? offset + cards.length : null;
+  return { ok: true, dry_run: dry, act, by: who, mirror: await mirrorOn(env), open_cards_with_asana: all.length, offset, next_offset: next, counts: c, cards: perCard.slice(0, 80), errors: errors.slice(0, 40) };
+}

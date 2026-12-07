@@ -9,8 +9,10 @@
  *      the card's own ad numbers. "Write it with AI" returns the whole page with the hints filled from the brand brain
  *      and never changes a typed sentence. While the Asana mirror is on, a save writes the page into the task
  *      (html_notes, Asana's tags only) and keeps a hash of what Asana stored, so the hourly sync never overwrites a
- *      Locus brief unless someone really edited it in Asana (then Asana wins and the page is read back from it).
- *      An old card's first open reads its Asana page (html_notes) or the Google Doc once and keeps it as the page.
+ *      Locus brief unless someone really edited it in Asana and Locus has no newer edit (Locus wins a conflict, see
+ *      LOCUS IS THE SOURCE below). An old card's first open reads its Asana page (html_notes) or the Google Doc once and
+ *      KEEPS it on the card (brief_from = asana | doc, 2026-12-07); POST /api/production/asana-import does it for every
+ *      open card at once.
  *      v1 briefs (the 17-field form, 2026-10-14 morning) convert to a page on read.
  *   2. NOTES AND COMMENTS, one table (p_work_comment). A comment on the card, or a note on one version of a file with a
  *      drawing (pin, box, arrow, pen, mark; shape_json in 0..1 coordinates) and, on a video, the second it was made.
@@ -26,17 +28,22 @@
  *      the team shown as "Mobius", no Asana links. A client comment posts one line in the brand's internal channel.
  *   6. A REVIEW LINK with no login (/api/review/<token>), for a client who has no Locus login.
  *   7. THE ASANA MIRROR switch (settings.asanaMirror, on unless set false): off stops every Asana write and the sync.
+ *      Since 2026-12-07 LOCUS IS WHERE PEOPLE TYPE: a card made, edited (title, brief, owner, due, column) or commented in
+ *      Locus is the source, Asana a one-way copy while the mirror is on (locus_edits, markEdit), so Asana can be shut off
+ *      with nothing lost. Asana edits still come in during the move, and Locus wins a conflict. Alerts that Asana used to
+ *      send (assigned, due, @mention, Review / Ready) come from Locus now (prodalerts.js).
  *   8. PROFILE PHOTOS: the Google sign-in picture (saved at sign-in), Slack's photo as the fallback. */
 import { boardOf, ensureBoard } from './asana-brand.js';
 import { ROSTER } from './actions.js';
 import { brandBrain, SPECIFICITY } from './brain.js';
 import { slackIdOf } from './morningcard.js';
-import { frameLater } from './framesync.js';
+import { frameLater, frameCopyOn } from './framesync.js';
 import { laneBlocks, laneWho, fyi } from './lane.js';
 import { cardDelivery } from './boardauto.js';
 import { tellHandoff, clearClientHandoff } from './handoff.js';
 import { jobOn } from './jobflags.js';
 import { allows, choiceOf } from './notifyareas.js';
+import { assignedAlert, mentionAlert, alertsOf } from './prodalerts.js';
 
 const LOCUS = 'https://mobiuslocus.com/profit/';
 const AI_MODEL = 'claude-sonnet-5-5';
@@ -64,7 +71,7 @@ let ensured = false;
 export async function ensureWork(env) {
   if (ensured) return;
   /* one read says whether every column is there (2026-10-14, Cole: opening a card felt slow); the ALTERs run only when it is not */
-  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d, (SELECT edited_at FROM p_work_comment LIMIT 1) e`).first().then(() => true).catch(() => false);
+  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d, (SELECT edited_at FROM p_work_comment LIMIT 1) e, (SELECT locus_edits FROM p_br_batch LIMIT 1) f, (SELECT src FROM p_work_file LIMIT 1) g`).first().then(() => true).catch(() => false);
   if (probe) { ensured = true; return; }
   await ensureBoard(env);
   for (const c of ['brief_json TEXT', 'brief_at TEXT', 'brief_hash TEXT', 'launch_on TEXT', 'needs_client TEXT', 'client_sent_at TEXT', 'client_due TEXT', 'approved_by TEXT', 'approved_at TEXT', 'share_token TEXT'])
@@ -80,6 +87,10 @@ export async function ensureWork(env) {
   await env.DB.prepare(`ALTER TABLE p_work_comment ADD COLUMN parent_id TEXT`).run().catch(() => {});   // 2026-10-14: a reply to a note
   /* 2026-12-02 (v7 production routes): a comment edited by its author, and one deleted while replies hang under it */
   for (const c of ['edited_at TEXT', 'edited_by TEXT', 'deleted_at TEXT']) await env.DB.prepare(`ALTER TABLE p_work_comment ADD COLUMN ${c}`).run().catch(() => {});
+  /* 2026-12-07 (Locus replaces Asana): what was edited in Locus and whether Asana has it yet (locus_edits), where the
+     brief page was first read from (brief_from), and where an imported file came from (p_work_file.src = asana:<gid>) */
+  for (const c of ['locus_edits TEXT', 'brief_from TEXT']) await env.DB.prepare(`ALTER TABLE p_br_batch ADD COLUMN ${c}`).run().catch(() => {});
+  await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN src TEXT`).run().catch(() => {});
   ensured = true;
 }
 
@@ -97,6 +108,27 @@ async function putJson(env, key, v) {
 export async function mirrorOn(env) {
   const v = await getJson(env, 'asanaMirror', null);
   return !(v && v.on === false);
+}
+
+/* LOCUS IS THE SOURCE (2026-12-07). Every edit typed in Locus (title, owner, due, brief, column) is stamped on the card:
+   locus_edits = { field: { at, pushed } }. pushed = Asana already has it (or the card has no task). The hourly sync
+   (asana-brand.js syncTasks) keeps a field whose Locus edit Asana does not have yet, or one edited after the sync began
+   reading, and pushes it (pushLocusEdits): Locus wins a conflict. Every other field still follows an Asana edit while
+   the team moves over. */
+export const EDIT_FIELDS = ['title', 'owner', 'due', 'brief', 'column'];
+export const editsOf = row => { const e = safe(row && row.locus_edits, {}); return e && typeof e === 'object' && !Array.isArray(e) ? e : {}; };
+/** True when the sync must keep Locus's value of `field` (not in Asana yet, or edited after `started`). */
+export const locusHolds = (row, field, started) => { const e = editsOf(row)[field]; return !!e && (e.pushed !== true || (!!started && String(e.at || '') >= String(started))); };
+/** Stamp Locus edits on a card. `pushed`: true = Asana has it (or there is no task), false = push it on the next sync,
+ *  'kept' = Asana cannot hold it (an owner with no Asana login): Locus keeps it and nothing is pushed. Never throws. */
+export async function markEdit(env, id, fields, pushed, at = new Date().toISOString()) {
+  try {
+    const r = await env.DB.prepare(`SELECT locus_edits FROM p_br_batch WHERE id = ?1`).bind(String(id || '')).first();
+    if (!r) return;
+    const e = editsOf(r);
+    for (const f of [].concat(fields)) if (EDIT_FIELDS.includes(f)) e[f] = { at, pushed: pushed === 'kept' ? 'kept' : !!pushed };
+    await env.DB.prepare(`UPDATE p_br_batch SET locus_edits = ?2 WHERE id = ?1`).bind(String(id), JSON.stringify(e)).run();
+  } catch (e) { console.log('markEdit: ' + e.message); }
 }
 
 /** Saved at Google sign-in (worker.js googleLogin): the person's photo. */
@@ -790,8 +822,10 @@ export async function getCard(env, d, origin, id, scope, me = null) {
     const format = d.formatOf ? d.formatOf(r.title, r.brief_text) : 'Static';
     let text = String(r.brief_text || '');
     let html = '';
+    let asanaNotes = r.asana_raw != null ? String(r.asana_raw) : null;
     if (r.asana_gid && d.asana && await mirrorOn(env)) {
       const t = await d.asana(env, `/tasks/${r.asana_gid}?opt_fields=html_notes,notes`).catch(() => null);
+      if (t && t.notes != null) asanaNotes = String(t.notes);
       if (t && t.html_notes && String(t.notes || '').trim()) { html = asanaToHtml(t.html_notes); from = 'asana'; }
     }
     if (!html && text.replace(/https?:\/\/\S+/g, '').trim().length < 40 && r.brief_url && d.readDoc) {
@@ -800,6 +834,10 @@ export async function getCard(env, d, origin, id, scope, me = null) {
     }
     if (!html && text.trim()) { html = textToHtml(text); from = from || 'asana'; }
     brief = { v: 2, html, format, sizes: [] };
+    /* 2026-12-07 (Locus is the source): the page read once is KEPT on the card, so the brief lives in Locus from now on.
+       The hash of what Asana holds goes with it, so the hourly sync does not read the task back over it. A client's
+       open never writes. */
+    if (!client && html && !htmlBlank(html)) await keepImportedBrief(env, r, brief, from, asanaNotes).catch(e => console.log('brief import: ' + e.message));
   }
   brief = toPage(brief);
   await ensureWork(env);
@@ -823,9 +861,34 @@ export async function getCard(env, d, origin, id, scope, me = null) {
     /* the board runs itself (boardauto.js): pause timer, off date, and the Asana text the page was laid out from */
     delivery: client ? null : await cardDelivery(env, r.id).catch(() => null),
     asana_raw: client ? null : r.asana_raw || null, brief_fmt: !!(safe(r.brief_json, {}) || {}).fmt,
+    /* 2026-12-07 (Locus replaces Asana): where the page was first read from (asana | doc | null = written in Locus), the
+       Locus edits Asana does not have yet, the brand's Frame copy switch, and the alerts this card sent */
+    brief_imported_from: client ? null : r.brief_from || null,
+    asana_waiting: client ? [] : Object.entries(editsOf(r)).filter(([, e]) => e && e.pushed === false).map(([f]) => f),
+    frame_copy: client ? null : await frameCopyOn(env, r.act_id).catch(() => true),
+    alerts: client ? [] : await alertsOf(env, r.id).catch(() => []),
   };
   return { card, brief, brief_from: from, files, comments, ads: adsOf(files, comments, { carousel: brief.format === 'Carousel' }), team: client ? [] : ROSTER.map(x => x.name), mirror, client,
     templates: client || !brief.blank ? undefined : { new: templateHtml('new', brief.format, r.num), iter: templateHtml('iter', brief.format, r.num), resize: templateHtml('resize', brief.format, r.num), blank: templateHtml('blank') } };
+}
+
+/** The Asana user for a teammate's first name: the roster email first, then a name that starts the same. The same rule
+ *  as meetings.js asanaUserFor (not imported: meetings.js reads actions.js at load, and this file loads inside it). */
+async function asanaUserFor(env, d, doc, name) {
+  if (!name || !doc || !doc.workspace || !d.asanaAll) return null;
+  const users = (await d.asanaAll(env, `/users?workspace=${doc.workspace}&opt_fields=name,email`).catch(() => [])) || [];
+  const w = String(name).toLowerCase(), mail = (ROSTER.find(x => x.name.toLowerCase() === w) || {}).email;
+  return (mail && users.find(u => String(u.email || '').toLowerCase() === mail)) || users.find(u => String(u.name || '').toLowerCase().startsWith(w)) || null;
+}
+
+/** The brief page read from Asana or the Google Doc, stored on the card once (never over a page already there). */
+export async function keepImportedBrief(env, r, brief, from, asanaNotes) {
+  await ensureWork(env);
+  const b = toPage(brief);
+  const h = asanaNotes != null ? await hash(asanaNotes) : null;
+  const res = await env.DB.prepare(`UPDATE p_br_batch SET brief_json = ?2, brief_text = ?3, brief_at = ?4, brief_hash = COALESCE(?5, brief_hash), brief_from = ?6 WHERE id = ?1 AND (brief_json IS NULL OR brief_json = '')`)
+    .bind(r.id, JSON.stringify(b), briefText(b), new Date().toISOString(), h, from || null).run();
+  return !!(res && res.meta && res.meta.changes > 0);
 }
 
 /* ================================================================================================================ */
@@ -844,11 +907,21 @@ export async function saveCard(env, d, body, who) {
   const launch = body.launch_on != null ? (/^\d{4}-\d{2}-\d{2}$/.test(body.launch_on) ? body.launch_on : null) : r.launch_on;
   let asana = { written: false, why: '' };
   let briefHashV = r.brief_hash || null;
+  let ownerKept = false;
+  /* what this save changed, stamped as Locus edits (Locus is the source; Asana is a one-way copy while the mirror is on) */
+  const changed = [...(title !== r.title ? ['title'] : []), ...((owner || null) !== (r.assignee_name || null) ? ['owner'] : []), ...((due || null) !== (r.due_on || null) ? ['due'] : []),
+    ...(JSON.stringify(b) !== String(r.brief_json || '') ? ['brief'] : [])];
   if (r.asana_gid && d.asana && await mirrorOn(env)) {
     try {
       const put = { html_notes: briefHtml(b, cardUrl(r.id), named) };
       if (title !== r.title) put.name = `${r.num} - ${title}`;
       if (due !== r.due_on) put.due_on = due || null;
+      if (changed.includes('owner') && d.asanaAll) {
+        const doc = safe((await env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE act_id = ?1 AND line_id = '' AND key = 'asana'`).bind(r.act_id).first().catch(() => null))?.data_json, null);
+        const u = owner ? await asanaUserFor(env, d, doc, owner).catch(() => null) : null;
+        if (u || !owner) put.assignee = u ? u.gid : null;
+        else ownerKept = true;   // nobody by that name in Asana: Locus keeps the owner, the sync never takes Asana's back
+      }
       const t = await d.asana(env, `/tasks/${r.asana_gid}?opt_fields=notes`, { method: 'PUT', body: put });
       briefHashV = await hash(t && t.notes != null ? t.notes : text);
       asana = { written: true };
@@ -856,6 +929,12 @@ export async function saveCard(env, d, body, who) {
   } else asana.why = r.asana_gid ? 'The Asana mirror is off.' : 'This card has no Asana task.';
   await env.DB.prepare(`UPDATE p_br_batch SET brief_json = ?2, brief_text = ?3, brief_at = ?4, brief_hash = ?5, title = ?6, assignee_name = ?7, due_on = ?8, launch_on = ?9, updated_at = datetime('now') WHERE id = ?1`)
     .bind(r.id, JSON.stringify(b), text, new Date().toISOString(), briefHashV, title, owner || null, due || null, launch || null).run();
+  if (changed.length) await markEdit(env, r.id, changed.filter(f => !(ownerKept && f === 'owner')), asana.written || !r.asana_gid);
+  if (ownerKept) await markEdit(env, r.id, ['owner'], 'kept');
+  if (changed.includes('owner') && owner) {
+    const p = assignedAlert(env, d, { id: r.id, act_id: r.act_id, num: r.num, title, due_on: due }, owner, { by: who, was: r.assignee_name });
+    if (d.waitUntil) d.waitUntil(p); else await p;
+  }
   return { ok: true, brief: b, asana, saved_by: nameOfEmail(who) };
 }
 
@@ -920,17 +999,16 @@ async function notifyComment(env, d, r, { id, text, kind, fileId, at, name, role
   /* 2026-11-26 (move lines): the tagged person's My day shows it (movelines.js comments); jobOn:cardCommentDm = 'off' stops the DM. */
   /* 2026-12-06 (notifyareas.js): a person who saved Production decides for themselves (Mentions, Slack on); everyone
      else gets exactly what they got before, the job switch included. */
-  const dmOn = await jobOn(env, 'cardCommentDm');
   const choices = new Map();
   const choice = async p => { const e = p && p.email ? p.email.toLowerCase() : ''; if (!e) return null; if (!choices.has(e)) choices.set(e, await choiceOf(env, e)); return choices.get(e); };
   const named = mentionedPeople(text);
   let brandRow;
   const brandOf = async () => (brandRow !== undefined ? brandRow : (brandRow = d.listBrands ? (await d.listBrands(env).catch(() => [])).find(b => b.act_id === r.act_id) || null : null));
   for (const p of named) {
-    if (!allows(await choice(p), 'production', 'mentions', 'slack', dmOn)) continue;
-    /* 2026-11-09 (the lane format, lane.js): an ask in the DM, the card one tap away. */
-    const m = laneBlocks({ lane: 'CREATIVE', brand: (await brandOf())?.name || 'Agency', who: p.name, ask: `Answer ${pEsc(name)} on ${pEsc(label)}`, why: `"${pEsc(clean(text, 300))}"`, buttons: [{ label: 'Open the card', url: cardUrl(r.id) }] });
-    const sent = await dm(env, d, p.name, m.text, m.blocks);
+    /* 2026-12-07 (prodalerts.js): one alert per comment and person, a bell row and the same lane DM (an ask, the card
+       one tap away), each way by the person's own choice, the DM held through their quiet hours. Never their own. */
+    if (role === 'team' && (author ? p.email && p.email.toLowerCase() === author : firstName(name).toLowerCase() === p.name.toLowerCase())) continue;
+    const sent = await mentionAlert(env, d, r, p, { commentId: id, by: author || name, byName: name, text });
     out.mentions.push({ name: p.name, sent });
   }
   /* A plain comment on a card you make: nothing before these settings, so only for a maker who picked Comments (or
@@ -1176,7 +1254,8 @@ export async function decide(env, d, body, who, scope, opts = {}) {
   const move = async to => {
     if (!d.moveCard) return null;
     await env.DB.prepare(`UPDATE p_br_batch SET board_stage = ?2, board_at = datetime('now'), updated_at = datetime('now') WHERE id = ?1`).bind(r.id, to).run().catch(() => {});
-    tell.push(d.moveCard(env, d, { id: r.id, to }, who));
+    /* alert_from = the column before this call (the row is already written); told = the hand off below writes the bell row */
+    tell.push(d.moveCard(env, d, { id: r.id, to, alert_from: board, told: to === 'ready' }, who));
     return { to };
   };
   if (reset) {
