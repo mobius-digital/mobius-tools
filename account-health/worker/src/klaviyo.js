@@ -242,9 +242,12 @@ export async function readMessage(k, kind, id) {
 }
 /** After a write, the copies that show the old state are dropped (settings row and the in-memory copy). */
 export async function bust(env, act, whats = ['campaigns', 'flows_report', 'overview']) {
+  /* every copy, the per-date-range ones included (review 12-06: a flow switched in Locus kept its old status in a
+     ranged flows copy for up to 6 hours) */
   for (const w of whats) {
-    const key = ckey(act, w); MEM.delete(key);
-    await env.DB.prepare(`DELETE FROM settings WHERE key = ?1`).bind(key).run().catch(() => {});
+    const key = ckey(act, w);
+    for (const k of [...MEM.keys()]) if (k === key || k.startsWith(key + ':')) MEM.delete(k);
+    await env.DB.prepare(`DELETE FROM settings WHERE key = ?1 OR substr(key, 1, length(?1) + 1) = ?1 || ':'`).bind(key).run().catch(() => {});
   }
   for (const k of [...MEM.keys()]) if (k.startsWith(`klv:${act}:flow:`)) MEM.delete(k);
 }

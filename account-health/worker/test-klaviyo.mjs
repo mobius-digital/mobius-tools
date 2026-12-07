@@ -103,6 +103,14 @@ await check('flows follow the date bar: a from/to read asks Klaviyo for those da
   assert.equal(r.flows.find(f => f.id === 'F1').revenue, 250);
   const keys = db.prepare(`SELECT key FROM settings WHERE key LIKE 'klv:act_1:flows_report%'`).all().map(x => x.key);
   assert.ok(keys.includes('klv:act_1:flows_report:2:2026-11-29:2026-12-05'), keys.join(','));
+  /* a write in Locus drops every copy, the per-range ones too; another brand's copies stay */
+  db.prepare(`INSERT INTO settings (key, value) VALUES ('klv:act_10:flows_report:2:2026-11-29:2026-12-05', '{}')`).run();
+  await kv.bust(env, 'act_1');
+  const left = db.prepare(`SELECT key FROM settings WHERE key LIKE 'klv:act_1%:flows_report%'`).all().map(x => x.key);
+  assert.deepEqual(left, ['klv:act_10:flows_report:2:2026-11-29:2026-12-05']);
+  FLOW_TF.length = 0;
+  await kv.klaviyoView(env, 'act_1', 'flows_report', null, { from: '2026-11-29', to: '2026-12-05' });
+  assert.equal(FLOW_TF.length, 1, 'read again from Klaviyo after the bust, not from memory');
 });
 const failed = checks.filter(c => !c.pass);
 console.log(`\n${checks.length - failed.length}/${checks.length} passed`);

@@ -100,25 +100,20 @@ export function upcomingSplit(upcoming, now) {
   return out;
 }
 
-/* ---------- one campaign total ---------- */
-/** What the sends in these dates made, Klaviyo's count per send: the Campaigns tab's total. null when no result was
-    read (never a made up 0). */
-export function campaignTotal(sent) {
-  const read = (sent || []).filter(r => !r.notRead && ok(r.sales));
-  return read.length ? read.reduce((t, r) => t + +r.sales, 0) : null;
-}
-/** The one campaigns against flows split the page shows (audit 12-06: the Overview said "Campaigns $9,946, 20 sends"
-    while the Campaigns tab said "20 sends made $8,446"). Campaigns = what the sends in these dates made (campaignTotal,
-    the Campaigns tab's number, so both tabs say one total); flows = the split's flow sales in these dates. With no sends
-    read, the split as it was. -> { campaigns, flows, by, note, sends } | null */
-export function oneSplit(split, camps) {
-  const sent = camps && !camps.error ? camps.sent || [] : null;
-  const ct = sent ? campaignTotal(sent) : null;
-  if (ct == null) return split ? { ...split, sends: sent ? sent.length : null, perSend: false } : null;
-  if (!split && !(ct > 0)) return null;
-  const flows = split ? split.flows : null;
-  return { campaigns: ct, flows: flows != null ? flows : 0, by: split ? split.by : 'klaviyo', sends: sent.length, perSend: true,
-    note: 'Campaigns: what the ' + sent.length + (sent.length === 1 ? ' send' : ' sends') + ' in these dates made, the same count as the Campaigns tab. Flows: flow sales in these dates' + (split && split.by === 'tw' ? ', read through Triple Whale' : ', read from Klaviyo') };
+/* ---------- one basis per tab ---------- */
+/* Two campaign counts exist and both are right (audit 12-06, review): Overview counts campaigns and flows by the day of
+   the order (one read for both parts, the split's), the Campaigns tab counts each send's sales to the send. The page
+   never mixes them: Overview shows only the order-day split, and both tabs say how the other one counts. */
+export const BY_ORDER_DAY = 'Campaigns and flows here are counted by the day of the order. The Campaigns tab counts each send\u2019s sales to the send, so its total for the same dates can differ.';
+export const BY_SEND = 'Each send\u2019s sales are counted to the send. Overview counts campaigns by the day of the order, so its total for the same dates can differ.';
+/** The headline's split clause: a share OF THE HEADLINE only when the split adds up to it (within 2%); otherwise the
+    split's own total is named, so "of it" never points at a different number. */
+export function splitClause(lead, sp, usd) {
+  if (!sp || !(sp.campaigns + sp.flows > 0)) return null;
+  const sum = sp.campaigns + sp.flows, fs = Math.round((sp.flows / sum) * 100);
+  const part = fs >= 50 ? 'flows made ' + fs + '%' : 'campaigns made ' + (100 - fs) + '%';
+  if (ok(lead) && lead > 0 && Math.abs(sum - lead) / lead <= 0.02) return part.charAt(0).toUpperCase() + part.slice(1) + ' of it.';
+  return 'Of the ' + usd(sum) + ' Klaviyo splits into campaigns and flows, ' + part + '.';
 }
 
 /* ---------- list names ---------- */
@@ -176,11 +171,8 @@ export function headline(m, rows, { usd, cmpWord = null } = {}) {
     first += ch === 0 ? ', flat on ' + (cmpWord || 'the compare period') : ', ' + (ch > 0 ? 'up ' : 'down ') + Math.abs(ch) + '% on ' + (cmpWord || 'the compare period');
   }
   parts.push(first + '.');
-  const sp = m.split;
-  if (sp && sp.campaigns + sp.flows > 0) {
-    const fs = Math.round((sp.flows / (sp.campaigns + sp.flows)) * 100);
-    parts.push(fs >= 50 ? 'Flows made ' + fs + '% of it.' : 'Campaigns made ' + (100 - fs) + '% of it.');
-  }
+  const sc = splitClause(s.lead, m.split, usd);
+  if (sc) parts.push(sc);
   const best = (rows || []).filter(r => ok(r.email)).sort((a, b) => b.email - a.email)[0];
   if (best && best.email > 0 && rows.length > 2) parts.push('The biggest day was ' + shortDay(best.date) + ', at ' + usd(best.email) + '.');
   return parts.join(' ');

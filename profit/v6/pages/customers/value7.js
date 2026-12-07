@@ -21,9 +21,8 @@ import { card, tile, fig, stateChip, barChart, groupBars, withTable, seg, select
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
-import { monthName, ltvSentence, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
+import { monthName, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
 import { addCu7Css, cuAsk } from './style7.js';
-import { withMargin } from './reads.js';
 
 const okN = v => v != null && v !== '' && isFinite(+v);
 const money = v => (okN(v) ? numText(+v, 'money').replace(/\.00$/, '') : 'Not in yet');
@@ -38,12 +37,13 @@ const people = n => count(n) + (+n === 1 ? ' person' : ' people');
 /* ---------- worth vs cost ---------- */
 function worthCard(ctx, d, t, curve, histWin, costWin) {
   const j = d.answer.journey;
-  const c = card({ title: 'Customer value vs cost', win: histWin, answer: ltvSentence(curve) || null });
+  /* payback is Plan > Profit's first order answer, word for word in its numbers (review 12-06): never sales over ad
+     cost, never a second payback worked out here */
+  const pc = paybackChip(d.first);
+  const c = card({ title: 'Customer value vs cost', win: histWin, answer: worthLine(curve, pc) });
   const r = t.ratio.value;
-  /* payback is profit, never sales (2026-12-06 audit): the chip reads the curve after product costs */
-  const pc = paybackChip(curve);
   const state = !okN(r) ? h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.')
-    : pc ? stateChip(pc.tone, pc.text) : h('p', { class: 'cu7-note' }, 'Payback needs product costs. Set them in Brand settings.');
+    : pc.tone !== undefined ? stateChip(pc.tone, pc.text) : h('p', { class: 'cu7-note' }, pc.text);
   const figBox = h('div', { class: 'cu7-fig' },
     h('div', { class: 'l7-lbl' }, h('span', null, 'Sales per customer over cost to win')),
     fig(okN(r) ? r : null, v => (okN(v) ? (+v).toFixed(2) + 'x' : 'Not in yet'), { cls: 'cu7-big', label: 'LTV over cost, ' + ratio(r) }),
@@ -70,42 +70,53 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
   return c;
 }
 
-/** The payback chip from the curve after product costs, or null with no product costs (sales alone never "pay back").
-    -> { tone, text } | null */
-export function paybackChip(curve) {
-  if (!curve || curve.margin == null || curve.cost == null) return null;
-  if (curve.payback === 'first_order') return { tone: 'good', text: 'The first order pays back the cost to win, after product costs' };
-  if (curve.payback === 'about' && okN(curve.paybackDays)) return { tone: curve.paybackDays <= 90 ? 'good' : null, text: 'Pays back in about ' + Math.round(curve.paybackDays) + ' days, after product costs' };
-  if (curve.payback === 'never') return { tone: 'bad', text: 'Not paid back yet, after product costs' };
-  return null;
+/** The payback line from Plan > Profit's first order (metrics.firstOrderProfitFrom via Profit's loader): what is left
+    of the first order after product, delivery, fees and the cost to win. Held or not read = a plain note, no tone.
+    -> { tone: 'good' | 'bad', text } | { text } (a note) */
+export function paybackChip(F) {
+  if (!F) return { text: 'Payback did not load. Plan > Profit works it out from product costs.' };
+  if (F.state === 'ok' && okN(F.left)) {
+    return +F.left >= 0 ? { tone: 'good', text: 'The first order pays back its cost: ' + money(F.left) + ' left after costs, as on Plan > Profit' }
+      : { tone: 'bad', text: 'The first order is ' + money(-F.left) + ' short of its cost after costs, as on Plan > Profit' };
+  }
+  if (F.state === 'held') return { text: 'Payback is held back, as on Plan > Profit: ' + (F.stateNote || 'the costs have not passed their check') + '.' };
+  return { text: 'No payback yet: ' + (F.stateNote || 'Plan > Profit has no answer') + '.' };
+}
+/** The worth card's sentence: what a customer spends in 90 days and what one costs to win, then Profit's payback. */
+export function worthLine(curve, pc) {
+  const p90 = curve && curve.points ? curve.points.find(p => p.days === 90) : null;
+  const worth = p90 && okN(p90.ltv) ? 'A new customer spends ' + money(p90.ltv) + ' in their first 90 days' : '';
+  const cost = curve && okN(curve.cost) ? (worth ? ' and costs ' : 'A new customer costs ') + money(curve.cost) + ' to win' : '';
+  const lead = worth + cost;
+  return lead ? lead + '.' : null;
 }
 
 /* ---------- this range: one tile row ---------- */
-/** The range tiles from the same reads as Home and Store > Sales (2026-12-06 audit: 447 new customers here, 551 there;
-    AOV was Shopify sales over a Triple Whale count). r: value.js load's range { nc, cac, orders, store }.
-    -> { newCustomers, cac, newAov, orders, returningOrders, returningShare, src } (null where a read did not answer) */
+/** The range tiles, all from Home's one store read (/api/client through metrics.js): new customers and orders, new
+    customer sales over that same new customer count, cost per new customer. Each tile names its own source (review
+    12-06: the AOV divided by a different count and borrowed the tile's label).
+    r: value.js load's range { nc, newRev, orders, cac }. -> { newCustomers, newAov, cac, orders, returningOrders,
+    returningShare, src: { nc, aov, cac, ret } } (null where a read did not answer) */
+const srcId = m => { const id = m && m.source && m.source.id; return id === 'shopify' ? 'shopify' : id === 'triple_whale' ? 'tw' : null; };
 export function rangeTilesFrom(r) {
   const v = m => (m && m.state !== 'error' && okN(m.value) ? +m.value : null);
-  const cur = (r && r.store) || null;
-  const nc = v(r && r.nc), orders = v(r && r.orders);
-  const rows = (r && r.orders && r.orders.breakdown && r.orders.breakdown.rows) || [];
-  const ret = rows.find(x => x.id === 'returning');
-  const returning = ret && okN(ret.value) ? +ret.value : cur && okN(cur.returning_orders) ? +cur.returning_orders : orders != null && nc != null ? Math.max(0, orders - nc) : null;
-  const newAov = cur && okN(cur.new_revenue) && okN(cur.new_orders) && +cur.new_orders > 0 ? +cur.new_revenue / +cur.new_orders : null;
-  const sid = r && r.nc && r.nc.source && r.nc.source.id;
-  return { newCustomers: nc, cac: v(r && r.cac), newAov, orders, returningOrders: returning,
-    returningShare: orders > 0 && returning != null ? returning / orders : null, src: sid === 'shopify' ? 'shopify' : 'tw' };
+  const nc = v(r && r.nc), orders = v(r && r.orders), rev = v(r && r.newRev);
+  const returning = orders != null && nc != null ? Math.max(0, orders - nc) : null;
+  return { newCustomers: nc, newAov: rev != null && nc > 0 ? rev / nc : null, cac: v(r && r.cac), orders, returningOrders: returning,
+    returningShare: orders > 0 && returning != null ? returning / orders : null,
+    src: { nc: srcId(r && r.nc), aov: srcId(r && r.newRev), cac: null, ret: srcId(r && r.orders) } };
 }
+const SRC_WORD = { shopify: 'Shopify orders', tw: 'Triple Whale' };
 function rangeTiles(ctx, d) {
   const win = ctx.win, T = rangeTilesFrom(d.range);
-  const from = T.src === 'shopify' ? 'Shopify orders' : 'Triple Whale orders';
-  const pop = (title, value, rows, text) => () => metricPop({ title, value, win: win.dates, rows: [...rows, ['From', from]], text });
-  const one = (label, value, fmt, rows, text) => tile({ label, value, fmt, src: T.src, onClick: pop(label, fmt(value), rows, text), aria: label + ', ' + fmt(value) + ', ' + win.dates + '. Open the details' });
+  const one = (label, value, fmt, src, rows, text) => tile({ label, value, fmt, src: src || undefined,
+    onClick: () => metricPop({ title: label, value: fmt(value), win: win.dates, rows: [...rows, ['From', src ? SRC_WORD[src] : 'Ad spend over new customers']], text }),
+    aria: label + ', ' + fmt(value) + ', ' + win.dates + '. Open the details' });
   return h('div', { class: 'cu7-tiles', style: '--n:4', role: 'group', 'aria-label': 'This range, ' + win.dates },
-    one('New customers', T.newCustomers, count, [['Orders in the range', count(T.orders)], ['From returning customers', count(T.returningOrders)]], 'First orders in the range: people who never bought before. The same count as Home and Store > Sales.'),
-    one('New customer AOV', T.newAov, money, [], 'The average first order in the range: new customer sales over new customer orders, from the store.'),
-    one('Cost per new customer', T.cac, money, [], 'Ad spend in the range over new customers in the range, the same as Home. The worth card uses the last 90 days.'),
-    one('Returning share', T.returningShare, pct, [['Orders in the range', count(T.orders)], ['From returning customers', count(T.returningOrders)]], 'Share of orders from people who bought before. The same split as Store > Sales.'));
+    one('New customers', T.newCustomers, count, T.src.nc, [['Orders in the range', count(T.orders)], ['From returning customers', count(T.returningOrders)]], 'First orders in the range: people who never bought before. The same count as Home.'),
+    one('New customer AOV', T.newAov, money, T.src.aov, [], 'New customer sales over the new customers in the tile beside it. The new and returning sales split is Triple Whale\u2019s.'),
+    one('Cost per new customer', T.cac, money, T.src.cac, [], 'Ad spend in the range over new customers in the range, the same as Home. The worth card uses the last 90 days.'),
+    one('Returning share', T.returningShare, pct, T.src.ret, [['Orders in the range', count(T.orders)], ['From returning customers', count(T.returningOrders)]], 'Share of orders from people who bought before: orders minus new customers, over orders.'));
 }
 
 /* ---------- when they come back ---------- */
@@ -243,7 +254,7 @@ export function renderV7(el, ctx, d) {
   const j = d.answer.journey, hist = j.history || {};
   const mctx = { brand: ctx.brand, win: ctx.win, asOf: d.asOf };
   const t = M.valueTilesFrom(d.answer, d.cost, mctx);
-  const curve = M.ltvCurveFrom(withMargin(d.answer, d.cost), t.cost, mctx);
+  const curve = M.ltvCurveFrom(d.answer, t.cost, mctx);
   const histWin = hist.from && hist.to ? 'All orders, ' + monYr(hist.from) + ' to ' + monYr(hist.to) : 'All order history';
   const costWin = t.cost && t.cost.window && t.cost.window.dates ? t.cost.window.dates : 'Last 90 days';
   const page = h('div', { class: 'l7 cu7' });

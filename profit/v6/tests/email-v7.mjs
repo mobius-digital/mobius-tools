@@ -158,8 +158,13 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.equal(kids(ans)[0].className, 'l7-ask', 'the question is the small page line');
   assert.equal(ans.byClass('l7-ask')[0].textContent, V.ASK);
   assert.ok(has(kids(ans)[1], 'em7-big') && /^\$1,0\d\d$/.test(ans.byClass('em7-big-n')[0].byClass('l7-num')[0].textContent), 'the sales number is the first big thing');
-  /* one campaign total (audit 12-06): the sends in these dates made 500 (Klaviyo per send), flows 400: 56% */
-  assert.match(ans.byClass('em7-say')[0].textContent, /^Campaigns made 56% of it\./, 'the sentence carries on from the number, never repeats it (the share is the tile)');
+  /* one basis (review 12-06): the order-day split, 600 + 400, adds up to the 1,000 headline, so the share is "of it" */
+  assert.match(ans.byClass('em7-say')[0].textContent, /^Campaigns made 60% of it\./, 'the sentence carries on from the number, never repeats it (the share is the tile)');
+  /* the store chart's table: Campaigns and Flows by day from the same split, adding to the split card's figures */
+  const sd = VM.splitDays(m);
+  assert.deepEqual(sd.map(r => r.campaigns), [200, 201, 202], 'the chart table reads the split own series');
+  assert.equal(m.split.by, 'tw');
+  assert.ok(!/\$500/.test(page.textContent), 'no per-send campaign total anywhere on Overview');
   assert.ok(parts[0].byClass('l7-krow').length === 1 && parts[0].byClass('l7-tile').length === 2, 'one tile row of two');
   assert.equal(page.byClass('l7-krow').length, 1, 'never a second tile row');
   assert.ok(!/Campaigns \/ flows/.test(page.textContent), 'no tile that repeats the split card');
@@ -187,7 +192,8 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   if (es) assert.ok(es.byClass('l7-split-s').some(e => /--ember/.test(e.getAttribute('style'))), 'email is ember in the email or SMS split');
   assert.ok(!ai.byClass('l7-pips').length, 'no empty progress pips on a Why-only AI card');
   assert.ok(!split.byClass('l7-sgrid').length, 'no stat grid repeating the split');
-  assert.match(split.byClass('em7-sk')[0].textContent, /^Campaigns 56%, \$500, 2 sends in these dates/, 'the legend line carries the share and the dollars: the Campaigns tab total');
+  assert.match(split.byClass('em7-sk')[0].textContent, /^Campaigns 60%, \$600, by the day of the order/, 'the legend line carries the share and the dollars, by the day of the order');
+  assert.match(split.textContent, /The Campaigns tab counts each send.s sales to the send/, 'says how the other tab counts');
   const winRow = ai.byClass('l7-move').find(r => /Win back/.test(r.textContent));
   assert.ok(winRow.byClass('em7-ext').some(a => /flow\/w\/edit/.test(a.getAttribute('href'))), 'Win back opens that flow in Klaviyo');
   assert.ok(!/A person/.test(page.textContent), 'no "A person" label');
@@ -219,7 +225,8 @@ await ok('Campaigns: sales per send as a chart first, the newest sends as pictur
   assert.equal(cp[1].querySelector('h2').textContent, 'The newest sends');
   assert.equal(cp[1].byClass('em7-pic').length, 2, 'a picture per send');
   assert.equal(cp[2].querySelector('h2').textContent, 'Every campaign');
-  assert.match(cp[2].textContent, /2 sends made \$500, Klaviyo's count\./, 'the one campaign total');
+  assert.match(cp[2].textContent, /2 sends made \$500, Klaviyo's count\./, 'the per-send total');
+  assert.match(cp[2].textContent, /Overview counts campaigns by the day of the order/, 'says how Overview counts');
   assert.ok(cp[2].querySelector('table') && cp[2].byClass('em7-ib').length >= 1 && cp[2].byClass('best').length === 1, 'inline bars in Sales, ember on the best');
   assert.match(cp[2].textContent, /Newsletter and 1 more/, 'the lists a send went to, by name; an id is never shown');
   assert.ok(!/seg_x/.test(kids(root)[0].textContent));
@@ -251,7 +258,8 @@ await ok('Flows: the chart first, live flows as the table, off and draft flows f
   assert.ok(fold && /Off and draft flows \(2\)/.test(fold.textContent), 'off and draft flows folded');
   assert.ok(tbl.byClass('core').length >= 1 && /Core/.test(tbl.textContent), 'core is a mark in the table');
   const gap = tbl.byClass('em7-gaps')[0];
-  assert.match(gap.children[0].textContent, /Win back is switched off since Nov 3/, 'a flow that is off says since when');
+  assert.match(gap.children[0].textContent, /Win back is switched off \(last edited Nov 3\)/, 'Klaviyo has no switch-off date: the last edit, named as such');
+  assert.doesNotMatch(gap.children[0].textContent, /since/);
   assert.ok(gap.byClass('em7-ext').some(a => /Open in Klaviyo/.test(a.textContent) && /flow\/c\/edit/.test(a.getAttribute('href'))), 'Open in Klaviyo on the gap');
   const fb = VM.flowBars(fm.rows);
   assert.deepEqual(fb.bars.map(b => b.name), ['Welcome', 'Cart', 'Old welcome']); assert.equal(fb.gone.sales, 900);
@@ -279,10 +287,13 @@ await ok('coming up: future sends only; a send past its time still Sending is a 
   assert.equal(cal.upcomingCount, 1, 'only the future send counts as scheduled');
   assert.equal(cal.stuck.length, 1);
 });
-await ok('one campaign total: the Overview split uses what the sends made, the Campaigns tab total', () => {
-  const sp = VM.oneSplit({ campaigns: 9946, flows: 3230, by: 'klaviyo', note: 'x' }, { sent: [{ sales: 8000 }, { sales: 446 }, { notRead: true, sales: null }] });
-  assert.equal(sp.campaigns, 8446); assert.equal(sp.flows, 3230); assert.equal(sp.sends, 3); assert.ok(sp.perSend);
-  assert.equal(VM.oneSplit({ campaigns: 1, flows: 2, by: 'tw' }, { error: 'x' }).campaigns, 1, 'no sends read: the split as it was');
+await ok('the split sentence: a share of the headline only when the split adds up to it, else the split names its own total', () => {
+  const usd = v => '$' + Math.round(v).toLocaleString('en-US');
+  assert.equal(VM.splitClause(1000, { campaigns: 600, flows: 400 }, usd), 'Campaigns made 60% of it.');
+  assert.equal(VM.splitClause(1010, { campaigns: 300, flows: 700 }, usd), 'Flows made 70% of it.', 'within 2%');
+  assert.equal(VM.splitClause(13176, { campaigns: 9946, flows: 3230 }, usd).replace(/\s+/g, ' '), 'Campaigns made 75% of it.');
+  assert.equal(VM.splitClause(20000, { campaigns: 9946, flows: 3230 }, usd), 'Of the $13,176 Klaviyo splits into campaigns and flows, campaigns made 75%.');
+  assert.equal(VM.splitClause(1000, null, usd), null);
 });
 await ok('Data only: no AI card on Overview; Klaviyo not connected is one empty state', () => {
   look(true);
@@ -320,11 +331,15 @@ await ok('best times to send: thin data ranks the times that sent; a spread of s
   const w1 = V.whenCard(thin);
   assert.ok(has(w1, 'em7-thin') && w1.byClass('l7-rank').length === 1 && !w1.byClass('l7-heat').length, 'a ranked list, no grid');
   assert.match(w1.textContent, /Fri evening/); assert.match(w1.textContent, /\$4,350 a send/);
+  assert.equal(w1.byClass('best').length, 0, 'under the 5-send floor no row is painted best');
+  const five = Array.from({ length: 5 }, (_, i) => ({ send_local: '2026-11-' + String(6 + 7 * (i % 3)).padStart(2, '0') + 'T17:00', sales: 100 })).concat(thin);
+  assert.equal(V.whenCard(five).byClass('best').length, 1, 'a square with 5 sends is painted best');
   const wide = [];
   for (let d = 2; d <= 13; d++) wide.push({ send_local: '2026-11-' + String(d).padStart(2, '0') + 'T' + ['08', '12', '15', '18', '22'][d % 5] + ':00', sales: 100 * d });
   assert.ok(V.sendSlots(wide).filled.length >= V.SPREAD_MIN);
   const w2 = V.whenCard(wide);
   assert.ok(!has(w2, 'em7-thin') && !w2.byClass('l7-rank').length, 'the grid for a brand with spread');
+  assert.ok(!/Highest/.test(w2.textContent), 'the key shades, it never crowns');
   unlook();
 });
 await ok('store days: the share is email over store sales that day; a day with no store read has no share', () => {

@@ -29,7 +29,7 @@ import { setParam, query } from './sheet.js';
 import { messageFor, klaviyoFor } from './reads.js';
 import { flowMessages } from './model.js';
 import { storeDays, splitDays, headline, sendSeries, flowBars, topFlows, calendarModel, addMonths, monthOf, shortDay, safeDoc, FRAME_SANDBOX,
-  oneSplit, upcomingSplit, nowLocal, audienceNames, listText } from './v7-model.js';
+  upcomingSplit, nowLocal, audienceNames, listText, BY_ORDER_DAY, BY_SEND } from './v7-model.js';
 import { EM7_CSS } from './v7-style.js';
 
 export const MENU_LABEL = 'Email / SMS';
@@ -113,14 +113,14 @@ export function whenCard(sent, { win } = {}) {
   if (s.filled.length < SPREAD_MIN) {
     /* thin: the sends went out at few times, so a weekday by time grid would be mostly empty. Rank the times used. */
     c.classList.add('em7-thin', 'em7-rk');
-    c.append(withTable(rankBars({ label: 'Average sales per send by day and time it went out', rows: s.filled.map(x => ({ label: slotShort(s, x), sub: sendsWord(x.n) + ', ' + SLOTS[x.ci].sub + ' store time',
+    c.append(withTable(rankBars({ label: 'Average sales per send by day and time it went out', best: !!s.best, rows: s.filled.map(x => ({ label: slotShort(s, x), sub: sendsWord(x.n) + ', ' + SLOTS[x.ci].sub + ' store time',
       value: x.v, valueText: money(x.v) + ' a send', tip: { t: slotName(s, x) + ' (' + SLOTS[x.ci].sub + ')', v: money(x.v) + ' a send', s: sendsWord(x.n) + ", Klaviyo's count" } })) }),
       { cols: [{ key: 'when', label: 'Day and time', keep: true }, { key: 'n', label: 'Sends', num: true, fmt: count }, { key: 'v', label: 'A send', num: true, fmt: money, keep: true }], rows: s.filled.map(x => ({ when: slotName(s, x), n: x.n, v: x.v })) }));
     const cols = [...new Set(s.filled.map(x => x.ci))];
     put(c, note((cols.length === 1 ? 'Every send went out in the ' + SLOTS[cols[0]].label.toLowerCase() + ', so there is nothing to compare it with yet.' : 'The sends went out at only ' + s.filled.length + ' day and time slots, too few for a week grid.') + ' This is when each send went out, not when people bought.'));
     return c;
   }
-  c.append(withTable(heatmap({ rows: s.rows, cols: SLOTS.map(x => x.label), cells: s.cells, fmt: money, label: 'Average sales per send by weekday and time of day', key: ['Lower', 'Higher', 'Highest', 'No send'], keyTitle: 'Sales per send:',
+  c.append(withTable(heatmap({ rows: s.rows, cols: SLOTS.map(x => x.label), cells: s.cells, fmt: money, label: 'Average sales per send by weekday and time of day', key: ['Lower', 'Middle', 'Higher', 'No send'], keyTitle: 'Sales per send:',
     yTitle: 'Day the send went out', xTitle: 'Time it went out, store time',
     colLabel: (x, i) => [h('span', { class: 'em7-hl' }, x), h('span', { class: 'em7-hs', 'aria-hidden': 'true' }, ['Morn', 'Mid', 'Aft', 'Eve', 'Night'][i])],
     tip: (ri, ci, v) => ({ t: s.names[ri] + ', ' + SLOTS[ci].label.toLowerCase() + ' (' + SLOTS[ci].sub + ')', v: v == null ? 'No send at this time' : money(v) + ' a send', s: v == null ? null : sendsWord(s.counts[ri][ci]) + ", Klaviyo's count" }) }), { cols: [{ key: 'day', label: 'Day', keep: true }].concat(SLOTS.map(x => ({ key: x.id, label: x.label, num: true, fmt: v => (v == null ? 'No send' : money(v)) }))), rows: s.rows.map((d, ri) => Object.fromEntries([['day', s.names[ri]]].concat(SLOTS.map((x, ci) => [x.id, s.cells[ri][ci]])))) }));
@@ -132,8 +132,8 @@ export function whenCard(sent, { win } = {}) {
 export function overviewV7(root, ctx, d) {
   styles();
   const camps = d.camps || null, flows = d.flows || null;
-  /* one campaign total on every tab (audit 12-06): the split's campaigns are what the sends in these dates made */
-  const m = { ...d.model, split: oneSplit(d.model.split, camps) };
+  /* one basis on Overview (review 12-06): the split, its chart columns and the sentence are all the order-day split */
+  const m = d.model;
   const cmpWord = d.cw ? (d.cw.label ? d.cw.label.charAt(0).toLowerCase() + d.cw.label.slice(1) : 'the compare period') : null;
   const rows = storeDays(m.days, d.store ? d.store.series : null);
   const say = headline(m, rows, { usd: money, cmpWord });
@@ -247,7 +247,7 @@ function splitCard(ctx, d, camps) {
   const line = r => [ok(r.orders) ? plural(r.orders, 'order', 'orders') : null, rate(r)].filter(Boolean).join(', ');
   const rows = [
     sp ? { title: 'Campaigns or flows', fmt: money, parts: [
-      { label: 'Campaigns', value: sp.campaigns, color: C.ink, more: sends != null ? plural(sends, 'send', 'sends') + (sp.perSend ? ' in these dates' : '') : null },
+      { label: 'Campaigns', value: sp.campaigns, color: C.ink, more: 'by the day of the order' },
       { label: 'Flows', value: sp.flows, color: C.rest, more: 'running on their own' }] } : null,
     chOk && chTot > 0 ? { title: 'Email or SMS', fmt: money, parts: [
       { label: 'Email', value: em.sales || 0, color: C.email, more: line(em) }, { label: 'SMS', value: sms.sales || 0, color: C.rest, more: line(sms) }] } : null].filter(Boolean);
@@ -266,7 +266,7 @@ function splitCard(ctx, d, camps) {
   });
   c.append(sp7);
   if (!chOk && m.klaviyo.error) put(c, note('Email against SMS is not shown: ' + (m.klaviyo.noKey ? 'Klaviyo is not connected.' : 'Klaviyo did not answer.'), true));
-  put(c, note((sp && (sp.perSend || sp.by === 'klaviyo') ? sp.note + '. ' : '') + (chOk ? 'Email against SMS: Klaviyo counts these, by the day of the order in its time zone.' : '')));
+  put(c, note((sp ? BY_ORDER_DAY + (sp.by === 'klaviyo' ? ' ' + sp.note + '.' : '') + ' ' : '') + (chOk ? 'Email against SMS: Klaviyo counts these, by the day of the order in its time zone.' : '')));
   return c;
 }
 
@@ -277,7 +277,8 @@ function bestSends(ctx, camps) {
   const read = camps.sent.filter(r => !r.notRead && ok(r.sales)).sort((a, b) => b.sales - a.sales);
   if (!read.length) { c.append(stateBox({ kind: 'empty', title: camps.sent.length ? 'No results yet' : 'No sends', text: camps.sent.length ? 'Klaviyo has not returned results for these sends.' : 'No campaign went out in these dates. Pick a longer range.' })); return c; }
   const top = read.slice(0, 5), all = read.reduce((a, r) => a + r.sales, 0);
-  c.append(h('p', { class: 'l7-ans' }, (top[0].subject || top[0].name) + ' sold the most, ' + money(top[0].sales) + (read.length > 1 ? ', ' + pct(top[0].sales / all, 0) + ' of what ' + read.length + ' sends made.' : '.')));
+  /* no per-send total on Overview (review 12-06): the page's one campaign figure is the order-day split */
+  c.append(h('p', { class: 'l7-ans' }, (top[0].subject || top[0].name) + ' sold the most, ' + money(top[0].sales) + ', counted to the send.'));
   c.append(withTable(rankBars({ label: 'Best sends by sales', onPick: r => openSendV7(r.row, ctx.brand), rows: top.map(r => {
     return { row: r, label: r.subject || r.name, sub: whenText(r) + (ok(r.recipients) ? ', sent to ' + count(r.recipients) : ''),
       value: r.sales, valueText: money(r.sales), chip: r.channel === 'sms' ? h('span', { class: 'em7-tag' }, 'Text') : null,
@@ -291,7 +292,8 @@ function bestSends(ctx, camps) {
     last 90 days (the read for the dates failed and the page fell back). */
 export const flowsWin = flows => (flows && flows.range ? null : "Klaviyo's last 90 days");
 /** "switched off since Nov 3" / "a draft since Oct 2": a flow that is not live, with Klaviyo's last change date. */
-export const offWords = r => (r.status === 'manual' ? 'switched off' : r.status === 'draft' ? 'a draft' : 'not live') + (r.updated ? ' since ' + shortDay(r.updated) : '');
+/* Klaviyo gives no date a flow was switched off, only when it was last edited (review 12-06), so it says that */
+export const offWords = r => (r.status === 'manual' ? 'switched off' : r.status === 'draft' ? 'a draft' : 'not live') + (r.updated ? ' (last edited ' + shortDay(r.updated) + ')' : '');
 function earningFlows(flows, ctx) {
   const c = card({ title: 'Top flows', win: flowsWin(flows), cls: 'em7-rk' });
   if (!flows) return null;
@@ -418,6 +420,7 @@ export function campaignsV7(root, ctx, d) {
     answer: series.length ? count(series.length) + (series.length === 1 ? ' send' : ' sends') + (tot != null ? ' made ' + money(tot) + ", Klaviyo's count." : '.') : null });
   every.append(series.length ? sendTable(series.slice().reverse(), open, best) : stateBox({ kind: 'empty', title: 'No sends', text: 'No campaign went out in these dates. Pick a longer range to see earlier sends.' }));
   put(every, note(m.reason, true));
+  if (series.length) put(every, note(BY_SEND));
   if (!m.covered && m.coverFrom) put(every, note(m.coverWhy === 'cap' ? 'Klaviyo lists the newest 60 sends: sends before ' + shortDay(m.coverFrom) + ' are not shown.' : 'Klaviyo keeps 90 days of send results: results before ' + shortDay(m.coverFrom) + ' are incomplete.'));
   const U = upcomingSplit(m.upcoming, nowLocal((ctx.brand && ctx.brand.tz) || 'America/Chicago'));
   root.replaceChildren(page(chart, pics, every, U.future.length || U.stuck.length ? comingCard(U) : null));
