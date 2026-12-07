@@ -86,13 +86,13 @@ function sendRow(i, m, act) {
   const report = i.kind === 'report', approved = !report || readApproved(i.read);
   const acts = act ? h('span', { class: 'ap-acts' },
     !approved ? button('Open Reports', { kind: 'primary', size: 'sm', href: reportsHref(i, session().brands) })
-      : i.sendsOff ? null : button(i.none ? 'Team post' : i.stale ? 'Send anyway' : 'Send', { kind: i.none || i.stale ? 'secondary' : 'primary', size: 'sm', onClick: () => sendSheet(i, done) }),
+      : button(i.none || i.sendsOff ? 'Team post' : i.stale ? 'Send anyway' : 'Send', { kind: i.none || i.sendsOff || i.stale ? 'secondary' : 'primary', size: 'sm', onClick: () => sendSheet(i, done) }),
     approved ? button('Edit', { size: 'sm', onClick: () => editSheet(i, done) }) : null,
     canSkip(i, m.canSkipReports) ? button('Do not send', { kind: 'ghost', size: 'sm', onClick: skipIt(i, done) }) : null) : h('span', { class: 'ap-acts' }, statusDot(st.tone, st.text));
   return h('div', { class: 'ap-row' },
     h('span', { class: 'ap-kind' }, TYPE[typeOf(i)]),
     h('span', { class: 'ap-what' },
-      act && approved && !i.sendsOff ? h('button', { type: 'button', class: 't', onClick: () => sendSheet(i, done) }, titleOf(i)) : h('b', null, titleOf(i)),
+      act && approved ? h('button', { type: 'button', class: 't', onClick: () => sendSheet(i, done) }, titleOf(i)) : h('b', null, titleOf(i)),
       h('small', { class: i.hold || i.status === 'error' ? 'hold' : null }, act ? st.text + '. ' + subOf(i) : subOf(i))),
     ageCell(ageFrom(i)),
     acts);
@@ -129,7 +129,6 @@ function sendSheet(i, done) {
     const brand = i.brand || 'this brand';
     const s = sender(i, { brands: session().brands });
     const err = h('div');
-    if (s.plan.go === 'off') return swap(body, h('p', { class: 'ap-where' }, 'Sends are off for ' + brand + ', so nothing goes to its client from here.'), h('div', { class: 'ap-btns' }, button('Close', { onClick: () => sh.close() })));
     if (s.plan.go === 'team') {
       const team = button('Post in the team channel', { kind: 'primary' });
       const close = button('Close', { kind: 'ghost', onClick: () => sh.close() });

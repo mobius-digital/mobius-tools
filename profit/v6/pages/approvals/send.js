@@ -34,10 +34,11 @@ export function makeSend(i, { send = write } = {}) {
 /** What Send does for this item. read: the report's read (or the item's own), channel: { known, has }.
     -> { go: 'reports', href } a report whose read is not approved opens the brand's Reports page on that period
        { go: 'team' }            a brand with no client channel: the one thing it can do is post in its team channel
+       { go: 'team', off: true } a brand with sends off: the same, only the team post (internal, never the client)
        { go: 'send', twice }     twice when the numbers look held: the first press only asks again */
 export function sendPlan(i, { brands = [], read } = {}) {
-  if (i.sendsOff) return { go: 'off' };
   if (i.kind === 'report' && !readApproved(read !== undefined ? read : i.read)) return { go: 'reports', href: reportsHref(i, brands) };
+  if (i.sendsOff) return { go: 'team', off: true };
   if (i.none) return { go: 'team' };
   return { go: 'send', twice: !!i.hold || !!i.stale, anyway: !!i.stale };
 }
@@ -60,7 +61,6 @@ export function sender(i, { brands = [], read, send = write } = {}) {
     plan,
     get asked() { return asked; },
     async press() {
-      if (plan.go === 'off') throw new Error('Sends are off for this brand, so nothing goes to its client.');
       if (plan.go === 'reports') return { open: plan.href };
       if (plan.go === 'send' && plan.twice && !asked) { asked = true; return { ask: true }; }
       const answer = await w.send({ team: plan.go === 'team', anyway: !!plan.anyway && asked });

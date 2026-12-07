@@ -147,7 +147,7 @@ import { alarmsPass, alarmCfg, cleanAlarmCfg } from './alarms.js';
 import { markHold, recheckHolds, listHolds, holdFor } from './drafthold.js';
 import { supplyBrandOf, supplyFetch } from './stock.js';
 import { catalogPayload } from './catalog.js';
-import { sendGate, periodEnd } from '../../../profit/worker/src/sendgate.js';
+import { sendGate, periodEnd, sendsOff } from '../../../profit/worker/src/sendgate.js';
 /* /api/tw-day's 60-second memo (2026-10-26, Locus speed): key = brand | shop | day -> { at, p }. */
 const TW_DAY_MEMO = new Map();
 
@@ -3886,6 +3886,10 @@ async function dailyBriefs(env) {
       results.push({ name: a.name, date, deferred: 'out of subrequest budget - next tick picks this up' });
       continue;
     }
+
+    /* An auto-send brand with sends off (sendgate.js): the gate would refuse the send and the held path would re-draft
+       it every hour. Skip it before any Triple Whale pull. A review-first brand still gets its one draft. */
+    if (!(a.review_first || internalOnly(a)) && sendsOff(a)) { results.push({ name: a.name, date, skipped: 'sends_off' }); continue; }
 
     didWork = true;
     let r;
@@ -10627,8 +10631,11 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         /* v6 writes audit WRITES-21 (2026-12-01): hands off (goals.hands_off) is the owner's switch, on the server too;
            a goals save that leaves it as it was stays open to the team */
         if (body.goals && typeof body.goals === 'object' && !isOwner) {
-          const was = safeJson(cur.goals_json, {})?.hands_off ?? null, next = body.goals.hands_off ?? null;
+          const g0 = safeJson(cur.goals_json, {}) || {};
+          const was = g0.hands_off ?? null, next = body.goals.hands_off ?? null;
           if (JSON.stringify(was) !== JSON.stringify(next)) return json({ error: 'Only the owner can turn hands off on or off.' }, 403);
+          /* sends off (sendgate.js, audit 12-06) is the owner's switch too: a teammate or client login must not flip it */
+          if (JSON.stringify(g0.sends_off ?? null) !== JSON.stringify(body.goals.sends_off ?? null)) return json({ error: 'Only the owner can turn sends off on or off.' }, 403);
         }
         const numOrKeep = (v, keep) => v === '' ? null : (v ?? keep);
         /* active (0/1) became status; a demo brand stays a demo unless it is switched on. */

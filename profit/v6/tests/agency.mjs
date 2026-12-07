@@ -93,6 +93,7 @@ await ok('All brands: totals add up, MER over brands with both, Amazon named, to
   assert.equal(todayMissing({ sales: 0, hours: [{ hour: 0, sales: 0 }, { hour: 1, sales: 0 }], spend: 0, nowHour: 2 }), false);
   assert.equal(todayMissing({ sales: 0, hours: [] }), true);
   assert.equal(todayMissing({ sales: 870, hours: [] }), false);
+  assert.equal(todayMissing, (await import('../pages/home/homedata.js')).todayStoreMissing, 'All brands uses the home helper from PR #541, not a copy');
   const fs = await import('node:fs');
   for (const f of ['index.js', 'index7.js']) assert.match(fs.readFileSync(new URL('../pages/all-brands/' + f, import.meta.url), 'utf8'), /otherSpendLine\(r\.metrics\.spend/, f + ' names the other spend on the row');
   /* a Shopify store with no Triple Whale and no shopify row in connections is connected (VetriPaws) */

@@ -71,7 +71,7 @@ function draw() {
   const sends = m.groups.flatMap(g => g.entries.filter(e => e.type === 'send'));
   const others = m.groups.flatMap(g => g.entries.filter(e => e.type !== 'send'));
   const ready = sends.filter(i => laneOf(i) === 'ready'), reads = sends.filter(i => laneOf(i) === 'read'), check = sends.filter(i => laneOf(i) === 'check');
-  /* past their date, or a hands off brand: their own card at the bottom, never in Send all (audit 12-06) */
+  /* past their date, or a brand with sends off: their own card at the bottom, never in Send all (audit 12-06) */
   const old = sends.filter(i => laneOf(i) === 'old').sort((x, y) => (y.stale || 0) - (x.stale || 0));
 
   /* the answer line: what is here, in the order to clear it */
@@ -120,7 +120,7 @@ function draw() {
     }
     two.forEach(c => { c.classList.add('ag7-w12'); grid.append(c); });
     if (old.length) {
-      const c = card({ title: 'Old, not sent', cls: 'ag7-w12', answer: 'Past their date, or for a hands off brand. Send all never sends these. Do not send clears them.' });
+      const c = card({ title: 'Old, not sent', cls: 'ag7-w12', answer: 'Past their date, or for a brand with sends off. Send all never sends these. Do not send clears them.' });
       c.append(h('div', { class: 'ag7-rows' }, old.map(i => sendRow(i, m, act, colorOf))));
       grid.append(c);
     }
@@ -152,8 +152,8 @@ function sendRow(i, m, act, colorOf) {
   const st = statusOf(i);
   const done = what => changed(i, what);
   const acts = act ? h('div', { class: 'ag7-acts' },
-    /* sends off: no Send at all; an old one: Send anyway, which asks again before it sends */
-    i.sendsOff ? null : btn(i.none ? 'Team post' : i.stale ? 'Send anyway' : 'Send', { kind: laneOf(i) === 'ready' && !batchOf(P.ready || []).length ? 'yes' : 'solid', onClick: () => sendSheet(i, done) }),  /* the row's yes: filled ink, ember stays on Send all */
+    /* sends off: only the team post (internal); an old one: Send anyway, which asks again before it sends */
+    btn(i.none || i.sendsOff ? 'Team post' : i.stale ? 'Send anyway' : 'Send', { kind: laneOf(i) === 'ready' && !batchOf(P.ready || []).length ? 'yes' : 'solid', onClick: () => sendSheet(i, done) }),  /* the row's yes: filled ink, ember stays on Send all */
     !i.none && i.kind === 'brief' ? btn('Edit', { onClick: () => editSheet(i, done) }) : null,
     i.kind === 'report' ? btn('Read', { onClick: () => readSheet(i, done) }) : null,
     canSkip(i, m.canSkipReports) ? btn('Do not send', { kind: 'quiet', onClick: skipIt(i, done) }) : null) : h('div', { class: 'ag7-acts' }, stateChip(null, st.text));
@@ -281,7 +281,6 @@ function sendSheet(i, done) {
     const brand = i.brand || 'this brand';
     const s = sender(i, { brands: session().brands });
     const err = h('div');
-    if (s.plan.go === 'off') return fill(body, h('p', null, 'Sends are off for ' + brand + ', so nothing goes to its client from here.'), h('div', { class: 'l7-sh-acts' }, btn('Close', { onClick: close })));
     if (s.plan.go === 'team') {
       const team = btn('Post in the team channel', { kind: 'yes' });
       const press = pressOnce(s);
@@ -291,7 +290,8 @@ function sendSheet(i, done) {
         catch (e) { team.disabled = false; err.replaceChildren(h('p', { class: 'ag7-err' }, 'Not posted: ' + errText(e))); }
       });
       const text = i.kind === 'brief' ? txt.text : txt.post || txt.summary;
-      return fill(body, h('p', null, h('b', null, brand + ' has no client channel. '), 'Nothing can go to the client from here. Set a client channel in the brand\'s settings first.'),
+      return fill(body, s.plan.off ? h('p', null, h('b', null, 'Sends are off for ' + brand + '. '), 'Nothing goes to its client from here.')
+        : h('p', null, h('b', null, brand + ' has no client channel. '), 'Nothing can go to the client from here. Set a client channel in the brand\'s settings first.'),
         h('p', { class: 'ag7-note' }, 'You can post it in the brand\'s team channel instead. The client does not see that.'), text ? post(text) : null, err, h('div', { class: 'l7-sh-acts' }, team, btn('Close', { kind: 'quiet', onClick: close })));
     }
     const lines = [

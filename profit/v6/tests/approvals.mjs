@@ -272,8 +272,15 @@ await ok('old news never rides in Send all: week-old dailies, long-past reports 
   await fresh.press();
   assert.deepEqual(sent[1].body, { act: NL, date: '2026-12-05' }, 'a fresh one never carries anyway');
   const off = sender(by('brief|' + SS + '|2026-12-05'), { brands, send: fake });
-  assert.equal(off.plan.go, 'off');
-  await assert.rejects(off.press(), /Sends are off/); assert.equal(sent.length, 2);
+  assert.deepEqual(off.plan, { go: 'team', off: true }, 'sends off keeps the team post, never the client send');
+  await off.press();
+  assert.deepEqual(sent[2], { name: 'brief.send', body: { act: SS, date: '2026-12-05', to: 'team' } }, 'only ever to the team channel');
+  const fs = await import('node:fs');
+  for (const f of ['approvals7.js', 'index.js']) {
+    const src = fs.readFileSync(new URL('../pages/approvals/' + f, import.meta.url), 'utf8');
+    assert.match(src, /i\.none \|\| i\.sendsOff \? 'Team post'/, f + ': a sends-off row still shows Team post');
+    assert.ok(!/hands off brand/.test(src), f + ': says sends off, not hands off');
+  }
 });
 
 await ok('sends off is its own flag: Synergy by default, Ice & Gold (hands off for buying) still sends; same rule as the server', async () => {

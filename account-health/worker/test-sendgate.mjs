@@ -73,5 +73,20 @@ await ok('every send route goes through the gated functions and passes anyway th
   assert.match(src, /sendReport\(env, acct, meta\.p, meta\.s\)/);
 });
 
+await ok('the hourly brief run skips an auto-send brand with sends off before any work (no hourly re-draft)', () => {
+  const src = fs.readFileSync(new URL('./src/worker.js', import.meta.url), 'utf8');
+  const at = src.indexOf("skipped: 'sends_off'");
+  assert.ok(at > 0, 'the skip exists');
+  const before = src.slice(Math.max(0, at - 400), at), after = src.slice(at, at + 4000);
+  assert.match(before, /!\(a\.review_first \|\| internalOnly\(a\)\) && sendsOff\(a\)/);
+  assert.match(after, /continue;[\s\S]*didWork = true;[\s\S]*sendBrief\(env, a, date, \{ skipIfSent: true \}\)/, 'before didWork and the send');
+});
+
+await ok('a change to sendgate.js redeploys account-health', () => {
+  const wf = fs.readFileSync(new URL('../../.github/workflows/deploy-workers.yml', import.meta.url), 'utf8');
+  const m = wf.match(/\^profit\/worker\/src\/\(([^)]+)\)\\\.js/);
+  assert.ok(m && m[1].split('|').includes('sendgate'), 'sendgate in the account-health redeploy regex');
+});
+
 console.log(`sendgate: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
