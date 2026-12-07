@@ -31,7 +31,7 @@ import { assetsFor, inspoFor, linkFor, madeFor, send, why } from './lib/reads.js
 import { sampleWrite } from './lib/sample.js';
 import { sampleWrite as sampleProdWrite } from './sample.js';
 import { openNewCard } from './newcard7.js';
-import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, MADE_CAP, STAGE_WORD, countRow, capLine, settingChips, photoSrc, refFace, savedBy, linkProblem, dayLabel, peopleStart, hasLooks, createFlow, safeHref, madeAt, metaWord, madeMatches, cardHref } from './lib/model.js';
+import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, MADE_CAP, STAGE_WORD, countRow, capLine, morePhotos, settingChips, photoSrc, refFace, savedBy, linkProblem, dayLabel, peopleStart, hasLooks, createFlow, safeHref, madeAt, metaWord, madeMatches, cardHref } from './lib/model.js';
 import { LIB7_CSS } from './lib7-css.js';
 
 const PEOPLE_KEY = 'library.people';
@@ -72,11 +72,11 @@ function page(el, ctx, first, alive) {
     if (r.error) throw new Error('Saved, but the list could not be read again: ' + r.error);
     return r.data;
   }, send });
-  const st = { mq: '', q: '', people: peopleStart(settingNow(PEOPLE_KEY, 'all'), first.photos && first.photos.data), setting: '', waiting: false };
+  const st = { mq: '', q: '', people: peopleStart(settingNow(PEOPLE_KEY, 'all'), first.photos && first.photos.data), setting: '', waiting: false, kind: 'photos', paging: false };
   let grid = first.photos, gridTicket = 0, timer = null;
   const S = () => F.state;
   const srcOf = (x, i) => photoSrc(base, act, x) || (isSample() ? sampleSrc(i) : null);
-  const filtered = () => !!(st.q || st.people !== 'all' || st.setting);
+  const filtered = () => !!(st.q || st.people !== 'all' || st.setting || st.kind === 'ads');
 
   const bodyEl = h('div', { class: 'l7-lib-body' });
   const tabsHost = h('div', { class: 'l7-lib-tabs' });
@@ -134,7 +134,7 @@ function page(el, ctx, first, alive) {
     filtersEl = h('div', { class: 'l7-lib-chips' });
     nEl = h('p', { class: 'l7-lib-n', role: 'status' });
     gridEl = h('div', { class: 'l7-lib-grid', role: 'list', 'aria-label': 'Photos' });
-    capEl = h('p', { class: 'l7-lib-n' });
+    capEl = h('div', { class: 'l7-lib-more' });
     bodyEl.replaceChildren(h('div', { class: 'l7-lib-tools' }, q.el, nEl), filtersEl, gridEl, capEl);
     drawFilters(); drawGrid();
   }
@@ -146,17 +146,20 @@ function page(el, ctx, first, alive) {
     } }));
     const waiting = chip('Waiting for tags', { on: st.waiting, onClick: () => { st.waiting = !st.waiting; drawFilters(); drawGrid(); } });
     const sets = settingChips(d.settings).map(x => chip(x.label, { on: st.setting === x.id, count: x.n, onClick: () => { st.setting = st.setting === x.id ? '' : x.id; drawFilters(); refilter(); } }));
+    /* finished ads sitting in the photo folder are kept out of Photos (audit 2026-12-06); this chip shows only them */
+    const ads = +d.ads > 0 ? chip('Finished ads in the folder', { on: st.kind === 'ads', count: +d.ads, onClick: () => { st.kind = st.kind === 'ads' ? 'photos' : 'ads'; drawFilters(); refilter(); } }) : null;
     const back = keepFocus(filtersEl);
     /* one filter row: who is in it, then the settings after a thin line (audit 2026-12-06: photos start higher) */
     filtersEl.replaceChildren(h('div', { class: 'l7-lib-row', role: 'group', 'aria-label': 'Filter the photos' },
       h('span', { role: 'group', 'aria-label': 'People', style: 'display:contents' }, ...people, waiting),
       sets.length ? h('span', { class: 'l7-lib-sep', 'aria-hidden': 'true' }) : null,
-      sets.length ? h('span', { role: 'group', 'aria-label': 'Setting', style: 'display:contents' }, ...sets) : null));
+      sets.length ? h('span', { role: 'group', 'aria-label': 'Setting', style: 'display:contents' }, ...sets) : null,
+      ads ? h('span', { class: 'l7-lib-sep', 'aria-hidden': 'true' }) : null, ads));
     back();
   }
   async function readGrid({ fresh = false } = {}) {
     const my = ++gridTicket;
-    const r = await assetsFor(act, { q: st.q, people: st.people, setting: st.setting }, { fresh });
+    const r = await assetsFor(act, { q: st.q, people: st.people, setting: st.setting, kind: st.kind }, { fresh });
     if (my !== gridTicket || !alive()) return false;
     grid = r; return true;
   }
@@ -169,13 +172,35 @@ function page(el, ctx, first, alive) {
   function drawGrid() {
     if (!gridEl) return;
     if (!grid.data) { gridEl.replaceChildren(stateBox({ kind: 'error', title: 'Could not search the photos', text: grid.error || 'Try again.', action: 'Try again', onAction: () => refilter({ fresh: true }) })); return; }
-    let items = grid.data.items || [];
+    const all = grid.data.items || [];
+    let items = all;
     if (st.waiting) items = items.filter(x => x.status === 'new');
     const on = filtered() || st.waiting;
-    nEl.textContent = on ? plural(items.length, 'photo') + ' match' : plural(items.length, 'photo') + ', newest first';
-    capEl.textContent = capLine(items.length, PHOTO_CAP) || '';
-    if (!items.length) { gridEl.replaceChildren(stateBox({ kind: 'filtered', title: 'No photo matches', text: 'Try fewer words or another chip.' })); return; }
+    const word = st.kind === 'ads' ? 'finished ad' : 'photo';
+    /* the library total only describes the unfiltered read; a filtered read pages until a short page comes back */
+    const total = !filtered() ? photoCount() : null;
+    const more = !st.waiting && morePhotos(all.length, grid.lastPage != null ? grid.lastPage : all.length, total);
+    nEl.textContent = on ? plural(items.length, word) + ' match' + (more ? ' so far' : '')
+      : (total != null && total > all.length ? num(all.length) + ' of ' + plural(total, word) : plural(items.length, word)) + ', newest first';
+    if (!more) capEl.replaceChildren();
+    else capEl.replaceChildren(btn(st.paging ? 'Reading...' : 'Show ' + num(PHOTO_CAP) + ' more', { kind: 'quiet', icon: 'plus', onClick: showMore }));
+    if (!items.length) { gridEl.replaceChildren(stateBox({ kind: 'filtered', title: st.kind === 'ads' ? 'No finished ads match' : 'No photo matches', text: 'Try fewer words or another chip.' })); return; }
     gridEl.replaceChildren(...items.map((x, i) => photoTile(x, i)));
+  }
+  /* Show more: the next page of the same read (offset = what is shown), added under the grid */
+  async function showMore() {
+    if (st.paging || !grid.data) return;
+    st.paging = true; drawGrid();
+    const my = gridTicket, cur = grid;
+    const r = await assetsFor(act, { q: st.q, people: st.people, setting: st.setting, kind: st.kind, offset: (cur.data.items || []).length }, { fresh: true });
+    st.paging = false;
+    if (!alive() || my !== gridTicket || grid !== cur) return;
+    if (r.error || !r.data) { toast7({ text: 'Could not read more photos: ' + (r.error || 'try again') }); drawGrid(); return; }
+    const seen = new Set((cur.data.items || []).map(x => x.file_id));
+    const add = (r.data.items || []).filter(x => !seen.has(x.file_id));
+    cur.data.items = [...(cur.data.items || []), ...add];
+    cur.lastPage = (r.data.items || []).length;
+    drawGrid();
   }
   function photoTile(x, i) {
     const src = srcOf(x, i);

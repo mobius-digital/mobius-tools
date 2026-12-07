@@ -114,8 +114,8 @@ function teamBoard(root, ctx, data) {
       write ? h('a', { class: 'btn secondary sm', href: oldCardLink(act), target: '_blank', rel: 'noopener' }, ic('plus'), h('span', { class: 'btn-l' }, 'New card in the current ' + APP_NAME)) : null);
   }
   function drawTiles(cards) {
-    const n = counts(cards);
-    swap(tilesEl, ...FILTERS.map(f => {
+    const n = counts(cards, today);
+    swap(tilesEl, ...FILTERS.filter(f => !f.hideZero || n[f.id] || st.filter === f.id).map(f => {
       const b = h('button', { type: 'button', class: 'pr-tile' + (f.id === 'late' && n.late ? ' bad' : ''), 'aria-pressed': String(st.filter === f.id) },
         h('b', null, String(n[f.id])), h('span', null, f.label));
       b.addEventListener('click', () => { st.filter = st.filter === f.id ? null : f.id; draw(); });
@@ -146,7 +146,7 @@ function teamBoard(root, ctx, data) {
     drawTiles(cards);
     const w = dueThisWeek(cards, today);
     swap(weekEl, w.total ? ['Due this week, ', day(w.from), ' to ', day(w.to), ': ', h('b', null, `${w.done} of ${w.total} ready`)] : 'Nothing due this week.');
-    const list = shown(cards, { filter: st.filter, mine: st.mine, me });
+    const list = shown(cards, { filter: st.filter, mine: st.mine, me, today });
     if (!cards.length) { swap(boardEl, empty({ title: 'No cards on this board yet', text: 'A card appears here when a brief is written for this brand.', icon: 'board' })); return; }
     swap(boardEl, ...boardColumns(list).map(col => h('section', { class: 'pr-col', 'aria-label': col.label },
       h('div', { class: 'pr-col-h' }, col.label, h('span', null, String(col.cards.length))),

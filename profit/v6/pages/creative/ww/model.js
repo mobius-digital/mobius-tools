@@ -61,6 +61,34 @@ export function goalState(ad, goals) {
   return 'under';
 }
 
+/** Is the ad off in Meta now? Only a known status counts: no status = we do not know, so no mark. */
+export const isOff = a => !!a && !!a.status && String(a.status).toUpperCase() !== 'ACTIVE';
+
+/** The ad call rules' bar for a winner: 3 or more sales on goal (audit 2026-12-06: a 11.62x on $104 was "Best ad"). */
+export const BEST_MIN_SALES = 3;
+
+/** The best ad: meeting the goal (so past 3 days and 2x goal CPA spent), with BEST_MIN_SALES+ sales, and spend at or
+    over the floor (2x the goal cost per sale; with no cost known, 2x the goal measure read as dollars cannot be made,
+    so the sales bar carries it). The most sales wins; a tie goes to the better goal measure, then the bigger spend.
+    -> the ad, or null when nothing has earned it. */
+export function bestAd(ads, goals) {
+  if (!hasGoal(goals)) return null;
+  const pool = (ads || []).filter(a => goalState(a, goals) === 'meeting' && ok(a.purchases) && +a.purchases >= BEST_MIN_SALES
+    && (!ok(goals.floor) || (ok(a.spend) && +a.spend >= goals.floor)));
+  if (!pool.length) return null;
+  const by = goals.measure === 'roas' ? (x, y) => (+y.roas || 0) - (+x.roas || 0) : (x, y) => (+x.cpa || 9e9) - (+y.cpa || 9e9);
+  return pool.slice().sort((x, y) => (+y.purchases - +x.purchases) || by(x, y) || ((+y.spend || 0) - (+x.spend || 0)))[0];
+}
+
+/** The wall's buckets, one per ad, so they add up to the total: meeting / under / early by goal, and 'other' for ads
+    with no goal state (lead ads, or no goal set). Fatigued is a watch mark on top, never its own bucket.
+    -> { total, meeting, under, early, other } */
+export function wallCounts(ads, goals) {
+  const c = { total: 0, meeting: 0, under: 0, early: 0, other: 0 };
+  for (const a of ads || []) { c.total += 1; const s = goalState(a, goals); c[s && s in c ? s : 'other'] += 1; }
+  return c;
+}
+
 /** Whole percents that add up to 100 (largest remainder). shares: numbers summing to 1. */
 export function wholePercents(shares) {
   const raw = shares.map(s => (ok(s) ? +s * 100 : 0));

@@ -158,6 +158,12 @@ test('assets: the search, people, setting and source filters', async () => {
   assert.deepEqual(await ids('setting=white+background'), ['file_two']);
   assert.deepEqual(await ids('source=locus'), ['file_one']);
   assert.deepEqual(await ids('limit=1'), ['file_one']);
+  /* paging and finished ads (audit 2026-12-06): offset reads past the first page; kind=photos keeps the photos,
+     kind=ads only finished ads (none in this library) */
+  assert.deepEqual(await ids('limit=1&offset=1'), ['file_two']);
+  assert.deepEqual(await ids('kind=photos'), ['file_one', 'file_two']);
+  assert.deepEqual(await ids('kind=ads'), []);
+  assert.equal((await call(e, 'GET', `/ah/api/assets?act=${NORTH}`, { token })).json.ads, 0);
 });
 
 test('assets: a brand is needed, and "all" is not one', async () => {

@@ -2,6 +2,8 @@
      STUDIO                      the source word the server stores for a look made in Studio (config.js STUDIO_SOURCE)
      PHOTO_CAP, REF_CAP          the server's own caps: 400 photos a read, the newest 200 references
      assetQuery(act, filters)    GET /api/assets with the filters the server takes (q, people, setting, source), in order
+                                 + kind (photos by default: finished ads stay out of Photos) and offset (the next page)
+     morePhotos(shown, last, total)  true when photos wait past the ones shown (the Show more button)
      peopleFilter(id)            the People chip -> { people, source }
      countRow(answer, now)       the five figures over the grid (Photos, Added in the last 30 days, With people,
                                  Waiting for tags, Made in Studio), each with what it covers
@@ -56,7 +58,7 @@ export function safeHref(u) {
 }
 
 /** The read for the photos with the filters the server takes. Empty filters are left out; the order is fixed. */
-export function assetQuery(act, { q = '', people = 'all', setting = '' } = {}) {
+export function assetQuery(act, { q = '', people = 'all', setting = '', kind = 'photos', offset = 0 } = {}) {
   const p = new URLSearchParams();
   p.set('act', String(act || ''));
   const words = String(q || '').trim().replace(/\s+/g, ' ');
@@ -66,6 +68,9 @@ export function assetQuery(act, { q = '', people = 'all', setting = '' } = {}) {
   if (setting) p.set('setting', String(setting));
   if (f.source) p.set('source', f.source);
   p.set('limit', String(PHOTO_CAP));
+  /* kind: photos (finished ads in the folder left out, audit 2026-12-06), ads (only those), all; offset: the next page */
+  if (kind === 'photos' || kind === 'ads') p.set('kind', kind);
+  if (+offset > 0) p.set('offset', String(Math.floor(+offset)));
   return '/api/assets?' + p.toString();
 }
 
@@ -77,7 +82,8 @@ export function countRow(answer, now = Date.now()) {
   const c = a.counts || {};
   const items = Array.isArray(a.items) ? a.items : [];
   const has = Object.keys(c).length > 0 || items.length > 0;
-  const total = (+c.tagged || 0) + (+c.new || 0);
+  /* finished ads in the folder (the server's ads count) are not photos */
+  const total = Math.max(0, (+c.tagged || 0) + (+c.new || 0) - (+a.ads || 0));
   const capped = items.length >= PHOTO_CAP;
   const of = capped ? 'Of the newest ' + items.length : 'In the library';
   const added = items.filter(x => { const t = when(x.modified); return t != null && now - t <= 30 * DAY && t <= now + DAY; }).length;
@@ -88,6 +94,13 @@ export function countRow(answer, now = Date.now()) {
     { id: 'waiting', label: 'Waiting for tags', value: has ? (+c.new || 0) : null, note: 'Tagged a few each hour' },
     { id: 'studio', label: 'Made in Studio', value: has ? (a.looks != null ? +a.looks || 0 : items.filter(x => x.source === STUDIO).length) : null, note: 'Looks made in Studio' },
   ];
+}
+
+/** True when more photos wait past the ones shown: with a library total (no filter), fewer shown than it holds; with a
+    filter (no total), the last page came back full. */
+export function morePhotos(shown, lastPage, total = null) {
+  if (total != null && isFinite(total)) return shown < total;
+  return lastPage >= PHOTO_CAP;
 }
 
 /** The line under a grid that reached the server's cap. */
