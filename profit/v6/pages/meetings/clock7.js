@@ -79,13 +79,13 @@ export function clock7(call, kind, nSteps, { stepId = () => null, onNext = null,
 }
 
 /** The stepper row inside the nav meeting.js owns. onGo(step) jumps. -> [count node, list node] */
-export function stepper7(list, currentId, { finished = false, onGo } = {}) {
-  const r = stepRow(list, currentId, { finished });
+export function stepper7(list, currentId, { finished = false, ran = null, onGo } = {}) {
+  const r = stepRow(list, currentId, { finished, ran });
   const ol = h('ol', { class: 'mt7-steps' }, r.items.map((it, k) => {
     const b = h('button', { type: 'button', class: 'mt7-st ' + it.state + (it.cur ? ' cur' : ''), 'aria-current': it.cur ? 'step' : null },
       h('span', { class: 'mt7-st-dot', 'aria-hidden': 'true' }, it.state === 'done' ? ic('check') : String(it.n)),
       h('span', { class: 'mt7-st-l' }, it.label),
-      it.state === 'done' ? h('span', { class: 'sr' }, ', done') : null);
+      it.state === 'done' ? h('span', { class: 'sr' }, ', done') : it.state === 'notrun' ? h('span', { class: 'sr' }, ', not run') : null);
     b.addEventListener('click', () => onGo && onGo(list[k]));
     return h('li', null, b);
   }));

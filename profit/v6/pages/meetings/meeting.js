@@ -9,25 +9,25 @@
    The page has no load(): it loads inside render, so a newer saved read (lx:fresh) never redraws a call mid typing. */
 
 import { fixedLine } from '../../sources.js';
+import { APP_NAME } from '../../config.js';
 import { h, ic, pill, addStyles, svgNode, swap } from '../../kit.js';
 import { block } from '../../kit/blocks.js';
 import { kpiTile } from '../../kit/tile.js';
 import { grainChart, phoneWidth } from '../../kit/ember.js';
-import { salesByChannel as channelTable } from '../../kit/channels.js';
 import { adCard } from '../../kit/adcard.js';
 import { empty, skeleton } from '../../kit/states.js';
 import { toast, confirm } from '../../kit/overlay.js';
-import { numText } from '../../kit/number.js';
+import { numText, columnText, wholeColumn } from '../../kit/number.js';
 import { title } from '../../defs.js';
 import { changes, changeSplit, plainStatus, sourceRows, adsState, adCreatives } from '../../metrics.js';
 import { goalFor } from '../../goals.js';
 import { localDate, windowFor, DEFAULT_TZ } from '../../window.js';
 import { datesLabel, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
-import { session, brandBySlug, can } from '../../session.js';
+import { session, brandBySlug, can, onSession } from '../../session.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
 import { write, setWriter } from '../../write.js';
-import { bestAds, platformRows } from '../reports/model.js';
+import { bestAds } from '../reports/model.js';
 import { generateReport, madeWords } from '../reports/panel.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
@@ -39,7 +39,7 @@ import { isV7 } from '../../look.js';
 import { pageAsk } from '../../kit/v7.js';
 import { MEET7_CSS } from './meeting7-css.js';
 import { clock7, stepper7 } from './clock7.js';
-import { answerLine, clock7State } from './meet7-model.js';
+import { answerLine, clock7State, byApp, ranSteps, platSplit } from './meet7-model.js';
 import { typedLines } from './model.js';
 
 const POLL_MS = 4000, TEXT_MS = 600, RETRY_MS = 3000, CLAIM_MS = 2 * 60e3;
@@ -60,7 +60,8 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 const dayWord = s => { if (!s) return ''; const d = new Date(s + 'T12:00:00Z'); return `${WD[d.getUTCDay()]} ${MON[d.getUTCMonth()]} ${d.getUTCDate()}`; };
 const clock = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 const stamp = (iso, tz = DEFAULT_TZ) => { try { return new Date(iso).toLocaleString('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
-const firstName = e => { const w = String(e || '').split('@')[0].split(/[._-]/)[0]; return w ? w[0].toUpperCase() + w.slice(1) : 'the team'; };
+/* the old auto finish stamp ("<app> (finished at noon)") reads as the app name, never the raw stamp */
+const firstName = e => { if (byApp(e)) return APP_NAME; const w =String(e || '').split('@')[0].split(/[._-]/)[0]; return w ? w[0].toUpperCase() + w.slice(1) : 'the team'; };
 /* the phone layout (B4): the same break the styles use */
 const narrow = () => typeof matchMedia === 'function' && matchMedia('(max-width: 767px)').matches;
 const KEEP = id => 'lx6_meet|' + id;
@@ -112,10 +113,18 @@ function controller(root, ctx, kind) {
   const finished = () => !!(C.call && C.call.status === 'finished');
   /* a Finish running now (here or in another tab); one older than the worker's claim window was cut off */
   const finishing = () => !!(C.call && C.call.status === 'finishing');
+  /* 2026-12-06 audit (C-18): a call the app closed (the old noon auto finish) was not run by anyone: its steps say
+     "Not run" unless something was typed on them, and the head says who closed it */
+  const closedByApp = () => finished() && byApp(C.call.finished_by);
+  const finishedPill = () => (closedByApp()
+    ? pill('warn', 'Not run, closed by ' + APP_NAME + ' ' + clock(C.call.finished_at))
+    : pill('good', 'Finished ' + clock(C.call.finished_at) + (isClient ? '' : ' by ' + firstName(C.call.finished_by))));
   const staleFinish = () => finishing() && !C.finishingHere && Date.now() - Date.parse(C.call.updated_at || 0) > CLAIM_MS;
   const isClient = kind === 'client';
   /* the report state chip: Reports says "Read drafted" (its read is drafted); in a meeting it reads as the report */
-  const chipWord = t => (v7 && t === 'Read drafted' ? 'Report drafted' : t);
+  /* 2026-12-06 audit (C-48): "Drafted" and "Report drafted" sat side by side for two different states. In a meeting
+     the report is the subject, so the words say which part is drafted. */
+  const chipWord = t => (t === 'Read drafted' ? 'Summary drafted' : t === 'Drafted' ? 'Report drafted' : t);
 
   /* ---------- start ---------- */
   C.start = async () => {
@@ -129,7 +138,14 @@ function controller(root, ctx, kind) {
     if (isClient) {
       const want = query().get('brand');
       const b = want ? brandBySlug(want) : null;
-      if (!b) return pickBrand();
+      if (!b) {
+        /* 2026-12-06 audit (C-8): the picker listens for the pick itself. It used to return before the lx:query listener
+           was added, so a picked brand changed the address and nothing else. A brand in the address the session has
+           not loaded yet opens as soon as the brands arrive. */
+        window.addEventListener('lx:query', onQuery);
+        if (want) C.offSession = onSession(() => { if (!C.stopped && brandBySlug(want)) restart(); });
+        return pickBrand();
+      }
       C.act = b.id;
     }
     let open;
@@ -165,6 +181,7 @@ function controller(root, ctx, kind) {
     if (C.stepRO) C.stepRO.disconnect();
     clearInterval(C.poll); clearInterval(C.clockTimer); clearTimeout(C.retry);
     if (C.next) C.next.stop();
+    if (C.offSession) { C.offSession(); C.offSession = null; }
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('lx:query', onQuery);
     document.body.classList.remove('mt-present');
@@ -184,7 +201,18 @@ function controller(root, ctx, kind) {
   function pickBrand() {
     const list = (session().brands || []).filter(b => b.status !== 'paused');
     swap(page, block({ title: 'Client call', range: 'Pick the brand on the call', share: false },
-      h('ul', { class: 'mt-list' }, list.map(b => h('li', null, h('a', { class: 'mt-t', href: String(location.hash).split('?')[0] + '?brand=' + encodeURIComponent(b.slug) }, b.name))))));
+      h('ul', { class: 'mt-list' }, list.map(b => {
+        const href = String(location.hash).split('?')[0] + '?brand=' + encodeURIComponent(b.slug);
+        /* the pick opens the call right here: the address is set and the page redrawn, never left to a hashchange */
+        const a = h('a', { class: 'mt-t', href }, b.name);
+        a.addEventListener('click', e => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+          e.preventDefault();
+          setParam('brand', b.slug);
+          restart();
+        });
+        return h('li', null, a);
+      }))));
   }
 
   /* ---------- head, pills, foot ---------- */
@@ -199,7 +227,7 @@ function controller(root, ctx, kind) {
       swap(headEl, ask,
         h('div', { class: 'mt7-meta' }, h('span', { class: 'mt-week' }, (isClient ? 'Client call, ' + (b ? b.name : '') + ', ' : 'Team meeting, ') + 'week of ' + weekLabel()),
           finishing() ? pill('warn', staleFinish() ? 'Finish cut off' : 'Finishing') : null,
-          finished() ? pill('good', 'Finished ' + clock(C.call.finished_at) + (isClient ? '' : ' by ' + firstName(C.call.finished_by))) : null,
+          finished() ? finishedPill() : null,
           h('span', { class: 'sp' }), saveEl, present),
         h('p', { class: 'mt-model' }, 'Numbers from each brand\'s weekly report as it will be sent. Spend from each platform. Sales credited by Triple Whale last platform click.'));
       paintSave(); paintAnswer();
@@ -209,7 +237,7 @@ function controller(root, ctx, kind) {
       h('h1', { class: 'mt-title' + (isClient ? '' : ' mt-dup') }, isClient ? 'Client call, ' + (b ? b.name : '') : 'Team meeting'),
       h('span', { class: 'mt-week' }, weekLabel()),
       finishing() ? pill('warn', staleFinish() ? 'Finish cut off' : 'Finishing') : null,
-      finished() ? pill('good', 'Finished ' + clock(C.call.finished_at) + (isClient ? '' : ' by ' + firstName(C.call.finished_by))) : null,
+      finished() ? finishedPill() : null,
       h('span', { class: 'sp' }), saveEl, present,
       h('p', { class: 'mt-model' }, 'Numbers from each brand\'s weekly report as it will be sent. Spend from each platform. Sales credited by Triple Whale last platform click.'));
     paintSave();
@@ -224,13 +252,14 @@ function controller(root, ctx, kind) {
     if (!v7 || !answerEl || !C.call) return;
     const v = settingNow('meet.clock:' + C.call.id, null);
     const made = finished() ? (pv => (pv.nothing ? '' : pv.rows.map(r => r.name + ': ' + (isClient ? clientWords(r.asks, r.tasks) : r.text)).concat(pv.agency ? ['Agency: ' + pv.agency.text] : []).join('. ')))(finishPreview(C.state, isClient ? 'client' : 'team', C.brands, C.act)) : '';
-    answerEl.textContent = answerLine({ list: C.steps, currentId: C.step && C.step.id, clock: finished() ? null : clock7State(v && typeof v === 'object' ? v : { min: clockDefault(isClient ? 'client' : 'team') }, { steps: C.steps.length }), finished: finished(), made });
+    answerEl.textContent = answerLine({ list: C.steps, currentId: C.step && C.step.id, clock: finished() ? null : clock7State(v && typeof v === 'object' ? v : { min: clockDefault(isClient ? 'client' : 'team') }, { steps: C.steps.length }), finished: finished(), made, app: closedByApp() ? APP_NAME : false });
   }
   function drawPills() {
     if (v7) {
-      const st = stepper7(C.steps, C.step && C.step.id, { finished: finished(), onGo: go });
+      const ran = closedByApp() ? ranSteps(C.state, C.steps) : null;
+      const st = stepper7(C.steps, C.step && C.step.id, { finished: finished(), ran, onGo: go });
       swap(pillsEl, st.list);
-      swap(whereEl, h('span', { class: 'mt7-count' }, finished() ? 'Finished, ' + C.steps.length + ' steps' : st.count), h('h2', { class: 'mt7-now' }, C.step ? C.step.label : ''),
+      swap(whereEl, h('span', { class: 'mt7-count' }, ran ? (ran.size ? `Not run, ${ran.size} of ${C.steps.length} steps typed on` : 'Not run') : finished() ? 'Finished, ' + C.steps.length + ' steps' : st.count), h('h2', { class: 'mt7-now' }, C.step ? C.step.label : ''),
         C.step && C.step.kind === 'brand' && !isClient && C.step.strat ? h('span', { class: 'mt7-strat' }, 'Strategist ' + C.step.strat) : null);
     } else swap(pillsEl, ...C.steps.map(s => {
       const b = h('button', { type: 'button', class: 'mt-pill', 'aria-current': s === C.step ? 'step' : null }, s.kind === 'finish' && finished() ? ic('check') : null, s.label);
@@ -283,10 +312,10 @@ function controller(root, ctx, kind) {
     const names = Object.fromEntries(C.brands.map(b => [b.act_id, b.name]));
     const groups = typedLines(C.state, isClient ? 'client' : 'team', names, dayWord);
     const n = groups.reduce((a, g) => a + g.rows.reduce((x, r) => x + r.lines.length, 0), 0);
-    swap(decidedEl, h('div', { class: 'mt7-dec-h' }, h('h2', { id: 'mt7-dec-h' }, finished() ? 'Decisions' : 'Decided so far'), h('span', { class: 'l7-win' }, n ? n + (n === 1 ? ' line' : ' lines') : 'Nothing yet')),
+    swap(decidedEl, h('div', { class: 'mt7-dec-h' }, h('h2', { id: 'mt7-dec-h' }, finished() ? 'Decisions' : 'Decided so far'), h('span', { class: 'l7-win' }, n ? n + (n === 1 ? ' line' : ' lines') : finished() ? 'Nothing decided' : 'Nothing yet')),
       groups.length ? h('div', { class: 'mt7-dec-g' }, groups.map(g => h('div', { class: 'mt7-dec-b' }, isClient ? null : h('h3', null, g.name),
         h('dl', null, g.rows.map(row => [h('dt', null, row.label), h('dd', null, row.lines.length > 1 ? h('ul', null, row.lines.map(l => h('li', null, l))) : row.lines[0])]).flat()))))
-        : h('p', { class: 'mt7-dec-none' }, 'Lines typed in the band under each step gather here as the call goes.'));
+        : h('p', { class: 'mt7-dec-none' }, closedByApp() ? 'Nobody ran this meeting. ' + APP_NAME + ' closed it and nothing was decided.' : finished() ? 'Nothing was typed on this call.' : 'Lines typed in the band under each step gather here as the call goes.'));
   }
   function drawFoot() {
     drawDecided(); paintAnswer();
@@ -588,9 +617,9 @@ function controller(root, ctx, kind) {
       const slug = encodeURIComponent(x.b.slug);
       const links = isClient ? {} : Object.fromEntries(['meta', 'google', 'tiktok', 'amazon'].map(id => [id, `#/brand/${slug}/ads/${id}`]));
       /* the rows add up to the store through the remainder row; the same check Reports prints */
-      const t = platformRows({ store: f.store, spend: f.spend, credited: f.credited, roas: f.roas });
-      return [channelTable({ t: sr, model: FROZEN_MODEL, spendFails: [], links, label: 'By platform' }),
-        t.overCredited != null ? h('p', { class: 'mt-warn' }, 'This model credits some orders to more than one platform.') : null];
+      /* 2026-12-06 audit (C-20): the meeting's own platform table. The Total row is the sum of the rows above it, new
+         customers are said once for the store (Triple Whale does not split them by platform here), no empty column */
+      return platTable(platSplit(sr), { links, nc: f.nc.value, store: f.store.value });
     });
     const dayBlock = later({ title: 'Day by day', source: 'Store sales by day, the previous week dashed' }, x.rep, r => {
       const s2 = r.frozen && r.frozen.store;
@@ -662,20 +691,46 @@ function controller(root, ctx, kind) {
     }));
   }
 
+  /* By platform on a brand step: Platform, Spend, Sales, ROAS. */
+  function platTable(m, { links = {}, nc = null, store = null } = {}) {
+    const name = r => {
+      const kids = [r.logo ? svgNode(sourceLogo(r.logo, 16)) : null, h('span', null, r.label), r.outside ? h('small', null, 'Not in store sales') : null];
+      return links[r.id] ? h('a', { class: 'mt-pt-ch', href: links[r.id] }, ...kids) : h('span', { class: 'mt-pt-ch' }, ...kids);
+    };
+    /* a money column holding $1,000 or more is whole dollars all the way down (as the kit's tables do) */
+    const wS = wholeColumn([...m.rows.map(r => r.spend), m.total.spend]), wR = wholeColumn([...m.rows.map(r => r.sales), m.total.sales]);
+    const cellMoney = (v, whole) => (v == null ? h('span', { class: 'muted' }, 'None') : columnText(v, 'money', { whole }));
+    const table = h('table', { class: 'mt-pt', 'aria-label': 'By platform' },
+      h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Platform'), h('th', { scope: 'col', class: 'n' }, 'Spend'), h('th', { scope: 'col', class: 'n' }, 'Sales'), h('th', { scope: 'col', class: 'n' }, 'ROAS'))),
+      h('tbody', null, m.rows.map(r => h('tr', { class: r.remainder ? 'rest' : null }, h('th', { scope: 'row' }, name(r)),
+        h('td', { class: 'n' }, r.remainder ? '' : cellMoney(r.spend, wS)), h('td', { class: 'n' }, cellMoney(r.sales, wR)),
+        h('td', { class: 'n' }, r.remainder ? '' : r.roas == null ? h('span', { class: 'muted' }, r.spend ? 'No sales' : 'No spend') : ratio(r.roas))))),
+      h('tfoot', null, h('tr', null, h('th', { scope: 'row' }, 'Total'), h('td', { class: 'n' }, cellMoney(m.total.spend, wS)), h('td', { class: 'n' }, cellMoney(m.total.sales, wR)),
+        h('td', { class: 'n' }, m.total.spend > 0 && m.total.sales != null ? ratio(m.total.sales / m.total.spend) : ''))));
+    const notes = [
+      m.over != null && store != null ? `Platforms were credited ${money(m.total.sales)} against ${money(store)} of store sales: Triple Whale credits some orders to more than one platform.` : null,
+      m.outside ? `${m.outside} is not in store sales, so it is left out of the total.` : null,
+      nc != null ? `New customers are not split by platform: ${count(nc)} for the store.` : null,
+    ].filter(Boolean);
+    return [h('div', { class: 'mt-tw' }, table), ...notes.map(t => h('p', { class: 'mt-pt-note' }, t))];
+  }
+
   function scoreStep() {
     const rows = C.brands.map(b => ({ b, x: loadBrand(b.act_id) }));
     const allTasks = tasksFor('all', C.today);
     const table = h('table', { class: 'mt-sb' },
-      h('thead', null, h('tr', null, ...['Brand', 'Strategist', title('store_sales'), 'vs last week', title('ad_spend'), title('store_mer'), title('new_customers'), title('cac'), 'Tasks open', 'Report'].map((t, i) => h('th', { scope: 'col', class: i >= 2 && i <= 8 ? 'n' : null }, t)))),
+      /* 2026-12-06 audit (C-19): the strategist rides under the brand name (one column less), so the table fits the
+         card at 1280 and the Report column is never cut off */
+      h('thead', null, h('tr', null, ...['Brand', title('store_sales'), 'vs last week', title('ad_spend'), title('store_mer'), title('new_customers'), title('cac'), 'Tasks open', 'Report'].map((t, i) => h('th', { scope: 'col', class: i >= 1 && i <= 7 ? 'n' : null }, t)))),
       h('tbody', null, rows.map(({ b, x }) => {
         /* each cell names itself (data-l): a phone draws the row as two lines with these words in front */
         const CELLS = [['sales', title('store_sales')], ['vs', ''], ['spend', title('ad_spend')], ['mer', 'MER'], ['nc', 'New'], ['cac', title('cac')], ['tasks', 'Tasks'], ['rep', '']];
-        const tr = h('tr', { tabindex: '0' }, h('th', { scope: 'row', class: 'c-brand' }, b.name), h('td', { class: 'c-strat' }, b.strat || ''),
+        const tr = h('tr', { tabindex: '0' }, h('th', { scope: 'row', class: 'c-brand' }, h('span', { class: 'c-bn' }, b.name), b.strat ? h('small', { class: 'c-strat' }, b.strat) : null),
           ...CELLS.map(([k, l], i) => h('td', { class: (i < 7 ? 'n ' : '') + 'c-' + k, 'data-l': l || null }, '')));
         const step = C.steps.find(s => s.act === b.act_id);
         tr.addEventListener('click', () => go(step));
         tr.addEventListener('keydown', e => { if (e.key === 'Enter') go(step); });
-        const cells = [...tr.children].slice(2);
+        const cells = [...tr.children].slice(1);
         Promise.all([x.rep, x.goals, allTasks]).then(([r, [merGoal], t]) => {
           if (C.stopped) return;
           const f = r.frozen;
@@ -684,10 +739,18 @@ function controller(root, ctx, kind) {
           const under = f && merGoal && merGoal.value != null && f.mer.value != null && f.mer.value < merGoal.value;
           const vals = f ? [money(f.store.value), ch == null ? NONE : (ch >= 0 ? 'Up ' : 'Down ') + Math.round(Math.abs(ch) * 100) + '%', money(f.spend.value),
             h('span', { class: under ? 'under' : null }, ratio(f.mer.value), merGoal && merGoal.value != null ? h('small', null, (v7 && under ? 'under goal ' : 'goal ') + ratio(merGoal.value)) : h('small', null, 'no goal')), count(f.nc.value), money(f.ncCost.value)]
-            : [r.read === 'none' ? 'Not made yet' : 'Not read', '', '', '', '', ''];
-          vals.push(t.state === 'error' ? NONE : tc.open + (tc.late ? `, ${tc.late} late` : ''));
-          vals.push(pill(r.state ? r.state.tone : 'quiet', r.state ? chipWord(r.state.text) : 'Not read'));
-          vals.forEach((v, i) => cells[i].replaceChildren(v));
+            : null;
+          const tail = [t.state === 'error' ? NONE : tc.open + (tc.late ? `, ${tc.late} late` : ''),
+            pill(r.state ? r.state.tone : 'quiet', r.state ? chipWord(r.state.text) : 'Not read')];
+          if (vals) [...vals, ...tail].forEach((v, i) => cells[i].replaceChildren(v));
+          else {
+            /* 2026-12-06 audit (C-21): no report = one plain line across the six number columns, never a word sitting
+               under Store sales with blanks beside it */
+            cells[0].colSpan = 6; cells[0].className = 'c-none'; cells[0].removeAttribute('data-l');
+            cells[0].replaceChildren(r.read === 'none' ? 'No numbers yet: this week\'s report is not made' : 'No numbers: the weekly report did not load');
+            cells.slice(1, 6).forEach(c => c.remove());
+            tail.forEach((v, i) => cells[6 + i].replaceChildren(v));
+          }
         });
         return tr;
       })));
@@ -777,8 +840,9 @@ export function finishedBlock(call, { client = false, brandOf = () => null, acti
     return block({ title: 'Finished', range: call && call.finished_at ? stamp(call.finished_at) : '', share: false },
       h('p', null, all.length ? clientWords(ok(r.asks), ok(r.tasks)) + '.' : 'Nothing typed on this call.'), foot);
   }
-  return block({ title: 'Finished', range: call && call.finished_at ? stamp(call.finished_at) + ' by ' + firstName(call.finished_by) : '', source: 'Nothing was posted to Slack', share: false },
-    all.length ? h('ul', { class: 'mt-fin' }, all.map(line)) : h('p', { class: 'muted' }, 'Nothing typed on this call.'),
+  const auto = !!(call && byApp(call.finished_by));
+  return block({ title: auto ? 'Not run' : 'Finished', range: call && call.finished_at ? (auto ? 'Closed by ' + APP_NAME + ' ' : '') + stamp(call.finished_at) + (auto ? '' : ' by ' + firstName(call.finished_by)) : '', source: 'Nothing was posted to Slack', share: false },
+    all.length ? h('ul', { class: 'mt-fin' }, all.map(line)) : h('p', { class: 'muted' }, auto ? 'Nobody ran this meeting. ' + APP_NAME + ' closed it and nothing was decided.' : 'Nothing typed on this call.'),
     ...(res.warnings || []).map(w => h('p', { class: 'mt-warn' }, w)), foot);
 }
 export { stamp, firstName, dayWord };

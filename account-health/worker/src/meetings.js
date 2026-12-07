@@ -611,15 +611,44 @@ async function addItem(env, d, body, who) {
 /* One meeting as Work > Calls lists it: who was on it (not the team), the brands it touched, what is waiting
  * (counts by where each item goes) and, once confirmed, what it made. The heavy JSON stays out of the list. */
 const TEAM_MAIL = new Set(ROSTER.map(r => r.email).filter(Boolean));
+/* teammates with no work address on the roster (Radhesh, Hamza) still read as the team: a mailbox that starts with a
+   roster first name (radheshgowd@, hamzazulfiqar000@) is theirs. 2026-12-06 audit C-22: they showed as "With radheshgowd". */
+const TEAM_NAMES = ROSTER.map(r => String(r.name || '').toLowerCase()).filter(n => n.length >= 4);
+export function onTeam(a) {
+  const mail = String((a && a.email) || '').toLowerCase(), local = mail.split('@')[0];
+  if (TEAM_MAIL.has(mail) || /go-mobius-digital\.com$/i.test(mail)) return true;
+  return !!local && TEAM_NAMES.some(n => local.startsWith(n));
+}
+/** A person's name as the list prints it: the display name, else the mailbox tidied ("james.smith2" -> "James Smith"). */
+export function personName(a) {
+  const raw = String((a && a.displayName) || '').trim() || String((a && a.email) || '').split('@')[0];
+  return raw.replace(/[._-]+/g, ' ').replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').map(w => (w ? w[0].toUpperCase() + w.slice(1) : '')).join(' ');
+}
+/* 2026-12-06 audit C-23: the agency's meeting list is team calls and client calls only. A hiring interview, a sales
+   demo or a personal call never shows, for anyone. A recording is in when the model called it a Monday call, a client
+   call or a kickoff, or it is about a client brand, or it is a team call with nobody from outside the team. Lucky Golf
+   is the owner's own brand, so a call about Lucky alone with outside people is left out. Pure. */
+const PRIVATE_TITLE = /\b(interview|interviews|hiring|candidate|recruit\w*|demo|personal|private)\b|\bmedia buyer\s*\(/i;
+export const OWN_BRANDS = Object.freeze(['brand_lucky_golf']);
+export function agencyMeeting(m) {
+  if (!m) return false;
+  if (PRIVATE_TITLE.test(String(m.title || ''))) return false;
+  if (['monday_call', 'client_call', 'kickoff'].includes(m.kind)) return true;
+  const notes = safe(m.notes_json, null);
+  const brands = ((notes && notes.brands) || []).map(b => b && b.brand_id).filter(Boolean);
+  if (brands.some(id => !OWN_BRANDS.includes(id))) return true;
+  const people = safe(m.attendees_json, []) || [];
+  return people.length > 0 && people.every(onTeam);
+}
 export function callRow(m) {
   const notes = safe(m.notes_json, null), res = safe(m.result_json, null);
-  const people = (safe(m.attendees_json, []) || []).filter(a => !TEAM_MAIL.has(String(a.email || '').toLowerCase()) && !/go-mobius-digital\.com$/i.test(a.email || ''));
+  const people = (safe(m.attendees_json, []) || []).filter(a => !onTeam(a));
   const count = k => (notes?.brands || []).reduce((n, b) => n + (b.items || []).filter(i => i.kind === k).length, 0);
   const counts = notes ? { team: count('team'), brief: count('brief'), client_owes: count('client_owes'), client: count('client') + (notes.brands || []).reduce((n, b) => n + (b.this_week || []).length, 0) } : null;
   const all = res ? [...(res.brands || []), ...(res.agency ? [res.agency] : [])] : [];
   const made = res ? { tasks: all.reduce((n, b) => n + (b.tasks || []).filter(t => !t.error).length, 0), briefs: all.reduce((n, b) => n + (b.briefs || []).filter(t => !t.error).length, 0), asks: all.reduce((n, b) => n + (b.asks || []).filter(t => !t.error).length, 0), report: all.filter(b => b.report).length } : null;
   const { attendees_json, notes_json, result_json, ...rest } = m;
-  return { ...rest, with: people.map(a => a.displayName || String(a.email || '').split('@')[0]).filter(Boolean).slice(0, 4), brand_ids: [...new Set((notes?.brands || []).map(b => b.brand_id).filter(Boolean))], counts, made };
+  return { ...rest, with: people.map(personName).filter(Boolean).slice(0, 4), brand_ids: [...new Set((notes?.brands || []).map(b => b.brand_id).filter(Boolean))], counts, made };
 }
 
 /* ---------- pull tasks (a34) ---------- */
@@ -698,7 +727,7 @@ export async function handleMeetings(request, env, url, path, json, d) {
         return json({ ...m, attendees: safe(m.attendees_json, []), notes: safe(m.notes_json, null), result: safe(m.result_json, null), attendees_json: undefined, notes_json: undefined, result_json: undefined });
       }
       const { results } = await env.DB.prepare(`SELECT id, title, date, at, duration, kind, status, error, cost, confirmed_by, confirmed_at, chars, attendees_json, notes_json, result_json FROM p_meeting WHERE date >= ?1 ORDER BY at DESC LIMIT 100`).bind(ymd(Date.now() - 60 * 864e5)).all();
-      const meetings = (results || []).map(callRow);
+      const meetings = (results || []).filter(agencyMeeting).map(callRow);
       const open = url.searchParams.get('open') === '0' ? [] : await openItems(env, d).catch(() => []);
       const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
       const brands = await d.listBrands(env);

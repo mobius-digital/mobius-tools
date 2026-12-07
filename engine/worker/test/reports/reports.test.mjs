@@ -240,3 +240,11 @@ test('reports list before p_report_read exists: the plain list, no read_status',
   assert.equal(r.json.rows.length, 2);
   assert.ok(!('read_status' in r.json.rows[0]));
 });
+
+test('2026-12-06 audit C-23: the meetings list keeps only what the old list kept; without it, never a hiring or demo call', async () => {
+  const { agencyRows } = await import('../../src/reports/meetings.js');
+  const rows = [{ id: 'a', title: 'Monday team call', kind: 'monday_call' }, { id: 'b', title: 'Mobius Digital Media Buyer (Pat Lee)', kind: 'internal' },
+    { id: 'c', title: 'Kite Co weekly', kind: 'client_call' }, { id: 'd', title: 'Pat and Cole DEMO Call', kind: 'client_call' }, { id: 'e', title: 'Chat', kind: 'other' }];
+  assert.deepEqual(agencyRows(rows, [{ id: 'a' }, { id: 'c' }]).map(m => m.id), ['a', 'c']);
+  assert.deepEqual(agencyRows(rows, undefined).map(m => m.id), ['a', 'c']);
+});

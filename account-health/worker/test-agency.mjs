@@ -35,8 +35,8 @@ const TODAY = central();
 const THIS_M = TODAY.slice(0, 7);
 const LAST_M = (() => { const [y, m] = THIS_M.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })();
 const BEFORE_M = (() => { const [y, m] = LAST_M.split('-').map(Number); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; })();
-const MON = addDays(TODAY, -((new Date(TODAY + 'T12:00:00Z').getUTCDay() + 6) % 7));
-const SUN = addDays(MON, 6);
+const MON = TODAY;   // 2026-12-06 audit C-24: the window is today and the six days after it
+const SUN = addDays(TODAY, 6);
 
 db.exec(`INSERT INTO brands (id, slug, name, status, currency, tz, source, legacy_key) VALUES
   ('brand_alpha', 'alpha', 'Alpha Golf', 'active', 'USD', 'America/Chicago', 'locus', 'act_111'),
@@ -68,8 +68,8 @@ const open = (gid, who, name, due, section = 'In progress', project = 'P1') => (
 const ASANA = {
   P1: { done: [done('a1', 'u1', 'Ravo', `${LAST_M}-03T15:00:00.000Z`), done('a2', 'u1', 'Ravo', `${LAST_M}-10T15:00:00.000Z`), done('a3', 'u1', 'Ravo', `${LAST_M}-20T15:00:00.000Z`),
         done('a4', 'u2', 'Ahsan', `${LAST_M}-12T15:00:00.000Z`), done('a5', 'u1', 'Ravo', `${BEFORE_M}-28T15:00:00.000Z`), { gid: 'a6', name: 'still open', completed: false }],
-    open: [open('o1', 'u1', 'Ravo', TODAY), open('o2', 'u1', 'Ravo', addDays(MON, -3)), open('o3', 'u1', 'Ravo', addDays(SUN, 2)), open('o4', 'u1', 'Ravo', TODAY, 'Backlog'),
-      open('o5', null, null, SUN), open('o6', 'u1', 'Ravo', addDays(TODAY, -90)), { gid: 'o7', name: 'no date', due_on: null }] },
+    open: [open('o1', 'u1', 'Ravo', TODAY), open('o2', 'u1', 'Ravo', addDays(TODAY, -3)), open('o3', 'u1', 'Ravo', addDays(TODAY, 9)), open('o4', 'u1', 'Ravo', TODAY, 'Backlog'),
+      open('o5', null, null, SUN), open('o8', 'u9', 'Ice and Gold', addDays(TODAY, 1)), open('o6', 'u1', 'Ravo', addDays(TODAY, -90)), { gid: 'o7', name: 'no date', due_on: null }] },
   P2: { done: [done('b1', 'u1', 'Ravo', `${LAST_M}-04T15:00:00.000Z`), done('b2', 'u2', 'Ahsan', `${LAST_M}-05T15:00:00.000Z`), done('b3', 'u2', 'Ahsan', `${LAST_M}-06T15:00:00.000Z`), done('b4', 'u2', 'Ahsan', `${LAST_M}-07T15:00:00.000Z`)],
     open: [open('p1', 'u2', 'Ahsan', SUN, 'Editing', 'P2')] },
   P3: { done: [done('c1', 'u1', 'Ravo', `${LAST_M}-04T15:00:00.000Z`)], open: [open('q1', 'u1', 'Ravo', TODAY, 'In progress', 'P3')] },
@@ -194,14 +194,21 @@ await check('workload: this week by day plus overdue, by person, brand chips and
   assert.equal(r.status, 200, JSON.stringify(r.j));
   const w = r.j;
   assert.equal(w.week.length, 7); assert.equal(w.week[0], MON); assert.equal(w.week[6], SUN);
-  const ravo = w.people.find(p => p.key === 'u1'), ahsan = w.people.find(p => p.key === 'u2'), none = w.people.find(p => p.key === 'none');
+  const ravo = w.people.find(p => p.key === 'team:ravo'), ahsan = w.people.find(p => p.key === 'team:ahsan'), none = w.people.find(p => p.key === 'none');
   assert.equal(ravo.days[TODAY].length, 1, 'today, not the backlog one, not Galway');
   assert.equal(ravo.days[TODAY][0].brand_name, 'Alpha Golf'); assert.match(ravo.days[TODAY][0].url, /asana\.com/);
-  assert.equal(ravo.overdue.length, 1, 'overdue before Monday; 90 days old dropped; next week dropped');
-  assert.equal(ravo.n, 2);
-  assert.equal(ahsan.days[SUN][0].brand_name, 'Beta Socks');
+  assert.equal(ravo.days[TODAY][0].late, false, 'due today is not late');
+  assert.equal(ravo.overdue.length, 1, 'past due; 90 days old dropped; past the 7 days dropped');
+  assert.equal(ravo.n, 2); assert.equal(ravo.late, 1, 'late = past due only');
+  assert.equal(ahsan.days[SUN][0].brand_name, 'Beta Socks'); assert.equal(ahsan.late, 0);
   assert.equal(none.name, 'Not assigned'); assert.equal(w.people[w.people.length - 1].key, 'none', 'Not assigned sorts last');
   assert.ok(!w.brands.some(b => b.id === 'brand_galway'));
+  /* 2026-12-06 audit C-24: a client's Asana user is never a teammate; every teammate is listed, even with nothing due */
+  assert.ok(!w.people.some(p => p.name === 'Ice and Gold'), 'a client user is not on the team');
+  const client = w.people.find(p => p.key === 'client');
+  assert.ok(client && client.client && client.n === 1);
+  for (const n of ['Radhesh', 'Ravo', 'Hamza', 'Noma']) assert.ok(w.people.some(p => p.name === n), n + ' is listed');
+  assert.equal(w.people.find(p => p.name === 'Radhesh').n, 0);
 });
 
 await check('workload for a teammate limited to one brand shows only that brand', async () => {

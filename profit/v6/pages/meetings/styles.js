@@ -65,6 +65,19 @@ export const CSS = `
 .mt-foot .sp { flex: 1; }
 .mt-foot .mt-will { font-size: var(--fs-13); color: var(--ink-2); }
 
+/* By platform on a brand step: Platform, Spend, Sales, ROAS; the Total row is the sum of the rows */
+.mt-pt { width: 100%; border-collapse: collapse; font-size: var(--fs-13, 13px); font-variant-numeric: tabular-nums; }
+.mt-pt th, .mt-pt td { padding: 9px 10px; text-align: left; white-space: nowrap; box-shadow: inset 0 -1px 0 var(--line); }
+.mt-pt thead th { font-size: 12px; font-weight: 500; color: var(--muted); }
+.mt-pt tbody th { font-weight: 400; }
+.mt-pt .n { text-align: right; }
+.mt-pt tr.rest th, .mt-pt tr.rest td, .mt-pt .muted { color: var(--muted); }
+.mt-pt tfoot th, .mt-pt tfoot td { font-weight: 600; box-shadow: none; }
+.mt-pt-ch { display: inline-flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; }
+.mt-pt-ch small { color: var(--muted); font-size: 12px; }
+a.mt-pt-ch:hover span { text-decoration: underline; }
+.mt-pt-note { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+
 /* scoreboard */
 .mt-tw { overflow-x: auto; }
 .mt-sb { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
@@ -75,6 +88,9 @@ export const CSS = `
 .mt-sb tbody tr:hover { background: var(--row-hover); }
 .mt-sb .under { color: var(--bad); font-weight: 600; }
 .mt-sb small { color: var(--muted); font-size: var(--fs-12); margin-left: 4px; }
+.mt-sb .c-brand .c-strat, .mt-sb .c-mer small { display: block; margin-left: 0; font-weight: 400; line-height: 1.3; }
+.mt-sb tbody th.c-brand, .mt-sb td.c-mer { padding-top: 4px; padding-bottom: 4px; }
+.mt-sb td.c-none { color: var(--muted); text-align: left; white-space: normal; }
 
 /* finish */
 .mt-fin { list-style: none; margin: 0; padding: 0; }
@@ -164,7 +180,7 @@ a.mt-past-row .mt-past-r > .ic { width: 16px; height: 16px; color: var(--muted);
   .mt-sb th, .mt-sb td { height: auto; padding: 0; border: 0; white-space: normal; text-align: left; }
   .mt-sb .c-brand { flex: 1 1 60%; font-size: var(--fs-14); font-weight: 600; }
   .mt-sb .c-rep { flex: none; }
-  .mt-sb .c-strat, .mt-sb .c-spend, .mt-sb .c-nc, .mt-sb .c-cac { display: none; }
+  .mt-sb .c-brand .c-strat, .mt-sb .c-spend, .mt-sb .c-nc, .mt-sb .c-cac { display: none; }
   .mt-sb .c-sales { order: 2; flex-basis: auto; }
   .mt-sb .c-vs { order: 3; color: var(--muted); }
   .mt-sb .c-mer { order: 4; }

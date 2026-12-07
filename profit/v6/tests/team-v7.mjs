@@ -118,4 +118,18 @@ await ok('the old look is untouched: index.js hands off only behind isV7; the ne
   assert.match(t7, /t7-nums big/, 'one large figure on the busiest row');
 });
 
+await ok('2026-12-06 audit C-24: a client\'s Asana user is never on the team; a client name on a card gets no row when the roster is whole', () => {
+  const day = d => ({ [d]: [] });
+  const w = { today: '2030-01-07', week: ['2030-01-07'], roster: true, people: [
+    { key: 'team:ravo', name: 'Ravo', n: 1, late: 0, overdue: [], days: { '2030-01-07': [{ name: 't', brand: 'b', brand_name: 'B', due: '2030-01-07', late: false }] } },
+    { key: 'team:radhesh', name: 'Radhesh', n: 0, late: 0, overdue: [], days: day('2030-01-07') },
+    { key: 'client', name: 'Assigned to the client', client: true, n: 1, late: 0, overdue: [], days: { '2030-01-07': [{ name: 'c', brand: 'b', brand_name: 'B', due: '2030-01-07', late: false }] } }] };
+  const tm = teamModel({ workload: w });
+  assert.deepEqual(tm.people.map(p => p.name), ['Ravo', 'Radhesh'], 'teammates only, the one with nothing due still listed');
+  assert.ok(tm.byBrand[0].people.some(p => p.name === 'The client'));
+  const j = joinTeam(tm, { cards: [{ id: 'c1', board: 'making', assignee: 'Ice and Gold' }, { id: 'c2', board: 'making', assignee: 'Ravo Smith' }] });
+  assert.ok(!j.people.some(p => p.name === 'Ice and Gold')); assert.equal(j.offTeamCards, 1);
+  assert.equal(j.people.find(p => p.name === 'Ravo').nCards, 1);
+});
+
 done('team-v7');

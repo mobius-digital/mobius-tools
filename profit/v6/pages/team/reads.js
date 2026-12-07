@@ -42,7 +42,8 @@ export function teamModel({ workload, plans } = {}, { busy = BUSY } = {}) {
   const w = workload || {};
   const week = w.week || [], today = w.today || null;
   const all = w.people || [];
-  const people = all.filter(p => !nobody(p)).map(p => ({ key: p.key, name: p.name, role: p.role || '', n: p.n || 0, late: p.late || 0,
+  /* 2026-12-06 audit C-24: a task given to a client's Asana user is the client's, never a row "on the team" */
+  const people = all.filter(p => !nobody(p) && !p.client).map(p => ({ key: p.key, name: p.name, role: p.role || '', n: p.n || 0, late: p.late || 0,
     days: week.map(d => ({ date: d, n: ((p.days || {})[d] || []).length + (d === today ? (p.overdue || []).length : 0), late: (d < today && ((p.days || {})[d] || []).length > 0) || (d === today && (p.overdue || []).length > 0) })),
     tasks: tasksOf(p, week), full: (p.n || 0) >= busy }))
     .sort((a, b) => b.late - a.late || b.n - a.n || a.name.localeCompare(b.name));
@@ -52,7 +53,7 @@ export function teamModel({ workload, plans } = {}, { busy = BUSY } = {}) {
   for (const p of all) for (const t of tasksOf(p, week)) {
     const b = brands.get(t.brand) || { id: t.brand, name: t.brand_name || t.brand, people: new Map(), n: 0, noOwner: 0 };
     b.n++;
-    if (nobody(p)) b.noOwner++; else b.people.set(p.name, (b.people.get(p.name) || 0) + 1);
+    if (nobody(p)) b.noOwner++; else b.people.set(p.client ? 'The client' : p.name, (b.people.get(p.client ? 'The client' : p.name) || 0) + 1);
     brands.set(t.brand, b);
   }
   const byBrand = [...brands.values()].map(b => ({ id: b.id, name: b.name, n: b.n, noOwner: b.noOwner, people: [...b.people].map(([name, n]) => ({ name, n })).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name)) }))
@@ -60,7 +61,7 @@ export function teamModel({ workload, plans } = {}, { busy = BUSY } = {}) {
   const out = {
     people, noOwner, byBrand, checkin: plans ? { rows: boardRows(plans), counts: plans.counts || {}, weekend: !!plans.weekend } : null,
     counts: { total: w.total ?? all.reduce((t, p) => t + (p.n || 0), 0), late: people.reduce((t, p) => t + p.late, 0), full: people.filter(p => p.full).length, noOwner: noOwner.length },
-    week, today, errors: (w.errors || []).map(e => e.brand || e.name || String(e)), busy,
+    week, today, errors: (w.errors || []).map(e => e.brand || e.name || String(e)), busy, roster: !!w.roster,
   };
   if (w.owner_only && typeof w.owner_only === 'object') out.owner = w.owner_only;
   return out;

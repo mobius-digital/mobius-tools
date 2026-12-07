@@ -31,10 +31,14 @@ export function joinTeam(m, board) {
   const base = (m.people || []).map(p => ({ ...p, cards: [], nCards: 0, notes: 0, asana: true }));
   const match = matcher(base.map(p => p.name));
   const extra = new Map();
+  let offTeamCards = 0;
   for (const c of active) {
     if (!String(c.assignee || '').trim()) continue;
     const name = match(c.assignee);
     let p = name ? base.find(x => x.name === name) : extra.get(norm(c.assignee));
+    /* 2026-12-06 audit C-24: when the workload lists the whole team (roster), a card owner nobody on it matches is
+       not a teammate (a client's name on a card), so it gets no row */
+    if (!p && m.roster) { offTeamCards++; continue; }
     if (!p) {
       p = { key: 'prod:' + norm(c.assignee), name: String(c.assignee).trim(), role: '', n: 0, late: 0, full: false, tasks: [],
         days: (m.week || []).map(d => ({ date: d, n: 0, late: false })), cards: [], nCards: 0, notes: 0, asana: false };
@@ -58,7 +62,7 @@ export function joinTeam(m, board) {
   let busyDay = null;
   if (busiest) for (const d of busiest.days) if (d.n >= 2 && !d.late && (!busyDay || d.n > busyDay.n)) busyDay = d;
   const comments = active.reduce((t, c) => t + (c.open_notes || 0), 0);
-  return { people, cardsOk, comments, busiest: busiest ? busiest.key : null, busyDay: busyDay ? busyDay.date : null, noOwnerCards: active.filter(c => !String(c.assignee || '').trim()).length };
+  return { people, cardsOk, comments, busiest: busiest ? busiest.key : null, busyDay: busyDay ? busyDay.date : null, offTeamCards, noOwnerCards: active.filter(c => !String(c.assignee || '').trim()).length };
 }
 
 /** Over the line first (the page's question: who has too much), then Late, then On track. Words and an icon, never

@@ -17,6 +17,18 @@ function parse(text, fallback) {
   }
 }
 
+/* 2026-12-06 audit C-23: the agency list is team and client calls only (account-health meetings.js agencyMeeting decides,
+   it knows the team). The old answer is that list; when it did not answer, a hiring, demo or personal title is still
+   left out and only the kinds that are always agency work stay. */
+const PRIVATE_TITLE = /\b(interview|interviews|hiring|candidate|recruit\w*|demo|personal|private)\b|\bmedia buyer\s*\(/i;
+export function agencyRows(rows, oldList) {
+  if (Array.isArray(oldList)) {
+    const ok = new Set(oldList.map(m => m && m.id).filter(Boolean));
+    return (rows || []).filter(m => ok.has(m.id));
+  }
+  return (rows || []).filter(m => !PRIVATE_TITLE.test(String(m.title || '')) && ['monday_call', 'client_call', 'kickoff'].includes(m.kind));
+}
+
 const countKind = (notes, kind) => (notes.brands || []).reduce((n, b) => n + (b.items || []).filter(i => i.kind === kind).length, 0);
 const good = list => (list || []).filter(t => !t.error).length;
 
@@ -53,7 +65,7 @@ export async function meetings(ctx, input) {
   const brands = await ctx.brands.list({ active: true });
   const open = input.query.open === '0' ? [] : await openGroups(ctx, brands, appBaseFrom(old));
   const today = dayIn(CENTRAL, ctx.now);
-  return { meetings: rows.map(m => callRow(m, people.get(m.id) || [])), open, today, monday: mondayOf(today),
+  return { meetings: agencyRows(rows, old.meetings).map(m => callRow(m, people.get(m.id) || [])), open, today, monday: mondayOf(today),
     brands: brands.map(b => ({ act_id: b.act_id, name: b.name })), webhook: old.webhook ?? null,
     connected: old.connected === true, since: await ctx.settings.get('meetingsSince', null) };
 }
