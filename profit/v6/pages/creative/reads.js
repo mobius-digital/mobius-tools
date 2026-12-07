@@ -64,7 +64,7 @@ export function uploadVersion(id, file, ad = '', { onProgress, signal } = {}) {
 }
 /** Team alerts for the bell (prod-api.md). Never a failure: null (the bell leaves the rows out). */
 export async function alertsFor() {
-  if (isSample()) { await wait(20); return sampleAlerts(); }
+  if (isSample()) return sampleAlerts();
   try { return await read('/api/production/alerts', { worker: 'ah', fresh: true, maxAge: 0 }); }
   catch { return null; }
 }

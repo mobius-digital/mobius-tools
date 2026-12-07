@@ -2,7 +2,7 @@
    sheet). The address keeps ?card=<id>. Rebuilt 2026-12-07 after Cole: "When I click into stuff ... it's a little
    clunky ... I'm trying to understand where to upload stuff ... and the hierarchy." One column, read top to bottom
    (PANEL_ORDER in board7-model.js), like an Asana task or a Linear issue:
-     1 head      Brand · Card 434 · Static, then the name (edit in place)
+     1 head      Brand · Static (the number is the pop-up title, Card 434), then the name (edit in place)
      2 facts     Status (opens Move to), Assigned to, Due, then Goes live and Type; the next step under them
                  (Review 2, Upload, Load into Meta on a Ready card, ⋯ for the client link, Asana and the rest)
      3 brief     what to make; Edit turns it into plain lines ("Offer: Buy one") and Save writes it (BRIEF_WRITE)
@@ -279,7 +279,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     const fmt = (s.brief && s.brief.format) || c.format || '';
     const dot = () => h('span', { class: 'sep', 'aria-hidden': 'true' }, '·');
     return h('div', { class: 'b7p-head' },
-      h('div', { class: 'b7p-crumb' }, h('b', null, brandName || c.brand || 'Brand'), c.num ? [dot(), h('span', { class: 'num' }, 'Card ' + c.num)] : null, fmt ? [dot(), h('span', null, fmt)] : null, mark(c, today)),
+      h('div', { class: 'b7p-crumb' }, h('b', null, brandName || c.brand || 'Brand'), fmt ? [dot(), h('span', null, fmt)] : null, mark(c, today)),
       ta);
   }
 

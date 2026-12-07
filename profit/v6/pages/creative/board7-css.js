@@ -273,7 +273,7 @@ ${R} .b7p-facts { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14
 ${R} .b7p-fact { display: grid; gap: 4px; min-width: 0; }
 ${R} .b7p-fact .k { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
 ${R} .b7p-fact .v { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--fs-13); }
-${R} .b7p-fact .v .sel { min-width: 150px; }
+${R} .b7p-fact .v .sel { min-width: 120px; }
 ${R} .b7p-fact .ro { color: var(--ink-2); }
 ${R} .b7p-main > .b7p-acts { position: sticky; top: 0; z-index: 3; margin: 16px -32px 0; padding: 10px 32px; background: color-mix(in oklab, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
 ${R} .b7p-sec { padding: 22px 0 4px; }
@@ -286,8 +286,9 @@ ${R} .b7p-editbox .hint { font-size: var(--fs-12); }
 /* Files: the drop zone first and big; the ads; the chosen ad big with its decisions beside it */
 ${R} .b7p-up:not(.b7p-prog) { margin-top: 0; padding: 0; background: none; box-shadow: none; gap: 8px; }
 ${R} .b7p-up .row .lbl { font-weight: 500; color: var(--muted); }
-${R} .b7p-drop { padding: 26px 16px; gap: 6px; border-radius: 14px; background: color-mix(in oklab, var(--ember-500) 3%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--line-strong); outline: 1.5px dashed transparent; transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out); }
-${R} .b7p-drop { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='14' ry='14' stroke='%23B8A99A' stroke-width='1.5' stroke-dasharray='6%2c6' stroke-linecap='round'/%3e%3c/svg%3e"); box-shadow: none; }
+${R} .b7p-drop { position: relative; display: grid; justify-items: center; text-align: center; cursor: pointer; padding: 26px 16px; gap: 6px; border-radius: 14px; background-color: color-mix(in oklab, var(--ember-500) 3%, var(--surface)); transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out); }
+${R} .b7p-drop { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='14' ry='14' stroke='%23A8998A' stroke-width='1.5' stroke-dasharray='7%2c6' stroke-linecap='round'/%3e%3c/svg%3e"); box-shadow: none; }
+@media (hover: hover) { ${R} .b7p-drop:hover { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='14' ry='14' stroke='%23F26411' stroke-width='1.5' stroke-dasharray='7%2c6' stroke-linecap='round'/%3e%3c/svg%3e"); } }
 ${R} .b7p-drop:active { transform: scale(.99); }
 ${R} .b7p-dropic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in oklab, var(--ember-500) 14%, transparent); }
 ${R} .b7p-dropic .ic { width: 18px; height: 18px; color: var(--ember-500) !important; }
@@ -302,6 +303,8 @@ ${R} .b7p-preview .b7-thumb img { object-fit: contain; background: var(--surface
 ${R} .b7p-preview video { display: block; width: 100%; max-height: 420px; background: #000; }
 ${R} .b7p-full { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(22,19,15,.62); color: #fff; }
 ${R} .b7p-full .ic { width: 15px; height: 15px; }
+${R} .b7p-full::before { content: ''; position: absolute; inset: -7px; }
+${R} .b7p-full:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
 ${R} .b7p-adside { display: grid; gap: 10px; align-content: start; min-width: 0; }
 ${R} .b7p-adside .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-13); }
 ${R} .b7p-adside .ad { font-size: var(--fs-14); }
@@ -313,6 +316,9 @@ ${R} .b7p-ask .row { display: flex; gap: 8px; }
 /* Comments sit on the page (no side rail); Activity is a quiet list */
 ${R} .b7p-act { display: grid; gap: 14px; }
 ${R} .b7p-act > h3 { margin: 0; }
+/* a comment with no team photo (no initials stand-in, DESIGN 5g): the words take the whole row */
+${R} .b7p-c:not(:has(> .ava)) { grid-template-columns: minmax(0, 1fr); }
+${R} .b7p-act .b7p-feed { gap: 16px; }
 ${R} .b7p-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
 ${R} .b7p-log li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 0; font-size: var(--fs-13); color: var(--ink-2); }
 ${R} .b7p-log li i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); justify-self: center; transform: translateY(-1px); }
@@ -416,12 +422,8 @@ ${R} .b7p-up { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border
 ${R} .b7p-up[role="status"] { display: flex; align-items: center; gap: 10px; }
 ${R} .b7p-up .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 ${R} .b7p-up .lbl { font-weight: 600; color: var(--ink); }
-${R} .b7p-drop { position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); text-align: center; cursor: pointer; transition: box-shadow 140ms ease, background-color 140ms ease; }
-${R} .b7p-drop .ic { width: 20px; height: 20px; color: var(--muted); }
 ${R} .b7p-drop b { font-weight: 600; color: var(--ink); }
 ${R} .b7p-drop span { font-size: var(--fs-12); color: var(--muted); }
-${R} .b7p-drop.over, ${R} .b7p-drop:focus-within { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
-@media (hover: hover) { ${R} .b7p-drop:hover { box-shadow: inset 0 0 0 1.5px var(--ember-500); } }
 ${R} .b7p-file-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 ${R} .b7p-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 ${R} .b7p-bar > i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--ember-500); transition: width 240ms ease; }

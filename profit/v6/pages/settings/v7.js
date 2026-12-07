@@ -494,7 +494,7 @@ async function connectionsSection(S) {
 }
 /* Production files (2026-12-07, prod-api.md): the app is where the team uploads now. Per brand, a copy of each upload
    can still go to the brand's Frame.io project, for clients who review in Frame. One switch, the team only. */
-export const FRAME_WORDS = Object.freeze({ on: 'Each upload on a Production card is copied to this brand's Frame.io project.', off: 'Uploads stay in the app only. Turn this on if the client reviews in Frame.io.' });
+export const FRAME_WORDS = Object.freeze({ on: "Each upload on a Production card is copied to this brand's Frame.io project.", off: "Uploads stay in the app only. Turn this on if the client reviews in Frame.io." });
 function frameCopyCard(S, rec) {
   const on = !!(rec && rec.frame_copy);
   const words = h('small', null, on ? FRAME_WORDS.on : FRAME_WORDS.off);
@@ -507,7 +507,7 @@ function frameCopyCard(S, rec) {
       return true;
     } catch (e) { toast7({ text: 'That did not save: ' + ((e && e.message) || 'try again') }); return false; }
   } });
-  const c = card({ title: 'Production files', answer: 'Where uploads on this brand's Production cards go.' });
+  const c = card({ title: 'Production files', answer: "Where uploads on this brand's Production cards go." });
   put(c, h('label', { class: 'st7-swl' }, h('span', null, h('b', null, 'Copy uploads to Frame.io'), words), sw));
   return c;
 }
