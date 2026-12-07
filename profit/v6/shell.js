@@ -498,7 +498,8 @@ async function phoneMoreParts() {
   const ids = S.ctlIds || [];
   const parts = [];
   const close = () => S.morePop && S.morePop.close(false);
-  if (!r.top && ss.role !== 'client') {
+  /* a client (and See as client) is always Data only (modes.js): no switch that does nothing */
+  if (!r.top && ss.role !== 'client' && !ss.asClient) {
     const M = await import('./modes.js');
     const cur = M.modeFor(ss.brand || null) === 'data' ? 'data' : 'rules';
     parts.push(h('div', { class: 'tbm-h' }, 'Show'),
