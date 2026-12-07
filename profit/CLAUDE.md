@@ -5041,3 +5041,38 @@ team presses Reopen.
 - Post-merge job: `account-health/worker/scripts/web-backfill.mjs` (dry run by default; `--go`): 59-day orders-sync per
   store, then report-generate for every unsent draft whose read is not approved. Tests: `node test-shopsync.mjs`,
   `node test-storesource.mjs` (profit/worker), `test-reportweb.mjs` (account-health/worker, wasm stub loader).
+
+## 2026-12-07: CREATOR HUB V3 (the Week Card). Read before touching amb.js week routes, the hub, or the creator call.
+
+Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Golf is not part of it (its creators use the Lucky app).
+
+- **The Week Card** is `p_amb_brand.week_json` (live) plus `week_next_json` (the draft). `cleanWeek` keeps every v2 field
+  and adds `ask {text <=160, due}`, `winners [{sub_id, why <=120}]` (3 max, deduped), `script_id` (a live idea),
+  `week_of`, `status` (draft/live), `approved_at`, `approved_by`. Columns come from runtime ALTERs (`ensureV3`; reference
+  file `migrations/amb-010-week-cards.sql`): `week_next_json`, `vault_json`, `vault_at`, `p_amb_angle.kind`, `close_line`.
+- **Staff routes, team only** (a client login gets 403; brandguard lists none of them). Plain JSON for the screen and the MCP:
+  `GET /api/amb/week?act=<brand>|all`, `PUT /api/amb/week {act, slot:'next'|'live', week, replace?}` (merge onto the
+  draft; no draft yet = a copy of the live card), `DELETE /api/amb/week?act=` (drop the draft),
+  `POST /api/amb/week/publish {act, week?}` (draft goes live with approved_at/by; `X-Via: claude-code` adds
+  "via Claude Code"), `POST /api/amb/week/recording {act, url, title?}`, `GET /api/amb/brand?act=` -> `{brand, week, next}`.
+  A card carries `winners7` (counts and a `sale` flag, team only) and `messages {monday, monday_next, friday}`.
+- **Nothing posts or publishes by itself.** Ads > Trybe > Week cards shows the exact Discord text first; Post sends it
+  through `POST /api/amb/discord/post` (Monday = #announcements with @everyone, Friday = #winners).
+- **The hub** (`angles/app.src.js` -> `python angles/build.py`, V 30): four tabs, This week / Ideas / Winners / Start
+  here, bottom bar on a phone. Old hashes (#rules, #checklist, #how, #sold, #top, #videos, #home) land on the new tabs.
+  `?idea=<id>` or `#a=<id>` opens an idea. The offer box shows only when `offer.head` is set.
+- **Ranks only, no sale talk, on every creator surface.** The public payload has `winners` (7 days, Central, same sum as
+  the call screen) and `vault` (top 12 account video ads, 90 days, ids and rank, cached 6h in `vault_json`); `leaders`
+  and its sales counts are gone. `isSaleVideo` (amb.js, copied in account-health trybe.js) drops a creator video whose
+  first line, transcript or Trybe angle pitches a sale (Black Friday, Cyber Monday, sale, discount, % off, BOGO, free,
+  code, deal, bundle, a dollar figure); sale-named ads (EBF9, bf2-, cm-) leave the vault and the auto board. The
+  call screen and the Friday post use the same filter. `publicWeek` strips the approval fields and the old
+  selling/same/deals copy.
+- **The creator call** (account-health callscreen.js `creatorData`, profit callscreen.js) shows the card: the ask and
+  its date, the 3 picks with why, the 7-day top by rank, the 5 ideas, the script, past calls, and a box to paste the
+  recording link (appends to `week.call.recordings`). Lucky's call screen is unchanged.
+- **The routine** (trybe.js This week): Friday Claude drafts every card plus both posts; Monday 8am Cole approves in
+  Week cards and taps Post; calls on Google Meet 4:30 to 7:00 Central; Tuesday to Thursday review (Claude), launch
+  within 48 hours, #questions, late videos; Thursday follow ups; first Monday of the month audit, ideas, scripts,
+  themes, recuts.
+- Tests: `node test-amb-week.mjs` (from profit/worker).

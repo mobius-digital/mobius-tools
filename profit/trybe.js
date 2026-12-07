@@ -108,6 +108,21 @@
 .tb .tb-job{display:flex;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.tb .tb-job-n{text-align:right;flex:none;min-width:56px}.tb .tb-job-n b{font-size:22px}
 .tb .tb-week{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}.tb .tb-day{padding:12px 14px}.tb .tb-day.on{outline:2px solid var(--accent,#2f6bff)}
 .tb .tb-rules{margin:0;padding-left:20px;line-height:1.5}.tb .tb-rules li{margin:0 0 6px}
+.tb .wc-h{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.tb .wc-h h3{margin:0;font-size:17px}.tb .wc-pills{display:flex;gap:6px;flex-wrap:wrap;margin-right:auto}
+.tb .wc-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.tb .wc-col{border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}.tb .wc-col[data-slot="next"]{border-color:var(--accent,#2f6bff)}
+.tb .wc-col h4{margin:0 0 10px;font-size:14px}
+.tb .wc-l{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:0 0 4px}
+.tb .wc-in{display:block;width:100%;box-sizing:border-box;margin:4px 0 10px;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:transparent;color:var(--text,inherit);font:inherit;font-size:13.5px;font-weight:400}
+.tb textarea.wc-ta{min-height:64px}
+.tb .wc-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.tb .wc-idea{display:grid;grid-template-columns:18px minmax(0,1fr);gap:0 8px;align-items:center}.tb .wc-idea>b{font-size:13px}.tb .wc-idea .wc-in{margin:2px 0 4px}
+.tb .wc-words{grid-column:2;font-size:12px;color:var(--muted);margin:0 0 8px}.tb .wc-words.over{color:var(--bad);font-weight:600}
+.tb .wc-win{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:0 8px}
+.tb .wc-foot{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.tb .wc-rec{display:flex;gap:8px;flex:1 1 320px;min-width:0}.tb .wc-rec input{flex:1 1 auto;min-width:0;padding:8px 10px;border-radius:9px;border:1px solid var(--line);background:transparent;color:inherit;font:inherit;font-size:13.5px}
+.tb .wc-msg{min-height:16px;margin:8px 0 0}.tb .wc-intro{font-size:13.5px;line-height:1.5;margin:0}
+@media (max-width:900px){.tb .wc-cols,.tb .wc-2,.tb .wc-win{grid-template-columns:minmax(0,1fr)}.tb .wc-col[data-slot="live"]{order:2}.tb .wc-rec{flex-basis:100%}.tb .wc-in{min-height:44px;font-size:16px}}
 .tb .tb-rc{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-top:1px solid var(--line)}.tb .tb-rc-pick{padding-top:4px}.tb .tb-rc-main{display:grid;gap:6px;min-width:0}.tb .tb-rc-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tb .tb-rc-row select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}.tb .tb-rc-why{flex:1 1 220px;min-width:0}.tb .tb-rc .tb-note{width:100%}.tb .tb-recut{margin-top:12px;display:grid;gap:8px}
 .tb .tb-fu-g{margin-top:14px}.tb .tb-fu{padding:12px 0;border-top:1px solid var(--line);display:grid;gap:8px}
 .tb .tb-fu-who{display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}.tb .tb-fu-who .tb-av{margin:0}
@@ -557,8 +572,9 @@
   }
   function paintAll() {
     const d = DATA, b = d.brands || [];
-    const aseg = `<div class="v2jobs tb-seg" role="tablist">${[['week', 'This week'], ['numbers', 'Scorecard and queue']].map(([id, l]) => `<button type="button" role="tab" data-av="${id}" class="${AV === id ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    const aseg = `<div class="v2jobs tb-seg" role="tablist">${[['week', 'This week'], ['cards', 'Week cards'], ['numbers', 'Scorecard and queue']].map(([id, l]) => `<button type="button" role="tab" data-av="${id}" class="${AV === id ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     const wireAv = () => document.querySelectorAll('[data-av]').forEach(x => { x.onclick = () => { AV = x.dataset.av; paintAll(); }; });
+    if (AV === 'cards') { $('#main').innerHTML = shell(`${aseg}<div id="tbCards"><section class="v2card"><p class="v2hint">Getting the week cards…</p></section></div>`); wireAv(); if (H.pageActions) H.pageActions(''); cardsView(true); return; }
     if (AV === 'week') { $('#main').innerHTML = shell(`${aseg}<div id="tbWeek"><p class="v2hint">Getting today's numbers…</p></div>`); wireAv(); if (H.pageActions) H.pageActions(''); weekView(); return; }
     const waiting = b.reduce((s, r) => s + r.queue, 0), stale = b.reduce((s, r) => s + (r.stale || 0), 0);
     const none = (d.no_key || []).filter(x => x.act_id !== 'brand_lucky_golf').map(x => `<button type="button" class="v2link" data-tbact="${esc(x.act_id)}">${esc(x.name)}</button>`).join(', ');
@@ -578,41 +594,194 @@
     score();
   }
 
-  /* This week (2026-11-05): the weekly creator program routine as a week, today lit up, with the live counts that
-     turn each line into a job (account-health /api/trybe/week). Roles: owner (Cole: scorecard, calls), media buyer
-     (launches, keep or cut), creative strategists (Ahsan, Noma: review videos, notes, next week's set), creator manager
-     (Cole until hired: accept creators and samples daily, invites, follow ups, Discord replies). Locus does the posts.
-     Round 3 (Cole, 11-05): samples are daily, invites are daily (Cole 11-06: we invite every day) with written rules, Thursday is follow ups. */
+  /* Week cards (Creator Hub v3, 2026-12-07). One card per brand with a creator hub (Lucky runs its own app). Claude
+     drafts next week's card into the draft slot on Friday; Monday at 8am the team reads each draft beside the live card,
+     fixes a line and taps Approve and publish, which updates the hub and the call screen. The Monday message and the
+     Friday winners show their exact text first and go out only on Post. Nothing here posts or publishes by itself.
+     Data: profit /api/amb/week (amb.js weekRoutes); posts go through /api/amb/discord/post. */
+  let WC = null;
+  const DAY5 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const WORDS_MAX = 140;
+  const wcWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  async function cardsView(fresh) {
+    const box = document.getElementById('tbCards'); if (!box) return;
+    if (!WC || fresh) {
+      try { WC = await H.api('/api/amb/week?act=all'); if (WC && WC.error) throw new Error(WC.error); }
+      catch (e) { WC = null; box.innerHTML = `<section class="v2card"><p class="v2bad">${esc(e.message)}</p><button type="button" class="v2btn" id="wcRetry">Try again</button></section>`; const b = document.getElementById('wcRetry'); if (b) b.onclick = () => cardsView(true); return; }
+    }
+    const list = WC.brands || [], waiting = list.filter(c => c.next).length;
+    box.innerHTML = `<section class="v2card"><div class="v2h"><h3>Monday, 8am: approve each brand's week</h3><span class="cap">${waiting ? `${waiting} draft${waiting === 1 ? '' : 's'} waiting` : 'no drafts waiting'}</span></div>
+        <p class="tb-sub wc-intro">Claude drafts next week on Friday. Read the draft beside what is live, fix anything, then tap Approve and publish: the hub and the call screen show it right away. The Discord posts show their text first and go out only when you tap Post.</p></section>
+      ${list.length ? list.map(wcCard).join('') : '<section class="v2card"><p class="v2hint">No brand has a creator hub yet.</p></section>'}`;
+    box.querySelectorAll('[data-wc]').forEach(wireCard);
+  }
+  const cardOf = act => ((WC && WC.brands) || []).find(c => c.act_id === act);
+  function wcCard(c) {
+    const w = c.week || {}, n = c.next;
+    const appr = w.approved_at ? `Approved ${esc(wcWhen(w.approved_at))}${w.approved_by ? ` by ${esc(w.approved_by)}` : ''}.` : 'Not approved here yet.';
+    const recs = ((w.call || {}).recordings || []).length;
+    return `<section class="v2card wc" data-wc="${esc(c.act_id)}">
+      <div class="wc-h"><h3>${esc(c.name)}</h3>
+        <span class="wc-pills">${c.live ? '<span class="v2pill good">Hub on</span>' : '<span class="v2pill warn">Hub off</span>'}${n ? '<span class="v2pill">Draft waiting</span>' : ''}${c.discord && c.discord.built ? '' : '<span class="v2pill warn">No Discord yet</span>'}</span>
+        ${c.hub_url ? `<a class="v2link" href="${esc(c.hub_url)}" target="_blank" rel="noopener">Open the hub</a>` : ''}</div>
+      <div class="wc-cols">
+        <div class="wc-col" data-slot="next">${n ? wcForm(c, n, 'next') : `<h4>Next week (draft)</h4><p class="v2hint">No draft yet. Claude drafts one on Friday, or start one here as a copy of the live card.</p><button type="button" class="v2btn ghost" data-wcdo="new">Start next week's draft</button>`}</div>
+        <div class="wc-col" data-slot="live">${wcForm(c, w, 'live')}<p class="tb-sub">${appr} ${recs ? `${recs} call recording${recs === 1 ? '' : 's'} on the hub.` : 'No call recordings yet.'}</p></div>
+      </div>
+      <div class="wc-foot">
+        <button type="button" class="v2btn ghost" data-wcpost="monday" ${c.discord && c.discord.built && c.messages.monday ? '' : 'disabled'}>Post Monday message</button>
+        <button type="button" class="v2btn ghost" data-wcpost="friday" ${c.discord && c.discord.built ? '' : 'disabled'}>Post Friday winners</button>
+        <span class="wc-rec"><input type="url" data-wcrec placeholder="Paste a call recording link" aria-label="Call recording link for ${esc(c.name)}"><button type="button" class="v2btn ghost" data-wcdo="rec">Add recording</button></span>
+      </div>
+      <p class="tb-sub wc-msg" data-wcmsg role="status"></p></section>`;
+  }
+  function wcForm(c, w, slot) {
+    const ideas = (c.ideas || []).filter(a => a.live);
+    const daily = w.daily || [];
+    const ideaOpts = (sel, typed) => `${typed ? `<option value="__typed" selected>Typed: ${esc(typed)}</option>` : ''}<option value="">${typed ? 'Pick an idea instead…' : 'Pick an idea…'}</option>${ideas.map(a => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${a.kind === 'script' ? 'Script: ' : ''}${esc(a.title)} (${a.words} words)</option>`).join('')}`;
+    const words = id => { const a = (c.ideas || []).find(x => x.id === id); return a ? `<span class="wc-words ${a.words > WORDS_MAX ? 'over' : ''}" ${a.words > WORDS_MAX ? 'title="Aim for 120, cut it under 140."' : ''}>${a.words} words${a.words > WORDS_MAX ? ', cut it under 140' : ''}</span>` : ''; };
+    const wins7 = (c.winners7 || []).filter(x => x.sub_id && !x.sale);
+    const sales = (c.winners7 || []).filter(x => x.sale).length;
+    const picks = w.winners || [];
+    // Ranked as creators will see them (sale videos out). A pick that is now a sale video, or out of this week's top, says so.
+    const gone = sel => ((c.winners7 || []).find(x => x.sub_id === sel) || {}).sale ? 'Sale video: creators will not see it' : 'Picked earlier (not in this week\'s top)';
+    const winOpts = sel => `<option value="">Pick a winner…</option>${sel && !wins7.some(x => x.sub_id === sel) ? `<option value="${esc(sel)}" selected>${gone(sel)}</option>` : ''}${wins7.map((x, i) => `<option value="${esc(x.sub_id)}" ${x.sub_id === sel ? 'selected' : ''}>#${i + 1} ${esc(x.name)}${x.product ? `, ${esc(x.product)}` : ''} (${x.orders} sale${x.orders === 1 ? '' : 's'})</option>`).join('')}`;
+    const scripts = (c.ideas || []).filter(a => a.live).sort((a, z) => (z.kind === 'script') - (a.kind === 'script'));
+    const ask = w.ask || {}, call = w.call || {}, offer = w.offer || {};
+    const f = (k, v, ph, max, type) => `<input class="wc-in" data-f="${k}" type="${type || 'text'}" value="${esc(v || '')}" placeholder="${esc(ph)}" ${max ? `maxlength="${max}"` : ''}>`;
+    return `<h4>${slot === 'next' ? 'Next week (draft)' : 'Live now'}</h4>
+      <label class="wc-l">Theme${f('title', w.title, 'Gift Week', 60)}</label>
+      <label class="wc-l">Week of${f('week_of', w.week_of, '', 0, 'date')}</label>
+      <label class="wc-l">The ask, one thing by a date<textarea class="wc-in wc-ta" data-f="ask" maxlength="160" placeholder="Film one gift video: who you would give it to and why.">${esc(ask.text || '')}</textarea></label>
+      <label class="wc-l">Due${f('due', ask.due, '', 0, 'date')}</label>
+      <div class="wc-2"><label class="wc-l">Call time${f('when', call.when, 'Mondays at 5:00 pm Central', 160)}</label><label class="wc-l">Google Meet link${f('join', call.join, 'https://meet.google.com/...', 500, 'url')}</label></div>
+      <label class="wc-l">Offer headline <span class="tb-sub">(empty = no offer box)</span>${f('offer', offer.head, 'Leave empty when there is no offer', 120)}</label>
+      <div class="wc-l">Film one of these 5</div>
+      ${DAY5.map((d, i) => { const x = daily[i] || {}; return `<div class="wc-idea"><b>${i + 1}</b><select class="wc-in" data-idea="${i}" aria-label="Idea ${i + 1}">${ideaOpts(x.angle_id || '', !x.angle_id && x.title ? x.title : '')}</select>${words(x.angle_id)}</div>`; }).join('')}
+      <div class="wc-l">Copy these 3 <span class="tb-sub">(this week's top creator videos${sales ? `; ${sales} sale video${sales === 1 ? '' : 's'} left out` : ''}. Counts are for you, creators see ranks only)</span></div>
+      ${[0, 1, 2].map(i => { const p = picks[i] || {}; return `<div class="wc-win"><select class="wc-in" data-win="${i}" aria-label="Winner ${i + 1}">${winOpts(p.sub_id || '')}</select><input class="wc-in" data-why="${i}" maxlength="120" value="${esc(p.why || '')}" placeholder="Why it worked, one line"></div>`; }).join('')}
+      <label class="wc-l">Script <select class="wc-in" data-f="script"><option value="">No script this week</option>${scripts.map(a => `<option value="${esc(a.id)}" ${a.id === w.script_id ? 'selected' : ''}>${a.kind === 'script' ? 'Script: ' : ''}${esc(a.title)}</option>`).join('')}</select></label>
+      <div class="tb-foot">${slot === 'next'
+        ? '<button type="button" class="v2btn" data-wcdo="publish">Approve and publish</button><button type="button" class="v2btn ghost" data-wcdo="save">Save draft</button><button type="button" class="v2link" data-wcdo="drop">Discard draft</button>'
+        : '<button type="button" class="v2btn ghost" data-wcdo="save">Save live card</button>'}</div>`;
+  }
+  /** The fields a form changes, as a patch the week routes merge (recordings, pay, rules and the rest stay as they are). */
+  function wcPatch(c, col, base) {
+    const v = k => { const el = col.querySelector(`[data-f="${k}"]`); return el ? el.value.trim() : ''; };
+    const daily = DAY5.map((_, i) => {
+      const s = col.querySelector(`[data-idea="${i}"]`).value, old = (base.daily || [])[i];
+      if (s === '__typed') return old || null;
+      if (!s) return null;
+      const a = (c.ideas || []).find(x => x.id === s), same = (base.daily || []).find(x => x && x.angle_id === s);
+      return { angle_id: s, title: a ? a.title : '', opener: same ? same.opener || '' : '' };
+    }).filter(Boolean).map((x, i) => ({ ...x, day: DAY5[i] }));
+    const winners = [0, 1, 2].map(i => ({ sub_id: col.querySelector(`[data-win="${i}"]`).value, why: col.querySelector(`[data-why="${i}"]`).value.trim() })).filter(x => x.sub_id);
+    return { title: v('title'), week_of: v('week_of'), ask: { text: v('ask'), due: v('due') }, call: { when: v('when'), join: v('join') },
+      offer: { head: v('offer') }, daily, winners, script_id: v('script') };
+  }
+  function wireCard(sec) {
+    const act = sec.dataset.wc;
+    const msg = (t, bad) => { const m = sec.querySelector('[data-wcmsg]'); if (m) { m.textContent = t; m.className = `tb-sub wc-msg ${bad ? 'tb-b' : ''}`; } };
+    const swap = (card, note) => {
+      const list = WC.brands, i = list.findIndex(x => x.act_id === act);
+      if (i >= 0 && card && card.act_id) list[i] = card;
+      const tmp = document.createElement('div'); tmp.innerHTML = wcCard(list[i]); const fresh = tmp.firstElementChild;
+      sec.replaceWith(fresh); wireCard(fresh);
+      if (note) { const m = fresh.querySelector('[data-wcmsg]'); if (m) m.textContent = note; }
+    };
+    const call = async (btn, p, opts, note) => {
+      btn.disabled = true; msg('Saving…');
+      try { const r = await H.api(p, opts); if (r && r.error) throw new Error(r.error); swap(r, note); }
+      catch (e) { btn.disabled = false; msg(e.message, true); }
+    };
+    sec.querySelectorAll('[data-idea]').forEach(s => { s.onchange = () => {
+      const a = (cardOf(act).ideas || []).find(x => x.id === s.value), old = s.parentElement.querySelector('.wc-words'); if (old) old.remove();
+      if (a) s.insertAdjacentHTML('afterend', `<span class="wc-words ${a.words > WORDS_MAX ? 'over' : ''}">${a.words} words${a.words > WORDS_MAX ? ', cut it under 140' : ''}</span>`);
+    }; });
+    sec.querySelectorAll('[data-wcdo]').forEach(btn => { btn.onclick = () => {
+      const c = cardOf(act), col = btn.closest('[data-slot]'), k = btn.dataset.wcdo;
+      if (k === 'new') return call(btn, '/api/amb/week', { method: 'PUT', body: JSON.stringify({ act, slot: 'next', week: {} }) }, 'Draft started as a copy of the live card.');
+      if (k === 'rec') {
+        const u = sec.querySelector('[data-wcrec]').value.trim();
+        if (!/^https:\/\//.test(u)) return msg('Paste the recording link (it starts with https://).', true);
+        return call(btn, '/api/amb/week/recording', { method: 'POST', body: JSON.stringify({ act, url: u }) }, 'Recording added. It shows on the hub under Past calls.');
+      }
+      if (k === 'drop') {
+        if (!window.confirm(`Throw away ${c.name}'s draft? The live card stays as it is.`)) return;
+        return call(btn, `/api/amb/week?act=${encodeURIComponent(act)}`, { method: 'DELETE' }, 'Draft discarded.');
+      }
+      const slot = col.dataset.slot, patch = wcPatch(c, col, (slot === 'next' ? c.next : c.week) || {});
+      if (k === 'publish') return call(btn, '/api/amb/week/publish', { method: 'POST', body: JSON.stringify({ act, week: patch }) }, 'Published. The hub and the call screen show it now.');
+      return call(btn, '/api/amb/week', { method: 'PUT', body: JSON.stringify({ act, slot, week: patch }) }, slot === 'next' ? 'Draft saved.' : 'Live card saved. Creators see it on their next load.');
+    }; });
+    sec.querySelectorAll('[data-wcpost]').forEach(btn => { btn.onclick = () => wcPost(cardOf(act), btn.dataset.wcpost); });
+  }
+  /** The exact Discord text first; it goes out only on Post. Monday = #announcements with @everyone; Friday = #winners. */
+  function wcPost(c, kind) {
+    const mon = kind === 'monday', ch = mon ? 'announcements' : 'winners';
+    const text = mon ? c.messages.monday : c.messages.friday;
+    const note = mon && c.next ? '<p class="v2bad" style="margin:8px 0 0">This is the live card. A draft is waiting: approve it first if this post should carry next week.</p>' : '';
+    const w = pop(`<h3>${mon ? 'Monday message' : 'Friday winners'}, ${esc(c.name)}</h3>
+      <p class="tb-sub">Posts in #${ch} as the mascot${mon ? ', with @everyone' : ''}. Read it, fix anything, then Post. Never a sales count or a dollar figure.</p>${note}
+      <textarea id="wcTxt" style="min-height:260px;margin-top:10px" maxlength="1900">${esc(text || '')}</textarea>
+      <div class="tb-foot"><button type="button" class="v2btn ghost" id="wcNo">Cancel</button><button type="button" class="v2btn" id="wcGo">Post in #${ch}</button><span class="tb-sub" id="wcPm" role="status"></span></div>`);
+    w.querySelector('#wcNo').onclick = closePop;
+    w.querySelector('#wcGo').onclick = async () => {
+      const b = w.querySelector('#wcGo'), t = w.querySelector('#wcTxt').value.trim(), m = w.querySelector('#wcPm');
+      if (!t) { m.textContent = 'Write something first.'; return; }
+      if (/\$\s?\d|\b\d+\s+(sales?|orders?)\b/i.test(t)) { m.textContent = 'Take the dollar figure or the sales count out first.'; m.className = 'tb-b'; return; }
+      b.disabled = true; m.textContent = 'Posting…';
+      try { const x = await H.api('/api/amb/discord/post', { method: 'POST', body: JSON.stringify({ act: c.act_id, channel: ch, text: t, ping: mon }) }); if (x && x.error) throw new Error(x.error); closePop(); toast(`Posted in ${c.name}'s #${ch}`); }
+      catch (e) { b.disabled = false; m.textContent = e.message; m.className = 'tb-b'; }
+    };
+  }
+
+  /* This week (2026-11-05; rewritten 2026-12-07 for Creator Hub v3): the weekly creator program routine as a week, today
+     lit up, with the live counts that turn each line into a job (account-health /api/trybe/week). Roles: owner (Cole:
+     approves the Week Cards, runs the calls, taps Post), media buyer (launches, keep or cut), Claude (drafts the cards and
+     posts on Friday, reviews videos, the monthly audit), creative strategists (Ahsan, Noma: notes, recuts), creator
+     manager (Cole until hired: samples, invites, follow ups, #questions). Nothing posts by itself: every Discord post
+     goes out on someone's tap (Cole, 12-02). Tuesday to Thursday carry the review and launch lines; invites and samples
+     are every day; Thursday is follow ups. */
   let AV = 'week';
-  const ROLES = { owner: ['Owner', 'Cole'], buyer: ['Media buyer', 'Cole for now'], strat: ['Creative strategists', 'Ahsan, Noma'], mgr: ['Creator manager', 'Cole until hired'], locus: ['Locus', 'runs itself'] };
+  const ROLES = { owner: ['Owner', 'Cole'], buyer: ['Media buyer', 'Cole for now'], claude: ['Claude', 'drafts and reviews, posts nothing'], strat: ['Creative strategists', 'Ahsan, Noma'], mgr: ['Creator manager', 'Cole until hired'] };
+  const MIDWEEK = [2, 3, 4];
   const DAILY = [
-    { who: 'strat', what: 'Review new videos', how: 'Ads, Trybe, a brand, Review. Approve, or send back with a note.', n: 'review' },
-    { who: 'mgr', what: 'Answer Discord', how: 'Ads, Trybe, a brand, Discord. Clear "Waiting on an answer".', n: 'discord' },
+    { who: 'claude', what: 'Review new videos', how: 'Ads, Trybe, a brand, Review. Approve, or send back with a note. No sale videos: send back any deal, price, code or sale talk.', n: 'review', days: MIDWEEK },
+    { who: 'buyer', what: 'Launch approved videos within 48 hours', how: 'Ads, Trybe, a brand, Queue. Then keep or cut on Ads, Calls.', n: 'launch', days: MIDWEEK },
+    { who: 'mgr', what: 'Answer #questions', how: 'Ads, Trybe, a brand, Discord. Clear "Waiting on an answer".', n: 'discord', days: MIDWEEK },
+    { who: 'buyer', what: 'Flag approved videos not live after 3 days', how: 'Ads, Trybe, Scorecard and queue: a red "over" pill is a video that waited too long. Launch it, or say why in the brand channel.', days: MIDWEEK },
     { who: 'mgr', what: 'Accept creators and approve samples', how: 'In Trybe: Creators (applications) and the sample requests. Approve a sample only for a creator with a plan for a video. Lucky: in the Lucky app.' },
     { who: 'mgr', what: 'Invite new creators', how: 'Trybe, Discovery, by the invite rules below. Use the day’s invite credits every day.' },
-    { who: 'buyer', what: 'Launch approved videos', how: 'Ads, Trybe, a brand, Queue. Then keep or cut on Ads, Calls.', n: 'launch' },
   ];
   const WEEK = [
     { d: 1, name: 'Monday', jobs: [
-      { who: 'owner', what: 'Scorecard, in the morning', how: 'This tab, Scorecard and queue, 15 minutes before the day starts. Which program is off goal, which has videos waiting. Not for the calls.' },
-      { who: 'locus', what: 'Posts the week’s videos in every Discord', how: 'Morning, as each mascot, with the deal and the call time.' },
-      { who: 'owner', what: 'Creator calls, 4:30 to 7:00', how: 'Grunk 4:30, Dartee 5:00, Ice & Gold 5:30, Party Patch 6:00, Lucky 6:30. Show the videos that sold (a brand, Live, sort by Most sales, press play), then this week’s set.' },
-      { who: 'owner', what: 'Record the calls', how: 'Upload unlisted to YouTube, paste the link in Briefs, Start here, recordings.' },
-      { who: 'owner', what: 'Post Lucky’s Monday update', how: 'Lucky app, Staff, From the team: read the draft and tap Post. Locus posts the other brands itself; Lucky’s Friday post goes out on its own.' },
-      { who: 'strat', what: 'First Monday of the month: recuts', how: 'Ads, Trybe, a brand, Recuts. Tick up to 10 of last month’s best sellers, Add to the pipeline. Ravo has 5 days.' } ] },
+      { who: 'owner', what: 'Approve the Week Cards, 8am', how: 'Ads, Trybe, Week cards. About 15 minutes: read each brand’s draft beside the live card, fix a line, tap Approve and publish. That updates the hub and the call screen.' },
+      { who: 'owner', what: 'Post the Monday message', how: 'Week cards, Post Monday message on each brand. The text shows first; it goes out only when you tap Post.' },
+      { who: 'owner', what: 'Creator calls on Google Meet, 4:30 to 7:00 Central', how: 'VetriPaws 4:30, Dartee 5:00, Ice & Gold 5:30, Party Patch 6:00, Lucky 6:30. The call screen is the deck: the ask, 3 winners, 5 ideas, the script.' },
+      { who: 'owner', what: 'Paste each recording link', how: 'After each call: Week cards, Add recording, or the box on the call screen. It shows on the hub under Past calls.' },
+      { who: 'owner', what: 'Post Lucky’s Monday update', how: 'Lucky app, Staff, From the team: read the draft and tap Post.' } ] },
     { d: 2, name: 'Tuesday', jobs: [
       { who: 'strat', what: 'Notes before upload', how: 'Reply in each Discord’s #feedback-before-upload.' } ] },
     { d: 3, name: 'Wednesday', jobs: [
       { who: 'buyer', what: 'Creator ads on Calls', how: 'Ads, Calls. Creator ads follow the same wait, scale and cut rules as every ad.' } ] },
     { d: 4, name: 'Thursday', jobs: [
-      { who: 'strat', what: 'Find what’s selling for next week', how: 'Our winners (Scorecard), competitor ads, inspo. Pick next week’s 5 ideas.' },
-      { who: 'mgr', what: 'Follow ups', how: 'Ads, Trybe, a brand, Follow up: videos sold then went quiet, quiet with no sale, sample with no video. Locus drafts each message, Cole says yes, Claude sends it in Trybe Chat.' } ] },
+      { who: 'mgr', what: 'Follow ups', how: 'Ads, Trybe, a brand, Follow up: videos sold then went quiet, quiet with no sale, sample with no video. Locus drafts each message, Cole says yes, Claude sends it in Trybe Chat.' },
+      { who: 'strat', what: 'Ideas for next week', how: 'Our winners, competitor ads, inspo. Add the best to the brand’s ideas so Friday’s draft can use them.' } ] },
     { d: 5, name: 'Friday', jobs: [
-      { who: 'locus', what: 'Posts the winners in every Discord', how: 'Creator videos with a Triple Whale sale in the last 7 days, with the videos.' },
-      { who: 'strat', what: 'Set next week’s videos', how: 'Ads, Trybe, Briefs, Start here: title, deal, 5 ideas. Lucky: the board in the Lucky app.' },
+      { who: 'claude', what: 'Draft next week’s Week Cards', how: 'Every brand, into the draft slot: theme, one ask with a date, 5 linked ideas, 3 winners with why, 1 script. Plus the Monday message and the Friday winners post. Nothing posts.' },
+      { who: 'owner', what: 'Post the Friday winners', how: 'Week cards, Post Friday winners: the top 3 by rank with why, never a sales count. It goes out only when you tap Post.' },
       { who: 'owner', what: 'Pick VIPs', how: 'A brand, Discord, Members lists who passed the VIP bar. Once the daily check is on, Locus queues the Trybe move in Jobs for Claude: say Yes. Until then tell Claude who.' } ] },
     { d: 6, name: 'Saturday', jobs: [] },
     { d: 0, name: 'Sunday', jobs: [] },
+  ];
+  /* First Monday of the month, on top of the Monday list. */
+  const MONTH = [
+    { who: 'claude', what: 'Competitor and own-account audit', how: 'What competitors run and what sold in our own account last month, per brand.' },
+    { who: 'claude', what: 'Refresh the ideas', how: 'Retire season sections, add 5 to 10 new ideas from what is selling.' },
+    { who: 'claude', what: 'Rewrite the scripts', how: 'From our best ads, one script per brand.' },
+    { who: 'claude', what: 'Plan the next 4 themes', how: 'One theme per week for the next 4 weeks, so each Friday draft starts from it.' },
+    { who: 'strat', what: 'Recuts', how: 'Ads, Trybe, a brand, Recuts. Tick up to 10 of last month’s best sellers, Add to the pipeline. Ravo has 5 days.' },
   ];
   /* The invite rules Claude follows in Trybe Discovery (Phil Kiel's playbook, 2026-11-05). */
   const INVITE = [
@@ -653,22 +822,34 @@
     const per = k => w.programs.filter(p => +p[k] > 0).map(p => `<button type="button" class="v2link" data-wk="${esc(p.act_id)}">${esc(p.name)} ${p[k]}</button>`).join(', ');
     const tag = r => `<span class="v2pill" title="${esc(ROLES[r][1])}">${esc(ROLES[r][0])}</span>`;
     const today = WEEK.find(x => x.d === w.dow) || WEEK[0];
-    const dailyRows = DAILY.map(j => { const n = j.n ? tot(j.n) : null; return `<div class="tb-job"><div style="flex:1;min-width:0"><div><b>${esc(j.what)}</b> ${tag(j.who)}</div><div class="tb-sub">${esc(j.how)}</div>${n ? `<div class="tb-sub" style="margin-top:4px">${per(j.n)}</div>` : ''}</div>${n == null ? '' : `<div class="tb-job-n"><b class="${n ? 'tb-b' : 'tb-g'}">${n}</b><div class="tb-sub">${n ? 'to do' : 'clear'}</div></div>`}</div>`; }).join('');
-    const todayRows = today.jobs.length ? today.jobs.map(j => `<div class="tb-job"><div style="flex:1;min-width:0"><div><b>${esc(j.what)}</b> ${tag(j.who)}</div><div class="tb-sub">${esc(j.how)}</div></div></div>`).join('') : '<p class="v2hint">Nothing extra today. Just the daily five.</p>';
-    const cols = WEEK.filter(x => x.d >= 1 && x.d <= 5).map(x => `<div class="v2card tb-day${x.d === w.dow ? ' on' : ''}"><div style="font-weight:700;margin-bottom:6px">${esc(x.name)}${x.d === w.dow ? ' <span class="v2pill good">Today</span>' : ''}</div>${x.jobs.map(j => `<div style="margin:0 0 8px"><div style="font-size:13.5px">${esc(j.what)}</div><div class="tb-sub">${esc(ROLES[j.who][0])}</div></div>`).join('')}<div class="tb-sub" style="border-top:1px solid var(--line);padding-top:6px">Every day: review, Discord, samples, invites, launch</div></div>`).join('');
+    // Tuesday to Thursday carry the review and launch lines; on Monday and Friday (and weekends) the counts still show
+    // under "Waiting", so nothing is hidden, it is just not today's job.
+    const isToday = j => !j.days || j.days.includes(w.dow);
+    const cDay = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    const firstMon = w.dow === 1 && +cDay.slice(8, 10) <= 7;
+    const jobRow = j => `<div class="tb-job"><div style="flex:1;min-width:0"><div><b>${esc(j.what)}</b> ${tag(j.who)}</div><div class="tb-sub">${esc(j.how)}</div></div></div>`;
+    const waitRows = DAILY.filter(j => !isToday(j) && j.n && tot(j.n)).map(j => `<div class="tb-sub" style="margin:4px 0">${esc(j.what)}: ${per(j.n)}</div>`).join('');
+    const dailyRows = DAILY.filter(isToday).map(j => { const n = j.n ? tot(j.n) : null; return `<div class="tb-job"><div style="flex:1;min-width:0"><div><b>${esc(j.what)}</b> ${tag(j.who)}</div><div class="tb-sub">${esc(j.how)}</div>${n ? `<div class="tb-sub" style="margin-top:4px">${per(j.n)}</div>` : ''}</div>${n == null ? '' : `<div class="tb-job-n"><b class="${n ? 'tb-b' : 'tb-g'}">${n}</b><div class="tb-sub">${n ? 'to do' : 'clear'}</div></div>`}</div>`; }).join('');
+    const todayJobs = [...today.jobs, ...(firstMon ? MONTH.map(j => ({ ...j, what: `First Monday: ${j.what}` })) : [])];
+    const todayRows = todayJobs.length ? todayJobs.map(jobRow).join('') : '<p class="v2hint">Nothing extra today.</p>';
+    const cols = WEEK.filter(x => x.d >= 1 && x.d <= 5).map(x => `<div class="v2card tb-day${x.d === w.dow ? ' on' : ''}"><div style="font-weight:700;margin-bottom:6px">${esc(x.name)}${x.d === w.dow ? ' <span class="v2pill good">Today</span>' : ''}</div>${x.jobs.map(j => `<div style="margin:0 0 8px"><div style="font-size:13.5px">${esc(j.what)}</div><div class="tb-sub">${esc(ROLES[j.who][0])}</div></div>`).join('')}<div class="tb-sub" style="border-top:1px solid var(--line);padding-top:6px">${MIDWEEK.includes(x.d) ? 'Every day: review, launch within 48 hours, #questions, late videos, samples, invites' : 'Every day: samples, invites'}</div></div>`).join('');
+    const monthRows = MONTH.map(j => `<li><b>${esc(j.what)}</b> (${esc(ROLES[j.who][0])}). ${esc(j.how)}</li>`).join('');
     const roles = Object.values(ROLES).map(([r, who]) => `<li><b>${esc(r)}</b>: ${esc(who)}</li>`).join('');
     const disc = w.programs.filter(p => p.portal && p.portal.includes('?b=')).map(p => `<a class="v2btn ghost" href="${esc(p.portal.replace('/brand?', '/brand/discovery?'))}" target="_blank" rel="noopener">${esc(p.name)}</a>`).join('');
     box.innerHTML = `<section class="v2card"><div class="v2h"><h3>Today, ${esc(today.name)}</h3><span class="cap">live from Trybe, the Lucky app and Discord</span></div>
         <h3 style="font-size:14px;margin:4px 0 6px">Every day</h3>${dailyRows}
+        ${waitRows ? `<h3 style="font-size:14px;margin:14px 0 6px">Waiting for Tuesday</h3>${waitRows}` : ''}
         <h3 style="font-size:14px;margin:14px 0 6px">Also today</h3>${todayRows}</section>
       <section class="v2card"><div class="v2h"><h3>The week</h3><span class="cap">the creator program routine</span></div>
         <div class="tb-week">${cols}</div>
-        <p class="v2hint" style="margin-top:10px">Weekends: one look at Discord is enough.</p></section>
+        <p class="v2hint" style="margin-top:10px">Nothing posts by itself: every Discord post goes out on a tap. Weekends: one look at Discord is enough.</p></section>
+      <section class="v2card"><div class="v2h"><h3>First Monday of the month</h3><span class="cap">on top of the Monday list</span></div>
+        <ul class="tb-rules">${monthRows}</ul></section>
       <section class="v2card" id="tbInvite"><div class="v2h"><h3>Invite rules</h3><span class="cap">Every day, in Trybe Discovery</span></div>
         <ol class="tb-rules">${INVITE.map(([h, t]) => `<li><b>${esc(h)}.</b> ${esc(t)}</li>`).join('')}</ol>
         ${disc ? `<div class="tb-foot" style="flex-wrap:wrap"><span class="v2hint">Open Discovery:</span>${disc}</div>` : ''}</section>
       <section class="v2card"><div class="v2h"><h3>Who does what</h3></div><ul style="margin:0;padding-left:18px">${roles}</ul>
-        <p class="v2hint">The creator manager is the one hire: accepts creators, approves samples, invites, follows up, answers Discord. Strategists judge the videos and give notes before upload.</p></section>`;
+        <p class="v2hint">The creator manager is the one hire: accepts creators, approves samples, invites, follows up, answers #questions. Claude reviews the videos and drafts each week; strategists give notes before upload and run the recuts.</p></section>`;
     box.querySelectorAll('[data-wk]').forEach(b => { b.onclick = () => { if (H.setViewAct) H.setViewAct(b.dataset.wk); H.show('trybe'); }; });
     jobsCard(box);
   }

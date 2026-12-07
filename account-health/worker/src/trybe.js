@@ -588,15 +588,23 @@ async function previewChannel(env, act, d) {
   await dcSave(env, act, d);
   return 'winners-preview';
 }
-/** This week's winning videos for a brand (Triple Whale, last 7 days), best first. */
+/* Sale talk (Cole, 2026-12-07): no creator-facing surface (the call screen, the Friday post, the hub) shows a sale
+   video or a line that pitches a sale. SALE_RE judges a line we would show (a first line, a why, Trybe's angle name);
+   SALE_EVENT_RE judges the whole transcript. The same lists live in profit amb.js (isSaleVideo), which the hub uses. */
+export const SALE_RE = /black\s*friday|cyber\s*(monday|week)|\bsales?\b|discount|%\s*off|percent\s*off|\bbogo\b|buy\s+one,?\s+get\s+one|\bfree\b|\bcodes?\b|\bdeals?\b|\bbundles?\b|\$\s?\d/i;
+const SALE_EVENT_RE = /black\s*friday|cyber\s*(monday|week)|\bbogo\b|buy\s+one,?\s+get\s+one|\d\s*%\s*off|percent\s*off|\bsale\b|discount/i;
+export const isSaleLine = s => SALE_RE.test(String(s || ''));
+export const isSaleVideo = s => !!s && (isSaleLine(String(s.transcript || '').split(/(?<=[.!?])\s/)[0]) || SALE_EVENT_RE.test(String(s.transcript || '')) || isSaleLine(s.angle));
+/** This week's winning videos for a brand (Triple Whale, last 7 days), best first. Sale videos are left out: every
+ *  reader of this list shows it to creators. */
 async function winnersOf(env, act, today) {
   const from = addDays(today, -6);
   const ads = (await env.DB.prepare(`SELECT ad_id, name FROM p_trybe_ad WHERE act_id = ?1`).bind(act).all()).results || [];
   const m = await creatorMoney(env, act, ads.map(a => String(a.ad_id)), from);
   const byVid = new Map(), topAd = new Map();
   for (const a of ads) { const id = trybeIdOf(a.name); const o = (m.byAd.get(String(a.ad_id)) || {}).orders || 0; if (id && o > 0) { byVid.set(id, (byVid.get(id) || 0) + o); const t = topAd.get(id); if (!t || o > t.o) topAd.set(id, { ad: String(a.ad_id), o }); } }
-  const subs = new Map(((await env.DB.prepare(`SELECT sub_id, trybe_id, creator_id, creator, product FROM p_trybe_sub WHERE act_id = ?1`).bind(act).all()).results || []).map(s => [s.trybe_id, s]));
-  return [...byVid.entries()].map(([id, o]) => { const s = subs.get(id) || {}; return { trybe_id: id, sub_id: s.sub_id || null, creator_id: s.creator_id || null, creator: s.creator || 'A creator', product: s.product || '', orders: Math.round(o), ad_id: (topAd.get(id) || {}).ad || null }; })
+  const subs = new Map(((await env.DB.prepare(`SELECT sub_id, trybe_id, creator_id, creator, product, angle, transcript FROM p_trybe_sub WHERE act_id = ?1`).bind(act).all()).results || []).map(s => [s.trybe_id, s]));
+  return [...byVid.entries()].filter(([id]) => !isSaleVideo(subs.get(id))).map(([id, o]) => { const s = subs.get(id) || {}; return { trybe_id: id, sub_id: s.sub_id || null, creator_id: s.creator_id || null, creator: s.creator || 'A creator', product: s.product || '', orders: Math.round(o), ad_id: (topAd.get(id) || {}).ad || null }; })
     .filter(w => w.orders > 0).sort((a, z) => z.orders - a.orders);
 }
 async function postWinnersV2(env, d, act, dc, slug, wins, today, channel) {
@@ -1675,7 +1683,7 @@ export async function callWinners(env, act, today, n = 6) {
   const ids = wins.map(w => w.sub_id).filter(Boolean);
   const subs = ids.length ? ((await env.DB.prepare(`SELECT sub_id, thumb, media, angle FROM p_trybe_sub WHERE act_id = ?1 AND sub_id IN (${ids.map((_, i) => `?${i + 2}`).join(',')})`).bind(act, ...ids).all()).results || []) : [];
   const by = new Map(subs.map(s => [s.sub_id, s]));
-  return wins.map(w => ({ ...w, thumb: by.get(w.sub_id)?.thumb || null, angle: by.get(w.sub_id)?.angle || '' }));
+  return wins.map(w => { const angle = by.get(w.sub_id)?.angle || ''; return { ...w, thumb: by.get(w.sub_id)?.thumb || null, angle: isSaleLine(angle) ? '' : angle }; });
 }
 /** A playable link for one Trybe video (asked for when someone clicks it on the call, never up front). */
 export async function callClipUrl(env, d, act, subId) {

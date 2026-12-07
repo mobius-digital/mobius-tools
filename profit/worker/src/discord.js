@@ -81,7 +81,7 @@ const CHANNELS = [
   { cat: 'FILM', name: 'this-week', e: '🎬', ro: true, topic: 'The videos to film this week. New every Monday.' },
   { cat: 'FILM', name: 'questions', e: '💬', topic: 'Ask anything. We answer within a day.' },
   { cat: 'FILM', name: 'feedback-before-upload', e: '🎯', topic: 'Post a video here and get notes before you upload it.' },
-  { cat: 'WINS', name: 'winners', e: '🏆', ro: true, topic: 'The videos that sold, every Friday.' },
+  { cat: 'WINS', name: 'winners', e: '🏆', ro: true, topic: 'The creator videos that sold.' },
   { cat: 'VIP', name: 'vip', e: '💎', vip: true, topic: 'For creators whose videos made sales.' },
   { cat: 'VIP', name: 'vip-briefs', e: '🔒', vip: true, ro: true, topic: 'Next week, early.' },
   { cat: 'CALL', name: 'Monday Call', e: '🎙️', voice: true },
@@ -92,13 +92,13 @@ const catName = (look, cat) => look.emoji ? `${look.emoji} ${cat}` : cat;
 export function firstPosts(b) {
   const ch = n => (b.ch && b.ch[n] ? `<#${b.ch[n]}>` : `#${n}`);
   const skip = (b.skip || []).slice(0, 4).map(x => `Do not: ${String(x).replace(/\.$/, '')}.`);
-  const rules = [...skip, 'If you say the deal, say it exactly as written on the hub.', 'No music playing and no other brand logos in the shot.', '30 to 45 seconds, filmed upright on a phone.', 'One video per idea. Write the idea name in the notes when you upload.'];
-  const me = b.mascot && b.mascot !== b.name ? `I'm ${b.mascot}. I post the videos to film every Monday and the winners every Friday. The team answers your questions.\n\n` : '';
+  const rules = [...skip, 'Do not say a price, a sale or a code.','No music playing and no other brand logos in the shot.', '30 to 45 seconds, filmed upright on a phone.', 'One video per idea. Write the idea name in the notes when you upload.'];
+  const me = b.mascot && b.mascot !== b.name ? `I'm ${b.mascot}. I post the videos to film every Monday. The team answers your questions.\n\n` : '';
   return {
-    welcome: { title: `Welcome to ${b.name} Creators`, text: `${me}This Discord is where we talk. TRYBE is only where you upload your videos and get paid.\n\n**How it works**\n1. Open the creator hub: ${b.hub}\n2. Pick one of this week's videos and film it on your phone.\n3. Upload it on TRYBE.\n4. We run the good ones as ads.${b.core ? ` You earn ${b.core}.` : ' You earn on every sale.'}\n\n**Where things are**\n${ch('rules')} what gets a video approved\n${ch('this-week')} the videos to film, new every Monday\n${ch('questions')} anything you are unsure about\n${ch('feedback-before-upload')} post a video and get notes first\n${ch('winners')} the videos that sold, every Friday\n\n**Moving up**\nWhen your videos make sales you get invited to VIP.${b.vip ? ` VIP earns ${b.vip}.` : ' VIP earns more.'}` },
-    rules: { title: 'The rules', text: `A video that breaks one cannot run as an ad.\n\n${rules.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\nThe full list, with examples: ${b.hub}#rules\n\n**In this server:** be kind, no selling to each other, and ask before you share someone else's video.` },
-    'this-week': { title: "This week's videos are up", text: `${b.hub}\n\nFive videos to film. Each one has an example to watch, the first line to say and the shots to get.\n\nFilm the ones you like best. A new set goes up here every Monday, right before the call.` },
-    vip: { title: 'Welcome to VIP', text: `You are here because your videos made sales. That is the only way in.\n\n1. ${b.vip ? `You now earn ${b.vip}.` : 'You now earn more on every sale.'}\n2. You get next week's videos here first, on Friday.\n3. When a video of yours wins, we ask you first for the next version.\n\nKeep VIP private. Other creators earn their way in the same way you did.` },
+    welcome: { title: `Welcome to ${b.name} Creators`, text: `${me}This Discord is where we talk. TRYBE is only where you upload your videos and get paid.\n\n**How it works**\n1. Open the creator hub: ${b.hub}\n2. Pick one of this week's videos and film it on your phone.\n3. Upload it on TRYBE.\n4. We run the good ones as ads.${b.core ? ` You earn ${b.core}.` : ' You earn on every sale.'}\n\n**Where things are**\n${ch('rules')} what gets a video approved\n${ch('this-week')} the videos to film, new every Monday\n${ch('questions')} anything you are unsure about\n${ch('feedback-before-upload')} post a video and get notes first\n${ch('winners')} the creator videos that sold\n\n**The Monday call**\nMondays on Google Meet, link posted in ${ch('announcements')}.\n\n**Moving up**\nWhen your videos make sales you get invited to VIP.${b.vip ? ` VIP earns ${b.vip}.` : ' VIP earns more.'}` },
+    rules: { title: 'The rules', text: `A video that breaks one cannot run as an ad.\n\n${rules.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\nThe full list, with examples: ${b.hub}#start\n\n**In this server:** be kind, no selling to each other, and ask before you share someone else's video.` },
+    'this-week': { title: "This week's videos are up", text: `${b.hub}\n\nFive videos to film. Each one has an example to watch, the first line to say and the shots to get.\n\nFilm the ones you like best. A new set goes up here every Monday. The call is Mondays on Google Meet, link posted in ${ch('announcements')}.` },
+    vip: { title: 'Welcome to VIP', text: `You are here because your videos made sales. That is the only way in.\n\n1. ${b.vip ? `You now earn ${b.vip}.` : 'You now earn more on every sale.'}\n2. You see next week's videos here first.\n3. When a video of yours wins, we ask you first for the next version.\n\nKeep VIP private. Other creators earn their way in the same way you did.` },
   };
 }
 

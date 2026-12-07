@@ -11715,6 +11715,10 @@ async function anglesBoardAds(env, slug) {
   /* The hub's Top videos (2026-11-05) are the brand's own creator ads, named trybe= by Trybe's Build Ads. */
   const tr = await env.DB.prepare(`SELECT a.ad_id FROM p_trybe_ad a JOIN p_amb_brand b ON b.act_id = a.act_id WHERE b.slug = ?1 AND b.live = 1`).bind(slug).all().catch(() => ({ results: [] }));
   for (const r of tr.results || []) ids.push(String(r.ad_id));
+  /* Creator Hub v3 (2026-12-07): "Best ads in our account" on the Winners tab, the top video ads over 90 days that
+     profit amb.js vaultAds caches on the brand row (vault_json). Same rule: ids on a LIVE page only. */
+  const v = await env.DB.prepare(`SELECT vault_json FROM p_amb_brand WHERE slug = ?1 AND live = 1`).bind(slug).first().catch(() => null);
+  try { for (const x of JSON.parse(v?.vault_json || '[]') || []) if (x && x.ad_id) ids.push(String(x.ad_id)); } catch { /* no vault yet */ }
   return ids;
 }
 
