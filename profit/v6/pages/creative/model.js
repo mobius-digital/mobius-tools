@@ -45,9 +45,10 @@ export const FILTERS = Object.freeze([
   { id: 'stale', label: 'Old, close them', test: (c, today) => isStale(c, today), hideZero: true },
 ]);
 
+export const LIVE_AHEAD_DAYS = 60;
 const MON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 /** The day a card's title says it went live, e.g. "BF stills, live Wed Nov 4" -> '2026-11-04' (the latest such day
-    not after today), or ''. */
+    this year, or last year when this year's would be more than LIVE_AHEAD_DAYS ahead), or ''. A day still ahead is not old. */
 export function titleLiveDay(title, today) {
   const m = /\blive\b[^0-9]{0,24}?\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i.exec(String(title || ''));
   if (!m || !today) return '';
@@ -55,7 +56,12 @@ export function titleLiveDay(title, today) {
   if (!mo || d < 1 || d > 31) return '';
   const y = +String(today).slice(0, 4), pad = n => String(n).padStart(2, '0');
   const iso = `${y}-${pad(mo)}-${pad(d)}`;
-  return iso > today ? `${y - 1}-${pad(mo)}-${pad(d)}` : iso;
+  /* the nearest year: a date a little ahead stays ahead (later this month, or January seen in late December) and is
+     not old; only a date months ahead is last year's */
+  const gap = daysBetween(today, iso);
+  if (gap > LIVE_AHEAD_DAYS) return `${y - 1}-${pad(mo)}-${pad(d)}`;
+  if (gap < -(365 - LIVE_AHEAD_DAYS)) return `${y + 1}-${pad(mo)}-${pad(d)}`;
+  return iso;
 }
 export const STALE_DAYS = 30;
 /** A card nobody closed: still on the board (not Scheduled, Live or Off), no due date, and either its title says it

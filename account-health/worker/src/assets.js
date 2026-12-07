@@ -234,9 +234,11 @@ export async function listAssets(env, act, p = {}) {
   if (p.kind === 'photos') where.push(`NOT ${AD_SQL}`); if (p.kind === 'ads') where.push(AD_SQL);
   for (const w of String(p.q || '').toLowerCase().split(/\s+/).filter(x => x.length > 1).slice(0, 6)) add(`lower(COALESCE(descr,'') || ' ' || COALESCE(name,'') || ' ' || COALESCE(products,'') || ' ' || COALESCE(tags_json,'') || ' ' || COALESCE(path,'')) LIKE ?`, `%${w}%`);
   const lim = Math.min(+p.limit || 120, 400), off = Math.max(0, Math.floor(+p.offset || 0));
-  const { results } = await env.DB.prepare(`SELECT file_id, name, path, w, h, status, people, setting, shot, products, colors, descr, thumb_key, modified, source, kind, cost, look_json FROM p_asset WHERE ${where.join(' AND ')} ORDER BY modified DESC LIMIT ${lim} OFFSET ${off}`).bind(...args).all();
+  const { results } = await env.DB.prepare(`SELECT file_id, name, path, w, h, status, people, setting, shot, products, colors, descr, thumb_key, modified, source, kind, cost, look_json FROM p_asset WHERE ${where.join(' AND ')} ORDER BY modified DESC, file_id LIMIT ${lim} OFFSET ${off}`).bind(...args).all();
   const counts = await env.DB.prepare(`SELECT status, COUNT(*) n FROM p_asset WHERE act_id = ?1 GROUP BY status`).bind(act).all();
-  const settings = await env.DB.prepare(`SELECT setting, COUNT(*) n FROM p_asset WHERE act_id = ?1 AND status = 'tagged' GROUP BY setting ORDER BY n DESC`).bind(act).all();
+  /* the setting chips count what the grid would show: under photos, finished ads are left out of them too */
+  const kindSql = p.kind === 'photos' ? ` AND NOT ${AD_SQL}` : p.kind === 'ads' ? ` AND ${AD_SQL}` : '';
+  const settings = await env.DB.prepare(`SELECT setting, COUNT(*) n FROM p_asset WHERE act_id = ?1 AND status = 'tagged'${kindSql} GROUP BY setting ORDER BY n DESC`).bind(act).all();
   const looks = (await env.DB.prepare(`SELECT COUNT(*) n FROM p_asset WHERE act_id = ?1 AND source = 'locus' AND status = 'tagged'`).bind(act).first().catch(() => null))?.n || 0;
   const ads = (await env.DB.prepare(`SELECT COUNT(*) n FROM p_asset WHERE act_id = ?1 AND status IN ('tagged', 'new') AND ${AD_SQL}`).bind(act).first().catch(() => null))?.n || 0;
   const at = (await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`assetsSyncAt:${act}`).first().catch(() => null))?.value || null;

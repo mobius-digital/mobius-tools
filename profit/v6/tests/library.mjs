@@ -60,6 +60,10 @@ await ok('the filters build the exact server query; empty filters are left out',
   assert.equal(morePhotos(1080, 280, 1080), false);
   assert.equal(morePhotos(400, 400, null), true, 'a filtered read with a full page may have more');
   assert.equal(morePhotos(120, 120, null), false);
+  /* the server wins over a total cached minutes ago (review of #537): a short page or a page that added nothing ends it */
+  assert.equal(morePhotos(400, 400, 1080, 0), false, 'a page that added 0 rows hides the button');
+  assert.equal(morePhotos(800, 400, 1080, 400), true);
+  assert.equal(morePhotos(1000, 200, 1080, 200), false, 'a short page is the end, whatever the cached total says');
   assert.deepEqual(peopleFilter('anything'), { people: '', source: '' });
   /* the sample answers the same filters the way the server does */
   resetSample();

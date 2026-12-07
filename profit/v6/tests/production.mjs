@@ -132,7 +132,11 @@ await ok('the chips count their columns (In review, Ready), Late is the server\'
 await ok('old cards nobody closed: a title that says live on a past day, or no move in 30 days, with no due date', () => {
   const T = '2026-12-06';
   assert.equal(titleLiveDay('Bonk BF stills, live Wed Nov 4', T), '2026-11-04');
-  assert.equal(titleLiveDay('Gift guide live Dec 20', T), '2025-12-20', 'a day after today is last year\'s');
+  assert.equal(titleLiveDay('Gift guide live Dec 20', T), '2026-12-20', 'a day a little ahead stays this year');
+  assert.equal(isStale({ board: 'brief', title: 'Gift guide live Dec 20', since: '2026-12-01' }, T), false, 'a card going live later this month is not old');
+  assert.equal(titleLiveDay('Summer drop live Aug 20', '2026-03-01'), '2025-08-20', 'months ahead = last year');
+  assert.equal(titleLiveDay('New year sale live Jan 3', '2026-12-28'), '2027-01-03', 'January seen in late December is next year');
+  assert.equal(titleLiveDay('Holiday ads live Dec 28', '2027-01-05'), '2026-12-28', 'December seen in early January is last year');
   assert.equal(titleLiveDay('Holiday stills', T), '');
   const cards = [
     { id: 's1', board: 'brief', title: 'BF stills, live Wed Nov 4', since: '2026-11-20' },

@@ -111,4 +111,20 @@ assert.equal(db.prepare(`SELECT setting FROM p_asset WHERE file_id = 'p1'`).get(
 assert.equal(puts.length, 5, 'one thumbnail in R2 per tagged image');
 const again = await assets.tagBacklog(env2, () => true, { batch: 2, max: 10 });
 assert.equal(again.rounds, 0, 'an empty backlog does no work');
-console.log('test-assets: 16 checks passed');
+/* ---------------- listing (audit 2026-12-06): setting chips follow kind, same-time rows page in a fixed order ---------------- */
+for (const [id, setting, descr, modified] of [
+  ['L_ad', 'graphic', 'Promotional graphic with headline', '2026-01-04T10:00:00Z'],
+  ['L_b', 'studio', 'A club', '2026-01-01T12:00:00Z'],
+  ['L_a', 'studio', 'A club', '2026-01-01T12:00:00Z'],
+  ['L_c', 'golf course', 'A golfer', '2026-01-03T12:00:00Z'],
+]) db.prepare(`INSERT INTO p_asset (act_id, file_id, name, path, status, people, setting, descr, modified) VALUES ('brand_lib', ?, ?, 'Photos', 'tagged', 0, ?, ?, ?)`).run(id, id + '.jpg', setting, descr, modified);
+const chipsOf = j => Object.fromEntries(j.settings.map(s => [s.setting, s.n]));
+const photos = await assets.listAssets(env, 'brand_lib', { kind: 'photos' });
+assert.equal(chipsOf(photos).graphic, undefined, 'no Graphic chip under Photos when its only rows are finished ads');
+assert.equal(chipsOf(photos).studio, 2);
+assert.equal(chipsOf(await assets.listAssets(env, 'brand_lib', { kind: 'ads' })).graphic, 1);
+assert.equal(photos.ads, 1);
+const pg1 = (await assets.listAssets(env, 'brand_lib', { kind: 'photos', limit: 2 })).items.map(i => i.file_id);
+const pg2 = (await assets.listAssets(env, 'brand_lib', { kind: 'photos', limit: 2, offset: 2 })).items.map(i => i.file_id);
+assert.deepEqual([...pg1, ...pg2], ['L_c', 'L_a', 'L_b'], 'same-time rows never repeat or drop across pages');
+console.log('test-assets: 22 checks passed');

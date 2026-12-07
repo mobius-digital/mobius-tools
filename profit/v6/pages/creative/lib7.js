@@ -179,7 +179,7 @@ function page(el, ctx, first, alive) {
     const word = st.kind === 'ads' ? 'finished ad' : 'photo';
     /* the library total only describes the unfiltered read; a filtered read pages until a short page comes back */
     const total = !filtered() ? photoCount() : null;
-    const more = !st.waiting && morePhotos(all.length, grid.lastPage != null ? grid.lastPage : all.length, total);
+    const more = !st.waiting && morePhotos(all.length, grid.lastPage != null ? grid.lastPage : all.length, total, grid.added != null ? grid.added : null);
     nEl.textContent = on ? plural(items.length, word) + ' match' + (more ? ' so far' : '')
       : (total != null && total > all.length ? num(all.length) + ' of ' + plural(total, word) : plural(items.length, word)) + ', newest first';
     if (!more) capEl.replaceChildren();
@@ -200,6 +200,7 @@ function page(el, ctx, first, alive) {
     const add = (r.data.items || []).filter(x => !seen.has(x.file_id));
     cur.data.items = [...(cur.data.items || []), ...add];
     cur.lastPage = (r.data.items || []).length;
+    cur.added = add.length;
     drawGrid();
   }
   function photoTile(x, i) {

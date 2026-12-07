@@ -132,7 +132,7 @@ export async function listAssets(ctx, input) {
   if (!isBrandId(act)) fail(400, 'act is required');
   const rows = await ctx.db.all('production.assetRows', assetParams(input.query));
   const counts = await ctx.db.all('production.assetCounts', {});
-  const settings = await ctx.db.all('production.assetSettings', {});
+  const settings = await ctx.db.all('production.assetSettings', { kind: assetParams(input.query).kind });
   const looks = await ctx.db.one('production.assetLooks', {});
   const ads = await ctx.db.one('production.assetAds', {});
   const at = await ctx.db.one('production.assetSyncedAt', {});

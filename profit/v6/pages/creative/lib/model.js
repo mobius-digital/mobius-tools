@@ -97,10 +97,12 @@ export function countRow(answer, now = Date.now()) {
 }
 
 /** True when more photos wait past the ones shown: with a library total (no filter), fewer shown than it holds; with a
-    filter (no total), the last page came back full. */
-export function morePhotos(shown, lastPage, total = null) {
+    filter (no total), the last page came back full. The server's answer wins over a cached total: a short page, or a
+    page that added nothing new, means the end (the button never sticks on a total that is minutes old). */
+export function morePhotos(shown, lastPage, total = null, added = null) {
+  if (added === 0 || lastPage < PHOTO_CAP) return false;
   if (total != null && isFinite(total)) return shown < total;
-  return lastPage >= PHOTO_CAP;
+  return true;
 }
 
 /** The line under a grid that reached the server's cap. */

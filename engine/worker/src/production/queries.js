@@ -42,13 +42,16 @@ export const queries = {
           AND (:locus = 0 OR source = 'locus')
           AND (:kind = '' OR (:kind = 'photos' AND NOT ${AD_SQL}) OR (:kind = 'ads' AND ${AD_SQL}))
           ${WORDS}
-          ORDER BY modified DESC LIMIT :limit OFFSET :offset` },
+          ORDER BY modified DESC, file_id LIMIT :limit OFFSET :offset` },
   assetCounts: { scope: 'brand',
     sql: `SELECT status, COUNT(*) n FROM p_asset WHERE act_id = {{brand_id}} GROUP BY status` },
   assetAds: { scope: 'brand',
     sql: `SELECT COUNT(*) n FROM p_asset WHERE act_id = {{brand_id}} AND status IN ('tagged', 'new') AND ${AD_SQL}` },
   assetSettings: { scope: 'brand',
-    sql: `SELECT setting, COUNT(*) n FROM p_asset WHERE act_id = {{brand_id}} AND status = 'tagged' GROUP BY setting ORDER BY n DESC` },
+    /* the chips count what the grid shows: under photos, finished ads are left out here too */
+    sql: `SELECT setting, COUNT(*) n FROM p_asset WHERE act_id = {{brand_id}} AND status = 'tagged'
+          AND (:kind = '' OR (:kind = 'photos' AND NOT ${AD_SQL}) OR (:kind = 'ads' AND ${AD_SQL}))
+          GROUP BY setting ORDER BY n DESC` },
   assetLooks: { scope: 'brand',
     sql: `SELECT COUNT(*) n FROM p_asset WHERE act_id = {{brand_id}} AND source = 'locus' AND status = 'tagged'` },
   assetSyncedAt: { scope: 'brand',
