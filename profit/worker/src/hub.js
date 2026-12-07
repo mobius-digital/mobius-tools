@@ -40,6 +40,7 @@ import { pathsFrom, topAds, trimRows, pathsWindow, pathsKey, PATHS_CAP_ROWS } fr
 import { unpaidFrom, listFrom, sourcesWindow, sourceKey, UNPAID_SQL, UNPAID_LIST_SQL, FIRST_TOUCH_SQL } from './unpaid.js';
 import * as OP from './orderpaths.js';
 import { ensureShopOrders } from './shoporders.js';
+import { readLines } from './shoplines.js';
 /* Speed (2026-10-26): the buyer's list is built once for a page that asks for /api/hub/kept and /api/hub/today at the
    same moment (in-flight calls share, then 20 seconds), and the Agency view's command answer is kept 3 minutes. Keys
    are the exact brand list asked for, and a write clears both (memo.js). The answers are unchanged. */
@@ -1449,13 +1450,6 @@ async function storeBrand(env, ctx, a, w, piv) {
   const cur = storeRoll(piv, w.from, w.to, ctx.addDays), prev = w.pf ? storeRoll(piv, w.pf, w.pt, ctx.addDays) : null;
   const series = dates(w.from, w.to, ctx.addDays).map(d => { const r = storeRoll(piv, d, d, ctx.addDays); return { date: d, revenue: r.revenue, orders: r.orders, aov: r.aov, new_share: r.new_share, discounts: r.discounts, sessions: r.sessions, conversion: r.conversion }; });
   const prev_series = w.pf ? dates(w.pf, w.pt, ctx.addDays).map(d => { const r = storeRoll(piv, d, d, ctx.addDays); return { date: d, revenue: r.revenue, orders: r.orders }; }) : [];
-  /* What sells first: products in first carts in the window (tw_orders), titled. */
-  const { results: ords } = await env.DB.prepare(`SELECT products_json, total FROM tw_orders WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3 AND products_json IS NOT NULL`).bind(a.act_id, w.from, w.to).all().catch(() => ({ results: [] }));
-  const pc = {};
-  for (const o of ords || []) { let p = []; try { p = JSON.parse(o.products_json); } catch {} for (const id of p.slice(0, 3)) { const b = pc[id] ||= { id, orders: 0, revenue: 0 }; b.orders++; b.revenue += num(o.total) / Math.max(1, Math.min(3, p.length)); } }
-  const top = Object.values(pc).sort((x, y) => y.orders - x.orders).slice(0, 12);
-  const titles = await ctx.productTitles(a, top.map(t => t.id)).catch(() => ({}));
-  const prices = ctx.productPrices ? await ctx.productPrices(a, top.map(t => t.id)).catch(() => ({})) : {};
   const gifts = await giftIds(env, a.act_id);
   /* The online store's own gross, discounts, refunds and shipping beside the whole store's (NUM-7): store sales are the
      online store (v6), so its breakdown must be too. Grunk's other channels carry full price lines at near 100% off
@@ -1473,11 +1467,23 @@ async function storeBrand(env, ctx, a, w, piv) {
       if (cur.web && cx.web) cur.web.cancelled = cx.web;
     }
   }
+  /* Products and sales channels (audit 2026-12-06, shoplines.js): each product's OWN order lines from Shopify (price x
+     quantity less its discounts), every product, never an order's total split across its items. Scope = the store
+     sales scope: Online Store orders when store sales are the online store's. Not wholly read yet: no product sales at
+     all (basis 'pending'), and the page says so; Triple Whale's cart adds are never shown as sales again. */
+  const today = w.today || ctx.localDate(a.tz);
+  const web = !!cur.web;
+  const lines = await readLines(env, a.act_id, w.from, w.to, today, { web }).catch(() => null);
+  const prevLines = w.pf ? await readLines(env, a.act_id, w.pf, w.pt, today, { web }).catch(() => null) : null;
+  const prodRow = p => ({ id: p.id, title: p.title, orders: p.orders, qty: p.qty, revenue: p.sales, price: p.list_price, gift: isGift(p.id, p.list_price, gifts) });
+  const productBlock = lines
+    ? { products: lines.products.map(prodRow), product_basis: 'shopify_lines', product_scope: web ? 'web' : 'all', product_total: lines.product_total, product_orders: lines.line_orders, product_rows_max: null,
+        prev_products: prevLines ? prevLines.products.map(prodRow) : null, prev_product_total: prevLines ? prevLines.product_total : null,
+        channels: { rows: lines.channels, total: lines.channel_total, source: 'shopify' } }
+    : { products: null, product_basis: 'pending', product_rows_max: null, channels: null };
   return { act_id: a.act_id, name: a.name, currency: a.currency, cur, prev, series, prev_series,
-    products: top.map(t => { const title = titles[t.id] || `Product ${t.id}`, price = prices[t.id] ?? null;
-      return { ...t, title, price, gift: isGift(t.id, price, gifts) }; }),
-    product_orders: (ords || []).length, product_rows_max: 12,
-    /* Where the store numbers came from (storesource.js). What sells first stays Triple Whale's order list. */
+    ...productBlock,
+    /* Where the store numbers came from (storesource.js). */
     ...storeTag(sourceOf(piv)) };
 }
 

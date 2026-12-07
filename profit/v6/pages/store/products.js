@@ -1,5 +1,5 @@
 /* Store > Products (route #/brand/<brand>/store/products). What sold, whether it will run out, and the Meta money
-   behind it: tiles, the products table in three bands (Sales from Triple Whale orders, about; Stock from the stock
+   behind it: tiles, the products table in three bands (Sales from Shopify order lines, every product; Stock from the stock
    feed; Ads from Meta, fixed last 30 days), sales by product ranked, and a sheet per product with its sizes and ads.
    Read only. Reads: reads.js productsRead, productAds. */
 
@@ -27,7 +27,7 @@ function openProduct(ctx, r, stock) {
     h('div', { class: 'st-kv' },
       kv('Sales, ' + ctx.win.dates, r.sales != null ? numText(r.sales, 'money', { cur }) : 'No data'), kv('Orders', r.orders != null ? numText(r.orders, 'count') : 'No data'),
       s ? kv('Stock', statusOf(s.status).word) : kv('Stock', stock.stateNote || 'No stock feed connected'),
-      s ? kv('On hand', numText(s.onHand, 'count')) : null, s ? kv('Days left', s.daysLeft == null ? 'Not selling' : numText(s.daysLeft, 'count')) : null,
+      s ? kv('On hand', numText(s.onHand, 'count')) : null, s ? kv('Days left', s.daysLeft == null ? 'Not selling' : s.daysLeft > 365 ? 'Over a year' : numText(s.daysLeft, 'count')) : null,
       s ? kv('Next restock', s.restock ? pointName(s.restock) + (s.incoming ? ', ' + numText(s.incoming, 'count') + ' units' : '') : 'None placed') : null,
       r.adSpend30 != null ? kv('Meta spend, last 30 days', numText(r.adSpend30, 'money', { cur })) : null),
     sizes, h('h4', { class: 'st-h4' }, 'Ads selling it, last 30 days'), adsBox) });
@@ -47,17 +47,18 @@ export default {
   },
   render(el, ctx, d) {
     storeStyles();
-    ctx.setHead({ title: 'Products', asOf: d.products ? d.products.asOf : null, sources: d.products ? [{ id: 'triple_whale', name: 'Triple Whale', asOf: d.products.asOf ? Date.parse(d.products.asOf) : null, state: d.products.state === 'error' ? 'error' : 'ok' }] : [] });
+    ctx.setHead({ title: 'Products', asOf: d.products ? d.products.asOf : null, sources: d.products ? [{ id: d.products.basis === 'cart' ? 'triple_whale' : 'shopify', name: d.products.basis === 'cart' ? 'Triple Whale' : 'Shopify', asOf: d.products.asOf ? Date.parse(d.products.asOf) : null, state: d.products.state === 'error' ? 'error' : 'ok' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
     const { products, stock, spend } = d, cur = ctx.brand.currency;
     const feed = stock.state === 'ok', adsOk = spend.state === 'ok';
     const rows = productTable(products, feed ? stock : null, spend);
     if (!rows.length) { el.append(products.state === 'error' ? errorState({ title: 'Products did not load', text: products.stateNote }) : empty({ title: 'No products in these dates', text: products.stateNote || 'Pick a longer range at the top.' })); return; }
     const top = products.top, L = stock.lowDays;
+    const lines = products.basis === 'shopify_lines', sKey = products.basis === 'cart' ? 'triple_whale' : 'shopify', sName = products.basis === 'cart' ? 'Triple Whale' : 'Shopify';
     const tile = (key, label, value, format, foot, logo) => kpiTile({ key, label, value, format, cur, foot: foot || '', logo, state: 'ok', cmp: ' ' });
     const tiles = [
-      tile('products_sold', 'Products with a sale', products.sold, 'count', 'Of the top ' + products.rows.length + ' in the store read', 'triple_whale'),
-      tile('top_share', 'Top product share', top ? top.share : null, 'pct', top ? top.title : '', 'triple_whale'),
+      tile('products_sold', 'Products with a sale', products.sold, 'count', lines ? 'Every product sold, Shopify order lines' : 'Of the products read', sKey),
+      tile('top_share', 'Top product, share of product sales', top ? top.share : null, 'pct', top ? top.title : '', sKey),
       feed ? tile('low_out', 'Low or out', stock.lowOrOut, 'count', `${stock.out} out, ${stock.low} under ${L} days left`, 'shopify') : null,
       feed && stock.spendOnLow != null ? tile('spend_low', 'Meta spend on low stock', stock.spendOnLow, 'money', 'Last 30 days, fixed', 'meta') : null,
     ].filter(Boolean);
@@ -65,7 +66,7 @@ export default {
     if (isV7()) { renderProductsV7(el, ctx, d, { rows }); return; }
     const columns = productColumns({ stock: feed, ads: adsOk }).map(c => {
       if (c.id === 'share') return { ...c, cell: (r, o) => (r.share == null ? '' : h('span', { class: 'cbar' }, h('span', { class: 'num' }, numText(r.share, 'pct')), hbar({ value: r.share, max: 1, height: 4 }))) };
-      if (c.id === 'daysLeft') return { ...c, cell: r => (r.stock == null ? '' : r.daysLeft == null ? 'Not selling' : h('span', { class: 'st-days' }, h('span', { class: 'num' }, numText(r.daysLeft, 'count')),
+      if (c.id === 'daysLeft') return { ...c, cell: r => (r.stock == null ? '' : r.daysLeft == null ? 'Not selling' : h('span', { class: 'st-days' }, h('span', { class: 'num' }, r.daysLeft > 365 ? 'Over a year' : numText(r.daysLeft, 'count')),
         hbar({ value: Math.min(r.daysLeft, L * 3), max: L * 3, height: 4, kind: r.status === 'ok' ? 'data' : 'miss', tick: L, tickLabel: 'Low under ' + L + ' days' }))) };
       if (c.id === 'statusWord') return { ...c, cell: r => stockWord(r.status) };
       if (c.id === 'restock') return { ...c, value: r => r.restock, cell: r => (r.restock ? pointName(r.restock) + (r.incoming ? ' (' + numText(r.incoming, 'count') + ')' : '') : r.stock ? 'None placed' : '') };
@@ -73,13 +74,13 @@ export default {
     });
     const table = dataTable({ id: 'store.products', label: 'Products', columns, rows, currency: cur, sort: { by: 'sales', dir: 'desc' }, onRow: r => openProduct(ctx, r, stock) });
     const bands = h('div', { class: 'st-bands' },
-      band('triple_whale', 'Sales', products.note || 'About'),
+      band(sKey, 'Sales', products.note || 'About'),
       feed ? band('shopify', 'Stock', `Low under ${L} days left`) : band('shopify', 'Stock', stock.stateNote || 'No stock feed connected', true),
       adsOk ? band('meta', 'Ads', 'Last 30 days, fixed') : spend.state === 'error' ? band('meta', 'Ads', spend.stateNote, true) : null);
     const ranked = gateChart('store-products-sales-by-product', () => barList({ rows: products.rows.map(p => ({ label: p.title, value: p.sales })), format: 'money', cur, share: true, label: 'Sales by product' }));
     el.append(h('div', { class: 'st' },
       h('div', { class: 'st-tiles', style: { '--tc': String(tiles.length) } }, tiles),
-      block({ title: 'Products', range: ctx.win.dates + ' · ' + rows.length + ' products', source: 'Triple Whale, stock feed, Meta', flush: true }, h('div', { style: { padding: '12px 16px 0' } }, bands), table.el),
-      ranked ? block({ title: 'Sales by product', range: ctx.win.dates + (ranked.note ? ' · ' + ranked.note : '') + ' · about, top ' + products.rows.length, source: 'Triple Whale' }, ranked.el) : null));
+      block({ title: 'Products', range: ctx.win.dates + ' · ' + rows.length + ' products', source: sName + ', stock feed, Meta', flush: true }, h('div', { style: { padding: '12px 16px 0' } }, bands), table.el),
+      ranked ? block({ title: 'Sales by product', range: ctx.win.dates + (ranked.note ? ' · ' + ranked.note : '') + (lines ? ' · every product' : ' · about, the products read'), source: sName }, ranked.el) : null));
   },
 };

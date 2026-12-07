@@ -8,8 +8,9 @@
      by day    Store sales as bars by day (week or month on a long range), the period before as a dashed outline.
                Its table view IS the day table (orders, AOV, new customers, ad spend, MER), with a total row that equals
                the tiles (layout.js addsUp says so when it does not)
-     who       new and returning orders as one split bar; the sales channels as one when Amazon or TikTok Shop sold
-     hours     When people buy: sales by hour as bars, the busiest hour in ember (one day: that day; a range: its last day)
+     who       new and returning orders as one split bar; the sales channels (Shopify's own split by sales channel) as
+               one when more than one channel sold; "not read" said in the card when the split is missing
+     hours     When people buy: sales by hour as bars, the busiest hour in ember, only when one day is picked
      walk      the sales breakdown, gross sales to store sales, checked against the tile (the Refunds row carries the
                cancelled orders line)
    Every chart carries its table view. Every number comes from salesRead (metrics.js); nothing here works one out
@@ -96,9 +97,20 @@ function daysTable(ctx, d, g, S) {
 }
 
 /* ---------- who bought and where: one card, the splits as rows (DESIGN 5i: a card never holds just two numbers) ---------- */
-function whoCard(win, nrParts, chParts) {
+const CH_COLOR = { web: 'var(--direct)', shopify: 'var(--direct)', amazon: 'var(--amz, var(--amazon))', tiktok: 'var(--tts)', tiktok_shop: 'var(--tts)' };
+const CH_MIX = [72, 48, 30, 18];
+function chColor(id, i) { return CH_COLOR[id] || `color-mix(in oklab, var(--ink) ${CH_MIX[i % CH_MIX.length]}%, var(--surface))`; }
+
+function whoCard(win, nrParts, chParts, channels = null) {
   const NR = splitParts(nrParts), CH = splitParts(chParts);
-  if (!NR.length && !CH.length) return null;
+  /* audit B-18: a brand whose channel split was not read says so in the card, never a 100% online store bar */
+  const unread = channels && channels.unread ? channels.unread : null;
+  if (!NR.length && !CH.length) {
+    if (!unread) return null;
+    const c0 = card({ title: 'Where it sold' });
+    c0.append(h('p', { class: 'st7-note' }, unread + '.'));
+    return c0;
+  }
   const newP = NR.find(p => p.id === 'new'), top = CH.length ? [...CH].sort((a, b) => b.value - a.value)[0] : null;
   const says = [newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null,
     top && CH.length > 1 ? top.label + ' took ' + Math.round(top.share * 100) + '% of sales.' : null].filter(Boolean).join(' ');
@@ -108,6 +120,8 @@ function whoCard(win, nrParts, chParts) {
     CH.length > 1 ? { title: 'Where it sold, by sales', parts: CH.map(p => tip(p, money, 'sales')), fmt: money, label: 'Sales by channel' } : null].filter(Boolean);
   const tRows = [...NR.map(p => ({ part: p.label, kind: 'Orders', value: count(p.value), share: p.share })), ...(CH.length > 1 ? CH.map(p => ({ part: p.label, kind: 'Sales', value: money(p.value), share: p.share })) : [])];
   c.append(withTable(splitRows(rows), { cols: [{ key: 'part', label: 'Part', sort: false }, { key: 'kind', label: 'Of', sort: false }, { key: 'value', label: 'Amount', num: true, keep: true, sort: false }, { key: 'share', label: 'Share', num: true, fmt: pct, keep: true, sort: false }], rows: tRows }, { label: 'Who bought' }));
+  if (CH.length > 1 && channels && channels.basis === 'shopify') c.append(h('p', { class: 'st7-note' }, 'Channels: every Shopify order by its sales channel, before tax.'));
+  else if (unread) c.append(h('p', { class: 'st7-note' }, unread + '.'));
   return c;
 }
 
@@ -172,21 +186,20 @@ export function renderSalesV7(el, ctx, d) {
   page.append(rise(hero(ctx, d), 0));
   const br = d.orders && d.orders.breakdown && Array.isArray(d.orders.breakdown.rows) ? d.orders.breakdown.rows.filter(r => r.id === 'new' || r.id === 'returning') : [];
   const nrParts = br.map(r => ({ id: r.id, label: r.id === 'new' ? 'New customers' : 'Returning customers', value: r.value, color: r.id === 'new' ? 'color-mix(in oklab, var(--ink) 72%, var(--surface))' : 'color-mix(in oklab, var(--ink) 30%, var(--surface))' }));
-  const chParts = d.channels && d.channels.show ? d.channels.rows.map(r => ({ id: r.id, label: r.label, value: r.sales, color: r.id === 'amazon' ? 'var(--amz, var(--amazon))' : r.id === 'tiktok' ? 'var(--tts)' : 'var(--direct)' })) : [];
-  const split = [whoCard(win, nrParts, chParts)].filter(Boolean);
+  const chParts = d.channels && d.channels.show ? d.channels.rows.map((r, i) => ({ id: r.id, label: r.label, value: r.sales, color: chColor(r.id, i) })) : [];
+  const split = [whoCard(win, nrParts, chParts, d.channels)].filter(Boolean);
   const day = win.days > 1 ? byDayCard(ctx, d) : null;
-  const long = win.days >= 30;
   const grid = h('div', { class: 'st7-grid' });
   const put = (node, w) => { if (node) { node.className += ' ' + ('st7-w' + w); grid.append(node); } };
   const col = (w, ...kids) => { const k = kids.filter(Boolean); if (!k.length) return null; const c = h('div', { class: 'st7-col st7-w' + w }, ...k); grid.append(c); return c; };
-  if (long) {
+  /* audit B-20: Sales by hour only when one day is picked (hours are kept per day; a range used to show its last day) */
+  if (day) {
     put(day, 12);
+    col(5, ...split);
+    put(walkCard(ctx, d), split.length ? 7 : 12);
+  } else {
     put(hoursCard(ctx, d), 7);
     col(5, ...split, walkCard(ctx, d));
-  } else {
-    if (day) { put(day, 7); put(hoursCard(ctx, d), 5); } else put(hoursCard(ctx, d), 7);
-    if (day) { col(5, ...split); put(walkCard(ctx, d), split.length ? 7 : 12); }
-    else col(5, ...split, walkCard(ctx, d));
   }
   page.append(grid);
   el.append(page);

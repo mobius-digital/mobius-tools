@@ -87,10 +87,12 @@ await ok('website sentence: visits that leave before a cart, mobile against desk
   assert.equal(MD.rateWords(0.8), '80% of the rate of');
 });
 await ok('products sentence: the top product share and what is low, nothing guessed', () => {
-  const P = { rows: [{}], top: { title: 'Carver 02', share: 0.34 } };
-  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 3, spendOnLow: 1200 }), 'Carver 02 makes 34% of sales; 3 products are low or out of stock, with $1,200 of Meta spend on them in the last 30 days.');
-  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 0 }), 'Carver 02 makes 34% of sales; nothing is low on stock.');
-  assert.equal(MD.productsSentence(P, null), 'Carver 02 makes 34% of sales.', 'no stock feed: no stock words');
+  /* audit B-13 (2026-12-06): the share is of product sales (Shopify order lines), and says so */
+  const P = { rows: [{}], basis: 'shopify_lines', top: { title: 'Carver 02', share: 0.34 } };
+  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 3, spendOnLow: 1200 }), 'Carver 02 makes 34% of product sales; 3 products are low or out of stock, with $1,200 of Meta spend on them in the last 30 days.');
+  assert.equal(MD.productsSentence(P, { state: 'ok', lowOrOut: 0 }), 'Carver 02 makes 34% of product sales; nothing is low on stock.');
+  assert.equal(MD.productsSentence(P, null), 'Carver 02 makes 34% of product sales.', 'no stock feed: no stock words');
+  assert.equal(MD.productsSentence({ ...P, basis: 'cart' }, null), 'Carver 02 makes 34% of the products read.', 'an older cart read never claims a share of sales');
   assert.equal(MD.productsSentence({ rows: [] }, null), null);
 });
 
@@ -126,7 +128,12 @@ await ok('website, new look: the Store question, the sentence, one tile row, pag
   const conv = byCls(list, 'l7-rank-v').map(n => parseFloat(text(n)));
   assert.deepEqual(conv, [...conv].sort((a, b) => b - a), 'ranked by conversion');
   assert.ok(cards.some(c => /st7-detail/.test(c.className)), 'the open page beside the list');
-  assert.equal(cards.filter(c => /^Conversion by (day|device)/.test(text(c))).length, 0, 'devices and days moved to Funnel');
+  assert.equal(cards.filter(c => /^Conversion by day/.test(text(c))).length, 0, 'conversion by day lives on Funnel');
+  /* audit B-24: the sentence names mobile against desktop, so the device split is on the page, labelled GA4 */
+  const dev = cards.find(c => /^Conversion by device/.test(text(c)));
+  if (d.funnel.devices && d.funnel.devices.length) { assert.ok(dev, 'the device split the sentence names'); assert.match(text(dev), /Google Analytics \(GA4\)/); }
+  /* audit B-16: the tiles are the store read (the same as Store > Sales) whenever it has sessions */
+  if (d.funnel.via === 'store') assert.match(text(root), /Same as Store > Sales/);
   assert.doesNotMatch(text(root), /is on Funnel\./, 'no stray pointer line under the page');
   assert.equal(pickers(root).filter(n => n.attrs['aria-label'] === 'Website view').length, 0, 'no view picker');
   assert.deepEqual(W7.convertible([{ sessions: 5, conversion: 0.5 }, { sessions: 900, conversion: 0.02 }, { sessions: 400, conversion: 0.04 }]).map(r => r.sessions), [400, 900], 'a page needs enough visits to rank');
@@ -198,7 +205,8 @@ await ok('products, new look: the Store question, what moved (more, less, runnin
   assert.equal(byCls(root, 'st7-tiles').length, 0, 'no tile row: the page opens on what moved');
   const cards = byCls(root, 'l7-card');
   assert.match(text(cards[0]), /^Top movers.*Selling more.*Selling less/, 'more and less in one card');
-  if (d.stock.state === 'ok') { assert.match(text(cards[1]), /^Low stock/); assert.match(text(cards[1]), /Turn off its ads/, 'an out of stock product with ad spend can turn its ads off'); }
+  /* audit B-22: Data only (the default) shows no Turn off button on any row */
+  if (d.stock.state === 'ok') { assert.match(text(cards[1]), /^Low stock/); assert.doesNotMatch(text(cards[1]), /Turn off its ads/, 'Data only: no buttons'); }
   const all = cards.find(c => /^Every product/.test(text(c)));
   assert.ok(all && byCls(all, 'l7-t').length + all.all(n => n.tagName === 'TABLE').length >= 1, 'every product in a table');
   assert.equal(pickers(root).filter(n => /tbl-chooser|tbl-views/.test(n.className)).length, 0, 'no column picker');
