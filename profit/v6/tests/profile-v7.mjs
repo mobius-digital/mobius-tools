@@ -62,7 +62,7 @@ const S = await import('../pages/profile/sample.js');
 const V = await import('../pages/profile/v7.js');
 const { PF7_CSS } = await import('../pages/profile/v7-style.js');
 const { isV7 } = await import('../look.js');
-const look = (on, extra = '') => { globalThis.location = { search: (on ? '?v7=1' : '?') + extra, hash: '#/', pathname: '/', href: 'http://x/' + (on ? '?v7=1' : '') + extra, reload() {} }; };
+const look = (on, extra = '') => { globalThis.location = { search: (on ? '?v7=1' : '?v7=0') + extra, hash: '#/', pathname: '/', href: 'http://x/' + (on ? '?v7=1' : '') + extra, reload() {} }; };
 const tick = () => new Promise(r => setTimeout(r, 15));
 const all = (root, sel) => root.querySelectorAll(sel);
 const one = (root, sel) => root.querySelector(sel);
