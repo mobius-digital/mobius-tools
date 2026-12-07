@@ -6,6 +6,26 @@
 import { load, enc } from '../../reads.js';
 import { isSample } from '../../data.js';
 import { latestPeriod, stepPeriod, addDays } from './model.js';
+import { monthPlan } from '../../kit/monthpace.js';
+import { loadGoal } from '../plan/reads.js';
+import { planIsReal } from '../plan/model.js';
+
+/** The month plan a report prints (audit 12-06): the brand's real plan, never last period's sales copied forward.
+    Lucky November's "plan" of $50,254 was September's actual store sales sitting in the goal field with no plan behind
+    it. kit/monthpace.js monthPlan (the one number Home prints) is checked against the Plan page's answer for the month
+    (plan/model.js planIsReal); a copy, or a month the server says is not planned, comes back as no plan with
+    copiedFrom set, so the report says "No month plan set" instead of measuring against it. */
+export async function realMonthPlan(brand, day, deps = {}) {
+  const plan = await (deps.monthPlan || monthPlan)(brand, day);
+  if (!plan || !(plan.sales > 0 || plan.spend > 0)) return plan;
+  const ans = await (deps.loadGoal || loadGoal)(brand, day.slice(0, 7)).catch(() => null);
+  const a = ans && ans.data;
+  /* fail closed (review of PR #544): when the Plan answer cannot be read, nobody can say who set the goal, so the
+     report prints no plan line rather than an unchecked number */
+  if (!a) return { ...plan, sales: null, spend: null, state: 'none', copiedFrom: null, unchecked: true };
+  const r = a.planned === false ? { real: false, copiedFrom: null } : planIsReal({ sales: plan.sales, spend: plan.spend }, a);
+  return r.real ? plan : { ...plan, sales: null, spend: null, state: 'none', copiedFrom: r.copiedFrom || null };
+}
 
 /** { rows: [{ period, period_start, period_end, status, sent_at, read_status }], asOf, state, stateNote } */
 export async function reportList(brand, today) {

@@ -167,7 +167,8 @@ export function sampleGet(path) {
     const what = q.get('what') || 'overview';
     if (what === 'daily') return daily(act);
     if (what === 'campaigns') return campaigns(act);
-    if (what === 'flows_report') return flowsReport(act);
+    if (what === 'flows_report') { const r = flowsReport(act); return q.get('from') && q.get('to') ? { ...r, from: q.get('from'), to: q.get('to'), results_note: 'Klaviyo placed-order attribution, ' + q.get('from') + ' to ' + q.get('to') + '. Rates are fractions.' } : r; }
+    if (what === 'audiences') return { lists: [{ id: 'list_news', name: 'Newsletter' }, { id: 'list_text', name: 'Text subscribers' }], segments: [{ id: 'seg_engaged', name: 'Engaged 90 days' }, { id: 'seg_unengaged', name: 'Unengaged' }] };
     if (what === 'flow') return flow(act, q.get('id'));
     if (what === 'message') return message(q.get('id'));
     return overview(act);

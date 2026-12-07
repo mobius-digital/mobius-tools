@@ -99,13 +99,13 @@ await ok('Venn regions: the top three channels by orders touched, each order onc
   assert.equal(get('Meta'), 2460); assert.equal(get('Meta', 'Google'), 600); assert.equal(get('Meta', 'Google', 'TikTok'), 40);
 });
 
-await ok('Venn: every region carries its count, inside or in a callout; the ranked list beside it has every region', () => {
+await ok('Venn: every region carries its count, inside or in a callout; no ranked list beside it (Venn and one table)', () => {
   const { el } = draw('v7');
   const v = el.all(n => n.has('l7-venn'))[0];
   const label = v.attrs['aria-label'];
   for (const s of ['Meta only 2,460', 'Google only 1,390', 'TikTok only 220', 'Meta + Google 600', 'All three 40']) assert.ok(label.includes(s), s);
   const card = el.all(n => n.has('cu7-venn'))[0];
-  assert.equal(card.all(n => n.has('l7-rank-r')).length, 7, 'seven regions listed');
+  assert.equal(card.all(n => n.has('l7-rank-r')).length, 0, 'the same split is not drawn twice');
 });
 
 await ok('four or more channels: the Venn keeps the top three, the combination bars follow below it', async () => {
@@ -121,8 +121,41 @@ await ok('four or more channels: the Venn keeps the top three, the combination b
   assert.deepEqual(titles.slice(0, 3), ['Claimed vs real orders', 'Shared buyers', 'Multi-channel buyers']);
   const { vennRegions } = await import('../pages/customers/overlap7.js');
   const vr = vennRegions(P4);
-  assert.equal(vr.outside, 90, 'Pinterest alone is not drawn');
-  assert.ok(vr.regions.find(r => r.members.length === 1 && r.members[0] === 'Meta').orders === 2460 + 30, 'Meta and Pinterest reads as Meta only among the three');
+  assert.equal(vr.outside, 120, 'Pinterest alone and Meta with Pinterest are not drawn');
+  assert.equal(vr.regions.find(r => r.members.length === 1 && r.members[0] === 'Meta').orders, 2460, 'Meta only is the table\'s Meta alone');
+  const { multiChannel } = await import('../pages/customers/overlap7.js');
+  const mc = multiChannel(P4);
+  assert.equal(mc.total, P4.orders);
+  const shared = el.all(n => n.has('l7-ans')).map(n => n.textContent);
+  const sh = shared.find(x => /clicked ads on more than one channel/.test(x)), mu = shared.find(x => /two or more channels/.test(x));
+  assert.ok(sh.startsWith(mc.multi.toLocaleString('en-US') + ' of ' + P4.orders.toLocaleString('en-US') + ' orders with an ad click'), sh);
+  assert.ok(mu.startsWith(mc.multi.toLocaleString('en-US') + ' orders'), 'one multi-channel count in both cards: ' + mu);
+  assert.match(dump(el), /120 more orders clicked an ad channel outside these three and are not drawn/);
+});
+
+await ok('one store order count: Store > Sales\' orders replace the paths count; one order reads "1 more order"', async () => {
+  const { withStoreOrders, vennRegions } = await import('../pages/customers/overlap7.js');
+  const ov = M.overlapFrom(P, mctx);
+  assert.equal(withStoreOrders(ov, { value: 620, state: 'ok' }).store, 620);
+  assert.equal(withStoreOrders(ov, { value: null, state: 'error' }).store, ov.store, 'a failed read keeps the count as read');
+  assert.equal(withStoreOrders(ov, null), ov);
+  look('v7');
+  const el = new El('div');
+  page.render(el, { brand, win: WIN, setHead: () => {} }, { paths: P, asOf: Date.parse('2026-11-28T10:00:00Z'), range: null, storeOrders: { value: 9999, state: 'ok' } });
+  look('v6');
+  assert.match(dump(el), /Store orders.*9,999/);
+  const P1 = structuredClone(P);
+  P1.channels = [...P1.channels, 'Pinterest'];
+  P1.sets = [...P1.sets, { set: ['Pinterest'], orders: 1, revenue: 50 }];
+  P1.orders += 1;
+  assert.equal(vennRegions(P1).outside, 1);
+  look('v7');
+  const e1 = new El('div');
+  page.render(e1, { brand, win: WIN, setHead: () => {} }, { paths: P1, asOf: Date.parse('2026-11-28T10:00:00Z'), range: null });
+  look('v6');
+  assert.match(dump(e1), /1 more order clicked an ad channel outside these three and is not drawn; it is/);
+  assert.doesNotMatch(dump(e1), /1 more orders/);
+  assert.match(read('pages/customers/overlap.js'), /p\.storeOrders = await M\.orders\(ctx\.brand, ctx\.win/);
 });
 
 await ok('combinations: each order once by the set of channels it clicked, biggest first, from paths.sets as read', () => {

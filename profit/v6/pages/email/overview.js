@@ -10,7 +10,7 @@
 import { h, swap, addStyles, skeleton, errorState, staleStamp, block, dataTable, deltaChip, barSwatch } from '../../kit.js';
 import { compareWindow, localDate, addDays } from '../../window.js';
 import { num, pct } from '../../fmt.js';
-import { hubFor, klaviyoFor, storeDaysFor as storeRead, orError, oldest, headSources } from './reads.js';
+import { hubFor, klaviyoFor, flowsFor, storeDaysFor as storeRead, orError, oldest, headSources } from './reads.js';
 import { overviewModel, campaignsModel, flowsModel, ok, DIFF_WHY, EMAIL_ATTR } from './model.js';
 import { tile, footLine, klaviyoState, dayColumns, mirrorColumns, splitBar, usd, windowWords, notReadLine, day } from './sheet.js';
 import { CSS } from './styles.js';
@@ -45,11 +45,12 @@ export const storeDaysFor = (ctx, fresh) => storeRead(ctx.brand, ctx.win, { fres
     Both are Klaviyo reads the Campaigns and Flows tabs make too, so they come from the same cache. */
 export async function sendsAndFlows(ctx, fresh) {
   const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago', today = localDate(tz);
-  const [camps, rep] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), klaviyoFor(ctx.brand, 'flows_report', { fresh })]);
+  const [camps, fr] = await Promise.all([klaviyoFor(ctx.brand, 'campaigns', { fresh }), flowsFor(ctx.brand, ctx.win, { fresh })]);
+  const rep = fr.rep;
   const placed = camps && !camps.error ? { ...camps.data, timezone: tz } : { error: (camps && camps.error) || 'Klaviyo did not answer' };
   const m = campaignsModel({ camps: placed, hub: null, win: ctx.win, tz, today });
   const all = m.error ? [] : campaignsModel({ camps: placed, hub: null, win: { from: addDays(today, -90), to: today }, tz, today }).sent;
-  return { today, camps: { ...m, all }, flows: flowsModel(rep.error ? { error: rep.error } : rep.data), extra: [camps, rep] };
+  return { today, camps: { ...m, all }, flows: { ...flowsModel(rep.error ? { error: rep.error } : rep.data), fallback: fr.fallback }, extra: [camps, rep] };
 }
 
 export default {

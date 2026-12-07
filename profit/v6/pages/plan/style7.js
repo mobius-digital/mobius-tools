@@ -2,6 +2,7 @@
    only. The 12-column grid matches Store's (DESIGN.md 5i: a card spans what its data holds). */
 import { addStyles } from '../../kit.js';
 import { h } from '../../kit/v7-dom.js';
+import { card } from '../../kit/v7.js';
 
 const CSS = `
 .l7.pl7 { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; padding-top: 8px; }
@@ -189,9 +190,21 @@ const CSS = `
 .pl7 .l7-hero .l7-view-sw .l7-segc button[aria-pressed="true"], .pl7 .l7-hero .l7-view-sw .l7-segc button[aria-checked="true"] { color: var(--ink); }
 .pl7 .l7-hero .pl7-pnh .l7-view { --hero-ink: var(--ink); --hero-ink-2: var(--muted); background: color-mix(in oklab, var(--surface) 88%, transparent); border-radius: 12px; padding: 12px 12px 8px; }
 .pl7 .l7-chip-n { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: var(--t1); font-weight: 600; color: var(--ink-2); background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.pl7-it.span { position: relative; z-index: 2; width: calc(var(--span) * 100% + (var(--span) - 1) * 13px); max-width: none; }
+.pl7-it.cont { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.pl7-gap { display: block; min-height: 24px; }
+.pl7-sug { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pl7-sug li { font-size: var(--t2); line-height: 1.45; color: var(--ink); }
+.pl7-sug small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
 `;
 
 export const addPlan7Css = () => addStyles('plan-v7', CSS);
 /** The question every Plan page answers, then this page's own part of it. */
 export const planAsk = (q, part) => h('p', { class: 'pl7-ask' }, h('b', null, q), part ? h('span', null, part) : null);
 
+/** Suggestions (Rules or AI mode only; Data only never shows one): each line says what to do, then the rule that fired. */
+export function suggestCard(list) {
+  const c = card({ title: 'Suggestions', win: 'From the numbers on this page', cls: 'pl7-w12' });
+  c.append(h('ul', { class: 'pl7-sug' }, ...list.map(s => h('li', null, s.text, s.rule ? h('small', null, 'Why: ' + s.rule) : null))));
+  return c;
+}

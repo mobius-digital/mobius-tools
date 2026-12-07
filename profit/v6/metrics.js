@@ -482,10 +482,13 @@ export async function storeFunnel(brand, win, opts = {}) {
   if (b === 'all') return { state: 'none' };
   const s = await loadStore(b, win, opts);
   const row = brandRow(s.data, b);
+  /* opts.web (Store > Website, audit B-16): the orders are the online store's own (cur.web) when the read has them, the
+     same orders Store > Sales counts, since sessions are website visits. Reports keep the store's orders. */
   const pick = c => {
     if (!c || !okNum(c.sessions) || !(+c.sessions > 0)) return null;
-    const sessions = +c.sessions, carts = okNum(c.carts) ? +c.carts : null, orders = okNum(c.orders) ? +c.orders : null;
-    return { sessions, carts, orders, conversion: orders != null ? orders / sessions : null, atcRate: carts != null ? carts / sessions : null };
+    const webO = opts.web && c.web && okNum(c.web.orders) ? +c.web.orders : null;
+    const sessions = +c.sessions, carts = okNum(c.carts) ? +c.carts : null, orders = webO != null ? webO : okNum(c.orders) ? +c.orders : null;
+    return { sessions, carts, orders, web: webO != null, conversion: orders != null ? orders / sessions : null, atcRate: carts != null ? carts / sessions : null };
   };
   const cur = pick(row && row.cur);
   if (!cur) return { state: s.error ? 'error' : 'none', note: s.error ? String(s.error.message || s.error) : null };
@@ -737,6 +740,19 @@ export async function salesChannels(brand, win, opts = {}) {
   const so = { compare: 'none', breakdown: false, series: false, goal: false, fresh: opts.fresh };
   const [st, sales, ords] = await Promise.all([sStoreRow(b, win, opts), storeSales(b, win, so), orders(b, win, so)]);
   const sc = st.row && st.row.cur;
+  /* AUDIT B-17/18 (2026-12-06): Shopify's own channel split (each order's sales channel, from the order-lines read)
+     when the store read carries it, on every brand alike; never the store total less Amazon as a remainder. */
+  const ch = st.row && st.row.channels && Array.isArray(st.row.channels.rows) ? st.row.channels : null;
+  if (ch && ch.rows.length) {
+    const shop = src('shopify', 'Shopify orders by sales channel, before tax');
+    const crow = ch.rows.filter(r => okNum(r.sales) && (+r.sales > 0 || +r.orders > 0))
+      .map(r => ({ id: String(r.id), label: r.label || String(r.id), note: null, sales: r2(+r.sales), orders: num(r.orders), source: shop }));
+    const ctot = okNum(ch.total) ? r2(+ch.total) : r2(crow.reduce((t, r) => t + r.sales, 0));
+    crow.forEach(r => { r.share = sPct(r.sales, ctot); });
+    crow.sort((x, y) => y.sales - x.sales);
+    return { key: 'sales_channels', rows: crow, total: ctot, show: crow.length > 1, basis: 'shopify', scopeLabel: 'All Shopify channels',
+      ...S_STATE({ source: shop, window: win, asOf: st.asOf, state: 'ok' }) };
+  }
   const amazon = sc && sc.amazon ? { sales: num(sc.amazon.sales), orders: num(sc.amazon.orders) } : null;
   const tts = sc && sc.tiktok_shop ? { sales: num(sc.tiktok_shop.sales), orders: num(sc.tiktok_shop.orders) } : null;
   const show = !!((amazon && amazon.sales > 0) || (tts && tts.sales > 0));
@@ -747,16 +763,50 @@ export async function salesChannels(brand, win, opts = {}) {
   if (tts && tts.sales > 0) rows.push({ id: 'tiktok', label: 'TikTok Shop', note: null, sales: tts.sales, orders: tts.orders, source: tw });
   const total = rows.every(r => okNum(r.sales)) ? r2(rows.reduce((t, r) => t + r.sales, 0)) : null;
   rows.forEach(r => { r.share = sPct(r.sales, total); });
-  return { key: 'sales_channels', rows, total, show, scopeLabel: scope.label,
+  /* no Shopify split yet: say what was not read instead of drawing the store as 100% of everything */
+  const unread = st.row && st.row.channels === null && !show ? 'Channel split not read yet: Amazon and other channels not read' : null;
+  return { key: 'sales_channels', rows, total, show, basis: 'tw', unread, scopeLabel: scope.label,
     ...S_STATE({ source: sales.source || src('shopify'), window: win, asOf: st.asOf, state: sc ? 'ok' : st.error ? 'error' : 'pending' }) };
 }
 
 /** productRowsFrom(storeAnswer, { brand, win, asOf }): the store read's top products as rows { id, title, orders,
     sales, share } (share of the listed products' sales). approx: Triple Whale orders, first 3 items per cart, top 12. */
-export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
+export function productRowsFrom(answer, { brand, win, asOf = null, prev = false } = {}) {
   const b = brandObj(brand);
   const row = answer && Array.isArray(answer.brands) ? answer.brands.find(x => !x.act_id || (b !== 'all' && x.act_id === b.id)) || null : null;
-  const list = row && Array.isArray(row.products) ? row.products : null;
+  /* AUDIT B-13/14 (2026-12-06): product_basis 'shopify_lines' = each product's OWN order-line revenue from Shopify
+     (price x quantity less that line's discounts; never the order value split across its items), every product read,
+     share of all product sales. 'pending' = the lines are still being read: no rows, never "No sales". prev: true reads
+     the window before (prev_products). An answer with no basis (sample data, an older worker) keeps the cart read. */
+  const basis = row ? row.product_basis || null : null;
+  if (basis === 'shopify_lines' || basis === 'pending') {
+    const lst = prev ? row.prev_products : row.products;
+    const note = `From Shopify order lines: price times quantity less discounts, ${row.product_scope === 'web' ? 'online store orders' : 'all store orders'}`;
+    const source = src('shopify', note);
+    if (basis === 'pending' || !Array.isArray(lst)) {
+      return { key: 'products', rows: [], total: null, approx: false, basis: 'pending', note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'Product sales from Shopify are still being read' }) };
+    }
+    const rows = lst.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), qty: num(p.qty), sales: num(p.revenue ?? p.sales) }));
+    const t0 = prev ? row.prev_product_total : row.product_total;
+    const total = okNum(t0) ? r2(+t0) : r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
+    rows.forEach(r => { r.share = sPct(r.sales, total); });
+    rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
+    return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: false, basis: 'shopify_lines', note, ...S_STATE({ source, window: win, asOf, state: 'ok', stateNote: rows.length ? null : 'No product sold in these dates' }) };
+  }
+  /* review 2026-12-06: Shopify's order lines do not cover the window yet (older than the history read, or still
+     filling): how many orders had each product in the cart (Triple Whale), with NO sales per product, never an order's
+     total split across its items. No window before (prev): nothing to compare. */
+  if (basis === 'cart_orders') {
+    const lst = prev ? null : row.products;
+    const note = 'Shopify product sales for these dates are still being read. Until then: how many orders had each product in the cart'
+      + (okNum(row.product_orders) ? ' (' + fmtCount(+row.product_orders) + ' orders Triple Whale followed)' : ' (Triple Whale)') + ', with no sales per product';
+    const source = src('triple_whale', note);
+    if (!Array.isArray(lst) || !lst.length) return { key: 'products', rows: [], total: null, approx: true, basis: 'cart_orders', note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'Product sales from Shopify are still being read' }) };
+    const rows = lst.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), qty: null, sales: null, share: null }))
+      .sort((x, y) => y.orders - x.orders);
+    return { key: 'products', rows, total: null, sold: rows.length, top: null, approx: true, basis: 'cart_orders', note, ...S_STATE({ source, window: win, asOf, state: 'ok', stateNote: null }) };
+  }
+  const list = row && Array.isArray(prev ? row.prev_products : row.products) ? (prev ? row.prev_products : row.products) : null;
   /* NUM-8 (2026-12-01): say what the table counts. Products added to the cart on the orders Triple Whale's pixel
      followed (Bonk, 30 days: 1,229 of the store's 2,008 orders), the first 3 per order, the top 12 only; a free gift or
      an add-on in the cart (Bonk's divot tool, Grunk's return protection) is marked, not left to lead the table. */
@@ -767,12 +817,12 @@ export function productRowsFrom(answer, { brand, win, asOf = null } = {}) {
   const max = row && okNum(row.product_rows_max) ? +row.product_rows_max : 12;
   const note = `About: what was added to the cart on ${pOrders != null ? fmtCount(pOrders) + ' ' : ''}orders Triple Whale's pixel followed${sOrders != null ? ' (of ' + fmtCount(sOrders) + (webO != null ? ' online store orders)' : ' store orders)') : ''}, first 3 items per order, top ${max}. Free gifts and add-ons are marked`;
   const source = src('triple_whale', note);
-  if (!list) return { key: 'products', rows: [], total: null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
+  if (!list) return { key: 'products', rows: [], total: null, approx: true, basis: 'cart', note: source.note, ...S_STATE({ source, window: win, asOf, state: 'pending', stateNote: 'No products in the store read for these dates' }) };
   const rows = list.map(p => ({ id: String(p.id), title: (p.title || String(p.id)) + (p.gift ? ' (free gift or add-on)' : ''), gift: !!p.gift, orders: num(p.orders), sales: num(p.revenue ?? p.sales) }));
   const total = r2(rows.reduce((t, r) => t + (r.sales || 0), 0));
   rows.forEach(r => { r.share = sPct(r.sales, total); });
   rows.sort((x, y) => (y.sales || 0) - (x.sales || 0));
-  return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: true, note: source.note, ...S_STATE({ source, window: win, asOf, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product sold in these dates' }) };
+  return { key: 'products', rows, total, sold: rows.filter(r => r.orders > 0).length, top: rows[0] || null, approx: true, basis: 'cart', note: source.note, ...S_STATE({ source, window: win, asOf, state: rows.length ? 'ok' : 'pending', stateNote: rows.length ? null : 'No product sold in these dates' }) };
 }
 /** productRows(brand, win): the store read (/api/hub/store) through productRowsFrom. */
 export async function productRows(brand, win, opts = {}) {
@@ -847,11 +897,24 @@ function sGaState(ga, note) {
     rate is to sessions, now and in the previous period (one base for the chart and its previous line). Google
     Analytics event counts first; without it the Triple Whale pixel funnel (metrics.storeFunnel), its source naming
     why (not connected, or did not load); neither: the Analytics state. Also conversion by day and devices. */
-export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null, visits = false } = {}) {
+export function websiteFunnelFrom({ ga = null, gaNote = null, storeFunnel: sf = null } = {}, { win, asOf = null, visits = false, storeFirst = false } = {}) {
   const chg = (a, b) => (okNum(a) && okNum(b) && +b !== 0 ? +a / +b - 1 : null);
   const step = (id, label, value, sessions, prev, prevSessions) => ({ id, label, value: num(value), rate: sPct(value, sessions), prev: num(prev), prevRate: sPct(prev, prevSessions),
     change: chg(value, prev), rateChange: chg(sPct(value, sessions), sPct(prev, prevSessions)) });
   const gs = sGaState(ga, gaNote);
+  /* storeFirst (Store > Website, audit B-16, 2026-12-06): the headline sessions, add to carts, orders and conversion come
+     from the store read, the same source as Store > Sales (Triple Whale pixel sessions, Shopify orders), so the two
+     pages never disagree. Google Analytics (GA4) stays only for what the store read cannot split: conversion by day
+     and by device, labelled GA4 (gaDays). */
+  if (storeFirst && sf && sf.state === 'ok') {
+    const pr = sf.prev || null;
+    const steps = [step('sessions', 'Sessions', sf.sessions, sf.sessions, pr && pr.sessions, pr && pr.sessions), step('carts', 'Add to cart', sf.carts, sf.sessions, pr && pr.carts, pr && pr.sessions),
+      step('orders', 'Orders', sf.orders, sf.sessions, pr && pr.orders, pr && pr.sessions)].filter(s => s.value != null);
+    const g = gs.state === 'ok' ? websiteFunnelFrom({ ga, gaNote }, { win, asOf, visits }) : null;
+    const ordersNote = sf.web ? 'online store orders from Shopify' : 'orders from the store';
+    return { key: 'website_funnel', via: 'store', base: 'sessions', steps, days: g ? g.days : [], prevDays: g ? g.prevDays : [], devices: g ? g.devices : [], gaDays: !!g, hasPrev: !!pr, gaState: gs.state, gaNote: gs.note,
+      ...S_STATE({ source: src('triple_whale', `Same as Store > Sales: sessions and add to carts from the Triple Whale pixel, ${ordersNote}`), window: win, asOf: sf.asOf || asOf, state: 'ok' }) };
+  }
   if (gs.state === 'ok') {
     const c = ga.cur, p = ga.prev && okNum(ga.prev.sessions) ? ga.prev : null;
     /* visits (both looks since 2026-12-02): visits with an add to cart / a checkout (the worker's atcSessions), what Triple
@@ -889,7 +952,8 @@ const sHost = u => { try { return new URL(u).host.replace(/^www\./, '').toLowerC
     (query and trailing slash dropped; Analytics rows on one key add up: sessions, add to carts, orders, page sales,
     previous sessions, and engagement weighted by sessions): conversion, add to cart rate, bounce and page sales from
     Analytics; the Meta ads whose link points there with their spend, credited sales and ROAS (sum over sum, the model
-    named). unreadSpend: the spend of ads whose link was not read (rows' ad spend + unreadSpend = every ad's spend).
+    named). unreadSpend: the spend of ads on no page (rows' ad spend + unreadSpend = every ad's spend), split into
+    noLinkSpend (the creative read answered with no website link) and notReadSpend (the creative read never answered).
     A failed ads read: adsState 'error', spend null (never $0). */
 export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsState = 'ok', adsNote = null, links = null, model = null } = {}, { win, asOf = null, visits = false } = {}) {
   /* visits (new look): a page's add to carts are visits with one (atcSessions), like the funnel; null when that read failed */
@@ -898,8 +962,10 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
   const adsFailed = adsState === 'error';
   const linkOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.link || null : v || null; };
   const thumbOf = id => { const v = links instanceof Map ? links.get(String(id)) : links ? links[String(id)] : null; return v && typeof v === 'object' ? v.thumb || null : null; };
+  /* audit B-23 review: an ad the creative read answered for (an entry, link or not) was READ; one with no entry was not */
+  const readOf = id => (links instanceof Map ? links.has(String(id)) : !!links && Object.prototype.hasOwnProperty.call(links, String(id)));
   const ads = adsFailed ? [] : (creative || []).filter(a => a && okNum(a.spend) && +a.spend > 0).map(a => ({ id: String(a.id), name: a.name, spend: +a.spend, revenue: num(a.revenue ?? a[m.revenue]), purchases: num(a.purchases),
-    roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null }));
+    roas: div(a.revenue ?? a[m.revenue], a.spend), status: a.status || null, adsetName: a.adsetName || null, thumb: a.thumb || thumbOf(a.id), mediaType: a.mediaType || a.media_type || null, link: linkOf(a.id) || a.landingUrl || a.landing_url || null, read: readOf(a.id) }));
   const hosts = new Map();
   ads.forEach(a => { if (a.link) { const hst = sHost(a.link); if (hst) hosts.set(hst, (hosts.get(hst) || 0) + 1); } });
   const home = [...hosts.entries()].sort((x, y) => y[1] - x[1])[0]?.[0] || '';
@@ -920,9 +986,9 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
     rows.set(key, { page: key, gaPage: r.page, title: r.pageTitle || r.title || null, sessions: sess, carts: cartsOf(r), orders: num(r.ecommercePurchases), pageSales: num(r.purchaseRevenue),
       engagedSessions: eng, prevSessions: r.prev ? num(r.prev.sessions) : null, outside: false, ads: [] });
   }
-  let unreadSpend = 0, unread = 0;
+  let unreadSpend = 0, unread = 0, noLinkSpend = 0, noLink = 0, notReadSpend = 0, notRead = 0;
   for (const a of ads) {
-    if (!a.link) { unreadSpend += a.spend; unread++; continue; }
+    if (!a.link) { unreadSpend += a.spend; unread++; if (a.read) { noLinkSpend += a.spend; noLink++; } else { notReadSpend += a.spend; notRead++; } continue; }
     const hst = sHost(a.link), pg = pagePath(a.link);
     const key = !home || hst === home ? pg : hst + pg;
     if (!rows.has(key)) rows.set(key, { page: key, gaPage: null, title: null, sessions: null, carts: null, orders: null, pageSales: null, engagedSessions: null, prevSessions: null, outside: !!home && hst !== home, ads: [] });
@@ -939,6 +1005,7 @@ export function landingRowsFrom({ ga = null, gaNote = null, creative = [], adsSt
   const totalSpend = adsFailed ? null : r2(ads.reduce((t, a) => t + a.spend, 0));
   const state = list.length ? 'ok' : gs.state === 'ok' ? 'pending' : gs.state;
   return { key: 'landing_pages', rows: list, site: home ? 'https://' + home : null, unreadSpend: adsFailed ? null : r2(unreadSpend), unread: adsFailed ? null : unread, totalSpend,
+    noLinkSpend: adsFailed ? null : r2(noLinkSpend), noLink: adsFailed ? null : noLink, notReadSpend: adsFailed ? null : r2(notReadSpend), notRead: adsFailed ? null : notRead,
     model: m.id, modelLabel: modelLabel(m.id, 'meta'), modelSource: creditSource(m, 'meta', PNAME.meta).id,
     gaState: gs.state, gaNote: gs.note, adsState: adsFailed ? 'error' : 'ok', adsNote: adsFailed ? 'Meta ads did not load' + (adsNote ? ': ' + adsNote : '') : null,
     ...S_STATE({ source: src('google_analytics', 'Pages: Google Analytics; ads: Meta spend, sales by ' + m.label), window: win, asOf, state, stateNote: list.length ? null : gs.state === 'ok' ? 'No landing pages in these dates' : gs.note }) };
@@ -2504,11 +2571,15 @@ export const CHANNEL_INFO = {
   redo: { label: 'Redo', logo: null },
   influencers: { label: 'Influencers', logo: null },
   other_ads: { label: 'Other ads', logo: null, ads: true },
-  organic: { label: 'Organic, direct and not attributed', logo: null },
+  /* audit 2026-12-06 finding 25: Home's name for the same bucket (sourceRows' remainder), never Triple Whale's "Excluded" */
+  organic: { label: 'Direct, organic and not credited', logo: null },
 };
 /* A Shopify app's untemplated source name ('{{Site Source Name}}', live on Lucky 2026-12-02) is "Other app". The worker
    sends 'other_app' already (unpaid.js sourceKey); this keeps an older answer from printing the braces. */
-const unpaidKey = s => { const k = String(s || 'organic').toLowerCase(); return /\{\{|\}\}/.test(k) ? 'other_app' : k === 'shop' ? 'shop_app' : k; };
+const ORGANIC_WORDS = ['organic_and_social', 'excluded', 'direct', 'non-attributed', 'non_attributed', 'not-attributed', 'not_attributed', 'none', '(direct)'];
+/* Triple Whale's words for no nameable source (Excluded, direct, organic_and_social, non-attributed) are ONE row, so All
+   channels never shows a bare "Excluded" (audit 2026-12-06 finding 25; the Orders tab already folded them). */
+const unpaidKey = s => { const k = String(s || 'organic').toLowerCase(); return /\{\{|\}\}/.test(k) ? 'other_app' : k === 'shop' ? 'shop_app' : ORGANIC_WORDS.includes(k) ? 'organic' : k; };
 const titleWord = s => String(s || '').replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 /** The words behind a dash, one per reason. */
 export const CHANNEL_WHY = {
@@ -2688,9 +2759,8 @@ export async function channelOrders(brand, win, source) {
 export const ORDER_FILTERS = ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'klaviyo', 'attentive', 'shop_app', 'organic'];
 /** A channel id as { id, label, logo }. */
 /* Triple Whale's words for no nameable source are one channel on the Orders tab (orderpaths.js ORGANIC_KEYS) */
-const ORGANIC_WORDS = ['organic_and_social', 'excluded', 'direct', 'non-attributed', 'non_attributed', 'not-attributed', 'not_attributed', 'none', '(direct)'];
 export function channelMeta(id) {
-  const k0 = unpaidKey(id), k = ORGANIC_WORDS.includes(k0) ? 'organic' : k0;
+  const k = unpaidKey(id);
   const info = CHANNEL_INFO[k] || { label: titleWord(k), logo: null };
   return { id: k, label: k === 'google' ? 'Google' : info.label, logo: info.logo || null, paid: ['meta', 'google', 'tiktok', 'snapchat', 'pinterest', 'microsoft', 'bing', 'reddit', 'applovin', 'youtube', 'other_ads'].includes(k) };
 }

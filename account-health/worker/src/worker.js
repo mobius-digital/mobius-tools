@@ -1,3 +1,4 @@
+import { syncAdStatus, adStatusAfterWrite, AD_STATUS_FIELDS, AD_STATUS_PAGE, AD_LIVEISH } from './adstatus.js';
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
@@ -7,6 +8,7 @@ import { handleCategories } from './categories.js';
 import { shopToken } from '../../../profit/worker/src/shoptoken.js';
 import { shopDailyTick } from '../../../profit/worker/src/shopsync.js';
 import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
+import { linesTick } from '../../../profit/worker/src/shoplines.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
 import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
@@ -118,7 +120,7 @@ import { storeKey as klaviyoStore, forgetKey as klaviyoForget, useFetch as klavi
 import { klaviyoWriteRoute, klaviyoCan } from './klaviyowrite.js';
 import { handleLeaks, leaksFor } from './leaks.js';
 import { adsInvite as googleAdsInvite } from './google.js';
-import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
+import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsCredit, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
 import { handleDrops, dropsTick } from './drops.js';
 import { handleAdTags, googleSuffixWrite, tagSnapshot, metaWriteGate } from './adtags.js';
@@ -449,8 +451,13 @@ async function syncMetaStructure(env, acct, force = false) {
       daily_budget = excluded.daily_budget, optimization_goal = excluded.optimization_goal, min_spend = excluded.min_spend, start_time = excluded.start_time, end_time = excluded.end_time, synced_at = excluded.synced_at`)
     .bind(acct.act_id, String(a.id), a.campaign_id ? String(a.campaign_id) : null, a.name || null, a.effective_status || a.status || null, cents(a.daily_budget), a.optimization_goal || null, cents(a.daily_min_spend_target), a.created_time || null, a.start_time || null, a.end_time || null));
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50).map(x => x.__raw || x));
+  /* audit 2026-12-06: each ad's own status (ads.status was never written, so every ad read Off in the Ads > Meta tree) */
+  const adStatus = await syncAdStatus(env, acct, {
+    first: () => meta(env, `${acct.act_id}/ads`, { fields: AD_STATUS_FIELDS, effective_status: AD_LIVEISH, limit: AD_STATUS_PAGE }),
+    next: async u => { const pg = await (await xfetch(u)).json(); if (pg.error) throw new MetaError(pg.error.message, pg.error.code); return pg; },
+  }).catch(e => ({ error: e.message }));
   await putSetting(env, key, new Date().toISOString());
-  return { campaigns: camps.length, adsets: sets.length };
+  return { campaigns: camps.length, adsets: sets.length, ads: adStatus };
 }
 
 const PURCHASE_TYPES = ['omni_purchase', 'purchase', 'offsite_conversion.fb_pixel_purchase'];
@@ -4814,7 +4821,20 @@ async function reportData(env, acct, period, start, end) {
      compare. Else every channel, exactly as before. Brand setting reportScope:<brand> = 'all' keeps every channel. */
   const webOn = (await getSetting(env, reportScopeKey(acct.act_id)).catch(() => null)) !== 'all';
   const curFrom = start < monthStart ? start : monthStart;
-  const storeSrc = await storeSwitch(env, acct, piv, histFrom, end, webOn ? { web: { from: prevStart < curFrom ? prevStart : curFrom, or: curFrom, to: end } } : {});
+  const webOpt = webOn ? { web: { from: prevStart < curFrom ? prevStart : curFrom, or: curFrom, to: end } } : {};
+  let storeSrc = await storeSwitch(env, acct, piv, histFrom, end, webOpt);
+  /* ONE Store MER rule for weekly and monthly (audit 12-06). The whole-store decision above covers histFrom, the 29 day
+     margin lead-in, which on a monthly reaches past Shopify's 60 day orders read; that turned every monthly back to
+     every channel while the weekly beside it was the online store. When the lead-in is all that stops it, the switch is
+     asked again from the compare window, then from the report window, on a copy of the pivot so a try that does not
+     reach the online store leaves the numbers exactly as they were. The margin lead-in days stay Triple Whale's. */
+  if (webOn && storeSrc?.scope !== 'web' && storeSrc?.source !== 'shopify') {
+    for (const f of [...new Set([webOpt.web.from, curFrom])]) {
+      const trial = JSON.parse(JSON.stringify(piv));
+      const d = await storeSwitch(env, acct, trial, f, end, webOpt);
+      if (d?.scope === 'web') { for (const k of Object.keys(trial)) piv[k] = trial[k]; storeSrc = d; break; }
+    }
+  }
   const scope = webOn && storeSrc?.scope === 'web' ? 'web' : 'all';
   const noCompare = scope === 'web' && storeSrc.web.from > prevStart;
   const { results: metaRows } = await env.DB.prepare(
@@ -8582,6 +8602,10 @@ const AH_APP = {
            last 3 days each, one at a time. Tokens refresh through the profit worker (it holds the app secret). */
         if (subCanAfford(40)) ran.shopDaily = await shopDailyTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
           tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
+        /* Order lines + channels per store day (profit shoplines.js, Store > Products and the channel split): one
+           Shopify bulk operation per store at a time, started one tick and written the next. */
+        if (subCanAfford(40)) ran.shopLines = await linesTick(env, { F: xfetch, canAfford: n => subCanAfford(n),
+          tokenFor: shop => shopToken(env, shop, { F: xfetch, remote: shopRemoteRefresh(env) }) }).catch(e => ({ error: e.message }));
         /* Shopify's customer journey per web order (profit shopjourney.js -> lc_journey, own tracking PR 3): web orders of
            the last 35 days with no journey yet, 10 per call, up to 12 calls an hour (JOURNEY_TICK_CALLS), orders under
            3 days old first. The locus-track worker joins them. */
@@ -9115,20 +9139,21 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (path === '/api/meta/undo' && /^xw_/.test(String(body.write || ''))) return json(await googleLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who }));
         if (path === '/api/meta/undo') {
           const r = await metaLocusUndo(env, md, { act, write: body.write, force: body.force === true }, { who });
-          if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.before);
+          if (r.ok && r.before && (r.level === 'campaign' || r.level === 'adset' || r.level === 'ad')) await syncedRow(r.level, r.object, r.before);
           if (r.ok && r.after?.created) await env.DB.prepare(`UPDATE meta_adsets SET status = 'ARCHIVED' WHERE adset_id = ?1`).bind(String(r.after.created)).run().catch(() => {});
           return json(r);
         }
         /* a tag write on a live ad is only previewed here; the real one goes through /api/adtags/apply (adtags.js) */
         const gate = metaWriteGate(body); if (gate) return json({ error: gate }, 400);
         const r = await metaLocusWrite(env, md, { ...body, act }, { who });
-        if (r.ok && !r.dry && r.after && (r.level === 'campaign' || r.level === 'adset')) await syncedRow(r.level, r.object, r.after);
+        if (r.ok && !r.dry && r.after && (r.level === 'campaign' || r.level === 'adset' || r.level === 'ad')) await syncedRow(r.level, r.object, r.after);
         /* A Today's call made on the page counts on the morning card's calls line (all made = struck through). */
         if (r.ok && !r.dry && r.object) await cardCallMade(env, cardDeps(), act, r.object).catch(() => {});
         /* Changes made here reach the client in the next 6-hour update's "What we did" (standing.js, client_why). */
         return json(r);
       } catch (e) { return json({ error: e.message }, 502); }
       async function syncedRow(level, id, vals) {
+        if (level === 'ad') return adStatusAfterWrite(env, id, vals);
         const t = level === 'campaign' ? 'meta_campaigns' : 'meta_adsets', k = level === 'campaign' ? 'campaign_id' : 'adset_id';
         const map = { status: ['status', v => v], name: ['name', v => v], daily_budget: ['daily_budget', v => (+v > 0 ? +v / 100 : null)], lifetime_budget: ['lifetime_budget', v => (+v > 0 ? +v / 100 : null)], daily_min_spend_target: ['min_spend', v => (+v > 0 ? +v / 100 : null)] };
         for (const [f, v] of Object.entries(vals || {})) {
@@ -10200,6 +10225,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         /* Ads > Google > Campaigns as a tree: every ad group, ad and Performance Max asset group with spend, by campaign
            id (Google's own count; read only). Team only: not on brandguard CLIENT_RULES, so a client login is refused there. */
         if (path === '/api/google/ads-tree') return json(await adsTree(env, act, q('from'), q('to')));
+        /* Triple Whale's credit per Google campaign: tw_ad_attr's Google ad ids mapped to their campaign (google.js adsCredit,
+           audit 2026-12-06: campaign rows read "No data"). Clients may read their own brand (brandguard CLIENT_RULES). */
+        if (path === '/api/google/ads-credit') return json(await adsCredit(env, act, q('from'), q('to'), q('model')));
         /* Google Ads top 50 search terms by spend for the window */
         if (path === '/api/google/ads-terms') return json(await adsTerms(env, act, q('from'), q('to')));
         /* Google Ads change history in plain words (who, what, old to new), last 30 days only */

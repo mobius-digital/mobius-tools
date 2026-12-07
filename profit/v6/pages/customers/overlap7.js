@@ -6,7 +6,8 @@
      claim      one tile row: orders with an ad click (each once), orders the channels claim (each channel counts every
                 order it touched), counted twice, store orders in the range. Each opens the metric pop-up
      venn       which of the top three channels reached the same buyers, as a Venn (kit venn: areas true to the counts,
-                the count in every region), the same regions as ranked bars beside it (Cole asked for the Venn, Dec 1)
+                the count in every region; Cole asked for the Venn, Dec 1). No list beside it (2026-12-06 audit: the
+                same split was drawn four times): the Venn and the channel table below are the page
      combos     only with four or more channels: every combination as an UpSet chart (kit comboBars: a dot per
                 channel, bars by orders), since a Venn holds three at most
      paths      which channel came first: paths across more than one channel as ranked bars, click order
@@ -53,6 +54,22 @@ export function comboRows(paths, top = 10) {
   return { channels: order, rows, total };
 }
 
+/** The store order count from the same read as Store > Sales and Home (metrics.orders), in place of Triple Whale's
+    paths count (2026-12-06 audit: 566 here, 620 there). m: the orders metric, or null (kept as read). */
+export function withStoreOrders(ov, m) {
+  if (!ov || !m || m.state === 'error' || !okN(m.value)) return ov;
+  return { ...ov, store: +m.value, storeSame: true };
+}
+
+/** One multi-channel count for the page: orders whose buyer clicked ads on two or more channels, over every order with
+    an ad click (paths.sets, each order once). -> { multi, total } */
+export function multiChannel(paths) {
+  const cr = comboRows(paths, 1000);
+  return { multi: cr.rows.filter(r => r.members.length > 1).reduce((t, r) => t + r.orders, 0), total: cr.total };
+}
+
+const plural = (n, one, many) => count(n) + ' ' + (+n === 1 ? one : many);
+
 function claimTiles(ov, when, P) {
   const pop = (title, value, rows, text) => () => metricPop({ title, value, win: when, rows: [...rows, ['From', 'Triple Whale, linear (all clicks)']], text });
   const one = (label, value, text, fmt, rows, why) => tile({ label, value, fmt, text, win: when, src: 'tw', onClick: pop(label, text != null ? text : fmt(value), rows, why), aria: label + ', ' + (text != null ? text : fmt(value)) + '. Open the details' });
@@ -61,16 +78,16 @@ function claimTiles(ov, when, P) {
     one('Orders with an ad click', ov.real, null, count, [], 'Each order once, however many ads it clicked.'),
     one('Orders the channels claim', ov.claimed, null, count, per, 'Each channel counts every order it touched, so an order that clicked Meta and Google counts twice.'),
     one('Extra claims', null, okN(ov.claimed) && okN(ov.real) ? count(Math.max(0, ov.claimed - ov.real)) : 'Not in yet', null, [['Claimed', count(ov.claimed)], ['Real', count(ov.real)], okN(ov.doublePct) ? ['Over the real count', '+' + pctText(ov.doublePct)] : null].filter(Boolean), 'Claims beyond the real order count: claimed minus real. One order clicked on three channels adds two.'),
-    one('Store orders', ov.store, null, count, ov.store && !P.capped ? [['Had a paid ad click', pctText(ov.real / ov.store)]] : [], 'Every order in the range, with or without an ad click.'));
+    one('Store orders', ov.store, null, count, ov.store && !P.capped ? [['Had a paid ad click', pctText(ov.real / ov.store)]] : [], 'Every order in the range, with or without an ad click.' + (ov.storeSame ? ' The same count as Store > Sales.' : '')));
 }
 
 const LOGO_ID = { Meta: 'meta', Google: 'google', TikTok: 'tiktok', Pinterest: 'pinterest', Snapchat: 'snapchat' };
 function comboCard(P, when) {
   const cr = comboRows(P);
   if (cr.channels.length < 2 || !cr.rows.length) return null;
-  const multi = cr.rows.filter(r => r.members.length > 1).reduce((t, r) => t + r.orders, 0);
+  const { multi } = multiChannel(P);
   const c = card({ title: 'Multi-channel buyers', win: when,
-    answer: multi ? `${count(multi)} orders (${pctText(multi / cr.total)}) came from buyers who clicked ads on two or more channels before they bought. Each of those channels counts the sale.` : 'Every buyer clicked ads on one channel only.' });
+    answer: multi ? `${plural(multi, 'order', 'orders')} (${pctText(multi / cr.total)}) came from buyers who clicked ads on two or more channels before they bought. Each of those channels counts the sale.` : 'Every buyer clicked ads on one channel only.' });
   /* the answer first: one split bar, more than one channel in ember */
   if (multi) c.append(stackBar({ label: 'Orders by how many channels the buyer clicked', fmt: count,
     parts: [{ label: 'More than one channel', value: multi, color: 'var(--ember)' }, { label: 'One channel', value: cr.total - multi, color: 'color-mix(in oklab, var(--ink) 22%, transparent)' }] }));
@@ -89,7 +106,8 @@ function comboCard(P, when) {
 }
 
 /** The Venn's numbers: the top three channels by orders touched, and each order once by exactly which of those three
-    it clicked (from paths.sets as read). Orders that clicked only other channels are counted apart. Pure. */
+    it clicked (from paths.sets as read). An order that clicked any channel outside the three is counted apart, so
+    "Meta only" is the channel table's Meta alone (2026-12-06 audit: 232 in the Venn, 228 in the table). Pure. */
 export function vennRegions(paths) {
   const cr = comboRows(paths, 1000);
   const touched = {};
@@ -99,7 +117,7 @@ export function vennRegions(paths) {
   let outside = 0;
   cr.rows.forEach(r => {
     const m = top.filter(c => r.members.includes(c));
-    if (!m.length) { outside += r.orders; return; }
+    if (!m.length || r.members.some(c => !top.includes(c))) { outside += r.orders; return; }
     const k = m.join('+'), x = map.get(k) || { members: m, orders: 0, revenue: 0 };
     x.orders += r.orders; x.revenue = r.revenue != null && x.revenue != null ? x.revenue + r.revenue : null; map.set(k, x);
   });
@@ -111,24 +129,18 @@ function vennCard(P, when) {
   const vr = vennRegions(P);
   if (vr.channels.length < 2 || !vr.regions.length) return null;
   const drawn = vr.regions.reduce((t, r) => t + r.orders, 0);
-  const multi = vr.regions.filter(r => r.members.length > 1).reduce((t, r) => t + r.orders, 0);
-  const names = vr.channels.length === 3 ? vr.channels[0] + ', ' + vr.channels[1] + ' and ' + vr.channels[2] : vr.channels.join(' and ');
+  /* one multi-channel count on the page, over every order with an ad click (the claim card's real count) */
+  const { multi, total } = multiChannel(P);
   const c = card({ title: 'Shared buyers', win: when,
-    answer: multi ? `${count(multi)} of ${count(drawn)} orders (${pctText(multi / drawn)}) came from buyers who clicked ads on more than one of ${names}. Each of those channels counts the sale as its own.` : `No buyer clicked ads on more than one of ${names}.` });
+    answer: multi ? `${count(multi)} of ${plural(total, 'order', 'orders')} with an ad click (${pctText(multi / total)}) came from buyers who clicked ads on more than one channel. Each of those channels counts the sale as its own.` : 'No buyer clicked ads on more than one channel.' });
   const name = members => (members.length === 1 ? members[0] + ' only' : members.length === 3 ? 'All three' : members.join(' + '));
   const sets = vr.channels.map(ch => ({ id: ch, label: ch, color: COLOR[ch] || 'var(--muted)', logo: LOGO_ID[ch] ? sourceLogo(LOGO_ID[ch], 16) : null }));
   const pic = venn({ sets, label: 'Orders by the ad channels the buyer clicked', fmt: count,
     regions: vr.regions.map(r => ({ members: r.members, value: r.orders, valueText: count(r.orders),
       tip: { t: name(r.members), v: count(r.orders) + ' orders', s: pctText(r.orders / drawn) + ' of the orders drawn' + (r.revenue != null ? ', ' + money(r.revenue) + ' in sales' : '') } })) });
-  /* beside the picture, the same regions as ranked bars, so the numbers read without it (and by keyboard) */
-  const list = rankBars({ label: 'Orders by channels clicked', best: false, onPick: r => metricPop({ title: r.label, value: count(r.orders) + ' orders', win: when,
-    rows: [['Share of the orders drawn', pctText(r.orders / drawn)], r.revenue != null ? ['Sales on them', money(r.revenue)] : null].filter(Boolean),
-    text: r.members.length > 1 ? 'Buyers who clicked ads on all of these channels before they bought. Each channel claims the sale.' : 'Buyers who clicked ads on this channel only, of these three.' }),
-    rows: vr.regions.map(r => ({ label: name(r.members), value: r.orders, valueText: count(r.orders), sub: pctText(r.orders / drawn), members: r.members, orders: r.orders, revenue: r.revenue,
-      tip: { t: name(r.members), v: count(r.orders) + ' orders', s: pctText(r.orders / drawn) } })) });
-  c.append(h('div', { class: 'cu7-venn' }, pic, list));
+  c.append(h('div', { class: 'cu7-venn' }, pic));
   const notes = [];
-  if (vr.outside > 0) notes.push(count(vr.outside) + ' more orders clicked only other ad channels and are not drawn; they are in the combinations below.');
+  if (vr.outside > 0) notes.push(plural(vr.outside, 'more order', 'more orders') + ' clicked an ad channel outside these three and ' + (+vr.outside === 1 ? 'is' : 'are') + ' not drawn; ' + (+vr.outside === 1 ? 'it is' : 'they are') + ' in the combinations below.');
   notes.push('Circle sizes and overlaps are drawn to the order counts, from Triple Whale linear (all clicks).');
   c.append(h('p', { class: 'cu7-note' }, notes.join(' ')));
   return c;
