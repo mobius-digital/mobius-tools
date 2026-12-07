@@ -24,7 +24,10 @@ import { isV7, setLook } from './look.js';
 import { resetCache, settingNow, saveSetting } from './data.js';
 import { isViewer } from './pages/ask/model.js';
 import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS, clientOldLinks } from './menu.js';
-import { dateMenuButton, compareSwitch, moreMenu, menuItem, liveStrip, stripHead, STRIP_FORMULA } from './topbar7.js';
+import { dateMenuButton, compareSwitch, moreMenu, menuItem, brandMers, merCell, stripHead, STRIP_FORMULA } from './topbar7.js';
+/* window.js is read in the same task as the bar is drawn (it only needs data.js and fmt.js, already here): an
+   awaited import left the date button out of the bar for a frame on every redraw, the flicker Cole saw (Dec 7) */
+import * as Win from './window.js';
 
 const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut: null, route: null, ctlIds: [], head: {} };
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
@@ -63,7 +66,6 @@ export function mount(el, opts = {}) {
   S.rail = h('nav', { class: 'rail', 'aria-label': 'Menu' });
   S.top = h('header', { class: 'top' });
   S.viewing = h('div', { class: 'viewing', role: 'status' });
-  S.strip = h('div', { class: 'mstrip', hidden: true });
   S.asBar = h('div', { class: 'as-bar-slot', hidden: true });
   S.headEl = h('div', { class: 'phead' });
   S.body = h('div', { class: 'pbody', id: 'content', tabindex: '-1' });
@@ -73,7 +75,7 @@ export function mount(el, opts = {}) {
   S.tabbar = h('nav', { class: 'tabbar', 'aria-label': 'Main' });
   const shell = h('div', { class: 'shell' },
     h('a', { class: 'skip', href: '#content', onClick: e => { e.preventDefault(); S.body.focus(); } }, 'Skip to content'),
-    S.rail, h('div', { class: 'main' }, S.asBar, S.top, S.strip, S.viewing, S.page), S.tabbar);
+    S.rail, h('div', { class: 'main' }, S.asBar, S.top, S.viewing, S.page), S.tabbar);
   swap(el, shell);
   S.shell = shell;
   drawAll();
@@ -88,15 +90,13 @@ export function mount(el, opts = {}) {
     const b = pick && S.top.querySelector(pick);
     if (b && b.offsetParent) { e.preventDefault(); b.click(); }
   });
-  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); if (ev === 'lx:attribution') drawAttr(); if (ev === 'lx:range') drawStrip(); });
-  /* a newer answer behind (data.js lx:fresh, e.g. the overview read again after 5 minutes): the strip redraws from it */
-  addEventListener('lx:fresh', () => drawStrip());
+  for (const ev of ['lx:attribution', 'lx:mode', 'lx:range', 'lx:theme']) addEventListener(ev, () => { drawTop(); drawViewing(); if (ev === 'lx:attribution') drawAttr(); });
   return { body: S.body };
 }
 
 /** update(session): redraw the menu, the bar and the counts after a session change. */
 export function update(session) { if (session) S.session = session; drawAll(); }
-function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); drawStrip(); drawAsBar(); }
+function drawAll() { drawRail(); drawTop(); drawTabbar(); drawViewing(); drawAsBar(); }
 
 /* ---------- brand switcher ---------- */
 function brandButton() {
@@ -122,18 +122,49 @@ function brandButton() {
       location.hash = slug === 'all' ? hrefOf('agency', 'all', 'all-brands') : hrefOf('brand', slug, r.view === 'agency' ? 'home' : r.line, r.view === 'agency' ? '' : r.tab);
       S.onNavigate && S.onNavigate(location.hash);
     };
+    /* Store MER per brand (team only, never a client or See as client): hidden every time the menu opens, read only
+       when "Show Store MER" is pressed (Cole, Dec 7: the strip showed every client's MER on a shared screen) */
+    const team = ss.role !== 'client' && !ss.asClient && !!ss.me && brands.length > 1;
+    const mer = { on: false, res: null, my: 0 };
+    const merBox = team ? h('div', { class: 'bsw-mer' }) : null;
+    const merBtn = team ? h('button', { type: 'button', class: 'bsw-mer-t', 'aria-pressed': 'false' }, ic('eye'), h('span', null, 'Show Store MER')) : null;
+    const drawMer = () => {
+      if (!merBox) return;
+      merBtn.setAttribute('aria-pressed', String(mer.on));
+      swap(merBtn, ic(mer.on ? 'eye-off' : 'eye'), h('span', null, mer.on ? 'Hide Store MER' : 'Show Store MER'));
+      if (!mer.on) return swap(merBox);
+      const win = Win.windowFor(cur || null, Win.choice());
+      const cap = mer.res ? mer.res.caption : 'Store MER = store sales / all ad spend, for the picked dates (' + [win.label, win.dates !== win.label ? win.dates : null].filter(Boolean).join(', ') + ')';
+      swap(merBox, h('p', { class: 'bsw-cap' }, cap), mer.res && mer.res.line ? h('p', { class: 'bsw-cap' }, mer.res.line) : !mer.res ? h('p', { class: 'bsw-cap', role: 'status' }, 'Reading every brand…') : null);
+    };
+    if (merBtn) merBtn.addEventListener('click', () => {
+      mer.on = !mer.on;
+      drawMer(); draw();
+      if (!mer.on || mer.res) return;
+      const my = ++mer.my;
+      import('./metrics.js').then(M => brandMers({ brands, brand: cur, W: Win, M, cancelled: () => my !== mer.my || !pop }))
+        .then(res => { if (res && my === mer.my) { mer.res = res; drawMer(); draw(); } })
+        .catch(() => { if (my === mer.my) { mer.res = { caption: '', byId: {}, line: 'Store MER could not be read for these dates.' }; drawMer(); draw(); } });
+    });
+    const merOf = b => {
+      if (!mer.on) return null;
+      if (!mer.res) return h('small', { class: 'bsw-v', 'aria-hidden': 'true' }, '…');
+      const c = merCell(mer.res.byId[b.id]);
+      return h('small', { class: 'bsw-v num st-' + c.status, title: c.title }, c.text);
+    };
     const draw = () => {
       const t = q.value.trim().toLowerCase();
       const rows = [];
       if (ss.role !== 'client' && brands.length > 1 && (!t || 'all brands'.includes(t))) rows.push(h('button', { type: 'button', class: 'bsw-i', role: 'option', 'aria-current': !cur ? 'true' : null, onClick: () => go('all') }, h('span', { class: 'bm' }, svgNode(icon('grid'))), h('b', null, 'All brands'), h('small', null, brands.length + ' brands')));
       brands.filter(b => !t || b.name.toLowerCase().includes(t)).forEach(b => rows.push(h('button', { type: 'button', class: 'bsw-i', role: 'option', 'aria-current': cur && cur.id === b.id ? 'true' : null, onClick: () => go(b.slug) },
-        isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', { class: 'trunc' }, b.name), b.handsOff ? h('small', null, 'Hands off') : null)));
+        isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', { class: 'trunc' }, b.name), b.handsOff ? h('small', null, 'Hands off') : null, merOf(b))));
       swap(list, ...(rows.length ? rows : [h('p', { class: 'muted', style: { padding: '8px 12px' } }, 'No brand matches')]));
     };
     q.addEventListener('input', draw);
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { const f = list.querySelector('.bsw-i'); f && f.click(); } });
     draw();
-    pop = popover(btn, h('div', { class: 'bsw' }, brands.length > 6 ? q : null, list), { label: 'Pick a brand', placement: 'bottom-start', sheetOnPhone: true, onClose: () => { pop = null; btn.setAttribute('aria-expanded', 'false'); } });
+    drawMer();
+    pop = popover(btn, h('div', { class: 'bsw' }, brands.length > 6 ? q : null, merBtn, merBox, list), { label: 'Pick a brand', placement: 'bottom-start', sheetOnPhone: true, onClose: () => { pop = null; mer.my++; btn.setAttribute('aria-expanded', 'false'); } });
     btn.setAttribute('aria-expanded', 'true');
     (brands.length > 6 ? q : list.querySelector('.bsw-i'))?.focus();
   });
@@ -300,38 +331,21 @@ function askButton() {
   /* Ask sends (ask.send): a view only teammate and See as client get no button (2026-12-01 recheck) */
   const ss = S.session || {};
   if (viewOnly(ss) || ss.preview) return null;
-  const b = h('button', { type: 'button', class: 'rbtn ask-btn', 'aria-label': 'Ask ' + AI_NAME }, ic('ai'));
-  tooltip(b, 'Ask ' + AI_NAME + ' about this page (Ctrl K)');
+  /* Cole, Dec 7: "an orange circle". The word Ask sits beside the ring on a desk (v7-system.css hides it on a phone) */
+  const b = h('button', { type: 'button', class: 'rbtn ask-btn', 'aria-label': 'Ask ' + AI_NAME + ' about this page' }, ic('ai'), isV7() ? h('span', { class: 'ask-x', 'aria-hidden': 'true' }, 'Ask') : null);
+  tooltip(b, 'Ask ' + AI_NAME + ' a question about this page (Ctrl K)');
   b.addEventListener('click', () => { try { window.dispatchEvent(new CustomEvent('lx:ask', { detail: {} })); } catch {} });
   return b;
 }
 
-/* ---------- the All brands MER strip (agency and team logins only; never a client) ----------
-   Each brand's Store MER for the page's dates (topbar7.js liveStrip). Each chip opens that brand. */
 /* every as-of time in the top bar is the brand's own clock (the hero prints the brand's time too), never the browser's */
 const zoneOf = () => ((S.session || {}).brand && (S.session || {}).brand.tz) || 'America/Chicago';
 function zoneTime(ms, o = {}) {
   try { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: o.tz || zoneOf(), ...(o.day ? { weekday: 'short' } : {}) }); }
   catch { return new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
 }
-let STRIP_T = 0;
-/* The strip's head and formula live with the v7 top bar parts (topbar7.js); kept here for older callers. */
+/* The Store MER words live with the v7 top bar parts (topbar7.js); kept here for older callers. */
 export { stripHead, STRIP_FORMULA };
-/** The Store MER strip (team only, never a client or See as client), Cole Dec 7: it read the War Room's stored
-    check-in, which stopped after Black Friday weekend ("last check-in Fri 8:01 PM"). It now reads each brand's Store
-    MER for the page's dates (metrics.storeMer, the brand's Home number), fresh on every page draw, date change and
-    Refresh (the page redraw calls frame, which calls this). A brand it cannot read says so; nothing reads as $0. */
-function drawStrip() {
-  if (!S.strip) return;
-  const ss = S.session || {};
-  if (ss.role === 'client' || ss.asClient || !ss.me) { S.strip.hidden = true; swap(S.strip); return; }
-  const my = ++STRIP_T;
-  const r = parse(S.route);
-  Promise.all([import('./metrics.js'), import('./window.js')])
-    .then(([M, W]) => liveStrip(S.strip, { brands: ss.brands || [], W, M, mine: my, token: () => STRIP_T,
-      hrefOf: slug => hrefOf('brand', slug, 'home'), isCurrent: id => r.view === 'brand' && !!ss.brand && ss.brand.id === id }))
-    .catch(() => { if (my === STRIP_T) S.strip.hidden = true; });
-}
 
 /* ---------- the top bar ---------- */
 function modeSwitch() {
@@ -379,21 +393,22 @@ function modeButton() {
 /* The v7 Store scope chip is gone (Cole 12-07): which sales count in MER is the BRAND's setting ("Sales channels that
    count in MER", Brand settings > Goals and ad rules), so every person sees the same Store MER. */
 /** The one Refresh (v7, Cole Dec 1): forgets every saved copy and redraws the page and any open pop-up from fresh
-    reads. A green dot when every source the page reads is current, amber when one is behind; hover gives each
-    source's time. No time is printed anywhere else on the page. */
+    reads. Cole, Dec 7: "an icon with a green dot, he cannot tell it is refresh". Now a plain refresh arrow, and the
+    words say it: "Refresh data (updated 9:42 AM)" on hover and to a screen reader. No green dot; a small amber dot
+    only when a source the page reads is behind, said in the hover too. */
+export function refreshWords(upd, behind) { return 'Refresh data (updated ' + upd + ')' + (behind ? '. Some data is behind' : ''); }
 function refreshButton(compact) {
   const head = S.head || {};
   const list = (head.sources || []).filter(x => x && x.id);
   const behind = list.some(x => x.state && x.state !== 'ok');
-  /* one steady label (audit 12-06: the time jumped page to page, 6:04, 7:02, then 6:36 PM, and sometimes read only
-     Refresh): the time the app last read fresh, set when it opens and on every press. Each source's own time stays
-     in the hover, and the dot still turns amber when one is behind. */
+  /* one steady time (audit 12-06): when the app last read fresh, set when it opens and on every press */
   if (!S.readAt) S.readAt = Date.now();
   const upd = zoneTime(new Date(S.readAt).toISOString());
-  const b = h('button', { type: 'button', class: 'v7-refresh' + (compact ? ' compact' : ''), 'aria-label': `Refreshed ${upd}. Refresh every number on this page` },
-    h('span', { class: 'v7-dot' + (behind ? ' behind' : head.checking ? ' checking' : ''), 'aria-hidden': 'true' }), ic('refresh'),
+  const b = h('button', { type: 'button', class: 'v7-refresh' + (compact ? ' compact' : ''), 'aria-label': refreshWords(upd, behind) },
+    behind ? h('span', { class: 'v7-dot behind', 'aria-hidden': 'true' }) : null, ic('refresh'),
     compact ? null : h('span', { class: 'v7-upd' }, h('em', null, 'Refreshed '), upd));
-  tooltip(b, () => (list.length ? list.map(x => `${x.name || x.id}: ${x.asOf ? zoneTime(x.asOf) : 'not read yet'}${x.state && x.state !== 'ok' ? ' (' + String(x.state).replace('_', ' ') + ')' : ''}`).join('\n') : 'Read every number on this page again'));
+  /* read at hover time: sources land after the bar is drawn, and an unchanged bar is not redrawn */
+  tooltip(b, () => [h('b', null, refreshWords(upd, behind)), ...((S.head || {}).sources || []).filter(x => x && x.id).map(x => h('span', null, `${x.name || x.id}: ${x.asOf ? zoneTime(x.asOf) : 'not read yet'}${x.state && x.state !== 'ok' ? ' (' + String(x.state).replace('_', ' ') + ')' : ''}`))]);
   b.addEventListener('click', () => {
     b.classList.add('spinning');
     S.readAt = Date.now();
@@ -433,21 +448,54 @@ function drawTop() {
    Desk: brand, the date button, the Compare switch, then Data only / Suggestions, Refresh with its dot, Ask, the page's own actions and ⋯.
    Phone: row 1 brand, Refresh, Ask, bell, you, ⋯; row 2 the date button and the Compare switch. Attribution lives
    in ⋯ (Ad sales credit) on both. Every control is a .tb-c pill (v7-system.css .tb7). */
+/* Cole, Dec 7: "it loads in, loads out, loads in, loads out". The bar was rebuilt on every setHead (a page calls it
+   as each read lands) and the date button came back only after an awaited import, so it left the bar for a frame,
+   five or six times a load. Now the bar is drawn in one go (window.js imported above), and a redraw with nothing new
+   to show is skipped; new page actions only swap the actions slot. */
+let TOP_KEY = '', TOP_ACT = null;
+/** The inputs the v7 bar shows, as one string (tests/topbar-v7.mjs): same key = the same bar, no redraw. */
+export function topKey({ route = '', ctlIds = [], choice = {}, mode = '', client = false, brand = '', head = {}, theme = '', readAt = 0, look = '' } = {}) {
+  const src = (head.sources || []).filter(x => x && x.id);
+  const behind = src.some(x => x.state && x.state !== 'ok');
+  return JSON.stringify([route, ctlIds, choice, mode, client, brand, head.ownPeriod ? head.ownPeriod.label || '' : '', !!head.ownModel, behind, theme, readAt, look,
+    head.phoneAction ? 1 : 0]);
+}
 function drawTop7() {
   const r = parse(S.route);
-  const client = (S.session || {}).role === 'client';
+  const ss = S.session || {};
+  const client = ss.role === 'client';
+  const key = topKey({ route: S.route ? JSON.stringify(S.route) : '', ctlIds: S.ctlIds || [], choice: Win.choice(), mode: (() => { try { return S.modeNow ? S.modeNow() : ''; } catch { return ''; } })(),
+    client, brand: [ss.brand ? ss.brand.id : '', (ss.brands || []).length, ss.asClient ? 1 : 0, ss.preview ? 1 : 0, ss.me ? ss.me.email || ss.me.name || 1 : 0, ss.role || '', ss.counts ? ss.counts.bell : ''].join(':'), head: S.head || {}, theme: themeNow(), readAt: S.readAt || 0, look: isV7() ? 'v7' : 'v6' });
+  if (key === TOP_KEY && S.top.firstChild && S.slot) {
+    /* same bar: only the page's own actions may be new nodes (Home hands a fresh Edit button on every draw) */
+    if ((S.head.actions || null) !== TOP_ACT) { TOP_ACT = S.head.actions || null; swap(S.slot, TOP_ACT); }
+    if (S.head.phoneAction && S.phoneAct !== S.head.phoneAction) drawTop7Phone();
+    return;
+  }
+  TOP_KEY = key; TOP_ACT = S.head.actions || null;
   S.top.classList.add('tb7');
   S.ctlRow = h('div', { class: 'ctlrow', role: 'group', 'aria-label': 'Dates' });
   S.phoneCtl = h('div', { class: 'pchip-row tb7-row2', role: 'group', 'aria-label': 'Dates', hidden: true });
   S.slot = h('div', { class: 'top-slot' }, S.head.actions || null);
+  /* the page's own actions (Home's Edit) sit just right of the gap: they land after the page's reads, and here they
+     take room from the gap instead of pushing Data only, Refresh and Ask to the left */
   const desk = h('div', { class: 'top-desk' }, brandButton(), S.ctlRow, h('span', { class: 'sp' }),
-    r.top || client ? null : modeSwitch(), refreshButton(true), askButton(), S.slot, moreButton(false));
-  const phoneRow = h('div', { class: 'top-phone' }, brandButton(), h('span', { class: 'sp' }), S.head.phoneAction || null, refreshButton(true), askButton(), bellButton(), meButton(), moreButton(true));
-  swap(S.top, desk, phoneRow, S.phoneCtl);
+    S.slot, r.top || client ? null : modeSwitch(), refreshButton(true), askButton(), moreButton(false));
+  /* before the first page frame the bar keeps its height but shows nothing (v7-system.css .tb-wait): the page's
+     controls are not known yet, and a bar drawn without them would paint once short, then again */
+  S.top.classList.toggle('tb-wait', !S.route);
+  S.phoneRow = h('div', { class: 'top-phone' });
+  drawTop7Phone();
+  /* the date controls go in before the bar is swapped in: one paint, final shape */
   drawControls7(S.ctlIds || [], S.ctlRow, S.phoneCtl);
+  swap(S.top, desk, S.phoneRow, S.phoneCtl);
 }
-async function drawControls7(ids, row, prow) {
-  const build = async phone => {
+function drawTop7Phone() {
+  S.phoneAct = S.head.phoneAction || null;
+  swap(S.phoneRow, brandButton(), h('span', { class: 'sp' }), S.phoneAct, refreshButton(true), askButton(), bellButton(), meButton(), moreButton(true));
+}
+function drawControls7(ids, row, prow) {
+  const build = () => {
     const nodes = [];
     const own = S.head.ownPeriod;
     if (own && (ids.includes('range') || own.label)) {
@@ -456,20 +504,19 @@ async function drawControls7(ids, row, prow) {
       tooltip(p, own.reason || 'This page shows its own period');
       nodes.push(p);
     } else if (ids.includes('range') || ids.includes('compare')) {
-      const W = await import('./window.js');
       const brand = (S.session || {}).brand || null;
       if (ids.includes('range')) {
-        const win = W.windowFor(brand, W.choice());
+        const win = Win.windowFor(brand, Win.choice());
         document.documentElement.dataset.pageWin = [win.label, win.dates].filter(Boolean).join('|');
-        nodes.push(dateMenuButton({ W, brand, compare: ids.includes('compare') }));
+        nodes.push(dateMenuButton({ W: Win, brand, compare: ids.includes('compare') }));
       }
-      if (ids.includes('compare')) nodes.push(compareSwitch({ W, brand }));
+      if (ids.includes('compare')) nodes.push(compareSwitch({ W: Win, brand }));
     }
     return nodes;
   };
   delete document.documentElement.dataset.pageWin;
   try {
-    const [d, p] = [await build(false), await build(true)];
+    const d = build(), p = build();
     swap(row, ...d); swap(prow, ...p);
     prow.hidden = !p.length;
   } catch (e) { /* the clock is not there yet: no controls rather than a broken bar */ }
@@ -669,7 +716,7 @@ export function frame(route, { line, tab, controls = [], attr = null } = {}) {
   S.attrCfg = attr;
   S.head = {};
   import('./modes.js').then(M => { S.modeNow = () => M.modeFor((S.session || {}).brand); drawTop(); }).catch(() => {});
-  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawStrip(); drawAttr();
+  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawAttr();
   swap(S.body);
   const head = h('div', { class: 'phead-in' });
   swap(S.headEl, head);

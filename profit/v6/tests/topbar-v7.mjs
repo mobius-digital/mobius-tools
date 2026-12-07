@@ -149,12 +149,10 @@ await ok('the strip head names the dates; never a check-in', () => {
   assert.equal(T.stripHead({ label: 'Last 7 days', dates: 'Nov 30 to Dec 6' }), 'Store MER, Last 7 days, Nov 30 to Dec 6');
   assert.equal(T.stripHead({ label: 'Nov 3 to 9', dates: 'Nov 3 to 9' }), 'Store MER, Nov 3 to 9');
   assert.doesNotMatch(T.STRIP_FORMULA.long, /check-in/);
-  const sh = read('shell.js');
-  assert.doesNotMatch(sh, /allBrandsMer/, 'the shell no longer reads the War Room check-in');
-  assert.match(sh, /if \(ev === 'lx:range'\) drawStrip\(\)/, 'a date change redraws the strip');
+  assert.doesNotMatch(read('shell.js'), /allBrandsMer/, 'the shell no longer reads the War Room check-in');
 });
 
-await ok('a strip chip: met, under, no goal, and a plain reason when a brand is not read', () => {
+await ok('a brand MER: met, under, no goal, and a plain reason when a brand is not read', () => {
   const b = { id: 'a', slug: 'a', name: 'Alpha' };
   assert.equal(T.stripRow(b, { mer: 3.1, goal: 2.5 }).status, 'met');
   assert.equal(T.stripRow(b, { mer: 2.1, goal: 2.5 }).status, 'under');
@@ -164,28 +162,18 @@ await ok('a strip chip: met, under, no goal, and a plain reason when a brand is 
   assert.equal(T.stripRow(b, undefined).note, 'Not in the store read for these dates');
   assert.equal(T.stripState([miss]).line, 'Store MER could not be read for these dates.');
   assert.equal(T.stripState([T.stripRow(b, { mer: 3 }), miss]).state, 'some');
+  assert.deepEqual(T.merCell(T.stripRow(b, { mer: 3.1, goal: 2.5 })), { text: '3.10x', status: 'met', title: 'Goal 2.50x, on goal' });
+  assert.equal(T.merCell(T.stripRow(b, { mer: 2.1, goal: 2.5 })).title, 'Goal 2.50x, under goal');
+  assert.equal(T.merCell(miss).text, 'No spend');
+  assert.equal(T.merCell(T.stripRow(b, { mer: null, note: 'Store sales not read for these dates' })).text, 'Not read');
+  assert.equal(T.merCell(undefined).text, 'Not read');
 });
 
-await ok('one row: only brands with a number, the current brand first, the rest behind +N; the scope said', () => {
-  const r = (id, mer, note) => T.stripRow({ id, slug: id, name: id.toUpperCase() }, { mer, note, goal: 2.5, scope: 'all' });
-  const rows = [r('a', 3), r('lucky', 3.32), r('df', null, 'No ad spend in these dates'), r('sp', null, 'Store sales not read for these dates'), r('c', 2)];
-  const p = T.stripPick(rows, id => id === 'lucky');
-  assert.deepEqual(p.shown.map(x => x.id), ['lucky', 'a', 'c']);
-  assert.deepEqual(p.noSpend, ['DF']); assert.deepEqual(p.notRead, ['SP']);
-  assert.equal(T.fitCount([100, 100, 100], 400), 3, 'all fit: no +N');
-  assert.equal(T.fitCount([100, 100, 100, 100], 300, 6, 40), 2, 'room left for the +N chip');
-  assert.equal(T.fitCount([100, 100], 0), 2, 'not laid out yet: all');
+await ok('Cole Dec 7: the caption says what Store MER is and the exact dates of the date button', () => {
+  assert.equal(T.merCaption({ label: 'Last 7 days', dates: 'Nov 30 to Dec 6' }, 'all'), 'Store MER = all store sales / all ad spend, for the picked dates (Last 7 days, Nov 30 to Dec 6)');
+  assert.equal(T.merCaption({ label: 'Nov 3 to 9', dates: 'Nov 3 to 9' }, 'web'), 'Store MER = online store sales / all ad spend, for the picked dates (Nov 3 to 9)');
   assert.equal(T.stripScope([{ scope: 'web' }]), 'web'); assert.equal(T.stripScope([{ scope: 'web' }, { scope: 'all' }]), 'all');
-  assert.equal(T.stripHead({ label: 'Last 7 days', dates: 'Dec 1 to 7' }, 'all'), 'Store MER, all store sales, Last 7 days, Dec 1 to 7');
-  assert.equal(T.STRIP_LABEL.all, 'Store MER, all store sales');
-  assert.equal(T.STRIP_LABEL_SHORT.all, 'MER, all sales', 'the phone keeps the scope, never cut');
-  const tb = read('topbar7.js');
-  assert.match(tb, /rest\.querySelector\('a'\)\?\.focus\(\)/, 'the +N list takes focus like the other menus');
-  assert.ok(tb.indexOf("more.textContent = '+' + items.length") < tb.indexOf('more.offsetWidth'), '+N measured with its widest text');
-  assert.match(tb, /list\.clientWidth \|\| 0\) - pad/, 'the list padding is taken off the room');
-  const css = read('v7-system.css');
-  assert.match(css, /\.mstrip \.ms-list \{[^}]*flex-wrap: nowrap/, 'the row never wraps');
-  assert.doesNotMatch(css.slice(css.indexOf('.main > .mstrip')), /\.mstrip \.ms-list \{[^}]*flex-wrap: wrap/);
+  for (const x of [T.merCaption({ label: 'Today', dates: 'Dec 7' }, 'all'), T.STRIP_FORMULA.long]) assert.ok(!x.includes(EM));
 });
 
 await ok('storeMerAll: two reads for every brand (overview + brands), 5 minutes, never one read per brand', async () => {
@@ -196,7 +184,7 @@ await ok('storeMerAll: two reads for every brand (overview + brands), 5 minutes,
   assert.match(body, /\/api\/overview\?from=/); assert.match(body, /'\/api\/brands', 'ah'/);
   assert.doesNotMatch(body, /storeMer\(|adSpend\(|google/i, 'no per-brand metric, no Google Ads read');
   assert.equal((body.match(/maxAge: 5 \* 60e3/g) || []).length, 2, 'no 60 second re-read on Today');
-  assert.doesNotMatch(read('topbar7.js'), /M\.storeMer\(/, 'the strip never loops storeMer per brand');
+  assert.doesNotMatch(read('topbar7.js'), /M\.storeMer\(/, 'never loops storeMer per brand');
   const r = await M.storeMerAll(W.windowFor(null, { preset: '7d' }));
   assert.equal(r.state, 'ok');
   const nl = r.rows.find(x => x.name === 'Northlake Golf');
@@ -204,36 +192,71 @@ await ok('storeMerAll: two reads for every brand (overview + brands), 5 minutes,
   assert.equal(await M.storeMerAll(W.windowFor(null, { preset: '7d' }), { cancelled: () => true }), null, 'a cancelled read returns nothing');
 });
 
-await ok('the live strip draws every brand from the one read and never shows $0, null or NaN', async () => {
+await ok('brandMers: every brand from the one read, for the date button dates, never $0, null or NaN', async () => {
   const M = await import('../metrics.js');
-  const el = new El('div');
   W.setChoice({ preset: '7d' });
-  await T.liveStrip(el, { brands: session().brands || [], W, M, mine: 1, token: () => 1, hrefOf: s => '#/brand/' + s + '/home', isCurrent: () => false });
-  const w = words(el);
-  assert.match(w, /^Store MER, all store sales/, 'the row says its sales are all store sales (no online store split in the all-brands read)');
-  assert.ok(el.byClass('ms-i').length >= 2);
-  assert.doesNotMatch(w, /Not read/, 'brands with no number are left out of the row, never a "Not read" chip');
-  assert.match(w, /\d\.\d\dx/);
-  assert.doesNotMatch(w, /null|undefined|NaN|\$0/);
-  assert.ok(!w.includes(EM));
+  const brands = session().brands || [];
+  let seenWin = null;
+  const M2 = { storeMerAll: (win, o) => { seenWin = win; return M.storeMerAll(win, o); } };
+  const r = await T.brandMers({ brands, brand: brands[0], W, M: M2 });
+  assert.equal(seenWin.from, W.windowFor(brands[0], W.choice()).from, 'the read follows the picked dates');
+  assert.match(r.caption, /^Store MER = all store sales \/ all ad spend, for the picked dates \(Last 7 days, /);
+  const nl = Object.values(r.byId).find(x => x.name === 'Northlake Golf');
+  assert.equal(T.merCell(nl).text, '3.62x');
+  const all = Object.values(r.byId).map(x => T.merCell(x).text).join(' ');
+  assert.doesNotMatch(all, /null|undefined|NaN|\$0/);
+  W.setChoice({ preset: '30d' });
+  await T.brandMers({ brands, brand: brands[0], W, M: M2 });
+  assert.equal(seenWin.from, W.windowFor(brands[0], W.choice()).from, 'a new date pick reads the new dates');
+  W.setChoice({ preset: '7d' });
+  assert.equal(await T.brandMers({ brands, W, M, cancelled: () => true }), null, 'a closed menu drops the read');
 });
 
-await ok('a strip read is dropped the moment a newer one started (checked inside the read, not after it)', async () => {
-  const M = await import('../metrics.js');
-  const el = new El('div');
-  let calls = 0;
-  const M2 = { storeMerAll: (win, o) => { calls++; assert.equal(typeof o.cancelled, 'function'); assert.equal(o.cancelled(), true); return M.storeMerAll(win, o); } };
-  await T.liveStrip(el, { brands: session().brands || [], W, M: M2, mine: 1, token: () => 2, hrefOf: s => s, isCurrent: () => false });
-  assert.equal(calls, 1); assert.equal(el.children.length, 0);
-  assert.match(read('shell.js'), /addEventListener\('lx:fresh', \(\) => drawStrip\(\)\)/, 'a fresh answer behind redraws the strip');
+await ok('Cole Dec 7: no MER strip on screen; Store MER sits in the brand menu, hidden until asked, every time', () => {
+  const sh = read('shell.js');
+  assert.doesNotMatch(sh, /mstrip|drawStrip|liveStrip/, 'no strip in the frame, no read on a page draw or a date change');
+  assert.match(sh, /const mer = \{ on: false, res: null, my: 0 \};/, 'hidden each time the menu opens');
+  assert.match(sh, /'Show Store MER'/);
+  assert.match(sh, /const team = ss\.role !== 'client' && !ss\.asClient && !!ss\.me/, 'never a client or See as client');
+  assert.match(sh, /brandMers\(\{ brands, brand: cur, W: Win, M,/, 'read only on the press, for the date button dates');
+  assert.match(sh, /onClose: \(\) => \{ pop = null; mer\.my\+\+;/, 'closing the menu drops a read in flight');
+});
+
+await ok('Cole Dec 7 flicker: the bar is drawn in one go, an unchanged redraw is skipped', async () => {
+  const sh = read('shell.js');
+  assert.match(sh, /^import \* as Win from '\.\/window\.js';\r?$/m, 'window.js is not awaited inside the bar');
+  const dc = sh.slice(sh.indexOf('function drawControls7'), sh.indexOf('/** ⋯: Ad sales credit'));
+  assert.doesNotMatch(dc, /await|async/, 'the date controls go in the same task as the bar');
+  const d7 = sh.slice(sh.indexOf('function drawTop7()'), sh.indexOf('function drawTop7Phone'));
+  assert.ok(d7.indexOf('drawControls7(') < d7.indexOf('swap(S.top'), 'the controls are in before the bar is swapped in');
+  assert.match(d7, /if \(key === TOP_KEY && S\.top\.firstChild && S\.slot\)/);
+  assert.match(d7, /S\.top\.classList\.toggle\('tb-wait', !S\.route\)/, 'before the first frame the bar holds its height, empty');
+  assert.match(read('v7-system.css'), /\.top\.tb7\.tb-wait > \* \{ visibility: hidden; \}/);
+  assert.ok(d7.indexOf('S.slot, r.top') > 0, 'the page actions sit by the gap, so they never push the right side');
+  const { topKey } = await import('../shell.js');
+  const base = { route: 'r', ctlIds: ['range'], choice: { preset: '7d' }, head: { sources: [{ id: 'tw', state: 'ok' }] } };
+  assert.equal(topKey(base), topKey({ ...base, head: { sources: [{ id: 'tw', state: 'ok', asOf: 5 }], actions: [1] } }), 'a new read time or new actions is the same bar');
+  assert.notEqual(topKey(base), topKey({ ...base, choice: { preset: '30d' } }), 'a date pick redraws');
+  assert.notEqual(topKey(base), topKey({ ...base, head: { sources: [{ id: 'tw', state: 'behind' }] } }), 'a source falling behind redraws');
+});
+
+await ok('Cole Dec 7: Refresh says Refresh with its time, no green dot; Ask has its word; Edit home says what it does', async () => {
+  const { refreshWords } = await import('../shell.js');
+  assert.equal(refreshWords('9:42 AM', false), 'Refresh data (updated 9:42 AM)');
+  assert.equal(refreshWords('9:42 AM', true), 'Refresh data (updated 9:42 AM). Some data is behind');
+  const sh = read('shell.js');
+  assert.match(sh, /'aria-label': refreshWords\(upd, behind\)/);
+  assert.match(sh, /behind \? h\('span', \{ class: 'v7-dot behind'/, 'a dot only when something is behind');
+  assert.match(sh, /h\('span', \{ class: 'ask-x', 'aria-hidden': 'true' \}, 'Ask'\)/);
+  assert.match(read('pages/home/v7.js'), /tooltip\(b, this\.editing \? 'Done: keep this Home layout' : 'Edit home: move, add or remove the cards on this page'\)/);
 });
 
 await ok('the bar: one row with the date button, Compare and ⋯; no store scope chip; no em dashes', () => {
   const sh = read('shell.js'), tb = read('topbar7.js'), css = read('v7-system.css');
   assert.match(sh, /function drawTop7\(\)/);
   assert.match(sh, /if \(isV7\(\)\) return drawTop7\(\);/);
-  assert.match(sh, /dateMenuButton\(\{ W, brand, compare: ids\.includes\('compare'\) \}\)/);
-  assert.match(sh, /nodes\.push\(compareSwitch\(\{ W, brand \}\)\)/);
+  assert.match(sh, /dateMenuButton\(\{ W: Win, brand, compare: ids\.includes\('compare'\) \}\)/);
+  assert.match(sh, /nodes\.push\(compareSwitch\(\{ W: Win, brand \}\)\)/);
   assert.doesNotMatch(sh, /scopeChip|scopeNow|SCOPES/, 'the store scope chip is gone (a brand setting since #556)');
   assert.match(css, /\.top\.tb7 \.tb-c,[\s\S]*?height: 32px/, 'every control is 32px');
   assert.match(css, /@media \(pointer: coarse\)[\s\S]*?inset: -6px -3px/, '44px to the finger on touch');

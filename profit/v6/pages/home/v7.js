@@ -7,7 +7,7 @@
    Amazon ads to the bottom (Cole 12-06), and it reads "MER incl. ..." with no verdict. Every number says its window. Read only, except Yes / Not now on an AI move, which go
    through pages/ads/act.js (the Meta check, the write and the decision, the same as Ads). */
 
-import { h, ic } from '../../kit.js';
+import { h, ic, tooltip } from '../../kit.js';
 import { AI_NAME } from '../../config.js';
 import { numText } from '../../kit/number.js';
 import { settingNow, saveSetting } from '../../data.js';
@@ -123,6 +123,8 @@ export class Home7 {
   }
   editButton() {
     const b = h('button', { type: 'button', class: 'v7-chip v7-edit' + (this.editing ? ' on' : ''), 'aria-pressed': String(this.editing), 'aria-label': this.editing ? 'Done editing home' : 'Edit home' }, ic(this.editing ? 'check' : 'edit'), h('span', { class: 'v7-chip-x' }, this.editing ? 'Done' : 'Edit home'));
+    /* the pencil alone on a narrower desk (Cole, Dec 7: what is the pencil?): the hover says what it does */
+    tooltip(b, this.editing ? 'Done: keep this Home layout' : 'Edit home: move, add or remove the cards on this page');
     b.addEventListener('click', () => { this.editing = !this.editing; this.draw(); });
     return b;
   }
