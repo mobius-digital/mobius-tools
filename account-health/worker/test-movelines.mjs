@@ -258,7 +258,7 @@ await ok('every move line carries an absolute link for the old My work page; v5 
   assert.equal(new Set(it.map(i => i.source)).size, 5);
   for (const i of it) assert.match(i.link, /^https:\/\//, i.id + ' has an absolute link');
   for (const i of it.filter(x => x.v5)) assert.equal(i.link, v5Link(i.v5));
-  assert.equal(v5Link(V5.calendar), 'https://locus.go-mobius-digital.com/profit/v5/#/agency/all/a-calendar/index');
+  assert.equal(v5Link(V5.calendar), 'https://mobiuslocus.com/profit/v5/#/agency/all/a-calendar/index');
 });
 
 await ok('countdown: a step owner of two names reaches both; the snapshot is redone while it lists open steps', () => {

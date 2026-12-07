@@ -687,7 +687,7 @@ async function slack(env, method, params = {}, post = false) {
   // and answered as Controller in group DMs meant for Locus). Name and face stay explicit.
   if (method === 'chat.postMessage')
     params = { username: 'Cashew',
-               icon_url: 'https://tools.go-mobius-digital.com/logo/cashew/icons/icon-512.png', ...params };
+               icon_url: 'https://mobiuslocus.com/logo/cashew/icons/icon-512.png', ...params };
   const send = async p => {
     const r = post
       ? await fetch(`https://slack.com/api/${method}`, {
@@ -1800,7 +1800,7 @@ async function sendStatement(env, period, anchor, opts = {}) {
     frozen ? '✅ The month is closed — these figures are frozen.'
       : blockers.length ? `⚠️ Before you close ${label}: ${blockers.join(' · ')}.`
       : period === 'month' ? '✅ Nothing blocks the close — one click in the app freezes this.' : '',
-    'Full statement attached · <https://tools.go-mobius-digital.com/ledger/|Open Mobius Ledger>',
+    'Full statement attached · <https://mobiuslocus.com/ledger/|Open Mobius Ledger>',
     /* The one manual step in the whole system, and it only comes round once:
      * take the year's receipts somewhere that is not Cloudflare. Said here
      * because a reminder nobody sees is not a backup policy. */

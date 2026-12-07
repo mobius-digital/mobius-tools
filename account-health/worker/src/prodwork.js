@@ -38,7 +38,7 @@ import { tellHandoff, clearClientHandoff } from './handoff.js';
 import { jobOn } from './jobflags.js';
 import { allows, choiceOf } from './notifyareas.js';
 
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const AI_MODEL = 'claude-sonnet-5-5';
 const MAX_BYTES = 95 * 1024 * 1024;   // one request body tops out at 100MB: bigger files come in parts (uploadStart / uploadPart / uploadFinish)
 const KEEP_DAYS = 60;                  // live this long: only the final version stays

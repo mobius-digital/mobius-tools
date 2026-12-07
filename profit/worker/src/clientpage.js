@@ -21,7 +21,7 @@ const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n))).map(b => 
 const TOKEN_RE = /^[a-f0-9]{32}$/;
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,60}$/;
 const MAX_BYTES = 1_800_000;
-const PAGE_BASE = 'https://locus.go-mobius-digital.com/profit/r.html?t=';
+const PAGE_BASE = 'https://mobiuslocus.com/profit/r.html?t=';
 const clip = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 
 export const CLIENT_PAGE_SQL = `CREATE TABLE IF NOT EXISTS p_client_page (

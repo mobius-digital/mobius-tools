@@ -1380,8 +1380,8 @@ export async function brandAsanaTick(env, canAfford = () => true) {
      - once the brand's Meta account appears in Locus, it is connected to the project
        and everything under the pending id moves onto the real brand.
    Idempotent: each post happens once (p_br_onboard.flags_json). */
-const ONBOARD_FORM = 'https://tools.go-mobius-digital.com/onboard/?t=';
-const VOICE_FORM = 'https://tools.go-mobius-digital.com/onboard/voice.html?t=';
+const ONBOARD_FORM = 'https://mobiuslocus.com/onboard/?t=';
+const VOICE_FORM = 'https://mobiuslocus.com/onboard/voice.html?t=';
 const START_RE = /^\s*start here/i;
 const VOICE_RE = /find your voice/i;
 const PENDING = gid => `asana_${gid}`;

@@ -38,7 +38,7 @@ import { readKept } from './morning.js';
 import { laneLines, laneName, laneOfArea, laneOwner, fyi } from './lane.js';
 import { jobOn } from './jobflags.js';
 
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 export const DEFAULT_MORNING_HOUR = 5;
 export const MAX_LINES = 3;   // 2026-10-20 (the tasks audit): three task lines at most; the ad calls line is on top of that
 export const LEAK_FLOOR = 500;   // dollars a month: a new leak under this never reaches the card

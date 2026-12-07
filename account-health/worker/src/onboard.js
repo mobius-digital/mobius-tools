@@ -39,8 +39,8 @@ import { prefillNow } from './research.js';
 /* Module constants only (clients.js imports this file, so nothing imported is read at load time). */
 const OWNER = 'cole@go-mobius-digital.com';
 const DOMAIN = 'go-mobius-digital.com';
-const LOCUS_V5 = 'https://locus.go-mobius-digital.com/profit/v5/';
-const SIGN_PAGE = 'https://tools.go-mobius-digital.com/onboard/sign.html?t=';
+const LOCUS_V5 = 'https://mobiuslocus.com/profit/v5/';
+const SIGN_PAGE = 'https://mobiuslocus.com/onboard/sign.html?t=';
 const MCC_DEFAULT = '5566468199';
 const DAY = 864e5;
 export const STEP_KEYS = ['sign_pay', 'connect', 'brief', 'assets'];

@@ -34,7 +34,7 @@ export const COLE_HOUR = 5;
 const WAIT_UNTIL = 7;      // until this Central hour the DM waits for every brand's yesterday
 const MAX_TRIES = 3;
 export const SKIP_ALSO = /synergy|dental fresh|veterinary formula|harborline/i;
-export const V6_HOME = 'https://locus.go-mobius-digital.com/profit/v6/';
+export const V6_HOME = 'https://mobiuslocus.com/profit/v6/';
 const MOVE_IDS = ['totalSales', 'totalNetTaxes', 'blendedAds', 'totalOrders', 'newCustomersOrders'];
 
 const num = v => (v == null || !isFinite(+v) ? null : +v);

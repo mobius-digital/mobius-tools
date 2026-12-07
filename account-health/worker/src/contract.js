@@ -30,7 +30,7 @@ const sendMail = (env, to, subject, text) => sendMailAs(env, to, subject, text, 
 let F = (...a) => fetch(...a);
 export function useFetch(f) { F = f; }
 
-const SIGN_PAGE = 'https://tools.go-mobius-digital.com/onboard/sign.html?t=';
+const SIGN_PAGE = 'https://mobiuslocus.com/onboard/sign.html?t=';
 const OWNER = 'cole@go-mobius-digital.com';
 const PROVIDER = 'Cole Wetzler';
 const safeJson = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { return fb; } };

@@ -441,8 +441,8 @@ async function status(id, autorun) {
 /* The preview IS the signing page: same sheet, same letterhead, same signature block. */
 function previewAgreement(html, v) {
   const today = new Date().toLocaleDateString('en-US', { dateStyle: 'long' });
-  const doc = `<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Caveat:wght@500&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://tools.go-mobius-digital.com/onboard/agreement.css?v=3">
-    <body style="margin:0;padding:18px;background:#F3F1FA"><div class="paper"><div class="letterhead"><div class="mark"><img src="https://tools.go-mobius-digital.com/brand/mobius-logo.webp" alt="Mobius Digital"></div><div class="meta"><b>${esc(v.company || '')}</b>Prepared ${esc(today)}<br>Awaiting signature</div></div>
+  const doc = `<!doctype html><meta charset="utf-8"><link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=Caveat:wght@500&display=swap" rel="stylesheet"><link rel="stylesheet" href="https://mobiuslocus.com/onboard/agreement.css?v=3">
+    <body style="margin:0;padding:18px;background:#F3F1FA"><div class="paper"><div class="letterhead"><div class="mark"><img src="https://mobiuslocus.com/brand/mobius-logo.webp" alt="Mobius Digital"></div><div class="meta"><b>${esc(v.company || '')}</b>Prepared ${esc(today)}<br>Awaiting signature</div></div>
     ${html}
     <div class="sig"><div class="party"><b>Provider</b><div class="name">Cole Wetzler</div><div class="meta"><span>Mobius Digital, LLC</span><br>Signed electronically when sent</div></div><div class="party"><b>Client</b><div class="name empty">Signature</div><div class="meta"><span>${esc(v.client_name || '')}</span><br>${esc(v.company || '')}</div></div></div></div></body>`;
   const w = shell(`<h3>Agreement, as the client sees it</h3><p class="hint" style="margin-bottom:10px">This is the page they open from the email. They type their name and press Sign at the bottom of it.</p>

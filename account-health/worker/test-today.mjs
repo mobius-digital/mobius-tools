@@ -35,7 +35,7 @@ await check('the line and the message: call, name, money at stake, why, the Locu
   assert.equal(m.blocks[0].text.text, "*MEDIA BUYING · Alpha Golf*\n<@U06C37MDWD7>  Make today's 2 ad calls", 'lane first; nobody named = Cole');
   assert.match(m.blocks[1].text.text, /^\*Scale\* "Broad \| Gift", \$240 at stake\nWhy: 9 sales/, 'the call, then Why:');
   assert.equal(messageFor({ act_id: 'a', name: 'A' }, ROWS.brand_alpha, '<@U_BUYER>').blocks[0].text.text.split('\n')[1], "<@U_BUYER>  Make today's 2 ad calls", 'the buyer tagged');
-  assert.equal(m.blocks.length, 5, 'lane head, one section per call, button, footer'); assert.equal(m.blocks[3].elements[0].url, 'https://locus.go-mobius-digital.com/profit/?open=today&act=brand_alpha');
+  assert.equal(m.blocks.length, 5, 'lane head, one section per call, button, footer'); assert.equal(m.blocks[3].elements[0].url, 'https://mobiuslocus.com/profit/?open=today&act=brand_alpha');
   assert.ok(!/—/.test(JSON.stringify(m)), 'no em dash');
   const many = Array.from({ length: 60 }, (_, i) => ({ kind: 'cut', adset: 'Set ' + i, stake: 100 - i, why: 'A full reason that is not cut. '.repeat(4) }));
   const mm = messageFor({ act_id: 'brand_alpha', name: 'Alpha Golf' }, many);

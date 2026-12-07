@@ -42,7 +42,7 @@ import { featureOn } from './jobflags.js';
 import { allows } from './notifyareas.js';
 
 export const LINE_SOURCES = ['checkin', 'weekplan', 'dates', 'comments', 'newmeta', 'connect', 'creators'];
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 /* Every line also carries an absolute `link`: the v5 bell and My day open `v5` first, but the old Locus My work page
    (profit/mywork.js, the page the 5am DM opens) only knows `link`. */
 const V5_BASE = `${LOCUS}v5/`;

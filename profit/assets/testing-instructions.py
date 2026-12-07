@@ -4,10 +4,10 @@
 TESTING = """Mobius Digital reports store profitability for merchants. It is read-only: it reads orders, products and customers through the Admin API and writes nothing back to the store.
 
 WHERE THE APP LIVES
-The app is not embedded in the Shopify admin. After a merchant approves the permission screen, the OAuth callback redirects them to their own reporting dashboard at tools.go-mobius-digital.com/profit/
+The app is not embedded in the Shopify admin. After a merchant approves the permission screen, the OAuth callback redirects them to their own reporting dashboard at mobiuslocus.com/profit/
 
 TEST ACCOUNT
-1. Open https://tools.go-mobius-digital.com/profit/
+1. Open https://mobiuslocus.com/profit/
 2. Click "Use a password instead" at the bottom of the sign-in box.
 3. Enter the password below. Leave the Worker URL field as it is.
 4. The account opens on a demonstration brand, Harborline Supply, with sample figures. It is read-only, so nothing can be changed or saved.

@@ -38,7 +38,7 @@ import { recordWrite, registerUndo, doneNote } from './extwrite.js';
 
 export const AH_ORIGIN = 'https://mobius-account-health.mobius-digital.workers.dev';
 const PROFIT_ORIGIN = 'https://mobius-profit.mobius-digital.workers.dev';
-const LOCUS_URL = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS_URL = 'https://mobiuslocus.com/profit/';
 const OA = 'https://api.openai.com/v1';
 const ANT = 'https://api.anthropic.com/v1';
 
@@ -482,7 +482,7 @@ export function reportPage(rep, token, brand) {
     return '';
   }).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(rep.title)}</title>
-<meta name="robots" content="noindex"><link rel="icon" href="https://tools.go-mobius-digital.com/logo/mobius-mark-locus.png">
+<meta name="robots" content="noindex"><link rel="icon" href="https://mobiuslocus.com/logo/mobius-mark-locus.png">
 <style>
 :root{--ink:#13202B;--muted:#5B6875;--line:#E3E7EC;--soft:#F5F7FA;--brand:#2F6FED;--good:#1E8E5A;--warn:#B7791F;--bad:#C53030}
 *{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:15px/1.5 "Inter",system-ui,-apple-system,Segoe UI,sans-serif}
@@ -498,7 +498,7 @@ h1{font-size:26px;line-height:1.2;margin:0 0 4px}.sub,.muted{color:var(--muted);
 footer{margin-top:36px;color:var(--muted);font-size:12px}
 @media print{.acts{display:none}.bar{print-color-adjust:exact;-webkit-print-color-adjust:exact}section{break-inside:avoid}body{font-size:12px}}
 </style></head><body><div class="bar"></div><div class="wrap">
-<header><div class="logo"><img src="https://tools.go-mobius-digital.com/logo/mobius-mark-locus.svg" alt="">LOCUS <span>by Mobius Digital${brand ? ' · ' + esc(brand) : ''}</span></div>
+<header><div class="logo"><img src="https://mobiuslocus.com/logo/mobius-mark-locus.svg" alt="">LOCUS <span>by Mobius Digital${brand ? ' · ' + esc(brand) : ''}</span></div>
 <div class="acts"><a href="/r/${esc(token)}.pdf">PDF</a><a href="#" onclick="window.print();return false">Print</a></div></header>
 <h1>${esc(rep.title)}</h1>${rep.subtitle ? `<div class="sub">${esc(rep.subtitle)}</div>` : ''}<div class="sub">Built by ${esc(rep.by || 'Locus')}, ${esc(String(rep.at || '').slice(0, 10))}</div>
 ${blocks}<footer>Every number here came from Locus at the time the report was built.</footer></div></body></html>`;

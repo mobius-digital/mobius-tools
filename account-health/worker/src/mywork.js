@@ -56,7 +56,7 @@ import { allSavedNotify, cleanNotify, catalogTypes, wants } from './notify.js';
 import { gatherLines, lineItems, LINE_SOURCES } from './movelines.js';
 import { allChoices, allows } from './notifyareas.js';
 
-const LOCUS = 'https://locus.go-mobius-digital.com/profit/';
+const LOCUS = 'https://mobiuslocus.com/profit/';
 const LOCUS_V5 = `${LOCUS}v5/`;
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const MYWORK_LINK = `${LOCUS}?open=mywork`;

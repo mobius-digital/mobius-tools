@@ -24,7 +24,7 @@
 
 /* Local testing: localStorage pf_ah points the AI calls at a local account-health dev worker. */
 const AH_URL = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && (() => { try { return localStorage.getItem('pf_ah'); } catch { return null; } })()) || 'https://mobius-account-health.mobius-digital.workers.dev';
-const FORM_BASE = 'https://tools.go-mobius-digital.com/onboard/?t=';
+const FORM_BASE = 'https://mobiuslocus.com/onboard/?t=';
 const Q = () => window.MOBIUS_ONBOARD || { STEPS: [], PERSONA_Q: [], AWARENESS: [], STAGES: [], calc: () => null };
 
 const $ = s => document.querySelector(s);
@@ -2034,7 +2034,7 @@ function paintOnboarding(body) {
    guide; then every line the team keeps or rejects here goes into the bank, and
    the next draft reads it. The AI is account-health voice.js.
    ====================================================================== */
-const VOICE_BASE = 'https://tools.go-mobius-digital.com/onboard/voice.html?t=';
+const VOICE_BASE = 'https://mobiuslocus.com/onboard/voice.html?t=';
 const DESK_FORMATS = ['Ad headline', 'Ad primary text', 'Email subject line', 'Email opener', 'Email body', 'Product description', 'Social caption', 'Video hook (first 3 seconds)', 'Video script', 'Landing page hero', 'Homepage headline'];
 
 /* Just enough markdown for the guide: ## headings, - bullets, **bold**, paragraphs. */
