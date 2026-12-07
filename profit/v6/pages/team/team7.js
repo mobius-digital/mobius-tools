@@ -97,6 +97,11 @@ function page(el, ctx, d, boardAns, ment) {
   const noCard = card({ title: 'No owner', win: noWin || null });
   if (!m.noOwner.length && !loose.length) noCard.append(stateBox({ kind: 'empty', title: 'Every task has an owner', text: 'Open Asana tasks due this week or late all have someone on them.' }));
   if (m.noOwner.length) noCard.append(h('ul', { class: 't7-list', 'aria-label': 'Tasks with no owner' }, m.noOwner.map(t => h('li', null, taskRow(t)))));
+  /* review of #546: work given to someone off the team (a client's Asana user, a client name on a card) is listed
+     here, never as a teammate */
+  const ct = m.clientTasks || [], offCards = j.offTeamCards || 0;
+  if (ct.length || offCards) noCard.append(h('h3', { class: 't7-sub' }, 'Off the team: ' + [ct.length ? plural(ct.length, 'client task') : '', offCards ? plural(offCards, 'card') + ' owned by someone off the team' : ''].filter(Boolean).join(', ')),
+    ct.length ? h('ul', { class: 't7-list', 'aria-label': 'Tasks given to the client' }, ct.map(t => h('li', null, taskRow(t)))) : null);
   if (loose.length) noCard.append(h('h3', { class: 't7-sub' }, 'Open comments, no owner'), h('ul', { class: 't7-list', 'aria-label': 'Cards with open comments and no owner' }, loose.map(c => h('li', null, cardRow(c)))));
   const ci = m.checkin;
   const ciCard = card({ title: "Today's check-in", win: ci && !ci.weekend ? `${ci.counts.plan || 0} in, ${ci.counts.out || 0} out, ${ci.counts.none || 0} not yet` : null, cls: 't7-ci' });

@@ -48,6 +48,8 @@ export function teamModel({ workload, plans } = {}, { busy = BUSY } = {}) {
     tasks: tasksOf(p, week), full: (p.n || 0) >= busy }))
     .sort((a, b) => b.late - a.late || b.n - a.n || a.name.localeCompare(b.name));
   const none = all.find(nobody);
+  const clientP = all.find(p => p.client);
+  const clientTasks = clientP ? tasksOf(clientP, week).sort((a, b) => String(a.due).localeCompare(String(b.due))) : [];
   const noOwner = none ? tasksOf(none, week).sort((a, b) => String(a.due).localeCompare(String(b.due))) : [];
   const brands = new Map();
   for (const p of all) for (const t of tasksOf(p, week)) {
@@ -59,7 +61,7 @@ export function teamModel({ workload, plans } = {}, { busy = BUSY } = {}) {
   const byBrand = [...brands.values()].map(b => ({ id: b.id, name: b.name, n: b.n, noOwner: b.noOwner, people: [...b.people].map(([name, n]) => ({ name, n })).sort((x, y) => y.n - x.n || x.name.localeCompare(y.name)) }))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const out = {
-    people, noOwner, byBrand, checkin: plans ? { rows: boardRows(plans), counts: plans.counts || {}, weekend: !!plans.weekend } : null,
+    people, noOwner, clientTasks, byBrand, checkin: plans ? { rows: boardRows(plans), counts: plans.counts || {}, weekend: !!plans.weekend } : null,
     counts: { total: w.total ?? all.reduce((t, p) => t + (p.n || 0), 0), late: people.reduce((t, p) => t + p.late, 0), full: people.filter(p => p.full).length, noOwner: noOwner.length },
     week, today, errors: (w.errors || []).map(e => e.brand || e.name || String(e)), busy, roster: !!w.roster,
   };

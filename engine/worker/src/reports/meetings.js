@@ -26,8 +26,17 @@ export function agencyRows(rows, oldList) {
     const ok = new Set(oldList.map(m => m && m.id).filter(Boolean));
     return (rows || []).filter(m => ok.has(m.id));
   }
-  return (rows || []).filter(m => !PRIVATE_TITLE.test(String(m.title || '')) && ['monday_call', 'client_call', 'kickoff'].includes(m.kind));
+  /* fallback, stricter than the old worker (it cannot see the team or client domains): not read yet stays; then a
+     private title or a call about the owner's own brand alone is out; a client brand or a Monday call is in */
+  return (rows || []).filter(m => {
+    if (!m.kind && ['new', 'error'].includes(m.status)) return true;
+    if (PRIVATE_TITLE.test(String(m.title || ''))) return false;
+    const brands = ((parse(m.notes_json, null) || {}).brands || []).map(b => b && b.brand_id).filter(Boolean);
+    if (brands.length) return brands.some(id => !OWN_BRANDS.includes(id));
+    return m.kind === 'monday_call';
+  });
 }
+const OWN_BRANDS = ['brand_lucky_golf'];
 
 const countKind = (notes, kind) => (notes.brands || []).reduce((n, b) => n + (b.items || []).filter(i => i.kind === kind).length, 0);
 const good = list => (list || []).filter(t => !t.error).length;

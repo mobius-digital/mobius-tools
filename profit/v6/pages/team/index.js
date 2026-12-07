@@ -54,7 +54,8 @@ function draw(el, d) {
     m.noOwner.length ? m.noOwner.map(t => h('div', { class: 'ap-row', style: { gridTemplateColumns: 'minmax(0,1fr) auto' } },
       h('span', { class: 'ap-what' }, h('b', null, t.name), h('small', null, [t.brand_name, t.section].filter(Boolean).join(', '))),
       t.late ? pill('bad', 'Late, due ' + shortDay(t.due)) : h('span', { class: 'ap-age' }, wd(t.due) + ' ' + shortDay(t.due))))
-      : h('p', { class: 'ap-note', style: { padding: '0 20px 16px' } }, 'Every task has someone on it.'));
+      : h('p', { class: 'ap-note', style: { padding: '0 20px 16px' } }, 'Every task has someone on it.'),
+    (m.clientTasks || []).length ? h('p', { class: 'ap-note', style: { padding: '0 20px 16px' } }, 'Client tasks (' + m.clientTasks.length + '): given to someone off the team in Asana, so not counted on a teammate.') : null);
   const ci = m.checkin;
   const checkin = ci ? h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Today\'s check-in'), h('p', null, ci.weekend ? 'Weekend, no check-in' : `${ci.counts.plan || 0} in, ${ci.counts.out || 0} out, ${ci.counts.none || 0} not yet`)),
     ci.rows.length ? ci.rows.map(r => h('div', { class: 'ap-row', style: { gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.4fr) auto' } },

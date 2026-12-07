@@ -127,6 +127,7 @@ await ok('2026-12-06 audit C-24: a client\'s Asana user is never on the team; a 
   const tm = teamModel({ workload: w });
   assert.deepEqual(tm.people.map(p => p.name), ['Ravo', 'Radhesh'], 'teammates only, the one with nothing due still listed');
   assert.ok(tm.byBrand[0].people.some(p => p.name === 'The client'));
+  assert.equal(tm.clientTasks.length, 1, 'the client bucket is listed (Off the team), not dropped'); assert.equal(tm.clientTasks[0].name, 'c');
   const j = joinTeam(tm, { cards: [{ id: 'c1', board: 'making', assignee: 'Ice and Gold' }, { id: 'c2', board: 'making', assignee: 'Ravo Smith' }] });
   assert.ok(!j.people.some(p => p.name === 'Ice and Gold')); assert.equal(j.offTeamCards, 1);
   assert.equal(j.people.find(p => p.name === 'Ravo').nCards, 1);

@@ -270,13 +270,13 @@ export async function economics(env, d, { month, fresh = false } = {}) {
 async function openFor(env, brand, gid, fresh) {
   const key = `agencyOpen:${brand}`;
   const hit = fresh ? null : await getSetting(env, key);
-  if (hit && hit.gid === gid && Date.now() - Date.parse(hit.at) < CUR_MS) return hit;
+  if (hit && hit.v === 2 && hit.gid === gid && Date.now() - Date.parse(hit.at) < CUR_MS) return hit;
   try {
-    const tasks = await asanaAll(env, `/projects/${gid}/tasks?completed_since=now&opt_fields=name,due_on,due_at,assignee.name,memberships.section.name,memberships.project.gid,permalink_url`);
+    const tasks = await asanaAll(env, `/projects/${gid}/tasks?completed_since=now&opt_fields=name,due_on,due_at,assignee.name,assignee.email,memberships.section.name,memberships.project.gid,permalink_url`);
     const list = (tasks || []).filter(t => String(t.name || '').trim() && (t.due_on || t.due_at)).map(t => ({
-      gid: t.gid, name: String(t.name).slice(0, 140), due: t.due_on || central(new Date(t.due_at)), who: t.assignee?.gid || null, who_name: t.assignee?.name || null,
+      gid: t.gid, name: String(t.name).slice(0, 140), due: t.due_on || central(new Date(t.due_at)), who: t.assignee?.gid || null, who_name: t.assignee?.name || null, who_email: t.assignee?.email ? String(t.assignee.email).toLowerCase() : null,
       section: (t.memberships || []).find(x => x.project?.gid === gid)?.section?.name || '', url: t.permalink_url || null }));
-    const out = { gid, at: new Date().toISOString(), tasks: list };
+    const out = { v: 2, gid, at: new Date().toISOString(), tasks: list };
     await putSetting(env, key, out);
     return out;
   } catch (e) { return { gid, at: new Date().toISOString(), tasks: [], error: e.message }; }
@@ -285,7 +285,8 @@ async function openFor(env, brand, gid, fresh) {
 /* 2026-12-06 Locus audit C-24: the window is TODAY and the six days after it, so "late" means past due and nothing
    else (a Monday-to-Sunday week read on a Sunday made every task this week "late"). People are the team (teamBook):
    a task given to a client's Asana user ("Ice and Gold") is the client's, never a teammate's, and every teammate is
-   listed even with nothing due. */
+   listed even with nothing due. "Today" and "late" are Central for everyone: the roster carries no time zone per
+   person, so a teammate abroad sees a task turn late on Central's midnight. */
 export async function workload(env, { only = null, fresh = false } = {}) {
   const today = central();
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
@@ -301,7 +302,10 @@ export async function workload(env, { only = null, fresh = false } = {}) {
     for (const t of r.tasks || []) {
       if (seenTask.has(t.gid) || NOT_DUE.test(t.section) || t.due > last || t.due < oldest) continue;
       seenTask.add(t.gid);
-      const mate = t.who ? (team.find(m => m.asana_gid && m.asana_gid === t.who)?.key || whoIs(team, t.who_name)) : null;
+      /* review of PR #546: exact roster email first (Ravo and Noma use Asana names that do not start with their
+         roster name), then the Asana user id, then the name */
+      const mate = t.who ? (team.find(m => m.email && t.who_email && m.email === t.who_email)?.key
+        || team.find(m => m.asana_gid && m.asana_gid === t.who)?.key || whoIs(team, t.who_name)) : null;
       const p = !t.who ? (people.none ||= blank('none', 'Not assigned'))
         : mate ? people['team:' + mate]
         : (people.client ||= blank('client', 'Assigned to the client', { client: true }));

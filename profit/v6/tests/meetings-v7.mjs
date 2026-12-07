@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { clock7State, clockStart, clockPause, clockReset, stepRow, answerLine, filed, stillOpen, filedWords, pastRows7, filterRows7, pastAnswer, byApp, ranSteps, platSplit, quietRec, whoWord } from '../pages/meetings/meet7-model.js';
+import { clock7State, clockStart, clockPause, clockReset, stepRow, answerLine, filed, stillOpen, filedWords, pastRows7, filterRows7, pastAnswer, byApp, ranSteps, platSplit, quietRec, whoWord, recFiledWord } from '../pages/meetings/meet7-model.js';
 import { steps, pastList } from '../pages/meetings/model.js';
 import { APP_NAME } from '../config.js';
 
@@ -100,6 +100,10 @@ await ok('Past rows: what Finish filed, still open by the same words, length fro
   assert.equal(whoWord({ type: 'call', who: 'sam@example.com' }, w => w.split('@')[0]), 'Finished by sam');
   assert.equal(whoWord({ type: 'recording', with: ['Justin Lee'] }), 'Justin Lee');
   assert.equal(whoWord({ type: 'recording', with: [] }), 'Team only');
+  /* review of #546: a recording not read yet, or that failed, is never folded away and says so */
+  const failed = { id: 'm6', type: 'recording', status: 'error', with: [], filed: null, acts: [] };
+  assert.equal(quietRec(failed), false); assert.ok(filterRows7([failed], { fold: true }).length === 1);
+  assert.equal(recFiledWord(failed), 'Could not read it'); assert.equal(recFiledWord({ status: 'new' }), 'Not read yet');
   const past = src('past7.js');
   assert.ok(!/Not kept|60 days of recordings|label: 'Finished by', fmt/.test(past), 'plain labels on the list');
 });

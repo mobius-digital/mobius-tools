@@ -610,35 +610,60 @@ async function addItem(env, d, body, who) {
 
 /* One meeting as Work > Calls lists it: who was on it (not the team), the brands it touched, what is waiting
  * (counts by where each item goes) and, once confirmed, what it made. The heavy JSON stays out of the list. */
-const TEAM_MAIL = new Set(ROSTER.map(r => r.email).filter(Boolean));
-/* teammates with no work address on the roster (Radhesh, Hamza) still read as the team: a mailbox that starts with a
-   roster first name (radheshgowd@, hamzazulfiqar000@) is theirs. 2026-12-06 audit C-22: they showed as "With radheshgowd". */
-const TEAM_NAMES = ROSTER.map(r => String(r.name || '').toLowerCase()).filter(n => n.length >= 4);
+/* The team on a recording = an exact teammate address: the roster's, the two teammates who join calls from a personal
+   mailbox (Radhesh, Hamza; 2026-12-06 audit C-22 showed them as "With radheshgowd"), or any address on the Mobius
+   domain. Never a prefix match: cole@anybrand.com is not Cole. */
+export const TEAM_OTHER_MAIL = Object.freeze(['radheshgowd@gmail.com', 'hamzazulfiqar000@gmail.com']);
+const TEAM_MAIL = new Set([...ROSTER.map(r => String(r.email || '').toLowerCase()), ...TEAM_OTHER_MAIL].filter(Boolean));
+const MOBIUS_MAIL = /@go-mobius-digital\.com$/i;
 export function onTeam(a) {
-  const mail = String((a && a.email) || '').toLowerCase(), local = mail.split('@')[0];
-  if (TEAM_MAIL.has(mail) || /go-mobius-digital\.com$/i.test(mail)) return true;
-  return !!local && TEAM_NAMES.some(n => local.startsWith(n));
+  const mail = String((a && a.email) || '').trim().toLowerCase();
+  return !!mail && (TEAM_MAIL.has(mail) || MOBIUS_MAIL.test(mail));
+}
+const domainOf = a => String((a && a.email) || '').trim().toLowerCase().split('@')[1] || '';
+const FREE_MAIL = /^(gmail|googlemail|yahoo|outlook|hotmail|live|icloud|me|aol|proton|protonmail)\./;
+/** The client domains from the client logins (settings clientUsers {email: {...}}), free mail left out. */
+export function clientDomainsOf(users) {
+  const u = typeof users === 'string' ? safe(users, {}) : users || {};
+  return [...new Set(Object.keys(u || {}).map(e => domainOf({ email: e })).filter(d => d && !FREE_MAIL.test(d) && d !== 'go-mobius-digital.com'))];
 }
 /** A person's name as the list prints it: the display name, else the mailbox tidied ("james.smith2" -> "James Smith"). */
 export function personName(a) {
   const raw = String((a && a.displayName) || '').trim() || String((a && a.email) || '').split('@')[0];
   return raw.replace(/[._-]+/g, ' ').replace(/\d+/g, ' ').replace(/\s+/g, ' ').trim().split(' ').map(w => (w ? w[0].toUpperCase() + w.slice(1) : '')).join(' ');
 }
-/* 2026-12-06 audit C-23: the agency's meeting list is team calls and client calls only. A hiring interview, a sales
-   demo or a personal call never shows, for anyone. A recording is in when the model called it a Monday call, a client
-   call or a kickoff, or it is about a client brand, or it is a team call with nobody from outside the team. Lucky Golf
-   is the owner's own brand, so a call about Lucky alone with outside people is left out. Pure. */
+/* 2026-12-06 audit C-23: the agency's meeting list is team calls and client calls only; a hiring interview, a sales
+   demo or a personal call never shows. In this order (the model's kind is a hint, never enough on its own):
+   1. not read yet (new or error, no kind): shown, so a failed client recording never vanishes;
+   2. someone from a client's domain was on it: shown, whatever the title says;
+   3. a hiring, demo or personal title: left out;
+   4. about Lucky Golf only (the owner's own brand): left out, even when the model said client_call;
+   5. about a client brand: shown;
+   6. a Monday call: shown;
+   7. two or more teammates and nobody else: a team call, shown; anything else (one person, outside people with no
+      client brand) is left out. Pure; ctx.clientDomains = clientDomainsOf(settings clientUsers). */
 const PRIVATE_TITLE = /\b(interview|interviews|hiring|candidate|recruit\w*|demo|personal|private)\b|\bmedia buyer\s*\(/i;
 export const OWN_BRANDS = Object.freeze(['brand_lucky_golf']);
-export function agencyMeeting(m) {
+export const unreadMeeting = m => !!m && !m.kind && ['new', 'error'].includes(m.status);
+export function agencyMeeting(m, ctx = {}) {
   if (!m) return false;
+  if (unreadMeeting(m)) return true;
+  const people = safe(m.attendees_json, []) || [];
+  const outside = people.filter(a => !onTeam(a));
+  const clientDom = new Set(ctx.clientDomains || []);
+  if (outside.some(a => clientDom.has(domainOf(a)))) return true;
   if (PRIVATE_TITLE.test(String(m.title || ''))) return false;
-  if (['monday_call', 'client_call', 'kickoff'].includes(m.kind)) return true;
   const notes = safe(m.notes_json, null);
   const brands = ((notes && notes.brands) || []).map(b => b && b.brand_id).filter(Boolean);
-  if (brands.some(id => !OWN_BRANDS.includes(id))) return true;
-  const people = safe(m.attendees_json, []) || [];
-  return people.length > 0 && people.every(onTeam);
+  if (brands.length && brands.every(id => OWN_BRANDS.includes(id))) return false;
+  if (brands.length) return true;
+  if (m.kind === 'monday_call') return true;
+  return outside.length === 0 && people.length >= 2;
+}
+/** The list's filter with the client domains read once. */
+export async function agencyFilter(env) {
+  const clientDomains = clientDomainsOf(safe(await getSetting(env, 'clientUsers').catch(() => null), {}));
+  return m => agencyMeeting(m, { clientDomains });
 }
 export function callRow(m) {
   const notes = safe(m.notes_json, null), res = safe(m.result_json, null);
@@ -727,7 +752,7 @@ export async function handleMeetings(request, env, url, path, json, d) {
         return json({ ...m, attendees: safe(m.attendees_json, []), notes: safe(m.notes_json, null), result: safe(m.result_json, null), attendees_json: undefined, notes_json: undefined, result_json: undefined });
       }
       const { results } = await env.DB.prepare(`SELECT id, title, date, at, duration, kind, status, error, cost, confirmed_by, confirmed_at, chars, attendees_json, notes_json, result_json FROM p_meeting WHERE date >= ?1 ORDER BY at DESC LIMIT 100`).bind(ymd(Date.now() - 60 * 864e5)).all();
-      const meetings = (results || []).filter(agencyMeeting).map(callRow);
+      const meetings = (results || []).filter(await agencyFilter(env)).map(callRow);
       const open = url.searchParams.get('open') === '0' ? [] : await openItems(env, d).catch(() => []);
       const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
       const brands = await d.listBrands(env);

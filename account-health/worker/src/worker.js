@@ -43,7 +43,7 @@ import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
 import { netAfter, netInPosts } from '../../../profit/worker/src/expenses.js';
 import { handleRequests, createAsk } from './requests.js';
-import { handleMeetings, handleFirefliesHook, meetingsTick } from './meetings.js';
+import { handleMeetings, handleFirefliesHook, meetingsTick, agencyFilter } from './meetings.js';
 import { handleCalls, finishCall } from './callscreen.js';
 import { stampLayout, layoutChange } from './reportlayout.js';
 import { handleActions, actionTick, handleActionButton, handleReaction, onActionDone, onActionPlaced, slackName, markDone } from './actions.js';
@@ -7332,7 +7332,9 @@ async function unsentAtNoonPass(env) {
     ...reps.filter(r => byId.has(r.act_id) && !internalOnly(byId.get(r.act_id))).map(r => ({ kind: 'report', a: byId.get(r.act_id), row: r })),
   ];
   /* Calls whose notes wait for a confirm (meetings.js no longer posts one message per call): counted here, once a day. */
-  const calls = await env.DB.prepare(`SELECT title FROM p_meeting WHERE status = 'extracted' AND date >= ?1 ORDER BY date DESC`).bind(addDays(today, -7)).all().then(r => r.results || []).catch(() => []);
+  /* 2026-12-06 audit C-23: only the agency's calls (meetings.js agencyFilter), never a hiring, demo or personal title */
+  const isAgency = await agencyFilter(env).catch(() => () => false);
+  const calls = await env.DB.prepare(`SELECT title, kind, status, attendees_json, notes_json FROM p_meeting WHERE status = 'extracted' AND date >= ?1 ORDER BY date DESC`).bind(addDays(today, -7)).all().then(r => (r.results || []).filter(isAgency)).catch(() => []);
   const label = i => i.kind === 'brief' ? `${i.a.name} daily` : `${i.a.name} ${i.row.period}`;
   const callLine = calls.length ? `${calls.length} call${calls.length === 1 ? '' : 's'} with notes to confirm (${calls.slice(0, 4).map(c => c.title).join(', ')}${calls.length > 4 ? ', ...' : ''}): <${DASHBOARD_URL}?open=calls|open Calls>` : '';
   if (!items.length && !calls.length) return { ok: true, unsent: 0 };

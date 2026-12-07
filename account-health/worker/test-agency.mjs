@@ -63,13 +63,13 @@ const mint = (email, key = SECRET) => { const p = b64u(`${email}|${Date.now() + 
 const CLIENT = mint('nick@alpha.com'), TEAM = mint('ahsan@go-mobius-digital.com'), OWNER = mint('cole@go-mobius-digital.com'), LIMITED = mint('noma@go-mobius-digital.com');
 
 const done = (gid, who, name, at) => ({ gid, name: 'done ' + gid, completed: true, completed_at: at, assignee: who ? { gid: who, name } : null });
-const open = (gid, who, name, due, section = 'In progress', project = 'P1') => ({ gid, name: 'task ' + gid, completed: false, due_on: due, assignee: who ? { gid: who, name } : null,
+const open = (gid, who, name, due, section = 'In progress', project = 'P1', email) => ({ gid, name: 'task ' + gid, completed: false, due_on: due, assignee: who ? { gid: who, name, ...(email ? { email } : {}) } : null,
   memberships: [{ project: { gid: project }, section: { name: section } }], permalink_url: `https://app.asana.com/0/${project}/${gid}` });
 const ASANA = {
   P1: { done: [done('a1', 'u1', 'Ravo', `${LAST_M}-03T15:00:00.000Z`), done('a2', 'u1', 'Ravo', `${LAST_M}-10T15:00:00.000Z`), done('a3', 'u1', 'Ravo', `${LAST_M}-20T15:00:00.000Z`),
         done('a4', 'u2', 'Ahsan', `${LAST_M}-12T15:00:00.000Z`), done('a5', 'u1', 'Ravo', `${BEFORE_M}-28T15:00:00.000Z`), { gid: 'a6', name: 'still open', completed: false }],
     open: [open('o1', 'u1', 'Ravo', TODAY), open('o2', 'u1', 'Ravo', addDays(TODAY, -3)), open('o3', 'u1', 'Ravo', addDays(TODAY, 9)), open('o4', 'u1', 'Ravo', TODAY, 'Backlog'),
-      open('o5', null, null, SUN), open('o8', 'u9', 'Ice and Gold', addDays(TODAY, 1)), open('o6', 'u1', 'Ravo', addDays(TODAY, -90)), { gid: 'o7', name: 'no date', due_on: null }] },
+      open('o5', null, null, SUN), open('o8', 'u9', 'Ice and Gold', addDays(TODAY, 1)), open('o6', 'u1', 'Ravo', addDays(TODAY, -90)), open('o9', 'u7', 'Schubert Channel', addDays(TODAY, 2), 'In progress', 'P1', 'SchubertChannel123@gmail.com'), { gid: 'o7', name: 'no date', due_on: null }] },
   P2: { done: [done('b1', 'u1', 'Ravo', `${LAST_M}-04T15:00:00.000Z`), done('b2', 'u2', 'Ahsan', `${LAST_M}-05T15:00:00.000Z`), done('b3', 'u2', 'Ahsan', `${LAST_M}-06T15:00:00.000Z`), done('b4', 'u2', 'Ahsan', `${LAST_M}-07T15:00:00.000Z`)],
     open: [open('p1', 'u2', 'Ahsan', SUN, 'Editing', 'P2')] },
   P3: { done: [done('c1', 'u1', 'Ravo', `${LAST_M}-04T15:00:00.000Z`)], open: [open('q1', 'u1', 'Ravo', TODAY, 'In progress', 'P3')] },
@@ -199,7 +199,8 @@ await check('workload: this week by day plus overdue, by person, brand chips and
   assert.equal(ravo.days[TODAY][0].brand_name, 'Alpha Golf'); assert.match(ravo.days[TODAY][0].url, /asana\.com/);
   assert.equal(ravo.days[TODAY][0].late, false, 'due today is not late');
   assert.equal(ravo.overdue.length, 1, 'past due; 90 days old dropped; past the 7 days dropped');
-  assert.equal(ravo.n, 2); assert.equal(ravo.late, 1, 'late = past due only');
+  assert.equal(ravo.n, 3, 'a task on Ravo under another Asana name is matched by his roster email'); assert.equal(ravo.late, 1, 'late = past due only');
+  assert.equal(ravo.days[addDays(TODAY, 2)].length, 1, 'matched by email, not left in the client bucket');
   assert.equal(ahsan.days[SUN][0].brand_name, 'Beta Socks'); assert.equal(ahsan.late, 0);
   assert.equal(none.name, 'Not assigned'); assert.equal(w.people[w.people.length - 1].key, 'none', 'Not assigned sorts last');
   assert.ok(!w.brands.some(b => b.id === 'brand_galway'));

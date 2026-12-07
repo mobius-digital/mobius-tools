@@ -146,7 +146,9 @@ export function pastRows7(rows = [], { detail = new Map(), recordings = [], cloc
 }
 /** A recording that filed nothing. 2026-12-06 audit C-22: 80 of 90 rows were these, so the All view folds them
     (they stay under the Recordings chip). */
-export const quietRec = r => !!r && r.type === 'recording' && !(r.filed && r.filed.total);
+export const quietRec = r => !!r && r.type === 'recording' && !(r.filed && r.filed.total) && !['new', 'error'].includes(r.status);
+/** What a recording filed, in words: not read yet and failed reads say so (never folded away). */
+export const recFiledWord = r => (r.status === 'error' ? 'Could not read it' : r.status === 'new' ? 'Not read yet' : 'Nothing filed');
 /** The Who column: "Finished by X" on a call, the outside people on a recording, else the team. name = a first name. */
 export function whoWord(r, name = x => x) {
   if (!r) return '';

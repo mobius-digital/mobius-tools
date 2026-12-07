@@ -25,7 +25,7 @@ import { localDate, DEFAULT_TZ } from '../../window.js';
 import { historyFor, recordingsFor, pollCall, tasksFor } from './reads.js';
 import { sampleWrite, SAMPLE_BRANDS } from './sample.js';
 import { pastList, typedLines, keepBody } from './model.js';
-import { pastRows7, filterRows7, filedWords, pastAnswer, quietRec, whoWord, filed as filedOf } from './meet7-model.js';
+import { pastRows7, filterRows7, filedWords, pastAnswer, quietRec, whoWord, recFiledWord, filed as filedOf } from './meet7-model.js';
 import { stamp, firstName, dayWord } from './meeting.js';
 import { MEET7_CSS } from './meeting7-css.js';
 
@@ -126,7 +126,7 @@ export function runPast7(root, ctx) {
       { key: 'date', label: 'Date', fmt: v => (v ? dayWord(v) : 'No date'), keep: true },
       { key: 'who', label: 'Who', fmt: (v, r) => whoWord(r, firstName), drop: true },
       { key: 'minutes', label: 'Length', num: true, fmt: v => (v == null ? 'Not timed' : v + ' min'), drop: true },
-      { key: 'filedN', label: 'Filed', num: true, fmt: (v, r) => (r.type === 'recording' && !r.filed ? (r.status === 'new' ? 'Not filed yet' : 'Nothing filed') : filedWords(r.filed)), keep: true },
+      { key: 'filedN', label: 'Filed', num: true, fmt: (v, r) => (r.type === 'recording' && !r.filed ? recFiledWord(r) : filedWords(r.filed)), keep: true },
       { key: 'openN', label: 'Still open', num: true, keep: true, fmt: (v, r) => (r.open == null ? (r.type === 'recording' ? h('span', { class: 'mt7p-dash', 'aria-label': 'Not tracked for a recording' }, '-') : 'Not read') : r.open ? h('span', { class: 'mt7p-open warn' }, ic('clock'), r.open + ' open') : h('span', { class: 'mt7p-open' }, ic('check'), 'All done')) },
     ];
     /* under each name: the first line it decided (the type is already in the name), else "Nothing filed yet";
@@ -255,7 +255,7 @@ export function runPast7(root, ctx) {
       { label: 'Date', value: r.date ? dayWord(r.date) : 'No date' },
       { label: 'Length', value: r.minutes == null ? 'Not timed' : r.minutes + ' min', sub: 'From the recording' },
       { label: 'With', value: (r.with || []).length ? r.with.join(', ') : 'Team only' },
-      { label: 'Filed', value: r.filed ? filedWords(r.filed) : r.status === 'new' ? 'Not filed yet' : 'Nothing filed' },
+      { label: 'Filed', value: r.filed ? filedWords(r.filed) : recFiledWord(r) },
     ]);
     const box = h('div', { class: 'mt7s-pull' });
     const pullBtn = can(ctx.session) ? btn('Pull tasks', { icon: 'plus', onClick: () => pull(r, box, pullBtn) }) : null;
