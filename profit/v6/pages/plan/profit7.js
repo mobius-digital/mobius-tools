@@ -95,13 +95,14 @@ export function fullyLoadedLine(d) {
   const F = d && d.fullyLoaded;
   if (!F || F.state !== 'ok' || !okN(F.value)) return null;
   const mk = F.parts && okN(F.parts.marketing) ? +F.parts.marketing : 0;
-  return 'Fully loaded MER ' + ratio(F.value) + (mk > 0 ? ', counting ' + money(mk) + ' of marketing costs on top of ad spend.' : ', the same as Store MER: no marketing costs are flagged in Brand settings.');
+  return 'Fully loaded MER ' + ratio(F.value) + (mk > 0 ? ', counting ' + money(mk) + ' of marketing costs on top of ad spend.' : ', the same as ' + (d.merWord || 'Store MER') + ': no marketing costs are flagged in Brand settings.');
 }
 function breakEvenCard(d) {
+  const W = d.merWord || 'Store MER';
   const m = d.mer || {}, R = d.rangeBreakEven || {}, held = d.now.statement.state !== 'ok';
   const goal = m.goal && okN(m.goal.value) ? +m.goal.value : null;
   const room = !held && okN(m.value) && okN(R.value) && R.value > 0 ? Math.round((m.value / R.value - 1) * 100) : null;
-  const c = card({ title: 'MER vs break-even', win: d.win.dates, answer: room == null ? null : room >= 0 ? `Store MER is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `Store MER is ${-room}% under break-even. Every ad dollar loses money here.` });
+  const c = card({ title: 'MER vs break-even', win: d.win.dates, answer: room == null ? null : room >= 0 ? `${W} is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `${W} is ${-room}% under break-even. Every ad dollar loses money here.` });
   if (held || !okN(R.value)) { c.append(stateBox({ kind: held ? 'error' : 'empty', title: held ? 'Held back until the costs pass their check' : 'No break-even for these dates', text: R.note || '' })); return c; }
   /* one bar on one scale: today's store MER as the fill, break-even and the goal as marks (audit 12-06: no tiles in a card) */
   const marks = [{ k: 'be', v: +R.value, t: 'Break-even ' + ratio(R.value) }];
@@ -109,14 +110,15 @@ function breakEvenCard(d) {
   const top = Math.max(+m.value || 0, ...marks.map(x => x.v)) * 1.15 || 1;
   const at = v => Math.max(0, Math.min(100, v / top * 100)).toFixed(2) + '%';
   const under = !(room != null && room >= 0);
-  c.append(h('div', { class: 'pl7-be' + (under ? ' under' : ''), role: 'img', 'aria-label': 'Store MER ' + ratio(m.value) + ', break-even ' + ratio(R.value) + (goal != null ? ', goal ' + ratio(goal) : '') },
-    h('div', { class: 'pl7-be-now', style: `--at:${at(+m.value || 0)}` }, h('b', null, ratio(m.value)), h('small', null, goal != null && Math.abs(goal - (+m.value || 0)) <= 0.005 ? 'Store MER, at goal' : 'Store MER')),
+  c.append(h('div', { class: 'pl7-be' + (under ? ' under' : ''), role: 'img', 'aria-label': W + ' ' + ratio(m.value) + ', break-even ' + ratio(R.value) + (goal != null ? ', goal ' + ratio(goal) : '') },
+    h('div', { class: 'pl7-be-now', style: `--at:${at(+m.value || 0)}` }, h('b', null, ratio(m.value)), h('small', null, goal != null && Math.abs(goal - (+m.value || 0)) <= 0.005 ? W + ', at goal' : W)),
     h('div', { class: 'pl7-be-tr' }, h('i', { class: 'fill', style: `width:${at(+m.value || 0)}` }), marks.map(x => h('i', { class: 'mk ' + x.k, style: `left:${at(x.v)}` }))),
     h('div', { class: 'pl7-be-lb' }, marks.map(x => h('span', { class: x.k, style: `left:${at(x.v)}` }, x.t)))));
   if (goal == null) c.append(h('p', { class: 'pl7-note' }, 'No MER goal set.'));
   const fl = fullyLoadedLine(d);
   if (fl) c.append(h('p', { class: 'pl7-note pl7-fl' }, fl));
   if (R.note) c.append(h('p', { class: 'pl7-note' }, String(R.note).replace(/\.?$/, '.')));
+  if (d.webOnly) c.append(h('p', { class: 'pl7-note' }, 'Online store only: Amazon and TikTok Shop have no costs read, so their sales and Amazon ads stay out of profit.'));
   return c;
 }
 

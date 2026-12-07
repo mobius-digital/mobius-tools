@@ -206,7 +206,7 @@ function opsCard(rec) {
   const win = (l, p) => p && p.sales != null ? `*${l}*   Sales ${usd(p.sales)}  ·  Ad spend ${usd(p.spend)}  ·  MER *${nx(p.mer)}*` : `*${l}*   no data yet`;
   for (const b of rec.brands || []) {
     const line = b.hold ?? (b.kpi ? b.kpi * 0.8 : null), s = b.suggest || {}, m = b.meta || {};
-    const head = `*${b.name}*   goal ${nx(b.kpi)}${line ? `, break-even ${nx(line)}` : ''}`;
+    const head = `*${b.name}*   goal ${nx(b.kpi)}${line ? `, hold line ${nx(line)}` : ''}`;
     const out = [{ type: 'section', text: { type: 'mrkdwn', text: `${head}\n${win('Last 6 hours', b.last6)}\n${win('Today', b.today)}\n${win('This week', b.week)}` } }];
     const camps = m.camps || [];
     if (camps.length) {
@@ -679,7 +679,7 @@ const TIER = [
   { key: 'good', color: '#2EB67D', label: 'Above goal' },   // Cole: one green, the first one (#2EB67D)
   { key: 'near', color: '#A3ADBF', label: 'Right around goal' },
   { key: 'under', color: '#ECB22E', label: 'A little under goal' },
-  { key: 'bad', color: '#E01E5A', label: 'Under break-even' }];
+  { key: 'bad', color: '#E01E5A', label: 'Under the hold line' }];
 const BLUE = '#62BDEA';   // Mobius brand blue (Locus --brand). Slack bar colors are one hex: no gradients.
 function tierOf(mer, kpi, line) {
   if (mer == null || !kpi) return TIER[2];

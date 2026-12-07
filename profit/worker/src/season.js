@@ -512,17 +512,17 @@ export function standCall({ soFar, last6, kpi, hold, noSales, beNew }) {
   if (!soFar || !(soFar.spend >= 150) || soFar.mer == null) return { call: 'hold', pct: 0, why: `Too early: $${Math.round(soFar ? soFar.spend : 0)} of ads so far.` };
   const l6 = last6 && last6.spend >= 50 && last6.mer != null ? last6.mer : null, line = hold ?? kpi * 0.8;
   /* THE RULE since Cole 2026-11-24 ("the 2.5 overall is the one thing"): whole-store return = store sales / all ad
-     spend, against the brand's goal (kpi) and break-even (the hold line). 1.5x the goal raise 50%, the goal raise 25%,
-     between the lines hold, under break-even cut 25%. The last 6 hours under break-even hold a raise back. New-customer
+     spend, against the brand's goal (kpi) and the hold line (the sale ladder's line; the Store MER break-even itself is computed from costs, goals.js). 1.5x the goal raise 50%, the goal raise 25%,
+     between the lines hold, under the hold line cut 25%. The last 6 hours under the hold line hold a raise back. New-customer
      return is shown, never decides. Whether a raise would get spent is checked on the Meta side (standing.js). */
     const nm = soFar.new_mer, info = beNew && nm != null ? ` New customers ${x(nm)} (break-even ${x(beNew)}).` : '';
-    const head = `Store return ${x(soFar.mer)} so far${l6 == null ? '' : `, ${x(l6)} last 6 hours`}. Goal ${x(kpi)}, break-even ${x(line)}.`;
+    const head = `Store return ${x(soFar.mer)} so far${l6 == null ? '' : `, ${x(l6)} last 6 hours`}. Goal ${x(kpi)}, hold line ${x(line)}.`;
     const l6Ok = l6 == null || l6 >= line;
     if (soFar.mer >= kpi * 1.5 && l6Ok) return { call: 'scale', pct: 0.5, why: `${head} Well over the goal. Raise 50%.${info}` };
     if (soFar.mer >= kpi && l6Ok) return { call: 'raise', pct: 0.25, why: `${head} Over the goal. Raise 25%.${info}` };
-    if (soFar.mer >= kpi) return { call: 'hold', pct: 0, why: `${head} Over the goal, but the last 6 hours fell under break-even. Hold for now.${info}` };
-    if (soFar.mer < line && (l6 == null || l6 < line)) return { call: 'cut', pct: -0.25, why: `${head} Under break-even. Cut 25%.${info}` };
-    return { call: 'hold', pct: 0, why: `${head} Between break-even and the goal. Hold.${info}` };
+    if (soFar.mer >= kpi) return { call: 'hold', pct: 0, why: `${head} Over the goal, but the last 6 hours fell under the hold line. Hold for now.${info}` };
+    if (soFar.mer < line && (l6 == null || l6 < line)) return { call: 'cut', pct: -0.25, why: `${head} Under the hold line. Cut 25%.${info}` };
+    return { call: 'hold', pct: 0, why: `${head} Between the hold line and the goal. Hold.${info}` };
 }
 /** The War Room's new-customer numbers (Cole 2026-12-07): every first order counts, email and SMS included, so this
  *  is the same New customer MER Home shows. email_share_new is said beside it, never taken off.

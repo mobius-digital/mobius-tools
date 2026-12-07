@@ -609,6 +609,7 @@ export function spendGap({ store, platforms, rows = [] } = {}) {
     whose setting; none = the brand on screen. */
 export function amazonSpendCounted(opts = {}, brand = null) {
   if (opts.allSpend) return true;
+  if (opts.webOnly) return false;   // Plan > Profit: the online store only, its costs and its ads (Amazon has no cost read)
   return includeChannels(brand).includes('amazon');
 }
 /** Why Amazon ads are out of Ad spend (and so Store MER), or null when they are in. The switch is off; or it is on but
@@ -616,6 +617,7 @@ export function amazonSpendCounted(opts = {}, brand = null) {
     only pulls MER down); or the all-brands total, whose top never carries Amazon sales. */
 export const AMAZON_OUT = {
   off: 'Amazon ads left out (Amazon does not count in MER in Brand settings)',
+  web: 'Amazon ads left out (profit here is the online store only: Amazon has no costs read)',
   unread: 'Amazon ads left out: Amazon sales are not read, so Store MER leaves both out',
   all: 'Amazon ads left out: the all-brands total has no Amazon sales',
 };
@@ -676,7 +678,7 @@ export async function adSpend(brand, win, opts = {}) {
     else if (m.state !== 'not_connected') { notes.push(`${PNAME[live[i]]}: ${m.stateNote || m.state}`); missing.push(live[i]); }
   });
   const allRow = brandRow(all.data, b);
-  let amazonLeftOut = null, amazonWhy = 'off';
+  let amazonLeftOut = null, amazonWhy = opts.webOnly ? 'web' : 'off';
   /* switch on, but no Amazon sales read for the window: the ads stay out too (never a bottom without its top) */
   const amzRow = ((allRow && allRow.rows) || []).find(r => r.id === 'amazon' && num(r.spend) > 0);
   if (amzIn && amzRow && !opts.allSpend && (await amazonSalesRead(b, win, opts)) == null) { amzIn = false; amazonWhy = 'unread'; }
@@ -2633,7 +2635,9 @@ export function fullyLoadedMerFrom(totals, ctx = {}) {
   if (ctx.win && !isMonthWindow(ctx.win)) return { ...base, value: null, state: 'monthly_only', stateNote: 'Read by the month only' };
   const sales = totals ? num(totals.sales) : null, spend = totals ? num(totals.spend) : null, mk = totals ? num(totals.marketing) : null;
   if (mk == null) return { ...base, value: null, state: 'pending', stateNote: 'Marketing costs are not read for these dates', parts: { sales, spend, marketing: null } };
-  const bottom = (spend || 0) + mk;
+  /* ad spend not read = no Fully loaded MER (never read as $0 of ads) */
+  if (spend == null) return { ...base, value: null, state: 'pending', stateNote: 'Ad spend is not read for these dates', parts: { sales, spend: null, marketing: mk } };
+  const bottom = spend + mk;
   const value = sales != null && bottom > 0 ? r2(sales / bottom) : null;
   return { ...base, value, state: value == null ? 'pending' : 'ok', stateNote: value == null ? 'No ad spend or marketing costs for these dates' : mk > 0 ? null : 'No marketing costs set, so this equals Store MER', parts: { sales, spend, marketing: mk } };
 }

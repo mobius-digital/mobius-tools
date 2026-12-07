@@ -105,10 +105,10 @@ function dayChart(d, cur) {
 function breakEvenBlock(d) {
   const m = d.mer, g = m.goal && m.goal.value != null ? +m.goal.value : null, be = d.breakEven && d.breakEven.value != null ? +d.breakEven.value : null;
   const R = d.rangeBreakEven;
-  return block({ title: 'Break-even', range: d.win.dates + ' · Store MER', source: 'Store sales over all ad spend', brand: d.brand.name },
+  return block({ title: 'Break-even', range: d.win.dates + ' · ' + (d.merWord || 'Store MER'), source: d.webOnly ? 'Online store sales over ad spend without Amazon ads' : 'Store sales over all ad spend', brand: d.brand.name },
     h('div', { class: 'pl-be' },
-      m.value != null ? bullet({ value: m.value, goal: g, breakEven: be, label: 'Store MER', width: 520 }) : h('p', { class: 'pl-fn' }, m.stateNote || 'No Store MER for these dates'),
-      h('dl', null, h('dt', null, 'Store MER'), h('dd', null, ratio(m.value)),
+      m.value != null ? bullet({ value: m.value, goal: g, breakEven: be, label: d.merWord || 'Store MER', width: 520 }) : h('p', { class: 'pl-fn' }, m.stateNote || 'No Store MER for these dates'),
+      h('dl', null, h('dt', null, d.merWord || 'Store MER'), h('dd', null, ratio(m.value)),
         h('dt', null, 'Break-even MER, this range'), h('dd', null, ratio(R.value)),
         h('dt', null, R.note), h('dd', { class: 'pl-fn', style: { fontWeight: 400, fontSize: '12px' } }, g != null ? 'Goal ' + ratio(g) : 'No MER goal set')),
       fullyLoadedLine(d) ? h('p', { class: 'pl-fn' }, fullyLoadedLine(d)) : null));

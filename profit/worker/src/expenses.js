@@ -45,23 +45,27 @@
  *   PUT  /api/expenses {act, items:[...]}   replaces the list (ids keep their "Added by")
  * Clients reach both on their own brand with P&L switched on (brandguard CLIENT_RULES); the team reaches any brand. */
 
-let ready = false;
+let ready = false, hasMk = false;
+async function hasColumn(env, name) {
+  try { const { results } = await env.DB.prepare(`SELECT name FROM pragma_table_info('p_expense')`).all(); return (results || []).some(r => r.name === name); } catch { return false; }
+}
 export async function ensure(env) {
   if (ready) return;
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS p_expense (id INTEGER PRIMARY KEY AUTOINCREMENT, act_id TEXT NOT NULL, name TEXT NOT NULL,
     category TEXT, kind TEXT NOT NULL DEFAULT 'monthly', amount REAL NOT NULL DEFAULT 0, start_date TEXT NOT NULL, end_date TEXT,
     is_ad_spend INTEGER NOT NULL DEFAULT 0, notes TEXT, created_by TEXT, created_name TEXT, created_at TEXT DEFAULT (datetime('now')),
-    updated_by TEXT, updated_at TEXT DEFAULT (datetime('now')), legacy_id INTEGER, is_marketing_cost INTEGER NOT NULL DEFAULT 0)`).run();
-  /* a table made before 2026-12-07 has no is_marketing_cost: add it (migrations/expenses-002-marketing-cost.sql does the
-     same; adding a column that is already there fails, which is fine) */
-  await env.DB.prepare(`ALTER TABLE p_expense ADD COLUMN is_marketing_cost INTEGER NOT NULL DEFAULT 0`).run().catch(() => {});
+    updated_by TEXT, updated_at TEXT DEFAULT (datetime('now')), legacy_id INTEGER)`).run();
+  /* is_marketing_cost (2026-12-07) is added ONLY by migrations/expenses-002-marketing-cost.sql, never here, so the
+     migration can never meet a column ensure() already made ("duplicate column"). Until it has run, saves leave the
+     flag out and every line reads as not a marketing cost. */
+  hasMk = await hasColumn(env, 'is_marketing_cost');
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS p_expense_act ON p_expense(act_id)`).run();
   await env.DB.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS p_expense_legacy ON p_expense(legacy_id)`).run();
   await migrateFixed(env).catch(() => {});
   ready = true;
 }
 /** For tests: forget that the table was made (a fresh database). */
-export function _reset() { ready = false; }
+export function _reset() { ready = false; hasMk = false; }
 
 const OLD_CAT = { Software: 'software', Salaries: 'team', 'Agency fee': 'agency', Rent: 'rent', Insurance: 'other', Other: 'other' };
 /** Copy the 2026-10-09 fixed expenses across once, as monthly costs. */
@@ -341,10 +345,13 @@ export async function handleExpenses({ path, url, request, env, json, accountsFo
     const stmts = [env.DB.prepare(`DELETE FROM p_expense WHERE act_id = ?1`).bind(acct.act_id)];
     for (const c of items) {
       const old = c.id != null ? had.get(c.id) : null;   // an id from another brand is ignored: a new row
-      stmts.push(env.DB.prepare(`INSERT INTO p_expense (id, act_id, name, category, kind, amount, start_date, end_date, is_ad_spend, notes, created_by, created_name, created_at, updated_by, updated_at, legacy_id, is_marketing_cost)
-        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')), ?14, datetime('now'), ?15, ?16)`)
-        .bind(old ? c.id : null, acct.act_id, c.name, c.category, c.kind, c.amount, c.start_date, c.end_date, c.is_ad_spend, c.notes,
-          old ? old.created_by : me, old ? old.created_name : myName, old ? old.created_at : null, me, old ? old.legacy_id : null, c.is_marketing_cost));
+      const args = [old ? c.id : null, acct.act_id, c.name, c.category, c.kind, c.amount, c.start_date, c.end_date, c.is_ad_spend, c.notes,
+        old ? old.created_by : me, old ? old.created_name : myName, old ? old.created_at : null, me, old ? old.legacy_id : null];
+      stmts.push(hasMk
+        ? env.DB.prepare(`INSERT INTO p_expense (id, act_id, name, category, kind, amount, start_date, end_date, is_ad_spend, notes, created_by, created_name, created_at, updated_by, updated_at, legacy_id, is_marketing_cost)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')), ?14, datetime('now'), ?15, ?16)`).bind(...args, c.is_marketing_cost)
+        : env.DB.prepare(`INSERT INTO p_expense (id, act_id, name, category, kind, amount, start_date, end_date, is_ad_spend, notes, created_by, created_name, created_at, updated_by, updated_at, legacy_id)
+        VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, COALESCE(?13, datetime('now')), ?14, datetime('now'), ?15)`).bind(...args));
     }
     await env.DB.batch(stmts);
     const { results } = await env.DB.prepare(`SELECT * FROM p_expense WHERE act_id = ?1 ORDER BY start_date DESC, id`).bind(acct.act_id).all();

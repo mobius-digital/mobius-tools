@@ -96,6 +96,29 @@ await ok('Store sales lists each part when the brand counts Amazon or TikTok Sho
   await useFixtures();
 });
 
+await ok('review fixes: unread ad spend gives no Fully loaded MER; Plan > Profit stays the online store when Amazon counts', async () => {
+  const month = { from: '2026-11-01', to: '2026-11-30' };
+  const F = fullyLoadedMerFrom({ sales: 30000, spend: null, marketing: 2000 }, { win: month });
+  assert.equal(F.value, null); assert.equal(F.stateNote, 'Ad spend is not read for these dates');
+  const { windowFor } = await import('../window.js');
+  const { NOW } = await import('./_fixtures.mjs');
+  const { loadProfit } = await import('../pages/plan/reads.js');
+  const { adSpend } = await import('../metrics.js');
+  await useFixtures({ 'brand-rules': j => ({ ...j, rules: { ...(j.rules || {}), mer_channels: ['amazon'] } }) });
+  const win = windowFor(nl(), { preset: '7d' }, NOW);
+  const d = await loadProfit(nl(), win, 'none');
+  assert.equal(d.merWord, 'Online store MER'); assert.equal(d.webOnly, true);
+  const T = d.now.statement.totals;
+  assert.equal(d.mer.value, Math.round(T.sales / T.spend * 100) / 100, 'the MER on Profit is the statement’s own sales over its own spend');
+  assert.equal(d.sales.channelParts, undefined, 'Store sales on Profit is the online store, no Amazon added');
+  const web = await adSpend(nl(), win, { compare: 'none', webOnly: true });
+  assert.ok(!(web.breakdown && web.breakdown.rows.some(r => r.id === 'amazon')), 'no Amazon ads in the profit spend');
+  assert.equal(T.spend, web.value);
+  await useFixtures();
+  const d0 = await loadProfit(nl(), win, 'none');
+  assert.equal(d0.merWord, 'Store MER'); assert.equal(d0.webOnly, false);
+});
+
 await ok('Marketing cost: a cost line flag beside ad spend, never both, sent to the worker', () => {
   const base = { name: 'Agency', category: 'agency', kind: 'monthly', amount: 3000, start_date: '2026-12-01' };
   assert.equal(itemBody({ ...base, is_marketing_cost: true }).is_marketing_cost, true);

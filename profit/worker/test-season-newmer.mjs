@@ -29,4 +29,11 @@ import { newCustomerSoFar, standCall } from './src/season.js';
   const src = readFileSync(new URL('./src/season.js', import.meta.url), 'utf8');
   assert.ok(!/1 - \(es \? es\.share/.test(src), 'no (1 - share) adjustment left');
 }
+/* the ladder line is the hold line, never called break-even (the Store MER break-even is computed from costs) */
+{
+  const h = standCall({ soFar: { spend: 1000, mer: 2.2 }, last6: null, kpi: 2.5, hold: 2.0 });
+  assert.match(h.why, /Goal 2\.50x, hold line 2\.00x\./); assert.match(h.why, /Between the hold line and the goal/);
+  const c = standCall({ soFar: { spend: 1000, mer: 1.5 }, last6: null, kpi: 2.5, hold: 2.0 });
+  assert.equal(c.call, 'cut'); assert.match(c.why, /Under the hold line/); assert.ok(!/break-even/.test(c.why));
+}
 console.log('test-season-newmer: ok');

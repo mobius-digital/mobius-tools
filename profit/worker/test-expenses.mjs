@@ -342,9 +342,16 @@ await check('Marketing cost (Fully loaded MER): a flag beside ad spend, never bo
   assert.equal(s.items.find(i => i.name === 'Agency fee').marketing, true); assert.equal(s.items.find(i => i.name === 'Rent').marketing, false);
   assert.equal(s.ad_items[0].marketing, false);
 });
-await check('Marketing cost round trip: PUT saves it, GET reads it back, /api/client carries fixed.marketing_total', async () => {
+await check('Marketing cost round trip: before the migration a save works and nothing is flagged; the migration runs after ensure() with no duplicate column; then PUT saves it, GET reads it back, /api/client carries fixed.marketing_total', async () => {
   const g = await call('GET', '/api/expenses?act=brand_alpha');
   const items = g.j.items.map(x => ({ ...x, is_ad_spend: false, is_marketing_cost: x.name === 'Podcast read' }));
+  const p0 = await call('PUT', '/api/expenses', { act: 'brand_alpha', items });
+  assert.equal(p0.status, 200, 'saves before the migration: ' + JSON.stringify(p0.j).slice(0, 300));
+  assert.ok(p0.j.items.every(x => x.is_marketing_cost === false), 'no column yet: nothing reads as a marketing cost');
+  /* ensure() has run (the table exists): the migration file must still apply cleanly */
+  const mig = fs.readFileSync(path.join(root, 'profit', 'worker', 'migrations', 'expenses-002-marketing-cost.sql'), 'utf8').split(/\r?\n/).filter(l => !l.startsWith('--')).join('\n').trim();
+  db.exec(mig);
+  X._reset();
   const p = await call('PUT', '/api/expenses', { act: 'brand_alpha', items });
   assert.equal(p.status, 200, JSON.stringify(p.j).slice(0, 300));
   const back = await call('GET', '/api/expenses?act=brand_alpha');
