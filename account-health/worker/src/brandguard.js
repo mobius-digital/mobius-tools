@@ -165,6 +165,7 @@ export function capMessage(key) {
    reason or null. cap = [key, dollars or (body, url) => dollars] charged before the handler runs. prep(env, body)
    = the body the handler gets instead (async). post(answer) = a last pass over the answer. cal = calendar route. */
 /* read_status (How we read it, on the reports list) is team only: a client row never carries it. */
+const noTotal = (env, b) => { const { total, ...rest } = b || {}; return rest; };
 const sentOnlyList = b => { if (b && Array.isArray(b.rows)) b.rows = b.rows.filter(r => r && r.status === 'sent').map(r => { if (r && 'read_status' in r) delete r.read_status; return r; }); if (b) delete b.lastRun; return b; };
 /* A sent report's frozen layout (data.layout, 2026-12-01 report builder) goes to a signed-in client as { v: 1, order }
    only, of known blocks that are not private (the page-only Month pace, What we changed and Store stay; the no-login
@@ -314,10 +315,12 @@ export const CLIENT_RULES = [
   /* The AI read at the top of a screen (never the command center's). */
   R('POST', '/api/read', 'opt', { deny: b => (b && b.screen === 'command' ? 'The command center is the agency view.' : null), cap: ['clientAsk', 0.02] }),
   R('GET', '/api/plan'),
-  R('PUT', '/api/plan'),
+  /* The whole-business goal (`total`, 2026-12-07) is the team's: a client's save never carries it, so the saved one
+     stays (the worker keeps a total the body leaves out). Store sales, spend and MER stay the brand's own to set. */
+  R('PUT', '/api/plan', 'need', { prep: noTotal }),
   R('POST', '/api/plan-agree'),
   R('POST', '/api/plan-share'),
-  R('PUT', '/api/goals', 'need', { audit: 'goals' }),
+  R('PUT', '/api/goals', 'need', { audit: 'goals', prep: noTotal }),
   R('GET', '/api/quarter'),
   R('GET', '/api/rhythm'),
   R('GET', '/api/goal-suggest'),
