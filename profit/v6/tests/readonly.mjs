@@ -100,6 +100,7 @@ const ALLOWED = {
   'prod.commentedit': { worker: 'ah', method: 'POST', path: '/api/production/comment/edit' },
   'prod.commentdelete': { worker: 'ah', method: 'POST', path: '/api/production/comment/delete' },
   'prod.mentionsseen': { worker: 'ah', method: 'POST', path: '/api/production/mentions/seen' },
+  'prod.framecopy': { worker: 'ah', method: 'PUT', path: '/api/production/frame-copy' },
   'prod.upload': { worker: 'ah', method: 'POST', path: '/api/production/upload' },
   'prod.upstart': { worker: 'ah', method: 'POST', path: '/api/production/upload/start' },
   'prod.uppart': { worker: 'ah', method: 'PUT', path: '/api/production/upload/part' },

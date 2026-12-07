@@ -31,6 +31,9 @@ const ADSETS = [
 ];
 const LINK = 'https://northlake.example.com/collections/holiday';
 
+/* a real picture on one card, so the board is tried with a real <img> thumbnail (a drag that starts on it) */
+const SHOT = new URL('../../../assets/screenshots/2-daily.png', import.meta.url).href;
+
 let W = null;
 function world() {
   if (W) return W;
@@ -41,7 +44,7 @@ function world() {
     row({ id: 'card_438', num: '438', title: 'Holiday gift guide', board: 'brief', format: 'Carousel', assignee: 'Sam Rivera', due: d(3), art: ART.warm, needs_client: 'idea', client_sent_at: iso(d(-1)), client_due: d(2) }),
     row({ id: 'card_437', num: '437', title: 'Shopping photos, belts', board: 'brief', format: 'Static', assignee: '', due: d(4) }),
     row({ id: 'card_431', num: '431', title: 'The belt that does more than a $150 one', board: 'making', format: 'Video', assignee: 'Riley Chen', due: d(2), art: ART.green }),
-    row({ id: 'card_430', num: '430', title: 'Christmas order by ads', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(-2), late: true, art: ART.warm }),
+    row({ id: 'card_430', num: '430', title: 'Christmas order by ads', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(-2), late: true, art: ART.warm, thumb: SHOT }),
     row({ id: 'card_434', num: '434', title: 'Holiday sale images', board: 'review', format: 'Static', assignee: 'Casey Brooks', due: d(1), launch_on: d(3), needs_client: 'ad', client_sent_at: iso(d(-3)), client_due: d(1), versions: 4, open_notes: 2, art: ART.bf }),
     row({ id: 'card_435', num: '435', title: 'Holiday countdown', board: 'review', format: 'Video', assignee: 'Sam Rivera', due: d(1), versions: 2, art: ART.slate }),
     row({ id: 'card_424', num: '424', title: 'Cyber week statics', board: 'ready', format: 'Static', assignee: 'Jordan Lee', due: d(0), versions: 3, art: ART.cm }),
@@ -132,6 +135,18 @@ export function sampleMentions() {
   out.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
   return copy({ person: 'Sam', mentions: out, unread: out.filter(m => m.unread).length, seen_at: w.seen, sample: true });
 }
+/* Team alerts (2026-12-07, the shape in prod-api.md as the backend pass documents it): a card given to me, changes
+   asked on a card I own, a card of mine due tomorrow or late, a client answer. Built from the sample cards. */
+export function sampleAlerts() {
+  const w = world();
+  const row = (kind, id, by, text, ago) => { const c = cardRow(id); return c ? { id: 'al_' + kind + '_' + id, kind, card_id: id, act_id: c.act_id, brand: c.brand, num: c.num, title: c.title, by, text, at: new Date(Date.now() - ago * 60e3).toISOString(), read: (w.alertsSeenIds || []).includes(id) } : null; };
+  const out = [
+    row('changes', 'card_434', 'Casey Brooks', 'asked for changes', 25),
+    row('assigned', 'card_437', 'Riley Chen', 'gave you this card', 140),
+    row('due', 'card_430', '', 'is late', 300),
+  ].filter(Boolean);
+  return copy({ alerts: out, unread: out.filter(a => !a.read).length, sample: true });
+}
 /* the server's Ready rule: every ad approved moves a card in review to Ready and clears the client's flag */
 function settle(id) {
   const c = cardRow(id), s = world().sheets[id];
@@ -209,6 +224,7 @@ export async function sampleWrite(name, body = {}) {
     w.cards.push({ act_id: String(body.act), brand: body.act === NL ? 'Northlake Golf' : '', id, num, title: text, board: 'brief', format: 'Static', assignee: String(body.owner || ''), due: /^\d{4}-\d{2}-\d{2}$/.test(body.due || '') ? body.due : '', late: false, launch_on: '', needs_client: '', approved_by: null, since: w.today, off_on: null, versions: 0, open_notes: 0, thumb: null });
     return { ok: true, id, num: +num, url: null, local: true, by: 'Sam Rivera', sample: true };
   }
+  if (name === 'prod.framecopy') { const b = body || {}; return { ok: true, act: b.act, on: !!b.on, sample: true }; }
   if (name === 'prod.mentionsseen') { w.seen = new Date().toISOString(); return { ok: true, seen_at: w.seen, sample: true }; }
   if (name === 'prod.upload') { if (body.onProgress) await sampleSending(body); return sampleUpload(body); }
   if (name === 'prod.commentedit' || name === 'prod.commentdelete') return sampleComment(name, body);
@@ -346,3 +362,5 @@ function sampleComment(name, body) {
   s.comments.push({ id: 'n' + Date.now(), who: ME, kind: 'system', body: 'Sam Rivera deleted a comment.', created_at: new Date().toISOString(), parent_id: null });
   return { ok: true, deleted: 1 + kids.length, sample: true };
 }
+/* the sample world: opening a card marks its team alerts read (for real the server answers the bell notice) */
+export function markAlertSeen(id) { const w = world(); w.alertsSeenIds = [...(w.alertsSeenIds || []), String(id || '')]; }

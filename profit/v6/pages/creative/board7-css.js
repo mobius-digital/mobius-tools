@@ -55,6 +55,16 @@ ${R} .b7-chip:active { transform: scale(.97); }
 /* the page's question and its answer line; "This week 3 of 4 ready" leads the answer */
 ${R} .b7-head { display: grid; gap: 4px; min-width: 0; }
 ${R} .b7-head .l7-ask { margin: 0; }
+${R} .b7-place { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: var(--fs-13); color: var(--muted); }
+${R} .b7-place .area { display: inline-flex; align-items: center; gap: 6px; }
+${R} .b7-place .area .ic { width: 14px; height: 14px; }
+${R} .b7-place .sep { color: var(--faint); }
+${R} .b7-place b { font-weight: 600; color: var(--ink); }
+${R} .b7-place .b7-quiet { font-weight: 400; color: var(--muted); }
+${R} .b7-siblings { display: inline-flex; gap: 4px; margin-left: 6px; }
+${R} .b7-siblings a { padding: 3px 9px; border-radius: var(--r-pill); color: var(--ink-2); text-decoration: none; box-shadow: inset 0 0 0 1px var(--line); }
+${R} .b7-siblings a:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 1px; }
+@media (hover: hover) { ${R} .b7-siblings a:hover { background: var(--surface-2); color: var(--ink); } }
 ${R} .b7-ans { margin: 0; font-size: var(--fs-14); line-height: 1.45; color: var(--ink-2); text-wrap: pretty; }
 ${R} .b7-ans .b7-sig { color: var(--ink); font-weight: 600; }
 ${R} .b7-ans .b7-sig b { font-weight: 700; color: var(--ink); }
@@ -79,11 +89,28 @@ ${R} .b7-icon:focus-visible { outline: 2px solid var(--ember-500); outline-offse
 ${R} .b7-card { position: relative; display: grid; gap: 8px; padding: 10px 11px; border-radius: 10px; background: var(--surface); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.05); color: var(--ink); cursor: default; text-align: left; transition: box-shadow 140ms ease, transform 140ms var(--ease-out), opacity 140ms ease; }
 ${R} .b7-card:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
 @media (hover: hover) { ${R} .b7-card:hover { box-shadow: 0 0 0 1px var(--line-strong), 0 4px 12px rgba(0,0,0,.07); } }
-${R} .b7-card.dragging { opacity: .45; }
 ${R} .b7-card.moving { box-shadow: 0 0 0 1px var(--ember-500), 0 4px 12px rgba(0,0,0,.07); }
 ${R} .b7.dragon .b7-card { cursor: grabbing; }
+/* ---------- the drag (drag7.js, 2026-12-07): lift, follow, gap, settle. Crisp: no bounce, 180 ms settle ---------- */
+${R} .b7-board.can-drag .b7-card { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+${R} .b7-board.can-drag .b7-card:active { transform: scale(.985); }
+${R} .b7-card.pressing { transform: scale(.97); box-shadow: 0 0 0 1px var(--ember-500), 0 6px 16px rgba(0,0,0,.10); transition: transform 320ms linear, box-shadow 140ms ease; }
+${R} .b7-card.lifted { display: none; }
+${R} .b7-card.landing { visibility: hidden; }
+${R} .b7-card.b7-ghost { position: fixed; z-index: 2000; margin: 0; pointer-events: none; cursor: grabbing; transform-origin: 50% 40%; will-change: transform;
+  box-shadow: 0 0 0 1px var(--line-strong), 0 18px 38px -8px rgba(30,16,6,.30), 0 6px 14px rgba(30,16,6,.12); }
+${R} .b7-card.b7-ghost .b7-more { opacity: 0; }
+${R} .b7-card.b7-ghost.settling { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.05); }
+${R} .b7-gap { flex: none; border-radius: 10px; background: color-mix(in oklab, var(--ember-500) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--ember-500) 55%, transparent); }
+${R} .b7-col.from:not(.drop) .b7-gap { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+${R} .b7-board.dragon { scroll-snap-type: none; }
+${R} .b7-board.dragon .b7-col { transition: box-shadow 120ms ease, background-color 120ms ease, opacity 120ms ease; }
+${R} .b7-col.nodrop { opacity: .6; }
+${R} .b7-why { margin: 0 8px 6px; padding: 6px 8px; border-radius: 8px; font-size: var(--fs-12); color: var(--ink-2); background: var(--surface); box-shadow: 0 0 0 1px var(--line); }
+${R}.b7-dragging, ${R}.b7-dragging * { cursor: grabbing !important; }
+@media (prefers-reduced-motion: reduce) { ${R} .b7-card.pressing { transition: box-shadow 140ms ease; transform: none; } }
 ${R} .b7-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: var(--surface-3); display: grid; place-items: center; color: var(--muted); }
-${R} .b7-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+${R} .b7-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; -webkit-user-drag: none; user-select: none; }
 ${R} .b7-thumb .ic { width: 20px; height: 20px; }
 ${R} .b7-thumb .pr-art { padding: 8% 9%; color: #fff; font-weight: 700; font-size: var(--fs-12); line-height: 1.15; align-self: end; justify-self: start; }
 ${R} .b7-thumb .pr-play { position: absolute; left: 6px; bottom: 6px; width: 20px; height: 20px; border-radius: 50%; background: rgba(22,19,15,.72); color: #fff; display: grid; place-items: center; }
@@ -228,16 +255,104 @@ ${R} .b7p-act { display: grid; gap: 12px; }
 ${R} .b7p-act h3 { margin: 0; }
 ${R} .b7p-replies { display: grid; gap: 10px; margin-top: 10px; padding-left: 12px; box-shadow: inset 2px 0 0 var(--line-strong); }
 ${R} .b7p-c.reply { grid-template-columns: 22px minmax(0, 1fr); gap: 8px; }
+/* ---------- the card pop-up, one column top to bottom (2026-12-07, emil-design-eng pass) ----------
+   head -> facts -> next step -> brief -> files -> comments -> activity. Sections sit on hairlines, not boxes in
+   boxes; the drop zone is the one dashed shape on the card, so "where do I upload" has one answer. */
 @media (min-width: 768px) {
-  ${R} .sheet.b7p-sheet { inset: 0; margin: auto; height: min(880px, calc(100dvh - 48px)); border-radius: var(--r-card); }
+  ${R} .sheet.b7p-sheet { inset: 0; margin: auto; height: min(900px, calc(100dvh - 48px)); border-radius: var(--r-card); }
   ${R} .sheet.b7p-sheet .sheet-b:has(> .b7p) { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
   ${R} .sheet.b7p-sheet .b7p { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; padding: 0; }
-  ${R} .sheet.b7p-sheet .b7p-acts { position: static; margin: 0; padding: 10px 28px; flex: none; }
-  ${R} .sheet.b7p-sheet .b7p-cols { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 340px; gap: 0; }
-  ${R} .sheet.b7p-sheet .b7p-main { overflow-y: auto; overscroll-behavior: contain; padding: 20px 28px 32px; scrollbar-width: thin; }
-  ${R} .sheet.b7p-sheet .b7p-side { display: flex; flex-direction: column; min-height: 0; background: var(--surface-2); box-shadow: inset 1px 0 0 var(--line); }
-  ${R} .sheet.b7p-sheet .b7p-act { flex: 1; min-height: 0; grid-template-rows: auto minmax(0, 1fr) auto; padding: 20px 20px 16px; }
-  ${R} .sheet.b7p-sheet .b7p-feed { overflow-y: auto; overscroll-behavior: contain; align-content: start; padding-right: 4px; scrollbar-width: thin; }
+  ${R} .sheet.b7p-sheet .b7p-main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 8px 32px 40px; scrollbar-width: thin; scrollbar-gutter: stable; }
+}
+${R} .b7p-main { display: grid; gap: 0; min-width: 0; align-content: start; }
+${R} .b7p-main > .b7p-head { padding-top: 4px; }
+${R} .b7p-crumb b { font-weight: 600; color: var(--ink-2); }
+${R} .b7p-crumb .sep { color: var(--faint); }
+${R} .b7p-crumb .num { font-variant-numeric: tabular-nums; }
+${R} .b7p-facts { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 14px; }
+${R} .b7p-fact { display: grid; gap: 4px; min-width: 0; }
+${R} .b7p-fact .k { font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+${R} .b7p-fact .v { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--fs-13); }
+${R} .b7p-fact .v .sel { min-width: 120px; }
+${R} .b7p-fact .ro { color: var(--ink-2); }
+${R} .b7p-main > .b7p-acts { position: sticky; top: 0; z-index: 3; margin: 16px -32px 0; padding: 10px 32px; background: color-mix(in oklab, var(--surface) 92%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+${R} .b7p-sec { padding: 22px 0 4px; }
+${R} .b7p-sec + .b7p-sec { box-shadow: inset 0 1px 0 var(--line); margin-top: 18px; }
+${R} .b7p-sec > h3 { margin: 0 0 12px; font-family: var(--display); font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
+${R} .b7p-sec > h3 .btn { margin: -4px 0; }
+${R} .b7p-briefed { min-height: 180px; max-height: 60vh; overflow: auto; white-space: normal; overflow-wrap: anywhere; cursor: text; }
+${R} .b7p-briefed:empty::before { content: attr(data-ph); color: var(--muted); pointer-events: none; }
+${R} .b7p-briefhtml, ${R} .b7p-briefed { font-size: var(--fs-13); line-height: 1.55; color: var(--ink); overflow-wrap: anywhere; }
+${R} .b7p-briefhtml { max-height: 320px; overflow: hidden; position: relative; max-width: 72ch; }
+${R} .b7p-briefhtml:not(.open) { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 64px), transparent); }
+${R} .b7p-briefhtml.open { max-height: none; }
+${R} .b7p-briefhtml p, ${R} .b7p-briefed p { margin: 0 0 8px; }
+${R} .b7p-briefhtml div, ${R} .b7p-briefed div { margin: 0 0 8px; }
+${R} .b7p-briefhtml ul, ${R} .b7p-briefed ul { margin: 0 0 8px; }
+${R} .b7p-briefhtml ol, ${R} .b7p-briefed ol { margin: 0 0 8px; }
+${R} .b7p-briefhtml blockquote, ${R} .b7p-briefed blockquote { margin: 0 0 8px; }
+${R} .b7p-briefhtml pre, ${R} .b7p-briefed pre { margin: 0 0 8px; }
+${R} .b7p-briefhtml h1, ${R} .b7p-briefed h1 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h2, ${R} .b7p-briefed h2 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h3, ${R} .b7p-briefed h3 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h4, ${R} .b7p-briefed h4 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h5, ${R} .b7p-briefed h5 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml h6, ${R} .b7p-briefed h6 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 650; }
+${R} .b7p-briefhtml ul, ${R} .b7p-briefed ul { padding-left: 20px; }
+${R} .b7p-briefhtml ol, ${R} .b7p-briefed ol { padding-left: 20px; }
+${R} .b7p-briefhtml strong, ${R} .b7p-briefhtml b { font-weight: 650; }
+${R} .b7p-briefhtml a, ${R} .b7p-briefed a { color: var(--ember-600, var(--ember-500)); text-decoration: underline; text-underline-offset: 2px; }
+${R} .b7p-briefhtml img, ${R} .b7p-briefed img { display: block; max-width: 100%; height: auto; border-radius: 8px; margin: 8px 0; }
+${R} .b7p-briefhtml table { border-collapse: collapse; display: block; overflow-x: auto; }
+${R} .b7p-briefhtml td, ${R} .b7p-briefhtml th { border: 1px solid var(--line); padding: 4px 8px; }
+${R} .b7p-editbox .row { align-items: center; flex-wrap: wrap; }
+${R} .b7p-editbox .hint { font-size: var(--fs-12); }
+/* Files: the drop zone first and big; the ads; the chosen ad big with its decisions beside it */
+${R} .b7p-up:not(.b7p-prog) { margin-top: 0; padding: 0; background: none; box-shadow: none; gap: 8px; }
+${R} .b7p-up .row .lbl { font-weight: 500; color: var(--muted); }
+${R} .b7p-drop { position: relative; display: grid; justify-items: center; text-align: center; cursor: pointer; padding: 26px 16px; gap: 6px; border-radius: 14px; background-color: color-mix(in oklab, var(--ember-500) 3%, var(--surface)); transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out); }
+${R} .b7p-drop { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='14' ry='14' stroke='%23A8998A' stroke-width='1.5' stroke-dasharray='7%2c6' stroke-linecap='round'/%3e%3c/svg%3e"); box-shadow: none; }
+@media (hover: hover) { ${R} .b7p-drop:hover { background-image: url("data:image/svg+xml,%3csvg width='100%25' height='100%25' xmlns='http://www.w3.org/2000/svg'%3e%3crect width='100%25' height='100%25' fill='none' rx='14' ry='14' stroke='%23F26411' stroke-width='1.5' stroke-dasharray='7%2c6' stroke-linecap='round'/%3e%3c/svg%3e"); } }
+${R} .b7p-drop:active { transform: scale(.99); }
+${R} .b7p-dropic { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: color-mix(in oklab, var(--ember-500) 14%, transparent); }
+${R} .b7p-dropic .ic { width: 18px; height: 18px; color: var(--ember-500) !important; }
+${R} .b7p-drop b { font-size: var(--fs-14); }
+${R} .b7p-drop.over, ${R} .b7p-drop:focus-within { background-image: none; background-color: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
+${R} .b7p-files { margin-top: 14px; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+${R} .b7p-ad { margin-top: 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 0; background: none; box-shadow: none; }
+@media (min-width: 640px) { ${R} .b7p-ad { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); align-items: start; } }
+${R} .b7p-preview { position: relative; border-radius: 12px; overflow: hidden; background: var(--surface-3); box-shadow: 0 0 0 1px var(--line); }
+${R} .b7p-preview .b7-thumb { aspect-ratio: 4 / 5; border-radius: 0; }
+${R} .b7p-preview .b7-thumb img { object-fit: contain; background: var(--surface-3); }
+${R} .b7p-preview video { display: block; width: 100%; max-height: 420px; background: #000; }
+${R} .b7p-full { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; background: rgba(22,19,15,.62); color: #fff; }
+${R} .b7p-full .ic { width: 15px; height: 15px; }
+${R} .b7p-full::before { content: ''; position: absolute; inset: -7px; }
+${R} .b7p-full:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
+${R} .b7p-adside { display: grid; gap: 10px; align-content: start; min-width: 0; }
+${R} .b7p-adside .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-13); }
+${R} .b7p-adside .ad { font-size: var(--fs-14); }
+${R} .b7p-adside .kv { display: grid; gap: 2px; font-size: var(--fs-13); line-height: 1.45; }
+${R} .b7p-adside .kv .k { font-size: var(--fs-12); color: var(--muted); }
+${R} .b7p-ask { display: grid; gap: 8px; }
+${R} .b7p-ask textarea { width: 100%; }
+${R} .b7p-ask .row { display: flex; gap: 8px; }
+/* Comments sit on the page (no side rail); Activity is a quiet list */
+${R} .b7p-act { display: grid; gap: 14px; }
+${R} .b7p-act > h3 { margin: 0; }
+/* a comment with no team photo (no initials stand-in, DESIGN 5g): the words take the whole row */
+${R} .b7p-c:not(:has(> .ava)) { grid-template-columns: minmax(0, 1fr); }
+${R} .b7p-act .b7p-feed { gap: 16px; }
+${R} .b7p-log ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+${R} .b7p-log li { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 10px; align-items: baseline; padding: 6px 0; font-size: var(--fs-13); color: var(--ink-2); }
+${R} .b7p-log li i { width: 6px; height: 6px; border-radius: 50%; background: var(--line-strong); justify-self: center; transform: translateY(-1px); }
+${R} .b7p-log li .w { font-size: var(--fs-12); color: var(--muted); white-space: nowrap; }
+@media (max-width: 767px) {
+  ${R} .b7p-main > .b7p-acts { margin: 14px calc(var(--sp-4) * -1) 0; padding: 10px var(--sp-4); top: calc(var(--sp-3) * -1); }
+  ${R} .b7p-log li { grid-template-columns: 14px minmax(0, 1fr); }
+  ${R} .b7p-log li .w { grid-column: 2; white-space: normal; }
+  ${R} .b7p-fact .v .sel { min-width: 132px; }
+}
 }
 
 /* ---------- New card ---------- */
@@ -291,7 +406,6 @@ ${R} .b7-day.drop { background: var(--selected); box-shadow: inset 0 0 0 2px var
   ${R} .b7p-fields { grid-template-columns: 96px minmax(0, 1fr); }
   ${R} .b7p-brief { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   ${R} .b7p-brief dd { margin-bottom: 8px; }
-  ${R} .b7p-acts { margin: calc(var(--sp-3) * -1) calc(var(--sp-4) * -1) 0; top: calc(var(--sp-3) * -1); }
 }
 /* ---------- Mentions (mentions7.js), comment edit and delete, Update and versions (2026-12-02) ---------- */
 ${R} .b7-ment .at { font-weight: 700; color: var(--ink-2); }
@@ -332,12 +446,8 @@ ${R} .b7p-up { display: grid; gap: 10px; margin-top: 12px; padding: 12px; border
 ${R} .b7p-up[role="status"] { display: flex; align-items: center; gap: 10px; }
 ${R} .b7p-up .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 ${R} .b7p-up .lbl { font-weight: 600; color: var(--ink); }
-${R} .b7p-drop { position: relative; display: grid; justify-items: center; gap: 4px; padding: 22px 16px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line-strong); text-align: center; cursor: pointer; transition: box-shadow 140ms ease, background-color 140ms ease; }
-${R} .b7p-drop .ic { width: 20px; height: 20px; color: var(--muted); }
 ${R} .b7p-drop b { font-weight: 600; color: var(--ink); }
 ${R} .b7p-drop span { font-size: var(--fs-12); color: var(--muted); }
-${R} .b7p-drop.over, ${R} .b7p-drop:focus-within { background: var(--selected); box-shadow: inset 0 0 0 2px var(--ember-500); }
-@media (hover: hover) { ${R} .b7p-drop:hover { box-shadow: inset 0 0 0 1.5px var(--ember-500); } }
 ${R} .b7p-file-in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 ${R} .b7p-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
 ${R} .b7p-bar > i { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--ember-500); transition: width 240ms ease; }

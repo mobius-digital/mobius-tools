@@ -243,3 +243,143 @@ export function progressWords(sent, total) {
 }
 /** True when a drag carries files (a drop on the card pop-up uploads; text and links do not). */
 export const dragHasFiles = e => !!(e && e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files'));
+
+/* ---------- drag on the board (2026-12-07, Cole: "you don't really see the card drag itself") ----------
+   Pointer events, not HTML drag and drop: the card lifts and follows the pointer or finger 1:1, the column under it
+   opens a gap where the card will land (the column's own sort decides, so the gap never lies), and on release it
+   settles there. A mouse or pen starts after a few pixels; a finger starts after a long press, so a swipe still
+   scrolls the board. drag7.js runs the DOM; these are the decisions, so node tests run them. */
+export const DRAG = Object.freeze({ slop: 4, holdMs: 320, holdSlop: 8, edge: 56, maxScroll: 16, maxLean: 3, settleMs: 180 });
+
+/** Has a press become a drag? -> 'start' | 'wait' | 'cancel'. pointerType: 'mouse' | 'pen' | 'touch'.
+    dx, dy: how far it moved since the press; ms: how long it has been held. */
+export function dragDecision({ pointerType = 'mouse', dx = 0, dy = 0, ms = 0 } = {}) {
+  const d = Math.hypot(dx, dy);
+  if (pointerType !== 'touch') return d >= DRAG.slop ? 'start' : 'wait';
+  if (d > DRAG.holdSlop) return 'cancel';            // the finger moved first: it is a scroll
+  return ms >= DRAG.holdMs ? 'start' : 'wait';
+}
+
+/** The lean of a carried card, in degrees, from its sideways speed (px per ms), never past DRAG.maxLean. */
+export function leanFor(vx = 0) {
+  const d = (+vx || 0) * 4;
+  return Math.max(-DRAG.maxLean, Math.min(DRAG.maxLean, Math.round(d * 10) / 10));
+}
+
+/** The column under the pointer: [{ id, left, right }] -> id or null. */
+export function columnAt(cols = [], x = 0) {
+  const c = cols.find(k => x >= k.left && x <= k.right);
+  return c ? c.id : null;
+}
+
+/** How fast to scroll when the pointer is near an edge (negative = back). 0 in the middle. */
+export function edgeSpeed(p, lo, hi, edge = DRAG.edge, max = DRAG.maxScroll) {
+  if (!(hi > lo)) return 0;
+  if (p < lo + edge) return -Math.ceil(max * Math.min(1, (lo + edge - p) / edge));
+  if (p > hi - edge) return Math.ceil(max * Math.min(1, (p - (hi - edge)) / edge));
+  return 0;
+}
+
+const colSort = (a, b) => String(a.due || a.launch_on || '9').localeCompare(String(b.due || b.launch_on || '9')) || (+b.num || 0) - (+a.num || 0);
+/** Where a card will land in a column (the same sort boardColumns uses): the index among the column's other cards. */
+export function landIndex(colCards = [], card) {
+  if (!card) return 0;
+  const rest = colCards.filter(c => c.id !== card.id);
+  const i = rest.findIndex(c => colSort(card, c) < 0);
+  return i < 0 ? rest.length : i;
+}
+
+/** The drop decision for a column id: { ok, to, why }. why is the plain reason a column will not take it. */
+export function dropFor(card, colId) {
+  if (!card || !colId) return { ok: false, to: null, why: '' };
+  if (columnOf(card) === colId) return { ok: false, to: colId, why: '' };
+  if (canDrop(card, colId)) return { ok: true, to: colId, why: '' };
+  if (colId === 'live') return { ok: false, to: colId, why: 'Live follows Meta by itself' };
+  if (card.board === 'scheduled' || card.board === 'live') return { ok: false, to: colId, why: statusOf(card).label + ' follows Meta by itself' };
+  return { ok: false, to: colId, why: 'Cannot go here' };
+}
+
+/** Keyboard move: Shift + Arrow Right / Left steps the card one hand column over (Brief, Making, Review, Ready).
+    -> the column id, or null at an end or for a card Meta moves. */
+export function keyStep(card, key) {
+  const step = key === 'ArrowRight' ? 1 : key === 'ArrowLeft' ? -1 : 0;
+  if (!step || !card || !HAND.has(card.board)) return null;
+  const ids = MOVES.map(m => m[0]);
+  const next = ids[ids.indexOf(card.board) + step];
+  return next && canDrop(card, next) ? next : null;
+}
+
+/** The undo for a move: put it back where it was (only into a hand column). -> { id, to } or null */
+export function undoOf(id, from) {
+  return id && HAND.has(from) ? { id, to: from } : null;
+}
+
+/* ---------- the card panel, top to bottom (2026-12-07) ----------
+   Cole: "When I click into stuff ... it's a little clunky ... I'm trying to understand where to upload stuff ... and
+   the hierarchy." One column, read top to bottom: who and what, where it stands, what to make, the files, the talk,
+   what happened. The client's view has no Activity and no editing. */
+export const PANEL_ORDER = Object.freeze(['head', 'facts', 'brief', 'files', 'comments', 'activity']);
+export function panelOrder({ canWrite = false } = {}) {
+  return canWrite ? PANEL_ORDER.slice() : PANEL_ORDER.filter(x => x !== 'activity');
+}
+/** Comments and Activity apart: people talking vs what happened (uploads, moves, approvals the system wrote). */
+export function splitFeed(comments = []) {
+  const sys = x => x.kind === 'system';
+  return { talk: comments.filter(x => !sys(x)), log: comments.filter(sys).slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))) };
+}
+
+/** The brief as plain lines to edit ("Offer: Buy one"), and back. lines: briefLines() output. */
+export function briefText(lines = []) {
+  return lines.map(l => (l.label ? l.label + ': ' : '') + (l.text || '')).join('\n');
+}
+/* The brief's own html, cleaned to draw and to save (review of PR 559: the brief is edited WHOLE, links, pictures and
+   length kept; it goes on to Asana as it is). Every tag is rebuilt from an allow list, every other tag dropped (script,
+   style and the like with their insides), only safe attributes kept (href http/https/mailto, src http/https/data:image),
+   and a stray "<" in the text is escaped. Pure, so it runs in the tests without a page. */
+const BRIEF_TAGS = new Set(['p', 'div', 'br', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'b', 'strong', 'i', 'em', 'u', 's', 'a', 'img', 'span', 'blockquote', 'code', 'pre', 'hr', 'table', 'thead', 'tbody', 'tr', 'td', 'th', 'sub', 'sup']);
+const BRIEF_VOID = new Set(['br', 'img', 'hr']);
+const BRIEF_DROP = /<(script|style|iframe|object|embed|template|noscript|svg|math|textarea|select|title|head)\b[\s\S]*?<\/\1\s*>/gi;
+const attrEsc = s => String(s).replace(/&(?!(?:[a-z]+|#\d+|#x[0-9a-f]+);)/gi, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const safeUrl = (u, img) => {
+  const v = String(u || '').replace(/&amp;/g, '&').trim(), low = v.replace(/[\s\u0000-\u001f]/g, '').toLowerCase();
+  if (/^https?:\/\//.test(low) || (!img && /^mailto:/.test(low))) return v;
+  if (img && /^data:image\/(png|jpe?g|gif|webp);base64,[a-z0-9+/=]+$/i.test(v)) return v;
+  return '';
+};
+export function cleanBrief(html) {
+  const src = String(html || '').replace(/<!--[\s\S]*?-->/g, '').replace(BRIEF_DROP, '');
+  const tag = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+  let out = '', last = 0, m;
+  while ((m = tag.exec(src))) {
+    out += src.slice(last, m.index).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    last = tag.lastIndex;
+    const close = m[1] === '/', name = m[2].toLowerCase();
+    if (!BRIEF_TAGS.has(name)) continue;
+    if (close) { if (!BRIEF_VOID.has(name)) out += '</' + name + '>'; continue; }
+    const at = {};
+    for (const a of m[3].matchAll(/([a-zA-Z-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g)) at[a[1].toLowerCase()] = a[2] ?? a[3] ?? a[4] ?? '';
+    let keep = '';
+    if (name === 'a' && at.href && safeUrl(at.href, false)) keep += ' href="' + attrEsc(safeUrl(at.href, false)) + '" target="_blank" rel="noopener noreferrer"';
+    if (name === 'img') { const u = safeUrl(at.src, true); if (!u) continue; keep += ' src="' + attrEsc(u) + '" alt="' + attrEsc(at.alt || '') + '" loading="lazy"'; }
+    if (at.title) keep += ' title="' + attrEsc(at.title) + '"';
+    out += '<' + name + keep + '>';
+  }
+  return out + src.slice(last).replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+/** Has the brief anything in it (words or a picture)? */
+export const briefHasBody = html => /<img\b/i.test(String(html || '')) || !!String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;|\s/g, '');
+/** The brief write for an edit (the app is the source now, prod-api.md): the WHOLE brief as edited, cleaned, never cut;
+    the type and sizes kept. -> { ok, error, body } */
+export const BRIEF_MAX = 1000000;
+export function briefEdit(id, html, brief = {}) {
+  const clean = cleanBrief(html);
+  if (!briefHasBody(clean)) return { ok: false, error: 'The brief is empty. Write what to make first.' };
+  if (clean.length > BRIEF_MAX) return { ok: false, error: 'This brief is too big to save (over 1 MB). Link the big pictures instead of pasting them.' };
+  return { ok: true, body: { id, brief: { ...(brief || {}), v: 2, html: clean, format: (brief && brief.format) || '', sizes: (brief && brief.sizes) || [] } } };
+}
+/** What the upload zone says: where the file goes. */
+export function dropWords(sheet, ad, num) {
+  const name = ad || nextAdName(sheet, num);
+  const has = ((sheet && sheet.ads) || []).some(a => a.ad === name);
+  return has ? 'Goes up as the next version of ' + name : 'Goes up as a new ad, ' + name;
+}

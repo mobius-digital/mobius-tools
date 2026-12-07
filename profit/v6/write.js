@@ -54,6 +54,8 @@ export const WRITES = Object.freeze({
   'prod.commentedit': W('ah', 'POST', '/api/production/comment/edit'),
   'prod.commentdelete': W('ah', 'POST', '/api/production/comment/delete'),
   'prod.mentionsseen': W('ah', 'POST', '/api/production/mentions/seen'),
+  /* Production board pass 2026-12-07 (prod-api.md): team alerts read, and the per-brand Frame copy switch */
+  'prod.framecopy': W('ah', 'PUT', '/api/production/frame-copy'),
   'prod.upload': W('ah', 'POST', '/api/production/upload'),
   /* A file over 20 MB (uploadparts.js ONE_SHOT) goes up in parts, 2026-12-06: prod.upload opens an R2 multipart upload
      (?id&kind&name&ad&type&size -> { key, uploadId }), sends each part (?id&key&uploadId&n, the bytes as the body),

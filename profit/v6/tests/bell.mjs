@@ -52,7 +52,9 @@ for (const p of PEOPLE) {
     for (const k of ['needs', 'watching', 'done']) assert.deepEqual(shape(v6[k]), shape(v5[k]), k);
     assert.ok(v6.needs.some(r => r.kind === 'calls'), 'the sample has ad suggestion rows');
     const loaded = await loadBell(bellArgs());
-    assert.equal(M.countOf(loaded), v5.needs.length);
+    /* v6 adds Production team alerts (2026-12-07), which v5 never had: v5's count is every other row */
+    const prodRows = loaded.needs.filter(r => r.prod).length;
+    assert.equal(M.countOf(loaded) - prodRows, v5.needs.length);
     assert.ok(v5.needs.length > 0, 'the sample person has something waiting');
   });
 }

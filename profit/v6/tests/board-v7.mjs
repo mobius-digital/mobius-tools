@@ -166,7 +166,7 @@ await ok('detail panel: status, owner, due, goes live, brand and type, each with
   /* the panel's writes are all on the reviewed list */
   const p = src('pages/creative/panel7.js');
   for (const n of [...p.matchAll(/'(prod\.[a-z]+)'/g)].map(m => m[1])) assert.ok(n in WRITES, n);
-  assert.match(p, /check, update/, 'Update sits next to Check in the action bar');
+  assert.match(p, /check, update/, 'Upload sits next to Review in the action strip');
   /* a field write through the sample world */
   await send('prod.field', { id: 'card_434', due: '2026-12-20' });
   assert.equal((await cards()).find(c => c.id === 'card_434').due, '2026-12-20');
@@ -206,12 +206,13 @@ await ok('the old look is unchanged: the new board runs only behind isV7, and ev
   assert.ok(!/board7|b7-/.test(src('v7.css')), 'v7.css is not edited');
 });
 
-await ok('the card opens as a centred pop-up (kit sheet, 960 wide), card on the left and activity on the right', () => {
+await ok('the card opens as a centred pop-up (kit sheet, 820 wide), one column top to bottom (2026-12-07)', () => {
   const p = src('pages/creative/panel7.js');
-  assert.match(p, /sheet\(\{ title: 'Card ' \+ \(card\.num \|\| ''\), body: box, width: 960/);
-  assert.ok(!/\bdrawer\(/.test(p), 'no side drawer');
-  assert.match(p, /class: 'b7p-main'[\s\S]*class: 'b7p-side' \}, activity\(s\)/);
-  assert.ok(!/'#' \+ \(c\.num/.test(p), 'the card number shows once (the title), not again in the crumb');
+  assert.match(p, /sheet\(\{ title: 'Card ' \+ \(card\.num \|\| ''\), body: box, width: 820/);
+  assert.ok(!/drawer\(/.test(p), 'no side drawer');
+  assert.ok(!/b7p-side/.test(p), 'no side rail: comments sit on the page');
+  assert.match(p, /panelOrder\(\{ canWrite \}\)\.map\(k => parts\[k\]\(\)\)/, 'the sections draw in PANEL_ORDER');
+  assert.ok(!/'#' \+ \(c\.num/.test(p), 'the card number shows once, as "Card 434" in the line over the name');
 });
 
 await ok('replies sit under their comment; Headline and Text show once', () => {
@@ -235,7 +236,9 @@ await ok('calendar: a drop has Undo that writes the old date back; Live cards st
   assert.match(b, /const movable = dragOK && st\.calBy === 'due' && c\.board !== 'live'/);
   assert.match(b, /if \(c && c\.board !== 'live'\) redate\(c, d\.date\)/);
   assert.equal(canDragWith(true), true); assert.equal(canDragWith(false), false);
-  assert.match(b, /draggable: dragOK \? 'true' : 'false'/);
+  /* the board drags with pointer events for every pointer (drag7.js); only the calendar keeps HTML drag (mouse, pen) */
+  assert.match(b, /detach = write \? attachDrag\(el,/);
+  assert.ok(!/class: 'b7-card'[^\n]*draggable/.test(b), 'board cards are not HTML-draggable any more');
   /* the undo is the same write with the old value */
   fresh();
   await send('prod.field', { id: 'card_431', due: '2026-12-24' });
