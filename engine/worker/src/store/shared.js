@@ -32,8 +32,8 @@ export const TRACKER_STORE = { store_source: 'triple_whale', store_label: 'Store
  *  where the switch (storesource.js) lives. A missing table reads as none. */
 export async function shopifyInPlay(ctx, acts) {
   const why = 'the Shopify table is not there yet, which the old route reads as none';
-  const rows = await soft(ctx.db.all('store.shopAny', { acts }), [], why);
-  const set = await soft(ctx.db.all('store.storeModeAny', { acts }), [], why);
+  /* both at once (2026-12-07): this check runs before every store read the engine hands to the old worker */
+  const [rows, set] = await Promise.all([soft(ctx.db.all('store.shopAny', { acts }), [], why), soft(ctx.db.all('store.storeModeAny', { acts }), [], why)]);
   return rows.length > 0 || set.length > 0;
 }
 

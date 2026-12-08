@@ -54,19 +54,36 @@ export function addDay(d, n) { const x = new Date(d + 'T00:00:00Z'); x.setUTCDat
 /** The calendar day of an instant in a time zone (YYYY-MM-DD). */
 export function localDay(tz, nowMs = Date.now()) {
   try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: tz || 'UTC', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs));
+    return fmtFor(DAY_FMT, tz || 'UTC', 'en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(nowMs));
   } catch { return new Date(nowMs).toISOString().slice(0, 10); }
+}
+/* One formatter per time zone, made once (2026-12-07): building an Intl.DateTimeFormat is the slow part, and a 90 day
+   store read asked for one per day several times over (shopCoverage, webCovered). Same formatter options, same answers.
+   A bad zone still throws where it did: the constructor runs inside the callers' try. */
+const DAY_FMT = new Map(), WALL_FMT = new Map();
+function fmtFor(cache, tz, locale, opts) {
+  let f = cache.get(tz);
+  if (!f) { f = new Intl.DateTimeFormat(locale, { timeZone: tz, ...opts }); if (cache.size > 200) cache.clear(); cache.set(tz, f); }
+  return f;
 }
 
 /* Wall clock of an instant in a time zone, read back as if it were UTC (ms). */
 function wallMs(ms, tz) {
-  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit',
+  const p = Object.fromEntries(fmtFor(WALL_FMT, tz, 'en-US', { hourCycle: 'h23', year: 'numeric', month: '2-digit',
     day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value]));
   return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
 }
 
 /** When store day `day` ended, in UTC, as a D1 stamp ('YYYY-MM-DD HH:MM:SS'): the next local midnight. */
+const END_STAMP = new Map();
 export function dayEndStamp(day, tz) {
+  /* A pure function of (day, zone): kept, so a long window's coverage checks work each day out once (2026-12-07). */
+  const k = `${day}|${tz || ''}`;
+  let v = END_STAMP.get(k);
+  if (v === undefined) { v = dayEndStampOf(day, tz); if (END_STAMP.size > 20000) END_STAMP.clear(); END_STAMP.set(k, v); }
+  return v;
+}
+function dayEndStampOf(day, tz) {
   const guess = Date.parse(addDay(day, 1) + 'T00:00:00Z');
   let ms = guess;
   try {
@@ -256,12 +273,15 @@ export async function readShop(env, accts, from, to, { web = false } = {}) {
   ).bind(from, to, ...acts).all();
   /* The web columns are asked for only by a web caller, and a database without them yet (before the first sync after
      the deploy adds them) reads the whole-store columns as before: the web split is then simply not covered. */
-  const { results: rows } = web
-    ? await q(`${SHOP_COLS}, ${WEB_SHOP_COLS}`).catch(() => q(SHOP_COLS)).catch(() => ({ results: [] }))
-    : await q(SHOP_COLS).catch(() => ({ results: [] }));
+  /* The days and the setting are read at the same time (2026-12-07); the time zone, when it is needed, after. */
+  const [{ results: rows }, { results: sets }] = await Promise.all([
+    web
+      ? q(`${SHOP_COLS}, ${WEB_SHOP_COLS}`).catch(() => q(SHOP_COLS)).catch(() => ({ results: [] }))
+      : q(SHOP_COLS).catch(() => ({ results: [] })),
+    env.DB.prepare(`SELECT key, value FROM settings WHERE key IN (${inList(acts.length, 1)})`)
+      .bind(...acts.map(storeSettingKey)).all().catch(() => ({ results: [] })),
+  ]);
   for (const r of rows || []) (out.rows[r.act_id] ??= []).push(r);
-  const { results: sets } = await env.DB.prepare(`SELECT key, value FROM settings WHERE key IN (${inList(acts.length, 1)})`)
-    .bind(...acts.map(storeSettingKey)).all().catch(() => ({ results: [] }));
   for (const s of sets || []) out.modes[s.key.slice('storeSource:'.length)] = storeMode(s.value);
   const noTz = acts.filter(a => !out.tz[a]);
   if (noTz.length && (rows || []).length) {

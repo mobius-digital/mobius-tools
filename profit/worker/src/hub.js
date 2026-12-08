@@ -843,16 +843,23 @@ async function keptMany(env, ctx, accts, opts = {}) {
 
 /* ---------- shared readers ---------- */
 const inList = (n, start = 1) => Array.from({ length: n }, (_, i) => `?${i + start}`).join(',');
-/** tw_daily for many brands in one query -> { act: { metric: { date: value } } } */
-async function twPivotMany(env, acts, from, to, ids) {
+/** tw_daily for many brands in one query -> { act: { metric: { date: value } } }
+    Speed (2026-12-07): when store metrics are asked, Shopify's days (readShop) are read AT THE SAME TIME as tw_daily,
+    not after it. opts.shop = an answer (or promise of one) readShop already gave for exactly these brands and dates,
+    with or without the web columns (the switch reads only the whole-store ones), so a caller that needs the rows too
+    reads them once. Same rows, same decision, same pivot. */
+async function twPivotMany(env, acts, from, to, ids, opts = {}) {
+  const wantsShop = ids.some(id => SHOP_METRICS.includes(id));
+  const shopP = wantsShop ? Promise.resolve(opts.shop || readShop(env, acts, from, to)) : null;
+  shopP?.catch(() => {});   // awaited below; never an unhandled rejection when tw_daily fails first
   const { results } = await env.DB.prepare(`SELECT act_id, date, metric, value FROM tw_daily WHERE act_id IN (${inList(acts.length, 3)}) AND date BETWEEN ?1 AND ?2 AND metric IN (${inList(ids.length, acts.length + 3)})`)
     .bind(from, to, ...acts, ...ids).all();
   const out = Object.fromEntries(acts.map(a => [a, {}]));
   for (const r of results || []) ((out[r.act_id] ??= {})[r.metric] ??= {})[r.date] = r.value;
   /* Store numbers from Shopify when its days cover the window (storesource.js, 2026-11-26); else untouched.
      Only when a store metric was asked for, and only the asked metrics are kept. sourceOf(out[act]) says which. */
-  if (ids.some(id => SHOP_METRICS.includes(id))) {
-    const dec = await storeSwitchMany(env, acts, out, from, to);
+  if (wantsShop) {
+    const dec = await storeSwitchMany(env, acts, out, from, to, { shop: await shopP });
     for (const a of acts) {
       if (dec[a]?.source === 'shopify') for (const m of SHOP_METRICS) if (!ids.includes(m)) delete out[a][m];
       markSource(out[a], dec[a]);
@@ -879,7 +886,12 @@ async function twPivot(env, act, from, to, ids) {
   for (const r of results || []) (piv[r.metric] ??= {})[r.date] = r.value;
   return piv;
 }
-const sumM = (piv, id, from, to) => { let t = 0, any = false; for (const d in piv[id] || {}) if (d >= from && d <= to && piv[id][d] != null) { t += piv[id][d]; any = true; } return any ? t : null; };
+/* One day (from === to) is one lookup, not a walk over every date the pivot holds (2026-12-07: the store read's day
+   series called this ~27 metrics x 180 days x 180 dates on a 90 day window). Same answer: 0 + the value, or null. */
+const sumM = (piv, id, from, to) => {
+  if (from === to) { const v = piv[id]?.[from]; return v != null ? 0 + v : null; }
+  let t = 0, any = false; for (const d in piv[id] || {}) if (d >= from && d <= to && piv[id][d] != null) { t += piv[id][d]; any = true; } return any ? t : null;
+};
 const dates = (from, to, add) => { const out = []; for (let d = from; d <= to; d = add(d, 1)) out.push(d); return out; };
 
 /** Triple Whale attribution per ad (and per day) for one platform, one model. */
@@ -1175,13 +1187,46 @@ export function mergePaidNc(ncBy, touchRows) {
   }
   return ncBy;
 }
-async function storeMany(env, ctx, accts, w) {
+export async function storeMany(env, ctx, accts, w) {
   const acts = accts.map(a => a.act_id);
   const lo = w.pf && w.pf < w.from ? w.pf : w.from;
-  const pivs = await twPivotMany(env, acts, lo, w.to, STORE_IDS);
-  if (accts.length > 1) return accts.map(a => { const piv = pivs[a.act_id] || {}; return { act_id: a.act_id, name: a.name, currency: a.currency, cur: storeRoll(piv, w.from, w.to, ctx.addDays), prev: w.pf ? storeRoll(piv, w.pf, w.pt, ctx.addDays) : null,
-    series: dates(w.from, w.to, ctx.addDays).map(d => { const r = storeRoll(piv, d, d, ctx.addDays); return { date: d, revenue: r.revenue, orders: r.orders }; }), ...storeTag(sourceOf(piv)) }; });
-  return [await storeBrand(env, ctx, accts[0], w, pivs[accts[0].act_id] || {})];
+  if (accts.length > 1) {
+    const pivs = await twPivotMany(env, acts, lo, w.to, STORE_IDS);
+    return accts.map(a => { const piv = pivs[a.act_id] || {}; return { act_id: a.act_id, name: a.name, currency: a.currency, cur: storeRoll(piv, w.from, w.to, ctx.addDays), prev: w.pf ? storeRoll(piv, w.pf, w.pt, ctx.addDays) : null,
+      series: dates(w.from, w.to, ctx.addDays).map(d => { const r = storeRoll(piv, d, d, ctx.addDays); return { date: d, revenue: r.revenue, orders: r.orders }; }), ...storeTag(sourceOf(piv)) }; });
+  }
+  /* One brand (2026-12-07, Cole: long ranges "take a really long time to get there"). A window whose every day has ended
+     is kept 5 minutes in this isolate (memo.js: in-flight asks share, any write clears it); a window holding today is
+     never kept. The brand is one the caller may read (handleHub filtered it) and the answer depends only on the brand
+     and the window, so the key is those. */
+  const a = accts[0];
+  const run = () => storeOne(env, ctx, a, w, lo);
+  if (!(w.today && w.to < w.today)) return [await run()];
+  return [await memo(`hub-store|${a.act_id}|${w.from}|${w.to}|${w.pf || ''}|${w.pt || ''}|${w.today}`, 300e3, run)];
+}
+/** One brand's store read. Shopify's days for the whole span (the window and the one before) are read ONCE, with the web
+    columns, at the same time as Triple Whale's daily rows: the switch, the online store roll of each window and the
+    cancelled line all come from those rows, where each used to read again, one after another (up to 14 reads in a row;
+    now 3 or 4 rounds). Same rows, so the same numbers. */
+async function storeOne(env, ctx, a, w, lo) {
+  const today = w.today || ctx.localDate(a.tz);
+  const soft = p => { p.catch(() => {}); return p; };   // awaited later; never an unhandled rejection meanwhile
+  /* Which product lines to read (online store or every channel) is known only once the online store roll is worked
+     out, but the line reads can start now: each waits for that answer only after its own coverage check. */
+  let setWeb;
+  const webP = new Promise(r => { setWeb = r; });
+  const shopP = soft(readShop(env, [{ act_id: a.act_id, tz: a.tz }], lo, w.to, { web: true }));
+  const early = {
+    gifts: soft(giftIds(env, a.act_id)),
+    cancel: soft(readCancelled(env, a.act_id, w.from, w.to)),   // used only when the store numbers are Shopify's
+    lines: readLines(env, a.act_id, w.from, w.to, today, { web: webP }).catch(() => null),
+    prevLines: w.pf ? readLines(env, a.act_id, w.pf, w.pt, today, { web: webP }).catch(() => null) : null,
+    setWeb,
+  };
+  try {
+    const pivs = await twPivotMany(env, [a.act_id], lo, w.to, STORE_IDS, { shop: shopP });
+    return await storeBrand(env, ctx, a, w, pivs[a.act_id] || {}, await shopP, early);
+  } finally { setWeb(false); }   // a failed read never leaves the line reads waiting (a no-op once storeBrand answered)
 }
 async function emailMany(env, ctx, accts, w) {
   const acts = accts.map(a => a.act_id);
@@ -1446,36 +1491,41 @@ function storeRoll(piv, from, to, add) {
     amazon: { sales: s('totalAmazonSales'), orders: s('totalAmazonOrders'), net: s('amazonNetSales'), fees: s('totalAmazonFees'), refunds: s('totalAmazonRefunds') },
     tiktok_shop: { sales: s('totalTiktokShopsSales'), orders: s('totalTiktokShopsOrders'), net: s('totalTiktokShopsNetSales'), fees: s('totalTiktokShopsFees'), refunds: s('totalTiktokShopsRefunds') } };
 }
-async function storeBrand(env, ctx, a, w, piv) {
+async function storeBrand(env, ctx, a, w, piv, shop, early) {
   const cur = storeRoll(piv, w.from, w.to, ctx.addDays), prev = w.pf ? storeRoll(piv, w.pf, w.pt, ctx.addDays) : null;
   const series = dates(w.from, w.to, ctx.addDays).map(d => { const r = storeRoll(piv, d, d, ctx.addDays); return { date: d, revenue: r.revenue, orders: r.orders, aov: r.aov, new_share: r.new_share, discounts: r.discounts, sessions: r.sessions, conversion: r.conversion }; });
   const prev_series = w.pf ? dates(w.pf, w.pt, ctx.addDays).map(d => { const r = storeRoll(piv, d, d, ctx.addDays); return { date: d, revenue: r.revenue, orders: r.orders }; }) : [];
-  const gifts = await giftIds(env, a.act_id);
+  const shopify = sourceOf(piv)?.source === 'shopify';
   /* The online store's own gross, discounts, refunds and shipping beside the whole store's (NUM-7): store sales are the
      online store (v6), so its breakdown must be too. Grunk's other channels carry full price lines at near 100% off
      (Nov 26: whole store gross $27,835 against $6,618 on the online store). */
   /* The window before gets its own (review 2026-12-01): a compare is online store against online store, never against
-     every channel. Today counts with Shopify's own online store figures so far (synced hourly). */
-  if (sourceOf(piv)?.source === 'shopify') {
-    cur.web = await webRoll(env, ctx, a, w.from, w.to).catch(() => null);
-    if (prev && w.pf) prev.web = await webRoll(env, ctx, a, w.pf, w.pt).catch(() => null);
-    /* Cancelled orders left out of sales and refunds (shopsync.js CANCELLED ORDERS), for the line under Refunds on
-       Store > Sales: { orders, sales } on the whole store and on the online store, absent when a day has no count. */
-    const cx = cancelledRoll(await readCancelled(env, a.act_id, w.from, w.to), w.from, w.to);
-    if (cx) {
-      cur.cancelled = { orders: cx.orders, sales: cx.sales };
-      if (cur.web && cx.web) cur.web.cancelled = cx.web;
-    }
+     every channel. Today counts with Shopify's own online store figures so far (synced hourly). Both from the rows
+     storeOne already read (no read of their own since 2026-12-07). */
+  const rowsIn = (from, to) => ((shop && shop.rows[a.act_id]) || []).filter(r => r.day >= from && r.day <= to);
+  if (shopify) {
+    cur.web = webRollFrom(ctx, a, rowsIn(w.from, w.to), w.from, w.to);
+    if (prev && w.pf) prev.web = webRollFrom(ctx, a, rowsIn(w.pf, w.pt), w.pf, w.pt);
   }
   /* Products and sales channels (audit 2026-12-06, shoplines.js): each product's OWN order lines from Shopify (price x
      quantity less its discounts and refunds), every product, never an order's total split across its items. Scope = the
      store sales scope: Online Store orders when store sales are the online store's. Not wholly read yet (a window older
      than the history read, or while it fills): cartOrdersBlock, how many orders had each product (Triple Whale), with
      NO sales per product; never the old split order totals. */
-  const today = w.today || ctx.localDate(a.tz);
   const web = !!cur.web;
-  const lines = await readLines(env, a.act_id, w.from, w.to, today, { web }).catch(() => null);
-  const prevLines = w.pf ? await readLines(env, a.act_id, w.pf, w.pt, today, { web }).catch(() => null) : null;
+  /* Started by storeOne beside the store reads (2026-12-07): the gift list, the cancelled line and the product lines of
+     both windows, which were read one after another here. */
+  early.setWeb(web);
+  const [gifts, cancelRows, lines, prevLines] = await Promise.all([early.gifts, early.cancel, early.lines, early.prevLines]);
+  if (shopify) {
+    /* Cancelled orders left out of sales and refunds (shopsync.js CANCELLED ORDERS), for the line under Refunds on
+       Store > Sales: { orders, sales } on the whole store and on the online store, absent when a day has no count. */
+    const cx = cancelledRoll(cancelRows, w.from, w.to);
+    if (cx) {
+      cur.cancelled = { orders: cx.orders, sales: cx.sales };
+      if (cur.web && cx.web) cur.web.cancelled = cx.web;
+    }
+  }
   const prodRow = p => ({ id: p.id, title: p.title, orders: p.orders, qty: p.qty, revenue: p.sales, price: p.list_price, gift: isGift(p.id, p.list_price, gifts) });
   const productBlock = lines
     ? { products: lines.products.map(prodRow), product_basis: 'shopify_lines', product_scope: web ? 'web' : 'all', product_total: lines.product_total, product_orders: lines.line_orders, product_rows_max: null,
@@ -1523,14 +1573,15 @@ export function webWindowOk(rows, from, to, today, addDays, tz = 'UTC') {
   if (to >= today && !(rows || []).some(r => r.day === today && r.web_total_sales != null)) return false;
   return true;
 }
-/** The store roll of [from, to] on the online store's own Shopify figures, or null when a day has no split. */
-async function webRoll(env, ctx, a, from, to) {
-  const shop = await readShop(env, [a], from, to, { web: true });
-  const rows = shop.rows[a.act_id] || [];
-  if (!webWindowOk(rows, from, to, ctx.localDate(a.tz), ctx.addDays, a.tz || 'UTC')) return null;
-  const piv = overlayShopify({}, rows, from, to, { web: true });
-  const r = storeRoll(piv, from, to, ctx.addDays);
-  return { gross: r.gross, discounts: r.discounts, returns: r.returns, shipping: r.shipping, taxes: r.taxes, revenue: r.revenue, orders: r.orders };
+/** The store roll of [from, to] on the online store's own Shopify figures, or null when a day has no split. rows = the
+    brand's p_shop_daily rows of [from, to] with the web columns (readShop { web: true }), already read by storeOne. */
+function webRollFrom(ctx, a, rows, from, to) {
+  try {
+    if (!webWindowOk(rows, from, to, ctx.localDate(a.tz), ctx.addDays, a.tz || 'UTC')) return null;
+    const piv = overlayShopify({}, rows, from, to, { web: true });
+    const r = storeRoll(piv, from, to, ctx.addDays);
+    return { gross: r.gross, discounts: r.discounts, returns: r.returns, shipping: r.shipping, taxes: r.taxes, revenue: r.revenue, orders: r.orders };
+  } catch { return null; }
 }
 
 /* ---------- Email ---------- */

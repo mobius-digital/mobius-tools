@@ -260,4 +260,19 @@ await ok('a database without the web columns yet: a web caller still gets the wh
   assert.equal(piv.netSales[day(3)] - piv.totalNetTaxes[day(3)], 1080);
 });
 
+await ok('speed: the kept time zone formatters and day ends answer exactly as fresh ones, every time, across a clock change; a bad zone still falls back', async () => {
+  const { localDay } = await import('./src/storesource.js');
+  const fresh = (day, tz) => { const g = Date.parse(day + 'T00:00:00Z') + 864e5; const wall = ms => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' }).formatToParts(new Date(ms)).map(x => [x.type, x.value])); return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second); };
+    let ms = g - (wall(g) - g); ms = g - (wall(ms) - ms); return new Date(ms).toISOString().slice(0, 19).replace('T', ' '); };
+  for (const tz of ['America/Chicago', 'America/Los_Angeles', 'Europe/London', 'UTC'])
+    for (const day of ['2026-03-07', '2026-03-08', '2026-03-09', '2026-10-31', '2026-11-01', '2026-11-02', '2026-12-31'])
+      for (let i = 0; i < 2; i++) assert.equal(dayEndStamp(day, tz), fresh(day, tz), `${day} ${tz} call ${i + 1}`);
+  const at = Date.parse('2026-12-07T05:30:00Z');
+  assert.equal(localDay('America/Chicago', at), '2026-12-06');
+  assert.equal(localDay('America/Chicago', at), '2026-12-06');
+  assert.equal(localDay('UTC', at), '2026-12-07');
+  assert.equal(localDay('Not/AZone', at), '2026-12-07', 'a bad zone reads the UTC day, as before');
+  assert.equal(dayEndStamp('2026-11-19', 'Not/AZone'), '2026-11-20 00:00:00', 'a bad zone ends the day at UTC midnight, as before');
+});
+
 console.log(`\n${n} passed`);
