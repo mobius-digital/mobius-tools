@@ -72,9 +72,9 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
     { company: 'mobius', act_id: 'brand_harbor_and_pine', brand: 'Harbor & Pine', type: 'over_budget', title: 'Spending faster than budget', facts: 'On pace for $2,410 vs $2,000 a day', why: 'Likely the spend jump: $2,190 a day vs $1,640.' },
     { company: 'mobius', act_id: 'brand_tallgrass_apparel', brand: 'Tallgrass Apparel', type: 'client_unanswered', title: 'Client message unanswered 31 hours', facts: '#tallgrass, about the mystery box ads', why: null },
     ...(conn === 'day1' ? [] : [
-      { company: 'lucky', act_id: null, brand: 'Factory', type: 'factory_quiet', title: 'Golden Leaf quiet for 4 days', facts: 'Last message Dec 6, about polo sample timing', why: null },
+      { company: 'lucky', act_id: null, brand: 'Factory', type: 'factory_quiet', title: 'Golden Leaf quiet for 4 days', facts: 'Last message Dec 6, about polo sample timing', why: null, link: 'https://example.com/factory-desk' },
     ]),
-  ].map(f => ({ ...f, id: `${f.type}:${f.act_id || f.brand}:${today}`, ask: null, link: f.act_id ? link(f.act_id.replace('brand_', '')) : null, state: states[`${f.type}:${f.act_id || f.brand}:${today}`] || null }));
+  ].map(f => ({ ...f, id: `${f.type}:${f.act_id || f.brand}:${today}`, ask: null, link: f.link || (f.act_id ? link(f.act_id.replace('brand_', '')) : null), state: states[`${f.type}:${f.act_id || f.brand}:${today}`] || null }));
   const lw = [3602, 9840, 66142], lo = [31, 86, 571], lm = [2.02, 2.31, 2.64];
   const s14 = series(2.3, 29); s14[13] = lm[0];
   const day1 = conn === 'day1';
@@ -97,7 +97,7 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
     creators: { videos_waiting: 14, oldest_days: 2, payouts_owed: 22.26, payouts_listed: 168.66, posted_week: 11 },
     not_connected: NC,
   };
-  return { asOf: new Date(Date.parse(today + 'T10:52:00Z')).toISOString(), today, at, kind: day === 'monday' ? 'monday' : day === 'first' ? 'first' : 'day', cols: cols(today, at, day), brands, flags, lucky, people: PEOPLE,
+  return { asOf: new Date(Date.parse(today + (at === 'pm' ? 'T22:04:00Z' : 'T10:52:00Z'))).toISOString(), today, at, kind: day === 'monday' ? 'monday' : day === 'first' ? 'first' : 'day', cols: cols(today, at, day), brands, flags, lucky, people: PEOPLE,
     google: { list: 'ok', lucky: 'ok', client_id: null } };
 }
 

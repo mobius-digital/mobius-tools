@@ -69,7 +69,7 @@ function brandCard(b, d) {
   const sub0 = M.short$(c[0] && c[0].spend);
   const pace = C[0] && C[0].live && c[0] && c[0].budget_pct != null ? h('p', { class: 'mr-note' }, `${Math.round(c[0].budget_pct * 100)}% of today’s budget spent.`) : null;
   const card = h('button', { type: 'button', class: 'mr-card' + (st.tone === 'bad' ? ' flagged' : ''), 'aria-label': `${b.name}: store MER ${M.xx(c[0] && c[0].mer)}, goal ${M.xx(b.goal_mer)}. Open details` },
-    h('div', { class: 'mr-hd' }, h('span', { class: 'nm' }, b.name), pill(st.tone, st.word)),
+    h('div', { class: 'mr-hd' }, h('span', { class: 'nm' }, b.name), pill(st.tone, st.word + (st.tone === 'quiet' ? '' : C[0] && C[0].live ? ' so far' : ' yesterday'))),
     h('div', { class: 'mr-three' }, merCol(c[0] && c[0].mer, b.goal_mer, M.colWord(C[0]), sub0), merCol(c[1] && c[1].mer, b.goal_mer, M.colWord(C[1]), M.short$(c[1] && c[1].spend)), merCol(c[2] && c[2].mer, b.goal_mer, M.colWord(C[2]), M.short$(c[2] && c[2].spend))),
     pace,
     spark((b.days14 || []).map(x => x.mer), b.goal_mer),
@@ -156,6 +156,7 @@ function openBrand(b, from) {
       lst('Launches today', (b.launches_today || []).map(x => [x.title, [x.ads != null ? x.ads + ' ' + M.plural(x.ads, 'ads') : null, x.state].filter(Boolean).join(' · ')]), 'Nothing launches today.'),
       lst('Client asks open', (b.asks_open || []).map(x => ['“' + x.text + '”', [x.channel, x.who, x.hours != null ? x.hours + ' hours' : null].filter(Boolean).join(' · ')]), 'No client is waiting.')),
     brand ? h('div', { class: 'mr-shfoot' }, h('a', { class: 'mr-btn', style: 'display:inline-flex;align-items:center;text-decoration:none', href: `#/brand/${encodeURIComponent(brand.slug)}/home/index` }, 'Open ' + b.name)) : null);
+  if (from && from.focus) from.focus();   // Escape puts focus back on the card
   const s = sheet7({ title: b.name, body, wide: true });
   s.el.classList.add('mr-sheet');
   fillCalls(callsBox, brand);
@@ -168,13 +169,13 @@ async function fillCalls(box, brand) {
   const open = (r.calls || []).filter(c => !c.decided && !c.expired);
   if (r.error && !open.length) { box.replaceChildren(h('p', { class: 'mr-note' }, 'The calls could not be read: ' + r.error)); return; }
   if (!open.length) { box.replaceChildren(h('p', { class: 'mr-note' }, 'No calls waiting.')); return; }
-  box.replaceChildren(h('ul', { class: 'mr-calls' }, open.slice(0, 8).map(c => {
+  box.replaceChildren(...keep(h('ul', { class: 'mr-calls' }, open.slice(0, 8).map(c => {
     const raw = c.raw || {};
     const li = h('li', null, h('span', { class: 't' }, raw.action || c.label || 'Call', h('small', null, [raw.name || c.name, raw.why].filter(Boolean).join(' · '))));
     const yn = yesNo(c, res => { const w = res && res.decision === 'yes' ? 'Said yes.' : res && res.decision === 'no' ? 'Said no.' : 'Back to waiting.'; li.lastChild.replaceWith(h('span', { class: 'done' }, w)); });
-    li.append(yn || h('span', { class: 'done' }, 'Read only'));
+    li.append(yn || h('span', { class: 'done' }, 'Answer on the Buyer list'));
     return li;
-  })), open.length > 8 ? h('p', { class: 'mr-note' }, `${open.length - 8} more on the Buyer list.`) : null);
+  })), open.length > 8 ? h('p', { class: 'mr-note' }, `${open.length - 8} more on the Buyer list.`) : null));
 }
 
 /* ---------- the second company ---------- */
@@ -269,6 +270,8 @@ function handOff(f, row, btn) {
   const el = h('div', { class: 'mr-pop', role: 'dialog', 'aria-label': 'Hand off' });
   el.addEventListener('click', e => e.stopPropagation());
   POP = { el, row, btn }; row.classList.add('picking');
+  /* below the button, lifted so its foot stays on screen; on a phone it is a sheet over the tab bar (style.js) */
+  const place = () => { if (matchMedia('(max-width: 767px)').matches) { el.style.top = ''; return; } const r = btn.getBoundingClientRect(), hh = el.offsetHeight; let top = r.bottom + 8; if (top + hh > innerHeight - 16) top = Math.max(16, innerHeight - 16 - hh); el.style.top = top + scrollY + 'px'; };
   const paint = focusSel => {
     const person = people.find(p => p.name === who) || null, route = M.routeOf(f, person), date = M.dueDate(DATA.today, due);
     const msg = person ? M.messageOf(f, { person: person.name, ask, due: date }) : '';
@@ -293,11 +296,12 @@ function handOff(f, row, btn) {
         toast7({ text: route && route.via === 'message' ? `Saved. The message for ${person.name} is copied; send it yourself.` : `Sent to ${person.name}.`, undo: () => setState(f, 'morning.undo', {}, 'Undone.') });
       } catch (e) { err = 'Not sent: ' + errText(e); paint('.mr-btn.pri'); }
     });
-    const fx = el.querySelector(focusSel || '[data-p]') || el.querySelector('button'); if (fx) fx.focus();
+    const fx = el.querySelector(focusSel || '[data-p]') || el.querySelector('button'); if (el.isConnected) place(); if (fx) fx.focus({ preventScroll: true });
   };
   document.body.append(el); paint();
   const r = btn.getBoundingClientRect();
-  el.style.top = r.bottom + scrollY + 8 + 'px'; el.style.left = Math.max(16, r.right + scrollX - 380) + 'px';
+  el.style.left = Math.max(16, r.right + scrollX - 380) + 'px';
+  place();
 }
 function flagList(company) {
   const fl = DATA.flags.filter(f => f.company === company);
@@ -332,7 +336,7 @@ function draw(el, ctx, d) {
       h('p', { class: 'mr-line' }, h('span', { class: 'who' }, lname), h('span', null, lu.parts.map(p => (p.b ? h('b', null, p.b) : p.t)), lu.tail))),
     glass);
   const ruler = h('div', { class: 'mr-ruler', role: 'note', 'aria-label': 'What the three numbers mean' },
-    h('div', { class: 'what' }, 'Every card reads left to right: ', h('b', null, C.map(c => c.title.toLowerCase()).join(', ')), '. Brand cards are against their goal.'),
+    h('div', { class: 'what' }, 'Every card reads left to right: ', h('b', null, C.map(c => c.title).join(', ')), '. Brand cards are against their goal.'),
     h('div', { class: 'mr-cols3' }, C.map(c => h('span', null, c.title, h('i', null, c.range)))));
   const brands = h('div', { class: 'mr-grid4', id: 'mr-brands' }, d.brands.map(b => brandCard(b, d)), d.brands.length > 1 ? totalCard(d) : null);
   const mflags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Mobius red flags'), h('p', null, 'Mine puts it on The List. Hand off sends it to someone.')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-mobius' }, flagList('mobius')));

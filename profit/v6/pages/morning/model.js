@@ -77,6 +77,12 @@ export const ASKS = Object.freeze({
   ad_rejected: 'Fix or replace the rejected ad.',
   tracking_gap: 'Find where tracking dropped and fix it.',
   launch_late: 'Get the launch live today or tell me the new date.',
+  factory_quiet: 'Get an answer from the factory today and tell me where the order stands.',
+  buy_box: 'Find why we lost the buy box and get it back.',
+  bad_review: 'Reply to the review and tell me what went wrong.',
+  post_missed: 'Get the post up today or tell me the new date.',
+  refunds_jump: 'Find what is driving refunds and tell me the fix.',
+  cash_floor: 'Tell me which bills can wait and what money is coming in.',
 });
 export const askOf = f => (f && (f.ask || ASKS[f.type])) || 'Look into this and tell me what you find.';
 
@@ -118,7 +124,7 @@ export function stateWords(s) {
   if (!s) return '';
   if (s.kind === 'mine') return 'On The List.';
   const due = s.due ? ', due ' + new Date(s.due + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '';
-  if (s.status === 'done') return `Done by ${s.person}${due}.`;
+  if (s.status === 'done') return `Done by ${s.person}.`;
   const how = s.via === 'google' ? ' In their Google Tasks.' : s.via === 'slack' ? ' Slack DM sent.' : ' Send it yourself.';
   return `Handed to ${s.person}${due}.${how}`;
 }
