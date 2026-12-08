@@ -300,7 +300,7 @@ export function prodAlertRows(a, { brands = [], now = Date.now() } = {}) {
 export const AS_CLIENT_NOTE = 'This is the client\'s own list. It shows when the client is signed in.';
 
 /** The whole bell from the answers (v5 loadBell without the reads).
-    answers: { mywork, myworkError, notices, requests: { [brandId]: answer }, waiting, prodAlerts }
+    answers: { mywork, myworkError, notices, requests: { [brandId]: answer }, waiting, prodAlerts, nudge (prefs.nudge: Hide for today) }
     o: { role, asClient, brand, brands, built, now } */
 export function bellFrom(a = {}, { role = 'team', asClient = false, brand = null, brands = [], built, now = Date.now() } = {}) {
   const client = role === 'client';
@@ -310,14 +310,14 @@ export function bellFrom(a = {}, { role = 'team', asClient = false, brand = null
     const list = (brands || []).length ? brands : brand ? [brand] : [];
     const merged = { needs: [], watching: [], done: [] };
     for (const b of list) { const p = fromRequests((a.requests || {})[b.id], b, { now, brands, built }); for (const k of Object.keys(merged)) merged[k].push(...p[k]); }
-    return { ...mergeBell(merged, x), failed: [] };
+    return applySnooze({ ...mergeBell(merged, x), failed: [] }, a.nudge, now);
   }
   const mine = a.mywork ? fromMyWork(a.mywork, { brands, built }) : { needs: [], watching: [], done: [] };
   const out = mergeBell({ ...mine, needs: [...prodAlertRows(a.prodAlerts, { brands, now }), ...mine.needs, ...waitingRows(a.waiting)] }, x);
   const failed = (a.waiting && a.waiting.failed) || [];
   /* who and which day the worker says it is (the roster name and its own date), for My day's "+ Task" (v5 :263) */
   const mw = a.mywork || {};
-  return { ...out, failed, person: mw.person || null, today: mw.today || null, ...(a.myworkError ? { error: 'Your own list could not be read just now: ' + a.myworkError } : {}) };
+  return applySnooze({ ...out, failed, person: mw.person || null, today: mw.today || null, ...(a.myworkError ? { error: 'Your own list could not be read just now: ' + a.myworkError } : {}) }, a.nudge, now);
 }
 
 /** The ONE count: rows in Needs you, not items. */
@@ -343,4 +343,64 @@ export function noticeFoot(n) {
   if (n.kind === 'proposal') return 'This is a suggestion. Nothing changes by itself. Make the change in Ads and tap I did it, or tap No.';
   if (n.kind === 'release') return 'Until you tap Send to the client, the client sees nothing.';
   return 'Tap Done when you have seen it.';
+}
+
+/** Every bell row has a way off (Cole, Dec 7: "how do you even get rid of a notification or mark it off?").
+    quickOf(r, { canTick }) -> { label, icon, tip, name, body, said, local? }, never null for a Needs you row:
+      an open alert                      Hide for today (notices.done, the worker hides it until tomorrow)
+      a card notice (button kind card)   Mark read (notices.done)
+      any other tell or ask              Done (notices.done)
+      a production alert (sample world)  Mark read (local 'alertseen': for real these arrive as card notices)
+      a task, a setup line, a Slack ask
+      or a card on My work               Done, the write My day sends (actions.done, mywork.done), when this login may write
+      everything else (a proposal or a release that needs a real answer, "2 tasks late", the agency waiting rows, a
+      view only login's task)            Hide for today: a per-person snooze in the worker's prefs (me.prefs nudge,
+                                         key bell:<row>, until the next midnight), read back by bellFrom, so the bell,
+                                         its count, My day and Notifications agree on every device */
+const SNOOZE_TIP = 'Hides it for you until tomorrow. It comes back then if it still needs you.';
+const plainText = t => [].concat(t || '').map(p => (p && typeof p === 'object' ? p.b : p)).join('');
+/** The per-person snooze key of a row (prefs nudge key, at most 200 characters). */
+export function snoozeKey(r) {
+  if (!r) return '';
+  const k = r.notice && r.notice.id ? 'n:' + r.notice.id
+    : r.items ? 'tasks'
+    : r.item ? 'i:' + (r.item.id || r.item.ref || '')
+    : r.prod ? 'p:' + (r.prod.id || r.prod.card_id || '')
+    : r.agency ? 'w:' + (r.kind || '') + ':' + (r.brand || '')
+    : 't:' + plainText(r.text).slice(0, 80);
+  return ('bell:' + k).slice(0, 200);
+}
+/** The next midnight (this device's day), when a Hide for today ends. */
+export const endOfDay = (now = Date.now()) => { const d = new Date(now); d.setHours(24, 0, 0, 0); return d.getTime(); };
+export function snoozeOf(r, now = Date.now()) {
+  return { label: 'Hide for today', icon: 'eye-off', tip: SNOOZE_TIP, name: 'me.prefs', body: { nudge: { [snoozeKey(r)]: { state: 'snoozed', until: endOfDay(now) } } }, said: 'Hidden for today.', snooze: true };
+}
+export function quickOf(r, { canTick = false, now = Date.now() } = {}) {
+  if (!r) return null;
+  if (r.notice) {
+    const n = r.notice;
+    if (!n || n.state !== 'open') return null;
+    if (n.kind === 'alert') return { label: 'Hide for today', icon: 'eye-off', tip: 'Puts it away until tomorrow. It comes back if it is still true.', name: 'notices.done', body: { id: n.id, done: true }, said: 'Hidden for today.' };
+    if (n.kind === 'proposal' || n.kind === 'release') return snoozeOf(r, now);
+    if (n.button && n.button.kind === 'card') return { label: 'Mark read', icon: 'check', tip: 'Mark it read. It moves to Done today.', name: 'notices.done', body: { id: n.id, done: true }, said: 'Marked read.' };
+    return { label: 'Done', icon: 'check', tip: 'Mark it done. It moves to Done today.', name: 'notices.done', body: { id: n.id, done: true }, said: 'Done.' };
+  }
+  if (r.prod && r.prod.card_id) return { label: 'Mark read', icon: 'check', tip: 'Mark it read. Opening the card does the same.', name: 'prod.alertseen', local: 'alertseen', body: { card_id: r.prod.card_id }, said: 'Marked read.' };
+  const it = r.item;
+  if (canTick && it && !r.items) {
+    if (it.source === 'task' && it.ref) return { label: 'Done', icon: 'check', tip: 'Mark the task done. It moves to Done today.', name: 'actions.done', body: { id: it.ref, done: true }, said: 'Done.' };
+    if (it.source === 'onboard' && it.id) return { label: 'Done', icon: 'check', tip: 'Mark it done. It moves to Done today.', name: 'mywork.done', body: { key: it.id, done: true }, said: 'Done.' };
+    if (/^(slack|card):/.test(String(it.id || ''))) return { label: it.source === 'card' ? 'Mark read' : 'Done', icon: 'check', tip: it.source === 'slack' ? 'Tick the ask off here. Answer it in Slack too if it needs a reply.' : 'Mark it read. It moves to Done today.', name: 'mywork.done', body: { key: it.id, done: true }, said: 'Done.' };
+  }
+  return snoozeOf(r, now);
+}
+/** Every quick answer in a list of rows (the bell's Clear all): [{ row, q }]. */
+export const clearable = (rows, o) => (rows || []).map(row => ({ row, q: quickOf(row, o) })).filter(x => x.q);
+/** The rows this person hid for today leave Needs you (into Watching, "hidden for today"). nudge: prefs.nudge. */
+export function applySnooze(bell, nudge, now = Date.now()) {
+  if (!bell || !nudge || typeof nudge !== 'object') return bell;
+  const hid = r => { const v = nudge[snoozeKey(r)]; return !!(v && v.state === 'snoozed' && +v.until > now); };
+  const out = (bell.needs || []).filter(hid);
+  if (!out.length) return bell;
+  return { ...bell, needs: bell.needs.filter(r => !hid(r)), watching: [...out.map(r => ({ ...r, when: 'hidden for today' })), ...(bell.watching || [])] };
 }

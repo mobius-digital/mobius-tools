@@ -4,7 +4,9 @@
    A page lives at pages/<line>/<tab>.js and is imported only when visited:
      export default { title, controls: ['range','compare','attribution','mode'], async load(ctx), render(el, ctx, data), cleanup() }
      ctx = { route, session, brand, win, compare, attribution, mode, ask(text), setHead({ title, sub, actions }) }
-   The router paints a skeleton while load runs, re-runs load and render when a control the page lists changes,
+   The page on screen is never emptied for the next one (Dec 7): the new page draws off screen and swaps in once it
+   has content (present()); a slow one gets its head and a skeleton the page's size after GRACE ms. The router
+   re-runs load and render when a control the page lists changes,
    and drops a slow answer once the route moved on (a run ticket). A newer answer behind (lx:fresh) never paints the
    skeleton or rebuilds the frame: the page on screen stays until the new load is done, then is swapped in one step
    (update()), and fresh answers that land while a load runs are folded into one more update after it. A line with no page module opens the shared
@@ -181,7 +183,8 @@ function plainFrame(el) {
   const head = document.createElement('div'), body = document.createElement('div');
   head.className = 'plain-head'; body.className = 'plain-body'; body.id = 'content';
   el.replaceChildren(head, body);
-  return { body, setHead: ({ title, sub } = {}) => {
+  /* no off screen body here: the page draws in place (commit and placeholder only paint the skeleton) */
+  return { body, staged: false, commit: () => true, placeholder: n => body.replaceChildren(n || textNode('')), setHead: ({ title, sub } = {}) => {
     head.replaceChildren();
     const h1 = document.createElement('h1'); h1.textContent = title || ''; head.append(h1);
     if (sub) { const p = document.createElement('p'); p.textContent = sub; head.append(p); }
@@ -241,34 +244,74 @@ async function showPage(route, { soft = false } = {}) {
   const el = frame.body;
   const S = await states();
   if (my !== ticket) return;
+  /* the new page is on screen: the old one goes in the same step (shell.js frame commit) */
+  const shown = () => { if (my === ticket && frame.commit() !== false && !soft) scrollTop(); };
   if (failed) {
     el.replaceChildren(S ? S.errorState({ title: 'Could not open ' + line.label, text: failed.message, onRetry: () => show(route, { soft: true }) }) : textNode(failed.message));
+    shown();
     return;
   }
   if (!m) {
     el.replaceChildren(S ? S.empty({ title: line.label, text: line.text, icon: line.icon, action: oldLink(line, tabDef, ctx.brand) }) : textNode(line.text));
-    if (!soft) scrollTop();
+    shown();
     return;
   }
   mod = m;
   try { localStorage.setItem(LS6.last, href(route)); } catch {}
   rememberBrand(route);
+  const wait = present(frame, el, () => my === ticket, shown, { skeleton: () => (S ? S.skeleton('tile', 6) : textNode('')), now: !frame.staged || frame.blank });
   if (m.load) {
-    el.replaceChildren(S ? S.skeleton('tile', 6) : textNode(''));
     let data;
     try { data = await m.load(ctx); }
     catch (e) {
       if (my !== ticket || (e && e.name === 'AbortError')) return;
       el.replaceChildren(S ? S.errorState({ title: 'Could not load ' + title, text: (e && e.message) || 'Check the connection and try again.', onRetry: () => show(route, { soft: true }) }) : textNode(String(e && e.message)));
+      wait.stop(); shown();
       return;
     }
     if (my !== ticket) return;
     el.replaceChildren();
     m.render(el, ctx, data);
   } else { el.replaceChildren(); m.render(el, ctx, null); }
-  if (!soft) scrollTop();
+  wait.rendered();
   /* read the other date ranges ahead once this page's own reads are done (prefetch.js) */
   if (my === ticket) { try { afterShow(ctx, t0); } catch {} }
+}
+
+/* When a page drawing off screen goes on screen (Cole, Dec 7: "load in, load out, load in, load out"). The old page
+   stays until the new one has real content (not only a skeleton). Past GRACE ms with nothing ready, the new head and a
+   skeleton the size of the new page go up (placeholder), and the page swaps in when it has drawn anything; a page that
+   draws nothing at all still goes on screen after MAX ms. A page is never emptied once drawn: no blank between the
+   skeleton and the page (a page module importing its v7 view inside render() used to leave the body empty for that
+   import, then fill it). */
+export const GRACE = 300, MAX = 1500;
+const SKEL = '.skel, .l7-skel, .pbody-wait, [aria-busy="true"]';
+export function present(frame, el, live, shown, { skeleton = null, now = false, placeholder = true } = {}) {
+  const t0 = Date.now();
+  let rendered = false, done = false, mo = null, held = false;
+  const timers = [];
+  const stop = () => { done = true; if (mo) { try { mo.disconnect(); } catch {} } timers.forEach(clearTimeout); };
+  const hold = () => { if (held || !placeholder) return; held = true; try { frame.placeholder(skeleton ? skeleton() : null); } catch {} };
+  const has = () => !!(el.firstChild);
+  const real = () => has() && !(typeof el.querySelector === 'function' && el.querySelector(SKEL));
+  const check = () => {
+    if (done) return;
+    if (!live()) return stop();
+    const late = Date.now() - t0 >= GRACE;
+    if (!frame.staged) { if (rendered) { stop(); shown(); } return; }
+    if (real() || (rendered && (late || held) && has()) || (rendered && Date.now() - t0 >= MAX)) { stop(); shown(); return; }
+    if (late) hold();
+  };
+  if (now) hold();
+  if (frame.staged) {
+    if (typeof MutationObserver === 'function') { mo = new MutationObserver(check); mo.observe(el, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-busy'] }); }
+    else { const poll = () => { check(); if (!done && Date.now() - t0 < 60e3) timers.push(setTimeout(poll, 50)); }; timers.push(setTimeout(poll, 50)); }
+    timers.push(setTimeout(check, GRACE));
+  }
+  return {
+    stop,
+    rendered() { rendered = true; check(); if (!done) timers.push(setTimeout(check, GRACE), setTimeout(check, MAX)); },
+  };
 }
 /* A newer answer came in (lx:fresh): load again with the page still on screen, then swap the new render in one
    step. No frame rebuild, no skeleton, no blank, the scroll kept. A failed or dropped load leaves the page as it is.
@@ -289,10 +332,21 @@ async function update() {
     if (typingIn(frame.body)) { holdUntilFocusOut(frame.body); return; }
     if (m.cleanup) { try { m.cleanup(); } catch {} }
     currentCtx = ctx;
-    const el = frame.body, y = typeof window !== 'undefined' ? window.scrollY : 0;
-    el.replaceChildren();
-    m.render(el, ctx, data);
-    if (typeof window !== 'undefined' && window.scrollY !== y) { try { window.scrollTo(0, y); } catch {} }
+    const y = typeof window !== 'undefined' ? window.scrollY : 0;
+    const keepY = () => { if (typeof window !== 'undefined' && window.scrollY !== y) { try { window.scrollTo(0, y); } catch {} } };
+    if (frame.staged && frame.restage) {
+      /* drawn off screen, swapped in when it has content: the page on screen never empties (a render that imports
+         its view, or reads inside, would otherwise leave the body blank for that moment) */
+      const el = frame.restage();
+      el.replaceChildren();
+      m.render(el, ctx, data);
+      present(frame, el, () => m === mod && frame === currentFrame && frame.body === el, () => { if (frame.commit() !== false) keepY(); }, { placeholder: false }).rendered();
+    } else {
+      const el = frame.body;
+      el.replaceChildren();
+      m.render(el, ctx, data);
+      keepY();
+    }
   } finally {
     busy--;
     if (!busy && again) { again = false; update(); }
@@ -335,6 +389,7 @@ async function showMissing(route, my) {
   const first = (s.brands || [])[0];
   const text = missingText(route.brand);
   frame.body.replaceChildren(S ? S.empty({ title: 'Brand not found', text, icon: 'search', action: first ? pickLink(s, first) : null }) : textNode(text));
+  frame.commit();
 }
 /** One link out of the Brand not found page: All brands for the team, their own brand for a client. */
 function pickLink(s, first) {
