@@ -32,6 +32,11 @@ export async function notices(email, { client = false } = {}) {
   /* an older worker, or a refusal: the bell is exactly as it was without notices */
   return r.data && Array.isArray(r.data.bell) ? r : { data: null, error: r.error };
 }
+/** This person's prefs (ah GET /api/me/prefs, worker prefs.js): the bell reads nudge, its per-person Hide for today. */
+export async function myPrefs() {
+  if (isSample()) { const { samplePrefs } = await import('../profile/sample.js'); return sample(samplePrefs); }
+  return load('/api/me/prefs', 'ah', { maxAge: 0, fresh: true });
+}
 export async function requestsFor(act) {
   if (isSample()) return sample(() => sampleRequests(act));
   return load('/api/requests?act=' + enc(act || 'all'), 'ah', { maxAge: MIN });

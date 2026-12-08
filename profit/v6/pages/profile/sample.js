@@ -39,7 +39,15 @@ export const sampleAutomations = () => copy(state().automations);
 /** The sample side of a write. -> the answer the worker would give. */
 export function sampleApply(name, body = {}, { client = false } = {}) {
   const st = state();
-  if (name === 'me.prefs') { Object.assign(st.prefs, body.morning_dm != null ? { morning_dm: !!body.morning_dm } : {}); keep(); return { ok: true, prefs: copy(st.prefs) }; }
+  if (name === 'me.prefs') {
+    Object.assign(st.prefs, body.morning_dm != null ? { morning_dm: !!body.morning_dm } : {});
+    /* nudge keys merge one at a time, a state of null removes one (worker prefs.js updatePrefs); the bell's Hide for today */
+    if (body.nudge && typeof body.nudge === 'object') {
+      const n = st.prefs.nudge || (st.prefs.nudge = {});
+      for (const [k, v] of Object.entries(body.nudge)) { if (!v || v.state == null) delete n[k]; else n[k] = { state: v.state, until: +v.until || Date.now() + 864e5 }; }
+    }
+    keep(); return { ok: true, prefs: copy(st.prefs) };
+  }
   if (name === 'me.delivery') {
     const d = st[client ? 'client' : 'team'], types = d.catalog.types, n = (body && body.notify) || {};
     let cur = normalNotify(d.notify, types);

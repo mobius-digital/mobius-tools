@@ -19,7 +19,7 @@ import { session, setSession, can } from './session.js';
 import { isSample } from './data.js';
 import { write } from './write.js';
 import { BUILT } from './router.js';
-import { bellFrom, countOf, waitingFrom, quickOf, clearable } from './bell-model.js';
+import { bellFrom, countOf, waitingFrom, quickOf, clearable, snoozeKey } from './bell-model.js';
 import * as R from './pages/my-day/reads.js';
 import { sampleApply } from './pages/my-day/sample.js';
 import { modeFor } from './modes.js';
@@ -57,17 +57,19 @@ export async function loadBell(o = bellArgs()) {
   if (asClient) return bellFrom({}, opts);
   try {
     const client = role === 'client';
+    /* this person's Hide for today (prefs nudge); a failed read hides nothing */
+    const pp = R.myPrefs().then(r => (r && r.data && r.data.prefs && r.data.prefs.nudge) || null).catch(() => null);
     const n = await R.notices(me.email, { client });
     if (client) {
       const list = brands.length ? brands : brand ? [brand] : [];
       const requests = {};
       for (const b of list) requests[b.id] = (await R.requestsFor(b.id)).data;
-      return bellFrom({ notices: n.data, requests }, opts);
+      return bellFrom({ notices: n.data, requests, nudge: await pp }, opts);
     }
     /* Production team alerts: for real they are notices (button kind 'card'); the sample world builds its own rows */
     const prod = isSample() ? import('./pages/creative/reads.js').then(m => m.alertsFor()).catch(() => null) : null;
     const [mw, waiting, prodAlerts] = await Promise.all([R.myWork(me.email), loadWaiting({ brands, role }), prod]);
-    return bellFrom({ mywork: mw.data, myworkError: mw.data ? '' : R.msg(mw.error) || 'no answer', notices: n.data, waiting, prodAlerts }, opts);
+    return bellFrom({ mywork: mw.data, myworkError: mw.data ? '' : R.msg(mw.error) || 'no answer', notices: n.data, waiting, prodAlerts, nudge: await pp }, opts);
   } catch (e) {
     return { needs: [], watching: [], done: [], failed: [], error: 'Notifications could not be read just now.' };
   }
@@ -110,8 +112,13 @@ export async function bellWriteMany(list = []) {
   for (let i = 0; i < list.length; i++) {
     const { name, body } = list[i];
     try {
+      if (list[i].local === 'alertseen') {
+        /* production alerts only come as their own rows in the sample world (for real they are card notices) */
+        if (isSample()) (await import('./pages/creative/sample.js')).markAlertSeen(body.card_id);
+        out.done.push(i); continue;
+      }
       const j = await write(name, body);
-      if (isSample()) sampleApply(name, body, email);
+      if (isSample()) { if (name === 'me.prefs') (await import('./pages/profile/sample.js')).sampleApply(name, body); else sampleApply(name, body, email); }
       if (j && j.ok === false) throw new Error(j.error || 'not saved');
       out.done.push(i);
     } catch (e) { out.failed.push({ i, error: (e && e.message) || 'not saved' }); }
@@ -151,8 +158,8 @@ export function rowNode(r, { lead = false, actions = null, onGo = null, id = nul
 }
 
 let OPEN = null;
-/* the bell's own key for a row it can tick off (a notice id, a task ref or setup key) */
-const keyOf = r => String((r && ((r.notice && r.notice.id) || (r.item && (r.item.ref || r.item.id)))) || '');
+/* the bell's own key for a row (bell-model.js snoozeKey: one per row, the same key its Hide for today uses) */
+const keyOf = r => snoozeKey(r);
 /* rows ticked off here: out of the list (and the count) at once, until the read after the write lands */
 const GONE = new Set();
 const reduced = () => hasWin && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -216,8 +223,7 @@ export async function openBell(anchor) {
       const nodes = can2.map(x => list.querySelector('[data-row="' + cssEsc(keyOf(x.row)) + '"]')).filter(Boolean);
       tickOff(can2, nodes);
     } });
-    tooltip(b, n === 1 ? 'Ticks off the one row that can be. Rows that need a real answer stay.'
-      : 'Ticks off the ' + n + ' rows that can be (notices and tasks done, alerts hidden for today). Rows that need a real answer stay.');
+    tooltip(b, 'Takes all ' + n + ' rows off Needs you: notices and tasks marked done or read, the rest hidden for you until tomorrow.');
     clearSlot.replaceChildren(b);
   };
   const paint = () => {

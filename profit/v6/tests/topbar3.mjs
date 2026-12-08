@@ -101,26 +101,73 @@ await ok('an open alert offers Hide for today; a tell offers Done; both are noti
   assert.deepEqual(a.body, pageHide.body); assert.deepEqual(t.body, pageDone.body);
 });
 
-await ok('a proposal or a release needs a real answer: no quick Done in the bell; an answered notice has none', () => {
-  assert.equal(M.quickOf(N('proposal')), null);
-  assert.equal(M.quickOf(N('release')), null);
+await ok('a proposal or a release keeps its Answer and gets Hide for today (a per-person snooze); an answered notice has none', () => {
+  for (const k of ['proposal', 'release']) {
+    const q = M.quickOf(N(k), { now: Date.parse('2026-12-07T15:00:00') });
+    assert.equal(q.label, 'Hide for today'); assert.equal(q.name, 'me.prefs');
+    const [[key, v]] = Object.entries(q.body.nudge);
+    assert.equal(key, 'bell:n:n_' + k); assert.equal(v.state, 'snoozed');
+    assert.equal(v.until, new Date(2026, 11, 8).getTime(), 'until the next midnight');
+  }
   assert.equal(M.quickOf(N('tell', { state: 'done' })), null);
 });
 
-await ok('a task or a setup line: Done only when this login may write, the same write as My day (tickOf)', async () => {
-  const { tickOf } = await import('../pages/my-day/model.js');
-  const task = { item: { source: 'task', ref: 't9' }, text: 'Brief' }, onb = { item: { source: 'onboard', id: 'onb:x' }, text: 'Setup' };
-  assert.equal(M.quickOf(task), null, 'view only: nothing');
-  for (const r of [task, onb]) { const q = M.quickOf(r, { canTick: true }); const t = tickOf(r.item); assert.equal(q.name, t.name); assert.deepEqual(q.body, t.body); }
-  assert.equal(M.quickOf({ item: { source: 'slack', id: 's1' } }, { canTick: true }), null, 'a Slack ask is answered in Slack');
-  assert.equal(M.quickOf({ items: [{}], item: { source: 'task', ref: 'a' } }, { canTick: true }), null, 'a grouped row opens My day');
-  assert.equal(M.quickOf({ agency: true, text: '8 ad suggestions' }, { canTick: true }), null);
+await ok('a card notice is Mark read; a production alert row is Mark read (seen)', () => {
+  const card = M.quickOf(N('tell', { button: { kind: 'card', card: 'c1' } }));
+  assert.equal(card.label, 'Mark read'); assert.deepEqual(card.body, { id: 'n_tell', done: true });
+  const prod = M.quickOf({ prod: { id: 'al_1', card_id: 'card_434' }, text: 'Casey asked for changes' });
+  assert.equal(prod.label, 'Mark read'); assert.equal(prod.local, 'alertseen'); assert.equal(prod.body.card_id, 'card_434');
 });
 
-await ok('Clear all takes every row that can be ticked off and leaves the rest', () => {
-  const rows = [N('alert'), N('proposal'), N('tell'), { item: { source: 'task', ref: 't1' } }, { agency: true }];
-  assert.equal(M.clearable(rows, { canTick: true }).length, 3);
-  assert.equal(M.clearable(rows).length, 2);
+await ok('a task, a setup line, a Slack ask, a card: Done with the My day write; a view only login hides it for today instead', async () => {
+  const { tickOf } = await import('../pages/my-day/model.js');
+  const task = { item: { source: 'task', ref: 't9' }, text: 'Brief' }, onb = { item: { source: 'onboard', id: 'onb:x' }, text: 'Setup' };
+  assert.equal(M.quickOf(task).name, 'me.prefs', 'view only: Hide for today');
+  for (const r of [task, onb]) { const q = M.quickOf(r, { canTick: true }); const t = tickOf(r.item); assert.equal(q.name, t.name); assert.deepEqual(q.body, t.body); }
+  const ask = M.quickOf({ item: { source: 'slack', id: 'slack:C1:123.4' } }, { canTick: true });
+  assert.equal(ask.name, 'mywork.done'); assert.deepEqual(ask.body, { key: 'slack:C1:123.4', done: true });
+  assert.equal(M.quickOf({ items: [{}], item: { source: 'task', ref: 'a' }, text: '2 tasks late' }, { canTick: true }).label, 'Hide for today', 'a grouped row');
+  assert.equal(M.quickOf({ agency: true, kind: 'calls', brand: 'Northlake Golf', text: '8 ad suggestions' }, { canTick: true }).label, 'Hide for today');
+});
+
+await ok('every Needs you row of every sample person has a way off, and Clear all takes them all', async () => {
+  const { resetSample, PEOPLE } = await import('../pages/my-day/sample.js');
+  const { loadBell } = await import('../bell.js');
+  const { useFixtures } = await import('./_fixtures.mjs');
+  await useFixtures();
+  const { session, setSession } = await import('../session.js');
+  resetSample();
+  for (const p of PEOPLE) {
+    setSession({ me: { ...session().me, email: p.email } });
+    const b = await loadBell();
+    assert.ok(b.needs.length, p.email + ' has rows');
+    for (const r of b.needs) assert.ok(M.quickOf(r, { canTick: true }), 'no way off: ' + JSON.stringify(r.text));
+    assert.equal(M.clearable(b.needs, { canTick: true }).length, b.needs.length);
+    assert.equal(new Set(b.needs.map(M.snoozeKey)).size, b.needs.length, 'one key per row');
+  }
+});
+
+await ok('Hide for today: the snoozed row leaves Needs you (the count) until its time is up, then comes back', () => {
+  const now = Date.parse('2026-12-07T15:00:00');
+  const rows = [{ items: [{}], text: '2 tasks late' }, { agency: true, kind: 'calls', brand: 'A', text: '8 ad suggestions' }];
+  const nudge = { [M.snoozeKey(rows[0])]: { state: 'snoozed', until: M.endOfDay(now) } };
+  const b = M.applySnooze({ needs: rows, watching: [], done: [] }, nudge, now);
+  assert.equal(M.countOf(b), 1); assert.equal(b.watching[0].when, 'hidden for today');
+  assert.equal(M.countOf(M.applySnooze({ needs: rows, watching: [], done: [] }, nudge, M.endOfDay(now) + 1)), 2, 'back tomorrow');
+});
+
+await ok('a Hide for today in the sample world is kept and the bell reads it back (count, My day and Notifications share it)', async () => {
+  const { loadBell, bellWrite } = await import('../bell.js');
+  const before = await loadBell();
+  const row = before.needs.find(r => r.agency);
+  const q = M.quickOf(row);
+  const prof = await import('../pages/profile/sample.js');
+  prof.sampleApply(q.name, q.body);
+  const after = await loadBell();
+  assert.equal(M.countOf(after), M.countOf(before) - 1);
+  assert.ok(!after.needs.some(r => M.snoozeKey(r) === M.snoozeKey(row)));
+  prof.sampleApply('me.prefs', { nudge: { [M.snoozeKey(row)]: { state: null } } });
+  assert.equal(M.countOf(await loadBell()), M.countOf(before));
 });
 
 await ok('the bell panel: Done / Hide for today beside Open, Clear all, the row folds away and the count drops at once (source)', () => {

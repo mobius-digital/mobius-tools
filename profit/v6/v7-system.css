@@ -2168,3 +2168,8 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .top-phone :is(.v7-refresh, .rbtn, .me-btn, .tb-ic) { width: 36px; min-width: 36px; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { border-color: transparent; box-shadow: none; }
 }
+/* the phone bell's count sits on the top-right corner, small, so the bell itself shows (it covered the icon) */
+@media (max-width: 767px) {
+  :root[data-look="v7"] .top.tb7 .top-phone .rbtn { overflow: visible; }
+  :root[data-look="v7"] .top.tb7 .top-phone .rbtn .badge { top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10.5px; line-height: 16px; box-shadow: 0 0 0 2px var(--ground-a, var(--bg)); }
+}
