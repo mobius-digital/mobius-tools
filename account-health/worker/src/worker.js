@@ -65,6 +65,7 @@ import { handlePrefs, morningPeople } from './prefs.js';
 import { handleNotifyAreas } from './notifyareas.js';
 import { morningTick, handleMorning } from './morning.js';
 import { coleMorningTick, handleColeMorning } from './colemorning.js';
+import { handleMorningReport } from './morningreport.js';
 import { standingTick, handleStanding, handleClientUpdateButton } from './standing.js';
 import { todayTick } from './todaypost.js';
 import { laneBlocks, laneLines, lanePost, laneWho, laneOwner, fyi, roundupTick } from './lane.js';
@@ -102,7 +103,7 @@ import { handleVoice } from './voice.js';
 import { handleStudioAI } from './studio-ai.js';
 import { serveVideo, serveRef } from './studio-video.js';
 import { prodAlertTick } from './prodalerts.js';
-import { handleBrandAsana, handleAsanaHook, brandAsanaTick, unifyGoals, mondayTick, runMondayPlan, testMinimumsDue, refreshAccountAvg, useFetch as brandAsanaFetch, asana, asanaAll, readDoc as brandReadDoc } from './asana-brand.js';
+import { handleBrandAsana, handleAsanaHook, brandAsanaTick, unifyGoals, mondayTick, runMondayPlan, testMinimumsDue, refreshAccountAvg, useFetch as brandAsanaFetch, asana, asanaAll, readDoc as brandReadDoc, googleToken } from './asana-brand.js';
 import { ideaStart, runIdeaJob, handleIdeaAction, adminIdea, useExits, useFetch as ideasFetch } from './ideas.js';
 import { handleAtria, useFetch as atriaFetch } from './atria.js';
 import { handleMcp } from './mcp.js';
@@ -7943,6 +7944,9 @@ function smokeDeps() {
 /* morning.js: the numbers as the owner over the PROFIT binding, filtered per person with brandsFor. */
 /* colemorning.js: Cole's 5am DM, yesterday vs plan for every brand (2026-12-01). briefData = the month pace, storeDaily = the online store split. */
 function coleMorningDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, localDate, listAccounts, briefData, storeDaily, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n) }; }
+/* morningreport.js: Cole's Morning report page (2026-12-08). spendFor = the Daily Brief's spend per day; liveDailyBudget = today's
+   Meta budgets; googleToken = the service account's domain-wide delegation (Google Tasks); fetch = the counted xfetch. */
+function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n) }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
 /* meetings.js: Fireflies in, Asana / the weekly report / Requests / Slack out. */
 /* checkin.js: the daily check-in and the review posts. prod = what prodwork's decide needs (the Production route's deps). */
@@ -10500,6 +10504,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
 
     /* Cole's morning DM: the preview and Send now (owner only; colemorning.js). */
     if (path === '/api/cole-morning' || path === '/api/cole-morning/send') return handleColeMorning(request, env, path, isOwner, coleMorningDeps(), json);
+    /* Cole's Morning report page and its flag buttons (owner only; morningreport.js). */
+    if (path === '/api/morning-report' || path.startsWith('/api/morning-report/')) return handleMorningReport(request, env, url, path, isOwner, morningReportDeps(), json);
 
     /* ---- Team: who can sign in, and at what level ----
        `allowedEmails` (who may sign in from outside the Mobius domain) and
