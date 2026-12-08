@@ -234,4 +234,34 @@ await ok('fallback for a window the order lines do not cover: orders per product
   assert.equal(none.product_basis, 'pending');
 });
 
+await ok('speed: a database that has the line tables is probed once (one batch), with no create or alter; a missing table still gets them', async () => {
+  const { db, DB } = makeDb();
+  await ensureLines({ DB });                                  // a fresh database: tables made
+  const seen = [];
+  const spy = { prepare: sql => { seen.push(sql); return DB.prepare(sql); }, batch: list => { seen.push('BATCH'); return DB.batch(list); } };
+  await Promise.all([ensureLines({ DB: spy }), ensureLines({ DB: spy })]);
+  assert.equal(seen.filter(x => x === 'BATCH').length, 1, 'two reads at once share one probe');
+  assert.ok(!seen.some(x => /CREATE|ALTER/i.test(x)), 'no DDL on a ready database: ' + seen.filter(x => /CREATE|ALTER/i.test(x)).join(' | '));
+  db.exec('DROP TABLE p_shop_channel_daily');
+  const DB2 = { prepare: DB.prepare, batch: DB.batch };
+  await ensureLines({ DB: DB2 });
+  assert.ok(db.prepare(`SELECT name FROM sqlite_master WHERE name = 'p_shop_channel_daily'`).get(), 'a missing table is made again');
+});
+
+await ok('speed: readLines takes the scope as a promise (the store read starts it before it knows the scope), same answer', async () => {
+  const { db, DB } = makeDb();
+  const env = { DB };
+  await ensureLines(env);
+  db.prepare(`INSERT INTO p_shop_lines_day (act_id, day, read_at, line_orders, web_line_orders, product_sales, web_product_sales) VALUES (?,?,?,?,?,?,?)`).run(ACT, '2026-12-01', '2026-12-03 00:00:00', 3, 1, 90, 30);
+  db.prepare(`INSERT INTO p_shop_product_daily (act_id, day, product_id, title, qty, orig, sales, orders, web_qty, web_sales, web_orders) VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(ACT, '2026-12-01', '7', 'Wedge', 3, 120, 90, 3, 1, 30, 1);
+  db.prepare(`INSERT INTO p_shop_channel_daily (act_id, day, source, orders, sales) VALUES (?,?,?,?,?)`).run(ACT, '2026-12-01', 'web', 1, 30);
+  for (const web of [true, false]) {
+    const plain = await readLines(env, ACT, '2026-12-01', '2026-12-01', '2026-12-06', { web });
+    const later = await readLines(env, ACT, '2026-12-01', '2026-12-01', '2026-12-06', { web: new Promise(r => setTimeout(() => r(web), 5)) });
+    assert.ok(plain, 'covered');
+    assert.deepEqual(later, plain);
+  }
+  assert.equal((await readLines(env, ACT, '2026-12-01', '2026-12-01', '2026-12-06', { web: Promise.resolve(true) })).product_total, 30);
+});
+
 console.log(`\n${n} passed`);

@@ -1974,6 +1974,13 @@ https://claude.ai/artifact/M7EZSeAkxXXWrZE5TcXGZT). Commits f7761ce (data) and d
   `MODEL_TABS`) = platform or a Triple Whale model; spend and delivery always the platform's.
   Amazon and Email rows carry `platform_revenue: null` so no fake gap is drawn. The Shopify bridge
   hides itself on wholesale-heavy brands (gross > 1.6x revenue + discounts, or > 2x revenue).
+- **Store read speed (2026-12-07)**: one brand's `/api/hub/store` (hub.js `storeOne`) reads Shopify's days ONCE for the
+  window and the one before (with the web columns) beside `tw_daily`, and starts the gift list, cancelled line and
+  product line reads at the same moment: about 4 rounds of reads instead of 17 to 20 one after another. The switch,
+  `webRollFrom` and the cancelled line use those rows; never add a read back inside `storeBrand`. A window whose days
+  have all ended is memoized 5 minutes (today never). `sumM` answers a one-day window with one lookup; storesource.js
+  keeps one time zone formatter per zone. Prove a change returns the same answer with
+  `node profit/worker/tools/store-equal.mjs <old src> profit/worker/src` (live data, read only, deep equality).
 - **Dashboards are editable by hand** (`dashEditor(d)` above `renderDash`): Build one by hand on the
   list, Edit on an open dashboard; name, for, brand, range, compare, blocks in order (tiles with metric
   chips from `DASH_TILES`, brands with `DASH_COLS`, channels, daily, email, note), up/down/remove,

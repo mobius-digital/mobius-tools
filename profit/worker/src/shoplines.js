@@ -56,8 +56,20 @@ const SHOPIFY_COLS = ['lines_op TEXT', 'lines_recent_at TEXT', 'lines_back TEXT'
     week never holds the rest of history. */
 export const BACK_TRIES = 3;
 const READY = new WeakSet();
+/* One look (2026-12-07): the three tables and the six p_shopify columns are probed in one batch (one subrequest), and only
+   a database missing any of them runs the DDL below (3 creates and 6 alters, one after another, on every fresh isolate
+   before: the store read's first page load paid ten round trips for it). */
+const LINES_PROBE = [`SELECT ${SHOPIFY_COLS.map(c => c.split(' ')[0]).join(', ')} FROM p_shopify LIMIT 0`,
+  `SELECT 1 FROM p_shop_product_daily LIMIT 0`, `SELECT 1 FROM p_shop_channel_daily LIMIT 0`, `SELECT 1 FROM p_shop_lines_day LIMIT 0`];
+const PROBING = new WeakMap();
 export async function ensureLines(env) {
   if (env && env.DB && READY.has(env.DB)) return;
+  if (typeof env.DB.batch === 'function') {
+    /* two reads asking at once share the one probe */
+    let p = PROBING.get(env.DB);
+    if (!p) { p = Promise.resolve().then(() => env.DB.batch(LINES_PROBE.map(s => env.DB.prepare(s)))).then(() => true, () => false); PROBING.set(env.DB, p); p.then(() => PROBING.delete(env.DB)); }
+    if (await p) { READY.add(env.DB); return; }
+  }
   for (const s of LINES_DDL) await env.DB.prepare(s).run().catch(() => {});
   for (const c of SHOPIFY_COLS) await env.DB.prepare(`ALTER TABLE p_shopify ADD COLUMN ${c}`).run().catch(() => {});
   if (await env.DB.prepare(`SELECT lines_op FROM p_shopify LIMIT 1`).all().then(() => true, () => false)) READY.add(env.DB);
@@ -327,16 +339,18 @@ export function linesCovered(rows, from, to, today) {
  * web: true = Online Store orders only (when store sales are the online store's). -> { products, channels, product_total, line_orders }
  */
 export async function readLines(env, act, from, to, today, { web = false } = {}) {
+  /* web may be a promise (the store read starts this before it knows the scope): it is awaited only once the days
+     are covered, below. */
   await ensureLines(env);
   const { results: days } = await env.DB.prepare(`SELECT day, read_at, line_orders, web_line_orders, product_sales, web_product_sales FROM p_shop_lines_day WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3`)
     .bind(act, from, to).all().catch(() => ({ results: [] }));
   if (!linesCovered(days, from, to > today ? today : to, today)) return null;
-  const q = web ? 'web_' : '';
-  const { results: prods } = await env.DB.prepare(
+  const q = (await web) ? 'web_' : '';
+  const [{ results: prods }, { results: chans }] = await Promise.all([env.DB.prepare(
     `SELECT product_id id, MAX(title) title, SUM(${q}qty) qty, SUM(orig) orig, SUM(qty) all_qty, SUM(${q}sales) sales, SUM(${q}orders) orders
-       FROM p_shop_product_daily WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3 GROUP BY product_id`).bind(act, from, to).all().catch(() => ({ results: [] }));
-  const { results: chans } = await env.DB.prepare(
-    `SELECT source, SUM(orders) orders, SUM(sales) sales FROM p_shop_channel_daily WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3 GROUP BY source`).bind(act, from, to).all().catch(() => ({ results: [] }));
+       FROM p_shop_product_daily WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3 GROUP BY product_id`).bind(act, from, to).all().catch(() => ({ results: [] })),
+  env.DB.prepare(
+    `SELECT source, SUM(orders) orders, SUM(sales) sales FROM p_shop_channel_daily WHERE act_id = ?1 AND day BETWEEN ?2 AND ?3 GROUP BY source`).bind(act, from, to).all().catch(() => ({ results: [] }))]);
   const products = (prods || []).filter(p => num(p.qty) > 0 || num(p.sales) > 0)
     .map(p => ({ id: String(p.id), title: p.title || String(p.id), qty: num(p.qty), sales: r2(num(p.sales)), orders: num(p.orders),
       list_price: num(p.all_qty) > 0 ? r2(num(p.orig) / num(p.all_qty)) : null }))

@@ -1577,12 +1577,11 @@ const gapByOrder = people => [2, 3, 4].map(n => {
 async function productTitles(env, acct, ids) {
   if (!acct.tw_shop || !ids.length) return {};
   const key = `productTitles:${acct.act_id}`;
-  let cache = null;
-  try { const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first(); cache = row ? JSON.parse(row.value) : null; } catch { cache = null; }
   /* Retired products (an old Carver id with 2,000 first orders) are not in the public
-     listing. settings productNames:<act> = {"<id>": "name"} names them by hand and wins. */
-  let manual = {};
-  try { const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(`productNames:${acct.act_id}`).first(); manual = row ? JSON.parse(row.value) : {}; } catch { manual = {}; }
+     listing. settings productNames:<act> = {"<id>": "name"} names them by hand and wins.
+     Both settings rows are read at the same time (2026-12-07, the store read's speed pass). */
+  const setting = (k, none) => env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(k).first().then(row => (row ? JSON.parse(row.value) : none)).catch(() => none);
+  let [cache, manual] = await Promise.all([setting(key, null), setting(`productNames:${acct.act_id}`, {})]);
   /* prices ride along (review 2026-12-01): the lowest variant price, for the products table's gift and add-on mark */
   /* types ride along too (2026-12-02): the store's product type, for the category view of what customers buy next */
   /* and the store status (2026-12-02): 'active' for every product in the public listing, the Admin API's own status
