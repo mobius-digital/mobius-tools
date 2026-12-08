@@ -36,6 +36,8 @@ export function stateOf(b) {
   if (m < g) return { tone: 'bad', word: 'Under goal' };
   return { tone: 'good', word: 'At goal' };
 }
+/** A brand with no store sales and no ad spend in any column or day has nothing to show: its card is left out. */
+export const hasNumbers = b => (b && b.cols || []).some(c => c && (n(c.sales) != null || n(c.spend) != null)) || (b && b.days14 || []).some(x => x && (n(x.sales) != null || n(x.spend) != null));
 export const atGoal = (v, g) => (n(v) == null || n(g) == null ? null : n(v) >= n(g));
 
 /** The Mobius top line: "5 of 7 brands at goal. Ice & Gold under goal, VetriPaws had no web sales." */

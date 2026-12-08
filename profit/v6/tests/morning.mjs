@@ -18,6 +18,12 @@ ok('a brand card leads with the right state', () => {
   assert.equal(M.stateOf(brand({})).word, 'No numbers yet');
 });
 
+ok('a brand with no numbers anywhere is left out; one number is enough to show it', () => {
+  assert.equal(M.hasNumbers({ cols: [{ sales: null, spend: null }], days14: [{ sales: null, spend: null }] }), false);
+  assert.equal(M.hasNumbers({ cols: [{ sales: null, spend: 0 }] }), true);
+  assert.equal(M.hasNumbers({ cols: [], days14: [{ sales: 12, spend: null }] }), true);
+});
+
 ok('the Mobius top line counts only brands it can judge', () => {
   const l = M.mobiusLine([brand({ spend: 1, sales: 3, mer: 3 }, { name: 'A' }), brand({ spend: 1, sales: 0, mer: 0 }, { name: 'C' }), brand({}, { name: 'D' })]);
   assert.equal(l.lead, '1 of 2 brands at goal.');
