@@ -338,10 +338,12 @@ function draw(el, ctx, d) {
   const ruler = h('div', { class: 'mr-ruler', role: 'note', 'aria-label': 'What the three numbers mean' },
     h('div', { class: 'what' }, 'Every card reads left to right: ', h('b', null, C.map(c => c.title).join(', ')), '. Brand cards are against their goal.'),
     h('div', { class: 'mr-cols3' }, C.map(c => h('span', null, c.title, h('i', null, c.range)))));
-  const brands = h('div', { class: 'mr-grid4', id: 'mr-brands' }, d.brands.map(b => brandCard(b, d)), d.brands.length > 1 ? totalCard(d) : null);
+  const shown = d.brands.filter(M.hasNumbers), empty = d.brands.filter(b => !M.hasNumbers(b));
+  const brands = h('div', { class: 'mr-grid4', id: 'mr-brands' }, shown.map(b => brandCard(b, d)), shown.length > 1 ? totalCard({ ...d, brands: shown }) : null);
+  const emptyNote = empty.length ? h('p', { class: 'mr-note' }, `Not shown: ${empty.map(b => b.name).join(', ')}. No store sales or ad spend are coming in for ${empty.length === 1 ? 'it' : 'them'} yet.`) : null;
   const mflags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Mobius red flags'), h('p', null, 'Mine puts it on The List. Hand off sends it to someone.')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-mobius' }, flagList('mobius')));
   const lflags = h('section', { class: 'mr-sec', id: 'mr-lf', 'aria-labelledby': 'mr-lfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-lfh' }, lname + ' red flags')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-lucky' }, flagList('lucky')));
-  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand.')), brands);
+  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand.')), brands, emptyNote);
   const lucky = luckySection(d);
   const phone = matchMedia('(max-width: 767px)').matches;
   const google = d.google && (d.google.list !== 'ok' || d.google.lucky !== 'ok') ? h('p', { class: 'mr-note', role: 'status' }, googleWords(d.google)) : null;

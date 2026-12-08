@@ -411,7 +411,7 @@ export async function buildMorningReport(env, d, { today = d.centralDate(), at }
       `"${clip(old[0].text, 140)}"${old[0].who ? ` from ${old[0].who}` : ''}${old[0].channel ? ` in ${old[0].channel}` : ''}.${old.length > 1 ? ` ${old.length - 1} more waiting over a day.` : ''}`);
     const late = R.cards ? (R.cards[a.act_id] || []).filter(c => c.day < today && !['live', 'scheduled'].includes(c.board_stage) && c.stage !== 'live') : [];
     if (late.length) addFlag(a, 'launch_late', a.act_id, `${late.length} launch${late.length === 1 ? '' : 'es'} late`,
-      late.slice(0, 3).map(c => `${c.num ? `#${c.num} ` : ''}${clip(c.title, 60)} (due ${shortDay(c.day)})`).join(', ') + (late.length > 3 ? `, and ${late.length - 3} more` : '') + '.');
+      late.slice(0, 2).map(c => `${c.num ? `#${c.num} ` : ''}${clip(c.title, 160)} (due ${shortDay(c.day)})`).join('; ') + (late.length > 2 ? `; and ${late.length - 2} more` : '') + '.');
   }
   for (const a of brands) {
     const S = series[a.act_id];
