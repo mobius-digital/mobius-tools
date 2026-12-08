@@ -4,7 +4,15 @@ import { addStyles } from '../../kit.js';
 
 const CSS = `
 .bl-panel { display: grid; gap: var(--sp-3); min-width: 0; }
+.bl-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 32px; }
 .bl-head { margin: 0; font-size: var(--fs-14); color: var(--ink-2); }
+.bl-clear { flex: none; display: flex; }
+.bl-clear .btn { white-space: nowrap; }
+/* a row ticked off in the bell: it fades and slides right, then its height closes (bell.js leave) */
+.bl-row.bl-leave { overflow: hidden; opacity: 0; transform: translateX(24px); padding-top: 0; padding-bottom: 0; border-top-color: transparent;
+  transition: opacity .16s var(--ease-out, ease-out), transform .2s var(--ease-out, ease-out), height .2s var(--ease-out, ease-out) .06s, padding .2s var(--ease-out, ease-out) .06s; }
+.bl-q.ok .ic { color: var(--good); }
+@media (prefers-reduced-motion: reduce) { .bl-row.bl-leave { transition: none; } }
 .bl-head b { font-family: var(--display); font-size: var(--fs-20); color: var(--ink); margin-right: 4px; }
 .bl-tabs .tabs { overflow-x: auto; scrollbar-width: none; }
 .bl-list { display: grid; min-width: 0; }

@@ -68,7 +68,11 @@ export function mount(el, opts = {}) {
   S.viewing = h('div', { class: 'viewing', role: 'status' });
   S.asBar = h('div', { class: 'as-bar-slot', hidden: true });
   S.headEl = h('div', { class: 'phead' });
-  S.body = h('div', { class: 'pbody', id: 'content', tabindex: '-1' });
+  /* until the first page draws: the same skeleton the router shows (kit/states.js skeleton('tile', 6)), so the first
+     paint after the loader is the page's shape, not an empty frame */
+  S.body = h('div', { class: 'pbody pbody-wait', id: 'content', tabindex: '-1', 'aria-busy': 'true' },
+    h('div', { class: 'skel tile', 'aria-label': 'Loading' }, Array.from({ length: 6 }, () => h('div', { class: 'sk-tile' }, h('i', { class: 'sk w40' }), h('i', { class: 'sk h20 w60' }), h('i', { class: 'sk h28' }), h('i', { class: 'sk w50' })))));
+  S.body.style.minHeight = waitHeight(140) + 'px';
   /* v7: the attribution line sits between the page head and the page (drawAttr); empty and hidden in the old look */
   S.attrEl = h('div', { class: 'v7-attr-slot', hidden: true });
   S.page = h('main', { class: 'page' }, S.headEl, S.attrEl, S.body);
@@ -489,10 +493,29 @@ function drawTop7() {
   /* the date controls go in before the bar is swapped in: one paint, final shape */
   drawControls7(S.ctlIds || [], S.ctlRow, S.phoneCtl);
   swap(S.top, desk, S.phoneRow, S.phoneCtl);
+  snapPills(S.top);
+}
+/* Each pill's width rounded up to a whole pixel (a min-width), so the pills after it start on a whole pixel and no edge
+   or word sits between two pixels (the soft look at 1280 and on Windows scaling). Again once the fonts have loaded. */
+const PILLS = '.tb-c, .brand-sw, .v7-refresh, .v7-chip, .rbtn, .me-btn, .tseg, .top-slot > button';
+export function snapPills(root) {
+  if (!root || typeof requestAnimationFrame !== 'function') return;
+  const run = () => {
+    for (const el of root.querySelectorAll(PILLS)) {
+      if (!el.offsetParent) continue;
+      el.style.minWidth = '';
+      if (parseFloat(getComputedStyle(el).flexGrow) > 0) continue;   // a pill that fills the row (the phone brand) takes the rest
+      const w = el.getBoundingClientRect().width;
+      if (w && Math.abs(w - Math.round(w)) > 0.01) el.style.minWidth = Math.ceil(w) + 'px';
+    }
+  };
+  requestAnimationFrame(run);
+  try { if (document.fonts && document.fonts.status !== 'loaded') document.fonts.ready.then(() => requestAnimationFrame(run)); } catch {}
 }
 function drawTop7Phone() {
   S.phoneAct = S.head.phoneAction || null;
   swap(S.phoneRow, brandButton(), h('span', { class: 'sp' }), S.phoneAct, refreshButton(true), askButton(), bellButton(), meButton(), moreButton(true));
+  snapPills(S.phoneRow);
 }
 function drawControls7(ids, row, prow) {
   const build = () => {
@@ -708,21 +731,98 @@ function drawAttr() {
     S.attrEl.hidden = false;
   }).catch(() => {});
 }
-/** frame(route, { line, tab, controls, attr }): clears the page and returns { body, setHead }. attr: the page module's
-    attrLine (false: no credited numbers; an object: a fixed model), for the v7 attribution line. */
+/** frame(route, { line, tab, controls, attr }): a new page frame; returns { body, setHead, staged, commit, placeholder }.
+    attr: the page module's attrLine (false: no credited numbers; an object: a fixed model), for the v7 attribution line.
+    Cole, Dec 7: "load in, load out, load in, load out". The page on screen is never emptied to make room for the next
+    one. The new page draws into its own body, laid out off to the side (fixed, hidden, the same width), while the old
+    head and page stay. commit() swaps head and body in one step; placeholder(px) puts the new head and a skeleton the
+    size of the new page in place when the new page is slow, and commit() then swaps the skeleton for the page. */
+const HEIGHTS = new Map();   // the last drawn height of each page (route), so its skeleton opens at its own size
+let STAGED = null;           // the body a page is drawing into off screen, not committed yet
+let FID = 0;                 // the newest frame: an older page's late setHead never writes the new page's head state
+/* a new page body laid out at the page's width (charts measure it) but out of the flow and unseen */
+function stage() {
+  if (STAGED && STAGED.parentNode) STAGED.remove();
+  const r = S.body && S.body.isConnected && S.body.getBoundingClientRect ? S.body.getBoundingClientRect() : null;
+  const body = h('div', { class: 'pbody pbody-next', tabindex: '-1', 'aria-hidden': 'true', inert: '' });
+  Object.assign(body.style, { position: 'fixed', top: (r ? Math.round(r.top) : 0) + 'px', left: (r ? Math.round(r.left) : 0) + 'px', width: (r && r.width ? Math.round(r.width) : Math.max(320, (S.page && S.page.clientWidth) || 0)) + 'px', visibility: 'hidden', pointerEvents: 'none', zIndex: '-1' });
+  S.page.append(body);
+  return (STAGED = body);
+}
+/* a skeleton's height when the page's own is not known: the rest of the screen below the bar */
+const waitHeight = top => Math.max(320, Math.round((typeof innerHeight === 'number' ? innerHeight : 800) - top - 24));
+/* keep a min-height on a body until it has no skeleton parts left (or 4 s) */
+const SKEL_PARTS = '.skel, .l7-skel, [aria-busy="true"]';
+function hold(body, minH) {
+  body.style.minHeight = minH;
+  const done = () => { if (mo) mo.disconnect(); clearTimeout(t); body.style.minHeight = ''; };
+  const check = () => { if (!body.querySelector(SKEL_PARTS)) done(); };
+  const mo = typeof MutationObserver === 'function' ? new MutationObserver(check) : null;
+  if (mo) mo.observe(body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'aria-busy'] });
+  const t = setTimeout(done, 4000);
+  check();
+}
+/* the staged body takes the place of the page (or the skeleton) on screen, in one step */
+function place(body) {
+  STAGED = null;
+  for (const k of ['position', 'top', 'left', 'width', 'visibility', 'pointerEvents', 'zIndex']) body.style[k] = '';
+  body.classList.remove('pbody-next'); body.removeAttribute('aria-hidden'); body.removeAttribute('inert');
+  body.id = 'content';
+  if (S.body && S.body !== body && S.body.parentNode) S.body.replaceWith(body);
+  S.body = body;
+}
 export function frame(route, { line, tab, controls = [], attr = null } = {}) {
+  /* the page leaving: keep its height for its skeleton next time */
+  if (S.routeKey && S.body && S.body.isConnected) { const hh = Math.round(S.body.offsetHeight || 0); if (hh > 40) HEIGHTS.set(S.routeKey, hh); }
   S.route = route;
+  S.routeKey = route ? JSON.stringify([route.view, route.brand, route.line, route.tab, route.top || '']) : '';
   S.ctlIds = controls;
   S.attrCfg = attr;
   S.head = {};
+  S.committed = false;
+  const fid = ++FID;
   import('./modes.js').then(M => { S.modeNow = () => M.modeFor((S.session || {}).brand); drawTop(); }).catch(() => {});
-  drawRail(); drawTabbar(); drawTop(); drawViewing(); drawAttr();
-  swap(S.body);
+  /* the rail (and phone tabs) answer the press at once; the bar, the head and the page swap together at commit */
+  drawRail(); drawTabbar();
+  const r = S.body && S.body.isConnected && S.body.getBoundingClientRect ? S.body.getBoundingClientRect() : null;
+  /* nothing drawn yet (the first page after a reload): the skeleton goes up at once, there is no page to keep */
+  const F = { blank: !(S.body && S.body.childElementCount) || S.body.classList.contains('pbody-wait'), body: stage(), staged: true };
   const head = h('div', { class: 'phead-in' });
-  swap(S.headEl, head);
+  const key = S.routeKey;
+  let skel = null;
+  const putHead = () => {
+    if (S.headEl.firstChild !== head) swap(S.headEl, head);
+    drawTop(); drawViewing(); drawAttr();
+  };
+  const placeholder = node => {
+    if (S.committed || STAGED !== F.body || skel) return;
+    putHead();
+    /* the boot skeleton is already up (the first page after a reload): it stays, one skeleton, no second one */
+    if (S.body && S.body.classList.contains('pbody-wait') && S.body.isConnected) { skel = S.body; return; }
+    /* its own last height; else, on the first page after a reload, the boot skeleton's height (no jump between the two) */
+    const want = HEIGHTS.get(key) || (F.blank && S.body && S.body.offsetHeight > 40 ? Math.round(S.body.offsetHeight) : waitHeight(r ? r.top : 160));
+    skel = h('div', { class: 'pbody pbody-wait', 'aria-busy': 'true' }, node || null);
+    skel.style.minHeight = want + 'px';
+    if (S.body && S.body.parentNode) S.body.replaceWith(skel); else S.page.insertBefore(skel, F.body);
+    S.body = skel;
+  };
+  /* the first commit swaps head and body; after it (a newer answer drawn off screen, restage()) only the body */
+  const commit = () => {
+    if (fid !== FID || STAGED !== F.body) return false;
+    S.committed = true;
+    putHead();
+    place(F.body);
+    /* after a skeleton: the page keeps the skeleton's height until its own skeleton parts are filled, so it never
+       shrinks under the reader and grows back */
+    if (skel && skel.style.minHeight) hold(F.body, skel.style.minHeight);
+    skel = null;
+    return true;
+  };
+  F.restage = () => (fid === FID ? (F.body = stage()) : F.body);
   const lineTabs = line && line.tabs && line.tabs.length > 1 ? tabRow(route, line, tab) : null;
   const setHead = (opts = {}) => {
     const { title, sub, area, actions, asOf, sources, ownPeriod, ownModel, tabs: pageTabs, hideTitle, phoneAction, checking } = opts;
+    if (fid !== FID) return;
     Object.assign(S.head, { checking: checking != null ? checking : S.head.checking, asOf: asOf != null ? asOf : S.head.asOf, sources: sources || S.head.sources, ownPeriod: ownPeriod || S.head.ownPeriod, ownModel: ownModel != null ? ownModel : S.head.ownModel, actions: actions !== undefined ? actions : S.head.actions, phoneAction: phoneAction !== undefined ? phoneAction : S.head.phoneAction });
     if (title != null) { S.title = title; document.title = title + ' · ' + APP_NAME; }
     const t = title != null ? title : S.title;
@@ -730,9 +830,10 @@ export function frame(route, { line, tab, controls = [], attr = null } = {}) {
     swap(head, hideTitle && !tabsNode && !sub ? null : h('div', { class: 'phead-r' },
       h('div', { class: 'phead-t' }, area ? h('span', { class: 'phead-area' }, area) : null, hideTitle ? h('h1', { class: 'sr' }, t) : h('h1', { class: 'phead-title' }, t), sub ? h('p', { class: 'muted' }, sub) : null)), tabsNode || null);
     if (hideTitle && !tabsNode && !sub) swap(head, h('h1', { class: 'sr' }, t));
-    drawTop(); drawViewing(); drawAttr();
+    /* before the swap the bar and the attribution line wait for commit: the old page keeps its own until then */
+    if (S.headEl.firstChild === head) { drawTop(); drawViewing(); drawAttr(); }
   };
-  return { body: S.body, setHead };
+  return Object.assign(F, { setHead, commit, placeholder });
 }
 
 /* The line's tabs as links: the address is the state, so a tab can be shared and Back works. */

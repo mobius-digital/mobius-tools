@@ -344,3 +344,26 @@ export function noticeFoot(n) {
   if (n.kind === 'release') return 'Until you tap Send to the client, the client sees nothing.';
   return 'Tap Done when you have seen it.';
 }
+
+/** The one quick answer a bell row allows, so a row can be ticked off from the bell itself (Cole, Dec 7: "how do you
+    even get rid of a notification or mark it off?"). -> { label, icon, tip, name, body, said } | null.
+    An open alert: Hide for today. Any other open notice whose only answer is Done (a tell or an ask to look): Done.
+    A proposal or a release needs a real answer (I did it / No, Send / Do not send): none here, its page has them.
+    A My work task or a setup line (when this login may write): Done, the same write My day's Mark done sends
+    (my-day/model.js tickOf). Anything else (agency waiting, a production alert, a grouped row): none. */
+export function quickOf(r, { canTick = false } = {}) {
+  if (!r) return null;
+  if (r.notice) {
+    const n = r.notice;
+    if (!n || n.state !== 'open' || n.kind === 'proposal' || n.kind === 'release') return null;
+    if (n.kind === 'alert') return { label: 'Hide for today', icon: 'eye-off', tip: 'Puts it away until tomorrow. It comes back if it is still true.', name: 'notices.done', body: { id: n.id, done: true }, said: 'Hidden for today.' };
+    return { label: 'Done', icon: 'check', tip: 'Mark it done. It moves to Done today.', name: 'notices.done', body: { id: n.id, done: true }, said: 'Done.' };
+  }
+  const it = r.item;
+  if (!canTick || !it || r.items) return null;
+  if (it.source === 'task' && it.ref) return { label: 'Done', icon: 'check', tip: 'Mark the task done. It moves to Done today.', name: 'actions.done', body: { id: it.ref, done: true }, said: 'Done.' };
+  if (it.source === 'onboard' && it.id) return { label: 'Done', icon: 'check', tip: 'Mark it done. It moves to Done today.', name: 'mywork.done', body: { key: it.id, done: true }, said: 'Done.' };
+  return null;
+}
+/** Every quick answer in a list of rows (the bell's Clear all): [{ row, q }]. */
+export const clearable = (rows, o) => (rows || []).map(row => ({ row, q: quickOf(row, o) })).filter(x => x.q);

@@ -15,15 +15,15 @@
                           Watching, Done today; "Open full page" goes to Notifications
      rowNode(r, o)        one row as the bell, My day and Notifications draw it */
 
-import { session, setSession } from './session.js';
+import { session, setSession, can } from './session.js';
 import { isSample } from './data.js';
 import { write } from './write.js';
 import { BUILT } from './router.js';
-import { bellFrom, countOf, waitingFrom } from './bell-model.js';
+import { bellFrom, countOf, waitingFrom, quickOf, clearable } from './bell-model.js';
 import * as R from './pages/my-day/reads.js';
 import { sampleApply } from './pages/my-day/sample.js';
 import { modeFor } from './modes.js';
-import { h, avatar, ic, button, drawer, tabs, empty, skeleton } from './kit.js';
+import { h, avatar, ic, button, drawer, tabs, empty, skeleton, tooltip, toast } from './kit.js';
 import { css } from './pages/my-day/style.js';
 
 const WAIT_TTL = 5 * 60e3;
@@ -102,6 +102,25 @@ export async function bellWrite(name, body = {}) {
   return j;
 }
 
+/** Several quick answers at once (the bell's Clear all): each write in turn, then ONE read of the count.
+    -> { done: [i...], failed: [{ i, error }] } by index into the list. Never throws. */
+export async function bellWriteMany(list = []) {
+  const out = { done: [], failed: [] };
+  const email = ((session().me) || {}).email;
+  for (let i = 0; i < list.length; i++) {
+    const { name, body } = list[i];
+    try {
+      const j = await write(name, body);
+      if (isSample()) sampleApply(name, body, email);
+      if (j && j.ok === false) throw new Error(j.error || 'not saved');
+      out.done.push(i);
+    } catch (e) { out.failed.push({ i, error: (e && e.message) || 'not saved' }); }
+  }
+  forgetWaiting();
+  await refreshCount().catch(() => {});
+  return out;
+}
+
 /* the first import in a browser reads the count once (the shell's first bell draw imports this file); a Suggestions
    mode change rewords the ad suggestion rows (the count stays) */
 if (typeof document !== 'undefined') {
@@ -132,30 +151,97 @@ export function rowNode(r, { lead = false, actions = null, onGo = null, id = nul
 }
 
 let OPEN = null;
-/** The panel. A side panel on a desktop (the page stays live), a bottom sheet at phone width. */
+/* the bell's own key for a row it can tick off (a notice id, a task ref or setup key) */
+const keyOf = r => String((r && ((r.notice && r.notice.id) || (r.item && (r.item.ref || r.item.id)))) || '');
+/* rows ticked off here: out of the list (and the count) at once, until the read after the write lands */
+const GONE = new Set();
+const reduced = () => hasWin && typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* the row folds away: fades and slides right, then its height closes (my-day/style.js .bl-leave) */
+function leave(node) {
+  return new Promise(res => {
+    if (!node || !node.isConnected || reduced()) return res();
+    node.style.height = node.offsetHeight + 'px';
+    node.classList.add('bl-leave');
+    requestAnimationFrame(() => requestAnimationFrame(() => { node.style.height = '0px'; }));
+    setTimeout(res, 260);
+  });
+}
+
+/** The panel. A side panel on a desktop (the page stays live), a bottom sheet at phone width. Every row that can be
+    ticked off has its own Done (or Hide for today on an alert) beside Open, and Needs you has Clear all. */
 export async function openBell(anchor) {
   if (OPEN) { OPEN.close(); return; }
   css();
-  let tab = 'needs', data = LAST;
+  let tab = 'needs', data = LAST, armed = null;
+  const canTick = can(session());
   const head = h('p', { class: 'bl-head', role: 'status' });
+  const clearSlot = h('div', { class: 'bl-clear' });
+  const top = h('div', { class: 'bl-top' }, head, clearSlot);
   const tabRow = h('div', { class: 'bl-tabs' });
   const list = h('div', { class: 'bl-list', id: 'bell-list' });
   const close = () => api && api.close();
+  const needsNow = () => ((data && data.needs) || []).filter(r => !GONE.has(keyOf(r)));
+  /* tick rows off: they leave the list with a short fold, the badge drops at once, then the writes run */
+  const tickOff = async (items, nodes) => {
+    const keys = items.map(x => keyOf(x.row));
+    keys.forEach(k => GONE.add(k));
+    if (data) setCount({ ...data, needs: needsNow() });
+    head.replaceChildren(...countWords(needsNow().length));
+    await Promise.all(nodes.map(leave));
+    paint();
+    const res = await bellWriteMany(items.map(x => x.q));
+    keys.forEach(k => GONE.delete(k));
+    if (res.failed.length) toast('Not saved: ' + res.failed[0].error + '. ' + (res.failed.length === 1 ? 'That row is back.' : res.failed.length + ' rows are back.'), { tone: 'bad' });
+    else toast(items.length === 1 ? items[0].q.said : items.length + ' cleared.', { tone: 'good' });
+    if (OPEN === api) paint();
+  };
+  const quick = (r, q) => {
+    const b = button(q.label, { size: 'sm', kind: 'secondary', icon: q.icon, cls: 'bl-q' + (q.icon === 'check' ? ' ok' : ''), onClick: e => {
+      const row = e.currentTarget.closest('.bl-row');
+      e.currentTarget.disabled = true;
+      tickOff([{ row: r, q }], [row]);
+    } });
+    b.setAttribute('aria-label', q.label + ': ' + plain(r.text));
+    tooltip(b, q.tip);
+    return b;
+  };
+  const countWords = n => (n == null ? ['Reading your list'] : [h('b', { class: 'num' }, String(n)), n === 1 ? ' needs you' : ' need you']);
+  const drawClear = () => {
+    const can2 = tab === 'needs' && data ? clearable(needsNow(), { canTick }) : [];
+    if (can2.length < 2) { armed = null; return clearSlot.replaceChildren(); }
+    const n = can2.length;
+    const b = button(armed ? 'Clear ' + n + '? Yes' : 'Clear all', { size: 'sm', kind: armed ? 'primary' : 'ghost', icon: armed ? 'check' : null, cls: 'bl-clear-b', onClick: () => {
+      if (!armed) { armed = setTimeout(() => { armed = null; drawClear(); }, 4000); drawClear(); return; }
+      clearTimeout(armed); armed = null;
+      const nodes = can2.map(x => list.querySelector('[data-row="' + cssEsc(keyOf(x.row)) + '"]')).filter(Boolean);
+      tickOff(can2, nodes);
+    } });
+    tooltip(b, n === 1 ? 'Ticks off the one row that can be. Rows that need a real answer stay.'
+      : 'Ticks off the ' + n + ' rows that can be (notices and tasks done, alerts hidden for today). Rows that need a real answer stay.');
+    clearSlot.replaceChildren(b);
+  };
   const paint = () => {
-    const n = data ? countOf(data) : null;
-    head.replaceChildren(...(n == null ? ['Reading your list'] : [h('b', { class: 'num' }, String(n)), n === 1 ? ' needs you' : ' need you']));
-    tabRow.replaceChildren(tabs(TABS.map(t => ({ ...t, count: data ? (data[t.id] || []).length : null })), tab, id => { tab = id; paint(); }, { label: 'Notifications', controls: 'bell-list' }));
+    const needs = needsNow();
+    head.replaceChildren(...countWords(data ? needs.length : null));
+    tabRow.replaceChildren(tabs(TABS.map(t => ({ ...t, count: data ? (t.id === 'needs' ? needs : data[t.id] || []).length : null })), tab, id => { tab = id; armed && clearTimeout(armed); armed = null; paint(); }, { label: 'Notifications', controls: 'bell-list' }));
+    drawClear();
     if (!data) { list.replaceChildren(skeleton('line', 4)); return; }
-    const rows = data[tab] || [];
-    const nodes = rows.map((r, i) => rowNode(r, { lead: tab === 'needs' && i === 0, onGo: close }));
+    const rows = tab === 'needs' ? needs : data[tab] || [];
+    const nodes = rows.map((r, i) => {
+      const q = tab === 'needs' ? quickOf(r, { canTick }) : null;
+      const b = r.btn;
+      const open = b && b.href ? button(b.label || 'Open', { kind: i === 0 && b.primary ? 'primary' : 'secondary', size: 'sm', href: b.href, onClick: () => close() }) : null;
+      if (open && /^https?:/.test(b.href || '') && open.tagName === 'A') { open.target = '_blank'; open.rel = 'noopener'; }
+      return rowNode(r, { lead: tab === 'needs' && i === 0, onGo: close, id: keyOf(r) || null, actions: q ? [open, quick(r, q)].filter(Boolean) : null });
+    });
     const notes = [data.error, tab === 'needs' && data.failed && data.failed.length ? 'Could not read: ' + data.failed.join(', ') : null].filter(Boolean);
     list.replaceChildren(...(nodes.length ? nodes : [empty({ title: EMPTY[tab][0], text: data.error || EMPTY[tab][1], icon: 'bell' })]),
       ...notes.filter(x => nodes.length || x !== data.error).map(t => h('p', { class: 'bl-note' }, t)));
   };
   const full = button('Open full page', { kind: 'secondary', iconRight: 'arrow', href: '#/agency/all/notifications/index', onClick: close });
   const onBell = e => { data = e.detail; paint(); };
-  const api = drawer({ title: 'Notifications', width: 440, body: h('div', { class: 'bl-panel' }, head, tabRow, list), footer: h('div', { class: 'bl-foot' }, full),
-    onClose: () => { OPEN = null; if (hasWin) window.removeEventListener('lx:bell', onBell); if (anchor) anchor.setAttribute('aria-expanded', 'false'); } });
+  const api = drawer({ title: 'Notifications', width: 440, body: h('div', { class: 'bl-panel' }, top, tabRow, list), footer: h('div', { class: 'bl-foot' }, full),
+    onClose: () => { OPEN = null; if (armed) clearTimeout(armed); if (hasWin) window.removeEventListener('lx:bell', onBell); if (anchor) anchor.setAttribute('aria-expanded', 'false'); } });
   OPEN = api;
   if (anchor) anchor.setAttribute('aria-expanded', 'true');
   if (hasWin) window.addEventListener('lx:bell', onBell);
@@ -164,3 +250,4 @@ export async function openBell(anchor) {
   setCount(data);
   if (OPEN === api) paint();
 }
+const cssEsc = v => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(v) : String(v).replace(/["\\]/g, '\\$&'));

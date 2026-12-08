@@ -2153,3 +2153,18 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-dates { overflow: hidden; text-overflow: ellipsis; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { height: 36px; }
 }
+
+/* Spacing pass (Cole, Dec 7: "did you look at everything from a spacing thing"). One gap, 8px, between every control in
+   the bar, desk and phone, row 1 and row 2: no extra margin after the brand or the Data only switch. The Compare
+   switch has no edge of its own, so its word sits 2px in (the gap is the space). On a phone every row 1 control is
+   one 36px pill with the same 1px edge (Ask and the bell were 44 wide with a ring instead of an edge, the others had
+   both). shell.js snapPills rounds each pill's width up to a whole pixel, so no edge lands between two pixels. */
+:root[data-look="v7"] .top.tb7 .top-desk, :root[data-look="v7"] .top.tb7 .top-desk .ctlrow, :root[data-look="v7"] .top.tb7 .top-slot,
+:root[data-look="v7"] .top.tb7 .top-phone, :root[data-look="v7"] .top.tb7 .tb7-row2 { gap: 8px; }
+:root[data-look="v7"] .top.tb7 .top-desk > .brand-sw, :root[data-look="v7"] .top.tb7 .top-desk > .tseg { margin: 0; }
+:root[data-look="v7"] .top.tb7 .tb-sw { padding: 0 6px 0 2px; }
+@media (max-width: 767px) {
+  :root[data-look="v7"] .top.tb7 .top-phone :is(.brand-sw, .v7-refresh, .rbtn, .me-btn, .tb-c) { box-sizing: border-box; border: 1px solid var(--tb-edge, rgba(30,25,20,.16)); box-shadow: 0 1px 2px var(--shade-s); }
+  :root[data-look="v7"] .top.tb7 .top-phone :is(.v7-refresh, .rbtn, .me-btn, .tb-ic) { width: 36px; min-width: 36px; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { border-color: transparent; box-shadow: none; }
+}
