@@ -72,7 +72,6 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
     { company: 'mobius', act_id: 'brand_harbor_and_pine', brand: 'Harbor & Pine', type: 'over_budget', title: 'Spending faster than budget', facts: 'On pace for $2,410 vs $2,000 a day', why: 'Likely the spend jump: $2,190 a day vs $1,640.' },
     { company: 'mobius', act_id: 'brand_tallgrass_apparel', brand: 'Tallgrass Apparel', type: 'client_unanswered', title: 'Client message unanswered 31 hours', facts: '#tallgrass, about the mystery box ads', why: null },
     ...(conn === 'day1' ? [] : [
-      { company: 'lucky', act_id: null, brand: 'Stock', type: 'stock_out', title: 'Classic wedge, 56 degree runs out in 2.9 weeks', facts: '41 on hand, 14 a week, next order lands Jan 9', why: null },
       { company: 'lucky', act_id: null, brand: 'Factory', type: 'factory_quiet', title: 'Golden Leaf quiet for 4 days', facts: 'Last message Dec 6, about polo sample timing', why: null },
     ]),
   ].map(f => ({ ...f, id: `${f.type}:${f.act_id || f.brand}:${today}`, ask: null, link: f.act_id ? link(f.act_id.replace('brand_', '')) : null, state: states[`${f.type}:${f.act_id || f.brand}:${today}`] || null }));
@@ -82,7 +81,7 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
   const NC = [
     { key: 'amazon', label: 'Amazon', needs: 'Seller Central access. Ad spend and buy box have no feed yet.' },
     ...(day1 ? [{ key: 'tiktok', label: 'TikTok Shop', needs: 'One read-only summary from the books app.' }, { key: 'whatnot', label: 'Whatnot', needs: 'One read-only summary from the shows app (sales, shows, buyers).' },
-      { key: 'stock', label: 'Stock', needs: 'One read-only summary from the books app.' }, { key: 'factories', label: 'Factories', needs: 'Factory threads read from the inbox.' },
+      { key: 'factories', label: 'Factories', needs: 'Factory threads read from the inbox.' },
       { key: 'customers', label: 'Customers', needs: 'Support inbox, Whatnot messages, returns from the books app.' }, { key: 'social', label: 'Social', needs: 'The social app key here, plus views per post.' },
       { key: 'cash', label: 'Cash', needs: 'One read-only summary from the books app (cash and bills due).' }] : []),
   ];
@@ -96,8 +95,6 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
     ],
     ads: { spend: 1786, sales: 11, top: [{ ad_id: 'l1', name: 'Three wedges, still', spend: 412, sales: 4, cps: 103, video: false, thumb: null }, { ad_id: 'l2', name: 'Creator, range day', spend: 286, sales: 3, cps: 95.33, video: true, thumb: null }, { ad_id: 'l3', name: 'Creator, 60 degree chip', spend: 118, sales: 2, cps: 59, video: true, thumb: null }] },
     creators: { videos_waiting: 14, oldest_days: 2, payouts_owed: 22.26, payouts_listed: 168.66, posted_week: 11 },
-    stock: day1 ? null : { low: [{ name: 'Classic wedge, 56 degree', on_hand: 41, per_week: 14 }, { name: 'Mallet putter', on_hand: 62, per_week: 15 }, { name: 'Wedge 3-pack', on_hand: 88, per_week: 17 }],
-      incoming: [{ name: 'PO 1147, wedges, 600', from: 'Factory A, ships Dec 18', lands: '2026-01-09' }, { name: 'PO 1151, polos, 900', from: 'Factory B, in production', lands: '2026-01-22' }] },
     not_connected: NC,
   };
   return { asOf: new Date(Date.parse(today + 'T10:52:00Z')).toISOString(), today, at, kind: day === 'monday' ? 'monday' : day === 'first' ? 'first' : 'day', cols: cols(today, at, day), brands, flags, lucky, people: PEOPLE,

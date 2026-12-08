@@ -272,7 +272,7 @@ await ok('report: columns, top ads, launches, asks, flags, Lucky, people', async
   assert.equal(r.lucky.website.goal_mer, 2.5);
   assert.deepEqual([r.lucky.ads.spend, r.lucky.ads.sales, r.lucky.ads.top.length], [500, 0, 0]);
   assert.deepEqual(r.lucky.creators, { videos_waiting: 4, oldest_days: 3, payouts_owed: 420, payouts_listed: 3, posted_week: 6 });
-  assert.equal(r.lucky.not_connected.length, 8);
+  assert.equal(r.lucky.not_connected.length, 7); assert.ok(!r.lucky.not_connected.some(x => x.key === 'stock'), 'stock lives in Lucky HQ, not here');
   /* people and the Google line */
   const W = r.people.find(p => p.name === 'William');
   assert.deepEqual(W, { name: 'William', company: 'mobius', email: 'william@go-mobius-digital.com', lucky_email: null, slack: true });

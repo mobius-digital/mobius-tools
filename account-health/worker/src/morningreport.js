@@ -460,7 +460,6 @@ export const NOT_CONNECTED = [
   { key: 'amazon', label: 'Amazon', needs: 'Seller Central access for Locus (SP-API) so orders, buy box and reviews can be read.' },
   { key: 'tiktok', label: 'TikTok Shop', needs: 'The TikTok Shop seller app connected to Locus.' },
   { key: 'whatnot', label: 'Whatnot', needs: 'A Whatnot sales export or API access for Locus.' },
-  { key: 'stock', label: 'Stock', needs: 'Inventory from Showroom or Shopify read into Locus.' },
   { key: 'factories', label: 'Factories', needs: 'The factory order list (Factory Desk) read into Locus.' },
   { key: 'customers', label: 'Customers', needs: 'Support inbox and reviews read into Locus.' },
   { key: 'social', label: 'Social', needs: 'The posting schedule read into Locus so a missed post shows.' },

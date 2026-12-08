@@ -123,5 +123,3 @@ export function stateWords(s) {
   return `Handed to ${s.person}${due}.${how}`;
 }
 
-/** The weeks of cover line under the stock card: on hand over the average weekly sales of the last 4 weeks. */
-export const coverText = (onHand, perWeek) => (n(onHand) == null || !(n(perWeek) > 0) ? DASH : (n(onHand) / n(perWeek)).toFixed(1));

@@ -3,7 +3,7 @@
    (the claude.ai mock page) with Cole's six changes: Yes and No on the brand sheet's calls,
    the hand off says the exact ask and shows the message before Send, Lucky hand offs go into the person's own Google
    Tasks, a likely why line on every Mobius flag, cost per click and site conversion in the brand table, and the
-   weeks of cover rule printed on the stock card.
+   stock is not read here: it lives in the second company's own HQ app.
 
    The page's question: what happened yesterday in both companies, and is anything on fire?
    Top to bottom: the glow (one line per company, the open flag count), the ruler (what the three numbers on every
@@ -211,12 +211,6 @@ function luckySection(d) {
     else { const n = NC.get(key) || { label: key === 'amazon' ? 'Amazon' : key === 'tiktok' ? 'TikTok Shop' : 'Whatnot', needs: 'Not read by ' + APP_NAME + ' yet.' }; cards.push(offCard(n.label, n.needs)); }
   }
   const ads = L.ads;
-  const stockCard = L.stock ? h('div', { class: 'mr-card' },
-    h('div', { class: 'mr-cardh' }, h('h3', null, 'Stock'), h('span', { class: 's' }, 'Weeks of cover = on hand ÷ average weekly sales, last 4 weeks')),
-    h('div', { class: 'mr-split' },
-      h('div', null, h('p', { class: 'mr-sub' }, 'Under 6 weeks'), h('ul', { class: 'mr-rows' }, (L.stock.low || []).map(x => { const wk = M.coverText(x.on_hand, x.per_week); return h('li', null, h('span', { class: 't' }, x.name, h('small', null, `${M.int(x.on_hand)} on hand ÷ ${M.int(x.per_week)} a week = ${wk} weeks`)), h('span', { class: 'v' }, h('span', { class: 'mr-cover' }, h('i', { style: `width:${Math.min(100, (+wk / 6) * 100) || 0}%` })), h('b', null, wk), 'wks')); }))),
-      h('div', null, h('p', { class: 'mr-sub' }, 'On the way'), (L.stock.incoming || []).length ? h('ul', { class: 'mr-rows' }, L.stock.incoming.map(x => h('li', null, h('span', { class: 't' }, x.name, h('small', null, x.from)), h('span', { class: 'v' }, 'lands ', h('b', null, new Date(x.lands + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })))))) : h('p', { class: 'mr-note' }, 'Nothing on order.'))))
-    : offCard('Stock', (NC.get('stock') || {}).needs || 'Not read by ' + APP_NAME + ' yet.');
   const cr = L.creators;
   const creatorsCard = cr ? h('div', { class: 'mr-card' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Creators'), h('span', { class: 's' }, 'Creator program')),
     rowsList([['Videos waiting for review', cr.oldest_days != null ? `oldest ${cr.oldest_days} ${M.plural(cr.oldest_days, 'days')}` : null, M.int(cr.videos_waiting)],
@@ -230,7 +224,6 @@ function luckySection(d) {
       ads ? h('div', { class: 'mr-card' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Ads, top 3 yesterday'), h('span', { class: 's' }, 'Meta · Triple Whale last click')),
         h('p', { class: 'mr-ans' }, `Spend ${M.money(ads.spend)}, ${M.int(ads.sales)} ${M.plural(ads.sales, 'sales')} credited.`),
         (ads.top || []).length ? h('div', { class: 'mr-ads' }, ads.top.slice(0, 3).map(adTile)) : h('p', { class: 'mr-note' }, 'No ad made a sale yesterday.')) : offCard('Ads', 'The ads could not be read.'),
-      stockCard,
       h('div', { class: 'mr-grid2' }, keyCard('factories', 'Factories'), creatorsCard, keyCard('customers', 'Customers'), keyCard('social', 'Social')),
       keyCard('cash', 'Cash')));
 }

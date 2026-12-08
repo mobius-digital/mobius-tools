@@ -1,5 +1,5 @@
 // node tests/morning.mjs (from profit/v6). The Morning report (agency, owner only): the plain words it builds from the
-// report (states, top lines, the hand off message, the route a hand off takes, due days, weeks of cover), that the second
+// report (states, top lines, the hand off message, the route a hand off takes, due days), that the second
 // company's channels are never summed, that every write goes through write.js names, and no dashes or innerHTML.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -67,11 +67,6 @@ ok('hand offs route: second company by its own Google account or a message, Mobi
   assert.equal(M.routeOf({ company: 'mobius' }, { name: 'Sam' }).via, 'slack');
   const ppl = [{ name: 'A', company: 'mobius' }, { name: 'B', company: 'lucky' }, { name: 'C', company: 'both' }];
   assert.deepEqual(M.peopleFor({ company: 'lucky' }, ppl).map(p => p.name), ['B', 'C']);
-});
-
-ok('weeks of cover = on hand over the average weekly sales', () => {
-  assert.equal(M.coverText(41, 14), '2.9');
-  assert.equal(M.coverText(41, 0), M.DASH);
 });
 
 ok('every Mobius number flag has a likely why, every flag an ask', () => {

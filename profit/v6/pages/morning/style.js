@@ -94,8 +94,6 @@ button.mr-card:active{transform:scale(.985)}
 .mr-rows .t small{display:block;font-weight:500;color:var(--muted);font-size:var(--t1)}
 .mr-rows .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted);font-size:var(--t1)}
 .mr-rows .v b{font:700 var(--t3) var(--display);color:var(--ink);margin-right:4px}
-.mr-cover{width:84px;height:8px;border-radius:var(--pill);background:var(--sunk);box-shadow:var(--sh-sunk);display:inline-block;vertical-align:middle;margin-right:10px;overflow:hidden}
-.mr-cover i{display:block;height:100%;border-radius:var(--pill);background:var(--muted)}
 .mr-sub{font-weight:600;color:var(--muted);margin:0 0 4px}
 .mr-split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:32px}
 .mr-ads{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
