@@ -525,6 +525,12 @@ export const CATALOG = [
     why: "Since the Black Friday check-ins ended, this is Cole's one look at yesterday vs plan for every brand.",
     where: ['colemorning.js:coleMorningTick', 'colemorning.js:handleColeMorning@/api/cole-morning/send'],
     example: () => hm({ title: 'Yesterday: $24,800 online, 2.40x MER', summary: '2 of 6 brands behind plan.', lines: [`${B1}: $3,240 online, 2.70x, on track`, `${B2}: $1,100 online, 1.90x, behind by $2,400`], source: 'Shopify' }) }),
+  E('morning_report_handoff', TEAM, 'Morning report handoff', {
+    channel: 'Slack DM', who: 'The Mobius teammate Cole hands a flag to', kind: 'team_notice', fixedFrom: 'locus', status: 'keep', onRenderer: false,
+    when: 'When Cole taps Hand off on a Mobius flag in his Morning report; the text is the exact message the page built.',
+    why: 'Cole hands a flag to the person who fixes it, with the facts, the ask and the due date, in one tap.',
+    where: ['morningreport.js:handleMorningReport@/api/morning-report/handoff'],
+    example: () => hm({ title: `${B1} is over budget today`, summary: 'Spent $2,400 of $1,200 by 2pm. Find which campaign is over and bring spend back to budget. Due Wed, Dec 9.' }) }),
   E('notes_night', TEAM, "Tonight's notes list", {
     channel: 'Slack DM', who: 'Cole', kind: null, fixedFrom: 'locus', fromNote: 'Always Locus notes', status: 'keep', onRenderer: false,
     when: 'Once a night at 9pm Central when notes came in that day; sent again once if Slack was down.',
