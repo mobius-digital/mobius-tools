@@ -57,7 +57,7 @@
 }
 @media (prefers-color-scheme: dark) {
   :root[data-look="v7"]:not([data-theme="light"]) {
-    color-scheme: dark;
+    color-scheme: dark; --tb-edge: rgba(220,230,255,.16); --tb-edge-hover: rgba(220,230,255,.28);
     --ground-a: #101216; --ground-b: #0A0C0F;
     --surface-b: #16191E; --tile-a: #262A33; --tile-b: #1E2129; --sunk: #0C0E12;
     --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
@@ -78,7 +78,7 @@
   }
 }
 :root[data-look="v7"][data-theme="dark"] {
-  color-scheme: dark;
+  color-scheme: dark; --tb-edge: rgba(220,230,255,.16); --tb-edge-hover: rgba(220,230,255,.28);
   --ground-a: #101216; --ground-b: #0A0C0F;
   --surface-b: #16191E; --tile-a: #262A33; --tile-b: #1E2129; --sunk: #0C0E12;
   --glow-ground: #0A0C10; --hero-ink: #FFFFFF; --hero-ink-2: rgba(235,240,255,.74);
@@ -2036,7 +2036,7 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 :root[data-look="v7"] .top.tb7 .top-desk .rbtn,
 :root[data-look="v7"] .top.tb7 .top-slot > button {
   position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; min-height: 32px; padding: 0 12px;
-  border: 0; border-radius: var(--pill); background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line), 0 1px 1px var(--shade-s);
+  box-sizing: border-box; border: 1px solid var(--tb-edge, rgba(30,25,20,.16)); border-radius: var(--pill); background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px var(--shade-s);
   font: 600 13px/1 var(--sans, inherit); letter-spacing: 0; white-space: nowrap; flex: none; cursor: pointer;
   transition: background-color 140ms ease, box-shadow 140ms ease, transform 140ms var(--ease-out); }
 :root[data-look="v7"] .top.tb7 .tb-c .ic, :root[data-look="v7"] .top.tb7 .brand-sw .ic, :root[data-look="v7"] .top.tb7 .v7-chip .ic { width: 14px; height: 14px; color: var(--muted); }
@@ -2051,15 +2051,15 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 :root[data-look="v7"] .top.tb7 .tb-ic, :root[data-look="v7"] .top.tb7 .v7-refresh.compact, :root[data-look="v7"] .top.tb7 .top-desk .rbtn { width: 32px; padding: 0; }
 :root[data-look="v7"] .top.tb7 .tb-ic .ic, :root[data-look="v7"] .top.tb7 .v7-refresh .ic { width: 16px; height: 16px; color: var(--ink-2); display: block; }
 :root[data-look="v7"] .top.tb7 .v7-refresh .v7-dot { display: block; position: absolute; top: 5px; right: 5px; width: 7px; height: 7px; box-shadow: 0 0 0 2px var(--surface); }
-:root[data-look="v7"] .top.tb7 [aria-expanded="true"] { box-shadow: 0 0 0 1.5px var(--ember), 0 1px 1px var(--shade-s); }
+:root[data-look="v7"] .top.tb7 [aria-expanded="true"] { border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember), 0 1px 2px var(--shade-s); }
 :root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip, .rbtn):focus-visible { outline: 0; box-shadow: 0 0 0 2px var(--ground-a, var(--bg)), 0 0 0 4px var(--ember); }
 :root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip, .rbtn):active { transform: scale(.97); }
 @media (hover: hover) {
-  :root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip, .top-desk .rbtn):not(.locked):hover { background: var(--surface-2); box-shadow: 0 0 0 1px var(--line), 0 1px 1px var(--shade-s); }
-  :root[data-look="v7"] .top.tb7 [aria-expanded="true"]:hover { box-shadow: 0 0 0 1.5px var(--ember), 0 1px 1px var(--shade-s); }
+  :root[data-look="v7"] .top.tb7 :is(.tb-c, .brand-sw, .v7-refresh, .v7-chip, .top-desk .rbtn):not(.locked):hover { background: var(--surface-2); border-color: var(--tb-edge-hover, rgba(30,25,20,.26)); }
+  :root[data-look="v7"] .top.tb7 [aria-expanded="true"]:hover { border-color: var(--ember); box-shadow: 0 0 0 1px var(--ember), 0 1px 2px var(--shade-s); }
 }
 /* the Compare switch: a word and a small track, no fill of its own (it belongs to the dates beside it) */
-:root[data-look="v7"] .top.tb7 .tb-sw { background: transparent; box-shadow: none; padding: 0 10px 0 8px; gap: 8px; color: var(--muted); font-weight: 600; }
+:root[data-look="v7"] .top.tb7 .tb-sw { background: transparent; box-shadow: none; border-color: transparent; padding: 0 10px 0 8px; gap: 8px; color: var(--muted); font-weight: 600; }
 :root[data-look="v7"] .top.tb7 .tb-sw[aria-checked="true"] { color: var(--ink); }
 :root[data-look="v7"] .tb-tr { position: relative; width: 26px; height: 16px; border-radius: var(--pill); background: color-mix(in oklab, var(--ink) 22%, transparent); transition: background-color 160ms ease; flex: none; }
 :root[data-look="v7"] .tb-th { position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: transform 180ms var(--spring, cubic-bezier(.3,1,.5,1)); }
