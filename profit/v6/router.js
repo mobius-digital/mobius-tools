@@ -169,6 +169,8 @@ BUILT.add('meetings/past');
 BUILT.add('settings/index');
 /* Requests (2026-12-07): the old app's Requests page, by address only (Clients > Answer, the bell, Slack) */
 BUILT.add('requests/index');
+/* Morning report (2026-12-08): the owner's 5am and 4pm read */
+BUILT.add('morning/index');
 
 BUILT.add('creative/production');
 BUILT.add('production/index');

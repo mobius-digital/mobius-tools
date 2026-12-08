@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 104,
-  "notOnRenderer": 71,
-  "keep": 58,
+  "total": 105,
+  "notOnRenderer": 72,
+  "keep": 59,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -4347,6 +4347,53 @@
        {
         "type": "mrkdwn",
         "text": "Shopify · 2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "morning_report_handoff",
+   "group": "Team day (plans, check-ins, tasks, meetings)",
+   "name": "Morning report handoff",
+   "channel": "Slack DM",
+   "who": "The Mobius teammate Cole hands a flag to",
+   "kind": "team_notice",
+   "fixedFrom": "locus",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "When Cole taps Hand off on a Mobius flag in his Morning report; the text is the exact message the page built.",
+   "why": "Cole hands a flag to the person who fixes it, with the facts, the ask and the due date, in one tap.",
+   "where": [
+    "morningreport.js:handleMorningReport@/api/morning-report/handoff"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Team notices",
+   "example": {
+    "text": "Northlake Golf is over budget today. Spent $2,400 of $1,200 by 2pm. Find which campaign is over and bring spend back to budget. Due Wed, Dec 9.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Northlake Golf is over budget today"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Spent $2,400 of $1,200 by 2pm. Find which campaign is over and bring spend back to budget. Due Wed, Dec 9."
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
        }
       ]
      }

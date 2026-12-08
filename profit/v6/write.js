@@ -81,6 +81,11 @@ export const WRITES = Object.freeze({
   'mywork.done':  W('ah', 'PUT',  '/api/mywork/done'),
   'mywork.plan':  W('ah', 'POST', '/api/mywork/plan'),
   'actions.add':  W('ah', 'POST', '/api/actions'),
+  /* Morning report (owner): a flag onto Cole's Google Tasks list, or handed to someone, then done or undone */
+  'morning.mine':    W('ah', 'POST', '/api/morning-report/mine'),
+  'morning.handoff': W('ah', 'POST', '/api/morning-report/handoff'),
+  'morning.done':    W('ah', 'POST', '/api/morning-report/done'),
+  'morning.undo':    W('ah', 'POST', '/api/morning-report/undo'),
   /* Creators (P6): review a creator video in Trybe (approve pays the creator), and read Trybe again now */
   'trybe.review': W('ah', 'POST', '/api/trybe/review'),
   'trybe.sync': W('ah', 'POST', '/api/trybe/sync'),
