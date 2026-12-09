@@ -147,7 +147,7 @@ function sampleCard({ name, date, day, week, month, extra = [], goal = 2.5, be =
   };
   const secs = [sec('Yesterday', shortDay(date), day, 'day', day.plan, true), sec('Week to date', range(wkFrom, date), week, 'week'),
     sec(new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) + ' so far', range(date.slice(0, 8) + '01', date), month, 'month', month.plan)];
-  const ctx = ['Sales = ' + ['online store', ...chans].join(' + '), goal ? 'goal ' + X(goal) + ' MER' + (be ? ', break-even ' + X(be) : '') : ''].filter(Boolean).join(' · ');
+  const ctx = ['Sales = online store' + (chans.length ? ' (' + chans.join(', ') + ' listed separately)' : ''), goal ? 'goal ' + X(goal) + ' MER' + (be ? ', break-even ' + X(be) : '') : ''].filter(Boolean).join(' · ');
   const title = name + ' · ' + longDay(date);
   const head = [{ type: 'header', text: { type: 'plain_text', text: title } }, { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] }, { type: 'divider' }];
   const chg = changes.length ? { color: '#9a9a9a', blocks: [

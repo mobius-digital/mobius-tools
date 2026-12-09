@@ -79,7 +79,7 @@ await check("Cole's mock, Bonk: header, context, three green sections with field
   const m = dailyCard({ ...BASE, brand: 'Bonk Golf', extra: [{ label: 'Amazon', day: { sales: 1961 }, week: { sales: 4690 }, month: { sales: 14097 } }] });
   lintOk(m, 'bonk');
   assert.equal(header(m), 'Bonk Golf · Tuesday, Dec 8');
-  assert.equal(ctxOf(m), 'Sales = online store + Amazon · goal 2.50x MER, break-even 1.80x');
+  assert.equal(ctxOf(m), 'Sales = online store (Amazon listed separately) · goal 2.50x MER, break-even 1.80x');
   assert.equal(m.blocks[2].type, 'divider');
   const S = secs(m);
   assert.deepEqual(S.map(s => [s.label, s.when, s.color]), [

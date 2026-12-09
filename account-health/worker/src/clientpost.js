@@ -225,7 +225,7 @@ export const sameDaily = (a, b) => {
  * message right under the daily, never inside it.
  *
  *   header   Bonk Golf · Tuesday, Dec 8                              the day the post covers
- *   context  Sales = online store + Amazon · goal 2.50x MER, break-even 1.80x
+ *   context  Sales = online store (Amazon listed separately) · goal 2.50x MER, break-even 1.80x
  *   divider
  *   one block per section, each with a colored bar = THAT SECTION'S MER (green at or over goal, yellow between
  *   break-even and goal, red under break-even; no break-even known = green or yellow; no goal = no bar):
@@ -384,7 +384,7 @@ export function dailyCard({ brand, date, currency = 'USD', day = {}, week = null
   const mFrom = `${ym}-01`;
   if (has(month.sales) || has(month.spend)) secs.push(section(`${monthName(ym)} so far`, rangeLabel(mFrom, date), month, 'month', { plan: month.plan }));
   const sales = scope === 'web' ? 'online store' : 'whole store';
-  const ctx = [`Sales = ${[sales, ...chans.map(c => noDash(c.label))].join(' + ')}`,
+  const ctx = [`Sales = ${sales}${chans.length ? ` (${chans.map(c => noDash(c.label)).join(', ')} listed separately)` : ''}`,
     goal ? `goal ${x(goal)} MER${be ? `, break-even ${x(be)}` : ''}` : '',
     !goalOn ? noGoalLine(ym) : ''].filter(Boolean).join(' · ');
   const title = `${noDash(brand)} · ${longDay(date)}`.slice(0, 150);
