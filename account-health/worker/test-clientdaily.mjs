@@ -246,6 +246,8 @@ globalThis.fetch = async (url, init) => {
   if (u.startsWith('https://slack.com/api/')) {
     const method = u.slice('https://slack.com/api/'.length), body = init?.body ? (() => { try { return JSON.parse(init.body); } catch { return { raw: String(init.body) }; } })() : {};
     slack.push({ method, body, token: String(init?.headers?.Authorization || init?.headers?.authorization || '') });
+    const no = globalThis.SLACK_REFUSE ? globalThis.SLACK_REFUSE(method, body) : null;   // a shape Slack would not draw
+    if (no) return new Response(JSON.stringify({ ok: false, ...no }), { headers: { 'content-type': 'application/json' } });
     if (method === 'conversations.open') return new Response(JSON.stringify({ ok: true, channel: { id: 'D_COLE' } }), { headers: { 'content-type': 'application/json' } });
     return new Response(JSON.stringify({ ok: true, ts: `17000.${slack.length}`, channel: body.channel }), { headers: { 'content-type': 'application/json' } });
   }
@@ -422,6 +424,47 @@ await check('worker: POST /api/brief-test posts the daily and thread as the bot 
   assert.equal(db.prepare(`SELECT status FROM briefs WHERE act_id = 'brand_beta' AND date = '2026-11-25'`).get().status, before);
   const bad = await AH.fetch(new Request('https://ah.test/api/brief-test', { method: 'POST', body: '{"act":"brand_beta"}', headers: { 'Content-Type': 'application/json' } }), env, { waitUntil() {} });
   assert.ok(bad.status === 401 || bad.status === 403, String(bad.status));
+});
+
+await check('worker: POST /api/brief-test {style} posts each trial layout with its "Layout X" line, a thread in the same style and the note; a bad style is refused', async () => {
+  for (const st of ['a', 'b', 'c']) {
+    const n0 = posts('D_COLE').length;
+    const r = await call('POST', '/api/brief-test', { act: 'brand_beta', style: st });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.style, st); assert.equal(r.body.daily_shape, 0, 'the trial shape itself went out'); assert.deepEqual(r.body.refused, []);
+    const [daily, thread, note] = posts('D_COLE').slice(n0);
+    assert.equal(daily.token, BOT); assert.equal(daily.body.blocks[0].elements[0].text, `Layout ${st.toUpperCase()}`);
+    assert.equal(daily.body.blocks[1].text.text, 'Beta Socks · Wednesday, Nov 25');
+    const all = JSON.stringify(daily.body);
+    assert.ok(!EM.test(all) && !EM.test(JSON.stringify(thread.body)));
+    if (st === 'a') { assert.equal(daily.body.attachments[0].blocks[0].type, 'header'); assert.equal(daily.body.attachments[0].blocks[1].type, 'layout'); }
+    if (st === 'b') assert.equal(daily.body.attachments[0].blocks[0].type, 'table');
+    if (st === 'c') assert.ok(daily.body.blocks.some(b => b.type === 'layout' && b.rows[0].items.every(i => i.block.type === 'card')));
+    assert.equal(thread.body.thread_ts, r.body.daily_ts); assert.equal(thread.body.blocks[0].elements[0].text, `Layout ${st.toUpperCase()}`);
+    assert.ok(/Ad spend by channel/.test(JSON.stringify(thread.body)));
+    assert.equal(note.token, COLE); assert.ok(!note.body.thread_ts);
+  }
+  const bad = await call('POST', '/api/brief-test', { act: 'brand_beta', style: 'z' });
+  assert.equal(bad.status, 400); assert.match(bad.body.error, /style must be one of a, b, c/);
+});
+
+await check('worker: when Slack refuses a trial shape, the next safer one goes out and Slack\'s own words come back in `refused`', async () => {
+  /* say Slack will not draw a layout inside a legacy attachment */
+  globalThis.SLACK_REFUSE = (method, body) => method === 'chat.postMessage' && (body.attachments || []).some(a => (a.blocks || []).some(b => b.type === 'layout'))
+    ? { error: 'invalid_attachments', response_metadata: { messages: ['[ERROR] unsupported type: layout [json-pointer:/attachments/0/blocks/1/type]'] } } : null;
+  try {
+    const n0 = posts('D_COLE').length;
+    const r = await call('POST', '/api/brief-test', { act: 'brand_beta', style: 'a' });
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.body.daily_shape, 1, 'the no-bar shape'); assert.equal(r.body.thread_shape, 1);
+    assert.equal(r.body.refused.length, 2);
+    assert.deepEqual(r.body.refused.map(x => x.part), ['daily', 'thread']);
+    assert.match(r.body.refused[0].error, /^Slack: invalid_attachments \(\[ERROR\] unsupported type: layout \[json-pointer:\/attachments\/0\/blocks\/1\/type\]\)$/);
+    const sent = posts('D_COLE').slice(n0).filter(p => p.body.blocks);
+    const daily = sent[1];   // [0] was the refused try (recorded by the fake), [1] the one Slack took
+    assert.ok(daily.body.blocks.some(b => b.type === 'header' && /^:large_(green|yellow)_circle: |^:red_circle: /.test(b.text.text)), 'the tone moves into the header as a dot');
+    assert.ok(!(daily.body.attachments || []).some(a => a.blocks.some(b => b.type === 'layout')));
+  } finally { globalThis.SLACK_REFUSE = null; }
 });
 
 if (process.argv.includes('--sample')) {

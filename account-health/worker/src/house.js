@@ -143,6 +143,8 @@ export function houseMessage({ title, summary, tag, numbers, lines, image, sourc
 /** Plain text a person wrote: only dashes out and a length cap. */
 export function personNote(text, max = 3900) { return clip(noDash(text), max); }
 
+/** A date range with an en dash and spaces, the one en dash the house style allows. */
+export const DATE_RANGE = /\b(?:[A-Z][a-z]{2} )?\d{1,2} – (?:[A-Z][a-z]{2} )?\d{1,2}\b/g;
 /** The problems with a message, [] when it follows the house style. */
 export function houseLint(msg) {
   const out = [];
@@ -168,6 +170,7 @@ export function houseLint(msg) {
   }
   const colors = Object.values(STATUS_COLOR);
   for (const a of m.attachments || []) if (a.color && !colors.includes(a.color)) out.push('a colored bar that is not a status');
-  if (/[—–]/.test(JSON.stringify(m))) out.push('an em or en dash');
+  /* an en dash is allowed in a date range only ("Dec 7 – 8", "Nov 30 – Dec 2": Cole's approved client daily, 2026-12-09) */
+  if (/[—–]/.test(JSON.stringify(m).replace(DATE_RANGE, ''))) out.push('an em or en dash');
   return out;
 }

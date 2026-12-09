@@ -12,7 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CATALOG, SITES, TRANSPORTS, SEND_CALLS, RAW_SENDS, GROUPS, STATUS, catalogPayload } from './src/catalog.js';
 import { SENDER_KINDS } from './src/sender.js';
-import { houseLint } from './src/house.js';
+import { houseLint, DATE_RANGE } from './src/house.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const SRC = path.join(here, 'src');
@@ -135,15 +135,17 @@ await check('every example is a house style message: a header, no lint problems,
 
 await check('no em or en dash and no email address anywhere in the catalog', () => {
   const all = JSON.stringify(catalogPayload());
-  assert.ok(!/[\u2014\u2013]/.test(all), 'a dash');
+  assert.ok(!/[\u2014\u2013]/.test(all.replace(DATE_RANGE, '')), 'a dash (an en dash only in a date range, the client daily)');
   assert.ok(!/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(all), 'an email address');
 });
 
 await check('catalogPayload: the sender follows the setting, fixed senders stay, counts add up', () => {
   const def = catalogPayload({ person: 'Pat' });
   const byId = id => def.entries.find(e => e.id === id);
-  assert.equal(byId('client_daily').from, 'cole');
-  assert.equal(byId('client_daily').fromLabel, 'Pat');
+  /* the client daily is locked to the app since round 2 (sender.js); the person's name rides on a kind that follows the setting */
+  assert.equal(byId('client_daily').from, 'locus');
+  assert.equal(byId('client_report').from, 'cole');
+  assert.equal(byId('client_report').fromLabel, 'Pat');
   assert.equal(byId('spend_low').from, 'locus');
   assert.equal(byId('client_approve_done').from, 'locus');
   assert.equal(byId('agent_post').from, null);
