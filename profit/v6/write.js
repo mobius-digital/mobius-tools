@@ -86,6 +86,7 @@ export const WRITES = Object.freeze({
   'morning.handoff': W('ah', 'POST', '/api/morning-report/handoff'),
   'morning.done':    W('ah', 'POST', '/api/morning-report/done'),
   'morning.undo':    W('ah', 'POST', '/api/morning-report/undo'),
+  'morning.clientline': W('ah', 'POST', '/api/morning-report/client-line'),
   /* Creators (P6): review a creator video in Trybe (approve pays the creator), and read Trybe again now */
   'trybe.review': W('ah', 'POST', '/api/trybe/review'),
   'trybe.sync': W('ah', 'POST', '/api/trybe/sync'),

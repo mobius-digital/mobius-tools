@@ -17,7 +17,7 @@ const prep = sql => {
   let args = [];
   const st = () => db.prepare(bindSql(sql));
   const o = { bind(...a) { args = a; return o; }, async first() { return st().get(vals(sql, args)) || null; }, async all() { return { results: st().all(vals(sql, args)) }; },
-    async run() { if (!/\?\d/.test(sql)) { db.exec(sql); return { meta: {} }; } st().run(vals(sql, args)); return { meta: {} }; } };
+    async run() { if (!/\?\d/.test(sql)) { db.exec(sql); return { meta: {} }; } const x = st().run(vals(sql, args)); return { meta: { changes: Number(x && x.changes) || 0 } }; } };
   return o;
 };
 const addDays = (ymd, k) => { const x = new Date(`${ymd}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
@@ -433,6 +433,22 @@ await ok('google-check: Google\'s own words per person, the client id', async ()
   const rep = await buildMorningReport(env.cur, refuse, { today: TODAY, at: 'am' });
   assert.equal(rep.google.list, 'no_access'); assert.equal(rep.google.lucky, 'no_access');
   assert.deepEqual((await peopleOf(env.cur, refuse)).filter(p => p.lucky_email), [], 'no lucky_email unless it minted');
+});
+
+await ok('open asks carry the Slack message; the client line after a Yes is changed in place', async () => {
+  const one = openAsks([{ channel: 'C1', ts: '1700000000.000100', thread_ts: null, user: 'UC', text: 'Can we pause the sale ads?', bot: 0, name: 'UC', chan: 'c' }], new Set(), 1700000000 * 1000 + 3 * 36e5);
+  assert.equal(one[0].channel_id, 'C1'); assert.equal(one[0].ts, '1700000000.000100'); assert.equal(one[0].thread_ts, undefined);
+  fresh(); env.cur = env();
+  db.exec(`CREATE TABLE activities (id TEXT, act_id TEXT, note TEXT, client_why TEXT)`);
+  db.prepare(`INSERT INTO activities VALUES ('a1', 'brand_x', 'Write mw_abc1. Undo within 24h.', 'We turned off an ad set.')`).run();
+  const d = deps();
+  const r = await route(d, POST({ writes: ['mw_abc1'], client_why: 'We paused a weak ad set — money moves to winners.' }), '/api/morning-report/client-line');
+  assert.equal(r.o.ok, true);
+  assert.equal(db.prepare(`SELECT client_why FROM activities WHERE id = 'a1'`).get().client_why, 'We paused a weak ad set, money moves to winners.');
+  const miss = await route(d, POST({ write: 'mw_none' }), '/api/morning-report/client-line');
+  assert.match(miss.o.error, /not in the Change Log/);
+  const bad = await route(d, POST({ write: "x'; drop" }), '/api/morning-report/client-line');
+  assert.equal(bad.o.error, 'Which change?');
 });
 
 console.log(process.exitCode ? 'test-morningreport: FAILED' : `test-morningreport: ${n} checks passed`);

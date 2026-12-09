@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as M from '../pages/morning/model.js';
+import * as A from '../pages/ads/act-model.js';
 import { sampleReport, sampleWrite } from '../pages/morning/sample.js';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
@@ -87,6 +88,20 @@ ok('sample writes keep state and undo clears it', async () => {
   await sampleWrite('morning.mine', { flag_id: 'x1' });
   const r = await sampleWrite('morning.undo', { flag_id: 'x1' });
   assert.equal(r.state, null);
+});
+
+ok('the parts that open: card link, words, and the one tap Yes client line', () => {
+  assert.equal(M.cardHref('bonk_golf', 'ab12'), '#/brand/bonk_golf/creative/production?card=ab12');
+  assert.equal(M.platformWord('google'), 'Google'); assert.equal(M.platformWord('meta'), 'Meta');
+  assert.equal(M.statusWord('CAMPAIGN_PAUSED'), 'Off with its campaign'); assert.equal(M.statusWord('ACTIVE'), 'On');
+  assert.equal(M.levelWord('adset'), 'Ad set');
+});
+ok('one tap Yes writes the client line from the reason of the call, plain and with no dashes', () => {
+  const line = A.autoClientLine({ do: 'pause', level: 'adset', adset_id: '1', why: '$589 in 7 days, ROAS 1.1x ' + String.fromCharCode(8212) + ' goal 2x.' });
+  assert.equal(line, 'We turned off an ad set that was spending without enough sales, so the money goes to the ads that sell. The numbers: $589 in 7 days, ROAS 1.1x, goal 2x.');
+  assert.equal(A.autoClientLine({ do: 'budget', dir: 'up', adset_id: '1' }, 300, 200), 'We raised the budget on an ad set that is selling under the goal cost.');
+  const act = readFileSync(new URL('../pages/ads/act.js', import.meta.url), 'utf8');
+  assert.match(act, /export async function quickYes/);
 });
 
 ok('the page writes only through write.js names, no innerHTML, no dashes', () => {

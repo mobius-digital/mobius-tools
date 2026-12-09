@@ -243,6 +243,56 @@ export async function sayYes(call, onDone) {
   return sh;
 }
 
+/** One tap Yes (Morning report, Cole 2026-12-08). Same steps as the sheet, with no sheet: the budget is the call's own
+    number (else the live budget plus 20%), the dry run, the write with the client line made from the call's reason
+    (M.autoClientLine; changed after on the row), the decision, and a toast with Undo. The sheet opens instead only when
+    a person has to decide something the call cannot: a change over 50% (the red "Big change" line), one Meta wants a
+    reason for (turned off by hand before), a budget with no number, or a check that failed (its words in the sheet).
+    -> { ok, write_id, writes, client_why } | { sheet: true, why } | { error } */
+export async function quickYes(call, onDone) {
+  css();
+  if (!mayWrite(call) || !M.decidable(call)) return { error: whyNot(call) };
+  const c = M.actRow(call);
+  if (!M.hasMove(c)) { await recordOnly(c, onDone); return { ok: true }; }
+  const sample = isSample();
+  const toSheet = why => { sayYes(call, onDone); return { sheet: true, why }; };
+  let amount, from = null;
+  if (c.do === 'budget') {
+    amount = M.startAmount(c, null);
+    if (!amount && c.dir !== 'down') {
+      if (sample) amount = Math.round((c.budget || 20) * 1.2);
+      else {
+        try {
+          const live = await read('/api/meta/live?act=' + encodeURIComponent(c.act_id), { worker: 'ah', fresh: true, maxAge: 0 });
+          const lb = M.liveBudget(c, live);
+          if (lb.error) throw new Error(lb.error);
+          from = lb.from; amount = M.startAmount(c, lb.from);
+        } catch (e) { return toSheet((e && e.message) || 'Meta did not answer.'); }
+      }
+    }
+    if (!(amount > 0)) return toSheet('This call needs a budget number.');
+  }
+  const plan = await M.checkMove(send, c, { amount, over: '', sample, noCut: M.prospecting(call) });
+  if (plan.need === 'over_pause') return toSheet('Someone turned this off by hand. Say why it should run again.');
+  if (plan.error) return toSheet(plan.error);
+  if (plan.big) return toSheet(M.bigText(plan.change));
+  if (plan.from != null) from = plan.from;
+  if (!M.decidable(call) || !mayWrite(call)) return { error: whyNot(call) };
+  const why = M.autoClientLine(c, amount, from);
+  const r = await M.makeMove(send, c, plan, why);
+  if (r.error) return { error: r.error };
+  if (r.warn) toast(r.warn, { tone: 'bad', ms: 8000 });
+  doneToast(r.summary, r.writes.length ? () => undoWrites(c.act_id, r.writes, async ok => {
+    if (!ok) return;
+    const cl = await M.clearDecision(send, c);
+    if (cl.error) { toast(cl.error, { tone: 'bad', ms: 8000 }); return; }
+    onDone && onDone({ decision: null });
+  }) : null);
+  const out = { decision: 'yes', write_id: r.writeId, writes: r.writes, summary: r.summary, by: me(), amount: c.do === 'budget' ? amount : null, client_why: why };
+  onDone && onDone(out);
+  return { ok: true, ...out };
+}
+
 /** A call with no Meta move: Yes only records the decision. */
 async function recordOnly(c, onDone) {
   const r = await M.recordYes(send, c);

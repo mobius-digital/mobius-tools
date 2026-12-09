@@ -528,6 +528,8 @@ button.l7-tile:active { transform: scale(.985); }
   background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); transform: translateX(calc(100% + 40px)); transition: transform var(--d-sheet-out) var(--ease-slide), visibility 0s linear var(--d-sheet-out);
   display: flex; flex-direction: column; overflow: auto; visibility: hidden; }
 .l7-sheet.wide { width: 560px; }
+/* the Expand button on a sheet (sheet7 expand: true): the whole window, less the margin; it stays until made smaller */
+.l7-sheet.full, .l7-sheet.wide.full { width: calc(100% - 32px) !important; max-width: 1440px; height: calc(100dvh - 32px); }
 .l7-sheets-open .l7-scrim { opacity: 1; pointer-events: auto; transition-duration: var(--d-sheet); }
 .l7-sheet.on { transform: none; visibility: visible; transition: transform var(--d-sheet) var(--ease-slide); }
 .l7-grab { display: none; }
@@ -548,6 +550,7 @@ button.l7-tile:active { transform: scale(.985); }
 @media (max-width: 767px) {
   .l7-sheet, .l7-sheet.wide { left: 0; right: 0; top: auto; bottom: 0; width: auto; max-width: none; max-height: 86dvh; border-radius: var(--r1) var(--r1) 0 0; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); transform: translateY(105%); }
   .l7-sheet.snap { transition: transform var(--d-sheet) var(--spring-throw); }
+  .l7-sheet.full, .l7-sheet.wide.full { width: auto !important; max-width: none; height: 100dvh; max-height: 100dvh; border-radius: 0; }
   .l7-grab { display: flex; justify-content: center; align-items: center; width: 100%; height: 44px; margin-bottom: -12px; border: 0; background: none; padding: 0; touch-action: none; flex: none; cursor: grab; }
   .l7-grab i { display: block; width: 22px; height: 5px; background: var(--muted); opacity: .6; transition: transform var(--d-fast) var(--ease-out); }
   .l7-grab i:first-child { border-radius: var(--pill) 0 0 var(--pill); transform-origin: 100% 50%; transform: rotate(calc(var(--bend, 0) * 1deg)); }

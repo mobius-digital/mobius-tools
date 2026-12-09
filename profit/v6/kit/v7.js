@@ -603,7 +603,11 @@ function closeSheet() {
   document.dispatchEvent(new CustomEvent('l7:sheet-closed'));
 }
 /** A side panel on a desk, a bottom sheet on a phone. body: a node. Returns { el, close }. */
-export function sheet7({ title, body, wide = false, onClose } = {}) {
+/* Expand (2026-12-08, Cole: "a small popup I cannot enlarge"): a sheet opened with expand: true carries a button that
+   makes it fill the window, and the choice is kept for the next one. */
+const FULL_KEY = 'l7.sheet.full';
+const fullPref = () => { try { return localStorage.getItem(FULL_KEY) === '1'; } catch { return false; } };
+export function sheet7({ title, body, wide = false, onClose, expand = false } = {}) {
   if (!SHEET) {
     SCRIM = h('div', { class: 'l7-scrim', 'aria-hidden': 'true' });
     SHEET = h('div', { class: 'l7-sheet', role: 'dialog', 'aria-modal': 'true', tabindex: '-1' });
@@ -618,11 +622,18 @@ export function sheet7({ title, body, wide = false, onClose } = {}) {
   const grab = h('button', { type: 'button', class: 'l7-grab', 'aria-label': 'Close' }, h('i'), h('i'));
   const x = h('button', { type: 'button', class: 'l7-x', 'aria-label': 'Close' }, ic('close'));
   x.addEventListener('click', closeSheet); grab.addEventListener('click', closeSheet);
-  SHEET.className = 'l7-sheet l7' + (wide ? ' wide' : '');
+  SHEET.className = 'l7-sheet l7' + (wide ? ' wide' : '') + (expand && fullPref() ? ' full' : '');
+  let grow = null;
+  if (expand) {
+    grow = h('button', { type: 'button', class: 'l7-x l7-grow' });
+    const said = () => { const on = SHEET.classList.contains('full'); grow.replaceChildren(ic(on ? 'shrink' : 'expand')); grow.setAttribute('aria-label', on ? 'Make smaller' : 'Make bigger'); grow.title = on ? 'Make smaller' : 'Make bigger'; grow.setAttribute('aria-pressed', String(on)); };
+    grow.addEventListener('click', () => { const on = SHEET.classList.toggle('full'); try { localStorage.setItem(FULL_KEY, on ? '1' : '0'); } catch {} said(); });
+    said();
+  }
   SHEET.setAttribute('aria-label', title || 'Details');
   SHEET._onClose = onClose || null;
   modeFrom(LAST_FOCUS, SHEET); modeFrom(LAST_FOCUS, SCRIM);
-  SHEET.replaceChildren(grab, h('div', { class: 'l7-sh-h' }, h('h2', null, title || ''), x), h('div', { class: 'l7-sh-b' }, body));
+  SHEET.replaceChildren(grab, h('div', { class: 'l7-sh-h' }, h('h2', null, title || ''), grow, x), h('div', { class: 'l7-sh-b' }, body));
   SHEET.scrollTop = 0;
   /* phone: drag the grabber down, rubber band upward, a flick or half way closes */
   let y0 = null, t0 = 0, dy = 0;

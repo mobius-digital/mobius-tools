@@ -131,3 +131,18 @@ export function stateWords(s) {
   return `Handed to ${s.person}${due}.${how}`;
 }
 
+
+/* ---------- the parts that open (2026-12-08) ---------- */
+const PLATFORM = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', amazon: 'Amazon', pinterest: 'Pinterest', snapchat: 'Snapchat' };
+/** A platform id from Triple Whale's ad rows, in words. */
+export const platformWord = p => PLATFORM[String(p || '').toLowerCase()] || (p ? String(p).charAt(0).toUpperCase() + String(p).slice(1) : 'Ad');
+/** The production card a launch row opens: Creative > Production with that card open (board7.js ?card=). */
+export const cardHref = (slug, id) => `#/brand/${encodeURIComponent(slug)}/creative/production?card=${encodeURIComponent(id)}`;
+/** A call's level in words. */
+export const levelWord = l => ({ campaign: 'Campaign', adset: 'Ad set', ad: 'Ad' })[l] || '';
+/** Meta's delivery status in words. */
+export function statusWord(s) {
+  const e = String(s || '').toUpperCase();
+  return { ACTIVE: 'On', PAUSED: 'Off', CAMPAIGN_PAUSED: 'Off with its campaign', ADSET_PAUSED: 'Off with its ad set', WITH_ISSUES: 'On, with issues', DISAPPROVED: 'Rejected', PENDING_REVIEW: 'In review', IN_PROCESS: 'In review' }[e]
+    || (e ? e.charAt(0) + e.slice(1).toLowerCase().replace(/_/g, ' ') : 'Not known');
+}
