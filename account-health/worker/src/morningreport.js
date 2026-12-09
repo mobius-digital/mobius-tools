@@ -301,7 +301,7 @@ async function readAll(env, d, accts, W) {
 }
 
 /* ---------- one brand ---------- */
-function brandSeries(a, R, W, d) {
+export function brandSeries(a, R, W, d) {
   const piv = R.piv[a.act_id] || {}, dec = R.dec[a.act_id] || {}, meta = R.meta[a.act_id] || {};
   const webFrom = dec.scope === 'web' && dec.web ? dec.web.from : null, webTo = webFrom ? dec.web.to : null;
   const g = (m, dt) => (piv[m] ? num(piv[m][dt]) : null);
@@ -328,7 +328,7 @@ function brandSeries(a, R, W, d) {
   return { day, meta };
 }
 /** One column of numbers. Every closed day must be read, or the number is null. */
-function colOf(S, c, d, extra = {}) {
+export function colOf(S, c, d, extra = {}) {
   const sum = k => { let t = 0; for (let dt = c.from; dt <= c.to; dt = d.addDays(dt, 1)) { const v = S.day(dt)[k]; if (v == null) return null; t += v; } return t; };
   const sales = sum('sales'), spend = sum('spend'), orders = sum('orders'), newc = sum('newc'), sessions = sum('sessions');
   let ms = 0, lc = 0, any = false;

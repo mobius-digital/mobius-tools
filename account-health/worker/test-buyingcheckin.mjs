@@ -1,0 +1,340 @@
+/* Buying check-in (src/buyingcheckin.js): offline checks. The math (funnel weakest step, budget moves, the off line,
+ * the three credit views) and the routes on an in-memory D1 (node:sqlite). Triple Whale's summary page is mocked.
+ * Invented brands and numbers. Never writes to Meta: the page sends Meta changes through /api/meta/write itself.
+ *   node test-buyingcheckin.mjs      (from account-health/worker)
+ */
+import { DatabaseSync } from 'node:sqlite';
+import assert from 'node:assert/strict';
+import { funnelSteps, weakestStep, funnelRead, attrRead, budgetMove, cutTo, offLine, slotOf, handleBuyingCheckin, buildBrand, _resetCheckin } from './src/buyingcheckin.js';
+
+let n = 0;
+async function ok(name, fn) { try { await fn(); n++; console.log('PASS ', name); } catch (e) { process.exitCode = 1; console.error('FAIL', name, '\n ', e.stack || e.message); } }
+const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
+
+/* ---------- the funnel ---------- */
+const week = (o = {}) => ({ spend: 1000, impressions: 100000, reach: 50000, clicks: 2000, visits: 10000, atc: 500, checkouts: null, purchases: 200, sales: 40, revenue: 2500, ...o });
+
+await ok('funnel steps come in order with their rates, and checkouts stay null when not wired', () => {
+  const s = funnelSteps(week());
+  assert.deepEqual(s.map(x => x.key), ['cpm', 'freq', 'ctr', 'clicks', 'visits', 'atc', 'checkouts', 'purchases', 'cpp', 'roas']);
+  const by = Object.fromEntries(s.map(x => [x.key, x]));
+  assert.equal(by.cpm.value, 10);
+  assert.equal(by.freq.value, 2);
+  assert.equal(by.ctr.value, 0.02);
+  assert.equal(by.atc.rate, 0.05);
+  assert.equal(by.purchases.rate, 0.02);
+  assert.equal(by.checkouts.value, null);
+  assert.equal(by.checkouts.src, null);
+  assert.equal(by.cpp.value, 25);
+  assert.equal(by.roas.value, 2.5);
+});
+
+await ok('a missing number stays null, never 0', () => {
+  const by = Object.fromEntries(funnelSteps({ spend: 100 }).map(x => [x.key, x]));
+  assert.equal(by.cpm.value, null); assert.equal(by.visits.value, null); assert.equal(by.atc.rate, null); assert.equal(by.roas.value, null);
+});
+
+await ok('the weakest step is the one that got the most worse against last week', () => {
+  /* Grunk shape: click-through holds, add to cart falls from 5% to 2% of visits */
+  const cur = funnelSteps(week({ atc: 200, purchases: 60 })), prev = funnelSteps(week());
+  const w = weakestStep(cur, prev);
+  assert.equal(w.key, 'atc');
+  assert.ok(Math.abs(w.worse - 1.5) < 1e-9);
+  const line = funnelRead(cur, prev, w);
+  assert.match(line, /2\.0% of visits add to cart, down from 5\.0%/);
+  assert.match(line, /so it is the site or offer, not the ads/);
+  assert.ok(!DASH.test(line));
+});
+
+await ok('CPM up or click-through down is called on the ad side, and frequency counts as worse when up', () => {
+  assert.equal(weakestStep(funnelSteps(week({ spend: 1500 })), funnelSteps(week())).key, 'cpm');
+  assert.equal(weakestStep(funnelSteps(week({ clicks: 1200 })), funnelSteps(week())).key, 'ctr');
+  assert.equal(weakestStep(funnelSteps(week({ reach: 25000 })), funnelSteps(week())).key, 'freq');
+  assert.match(funnelRead(funnelSteps(week({ clicks: 1200 })), funnelSteps(week()), { key: 'ctr', worse: 0.67 }), /new angle or offer/i);
+});
+
+await ok('orders per cart is its own step (cart to order)', () => {
+  const w = weakestStep(funnelSteps(week({ purchases: 100 })), funnelSteps(week()));
+  assert.equal(w.key, 'purchases');
+  assert.match(funnelRead(funnelSteps(week({ purchases: 100 })), funnelSteps(week()), w), /test the checkout today/);
+});
+
+await ok('under 10% worse is noise: no weakest step, and the read says nothing got worse', () => {
+  const cur = funnelSteps(week({ clicks: 1900 })), prev = funnelSteps(week());
+  assert.equal(weakestStep(cur, prev), null);
+  assert.match(funnelRead(cur, prev, null), /^Nothing got worse than last week/);
+});
+
+await ok('a step with no prior number is never the weakest', () => {
+  assert.equal(weakestStep(funnelSteps(week({ atc: 10 })), funnelSteps(week({ atc: null, visits: null }))), null);
+});
+
+/* ---------- three views of the credit ---------- */
+await ok('the credit read: Meta far above Triple Whale, an opener, agreement, Meta only', () => {
+  assert.match(attrRead({ last: { orders: 55 }, first: { orders: 50 }, meta: { orders: 75 } }), /^Meta claims 36% more sales than Triple Whale\. Trust Triple Whale\.$/);
+  assert.match(attrRead({ last: { orders: 10 }, first: { orders: 20 }, meta: { orders: 12 } }), /open sales other channels close\. Keep them running/);
+  assert.match(attrRead({ last: { orders: 236 }, first: { orders: 240 }, meta: { orders: 260 } }), /agree within 10%/);
+  assert.match(attrRead({ last: null, first: null, meta: { orders: 17 } }), /Only Meta's own count/);
+  assert.equal(attrRead({}), 'No credit numbers yet.');
+});
+
+/* ---------- budget moves ---------- */
+const H = (o = {}) => ({ budget: 100, spend3: 150, sales3: 6, spend7: 350, sales7: 14, spentToday: 20, prospecting: false, ...o });
+const CTX = { goalCpa: 30, storeMer: 3.1, floor: 2.5 };
+
+await ok('raise 25% when 3 and 7 day cost per sale are under goal with 3+ sales and store MER holds the floor', () => {
+  const m = budgetMove(H(), CTX);
+  assert.equal(m.kind, 'raise'); assert.equal(m.from, 100); assert.equal(m.to, 125); assert.equal(m.yes, true);
+  assert.ok(m.pct >= 0.2 && m.pct <= 0.3);
+});
+
+await ok('never a raise when store MER is under the floor, or not read', () => {
+  const m = budgetMove(H(), { ...CTX, storeMer: 2.1 });
+  assert.equal(m.kind, 'hold'); assert.equal(m.yes, false); assert.match(m.why, /under the 2\.50x floor/);
+  assert.equal(budgetMove(H(), { ...CTX, storeMer: null }).kind, 'hold');
+});
+
+await ok('no raise when only one window is under goal, or under 3 sales', () => {
+  assert.equal(budgetMove(H({ spend3: 150, sales3: 3 }), CTX), null);        // 3 day $50 over goal
+  assert.equal(budgetMove(H({ sales7: 2, spend7: 50, sales3: 2, spend3: 50 }), CTX), null);
+});
+
+await ok('cut 25% when 7 day cost per sale is over 1.3x goal', () => {
+  const m = budgetMove(H({ spend7: 600, sales7: 10, spend3: 300, sales3: 4, spentToday: 10 }), CTX);   // $60 vs $30
+  assert.equal(m.kind, 'cut'); assert.equal(m.to, 75); assert.equal(m.yes, true);
+  assert.ok(m.pct >= 0.2 && m.pct <= 0.3);
+  /* $38 a sale is 1.27x: no cut */
+  assert.equal(budgetMove(H({ spend7: 380, sales7: 10, spend3: 160, sales3: 4 }), CTX), null);
+});
+
+await ok('cut on no sales only after 3x goal spent', () => {
+  assert.equal(budgetMove(H({ spend7: 80, sales7: 0, sales3: 0 }), CTX), null);
+  assert.equal(budgetMove(H({ spend7: 95, sales7: 0, sales3: 0, spentToday: 0 }), CTX).kind, 'cut');
+});
+
+await ok('a mid-day cut never goes under what it already spent today', () => {
+  assert.equal(cutTo(100, 0.25, 0), 75);
+  assert.equal(cutTo(100, 0.25, 80.2), 82);
+  assert.equal(cutTo(100, 0.25, 120), 100);
+  const m = budgetMove(H({ spend7: 600, sales7: 10, spentToday: 80.2 }), CTX);
+  assert.equal(m.kind, 'cut'); assert.equal(m.to, 82); assert.match(m.why, /Not under the \$80 already spent today/);
+  const h = budgetMove(H({ spend7: 600, sales7: 10, spentToday: 140 }), CTX);
+  assert.equal(h.kind, 'hold'); assert.equal(h.yes, false); assert.match(h.why, /cut it at midnight/);
+});
+
+await ok('a New people budget is never cut', () => {
+  const m = budgetMove(H({ spend7: 600, sales7: 10, prospecting: true }), CTX);
+  assert.equal(m.kind, 'hold'); assert.equal(m.yes, false); assert.match(m.why, /never cut/);
+});
+
+await ok('no goal cost per sale or no budget: nothing to say', () => {
+  assert.equal(budgetMove(H(), { ...CTX, goalCpa: null }), null);
+  assert.equal(budgetMove(H({ budget: 0 }), CTX), null);
+});
+
+/* ---------- the off line ---------- */
+const G = { goalCpa: 40, goalRoas: 2.5 };
+await ok('off at 2x goal spent and 3 days with no sale', () => {
+  assert.equal(offLine({ level: 'ad', spend: 79, sales: 0, days: 5 }, G).ok, false);
+  assert.equal(offLine({ level: 'ad', spend: 80, sales: 0, days: 2 }, G).ok, false);
+  const r = offLine({ level: 'ad', spend: 80, sales: 0, days: 3 }, G);
+  assert.equal(r.ok, true); assert.match(r.why, /no sale/);
+});
+await ok('off at 3x goal spent over 1.5x goal a sale', () => {
+  assert.equal(offLine({ level: 'ad', spend: 120, sales: 2, roas: 1 }, G).ok, false);      // $60 a sale is at the line, not over
+  assert.equal(offLine({ level: 'ad', spend: 121, sales: 2, roas: 1 }, G).ok, true);
+  assert.equal(offLine({ level: 'ad', spend: 119, sales: 1, roas: 1 }, G).ok, false);      // under 3x
+  assert.equal(offLine({ level: 'ad', spend: 200, sales: 4, roas: 1 }, G).ok, false);      // $50 a sale, under 1.5x
+});
+await ok('never off while ROAS beats goal, never a New people set for weak ROAS', () => {
+  assert.equal(offLine({ level: 'ad', spend: 300, sales: 2, roas: 2.6 }, G).ok, false);
+  assert.equal(offLine({ level: 'adset', name: 'Holiday | New people', spend: 300, sales: 0 }, G).ok, false);
+  assert.equal(offLine({ level: 'ad', name: 'Holiday | New people', spend: 300, sales: 0 }, G).ok, true, 'an ad inside it can come off');
+  assert.equal(offLine({ level: 'ad', spend: 300, sales: 0 }, { goalCpa: null }).ok, false);
+});
+
+await ok('the check-in slot: before noon Central is the morning', () => {
+  assert.equal(slotOf('2026-12-09', 6), '2026-12-09:am');
+  assert.equal(slotOf('2026-12-09', 15), '2026-12-09:pm');
+});
+
+/* ---------- routes on D1 ---------- */
+let db;
+const bindSql = sql => sql.replace(/\?(\d+)/g, (_, k) => ':p' + k);
+const vals = (sql, a) => { const o = {}; for (const m of sql.matchAll(/\?(\d+)/g)) { const v = a[+m[1] - 1]; o['p' + m[1]] = v === undefined ? null : v; } return o; };
+const prep = sql => {
+  let args = [];
+  const st = () => db.prepare(bindSql(sql));
+  const o = { bind(...a) { args = a; return o; }, async first() { return st().get(vals(sql, args)) || null; }, async all() { return { results: st().all(vals(sql, args)) }; },
+    async run() { if (!/\?\d/.test(sql)) { db.exec(sql); return { meta: {} }; } const x = st().run(vals(sql, args)); return { meta: { changes: Number(x && x.changes) || 0 } }; } };
+  return o;
+};
+const env = { DB: { prepare: prep } };
+const addDays = (ymd, k) => { const x = new Date(`${ymd}T12:00:00Z`); x.setUTCDate(x.getUTCDate() + k); return x.toISOString().slice(0, 10); };
+const TODAY = '2026-12-09', Y = '2026-12-08';
+const ACCTS = [
+  { act_id: 'brand_northlake_golf', name: 'Northlake Golf', tz: 'America/Chicago', tw_shop: 'northlake.example', target_cpa: 30, target_roas: 2.5 },
+  { act_id: 'brand_copper_kettle', name: 'Copper Kettle Pets', tz: 'America/Chicago', tw_shop: null, target_cpa: 50, target_roas: 2.5 },
+  { act_id: 'brand_no_meta', name: 'No Meta Co', tz: 'America/Chicago' },
+];
+function fresh() {
+  db = new DatabaseSync(':memory:'); _resetCheckin();
+  db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`);
+  db.exec(`CREATE TABLE tw_daily (act_id TEXT, date TEXT, metric TEXT, value REAL, PRIMARY KEY (act_id, date, metric))`);
+  db.exec(`CREATE TABLE connections (brand_id TEXT, kind TEXT, external_id TEXT)`);
+  db.exec(`CREATE TABLE daily_insights (act_id TEXT, date TEXT, spend REAL, impressions INTEGER, reach INTEGER, clicks INTEGER, link_clicks INTEGER, purchases REAL, revenue REAL)`);
+  db.exec(`CREATE TABLE tw_ad_attr (act_id TEXT, date TEXT, ad_id TEXT, model TEXT, revenue REAL, orders REAL, platform TEXT)`);
+  db.exec(`CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL)`);
+  db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT, adset_id TEXT, campaign_id TEXT)`);
+  db.exec(`CREATE TABLE meta_campaigns (act_id TEXT, campaign_id TEXT PRIMARY KEY, name TEXT, objective TEXT, status TEXT, daily_budget REAL)`);
+  db.exec(`CREATE TABLE meta_adsets (act_id TEXT, adset_id TEXT PRIMARY KEY, campaign_id TEXT, name TEXT, status TEXT, daily_budget REAL)`);
+  db.exec(`INSERT INTO connections VALUES ('brand_northlake_golf', 'meta', 'act_100'), ('brand_copper_kettle', 'meta', 'act_200')`);
+  for (let i = 0; i <= 20; i++) {
+    const dt = addDays(TODAY, -i);
+    for (const [m, v] of [['netSales', 3000], ['totalNetTaxes', 0], ['totalOrders', 30], ['newCustomersOrders', 21], ['blendedAds', 1000]]) db.prepare(`INSERT INTO tw_daily VALUES ('brand_northlake_golf', ?, ?, ?)`).run(dt, m, v);
+    db.prepare(`INSERT INTO daily_insights VALUES ('act_100', ?, 800, 80000, 40000, 1800, 1600, 40, 3200)`).run(dt);
+    db.prepare(`INSERT INTO daily_insights VALUES ('act_200', ?, 170, 3000, 2000, 20, 0, 2, 120)`).run(dt);
+    /* the CBO winner: $300 a day, 12 sales a day ($25); the ABO test: $60 a day, 1 sale every other day */
+    db.prepare(`INSERT INTO ad_daily VALUES ('act_100', 'A1', ?, ?)`).run(dt, dt === TODAY ? 90 : 300);
+    db.prepare(`INSERT INTO ad_daily VALUES ('act_100', 'T1', ?, ?)`).run(dt, dt === TODAY ? 50 : 60);
+    if (dt !== TODAY) {
+      db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'A1', 'lastPlatformClick', 1200, 12, 'facebook-ads')`).run(dt);
+      db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'A1', 'fullFirstClick', 1300, 13, 'facebook-ads')`).run(dt);
+      if (i % 2 === 0) db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'T1', 'lastPlatformClick', 50, 1, 'facebook-ads')`).run(dt);
+    }
+  }
+  db.exec(`INSERT INTO ads VALUES ('act_100', 'A1', 'Putter video', 'S1', 'C1'), ('act_100', 'T1', 'Test still', 'S2', 'C2')`);
+  db.exec(`INSERT INTO meta_campaigns VALUES ('act_100', 'C1', 'Holiday | CBO', 'OUTCOME_SALES', 'ACTIVE', 300),
+    ('act_100', 'C2', 'Testing | ABO', 'OUTCOME_SALES', 'ACTIVE', NULL), ('act_100', 'C3', 'Giveaway', 'OUTCOME_LEADS', 'ACTIVE', 200), ('act_100', 'C4', 'Old', 'OUTCOME_SALES', 'PAUSED', 500)`);
+  db.exec(`INSERT INTO meta_adsets VALUES ('act_100', 'S1', 'C1', 'Holiday | Everyone', 'ACTIVE', NULL), ('act_100', 'S2', 'C2', 'Test 412', 'ACTIVE', 60)`);
+}
+const twCalls = [];
+const deps = (over = {}) => ({
+  centralDate: () => TODAY, centralHour: () => 8, addDays, now: () => Date.parse('2026-12-09T14:00:00Z'),
+  listAccounts: async () => ACCTS,
+  spendFor: (piv, date, metaApi) => ({ spend: piv.blendedAds?.[date] ?? metaApi }),
+  readShop: async () => ({ rows: {}, modes: {}, tz: {} }), storeSwitchMany: async () => ({}),
+  twWindow: async (env, a, from, to) => { twCalls.push([a.act_id, from, to]); return from >= '2026-12-02' ? { pixelVisitSessions: 20000, pixelUniqueSessionsAtc: 400, pixelPurchases: 120 } : { pixelVisitSessions: 20000, pixelUniqueSessionsAtc: 1000, pixelPurchases: 300 }; },
+  ...over,
+});
+const json = (o, status = 200) => ({ status, body: o });
+const call = async (method, path, body, { owner = true, d = deps() } = {}) => {
+  const url = new URL('https://x.example' + path);
+  const req = { method, json: async () => body };
+  return handleBuyingCheckin(req, env, url, url.pathname, owner, d, json, 'cole@example.com');
+};
+
+await ok('owner only: anyone else gets 403 and nothing is read', async () => {
+  fresh();
+  const r = await call('GET', '/api/buying-checkin', null, { owner: false });
+  assert.equal(r.status, 403);
+  assert.equal(await call('GET', '/api/other', null), null);
+});
+
+await ok('the chips: every brand with a Meta account, store MER over 7 days, budget moves open', async () => {
+  fresh();
+  const r = await call('GET', '/api/buying-checkin');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.brands.map(b => b.name), ['Northlake Golf', 'Copper Kettle Pets']);
+  const nl = r.body.brands[0];
+  assert.equal(nl.mer, 3);
+  assert.equal(nl.floor, 2.5);
+  assert.equal(nl.budget_open, 2, 'the CBO raise and the ABO test cut');
+  assert.equal(r.body.slot, '2026-12-09:am');
+  assert.deepEqual(r.body.window, { from: '2026-12-02', to: '2026-12-08' });
+});
+
+await ok('one brand: hero, funnel with Triple Whale pixel steps, credit views, budget moves', async () => {
+  fresh(); twCalls.length = 0;
+  const r = await call('GET', '/api/buying-checkin?act=brand_northlake_golf');
+  assert.equal(r.status, 200);
+  const b = r.body;
+  assert.equal(b.hero.mer, 3);
+  assert.equal(b.hero.meta_spend, 5600);
+  assert.equal(b.hero.sales, 7 * 12 + 3);     // A1 12 a day, T1 on 3 of the 7 days (Dec 3, 5, 7)
+  assert.equal(b.hero.new_pct, 0.7);
+  assert.equal(b.hero.goal_cpa, 30);
+  const f = Object.fromEntries(b.funnel.cur.map(x => [x.key, x]));
+  assert.equal(f.visits.value, 20000); assert.equal(f.atc.value, 400); assert.equal(f.atc.rate, 0.02);
+  assert.equal(f.checkouts.value, null);
+  assert.deepEqual(b.funnel.not_wired, ['checkouts']);
+  assert.equal(b.funnel.weak.key, 'atc');
+  assert.match(b.funnel.read, /add to cart/);
+  assert.deepEqual(twCalls.map(x => x.slice(1)), [['2026-12-02', '2026-12-08'], ['2026-11-25', '2026-12-01']]);
+  assert.equal(b.attr.last.orders, 87); assert.equal(b.attr.first.orders, 91); assert.equal(b.attr.meta.orders, 280);
+  assert.match(b.attr.read, /Meta claims/);
+  const ids = b.moves.map(m => m.id);
+  assert.ok(ids.includes('budget:campaign:C1'));
+  assert.ok(!ids.some(x => /C3|C4/.test(x)), 'no lead campaign, no paused campaign');
+  const raise = b.moves.find(m => m.id === 'budget:campaign:C1');
+  assert.equal(raise.kind, 'raise'); assert.equal(raise.from, 300); assert.equal(raise.to, 375); assert.equal(raise.spentToday, 90);
+  /* the ABO test: $420 for 3 sales ($140 vs $30 goal), $50 already spent today: the cut stops at $51, not $45 */
+  const test = b.moves.find(m => m.id === 'budget:adset:S2');
+  assert.equal(test.kind, 'cut'); assert.equal(test.from, 60); assert.equal(test.to, 51); assert.equal(test.type, 'ABO');
+  assert.equal(b.moves[0].kind, 'cut', 'cuts first');
+  assert.ok(!DASH.test(JSON.stringify(b)));
+});
+
+await ok('a brand with no Triple Whale says what is missing and still shows Meta', async () => {
+  fresh();
+  const r = await call('GET', '/api/buying-checkin?act=brand_copper_kettle');
+  const b = r.body;
+  assert.equal(b.hero.sales, null);
+  assert.equal(b.hero.cpa, null);
+  assert.ok(b.hero.meta_spend > 0);
+  const f = Object.fromEntries(b.funnel.cur.map(x => [x.key, x]));
+  assert.equal(f.visits.value, null); assert.ok(f.cpm.value > 0);
+  assert.ok(b.missing.some(m => /Triple Whale is not connected/.test(m)));
+  assert.match(b.attr.read, /Only Meta's own count/);
+});
+
+await ok('a brand off the page is a 404', async () => {
+  fresh();
+  assert.equal((await call('GET', '/api/buying-checkin?act=brand_no_meta')).status, 404);
+});
+
+await ok('decide records yes and no per brand per check-in, and clear takes it back', async () => {
+  fresh();
+  let r = await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:am', move_id: 'budget:campaign:C1', kind: 'raise', decision: 'yes', write_id: 'mw_abc123' });
+  assert.equal(r.status, 200); assert.equal(r.body.decision.write_id, 'mw_abc123');
+  r = await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:am', move_id: 'call:bl_1', kind: 'off', decision: 'no', note: 'Let it run to Friday' });
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body;
+  assert.equal(b.decisions['budget:campaign:C1'].decision, 'yes');
+  assert.equal(b.decisions['call:bl_1'].note, 'Let it run to Friday');
+  assert.equal(b.decisions['call:bl_1'].by, 'cole@example.com');
+  const chips = (await call('GET', '/api/buying-checkin')).body;
+  assert.equal(chips.brands[0].decided, 2); assert.equal(chips.brands[0].decided_budget, 1);
+  /* the afternoon check-in starts clean */
+  assert.deepEqual((await call('GET', '/api/buying-checkin?act=brand_northlake_golf&slot=2026-12-09:pm')).body.decisions, {});
+  await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:am', move_id: 'budget:campaign:C1', decision: 'clear' });
+  assert.equal((await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body.decisions['budget:campaign:C1'], undefined);
+});
+
+await ok('decide refuses a bad slot, decision, brand or write id', async () => {
+  fresh();
+  assert.equal((await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: 'today', move_id: 'x', decision: 'yes' })).status, 400);
+  assert.equal((await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:am', move_id: 'x', decision: 'maybe' })).status, 400);
+  assert.equal((await call('POST', '/api/buying-checkin/decide', { act: 'Bad Brand!', slot: '2026-12-09:am', move_id: 'x', decision: 'yes' })).status, 400);
+  const r = await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:am', move_id: 'x', decision: 'yes', write_id: 'drop table' });
+  assert.equal(r.body.decision.write_id, null);
+});
+
+await ok('the four rule questions save yes or no, and only those four', async () => {
+  fresh();
+  assert.equal((await call('POST', '/api/buying-checkin/rule', { key: 'cbo_testing', answer: 'yes' })).status, 200);
+  assert.equal((await call('POST', '/api/buying-checkin/rule', { key: 'mon_thu', answer: 'no' })).status, 200);
+  assert.equal((await call('POST', '/api/buying-checkin/rule', { key: 'something_else', answer: 'yes' })).status, 400);
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body;
+  assert.equal(b.rules.cbo_testing.decision, 'yes'); assert.equal(b.rules.mon_thu.decision, 'no');
+});
+
+await ok('a failed Triple Whale read leaves the site steps null and says so, never 0', async () => {
+  fresh();
+  const b = await buildBrand(env, deps({ twWindow: async () => { throw new Error('Triple Whale: HTTP 500'); } }), 'brand_northlake_golf', { fresh: true });
+  const f = Object.fromEntries(b.funnel.cur.map(x => [x.key, x]));
+  assert.equal(f.visits.value, null); assert.equal(f.atc.value, null);
+  assert.ok(b.errors.some(e => /Triple Whale funnel/.test(e)));
+  assert.ok(b.missing.some(m => /did not send the site funnel/.test(m)));
+});
+
+console.log(`\n${n} passed${process.exitCode ? ', some FAILED' : ''}`);

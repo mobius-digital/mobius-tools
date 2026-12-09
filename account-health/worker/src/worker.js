@@ -68,6 +68,7 @@ import { handleNotifyAreas } from './notifyareas.js';
 import { morningTick, handleMorning } from './morning.js';
 import { coleMorningTick, handleColeMorning, goalMer } from './colemorning.js';
 import { handleMorningReport, breakEvenOf } from './morningreport.js';
+import { handleBuyingCheckin } from './buyingcheckin.js';
 import { standingTick, handleStanding, handleClientUpdateButton } from './standing.js';
 import { todayTick } from './todaypost.js';
 import { laneBlocks, laneLines, lanePost, laneWho, laneOwner, fyi, roundupTick } from './lane.js';
@@ -8156,6 +8157,8 @@ async function morningClients(env) {
 }
 /* morningreport.js: Cole's Morning report page (2026-12-08). spendFor = the Daily Brief's spend per day; liveDailyBudget = today's
    Meta budgets; googleToken = the service account's domain-wide delegation (Google Tasks); fetch = the counted xfetch. */
+/* Buying check-in (owner only; buyingcheckin.js): the Morning report's reads plus Triple Whale's pixel funnel for a window. */
+function buyingCheckinDeps() { return { centralDate, centralHour, addDays, listAccounts, spendFor, twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map }; }
 function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n), clientDailies: morningClients }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
 /* meetings.js: Fireflies in, Asana / the weekly report / Requests / Slack out. */
@@ -10719,6 +10722,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     if (path === '/api/cole-morning' || path === '/api/cole-morning/send') return handleColeMorning(request, env, path, isOwner, coleMorningDeps(), json);
     /* Cole's Morning report page and its flag buttons (owner only; morningreport.js). */
     if (path === '/api/morning-report' || path.startsWith('/api/morning-report/')) return handleMorningReport(request, env, url, path, isOwner, morningReportDeps(), json);
+    /* Buying check-in page: one brand at a time, budget moves with Yes and No, the open rule questions (owner only; buyingcheckin.js). */
+    if (path === '/api/buying-checkin' || path.startsWith('/api/buying-checkin/')) return handleBuyingCheckin(request, env, url, path, isOwner, buyingCheckinDeps(), json, who);
     /* TEST SEND OF THE CLIENT DAILY (round 2, 2026-12-09 night; owner only). POST {act, date?, note?, style?}: builds today's
        daily, its thread and a note exactly as sendBrief would, and posts them to Cole's own DM with the Locus app
        instead of the client channel: the daily and thread as the bot, the note as Cole. Nothing is recorded as sent.

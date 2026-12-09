@@ -1186,3 +1186,11 @@ Behind the v7 switch only (`?v7=1`, look.js). v6 is unchanged for anyone who has
   order, payback). Edit home: drag or arrows, Remove, Hide the AI card (`AI_NAME`), Start over, Add a card (the library; added
   metrics show as their own card with the number and its bars). Saved per person and brand in setting
   `home7:<brand id>`.
+- **Buying check-in** (`pages/checkin`, Agency, owner, the new look only, 2026-12-09): one brand at a time. Chips with store
+  MER and "N to tap"; Check-in / The rules; Morning (decide) / Afternoon (safety, raises wait). Left: store MER hero
+  against the floor (goal ROAS), the funnel (CPM, frequency, click-through, clicks, site visits, add to cart, checkouts
+  not wired, purchases, cost per purchase, ROAS) with its weakest step against the 7 days before and one read line,
+  who gets credit (Triple Whale last and first click, Meta as the third opinion). Right: Budget moves (raise or cut
+  25%, never a raise under the floor, a mid-day cut never under today's spend; Yes = meta.check then meta.write, then
+  checkin.decide, Undo in the toast) and Ads on / off (the Buyer list's own calls, off only at its line). Reads
+  account-health `GET /api/buying-checkin` (buyingcheckin.js); decisions in `p_checkin_decision` per brand per check-in.
