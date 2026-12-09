@@ -237,14 +237,14 @@ function threadList(style, opts = {}) {
     /* four short columns each, so both fit a phone (a 5-column table scrolled sideways in Slack's narrow thread pane) */
     const secs = (opts.daily?.sections || []);
     const salesRows = t.sales.length && secs.length ? [
-      [raw('Sales by channel'), ...secs.map(x => raw(x.key === 'day' ? x.name : x.key === 'week' ? 'Week' : x.name.replace(/ so far$/, '').slice(0, 3)))],
+      [raw('Sales'), ...secs.map(x => raw(x.key === 'day' ? x.name : x.key === 'week' ? 'Week' : x.name.replace(/ so far$/, '').slice(0, 3)))],
       [raw(t.sales[0].label), ...secs.map(x => raw(has(x.store) ? $(x.store) : '-'))],
       ...secs[0].channels.map((c, i) => [raw(c.label), ...secs.map(x => raw($(x.channels[i]?.sales || 0)))]),
       [rt('Total', { bold: true }), ...secs.map(x => rt(has(x.total) ? $(x.total) : '-', { bold: true }))],
     ] : null;
     const salesTable = salesRows ? { type: 'table', column_settings: salesRows[0].map((_, i) => ({ align: i ? 'right' : 'left' })), rows: salesRows } : null;
     const spendTable = t.chans.length ? { type: 'table', column_settings: [{ align: 'left' }, { align: 'right' }, { align: 'right' }, { align: 'right' }],
-      rows: [['Ad spend by channel', 'Spend', 'Sales', 'Per order'].map(raw), ...t.chans.map(c => {
+      rows: [['Ad spend', 'Spend', 'Sales', 'Per order'].map(raw), ...t.chans.map(c => {
         const st = platStats(t, c), v = i => (st[i] ? st[i].value : '-');
         const per = st[3] ? cellLines([{ text: v(3) }, { text: `${v(2)} orders`, style: { italic: true } }]) : raw('-');
         return [rt(c.name, { bold: true, emoji: PLATFORM_SQUARE[c.name] || null }), raw(v(0)), raw(v(1)), per];
