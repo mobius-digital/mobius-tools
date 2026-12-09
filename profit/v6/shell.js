@@ -11,7 +11,7 @@
    tab bar Home, Ads, Creative, Store, More. Nothing here writes to a worker. */
 
 import { APP_NAME, APP_WORD, LS6, AI_NAME, SAMPLE } from './config.js';
-import { icon, sourceLogo } from './icons.js';
+import { icon, sourceLogo, TILE_MARK } from './icons.js';
 import { swap, h, ic, svgNode, tooltip, tip as tipApi } from './kit.js';
 import { popover, sheet } from './kit/overlay.js';
 import { dateButton, compareButton } from './kit/dates.js';
@@ -33,7 +33,7 @@ const S = { el: null, session: null, menuFor: null, onNavigate: null, onSignOut:
 const PLATFORMS = ['meta', 'google', 'tiktok', 'amazon'];
 const PHONE_TABS = ['home', 'ads', 'creative', 'store'];
 const platformOf = r => (r && r.line === 'ads' && PLATFORMS.includes(r.tab) ? r.tab : null);
-const LOGO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 4.6v8.6a4.4 4.4 0 0 0 4.4 4.4h5.6" fill="none" stroke="#1A0D04" stroke-width="2.8" stroke-linecap="round"/></svg>';
+const LOGO = TILE_MARK;   // the L and its dot on the ember tile (icons.js)
 const initials = name => String(name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
 const typing = () => { const a = document.activeElement; return a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)); };
 

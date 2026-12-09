@@ -4,6 +4,11 @@
 
 import { APP_NAME } from './config.js';
 
+/** The app's L on the ember tile, with its dark dot (2026-12-09 night): the 48 grid mark (dot at 31.5, 17.5, r 5)
+ *  mapped onto the tile's 24 grid L (x 13..41 to 7.8..17.8, y 7..36 to 4.6..17.6). The rail logo, the phone top
+ *  and the Slack preview avatar all draw this one string; the tile itself is CSS (.rail-logo, .mr-sk-av). */
+export const TILE_MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.8 4.6v8.6a4.4 4.4 0 0 0 4.4 4.4h5.6" fill="none" stroke="#1A0D04" stroke-width="2.8" stroke-linecap="round"/><circle cx="14.4" cy="9.3" r="2" fill="#1A0D04"/></svg>';
+
 const p = d => `<path d="${d}"/>`;
 const wrap = (d, cls) => `<svg class="ic${cls ? ' ' + cls : ''}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${d}</svg>`;
 

@@ -1,29 +1,30 @@
 /* Morning report > the client dailies (2026-12-09, Cole: "the dailies come to me first at 5am; I read them, fix them,
-   add a note if I want, then send"). Send LIVES ON THE BRAND CARDS (Morning report fixes, the same day): there is no
-   separate Send to clients section any more.
+   add a note if I want, then send"). Send LIVES ON THE BRAND CARDS: there is no separate Send to clients section.
 
      dailyStrip(act)    on each Mobius brand card: the state (Waiting for you / Sent 7:12 AM / No daily today), Add note
                         and Send daily. Its buttons never open the brand sheet (stopPropagation).
-     dailyBlock(act)    "Today's daily" at the top of the brand sheet: who it is sent as, which sales channels it shows
-                        (a tap changes the brand setting, rules doc daily_channels), the daily exactly as the client sees
-                        it (bold caps labels, the green or yellow bar), the note, Fix the daily, Send daily.
+     dailyBlock(act)    "Today's daily" at the top of the brand sheet: which sales channels it shows (a tap changes the
+                        brand setting, rules doc daily_channels), the daily DRAWN LIKE SLACK DRAWS IT (slackMessage:
+                        the app's avatar, "APP 5:00 AM", the blocks with their colored bars, "1 reply" that opens the
+                        thread), the note as its own message from you under it, live as you type; Fix the daily, Send.
      sendAllButton()    "Send all waiting (N)" in the Mobius brands header: every waiting daily with no note typed.
      clientOnlyCards()  a brand with a client daily and no brand card (no store numbers yet) still gets sent.
 
-   The NOTE is the daily's WHAT WE'RE DOING (brief.note, PUT /api/brief-note with the day): the worker builds the daily
-   again with it, so the preview shows it in place and the post keeps its bar. A daily fixed by hand gets the note as its
-   WHAT WE'RE DOING section instead (brief.post), because a hand edit is sent exactly as typed.
-   Sending is the EXISTING path, never a second one: brief.send (POST /api/brief-send). A send that fails after a note
-   puts the note (or the hand edit) back as it was.
-   Read: GET /api/morning-report/clients (ah, owner), the sample world from sample.js sampleClients. */
+   ROUND 2 (2026-12-09 night, Cole approved the mock): the daily and its thread always go as the app; the NOTE is never in
+   the daily. It is its own channel message from the owner's Slack, posted right under the daily (account-health
+   sendBrief, postClientNote). brief.note keeps it for the day; brief.send posts all three. A send that fails after a
+   note puts the note back as it was.
+   Read: GET /api/morning-report/clients (ah, owner): each brand carries `message` and `thread` (the Slack payloads,
+   {text, blocks, attachments}), the sample world from sample.js sampleClients. */
 
-import { h } from '../../kit/v7-dom.js';
+import { h, svgNode } from '../../kit/v7-dom.js';
 import { toast7, sheet7 } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
 import { load } from '../../reads.js';
 import { write as writeOut } from '../../write.js';
+import { TILE_MARK } from '../../icons.js';
 import { sampleClients, sampleClientWrite } from './sample.js';
-import { APP_NAME, APP_SENDER_ID } from '../../config.js';
+import { APP_NAME } from '../../config.js';
 
 const keep = (...a) => a.flat().filter(x => x != null && x !== false);
 const errText = e => (e && (e.message || e.error)) || 'That did not go through. Try again.';
@@ -32,26 +33,34 @@ const chName = id => CH[id] || id;
 const timeOf = s => { const d = new Date(s && !/Z$|[+-]\d\d:?\d\d$/.test(s) ? String(s).replace(' ', 'T') + 'Z' : s); return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }); };
 const dayWord = d => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
 const stop = e => e.stopPropagation();
-/* every daily write goes through write.js; the sample world answers its own (a brand sheet's Meta page swaps the
-   page-wide sample writer for the ads one, so the dailies never rely on it) */
+const initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || '?';
+/* every daily write goes through write.js; the sample world answers its own */
 const write = (name, body) => (isSample() && sampleClientWrite(name, body)) || writeOut(name, body);
-const LABEL = /^\*[A-Z0-9' &]+\*$/;
-/* the bar colors of the Slack post (account-health house.js STATUS_COLOR) */
-export const BAR = { good: '#2EB67D', warn: '#ECB22E' };
+const LABEL = /^\*[A-Za-z0-9' &]+\*$/;
+/* the bar colors of the Slack post (account-health house.js STATUS_COLOR): at or over goal, between break-even and goal,
+   under break-even */
+export const BAR = { good: '#2EB67D', warn: '#ECB22E', bad: '#E01E5A' };
+const TONE_WORD = { good: 'green: at or over goal', warn: 'yellow: between break-even and goal', bad: 'red: under break-even' };
+const BAR_TONE = Object.fromEntries(Object.entries(BAR).map(([k, v]) => [v.toLowerCase(), k]));
 
 /* ---------- pure parts (node tests) ---------- */
 
-/** Slack mrkdwn to nodes: *bold*, <url|label> as its label, line breaks kept; built as nodes, never markup. */
+/** Slack mrkdwn to nodes: *bold*, _italic_, <url|label> as its label, line breaks kept; built as nodes, never markup. */
 export function slackNodes(text) {
   const out = [];
   String(text || '').split('\n').forEach((line, i) => {
     if (i) out.push(h('br'));
-    const parts = line.replace(/<([^|>]+)\|([^>]+)>/g, '$2').replace(/<(https?:[^>]+)>/g, '$1').split(/(\*[^*\n]+\*)/g);
-    for (const p of parts) if (p) out.push(/^\*[^*]+\*$/.test(p) ? h('b', null, p.slice(1, -1)) : p);
+    const parts = line.replace(/<([^|>]+)\|([^>]+)>/g, '$2').replace(/<(https?:[^>]+)>/g, '$1').split(/(\*[^*\n]+\*|(?:^|(?<=\s))_[^_\n]+_(?=\s|$))/g);
+    for (const p of parts) {
+      if (!p) continue;
+      if (/^\*[^*]+\*$/.test(p)) out.push(h('b', null, p.slice(1, -1)));
+      else if (/^_[^_]+_$/.test(p)) out.push(h('i', null, p.slice(1, -1)));
+      else out.push(p);
+    }
   });
   return out;
 }
-/** The daily's lines by kind, for the preview: the title (first *line*), bold caps labels, plain lines, the gray source line. */
+/** The daily's lines by kind (the hand edit box and an old daily kept as text): the title, bold labels, plain lines, the gray lines. */
 export function dailyLines(text) {
   return String(text || '').replace(/\r/g, '').split('\n').map((l, i) => {
     const t = l.trim();
@@ -71,15 +80,83 @@ export function stateWords(b) {
   if (b.status === 'error') return { tone: 'bad', word: 'Could not be written' };
   return { tone: 'warn', word: 'Waiting for you' };
 }
-/** A hand-edited daily takes the note as its WHAT WE'RE DOING section (replacing one that is there), above the gray line. */
-export function withDoing(text, note) {
-  const L = String(text || '').split('\n'), n = String(note || '').trim();
-  const at = L.findIndex(l => l.trim() === "*WHAT WE'RE DOING*");
-  if (at >= 0) { let end = at + 1; while (end < L.length && !LABEL.test(L[end].trim()) && !/^_[^_]+_$/.test(L[end].trim())) end++; L.splice(at, end - at); }
-  if (!n) return L.join('\n');
-  const ctx = L.length && /^_[^_]+_$/.test(L[L.length - 1].trim()) ? L.length - 1 : L.length;
-  L.splice(ctx, 0, "*WHAT WE'RE DOING*", n);
-  return L.join('\n');
+/** A daily kept only as text (an old row, or no payload in the answer) as a Slack message: the worker's textCard shape,
+    the title line as the header and the rest inside yesterday's bar. */
+export function textMessage(text, tone) {
+  const L = String(text || '').replace(/\r/g, '').split('\n');
+  const t = (L[0] || '').trim();
+  if (!/^\*[^*]+\*$/.test(t)) return { text: t, blocks: [{ type: 'section', text: { type: 'mrkdwn', text: String(text || '') } }], attachments: [] };
+  const body = L.slice(1).join('\n').trim();
+  const inner = body ? [{ type: 'section', text: { type: 'mrkdwn', text: body } }] : [];
+  return { text: t.slice(1, -1), blocks: [{ type: 'header', text: { type: 'plain_text', text: t.slice(1, -1) } }],
+    attachments: inner.length ? [{ color: BAR[tone] || '#9a9a9a', blocks: inner }] : [] };
+}
+/** The worst bar on a message (the daily's own tone for its aria label): red over yellow over green. */
+export function messageTone(m) {
+  const t = new Set(((m && m.attachments) || []).map(a => BAR_TONE[String(a.color || '').toLowerCase()]).filter(Boolean));
+  return t.has('bad') ? 'bad' : t.has('warn') ? 'warn' : t.has('good') ? 'good' : null;
+}
+
+/* ---------- a Slack message, drawn ---------- */
+/** One Block Kit block as nodes: header, section (text and two-across fields), context, divider, actions (buttons). */
+function blockNode(b) {
+  if (!b || !b.type) return null;
+  if (b.type === 'header') return h('div', { class: 'mr-sk-hd' }, (b.text && b.text.text) || '');
+  if (b.type === 'divider') return h('hr', { class: 'mr-sk-hr' });
+  if (b.type === 'context') return h('div', { class: 'mr-sk-cx' }, (b.elements || []).map(e => h('span', null, slackNodes(e.text || ''))));
+  if (b.type === 'actions') return h('div', { class: 'mr-sk-ac' }, (b.elements || []).map(e => (e.url
+    ? h('a', { class: 'mr-sk-btn', href: e.url, target: '_blank', rel: 'noopener' }, (e.text && e.text.text) || 'Open')
+    : h('span', { class: 'mr-sk-btn' }, (e.text && e.text.text) || ''))));
+  if (b.type === 'section') return h('div', { class: 'mr-sk-sec' },
+    ...keep(b.text ? h('div', { class: 'mr-sk-tx' }, slackNodes(b.text.text)) : null,
+      b.fields ? h('div', { class: 'mr-sk-fl' }, b.fields.map(f => h('div', { class: 'mr-sk-f' }, slackNodes(f.text)))) : null));
+  return null;
+}
+/** The blocks of a message, then each attachment as a block with its colored bar down the left. */
+export function messageBody(m) {
+  if (!m) return h('div', { class: 'mr-sk-body' }, h('p', { class: 'mr-note' }, 'No daily written.'));
+  return h('div', { class: 'mr-sk-body' }, ...keep((m.blocks || []).map(blockNode),
+    (m.attachments || []).map(a => h('div', { class: 'mr-sk-att', style: { '--bar': a.color || '#9a9a9a' } }, keep((a.blocks || []).map(blockNode))))));
+}
+const appAvatar = () => h('span', { class: 'mr-sk-av app', 'aria-hidden': 'true' }, svgNode(TILE_MARK));
+const personAvatar = name => h('span', { class: 'mr-sk-av you', 'aria-hidden': 'true' }, initials(name));
+/** A message row: the avatar, the name line (the app gets the APP tag), then the body. */
+export function messageRow({ app = false, name, time, body, cls = '' }) {
+  return h('div', { class: 'mr-sk-msg' + (cls ? ' ' + cls : '') },
+    app ? appAvatar() : personAvatar(name),
+    h('div', { class: 'mr-sk-main' },
+      h('div', { class: 'mr-sk-who' }, h('b', null, name), app ? h('span', { class: 'mr-sk-tag' }, 'APP') : null, h('span', { class: 'mr-sk-time' }, time || '')),
+      body));
+}
+/** The daily as the client's channel shows it: the app's message, "1 reply" that opens the thread under it, then the
+    note as its own message from the person (or nothing). `note` is a node the caller keeps to update as they type. */
+export function slackPreview({ message, thread, time = '5:00 AM', noteNode = null, name = '' }) {
+  const tone = messageTone(message);
+  const wrap = h('div', { class: 'mr-sk', role: 'group', 'aria-label': 'The daily as ' + (name || 'the client') + ' sees it in Slack' + (tone ? ', ' + TONE_WORD[tone] + ' yesterday' : '') });
+  const main = messageRow({ app: true, name: APP_NAME, time, body: messageBody(message) });
+  wrap.append(main);
+  if (thread && ((thread.blocks || []).length || (thread.attachments || []).length)) {
+    const head = (thread.blocks || []).find(b => b.type === 'header');
+    const panel = h('div', { class: 'mr-sk-thread', hidden: true }, messageRow({ app: true, name: APP_NAME, time, body: messageBody(thread) }));
+    const open = h('button', { type: 'button', class: 'mr-sk-rep', 'aria-expanded': 'false' }, appAvatar(), h('b', null, '1 reply'), h('span', null, head ? head.text.text : 'Thread'), h('span', { class: 'mr-sk-arr' }, 'Show'));
+    open.addEventListener('click', () => {
+      const show = panel.hidden;
+      panel.hidden = !show; open.setAttribute('aria-expanded', String(show));
+      open.querySelector('.mr-sk-arr').textContent = show ? 'Hide' : 'Show';
+    });
+    main.querySelector('.mr-sk-main').append(open);
+    wrap.append(panel);
+  }
+  if (noteNode) wrap.append(noteNode);
+  return wrap;
+}
+/** The note's own message from the person, kept live: set(text) redraws it, an empty note hides it. */
+function noteMessage(name, text) {
+  const body = h('div', { class: 'mr-sk-body' }, h('div', { class: 'mr-sk-tx' }));
+  const row = messageRow({ name, time: 'right after', body, cls: 'note' });
+  const set = t => { const v = String(t || '').trim(); row.hidden = !v; body.firstChild.replaceChildren(...slackNodes(v)); };
+  set(text);
+  return { node: row, set };
 }
 
 /* ---------- the store: one read for the page, every part repaints from it ---------- */
@@ -91,6 +168,8 @@ const repaint = () => { for (const p of [...PAINTERS]) { if (p.el.isConnected) {
 function painter(el, paint) { const p = { el, seen: false, paint }; PAINTERS.add(p); paint(); setTimeout(() => { if (el.isConnected) p.seen = true; }, 0); return el; }
 const dailyOf = act => (D && (D.brands || []).find(b => b.act_id === act)) || null;
 const waiting = () => ((D && D.brands) || []).filter(b => b.status === 'draft');
+const noteOf = b => (NOTES.has(b.act_id) ? NOTES.get(b.act_id) : (b.note || ''));
+const noteName = () => ((D && D.sender && D.sender.note_name) || 'You');
 
 async function readClients(fresh) {
   if (isSample()) { await new Promise(r => setTimeout(r, 30)); return { data: sampleClients(), error: null }; }
@@ -110,55 +189,33 @@ export function loadDailies(fresh = false) {
 const refresh = () => loadDailies(true);
 
 /* ---------- writes ---------- */
-/** One send: the note (if any) into the daily, then the existing send; a failed send puts things back. */
+/** One send: the note (if changed) saved for the day, then the existing send, which posts the daily, its thread and the
+    note under it; a failed send puts the note back. */
 async function sendDaily(b, { batch = false } = {}) {
-  const note = (NOTES.has(b.act_id) ? NOTES.get(b.act_id) : '').trim();
+  const note = noteOf(b).trim();
   let undo = null;
   try {
-    if (note && note !== String(b.note || '').trim()) {
-      if (b.edited) {
-        const j = await write('brief.post', { act: b.act_id, date: b.date, text: withDoing(b.text, note) });
-        if (j && j.error) throw new Error(j.error);
-        undo = () => write('brief.post', { act: b.act_id, date: b.date, text: b.text });
-      } else {
-        const j = await write('brief.note', { act: b.act_id, date: b.date, text: note });
-        if (j && j.error) throw new Error(j.error);
-        undo = () => write('brief.note', { act: b.act_id, date: b.date, text: b.note || '' });
-      }
+    if (note !== String(b.note || '').trim()) {
+      const j = await write('brief.note', { act: b.act_id, date: b.date, text: note });
+      if (j && j.error) throw new Error(j.error);
+      undo = () => write('brief.note', { act: b.act_id, date: b.date, text: b.note || '' });
     }
     const r = await write('brief.send', { act: b.act_id, date: b.date });
     if (r && r.error) throw new Error(r.error);
     NOTES.delete(b.act_id);
-    if (!batch) toast7({ text: 'Sent to ' + b.name + '.' });
+    if (!batch) toast7({ text: 'Sent to ' + b.name + (note ? ', with your note under it.' : '.') });
     return { ok: true };
   } catch (e) {
     if (undo) { try { await undo(); } catch {} }
     return { ok: false, why: errText(e) };
   } finally { if (!batch) await refresh(); }
 }
-/** Save the note only (the preview then shows it as WHAT WE'RE DOING). */
+/** Save the note only: it goes out as its own message under the daily when it is sent. */
 async function saveNote(b, text) {
-  const v = String(text || '').trim();
-  const j = b.edited ? await write('brief.post', { act: b.act_id, date: b.date, text: withDoing(b.text, v) })
-    : await write('brief.note', { act: b.act_id, date: b.date, text: v });
+  const j = await write('brief.note', { act: b.act_id, date: b.date, text: String(text || '').trim() });
   if (j && j.error) throw new Error(j.error);
   NOTES.delete(b.act_id);
   await refresh();
-}
-
-/* ---------- the daily as the client sees it ---------- */
-/** The daily drawn the way the Slack post looks: the title, bold caps labels, the lines, the gray source line, and the
-    colored bar down the left (green at or over plan, yellow under, none with no plan). */
-export function dailyPreview(text, tone, name) {
-  const box = h('div', { class: 'mr-dp' + (BAR[tone] ? ' ' + tone : ''), role: 'group', 'aria-label': 'The daily as ' + (name || 'the client') + ' sees it' + (tone === 'good' ? ', green bar: at or over plan' : tone === 'warn' ? ', yellow bar: under plan' : '') });
-  if (BAR[tone]) box.style.setProperty('--bar', BAR[tone]);
-  const lines = dailyLines(text);
-  if (!lines.length) { box.append(h('div', { class: 'mr-dp-l' }, 'No daily written.')); return box; }
-  const head = lines[0].kind === 'title' ? h('div', { class: 'mr-dp-t' }, lines.shift().text) : null;
-  const body = h('div', { class: 'mr-dp-b' }, lines.map(l => (l.kind === 'label' ? h('div', { class: 'mr-dp-k' }, l.text)
-    : l.kind === 'ctx' ? h('div', { class: 'mr-dp-x' }, l.text) : h('div', { class: 'mr-dp-l' }, slackNodes(l.text)))));
-  box.append(...keep(head, body));
-  return box;
 }
 
 /* ---------- on the brand card ---------- */
@@ -179,10 +236,10 @@ export function dailyStrip(act, name) {
     const noteBtn = h('button', { type: 'button', class: 'mr-btn sm', 'aria-expanded': String(open) }, open ? 'Close note' : b.note ? 'Edit note' : 'Add note');
     const parts = [h('div', { class: 'mr-dl-row' }, chip, h('span', { class: 'mr-dl-go' }, noteBtn, sendBtn))];
     if (open) {
-      const ta = h('textarea', { rows: '2', maxlength: '300', placeholder: 'What we’re doing, in your words', 'aria-label': 'Note for ' + b.name + '’s daily' });
-      ta.value = NOTES.has(act) ? NOTES.get(act) : (b.note || '');
+      const ta = h('textarea', { rows: '2', maxlength: '600', placeholder: 'A line from you to the client', 'aria-label': 'Your note for ' + b.name });
+      ta.value = noteOf(b);
       ta.addEventListener('input', () => NOTES.set(act, ta.value));
-      parts.push(h('label', { class: 'mr-lab' }, 'What we’re doing (shows on the daily)', ta));
+      parts.push(h('label', { class: 'mr-lab' }, 'Your note (goes out as you, right under the daily)', ta));
       if (focus) { focus = false; setTimeout(() => ta.isConnected && ta.focus(), 0); }
     }
     if (msg) parts.push(h('p', { class: 'mr-cl-msg', role: 'status' }, msg));
@@ -200,10 +257,11 @@ export function dailyStrip(act, name) {
 /* ---------- in the brand sheet ---------- */
 function fromLine() {
   const S = (D && D.sender) || {};
-  return h('p', { class: 'mr-cl-from' + (S.ready === false ? ' warn' : '') },
-    'From ', h('b', null, S.who === APP_SENDER_ID ? APP_NAME + ' (the app)' : (S.name || 'you') + ' (your Slack)'),
-    S.ready === false ? (S.who === APP_SENDER_ID ? '. ' + APP_NAME + ' cannot post to Slack right now.' : '. Your Slack sign-in is missing, so sends will fail.') : '. ',
-    h('a', { class: 'mr-link', href: S.change || '#/agency/all/settings/index?s=sending' }, 'Change who sends'));
+  const warn = S.ready === false || S.note_ready === false;
+  return h('p', { class: 'mr-cl-from' + (warn ? ' warn' : '') },
+    'The daily and its thread come from ', h('b', null, APP_NAME), '. Your note comes from ', h('b', null, noteName() + ' (your Slack)'), '.',
+    S.ready === false ? ' ' + APP_NAME + ' cannot post to Slack right now.' : '',
+    S.note_ready === false ? ' Your Slack sign-in is missing, so a note cannot go out.' : '');
 }
 /* the channels the daily shows; Change ticks them here (the same brand setting as Brand settings) */
 function channelsRow(b) {
@@ -238,6 +296,8 @@ function channelsRow(b) {
   });
   return wrap;
 }
+/** The daily's Slack message: the payload from the worker, else drawn from its text. */
+const messageOf = b => b.message || textMessage(b.text, b.tone);
 /** "Today's daily" at the top of the brand sheet. */
 export function dailyBlock(act, name) {
   const el = h('div', { class: 'mr-shs mr-cl mr-dlb', role: 'region', 'aria-label': 'Today’s daily for ' + name });
@@ -250,20 +310,23 @@ export function dailyBlock(act, name) {
     const parts = [head(chip, 'For ' + dayWord(b.date)), fromLine(), channelsRow(b)];
     if (b.edited && b.status === 'draft') parts.push(h('p', { class: 'mr-note' }, 'Fixed by hand: it goes out exactly as written.'));
     if (b.error) parts.push(h('p', { class: 'mr-note' }, 'Not read: ' + b.error));
+    const sent = b.status === 'sent';
+    const shownNote = sent ? (b.note_sent && b.note_sent.text) || '' : noteOf(b);
+    const live = noteMessage(sent ? noteName() : noteName(), shownNote);
     if (editing && b.status === 'draft') parts.push(editBox(b, () => { editing = false; repaint(); }));
-    else parts.push(dailyPreview(b.text, b.tone, b.name));
-    if (b.status === 'sent') parts.push(h('div', { class: 'mr-cl-done' }, h('span', null, 'Sent' + (b.sent_at ? ' at ' + timeOf(b.sent_at) + ' Central' : '')), b.link ? h('a', { class: 'mr-link', href: b.link, target: '_blank', rel: 'noopener' }, 'Open in Slack ↗') : null));
+    else parts.push(slackPreview({ message: messageOf(b), thread: b.thread, time: sent && b.sent_at ? timeOf(b.sent_at) : '5:00 AM', noteNode: live.node, name: b.name }));
+    if (sent) parts.push(h('div', { class: 'mr-cl-done' }, h('span', null, 'Sent' + (b.sent_at ? ' at ' + timeOf(b.sent_at) + ' Central' : '') + (b.note_sent ? ', with your note' : '')), b.link ? h('a', { class: 'mr-link', href: b.link, target: '_blank', rel: 'noopener' }, 'Open in Slack ↗') : null));
     else if (b.status === 'draft' && !editing) {
-      const ta = h('textarea', { rows: '2', maxlength: '300', placeholder: 'Christmas order-by ads go live Thursday.', 'aria-label': 'What we’re doing, for ' + b.name });
-      ta.value = NOTES.has(act) ? NOTES.get(act) : (b.note || '');
-      ta.addEventListener('input', () => NOTES.set(act, ta.value));
-      const save = h('button', { type: 'button', class: 'mr-btn' }, 'Show it on the daily');
+      const ta = h('textarea', { rows: '2', maxlength: '600', placeholder: 'Christmas order-by ads go live Thursday.', 'aria-label': 'Your note for ' + b.name });
+      ta.value = noteOf(b);
+      ta.addEventListener('input', () => { NOTES.set(act, ta.value); live.set(ta.value); });
+      const save = h('button', { type: 'button', class: 'mr-btn' }, 'Save note');
       const fix = h('button', { type: 'button', class: 'mr-btn' }, 'Fix the daily');
       const send = h('button', { type: 'button', class: 'mr-btn pri' }, 'Send daily');
       save.addEventListener('click', async () => {
         save.disabled = true; save.textContent = 'Saving...';
-        try { await saveNote(b, ta.value); toast7({ text: ta.value.trim() ? 'The note is on the daily.' : 'Note taken off.' }); }
-        catch (e) { save.disabled = false; save.textContent = 'Show it on the daily'; toast7({ text: 'Not saved: ' + errText(e) }); }
+        try { await saveNote(b, ta.value); toast7({ text: ta.value.trim() ? 'Note saved. It goes out as you, under the daily.' : 'Note taken off.' }); }
+        catch (e) { save.disabled = false; save.textContent = 'Save note'; toast7({ text: 'Not saved: ' + errText(e) }); }
       });
       fix.addEventListener('click', () => { editing = true; msg = ''; repaint(); });
       send.addEventListener('click', async () => {
@@ -271,7 +334,7 @@ export function dailyBlock(act, name) {
         const r = await sendDaily(b);
         if (!r.ok) { msg = 'Not sent: ' + r.why; repaint(); }
       });
-      parts.push(h('label', { class: 'mr-lab' }, 'Note: what we’re doing (optional, shows on the daily)', ta),
+      parts.push(h('label', { class: 'mr-lab' }, 'Your note (optional, goes out as you, right under the daily, never inside it)', ta),
         msg ? h('p', { class: 'mr-cl-msg', role: 'status' }, msg) : null,
         h('div', { class: 'mr-cl-go' }, save, fix, send));
     }
@@ -280,12 +343,12 @@ export function dailyBlock(act, name) {
 }
 /* Fix the daily: the text itself, Save keeps it as the hand edit (brief.post) */
 function editBox(b, done) {
-  const ta = h('textarea', { rows: '12', class: 'mr-cl-edit', 'aria-label': 'The daily for ' + b.name });
+  const ta = h('textarea', { rows: '14', class: 'mr-cl-edit', 'aria-label': 'The daily for ' + b.name });
   ta.value = b.text || '';
   const save = h('button', { type: 'button', class: 'mr-btn pri' }, 'Save the daily');
   const back = h('button', { type: 'button', class: 'mr-btn' }, 'Cancel');
   const reset = b.edited ? h('button', { type: 'button', class: 'mr-btn' }, 'Back to the built daily') : null;
-  const box = h('div', { class: 'mr-cl-edw' }, h('p', { class: 'mr-note' }, 'Keep the *LABELS* in stars and capitals: the client sees them in bold. The first line is the title.'), ta, h('div', { class: 'mr-cl-go' }, ...keep(back, reset, save)));
+  const box = h('div', { class: 'mr-cl-edw' }, h('p', { class: 'mr-note' }, 'The first line is the title. Words in *stars* go out bold. A fixed daily goes out inside yesterday’s colored bar, exactly as typed. Your note stays its own message.'), ta, h('div', { class: 'mr-cl-go' }, ...keep(back, reset, save)));
   setTimeout(() => ta.isConnected && ta.focus(), 0);
   back.addEventListener('click', done);
   if (reset) reset.addEventListener('click', async () => {

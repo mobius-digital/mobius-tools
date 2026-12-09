@@ -8,6 +8,7 @@ import * as A from '../pages/ads/act-model.js';
 import { sampleReport, sampleWrite } from '../pages/morning/sample.js';
 import { changeOverview, overviewLines, budgetMove } from '../pages/ads/changes-sum.js';
 import * as C from '../pages/morning/clients.js';
+import { APP_SENDER_ID } from '../config.js';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
 const brand = (cols, extra = {}) => ({ name: 'B', goal_mer: 2.5, break_even: 1.8, cols: [cols], ...extra });
@@ -178,33 +179,59 @@ ok('Account changes overview: raises and cuts with the net and the biggest by na
   for (const l of L) assert.ok(!new RegExp('[' + D + ']').test(l.text));
 });
 
-ok('the daily preview reads the approved format: title, bold caps labels, lines, the gray line; a note into a hand edit', () => {
-  const t = "*Bonk Golf · Monday, Dec 7*\n*YESTERDAY*\nSales $8,503 · Ad spend $1,745 · MER 4.87x (plan 2.50x)\n*DECEMBER SO FAR*\nSales $63,626\n_Triple Whale · more in the thread_";
-  assert.deepEqual(C.dailyLines(t).map(l => l.kind), ['title', 'label', 'line', 'label', 'line', 'ctx']);
-  const w = C.withDoing(t, 'Order-by ads go live Thursday.');
-  assert.ok(w.endsWith("*WHAT WE'RE DOING*\nOrder-by ads go live Thursday.\n_Triple Whale · more in the thread_"), w);
-  assert.equal(C.withDoing(w, 'New words.').match(/WHAT WE'RE DOING/g).length, 1, 'the section is replaced, never doubled');
-  assert.ok(!C.withDoing(w, '').includes("WHAT WE'RE DOING"), 'an empty note takes it off');
+ok('the daily preview pieces: mrkdwn bold and italic, the old text form as a Slack message, the worst bar names the tone, state words', () => {
+  const t = "*Bonk Golf · Monday, Dec 7*\n*YESTERDAY*\nSales $8,503\n_Triple Whale · more in the thread_";
+  assert.deepEqual(C.dailyLines(t).map(l => l.kind), ['title', 'label', 'line', 'ctx']);
+  const m = C.textMessage(t, 'bad');
+  assert.equal(m.blocks[0].type, 'header'); assert.equal(m.blocks[0].text.text, 'Bonk Golf · Monday, Dec 7');
+  assert.equal(m.attachments[0].color, C.BAR.bad); assert.equal(C.messageTone(m), 'bad');
+  assert.equal(C.messageTone({ attachments: [{ color: C.BAR.good }, { color: C.BAR.warn }, { color: '#9a9a9a' }] }), 'warn', 'the worst bar wins; gray is not a tone');
+  assert.equal(C.messageTone({ blocks: [] }), null);
+  assert.deepEqual(C.BAR, { good: '#2EB67D', warn: '#ECB22E', bad: '#E01E5A' });
+  assert.ok(!('withDoing' in C), 'the note is never written into the daily any more');
   assert.equal(C.stateWords(null).word, 'No daily today');
   assert.equal(C.stateWords({ status: 'draft' }).word, 'Waiting for you');
   assert.match(C.stateWords({ status: 'sent', sent_at: '2026-12-09T13:12:00Z' }).word, /^Sent 7:12\sAM$/);
+  const src = readFileSync(new URL('../pages/morning/clients.js', import.meta.url), 'utf8');
+  assert.ok(!/WHAT WE.RE DOING/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')), 'no WHAT WE\'RE DOING in the page');
+  assert.match(src, /'1 reply'/); assert.match(src, /'APP'/); assert.match(src, /TILE_MARK/);
+});
+
+ok('the app mark carries its dark dot (the rail logo, the phone top and the Slack preview avatar draw one string)', () => {
+  const icons = readFileSync(new URL('../icons.js', import.meta.url), 'utf8');
+  assert.match(icons, /export const TILE_MARK = '<svg viewBox="0 0 24 24"[^']*<path d="M7\.8 4\.6v8\.6a4\.4 4\.4 0 0 0 4\.4 4\.4h5\.6"[^']*<circle cx="14\.4" cy="9\.3" r="2" fill="#1A0D04"\/>/);
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  assert.match(shell, /const LOGO = TILE_MARK;/);
 });
 
 {
   const { sampleClients } = await import('../pages/morning/sample.js');
   const D = sampleClients();
-  assert.ok(D.brands.length >= 5 && D.sender && D.sender.change);
+  assert.ok(D.brands.length >= 5 && D.sender && D.sender.note_name && D.sender.who === APP_SENDER_ID);
   assert.ok(D.brands.some(b => b.act_id === 'brand_meadow_socks'), 'a daily with no brand card');
   const draft = D.brands.find(b => b.status === 'draft' && !b.edited && !b.note);
-  assert.ok(/^\*[^\n]+ · [A-Z][a-z]+day, [A-Z][a-z]{2} \d{1,2}\*\n\*YESTERDAY\*\n/.test(draft.text), draft.text);
-  assert.ok(['good', 'warn'].includes(draft.tone));
+  const m = draft.message;
+  assert.equal(m.blocks[0].type, 'header'); assert.equal(m.blocks[1].type, 'context'); assert.equal(m.blocks[2].type, 'divider');
+  assert.match(m.blocks[1].elements[0].text, /^Sales = online store/);
+  assert.ok(m.attachments.length >= 3 && m.attachments.every(a => /^#[0-9A-Fa-f]{6}$/.test(a.color)));
+  const colors = new Set(D.brands.flatMap(b => ((b.message && b.message.attachments) || []).map(a => a.color)));
+  for (const c of ['#2EB67D', '#ECB22E', '#E01E5A', '#9a9a9a']) assert.ok(colors.has(c), 'the sample world shows ' + c);
+  const meadow = D.brands.find(b => b.act_id === 'brand_meadow_socks');
+  assert.deepEqual(meadow.message.attachments.map(a => a.color), ['#E01E5A', '#ECB22E', '#ECB22E'], 'red yesterday, yellow week and month');
+  assert.ok(m.attachments.some(a => a.blocks[0].text && a.blocks[0].text.text.startsWith('*Week to date*')));
+  assert.ok(/\u2013/.test(JSON.stringify(m)) && !/\u2014/.test(JSON.stringify(m)), 'ranges use an en dash, never an em dash');
+  assert.equal(draft.thread.blocks[0].text.text, 'Ad spend by channel');
+  assert.equal(draft.thread.blocks.length, 2, 'one context line, no per platform subtitle');
+  assert.deepEqual(draft.thread.attachments[0].blocks[1].fields.map(f => f.text.split('\n')[0]), ['Ad spend', 'Attributed sales', 'Attributed orders', 'Cost per order']);
   await sampleWrite('brief.note', { act: draft.act_id, date: draft.date, text: 'Big day.' });
-  assert.ok(sampleClients().brands.find(b => b.act_id === draft.act_id).text.includes("*WHAT WE'RE DOING*\nBig day."));
+  const noted = sampleClients().brands.find(b => b.act_id === draft.act_id);
+  assert.equal(noted.note, 'Big day.');
+  assert.ok(!JSON.stringify(noted.message).includes('Big day.') && !noted.text.includes('Big day.'), 'the note is never inside the daily');
   await sampleWrite('brief.send', { act: draft.act_id, date: draft.date });
   const after = sampleClients().brands.find(b => b.act_id === draft.act_id);
-  assert.equal(after.status, 'sent'); assert.ok(after.sent_at && after.link);
+  assert.equal(after.status, 'sent'); assert.ok(after.sent_at && after.link); assert.equal(after.note_sent.text, 'Big day.');
   await sampleWrite('rules.save', { act: draft.act_id, rules: { daily_channels: ['whatnot'] } });
   assert.deepEqual(sampleClients().brands.find(b => b.act_id === draft.act_id).channels.saved, ['whatnot']);
-  n++; console.log('PASS  sample dailies: the approved format, a note becomes WHAT WE\'RE DOING, Send marks it sent, channels save');
+  n++; console.log('PASS  sample dailies: Block Kit like the worker, red, yellow, green and gray bars, the thread, a note kept apart, Send marks it sent, channels save');
 }
 console.log(`morning: ${n} passed, 0 failed`);

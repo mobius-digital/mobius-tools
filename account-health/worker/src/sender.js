@@ -19,7 +19,10 @@
 
 export const SENDER_KINDS = {
   client_checkin:   { def: 'cole',  label: 'Client check-in updates' },
-  client_daily:     { def: 'cole',  label: 'Client daily' },
+  /* Round 2 (2026-12-09 night, Cole): the daily and its thread always come from Locus; a note he adds goes out as him,
+     as its own message right under it (sendBrief postClientNote, asUser). */
+  client_daily:     { def: 'locus', label: 'Client daily', locked: true,
+    why: 'The daily and its thread always come from Locus. A note you add goes out as you, right under it.' },
   client_report:    { def: 'cole',  label: 'Weekly and monthly reports' },
   client_update:    { def: 'cole',  label: '"What we did" updates' },
   client_recap:     { def: 'cole',  label: 'Call recaps' },

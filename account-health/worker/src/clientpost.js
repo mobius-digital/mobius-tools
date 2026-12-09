@@ -37,7 +37,7 @@
  * Rules: one comparison per number (vs the prior period; the goal lives on the page), no "Hey Team" opener, no em dashes,
  * no channel named in the top post, nothing invented. */
 
-import { houseMessage, STATUS_COLOR } from './house.js';
+import { STATUS_COLOR } from './house.js';
 
 const MONTHS =['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -208,7 +208,7 @@ export function cardText(m) {
   const L = [];
   for (const b of all) {
     if (b.type === 'header') L.push(`*${b.text.text}*`);
-    else if (b.type === 'section') { if (b.text?.text) L.push(b.text.text); for (const f of b.fields || []) L.push(f.text); }
+    else if (b.type === 'section') { if (b.text?.text) L.push(b.text.text); for (const f of b.fields || []) L.push(String(f.text).replace(/\n/, ': ')); }
     else if (b.type === 'context') L.push(`_${(b.elements || []).map(e => e.text).join(' ')}_`);
   }
   return L.join('\n');
@@ -220,75 +220,186 @@ export const sameDaily = (a, b) => {
   return a != null && b != null && norm(a) === norm(b);
 };
 
-/* THE CLIENT DAILY, COLE'S APPROVED FORMAT (2026-12-09, Morning report fixes). Posts as Cole with a colored side bar
- * (a Slack attachment color): green when yesterday is at or over plan, yellow when under, no bar with no plan.
+/* THE CLIENT DAILY, ROUND 2 (2026-12-09, Cole approved the mock https://claude.ai/artifact/EqxY7jrmPmhGbGfGytrsiW).
+ * Posted by the Locus bot (sender.js locks client_daily to Locus); a note Cole adds goes out as HIM, as its own
+ * message right under the daily, never inside it.
  *
- *   header   Bonk Golf · Monday, Dec 7                         the day the post covers
- *   YESTERDAY        Sales $8,503 · Ad spend $1,745 · MER 4.87x (plan 2.50x)
- *                    Amazon $612 · TikTok Shop $88               the brand's saved extra channels, one short line
- *   THIS WEEK        Sales $8,503 · Ad spend $1,745 · MER 4.87x   Monday to the day covered
- *   DECEMBER SO FAR  Sales $63,626 (plan $21,226) · Ad spend $17,643 · MER 3.61x
- *   WHAT WE'RE DOING Christmas order-by ads go live Thursday.    Cole's note; else one or two client_why lines from
- *                                                                the day's changes; else the section is left out
- *   context          Triple Whale · Sales = online store · more in the thread
+ *   header   Bonk Golf · Tuesday, Dec 8                              the day the post covers
+ *   context  Sales = online store + Amazon · goal 2.50x MER, break-even 1.80x
+ *   divider
+ *   one block per section, each with a colored bar = THAT SECTION'S MER (green at or over goal, yellow between
+ *   break-even and goal, red under break-even; no break-even known = green or yellow; no goal = no bar):
+ *     *Yesterday*          Tue, Dec 8
+ *     Sales $8,219 plan $3,032 | Ad spend $2,564 | MER 3.21x goal 2.50x | Amazon $1,961   (fields, two across)
+ *     *Week to date*       Dec 7 – 8                Monday to the day covered
+ *     *December so far*    Dec 1 – 8
+ *   *Yesterday's changes* (gray)  2 or 3 short lines in client words + "See every change in Locus". Left out when
+ *                                 nothing changed (changeLines, from the Change Log, machine noise dropped).
  *
- * Section labels are bold caps, one line of numbers per section. "New customer MER" rides on the YESTERDAY line only
- * when the line stays short. The thread (threadCard) is unchanged. No line here is written by a model.
+ * The thread (threadCard): header "Ad spend by channel", ONE context line, one colored block per platform with
+ * Ad spend / Attributed sales / Attributed orders / Cost per order. No line here is written by a model.
  *
- * `day` = {sales, spend, mer, amer, plan, plan_mer}; `week` = {sales, spend} | null; `month` = {ym, sales, plan, spend};
- * `extra` = [{label, day, week, month}] (each {sales}); `doing` = the WHAT WE'RE DOING text (the caller picks the note or
- * the client_why lines). `next` is the old name for the note and still works.
- * Returns { text, blocks, attachments?, plain, tone }. */
-/** "Monday, Dec 7" */
+ * Date ranges use an en dash with spaces ("Dec 7 – 8"), written here and never passed through noDash.
+ * Returns { text, blocks, attachments?, plain, tone } (tone = yesterday's bar, for an edited daily's textCard). */
+
+/** "Tuesday, Dec 8" */
 export const longDay = ymd => `${DAYS[at(ymd).getUTCDay()]}, ${monDay(ymd)}`;
-const LINE_MAX = 72;
-/** Is the day at or over plan? MER against the plan's MER first, else sales against the day's sales plan. null = no plan. */
+const EN = ' – ';
+/** "Tue, Dec 8" for one day, "Dec 7 – 8" in one month, "Nov 30 – Dec 2" across two. */
+export function rangeLabel(from, to) {
+  if (!from || from === to) return headerDay(to);
+  if (from.slice(0, 7) === to.slice(0, 7)) return `${monDay(from)}${EN}${+to.slice(8, 10)}`;
+  return `${monDay(from)}${EN}${monDay(to)}`;
+}
+/** The attribution words on the thread. One constant so it can read "Locus attribution" later. */
+export const ATTR_LABEL = 'Triple Whale, last click';
+/** The bar per platform on the thread (anything else is gray). */
+export const PLATFORM_COLOR = { Meta: '#0866FF', Google: '#34A853', Amazon: '#FF9900', TikTok: '#111111' };
+export const GRAY_BAR = '#9a9a9a';
+/** The MER bar: good at or over goal, bad under break-even, warn between. No goal = null (no bar). */
+export function merTone(mer, goal, be = null) {
+  if (!has(mer) || !(goal > 0)) return null;
+  if (mer >= goal * 0.995) return 'good';
+  return be > 0 && mer < be ? 'bad' : 'warn';
+}
+/** Kept for older callers: the day's tone against its own plan. */
 export function dayTone({ sales, mer, plan, plan_mer } = {}) {
   if (has(mer) && plan_mer > 0) return mer >= plan_mer * 0.995 ? 'good' : 'warn';
   if (has(sales) && plan > 0) return sales >= plan * 0.995 ? 'good' : 'warn';
   return null;
 }
-const joinDot = parts => parts.filter(Boolean).join(' · ');
-function numbersLine({ sales, spend, mer, salesPlan = null, merPlan = null }, currency) {
-  return joinDot([
-    has(sales) ? `Sales ${money(sales, currency)}${salesPlan > 0 ? ` (plan ${money(salesPlan, currency)})` : ''}` : '',
-    has(spend) ? `Ad spend ${money(spend, currency)}` : '',
-    has(mer) ? `MER ${x(mer)}${merPlan > 0 ? ` (plan ${x(merPlan)})` : ''}` : '',
-  ]);
-}
-const extraLine = (extra, key, currency) => joinDot((extra || []).filter(c => c && c.label && c[key]).map(c => `${noDash(c.label)} ${money(c[key].sales || 0, currency)}`));
-const NO_NUMBERS = 'No numbers for this day yet.';
+/* a missing number reads as a plain dash: Slack shows "* - *" as is (bold needs no space inside the stars) */
+const field = (k, v, small = '') => ({ type: 'mrkdwn', text: `${k}\n${String(v).trim() === '-' ? '-' : `*${v}*`}${small ? `   _${small}_` : ''}` });
+const merOf = (o = {}) => has(o.mer) ? o.mer : o.spend > 0 && has(o.sales) ? o.sales / o.spend : null;
 
-export function dailyCard({ brand, date, currency = 'USD', day = {}, week = null, month = {}, next = null, doing = null, amazon = null, extra = [], scope = null, goal_set = true, today = null, thread = true, store = null } = {}) {
+/* ---- Yesterday's changes, in client words ---- */
+const NOISE = /^(image edited in library|ad delivered|account billed|relaunched\b)|pending process|in process|pending review/i;
+const noiseRow = r => r.category === 'billing' || r.category === 'review' || r.category === 'currency' || NOISE.test(String(r.summary || '').trim());
+const num = s => +String(s).replace(/[$,]/g, '');
+const quoted = s => { const m = /"([^"]+)"/.exec(String(s || '')); return m ? m[1] : null; };
+/** A budget line's before and after a day ("$200/day → $260/day"); an "Undone:" line swaps them. */
+export function budgetMove(summary) {
+  const s = String(summary || '');
+  const m = /\$([\d,]+(?:\.\d+)?)(?:\/day)?\s*(?:→|->|\bto\b)\s*\$([\d,]+(?:\.\d+)?)/i.exec(s);
+  if (!m) return null;
+  let from = num(m[1]), to = num(m[2]);
+  if (/^undone:/i.test(s.trim())) [from, to] = [to, from];
+  return isFinite(from) && isFinite(to) && from !== to ? { from, to } : null;
+}
+function onOff(r) {
+  const c = String(r.category || ''), s = String(r.summary || '');
+  if (/_paused$/.test(c)) return 'off';
+  if (/_relaunched$/.test(c)) return 'on';
+  if (/\b(ACTIVE|on)\s*(?:→|->|\bto\b)\s*(PAUSED|off)\b/.test(s) || /^turn(ed)? off\b/i.test(s)) return 'off';
+  if (/\b(PAUSED|off)\s*(?:→|->|\bto\b)\s*(ACTIVE|on)\b/.test(s) || /^turn(ed)? on\b/i.test(s)) return 'on';
+  return null;
+}
+const levelOf = r => {
+  const c = String(r.category || ''), t = String(r.object_type || '').toUpperCase();
+  if (/^adset_/.test(c) || /ADSET|AD_SET/.test(t)) return 'set';
+  if (/^campaign_/.test(c) || /CAMPAIGN/.test(t)) return 'campaign';
+  return 'ad';
+};
+const mins = t => { const v = Date.parse(t); return isFinite(v) ? v / 60e3 : null; };
+const family = r => (String(r.category || '') === 'budget' ? 'budget' : onOff(r) ? 'onoff' : String(r.category || ''));
+/** Rows from the Change Log for one day -> the rows a client would call a change: no billing, review or delivery
+ *  notices, no library edits, and no Meta echo of our own write (Meta's sync brings its own row for a change Locus or
+ *  the Strategist made: same object, same kind of change, within an hour). */
+export function clientChanges(rows) {
+  const list = (rows || []).filter(r => r && !noiseRow(r));
+  const ours = list.filter(r => +r.manual === 1 || /^(locus|strategist|klaviyo)_write$/.test(String(r.event_type || '')));
+  return list.filter(r => {
+    if (ours.includes(r)) return true;
+    const t = mins(r.event_time);
+    return !ours.some(o => o.object_id && o.object_id === r.object_id && family(o) === family(r) && t != null && mins(o.event_time) != null && Math.abs(mins(o.event_time) - t) <= 60);
+  });
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** The day's changes in at most three short lines: budgets (how many raised and cut, the biggest by name and dollars),
+ *  ads (new loaded, turned on, turned off), ad sets and campaigns turned on or off. [] when nothing changed. */
+export function changeLines(rows, currency = 'USD') {
+  const B = { up: 0, down: 0, top: null }, A = { made: 0, on: 0, off: 0 }, S = { on: 0, off: 0, made: 0 };
+  for (const r of clientChanges(rows)) {
+    const cat = String(r.category || ''), s = String(r.summary || '');
+    const bm = cat === 'budget' || /^(undone:\s*)?budget\b/i.test(s) ? budgetMove(s) : null;
+    if (bm) {
+      if (bm.to > bm.from) B.up++; else B.down++;
+      if (!B.top || Math.abs(bm.to - bm.from) > Math.abs(B.top.to - B.top.from)) B.top = { name: quoted(s) || r.object_name || 'A budget', ...bm };
+      continue;
+    }
+    if (cat === 'new_creative') { A.made++; continue; }
+    if (cat === 'new_adset' || cat === 'new_campaign') { S.made++; continue; }
+    const w = onOff(r);
+    if (w) { (levelOf(r) === 'ad' ? A : S)[w]++; }
+  }
+  const L = [];
+  const budgets = B.up || B.down;
+  const ads = A.made || A.on || A.off;
+  const sets = S.on || S.off || S.made;
+  if (budgets) {
+    const parts = [B.up ? `${B.up} raised` : '', B.down ? `${B.down} cut` : ''].filter(Boolean).join(', ');
+    const t = B.top;
+    L.push(`Budgets: ${parts}. ${noDash(t.name).slice(0, 60)} ${money(t.from, currency)} to ${money(t.to, currency)} a day.`);
+  }
+  if (ads) L.push(`Ads: ${[A.made ? `${A.made} new loaded` : '', A.on ? `${A.on} turned on` : '', A.off ? `${A.off} turned off` : ''].filter(Boolean).join(', ')}.`);
+  if (sets) L.push(`Ad sets and campaigns: ${[S.made ? `${S.made} new` : '', S.on ? `${S.on} turned on` : '', S.off ? `${S.off} turned off` : ''].filter(Boolean).join(', ')}.`);
+  if (L.length === 1 && budgets) L.push('Ads: no changes.');
+  else if (L.length && !budgets) L.push('Budgets: no changes.');
+  return L.slice(0, 3);
+}
+export const UPDATES_URL = act => `https://mobiuslocus.com/profit/?open=adupdates&act=${encodeURIComponent(act)}`;
+/** The gray "Yesterday's changes" block, or null with no lines. */
+export function changesBlock(lines, url, title = "Yesterday's changes") {
+  if (!lines || !lines.length) return null;
+  const blocks = [
+    { type: 'section', text: { type: 'mrkdwn', text: `*${title}*\n${lines.map(l => `• ${l}`).join('\n')}` } },
+  ];
+  if (url) blocks.push({ type: 'actions', elements: [{ type: 'button', action_id: 'noop_open', text: { type: 'plain_text', text: 'See every change in Locus' }, url }] });
+  return { color: GRAY_BAR, blocks };
+}
+
+export function dailyCard({ brand, date, currency = 'USD', day = {}, week = null, month = {}, extra = [], amazon = null, scope = null,
+  goal_set = true, goal_mer = null, break_even = null, changes = [], updates_url = null, today = null } = {}) {
   const ym = month.ym || date.slice(0, 7);
   const goalOn = goal_set !== false;
-  const chans = [...(amazon ? [{ label: 'Amazon', day: amazon.day, week: amazon.week, month: amazon.month }] : []), ...(Array.isArray(extra) ? extra : [])];
-  const mMer = has(month.mer) ? month.mer : month.spend > 0 && has(month.sales) ? month.sales / month.spend : null;
-  const dayName = (!today || today === nextDay(date) ? 'Yesterday' : DAYS[at(date).getUTCDay()]).toUpperCase();
-  const sections = [];
-  let yLine = numbersLine({ sales: day.sales, spend: day.spend, mer: day.mer, merPlan: goalOn ? day.plan_mer : null }, currency);
-  if (has(day.amer) && yLine) { const withA = `${yLine} · New customer MER ${x(day.amer)}`; if (withA.length <= LINE_MAX) yLine = withA; }
-  const yExtra = extraLine(chans, 'day', currency);
-  sections.push(`*${dayName}*\n${yLine || NO_NUMBERS}${yExtra ? `\n${yExtra}` : ''}`);
-  if (week) {
-    const wMer = has(week.mer) ? week.mer : week.spend > 0 && has(week.sales) ? week.sales / week.spend : null;
-    const wLine = numbersLine({ sales: week.sales, spend: week.spend, mer: wMer }, currency);
-    const wExtra = extraLine(chans, 'week', currency);
-    if (wLine) sections.push(`*THIS WEEK*\n${wLine}${wExtra ? `\n${wExtra}` : ''}`);
-  }
-  const mLine = numbersLine({ sales: month.sales, spend: month.spend, mer: mMer, salesPlan: goalOn ? month.plan : null }, currency);
-  const mExtra = extraLine(chans, 'month', currency);
-  const noGoal = goal_set === false ? noGoalLine(ym) : '';
-  if (mLine || noGoal) sections.push(`*${monthName(ym).toUpperCase()} SO FAR*\n${[mLine, mExtra, noGoal].filter(Boolean).join('\n')}`);
-  const say = noDash(doing ?? next).replace(/^next:\s*/i, '');
-  if (say) sections.push(`*WHAT WE'RE DOING*\n${say.length > 300 ? `${say.slice(0, 297).replace(/\s+\S*$/, '')}...` : say}`);
-  const ctx = joinDot([store === 'shopify' ? 'Shopify' : 'Triple Whale', scope === 'web' ? 'Sales = online store' : '', thread ? 'more in the thread' : '']);
-  const body = [...sections.map(t => ({ type: 'section', text: { type: 'mrkdwn', text: t } })), { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] }];
+  const goal = goal_mer > 0 ? goal_mer : null, be = goal && break_even > 0 && break_even < goal ? break_even : null;
+  const chans = [...(amazon ? [{ label: 'Amazon', day: amazon.day, week: amazon.week, month: amazon.month }] : []), ...(Array.isArray(extra) ? extra : [])].filter(c => c && c.label);
+  const name = (!today || today === nextDay(date)) ? 'Yesterday' : DAYS[at(date).getUTCDay()];
+  const section = (label, when, o, key, { plan = null, showGoal = false } = {}) => {
+    const mer = merOf(o);
+    const fields = [
+      field('Sales', money(o.sales, currency), goalOn && plan > 0 ? `plan ${money(plan, currency)}` : ''),
+      field('Ad spend', money(o.spend, currency)),
+      field('MER', x(mer) || ' - ', showGoal && goal ? `goal ${x(goal)}` : ''),
+      ...chans.map(c => field(noDash(c.label), money(c[key]?.sales ?? 0, currency))),
+    ].slice(0, 10);
+    return { tone: merTone(mer, goal, be), blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: `*${label}*` } },
+      { type: 'context', elements: [{ type: 'mrkdwn', text: when }] },
+      { type: 'section', fields },
+    ] };
+  };
+  const secs = [section(name, headerDay(date), day, 'day', { plan: day.plan, showGoal: true })];
+  if (week && (has(week.sales) || has(week.spend))) secs.push(section('Week to date', rangeLabel(week.from || date, date), week, 'week'));
+  const mFrom = `${ym}-01`;
+  if (has(month.sales) || has(month.spend)) secs.push(section(`${monthName(ym)} so far`, rangeLabel(mFrom, date), month, 'month', { plan: month.plan }));
+  const sales = scope === 'web' ? 'online store' : 'whole store';
+  const ctx = [`Sales = ${[sales, ...chans.map(c => noDash(c.label))].join(' + ')}`,
+    goal ? `goal ${x(goal)} MER${be ? `, break-even ${x(be)}` : ''}` : '',
+    !goalOn ? noGoalLine(ym) : ''].filter(Boolean).join(' · ');
   const title = `${noDash(brand)} · ${longDay(date)}`.slice(0, 150);
-  const header = { type: 'header', text: { type: 'plain_text', text: title } };
-  const tone = goalOn ? dayTone({ sales: day.sales, mer: day.mer, plan: day.plan, plan_mer: day.plan_mer }) : null;
-  const text = `${title}. ${yLine || NO_NUMBERS}`;
-  const msg = tone ? { text, blocks: [header], attachments: [{ color: STATUS_COLOR[tone], blocks: body }] } : { text, blocks: [header, ...body] };
+  const head = [{ type: 'header', text: { type: 'plain_text', text: title } }, { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] }, { type: 'divider' }];
+  const chg = changesBlock(changes, updates_url);
+  const tone = secs[0].tone;
+  const yMer = merOf(day);
+  const text = `${title}. Sales ${money(day.sales, currency)}${x(yMer) ? `, MER ${x(yMer)}` : ''}.`;
+  let msg;
+  if (goal) msg = { text, blocks: head, attachments: [...secs.map(s => ({ color: STATUS_COLOR[s.tone], blocks: s.blocks })), ...(chg ? [chg] : [])] };
+  else {
+    /* no goal = no bar: the sections are plain blocks with a divider between them */
+    const body = secs.flatMap((s, i) => [...(i ? [{ type: 'divider' }] : []), ...s.blocks]);
+    msg = { text, blocks: [...head, ...body], ...(chg ? { attachments: [chg] } : {}) };
+  }
   return { ...msg, plain: cardText(msg), tone };
 }
 
@@ -307,46 +418,41 @@ export function textCard(text, tone = null) {
   return { text: fallback, blocks: [...header, ...body] };
 }
 
-/** Was this daily written in a format from before 2026-12-09 (two columns and a "Wed, Nov 25" title, or the plain
- *  "Daily update" post)? */
+/** Was this daily written in a format from before round 2 (2026-12-09 night)? The two columns and a "Wed, Nov 25"
+ *  title, the plain "Daily update" post, or the first approved format with its bold caps labels. */
 export const oldDaily = s => {
   const t = String(s ?? '');
-  return /^\*[^\n]+ · (Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}\*/.test(t) || /\n\*Yesterday\*\nSales:/.test(t) || /^\*[^\n]+ · Daily update\*/.test(t);
+  return /^\*[^\n]+ · (Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}\*/.test(t) || /\n\*Yesterday\*\nSales:/.test(t) || /^\*[^\n]+ · Daily update\*/.test(t)
+    || /\n\*(YESTERDAY|[A-Z]+DAY|THIS WEEK|[A-Z]+ SO FAR|WHAT WE'RE DOING)\*\n/.test(t);
 };
 
-/** The thread under the client daily, "Ad spend by channel". `channels` = [{name, spend, attr: {rev, orders} | null,
- *  nc: {rev, orders} | null}] (attr null = Triple Whale attribution not synced for the day: spend only; nc null = no
- *  first-order data); `profit` = {cm, net, fixed, ad_expense}, shown only with `cm_ok`. null when there is nothing. */
-export function threadCard({ currency = 'USD', channels = [], cm_ok = false, profit = {}, at: when = null, now = null }) {
+/** The thread under the client daily, "Ad spend by channel". `channels` = [{name, spend, attr: {rev, orders} | null}]
+ *  (attr null = Triple Whale attribution not synced for the day: spend only). One block per platform that spent,
+ *  biggest first, colored by platform. null when nothing spent. */
+export function threadCard({ currency = 'USD', channels = [], date = null, today = null }) {
   const chans = (channels || []).filter(c => c && c.spend > 0).sort((a, b) => b.spend - a.spend);
-  const cells = [];
-  let anyAttr = false, anyCpa = false, anyNew = false;
-  for (const c of chans) {
-    const r = [`Spend: *${money(c.spend, currency)}*`];
+  if (!chans.length) return null;
+  const cents = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  let anyAttr = false;
+  const atts = chans.map(c => {
+    const fields = [field('Ad spend', money(c.spend, currency))];
     if (c.attr) {
       anyAttr = true;
       const ord = Math.round(c.attr.orders || 0);
-      if (ord < 2) r.push(`Orders: *${ord}*`);
-      else { r.push(`ROAS: *${x((c.attr.rev || 0) / c.spend)}*`, `CPA: *${money(c.spend / ord, currency)}*`); anyCpa = true; }
+      fields.push(field('Attributed sales', money(c.attr.rev || 0, currency)), field('Attributed orders', whole(ord)),
+        field('Cost per order', ord > 0 ? cents(c.spend / ord) : 'no orders'));
     }
-    if (c.nc && Math.round(c.nc.orders || 0) >= 2) {
-      anyNew = true;
-      r.push(`New ROAS: *${x((c.nc.rev || 0) / c.spend)}*`, `New CPA: *${money(c.spend / Math.round(c.nc.orders), currency)}*`);
-    }
-    cells.push({ label: noDash(c.name), value: r.join('\n') });
-  }
-  const p = profit || {};
-  const showCm = cm_ok && has(p.cm), showNet = showCm && has(p.net);
-  if (showCm) {
-    const r = [`Contribution margin: *${money(p.cm, currency)}*`];
-    if (showNet) r.push(`Fixed costs: *${money(p.fixed ?? 0, currency)}*`, ...(p.ad_expense > 0 ? [`Extra ad costs: *${money(p.ad_expense, currency)}*`] : []), `Net profit: *${money(p.net, currency)}*`);
-    cells.push({ label: 'Profit', value: r.join('\n') });
-  }
-  if (!cells.length) return null;
-  const notes = [anyAttr ? 'Triple Whale, last platform click' : 'Triple Whale', anyCpa ? 'CPA = ad spend per order' : '', anyNew ? 'New = first orders from new customers' : '',
-    showCm ? CM_WORDS : '', showNet ? (p.ad_expense > 0 ? NET_WORDS_AD : NET_WORDS) : ''].filter(Boolean);
-  const msg = houseMessage({ title: 'Ad spend by channel', numbers: cells, maxNumbers: 10,
-    source: notes[0], at: when || now || new Date(), now: now || undefined, context: notes.slice(1).join(' · ') });
+    return { color: PLATFORM_COLOR[c.name] || GRAY_BAR, blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: `*${noDash(c.name)}*` } },
+      { type: 'section', fields },
+    ] };
+  });
+  const lead = date ? `${(!today || today === nextDay(date)) ? 'Yesterday, ' : ''}${headerDay(date)} · ` : '';
+  const ctx = `${lead}Spend: each platform · Attributed: ${anyAttr ? ATTR_LABEL : 'not synced yet, spend only'}`;
+  const msg = { text: 'Ad spend by channel', blocks: [
+    { type: 'header', text: { type: 'plain_text', text: 'Ad spend by channel' } },
+    { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] },
+  ], attachments: atts };
   return { ...msg, plain: cardText(msg) };
 }
 

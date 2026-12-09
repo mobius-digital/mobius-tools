@@ -9,7 +9,7 @@ export const VALUES = ['locus', 'cole'];
 const K = (label, def, extra = {}) => ({ label, def, ...extra });
 const ORDER = {
   client_checkin: K('Client check-in updates', 'cole'),
-  client_daily: K('Client daily', 'cole'),
+  client_daily: K('Client daily', 'locus', { locked: true, why: 'The daily and its thread always come from Locus. A note you add goes out as you, right under it.' }),
   client_report: K('Weekly and monthly reports', 'cole'),
   client_update: K('"What we did" updates', 'cole'),
   client_recap: K('Call recaps', 'cole'),

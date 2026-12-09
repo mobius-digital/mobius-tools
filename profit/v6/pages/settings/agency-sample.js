@@ -39,8 +39,8 @@ const ANSWERS = {
   '/api/ask/usage?days=30': { answers: 214, cost: 18.4, by_day: Array.from({ length: 30 }, (_, i) => ({ day: '2026-11-' + String(i + 1).padStart(2, '0'), answers: 3 + ((i * 7) % 11), cost: 0.3 + ((i * 3) % 5) / 10 })) },
   '/api/settings': { slackSendWho: 'owner', briefClientStyle: 'short', morningCard: true, todayPost: true, actionRemind: true, movedPost: true, morningHour: 8, features: { creatorProgram: true, socialPosting: false },
     senderPerson: 'Pat',
-    senders: { all: null, kinds: { client_daily: 'cole' }, mailbox: false, resolved: {
-      client_daily: { who: 'cole', def: 'cole', label: 'Client daily' },
+    senders: { all: null, kinds: {}, mailbox: false, resolved: {
+      client_daily: { who: APP_SENDER_ID, def: APP_SENDER_ID, label: 'Client daily', locked: true, why: 'The daily and its thread always come from the app. A note you add goes out as you, right under it.' },
       client_report: { who: 'cole', def: 'cole', label: 'Weekly and monthly reports' },
       onboarding_email: { who: 'cole', def: 'cole', label: 'Onboarding emails', email: true },
       internal_alert: { who: APP_SENDER_ID, def: APP_SENDER_ID, label: 'Alerts to the team', locked: true, why: 'The team alerts do not read this setting yet.' },
