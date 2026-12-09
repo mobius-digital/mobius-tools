@@ -18,7 +18,9 @@
  *   PUT  /api/amb/discord/owner {act, user_id | like_act}   hand a bot-made server to a person in it
  *   POST /api/amb/discord/quiet {act}              only @mentions notify (build does this too)
  *   PUT  /api/amb/discord/look {act, mascot, avatar, emoji, color, icon}   save the look and apply it
- *   POST /api/amb/discord/build {act, core, vip}   make the roles, channels and first posts; safe to run twice
+ *   POST /api/amb/discord/build {act, core, vip, levels?, affiliate_link?}   make the roles, channels and first posts; safe to run twice
+ *        levels: true turns on posting levels (Party Patch, 2026-12-08): #get-set-up, #community-boost, #level-ups, #chat,
+ *        #call-replays and the New / Active / Featured roles. account-health trybe.js (dclevels.js) moves people.
  *   GET  /api/amb/discord/messages?act=&channel=questions&limit=50   recent messages, oldest first
  *   POST /api/amb/discord/post {act, channel, text, pin, ping}       post as the mascot (ping = @everyone, announcements + this-week only)
  *   POST /api/amb/discord/delete {act, channel, id}                  delete a mascot post
@@ -86,6 +88,20 @@ const CHANNELS = [
   { cat: 'VIP', name: 'vip-briefs', e: '🔒', vip: true, ro: true, topic: 'Next week, early.' },
   { cat: 'CALL', name: 'Monday Call', e: '🎙️', voice: true },
 ];
+/* Posting levels (Cole's plan "Party Patch Creators: The Plan", 2026-12-01; Michael yes 12-01; build yes 12-08): one
+   server for Trybe creators and GoAffPro affiliates, levels by posting. These channels join the template on a server
+   with `levels` on; nothing changes on the other brands. */
+const LEVEL_CATS = ['HANG OUT'];
+const LEVEL_CHANNELS = [
+  { cat: 'START HERE', name: 'get-set-up', e: '✅', ro: true, topic: 'Connect Trybe and your affiliate link, and how levels work.' },
+  { cat: 'WINS', name: 'community-boost', e: '🚀', topic: 'Drop the link to your live post. Everyone likes and comments on it. Each one counts toward your level.' },
+  { cat: 'WINS', name: 'level-ups', e: '⬆️', ro: true, topic: 'Patch posts here when someone reaches Active or Featured.' },
+  { cat: 'HANG OUT', name: 'chat', e: '🎉', topic: 'Talk with other creators.' },
+  { cat: 'CALL', name: 'call-replays', e: '📼', ro: true, topic: 'The recap for anyone who missed the Monday call.' },
+];
+const catsFor = d => d && d.levels ? [...CATS.slice(0, 3), ...LEVEL_CATS, ...CATS.slice(3)] : CATS;
+const channelsFor = d => d && d.levels ? [...CHANNELS, ...LEVEL_CHANNELS] : CHANNELS;
+const LEVEL_COLORS = { New: 0x95A5A6, Active: 0x2ECC71, Featured: 0xE91E63 };
 const styled = c => c.voice ? `${c.e} ${c.name}` : `${c.e}・${c.name}`;
 const catName = (look, cat) => look.emoji ? `${look.emoji} ${cat}` : cat;
 
@@ -94,11 +110,25 @@ export function firstPosts(b) {
   const skip = (b.skip || []).slice(0, 4).map(x => `Do not: ${String(x).replace(/\.$/, '')}.`);
   const rules = [...skip, 'Do not say a price, a sale or a code.','No music playing and no other brand logos in the shot.', '30 to 45 seconds, filmed upright on a phone.', 'One video per idea. Write the idea name in the notes when you upload.'];
   const me = b.mascot && b.mascot !== b.name ? `I'm ${b.mascot}. I post the videos to film every Monday. The team answers your questions.\n\n` : '';
+  if (b.levels) return { ...levelPosts(b, ch, me), rules: { title: 'The rules', text: `A video that breaks one cannot run as an ad.\n\n${rules.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\nThe full list, with examples: ${b.hub}#start\n\n**In this server:** be kind, no selling to each other, and ask before you share someone else's video.` },
+    'this-week': { title: "This week's videos are up", text: `${b.hub}\n\nFive videos to film. Each one has an example to watch, the first line to say and the shots to get.\n\nFilm the ones you like best, post them with your link, and upload the same videos to Trybe. A new set goes up here every Monday.` } };
   return {
     welcome: { title: `Welcome to ${b.name} Creators`, text: `${me}This Discord is where we talk. TRYBE is only where you upload your videos and get paid.\n\n**How it works**\n1. Open the creator hub: ${b.hub}\n2. Pick one of this week's videos and film it on your phone.\n3. Upload it on TRYBE.\n4. We run the good ones as ads.${b.core ? ` You earn ${b.core}.` : ' You earn on every sale.'}\n\n**Where things are**\n${ch('rules')} what gets a video approved\n${ch('this-week')} the videos to film, new every Monday\n${ch('questions')} anything you are unsure about\n${ch('feedback-before-upload')} post a video and get notes first\n${ch('winners')} the creator videos that sold\n\n**The Monday call**\nMondays on Google Meet, link posted in ${ch('announcements')}.\n\n**Moving up**\nWhen your videos make sales you get invited to VIP.${b.vip ? ` VIP earns ${b.vip}.` : ' VIP earns more.'}` },
     rules: { title: 'The rules', text: `A video that breaks one cannot run as an ad.\n\n${rules.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n\nThe full list, with examples: ${b.hub}#start\n\n**In this server:** be kind, no selling to each other, and ask before you share someone else's video.` },
     'this-week': { title: "This week's videos are up", text: `${b.hub}\n\nFive videos to film. Each one has an example to watch, the first line to say and the shots to get.\n\nFilm the ones you like best. A new set goes up here every Monday. The call is Mondays on Google Meet, link posted in ${ch('announcements')}.` },
     vip: { title: 'Welcome to VIP', text: `You are here because your videos made sales. That is the only way in.\n\n1. ${b.vip ? `You now earn ${b.vip}.` : 'You now earn more on every sale.'}\n2. You see next week's videos here first.\n3. When a video of yours wins, we ask you first for the next version.\n\nKeep VIP private. Other creators earn their way in the same way you did.` },
+  };
+}
+
+/* The first posts on a levels server: one kind of creator, film once and get paid twice, levels by posting. No prices,
+   no sales counts, no dollar figures. */
+function levelPosts(b, ch, me) {
+  const aff = b.affiliate_link ? `Sign up at ${b.affiliate_link} to get your own link.` : 'Ask in ' + ch('questions') + ' and we will send you the sign-up.';
+  return {
+    welcome: { title: `Welcome to ${b.name} Creators`, text: `${me}One place for every ${b.name} creator. Film once, get paid twice: post your video with your own link, then upload the same video to Trybe so it can run as an ad.\n\n**Start here**\n${ch('get-set-up')} 3 quick steps and how levels work\n${ch('this-week')} the videos to film, new every Monday\n${ch('feedback-before-upload')} post a draft and get notes within a day\n${ch('community-boost')} drop your live post, everyone boosts it\n${ch('questions')} anything you are unsure about\n\n**The Monday call**\nEvery Monday, the time is posted in ${ch('announcements')}. Missed it? The recap goes in ${ch('call-replays')}.` },
+    'get-set-up': { title: 'Get set up in 3 steps', text: `1. **Your link.** ${aff} Post your videos on TikTok or Instagram with it and you earn on every sale from your link.\n2. **Trybe.** Join the ${b.name} program on Trybe and get your sample. Upload your videos there too: the ones we approve run as ${b.name} ads, and you earn on those sales as well.\n3. **Film once, get paid twice.** One video, posted with your link and uploaded to Trybe.\n\n**Levels** (based on posting, not sales)\n🌱 **New**: you're in and your sample is on the way. You get your link, this week's ideas and the Monday call.\n🔥 **Active**: 3 videos in 30 days. Free sample restocks and a repost on our page.\n⭐ **Featured**: 3 of your Trybe videos live as ads. Featured prizes and a shout-out by name.\n\nPost 3 videos every 30 days to keep your level. Drop below and you slide back one level, and you can climb right back. ${b.mascot || 'The bot'} moves you on its own and posts it in ${ch('level-ups')}.\n\n**Make your posts count:** drop the link to every live post in ${ch('community-boost')}. Trybe uploads count on their own.` },
+    'community-boost': { title: 'Boost each other', text: `Drop the link to your live post here, one post per message.\n\nThen like and comment on the posts above yours. Early likes and comments push a post further, so everyone here wins.\n\nEvery link you drop counts toward your level.` },
+    'level-ups': { title: 'Level ups', text: `${b.mascot || 'The bot'} posts here when someone reaches 🔥 Active (3 videos in 30 days) or ⭐ Featured (3 videos live as ads). How it works: ${ch('get-set-up')}.` },
   };
 }
 
@@ -109,7 +139,7 @@ function lookOf(d, b) {
   return { mascot: l.mascot || b?.display_name || 'Creators', avatar: l.avatar || l.icon || b?.logo_url || '', emoji: l.emoji || '', color, icon: l.icon || b?.logo_url || '' };
 }
 const POSTS_V = 3;   // 3 (Cole 11-05): plain messages, not boxed embeds   // bump when the first-post wording changes, so every server gets the new text
-const sigOf = (look, core, vip) => JSON.stringify([POSTS_V, look.mascot, look.avatar, look.emoji, look.color, core || '', vip || '']);
+const sigOf = (look, core, vip, lv) => JSON.stringify([POSTS_V, look.mascot, look.avatar, look.emoji, look.color, core || '', vip || '', ...(lv ? [lv] : [])]);
 
 /* Discord drops a "<bot> pinned a message" line in the channel every time we pin. Creators do not need them: delete them
    (Cole 11-05: "Dart pinned a message, back to back"). Message type 6 = CHANNEL_PINNED_MESSAGE. */
@@ -174,6 +204,7 @@ async function build(env, token, act, d, brand, opt) {
     return r.id;
   };
   const team = await role('Team', colorInt), vip = await role('VIP', VIP_GOLD);
+  const lv = d.levels ? { new: await role('New', LEVEL_COLORS.New), active: await role('Active', LEVEL_COLORS.Active), featured: await role('Featured', LEVEL_COLORS.Featured) } : null;
   /* Categories and channels: found by the id we kept, else by name; renamed to the brand's style. */
   const have = await dc(token, 'GET', `/guilds/${g}/channels`);
   const byId = id => have.find(c => c.id === id);
@@ -189,14 +220,14 @@ async function build(env, token, act, d, brand, opt) {
     d.cleaned = true;
   }
   const cats = { ...(d.cats || {}) }, chans = { ...(d.channels || {}) }, made = [];
-  for (const cat of CATS) {
+  for (const cat of catsFor(d)) {
     const want = catName(look, cat);
     let c = byId(cats[cat]) || byName([cat, want], 4);
     if (!c) c = await dc(token, 'POST', `/guilds/${g}/channels`, { name: want, type: 4 });
     else if (c.name !== want) await dc(token, 'PATCH', `/channels/${c.id}`, { name: want }).catch(e => notes.push(`${cat}: ${e.message}`));
     cats[cat] = c.id;
   }
-  for (const c of CHANNELS) {
+  for (const c of channelsFor(d)) {
     const type = c.voice ? 2 : 0, want = styled(c);
     const ow = [];
     if (c.vip) ow.push({ id: g, type: 0, deny: String(VIEW) }, { id: vip, type: 0, allow: String(VIEW | (c.ro ? 0n : SEND)), deny: c.ro ? String(SEND) : '0' }, { id: team, type: 0, allow: String(VIEW | SEND) });
@@ -209,8 +240,8 @@ async function build(env, token, act, d, brand, opt) {
   }
   /* First posts, as the mascot. A new look or new pay words reposts them. */
   const core = opt.core || d.core || '', vipPay = opt.vip || d.vip || '';
-  const sig = sigOf(look, core, vipPay);
-  const posts = firstPosts({ name: brand.name, hub: brand.hub, skip: brand.skip, core, vip: vipPay, mascot: look.mascot, ch: chans });
+  const sig = sigOf(look, core, vipPay, d.levels ? `levels:${d.affiliate_link || ''}` : '');
+  const posts = firstPosts({ name: brand.name, hub: brand.hub, skip: brand.skip, core, vip: vipPay, mascot: look.mascot, ch: chans, levels: !!d.levels, affiliate_link: d.affiliate_link || '' });
   const posted = { ...(d.posted || {}) };
   for (const [name, p] of Object.entries(posts)) {
     const old = posted[name];
@@ -218,13 +249,13 @@ async function build(env, token, act, d, brand, opt) {
     const oldId = typeof old === 'string' ? old : old?.id;
     if (oldId) await dc(token, 'DELETE', `/channels/${chans[name]}/messages/${oldId}`).catch(() => {});
     const m = await hookPost(token, d, name, chans[name], look, asText(p));
-    if (name !== 'this-week') await dc(token, 'PUT', `/channels/${chans[name]}/pins/${m.id}`).catch(() => {});
+    if (name !== 'this-week' && name !== 'community-boost') await dc(token, 'PUT', `/channels/${chans[name]}/pins/${m.id}`).catch(() => {});
     posted[name] = { id: m.id, sig };
   }
   await tidy(token, { channels: chans });
   let invite = d.invite;
   if (!invite) { const iv = await dc(token, 'POST', `/channels/${chans.welcome}/invites`, { max_age: 0, max_uses: 0, unique: false }); invite = `https://discord.gg/${iv.code}`; }
-  const out = { ...d, channels: chans, cats, roles: { team, vip }, posted, invite, core, vip: vipPay, built_at: new Date().toISOString() };
+  const out = { ...d, channels: chans, cats, roles: { team, vip, ...(lv || {}) }, posted, invite, core, vip: vipPay, built_at: new Date().toISOString() };
   await putDoc(env, act, out);
   /* The hub shows the Locus JOIN link on Start here (2026-11-06): creators sign in with Discord and are matched to
      the Trybe roster, so the open discord.gg invite is no longer shown anywhere. */
@@ -314,6 +345,13 @@ export async function handleDiscord(request, env, url, path, body, json, mustAcc
     if (!d.guild_id) return json({ error: 'Pick this brand\'s Discord server first.' }, 400);
     if (path === '/api/amb/discord/build' && method === 'POST') {
       if (!b) return json({ error: 'Set up this brand\'s creator hub first.' }, 400);
+      /* levels / affiliate_link (2026-12-08): set when given, kept when left out. */
+      if (typeof body.levels === 'boolean') d.levels = body.levels;
+      if (typeof body.affiliate_link === 'string') {
+        const l = body.affiliate_link.trim();
+        if (l && !/^https:\/\/\S+$/i.test(l)) return json({ error: 'The affiliate link must start with https://' }, 400);
+        d.affiliate_link = l;
+      }
       const r = await build(env, token, acct.act_id, d, brandOf(), { core: noDash(body.core).slice(0, 120), vip: noDash(body.vip).slice(0, 160) });
       return json({ ok: true, made: r.made, notes: r.notes, ...pub(r.out, token, agency?.bot, b) });
     }

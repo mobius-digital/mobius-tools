@@ -131,7 +131,7 @@ import { handleLaunch, refreshStatus as launchRefresh } from './launch.js';
 import { handleSiteReview } from './sitereview.js';
 import { handleBuyer, buyerPostTick, buyerSettings } from './buyerlist.js';
 import { buyerAITick } from './buyerai.js';
-import { handleTrybe, trybeTick, handleTrybeJoin, discordWelcomeTick, isSaleLine } from './trybe.js';
+import { handleTrybe, trybeTick, handleTrybeJoin, discordWelcomeTick, discordLevelsTick, isSaleLine } from './trybe.js';
 import { handleCreatorEngine, creatorEngineTick } from './creatorengine.js';
 import { handleLucky } from './lucky.js';
 import { dataTools, twSql } from './stratdata.js';
@@ -8602,8 +8602,11 @@ const AH_APP = {
              SUGGEST ONLY: it never writes to Meta and never posts; Cole approves the moves in the /trybe and /buy reviews. */
           if (creatorsOn && subCanAfford(150)) { const c = await creatorEngineTick(env, creatorDeps()).catch(e => ({ error: e.message })); if (!c?.skipped) ran.creatorEngine = c; }
           /* Creator Discord: one welcome post a day in #welcome, from 5pm Central (trybe.js discordWelcomeTick). */
-          /* OFF (Cole 2026-12-02): no automatic creator Discord posts, the 5pm welcome included. */
-          if (false && creatorsOn && subCanAfford(20)) { const w = await discordWelcomeTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!w?.skipped) ran.discordWelcome = w; }
+          /* OFF everywhere (Cole 2026-12-02: no automatic creator Discord posts) EXCEPT a server with posting levels on
+             (Party Patch: Cole 2026-12-08 "Yes, build it"): there the 5pm welcome and the 10am levels run (level-ups in
+             #level-ups, nudges by DM) go out on their own. discordWelcomeTick skips every server without levels. */
+          if (creatorsOn && subCanAfford(20)) { const w = await discordWelcomeTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!w?.skipped && (w?.welcomed?.length || w?.errors?.length)) ran.discordWelcome = w; }
+          if (creatorsOn && subCanAfford(40)) { const lv = await discordLevelsTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!lv?.skipped && (lv?.ran?.length || lv?.errors?.length)) ran.discordLevels = lv; }
           /* Cole's calendar blocks: once a Central day, open tasks whose block day passed move to the next one. */
           if ((await getSetting(env, 'blockRollDay').catch(() => null)) !== centralDate() && subCanAfford(60)) {
             ran.blocks = await blockRollTick(env).catch(e => ({ error: e.message }));
