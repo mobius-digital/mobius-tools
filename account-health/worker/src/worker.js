@@ -3575,7 +3575,7 @@ async function dailyPageUrl(env, act, date) {
   return `https://mobius-account-health.mobius-digital.workers.dev/d/${encodeURIComponent(act)}/${date}.${await dailySig(env, act, date)}`;
 }
 async function serveDailyPage(env, path) {
-  const mm = /^/d/([^/]{1,80})/(d{4}-d{2}-d{2}).([a-f0-9]{20})$/.exec(path);
+  const mm = /^\/d\/([^/]{1,80})\/(\d{4}-\d{2}-\d{2})\.([a-f0-9]{20})$/.exec(path);
   const nf = () => new Response('not found', { status: 404 });
   if (!mm) return nf();
   const act = decodeURIComponent(mm[1]), day = mm[2];
