@@ -1465,7 +1465,18 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 .l7-meta .l7-chg-l time { font-size: var(--t1); color: var(--muted); font-variant-numeric: tabular-nums; padding-top: 2px; }
 .l7-meta .l7-chg-w { display: grid; gap: 2px; min-width: 0; }
 .l7-meta .l7-chg-w b { font-weight: 600; overflow-wrap: anywhere; }
+/* Account changes as an overview (2026-12-09): one line per kind of change, the list behind Show the list */
+.l7-meta .l7-chg-ov { display: grid; gap: 0; padding: 0 12px 4px; }
+.l7-meta .l7-chg-o { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+.l7-meta .l7-chg-o b { font-weight: 600; overflow-wrap: anywhere; }
+.l7-meta .l7-chg-o[hidden], .l7-meta .l7-chg-l[hidden] { display: none; }
+.l7-meta .l7-chg-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 12px 12px; }
+.l7-meta .l7-chg-tog { font: inherit; font-size: var(--t1); font-weight: 600; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; min-height: 36px; cursor: pointer; }
+.l7-meta .l7-chg-tog:hover { background: var(--sunk); }
+.l7-meta .l7-chg-all { font-size: var(--t1); font-weight: 600; color: var(--ember); text-decoration: none; }
+.l7-meta .l7-chg-all:hover { text-decoration: underline; }
 @media (max-width: 767px) {
+  .l7-meta .l7-chg-o { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .l7-meta .l7-hero-line { min-height: 240px; }
   .l7-meta .l7-card-h .l7-segc { margin-left: 0; order: 3; flex-basis: 100%; }
   .l7-meta .l7-chg-l li { grid-template-columns: minmax(0, 1fr); gap: 2px; }

@@ -23,7 +23,8 @@ import { callsFor } from '../../calls.js';
 import { quickYes, sayNo, mayWrite } from '../ads/act.js';
 import { decidable } from '../ads/act-model.js';
 import { metaTreeBox } from './metatree.js';
-import { clientsSection } from './clients.js';
+import { loadDailies, dailyStrip, dailyBlock, sendAllButton, clientOnlyCards } from './clients.js';
+import { chartHover, tipTitle } from '../../kit/hovertip.js';
 import { openAdPanel } from '../ads/detail.js';
 import { windowFor } from '../../window.js';
 import { goalFor } from '../../goals.js';
@@ -50,16 +51,30 @@ function merCol(v, g, label, sub) {
       ok == null ? null : h('span', { class: 'mr-arr', 'aria-label': ok ? 'at goal' : 'under goal' }, ok ? '↑' : '↓')),
     h('div', { class: 's' }, sub));
 }
-function spark(vals, goal) {
+/* one day's hover box, the same words on the card's line and the sheet's bars: the day, web sales, ad spend, store MER
+   against the goal (kit/hovertip.js, the one shared box) */
+function dayTip(x, goal) {
+  const mer = x.mer != null ? x.mer : x.sales != null && x.spend > 0 ? x.sales / x.spend : null;
+  const ok = goal && mer != null ? M.atGoal(mer, goal) : null;
+  return { title: tipTitle(x.date, 'day'),
+    rows: [{ name: 'Web sales', value: x.sales != null ? M.money(x.sales) : null, sw: 'var(--ember)' }, { name: 'Ad spend', value: x.spend != null ? M.money(x.spend) : null, sw: 'var(--ink-2)' },
+      { name: 'Store MER', value: mer == null ? null : M.xx(mer), sw: ok == null ? 'var(--muted)' : ok ? 'var(--good)' : 'var(--bad)' }],
+    notes: [ok == null ? (goal ? '' : 'No goal set.') : (ok ? 'At goal (' : 'Under goal (') + M.xx(goal) + ').'] };
+}
+/* the card's 14 days of store MER: hover (or tap) a day for its numbers, with a guide line (2026-12-09) */
+function spark(days, goal) {
+  const vals = days.map(x => x.mer);
   const w = 280, H = 56, xs = vals.filter(v => v != null);
   const svg = sv('svg', { class: 'mr-spark', viewBox: `0 0 ${w} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-  if (xs.length < 2) return svg;
+  const wrap = h('div', { class: 'mr-spw' }, svg);
+  if (xs.length < 2) return wrap;
   const mx = Math.max(goal ? goal * 1.4 : 0, ...xs) * 1.05 || 1, x = i => i * (w / (vals.length - 1)), y = v => H - 4 - (v / mx) * (H - 8);
+  chartHover(wrap, svg, { n: vals.length, xAt: i => x(i) / w, yAt: i => (vals[i] == null ? null : y(vals[i]) / H), content: i => dayTip(days[i], goal) });
   if (goal) svg.append(sv('line', { x1: 0, x2: w, y1: y(goal), y2: y(goal), stroke: 'var(--good)', 'stroke-width': 1.5, 'stroke-dasharray': '4 4', 'vector-effect': 'non-scaling-stroke', opacity: '.85' }));
   svg.append(sv('polyline', { points: vals.map((v, i) => v == null ? null : x(i).toFixed(1) + ',' + y(v).toFixed(1)).filter(Boolean).join(' '), fill: 'none', stroke: 'var(--ink)', 'stroke-opacity': '.75', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke', 'stroke-linejoin': 'round' }));
   const last = vals[vals.length - 1];
   if (last != null) svg.append(sv('circle', { cx: x(vals.length - 1), cy: y(last), r: 4, fill: goal && last >= goal ? 'var(--good)' : goal ? 'var(--bad)' : 'var(--ink)' }));
-  return svg;
+  return wrap;
 }
 /* a top ad opens its own sheet (2026-12-08: Cole could not click them); onOpen(a) is that sheet */
 function adTile(a, i, onOpen) {
@@ -78,13 +93,16 @@ function brandCard(b, d) {
   const c = b.cols || [];
   const sub0 = M.short$(c[0] && c[0].spend);
   const pace = C[0] && C[0].live && c[0] && c[0].budget_pct != null ? h('p', { class: 'mr-note' }, `${Math.round(c[0].budget_pct * 100)}% of today’s budget spent.`) : null;
-  const card = h('button', { type: 'button', class: 'mr-card' + (st.tone === 'bad' ? ' flagged' : ''), 'aria-label': `${b.name}: store MER ${M.xx(c[0] && c[0].mer)}, goal ${M.xx(b.goal_mer)}. Open details` },
+  /* the card is a wrapper (2026-12-09): the open button on top, the client daily strip under it (Send lives here now),
+     so a button never sits inside a button */
+  const open = h('button', { type: 'button', class: 'mr-bc-open', 'aria-label': `${b.name}: store MER ${M.xx(c[0] && c[0].mer)}, goal ${M.xx(b.goal_mer)}. Open details` },
     h('div', { class: 'mr-hd' }, h('span', { class: 'nm' }, b.name), pill(st.tone, st.word + (st.tone === 'quiet' ? '' : C[0] && C[0].live ? ' so far' : ' yesterday'))),
     h('div', { class: 'mr-three' }, merCol(c[0] && c[0].mer, b.goal_mer, M.colWord(C[0]), sub0), merCol(c[1] && c[1].mer, b.goal_mer, M.colWord(C[1]), M.short$(c[1] && c[1].spend)), merCol(c[2] && c[2].mer, b.goal_mer, M.colWord(C[2]), M.short$(c[2] && c[2].spend))),
     pace,
-    spark((b.days14 || []).map(x => x.mer), b.goal_mer),
+    spark(b.days14 || [], b.goal_mer),
     h('div', { class: 'mr-foot' }, h('span', null, '14 days' + (b.goal_mer ? ' · goal ' + M.xx(b.goal_mer) : '')), nFlags ? h('span', { class: 'fl' }, h('i', { class: 'mr-fdot', 'aria-hidden': 'true' }), nFlags + ' red ' + M.plural(nFlags, 'flags')) : null));
-  card.addEventListener('click', () => openBrand(b, card));
+  const card = h('div', { class: 'mr-card mr-bc' + (st.tone === 'bad' ? ' flagged' : '') }, open, dailyStrip(b.act_id, b.name));
+  open.addEventListener('click', () => openBrand(b, open));
   return card;
 }
 function totalCard(d) {
@@ -104,11 +122,9 @@ function metricTable(rows, C) {
     h('div', { class: 'mr-mc3' }, cells.map((c, i) => h('div', null, h('span', null, (C[i] && C[i].title) || ''), h('b', { class: c.tone }, c.text)))))));
 }
 function chartBlock(title, ans, days, { goal, be, fmt = 'x', legend } = {}) {
-  const vals = days.map(x => (fmt === 'x' ? x.mer : x.sales));
-  const f = v => (v == null ? M.DASH : fmt === 'x' ? M.xx(v) : M.money(v));
+  const vals = days.map(x => (fmt === 'x' ? (x.mer != null ? x.mer : x.sales != null && x.spend > 0 ? x.sales / x.spend : null) : x.sales));
   const dl = ds => new Date(ds + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
-  const chart = h('div', { class: 'mr-chart', tabindex: '0', role: 'img', 'aria-label': title + ', last 14 days. Left and right arrows move a day.' });
-  const tip = h('div', { class: 'mr-tip' });
+  const chart = h('div', { class: 'mr-chart', tabindex: '0', role: 'img', 'aria-label': title + ', last ' + days.length + ' days. Left and right arrows move a day.' });
   /* By day = one card per day, newest first: sales, spend and MER (2026-12-09: cards, not a table) */
   const tab = h('div', { class: 'mr-days', hidden: true, role: 'list' }, [...days].reverse().map(x => {
     const mer = x.mer != null ? x.mer : x.sales != null && x.spend > 0 ? x.sales / x.spend : null;
@@ -121,31 +137,33 @@ function chartBlock(title, ans, days, { goal, be, fmt = 'x', legend } = {}) {
   const vt = h('span', { class: 'mr-vt', role: 'group', 'aria-label': 'Show as' });
   for (const [k, w] of [['c', 'Chart'], ['t', 'By day']]) {
     const b = h('button', { type: 'button', 'aria-pressed': String(k === 'c') }, w);
-    b.addEventListener('click', () => { vt.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); chart.hidden = k === 't'; tab.hidden = k !== 't'; });
+    b.addEventListener('click', () => { vt.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); chart.hidden = k === 't'; tab.hidden = k !== 't'; if (k === 'c') requestAnimationFrame(draw); });
     vt.append(b);
   }
   const sec = h('div', { class: 'mr-shs' }, ...keep(h('div', { class: 'mr-cardh' }, h('h3', null, title), vt), ans ? h('p', { class: 'mr-ans' }, ans) : null, legend || null, chart, tab));
   const draw = () => {
-    chart.replaceChildren(); const svg = sv('svg'); chart.append(svg, tip);
+    const svg = sv('svg'); chart.replaceChildren(svg);
     const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
-    const xs = vals.filter(v => v != null); const mx = Math.max(goal ? goal * 1.35 : 0, ...xs, 0.01) * 1.08, n = vals.length, bw = W / n, y = v => H - (v / mx) * H;
-    const best = xs.length ? vals.indexOf(Math.max(...xs)) : -1;
-    const tk = [0, mx / 2, mx].map(v => (fmt === 'x' ? Math.round(v * 2) / 2 : Math.round(v / 500) * 500));
-    for (const t of tk) { svg.append(sv('line', { x1: 0, x2: W, y1: y(t), y2: y(t), stroke: 'var(--line)' })); const tx = sv('text', { x: -8, y: y(t) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--muted)' }); tx.textContent = fmt === 'x' ? t + 'x' : M.short$(t); svg.append(tx); }
-    vals.forEach((v, i) => { if (v == null) return; const x = i * bw + bw * 0.18, w = bw * 0.64, top = y(v); const p = sv('path', { d: `M${x},${H} V${top + 4} q0,-4 4,-4 h${w - 8} q4,0 4,4 V${H} Z`, fill: i === best ? 'var(--ember)' : 'color-mix(in oklab,var(--muted) 62%,transparent)', 'data-i': i }); if (i === best) p.style.filter = 'drop-shadow(0 8px 12px color-mix(in oklab,var(--ember) 50%,transparent))'; svg.append(p); });
+    /* headroom: the scale tops out on a round tick above the tallest bar, so the top bar and its label never clip */
+    const { top: mx, ticks } = M.niceScale(vals, goal, fmt), n = vals.length, bw = W / n, y = v => H - (Math.max(0, v) / mx) * H;
+    const xs = vals.filter(v => v != null), best = xs.length && Math.max(...xs) > 0 ? vals.indexOf(Math.max(...xs)) : -1;
+    for (const t of ticks) { svg.append(sv('line', { x1: 0, x2: W, y1: y(t), y2: y(t), stroke: 'var(--line)' })); const tx = sv('text', { x: -8, y: y(t) + 4, 'text-anchor': 'end', 'font-size': 12, fill: 'var(--muted)' }); tx.textContent = fmt === 'x' ? t + 'x' : M.short$(t); svg.append(tx); }
+    vals.forEach((v, i) => {
+      if (v == null) return;
+      const x = i * bw + bw * 0.18, w = bw * 0.64;
+      /* a zero day is a thin mark on the floor, so it reads as zero and not as missing */
+      const p = v <= 0 ? sv('rect', { x, y: H - 2, width: w, height: 2, rx: 1, fill: 'var(--bad)', 'data-i': i })
+        : sv('path', { d: `M${x},${H} V${Math.min(H, y(v) + 4)} q0,-4 4,-4 h${Math.max(0, w - 8)} q4,0 4,4 V${H} Z`, fill: i === best ? 'var(--ember)' : 'color-mix(in oklab,var(--muted) 62%,transparent)', 'data-i': i });
+      if (i === best) p.style.filter = 'drop-shadow(0 8px 12px color-mix(in oklab,var(--ember) 50%,transparent))';
+      svg.append(p);
+    });
     if (goal) svg.append(sv('line', { x1: 0, x2: W, y1: y(goal), y2: y(goal), stroke: 'var(--good)', 'stroke-width': 2, 'stroke-dasharray': '6 5' }));
     if (be) svg.append(sv('line', { x1: 0, x2: W, y1: y(be), y2: y(be), stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '2 4' }));
     for (const i of [0, Math.floor(n / 2), n - 1]) { const tx = sv('text', { x: i * bw + bw / 2, y: H + 18, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)' }); tx.textContent = days[i] ? dl(days[i].date) : ''; svg.append(tx); }
-    const cross = sv('line', { x1: 0, x2: 0, y1: 0, y2: H, stroke: 'var(--ink)', 'stroke-opacity': '.3', visibility: 'hidden' }); svg.append(cross);
-    let cur = -1;
-    const show = i => { cur = i; svg.querySelectorAll('path[data-i]').forEach(p => (p.style.opacity = +p.dataset.i === i ? 1 : 0.45)); const mid = i * bw + bw / 2; cross.setAttribute('x1', mid); cross.setAttribute('x2', mid); cross.setAttribute('visibility', 'visible');
-      const ok = goal && fmt === 'x' ? M.atGoal(vals[i], goal) : null;
-      tip.replaceChildren(document.createTextNode(days[i] ? dl(days[i].date) : ''), h('b', null, f(vals[i])), ok == null ? '' : h('span', { class: ok ? 'g' : 'b' }, ok ? '↑ at goal' : '↓ under goal'));
-      tip.classList.add('on'); const er = chart.getBoundingClientRect(), tw = tip.offsetWidth; let left = 48 + mid + bw / 2 + 8; if (left + tw > er.width - 8) left = 48 + mid - bw / 2 - 8 - tw; tip.style.left = left + 'px'; tip.style.top = 16 + Math.max(0, (vals[i] == null ? H / 2 : y(vals[i])) - 20) + 'px'; };
-    const hide = () => { cur = -1; tip.classList.remove('on'); cross.setAttribute('visibility', 'hidden'); svg.querySelectorAll('path[data-i]').forEach(p => (p.style.opacity = 1)); };
-    const at = cx => { const r = svg.getBoundingClientRect(); return Math.max(0, Math.min(n - 1, Math.floor((cx - r.left) / bw))); };
-    chart.onpointermove = e => show(at(e.clientX)); chart.onpointerdown = e => show(at(e.clientX)); chart.onpointerleave = hide; chart.onblur = hide;
-    chart.onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); show(Math.max(0, Math.min(n - 1, (cur < 0 ? n - 1 : cur) + (e.key === 'ArrowRight' ? 1 : -1)))); } else if (e.key === 'Home') { e.preventDefault(); show(0); } else if (e.key === 'End') { e.preventDefault(); show(n - 1); } };
+    /* the one shared hover box (kit/hovertip.js): the day, web sales, ad spend, MER and at or under goal; a tap on touch */
+    chartHover(chart, svg, { n, xAt: i => (i + 0.5) / n, yAt: i => (vals[i] == null ? null : y(vals[i]) / H),
+      content: i => (fmt === 'x' ? dayTip(days[i], goal) : { title: tipTitle(days[i].date, 'day'), rows: [{ name: 'Sales', value: vals[i] == null ? null : M.money(vals[i]), sw: 'var(--ember)' }] }),
+      onMove: i => svg.querySelectorAll('[data-i]').forEach(p => (p.style.opacity = i < 0 || +p.dataset.i === i ? 1 : 0.45)) });
   };
   requestAnimationFrame(() => requestAnimationFrame(draw));
   return sec;
@@ -162,7 +180,7 @@ function openBrand(b, from) {
   const atG = days.filter(x => x.mer != null && b.goal_mer && x.mer >= b.goal_mer).length;
   const callsBox = h('div', null, h('p', { class: 'mr-note' }, 'Reading the calls...'));
   const brand = brandOf(b.act_id);
-  const body = h('div', { class: 'mr-sh mr' }, pill(st.tone, st.word),
+  const body = h('div', { class: 'mr-sh mr' }, pill(st.tone, st.word), dailyBlock(b.act_id, b.name),
     metricTable([
       ['Spend', rowTd(col('spend'), M.money)], ['Web sales', rowTd(col('sales'), M.money)], ['Store MER', rowTd(col('mer'), M.xx, b.goal_mer)],
       ['New customers', rowTd(col('new_customers'), M.int)], ['CAC', rowTd(col('cac'), M.money)], ['AOV', rowTd(col('aov'), M.money)],
@@ -471,6 +489,7 @@ function redrawFlags() {
 /* ---------- the page ---------- */
 function draw(el, ctx, d) {
   css(); DATA = d; EL = el;
+  loadDailies();   // the client dailies: each brand card and its sheet paint from this one read (clients.js)
   const C = d.cols, live = !!(C[0] && C[0].live);
   const mo = M.mobiusLine(d.brands, live), lu = M.luckyLine(d.lucky, live);
   const n = M.openCounts(d.flags), lname = (d.lucky && d.lucky.name) || 'Second company';
@@ -494,15 +513,13 @@ function draw(el, ctx, d) {
   const emptyNote = empty.length ? h('p', { class: 'mr-note' }, `Not shown: ${empty.map(b => b.name).join(', ')}. No store sales or ad spend are coming in for ${empty.length === 1 ? 'it' : 'them'} yet.`) : null;
   const mflags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Mobius red flags'), h('p', null, 'Mine puts it on The List. Hand off sends it to someone.')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-mobius' }, flagList('mobius')));
   const lflags = h('section', { class: 'mr-sec', id: 'mr-lf', 'aria-labelledby': 'mr-lfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-lfh' }, lname + ' red flags')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-lucky' }, flagList('lucky')));
-  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand.')), brands, emptyNote);
+  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand. Each card sends its daily.'), sendAllButton()), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
   const lucky = luckySection(d);
-  /* Send to clients is first (2026-12-09): the dailies wait here for Cole every morning */
-  const clients = clientsSection();
   const phone = matchMedia('(max-width: 767px)').matches;
   const google = d.google && (d.google.list !== 'ok' || d.google.lucky !== 'ok') ? h('p', { class: 'mr-note', role: 'status' }, googleWords(d.google)) : null;
   const errs = (d.errors || []).length ? h('p', { class: 'mr-note', role: 'status' }, 'Not read this time, so those numbers show a dash: ' + d.errors.slice(0, 4).map(e => String(e).replace(/\.$/, '')).join('; ') + (d.errors.length > 4 ? ' and ' + (d.errors.length - 4) + ' more.' : '.')) : null;
   el.replaceChildren(h('div', { class: 'l7 mr' }, ...keep(
-    h('div', { class: 'mr-when' }, seg, h('span', { class: 'mr-asof' }, asOf)), google, errs, clients, hero,
+    h('div', { class: 'mr-when' }, seg, h('span', { class: 'mr-asof' }, asOf)), google, errs, hero,
     ...(phone ? [mflags, lflags, ruler, brandSec, lucky] : [ruler, brandSec, mflags, lucky, lflags]))));
   ctx.setHead && ctx.setHead({ title: 'Morning report' });
 }
@@ -539,6 +556,7 @@ export default {
     if (s.role !== 'owner' || s.asClient) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'noaccess', title: 'The morning report is the owner’s', text: 'It reads both companies for the owner.' }))); return; }
     css();
     if (isSample()) setWriter(sampleWrite);
+    loadDailies(true);
     el.replaceChildren(h('div', { class: 'l7 mr' }, skeleton7('bars')));
     document.addEventListener('click', onDoc); document.addEventListener('keydown', onKey);
     reload(el, ctx);

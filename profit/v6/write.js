@@ -111,6 +111,7 @@ export const WRITES = Object.freeze({
   'brief.send':     W('ah', 'POST', '/api/brief-send'),
   'brief.skip':     W('ah', 'POST', '/api/brief-skip'),
   'brief.post':     W('ah', 'PUT',  '/api/brief-client-post'),
+  'brief.note':     W('ah', 'PUT',  '/api/brief-note'),
   /* Ask (pages/ask/panel.js): a question, and Apply or No thanks on a proposal card */
   'ask.send':  W('ah', 'POST', '/api/ask'),
   'ask.apply': W('ah', 'POST', '/api/ask/apply'),

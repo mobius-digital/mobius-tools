@@ -145,6 +145,7 @@ const ALLOWED = {
   'brief.send':     { worker: 'ah', method: 'POST', path: '/api/brief-send' },
   'brief.skip':     { worker: 'ah', method: 'POST', path: '/api/brief-skip' },
   'brief.post':     { worker: 'ah', method: 'PUT',  path: '/api/brief-client-post' },
+  'brief.note':     { worker: 'ah', method: 'PUT',  path: '/api/brief-note' },
   'ask.send':  { worker: 'ah', method: 'POST', path: '/api/ask' },
   'ask.apply': { worker: 'ah', method: 'POST', path: '/api/ask/apply' },
   'notes.send': { worker: 'ah', method: 'POST', path: '/api/notes' },

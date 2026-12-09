@@ -146,3 +146,19 @@ export function statusWord(s) {
   return { ACTIVE: 'On', PAUSED: 'Off', CAMPAIGN_PAUSED: 'Off with its campaign', ADSET_PAUSED: 'Off with its ad set', WITH_ISSUES: 'On, with issues', DISAPPROVED: 'Rejected', PENDING_REVIEW: 'In review', IN_PROCESS: 'In review' }[e]
     || (e ? e.charAt(0) + e.slice(1).toLowerCase().replace(/_/g, ' ') : 'Not known');
 }
+/** The bar chart's scale (2026-12-09: the top was clipped): a round top a step above the tallest bar or the goal, and
+    its ticks. fmt 'x' = MER, '$' = money. -> { top, ticks } */
+export function niceScale(vals, goal, fmt = 'x') {
+  const hi = Math.max(0, goal || 0, ...vals.filter(v => v != null && isFinite(v)));
+  if (fmt === 'x') {
+    const step = hi > 8 ? 4 : hi > 4 ? 2 : hi > 2 ? 1 : 0.5;
+    const top = Math.max(step, Math.ceil((hi * 1.08) / step) * step);
+    const ticks = []; for (let t = 0; t <= top + 1e-9; t += step) ticks.push(+t.toFixed(2));
+    return { top, ticks: ticks.length > 6 ? ticks.filter((_, i) => i % 2 === 0 || i === ticks.length - 1) : ticks };
+  }
+  const raw = Math.max(1, hi * 1.08) / 3, mag = Math.pow(10, Math.floor(Math.log10(raw))), n = raw / mag;
+  const step = (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * mag;
+  const top = Math.max(step, Math.ceil((hi * 1.08) / step) * step);
+  const ticks = []; for (let t = 0; t <= top + 1e-9; t += step) ticks.push(t);
+  return { top, ticks };
+}
