@@ -3603,7 +3603,7 @@ async function briefTestSend(env, acct, { date = null, note = null, style = null
   let top, thread, used = null, threadUsed = null, refused = [];
   if (st) {
     const input = await clientDailyFor(env, acct, day, null, full, { raw: true, today });
-    if (st === 'g' || st === 'f') input.daily_url = await dailyPageUrl(env, acct.act_id, day);
+    if (['f', 'g', 'h', 'i'].includes(st)) input.daily_url = await dailyPageUrl(env, acct.act_id, day);
     const a = (full?.days || []).find(x => x.date === day)?.a;
     const channels = a && a.sales != null ? await clientChannelsFor(env, acct, day, a).catch(() => []) : [];
     const d = await postFirstTaken(env, post, dm, dailyStyle(st, input), { kind: 'client_daily' });
@@ -3799,6 +3799,8 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
   const W = ch.web, spendOf = dt => days.find(x => x.date === dt)?.a?.spend ?? null;
   const salesOf = x => (W ? (W[x.date] ?? 0) : (x.a.sales || 0));
   const webDay = W ? (W[date] ?? null) : null, webMonth = W ? days.reduce((n, x) => n + (W[x.date] || 0), 0) : null;
+  /* new PAYING customers (paidOrdersOnly at sync), for CAC = all ad spend / new customers; null when a day has none synced */
+  const newSum = list => (list.length && list.every(x => x.a?.new_orders != null) ? list.reduce((n, x) => n + x.a.new_orders, 0) : null);
   const daySales = W ? webDay : (day?.a?.sales ?? null);
   const dayMer = W ? (webDay != null && spendOf(date) > 0 ? webDay / spendOf(date) : null) : (day?.a?.mer ?? null);
   let week = null;
@@ -3806,7 +3808,8 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
   if (inWeek.length) {
     week = { sales: inWeek.reduce((n, x) => n + salesOf(x), 0), spend: inWeek.reduce((n, x) => n + (x.a.spend || 0), 0),
       /* round 3: the week's plans = the sum of its days' plans (the month's goals split by day) */
-      plan: inWeek.reduce((n, x) => n + (x.f?.sales || 0), 0), spend_plan: inWeek.reduce((n, x) => n + (x.f?.spend || 0), 0) };
+      plan: inWeek.reduce((n, x) => n + (x.f?.sales || 0), 0), spend_plan: inWeek.reduce((n, x) => n + (x.f?.spend || 0), 0),
+      new_cust: newSum(inWeek) };
     if (wk < mStart) {
       const prevEnd = addDays(mStart, -1);
       const pd = await briefData(env, acct, prevEnd).catch(() => null);
@@ -3816,6 +3819,7 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
       /* the online store's week needs the online store split for those days too; without it the week is left out */
       if (!pd || (W && !pWeb)) week = null;
       else for (const x of pDays) { week.sales += W ? (pWeb[x.date] || 0) : (x.a.sales || 0); week.spend += x.a.spend || 0; week.plan += x.f?.sales || 0; week.spend_plan += x.f?.spend || 0; }
+      const pn = newSum(pDays); week.new_cust = week.new_cust == null || pn == null ? null : week.new_cust + pn;
     }
   }
   if (week) week.from = wk;
@@ -3824,13 +3828,14 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
     goal_mer: goalMer(data, acct), break_even: breakEvenOf(acct),
     changes: changeLines(chRows, acct.currency), updates_url: UPDATES_URL(acct.act_id),
     brand: acct.name, date, currency: acct.currency,
-    day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null, plan_mer: day?.f?.mer ?? null, spend_plan: day?.f?.spend ?? null },
+    day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null, plan_mer: day?.f?.mer ?? null, spend_plan: day?.f?.spend ?? null, new_cust: day?.a?.new_orders ?? null },
     week,
     /* "plan" = the plan TO DATE (the month's sales goal split evenly, the days so far), not the whole month's. */
     month: { ym: monthOf(date), sales: W ? webMonth : days.length ? mtd : (data?.mtd?.sales ?? null),
       plan: days.some(x => x.f?.sales != null) ? days.reduce((n, x) => n + (x.f?.sales || 0), 0) : (data?.mtd?.sales_f ?? null),
       spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null),
-      spend_plan: days.some(x => x.f?.spend != null) ? days.reduce((n, x) => n + (x.f?.spend || 0), 0) : null },
+      spend_plan: days.some(x => x.f?.spend != null) ? days.reduce((n, x) => n + (x.f?.spend || 0), 0) : null,
+      new_cust: newSum(days) },
     /* No goal typed for the month: no inherited number reaches the client, "No goal set for <Month>" instead. */
     goal_set: data?.goals_planned !== false,
     today: today || localDate(acct.tz || BRIEF_TZ),
