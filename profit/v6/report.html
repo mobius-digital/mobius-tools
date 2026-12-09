@@ -11,7 +11,9 @@
   The client's report page, in the v6 look (plan 4.2 B). Standalone: no login, no app shell, no team mode.
   ?t=<report token>[&period=weekly|monthly&start=YYYY-MM-DD]  reads profit GET /api/report-view/<token> (sent reports
   only; a signed in team member also sees drafts, drawn as the client sees them under a preview bar).
-  ?sample=1  a sample world report, no network. The page itself is pages/reports/public.js (a whitelist renderer).
+  ?t=<report token>&period=daily&start=YYYY-MM-DD  the client's daily (2026-12-09, pages/reports/publicdaily.js): profit
+  GET /api/daily-view/<token>?date=, a day from yesterday back 60 days; the Slack daily's "See the full daily" opens it.
+  ?sample=1  a sample world report, no network (with period=daily, a sample daily). The page itself is pages/reports/public.js (a whitelist renderer).
   profit/v5/report.html forwards here, so every link already sent keeps working.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -84,6 +86,24 @@ section{min-width:0}
 .pr-gate{min-height:70vh;display:grid;place-content:center;gap:10px;text-align:center;padding:24px 16px}
 .pr-gate h1{font-size:22px}
 .pr-gate p{color:var(--muted);max-width:44ch}
+.pr-gate-l{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:center}
+.pr-gate-l a{color:var(--ink);font-weight:600}
+/* the daily (period=daily, publicdaily.js): the same tiles, four across on a wide screen, smaller for the week and month */
+.pr-when{font-weight:500;letter-spacing:0;text-transform:none}
+@media (min-width:760px){.pr-tiles.pr-t4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pr-sm .pr-tile{padding:14px}
+.pr-sm .pr-tv{font-size:22px}
+.pr-ch.warn{color:var(--warn)}
+.pr-tc{font-size:14px}
+.pr-tc th,.pr-tc td{padding:10px 8px}
+@media (min-width:560px){.pr-tc th,.pr-tc td{padding:11px 14px}}
+.pr-tc .pr-total th,.pr-tc .pr-total td{font-weight:700}
+.pr-plats{display:grid;gap:12px}
+.pr-mini{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin-top:6px}
+@media (min-width:560px){.pr-mini{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.pr-mn{display:grid;gap:1px;min-width:0}
+.pr-mv{font-family:'Bricolage Grotesque','Onest',sans-serif;font-size:20px;font-weight:600;color:var(--data);overflow-wrap:anywhere}
+.pr-more{display:inline-block;margin-top:10px;font-size:14px;font-weight:600;color:var(--ink)}
 </style>
 </head>
 <body>

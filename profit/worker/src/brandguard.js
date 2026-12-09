@@ -603,6 +603,9 @@ export const CLIENT_RULES = [
      reports only for a client (the route lists drafts to the team alone). Allowed here so a client who is signed in to
      Locus in the same browser can open the link in Slack; before, their token got a 403 the page called a network error. */
   RX('GET', /^\/api\/report-view\/[a-f0-9]{16,}$/, 'none'),
+  /* The client's daily on the same page (2026-12-09, report.html?period=daily): the same report token, one brand,
+     numbers only (account-health dailyview.js whitelists them). */
+  RX('GET', /^\/api\/daily-view\/[a-f0-9]{16,}$/, 'none'),
   /* Save to Locus (2026-10-21): a client saves and reads inspiration for its own brand. */
   R('GET', '/api/inspo', 'need'),
   R('POST', '/api/inspo', 'need'),
