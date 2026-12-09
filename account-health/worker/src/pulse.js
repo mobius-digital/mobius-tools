@@ -161,7 +161,7 @@ export async function pulseTick(env, { F = fetch, slackApi, urgent } = {}) {
     if (!slackApi) break;
     const p = PLATFORMS.find(x => x.id === pid), id = `pulse:alert:${Date.now()}:${pid}`;
     const card = alertCard(p, list, { button: id, team: true });
-    const r = await slackApi(env, 'chat.postMessage', { channel: OUTAGES_CHANNEL, username: 'Locus', icon_url: 'https://mobiuslocus.com/favicon.png', unfurl_links: false, ...card });
+    const r = await slackApi(env, 'chat.postMessage', { channel: OUTAGES_CHANNEL, username: 'Locus', icon_url: 'https://mobiuslocus.com/logo/locus/locus-app-1024.png', unfurl_links: false, ...card });
     await put(env, id, { pid, list, channel: r?.channel || OUTAGES_CHANNEL, ts: r?.ts || null, at: now });
     posted.push({ pid, ok: !!r?.ok, error: r?.ok ? undefined : r?.error });
   }
@@ -226,7 +226,7 @@ export async function pulseButton(env, ctx, payload, { slackApi, ACK, F = (...x)
       /* Who it comes from = the client_outage sender (sender.js): Locus (today's, the app as "Mobius Digital") or Cole. */
       const body = { channel: c.client_channel, unfurl_links: false, ...card };
       const r = sender && sender.who === 'cole' ? await postAs(sender, body, F)
-        : await slackApi(env, 'chat.postMessage', { ...body, username: 'Mobius Digital', icon_url: 'https://mobiuslocus.com/favicon.png' });
+        : await slackApi(env, 'chat.postMessage', { ...body, username: 'Mobius Digital', icon_url: 'https://mobiuslocus.com/logo/locus/locus-app-1024.png' });
       (r?.ok ? ok : bad).push(r?.ok ? c.name : `${c.name} (${r?.error || 'failed'})`);
     }
     a.result = { ok, bad }; await put(env, id, a);

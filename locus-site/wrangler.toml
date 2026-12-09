@@ -22,3 +22,8 @@ custom_domain = true
 [[routes]]
 pattern = "www.mobiuslocus.com"
 custom_domain = true
+
+# The full client daily page (/daily/...) is drawn by the account-health worker.
+[[services]]
+binding = "AH"
+service = "mobius-account-health"
