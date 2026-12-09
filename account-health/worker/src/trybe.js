@@ -1528,12 +1528,13 @@ export async function discordLevels(env, d, act, { dry = true, today } = {}) {
     try {
       if (to !== cur) {
         const upward = LEVELS.indexOf(to) > LEVELS.indexOf(cur || 'new') && to !== 'new';
-        (cur && !upward ? out.down : upward ? out.up : []).push(row);
+        (cur && !upward ? out.down : upward ? out.up : []).push({ ...row, ...(cur ? {} : { first: true }) });
         if (!dry) {
           for (const l of LEVELS) if (l !== to) await dcCall(tok, 'DELETE', `/guilds/${dcd.guild_id}/members/${m.discord_id}/roles/${roleOf[l]}`);
           await dcCall(tok, 'PUT', `/guilds/${dcd.guild_id}/members/${m.discord_id}/roles/${roleOf[to]}`);
           await env.DB.prepare(`UPDATE p_dc_member SET level = ?3, level_at = ?4 WHERE act_id = ?1 AND creator_id = ?2`).bind(act, m.creator_id, to, new Date().toISOString()).run();
-          if (upward && dcd.channels && dcd.channels[LEVELUP_CHANNEL]) await dcHookSay(env, act, dcd, LEVELUP_CHANNEL, noDash(levelUpText(to, `<@${m.discord_id}>`, dcd.channels)), null, null, { users: [m.discord_id] });
+          /* The first placement (no level yet, e.g. everyone already in when levels went on) is silent: no post. */
+          if (upward && cur && dcd.channels && dcd.channels[LEVELUP_CHANNEL]) await dcHookSay(env, act, dcd, LEVELUP_CHANNEL, noDash(levelUpText(to, `<@${m.discord_id}>`, dcd.channels)), null, null, { users: [m.discord_id] });
           else if (cur && !upward) await dmSay(tok, m.discord_id, levelDownText(firstName(m.name), to, dcd.channels));
         }
       }
