@@ -38,8 +38,8 @@ const clip = (s, n) => String(s).slice(0, n);
 export const DOT = { good: 'large_green_circle', warn: 'large_yellow_circle', bad: 'red_circle' };
 const dotText = t => (DOT[t] ? `:${DOT[t]}: ` : '');
 const PLATFORM_SQUARE = { Meta: 'large_blue_square', Google: 'large_green_square', Amazon: 'large_orange_square', TikTok: 'black_large_square' };
-export const STYLES = ['a', 'b', 'c', 'd', 'e'];
-const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C', d: 'Layout D', e: 'Layout E' };
+export const STYLES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C', d: 'Layout D', e: 'Layout E', f: 'Layout F', g: 'Layout G' };
 
 const mrkdwn = text => ({ type: 'mrkdwn', text });
 const section = text => ({ type: 'section', text: mrkdwn(text) });
@@ -186,6 +186,26 @@ function styleE(m) {
     attachments: withChanges(m, m.sections.map((s, i) => ({ color: STATUS_COLOR[s.tone] || GRAY_BAR, blocks: body(s, i, h) }))) });
   return [make(t => md(`# ${t}`), t => md(`## ${t}`)), make(t => md(`# ${t}`), header), make(header, header), roundTwo('e', m)];
 }
+/* F and G (Cole, 2026-12-09 late: "still too long... they wake up: here's what happened yesterday, here's what we
+ * changed; the rest in the thread, or a link"). The main message is YESTERDAY ONLY: the brand and day, goal and
+ * break-even, one bar with yesterday's three numbers as a heading (money in K over $1,000; MER stays exact), one short
+ * plan line, the changes. F puts the week, the month and every channel in the thread; G posts no thread and links the
+ * full daily page (dailyPageHtml, served by the worker at /d/<brand>/<date>.<sig>). */
+export const kMoney = (n, cur = 'USD') => !has(n) ? '-' : Math.abs(n) < 1000 ? money(n, cur)
+  : new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n);
+const vsShort = (label, v, plan) => { const s = vsPlan(v, plan); return s ? `${label} ${s.replace(' plan', '')}` : ''; };
+const planLine = s => [vsShort('Sales', s.total, s.plan), vsShort('Spend', s.spend, s.spend_plan)].filter(Boolean).join('  ·  ');
+function styleFG(style, m) {
+  const k = n => kMoney(n, m.currency), d = m.sections[0];
+  const goalLine = m.goal ? `Goal *${x(m.goal)}* MER${m.be ? `  ·  break-even *${x(m.be)}*` : ''}` : m.top;
+  const nums = `${k(d.total)} ${m.multi ? 'total sales' : 'sales'}  ·  ${k(d.spend)} spend  ·  ${x(d.mer) || '-'} MER`;
+  const pl = planLine(d);
+  const link = style === 'g' && m.daily_url ? [{ type: 'actions', elements: [{ type: 'button', action_id: 'noop_open', text: { type: 'plain_text', text: 'See the full daily' }, url: m.daily_url }] }] : [];
+  const more = style === 'f' ? [context('Week, month and every channel are in the thread.')] : [];
+  const make = h => ({ text: fallbackText(m), blocks: [tag(style), h(m.title), context(goalLine)],
+    attachments: withChanges(m, [{ color: STATUS_COLOR[d.tone] || GRAY_BAR, blocks: [h === header ? section(`*${nums}*`) : md(`## ${nums}`), ...(pl ? [context(pl)] : []), ...link, ...more] }]) });
+  return [make(t => md(`# ${t}`)), make(header), roundTwo(style, m)];
+}
 /* the last resort: round 2's shape (sections with fields inside the bars, which Slack took), with the new numbers */
 function roundTwo(style, m) {
   const body = s => [section(`*${s.name}*`), context(s.when), fieldsBlock(stats(m, s))];
@@ -195,8 +215,8 @@ function roundTwo(style, m) {
 
 /** The daily in a trial style: the messages to try in order (see the top of this file). */
 export function dailyStyle(style, input) {
-  const m = dailyModel(input);
-  const list = style === 'e' ? styleE(m) : style === 'd' ? styleD(m) : style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
+  const m = { ...dailyModel(input), daily_url: input.daily_url || null };
+  const list = (style === 'f' || style === 'g') ? styleFG(style, m) : style === 'e' ? styleE(m) : style === 'd' ? styleD(m) : style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
   return retag(style, list);
 }
 /* every message leads with its own style's line; a safer shape says it is one, so Cole knows what he is looking at */
@@ -258,6 +278,24 @@ function threadList(style, opts = {}) {
     const one = { text, blocks: [tag('b'), ...salesHead, ...(t.sales.length ? [salesFields] : []), ...spendHead, ...(t.chans.length ? [spendTable] : [])] };
     return [both, one, old];
   }
+  if (style === 'g') return null;
+  if (style === 'f') {
+    /* the full breakdown, all in bars so it reads top to bottom: each period in its MER color, the sales split, then
+     * each platform in its own color */
+    const k = n => kMoney(n, t.currency);
+    const secs = (opts.daily?.sections || []), multi = !!opts.daily?.multi;
+    const label = t.sales[0]?.label || 'Online store';
+    const periods = secs.map(s => { const pl = planLine(s);
+      return { color: STATUS_COLOR[s.tone] || GRAY_BAR, blocks: [section(`*${s.name}*\n${k(s.total)} ${multi ? 'total sales' : 'sales'}  ·  ${k(s.spend)} spend  ·  *${x(s.mer) || '-'}* MER`), ...(pl ? [context(pl)] : [])] }; });
+    const split = t.sales.length && secs.length ? [{ color: GRAY_BAR, blocks: [section(`*Sales by channel*\n${secs.map(s => `${s.name}:  ${label} ${k(s.store)}  ·  ${s.channels.map(c => `${c.label} ${k(c.sales)}`).join('  ·  ')}`).join('\n')}`)] }] : [];
+    const plats = t.chans.map(c => { const st = platStats(t, c);
+      const roas = c.attr && c.spend > 0 ? `${((c.attr.rev || 0) / c.spend).toFixed(2)}x` : null;
+      const head = st.length > 1 ? `*${c.name}*  ·  ROAS *${roas}*  ·  CPA *${st[3].value}*` : `*${c.name}*`;
+      const sub = st.length > 1 ? `${k(c.spend)} spend  ·  ${k(c.attr.rev || 0)} sales  ·  ${st[2].value} orders` : `${k(c.spend)} spend  ·  attribution not synced yet`;
+      return { color: PLATFORM_COLOR[c.name] || GRAY_BAR, blocks: [section(`${head}\n${sub}`)] }; });
+    const blocks = [tag('f'), context(`The full daily  ·  ${t.lead}${plats.length ? `  ·  platform sales: ${t.chans.some(c => c.attr) ? ATTR_LABEL : 'not synced yet'}` : ''}`)];
+    return [{ text, blocks, attachments: [...periods, ...split, ...plats] }, old];
+  }
   if (style === 'e') {
     /* Plain labeled lines, no tables. Sales by channel for each period, then each platform in its color bar with spend,
      * sales, ROAS and CPA (spend over the orders Triple Whale credits it). */
@@ -311,4 +349,33 @@ function threadList(style, opts = {}) {
   const inBars = { text, blocks: [tag('a'), ...salesHead, ...salesLayout, ...spendHead], attachments: t.chans.map(c => ({ color: PLATFORM_COLOR[c.name] || GRAY_BAR, blocks: platBody(c) })) };
   const flat = { text, blocks: [tag('a'), ...salesHead, ...salesLayout, ...spendHead, ...t.chans.flatMap(c => { const b = platBody(c); if (PLATFORM_SQUARE[c.name]) b[0] = header(`:${PLATFORM_SQUARE[c.name]}: ${c.name}`); return b; })] };
   return [inBars, flat, old];
+}
+
+/* ---- the full daily as a page (layout G's button) ---- */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/** One self-contained page: yesterday, week and month in their MER colors with the plan, the sales split, each
+ *  platform, the changes. No scripts, no outside files. */
+export function dailyPageHtml(input, channels = []) {
+  const m = dailyModel(input);
+  const t = threadModel({ currency: m.currency, channels, date: input.date, today: input.today, daily: m });
+  const k = n => esc(kMoney(n, m.currency)), C = { good: '#2EB67D', warn: '#ECB22E', bad: '#E01E5A' };
+  const PC = { Meta: '#0866FF', Google: '#34A853', Amazon: '#FF9900', TikTok: '#111111' };
+  const card = (color, inner) => `<section class="card" style="border-left-color:${color}">${inner}</section>`;
+  const periods = m.sections.map(s => card(C[s.tone] || '#A0A0A0', `<h2>${esc(s.name)}</h2>
+    <div class="nums"><div><b>${k(s.total)}</b><span>${m.multi ? 'total sales' : 'sales'}</span></div><div><b>${k(s.spend)}</b><span>ad spend</span></div><div><b>${esc(x(s.mer) || '-')}</b><span>Store MER</span></div></div>
+    ${planLine(s) ? `<p class="plan">${esc(planLine(s))}</p>` : ''}`)).join('');
+  const label = t.sales[0]?.label || 'Online store';
+  const split = t.sales.length ? card('#A0A0A0', `<h2>Sales by channel</h2><table>${m.sections.map(s => `<tr><th>${esc(s.name)}</th><td>${esc(label)} ${k(s.store)}</td>${s.channels.map(c => `<td>${esc(c.label)} ${k(c.sales)}</td>`).join('')}<td><b>${k(s.total)}</b></td></tr>`).join('')}</table>`) : '';
+  const plats = t.chans.map(c => { const st = platStats(t, c), roas = c.attr && c.spend > 0 ? `${((c.attr.rev || 0) / c.spend).toFixed(2)}x` : null;
+    return card(PC[c.name] || '#A0A0A0', `<h3>${esc(c.name)}</h3><div class="nums"><div><b>${k(c.spend)}</b><span>spend</span></div>${st.length > 1 ? `<div><b>${k(c.attr.rev || 0)}</b><span>sales</span></div><div><b>${esc(roas)}</b><span>ROAS</span></div><div><b>${esc(st[3].value)}</b><span>CPA · ${esc(st[2].value)} orders</span></div>` : '<div><span>attribution not synced yet</span></div>'}</div>`); }).join('');
+  const changes = (input.changes || []).length ? card('#A0A0A0', `<h2>Yesterday's changes</h2><ul>${input.changes.map(l => `<li>${esc(String(l).replace(/\*/g, ''))}</li>`).join('')}</ul>${input.updates_url ? `<a class="btn" href="${esc(input.updates_url)}">See every change in Locus</a>` : ''}`) : '';
+  const goal = m.goal ? `Goal <b>${esc(x(m.goal))}</b> MER${m.be ? ` · break-even <b>${esc(x(m.be))}</b>` : ''}` : esc(m.top);
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.title)}</title>
+<style>body{margin:0;background:#F6F5F3;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d1c1d}main{max-width:640px;margin:0 auto;padding:28px 18px 48px}
+h1{font-size:28px;line-height:1.2;margin:0 0 6px}.goal{color:#616061;margin:0 0 22px}.card{background:#fff;border-radius:12px;border-left:5px solid;padding:16px 18px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+h2{font-size:18px;margin:0 0 10px}h3{font-size:16px;margin:0 0 8px}.nums{display:flex;flex-wrap:wrap;gap:8px 28px}.nums div{display:flex;flex-direction:column}.nums b{font-size:22px}.nums span{font-size:13px;color:#616061}
+.plan{margin:10px 0 0;font-size:14px;color:#616061}.sub{font-size:13px;color:#616061;margin:22px 0 10px;text-transform:uppercase;letter-spacing:.04em}table{border-collapse:collapse;font-size:14px;width:100%}th{text-align:left;padding:4px 12px 4px 0;white-space:nowrap}td{padding:4px 12px 4px 0;white-space:nowrap}
+ul{margin:0;padding-left:20px}li{margin:4px 0}.btn{display:inline-block;margin-top:12px;padding:8px 14px;border:1px solid #ccc;border-radius:8px;color:#1d1c1d;text-decoration:none;font-size:14px}.foot{font-size:12px;color:#8a8a8a;margin-top:20px}</style></head>
+<body><main><h1>${esc(m.title)}</h1><p class="goal">${goal}</p>${periods}${split}${plats ? `<p class="sub">Ad spend by platform · ${esc(t.lead)}</p>${plats}` : ''}${changes}
+<p class="foot">Store MER = online store sales ÷ all ad spend. Platform sales: ${esc(ATTR_LABEL)}. Mobius Digital.</p></main></body></html>`;
 }
