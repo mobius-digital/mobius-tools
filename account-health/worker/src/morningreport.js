@@ -12,6 +12,8 @@
  *        wide delegation) in their default list; no luckygolf.com account = stored only, Cole copies the message.
  *   POST /api/morning-report/done     {flag_id}    a handoff marked done
  *   POST /api/morning-report/undo     {flag_id}    the state removed (the Google task we made deleted, best effort)
+ *   POST /api/morning-report/client-line {writes: [mw_...], client_why}  the line the client reads about a change made
+ *        with one tap Yes on the brand sheet, changed after (its Change Log rows, by the "Write <id>." note)
  *   GET  /api/morning-report/google-check          tasks scope tokens for Cole and every Lucky person, their lists
  *
  * WHERE EVERY NUMBER COMES FROM (nothing new is measured here):
@@ -190,7 +192,7 @@ export function openAsks(msgs, team, nowMs) {
     if (!pend.has(key)) pend.set(key, { ...m, top });
   }
   return [...pend.values()].sort((a, b) => +a.ts - +b.ts).map(m => ({ text: clip(m.text, 200), who: m.name || null, channel: m.chan ? `#${m.chan}` : null,
-    hours: Math.max(0, Math.floor((nowMs - +m.ts * 1000) / 36e5)) }));
+    hours: Math.max(0, Math.floor((nowMs - +m.ts * 1000) / 36e5)), ...(m.channel && m.ts ? { channel_id: m.channel, ts: String(m.ts), ...(m.thread_ts && m.thread_ts !== m.ts ? { thread_ts: String(m.thread_ts) } : {}) } : {}) }));
 }
 
 /* ---------- reads (every brand at once) ---------- */
@@ -244,6 +246,9 @@ async function readAll(env, d, accts, W) {
   if (win.length) {
     for (const r of (await chunked(env, errors, 'ad_daily', `SELECT ad_id, SUM(spend) AS spend FROM ad_daily WHERE date = ?1 AND ad_id IN ({IN}) GROUP BY ad_id`, win, [y])) || []) R.adSpend[r.ad_id] = +r.spend || 0;
     for (const r of (await chunked(env, errors, 'ads', `SELECT ad_id, name FROM ads WHERE ad_id IN ({IN})`, win)) || []) R.adName[r.ad_id] = r.name;
+    /* the ad set and campaign behind each winner, so the ad opens with its set (2026-12-08); quiet when the columns are missing */
+    R.adSet = {};
+    for (const r of (await chunked(env, [], 'ads sets', `SELECT ad_id, adset_id, campaign_id FROM ads WHERE ad_id IN ({IN})`, win)) || []) R.adSet[r.ad_id] = { adset_id: r.adset_id || null, campaign_id: r.campaign_id || null };
     for (const r of (await chunked(env, [], 'ad_creative', `SELECT ad_id, json FROM ad_creative WHERE ad_id IN ({IN})`, win)) || []) R.adCover[r.ad_id] = safe(r.json, null);
   }
   /* open alarms (urgent.js rows, one per person: grouped by thing) */
@@ -260,7 +265,11 @@ async function readAll(env, d, accts, W) {
     const byBrand = {};
     for (const m of cmsg) ((byBrand[m.brand] ??= {})[m.channel] ??= []).push(m);
     const nowMs = d.now ? +d.now() : Date.now();
-    for (const a of acts) R.asks[a] = Object.values(byBrand[a] || {}).flatMap(list => openAsks(list, T, nowMs)).sort((p, z) => z.hours - p.hours);
+    /* each ask opens its Slack message (2026-12-08, Cole: the rows could not be clicked) */
+    let dom = 'mobiusdigitalhq';
+    try { dom = (d.getSetting && await d.getSetting(env, 'slackDomain')) || dom; } catch {}
+    const link = x => (x.channel_id && x.ts ? { ...x, link: `https://${dom}.slack.com/archives/${x.channel_id}/p${x.ts.replace('.', '')}${x.thread_ts ? `?thread_ts=${x.thread_ts}&cid=${x.channel_id}` : ''}` } : x);
+    for (const a of acts) R.asks[a] = Object.values(byBrand[a] || {}).flatMap(list => openAsks(list, T, nowMs)).sort((p, z) => z.hours - p.hours).map(link);
   } else R.asks = null;
   /* production cards: launching today and late (30 days back) */
   const cards = await q(env, errors, 'p_br_batch', `SELECT id, act_id, num, title, board_stage, stage, COALESCE(NULLIF(launch_on, ''), due_on) AS day FROM p_br_batch
@@ -333,12 +342,12 @@ function colOf(S, c, d, extra = {}) {
   };
 }
 function topAds(a, R) {
-  const rows = (R.attr[a.act_id] || []).filter(r => +r.orders > 0);
+  const rows = (R.attr[a.act_id] || []).filter(r => +r.orders > 0 && !/organic/i.test(String(r.ad_id)));
   return rows.map(r => {
     const id = String(r.ad_id), spend = id in R.adSpend ? R.adSpend[id] : null, cover = R.adCover[id] || null;
     const thumb = cover && /^https:\/\//.test(cover.thumb || '') ? cover.thumb : null;
     return { ad_id: id, name: clip(R.adName[id] || id, 120), thumb, video: !!(cover && cover.media_type === 'video'), spend,
-      sales: +r.orders, revenue: num(r.revenue), cps: spend != null ? spend / +r.orders : null, platform: r.platform || null };
+      sales: +r.orders, revenue: num(r.revenue), cps: spend != null ? spend / +r.orders : null, platform: r.platform || null, ...((R.adSet || {})[id] || {}) };
   }).sort((p, z) => z.sales - p.sales || (p.cps ?? Infinity) - (z.cps ?? Infinity)).slice(0, 3);
 }
 export const breakEvenOf = a => num(a.break_even) ?? num(a.goals && a.goals.break_even) ?? num(STAND_BRANDS[a.act_id] && STAND_BRANDS[a.act_id].be_new) ?? null;
@@ -638,6 +647,17 @@ export async function handleMorningReport(request, env, url, path, isOwner, d, j
     let b = {}; try { b = await request.json(); } catch { return json({ error: 'Send JSON.' }, 400); }
     const id = typeof b.flag_id === 'string' ? b.flag_id : '';
     const at = new Date(d.now ? +d.now() : Date.now()).toISOString();
+    /* a Yes from the brand sheet writes the client line itself (the call's reason); this changes it after (2026-12-08).
+       The Change Log row of a Locus write carries "Write <id>." in its note (metawrite.js logChange). */
+    if (path === '/api/morning-report/client-line') {
+      const writes = (Array.isArray(b.writes) ? b.writes : [b.write]).map(String).filter(w => /^mw_[A-Za-z0-9_-]+$/.test(w)).slice(0, 4);
+      if (!writes.length) return json({ error: 'Which change?' }, 400);
+      const line = noDash(String(b.client_why || '')).trim().slice(0, 600);
+      let n = 0;
+      for (const w of writes) n += (await env.DB.prepare(`UPDATE activities SET client_why = ?2 WHERE note LIKE ?1`).bind(`Write ${w}.%`, line || null).run()).meta?.changes || 0;
+      if (!n) return json({ error: 'That change is not in the Change Log yet. Try again in a moment.' }, 404);
+      return json({ ok: true, client_why: line || null });
+    }
     if (path === '/api/morning-report/mine') {
       const hit = await flagFor(env, d, id);
       if (!hit) return json({ error: 'That flag is not on today\'s report.' }, 404);

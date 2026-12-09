@@ -14,17 +14,20 @@
 
 import { h } from '../../kit/v7-dom.js';
 import { sheet7, toast7, stateBox, skeleton7 } from '../../kit/v7.js';
-import { isSample } from '../../data.js';
+import { isSample, read } from '../../data.js';
 import { APP_NAME } from '../../config.js';
 import { write, setWriter } from '../../write.js';
 import { isV7 } from '../../look.js';
 import { session } from '../../session.js';
 import { callsFor } from '../../calls.js';
-import { yesNo } from '../ads/act.js';
+import { quickYes, sayNo, mayWrite } from '../ads/act.js';
+import { decidable } from '../ads/act-model.js';
+import { campaignsBox } from './campaigns.js';
 import { readReport } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { css } from './style.js';
 import * as M from './model.js';
+const LUCKY = 'brand_lucky_golf';
 const keep = (...a) => a.flat().filter(x => x != null && x !== false);   // replaceChildren would print null as text
 
 let TICKET = 0, POP = null, AT = null, DATA = null, EL = null;
@@ -54,10 +57,13 @@ function spark(vals, goal) {
   if (last != null) svg.append(sv('circle', { cx: x(vals.length - 1), cy: y(last), r: 4, fill: goal && last >= goal ? 'var(--good)' : goal ? 'var(--bad)' : 'var(--ink)' }));
   return svg;
 }
-function adTile(a, i) {
-  const th = h('div', { class: 'mr-thumb' + (a.video ? ' v' : ''), role: 'img', 'aria-label': 'Ad: ' + esc(a.name) }, a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy' }) : null);
-  return h('div', { class: 'mr-ad' }, th, h('div', null, h('div', { class: 'rk' }, '#' + (i + 1)), h('div', { class: 'an', title: a.name }, a.name),
+/* a top ad opens its own sheet (2026-12-08: Cole could not click them); onOpen(a) is that sheet */
+function adTile(a, i, onOpen) {
+  const th = h('div', { class: 'mr-thumb' + (a.video ? ' v' : ''), 'aria-hidden': 'true' }, a.thumb ? h('img', { src: a.thumb, alt: '', loading: 'lazy' }) : null);
+  const t = h(onOpen ? 'button' : 'div', { ...(onOpen ? { type: 'button', 'aria-label': `Open ad #${i + 1}: ${esc(a.name)}` } : {}), class: 'mr-ad' + (onOpen ? ' tap' : '') }, th, h('div', null, h('div', { class: 'rk' }, '#' + (i + 1) + (a.platform && a.platform !== 'meta' ? ' · ' + M.platformWord(a.platform) : '')), h('div', { class: 'an', title: a.name }, a.name),
     h('div', { class: 'am' }, h('div', null, 'Spend', h('b', null, M.money(a.spend))), h('div', null, 'Sales', h('b', null, M.int(a.sales))), h('div', null, 'Per sale', h('b', null, M.money(a.cps))))));
+  if (onOpen) t.addEventListener('click', () => onOpen(a));
+  return t;
 }
 const rowsList = items => h('ul', { class: 'mr-rows' }, items.map(([t, sub, v, unit]) => h('li', null, h('span', { class: 't' }, t, sub ? h('small', null, sub) : null), h('span', { class: 'v' }, v != null ? h('b', null, v) : null, unit || ''))));
 const offCard = (title, needs, tag = 'h3') => h('div', { class: 'mr-card mr-off' }, h('div', { class: 'mr-cardh' }, h(tag, null, title), h('span', { class: 'mr-notc' }, 'Not connected')), h('p', { class: 'why' }, needs));
@@ -131,8 +137,11 @@ function chartBlock(title, ans, days, { goal, be, fmt = 'x', legend } = {}) {
   requestAnimationFrame(() => requestAnimationFrame(draw));
   return sec;
 }
+/* items: [text, sub, href, newTab]; a row with an href is a link (2026-12-08: launches open their card, asks their Slack message) */
 const lst = (title, items, none) => h('div', { class: 'mr-lst' }, h('h4', null, title, h('span', { class: 'num' }, String(items.length))),
-  items.length ? h('ul', null, items.map(([t, s]) => h('li', null, t, s ? h('small', null, s) : null))) : h('p', { class: 'mr-note' }, none));
+  items.length ? h('ul', null, items.map(([t, s, href, out]) => h('li', null, href
+    ? h('a', { class: 'mr-row', href, ...(out ? { target: '_blank', rel: 'noopener' } : {}) }, h('span', null, t, s ? h('small', null, s) : null), h('span', { class: 'go', 'aria-hidden': 'true' }, out ? '↗' : '›'))
+    : [t, s ? h('small', null, s) : null]))) : h('p', { class: 'mr-note' }, none));
 
 function openBrand(b, from) {
   const C = DATA.cols, c = b.cols || [], col = k => [0, 1, 2].map(i => (c[i] || {})[k] ?? null), st = M.stateOf(b);
@@ -150,19 +159,65 @@ function openBrand(b, from) {
     chartBlock('Store MER by day', days.length ? `${atG} of the last ${days.length} days at goal.` : 'No days to show yet.', days, { goal: b.goal_mer, be: b.break_even, fmt: 'x',
       legend: h('div', { class: 'mr-legend' }, h('span', null, h('i', { class: 'bar' }), 'Store MER'), b.goal_mer ? h('span', null, h('i'), 'Goal ' + M.xx(b.goal_mer)) : null, b.break_even ? h('span', null, h('i', { class: 'be' }), 'Break-even ' + M.xx(b.break_even)) : null) }),
     h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Top 3 ads yesterday'), h('span', { class: 's' }, 'Triple Whale last click')),
-      (b.top_ads || []).length ? h('div', { class: 'mr-ads' }, b.top_ads.slice(0, 3).map(adTile)) : h('p', { class: 'mr-ans' }, 'No ad made a sale yesterday.')),
+      (b.top_ads || []).length ? h('div', { class: 'mr-ads' }, b.top_ads.slice(0, 3).map((a, i) => adTile(a, i, x => openAd(x, i, b)))) : h('p', { class: 'mr-ans' }, 'No ad made a sale yesterday.')),
     h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Calls waiting'), h('span', { class: 's' }, 'The Buyer list')), callsBox),
+    brand ? campaignsBox(brand) : null,
     h('div', { class: 'mr-shs mr-threel', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' },
-      lst('Launches today', (b.launches_today || []).map(x => [x.title, [x.ads != null ? x.ads + ' ' + M.plural(x.ads, 'ads') : null, x.state].filter(Boolean).join(' · ')]), 'Nothing launches today.'),
-      lst('Client asks open', (b.asks_open || []).map(x => ['“' + x.text + '”', [x.channel, x.who, x.hours != null ? x.hours + ' hours' : null].filter(Boolean).join(' · ')]), 'No client is waiting.')),
+      lst('Launches today', (b.launches_today || []).map(x => [x.title, [x.ads != null ? x.ads + ' ' + M.plural(x.ads, 'ads') : null, x.state].filter(Boolean).join(' · '), brand && x.id ? M.cardHref(brand.slug, x.id) : null]), 'Nothing launches today.'),
+      lst('Client asks open', (b.asks_open || []).map(x => ['“' + x.text + '”', [x.channel, x.who, x.hours != null ? x.hours + ' hours' : null].filter(Boolean).join(' · '), x.link || null, true]), 'No client is waiting.')),
     brand ? h('div', { class: 'mr-shfoot' }, h('a', { class: 'mr-btn', style: 'display:inline-flex;align-items:center;text-decoration:none', href: `#/brand/${encodeURIComponent(brand.slug)}/home/index` }, 'Open ' + b.name)) : null);
   if (from && from.focus) from.focus();   // Escape puts focus back on the card
-  const s = sheet7({ title: b.name, body, wide: true });
+  const s = sheet7({ title: b.name, body, wide: true, expand: true });
   s.el.classList.add('mr-sheet');
-  fillCalls(callsBox, brand);
+  fillCalls(callsBox, brand, b);
 }
-/* the Buyer list's own calls for the brand, with the same Yes and No (pages/ads/act.js: dry run, write, decision) */
-async function fillCalls(box, brand) {
+/* ---------- calls: one tap Yes, No with a reason, the details in a full panel ---------- */
+/* Yes is one tap (2026-12-08, Cole: typing the client line first was "too tedious"): pages/ads/act.js quickYes makes the
+   change with the client line written from the call's reason, and the row then shows that line with Change. The Yes
+   sheet still opens when something needs a person: a change over 50%, one turned off by hand before, a failed check.
+   No keeps its reason box (it is filed as a lesson for the brand's calls). */
+function answerBox(c, after) {
+  if (!mayWrite(c) || !decidable(c)) return h('span', { class: 'done' }, 'Answer on the Buyer list');
+  const label = (c.raw && c.raw.action) || c.label || 'this call';
+  const yes = h('button', { type: 'button', class: 'mr-btn pri', 'aria-label': 'Yes: ' + label }, 'Yes');
+  const no = h('button', { type: 'button', class: 'mr-btn', 'aria-label': 'No: ' + label }, 'No');
+  const box = h('div', { class: 'mr-yn' }, yes, no);
+  const landed = res => { if (box.isConnected) box.replaceWith(saidBox(res)); after && after(res); };
+  yes.addEventListener('click', async () => {
+    yes.disabled = no.disabled = true; yes.textContent = 'Doing it...';
+    /* onDone lands the row: at once after a one tap Yes, or later when the Yes sheet opened instead and was answered */
+    let r; try { r = await quickYes(c, res => { if (res && res.decision === 'yes') landed(res); }); } catch (e) { r = { error: errText(e) }; }
+    if (!(r && r.ok) && box.isConnected) { yes.disabled = no.disabled = false; yes.textContent = 'Yes'; if (r && r.error) toast7({ text: 'Not done: ' + r.error }); }
+  });
+  no.addEventListener('click', () => sayNo(c, res => { if (res && res.decision === 'no') landed(res); }));
+  return box;
+}
+/* what the row says after an answer; after a Yes, the client line with Change (morning.clientline) */
+function saidBox(res) {
+  if (!res || res.decision !== 'yes') return h('span', { class: 'done' }, res && res.decision === 'no' ? 'Said no.' : 'Back to waiting.');
+  const box = h('div', { class: 'mr-said' });
+  const show = line => {
+    const ch = h('button', { type: 'button', class: 'mr-link' }, 'Change');
+    box.replaceChildren(h('span', { class: 'done' }, 'Done. ' + (res.summary || '')), line ? h('span', { class: 'cl' }, 'Client reads: ', h('q', null, line), ch) : null);
+    ch.addEventListener('click', () => edit(line));
+  };
+  const edit = line => {
+    const ta = h('textarea', { rows: '3', maxlength: '600', 'aria-label': 'What the client reads' }); ta.value = line || '';
+    const save = h('button', { type: 'button', class: 'mr-btn pri' }, 'Save'), cancel = h('button', { type: 'button', class: 'mr-btn' }, 'Cancel');
+    cancel.addEventListener('click', () => show(line));
+    save.addEventListener('click', async () => {
+      const v = ta.value.trim(); save.disabled = true; save.textContent = 'Saving...';
+      try { const j = await write('morning.clientline', { writes: res.writes || [res.write_id], client_why: v }); if (j && j.error) throw new Error(j.error); res.client_why = (j && j.client_why) ?? v; show(res.client_why); toast7({ text: 'Client line saved.' }); }
+      catch (e) { save.disabled = false; save.textContent = 'Save'; toast7({ text: 'Not saved: ' + errText(e) }); }
+    });
+    box.replaceChildren(h('label', { class: 'mr-lab' }, 'What the client reads', ta), h('div', { class: 'mr-cs-go' }, cancel, save));
+    ta.focus();
+  };
+  show(res.client_why || '');
+  return box;
+}
+/* the Buyer list's own calls for the brand (calls.js callsFor), the same calls as the Buyer list */
+async function fillCalls(box, brand, b) {
   if (!brand) { box.replaceChildren(h('p', { class: 'mr-note' }, 'This brand is not on your login.')); return; }
   let r; try { r = await callsFor(brand, { mode: 'rules' }); } catch (e) { r = { calls: [], error: errText(e) }; }
   if (!box.isConnected) return;
@@ -171,11 +226,69 @@ async function fillCalls(box, brand) {
   if (!open.length) { box.replaceChildren(h('p', { class: 'mr-note' }, 'No calls waiting.')); return; }
   box.replaceChildren(...keep(h('ul', { class: 'mr-calls' }, open.slice(0, 8).map(c => {
     const raw = c.raw || {};
-    const li = h('li', null, h('span', { class: 't' }, raw.action || c.label || 'Call', h('small', null, [raw.name || c.name, raw.why].filter(Boolean).join(' · '))));
-    const yn = yesNo(c, res => { const w = res && res.decision === 'yes' ? 'Said yes.' : res && res.decision === 'no' ? 'Said no.' : 'Back to waiting.'; li.lastChild.replaceWith(h('span', { class: 'done' }, w)); });
-    li.append(yn || h('span', { class: 'done' }, 'Answer on the Buyer list'));
-    return li;
+    const t = h('button', { type: 'button', class: 't', 'aria-label': 'Details: ' + (raw.action || c.label || 'call') + ', ' + (raw.name || c.objectName || '') },
+      raw.action || c.label || 'Call', h('small', null, [raw.name || c.objectName, raw.why].filter(Boolean).join(' · ')), h('span', { class: 'more' }, 'Details'));
+    t.addEventListener('click', () => openCall(c, brand, b));
+    return h('li', null, t, answerBox(c));
   })), open.length > 8 ? h('p', { class: 'mr-note' }, `${open.length - 8} more on the Buyer list.`) : null));
+}
+/* back to the brand sheet this came from; the second company's ads have no brand sheet, so no back */
+const backTo = b => { if (!b || !b.cols) return null; const x = h('button', { type: 'button', class: 'mr-back' }, '‹ ' + b.name); x.addEventListener('click', () => openBrand(b)); return x; };
+const adsHref = (brand, q) => `#/brand/${encodeURIComponent(brand.slug)}/ads/meta${q ? '?' + q : ''}`;
+/* one call in a full panel (2026-12-08: the details were a small popup that could not be made bigger) */
+function openCall(c, brand, b) {
+  const raw = c.raw || {};
+  const where = [raw.campaign || null, raw.adset && raw.adset !== raw.name ? raw.adset : null].filter(Boolean);
+  const target = c.level === 'ad' && (raw.ad_id || c.objectId) ? 'ad=' + encodeURIComponent(raw.ad_id || c.objectId) : c.objectId ? 'row=' + encodeURIComponent(raw.adset_id || c.objectId) : '';
+  const facts = (c.facts || []).filter(f => f && f.label);
+  const said = h('div', { class: 'mr-callact' }, answerBox(c));
+  const body = h('div', { class: 'mr-sh mr' }, backTo(b),
+    h('p', { class: 'mr-call-what' }, raw.action || c.label || 'Call'),
+    h('p', { class: 'mr-call-on' }, [M.levelWord(c.level), c.objectName || raw.name].filter(Boolean).join(': '), where.length ? h('small', null, 'In ' + where.join(', ')) : null),
+    facts.length ? h('div', { class: 'mr-facts' }, facts.map(f => h('div', { class: f.tone === 'bad' ? 'b' : f.tone === 'good' ? 'g' : '' }, h('span', null, f.label), h('b', null, f.value)))) : null,
+    c.reason || raw.why_full ? h('div', { class: 'mr-shs' }, h('h3', null, 'Why'), h('p', { class: 'mr-ans' }, c.reason || raw.why_full)) : null,
+    c.goal && c.goal.name ? h('p', { class: 'mr-note' }, 'Judged on ' + c.goal.name + (c.window && c.window.label ? ', ' + c.window.label.toLowerCase() : '') + '.') : null,
+    c.aiNote ? h('p', { class: 'mr-note' }, c.aiNote) : null,
+    said,
+    h('div', { class: 'mr-shfoot' }, brand ? h('a', { class: 'mr-btn', href: adsHref(brand, target) }, 'Open in Ads') : null));
+  const s = sheet7({ title: (raw.action || c.label || 'Call'), body, wide: true, expand: true }); s.el.classList.add('mr-sheet');
+}
+/* one top ad: the picture, its numbers yesterday, its ad set and campaign (live from Meta), and the way into Ads */
+async function openAd(a, i, b) {
+  const brand = brandOf(b.act_id);
+  const meta = !a.platform || a.platform === 'meta';
+  const roas = a.spend > 0 && a.revenue != null ? a.revenue / a.spend : null;
+  const setLine = h('p', { class: 'mr-call-on' }, meta ? 'Reading its ad set...' : M.platformWord(a.platform) + ' ad. Its picture and ad set are not read here.');
+  const pic = a.thumb ? h('a', { class: 'mr-adpic' + (a.video ? ' v' : ''), href: brand && meta ? adsHref(brand, 'ad=' + encodeURIComponent(a.ad_id)) : a.thumb, ...(brand && meta ? {} : { target: '_blank', rel: 'noopener' }), 'aria-label': 'Open the ad' }, h('img', { src: a.thumb, alt: 'The ad ' + esc(a.name) }))
+    : h('div', { class: 'mr-adpic none' }, meta ? 'No picture saved for this ad yet.' : 'No picture for this ad.');
+  const body = h('div', { class: 'mr-sh mr' }, backTo(b),
+    h('p', { class: 'mr-call-what' }, '#' + (i + 1) + ' yesterday'), setLine,
+    h('div', { class: 'mr-adwrap' }, pic,
+      h('div', { class: 'mr-facts' }, [['Spend', M.money(a.spend)], ['Sales', M.int(a.sales)], ['Per sale', M.money(a.cps)], ['Sales value', M.money(a.revenue)], ['ROAS', roas == null ? M.DASH : M.xx(roas)]].map(([l, v]) => h('div', null, h('span', null, l), h('b', null, v))))),
+    h('p', { class: 'mr-note' }, 'Sales are Triple Whale last click, yesterday. Spend is ' + (meta ? 'Meta' : M.platformWord(a.platform)) + '.'),
+    h('div', { class: 'mr-shfoot' }, brand && meta ? h('a', { class: 'mr-btn pri', href: adsHref(brand, 'ad=' + encodeURIComponent(a.ad_id)) }, 'Open the ad in Ads') : null,
+      brand && meta && a.adset_id ? h('a', { class: 'mr-btn', href: adsHref(brand, 'row=' + encodeURIComponent(a.adset_id)) }, 'Open its ad set') : null,
+      brand && !meta ? h('a', { class: 'mr-btn', href: `#/brand/${encodeURIComponent(brand.slug)}/ads/${encodeURIComponent(a.platform)}` }, 'Open ' + M.platformWord(a.platform) + ' in Ads') : null));
+  const s = sheet7({ title: a.name, body, wide: true, expand: true }); s.el.classList.add('mr-sheet');
+  if (!meta || !brand) return;
+  try {
+    const live = isSample() ? null : await readLive(brand);
+    if (!setLine.isConnected) return;
+    const ad = live && live.ads && live.ads[a.ad_id];
+    const setId = (ad && ad.adset) || a.adset_id, campId = (ad && ad.campaign) || a.campaign_id;
+    const set = live && live.adsets && live.adsets[setId], camp = live && live.campaigns && live.campaigns[campId];
+    setLine.replaceChildren(...keep(ad ? h('span', { class: 'st' }, M.statusWord(ad.eff || ad.status)) : null,
+      set ? 'Ad set: ' + set.name : 'Ad set not found in Meta', camp ? h('small', null, 'Campaign: ' + camp.name + (camp.daily ? ', ' + M.money(camp.daily) + ' a day' : '')) : null));
+  } catch (e) { if (setLine.isConnected) setLine.textContent = 'Its ad set could not be read: ' + errText(e); }
+}
+const LIVE = new Map();
+async function readLive(brand) {
+  const hit = LIVE.get(brand.id);
+  if (hit && Date.now() - hit.at < 5 * 60e3) return hit.j;
+  const j = await read('/api/meta/live?act=' + encodeURIComponent(brand.id), { worker: 'ah', maxAge: 5 * 60e3 });
+  if (!j || j.error) throw new Error((j && j.error) || 'Meta did not answer.');
+  LIVE.set(brand.id, { at: Date.now(), j });
+  return j;
 }
 
 /* ---------- the second company ---------- */
@@ -224,7 +337,7 @@ function luckySection(d) {
     h('div', { class: 'mr-stack' },
       ads ? h('div', { class: 'mr-card' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Ads, top 3 yesterday'), h('span', { class: 's' }, 'Meta · Triple Whale last click')),
         h('p', { class: 'mr-ans' }, `Spend ${M.money(ads.spend)}, ${M.int(ads.sales)} ${M.plural(ads.sales, 'sales')} credited.`),
-        (ads.top || []).length ? h('div', { class: 'mr-ads' }, ads.top.slice(0, 3).map(adTile)) : h('p', { class: 'mr-note' }, 'No ad made a sale yesterday.')) : offCard('Ads', 'The ads could not be read.'),
+        (ads.top || []).length ? h('div', { class: 'mr-ads' }, ads.top.slice(0, 3).map((a, i) => adTile(a, i, brandOf(LUCKY) ? x => openAd(x, i, { act_id: LUCKY, name: name }) : null))) : h('p', { class: 'mr-note' }, 'No ad made a sale yesterday.')) : offCard('Ads', 'The ads could not be read.'),
       h('div', { class: 'mr-grid2' }, keyCard('factories', 'Factories'), creatorsCard, keyCard('customers', 'Customers'), keyCard('social', 'Social')),
       keyCard('cash', 'Cash')));
 }

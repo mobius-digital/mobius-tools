@@ -213,6 +213,23 @@ class Meta7 {
     root.append(this.ask(), rise(this.kpis(), 0), rise(this.treeCard(), 1), h('div', { class: 'l7-pair' }, this.chartCard(), this.changesCard()));
     this.el.replaceChildren(root);
     this.loadCalls();
+    this.openFromLink();
+  }
+
+  /* a link from the Morning report (2026-12-08): ?ad=<id> opens that ad, ?row=<id> that ad set or campaign. Once per
+     draw; a row that is not on the page (no spend in the window, or off with Live picked) leaves the page as it is. */
+  openFromLink() {
+    if (this.linked) return;
+    const q = new URLSearchParams(queryNow());
+    const ad = q.get('ad'), row = q.get('row');
+    if (!ad && !row) return;
+    this.linked = true;
+    const go = () => {
+      if (ad) { const s = this.findSet(ad); const a = s && (s.children || []).find(x => String(x.id) === String(ad)); if (a) return this.openAd(a, s); }
+      const r = row && (this.rowById(row, 'adset') || this.rowById(row, 'campaign'));
+      if (r) this.openRow(r);
+    };
+    requestAnimationFrame(() => requestAnimationFrame(go));
   }
 
   /* ---------- 0. the page question and its answer in one line (ROAS against the goal, then cost a sale) ---------- */
@@ -465,7 +482,7 @@ class Meta7 {
       h('p', { class: 'l7-wn' }, 'Suggested by ' + AI_NAME + ' from the ad rules for ' + this.b.name + '. Attribution: ' + this.credit + '. Against goal: ' + this.goalWords(r._r)),
       can ? h('div', { class: 'l7-sh-acts' }, btn('Yes, do it', { kind: 'yes', onClick: () => act.sayYes(c, after) }), btn('Not now', { onClick: () => act.sayNo(c, after) }))
         : h('p', { class: 'l7-wn' }, 'Only the team can act on a call.'));
-    sh = sheet7({ title: c.objectName || r.name, body });
+    sh = sheet7({ title: c.objectName || r.name, body, expand: true });
   }
 
   /** After a write or its undo: the new value on the rows, the tree redrawn with the same rows open. */
@@ -611,7 +628,7 @@ class Meta7 {
     const foot = h('div', { class: 'l7-sh-foot' }, this.controls ? btn('Turn on or off, or change its budget', { kind: 'yes', icon: 'edit', onClick: () => openEdit({ ...this.wo.editOpts, row: this.rowById(ad.id, 'ad') || ad, start: 'status' }) }) : null,
       btn('Placements, retention and orders', { onClick: () => openAdPanel({ ad, adset: s, campaign: s && s.campaign, siblings: s ? s.children : [], goal: this.goal, goalCost: this.goalCost, brand: this.b, win: this.rowsWin, model: this.d.model, onOpen: r => this.openAd(r) }) }));
     const back = fromSet && s ? h('button', { type: 'button', class: 'l7-sh-back', onclick: () => this.openSet(s) }, ic('chevron-left'), 'Back to ' + s.name) : null;
-    sheet7({ title: ad.name || 'Ad', wide: true, body: h('div', null, back, top, nums, setSec, this.callSec('ad', ad.id, this.goalWords(ad)), this.daysSec([String(ad.id)], { lead: !!ad.lead }), fun, foot) });
+    sheet7({ title: ad.name || 'Ad', wide: true, expand: true, body: h('div', null, back, top, nums, setSec, this.callSec('ad', ad.id, this.goalWords(ad)), this.daysSec([String(ad.id)], { lead: !!ad.lead }), fun, foot) });
   }
 
   /** An ad set or a campaign: its numbers, the call, its days, and what is inside it (ads by share of spend). */
@@ -641,7 +658,7 @@ class Meta7 {
         call: this.callOf(a) ? AI_NAME + ': ' + this.callOf(a).label : null, onClick: () => this.openAd(a, r, true) })),
       more: kids.length > 8 ? { text: 'and ' + (kids.length - 8) + ' more ads in the tree', onClick: () => sheet7.close && sheet7.close() } : null }))
       : this.sec('Its ad sets', 'Biggest share of spend first', table7({ density: 'compact', cols, rows, onRow: row => this.openRow({ ...row._r, campaign: r }) }));
-    sheet7({ title: r.name || (isSet ? 'Ad set' : 'Campaign'), wide: true, body: h('div', null, head, nums, this.callSec(isSet ? 'adset' : 'campaign', r.id, this.goalWords(r)), inside, this.daysSec(ids, { lead: !!r.lead, part }),
+    sheet7({ title: r.name || (isSet ? 'Ad set' : 'Campaign'), wide: true, expand: true, body: h('div', null, head, nums, this.callSec(isSet ? 'adset' : 'campaign', r.id, this.goalWords(r)), inside, this.daysSec(ids, { lead: !!r.lead, part }),
       this.controls ? h('div', { class: 'l7-sh-foot' }, btn(carriesBudget(r, isSet ? r.campaign : null) ? 'Change its budget, or turn it on or off' : 'Turn it on or off', { kind: 'yes', icon: 'edit', onClick: () => openEdit({ ...this.wo.editOpts, row: this.rowById(r.id, r.level) || r, start: carriesBudget(r, isSet ? r.campaign : null) ? 'budget' : 'status' }) })) : null) });
   }
   openSet(s) { this.openRow({ ...s, level: 'adset' }); }

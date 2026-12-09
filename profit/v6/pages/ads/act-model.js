@@ -152,6 +152,14 @@ export function clientLine(c, amount, from) {
   }
   return '';
 }
+/** The line a one tap Yes writes by itself (Morning report, Cole 2026-12-08: "too tedious" to type it before Yes): the
+    plain sentence for the move, then the call's own numbers ("$589 in 7 days, ROAS 1.1x, goal ROAS 2x"). Changed after,
+    on the row it was said on. No dashes. */
+export function autoClientLine(c, amount, from) {
+  const base = clientLine(c, amount, from) || 'We made a change to the ads.';
+  const why = String((c && c.why) || '').replace(new RegExp('\\s*[' + String.fromCharCode(0x2014, 0x2013) + ']\\s*', 'g'), ', ').replace(/\s+/g, ' ').trim().replace(/\.$/, '');
+  return why && why.length <= 180 ? `${base} The numbers: ${why}.` : base;
+}
 /** A dry run's budget step against the 50% house line: { big, change } (change as a share, null with no budget step). */
 export function isBig(step) {
   const b = (step || []).find(s => /budget/.test(s.field));

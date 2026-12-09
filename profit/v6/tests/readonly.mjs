@@ -125,6 +125,7 @@ const ALLOWED = {
   'morning.handoff': { worker: 'ah', method: 'POST', path: '/api/morning-report/handoff' },
   'morning.done':    { worker: 'ah', method: 'POST', path: '/api/morning-report/done' },
   'morning.undo':    { worker: 'ah', method: 'POST', path: '/api/morning-report/undo' },
+  'morning.clientline': { worker: 'ah', method: 'POST', path: '/api/morning-report/client-line' },
   'trybe.review': { worker: 'ah', method: 'POST', path: '/api/trybe/review' },
   'trybe.sync': { worker: 'ah', method: 'POST', path: '/api/trybe/sync' },
   'brand.save': { worker: 'ah', method: 'PUT', path: '/api/accounts/:id' },
