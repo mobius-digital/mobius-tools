@@ -261,13 +261,14 @@ async function openAd(a, i, b) {
   const setLine = h('p', { class: 'mr-call-on' }, meta ? 'Reading its ad set...' : M.platformWord(a.platform) + ' ad. Its picture and ad set are not read here.');
   const pic = a.thumb ? h('a', { class: 'mr-adpic' + (a.video ? ' v' : ''), href: brand && meta ? adsHref(brand, 'ad=' + encodeURIComponent(a.ad_id)) : a.thumb, ...(brand && meta ? {} : { target: '_blank', rel: 'noopener' }), 'aria-label': 'Open the ad' }, h('img', { src: a.thumb, alt: 'The ad ' + esc(a.name) }))
     : h('div', { class: 'mr-adpic none' }, meta ? 'No picture saved for this ad yet.' : 'No picture for this ad.');
+  let setBtn = null;
   const body = h('div', { class: 'mr-sh mr' }, backTo(b),
     h('p', { class: 'mr-call-what' }, '#' + (i + 1) + ' yesterday'), setLine,
     h('div', { class: 'mr-adwrap' }, pic,
       h('div', { class: 'mr-facts' }, [['Spend', M.money(a.spend)], ['Sales', M.int(a.sales)], ['Per sale', M.money(a.cps)], ['Sales value', M.money(a.revenue)], ['ROAS', roas == null ? M.DASH : M.xx(roas)]].map(([l, v]) => h('div', null, h('span', null, l), h('b', null, v))))),
     h('p', { class: 'mr-note' }, 'Sales are Triple Whale last click, yesterday. Spend is ' + (meta ? 'Meta' : M.platformWord(a.platform)) + '.'),
     h('div', { class: 'mr-shfoot' }, brand && meta ? h('a', { class: 'mr-btn pri', href: adsHref(brand, 'ad=' + encodeURIComponent(a.ad_id)) }, 'Open the ad in Ads') : null,
-      brand && meta && a.adset_id ? h('a', { class: 'mr-btn', href: adsHref(brand, 'row=' + encodeURIComponent(a.adset_id)) }, 'Open its ad set') : null,
+      setBtn = brand && meta && a.adset_id ? setLink(brand, a.adset_id) : null,
       brand && !meta ? h('a', { class: 'mr-btn', href: `#/brand/${encodeURIComponent(brand.slug)}/ads/${encodeURIComponent(a.platform)}` }, 'Open ' + M.platformWord(a.platform) + ' in Ads') : null));
   const s = sheet7({ title: a.name, body, wide: true, expand: true }); s.el.classList.add('mr-sheet');
   if (!meta || !brand) return;
@@ -279,8 +280,11 @@ async function openAd(a, i, b) {
     const set = live && live.adsets && live.adsets[setId], camp = live && live.campaigns && live.campaigns[campId];
     setLine.replaceChildren(...keep(ad ? h('span', { class: 'st' }, M.statusWord(ad.eff || ad.status)) : null,
       set ? 'Ad set: ' + set.name : 'Ad set not found in Meta', camp ? h('small', null, 'Campaign: ' + camp.name + (camp.daily ? ', ' + M.money(camp.daily) + ' a day' : '')) : null));
+    /* the stored ads table does not know every ad's set; the live read does */
+    if (set && !setBtn) { setBtn = setLink(brand, setId); body.querySelector('.mr-shfoot').append(setBtn); }
   } catch (e) { if (setLine.isConnected) setLine.textContent = 'Its ad set could not be read: ' + errText(e); }
 }
+const setLink = (brand, id) => h('a', { class: 'mr-btn', href: adsHref(brand, 'row=' + encodeURIComponent(id)) }, 'Open its ad set');
 const LIVE = new Map();
 async function readLive(brand) {
   const hit = LIVE.get(brand.id);
