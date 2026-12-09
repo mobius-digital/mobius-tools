@@ -116,4 +116,26 @@ ok('the page writes only through write.js names, no innerHTML, no dashes', () =>
   }
 });
 
+ok('Send to clients: the note goes above the daily; sample sends keep state; channels save on the brand', () => {
+  const src = readFileSync(new URL('../pages/morning/clients.js', import.meta.url), 'utf8');
+  assert.match(src, /write\('brief\.post'/); assert.match(src, /write\('brief\.send'/); assert.match(src, /write\('rules\.save'/);
+  const idx = readFileSync(new URL('../pages/morning/index.js', import.meta.url), 'utf8');
+  assert.match(idx, /errs, clients, hero,/, 'Send to clients is the first section, above the top line, on phone and desktop');
+  assert.match(idx, /openAdPanel\(/, 'a top ad opens the shared ad detail');
+});
+
+{
+  const { sampleClients } = await import('../pages/morning/sample.js');
+  const D = sampleClients();
+  assert.ok(D.brands.length >= 4 && D.sender && D.sender.change);
+  const draft = D.brands.find(b => b.status === 'draft');
+  await sampleWrite('brief.post', { act: draft.act_id, date: draft.date, text: 'Big day.\n\n' + draft.text });
+  await sampleWrite('brief.send', { act: draft.act_id, date: draft.date });
+  const after = sampleClients().brands.find(b => b.act_id === draft.act_id);
+  assert.equal(after.status, 'sent'); assert.ok(after.text.startsWith('Big day.\n\n')); assert.ok(after.sent_at && after.link);
+  await sampleWrite('rules.save', { act: draft.act_id, rules: { daily_channels: ['whatnot'] } });
+  assert.deepEqual(sampleClients().brands.find(b => b.act_id === draft.act_id).channels.saved, ['whatnot']);
+  n++; console.log('PASS  sample Send to clients: a note posts with the daily, Send marks it sent, channels save');
+}
+
 console.log(`morning: ${n} passed, 0 failed`);

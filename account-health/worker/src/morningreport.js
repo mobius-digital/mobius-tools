@@ -639,6 +639,11 @@ export async function handleMorningReport(request, env, url, path, isOwner, d, j
       const states = await statesFor(env, d, today).catch(() => ({}));
       return json({ ...r, flags: r.flags.map(f => ({ ...f, state: states[f.id] || null })) });
     }
+    /* Send to clients (2026-12-09): yesterday's client dailies, read fresh (worker.js morningClients). */
+    if (path === '/api/morning-report/clients' && request.method === 'GET') {
+      if (!d.clientDailies) return json({ error: 'Client dailies are not wired on this worker.' }, 501);
+      return json(await d.clientDailies(env));
+    }
     if (path === '/api/morning-report/google-check' && request.method === 'GET') {
       const c = await googleCheck(env, d);
       return json({ client_id: c.client_id, scope: TASKS_SCOPE, mobius: c.mobius, the_list: c.the_list, lucky: c.lucky, at: c.at });

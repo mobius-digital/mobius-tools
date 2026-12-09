@@ -35,6 +35,22 @@ const WAIT_UNTIL = 7;      // until this Central hour the DM waits for every bra
 const MAX_TRIES = 3;
 export const SKIP_ALSO = /synergy|dental fresh|veterinary formula|harborline/i;
 export const V6_HOME = 'https://mobiuslocus.com/profit/v6/';
+/* Send to clients on the Morning report (2026-12-09): the client dailies wait there for Cole to read and send. */
+export const V6_MORNING = 'https://mobiuslocus.com/profit/v6/#/agency/all/morning/index';
+/** "3 client dailies are waiting for you" (0 = no line). */
+export const waitingLine = n => (n > 0 ? `${n} client ${n === 1 ? 'daily is' : 'dailies are'} waiting for you` : '');
+/** How many client dailies for `day` wait for Cole: a brand with a client channel that sends review first (or has a draft),
+ *  whose row for the day is not sent, skipped or handled. A draft not written yet still counts (the 5am drafts may land a
+ *  minute after this DM). */
+export async function clientWaiting(env, accts, day) {
+  const client = (accts || []).filter(a => a && a.brief_channel && a.brief_channel !== a.slack_channel);
+  if (!client.length) return 0;
+  const inl = Array.from({ length: client.length }, (_, i) => `?${i + 2}`).join(',');
+  const { results } = await env.DB.prepare(`SELECT act_id, status FROM briefs WHERE date = ?1 AND act_id IN (${inl})`)
+    .bind(day, ...client.map(a => a.act_id)).all().catch(() => ({ results: [] }));
+  const st = Object.fromEntries((results || []).map(r => [r.act_id, r.status]));
+  return client.filter(a => (st[a.act_id] === 'draft') || (a.review_first && !st[a.act_id])).length;
+}
 const MOVE_IDS = ['totalSales', 'totalNetTaxes', 'blendedAds', 'totalOrders', 'newCustomersOrders'];
 
 const num = v => (v == null || !isFinite(+v) ? null : +v);
@@ -102,7 +118,7 @@ const paceText = (p, ym) => p.state === 'behind' ? `Behind ${monthName(ym)} plan
   : p.state === 'ahead' ? `Ahead of ${monthName(ym)} plan by ${usd(p.diff)}.` : `On track for ${monthName(ym)}.`;
 
 /** The whole message from the brand rows. */
-export function messageOf(rows, { y, monday, week }) {
+export function messageOf(rows, { y, monday, week, waiting = 0 }) {
   const live = rows.filter(r => r.has);
   const S = live.reduce((t, r) => t + (r.sales || 0), 0), P = live.reduce((t, r) => t + (r.spend || 0), 0);
   const behind = rows.filter(r => r.pace && r.pace.state === 'behind').length, planned = rows.filter(r => r.pace).length;
@@ -115,10 +131,12 @@ export function messageOf(rows, { y, monday, week }) {
   const order = [...rows].sort((a, b) => ((b.pace && b.pace.state === 'behind') - (a.pace && a.pace.state === 'behind'))
     || ((a.pace && a.pace.state === 'behind') ? a.pace.diff - b.pace.diff : 0) || (b.sales || 0) - (a.sales || 0));
   const body = order.map(r => brandLine(r, monday));
-  const text = noDash(`${lines.join('\n')}\n\n${body.join('\n')}\n<${V6_HOME}|Open Home>`);
+  const wait = waitingLine(waiting) ? `${waitingLine(waiting)}: <${V6_MORNING}|read and send them>` : '';
+  const text = noDash(`${wait ? `${wait}\n\n` : ''}${lines.join('\n')}\n\n${body.join('\n')}\n<${V6_HOME}|Open Home>`);
   return {
     text,
     blocks: [
+      ...(wait ? [{ type: 'section', text: { type: 'mrkdwn', text: `*${wait}*` } }] : []),
       { type: 'section', text: { type: 'mrkdwn', text: noDash(`*${lines[0]}*${lines[1] ? `\n${lines[1]}` : ''}`) } },
       { type: 'section', text: { type: 'mrkdwn', text: noDash(body.join('\n')).slice(0, 2990) } },
       { type: 'context', elements: [{ type: 'mrkdwn', text: `<${V6_HOME}|Open Home> · MER is online store sales over all ad spend (whole store where the online split is missing)` }] },
@@ -157,7 +175,9 @@ export function dayWhole(stamp, tz, day, localDate) {
 export async function buildColeMorning(env, d, today = d.centralDate()) {
   const y = d.addDays(today, -1), ym = y.slice(0, 7), monday = isMonday(today);
   const wFrom = d.addDays(y, -6);
-  const accts = eligible(await d.listAccounts(env, true));
+  const all = await d.listAccounts(env, true);
+  const accts = eligible(all);
+  const waiting = await clientWaiting(env, accts, y).catch(() => 0);
   const piv = await movePivots(env, accts.map(a => a.act_id), d.addDays(y, -29), y);
   const stamps = d.localDate ? await syncedAt(env, accts.map(a => a.act_id), y) : {};
   const rows = [];
@@ -210,7 +230,7 @@ export async function buildColeMorning(env, d, today = d.centralDate()) {
   }
   const wk = monday ? rows.reduce((t, r) => r.week ? { sales: t.sales + r.week.sales, spend: t.spend + r.week.spend } : t, { sales: 0, spend: 0 }) : null;
   const week = wk ? { from: wFrom, to: y, ...wk } : null;
-  return { date: y, today, monday, rows, missing: rows.filter(r => !r.has || r.partial).map(r => r.name), message: messageOf(rows, { y, monday, week }) };
+  return { date: y, today, monday, rows, missing: rows.filter(r => !r.has || r.partial).map(r => r.name), waiting, message: messageOf(rows, { y, monday, week, waiting }) };
 }
 
 /** The hourly tick. d = buildColeMorning's deps + { getSetting, putSetting, centralHour, slackApi, ownerEmail }. */

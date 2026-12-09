@@ -23,6 +23,10 @@ import { callsFor } from '../../calls.js';
 import { quickYes, sayNo, mayWrite } from '../ads/act.js';
 import { decidable } from '../ads/act-model.js';
 import { campaignsBox } from './campaigns.js';
+import { clientsSection } from './clients.js';
+import { openAdPanel } from '../ads/detail.js';
+import { windowFor } from '../../window.js';
+import { goalFor } from '../../goals.js';
 import { readReport } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { css } from './style.js';
@@ -91,11 +95,13 @@ function totalCard(d) {
 }
 
 /* ---------- the brand sheet ---------- */
-const rowTd = (arr, fmt, goal) => arr.map(v => { const ok = goal != null ? M.atGoal(v, goal) : null; return h('td', { class: ok == null ? '' : ok ? 'g' : 'b' }, fmt(v)); });
+/* the sheet's numbers are CARDS (2026-12-09, Cole: cards instead of tables everywhere): one card per number, its three
+   windows side by side, green or red only against the goal. rowTd keeps its old call shape and returns the cells. */
+const rowTd = (arr, fmt, goal) => arr.map(v => { const ok = goal != null ? M.atGoal(v, goal) : null; return { text: fmt(v), tone: ok == null ? '' : ok ? 'g' : 'b' }; });
 function metricTable(rows, C) {
-  return h('table', { class: 'mr-mt' },
-    h('thead', null, h('tr', null, h('th', { scope: 'col' }, h('span', { class: 'sr' }, '')), C.map(c => h('th', { scope: 'col' }, c.title, h('small', null, c.range))))),
-    h('tbody', null, rows.map(([label, cells]) => h('tr', null, h('td', null, label), cells))));
+  return h('div', { class: 'mr-mc', role: 'list' }, rows.map(([label, cells]) => h('div', { class: 'mr-mcard', role: 'listitem' },
+    h('div', { class: 'mr-mcl' }, label),
+    h('div', { class: 'mr-mc3' }, cells.map((c, i) => h('div', null, h('span', null, (C[i] && C[i].title) || ''), h('b', { class: c.tone }, c.text)))))));
 }
 function chartBlock(title, ans, days, { goal, be, fmt = 'x', legend } = {}) {
   const vals = days.map(x => (fmt === 'x' ? x.mer : x.sales));
@@ -103,15 +109,22 @@ function chartBlock(title, ans, days, { goal, be, fmt = 'x', legend } = {}) {
   const dl = ds => new Date(ds + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   const chart = h('div', { class: 'mr-chart', tabindex: '0', role: 'img', 'aria-label': title + ', last 14 days. Left and right arrows move a day.' });
   const tip = h('div', { class: 'mr-tip' });
-  const tab = h('div', { class: 'mr-ctab', hidden: true }, h('table', null, h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Day'), h('th', { scope: 'col' }, fmt === 'x' ? 'Store MER' : 'Sales'))),
-    h('tbody', null, days.map((x, i) => { const ok = goal && fmt === 'x' ? M.atGoal(vals[i], goal) : null; return h('tr', null, h('td', null, dl(x.date)), h('td', { class: ok == null ? '' : ok ? 'g' : 'b' }, f(vals[i]))); }))));
+  /* By day = one card per day, newest first: sales, spend and MER (2026-12-09: cards, not a table) */
+  const tab = h('div', { class: 'mr-days', hidden: true, role: 'list' }, [...days].reverse().map(x => {
+    const mer = x.mer != null ? x.mer : x.sales != null && x.spend > 0 ? x.sales / x.spend : null;
+    const ok = goal && mer != null ? M.atGoal(mer, goal) : null;
+    return h('div', { class: 'mr-day', role: 'listitem' }, h('div', { class: 'd' }, dl(x.date)),
+      h('div', { class: 'r' }, h('span', null, 'Sales'), h('b', null, M.money(x.sales))),
+      h('div', { class: 'r' }, h('span', null, 'Spend'), h('b', null, x.spend != null ? M.money(x.spend) : M.DASH)),
+      h('div', { class: 'r' }, h('span', null, 'MER'), h('b', { class: ok == null ? '' : ok ? 'g' : 'b' }, mer == null ? M.DASH : M.xx(mer))));
+  }));
   const vt = h('span', { class: 'mr-vt', role: 'group', 'aria-label': 'Show as' });
-  for (const [k, w] of [['c', 'Chart'], ['t', 'Table']]) {
+  for (const [k, w] of [['c', 'Chart'], ['t', 'By day']]) {
     const b = h('button', { type: 'button', 'aria-pressed': String(k === 'c') }, w);
     b.addEventListener('click', () => { vt.querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b))); chart.hidden = k === 't'; tab.hidden = k !== 't'; });
     vt.append(b);
   }
-  const sec = h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, title), vt), h('p', { class: 'mr-ans' }, ans), legend || null, chart, tab);
+  const sec = h('div', { class: 'mr-shs' }, ...keep(h('div', { class: 'mr-cardh' }, h('h3', null, title), vt), ans ? h('p', { class: 'mr-ans' }, ans) : null, legend || null, chart, tab));
   const draw = () => {
     chart.replaceChildren(); const svg = sv('svg'); chart.append(svg, tip);
     const W = svg.clientWidth, H = svg.clientHeight; if (!W || !H) return;
@@ -198,7 +211,7 @@ function saidBox(res) {
   const box = h('div', { class: 'mr-said' });
   const show = line => {
     const ch = h('button', { type: 'button', class: 'mr-link' }, 'Change');
-    box.replaceChildren(h('span', { class: 'done' }, 'Done. ' + (res.summary || '')), line ? h('span', { class: 'cl' }, 'Client reads: ', h('q', null, line), ch) : null);
+    box.replaceChildren(...keep(h('span', { class: 'done' }, 'Done. ' + (res.summary || '')), line ? h('span', { class: 'cl' }, 'Client reads: ', h('q', null, line), ch) : null));
     ch.addEventListener('click', () => edit(line));
   };
   const edit = line => {
@@ -257,6 +270,8 @@ function openCall(c, brand, b) {
 async function openAd(a, i, b) {
   const brand = brandOf(b.act_id);
   const meta = !a.platform || a.platform === 'meta';
+  /* a Meta ad on a brand this login has: the SAME ad detail as Ads and What works (2026-12-09, Cole: one ad screen) */
+  if (meta && brand && a.ad_id && !isSample()) return openShared(a, brand);
   const roas = a.spend > 0 && a.revenue != null ? a.revenue / a.spend : null;
   const setLine = h('p', { class: 'mr-call-on' }, meta ? 'Reading its ad set...' : M.platformWord(a.platform) + ' ad. Its picture and ad set are not read here.');
   const pic = a.thumb ? h('a', { class: 'mr-adpic' + (a.video ? ' v' : ''), href: brand && meta ? adsHref(brand, 'ad=' + encodeURIComponent(a.ad_id)) : a.thumb, ...(brand && meta ? {} : { target: '_blank', rel: 'noopener' }), 'aria-label': 'Open the ad' }, h('img', { src: a.thumb, alt: 'The ad ' + esc(a.name) }))
@@ -283,6 +298,25 @@ async function openAd(a, i, b) {
     /* the stored ads table does not know every ad's set; the live read does */
     if (set && !setBtn) { setBtn = setLink(brand, setId); body.querySelector('.mr-shfoot').append(setBtn); }
   } catch (e) { if (setLine.isConnected) setLine.textContent = 'Its ad set could not be read: ' + errText(e); }
+}
+/* the shared ad detail: yesterday's window (the numbers on the tile), the ad set and campaign named from the live read */
+async function openShared(a, brand) {
+  const win = windowFor(brand, { preset: 'yesterday' });
+  const roas = a.spend > 0 && a.revenue != null ? a.revenue / a.spend : null;
+  const ad = { id: a.ad_id, name: a.name, spend: a.spend, revenue: a.revenue, purchases: a.sales, roas, cpa: a.cps, thumb: a.thumb, mediaType: a.video ? 'video' : 'image' };
+  let adset = a.adset_id ? { id: a.adset_id, name: null } : null, campaign = null;
+  try {
+    const live = await readLive(brand);
+    const L = live && live.ads && live.ads[a.ad_id];
+    const sid = (L && L.adset) || a.adset_id, cid = (L && L.campaign) || a.campaign_id;
+    const S = live && live.adsets && live.adsets[sid], Cm = live && live.campaigns && live.campaigns[cid];
+    if (L) ad.status = L.eff || L.status;
+    if (S) adset = { id: sid, name: S.name };
+    if (Cm) campaign = { id: cid, name: Cm.name };
+  } catch {}
+  const [gc, gr] = await Promise.all([goalFor(brand, 'cpa', { platform: 'meta' }).catch(() => null), goalFor(brand, 'roas', { platform: 'meta' }).catch(() => null)]);
+  const val = g => (g && g.value != null && isFinite(+g.value) ? +g.value : null);
+  openAdPanel({ ad, adset, campaign, siblings: [], goal: val(gr), goalCost: val(gc), brand, win, model: 'lastPlatformClick' });
 }
 const setLink = (brand, id) => h('a', { class: 'mr-btn', href: adsHref(brand, 'row=' + encodeURIComponent(id)) }, 'Open its ad set');
 const LIVE = new Map();
@@ -462,12 +496,14 @@ function draw(el, ctx, d) {
   const lflags = h('section', { class: 'mr-sec', id: 'mr-lf', 'aria-labelledby': 'mr-lfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-lfh' }, lname + ' red flags')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-lucky' }, flagList('lucky')));
   const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand.')), brands, emptyNote);
   const lucky = luckySection(d);
+  /* Send to clients is first (2026-12-09): the dailies wait here for Cole every morning */
+  const clients = clientsSection();
   const phone = matchMedia('(max-width: 767px)').matches;
   const google = d.google && (d.google.list !== 'ok' || d.google.lucky !== 'ok') ? h('p', { class: 'mr-note', role: 'status' }, googleWords(d.google)) : null;
   const errs = (d.errors || []).length ? h('p', { class: 'mr-note', role: 'status' }, 'Not read this time, so those numbers show a dash: ' + d.errors.slice(0, 4).map(e => String(e).replace(/\.$/, '')).join('; ') + (d.errors.length > 4 ? ' and ' + (d.errors.length - 4) + ' more.' : '.')) : null;
-  el.replaceChildren(h('div', { class: 'l7 mr' },
-    h('div', { class: 'mr-when' }, seg, h('span', { class: 'mr-asof' }, asOf)), google, errs, hero,
-    ...(phone ? [mflags, lflags, ruler, brandSec, lucky] : [ruler, brandSec, mflags, lucky, lflags])));
+  el.replaceChildren(h('div', { class: 'l7 mr' }, ...keep(
+    h('div', { class: 'mr-when' }, seg, h('span', { class: 'mr-asof' }, asOf)), google, errs, clients, hero,
+    ...(phone ? [mflags, lflags, ruler, brandSec, lucky] : [ruler, brandSec, mflags, lucky, lflags]))));
   ctx.setHead && ctx.setHead({ title: 'Morning report' });
 }
 function googleWords(g) {

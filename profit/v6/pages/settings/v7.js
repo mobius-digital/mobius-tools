@@ -31,8 +31,8 @@ import { DEFAULT_TZ } from '../../window.js';
 import { APP_NAME } from '../../config.js';
 import { sectionsFor, sectionFor, GOAL_METRICS, NAMES, PLATFORM_KEYS, goalSheet, goalChanges, changeLines, badChanges, badValue, valueText, isSet, handsOffState, costSources, lineText, HOW, howOf,
   amountOk, errText, goneError, connectionRows, asUtc, newest, readAnswer, STORE_MODES, storeView, ATTR_MODES, attrView, attrVisible, perms, MAX_LINES,
-  MER_CHANNEL_CHOICES, merChannelsOf, merChannelsNext, merChannelsText, countsAsText } from './model.js';
-import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr, saveMerChannels } from './reads.js';
+  MER_CHANNEL_CHOICES, merChannelsOf, merChannelsNext, merChannelsText, countsAsText, DAILY_CHANNEL_CHOICES, dailyChannelsOf, dailyChannelsNext, dailyChannelsText } from './model.js';
+import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, storeRead, attrRead, saveGoals, saveHandsOff, saveExpenses, saveStore, saveAttr, saveMerChannels, saveDailyChannels } from './reads.js';
 import { addSt7Css } from './v7-style.js';
 import { categoriesSection } from './categories7.js';
 import { write } from '../../write.js';
@@ -337,7 +337,8 @@ async function goalsSection(S) {
   /* the goal beside what every page reads, then the rule sentences full width as the centerpiece */
   const grid = h('div', { class: 'st7-grid fill' }, span(7, aimCard), span(5, showCard));
   const merCard = merChannelsCard(brand, merChannelsOf(((rr.data && (rr.data.rules || rr.data)) || {}).mer_channels), { ro: !P.team, why: 'The agency team sets which sales count in MER.' });
-  return h('div', { class: 'st7-sec' }, grid, merCard, rulesCard,
+  const dayCard = P.team ? dailyChannelsCard(brand, dailyChannelsOf(((rr.data && (rr.data.rules || rr.data)) || {}).daily_channels)) : null;
+  return h('div', { class: 'st7-sec' }, grid, merCard, dayCard, rulesCard,
     ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn));
 }
 
@@ -356,6 +357,25 @@ export function merChannelsCard(brand, saved, { ro = false, why = '' } = {}) {
   put(c, h('div', { class: 'st7-in' },
     row('Online store', 'Always counts', switch7({ on: true, label: 'Online store counts in MER', disabled: true })),
     ...MER_CHANNEL_CHOICES.map(x => row(x.label, x.note, box(x))), say, ro ? h('p', { class: 'st7-sub' }, why) : null));
+  return c;
+}
+
+/** Which sales channels the client daily shows (2026-12-09, agency only: clients never see this card). Online store
+    always leads; each other box saves on its own the moment it moves (rules.save daily_channels). */
+export function dailyChannelsCard(brand, saved) {
+  let cur = dailyChannelsOf(saved);
+  const words = () => cur == null ? 'Not set yet: online store, plus Amazon when Triple Whale has Amazon orders this month.' : 'The daily shows: ' + dailyChannelsText(cur) + '.';
+  const say = h('p', { class: 'st7-sub', role: 'status' }, words());
+  const row = (label, note, sw) => h('div', { class: 'st7-swl' }, h('span', null, h('b', null, label), h('small', null, note)), sw);
+  const box = c => switch7({ on: (cur || []).includes(c.id), label: c.label + ' on the client daily', onChange: async on => {
+    const next = dailyChannelsNext(cur, c.id, on);
+    try { await saveDailyChannels(brand, next); cur = next; say.textContent = words(); toast7({ text: on ? c.label + ' is on the daily now' : c.label + ' is off the daily' }); return true; }
+    catch (e) { toast7({ text: 'Not saved: ' + errText(e), ms: 7000 }); return false; }
+  } });
+  const c = card({ title: 'Sales channels on the client daily', answer: 'Sales on the daily is the online store. Each channel ticked here gets its own line under it. Only the agency sees this.' });
+  put(c, h('div', { class: 'st7-in' },
+    row('Online store', 'Always the Sales line', switch7({ on: true, label: 'Online store on the client daily', disabled: true })),
+    ...DAILY_CHANNEL_CHOICES.map(x => row(x.label, x.note, box(x))), say));
   return c;
 }
 
