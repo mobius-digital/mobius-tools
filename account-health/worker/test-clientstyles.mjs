@@ -8,8 +8,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { dailyStyle, threadStyle, dailyModel, STYLES, DOT } from './src/clientstyles.js';
+import { dailyStyle, threadStyle, dailyModel, STYLES, DOT, dailyPageHtml, kMoney } from './src/clientstyles.js';
 import { STATUS_COLOR } from './src/house.js';
+const FULL = STYLES.filter(s => !['f', 'g'].includes(s)); /* F and G carry only yesterday in the main message, by design */
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -61,7 +62,7 @@ check('the model: Total sales = every channel, Store MER = online store over all
 });
 
 check('every section carries a plan on every number that has one: Sales plan, Ad spend plan, Store MER goal', () => {
-  for (const st of STYLES) {
+  for (const st of FULL) {
     const s = statTexts(dailyStyle(st, BASE)[0]);
     for (const v of ['$4,100', '$1,500', '$8,200', '$3,000', '$33,000', '$12,000']) assert.ok(s.includes(v), `${st}: shows ${v}`);
     if (!['d', 'e'].includes(st)) assert.ok(s.includes('Online store') || s.includes('online store $8,219'), `${st}: the online store line`);
@@ -133,7 +134,7 @@ check('C: a header with the dot and ONE row of three cards per section, value as
 
 check('the thread: Sales by channel above Ad spend by channel, in each style; a one-channel brand has no sales split', () => {
   const m = dailyModel(BASE);
-  for (const st of STYLES) {
+  for (const st of FULL) {
     const list = threadStyle(st, { channels: CH, date: '2026-12-08', today: '2026-12-09', daily: m });
     assert.ok(list.length >= 2, `${st}: safer shapes behind the trial`);
     for (const t of list) { const s = JSON.stringify(t); assert.ok(!EM.test(s)); const at = w => { const i = s.indexOf(w + ' by channel'); return i >= 0 ? i : s.indexOf('"' + w + '"'); }; assert.ok(at('Sales') >= 0 && at('Sales') < at('Ad spend'), `${st}: sales first`); }
@@ -158,6 +159,24 @@ check('missing numbers read as a plain dash, never "* - *"', () => {
   const s = JSON.stringify(m);
   assert.ok(!s.includes('* - *') && !s.includes('*-*'));
   assert.ok(s.includes('Sales\\n-'));
+});
+
+check('F and G: yesterday only in K, plan as over/under, changes; F has the full breakdown in the thread, G a page and no thread', () => {
+  assert.equal(kMoney(10181), '$10.2K'); assert.equal(kMoney(284), '$284'); assert.equal(kMoney(1250000), '$1.3M');
+  for (const st of ['f', 'g']) {
+    const list = dailyStyle(st, { ...BASE, daily_url: 'https://example.test/d/x' }); const s = JSON.stringify(list[0]);
+    lint(list[0], st);
+    assert.ok(!s.includes('Week to date') && !s.includes('so far'), st + ': yesterday only');
+    assert.ok(/over plan|under plan|over|under/.test(s), st + ': plan as over or under');
+    assert.equal(s.includes('See the full daily'), st === 'g', st + ': the page button only on G');
+  }
+  const t = threadStyle('f', { channels: CH, date: '2026-12-08', today: '2026-12-09', daily: dailyModel(BASE) });
+  const ts = JSON.stringify(t[0]);
+  for (const w of ['Week to date', 'Sales by channel', 'ROAS', 'CPA', 'Meta']) assert.ok(ts.includes(w), 'f thread has ' + w);
+  assert.equal(threadStyle('g', { channels: CH, date: '2026-12-08', today: '2026-12-09', daily: dailyModel(BASE) }), null, 'g: no thread');
+  const html = dailyPageHtml(BASE, CH);
+  for (const w of ['<!DOCTYPE html>', 'Week to date', 'Sales by channel', 'ROAS', 'noindex']) assert.ok(html.includes(w), 'page has ' + w);
+  assert.ok(!/<script/i.test(html), 'page: no scripts');
 });
 
 if (process.argv.includes('--sample')) {
