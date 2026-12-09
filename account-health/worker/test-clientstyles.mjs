@@ -104,7 +104,7 @@ check('B: one table, a row per section, numbers right aligned and bold, a dot pe
   assert.equal(t.type, 'table'); assert.equal(b.attachments[0].color, STATUS_COLOR.good);
   assert.deepEqual(t.rows[0].map(c => c.text), [' ', 'Total sales', 'Plan', 'Online store', 'Ad spend', 'Plan', 'Store MER', 'Goal']);
   assert.equal(t.rows.length, 4);
-  assert.equal(t.column_settings[0], null); assert.ok(t.column_settings.slice(1).every(c => c.align === 'right'));
+  assert.equal(t.column_settings[0].align, 'left'); assert.ok(t.column_settings.slice(1).every(c => c.align === 'right'));
   const y = t.rows[1];
   assert.deepEqual(y[0].elements[0].elements[0], { type: 'emoji', name: DOT.good });
   assert.equal(y[1].elements[0].elements[0].text, '$8,503'); assert.deepEqual(y[1].elements[0].elements[0].style, { bold: true });

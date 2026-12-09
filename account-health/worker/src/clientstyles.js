@@ -127,7 +127,7 @@ function styleB(m) {
     rt(has(s.spend) ? $(s.spend) : '-', { bold: true }), raw(s.spend_plan ? $(s.spend_plan) : '-'),
     rt(x(s.mer) || '-', { bold: true }), raw(m.goal ? x(m.goal) : '-'),
   ]);
-  const table = { type: 'table', column_settings: [null, ...head.slice(1).map(() => ({ align: 'right' }))], rows: [head.map(raw), ...rows] };
+  const table = { type: 'table', column_settings: [{ align: 'left' }, ...head.slice(1).map(() => ({ align: 'right' }))], rows: [head.map(raw), ...rows] };
   const dates = context(m.sections.map(s => `${s.name}: ${s.when}`).join(' · '));
   const text = fallbackText(m);
   const inBar = { text, blocks: topBlocks('b', m), attachments: withChanges(m, [{ color: STATUS_COLOR[m.tone] || GRAY_BAR, blocks: [table, dates] }]) };
@@ -203,8 +203,8 @@ function threadList(style, opts = {}) {
   const old = { text, blocks: [tag(style), ...salesHead, ...(t.sales.length ? [salesFields] : []), ...spendHead],
     attachments: t.chans.map(c => ({ color: PLATFORM_COLOR[c.name] || GRAY_BAR, blocks: [section(`*${c.name}*`), fieldsBlock(platStats(t, c))] })) };
   if (style === 'b') {
-    const salesTable = { type: 'table', column_settings: [null, { align: 'right' }], rows: [[raw('Channel'), raw('Sales')], ...t.sales.map(c => [raw(c.label), rt($(c.sales), { bold: true })])] };
-    const spendTable = { type: 'table', column_settings: [null, { align: 'right' }, { align: 'right' }, { align: 'right' }, { align: 'right' }],
+    const salesTable = { type: 'table', column_settings: [{ align: 'left' }, { align: 'right' }], rows: [[raw('Channel'), raw('Sales')], ...t.sales.map(c => [raw(c.label), rt($(c.sales), { bold: true })])] };
+    const spendTable = { type: 'table', column_settings: [{ align: 'left' }, { align: 'right' }, { align: 'right' }, { align: 'right' }, { align: 'right' }],
       rows: [['Platform', 'Ad spend', 'Attributed sales', 'Orders', 'Cost per order'].map(raw), ...t.chans.map(c => {
         const s = platStats(t, c), v = i => (s[i] ? s[i].value : '-');
         return [rt(c.name, { bold: true, emoji: PLATFORM_SQUARE[c.name] || null }), rt(v(0), { bold: true }), raw(v(1)), raw(v(2)), raw(v(3))];
