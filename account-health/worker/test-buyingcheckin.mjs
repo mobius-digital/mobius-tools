@@ -427,6 +427,24 @@ await ok('a failed Triple Whale read leaves the site steps null and says so, nev
     assert.equal(s2.spend, 50);
     assert.ok(!DASH.test(JSON.stringify(b)));
   });
+  await ok('part=now reads today per ad set live from Meta when it can, so a budget never reads as no spend', async () => {
+    fresh();
+    const asked = [];
+    const metaAll = async (env, path, params) => { asked.push(path + ' ' + params.date_preset); return [{ campaign_id: 'C1', adset_id: 'S1', spend: '140.5', impressions: '7000', inline_link_clicks: '70', actions: [{ action_type: 'omni_add_to_cart', value: '9' }] }]; };
+    const d = deps({ centralHour: () => 15, metaAll, brandNow: async () => ({ today_so_far: {}, normal_by_now: {}, vs: {}, signs: [], notes: [] }) });
+    const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=now', null, { d })).body;
+    assert.ok(asked.length && asked.every(x => /insights today$/.test(x)));
+    const c1 = b.budgets.find(x => x.id === 'budget:campaign:C1');
+    assert.equal(c1.spend, 140.5); assert.equal(c1.atc, 9); assert.equal(c1.ctr, 0.01);
+    const s2 = b.budgets.find(x => x.id === 'budget:adset:S2');
+    if (s2) assert.equal(s2.spend, 0);
+    /* a Meta failure falls back to ad_daily and says so */
+    fresh();
+    const d2 = deps({ centralHour: () => 15, metaAll: async () => { throw new Error('rate limited'); }, brandNow: async () => ({ today_so_far: {}, normal_by_now: {}, vs: {}, signs: [], notes: [] }) });
+    const b2 = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=now', null, { d: d2 })).body;
+    assert.equal(b2.budgets.find(x => x.id === 'budget:campaign:C1').spend, 90);
+    assert.ok(b2.errors.some(e => /rate limited/.test(e)));
+  });
 }
 
 console.log(`\n${n} passed${process.exitCode ? ', some FAILED' : ''}`);
