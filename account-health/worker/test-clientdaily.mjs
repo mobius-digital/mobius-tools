@@ -1,22 +1,24 @@
-/* Offline checks for THE CLIENT DAILY IN THE HOUSE STYLE (2026-11-26, Cole approved the v2 look): clientpost.js
- * dailyCard + threadCard, house.js maxNumbers, and the send and edit paths in worker.js (sendBrief through
- * POST /api/brief-send, the draft and the sent-post edit through /api/brief-client-post, editClientPost).
- *   node --import <a loader that stubs .wasm> test-clientdaily.mjs      (from account-health/worker)
+/* Offline checks for THE CLIENT DAILY, ROUND 2 (2026-12-09 night, Cole approved the mock
+ * https://claude.ai/artifact/EqxY7jrmPmhGbGfGytrsiW): clientpost.js dailyCard + threadCard + changeLines, and the send
+ * and edit paths in worker.js (sendBrief through POST /api/brief-send: the daily and thread as the Locus bot, Cole's note
+ * as HIM right under it; the draft and the sent-post edit through /api/brief-client-post; POST /api/brief-test).
+ *   node run-tests.mjs clientdaily      (from account-health/worker; a loader stubs .wasm)
  *   ... test-clientdaily.mjs --sample <file>   also writes one sample payload (the daily and its thread) for Slack's
  *       Block Kit Builder.
  * A real SQLite (node:sqlite) stands in for D1, the clock is frozen, Slack is a fake that records every call, and every
  * brand and number is made up.
  *
- * What it proves, per input class (goal ahead / on / under, best day, no goal set, no goal at all, Amazon or not,
- * missing numbers, a long Next, a missed day, an edited draft): the same numbers the old text post carried are in the
- * card, houseLint finds nothing, the text fallback (header plus verdict) is present, and no em or en dash anywhere. */
+ * What it proves, per input class: the header and the context line, one block per section with fields two across, the
+ * bar of each section from ITS MER against the goal and break-even (green / yellow / red, none with no goal), en dash
+ * ranges and never an em dash, the changes block in client words with machine noise and Meta echoes dropped. */
 import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
-import { dailyCard, threadCard, dailyVerdictLine, cardText, sameDaily, longDay, dayTone, textCard, oldDaily } from './src/clientpost.js';
-import { houseMessage, houseLint, HOUSE, STATUS_COLOR } from './src/house.js';
+import { dailyCard, threadCard, cardText, sameDaily, longDay, textCard, oldDaily, rangeLabel, merTone, changeLines, clientChanges,
+  ATTR_LABEL, PLATFORM_COLOR, GRAY_BAR, UPDATES_URL } from './src/clientpost.js';
+import { STATUS_COLOR } from './src/house.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, '..', '..');
@@ -25,162 +27,172 @@ async function check(name, fn) {
   try { await fn(); passed++; console.log('PASS ', name); }
   catch (e) { failed++; console.log('FAIL ', name, '\n      ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n      ')); }
 }
-const AT = new Date('2026-11-26T13:05:00Z');            // 7:05am Central
-const DASH = new RegExp('[\\u2014\\u2013]');
-const lintOk = (m, what) => { assert.deepEqual(houseLint(m), [], `${what}: houseLint`); assert.ok(!DASH.test(JSON.stringify(m)), `${what}: no em or en dash`); };
-const fieldsOf = m => m.blocks.find(b => b.fields)?.fields.map(f => f.text) || [];
-const header = m => m.blocks[0].text.text;
-/* the section texts of a daily, inside the bar or not */
-const sections = m => [...m.blocks, ...(m.attachments?.[0].blocks || [])].filter(b => b.type === 'section' && b.text).map(b => b.text.text);
-
-const BASE = { brand: 'Sample Golf', date: '2026-11-25', currency: 'USD', today: '2026-11-26', at: AT, now: AT,
-  day: { sales: 4860, spend: 1640, mer: 2.96, amer: 1.42, plan: 4200, plan_mer: 2.5 },
-  month: { ym: '2026-11', sales: 88400, plan: 96000, spend: 31200, new_rev: 40100, day_of_month: 25, days_in_month: 30 },
-  others: [5200, 3900, 4100] };
-
-/* ---------------- house.js: maxNumbers ---------------- */
-await check('house.js: maxNumbers left out keeps the 4 cell cap and every message byte-identical; 10 is the most', () => {
-  HOUSE.strict = true;
-  try {
-    const cells = n => Array.from({ length: n }, (_, i) => ({ label: `L${i}`, value: `v${i}` }));
-    assert.throws(() => houseMessage({ title: 't', numbers: cells(5) }), /more than 4 numbers/);
-    assert.deepEqual(houseMessage({ title: 't', numbers: cells(4), at: AT, now: AT }), houseMessage({ title: 't', numbers: cells(4), at: AT, now: AT, maxNumbers: undefined }));
-    assert.equal(houseMessage({ title: 't', numbers: cells(6), maxNumbers: 10 }).blocks[1].fields.length, 6);
-    assert.throws(() => houseMessage({ title: 't', numbers: cells(11), maxNumbers: 12 }), /more than 10 numbers/);
-  } finally { HOUSE.strict = false; }
-});
-
-/* ---------------- the verdict sentence ---------------- */
-await check('the verdict: ahead / on / under goal (5% band), best day first, no goal set, no goal at all, no sales', () => {
-  const v = o => dailyVerdictLine({ ym: '2026-11', ...o });
-  assert.equal(v({ sales: 4860, plan: 4200 }), 'Ahead of goal: $4,860 in sales against $4,200.');
-  assert.equal(v({ sales: 4100, plan: 4200 }), 'On goal: $4,100 in sales against $4,200.');
-  assert.equal(v({ sales: 3000, plan: 4200 }), 'Under goal: $3,000 in sales against $4,200.');
-  assert.equal(v({ sales: 6000, plan: 4200, others: [5000, 3000] }), 'Best day this month: $6,000 in sales against $4,200.');
-  assert.equal(v({ sales: 6000, plan: 4200, others: [5000] }), 'Ahead of goal: $6,000 in sales against $4,200.', 'best day needs two other days');
-  assert.equal(v({ sales: 3000, plan: 4200, goal_set: false }), 'No goal set for November: $3,000 in sales.');
-  assert.equal(v({ sales: 6000, plan: 4200, goal_set: false, others: [1, 2] }), 'Best day this month: $6,000 in sales. No goal set for November.');
-  assert.equal(v({ sales: 3000, plan: null }), '$3,000 in sales.');
-  assert.equal(v({ sales: null, plan: 4200 }), 'No sales numbers for this day yet.');
-  assert.ok(!/plan/i.test(v({ sales: 1, plan: 2 })), 'a client reads goal, never plan');
-});
-
-/* ---------------- the daily card, per input class, against the old text post ---------------- */
-const CLASSES = {
-  'goal, ahead': BASE,
-  'goal, on': { ...BASE, day: { ...BASE.day, sales: 4300 } },
-  'goal, under': { ...BASE, day: { ...BASE.day, sales: 2900 }, others: [5200, 6100] },
-  'best day': { ...BASE, day: { ...BASE.day, sales: 7000 } },
-  'no goal set': { ...BASE, goal_set: false },
-  'no goal at all': { ...BASE, day: { ...BASE.day, plan: null, plan_mer: null }, month: { ...BASE.month, plan: null } },
-  'Amazon': { ...BASE, amazon: { day: { sales: 410, orders: 9 }, month: { sales: 9100, orders: 190 } } },
-  'missing numbers': { ...BASE, day: { sales: 1200, spend: null, mer: null, amer: null, plan: 4200, plan_mer: 2.5 }, month: { ym: '2026-11', sales: 30000, plan: 96000, spend: null, new_rev: null } },
-  'no sales yet': { ...BASE, day: { sales: null, spend: 300, mer: null, amer: null, plan: 4200 } },
-  'Next line': { ...BASE, next: 'Black Friday ads go live tonight at 6pm.' },
-  'long Next line': { ...BASE, next: 'We moved budget from the prospecting set into the past buyers set after the email went out, and we will read the result tomorrow morning once the numbers settle, then decide on the weekend budget.' },
-  'missed day': { ...BASE, date: '2026-11-24', thread: false },
+const EM = /—/;
+const BARS = new Set([...Object.values(STATUS_COLOR), ...Object.values(PLATFORM_COLOR), GRAY_BAR]);
+/* The house rules this card keeps (houseLint does not fit it: it has several attachments and dividers on purpose):
+   a header first, no em dash, en dashes only as " – " in a range, known bar colors, at most 10 fields a section, at most
+   one actions block in the message, every text under Slack's 3000. */
+const lintOk = (m, what) => {
+  const s = JSON.stringify(m);
+  assert.ok(!EM.test(s), `${what}: no em dash`);
+  for (const t of s.match(/.{0,3}–.{0,3}/g) || []) assert.ok(/ – /.test(t), `${what}: an en dash only in a range: ${t}`);
+  assert.equal(m.blocks[0].type, 'header', `${what}: header first`);
+  for (const a of m.attachments || []) assert.ok(BARS.has(a.color), `${what}: bar ${a.color}`);
+  const all = [...m.blocks, ...(m.attachments || []).flatMap(a => a.blocks)];
+  assert.ok(all.filter(b => b.type === 'actions').length <= 1, `${what}: one actions block at most`);
+  for (const b of all) { if (b.fields) assert.ok(b.fields.length <= 10); if (b.text?.text) assert.ok(b.text.text.length < 3000); }
+  assert.ok(m.text && m.text.length > 5, `${what}: notification text`);
 };
-for (const [name, a] of Object.entries(CLASSES)) {
-  await check(`daily card, ${name}: Cole's format, bold caps labels, the bar from the plan, no blank lines`, () => {
-    const m = dailyCard(a);
-    lintOk(m, name);
-    assert.equal(m.blocks[0].type, 'header');
-    assert.equal(header(m), `Sample Golf · ${longDay(a.date)}`);
-    assert.ok(m.text && m.text.startsWith(header(m) + '. '), 'text fallback: header plus the day line');
-    const tone = a.goal_set === false ? null : dayTone(a.day);
-    assert.equal(m.tone, tone);
-    assert.equal(!!m.attachments, !!tone, 'a colored bar only with a plan');
-    if (tone) assert.equal(m.attachments[0].color, STATUS_COLOR[tone]);
-    const L = m.plain.split('\n');
-    assert.equal(L[0], `*Sample Golf · ${longDay(a.date)}*`);
-    assert.equal(L[1], a.date === '2026-11-24' ? '*TUESDAY*' : '*YESTERDAY*');
-    const labels = L.filter(l => /^\*[A-Z' ]+\*$/.test(l));
-    assert.ok(labels.includes('*NOVEMBER SO FAR*'), m.plain);
-    for (const s of sections(m)) assert.ok(/^\*[A-Z' ]+\*\n/.test(s), `bold caps label first: ${s}`);
-    if (a.day.sales != null) assert.ok(L[2].startsWith(`Sales $${a.day.sales.toLocaleString('en-US')}`), L[2]);
-    else assert.ok(!/^Sales/.test(L[2]), L[2]);
-    const goalShown = a.goal_set !== false;
-    assert.equal(/\(plan \$/.test(m.plain), goalShown && a.month.plan > 0, 'the month plan only with a goal');
-    if (a.goal_set === false) assert.ok(!/plan/.test(m.plain) && /No goal set for November/.test(m.plain), 'no inherited goal number');
-    assert.equal(/\nAmazon \$/.test(m.plain), !!a.amazon, 'Amazon only for an Amazon brand');
-    if (a.next) assert.ok(m.plain.includes("*WHAT WE'RE DOING*\n" + a.next.slice(0, 40)), 'the note is WHAT WE\'RE DOING');
-    else assert.ok(!m.plain.includes("WHAT WE'RE DOING"), 'no note, no section');
-    const ctx = [...m.blocks, ...(m.attachments?.[0].blocks || [])].find(b => b.type === 'context').elements[0].text;
-    assert.ok(ctx.startsWith('Triple Whale'), ctx);
-    assert.equal(ctx.includes('more in the thread'), a.thread !== false, 'the thread is promised only when it exists');
-    assert.ok(!m.plain.includes('\n\n') && m.plain === cardText(m), 'plain: the same words, no blank lines');
-  });
-}
-await check("Cole's approved example, line for line, green bar", () => {
-  const m = dailyCard({ brand: 'Bonk Golf', date: '2026-12-07', today: '2026-12-08',
-    day: { sales: 8503, spend: 1745, mer: 4.87, plan_mer: 2.5, plan: 3000 }, week: { sales: 8503, spend: 1745 },
-    month: { ym: '2026-12', sales: 63626, plan: 21226, spend: 17643 }, doing: 'Christmas order-by ads go live Thursday.' });
-  assert.deepEqual(m.plain.split('\n').slice(0, 9), [
-    '*Bonk Golf · Monday, Dec 7*',
-    '*YESTERDAY*', 'Sales $8,503 · Ad spend $1,745 · MER 4.87x (plan 2.50x)',
-    '*THIS WEEK*', 'Sales $8,503 · Ad spend $1,745 · MER 4.87x',
-    '*DECEMBER SO FAR*', 'Sales $63,626 (plan $21,226) · Ad spend $17,643 · MER 3.61x',
-    "*WHAT WE'RE DOING*", 'Christmas order-by ads go live Thursday.']);
-  assert.equal(m.attachments[0].color, STATUS_COLOR.good); lintOk(m, 'example');
-  const under = dailyCard({ brand: 'Bonk Golf', date: '2026-12-07', day: { sales: 2000, spend: 1745, mer: 1.15, plan_mer: 2.5 }, month: { ym: '2026-12' } });
-  assert.equal(under.attachments[0].color, STATUS_COLOR.warn, 'under plan = yellow');
+const header = m => m.blocks[0].text.text;
+const ctxOf = m => m.blocks[1].elements[0].text;
+/* each section: { label, when, fields, color } */
+const secs = m => {
+  const groups = m.attachments?.some(a => a.color !== GRAY_BAR) ? m.attachments.filter(a => a.color !== GRAY_BAR).map(a => ({ color: a.color, blocks: a.blocks }))
+    : (() => { const out = []; let cur = null; for (const b of m.blocks.slice(3)) { if (b.type === 'divider') { cur = null; continue; } if (!cur) out.push(cur = { color: null, blocks: [] }); cur.blocks.push(b); } return out; })();
+  return groups.map(g => ({ color: g.color, label: g.blocks[0].text.text, when: g.blocks[1].elements[0].text, fields: g.blocks[2].fields.map(f => f.text) }));
+};
+
+const BASE = { brand: 'Sample Golf', date: '2026-12-08', currency: 'USD', today: '2026-12-09', scope: 'web', goal_mer: 2.5, break_even: 1.8,
+  day: { sales: 8219, spend: 2564, plan: 3032 }, week: { from: '2026-12-07', sales: 13966, spend: 4317 },
+  month: { ym: '2026-12', sales: 58719, plan: 24258, spend: 20215 } };
+
+/* ---------------- the pieces ---------------- */
+await check('dates: one day, a range in a month and across two, an en dash with spaces, never an em dash', () => {
+  assert.equal(rangeLabel('2026-12-08', '2026-12-08'), 'Tue, Dec 8');
+  assert.equal(rangeLabel('2026-12-07', '2026-12-08'), 'Dec 7 – 8');
+  assert.equal(rangeLabel('2026-12-01', '2026-12-08'), 'Dec 1 – 8');
+  assert.equal(rangeLabel('2026-11-30', '2026-12-02'), 'Nov 30 – Dec 2');
+  assert.equal(longDay('2026-12-08'), 'Tuesday, Dec 8');
 });
-await check('new customer MER rides on the day line only when it fits; extra channels get their own line in each section', () => {
-  const fits = dailyCard({ ...BASE, day: { sales: 8503, spend: 1745, mer: 4.87, amer: 3.87 } });
-  assert.ok(fits.plain.includes('Sales $8,503 · Ad spend $1,745 · MER 4.87x · New customer MER 3.87x'), fits.plain);
-  const long = dailyCard({ ...BASE, day: { sales: 8503, spend: 1745, mer: 4.87, amer: 3.87, plan_mer: 2.5 } });
-  assert.ok(!long.plain.includes('New customer MER'), 'over the line length: left out');
-  const ch = dailyCard({ ...BASE, week: { sales: 9000, spend: 2000 }, extra: [{ label: 'Amazon', day: { sales: 612 }, week: { sales: 900 }, month: { sales: 4100 } }, { label: 'TikTok Shop', day: { sales: 88 }, week: { sales: 120 }, month: { sales: 700 } }] });
-  const L = ch.plain.split('\n');
-  assert.equal(L[3], 'Amazon $612 · TikTok Shop $88');
-  assert.equal(L[L.indexOf('*THIS WEEK*') + 2], 'Amazon $900 · TikTok Shop $120');
-  assert.equal(L[L.indexOf('*NOVEMBER SO FAR*') + 2], 'Amazon $4,100 · TikTok Shop $700');
+await check('the bar: green at or over goal, yellow between break-even and goal, red under break-even, none with no goal', () => {
+  assert.equal(merTone(3.21, 2.5, 1.8), 'good');
+  assert.equal(merTone(2.49, 2.5, 1.8), 'good', 'within half a percent counts');
+  assert.equal(merTone(2.1, 2.5, 1.8), 'warn');
+  assert.equal(merTone(1.24, 2.5, 1.8), 'bad');
+  assert.equal(merTone(1.24, 2.5, null), 'warn', 'no break-even known: green or yellow only');
+  assert.equal(merTone(3, null, 1.8), null);
+  assert.equal(merTone(null, 2.5, 1.8), null);
 });
-await check('a long note is cut on a word under 300 characters; textCard keeps the title and the bar', () => {
-  const m = dailyCard(CLASSES['long Next line']);
-  assert.ok(m.plain.includes('read the result tomorrow morning'));
-  const t = textCard('*Bonk Golf · Monday, Dec 7*\n*YESTERDAY*\nSales $1', 'good');
-  assert.equal(t.blocks[0].text.text, 'Bonk Golf · Monday, Dec 7'); assert.equal(t.attachments[0].color, STATUS_COLOR.good);
-  assert.equal(t.attachments[0].blocks[0].text.text, '*YESTERDAY*\nSales $1'); lintOk(t, 'textCard');
-  const plainT = textCard('Morning! no title here', 'good');
-  assert.ok(!plainT.attachments && plainT.blocks[0].text.text === 'Morning! no title here', 'no title line: words only');
-  assert.ok(oldDaily('*Alpha Golf · Wed, Nov 25*\n*Yesterday*\nSales: *$1*') && !oldDaily(m.plain));
+
+/* ---------------- the daily card ---------------- */
+await check("Cole's mock, Bonk: header, context, three green sections with fields two across, Amazon on each", () => {
+  const m = dailyCard({ ...BASE, brand: 'Bonk Golf', extra: [{ label: 'Amazon', day: { sales: 1961 }, week: { sales: 4690 }, month: { sales: 14097 } }] });
+  lintOk(m, 'bonk');
+  assert.equal(header(m), 'Bonk Golf · Tuesday, Dec 8');
+  assert.equal(ctxOf(m), 'Sales = online store (Amazon listed separately) · goal 2.50x MER, break-even 1.80x');
+  assert.equal(m.blocks[2].type, 'divider');
+  const S = secs(m);
+  assert.deepEqual(S.map(s => [s.label, s.when, s.color]), [
+    ['*Yesterday*', 'Tue, Dec 8', STATUS_COLOR.good], ['*Week to date*', 'Dec 7 – 8', STATUS_COLOR.good], ['*December so far*', 'Dec 1 – 8', STATUS_COLOR.good]]);
+  assert.deepEqual(S[0].fields, ['Sales\n*$8,219*   _plan $3,032_', 'Ad spend\n*$2,564*', 'MER\n*3.21x*   _goal 2.50x_', 'Amazon\n*$1,961*']);
+  assert.deepEqual(S[1].fields, ['Sales\n*$13,966*', 'Ad spend\n*$4,317*', 'MER\n*3.24x*', 'Amazon\n*$4,690*']);
+  assert.deepEqual(S[2].fields, ['Sales\n*$58,719*   _plan $24,258_', 'Ad spend\n*$20,215*', 'MER\n*2.90x*', 'Amazon\n*$14,097*']);
+  assert.equal(m.tone, 'good');
+  assert.equal(m.text, 'Bonk Golf · Tuesday, Dec 8. Sales $8,219, MER 3.21x.');
+  assert.ok(!/WHAT WE'RE DOING/.test(JSON.stringify(m)), 'the old section is gone');
 });
-await check('sameDaily: only the source line may differ; any other change is an edit', () => {
-  const a = dailyCard(BASE).plain, b = dailyCard({ ...BASE, store: 'shopify' }).plain;
-  assert.notEqual(a, b); assert.ok(sameDaily(a, b)); assert.ok(sameDaily(a + '\n', ' ' + a));
-  assert.ok(!sameDaily(a, a.replace('$4,860', '$4,900'))); assert.ok(!sameDaily(a, null)); assert.ok(!sameDaily(null, null));
+await check("Cole's mock, Grunk: red yesterday, yellow week and month, online store only", () => {
+  const m = dailyCard({ ...BASE, brand: 'Grunk Dolfer', goal_mer: 3, break_even: 2.05,
+    day: { sales: 629, spend: 507, plan: 2097 }, week: { from: '2026-12-07', sales: 2144, spend: 930 }, month: { ym: '2026-12', sales: 8842, spend: 4124, plan: 16774 } });
+  lintOk(m, 'grunk');
+  assert.equal(ctxOf(m), 'Sales = online store · goal 3.00x MER, break-even 2.05x');
+  assert.deepEqual(secs(m).map(s => s.color), [STATUS_COLOR.bad, STATUS_COLOR.warn, STATUS_COLOR.warn]);
+  assert.equal(m.tone, 'bad');
 });
+await check('no goal: no bars, the sections are plain blocks with a divider between; no goal set for the month: no plan numbers', () => {
+  const m = dailyCard({ ...BASE, goal_mer: null });
+  lintOk(m, 'no goal');
+  assert.ok(!m.attachments, 'no colored blocks');
+  assert.equal(m.tone, null);
+  assert.equal(ctxOf(m), 'Sales = online store');
+  assert.equal(m.blocks.filter(b => b.type === 'divider').length, 3, 'one after the context, one between each section');
+  assert.equal(secs(m).length, 3);
+  const n = dailyCard({ ...BASE, goal_set: false });
+  assert.ok(!/plan \$/.test(JSON.stringify(n)) && ctxOf(n).endsWith('No goal set for December'), ctxOf(n));
+  const w = dailyCard({ ...BASE, scope: null, break_even: 3 });
+  assert.equal(ctxOf(w), 'Sales = whole store · goal 2.50x MER', 'a break-even over the goal is ignored');
+});
+await check('a missing week is left out; a day that is not yesterday is named; missing numbers read as a plain dash', () => {
+  const m = dailyCard({ ...BASE, week: null, today: '2026-12-11' });
+  assert.deepEqual(secs(m).map(s => s.label), ['*Tuesday*', '*December so far*']);
+  const z = dailyCard({ ...BASE, day: { sales: 1200, spend: null } });
+  assert.deepEqual(secs(z)[0].fields.slice(1, 3), ['Ad spend\n-', 'MER\n-   _goal 2.50x_']);
+});
+
+/* ---------------- yesterday's changes ---------------- */
+const ROW = (o) => ({ manual: 0, event_type: 'meta', event_time: '2026-12-08T15:00:00Z', ...o });
+await check("changes: budgets raised and cut with the biggest by name, ads loaded / on / off, at most 3 lines, noise and Meta echoes dropped", () => {
+  const rows = [
+    ROW({ category: 'budget', summary: 'Budget: campaign "Main hat campaign" $1,750/day → $2,100/day', manual: 1, event_type: 'locus_write', object_id: 'c1' }),
+    ROW({ category: 'budget', summary: 'Budget: $1,750.00/day → $2,100.00/day', object_id: 'c1', event_time: '2026-12-08T15:20:00Z' }),   // Meta's echo
+    ROW({ category: 'budget', summary: 'Budget: "Holiday" $100/day → $120/day', object_id: 'c2' }),
+    ROW({ category: 'budget', summary: 'Budget: "Old set" $80/day → $40/day', object_id: 'c3' }),
+    ROW({ category: 'new_creative', summary: 'Created ad', object_id: 'a1' }), ROW({ category: 'new_creative', summary: 'Created ad', object_id: 'a2' }),
+    ROW({ category: 'ad_paused', summary: 'Ad paused', object_id: 'a3' }),
+    ROW({ category: 'ad_relaunched', summary: 'Ad on', object_id: 'a4' }),
+    ROW({ category: 'other', summary: 'Image edited in library' }), ROW({ category: 'billing', summary: 'Account billed' }),
+    ROW({ category: 'review', summary: 'Ad approved' }), ROW({ category: 'other', summary: 'Ad delivered' }),
+  ];
+  assert.equal(clientChanges(rows).length, 7);
+  assert.deepEqual(changeLines(rows), ['Budgets: 2 raised, 1 cut. Main hat campaign $1,750 to $2,100 a day.', 'Ads: 2 new loaded, 1 turned on, 1 turned off.']);
+  assert.deepEqual(changeLines([ROW({ category: 'ad_relaunched', summary: 'on' }), ROW({ category: 'campaign_paused', summary: 'off', object_type: 'CAMPAIGN' })]),
+    ['Ads: 1 turned on.', 'Ad sets and campaigns: 1 turned off.', 'Budgets: no changes.']);
+  assert.deepEqual(changeLines([ROW({ category: 'budget', summary: 'Budget: $10/day → $20/day', object_name: 'Set A' })]), ['Budgets: 1 raised. Set A $10 to $20 a day.', 'Ads: no changes.']);
+  assert.deepEqual(changeLines([ROW({ category: 'billing', summary: 'x' })]), []);
+  assert.deepEqual(changeLines([]), []);
+});
+await check('the changes block: gray, its lines, the button to the client Updates page; left out with no changes', () => {
+  const m = dailyCard({ ...BASE, changes: ['Budgets: 2 raised. Main hat campaign $1,750 to $2,100 a day.', 'Ads: 3 new loaded.'], updates_url: UPDATES_URL('brand_bonk_golf') });
+  lintOk(m, 'changes');
+  const c = m.attachments.at(-1);
+  assert.equal(c.color, GRAY_BAR);
+  assert.equal(c.blocks[0].text.text, "*Yesterday's changes*\n• Budgets: 2 raised. Main hat campaign $1,750 to $2,100 a day.\n• Ads: 3 new loaded.");
+  const btn = c.blocks[1].elements[0];
+  assert.equal(btn.text.text, 'See every change in Locus');
+  assert.equal(btn.url, 'https://mobiuslocus.com/profit/?open=adupdates&act=brand_bonk_golf');
+  assert.equal(btn.action_id, 'noop_open', 'the one link id the router acks');
+  assert.equal(dailyCard(BASE).attachments.length, 3, 'no changes, no block');
+  const ng = dailyCard({ ...BASE, goal_mer: null, changes: ['Ads: 1 turned off.'] });
+  assert.equal(ng.attachments.length, 1, 'with no goal the changes block is still its own gray block');
+});
+await check('plain: the same words as mrkdwn lines (the edit box); textCard keeps the title and the bar (red too); old formats are spotted', () => {
+  const m = dailyCard({ ...BASE, changes: ['Ads: 1 turned off.'] });
+  assert.equal(m.plain, cardText(m));
+  const L = m.plain.split('\n');
+  assert.deepEqual(L.slice(0, 6), ['*Sample Golf · Tuesday, Dec 8*', '_Sales = online store · goal 2.50x MER, break-even 1.80x_', '*Yesterday*', '_Tue, Dec 8_', 'Sales: *$8,219*   _plan $3,032_', 'Ad spend: *$2,564*']);
+  const t = textCard('*Bonk Golf · Tuesday, Dec 8*\nSales $1', 'bad');
+  assert.equal(t.blocks[0].text.text, 'Bonk Golf · Tuesday, Dec 8'); assert.equal(t.attachments[0].color, STATUS_COLOR.bad);
+  assert.ok(oldDaily('*Alpha Golf · Wed, Nov 25*\n*Yesterday*\nSales: *$1*'));
+  assert.ok(oldDaily("*Bonk Golf · Monday, Dec 7*\n*YESTERDAY*\nSales $8,503"), 'the first approved format');
+  assert.ok(!oldDaily(m.plain));
+  assert.ok(sameDaily(m.plain, m.plain + '\n') && !sameDaily(m.plain, m.plain.replace('$8,219', '$8,300')));
+});
+
 /* ---------------- the thread card ---------------- */
-await check('thread: one field per channel, biggest first; ROAS and CPA from Triple Whale; under 2 orders the count; New rows only with data', () => {
-  const t = threadCard({ at: AT, now: AT, channels: [
-    { name: 'Google', spend: 300, attr: { rev: 90, orders: 1 }, nc: { rev: 90, orders: 1 } },
-    { name: 'Meta', spend: 1200, attr: { rev: 3000, orders: 24 }, nc: { rev: 1500, orders: 12 } },
-    { name: 'TikTok', spend: 140, attr: { rev: 0, orders: 0 }, nc: null },
-    { name: 'Snapchat', spend: 60, attr: null, nc: null },
-    { name: 'Vibe', spend: 0, attr: null, nc: null }] });
+await check('thread: header, ONE context line, one colored block per platform biggest first, four fields, no subtitle', () => {
+  const t = threadCard({ date: '2026-12-08', today: '2026-12-09', channels: [
+    { name: 'Google', spend: 255, attr: { rev: 900, orders: 16 } },
+    { name: 'Meta', spend: 2309, attr: { rev: 6368, orders: 118 } },
+    { name: 'Snapchat', spend: 60, attr: { rev: 0, orders: 0 } },
+    { name: 'Vibe', spend: 0, attr: null }] });
   lintOk(t, 'thread');
   assert.equal(header(t), 'Ad spend by channel');
-  assert.equal(t.text, 'Ad spend by channel', 'text fallback');
-  assert.deepEqual(fieldsOf(t), [
-    '*Meta*\nSpend: *$1,200*\nROAS: *2.50x*\nCPA: *$50*\nNew ROAS: *1.25x*\nNew CPA: *$100*',
-    '*Google*\nSpend: *$300*\nOrders: *1*',
-    '*TikTok*\nSpend: *$140*\nOrders: *0*',
-    '*Snapchat*\nSpend: *$60*']);
-  assert.equal(t.blocks.find(b => b.type === 'context').elements[0].text,
-    'Triple Whale, last platform click · 7:05am CT · CPA = ad spend per order · New = first orders from new customers');
+  assert.equal(t.blocks.length, 2);
+  assert.equal(ctxOf(t), `Yesterday, Tue, Dec 8 · Spend: each platform · Attributed: ${ATTR_LABEL}`);
+  assert.equal(ATTR_LABEL, 'Triple Whale, last click');
+  assert.deepEqual(t.attachments.map(a => a.color), [PLATFORM_COLOR.Meta, PLATFORM_COLOR.Google, GRAY_BAR]);
+  assert.deepEqual(t.attachments.map(a => a.blocks.length), [2, 2, 2], 'name + fields, no subtitle');
+  assert.equal(t.attachments[0].blocks[0].text.text, '*Meta*');
+  assert.deepEqual(t.attachments[0].blocks[1].fields.map(f => f.text), ['Ad spend\n*$2,309*', 'Attributed sales\n*$6,368*', 'Attributed orders\n*118*', 'Cost per order\n*$19.57*']);
+  assert.equal(t.attachments[2].blocks[1].fields[3].text, 'Cost per order\n*no orders*');
+  assert.equal(PLATFORM_COLOR.Amazon, '#FF9900'); assert.equal(PLATFORM_COLOR.TikTok, '#111111'); assert.equal(PLATFORM_COLOR.Google, '#34A853');
 });
-await check('thread: no attribution synced = spend only; profit only with trusted costs; nothing at all = null; more than 4 channels fit', () => {
-  const t = threadCard({ at: AT, now: AT, channels: [{ name: 'Meta', spend: 500, attr: null, nc: null }] });
-  assert.deepEqual(fieldsOf(t), ['*Meta*\nSpend: *$500*']);
-  assert.ok(t.blocks.find(b => b.type === 'context').elements[0].text.startsWith('Triple Whale · '));
-  const p = threadCard({ at: AT, now: AT, cm_ok: true, channels: [], profit: { cm: 900, net: 400, fixed: 450, ad_expense: 50 } });
-  lintOk(p, 'profit');
-  assert.deepEqual(fieldsOf(p), ['*Profit*\nContribution margin: *$900*\nFixed costs: *$450*\nExtra ad costs: *$50*\nNet profit: *$400*']);
-  assert.equal(threadCard({ channels: [], cm_ok: false, profit: { cm: 900 } }), null);
+await check('thread: no attribution synced = spend only and the line says so; nothing spent = null', () => {
+  const t = threadCard({ date: '2026-12-08', today: '2026-12-09', channels: [{ name: 'Meta', spend: 500, attr: null }] });
+  assert.deepEqual(t.attachments[0].blocks[1].fields.map(f => f.text), ['Ad spend\n*$500*']);
+  assert.ok(ctxOf(t).endsWith('Attributed: not synced yet, spend only'));
+  assert.equal(threadCard({ channels: [] }), null);
   assert.equal(threadCard({ channels: [{ name: 'Meta', spend: 0 }] }), null);
-  const many = threadCard({ at: AT, now: AT, channels: ['Meta', 'Google', 'TikTok', 'Pinterest', 'Snapchat', 'X'].map((name, i) => ({ name, spend: 600 - i * 50, attr: null, nc: null })), cm_ok: true, profit: { cm: 10 } });
-  assert.equal(fieldsOf(many).length, 7); lintOk(many, 'many');
 });
 
 /* ---------------- the worker: send, edited draft, edit after send ---------------- */
@@ -234,6 +246,7 @@ globalThis.fetch = async (url, init) => {
   if (u.startsWith('https://slack.com/api/')) {
     const method = u.slice('https://slack.com/api/'.length), body = init?.body ? (() => { try { return JSON.parse(init.body); } catch { return { raw: String(init.body) }; } })() : {};
     slack.push({ method, body, token: String(init?.headers?.Authorization || init?.headers?.authorization || '') });
+    if (method === 'conversations.open') return new Response(JSON.stringify({ ok: true, channel: { id: 'D_COLE' } }), { headers: { 'content-type': 'application/json' } });
     return new Response(JSON.stringify({ ok: true, ts: `17000.${slack.length}`, channel: body.channel }), { headers: { 'content-type': 'application/json' } });
   }
   return new Response(JSON.stringify({ error: 'offline' }), { status: 503 });
@@ -246,46 +259,47 @@ const call = async (method, p, body) => {
 };
 const posts = ch => slack.filter(s => s.method === 'chat.postMessage' && s.body.channel === ch);
 const updates = () => slack.filter(s => s.method === 'chat.update' && /^C_(ALPHA|BETA)_CLIENT$/.test(s.body.channel));
+const BOT = 'Bearer xoxb-test', COLE = 'Bearer xoxp-test';
 
 let builtAlpha = null;
-await check('worker: the draft text is the new daily (Edit the post opens with it); THIS WEEK reads the days back to Monday', async () => {
+await check('worker: the draft text is the new daily (Fix the daily opens with it); the week reads the days back to Monday', async () => {
   const g = await call('GET', '/api/brief-client-post?act=brand_alpha&date=2026-11-25');
   assert.equal(g.status, 200, JSON.stringify(g.body));
   assert.equal(g.body.sent, false); assert.equal(g.body.edited, false);
   builtAlpha = g.body.text;
   const L = builtAlpha.split('\n');
   assert.equal(L[0], '*Alpha Golf · Wednesday, Nov 25*', builtAlpha);
-  assert.equal(L[1], '*YESTERDAY*');
-  assert.ok(/^Sales \$[\d,]+ · Ad spend \$[\d,]+ · MER \d\.\d\dx \(plan \d\.\d\dx\)/.test(L[2]), L[2]);
-  assert.equal(L[3], '*THIS WEEK*', 'Mon Nov 23 to Wed Nov 25');
-  assert.equal(L[5], '*NOVEMBER SO FAR*');
-  assert.ok(/^Sales \$[\d,]+ \(plan \$[\d,]+\) · Ad spend/.test(L[6]), L[6]);
-  assert.ok(/more in the thread_$/.test(builtAlpha));
+  assert.ok(/^_Sales = whole store · goal \d\.\d\dx MER_$/.test(L[1]), L[1]);
+  assert.deepEqual(L.slice(2, 4), ['*Yesterday*', '_Wed, Nov 25_']);
+  assert.ok(/^Sales: \*\$[\d,]+\*   _plan \$[\d,]+_$/.test(L[4]), L[4]);
+  assert.ok(L.includes('*Week to date*') && L.includes('_Nov 23 – 25_'), 'Mon Nov 23 to Wed Nov 25');
+  assert.ok(L.includes('*November so far*') && L.includes('_Nov 1 – 25_'));
+  assert.ok(!builtAlpha.includes("WHAT WE'RE DOING"));
   assert.ok(g.body.tone === 'good' || g.body.tone === 'warn', String(g.body.tone));
 });
-await check('worker: an unedited daily goes out as the header plus a colored bar; the thread is the Ad spend by channel card; a missed day gets its own card, no thread promised', async () => {
+await check('worker: the daily, a missed day and the thread go as the LOCUS BOT; colored sections; the thread is one block per platform', async () => {
   const r = await call('POST', '/api/brief-send', { act: 'brand_alpha', date: '2026-11-25', ignore_health: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const p = posts('C_ALPHA_CLIENT');
   assert.equal(p.length, 3, JSON.stringify(p.map(x => x.body.text)));
   const [missed, top, thread] = p.map(x => x.body);
-  assert.ok(p.every(x => x.token === 'Bearer xoxp-test'), 'posted as Cole');
-  for (const [m, what] of [[missed, 'missed'], [top, 'top'], [thread, 'thread']]) { lintOk(m, what); assert.ok(m.text && m.blocks?.length, `${what}: text fallback and blocks`); }
+  assert.ok(p.every(x => x.token === BOT), 'posted as the Locus bot, whatever the senders setting says');
+  assert.ok(p.every(x => x.body.username === 'Locus'));
+  for (const [m, what] of [[missed, 'missed'], [top, 'top'], [thread, 'thread']]) lintOk(m, what);
   assert.equal(missed.blocks[0].text.text, 'Alpha Golf · Tuesday, Nov 24');
-  assert.ok(sections(missed)[0].startsWith('*TUESDAY*\n'), sections(missed)[0]);
-  assert.ok(!JSON.stringify(missed).includes('in the thread'), 'no thread under a missed day, none promised');
+  assert.equal(secs(missed)[0].label, '*Tuesday*');
   assert.equal(top.blocks[0].text.text, 'Alpha Golf · Wednesday, Nov 25');
   assert.ok(top.text.startsWith('Alpha Golf · Wednesday, Nov 25. Sales $'), top.text);
-  assert.equal(top.attachments?.length, 1, 'the colored bar');
-  assert.ok([STATUS_COLOR.good, STATUS_COLOR.warn].includes(top.attachments[0].color));
-  assert.ok(!top.thread_ts && thread.thread_ts === `17000.${slack.indexOf(slack.find(s => s.body === top)) + 1}`, 'the card is a reply under the daily');
+  assert.equal(secs(top).length, 3);
+  assert.ok(secs(top).every(s => [STATUS_COLOR.good, STATUS_COLOR.warn].includes(s.color)), 'no break-even for this brand: green or yellow');
+  assert.ok(!top.thread_ts && thread.thread_ts, 'the card is a reply under the daily');
   assert.equal(thread.blocks[0].text.text, 'Ad spend by channel');
-  const f = thread.blocks.find(b => b.fields).fields.map(x => x.text);
-  /* Meta: $1,800 in, 24 orders on its spend; 2 first orders (c1, c2: $200), c3 bought before; Google 1 order: rates withheld. */
+  assert.equal(thread.blocks[1].elements[0].text, 'Yesterday, Wed, Nov 25 · Spend: each platform · Attributed: Triple Whale, last click');
+  assert.deepEqual(thread.attachments.map(a => a.blocks[0].text.text), ['*Meta*', '*Google*', '*TikTok*']);
   const metaSpend = 700 + (66 % 5) * 20;
-  assert.equal(f[0], `*Meta*\nSpend: *$${metaSpend.toLocaleString('en-US')}*\nROAS: *${(1800 / metaSpend).toFixed(2)}x*\nCPA: *$${Math.round(metaSpend / 24)}*\nNew ROAS: *${(200 / metaSpend).toFixed(2)}x*\nNew CPA: *$${Math.round(metaSpend / 2)}*`);
-  assert.equal(f[1], '*Google*\nSpend: *$200*\nOrders: *1*');
-  assert.equal(f[2], '*TikTok*\nSpend: *$90*\nOrders: *0*');
+  assert.deepEqual(thread.attachments[0].blocks[1].fields.map(f => f.text), [`Ad spend\n*$${metaSpend.toLocaleString('en-US')}*`, 'Attributed sales\n*$1,800*', 'Attributed orders\n*24*',
+    `Cost per order\n*$${(metaSpend / 24).toFixed(2)}*`]);
+  assert.deepEqual(thread.attachments.map(a => a.color), [PLATFORM_COLOR.Meta, PLATFORM_COLOR.Google, PLATFORM_COLOR.TikTok]);
   const ref = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key = 'clientPost:brand_alpha:2026-11-25'`).get().value);
   assert.ok(sameDaily(ref.text, builtAlpha) && Array.isArray(ref.blocks) && ref.tone, 'kept: the words, the blocks and the bar');
   assert.equal(db.prepare(`SELECT status FROM briefs WHERE act_id = 'brand_alpha' AND date = '2026-11-25'`).get().status, 'sent');
@@ -297,13 +311,13 @@ await check('worker: Edit the sent post with no change leaves it alone; a change
   const same = await call('PUT', '/api/brief-client-post', { act: 'brand_alpha', date: '2026-11-25', text: g.body.text });
   assert.equal(same.status, 200, JSON.stringify(same.body)); assert.equal(same.body.unchanged, true);
   assert.equal(updates().length, before, 'no chat.update for an unchanged post');
-  const changed = g.body.text.replace("*NOVEMBER SO FAR*", "*NOVEMBER SO FAR*\nBlack Friday starts tonight.");
+  const changed = g.body.text.replace('*November so far*', '*November so far*\nBlack Friday starts tonight.');
   const r = await call('PUT', '/api/brief-client-post', { act: 'brand_alpha', date: '2026-11-25', text: changed });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  const u = updates().at(-1).body;
-  assert.equal(u.blocks[0].text.text, 'Alpha Golf · Wednesday, Nov 25');
-  assert.equal(u.attachments.length, 1); assert.ok(u.attachments[0].blocks[0].text.text.includes('Black Friday starts tonight.'));
-  lintOk({ text: u.text, blocks: u.blocks, attachments: u.attachments }, 'edited');
+  const u = updates().at(-1);
+  assert.equal(u.token, BOT, 'the bot edits its own post');
+  assert.equal(u.body.blocks[0].text.text, 'Alpha Golf · Wednesday, Nov 25');
+  assert.equal(u.body.attachments.length, 1); assert.ok(u.body.attachments[0].blocks[0].text.text.includes('Black Friday starts tonight.'));
   const ref = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key = 'clientPost:brand_alpha:2026-11-25'`).get().value);
   assert.ok(ref.text === changed && ref.edited_at && ref.tone);
 });
@@ -313,15 +327,15 @@ await check('worker: a post from before this change (no blocks kept) is edited w
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.deepEqual(updates().at(-1).body, { channel: 'C_BETA_CLIENT', ts: '16000.1', text: '*Beta Socks · Daily update* fixed' });
 });
-await check('worker: an OLD-FORMAT draft nobody typed is dropped on read and the new daily is built; a typed one stays', async () => {
-  const oldBuilt = '*Beta Socks · Wed, Nov 25*\n*Yesterday*\nSales: *$3,100*\n_Triple Whale · 7:05am CT_';
+await check('worker: an OLD-FORMAT draft nobody typed is dropped on read and the new daily is built', async () => {
+  const oldBuilt = "*Beta Socks · Wednesday, Nov 25*\n*YESTERDAY*\nSales $3,100 · Ad spend $900\n_Triple Whale · more in the thread_";
   db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('clientBuilt:brand_beta:2026-11-25', ?)`).run(oldBuilt);
-  db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('clientDraft:brand_beta:2026-11-25', ?)`).run(oldBuilt.replace('7:05am', '7:10am'));
+  db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('clientDraft:brand_beta:2026-11-25', ?)`).run(oldBuilt + '\n');
   const g = await call('GET', '/api/brief-client-post?act=brand_beta&date=2026-11-25');
-  assert.equal(g.body.edited, false); assert.ok(g.body.text.startsWith('*Beta Socks · Wednesday, Nov 25*\n*YESTERDAY*\n'), g.body.text);
+  assert.equal(g.body.edited, false); assert.ok(g.body.text.startsWith('*Beta Socks · Wednesday, Nov 25*\n_Sales = '), g.body.text);
   assert.equal(db.prepare(`SELECT COUNT(*) n FROM settings WHERE key = 'clientDraft:brand_beta:2026-11-25'`).get().n, 0);
 });
-await check('worker: an EDITED draft goes out as the person\'s text exactly as typed; with a title line it keeps the header and the bar; the thread is still the card', async () => {
+await check('worker: an EDITED draft goes out as the person\'s text exactly as typed, inside yesterday\'s bar; the thread is still the card', async () => {
   const typed = '*Beta Socks · Wednesday, Nov 25*\nMorning! Yesterday was $3,100 in sales on $900 of ads.\nBlack Friday ads go live tonight.';
   const put = await call('PUT', '/api/brief-client-post', { act: 'brand_beta', date: '2026-11-25', text: typed });
   assert.equal(put.status, 200, JSON.stringify(put.body)); assert.equal(put.body.edited, true);
@@ -332,64 +346,93 @@ await check('worker: an EDITED draft goes out as the person\'s text exactly as t
   const [top, thread] = posts('C_BETA_CLIENT').map(x => x.body);
   assert.equal(top.blocks[0].text.text, 'Beta Socks · Wednesday, Nov 25');
   assert.equal(top.attachments[0].blocks[0].text.text, typed.split('\n').slice(1).join('\n'), 'the words exactly as typed');
-  lintOk(top, 'edited top');
-  assert.equal(thread.blocks[0].text.text, 'Ad spend by channel'); lintOk(thread, 'thread');
+  assert.equal(thread.blocks[0].text.text, 'Ad spend by channel');
   const ref = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key = 'clientPost:brand_beta:2026-11-25'`).get().value);
   assert.ok(ref.text === typed);
 });
-await check('worker: a draft saved with no change (only the source line differs) is not an edit: the card goes out', async () => {
+await check('worker: a draft saved with no change is not an edit: the card goes out', async () => {
   db.prepare(`UPDATE briefs SET status = 'draft' WHERE act_id = 'brand_alpha' AND date = '2026-11-25'`).run();
   db.prepare(`DELETE FROM settings WHERE key = 'clientPost:brand_alpha:2026-11-25'`).run();
   db.prepare(`UPDATE briefs SET status = 'sent' WHERE act_id = 'brand_alpha' AND date = '2026-11-24'`).run();
   const g = await call('GET', '/api/brief-client-post?act=brand_alpha&date=2026-11-25');
-  await call('PUT', '/api/brief-client-post', { act: 'brand_alpha', date: '2026-11-25', text: g.body.text.replace(/_Triple Whale/, '_Shopify') });
+  await call('PUT', '/api/brief-client-post', { act: 'brand_alpha', date: '2026-11-25', text: g.body.text + '\n' });
   const n = posts('C_ALPHA_CLIENT').length;
   const r = await call('POST', '/api/brief-send', { act: 'brand_alpha', date: '2026-11-25', ignore_health: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const top = posts('C_ALPHA_CLIENT')[n].body;
-  assert.ok(Array.isArray(top.blocks) && top.blocks[0].type === 'header' && top.attachments?.[0].blocks.some(b => b.type === 'context'), 'sent as the card');
+  assert.ok(Array.isArray(top.blocks) && top.blocks[1].type === 'context' && top.attachments?.length >= 3, 'sent as the card');
 });
-await check('worker: Add note stores the day; the note is that day\'s WHAT WE\'RE DOING and not the next day\'s', async () => {
+await check("worker: Cole's note is NEVER in the daily; Send posts it as COLE, in the channel (not the thread), right after the daily and thread", async () => {
   const p = await call('PUT', '/api/brief-note', { act: 'brand_beta', text: 'Christmas order-by ads go live Thursday.', date: '2026-11-25' });
   assert.equal(p.status, 200, JSON.stringify(p.body));
   db.prepare(`DELETE FROM settings WHERE key = 'clientDraft:brand_beta:2026-11-25'`).run();
   db.prepare(`DELETE FROM settings WHERE key = 'clientPost:brand_beta:2026-11-25'`).run();
+  db.prepare(`UPDATE briefs SET status = 'draft' WHERE act_id = 'brand_beta' AND date = '2026-11-25'`).run();
   const g = await call('GET', '/api/brief-client-post?act=brand_beta&date=2026-11-25');
-  assert.ok(g.body.text.includes("*WHAT WE'RE DOING*\nChristmas order-by ads go live Thursday."), g.body.text);
+  assert.ok(!g.body.text.includes('Christmas order-by'), 'not in the daily');
+  const n = posts('C_BETA_CLIENT').length;
+  const r = await call('POST', '/api/brief-send', { act: 'brand_beta', date: '2026-11-25', ignore_health: true });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const [daily, thread, note] = posts('C_BETA_CLIENT').slice(n);
+  assert.equal(daily.token, BOT); assert.equal(thread.token, BOT); assert.ok(thread.body.thread_ts);
+  assert.equal(note.token, COLE, 'the note goes as Cole');
+  assert.equal(note.body.text, 'Christmas order-by ads go live Thursday.');
+  assert.ok(!note.body.thread_ts && !note.body.blocks && !('username' in note.body), 'a plain channel message, not in the thread');
+  assert.ok(!JSON.stringify(daily.body).includes('Christmas'), 'never inside the daily');
+  const kept = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key = 'clientNotePost:brand_beta:2026-11-25'`).get().value);
+  assert.equal(kept.text, 'Christmas order-by ads go live Thursday.');
   const g2 = await call('GET', '/api/brief-client-post?act=brand_beta&date=2026-11-24');
   assert.ok(!String(g2.body.text).includes('Christmas order-by'), 'not the day before');
 });
-
-await check('worker: with no note, WHAT WE\'RE DOING is one or two client_why lines from that day\'s changes (the brand\'s day, each once)', async () => {
-  try { db.exec(`ALTER TABLE activities ADD COLUMN client_why TEXT`); } catch { /* already there */ }
+await check("worker: yesterday's changes come from the brand's day in the Change Log, in client words, with the Updates button", async () => {
   db.prepare(`INSERT INTO connections (id, brand_id, kind, external_id, is_primary) VALUES ('cx_a', 'brand_alpha', 'meta', 'act_alpha', 1)`).run();
-  const ins = db.prepare(`INSERT INTO activities (id, act_id, event_time, event_type, category, summary, confirmed, client_why) VALUES (?, 'act_alpha', ?, 'x', 'budget', 's', 0, ?)`);
-  ins.run('w1', '2026-11-25T15:00:00Z', 'We raised the Black Friday budget because sales held');
-  ins.run('w2', '2026-11-25T16:00:00Z', 'We raised the Black Friday budget because sales held');
-  ins.run('w3', '2026-11-25T17:00:00Z', 'Two tired ads came off.');
-  ins.run('w4', '2026-11-26T03:00:00Z', 'Late night change, still Nov 25 in Chicago.');
-  ins.run('w5', '2026-11-26T15:00:00Z', 'Next day, not this one.');
+  const ins = db.prepare(`INSERT INTO activities (id, act_id, event_time, event_type, category, summary, confirmed, manual, object_id, object_name) VALUES (?, 'act_alpha', ?, ?, ?, ?, 0, ?, ?, ?)`);
+  ins.run('w1', '2026-11-25T15:00:00Z', 'locus_write', 'budget', 'Budget: campaign "Black Friday" $500/day → $700/day', 1, 'c1', 'Black Friday');
+  ins.run('w2', '2026-11-25T15:30:00Z', 'UPDATE_CAMPAIGN_BUDGET', 'budget', 'Budget: $500.00/day → $700.00/day', 0, 'c1', 'Black Friday');
+  ins.run('w3', '2026-11-25T17:00:00Z', 'x', 'ad_paused', 'Ad paused', 0, 'a1', 'Old ad');
+  ins.run('w4', '2026-11-26T03:00:00Z', 'x', 'new_creative', 'Created ad', 0, 'a2', 'New ad');   // still Nov 25 in Chicago
+  ins.run('w5', '2026-11-26T15:00:00Z', 'x', 'ad_paused', 'Ad paused', 0, 'a3', 'Next day');
+  ins.run('w6', '2026-11-25T18:00:00Z', 'x', 'other', 'Image edited in library', 0, 'a4', 'x');
   db.prepare(`DELETE FROM settings WHERE key = 'clientDraft:brand_alpha:2026-11-25'`).run();
   db.prepare(`DELETE FROM settings WHERE key = 'clientPost:brand_alpha:2026-11-25'`).run();
+  db.prepare(`UPDATE briefs SET status = 'draft' WHERE act_id = 'brand_alpha' AND date = '2026-11-25'`).run();
   const g = await call('GET', '/api/brief-client-post?act=brand_alpha&date=2026-11-25');
-  const i = g.body.text.indexOf("*WHAT WE'RE DOING*\n");
+  const i = g.body.text.indexOf("*Yesterday's changes*");
   assert.ok(i > 0, g.body.text);
-  const line = g.body.text.slice(i).split('\n')[1];
-  assert.equal(line, 'Late night change, still Nov 25 in Chicago. Two tired ads came off.');
+  assert.deepEqual(g.body.text.slice(i).split('\n').slice(1, 3), ['• Budgets: 1 raised. Black Friday $500 to $700 a day.', '• Ads: 1 new loaded, 1 turned off.']);
+  const n = posts('C_ALPHA_CLIENT').length;
+  await call('POST', '/api/brief-send', { act: 'brand_alpha', date: '2026-11-25', ignore_health: true });
+  const top = posts('C_ALPHA_CLIENT')[n].body;
+  const c = top.attachments.at(-1);
+  assert.equal(c.color, GRAY_BAR);
+  assert.equal(c.blocks[1].elements[0].url, 'https://mobiuslocus.com/profit/?open=adupdates&act=brand_alpha');
+});
+await check('worker: POST /api/brief-test posts the daily and thread as the bot and a note as Cole into Cole\'s DM with the app; nothing recorded as sent', async () => {
+  const before = db.prepare(`SELECT status FROM briefs WHERE act_id = 'brand_beta' AND date = '2026-11-25'`).get().status;
+  db.prepare(`DELETE FROM settings WHERE key = 'briefNote:brand_beta'`).run();
+  const r = await call('POST', '/api/brief-test', { act: 'brand_beta' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.date, '2026-11-25'); assert.equal(r.body.channel, 'D_COLE');
+  const open = slack.filter(s => s.method === 'conversations.open').at(-1);
+  assert.equal(open.body.users, 'U06C37MDWD7'); assert.equal(open.token, BOT);
+  const [daily, thread, note] = posts('D_COLE');
+  assert.equal(daily.token, BOT); assert.equal(daily.body.blocks[0].text.text, 'Beta Socks · Wednesday, Nov 25');
+  assert.equal(thread.token, BOT); assert.equal(thread.body.thread_ts, r.body.daily_ts);
+  assert.equal(note.token, COLE); assert.ok(!note.body.thread_ts && /Test note for Beta Socks/.test(note.body.text));
+  assert.equal(db.prepare(`SELECT status FROM briefs WHERE act_id = 'brand_beta' AND date = '2026-11-25'`).get().status, before);
+  const bad = await AH.fetch(new Request('https://ah.test/api/brief-test', { method: 'POST', body: '{"act":"brand_beta"}', headers: { 'Content-Type': 'application/json' } }), env, { waitUntil() {} });
+  assert.ok(bad.status === 401 || bad.status === 403, String(bad.status));
 });
 
 if (process.argv.includes('--sample')) {
   const out = process.argv[process.argv.indexOf('--sample') + 1];
-  const daily = dailyCard({ ...CLASSES.Amazon, brand: 'Sample Golf', next: 'Black Friday ads go live tonight at 6pm.' });
-  const thread = threadCard({ at: AT, now: AT, cm_ok: true, profit: { cm: 1520 }, channels: [
-    { name: 'Meta', spend: 1240, attr: { rev: 3220, orders: 31 }, nc: { rev: 1610, orders: 17 } },
-    { name: 'Google', spend: 310, attr: { rev: 905, orders: 9 }, nc: { rev: 260, orders: 3 } },
-    { name: 'TikTok', spend: 90, attr: { rev: 60, orders: 1 }, nc: null }] });
-  /* Block Kit Builder takes { blocks } as is: the daily in <file>, its thread in <file>-thread.json. `text` rides along
-     as the notification fallback the send uses (the Builder ignores it). */
+  const daily = dailyCard({ ...BASE, brand: 'Sample Golf', extra: [{ label: 'Amazon', day: { sales: 1961 }, week: { sales: 4690 }, month: { sales: 14097 } }],
+    changes: ['Budgets: 2 raised. Main hat campaign $1,750 to $2,100 a day.', 'Ads: 3 new loaded.'], updates_url: UPDATES_URL('brand_sample') });
+  const thread = threadCard({ date: '2026-12-08', today: '2026-12-09', channels: [
+    { name: 'Meta', spend: 2309, attr: { rev: 6368, orders: 118 } }, { name: 'Google', spend: 255, attr: { rev: 900, orders: 16 } }] });
   const threadOut = out.replace(/(\.json)?$/, '-thread.json');
   fs.writeFileSync(out, JSON.stringify({ text: daily.text, blocks: daily.blocks, attachments: daily.attachments }, null, 2) + '\n');
-  fs.writeFileSync(threadOut, JSON.stringify({ text: thread.text, blocks: thread.blocks }, null, 2) + '\n');
+  fs.writeFileSync(threadOut, JSON.stringify({ text: thread.text, blocks: thread.blocks, attachments: thread.attachments }, null, 2) + '\n');
   console.log('wrote', out, 'and', threadOut);
 }
 console.log(`\n${passed}/${passed + failed} passed`);

@@ -369,14 +369,47 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-dlb-s{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 .mr-sh .mr-dlb .mr-pill{margin-bottom:0}
 .mr-dlb .mr-cl-from{margin:0}
-/* the daily as the client sees it: Slack's message with its colored side bar */
-.mr-dp{--bar:color-mix(in oklab,var(--ink) 22%,transparent);padding:14px 16px 14px 18px;border-radius:var(--r2);background:var(--surface);box-shadow:inset 4px 0 0 var(--bar),var(--sh-tile);font-size:var(--t2);line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.mr-dp-t{font:800 var(--t3) var(--sans);margin-bottom:8px}
-.mr-dp-b{display:grid;gap:2px}
-.mr-dp-k{font-weight:800;font-size:var(--t1);letter-spacing:.04em;margin-top:8px}
-.mr-dp-k:first-child{margin-top:0}
-.mr-dp-l b{font-weight:700}
-.mr-dp-x{margin-top:10px;font-size:var(--t1);color:var(--muted)}
+/* the daily as the client sees it (round 2, 2026-12-09 night): drawn like a Slack message. The app's avatar (the ember
+   tile with its L and dot), the name line with the APP tag, the blocks, each attachment with its colored bar, "1 reply"
+   that opens the thread, the note as the person's own message under it. Slack's own light look on any theme. */
+.mr-sk{--sk-ink:#1D1C1D;--sk-mute:#616061;--sk-line:#DDDDDD;background:#fff;color:var(--sk-ink);border-radius:var(--r2);box-shadow:var(--sh-tile);padding:14px 16px 10px;display:grid;gap:12px;font:15px/1.46 -apple-system,BlinkMacSystemFont,"Segoe UI",Lato,Helvetica,Arial,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mr-sk-msg{display:grid;grid-template-columns:36px minmax(0,1fr);gap:8px;align-items:start}
+.mr-sk-msg[hidden]{display:none}
+.mr-sk-av{width:36px;height:36px;border-radius:8px;display:grid;place-items:center;flex:none;overflow:hidden}
+.mr-sk-av.app{background:radial-gradient(120% 120% at 30% 20%,#FF9A45,#FF4D00 60%,#C93A00);box-shadow:inset 0 0 0 1px rgba(255,170,110,.35)}
+.mr-sk-av.app svg{width:21px;height:21px}
+.mr-sk-av.you{background:#4A154B;color:#fff;font:700 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.mr-sk-main{display:grid;gap:2px}
+.mr-sk-who{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.mr-sk-who b{font-weight:900;font-size:15px}
+.mr-sk-tag{font-size:10px;font-weight:700;letter-spacing:.03em;color:var(--sk-mute);background:#EBEBEB;border-radius:3px;padding:1px 4px;line-height:1.3}
+.mr-sk-time{font-size:12px;color:var(--sk-mute)}
+.mr-sk-body{display:grid;gap:6px}
+.mr-sk-hd{font-weight:900;font-size:18px;line-height:1.33;margin-top:2px}
+.mr-sk-cx{font-size:12.5px;color:var(--sk-mute);display:flex;gap:8px;flex-wrap:wrap}
+.mr-sk-cx b{color:var(--sk-ink)}
+.mr-sk-hr{border:0;border-top:1px solid var(--sk-line);margin:4px 0;width:100%}
+.mr-sk-tx b{font-weight:700}
+.mr-sk-tx i,.mr-sk-f i{color:var(--sk-mute);font-size:13px}
+.mr-sk-fl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;margin-top:2px}
+.mr-sk-f b{font-weight:700}
+.mr-sk-att{display:grid;gap:4px;padding:2px 0 2px 12px;border-left:4px solid var(--bar);border-radius:2px;margin-top:2px}
+.mr-sk-ac{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.mr-sk-btn{display:inline-flex;align-items:center;min-height:30px;padding:0 12px;border:1px solid #BBBBBB;border-radius:6px;font-weight:700;font-size:13px;color:var(--sk-ink);text-decoration:none;background:#fff}
+@media (hover:hover){a.mr-sk-btn:hover{background:#F8F8F8}}
+.mr-sk .mr-sk-rep{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:3px 8px 3px 3px;border:1px solid transparent;border-radius:6px;font-size:13px;color:#1264A3;justify-self:start;cursor:pointer;background:none;font-family:inherit}
+@media (hover:hover){.mr-sk .mr-sk-rep:hover{background:#fff;border-color:var(--sk-line)}}
+.mr-sk-rep .mr-sk-av{width:22px;height:22px;border-radius:5px}
+.mr-sk-rep .mr-sk-av svg{width:13px;height:13px}
+.mr-sk-rep b{font-weight:700}
+.mr-sk-rep span:not(.mr-sk-av){color:var(--sk-mute)}
+.mr-sk-rep .mr-sk-arr{color:#1264A3}
+.mr-sk-thread{margin-left:44px;padding:10px 0 4px 12px;border-left:2px solid var(--sk-line)}
+.mr-sk-thread[hidden]{display:none}
+.mr-sk-msg.note{padding-top:10px;border-top:1px solid #F0F0F0}
+.mr-dlb .mr-cl-go .mr-btn{white-space:nowrap}
+.mr-sk :is(button,a):focus-visible{outline:2px solid #1264A3;outline-offset:2px}
+@media (max-width:640px){.mr-sk{padding:12px 12px 8px}.mr-sk-thread{margin-left:0}.mr-sk-fl{gap:8px 12px}.mr-sk-hd{font-size:17px}}
 /* the sparkline's hover box sits beside the guide (kit/hovertip.js) */
 .mr-spw{position:relative;margin-top:16px}
 .mr-spw .mr-spark{margin-top:0}

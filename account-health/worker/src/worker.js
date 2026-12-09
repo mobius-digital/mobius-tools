@@ -40,7 +40,7 @@ import { handleSocialPost, socialPostTick, socialResultsTick, socialNudgeTick, h
 import { handleMake as handleMakeApp, serveMakeMedia, runExit } from './make.js';
 import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, useFetch as calendarFetch, calendarData, teamOf as calendarTeam, clientCalendarFor } from './calendar.js';
 /* The client posts (2026-10-19 reporting audit): the six-line daily and the weekly / monthly shape, built from stored numbers. */
-import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel } from './clientpost.js';
+import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
 import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
 /* Brand costs and net profit after fixed costs (2026-11-25): the same pure functions the profit worker prices with. */
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
@@ -65,8 +65,8 @@ import { morningCardTick, previewCard, teamPost, tagOf, cardActionDone, cardCall
 import { handlePrefs, morningPeople } from './prefs.js';
 import { handleNotifyAreas } from './notifyareas.js';
 import { morningTick, handleMorning } from './morning.js';
-import { coleMorningTick, handleColeMorning } from './colemorning.js';
-import { handleMorningReport } from './morningreport.js';
+import { coleMorningTick, handleColeMorning, goalMer } from './colemorning.js';
+import { handleMorningReport, breakEvenOf } from './morningreport.js';
 import { standingTick, handleStanding, handleClientUpdateButton } from './standing.js';
 import { todayTick } from './todaypost.js';
 import { laneBlocks, laneLines, lanePost, laneWho, laneOwner, fyi, roundupTick } from './lane.js';
@@ -3472,8 +3472,12 @@ async function sendBrief(env, acct, date, { skipIfSent = false, useStored = fals
      typed, as a plain text post, the way every daily went before; the thread under it is still the card. A draft that
      matches the built daily (only its time line differs, sameDaily) is not an edit and sends the blocks. */
   const today = localDate(acct.tz || BRIEF_TZ);
-  const rest = await clientThreadFor(env, acct, date, full).catch(() => null);
+  const rest = await clientThreadFor(env, acct, date, full, today).catch(() => null);
   const built = await clientDailyFor(env, acct, date, text, full, { card: true, thread: rest, today });
+  /* COLE'S NOTE IS ITS OWN MESSAGE (round 2, 2026-12-09 night): never inside the daily. The daily and its thread go as
+     the Locus bot (sender.js locks client_daily); the note goes right after them as Cole (his user token), in the
+     channel, not in the thread. */
+  const note = await briefNoteFor(env, acct.act_id, date).catch(() => null);
   const draft = await clientDraftOf(env, acct.act_id, date);
   const edited = !!draft && !sameDaily(draft, built.plain) && !sameDaily(draft, await getSetting(env, `clientBuilt:${acct.act_id}:${date}`).catch(() => null));
   const out = edited ? draft : built.plain;
@@ -3495,10 +3499,13 @@ async function sendBrief(env, acct, date, { skipIfSent = false, useStored = fals
     /* The reply failing must not unsend the headline the client already has: the send is recorded either way,
        and the internal channel hears about the missing thread. */
     if (rest && top?.ts) {
-      await slackPost(env, channel, rest.text, rest.blocks, { kind: 'client_daily', thread_ts: top.ts }).catch(e =>
+      await slackPost(env, channel, rest.text, rest.blocks, { kind: 'client_daily', thread_ts: top.ts, ...(rest.attachments ? { attachments: rest.attachments } : {}) }).catch(e =>
         internalChannel(acct) && lanePost(env, { slackPost }, acct.slack_channel, { lane: 'CLIENT', brand: acct.name, who: COLE_SLACK,
           ask: 'Post the full brief in the thread under today\'s client daily by hand', why: `the daily went out but its thread did not (${String(e.message).slice(0, 160)})` }).catch(() => {}));
     }
+    if (note && top?.ts) await postClientNote(env, acct, date, channel, note).catch(e =>
+      internalChannel(acct) && lanePost(env, { slackPost }, acct.slack_channel, { lane: 'CLIENT', brand: acct.name, who: COLE_SLACK,
+        ask: 'Post your note under today\'s client daily by hand', why: `the daily went out but your note did not (${String(e.message).slice(0, 160)})` }).catch(() => {}));
     await upsertBrief(env, acct.act_id, date, 'sent', channel, text, r?.data);
     // The review card in the internal channel still shows a live Send button
     // for a brief the client now has. Redraw it before anyone presses it again.
@@ -3525,6 +3532,37 @@ async function sendBrief(env, acct, date, { skipIfSent = false, useStored = fals
        shows it) and to the internal channel via alertBriefFailure. */
     return { name: acct.name, error: e.message, draft_intact: true };
   }
+}
+
+/** Cole's note under a client daily: a plain channel message from his own Slack (asUser, never the bot), kept in
+ *  settings clientNotePost:<act>:<date> so the Morning report can say it went. */
+async function postClientNote(env, acct, date, channel, note, { post = slackPost } = {}) {
+  const t = String(note || '').trim();
+  if (!t) return null;
+  const p = await post(env, channel, t, null, { asUser: true });
+  await putSetting(env, `clientNotePost:${acct.act_id}:${date}`, JSON.stringify({ channel: p?.channel || channel, ts: p?.ts || null, text: t, at: new Date().toISOString() })).catch(() => {});
+  return p;
+}
+
+/** The test send (POST /api/brief-test): the same build as sendBrief, posted to Cole's DM with the Locus app. The DM is
+ *  opened by the bot, so the note (Cole's user token) lands in the same conversation, right under the daily. */
+async function briefTestSend(env, acct, { date = null, note = null } = {}, { api = slackApi, post = slackPost } = {}) {
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : addDays(localDate(acct.tz || BRIEF_TZ), -1);
+  const today = addDays(day, 1);
+  const full = await briefData(env, acct, day).catch(() => null);
+  if (!full) return { error: `no numbers for ${acct.name} on ${day}` };
+  const open = await api(env, 'conversations.open', { users: COLE_SLACK });
+  const dm = open?.channel?.id;
+  if (!dm) return { error: `could not open the DM with the app (${open?.error || 'no channel'})` };
+  const rest = await clientThreadFor(env, acct, day, full, today).catch(() => null);
+  const built = await clientDailyFor(env, acct, day, null, full, { card: true, thread: rest, today });
+  const top = await post(env, dm, built.text, built.blocks, { kind: 'client_daily', ...(built.attachments ? { attachments: built.attachments } : {}) });
+  let thread = null;
+  if (rest && top?.ts) thread = await post(env, dm, rest.text, rest.blocks, { kind: 'client_daily', thread_ts: top.ts, ...(rest.attachments ? { attachments: rest.attachments } : {}) });
+  const n = String(note || '').trim() || (await briefNoteFor(env, acct.act_id, day).catch(() => null))
+    || `Test note for ${acct.name}: this is where your note goes, as you, right under the daily.`;
+  const noteMsg = top?.ts ? await post(env, dm, n, null, { asUser: true }) : null;
+  return { ok: true, act: acct.act_id, date: day, channel: dm, daily_ts: top?.ts || null, thread_ts: thread?.ts || null, note_ts: noteMsg?.ts || null };
 }
 
 /* INTERNAL-ONLY BRANDS POST TO THEIR OWN CHANNEL (Cole, 2026-10-25: Lucky has no client channel, and the team still
@@ -3565,16 +3603,14 @@ async function postReportToTeam(env, acct, period, start) {
 /** The thread reply under the client daily (clientpost.js threadCard, "Ad spend by channel"): per channel that spent,
  *  its spend, Triple Whale's ROAS and CPA, and new-customer ROAS and CPA when the data exists; contribution margin only
  *  when judgeCogs trusts the cost data. null when the day has no numbers. Returns { text, blocks, plain }. */
-async function clientThreadFor(env, acct, date, data) {
+async function clientThreadFor(env, acct, date, data, today = null) {
   const day = (data?.days || []).find(x => x.date === date);
   const a = day?.a;
   if (!a || a.sales == null) return null;
-  const q = data?.cogs_quality?.verdict;
   const channels = await clientChannelsFor(env, acct, date, a).catch(e => { console.log(`client thread ${acct.name}: ${e.message}`); return []; });
-  return threadCard({
-    currency: acct.currency, channels, cm_ok: !!q && q !== 'broken' && q !== 'none',
-    profit: { cm: a.cm ?? null, ...(data?.fixed?.in_posts && a.net != null ? { net: a.net, fixed: a.fixed ?? 0, ad_expense: a.ad_expense ?? 0 } : { net: null }) },
-  });
+  /* Round 2 (2026-12-09): one block per platform (Ad spend, Attributed sales, orders, cost per order). Profit and the
+     new-customer rates left the client thread with it. */
+  return threadCard({ currency: acct.currency, channels, date, today: today || localDate(acct.tz || BRIEF_TZ) });
 }
 /* WHERE THE CHANNEL NUMBERS COME FROM (nothing invented; a number Locus does not hold is a row left out):
    spend = the platform's (Meta from Meta's own API via briefData, the rest from Triple Whale's per-platform spend
@@ -3664,44 +3700,36 @@ async function dailyChannelsFor(env, acct, date, { amz = null, amzMonth = null, 
 }
 /** The Monday of the week a day falls in. */
 const mondayOf = ymd => addDays(ymd, -((new Date(`${ymd}T12:00:00Z`).getUTCDay() + 6) % 7));
-/** WHAT WE'RE DOING with no note: the newest one or two lines written for the client (client_why) on the day's
- *  changes (the brand's local day), each once. '' when there are none. */
-async function clientWhyFor(env, acct, date) {
+/** YESTERDAY'S CHANGES (round 2, 2026-12-09): the Change Log rows of the brand's local day, for clientpost.js
+ *  changeLines (which drops machine noise and Meta's echo of our own writes and keeps two or three client lines). */
+async function clientChangesFor(env, acct, date) {
   const { results } = await env.DB.prepare(
-    `SELECT a.client_why, a.event_time FROM activities a JOIN connections c ON c.kind = 'meta' AND c.external_id = a.act_id
-      WHERE c.brand_id = ?1 AND a.event_time >= ?2 AND a.event_time < ?3 AND a.confirmed <> -1 AND TRIM(COALESCE(a.client_why, '')) <> ''
-      ORDER BY a.event_time DESC LIMIT 20`,
+    `SELECT a.category, a.summary, a.manual, a.event_type, a.object_id, a.object_type, a.object_name, a.event_time
+       FROM activities a JOIN connections c ON c.kind = 'meta' AND c.external_id = a.act_id
+      WHERE c.brand_id = ?1 AND a.event_time >= ?2 AND a.event_time < ?3 AND a.confirmed <> -1
+      ORDER BY a.event_time LIMIT 500`,
   ).bind(acct.act_id, addDays(date, -1), addDays(date, 2)).all().catch(() => ({ results: [] }));
-  const tz = acct.tz || BRIEF_TZ, seen = new Set(), out = [];
-  for (const r of results || []) {
-    const t = Date.parse(r.event_time);
-    if (!isFinite(t) || localDate(tz, new Date(t)) !== date) continue;
-    let w = String(r.client_why || '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
-    if (!w || seen.has(w.toLowerCase())) continue;
-    seen.add(w.toLowerCase());
-    if (!/[.!?]$/.test(w)) w += '.';
-    out.push(w);
-    if (out.length >= 2) break;
-  }
-  return out.join(' ');
+  const tz = acct.tz || BRIEF_TZ;
+  return (results || []).filter(r => { const t = Date.parse(r.event_time); return isFinite(t) && localDate(tz, new Date(t)) === date; });
 }
 /* THE CLIENT DAILY, COLE'S APPROVED FORMAT (2026-12-09, clientpost.js dailyCard). Returns the mrkdwn lines (`plain`,
    what the draft card shows and the Fix the daily box opens with); `card: true` returns the whole
    { text, blocks, attachments, plain, tone } for a send. `thread` = the thread card (or null for none); left out, it is
    built here so the context line only promises a thread that exists. `today` = the send day, for "Yesterday".
    THIS WEEK = Monday to the day covered; a week that starts in the month before reads that month's days too (one more
-   briefData read, only on the first days of a month). WHAT WE'RE DOING = Cole's note for the day (briefNoteFor), else
-   one or two client_why lines from the day's changes, else nothing. */
+   briefData read, only on the first days of a month).
+   ROUND 2 (2026-12-09 night, Cole's approved mock): each section's bar = its MER against the brand's goal MER
+   (colemorning.js goalMer) and break-even (morningreport.js breakEvenOf); the gray "Yesterday's changes" block from the
+   Change Log replaces WHAT WE'RE DOING. Cole's note is NEVER in the daily: sendBrief posts it as him, right under it.
+   `next: false` (a missed day's catch-up post) leaves the changes block out. `thread` is kept for old callers. */
 async function clientDailyFor(env, acct, date, text, data, { next = true, card = false, thread, today = null } = {}) {
   const days = (data?.days || []).filter(x => x.a?.sales != null && x.date <= date);
   const day = days.find(x => x.date === date) || null;
   const mtd = days.reduce((n, x) => n + (x.a.sales || 0), 0);
   const mStart = date.slice(0, 8) + '01', wk = mondayOf(date);
-  const nextLine = next ? await briefNoteFor(env, acct.act_id, date).catch(() => null) : null;
-  const doing = nextLine || (next ? await clientWhyFor(env, acct, date).catch(() => '') : '');
+  const chRows = next ? await clientChangesFor(env, acct, date).catch(() => []) : [];
   const amz = await amazonOrdersByDay(env, acct, wk < mStart ? wk : mStart, date).catch(() => null);
   const amzMonth = amazonSum(amz, mStart, date);
-  const th = thread !== undefined ? thread : await clientThreadFor(env, acct, date, data).catch(() => null);
   /* SALES = THE ONLINE STORE, OTHER CHANNELS ON THEIR OWN LINES (2026-12-09, dailychannels.js). When Shopify's online
      store split covers the whole month so far, Sales, MER and the week are the online store's; else the whole store.
      The brand's other channels (Brand settings > Daily channels) each get a short line under Sales. */
@@ -3726,8 +3754,11 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
       else for (const x of pDays) { week.sales += W ? (pWeb[x.date] || 0) : (x.a.sales || 0); week.spend += x.a.spend || 0; }
     }
   }
+  if (week) week.from = wk;
   const m = dailyCard({
     extra: ch.extra, scope: W ? 'web' : null,
+    goal_mer: goalMer(data, acct), break_even: breakEvenOf(acct),
+    changes: changeLines(chRows, acct.currency), updates_url: UPDATES_URL(acct.act_id),
     brand: acct.name, date, currency: acct.currency,
     day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null, plan_mer: day?.f?.mer ?? null },
     week,
@@ -3735,12 +3766,9 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
     month: { ym: monthOf(date), sales: W ? webMonth : days.length ? mtd : (data?.mtd?.sales ?? null),
       plan: days.some(x => x.f?.sales != null) ? days.reduce((n, x) => n + (x.f?.sales || 0), 0) : (data?.mtd?.sales_f ?? null),
       spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null) },
-    doing,
     /* No goal typed for the month: no inherited number reaches the client, "No goal set for <Month>" instead. */
     goal_set: data?.goals_planned !== false,
-    today: today || localDate(acct.tz || BRIEF_TZ), thread: !!th,
-    /* Where the store numbers came from (storesource.js): the gray context line says it. */
-    store: data?.store_source ?? null,
+    today: today || localDate(acct.tz || BRIEF_TZ),
   });
   return card ? m : m.plain;
 }
@@ -6721,13 +6749,13 @@ async function slackSyncBrief(env, acct, date, banner) {
 }
 /** What the client channel would get for this day: the six-line daily and its thread, from stored numbers (one
  *  briefData read, no model). Internal-only brands get the same shape; nothing is sent for them. */
-async function clientPreviewFor(env, acct, date) {
+async function clientPreviewFor(env, acct, date, opts = {}) {
   // An internal-only brand (Lucky) gets the same post shape too (2026-10-21, Cole: "why does Lucky's look so different?").
   const full = await briefData(env, acct, date);
   const [sent, mine0, was] = await Promise.all([clientPostOf(env, acct.act_id, date), clientDraftOf(env, acct.act_id, date),
     getSetting(env, `clientBuilt:${acct.act_id}:${date}`).catch(() => null)]);
-  const th = await clientThreadFor(env, acct, date, full).catch(() => null);
-  const card = await clientDailyFor(env, acct, date, null, full, { thread: th, card: true });
+  const th = await clientThreadFor(env, acct, date, full, opts.today || null).catch(() => null);
+  const card = await clientDailyFor(env, acct, date, null, full, { thread: th, card: true, today: opts.today || null });
   const built = card.plain;
   /* A STORED DRAFT NOBODY TYPED (2026-12-09, the new daily format): a draft equal to the daily built before it (only
      the time line may differ) is the old built text saved through the box, not a hand edit. It is dropped, so the
@@ -6741,8 +6769,13 @@ async function clientPreviewFor(env, acct, date) {
   await putSetting(env, `clientBuilt:${acct.act_id}:${date}`, built).catch(() => {});
   /* A draft that only differs from the built daily by its time line is not an edit (sameDaily, sendBrief sends the blocks). */
   const edited = !!mine && !sameDaily(mine, built);
+  /* `message` / `threadMsg` = the Slack payloads themselves (round 2): the Morning report draws them like Slack does.
+     An edited daily is drawn the way it would go (textCard, the person's words in yesterday's bar). */
+  const shown = sent?.ts && sent.text && !sameDaily(sent.text, built) ? textCard(sent.text, card.tone || null)
+    : edited ? textCard(mine, card.tone || null) : card;
+  const slim = m => (m ? { text: m.text, blocks: m.blocks || [], attachments: m.attachments || [] } : null);
   return { daily: edited ? mine : built, edited, thread: th?.plain || '', tone: card.tone || null,
-    sent: sent?.ts ? sent.text : null };
+    sent: sent?.ts ? sent.text : null, message: slim(shown), threadMsg: slim(th) };
 }
 
 /* A HAND-EDITED CLIENT POST, BEFORE IT IS SENT (2026-10-21, Cole: "give me the ability to edit it").
@@ -8034,11 +8067,11 @@ async function morningClients(env) {
   const accts = (await listAccounts(env, true)).filter(a => a.brief_channel && !internalOnly(a));
   const { results: rows } = await env.DB.prepare(`SELECT act_id, status, posted_at, channel, text FROM briefs WHERE date = ?1`).bind(date).all().catch(() => ({ results: [] }));
   const byAct = new Map((rows || []).map(r => [r.act_id, r]));
-  const stored = await getSetting(env, 'senders').catch(() => null);
-  const res = resolveSenders(stored, env).resolved.client_daily || { who: 'cole' };
-  let person = null;
-  if (res.who === 'cole') person = await senderPerson(env, { F: xfetch, getSetting, putSetting }).catch(() => null);
-  const sender = { who: res.who, name: res.who === 'cole' ? (person || 'You') : 'Locus', ready: res.who === 'cole' ? !!env.SLACK_USER_TOKEN : !!env.SLACK_BOT_TOKEN,
+  /* Round 2 (2026-12-09 night): the daily and its thread always come from the Locus bot (sender.js locks
+     client_daily); the note comes from Cole's own Slack. */
+  const person = await senderPerson(env, { F: xfetch, getSetting, putSetting }).catch(() => null);
+  const sender = { who: 'locus', name: 'Locus', ready: !!env.SLACK_BOT_TOKEN,
+    note_name: person || 'You', note_ready: !!env.SLACK_USER_TOKEN,
     change: `${DASHBOARD_URL}v6/#/agency/all/settings/index?s=sending` };
   let dom = 'mobiusdigitalhq';
   try { dom = (await getSetting(env, 'slackDomain')) || dom; } catch {}
@@ -8047,9 +8080,10 @@ async function morningClients(env) {
     const row = byAct.get(a.act_id) || null;
     if (!a.review_first && !row) continue;
     const out = { act_id: a.act_id, name: a.name, date, status: row ? row.status : 'none', channel: a.brief_channel,
-      sent_at: null, link: null, text: null, edited: false, note_hint: null, channels: null, tone: null, note: null };
+      sent_at: null, link: null, text: null, edited: false, note_hint: null, channels: null, tone: null, note: null,
+      message: null, thread: null, note_sent: null };
     try {
-      /* the day's note (Add note): WHAT WE'RE DOING in the daily; tone = the colored bar (good | warn | null) */
+      /* the day's note (Add note): its own message from Cole under the daily; tone = yesterday's bar (good | warn | bad | null) */
       out.note = await briefNoteFor(env, a.act_id, date).catch(() => null);
       if (row?.status === 'sent') {
         const ref = await clientPostOf(env, a.act_id, date);
@@ -8057,11 +8091,15 @@ async function morningClients(env) {
         out.text = ref?.text || row.text || null;
         out.sent_at = row.posted_at || null;
         if (ref?.ts && ref?.channel) out.link = `https://${dom}.slack.com/archives/${ref.channel}/p${String(ref.ts).replace('.', '')}`;
+        out.note_sent = safeJson(await getSetting(env, `clientNotePost:${a.act_id}:${date}`).catch(() => null), null);
+        const pv = await clientPreviewFor(env, a, date).catch(() => null);
+        if (pv) { out.message = pv.message; out.thread = pv.threadMsg; }
       } else if (row?.status === 'skipped') {
         out.text = row.text || 'Not sent for this day.';
       } else if (row) {
         const pv = await clientPreviewFor(env, a, date);
         out.text = pv?.daily || null; out.edited = !!pv?.edited; out.tone = pv?.tone || null;
+        out.message = pv?.message || null; out.thread = pv?.threadMsg || null;
       }
     } catch (e) { out.error = e.message; }
     /* the channels the daily shows (rules doc daily_channels; null = never saved) and the ones the store sold through */
@@ -10640,6 +10678,17 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     if (path === '/api/cole-morning' || path === '/api/cole-morning/send') return handleColeMorning(request, env, path, isOwner, coleMorningDeps(), json);
     /* Cole's Morning report page and its flag buttons (owner only; morningreport.js). */
     if (path === '/api/morning-report' || path.startsWith('/api/morning-report/')) return handleMorningReport(request, env, url, path, isOwner, morningReportDeps(), json);
+    /* TEST SEND OF THE CLIENT DAILY (round 2, 2026-12-09 night; owner only). POST {act, date?, note?}: builds today's
+       daily, its thread and a note exactly as sendBrief would, and posts them to Cole's own DM with the Locus app
+       instead of the client channel: the daily and thread as the bot, the note as Cole. Nothing is recorded as sent. */
+    if (path === '/api/brief-test' && request.method === 'POST') {
+      if (!isOwner) return json({ error: 'Only the owner sends a test daily.' }, 403);
+      const b = await request.json().catch(() => ({}));
+      const acct = await acctOf(env, await resolveBrandId(env, b.act)).catch(() => null);
+      if (!acct) return json({ error: 'unknown brand' }, 404);
+      const r = await briefTestSend(env, acct, b).catch(e => ({ error: e.message }));
+      return r.ok ? json(r) : json(r, 400);
+    }
 
     /* ---- Team: who can sign in, and at what level ----
        `allowedEmails` (who may sign in from outside the Mobius domain) and
@@ -11619,7 +11668,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (!b.act) return json({ error: 'act is required' }, 400);
         const text = String(b.text || '').trim().slice(0, 1500);
         const nact = await resolveBrandId(env, b.act);
-        /* `date` (the Morning report, 2026-12-09): the note is that day's WHAT WE'RE DOING and nothing else's. */
+        /* `date` (the Morning report, 2026-12-09): the note belongs to that day's daily and nothing else's; since round 2 it goes out as Cole's own message right under the daily (postClientNote). */
         const nd = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) ? b.date : null;
         await putSetting(env, `briefNote:${nact}`, JSON.stringify({ text, at: new Date().toISOString(), ...(nd ? { date: nd } : {}) }));
         if (nd) { const na = await acctOf(env, nact).catch(() => null); if (na) await slackSyncBrief(env, na, nd).catch(() => {}); }

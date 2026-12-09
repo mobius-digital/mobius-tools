@@ -24,11 +24,11 @@ let n = 0, bad = 0;
 const check = async (name, fn) => { try { await fn(); n++; console.log('PASS ', name); } catch (e) { bad++; console.log('FAIL ', name, '\n   ', String(e.stack || e).split('\n').slice(0, 4).join('\n    ')); } };
 
 /* What each path sends as today (the spec's table): these must stay the defaults. */
-const TODAY = { client_checkin: 'cole', client_daily: 'cole', client_report: 'cole', client_update: 'cole', client_recap: 'cole', client_outage: 'locus',
+const TODAY = { client_checkin: 'cole', client_daily: 'locus', client_report: 'cole', client_update: 'cole', client_recap: 'cole', client_outage: 'locus',
   client_post: 'locus', onboarding_slack: 'cole', onboarding_email: 'cole', login_email: 'cole', internal_alert: 'locus', team_notice: 'locus',
   approval_ask: 'locus', strategist_reply: 'locus', creator_discord: 'locus' };
 
-await check('1. defaults: every client kind but outage and Strategist posts = Cole; alerts, notices, approvals = Locus; = today exactly', async () => {
+await check('1. defaults: every client kind but outage, the client daily (locked to Locus 2026-12-09) and Strategist posts = Cole; alerts, notices, approvals = Locus; = today exactly', async () => {
   reset(); const env = mkEnv();
   const r = resolveSenders(null, env).resolved;
   assert.deepEqual(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.who])), TODAY);
@@ -39,21 +39,21 @@ await check('1. defaults: every client kind but outage and Strategist posts = Co
 
 await check('2. all: locus, then one kind set to Cole: that kind Cole, the rest Locus; the top switch again clears the per kind values', async () => {
   let s = setAll({}, 'locus');
-  s = setKind(s, 'client_daily', 'cole');
+  s = setKind(s, 'client_report', 'cole');
   const r = resolveSenders(s, mkEnv()).resolved;
-  assert.equal(r.client_daily.who, 'cole');
-  for (const k of ['client_checkin', 'client_report', 'client_update', 'client_recap', 'client_outage', 'client_post', 'onboarding_slack', 'internal_alert', 'team_notice']) assert.equal(r[k].who, 'locus', k);
+  assert.equal(r.client_report.who, 'cole');
+  for (const k of ['client_checkin', 'client_daily', 'client_update', 'client_recap', 'client_outage', 'client_post', 'onboarding_slack', 'internal_alert', 'team_notice']) assert.equal(r[k].who, 'locus', k);
   const again = setAll(s, 'cole');
   assert.deepEqual(again, { all: 'cole', kinds: {} });
   assert.ok(Object.values(resolveSenders(again, mkEnv()).resolved).filter(v => !v.locked).every(v => v.who === 'cole'));
 });
 
-await check('3. locked kinds ignore a Cole value (approval_ask, strategist_reply, creator_discord)', async () => {
+await check('3. locked kinds ignore a Cole value (approval_ask, strategist_reply, creator_discord, client_daily)', async () => {
   reset(); const env = mkEnv();
-  const raw = { all: 'cole', kinds: { approval_ask: 'cole', strategist_reply: 'cole', creator_discord: 'cole', internal_alert: 'cole', team_notice: 'cole' } };
+  const raw = { all: 'cole', kinds: { approval_ask: 'cole', strategist_reply: 'cole', creator_discord: 'cole', internal_alert: 'cole', team_notice: 'cole', client_daily: 'cole' } };
   assert.deepEqual(sendersOf(raw).kinds, {}, 'sendersOf drops them');
   await putSetting(env, 'senders', JSON.stringify(raw));
-  for (const k of ['approval_ask', 'strategist_reply', 'creator_discord', 'internal_alert', 'team_notice']) {
+  for (const k of ['approval_ask', 'strategist_reply', 'creator_discord', 'internal_alert', 'team_notice', 'client_daily']) {
     const s = await senderFor(env, k);
     assert.equal(s.who, 'locus', k); assert.equal(s.locked, true); assert.equal(s.slack.token, 'xoxb-bot');
     assert.ok(SENDER_KINDS[k].why, 'a locked kind says why');
@@ -66,9 +66,9 @@ await check('4. an unknown kind = Locus; Cole with no SLACK_USER_TOKEN throws, n
   const u = await senderFor(mkEnv(), 'made_up_kind');
   assert.equal(u.who, 'locus'); assert.equal(u.slack.token, 'xoxb-bot');
   const env = mkEnv({ SLACK_USER_TOKEN: undefined });
-  await assert.rejects(() => senderFor(env, 'client_daily'), /No Slack user token/);
+  await assert.rejects(() => senderFor(env, 'client_report'), /No Slack user token/);
   assert.equal(await senderToken(env, 'onboarding_slack'), null, 'senderToken answers null instead (the onboarding posts skip Slack, as today)');
-  const s = await senderFor(mkEnv(), 'client_daily');
+  const s = await senderFor(mkEnv(), 'client_report');
   assert.deepEqual(s.slack, { token: 'xoxp-user', asUser: true });
 });
 
@@ -85,15 +85,15 @@ await check('5. an email kind set to Locus with no LOCUS_MAIL_FROM resolves to C
 
 await check('6. sendersOf drops junk keys and values; PUT then GET round trip through the settings table', async () => {
   reset(); const env = mkEnv();
-  assert.deepEqual(sendersOf({ all: 'bob', kinds: { client_daily: 'locus', nope: 'cole', client_report: 7, login_email: 'locus' }, extra: 1 }),
-    { all: null, kinds: { client_daily: 'locus' } }, 'junk out; an email kind set to Locus is dropped while there is no mailbox');
+  assert.deepEqual(sendersOf({ all: 'bob', kinds: { client_recap: 'locus', nope: 'cole', client_report: 7, login_email: 'locus', client_daily: 'cole' }, extra: 1 }),
+    { all: null, kinds: { client_recap: 'locus' } }, 'junk out; an email kind set to Locus is dropped while there is no mailbox; a locked kind is dropped');
   assert.deepEqual(sendersOf('not json'), { all: null, kinds: {} });
   assert.deepEqual(sendersOf(['x']), { all: null, kinds: {} });
   /* The two lines the worker's routes run (account-health worker.js PUT and GET /api/settings). */
   const src = fs.readFileSync(new URL('./src/worker.js', import.meta.url), 'utf8');
   assert.match(src, /if \('senders' in b\) \{ await putSetting\(env, 'senders', JSON\.stringify\(sendersOf\(b\.senders, \{ mailbox: env\.LOCUS_MAIL_FROM \|\| null \}\)\)\); clearSenderCache\(env\); \}/);
   assert.match(src, /senders: resolveSenders\(await getSetting\(env, 'senders'\), env\),/);
-  const b = { senders: { all: 'locus', kinds: { client_recap: 'cole', approval_ask: 'cole' } } };
+  const b = { senders: { all: 'locus', kinds: { client_recap: 'cole', approval_ask: 'cole', client_daily: 'cole' } } };
   if ('senders' in b) await putSetting(env, 'senders', JSON.stringify(sendersOf(b.senders, { mailbox: env.LOCUS_MAIL_FROM || null })));
   const got = resolveSenders(await getSetting(env, 'senders'), env);
   assert.deepEqual({ all: got.all, kinds: got.kinds }, { all: 'locus', kinds: { client_recap: 'cole' } });
@@ -112,14 +112,18 @@ const fakeFetch = async (url, init = {}) => {
 await check('7. slackPost with kind: the token and the app name follow the setting; asUser alone (old callers) is unchanged', async () => {
   reset(); const env = mkEnv();
   calls.length = 0;
-  await slackPostWith(env, fakeFetch, 'C1', 'hi', null, { kind: 'client_daily' });
+  await slackPostWith(env, fakeFetch, 'C1', 'hi', null, { kind: 'client_report' });
   assert.equal(calls[0].auth, 'Bearer xoxp-user'); assert.ok(!('username' in calls[0].body), 'Cole: no name override');
   await slackPostWith(env, fakeFetch, 'C1', 'hi', null, { kind: 'team_notice' });
   assert.equal(calls[1].auth, 'Bearer xoxb-bot'); assert.equal(calls[1].body.username, 'Locus'); assert.ok(calls[1].body.icon_url);
-  await putSetting(env, 'senders', JSON.stringify({ all: null, kinds: { client_daily: 'locus' } }));
-  await slackPostWith(env, fakeFetch, 'C1', 'hi', null, { kind: 'client_daily', thread_ts: '9.9' });
+  await putSetting(env, 'senders', JSON.stringify({ all: 'cole', kinds: { client_report: 'locus' } }));
+  await slackPostWith(env, fakeFetch, 'C1', 'hi', null, { kind: 'client_report', thread_ts: '9.9' });
   assert.equal(calls[2].auth, 'Bearer xoxb-bot'); assert.equal(calls[2].body.username, 'Locus'); assert.equal(calls[2].body.thread_ts, '9.9');
   assert.ok(!('kind' in calls[2].body), 'kind never reaches Slack');
+  clearSenderCache(env);
+  await slackPostWith(env, fakeFetch, 'C1', 'hi', null, { kind: 'client_daily' });
+  assert.equal(calls.at(-1).auth, 'Bearer xoxb-bot', 'the client daily is the bot even with everything set to Cole');
+  calls.splice(3);
   /* old callers: asUser and nothing else */
   await slackPostWith(env, fakeFetch, 'C1', 'hi', null, { asUser: true });
   assert.equal(calls[3].auth, 'Bearer xoxp-user'); assert.ok(!('username' in calls[3].body));
