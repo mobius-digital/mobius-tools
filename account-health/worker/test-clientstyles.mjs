@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { dailyStyle, threadStyle, dailyModel, STYLES, DOT, dailyPageHtml, kMoney } from './src/clientstyles.js';
 import { STATUS_COLOR } from './src/house.js';
-const FULL = STYLES.filter(s => !['f', 'g'].includes(s)); /* F and G carry only yesterday in the main message, by design */
+const FULL = STYLES.filter(s => !['f', 'g', 'h', 'i'].includes(s)); /* F and G carry only yesterday in the main message, by design */
 
 let passed = 0, failed = 0;
 function check(name, fn) {
@@ -180,6 +180,19 @@ check('F and G: yesterday only in K, forecast beside actual, no layout line; F h
   const html = dailyPageHtml(BASE, CH);
   for (const w of ['<!DOCTYPE html>', 'Week to date', 'Sales by channel', 'ROAS', 'noindex', 'forecast $4.1K', 'Bricolage', '>Locus<', 'Sample Golf']) assert.ok(html.includes(w), 'page has ' + w);
   assert.ok(!/<script/i.test(html), 'page: no scripts');
+});
+
+check('H and I: the real numbers first, forecast to the side (H) or up/down beside each (I), CAC, no thread', () => {
+  const B = { ...BASE, day: { ...BASE.day, new_cust: 100 }, daily_url: 'https://example.test/d' };
+  const h = JSON.stringify(dailyStyle('h', B)[0]), i = JSON.stringify(dailyStyle('i', B)[0]);
+  for (const [st, s] of [['h', h], ['i', i]]) {
+    assert.ok(!s.includes('Layout') && !s.includes('Actual') && !s.includes('Yesterday*'), st + ': no labels');
+    assert.ok(s.includes('*$30* CAC'), st + ': CAC = $3,000 / 100');
+    assert.ok(s.includes('See the full daily'), st + ': the button');
+    assert.equal(threadStyle(st, { channels: CH, date: '2026-12-08', today: '2026-12-09', daily: dailyModel(B) }), null, st + ': no thread');
+  }
+  assert.ok(h.indexOf('*$8.5K* sales') < h.indexOf('Forecast'), 'h: real numbers before the forecast');
+  assert.ok(i.includes('▲ 107% vs forecast') && i.includes('▲ 10% vs goal') && !i.includes('Forecast'), 'i: up or down beside each');
 });
 
 if (process.argv.includes('--sample')) {

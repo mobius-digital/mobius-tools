@@ -38,8 +38,8 @@ const clip = (s, n) => String(s).slice(0, n);
 export const DOT = { good: 'large_green_circle', warn: 'large_yellow_circle', bad: 'red_circle' };
 const dotText = t => (DOT[t] ? `:${DOT[t]}: ` : '');
 const PLATFORM_SQUARE = { Meta: 'large_blue_square', Google: 'large_green_square', Amazon: 'large_orange_square', TikTok: 'black_large_square' };
-export const STYLES = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
-const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C', d: 'Layout D', e: 'Layout E', f: 'Layout F', g: 'Layout G' };
+export const STYLES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'];
+const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C', d: 'Layout D', e: 'Layout E', f: 'Layout F', g: 'Layout G', h: 'Layout H', i: 'Layout I' };
 
 const mrkdwn = text => ({ type: 'mrkdwn', text });
 const section = text => ({ type: 'section', text: mrkdwn(text) });
@@ -67,7 +67,8 @@ export function dailyModel(input = {}) {
     const store = has(o.sales) ? o.sales : null;
     const other = chans.reduce((n, c) => n + (has(c[key]?.sales) ? c[key].sales : 0), 0);
     const mer = has(o.mer) ? o.mer : o.spend > 0 && has(store) ? store / o.spend : null;
-    return { key, name, when, store, total: has(store) ? store + other : (multi && other ? other : null), spend: has(o.spend) ? o.spend : null, mer,
+    const nc = has(o.new_cust) ? o.new_cust : null;
+    return { key, name, when, store, new_cust: nc, cac: nc > 0 && o.spend > 0 ? o.spend / nc : null, total: has(store) ? store + other : (multi && other ? other : null), spend: has(o.spend) ? o.spend : null, mer,
       tone: merTone(mer, goal, be), plan: goalOn && o.plan > 0 ? o.plan : null, spend_plan: goalOn && o.spend_plan > 0 ? o.spend_plan : null,
       channels: chans.map(c => ({ label: c.label, sales: has(c[key]?.sales) ? c[key].sales : 0 })) };
   };
@@ -212,6 +213,35 @@ function styleFG(style, m) {
     attachments: withChanges(m, [{ color: STATUS_COLOR[d.tone] || GRAY_BAR, blocks: [forecastFields(m, d), ...link, ...more] }]) };
   return [main, roundTwo(style, m)];
 }
+/* H and I (Cole, 2026-12-09 night, after F/G round 2): the real numbers FIRST, the forecast to the side, and CAC under
+ * MER (all ad spend / new paying customers). No "Actual" or "Yesterday" label: the day's date names the real numbers.
+ * H = two columns, the day's numbers then Forecast (a narrow screen puts Forecast under them, still in order).
+ * I = one line a number with its up or down against the forecast (MER against the goal), no forecast column.
+ * Both: no thread; the button opens the full daily. */
+const upDown = (v, f) => { if (!has(v) || !(f > 0)) return ''; const p = Math.round((v / f - 1) * 100);
+  return p === 0 ? 'on forecast' : `${p > 0 ? '▲' : '▼'} ${Math.abs(p).toLocaleString('en-US')}%`; };
+function styleHI(style, m) {
+  const k = n => kMoney(n, m.currency), d = m.sections[0];
+  const cac = has(d.cac) ? `*${money(d.cac, m.currency)}* CAC` : '';
+  let body;
+  if (style === 'h') {
+    const real = [`*${d.when}*`, `*${k(d.total)}* sales`, `*${k(d.spend)}* spend`, `*${x(d.mer) || '-'}* MER`, cac].filter(Boolean).join('\n');
+    const fc = (d.plan || d.spend_plan || m.goal) ? `Forecast\n${d.plan ? k(d.plan) : '-'} sales\n${d.spend_plan ? k(d.spend_plan) : '-'} spend\n${m.goal ? `${x(m.goal)} MER` : '-'}` : '';
+    body = { type: 'section', fields: [mrkdwn(real), ...(fc ? [mrkdwn(fc)] : [])] };
+  } else {
+    const line = (shown, word, v, f, vs) => { const u = upDown(v, f); return `${shown}${word}${u ? `     ${u} vs ${vs}` : ''}`; };
+    body = section([`*${d.when}*`,
+      line(`*${k(d.total)}*`, ' sales', d.total, d.plan, 'forecast'),
+      line(`*${k(d.spend)}*`, ' spend', d.spend, d.spend_plan, 'forecast'),
+      line(`*${x(d.mer) || '-'}*`, ' MER', d.mer, m.goal, 'goal'),
+      cac].filter(Boolean).join('\n'));
+  }
+  const link = m.daily_url ? [{ type: 'actions', elements: [{ type: 'button', action_id: 'noop_open', text: { type: 'plain_text', text: 'See the full daily' }, url: m.daily_url }] }] : [];
+  const goal = m.goal ? `Goal *${x(m.goal)}* MER${m.be ? `  ·  break-even *${x(m.be)}*` : ''}` : m.top;
+  const main = { text: fallbackText(m), blocks: [tag(style), context(goal)],
+    attachments: withChanges(m, [{ color: STATUS_COLOR[d.tone] || GRAY_BAR, blocks: [body, ...link] }]) };
+  return [main, roundTwo(style, m)];
+}
 /* the last resort: round 2's shape (sections with fields inside the bars, which Slack took), with the new numbers */
 function roundTwo(style, m) {
   const body = s => [section(`*${s.name}*`), context(s.when), fieldsBlock(stats(m, s))];
@@ -222,12 +252,12 @@ function roundTwo(style, m) {
 /** The daily in a trial style: the messages to try in order (see the top of this file). */
 export function dailyStyle(style, input) {
   const m = { ...dailyModel(input), daily_url: input.daily_url || null };
-  const list = (style === 'f' || style === 'g') ? styleFG(style, m) : style === 'e' ? styleE(m) : style === 'd' ? styleD(m) : style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
+  const list = (style === 'h' || style === 'i') ? styleHI(style, m) : (style === 'f' || style === 'g') ? styleFG(style, m) : style === 'e' ? styleE(m) : style === 'd' ? styleD(m) : style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
   return retag(style, list);
 }
 /* every message leads with its own style's line; a safer shape says it is one, so Cole knows what he is looking at */
 function retag(style, list) {
-  const quiet = style === 'f' || style === 'g'; /* Cole: the two finalists show as the real thing, no layout line */
+  const quiet = ['f', 'g', 'h', 'i'].includes(style); /* Cole: the two finalists show as the real thing, no layout line */
   return list.map((msg, i) => ({ ...msg, blocks: [...(quiet ? [] : [tag(style, i)]), ...msg.blocks.slice(1)], attachments: msg.attachments && msg.attachments.length ? msg.attachments : undefined }));
 }
 
@@ -285,7 +315,7 @@ function threadList(style, opts = {}) {
     const one = { text, blocks: [tag('b'), ...salesHead, ...(t.sales.length ? [salesFields] : []), ...spendHead, ...(t.chans.length ? [spendTable] : [])] };
     return [both, one, old];
   }
-  if (style === 'g') return null;
+  if (style === 'g' || style === 'h' || style === 'i') return null;
   if (style === 'f') {
     /* the full breakdown, all in bars so it reads top to bottom: each period in its MER color, the sales split, then
      * each platform in its own color */
