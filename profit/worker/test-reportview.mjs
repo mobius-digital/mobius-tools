@@ -107,4 +107,18 @@ await ok('LAYOUT: both brandguard copies hand a client a sent report\'s layout a
   }
 });
 
+await ok('DAILY (2026-12-09): GET /api/daily-view/<token> forwards only the token and a checked date to account-health, with no sign-in', () => {
+  const src = fs.readFileSync(new URL('./src/worker.js', import.meta.url), 'utf8');
+  const i = src.indexOf("path.match(/^\\/api\\/daily-view\\/([a-f0-9]{16,})$/)");
+  assert.ok(i > 0 && i < src.indexOf('PROXY_PATHS.has(path)'), 'public, above the signed-in proxy');
+  const body = src.slice(i, i + 900);
+  assert.match(body, /`\$\{AUTH_WORKER\}\/api\/daily-view\/\$\{dvm\[1\]\}/);
+  assert.match(body, /\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(date\)/, 'only a YYYY-MM-DD date passes through');
+  assert.ok(!/Authorization/.test(body), 'the caller\'s sign-in is never forwarded');
+  for (const [name, rules] of [['profit', PROFIT_RULES], ['account-health', AH_RULES]]) {
+    const r = rules.find(x => x.m === 'GET' && x.re && x.re.test('/api/daily-view/0123456789abcdef0123'));
+    assert.ok(r && r.act === 'none', name + ': a signed in client can open the daily link');
+  }
+});
+
 console.log(`\n${n} passed`);

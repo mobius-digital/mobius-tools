@@ -2323,6 +2323,19 @@ export default {
       } catch (e) { return json({ error: e.message }, 500); }
     }
 
+    /* The client's DAILY on the same report page (2026-12-09, report.html?period=daily&start=<date>): the same report
+       token, one brand, one day. The numbers are built by the account-health worker (dailyview.js: token check, the
+       60 day window, a whitelist); this only forwards the token and the date, never the caller's sign-in. */
+    let dvm;
+    if ((dvm = path.match(/^\/api\/daily-view\/([a-f0-9]{16,})$/)) && request.method === 'GET') {
+      try {
+        const date = url.searchParams.get('date');
+        const target = `${AUTH_WORKER}/api/daily-view/${dvm[1]}${date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? `?date=${date}` : date ? '?date=bad' : ''}`;
+        const res = env.AUTH ? await env.AUTH.fetch(new Request(target)) : await fetch(target);
+        return new Response(await res.text(), { status: res.status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'private, max-age=120', ...CORS } });
+      } catch (e) { return json({ error: 'The daily could not load. Try again in a minute.' }, 502); }
+    }
+
     /* ---- Shopify: install, callback, and the mandatory compliance webhooks ----
        These are called by Shopify and by merchants, never by a signed-in Mobius user,
        so they sit above the dashboard auth gate and authenticate themselves by HMAC. */

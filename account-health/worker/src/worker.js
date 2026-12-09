@@ -42,6 +42,7 @@ import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, u
 /* The client posts (2026-10-19 reporting audit): the six-line daily and the weekly / monthly shape, built from stored numbers. */
 import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
 import { dailyStyle, threadStyle, dailyModel, STYLES, dailyPageHtml } from './clientstyles.js';
+import { dailyViewRoute } from './dailyview.js';
 import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
 /* Brand costs and net profit after fixed costs (2026-11-25): the same pure functions the profit worker prices with. */
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
@@ -3571,8 +3572,10 @@ async function dailySig(env, act, date) {
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`daily:${act}:${date}`)));
   return [...mac.slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
+/* 2026-12-09: the full daily is Locus's own client report page (profit/v6/report.html, period=daily), opened by the
+   brand's report token, the same one the weekly and monthly links use (made here if the brand has none yet). */
 async function dailyPageUrl(env, act, date) {
-  return `https://mobiuslocus.com/daily/${encodeURIComponent(act)}/${date}.${await dailySig(env, act, date)}`;
+  return reportPageUrl(await reportToken(env, act), 'daily', date);
 }
 async function serveDailyPage(env, path) {
   const mm = /^\/d\/([^/]{1,80})\/(\d{4}-\d{2}-\d{2})\.([a-f0-9]{20})$/.exec(path);
@@ -3582,13 +3585,17 @@ async function serveDailyPage(env, path) {
   if (mm[3] !== await dailySig(env, act, day)) return nf();
   const acct = await acctOf(env, act).catch(() => null);
   if (!acct) return nf();
-  const full = await briefData(env, acct, day).catch(() => null);
-  if (!full) return new Response('The numbers for that day are not in yet.', { status: 404 });
-  const input = await clientDailyFor(env, acct, day, null, full, { raw: true, today: addDays(day, 1) });
-  const a = (full?.days || []).find(x => x.date === day)?.a;
-  const channels = a && a.sales != null ? await clientChannelsFor(env, acct, day, a).catch(() => []) : [];
-  return new Response(dailyPageHtml(input, channels), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex' } });
+  /* an old Slack link (signed /d/ page): straight to the same day on Locus's report page */
+  return new Response(null, { status: 302, headers: { Location: await dailyPageUrl(env, acct.act_id, day), 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' } });
 }
+/** What GET /api/daily-view/<token> needs from this file (dailyview.js holds the route). */
+const dailyViewDeps = env => ({
+  tokens: async () => safeJson(await getSetting(env, 'reportTokens'), {}),
+  resolveBrandId: id => resolveBrandId(env, id), acctOf: id => acctOf(env, id), localDate: tz => localDate(tz || BRIEF_TZ),
+  briefData: (acct, day) => briefData(env, acct, day),
+  clientDailyFor: (acct, day, data, today) => clientDailyFor(env, acct, day, null, data, { raw: true, today }),
+  clientChannelsFor: (acct, day, a) => clientChannelsFor(env, acct, day, a),
+});
 
 async function briefTestSend(env, acct, { date = null, note = null, style = null } = {}, { api = slackApi, post = slackPost } = {}) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : addDays(localDate(acct.tz || BRIEF_TZ), -1);
@@ -9152,6 +9159,10 @@ const AH_APP = {
     /* Ad covers (creative.js): public by a signed ad id, cached by the browser for a year. */
     if (path.startsWith('/cover/') && request.method === 'GET') return serveCover(env, path);
     if (path.startsWith('/d/') && request.method === 'GET') return serveDailyPage(env, path);
+    /* The client's daily on Locus's report page (dailyview.js): public by the brand's report token, one brand, a day
+       from yesterday back 60 days, whitelisted numbers only. profit GET /api/daily-view/<token> forwards here. */
+    { const dvm = /^\/api\/daily-view\/([a-f0-9]{16,})$/.exec(path);
+      if (dvm && request.method === 'GET') { const r = await dailyViewRoute(dvm[1], url.searchParams.get('date'), dailyViewDeps(env)); return json(r.body, r.status); } }
     /* A Production picture for the review post in Slack (checkin.js, 2026-10-26): public, signed, no expiry. */
     if (path.startsWith('/rv/') && request.method === 'GET') return serveReviewPic(env, path);
     /* Locus Social covers and copied videos (social.js): public by an unguessable key. */

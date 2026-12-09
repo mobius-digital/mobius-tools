@@ -20,6 +20,8 @@ import { ORG_NAME, APP_NAME } from '../../config.js';
 import { fromFrozen, frozenScope } from './model.js';
 import { sampleFrozen } from './sample.js';
 import { layoutOrder } from '../../kit/blocks-catalog.js';
+/* 2026-12-09: period=daily draws the client's daily (publicdaily.js, /api/daily-view) in this page's look. */
+import { dailyView, renderDaily, loadDaily, sampleDaily } from './publicdaily.js';
 
 const TOKEN_RE = /^[a-f0-9]{16,}$/i;
 export const BAD_TOKEN = 'This report link is no longer valid.';
@@ -175,10 +177,11 @@ export function renderPublic(root, v) {
   ].filter(Boolean));
 }
 
-/** A failed or bad link: one plain card. */
-export function renderGate(root, title, text) {
+/** A failed or bad link: one plain card. links = [{ href, label }] under it (a daily day that cannot open). */
+export function renderGate(root, title, text, links = []) {
   document.title = title;
-  root.replaceChildren(h('div', { class: 'pr-gate' }, h('h1', null, title), h('p', null, text)));
+  root.replaceChildren(h('div', { class: 'pr-gate' }, h('h1', null, title), h('p', null, text),
+    links.length ? h('p', { class: 'pr-gate-l' }, links.map(l => h('a', { href: l.href }, l.label))) : null));
 }
 
 /* ---------- sample answer (?sample=1): invented numbers for a sample world brand, no network ---------- */
@@ -202,6 +205,16 @@ export function sampleAnswer(qs) {
 
 /** Read the answer for this page's address. -> { answer } or { gate: { title, text } }. */
 export async function loadPublic(qs, { reader = read } = {}) {
+  if (qs.get('period') === 'daily') {
+    if (qs.get('sample') === '1' || isSample()) return { daily: sampleDaily(qs) };
+    const got = await loadDaily(qs, { reader, ApiError });
+    if (got.answer) return { daily: got.answer };
+    const title = 'Daily report unavailable';
+    if (got.fail === 'token') return { gate: { title, text: BAD_TOKEN } };
+    if (got.fail === 'signed') return { gate: { title, text: SIGNED_IN } };
+    if (got.fail === 'date') return { gate: { title, text: got.message || NET_ERROR }, latest: got.latest || null, dayGate: true };
+    return { gate: { title, text: NET_ERROR }, retry: true };
+  }
   if (qs.get('sample') === '1' || isSample()) return { answer: sampleAnswer(qs) };
   const tok = String(qs.get('t') || '').trim();
   if (!TOKEN_RE.test(tok)) return { gate: { title: 'Report unavailable', text: BAD_TOKEN } };
@@ -219,7 +232,16 @@ export async function loadPublic(qs, { reader = read } = {}) {
 /** The page: read, then draw. root = the <main> element. */
 export async function startPublic(root, qs = new URLSearchParams(location.search)) {
   const got = await loadPublic(qs);
-  if (got.gate) return renderGate(root, got.gate.title, got.gate.text);
   const keep = ['t', 'sample'].filter(k => qs.get(k)).map(k => `${k}=${encodeURIComponent(qs.get(k))}`).join('&');
+  const dayHref = d => `?${keep}&period=daily&start=${d}`, allHref = `?${keep}`;
+  if (got.gate) {
+    const links = got.dayGate ? [...(got.latest && got.latest !== qs.get('start') ? [{ href: dayHref(got.latest), label: 'Open the latest day' }] : []), { href: allHref, label: 'Weekly and monthly reports' }] : [];
+    return renderGate(root, got.gate.title, got.gate.text, links);
+  }
+  if (got.daily) {
+    const dv = dailyView(got.daily, { dayHref, allHref });
+    if (dv.state !== 'ok') return renderGate(root, 'Daily report unavailable', 'The numbers for that day are not in yet.', [{ href: allHref, label: 'Weekly and monthly reports' }]);
+    return renderDaily(root, dv);
+  }
   renderPublic(root, publicView(got.answer, { linkOf: x => `?${keep}&period=${x.period}&start=${x.period_start}`, asked: !!(qs.get('period') && qs.get('start')) }));
 }
