@@ -18,7 +18,8 @@ import { h, ic } from '../../kit/v7-dom.js';
 import { AI_NAME } from '../../config.js';
 import { numText } from '../../kit/number.js';
 import { modelLabel, modelOf, pixelModel } from '../../sources.js';
-import { foldChanges, foldSame } from '../../metrics.js';
+import { foldChanges, foldSame, platformSpend } from '../../metrics.js';
+import { changeOverview, overviewLines } from './changes-sum.js';
 import { callsFor, callFor } from '../../calls.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
@@ -666,21 +667,49 @@ class Meta7 {
 
   rowById(id, level) { let hit = null; const walk = l => (l || []).forEach(x => { if (!hit && String(x.id) === String(id) && x.level === level) hit = x; walk(x.children); }); walk(this.rows); return hit; }
 
+  /* ACCOUNT CHANGES AS AN OVERVIEW (Morning report fixes, 2026-12-09): the window in a few lines (budget raises and cuts
+     with the net a day and the biggest by name, what was turned on and off, new ads and copy edits, Meta spend against
+     the day or period before), noise counted out (changes-sum.js). The rows are one tap away ("Show the list"), and
+     every change is in the Change Log ("See all N changes"). */
   changesCard() {
     const d = this.d;
     const rows = d.ch && d.ch.rows ? foldSame(foldChanges(d.ch.rows.filter(r => !/google|klaviyo|shopify|tiktok/i.test((r.category || '') + ' ' + (r.objectType || '')))).rows) : null;
     const team = rows ? rows.filter(r => !/^meta$|facebook/i.test(r.actor || '')) : [];
-    const el = card({ title: 'Account changes', win: winText(this.win), answer: rows == null ? 'The change log did not load.' : team.length ? team.length + (team.length === 1 ? ' change' : ' changes') + ' by the team or ' + AI_NAME + '.' : 'No team changes in this window.', cls: 'l7-chg' });
+    const o = changeOverview(team);
+    const el = card({ title: 'Account changes', win: winText(this.win), answer: rows == null ? 'The change log did not load.' : o.total ? o.total + (o.total === 1 ? ' change' : ' changes') + ' by the team or ' + AI_NAME + (o.noise ? ', not counting ' + o.noise + ' routine ' + (o.noise === 1 ? 'line' : 'lines') : '') + '.' : 'No team changes in this window.', cls: 'l7-chg' });
+    const lines = rows == null ? [] : overviewLines(o, money);
+    const spendLine = h('div', { class: 'l7-chg-o', hidden: true }, h('span', { class: 'l7-wn' }, 'Meta spend'), h('b', null, ''));
+    if (lines.length || rows != null) el.append(h('div', { class: 'l7-chg-ov' }, lines.map(x => h('div', { class: 'l7-chg-o' }, h('span', { class: 'l7-wn' }, x.label), h('b', null, x.text))), spendLine));
+    this.spendVsBefore().then(t => { if (t) { spendLine.lastChild.textContent = t; spendLine.hidden = false; } }).catch(() => {});
     if (team.length) {
       /* an ad's change carries the ad itself (DESIGN 7: show the creative wherever an ad is named) */
-      const adIds = team.slice(0, 8).filter(r => r.objectType === 'ad' && r.objectId && !(this.crs.get(r.objectId) || {}).thumb).map(r => r.objectId);
-      if (adIds.length && !this._chgThumbs) { this._chgThumbs = true; adCreatives(adIds, { fill: true }).then(m => { let got = 0; m.forEach((v, k) => { if (v && v.thumb) { this.crs.set(k, v); got++; } }); if (got && el.isConnected) el.replaceWith(this.changesCard()); }).catch(() => {}); }
       const art = r => { const t = r.objectType === 'ad' ? (this.crs.get(r.objectId) || {}).thumb : null; return t ? h('img', { class: 'l7-chg-t', src: t, alt: '', loading: 'lazy' }) : null; };
-      el.append(h('ol', { class: 'l7-chg-l' }, team.slice(0, 8).map(r => h('li', { class: art(r) ? 'has-t' : null }, art(r),
+      const list = h('ol', { class: 'l7-chg-l', hidden: true }, team.slice(0, 12).map(r => h('li', { class: art(r) ? 'has-t' : null }, art(r),
         h('time', { datetime: r.at, title: r.at ? new Date(r.at).toLocaleString('en-US') : '' }, relTime(r.at)),
-        h('span', { class: 'l7-chg-w' }, h('b', null, plainChange(r.summary || r.objectName || 'Change')), h('span', { class: 'l7-wn' }, (r.actor || 'Team') + (r.clientWhy || r.reason ? ' · ' + (r.clientWhy || r.reason) : '')))))));
-      if (team.length > 8) el.append(h('p', { class: 'l7-note' }, 'And ' + (team.length - 8) + ' more in Changes.'));
+        h('span', { class: 'l7-chg-w' }, h('b', null, plainChange(r.summary || r.objectName || 'Change')), h('span', { class: 'l7-wn' }, (r.actor || 'Team') + (r.clientWhy || r.reason ? ' · ' + (r.clientWhy || r.reason) : ''))))));
+      const tog = h('button', { type: 'button', class: 'l7-chg-tog', 'aria-expanded': 'false' }, 'Show the list');
+      tog.addEventListener('click', () => {
+        const open = list.hidden;
+        list.hidden = !open; tog.setAttribute('aria-expanded', String(open)); tog.textContent = open ? 'Hide the list' : 'Show the list';
+        /* thumbnails only once the list is open */
+        const adIds = open ? team.slice(0, 12).filter(r => r.objectType === 'ad' && r.objectId && !(this.crs.get(r.objectId) || {}).thumb).map(r => r.objectId) : [];
+        if (adIds.length && !this._chgThumbs) { this._chgThumbs = true; adCreatives(adIds, { fill: true }).then(m => { m.forEach((v, k) => { if (v && v.thumb) this.crs.set(k, v); }); list.querySelectorAll('li').forEach((li, i) => { const r = team[i], a = r && art(r); if (a && !li.querySelector('img')) { li.classList.add('has-t'); li.prepend(a); } }); }).catch(() => {}); }
+      });
+      const slug = this.b && this.b.slug;
+      el.append(h('div', { class: 'l7-chg-foot' }, tog, slug ? h('a', { class: 'l7-chg-all', href: '#/brand/' + encodeURIComponent(slug) + '/changes/index' }, 'See all ' + rows.length + ' ' + (rows.length === 1 ? 'change' : 'changes')) : null), list);
     }
     return el;
+  }
+  /* Meta spend in this window against the window before it ("$1,745, up 12% on the day before"), or null. */
+  async spendVsBefore() {
+    const w = this.win;
+    if (!w || !this.b) return null;
+    const s = await platformSpend(this.b, 'meta', w, { compare: 'previous' });
+    const now = s && okN(s.value) ? +s.value : null, then = s && s.compare && okN(s.compare.value) ? +s.compare.value : null;
+    if (now == null) return null;
+    const before = w.days === 1 ? 'the day before' : 'the ' + w.days + ' days before';
+    if (then == null || then <= 0) return money(now) + '.';
+    const p = Math.round(((now - then) / then) * 100);
+    return money(now) + ', ' + (p === 0 ? 'the same as ' + before : (p > 0 ? 'up ' : 'down ') + Math.abs(p) + '% on ' + before) + ' (' + money(then) + ').';
   }
 }

@@ -37,7 +37,7 @@
  * Rules: one comparison per number (vs the prior period; the goal lives on the page), no "Hey Team" opener, no em dashes,
  * no channel named in the top post, nothing invented. */
 
-import { houseMessage } from './house.js';
+import { houseMessage, STATUS_COLOR } from './house.js';
 
 const MONTHS =['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -220,42 +220,99 @@ export const sameDaily = (a, b) => {
   return a != null && b != null && norm(a) === norm(b);
 };
 
-/** The client daily as a house style card. Same inputs as dailyPost, plus `today` (the send day, "Yesterday" only when
- *  the post covers the day before it), `thread` (false = no thread reply, so the context line does not promise one),
- *  `at` / `now` (the context time; tests pass both). `month.new_rev` gives the month's aMER. */
-export function dailyCard({ brand, date, currency = 'USD', day = {}, month = {}, others = [], next = null, amazon = null, extra = [], scope = null, goal_set = true, today = null, thread = true, at: when = null, now = null, store = null, store_label = null }) {
-  const ym = month.ym || date.slice(0, 7);
-  const goalOn = goal_set !== false && (day.plan > 0 || month.plan > 0);
-  const mer = month.spend > 0 && has(month.sales) ? month.sales / month.spend : null;
-  const amer = month.spend > 0 && has(month.new_rev) ? month.new_rev / month.spend : null;
-  const rows = [
-    ['Sales', has(day.sales) ? money(day.sales, currency) : null, has(month.sales) ? shortMoney(month.sales, currency) : null],
-    ...(goalOn ? [['Goal', day.plan > 0 ? money(day.plan, currency) : null, month.plan > 0 ? shortMoney(month.plan, currency) : null]] : []),
-    ['Ad spend', has(day.spend) ? money(day.spend, currency) : null, has(month.spend) ? shortMoney(month.spend, currency) : null],
-    ['MER', x(day.mer), x(mer)],
-    ['aMER', x(day.amer), x(amer)],
-    ...(amazon ? [['Amazon', amazon.day ? money(amazon.day.sales, currency) : null, amazon.month ? shortMoney(amazon.month.sales, currency) : null]] : []),
-    /* The brand's other sales channels (dailychannels.js, 2026-12-09): one row each, "$0" when the channel sold nothing. */
-    ...(Array.isArray(extra) ? extra : []).filter(c => c && c.label).map(c => [noDash(c.label), c.day ? money(c.day.sales || 0, currency) : null, c.month ? shortMoney(c.month.sales || 0, currency) : null]),
-  ];
-  const cols = twoColumns(rows);
-  const dayName = !today || today === nextDay(date) ? 'Yesterday' : DAYS[at(date).getUTCDay()];
-  const verdict = dailyVerdictLine({ sales: day.sales, plan: day.plan, others, goal_set, ym, currency });
-  const n = noDash(next).replace(/^next:\s*/i, '').slice(0, 240);
-  const withNext = n ? `${verdict} Next: ${n}` : verdict;
-  const nextFits = withNext.length <= 200;
-  const showsAmer = !!cols && /^aMER:/m.test(cols[0]);
-  const msg = houseMessage({
-    title: `${noDash(brand)} · ${headerDay(date)}`,
-    summary: nextFits ? withNext : verdict,
-    numbers: cols ? [{ label: dayName, value: cols[0] }, { label: `${monthName(ym)} so far`, value: cols[1] }] : [],
-    lines: n && !nextFits ? [`Next: ${n}`] : [],
-    /* The store source (storesource.js), named and nothing more: a client never reads our sync status. */
-    source: store === 'shopify' ? 'Shopify' : 'Triple Whale', at: when || now || new Date(), now: now || undefined,
-    context: [scope === 'web' ? 'Sales = online store' : '', showsAmer ? 'aMER = new customer MER' : '', thread ? 'ad spend by channel in the thread' : ''].filter(Boolean).join(' · '),
-  });
-  return { ...msg, plain: cardText(msg) };
+/* THE CLIENT DAILY, COLE'S APPROVED FORMAT (2026-12-09, Morning report fixes). Posts as Cole with a colored side bar
+ * (a Slack attachment color): green when yesterday is at or over plan, yellow when under, no bar with no plan.
+ *
+ *   header   Bonk Golf · Monday, Dec 7                         the day the post covers
+ *   YESTERDAY        Sales $8,503 · Ad spend $1,745 · MER 4.87x (plan 2.50x)
+ *                    Amazon $612 · TikTok Shop $88               the brand's saved extra channels, one short line
+ *   THIS WEEK        Sales $8,503 · Ad spend $1,745 · MER 4.87x   Monday to the day covered
+ *   DECEMBER SO FAR  Sales $63,626 (plan $21,226) · Ad spend $17,643 · MER 3.61x
+ *   WHAT WE'RE DOING Christmas order-by ads go live Thursday.    Cole's note; else one or two client_why lines from
+ *                                                                the day's changes; else the section is left out
+ *   context          Triple Whale · Sales = online store · more in the thread
+ *
+ * Section labels are bold caps, one line of numbers per section. "New customer MER" rides on the YESTERDAY line only
+ * when the line stays short. The thread (threadCard) is unchanged. No line here is written by a model.
+ *
+ * `day` = {sales, spend, mer, amer, plan, plan_mer}; `week` = {sales, spend} | null; `month` = {ym, sales, plan, spend};
+ * `extra` = [{label, day, week, month}] (each {sales}); `doing` = the WHAT WE'RE DOING text (the caller picks the note or
+ * the client_why lines). `next` is the old name for the note and still works.
+ * Returns { text, blocks, attachments?, plain, tone }. */
+/** "Monday, Dec 7" */
+export const longDay = ymd => `${DAYS[at(ymd).getUTCDay()]}, ${monDay(ymd)}`;
+const LINE_MAX = 72;
+/** Is the day at or over plan? MER against the plan's MER first, else sales against the day's sales plan. null = no plan. */
+export function dayTone({ sales, mer, plan, plan_mer } = {}) {
+  if (has(mer) && plan_mer > 0) return mer >= plan_mer * 0.995 ? 'good' : 'warn';
+  if (has(sales) && plan > 0) return sales >= plan * 0.995 ? 'good' : 'warn';
+  return null;
 }
+const joinDot = parts => parts.filter(Boolean).join(' · ');
+function numbersLine({ sales, spend, mer, salesPlan = null, merPlan = null }, currency) {
+  return joinDot([
+    has(sales) ? `Sales ${money(sales, currency)}${salesPlan > 0 ? ` (plan ${money(salesPlan, currency)})` : ''}` : '',
+    has(spend) ? `Ad spend ${money(spend, currency)}` : '',
+    has(mer) ? `MER ${x(mer)}${merPlan > 0 ? ` (plan ${x(merPlan)})` : ''}` : '',
+  ]);
+}
+const extraLine = (extra, key, currency) => joinDot((extra || []).filter(c => c && c.label && c[key]).map(c => `${noDash(c.label)} ${money(c[key].sales || 0, currency)}`));
+const NO_NUMBERS = 'No numbers for this day yet.';
+
+export function dailyCard({ brand, date, currency = 'USD', day = {}, week = null, month = {}, next = null, doing = null, amazon = null, extra = [], scope = null, goal_set = true, today = null, thread = true, store = null } = {}) {
+  const ym = month.ym || date.slice(0, 7);
+  const goalOn = goal_set !== false;
+  const chans = [...(amazon ? [{ label: 'Amazon', day: amazon.day, week: amazon.week, month: amazon.month }] : []), ...(Array.isArray(extra) ? extra : [])];
+  const mMer = has(month.mer) ? month.mer : month.spend > 0 && has(month.sales) ? month.sales / month.spend : null;
+  const dayName = (!today || today === nextDay(date) ? 'Yesterday' : DAYS[at(date).getUTCDay()]).toUpperCase();
+  const sections = [];
+  let yLine = numbersLine({ sales: day.sales, spend: day.spend, mer: day.mer, merPlan: goalOn ? day.plan_mer : null }, currency);
+  if (has(day.amer) && yLine) { const withA = `${yLine} · New customer MER ${x(day.amer)}`; if (withA.length <= LINE_MAX) yLine = withA; }
+  const yExtra = extraLine(chans, 'day', currency);
+  sections.push(`*${dayName}*\n${yLine || NO_NUMBERS}${yExtra ? `\n${yExtra}` : ''}`);
+  if (week) {
+    const wMer = has(week.mer) ? week.mer : week.spend > 0 && has(week.sales) ? week.sales / week.spend : null;
+    const wLine = numbersLine({ sales: week.sales, spend: week.spend, mer: wMer }, currency);
+    const wExtra = extraLine(chans, 'week', currency);
+    if (wLine) sections.push(`*THIS WEEK*\n${wLine}${wExtra ? `\n${wExtra}` : ''}`);
+  }
+  const mLine = numbersLine({ sales: month.sales, spend: month.spend, mer: mMer, salesPlan: goalOn ? month.plan : null }, currency);
+  const mExtra = extraLine(chans, 'month', currency);
+  const noGoal = goal_set === false ? noGoalLine(ym) : '';
+  if (mLine || noGoal) sections.push(`*${monthName(ym).toUpperCase()} SO FAR*\n${[mLine, mExtra, noGoal].filter(Boolean).join('\n')}`);
+  const say = noDash(doing ?? next).replace(/^next:\s*/i, '');
+  if (say) sections.push(`*WHAT WE'RE DOING*\n${say.length > 300 ? `${say.slice(0, 297).replace(/\s+\S*$/, '')}...` : say}`);
+  const ctx = joinDot([store === 'shopify' ? 'Shopify' : 'Triple Whale', scope === 'web' ? 'Sales = online store' : '', thread ? 'more in the thread' : '']);
+  const body = [...sections.map(t => ({ type: 'section', text: { type: 'mrkdwn', text: t } })), { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] }];
+  const title = `${noDash(brand)} · ${longDay(date)}`.slice(0, 150);
+  const header = { type: 'header', text: { type: 'plain_text', text: title } };
+  const tone = goalOn ? dayTone({ sales: day.sales, mer: day.mer, plan: day.plan, plan_mer: day.plan_mer }) : null;
+  const text = `${title}. ${yLine || NO_NUMBERS}`;
+  const msg = tone ? { text, blocks: [header], attachments: [{ color: STATUS_COLOR[tone], blocks: body }] } : { text, blocks: [header, ...body] };
+  return { ...msg, plain: cardText(msg), tone };
+}
+
+/** A daily someone retyped ("Fix the daily"), in the card's shape: its first line (the bold title) as the header, the
+ *  rest as one section inside the colored bar. tone null = no bar. */
+export function textCard(text, tone = null) {
+  const lines = String(text ?? '').replace(/\r/g, '').split('\n');
+  const first = (lines[0] || '').trim(), m = /^\*([^*\n]+)\*$/.exec(first);
+  const title = m ? m[1].trim() : '';
+  const rest = (title ? lines.slice(1) : lines).join('\n').trim();
+  const body = rest ? [{ type: 'section', text: { type: 'mrkdwn', text: rest.slice(0, 2990) } }] : [];
+  const header = title ? [{ type: 'header', text: { type: 'plain_text', text: title.slice(0, 150) } }] : [];
+  const fallback = (title || first || 'Daily update').replace(/[*_]/g, '').slice(0, 300);
+  const color = tone && STATUS_COLOR[tone];
+  if (color && body.length && header.length) return { text: fallback, blocks: header, attachments: [{ color, blocks: body }] };
+  return { text: fallback, blocks: [...header, ...body] };
+}
+
+/** Was this daily written in a format from before 2026-12-09 (two columns and a "Wed, Nov 25" title, or the plain
+ *  "Daily update" post)? */
+export const oldDaily = s => {
+  const t = String(s ?? '');
+  return /^\*[^\n]+ · (Sun|Mon|Tue|Wed|Thu|Fri|Sat), [A-Z][a-z]{2} \d{1,2}\*/.test(t) || /\n\*Yesterday\*\nSales:/.test(t) || /^\*[^\n]+ · Daily update\*/.test(t);
+};
 
 /** The thread under the client daily, "Ad spend by channel". `channels` = [{name, spend, attr: {rev, orders} | null,
  *  nc: {rev, orders} | null}] (attr null = Triple Whale attribution not synced for the day: spend only; nc null = no

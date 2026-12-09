@@ -343,6 +343,42 @@ button.mr-ad.tap:active{transform:scale(.985)}
   .mr-days{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mr-cs-sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .mr-cs-sum b{font-size:var(--t2)}
+  .mr-dl-go{width:100%}
+  .mr-dl-go .mr-btn{flex:1;min-height:44px}
+  .mr-sech .mr-sendall{margin-left:0;width:100%;min-height:44px}
 }
+
+/* 2026-12-09 fixes: the daily lives on the brand card (a card is a wrapper: the open button, then the daily strip,
+   never a button inside a button), the daily preview in the approved format, the charts' hover */
+.mr-bc{padding:0;gap:0}
+.mr-bc-open{font:inherit;color:inherit;background:none;border:0;border-radius:var(--r1) var(--r1) 0 0;padding:20px 20px 12px;text-align:left;width:100%;display:flex;flex-direction:column;align-items:stretch;cursor:pointer;transition:background var(--d-fast)}
+.mr-bc-open:active{transform:scale(.99)}
+@media (hover:hover){.mr-bc-open:hover{background:color-mix(in oklab,var(--ink) 4%,transparent)}}
+.mr-bc-open:focus-visible{outline:2px solid var(--ember);outline-offset:-2px}
+.mr-dl{display:grid;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--line)}
+.mr-dl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.mr-dl-go{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+.mr-btn.sm{min-height:36px;padding:0 12px;font-size:var(--t1)}
+.mr-dl textarea,.mr-dlb textarea{font:inherit;font-size:var(--t2);color:var(--ink);background:var(--surface,transparent);border:1px solid color-mix(in oklab,var(--ink) 18%,transparent);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
+.mr-sech .mr-sendall{margin-left:auto;align-self:center}
+.mr-dl-only{margin-top:20px}
+.mr-dl-onlyh{font:700 var(--t2) var(--sans);color:var(--muted);margin:0 4px 10px}
+.mr-dlb{display:grid;gap:10px}
+.mr-dlb .mr-cardh{margin-bottom:0;align-items:center;flex-wrap:wrap;gap:8px}
+.mr-dlb .mr-cardh h3{white-space:nowrap}
+.mr-dlb-s{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.mr-sh .mr-dlb .mr-pill{margin-bottom:0}
+.mr-dlb .mr-cl-from{margin:0}
+/* the daily as the client sees it: Slack's message with its colored side bar */
+.mr-dp{--bar:color-mix(in oklab,var(--ink) 22%,transparent);padding:14px 16px 14px 18px;border-radius:var(--r2);background:var(--surface);box-shadow:inset 4px 0 0 var(--bar),var(--sh-tile);font-size:var(--t2);line-height:1.5;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.mr-dp-t{font:800 var(--t3) var(--sans);margin-bottom:8px}
+.mr-dp-b{display:grid;gap:2px}
+.mr-dp-k{font-weight:800;font-size:var(--t1);letter-spacing:.04em;margin-top:8px}
+.mr-dp-k:first-child{margin-top:0}
+.mr-dp-l b{font-weight:700}
+.mr-dp-x{margin-top:10px;font-size:var(--t1);color:var(--muted)}
+/* the sparkline's hover box sits beside the guide (kit/hovertip.js) */
+.mr-spw{position:relative;margin-top:16px}
+.mr-spw .mr-spark{margin-top:0}
 `;
 export const css = () => addStyles('mr-css', CSS);

@@ -1,11 +1,11 @@
 /* Morning report > brand sheet > Meta (Cole 2026-12-09: the campaigns sheet "still looks bad... does it really look like
-   our structure in Locus for the campaigns?"). It was a hand-made list of switches and budgets. Now the sheet shows the
-   SAME Ads > Meta page the brand has everywhere else in Locus, drawn by the same code (ads/meta-view.js loadMeta, then
+   our structure in the app for the campaigns?"). It was a hand-made list of switches and budgets. Now the sheet shows the
+   SAME Ads > Meta page the brand has everywhere else in the app, drawn by the same code (ads/meta-view.js loadMeta, then
    ads/meta7.js renderMeta7): the tiles, the tree of campaigns > ad sets > ads with spend, sales, ROAS, CPA, the on or off
    switch and the budget edited in place, the calls column, the ad pop-up. Nothing of its own: a change made here is the
    change made on Ads > Meta (checked with Meta first, Change Log, Undo for 24 hours).
    The window is the sheet's own (Yesterday by default, Last 7 days), not the top bar's, so the Morning report reads
-   yesterday whatever range the rest of Locus is on. "Open in Ads" goes to the full page. */
+   yesterday whatever range the rest of the app is on. "Open in Ads" goes to the full page. */
 
 import { h } from '../../kit/v7-dom.js';
 import { session } from '../../session.js';

@@ -13,7 +13,7 @@ const BRANDS = [
   { act_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', g: 2.5, be: 1.5, m: [2.74, 2.61, 2.88], sp: [1985, 6020, 17730], sales: [5442, 15710, 51060], nc: [49, 141, 433], aov: [72, 74, 76], cpc: [1.12, 1.08, 1.05], cvr: [0.019, 0.02, 0.021], seed: 7 },
   { act_id: 'brand_tallgrass_apparel', name: 'Tallgrass Apparel', g: 3.0, be: 2.05, m: [3.59, 3.12, 2.84], sp: [423, 1290, 4210], sales: [1516, 4025, 11960], nc: [14, 38, 113], aov: [66, 64, 62], cpc: [0.81, 0.84, 0.88], cvr: [0.026, 0.024, 0.023], seed: 11 },
   { act_id: 'brand_summit_sticks', name: 'Summit Sticks', g: 2.5, be: 1.6, m: [1.28, 1.71, 2.02], sp: [490, 1510, 5020], sales: [626, 2582, 10140], nc: [5, 22, 81], aov: [98, 104, 111], cpc: [1.02, 0.99, 0.97], cvr: [0.011, 0.016, 0.02], seed: 13 },
-  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', g: 2.5, be: 1.4, m: [5.42, 4.38, 4.02], sp: [113, 350, 1190], sales: [611, 1533, 4784], nc: [18, 44, 139], aov: [29, 30, 30], cpc: [0.55, 0.57, 0.6], cvr: [0.041, 0.039, 0.038], seed: 19 },
+  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', g: 2.5, be: 1.4, m: [5.42, 4.38, 4.02], sp: [113, 350, 1190], sales: [611, 1533, 4784], nc: [18, 44, 139], aov: [29, 30, 30], cpc: [0.55, 0.57, 0.6], cvr: [0.041, 0.039, 0.038], seed: 19, x14: { 4: 7.64, 8: 0 } },
   { act_id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', g: 2.5, be: 2.0, m: [0, 0.62, 0.88], sp: [158, 470, 1460], sales: [0, 291, 1285], nc: [0, 4, 17], aov: [null, 73, 76], cpc: [1.3, 1.24, 1.2], cvr: [0, 0.004, 0.006], seed: 23 },
 ];
 
@@ -50,6 +50,8 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
   const pm = at === 'pm';
   const brands = BRANDS.map(b => {
     const s14 = series(b.m[2] || 1, b.seed); s14[13] = b.m[0];
+    /* the chart's extremes on one brand (2026-12-09): a 7.64x day and a day with no sales */
+    for (const [i, v] of Object.entries(b.x14 || {})) s14[+i] = v;
     const scale = (arr, i) => (pm && i === 0 && arr[0] != null ? +(arr[0] * 0.6).toFixed(2) : arr[i]);
     const cs = [0, 1, 2].map(i => {
       const spend = pm && i === 0 ? Math.round(b.sp[0] * 0.62) : b.sp[i];
@@ -116,41 +118,62 @@ export function sampleWrite(name, body) {
 }
 export const sampleStates = () => STATES;
 
-/* Send to clients (2026-12-09): yesterday's client dailies, the same shape as GET /api/morning-report/clients.
-   Made up brands only. Each draft reads like the real daily card's plain text. */
-const CLIENT_DAILY = (name, s, p, m, mtd, extra = []) => [
-  `*${name}*, yesterday`,
-  `Sales: $${s.toLocaleString('en-US')}    Month to date: $${mtd.toLocaleString('en-US')}`,
-  `Ad spend: $${p.toLocaleString('en-US')}`,
-  `MER: ${m.toFixed(2)}x`,
-  ...extra,
-  'Sales = online store · ad spend by channel in the thread',
-].join('\n');
+/* The client dailies (2026-12-09): yesterday's dailies, the same shape as GET /api/morning-report/clients, in Cole's
+   approved format (account-health clientpost.js dailyCard): bold caps labels, the green or yellow bar as `tone`, the
+   day's note as WHAT WE'RE DOING. Made up brands only. Meadow Socks has a daily and no brand card on purpose. */
+const $ = v => '$' + Math.round(v).toLocaleString('en-US');
+const longDay = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+const MONTH = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }).toUpperCase();
+function sampleDaily({ name, date, day, week, month, extra = [], doing = null, plan = 2.5 }) {
+  const mer = (s, p) => (p > 0 ? (s / p).toFixed(2) + 'x' : '');
+  const L = [`*${name} · ${longDay(date)}*`,
+    '*YESTERDAY*', `Sales ${$(day.s)} · Ad spend ${$(day.p)} · MER ${mer(day.s, day.p)}${plan ? ` (plan ${plan.toFixed(2)}x)` : ''}`];
+  if (extra.length) L.push(extra.map(x => x.label + ' ' + $(x.day)).join(' · '));
+  L.push('*THIS WEEK*', `Sales ${$(week.s)} · Ad spend ${$(week.p)} · MER ${mer(week.s, week.p)}`);
+  if (extra.length) L.push(extra.map(x => x.label + ' ' + $(x.week)).join(' · '));
+  L.push(`*${MONTH(date)} SO FAR*`, `Sales ${$(month.s)}${month.plan ? ` (plan ${$(month.plan)})` : ''} · Ad spend ${$(month.p)} · MER ${mer(month.s, month.p)}`);
+  if (extra.length) L.push(extra.map(x => x.label + ' ' + $(x.month)).join(' · '));
+  if (doing) L.push("*WHAT WE'RE DOING*", doing);
+  L.push('_Triple Whale · Sales = online store · more in the thread_');
+  return L.join('\n');
+}
 const CLIENTS = {};
 const OPTIONS = ['amazon', 'tiktok_shop', 'whatnot', 'pos', 'draft'];
+const BASE_DAILIES = [
+  { act_id: 'brand_northlake_golf', name: 'Northlake Golf', status: 'draft', d: { day: { s: 5746, p: 1752 }, week: { s: 16180, p: 5304 }, month: { s: 46210, p: 15880, plan: 41000 } } },
+  { act_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', status: 'draft', d: { day: { s: 5442, p: 1985 }, week: { s: 15710, p: 6020 }, month: { s: 51060, p: 17730, plan: 48000 },
+    extra: [{ label: 'Amazon', day: 612, week: 1840, month: 4100 }] }, note: 'Gift guide ads go live tonight.', channels: { saved: ['amazon'], seen: ['web', 'amazon', 'pos'] } },
+  { act_id: 'brand_tallgrass_apparel', name: 'Tallgrass Apparel', status: 'sent', sent: true, d: { day: { s: 1516, p: 423 }, week: { s: 4025, p: 1290 }, month: { s: 11960, p: 4210, plan: 12500 }, plan: 3.0 } },
+  { act_id: 'brand_summit_sticks', name: 'Summit Sticks', status: 'draft', edited: true, d: { day: { s: 626, p: 490 }, week: { s: 2582, p: 1510 }, month: { s: 10140, p: 5020, plan: 14000 },
+    extra: [{ label: 'TikTok Shop', day: 88, week: 260, month: 1200 }, { label: 'Whatnot', day: 0, week: 120, month: 340 }] }, channels: { saved: ['tiktok_shop', 'whatnot'], seen: ['web', 'tiktok_shop', 'whatnot'] } },
+  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', status: 'skipped' },
+  { act_id: 'brand_meadow_socks', name: 'Meadow Socks', status: 'draft', d: { day: { s: 840, p: 410 }, week: { s: 2310, p: 1190 }, month: { s: 7420, p: 3980, plan: 9000 } } },
+];
 export function sampleClients() {
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const today = '2026-12-10';   // the sample report's day (sampleReport), so the daily and the cards name the same yesterday
   const date = iso(today, -1);
-  const base = [
-    { act_id: 'brand_northlake_golf', name: 'Northlake Golf', status: 'draft', text: CLIENT_DAILY('Northlake Golf', 5746, 1752, 3.28, 46210) },
-    { act_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', status: 'draft', edited: true, text: CLIENT_DAILY('Harbor & Pine', 5442, 1985, 2.74, 51060, ['Amazon: $612    Month to date: $4.1K']),
-      channels: { saved: ['amazon'], seen: ['web', 'amazon', 'pos'] } },
-    { act_id: 'brand_tallgrass_apparel', name: 'Tallgrass Apparel', status: 'sent', sent_at: iso(today, 0) + 'T12:41:00Z', link: 'https://example.slack.com/archives/C000/p000', text: CLIENT_DAILY('Tallgrass Apparel', 1516, 423, 3.59, 11960) },
-    { act_id: 'brand_summit_sticks', name: 'Summit Sticks', status: 'draft', text: CLIENT_DAILY('Summit Sticks', 626, 490, 1.28, 10140, ['TikTok Shop: $88    Month to date: $1.2K', 'Whatnot: $0    Month to date: $340']),
-      channels: { saved: ['tiktok_shop', 'whatnot'], seen: ['web', 'tiktok_shop', 'whatnot'] } },
-    { act_id: 'brand_brightside_patch', name: 'Brightside Patch', status: 'skipped', text: 'No daily today: the weekly report covers this day.' },
-  ];
-  const brands = base.map(b => {
-    const o = { date, channel: 'C0SAMPLE', sent_at: null, link: null, edited: false, ...b, ...(CLIENTS[b.act_id] || {}) };
-    o.channels = { options: OPTIONS, saved: null, seen: ['web'], ...(b.channels || {}), ...((CLIENTS[b.act_id] || {}).channels || {}) };
+  const brands = BASE_DAILIES.map(b0 => {
+    const { d, sent, ...b } = b0, cur = CLIENTS[b.act_id] || {};
+    const note = 'note' in cur ? cur.note : b.note || null;
+    const plan = d ? (d.plan == null ? 2.5 : d.plan) : null;
+    const built = d ? sampleDaily({ name: b.name, date, ...d, doing: note }) : 'No daily today: the weekly report covers this day.';
+    const tone = d && plan ? (d.day.s / d.day.p >= plan ? 'good' : 'warn') : null;
+    const text = cur.text != null ? cur.text : b.edited ? built.replace('*YESTERDAY*', '*YESTERDAY*\nA slow day after the email went out.') : built;
+    const o = { date, channel: 'C0SAMPLE', sent_at: sent ? iso(today, 0) + 'T12:41:00Z' : null, link: sent ? 'https://example.slack.com/archives/C000/p000' : null,
+      edited: false, ...b, ...cur, text, tone, note };
+    if (cur.edited != null) o.edited = cur.edited;
+    o.channels = { options: OPTIONS, saved: null, seen: ['web'], ...(b.channels || {}), ...(cur.channels || {}) };
+    delete o.d;
     return o;
   });
   return { date, sender: { who: 'cole', name: 'Sam', ready: true, change: '#/agency/all/settings/index?s=sending' }, brands, waiting: brands.filter(b => b.status === 'draft').length };
 }
-/* the card's writes in the sample world: brief.post keeps the text, brief.send marks it sent, rules.save the channels */
+/* the daily's writes in the sample world: brief.note sets WHAT WE'RE DOING, brief.post keeps a hand edit, brief.send
+   marks it sent, rules.save the channels */
 export function sampleClientWrite(name, body) {
   const act = body && body.act;
   const cur = CLIENTS[act] || (CLIENTS[act] = {});
+  if (name === 'brief.note') { cur.note = String(body.text || '').trim() || null; return Promise.resolve({ ok: true }); }
   if (name === 'brief.post') { if (body.reset || !body.text) { delete cur.text; cur.edited = false; } else { cur.text = body.text; cur.edited = true; } return Promise.resolve({ ok: true }); }
   if (name === 'brief.send') { Object.assign(cur, { status: 'sent', sent_at: new Date().toISOString(), link: 'https://example.slack.com/archives/C000/p000' }); return Promise.resolve({ ok: true, channel: 'C0SAMPLE' }); }
   if (name === 'rules.save') { const ids = (body.rules && body.rules.daily_channels) || []; cur.channels = { saved: ids, seen: ['web', ...ids] }; return Promise.resolve({ ok: true }); }

@@ -6,6 +6,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import * as M from '../pages/morning/model.js';
 import * as A from '../pages/ads/act-model.js';
 import { sampleReport, sampleWrite } from '../pages/morning/sample.js';
+import { changeOverview, overviewLines, budgetMove } from '../pages/ads/changes-sum.js';
+import * as C from '../pages/morning/clients.js';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
 const brand = (cols, extra = {}) => ({ name: 'B', goal_mer: 2.5, break_even: 1.8, cols: [cols], ...extra });
@@ -116,26 +118,93 @@ ok('the page writes only through write.js names, no innerHTML, no dashes', () =>
   }
 });
 
-ok('Send to clients: the note goes above the daily; sample sends keep state; channels save on the brand', () => {
+ok('the daily lives on the brand cards: no Send to clients section, the card strip, the sheet block, Send all waiting', () => {
   const src = readFileSync(new URL('../pages/morning/clients.js', import.meta.url), 'utf8');
-  assert.match(src, /write\('brief\.post'/); assert.match(src, /write\('brief\.send'/); assert.match(src, /write\('rules\.save'/);
+  assert.match(src, /write\('brief\.note'/); assert.match(src, /write\('brief\.post'/); assert.match(src, /write\('brief\.send'/); assert.match(src, /write\('rules\.save'/);
+  assert.match(src, /addEventListener\('click', stop\)/, 'the strip never opens the brand sheet');
   const idx = readFileSync(new URL('../pages/morning/index.js', import.meta.url), 'utf8');
-  assert.match(idx, /errs, clients, hero,/, 'Send to clients is the first section, above the top line, on phone and desktop');
+  assert.ok(!/clientsSection/.test(idx), 'no separate Send to clients section');
+  assert.match(idx, /google, errs, hero,/);
+  assert.match(idx, /dailyStrip\(b\.act_id, b\.name\)/); assert.match(idx, /dailyBlock\(b\.act_id, b\.name\)/);
+  assert.match(idx, /sendAllButton\(\)/); assert.match(idx, /clientOnlyCards\(/);
+  assert.ok(!/h\('button'[^\n]*class: 'mr-card'[^\n]*dailyStrip/.test(idx), 'never a button inside a button');
+  assert.match(idx, /chartHover\(wrap, svg/, 'the card line has the shared hover box');
+  assert.match(idx, /chartHover\(chart, svg/, 'the sheet chart has the shared hover box');
   assert.match(idx, /openAdPanel\(/, 'a top ad opens the shared ad detail');
+});
+
+ok('the bar chart scale has headroom above the tallest bar and the goal, round ticks, zero days fine', () => {
+  const a = M.niceScale([3.1, 7.64, 0, null, 2.2], 2.5, 'x');
+  assert.ok(a.top > 7.64 * 1.05, 'room above 7.64x: ' + a.top);
+  assert.equal(a.ticks[0], 0); assert.equal(a.ticks[a.ticks.length - 1], a.top);
+  assert.ok(a.ticks.length <= 6);
+  const z = M.niceScale([0, 0, 0], 2.5, 'x');
+  assert.ok(z.top >= 2.5 * 1.05, 'all zero days still show the goal line inside: ' + z.top);
+  const s = M.niceScale([0, 12400, 8800], null, '$');
+  assert.ok(s.top >= 12400 * 1.05 && s.ticks.every(t => t % 1000 === 0 || t % 500 === 0));
+  assert.equal(M.niceScale([], null, 'x').top, 0.5);
+});
+
+ok('Account changes overview: raises and cuts with the net and the biggest by name, on and off, new, copy, noise out', () => {
+  const rows = [
+    { category: 'budget', summary: 'Budget: ad set "Putters | Broad" budget $200/day → $260/day (+30%)' },
+    { category: 'budget', summary: 'Budget: $1,200.00/day → $1,500.00/day', objectName: 'BFCM 2026' },
+    { category: 'budget', summary: 'Budget: campaign "Holiday" budget $400/day to $300/day (-25%)' },
+    { category: 'other', summary: 'Undone: Budget: ad set "Putters | Broad" budget $200/day to $260/day (+30%)' },
+    { category: 'ad_paused', summary: 'Turn off ad "Wedge | Video": ACTIVE to PAUSED', objectType: 'AD' },
+    { category: 'other', summary: 'Ad set "Warm" ACTIVE → PAUSED', objectType: 'ADSET' },
+    { category: 'ad_relaunched', summary: 'Relaunched ad', objectType: 'AD' },
+    { category: 'new_creative', summary: 'New ad', count: 6 },
+    { category: 'creative', summary: 'New words on ad "Hat bundle"' },
+    { category: 'other', summary: 'Image edited in library' },
+    { category: 'other', summary: 'Ad delivered' },
+    { category: 'campaign_relaunched', summary: 'Relaunched campaign "BFCM 2026"' },
+    { category: 'targeting', summary: 'Audience changed' },
+  ];
+  const o = changeOverview(rows);
+  assert.equal(o.noise, 4, 'image edits, delivery, the Relaunched echoes');
+  assert.equal(o.raises.n, 2); assert.equal(o.cuts.n, 2);
+  assert.equal(o.raises.top.name, 'BFCM 2026'); assert.equal(o.cuts.top.name, 'Holiday');
+  assert.equal(o.net, 60 + 300 - 100 - 60);
+  assert.deepEqual(o.off, { ad: 1, set: 1, campaign: 0 });
+  assert.equal(o.newAds, 6); assert.equal(o.copy, 1); assert.equal(o.other, 1);
+  const L = overviewLines(o);
+  assert.equal(L[0].text, '2 raises and 2 cuts, +$200 a day overall. Biggest raise BFCM 2026, $1,200 to $1,500. Biggest cut Holiday, $400 to $300.');
+  assert.equal(L[1].text, 'Turned off 1 ad and 1 ad set.');
+  assert.equal(L[2].text, '6 new ads and 1 copy edit.');
+  assert.deepEqual(budgetMove('$1,200/day to $1,500/day'), { from: 1200, to: 1500 });
+  assert.equal(budgetMove('Name changed'), null);
+  const D = String.fromCharCode(8211, 8212);
+  for (const l of L) assert.ok(!new RegExp('[' + D + ']').test(l.text));
+});
+
+ok('the daily preview reads the approved format: title, bold caps labels, lines, the gray line; a note into a hand edit', () => {
+  const t = "*Bonk Golf · Monday, Dec 7*\n*YESTERDAY*\nSales $8,503 · Ad spend $1,745 · MER 4.87x (plan 2.50x)\n*DECEMBER SO FAR*\nSales $63,626\n_Triple Whale · more in the thread_";
+  assert.deepEqual(C.dailyLines(t).map(l => l.kind), ['title', 'label', 'line', 'label', 'line', 'ctx']);
+  const w = C.withDoing(t, 'Order-by ads go live Thursday.');
+  assert.ok(w.endsWith("*WHAT WE'RE DOING*\nOrder-by ads go live Thursday.\n_Triple Whale · more in the thread_"), w);
+  assert.equal(C.withDoing(w, 'New words.').match(/WHAT WE'RE DOING/g).length, 1, 'the section is replaced, never doubled');
+  assert.ok(!C.withDoing(w, '').includes("WHAT WE'RE DOING"), 'an empty note takes it off');
+  assert.equal(C.stateWords(null).word, 'No daily today');
+  assert.equal(C.stateWords({ status: 'draft' }).word, 'Waiting for you');
+  assert.match(C.stateWords({ status: 'sent', sent_at: '2026-12-09T13:12:00Z' }).word, /^Sent 7:12\sAM$/);
 });
 
 {
   const { sampleClients } = await import('../pages/morning/sample.js');
   const D = sampleClients();
-  assert.ok(D.brands.length >= 4 && D.sender && D.sender.change);
-  const draft = D.brands.find(b => b.status === 'draft');
-  await sampleWrite('brief.post', { act: draft.act_id, date: draft.date, text: 'Big day.\n\n' + draft.text });
+  assert.ok(D.brands.length >= 5 && D.sender && D.sender.change);
+  assert.ok(D.brands.some(b => b.act_id === 'brand_meadow_socks'), 'a daily with no brand card');
+  const draft = D.brands.find(b => b.status === 'draft' && !b.edited && !b.note);
+  assert.ok(/^\*[^\n]+ · [A-Z][a-z]+day, [A-Z][a-z]{2} \d{1,2}\*\n\*YESTERDAY\*\n/.test(draft.text), draft.text);
+  assert.ok(['good', 'warn'].includes(draft.tone));
+  await sampleWrite('brief.note', { act: draft.act_id, date: draft.date, text: 'Big day.' });
+  assert.ok(sampleClients().brands.find(b => b.act_id === draft.act_id).text.includes("*WHAT WE'RE DOING*\nBig day."));
   await sampleWrite('brief.send', { act: draft.act_id, date: draft.date });
   const after = sampleClients().brands.find(b => b.act_id === draft.act_id);
-  assert.equal(after.status, 'sent'); assert.ok(after.text.startsWith('Big day.\n\n')); assert.ok(after.sent_at && after.link);
+  assert.equal(after.status, 'sent'); assert.ok(after.sent_at && after.link);
   await sampleWrite('rules.save', { act: draft.act_id, rules: { daily_channels: ['whatnot'] } });
   assert.deepEqual(sampleClients().brands.find(b => b.act_id === draft.act_id).channels.saved, ['whatnot']);
-  n++; console.log('PASS  sample Send to clients: a note posts with the daily, Send marks it sent, channels save');
+  n++; console.log('PASS  sample dailies: the approved format, a note becomes WHAT WE\'RE DOING, Send marks it sent, channels save');
 }
-
 console.log(`morning: ${n} passed, 0 failed`);

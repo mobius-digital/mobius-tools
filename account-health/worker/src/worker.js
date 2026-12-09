@@ -40,7 +40,7 @@ import { handleSocialPost, socialPostTick, socialResultsTick, socialNudgeTick, h
 import { handleMake as handleMakeApp, serveMakeMedia, runExit } from './make.js';
 import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, useFetch as calendarFetch, calendarData, teamOf as calendarTeam, clientCalendarFor } from './calendar.js';
 /* The client posts (2026-10-19 reporting audit): the six-line daily and the weekly / monthly shape, built from stored numbers. */
-import { dailyCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel } from './clientpost.js';
+import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel } from './clientpost.js';
 import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
 /* Brand costs and net profit after fixed costs (2026-11-25): the same pure functions the profit worker prices with. */
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
@@ -2995,6 +2995,8 @@ async function writeBriefNarrative(env, acct, data, date, steer) {
 async function briefNoteFor(env, actId, date) {
   const n = safeJson(await getSetting(env, `briefNote:${actId}`).catch(() => null), null);
   if (!n?.text || !n.at) return null;
+  /* A note written for one daily (the Morning report's Add note, 2026-12-09) carries its date and never repeats into the next day's. */
+  if (n.date) return n.date === date ? n.text : null;
   const age = (Date.parse(date + 'T12:00:00Z') + 36 * 3600e3) - Date.parse(n.at);
   return age >= 0 && age <= 72 * 3600e3 ? n.text : null;
 }
@@ -3481,13 +3483,15 @@ async function sendBrief(env, acct, date, { skipIfSent = false, useStored = fals
       if (prow && ['sent', 'skipped', 'handled'].includes(prow.status)) continue;
       const mp = await clientDailyFor(env, acct, d, prow?.text || null, full, { next: false, card: true, thread: null, today });
       // Goes to the client, so it comes from Cole - not a bot wearing a name.
-      const mtop = await slackPost(env, channel, mp.text, mp.blocks, { kind: 'client_daily' });
-      await keepClientPost(env, acct.act_id, d, mtop?.channel || channel, mtop?.ts, mp.plain, mp.blocks);
+      const mtop = await slackPost(env, channel, mp.text, mp.blocks, { kind: 'client_daily', ...(mp.attachments ? { attachments: mp.attachments } : {}) });
+      await keepClientPost(env, acct.act_id, d, mtop?.channel || channel, mtop?.ts, mp.plain, mp.blocks, mp.tone);
       await upsertBrief(env, acct.act_id, d, 'sent', channel, prow?.text || mp.plain, full);
     }
-    const top = edited ? await slackPost(env, channel, out, null, { kind: 'client_daily' })
-      : await slackPost(env, channel, built.text, built.blocks, { kind: 'client_daily' });
-    await keepClientPost(env, acct.act_id, date, top?.channel || channel, top?.ts, out, edited ? null : built.blocks);
+    /* An edited daily (Fix the daily) keeps the card's shape and its colored bar (textCard): the title line as the
+       header, the person's words exactly as typed inside the bar. */
+    const tc = edited ? textCard(out, built.tone) : built;
+    const top = await slackPost(env, channel, tc.text, tc.blocks, { kind: 'client_daily', ...(tc.attachments ? { attachments: tc.attachments } : {}) });
+    await keepClientPost(env, acct.act_id, date, top?.channel || channel, top?.ts, out, tc.blocks, built.tone);
     /* The reply failing must not unsend the headline the client already has: the send is recorded either way,
        and the internal channel hears about the missing thread. */
     if (rest && top?.ts) {
@@ -3538,7 +3542,7 @@ async function postBriefToTeam(env, acct, date) {
   const data = await briefData(env, acct, date).catch(() => null);
   /* The house style card (no channel thread here: the stored brief is this post's thread, so the line does not promise one). */
   const top = await clientDailyFor(env, acct, date, row.text, data, { card: true, thread: null });
-  const p = await slackPost(env, channel, top.text, top.blocks, { username: 'Locus' });
+  const p = await slackPost(env, channel, top.text, top.blocks, { username: 'Locus', ...(top.attachments ? { attachments: top.attachments } : {}) });
   if (p?.ts) await slackPost(env, channel, row.text, null, { username: 'Locus', thread_ts: p.ts }).catch(() => {});
   const rec = { channel: p?.channel || channel, ts: p?.ts || null, at: new Date().toISOString() };
   await putSetting(env, `teamPost:brief:${acct.act_id}:${date}`, JSON.stringify(rec));
@@ -3641,63 +3645,105 @@ function amazonSum(byDay, from, to) {
    day: {sales, orders}, month: {sales, orders}}] }. web is null unless Shopify's online store split covers every day of
    the month so far (storesource.js storeDaily with a web window and no fallback start). Amazon is Triple Whale's orders
    (the same read Bonk's line has used since 2026-11-16); every other channel is Shopify's orders by sourceName. */
-async function dailyChannelsFor(env, acct, date, { amz = null, amzMonth = null } = {}) {
+async function dailyChannelsFor(env, acct, date, { amz = null, amzMonth = null, weekFrom = null } = {}) {
   const from = date.slice(0, 8) + '01';
+  const wk = weekFrom || from, readFrom = wk < from ? wk : from;
   const saved = await savedDailyChannels(env, acct.act_id);
   const ids = extraChannels(saved, { amazonNow: !!(amzMonth && amzMonth.orders > 0) });
   let web = null;
   const sd = await storeDaily(env, acct, from, date, { web: { from, to: date } }).catch(() => null);
   if (sd && sd.scope === 'web') web = Object.fromEntries(sd.days.map(x => [x.date, x.sales]));
-  const shop = ids.some(id => id !== 'amazon') ? await shopChannelDays(env, acct.act_id, from, date) : null;
+  const shop = ids.some(id => id !== 'amazon') ? await shopChannelDays(env, acct.act_id, readFrom, date) : null;
   const extra = [];
   for (const id of ids) {
-    if (id === 'amazon') { if (amz) extra.push({ id, label: channelLabel(id), day: amazonSum(amz, date, date), month: amazonSum(amz, from, date) }); continue; }
+    if (id === 'amazon') { if (amz) extra.push({ id, label: channelLabel(id), day: amazonSum(amz, date, date), week: amazonSum(amz, wk, date), month: amazonSum(amz, from, date) }); continue; }
     if (!shop) continue;
-    extra.push({ id, label: channelLabel(id), day: chanSum(shop[id], date, date), month: chanSum(shop[id], from, date) });
+    extra.push({ id, label: channelLabel(id), day: chanSum(shop[id], date, date), week: chanSum(shop[id], wk, date), month: chanSum(shop[id], from, date) });
   }
   return { scope: web ? 'web' : 'all', web, extra, saved, ids };
 }
-/* THE CLIENT DAILY IN THE HOUSE STYLE (2026-11-26, Cole approved the v2 look): clientpost.js dailyCard. Returns the
-   mrkdwn lines (`plain`, what the draft card shows and the Edit the post box opens with); `card: true` returns the whole
-   { text, blocks, plain } for a send. `thread` = the thread card (or null for none); left out, it is built here so the
-   context line only promises a thread that exists. `today` = the send day, for "Yesterday". */
+/** The Monday of the week a day falls in. */
+const mondayOf = ymd => addDays(ymd, -((new Date(`${ymd}T12:00:00Z`).getUTCDay() + 6) % 7));
+/** WHAT WE'RE DOING with no note: the newest one or two lines written for the client (client_why) on the day's
+ *  changes (the brand's local day), each once. '' when there are none. */
+async function clientWhyFor(env, acct, date) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.client_why, a.event_time FROM activities a JOIN connections c ON c.kind = 'meta' AND c.external_id = a.act_id
+      WHERE c.brand_id = ?1 AND a.event_time >= ?2 AND a.event_time < ?3 AND a.confirmed <> -1 AND TRIM(COALESCE(a.client_why, '')) <> ''
+      ORDER BY a.event_time DESC LIMIT 20`,
+  ).bind(acct.act_id, addDays(date, -1), addDays(date, 2)).all().catch(() => ({ results: [] }));
+  const tz = acct.tz || BRIEF_TZ, seen = new Set(), out = [];
+  for (const r of results || []) {
+    const t = Date.parse(r.event_time);
+    if (!isFinite(t) || localDate(tz, new Date(t)) !== date) continue;
+    let w = String(r.client_why || '').replace(/\s*[—–]\s*/g, ', ').replace(/\s+/g, ' ').trim();
+    if (!w || seen.has(w.toLowerCase())) continue;
+    seen.add(w.toLowerCase());
+    if (!/[.!?]$/.test(w)) w += '.';
+    out.push(w);
+    if (out.length >= 2) break;
+  }
+  return out.join(' ');
+}
+/* THE CLIENT DAILY, COLE'S APPROVED FORMAT (2026-12-09, clientpost.js dailyCard). Returns the mrkdwn lines (`plain`,
+   what the draft card shows and the Fix the daily box opens with); `card: true` returns the whole
+   { text, blocks, attachments, plain, tone } for a send. `thread` = the thread card (or null for none); left out, it is
+   built here so the context line only promises a thread that exists. `today` = the send day, for "Yesterday".
+   THIS WEEK = Monday to the day covered; a week that starts in the month before reads that month's days too (one more
+   briefData read, only on the first days of a month). WHAT WE'RE DOING = Cole's note for the day (briefNoteFor), else
+   one or two client_why lines from the day's changes, else nothing. */
 async function clientDailyFor(env, acct, date, text, data, { next = true, card = false, thread, today = null } = {}) {
   const days = (data?.days || []).filter(x => x.a?.sales != null && x.date <= date);
   const day = days.find(x => x.date === date) || null;
   const mtd = days.reduce((n, x) => n + (x.a.sales || 0), 0);
+  const mStart = date.slice(0, 8) + '01', wk = mondayOf(date);
   const nextLine = next ? await briefNoteFor(env, acct.act_id, date).catch(() => null) : null;
-  const amz = await amazonOrdersByDay(env, acct, date.slice(0, 8) + '01', date).catch(() => null);
-  const amzMonth = amazonSum(amz, date.slice(0, 8) + '01', date);
+  const doing = nextLine || (next ? await clientWhyFor(env, acct, date).catch(() => '') : '');
+  const amz = await amazonOrdersByDay(env, acct, wk < mStart ? wk : mStart, date).catch(() => null);
+  const amzMonth = amazonSum(amz, mStart, date);
   const th = thread !== undefined ? thread : await clientThreadFor(env, acct, date, data).catch(() => null);
   /* SALES = THE ONLINE STORE, OTHER CHANNELS ON THEIR OWN LINES (2026-12-09, dailychannels.js). When Shopify's online
-     store split covers the whole month so far, Sales, MER and the best-day read are the online store's; else the whole
-     store exactly as before. The brand's other channels (Brand settings > Daily channels) each get a line. */
-  const ch = await dailyChannelsFor(env, acct, date, { amz, amzMonth }).catch(() => ({ scope: 'all', web: null, extra: [] }));
+     store split covers the whole month so far, Sales, MER and the week are the online store's; else the whole store.
+     The brand's other channels (Brand settings > Daily channels) each get a short line under Sales. */
+  const ch = await dailyChannelsFor(env, acct, date, { amz, amzMonth, weekFrom: wk }).catch(() => ({ scope: 'all', web: null, extra: [] }));
   const W = ch.web, spendOf = dt => days.find(x => x.date === dt)?.a?.spend ?? null;
+  const salesOf = x => (W ? (W[x.date] ?? 0) : (x.a.sales || 0));
   const webDay = W ? (W[date] ?? null) : null, webMonth = W ? days.reduce((n, x) => n + (W[x.date] || 0), 0) : null;
   const daySales = W ? webDay : (day?.a?.sales ?? null);
   const dayMer = W ? (webDay != null && spendOf(date) > 0 ? webDay / spendOf(date) : null) : (day?.a?.mer ?? null);
+  let week = null;
+  const inWeek = days.filter(x => x.date >= wk);
+  if (inWeek.length) {
+    week = { sales: inWeek.reduce((n, x) => n + salesOf(x), 0), spend: inWeek.reduce((n, x) => n + (x.a.spend || 0), 0) };
+    if (wk < mStart) {
+      const prevEnd = addDays(mStart, -1);
+      const pd = await briefData(env, acct, prevEnd).catch(() => null);
+      const pDays = (pd?.days || []).filter(x => x.a?.sales != null && x.date >= wk && x.date <= prevEnd);
+      let pWeb = null;
+      if (W) { const sd = await storeDaily(env, acct, wk, prevEnd, { web: { from: wk, to: prevEnd } }).catch(() => null); if (sd?.scope === 'web') pWeb = Object.fromEntries(sd.days.map(d => [d.date, d.sales])); }
+      /* the online store's week needs the online store split for those days too; without it the week is left out */
+      if (!pd || (W && !pWeb)) week = null;
+      else for (const x of pDays) { week.sales += W ? (pWeb[x.date] || 0) : (x.a.sales || 0); week.spend += x.a.spend || 0; }
+    }
+  }
   const m = dailyCard({
     extra: ch.extra, scope: W ? 'web' : null,
     brand: acct.name, date, currency: acct.currency,
-    day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null },
-    /* "Goal" = the goal TO DATE (the month's sales goal split evenly, the days so far), not the whole month's.
-       new_rev (the month's aMER) only when every day so far has its new-customer sales. */
+    day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null, plan_mer: day?.f?.mer ?? null },
+    week,
+    /* "plan" = the plan TO DATE (the month's sales goal split evenly, the days so far), not the whole month's. */
     month: { ym: monthOf(date), sales: W ? webMonth : days.length ? mtd : (data?.mtd?.sales ?? null),
       plan: days.some(x => x.f?.sales != null) ? days.reduce((n, x) => n + (x.f?.sales || 0), 0) : (data?.mtd?.sales_f ?? null),
-      spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null),
-      new_rev: days.length && days.every(x => x.a.new_rev != null) ? days.reduce((n, x) => n + x.a.new_rev, 0) : null,
-      day_of_month: +date.slice(8, 10), days_in_month: daysInMonth(date) },
-    others: days.filter(x => x.date !== date).map(x => (W ? (W[x.date] ?? null) : x.a.sales)), next: nextLine,
+      spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null) },
+    doing,
     /* No goal typed for the month: no inherited number reaches the client, "No goal set for <Month>" instead. */
     goal_set: data?.goals_planned !== false,
     today: today || localDate(acct.tz || BRIEF_TZ), thread: !!th,
     /* Where the store numbers came from (storesource.js): the gray context line says it. */
-    store: data?.store_source ?? null, store_label: data?.store_label ?? null,
+    store: data?.store_source ?? null,
   });
   return card ? m : m.plain;
 }
-
 /** The weekly / monthly client post (clientpost.js weeklyPost) for a report row: How we read it (approved by a person,
  *  reportread.js; the rule sentence only when there is none), the frozen totals against the prior period, By platform
  *  (Triple Whale attributed), This week = the Monday call's lines (meetings.js confirm)
@@ -6678,14 +6724,24 @@ async function slackSyncBrief(env, acct, date, banner) {
 async function clientPreviewFor(env, acct, date) {
   // An internal-only brand (Lucky) gets the same post shape too (2026-10-21, Cole: "why does Lucky's look so different?").
   const full = await briefData(env, acct, date);
-  const [sent, mine] = await Promise.all([clientPostOf(env, acct.act_id, date), clientDraftOf(env, acct.act_id, date)]);
+  const [sent, mine0, was] = await Promise.all([clientPostOf(env, acct.act_id, date), clientDraftOf(env, acct.act_id, date),
+    getSetting(env, `clientBuilt:${acct.act_id}:${date}`).catch(() => null)]);
   const th = await clientThreadFor(env, acct, date, full).catch(() => null);
-  const built = await clientDailyFor(env, acct, date, null, full, { thread: th });
+  const card = await clientDailyFor(env, acct, date, null, full, { thread: th, card: true });
+  const built = card.plain;
+  /* A STORED DRAFT NOBODY TYPED (2026-12-09, the new daily format): a draft equal to the daily built before it (only
+     the time line may differ) is the old built text saved through the box, not a hand edit. It is dropped, so the
+     daily is built again in the new format. A real hand edit stays exactly as typed. */
+  let mine = mine0;
+  if (mine && was && sameDaily(mine, was) && !sameDaily(mine, built)) {
+    await env.DB.prepare(`DELETE FROM settings WHERE key = ?1`).bind(`clientDraft:${acct.act_id}:${date}`).run().catch(() => {});
+    mine = null;
+  }
   // The built text is kept so "Edit the post" can open with it inside Slack's 3 seconds.
   await putSetting(env, `clientBuilt:${acct.act_id}:${date}`, built).catch(() => {});
   /* A draft that only differs from the built daily by its time line is not an edit (sameDaily, sendBrief sends the blocks). */
   const edited = !!mine && !sameDaily(mine, built);
-  return { daily: edited ? mine : built, edited, thread: th?.plain || '',
+  return { daily: edited ? mine : built, edited, thread: th?.plain || '', tone: card.tone || null,
     sent: sent?.ts ? sent.text : null };
 }
 
@@ -6713,8 +6769,9 @@ async function clientPostOf(env, act, date) {
   return safeJson(await getSetting(env, clientPostKey(act, date)).catch(() => null), null);
 }
 /* `blocks` (2026-11-26): a house style daily keeps its blocks, so an edit that changes nothing leaves the card alone. */
-async function keepClientPost(env, act, date, channel, ts, text, blocks = null) {
-  if (ts) await putSetting(env, clientPostKey(act, date), JSON.stringify({ channel, ts, text, ...(blocks ? { blocks } : {}) })).catch(() => {});
+/* `tone` (2026-12-09): the colored bar the daily went out with ('good' | 'warn'), kept so an edit keeps it. */
+async function keepClientPost(env, act, date, channel, ts, text, blocks = null, tone = null) {
+  if (ts) await putSetting(env, clientPostKey(act, date), JSON.stringify({ channel, ts, text, ...(blocks ? { blocks } : {}), ...(tone ? { tone } : {}) })).catch(() => {});
 }
 async function editClientPost(env, acct, date, text) {
   const ref = await clientPostOf(env, acct.act_id, date);
@@ -6728,18 +6785,23 @@ async function editClientPost(env, acct, date, text) {
      `blocks: []` is sent because chat.update keeps a message's old blocks when the field is left out (only the
      notification text would change). A plain text post (every post before this) is updated exactly as before. */
   if (ref.blocks && sameDaily(text, ref.text)) return { ok: true, ts: ref.ts, unchanged: true };
+  /* A daily that went out with a colored bar (ref.tone, 2026-12-09) keeps the bar: the edit is drawn as textCard (the
+     title line as the header, the words inside the bar), so the client's message keeps its shape. */
+  const tc = ref.tone ? textCard(text, ref.tone) : null;
+  const body = tc ? { channel: ref.channel, ts: ref.ts, text: tc.text, blocks: tc.blocks, attachments: tc.attachments || [] }
+    : { channel: ref.channel, ts: ref.ts, text, ...(ref.blocks ? { blocks: [] } : {}) };
   const update = tok => xfetch('https://slack.com/api/chat.update', {
     method: 'POST',
     headers: { Authorization: `Bearer ${tok}`, 'Content-Type': 'application/json; charset=utf-8' },
-    body: JSON.stringify({ channel: ref.channel, ts: ref.ts, text, ...(ref.blocks ? { blocks: [] } : {}) }),
+    body: JSON.stringify(body),
   }).then(r => r.json()).catch(() => ({}));
   let u = await update(tokEnv.SLACK_USER_TOKEN);
   /* The setting may have changed since the post went out: a post only its own sender can edit, so try the other once. */
   const other = envFor(env, now === 'locus' ? 'cole' : 'locus').SLACK_USER_TOKEN;
   if (!u.ok && u.error === 'cant_update_message' && other && other !== tokEnv.SLACK_USER_TOKEN) u = await update(other);
   if (!u.ok) return { error: `Slack: ${u.error || 'no answer'}` };
-  const { blocks: _was, ...kept } = ref;   // the post is plain text now
-  await putSetting(env, clientPostKey(acct.act_id, date), JSON.stringify({ ...kept, text, edited_at: new Date().toISOString() }));
+  const { blocks: _was, ...kept } = ref;   // the post is plain text now (or the textCard of the words, with its bar)
+  await putSetting(env, clientPostKey(acct.act_id, date), JSON.stringify({ ...kept, text, ...(tc ? { blocks: tc.blocks } : {}), edited_at: new Date().toISOString() }));
   await slackSyncBrief(env, acct, date).catch(() => {});
   return { ok: true, ts: ref.ts };
 }
@@ -7985,10 +8047,13 @@ async function morningClients(env) {
     const row = byAct.get(a.act_id) || null;
     if (!a.review_first && !row) continue;
     const out = { act_id: a.act_id, name: a.name, date, status: row ? row.status : 'none', channel: a.brief_channel,
-      sent_at: null, link: null, text: null, edited: false, note_hint: null, channels: null };
+      sent_at: null, link: null, text: null, edited: false, note_hint: null, channels: null, tone: null, note: null };
     try {
+      /* the day's note (Add note): WHAT WE'RE DOING in the daily; tone = the colored bar (good | warn | null) */
+      out.note = await briefNoteFor(env, a.act_id, date).catch(() => null);
       if (row?.status === 'sent') {
         const ref = await clientPostOf(env, a.act_id, date);
+        out.tone = ref?.tone || null;
         out.text = ref?.text || row.text || null;
         out.sent_at = row.posted_at || null;
         if (ref?.ts && ref?.channel) out.link = `https://${dom}.slack.com/archives/${ref.channel}/p${String(ref.ts).replace('.', '')}`;
@@ -7996,7 +8061,7 @@ async function morningClients(env) {
         out.text = row.text || 'Not sent for this day.';
       } else if (row) {
         const pv = await clientPreviewFor(env, a, date);
-        out.text = pv?.daily || null; out.edited = !!pv?.edited;
+        out.text = pv?.daily || null; out.edited = !!pv?.edited; out.tone = pv?.tone || null;
       }
     } catch (e) { out.error = e.message; }
     /* the channels the daily shows (rules doc daily_channels; null = never saved) and the ones the store sold through */
@@ -9320,7 +9385,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       if (!acct) return json({ error: 'unknown account' }, 404);
       const out = { brand: acct.name };
       const brow = await env.DB.prepare(`SELECT date, text FROM briefs WHERE act_id = ?1 AND text IS NOT NULL ORDER BY (status = 'sent') DESC, date DESC LIMIT 1`).bind(acct.act_id).first().catch(() => null);
-      if (brow) { const data = await briefData(env, acct, brow.date).catch(() => null); const th = await clientThreadFor(env, acct, brow.date, data).catch(() => null); const c = await clientDailyFor(env, acct, brow.date, brow.text, data, { card: true, thread: th }); out.daily = { date: brow.date, text: c.plain, thread: th?.plain || '', blocks: c.blocks, fallback: c.text, thread_blocks: th?.blocks || null }; }
+      if (brow) { const data = await briefData(env, acct, brow.date).catch(() => null); const th = await clientThreadFor(env, acct, brow.date, data).catch(() => null); const c = await clientDailyFor(env, acct, brow.date, brow.text, data, { card: true, thread: th }); out.daily = { date: brow.date, text: c.plain, thread: th?.plain || '', blocks: c.blocks, attachments: c.attachments || null, fallback: c.text, thread_blocks: th?.blocks || null }; }
       const rrow = await env.DB.prepare(`SELECT * FROM reports WHERE act_id = ?1 AND period = 'weekly' ORDER BY period_start DESC LIMIT 1`).bind(acct.act_id).first().catch(() => null);
       if (rrow) out.weekly = { start: rrow.period_start, status: rrow.status, text: await clientReportText(env, acct, rrow, safeJson(rrow.data_json, null), rrow.status === 'sent' ? rrow.summary : await readForPreview(env, acct.act_id, 'weekly', rrow.period_start)) };
       if (url.searchParams.get('post') === '1') {
@@ -11553,7 +11618,11 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         const b = await request.json().catch(() => ({}));
         if (!b.act) return json({ error: 'act is required' }, 400);
         const text = String(b.text || '').trim().slice(0, 1500);
-        await putSetting(env, `briefNote:${await resolveBrandId(env, b.act)}`, JSON.stringify({ text, at: new Date().toISOString() }));
+        const nact = await resolveBrandId(env, b.act);
+        /* `date` (the Morning report, 2026-12-09): the note is that day's WHAT WE'RE DOING and nothing else's. */
+        const nd = /^\d{4}-\d{2}-\d{2}$/.test(String(b.date || '')) ? b.date : null;
+        await putSetting(env, `briefNote:${nact}`, JSON.stringify({ text, at: new Date().toISOString(), ...(nd ? { date: nd } : {}) }));
+        if (nd) { const na = await acctOf(env, nact).catch(() => null); if (na) await slackSyncBrief(env, na, nd).catch(() => {}); }
         return json({ ok: true });
       }
       if (path === '/api/brief-send' && request.method === 'POST') {
@@ -11580,9 +11649,10 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         if (request.method === 'GET') {
           if (ref?.ts) return json({ sent: true, text: ref.text, editable: true, edited_at: ref.edited_at ?? null });
           // Not sent yet: the hand edit, else the built daily (built fresh so it is never stale).
-          const mine = await clientDraftOf(env, ea.act_id, q.date);
-          const built = mine ? null : (await clientPreviewFor(env, ea, q.date).catch(() => null))?.daily;
-          return json({ sent: false, text: mine || built || null, editable: !internalOnly(ea), edited: !!mine });
+          /* clientPreviewFor drops a stored draft nobody typed (the old format) and builds the daily fresh */
+          const pv = await clientPreviewFor(env, ea, q.date).catch(() => null);
+          const mine = pv ? (pv.edited ? pv.daily : null) : await clientDraftOf(env, ea.act_id, q.date);
+          return json({ sent: false, text: mine || pv?.daily || null, editable: !internalOnly(ea), edited: !!mine, tone: pv?.tone ?? null });
         }
         if (request.method !== 'PUT') return json({ error: 'GET or PUT' }, 405);
         if (typeof q.text !== 'string') return json({ error: 'text is required' }, 400);
