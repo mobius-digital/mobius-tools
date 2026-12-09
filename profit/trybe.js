@@ -399,6 +399,16 @@
       const rows = GROUPS.flatMap(([k, label, cls]) => (last[k] || []).map(r => `<li><span class="v2pill ${cls}">${label}</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">${esc(r.why || (r.sales_60d != null ? `$${r.sales_60d} in sales in 60 days, ${r.approval}% approved` : ''))}</span></li>`));
       return `<p class="tb-sub" style="margin:0 0 6px">${esc(fmtDay(last.today))}${last.dry ? ', dry run: nothing was changed' : ''}</p>${rows.length ? `<ul class="tb-mem-list">${rows.join('')}</ul>` : '<p class="v2hint" style="margin:0">Nothing to change. Everyone is where they should be.</p>'}`;
     };
+    /* Posting levels (2026-12-08, Party Patch): New / Active / Featured by posting, moved by the 10am run. */
+    const levelsHtml = () => {
+      const L = m.levels_last, c = (L && L.counts) || {};
+      const moves = L ? [...(L.up || []).map(r => `<li><span class="v2pill good">${r.first ? 'Placed' : 'Up'}</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">to ${esc(r.to)}, ${r.posts_30d} posts in 30 days</span></li>`),
+        ...(L.down || []).map(r => `<li><span class="v2pill">Down</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">to ${esc(r.to)}</span></li>`),
+        ...(L.nudge || []).map(r => `<li><span class="v2pill warn">Nudge</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">${r.nudge === 'day14' ? 'day 14' : 'day 3'}, nothing posted yet</span></li>`)] : [];
+      return `<div class="tb-mem-h"><h4>Posting levels</h4><button type="button" class="v2btn ghost" data-mem="lv-dry">See today's moves</button></div>
+        <p class="tb-sub" style="margin:0 0 6px">New ${c.new || 0}, Active ${c.active || 0}, Featured ${c.featured || 0}${L && L.today ? `, ${esc(fmtDay(L.today))}${L.dry ? ' (dry run)' : ''}` : ''}. Runs daily at 10am Central while "Get creators talking" is on.</p>
+        <div data-mem="lv-last">${moves.length ? `<ul class="tb-mem-list">${moves.join('')}</ul>` : '<p class="v2hint" style="margin:0">No moves.</p>'}</div>`;
+    };
     const paint = () => {
       const roster = m.roster, share = roster ? Math.min(1, m.joined / roster) : null;
       const people = (m.members || []).filter(r => !r.removed_at).sort((a, b) => (b.vip - a.vip) || String(a.name || '').localeCompare(String(b.name || '')));
@@ -419,6 +429,11 @@
           <label class="tb-mem-sw"><input type="checkbox" class="lx-sw" data-mem="auto"${m.auto ? ' checked' : ''}><span>Run the daily check<small>Every brand. Adds VIP roles, warns at 53 days, removes at 60 days with no video.</small></span></label>
           <label class="tb-mem-vip"><span>VIP bar</span><span class="tb-mem-in">$<input type="number" min="50" step="50" value="${m.vip_bar}" data-mem="bar" aria-label="VIP bar in dollars"></span><span class="tb-sub">in 60 days</span><button type="button" class="v2btn ghost" data-mem="bar-save">Save</button></label>
         </div>
+        ${m.levels ? levelsHtml() : ''}
+        <div class="tb-mem-set">
+          <div class="tb-mem-vip"><span>GoAffPro</span>${m.goaffpro ? `<span class="v2pill good">Connected</span><span class="tb-sub">${m.affiliates || 0} affiliate${m.affiliates === 1 ? '' : 's'} joined through it</span><button type="button" class="v2btn ghost" data-mem="gap-off">Disconnect</button>`
+            : `<span class="tb-mem-in"><input type="password" autocomplete="off" data-mem="gap" placeholder="API key" aria-label="GoAffPro API key"></span><button type="button" class="v2btn ghost" data-mem="gap-save">Connect</button><span class="tb-sub">GoAffPro: Settings, Advanced, API Keys. Lets affiliates join, not only Trybe creators.</span>`}</div>
+        </div>
         <div class="tb-mem-h"><h4>Last check</h4><button type="button" class="v2btn ghost" data-mem="dry">Run a dry check</button></div>
         <div data-mem="last">${lastHtml(m.last)}</div>
         <div class="tb-mem-h"><h4>In the Discord (${people.length})</h4></div>
@@ -437,6 +452,17 @@
         t.disabled = true;
         try { const x = await H.apiAH('/api/trybe/discord-welcome-all', { method: 'POST', body: JSON.stringify({ act }) }); if (x && x.error) throw new Error(x.error); m.welcomed = (m.welcomed || 0) + (x.welcomed || 0); toast(x.welcomed ? `Welcomed ${x.welcomed} in one post` : 'Everyone is welcomed'); paint(); }
         catch (er) { toast(er.message); t.disabled = false; }
+      } else if (k === 'lv-dry') {
+        t.disabled = true;
+        try { const x = await H.apiAH('/api/trybe/discord-levels?act=' + encodeURIComponent(act)); if (x && x.error) throw new Error(x.error); if (x.skipped) throw new Error(x.skipped); m.levels_last = x; paint(); }
+        catch (er) { toast(er.message); t.disabled = false; }
+      } else if (k === 'gap-save') {
+        const v = (el.querySelector('[data-mem="gap"]') || {}).value || ''; t.disabled = true;
+        try { const x = await H.apiAH('/api/trybe/goaffpro?act=' + encodeURIComponent(act), { method: 'PUT', body: JSON.stringify({ act, token: v }) }); if (x && x.error) throw new Error(x.error); m.goaffpro = true; toast('GoAffPro connected'); paint(); }
+        catch (er) { toast(er.message); t.disabled = false; }
+      } else if (k === 'gap-off') {
+        if (typeof window.confirmModal === 'function' && !(await window.confirmModal('Disconnect GoAffPro?', 'Affiliates can no longer join through the link. People already in stay.', 'Disconnect'))) return;
+        try { const x = await H.apiAH('/api/trybe/goaffpro?act=' + encodeURIComponent(act), { method: 'DELETE' }); if (x && x.error) throw new Error(x.error); m.goaffpro = false; paint(); } catch (er) { toast(er.message); }
       } else if (k === 'dry') {
         t.disabled = true; t.textContent = 'Checking…';
         try { const x = await H.apiAH('/api/trybe/discord-sync?act=' + encodeURIComponent(act)); if (x && x.error) throw new Error(x.error); m.last = x; el.querySelector('[data-mem="last"]').innerHTML = lastHtml(x); }
