@@ -362,3 +362,15 @@ await ok('a failed Triple Whale read leaves the site steps null and says so, nev
 });
 
 console.log(`\n${n} passed${process.exitCode ? ', some FAILED' : ''}`);
+
+/* standing brand holds (Cole: VetriPaws no cuts; Fela runs Ice & Gold) */
+{
+  const { applyHold, BRAND_HOLDS } = await import('./src/buyingcheckin.js');
+  const mv = [{ kind: 'cut', from: 75, to: 56, pct: 0.25, yes: true, why: 'x.' }, { kind: 'raise', from: 50, to: 63, pct: 0.25, yes: true, why: 'y.' }];
+  const vp = applyHold(mv, BRAND_HOLDS.brand_vetripaws);
+  if (vp[0].kind !== 'hold' || vp[0].yes || vp[1].kind !== 'raise') throw new Error('VetriPaws hold wrong');
+  const ig = applyHold(mv, BRAND_HOLDS.brand_ice_and_gold);
+  if (ig.some(m => m.yes || m.kind !== 'hold')) throw new Error('Ice & Gold hands off wrong');
+  if (applyHold(mv, undefined) !== mv) throw new Error('no hold should pass through');
+  console.log('ok  brand holds: VetriPaws cuts held, Ice & Gold read only');
+}
