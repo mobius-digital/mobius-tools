@@ -662,7 +662,15 @@ export async function buildNow(env, d, act, { fresh = false } = {}) {
     coreOf(env, d, a, false).catch(e => { errors.push(`budgets: ${e.message}`); return null; }),
   ]);
   const holders = (core && core.holders) || [];
-  const rows = spendRows || [];
+  /* today per ad set, live from Meta (ad_daily only holds finished days); ad_daily's rows are the fallback */
+  let rows = spendRows || [];
+  if (d.metaAll && n) {
+    const live = await Promise.all(A.map(id => d.metaAll(env, `${String(id).startsWith('act_') ? id : 'act_' + id}/insights`,
+      { level: 'adset', date_preset: 'today', fields: 'campaign_id,adset_id,spend,impressions,inline_link_clicks,actions', limit: 500 }, 5)
+      .catch(e => { errors.push(`today by ad set: ${e.message}`); return null; })));
+    if (live.every(Boolean)) rows = live.flat().map(r => ({ c: r.campaign_id, s: r.adset_id, spend: +r.spend || 0, imps: +r.impressions || 0, clicks: +r.inline_link_clicks || 0,
+      atc: +(((r.actions || []).find(x => x.action_type === 'omni_add_to_cart' || x.action_type === 'add_to_cart') || {}).value || 0) }));
+  }
   const budgets = holders.map(h => {
     const hit = r => (h.level === 'campaign' ? String(r.c) === h.id : String(r.s) === h.id);
     const t = rows.filter(hit).reduce((s, r) => ({ spend: s.spend + (+r.spend || 0), imps: s.imps + (+r.imps || 0), clicks: s.clicks + (+r.clicks || 0), atc: s.atc + (+r.atc || 0) }), { spend: 0, imps: 0, clicks: 0, atc: 0 });
