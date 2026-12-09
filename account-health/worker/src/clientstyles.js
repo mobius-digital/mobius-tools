@@ -165,20 +165,26 @@ function styleD(m) {
  * details in the thread"): round 2's colored bars kept, each section cut to one or two lines of words, no fields grid,
  * no table. Yesterday leads with its three numbers bold; the week and the month are one line each with the MER bold.
  * Every plan sits in one small gray line under its section. The online store split and the platforms are in the thread. */
+/* E round 2 (Cole, same night): real big headings (Slack's markdown block, "# " and "## ", the War Room's look; a header
+ * block if Slack will not take markdown inside the bars), no definitions up top, only the goal and break-even, and each
+ * plan as "over / under plan" in percent so nobody does the math. */
+const md = text => ({ type: 'markdown', text });
+export const vsPlan = (v, plan) => { if (!has(v) || !(plan > 0)) return null; const p = Math.round((v / plan - 1) * 100);
+  return p === 0 ? 'on plan' : `${p > 0 ? '▲' : '▼'} ${Math.abs(p).toLocaleString('en-US')}% ${p > 0 ? 'over' : 'under'} plan`; };
 function styleE(m) {
   const $ = n => (has(n) ? money(n, m.currency) : '-');
   const sales = m.multi ? 'total sales' : 'sales';
-  const body = (s, i) => {
+  const goalLine = m.goal ? `Goal *${x(m.goal)}* MER${m.be ? `  ·  break-even *${x(m.be)}*` : ''}` : m.top;
+  const body = (s, i, h) => {
     const b = v => (i === 0 ? `*${v}*` : v);
     const line = `${b($(s.total))} ${sales}  ·  ${b($(s.spend))} ad spend  ·  *${x(s.mer) || '-'}* MER`;
-    const head = i === 0 ? `*${s.name}*` : `*${s.name}*  ·  ${s.when}`;
-    const plan = s.plan && s.spend_plan ? `Plan ${$(s.plan)} sales on ${$(s.spend_plan)} spend` : s.plan ? `Plan ${$(s.plan)} sales` : s.spend_plan ? `Plan ${$(s.spend_plan)} spend` : '';
-    return [section(`${head}\n${line}`),...(plan ? [context(plan)] : [])];
+    const ps = vsPlan(s.total, s.plan), pp = vsPlan(s.spend, s.spend_plan);
+    const plan = [i ? s.when : '', ps ? `Sales ${ps} (${$(s.plan)})` : '', pp ? `Spend ${pp} (${$(s.spend_plan)})` : ''].filter(Boolean).join('  ·  ');
+    return [h(s.name), section(line), ...(plan ? [context(plan)] : [])];
   };
-  const text = fallbackText(m);
-  const msg = { text, blocks: [tag('e'), header(m.title), context(m.top)],
-    attachments: withChanges(m, m.sections.map((s, i) => ({ color: STATUS_COLOR[s.tone] || GRAY_BAR, blocks: body(s, i) }))) };
-  return [msg, roundTwo('e', m)];
+  const make = (top, h) => ({ text: fallbackText(m), blocks: [tag('e'), top(m.title), context(goalLine)],
+    attachments: withChanges(m, m.sections.map((s, i) => ({ color: STATUS_COLOR[s.tone] || GRAY_BAR, blocks: body(s, i, h) }))) });
+  return [make(t => md(`# ${t}`), t => md(`## ${t}`)), make(t => md(`# ${t}`), header), make(header, header), roundTwo('e', m)];
 }
 /* the last resort: round 2's shape (sections with fields inside the bars, which Slack took), with the new numbers */
 function roundTwo(style, m) {
@@ -253,18 +259,22 @@ function threadList(style, opts = {}) {
     return [both, one, old];
   }
   if (style === 'e') {
-    /* plain lines, no tables: the sales split for each period, then one bar per platform in its color */
+    /* Plain labeled lines, no tables. Sales by channel for each period, then each platform in its color bar with spend,
+     * sales, ROAS and CPA (spend over the orders Triple Whale credits it). */
     const secs = (opts.daily?.sections || []);
-    const split = x => [`${t.sales[0]?.label || 'Online store'} ${$(x.store)}`, ...x.channels.map(c => `${c.label} ${$(c.sales)}`)].join('  ·  ');
-    const salesBlocks = t.sales.length ? [
-      section(`*Sales by channel*  ·  ${t.lead}\n${t.sales.map(c => `${c.label}  *${$(c.sales)}*`).join('\n')}${t.total != null ? `\nTotal  *${$(t.total)}*` : ''}`),
-      ...(secs.length > 1 ? [context(secs.slice(1).map(x => `${x.name}: ${split(x)}  ·  total ${has(x.total) ? $(x.total) : '-'}`).join('\n'))] : []),
-      { type: 'divider' },
-    ] : [];
-    const blocks = [tag('e'), ...salesBlocks, ...(t.chans.length ? [section('*Ad spend by channel*'), context(t.ctx)] : [])];
-    const attachments = t.chans.map(c => { const st = platStats(t, c);
-      return { color: PLATFORM_COLOR[c.name] || GRAY_BAR, blocks: [section(`*${c.name}*  ·  ${st[0].value} ad spend\n${st.length > 1 ? `${st[1].value} sales  ·  ${st[2].value} orders  ·  ${st[3].value} per order` : 'Attribution not synced yet'}`)] }; });
-    return [{ text, blocks, ...(attachments.length ? { attachments } : {}) }, old];
+    const label = t.sales[0]?.label || 'Online store';
+    const per = x => `*${x.name}:*  ${label} ${$(x.store)}  ·  ${x.channels.map(c => `${c.label} ${$(c.sales)}`).join('  ·  ')}  ·  *Total ${has(x.total) ? $(x.total) : '-'}*`;
+    const build = h => {
+      const salesBlocks = t.sales.length && secs.length ? [h('Sales by channel'), section(secs.map(per).join('\n'))] : [];
+      const blocks = [tag('e'), ...salesBlocks, ...(t.chans.length ? [h('Ad spend by channel'), context(t.ctx)] : [])];
+      const attachments = t.chans.map(c => { const st = platStats(t, c);
+        const roas = c.attr && c.spend > 0 ? `${((c.attr.rev || 0) / c.spend).toFixed(2)}x` : null;
+        const text = st.length > 1 ? `*${c.name}*\nSpend ${st[0].value}  ·  Sales ${st[1].value}  ·  ROAS *${roas}*  ·  CPA *${st[3].value}* (${st[2].value} orders)`
+          : `*${c.name}*\nSpend ${st[0].value}  ·  attribution not synced yet`;
+        return { color: PLATFORM_COLOR[c.name] || GRAY_BAR, blocks: [section(text)] }; });
+      return { text, blocks, ...(attachments.length ? { attachments } : {}) };
+    };
+    return [build(t2 => md(`## ${t2}`)), build(header), old];
   }
   if (style === 'd') {
     /* four short columns each, so both fit a phone (a 5-column table scrolled sideways in Slack's narrow thread pane) */
