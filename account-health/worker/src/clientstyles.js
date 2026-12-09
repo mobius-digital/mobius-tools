@@ -38,8 +38,8 @@ const clip = (s, n) => String(s).slice(0, n);
 export const DOT = { good: 'large_green_circle', warn: 'large_yellow_circle', bad: 'red_circle' };
 const dotText = t => (DOT[t] ? `:${DOT[t]}: ` : '');
 const PLATFORM_SQUARE = { Meta: 'large_blue_square', Google: 'large_green_square', Amazon: 'large_orange_square', TikTok: 'black_large_square' };
-export const STYLES = ['a', 'b', 'c'];
-const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C' };
+export const STYLES = ['a', 'b', 'c', 'd'];
+const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C', d: 'Layout D' };
 
 const mrkdwn = text => ({ type: 'mrkdwn', text });
 const section = text => ({ type: 'section', text: mrkdwn(text) });
@@ -142,6 +142,25 @@ function styleC(m) {
   const blocks = [...topBlocks('c', m), ...m.sections.flatMap(s => { const sts = stats(m, s); return [{ type: 'divider' }, header(dotText(s.tone) + sectionHead(s)), layoutRow(s.name, sts.map(st => ({ block: card(st) })), [fieldsBlock(sts)])]; })];
   return [{ text, blocks, attachments: withChanges(m, []) }, styleA(m).slice(-2)[0], roundTwo('c', m)];
 }
+/* D (Cole, 2026-12-09 night, "look at this from scratch"): per section a real heading with its dot and dates on ONE
+ * line ("🟢 Yesterday · Tue, Dec 8"), then a small table of three columns (Sales, Ad spend, Store MER): the number bold,
+ * its plan or goal in italics under it. Three columns fit a phone with no sideways scroll (checked in Slack's Block Kit
+ * Builder, mobile). The main message carries only the three numbers: the online store split and the platforms are in the
+ * thread. The definitions sit in one small line under the brand's title. Slack's limit is 10,000 characters across all
+ * table cells of a message, not one table a message. */
+const cellLines = lines => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: lines.filter(l => l && l.text).flatMap((l, i) => [
+  ...(i ? [{ type: 'text', text: '\n' }] : []), ...(l.emoji ? [{ type: 'emoji', name: l.emoji }, { type: 'text', text: ' ' }] : []),
+  { type: 'text', text: String(l.text), ...(l.style ? { style: l.style } : {}) }]) }] });
+function styleD(m) {
+  const B = { bold: true }, I = { italic: true };
+  const table = s => { const sts = stats(m, s).map(st => ({ ...st, small: st.small.filter(l => !l.startsWith('online store')) }));
+    return { type: 'table', column_settings: sts.map(() => ({ align: 'left' })), rows: [sts.map(st => raw(st.label)),
+      sts.map(st => cellLines([{ text: st.value, style: B }, ...st.small.map(l => ({ text: l, style: I }))]))] }; };
+  const text = fallbackText(m);
+  const body = m.sections.flatMap(s => [header(dotText(s.tone) + sectionHead(s)), table(s)]);
+  const tables = { text, blocks: [tag('d'), header(m.title), context(m.top), ...body], attachments: withChanges(m, []) };
+  return [tables, styleA(m).slice(-2)[0]];
+}
 /* the last resort: round 2's shape (sections with fields inside the bars, which Slack took), with the new numbers */
 function roundTwo(style, m) {
   const body = s => [section(`*${s.name}*`), context(s.when), fieldsBlock(stats(m, s))];
@@ -152,7 +171,7 @@ function roundTwo(style, m) {
 /** The daily in a trial style: the messages to try in order (see the top of this file). */
 export function dailyStyle(style, input) {
   const m = dailyModel(input);
-  const list = style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
+  const list = style === 'd' ? styleD(m) : style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
   return retag(style, list);
 }
 /* every message leads with its own style's line; a safer shape says it is one, so Cole knows what he is looking at */
@@ -213,6 +232,25 @@ function threadList(style, opts = {}) {
     /* one table a message, if Slack holds to that: the sales split as fields */
     const one = { text, blocks: [tag('b'), ...salesHead, ...(t.sales.length ? [salesFields] : []), ...spendHead, ...(t.chans.length ? [spendTable] : [])] };
     return [both, one, old];
+  }
+  if (style === 'd') {
+    const B = { bold: true };
+    const secs = (opts.daily?.sections || []);
+    const salesRows = t.sales.length && secs.length ? [
+      [raw('Sales by channel'), ...secs.map(x => raw(x.key === 'day' ? x.name : x.key === 'week' ? 'Week' : x.name.replace(/ so far$/, '')))],
+      [raw(t.sales[0].label), ...secs.map(x => raw(has(x.store) ? $(x.store) : '-'))],
+      ...secs[0].channels.map((c, i) => [raw(c.label), ...secs.map(x => raw($(x.channels[i]?.sales || 0)))]),
+      [rt('Total', { bold: true }), ...secs.map(x => rt(has(x.total) ? $(x.total) : '-', { bold: true }))],
+    ] : null;
+    const salesTable = salesRows ? { type: 'table', column_settings: salesRows[0].map((_, i) => ({ align: i ? 'right' : 'left' })), rows: salesRows } : null;
+    const spendTable = t.chans.length ? { type: 'table', column_settings: [{ align: 'left' }, { align: 'right' }, { align: 'right' }, { align: 'right' }, { align: 'right' }],
+      rows: [['Ad spend by channel', 'Spend', 'Sales', 'Orders', 'Per order'].map(raw), ...t.chans.map(c => {
+        const st = platStats(t, c), v = i => (st[i] ? st[i].value : '-');
+        return [rt(c.name, { bold: true, emoji: PLATFORM_SQUARE[c.name] || null }), raw(v(0)), raw(v(1)), raw(v(2)), raw(v(3))];
+      })] } : null;
+    const blocks = [tag('d'), ...(salesTable ? [salesTable] : []), ...(spendTable ? [spendTable] : []),
+      context(`${t.lead ? `Ad spend: ${t.lead} · ` : ''}Spend from each platform · sales and orders: ${t.chans.some(c => c.attr) ? ATTR_LABEL : 'not synced yet'}`)];
+    return [{ text, blocks }, old];
   }
   if (style === 'c') {
     const card = (title, subtitle, body) => ({ type: 'card', title: mrkdwn(clip(title, 150)), subtitle: { type: 'plain_text', text: clip(subtitle, 150) }, ...(body ? { body: mrkdwn(clip(body, 200)) } : {}) });
