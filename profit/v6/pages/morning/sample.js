@@ -104,6 +104,8 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
 /* sample writes: answer as the worker would, and keep the state in this tab */
 const STATES = {};
 export function sampleWrite(name, body) {
+  const cw = sampleClientWrite(name, body);
+  if (cw) return cw;
   const id = body && body.flag_id;
   if (name === 'morning.mine') STATES[id] = { kind: 'mine', at: new Date().toISOString() };
   else if (name === 'morning.handoff') { const p = PEOPLE.find(x => x.name === body.person) || {}; const lucky = /^(stock_out|factory_quiet|buy_box|bad_review|post_missed|refunds_jump|cash_floor)/.test(id); STATES[id] = { kind: 'handoff', person: body.person, due: body.due, via: lucky ? (p.lucky_email ? 'google' : 'message') : 'slack', status: 'open', at: new Date().toISOString() }; }
@@ -113,3 +115,44 @@ export function sampleWrite(name, body) {
   return Promise.resolve({ ok: true, state: STATES[id] || null });
 }
 export const sampleStates = () => STATES;
+
+/* Send to clients (2026-12-09): yesterday's client dailies, the same shape as GET /api/morning-report/clients.
+   Made up brands only. Each draft reads like the real daily card's plain text. */
+const CLIENT_DAILY = (name, s, p, m, mtd, extra = []) => [
+  `*${name}*, yesterday`,
+  `Sales: $${s.toLocaleString('en-US')}    Month to date: $${mtd.toLocaleString('en-US')}`,
+  `Ad spend: $${p.toLocaleString('en-US')}`,
+  `MER: ${m.toFixed(2)}x`,
+  ...extra,
+  'Sales = online store · ad spend by channel in the thread',
+].join('\n');
+const CLIENTS = {};
+const OPTIONS = ['amazon', 'tiktok_shop', 'whatnot', 'pos', 'draft'];
+export function sampleClients() {
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  const date = iso(today, -1);
+  const base = [
+    { act_id: 'brand_northlake_golf', name: 'Northlake Golf', status: 'draft', text: CLIENT_DAILY('Northlake Golf', 5746, 1752, 3.28, 46210) },
+    { act_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', status: 'draft', edited: true, text: CLIENT_DAILY('Harbor & Pine', 5442, 1985, 2.74, 51060, ['Amazon: $612    Month to date: $4.1K']),
+      channels: { saved: ['amazon'], seen: ['web', 'amazon', 'pos'] } },
+    { act_id: 'brand_tallgrass_apparel', name: 'Tallgrass Apparel', status: 'sent', sent_at: iso(today, 0) + 'T12:41:00Z', link: 'https://example.slack.com/archives/C000/p000', text: CLIENT_DAILY('Tallgrass Apparel', 1516, 423, 3.59, 11960) },
+    { act_id: 'brand_summit_sticks', name: 'Summit Sticks', status: 'draft', text: CLIENT_DAILY('Summit Sticks', 626, 490, 1.28, 10140, ['TikTok Shop: $88    Month to date: $1.2K', 'Whatnot: $0    Month to date: $340']),
+      channels: { saved: ['tiktok_shop', 'whatnot'], seen: ['web', 'tiktok_shop', 'whatnot'] } },
+    { act_id: 'brand_brightside_patch', name: 'Brightside Patch', status: 'skipped', text: 'No daily today: the weekly report covers this day.' },
+  ];
+  const brands = base.map(b => {
+    const o = { date, channel: 'C0SAMPLE', sent_at: null, link: null, edited: false, ...b, ...(CLIENTS[b.act_id] || {}) };
+    o.channels = { options: OPTIONS, saved: null, seen: ['web'], ...(b.channels || {}), ...((CLIENTS[b.act_id] || {}).channels || {}) };
+    return o;
+  });
+  return { date, sender: { who: 'cole', name: 'Sam', ready: true, change: '#/agency/all/settings/index?s=sending' }, brands, waiting: brands.filter(b => b.status === 'draft').length };
+}
+/* the card's writes in the sample world: brief.post keeps the text, brief.send marks it sent, rules.save the channels */
+export function sampleClientWrite(name, body) {
+  const act = body && body.act;
+  const cur = CLIENTS[act] || (CLIENTS[act] = {});
+  if (name === 'brief.post') { if (body.reset || !body.text) { delete cur.text; cur.edited = false; } else { cur.text = body.text; cur.edited = true; } return Promise.resolve({ ok: true }); }
+  if (name === 'brief.send') { Object.assign(cur, { status: 'sent', sent_at: new Date().toISOString(), link: 'https://example.slack.com/archives/C000/p000' }); return Promise.resolve({ ok: true, channel: 'C0SAMPLE' }); }
+  if (name === 'rules.save') { const ids = (body.rules && body.rules.daily_channels) || []; cur.channels = { saved: ids, seen: ['web', ...ids] }; return Promise.resolve({ ok: true }); }
+  return null;
+}

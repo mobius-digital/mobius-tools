@@ -18,6 +18,7 @@ import * as E from '../ads/edit-model.js';
 import { clientWhy } from '../ads/v7-model.js';
 
 const send = (name, body) => write(name, body);
+const keep = (...a) => a.flat().filter(x => x != null && x !== false);   // replaceChildren would print null as text
 const errOf = e => (e && (e.message || e.error)) || 'Meta did not answer.';
 const num = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
 const GONE = new Set(['DELETED', 'ARCHIVED']);
@@ -88,11 +89,16 @@ export function campaignsBox(brand) {
     if (live.can === false) { list.replaceChildren(h('p', { class: 'mr-note' }, 'This login cannot change this ad account in Meta.')); return; }
     const all = rowsNow(), shown = all.slice(0, 40);
     if (!shown.length) { list.replaceChildren(h('p', { class: 'mr-note' }, mode === 'live' ? 'Nothing is on in Meta right now. Pick Everything to see what is off.' : 'No campaigns in Meta.')); return; }
-    list.replaceChildren(...shown.map(({ id, c, sets }) => {
+    /* one line that answers "what is running and at what money", then one card per campaign with its ad sets inside */
+    const onC = all.filter(x => isOn(x.c)).length, onS = all.reduce((n, x) => n + x.sets.filter(([, s]) => isOn(s)).length, 0);
+    const daily = all.filter(x => isOn(x.c)).reduce((n, x) => n + (num(x.c.daily) || 0) + x.sets.filter(([, s]) => isOn(s)).reduce((m, [, s]) => m + (num(s.daily) || 0), 0), 0);
+    const sum = h('div', { class: 'mr-cs-sum' }, [['Campaigns on', String(onC)], ['Ad sets on', String(onS)], ['Daily budgets on', daily > 0 ? money(daily) : '-']].map(([l, v]) => h('div', null, h('span', null, l), h('b', null, v))));
+    list.replaceChildren(...keep(sum, shown.map(({ id, c, sets }) => {
       const cbo = num(c.daily) > 0 || num(c.lifetime) > 0;
       const head = row({ level: 'campaign', id, o: c, campaignId: id, cbo });
-      return h('div', { class: 'mr-cs-camp' }, head, sets.length ? h('ul', { class: 'mr-cs-sets' }, sets.map(([sid, s]) => h('li', null, row({ level: 'adset', id: sid, o: s, campaignId: id, cbo })))) : null);
-    }), all.length > shown.length ? h('p', { class: 'mr-note' }, `${all.length - shown.length} more in Ads.`) : null);
+      return h('div', { class: 'mr-cs-camp' + (isOn(c) ? '' : ' off') }, ...keep(head,
+        sets.length ? h('ul', { class: 'mr-cs-sets', 'aria-label': 'Ad sets in ' + c.name }, sets.map(([sid, s]) => h('li', null, row({ level: 'adset', id: sid, o: s, campaignId: id, cbo })))) : h('p', { class: 'mr-cs-none' }, mode === 'live' ? 'No ad set on.' : 'No ad sets.')));
+    }), all.length > shown.length ? h('p', { class: 'mr-note' }, `${all.length - shown.length} more in Ads.`) : null));
   }
 
   /* one campaign or ad set: the switch, the name, its money, and the editor under it when open */
@@ -112,9 +118,9 @@ export function campaignsBox(brand) {
       if (cbo) money$.push(valBtn(r, 'limits', 'Min ' + (num(o.min) > 0 ? money(o.min) : 'none') + ' · Cap ' + (num(o.cap) > 0 ? money(o.cap) : 'none'), 'Change the minimum and cap of ' + o.name));
     }
     const st = effWord(o);
-    const name = h('span', { class: 'mr-cs-n' }, h('b', null, o.name), st !== 'On' && st !== 'Off' ? h('small', null, st) : null);
+    const name = h('span', { class: 'mr-cs-n' }, ...keep(level === 'campaign' ? h('small', { class: 'lv' }, cbo ? 'Campaign, one budget' : 'Campaign') : null, h('b', { title: o.name }, o.name), st !== 'On' && st !== 'Off' ? h('small', null, st) : null));
     const open = h('a', { class: 'mr-link', href: adsHref('row=' + encodeURIComponent(id)), 'aria-label': 'Open ' + o.name + ' in Ads' }, 'Open');
-    const line = h('div', { class: 'mr-cs-row ' + level }, sw, name, h('span', { class: 'mr-cs-m' }, money$), open);
+    const line = h('div', { class: 'mr-cs-row ' + level }, sw, name, h('span', { class: 'mr-cs-m' }, ...keep(money$)), open);
     const wrap = h('div', { 'data-k': key }, line);
     if (openKey && openKey.key === key) wrap.append(openKey.el);
     return wrap;

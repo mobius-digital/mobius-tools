@@ -11,6 +11,7 @@ import { shopJourneyTick } from '../../../profit/worker/src/shopjourney.js';
 import { linesTick } from '../../../profit/worker/src/shoplines.js';
 import { TW_ATTR_DELETE, TW_TOUCH_DELETE, TW_TOUCH_MIN, NOT_LC } from './twattrsql.js';
 import { storeSwitch, storeTag, STORE_SCOPE_LABEL, storeDaily, dayEndStamp } from '../../../profit/worker/src/storesource.js';
+import { savedDailyChannels, extraChannels, shopChannelDays, sumDays as chanSum, channelLabel, channelsSeen, DAILY_CHANNELS, groupChannels } from './dailychannels.js';
 import { adDayShort, noteTry, AD_SETTLE_MAX_TRIES } from './adsettle.js';
 import { creditTouches, touchId, aggKey, attrRows, orderTouchIds } from './twattr.js';
 /* Reports: brand setting reportScope:<brand> = 'all' keeps every channel in the store numbers (default: online store). */
@@ -3636,6 +3637,26 @@ function amazonSum(byDay, from, to) {
   for (const [d, v] of Object.entries(byDay)) if (d >= from && d <= to) { sales += v.sales; orders += v.orders; }
   return { sales, orders };
 }
+/* The daily's channels (dailychannels.js, 2026-12-09). -> { web: {date: online store sales} | null, extra: [{id, label,
+   day: {sales, orders}, month: {sales, orders}}] }. web is null unless Shopify's online store split covers every day of
+   the month so far (storesource.js storeDaily with a web window and no fallback start). Amazon is Triple Whale's orders
+   (the same read Bonk's line has used since 2026-11-16); every other channel is Shopify's orders by sourceName. */
+async function dailyChannelsFor(env, acct, date, { amz = null, amzMonth = null } = {}) {
+  const from = date.slice(0, 8) + '01';
+  const saved = await savedDailyChannels(env, acct.act_id);
+  const ids = extraChannels(saved, { amazonNow: !!(amzMonth && amzMonth.orders > 0) });
+  let web = null;
+  const sd = await storeDaily(env, acct, from, date, { web: { from, to: date } }).catch(() => null);
+  if (sd && sd.scope === 'web') web = Object.fromEntries(sd.days.map(x => [x.date, x.sales]));
+  const shop = ids.some(id => id !== 'amazon') ? await shopChannelDays(env, acct.act_id, from, date) : null;
+  const extra = [];
+  for (const id of ids) {
+    if (id === 'amazon') { if (amz) extra.push({ id, label: channelLabel(id), day: amazonSum(amz, date, date), month: amazonSum(amz, from, date) }); continue; }
+    if (!shop) continue;
+    extra.push({ id, label: channelLabel(id), day: chanSum(shop[id], date, date), month: chanSum(shop[id], from, date) });
+  }
+  return { scope: web ? 'web' : 'all', web, extra, saved, ids };
+}
 /* THE CLIENT DAILY IN THE HOUSE STYLE (2026-11-26, Cole approved the v2 look): clientpost.js dailyCard. Returns the
    mrkdwn lines (`plain`, what the draft card shows and the Edit the post box opens with); `card: true` returns the whole
    { text, blocks, plain } for a send. `thread` = the thread card (or null for none); left out, it is built here so the
@@ -3646,20 +3667,28 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
   const mtd = days.reduce((n, x) => n + (x.a.sales || 0), 0);
   const nextLine = next ? await briefNoteFor(env, acct.act_id, date).catch(() => null) : null;
   const amz = await amazonOrdersByDay(env, acct, date.slice(0, 8) + '01', date).catch(() => null);
-  const amzDay = amazonSum(amz, date, date), amzMonth = amazonSum(amz, date.slice(0, 8) + '01', date);
+  const amzMonth = amazonSum(amz, date.slice(0, 8) + '01', date);
   const th = thread !== undefined ? thread : await clientThreadFor(env, acct, date, data).catch(() => null);
+  /* SALES = THE ONLINE STORE, OTHER CHANNELS ON THEIR OWN LINES (2026-12-09, dailychannels.js). When Shopify's online
+     store split covers the whole month so far, Sales, MER and the best-day read are the online store's; else the whole
+     store exactly as before. The brand's other channels (Brand settings > Daily channels) each get a line. */
+  const ch = await dailyChannelsFor(env, acct, date, { amz, amzMonth }).catch(() => ({ scope: 'all', web: null, extra: [] }));
+  const W = ch.web, spendOf = dt => days.find(x => x.date === dt)?.a?.spend ?? null;
+  const webDay = W ? (W[date] ?? null) : null, webMonth = W ? days.reduce((n, x) => n + (W[x.date] || 0), 0) : null;
+  const daySales = W ? webDay : (day?.a?.sales ?? null);
+  const dayMer = W ? (webDay != null && spendOf(date) > 0 ? webDay / spendOf(date) : null) : (day?.a?.mer ?? null);
   const m = dailyCard({
-    amazon: amzMonth && amzMonth.orders > 0 ? { day: amzDay, month: amzMonth } : null,
+    extra: ch.extra, scope: W ? 'web' : null,
     brand: acct.name, date, currency: acct.currency,
-    day: { sales: day?.a?.sales ?? null, spend: day?.a?.spend ?? null, mer: day?.a?.mer ?? null, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null },
+    day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null },
     /* "Goal" = the goal TO DATE (the month's sales goal split evenly, the days so far), not the whole month's.
        new_rev (the month's aMER) only when every day so far has its new-customer sales. */
-    month: { ym: monthOf(date), sales: days.length ? mtd : (data?.mtd?.sales ?? null),
+    month: { ym: monthOf(date), sales: W ? webMonth : days.length ? mtd : (data?.mtd?.sales ?? null),
       plan: days.some(x => x.f?.sales != null) ? days.reduce((n, x) => n + (x.f?.sales || 0), 0) : (data?.mtd?.sales_f ?? null),
       spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null),
       new_rev: days.length && days.every(x => x.a.new_rev != null) ? days.reduce((n, x) => n + x.a.new_rev, 0) : null,
       day_of_month: +date.slice(8, 10), days_in_month: daysInMonth(date) },
-    others: days.filter(x => x.date !== date).map(x => x.a.sales), next: nextLine,
+    others: days.filter(x => x.date !== date).map(x => (W ? (W[x.date] ?? null) : x.a.sales)), next: nextLine,
     /* No goal typed for the month: no inherited number reaches the client, "No goal set for <Month>" instead. */
     goal_set: data?.goals_planned !== false,
     today: today || localDate(acct.tz || BRIEF_TZ), thread: !!th,
@@ -7350,10 +7379,12 @@ async function ensureSlackColumns(env) {
 /*  Unsent at noon (2026-11-20)                                         */
 /* ------------------------------------------------------------------ */
 /* Cole sends the client dailies and reports himself, so a card at 5am asking him to was noise ("that should only be
- * sent if it wasn't sent by 12 o'clock"). At noon Central, once a day: every client daily for yesterday and every
- * weekly/monthly report still in draft gets its card (Send / Edit / Don't send) in the drafts channel, under one
- * line tagging Cole. Nothing unsent = nothing posted. */
+ * sent if it wasn't sent by 12 o'clock"). At noon Central, once a day: when any client daily for yesterday or any
+ * weekly/monthly report is still in draft, Cole gets ONE direct message listing them (2026-12-09; it used to post a card
+ * per item in the drafts channel). Nothing here sends anything to a client. Nothing unsent = nothing posted. */
 const UNSENT_HOUR = 12;
+/* The Morning report's Send to clients (profit v6), where every unsent client daily is read and sent. */
+const MORNING_URL = `${DASHBOARD_URL}v6/#/agency/all/morning/index`;
 async function unsentAtNoonPass(env) {
   if (centralHour() < UNSENT_HOUR) return { skipped: 'before noon' };
   const today = localDate(BRIEF_TZ), date = addDays(today, -1);
@@ -7379,35 +7410,21 @@ async function unsentAtNoonPass(env) {
   /* 2026-11-26 (move lines): the bell's "N client updates waiting to send" row (bell.js send) is the Locus line; this
      noon post and its cards go quiet with settings jobOn:unsentNoonPost = 'off' (a client send: not before Dec 5). */
   if (!(await jobOn(env, 'unsentNoonPost', getSetting))) return { ok: true, unsent: items.length, calls: calls.length, quiet: true };
-  const out = [];
-  /* 2026-11-26 (the house style, house.js): header "3 client updates not sent", Cole tagged with the ask, one line per
-     update (and the calls waiting on a confirm), one Open button. The cards still go in the thread. */
+  /* 2026-12-09 (Cole: "dailies come to me first; at noon, if any is unsent, DM me one reminder"): ONE direct message to
+     Cole, never a card, never a send. Client dailies open the Morning report's Send to clients; reports open To send. */
+  const dailies = items.filter(i => i.kind === 'brief'), reports = items.filter(i => i.kind === 'report');
+  const lines = [
+    ...(dailies.length ? [`${dailies.length} client daily${dailies.length === 1 ? '' : 's'} not sent: ${dailies.map(i => i.a.name).join(', ')}. <${MORNING_URL}|Open Send to clients>`] : []),
+    ...(reports.length ? [`${reports.length} report${reports.length === 1 ? '' : 's'} not sent: ${reports.map(label).join(', ')}. <${DASHBOARD_URL}?open=brief|Open To send>`] : []),
+    ...(callLine ? [callLine] : []),
+  ];
   const hm = houseMessage({
-    title: items.length ? `${items.length} client update${items.length === 1 ? '' : 's'} not sent` : `${calls.length} call${calls.length === 1 ? '' : 's'} with notes to confirm`,
-    tag: COLE_SLACK, summary: items.length ? 'Send or skip each one in the thread.' : 'Confirm the notes in Locus.',
-    lines: [...items.map(label), ...(items.length && callLine ? [callLine] : calls.slice(0, 4).map(c => c.title))],
-    source: 'Locus', at: new Date(),
-    buttons: [{ label: 'Open To send', url: `${DASHBOARD_URL}?open=${items.length ? 'brief' : 'calls'}` }],
+    title: dailies.length ? `${dailies.length} client daily${dailies.length === 1 ? '' : 's'} still waiting` : items.length ? `${items.length} client update${items.length === 1 ? '' : 's'} not sent` : `${calls.length} call${calls.length === 1 ? '' : 's'} with notes to confirm`,
+    summary: 'Nothing was sent. Read, add a note if you want, and send.', lines, source: 'Locus', at: new Date(),
+    buttons: [{ label: dailies.length ? 'Open Send to clients' : 'Open To send', url: dailies.length ? MORNING_URL : `${DASHBOARD_URL}?open=${items.length ? 'brief' : 'calls'}` }],
   });
-  const head = await slackPost(env, agencyCh || (items[0] && items[0].a.slack_channel) || await getSetting(env, 'strategistChannel'),
-    hm.text, hm.blocks, { username: 'Locus' }).catch(() => null);
-  for (const i of items) {
-    const ch = agencyCh || i.a.slack_channel;
-    if (!ch) continue;
-    try {
-      const card = i.kind === 'brief'
-        ? briefCard(i.a, i.row.date, i.row, undefined, await clientPreviewFor(env, i.a, i.row.date).catch(() => null))
-        : await reportCard(env, i.a, i.row);
-      const opts = { username: 'Locus', icon: i.kind === 'brief' ? ':memo:' : ':clipboard:', ...(head?.ts && ch === (head.channel || ch) ? { thread_ts: head.ts } : {}) };
-      const posted = await slackPost(env, ch, card.text, card.blocks, opts);
-      if (posted?.ts) {
-        if (i.kind === 'brief') await env.DB.prepare(`UPDATE briefs SET slack_ts = ?3, slack_channel = ?4 WHERE act_id = ?1 AND date = ?2`).bind(i.a.act_id, i.row.date, posted.ts, posted.channel || ch).run();
-        else await env.DB.prepare(`UPDATE reports SET slack_ts = ?4, slack_channel = ?5 WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`).bind(i.a.act_id, i.row.period, i.row.period_start, posted.ts, posted.channel || ch).run();
-      }
-      out.push({ item: label(i), ok: !!posted?.ts });
-    } catch (e) { out.push({ item: label(i), error: e.message }); }
-  }
-  return { ok: true, unsent: items.length, calls: calls.length, out };
+  const dm = await slackPost(env, COLE_SLACK, hm.text, hm.blocks, { username: 'Locus' }).catch(e => ({ error: e.message }));
+  return { ok: !!dm?.ts, unsent: items.length, dailies: dailies.length, calls: calls.length, dm: dm?.ts ? 'sent' : (dm?.error || 'not sent') };
 }
 
 /* ------------------------------------------------------------------ */
@@ -7944,9 +7961,58 @@ function smokeDeps() {
 /* morning.js: the numbers as the owner over the PROFIT binding, filtered per person with brandsFor. */
 /* colemorning.js: Cole's 5am DM, yesterday vs plan for every brand (2026-12-01). briefData = the month pace, storeDaily = the online store split. */
 function coleMorningDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, localDate, listAccounts, briefData, storeDaily, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n) }; }
+/* THE MORNING REPORT'S "SEND TO CLIENTS" (2026-12-09, Cole: "dailies come to me first at 5am, I read, fix, add a note,
+   then send"). One card per client brand for yesterday's daily: exactly what the client channel would get (the hand edit
+   if there is one, else the daily built fresh, the same text GET /api/brief-client-post answers), its state and who it
+   comes from (sender.js client_daily, Agency settings > Sending and notifications). Sending is the EXISTING path: the
+   page saves the note + text with PUT /api/brief-client-post, then POST /api/brief-send. No second Slack path.
+   A client brand = a client channel and not internal only, that is review first or already has a row for the day. */
+async function morningClients(env) {
+  const date = addDays(localDate(BRIEF_TZ), -1);
+  const accts = (await listAccounts(env, true)).filter(a => a.brief_channel && !internalOnly(a));
+  const { results: rows } = await env.DB.prepare(`SELECT act_id, status, posted_at, channel, text FROM briefs WHERE date = ?1`).bind(date).all().catch(() => ({ results: [] }));
+  const byAct = new Map((rows || []).map(r => [r.act_id, r]));
+  const stored = await getSetting(env, 'senders').catch(() => null);
+  const res = resolveSenders(stored, env).resolved.client_daily || { who: 'cole' };
+  let person = null;
+  if (res.who === 'cole') person = await senderPerson(env, { F: xfetch, getSetting, putSetting }).catch(() => null);
+  const sender = { who: res.who, name: res.who === 'cole' ? (person || 'You') : 'Locus', ready: res.who === 'cole' ? !!env.SLACK_USER_TOKEN : !!env.SLACK_BOT_TOKEN,
+    change: `${DASHBOARD_URL}v6/#/agency/all/settings/index?s=sending` };
+  let dom = 'mobiusdigitalhq';
+  try { dom = (await getSetting(env, 'slackDomain')) || dom; } catch {}
+  const brands = [];
+  for (const a of accts) {
+    const row = byAct.get(a.act_id) || null;
+    if (!a.review_first && !row) continue;
+    const out = { act_id: a.act_id, name: a.name, date, status: row ? row.status : 'none', channel: a.brief_channel,
+      sent_at: null, link: null, text: null, edited: false, note_hint: null, channels: null };
+    try {
+      if (row?.status === 'sent') {
+        const ref = await clientPostOf(env, a.act_id, date);
+        out.text = ref?.text || row.text || null;
+        out.sent_at = row.posted_at || null;
+        if (ref?.ts && ref?.channel) out.link = `https://${dom}.slack.com/archives/${ref.channel}/p${String(ref.ts).replace('.', '')}`;
+      } else if (row?.status === 'skipped') {
+        out.text = row.text || 'Not sent for this day.';
+      } else if (row) {
+        const pv = await clientPreviewFor(env, a, date);
+        out.text = pv?.daily || null; out.edited = !!pv?.edited;
+      }
+    } catch (e) { out.error = e.message; }
+    /* the channels the daily shows (rules doc daily_channels; null = never saved) and the ones the store sold through */
+    try {
+      const saved = await savedDailyChannels(env, a.act_id);
+      const seen = channelsSeen(await shopChannelDays(env, a.act_id, addDays(date, -59), date));
+      out.channels = { saved, seen, options: DAILY_CHANNELS };
+    } catch {}
+    brands.push(out);
+  }
+  const waiting = brands.filter(b => b.status === 'draft').length;
+  return { date, sender, brands, waiting };
+}
 /* morningreport.js: Cole's Morning report page (2026-12-08). spendFor = the Daily Brief's spend per day; liveDailyBudget = today's
    Meta budgets; googleToken = the service account's domain-wide delegation (Google Tasks); fetch = the counted xfetch. */
-function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n) }; }
+function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n), clientDailies: morningClients }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
 /* meetings.js: Fireflies in, Asana / the weekly report / Requests / Slack out. */
 /* checkin.js: the daily check-in and the review posts. prod = what prodwork's decide needs (the Production route's deps). */

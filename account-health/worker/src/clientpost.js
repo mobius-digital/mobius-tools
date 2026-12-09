@@ -223,7 +223,7 @@ export const sameDaily = (a, b) => {
 /** The client daily as a house style card. Same inputs as dailyPost, plus `today` (the send day, "Yesterday" only when
  *  the post covers the day before it), `thread` (false = no thread reply, so the context line does not promise one),
  *  `at` / `now` (the context time; tests pass both). `month.new_rev` gives the month's aMER. */
-export function dailyCard({ brand, date, currency = 'USD', day = {}, month = {}, others = [], next = null, amazon = null, goal_set = true, today = null, thread = true, at: when = null, now = null, store = null, store_label = null }) {
+export function dailyCard({ brand, date, currency = 'USD', day = {}, month = {}, others = [], next = null, amazon = null, extra = [], scope = null, goal_set = true, today = null, thread = true, at: when = null, now = null, store = null, store_label = null }) {
   const ym = month.ym || date.slice(0, 7);
   const goalOn = goal_set !== false && (day.plan > 0 || month.plan > 0);
   const mer = month.spend > 0 && has(month.sales) ? month.sales / month.spend : null;
@@ -235,6 +235,8 @@ export function dailyCard({ brand, date, currency = 'USD', day = {}, month = {},
     ['MER', x(day.mer), x(mer)],
     ['aMER', x(day.amer), x(amer)],
     ...(amazon ? [['Amazon', amazon.day ? money(amazon.day.sales, currency) : null, amazon.month ? shortMoney(amazon.month.sales, currency) : null]] : []),
+    /* The brand's other sales channels (dailychannels.js, 2026-12-09): one row each, "$0" when the channel sold nothing. */
+    ...(Array.isArray(extra) ? extra : []).filter(c => c && c.label).map(c => [noDash(c.label), c.day ? money(c.day.sales || 0, currency) : null, c.month ? shortMoney(c.month.sales || 0, currency) : null]),
   ];
   const cols = twoColumns(rows);
   const dayName = !today || today === nextDay(date) ? 'Yesterday' : DAYS[at(date).getUTCDay()];
@@ -250,7 +252,7 @@ export function dailyCard({ brand, date, currency = 'USD', day = {}, month = {},
     lines: n && !nextFits ? [`Next: ${n}`] : [],
     /* The store source (storesource.js), named and nothing more: a client never reads our sync status. */
     source: store === 'shopify' ? 'Shopify' : 'Triple Whale', at: when || now || new Date(), now: now || undefined,
-    context: [showsAmer ? 'aMER = new customer MER' : '', thread ? 'ad spend by channel in the thread' : ''].filter(Boolean).join(' · '),
+    context: [scope === 'web' ? 'Sales = online store' : '', showsAmer ? 'aMER = new customer MER' : '', thread ? 'ad spend by channel in the thread' : ''].filter(Boolean).join(' · '),
   });
   return { ...msg, plain: cardText(msg) };
 }

@@ -102,6 +102,11 @@ export const GOAL_METRICS = ['cpa', 'ncpa', 'roas', 'cpl'];
 export const MER_CHANNELS = ['amazon', 'tiktok_shop'];
 /** A saved or sent list, cleaned: known ids only, no repeats, in MER_CHANNELS order. */
 export const merChannelsOf = v => (Array.isArray(v) ? MER_CHANNELS.filter(id => v.includes(id)) : []);
+/* WHICH SALES CHANNELS THE CLIENT DAILY SHOWS (2026-12-09, account-health dailychannels.js DAILY_CHANNELS, keep the two
+   lists in step). The online store is always the Sales line; each id here is its own line under it. Never saved = null
+   (the daily then shows the online store, plus Amazon when Triple Whale has Amazon orders this month). */
+export const DAILY_CHANNELS = ['amazon', 'tiktok_shop', 'whatnot', 'pos', 'draft'];
+export const dailyChannelsOf = v => (Array.isArray(v) ? DAILY_CHANNELS.filter(id => v.includes(id)) : null);
 /* The agency's cost-per-lead band (Cole, 2026-11-03): under lo is cheap enough to scale hard, up to hi is on goal. */
 export const LEAD_CPL = { lo: 0.5, hi: 0.75 };
 /* Docs saved before v2 carry the OLD defaults as typed numbers (the Settings form wrote every field). Those are dropped so
@@ -124,6 +129,7 @@ export function rulesFor(acct, doc) {
   r.roas_guard = !(doc && doc.roas_guard === 'off');
   r.cpa_guard = !(doc && doc.cpa_guard === 'off');
   r.mer_channels = merChannelsOf(doc && doc.mer_channels);
+  r.daily_channels = dailyChannelsOf(doc && doc.daily_channels);
   /* New tests are Meta ads, so they are judged on the Meta goal when one is set (2026-10-22): test_cpa / test_roas. */
   { const gm = doc && +doc.goal_meta > 0 ? +doc.goal_meta : null;
     r.test_cpa = (r.goal_metric === 'cpa' || r.goal_metric === 'ncpa') && gm ? gm : r.target_cpa;
@@ -551,6 +557,7 @@ export async function handleStaff(request, env, url, path, json) {
         if (GOAL_METRICS.includes(R0.goal_metric)) next.goal_metric = R0.goal_metric;
         for (const k of ['roas_guard', 'cpa_guard', 'window_auto']) if (k in R0) next[k] = R0[k] === 'off' || R0[k] === false ? 'off' : 'on';
         if ('mer_channels' in R0) next.mer_channels = merChannelsOf(R0.mer_channels);
+        if ('daily_channels' in R0) next.daily_channels = dailyChannelsOf(R0.daily_channels) || [];
         /* The first save under v2 drops any number still sitting at an OLD default (it was never a choice). */
         if (!(+doc.rules_v >= RULES_V)) for (const [k, v] of Object.entries(OLD_DEFAULTS)) if (+doc[k] === v && !(k in next)) delete doc[k];
         doc = { ...doc, ...next, rules_v: RULES_V };

@@ -53,6 +53,23 @@ export const merChannelsOf = v => (Array.isArray(v) ? MER_CHANNEL_CHOICES.map(c 
 /** The list after one box changes. */
 export const merChannelsNext = (cur, id, on) => merChannelsOf(on ? [...merChannelsOf(cur), id] : merChannelsOf(cur).filter(x => x !== id));
 /** 'Online store only' / 'Online store plus Amazon and TikTok Shop'. */
+/* WHICH SALES CHANNELS THE CLIENT DAILY SHOWS (2026-12-09): rules doc daily_channels, saved on its own (rules.save
+   { act, rules: { daily_channels } }) the moment a box moves. Online store is always the Sales line; each ticked
+   channel is its own line under it. Never saved (null) = the online store, plus Amazon while Triple Whale has Amazon
+   orders this month (account-health dailychannels.js extraChannels). Keep the ids in step with that file. */
+export const DAILY_CHANNEL_CHOICES = Object.freeze([
+  { id: 'amazon', label: 'Amazon', note: 'Triple Whale’s Amazon orders' },
+  { id: 'tiktok_shop', label: 'TikTok Shop', note: 'Shopify orders from TikTok Shop' },
+  { id: 'whatnot', label: 'Whatnot', note: 'Shopify orders from Whatnot' },
+  { id: 'pos', label: 'In person', note: 'Shopify POS sales' },
+  { id: 'draft', label: 'Draft orders', note: 'Orders made by hand in Shopify' },
+]);
+/** The saved list, cleaned; null stays null (never saved). */
+export const dailyChannelsOf = v => (Array.isArray(v) ? DAILY_CHANNEL_CHOICES.map(c => c.id).filter(id => v.includes(id)) : null);
+/** The list after one box changes (a never-saved list starts from what the daily shows now: `shown`). */
+export const dailyChannelsNext = (cur, id, on) => { const base = dailyChannelsOf(cur) || []; return dailyChannelsOf(on ? [...base, id] : base.filter(x => x !== id)); };
+/** 'Online store only' / 'Online store, plus Amazon and Whatnot on their own lines'. */
+export const dailyChannelsText = cur => { const n = (dailyChannelsOf(cur) || []).map(id => DAILY_CHANNEL_CHOICES.find(c => c.id === id).label); return n.length ? 'Online store, plus ' + n.join(' and ') + ' on ' + (n.length === 1 ? 'its own line' : 'their own lines') : 'Online store only'; };
 export const merChannelsText = cur => { const n = merChannelsOf(cur).map(id => MER_CHANNEL_CHOICES.find(c => c.id === id).label); return n.length ? 'Online store plus ' + n.join(' and ') : 'Online store only'; };
 
 /* how each value prints, and its plain name. A platform goal is in the brand's goal measure (platformKind). */

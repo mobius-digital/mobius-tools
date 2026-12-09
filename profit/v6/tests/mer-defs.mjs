@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { poasFrom, fullyLoadedMerFrom, isMonthWindow, firstOrderEmailShare, merChannelsFor, includeChannels } from '../metrics.js';
-import { MER_CHANNEL_CHOICES, merChannelsOf, merChannelsNext, merChannelsText, itemBody, countsAsText } from '../pages/settings/model.js';
+import { MER_CHANNEL_CHOICES, merChannelsOf, merChannelsNext, merChannelsText, itemBody, countsAsText, DAILY_CHANNEL_CHOICES, dailyChannelsOf, dailyChannelsNext, dailyChannelsText } from '../pages/settings/model.js';
 import { saveMerChannels } from '../pages/settings/reads.js';
 import { sampleWrite, resetSample } from '../pages/settings/sample.js';
 import { setWriter } from '../write.js';
@@ -144,6 +144,16 @@ await ok('wiring: the per-person Include switch is gone, every page reads the br
   walk('.');
   const bad = files.filter(f => /\b(rMER|net MER|contribution MER|channel MER)\b/i.test(read(f)));
   assert.deepEqual(bad, [], 'never shown: rMER, net MER, contribution MER, channel MER');
+});
+
+await ok('client daily channels: never saved stays null, saved is exact, words read plainly', () => {
+  assert.equal(dailyChannelsOf(undefined), null);
+  assert.deepEqual(dailyChannelsOf(['pos', 'walmart', 'amazon']), ['amazon', 'pos']);
+  assert.deepEqual(dailyChannelsNext(null, 'whatnot', true), ['whatnot']);
+  assert.deepEqual(dailyChannelsNext(['whatnot'], 'whatnot', false), []);
+  assert.equal(dailyChannelsText([]), 'Online store only');
+  assert.equal(dailyChannelsText(['amazon']), 'Online store, plus Amazon on its own line');
+  assert.equal(DAILY_CHANNEL_CHOICES.map(c => c.id).join(), 'amazon,tiktok_shop,whatnot,pos,draft');
 });
 
 done('mer-defs');
