@@ -845,6 +845,8 @@ export async function welcomeAll(env, act) {
   await ensureDcTables(env);
   const d = await dcDoc(env, act);
   if (!dcOn(d)) return { act, skipped: 'Discord talk is off for this brand' };
+  /* A levels server welcomes only after the levels baseline ran (it marks everyone already in as welcomed). */
+  if (d.levels && !(await getSetting(env, `discordLevelsStart:${act}`))) return { act, skipped: 'levels baseline has not run yet' };
   const rows = ((await env.DB.prepare(`SELECT creator_id, discord_id FROM p_dc_member WHERE act_id = ?1 AND removed_at IS NULL AND welcomed_at IS NULL AND discord_id IS NOT NULL ORDER BY joined_at`).bind(act).all()).results || []);
   if (!rows.length) return { act, welcomed: 0 };
   if (!d.channels[WELCOME_CHANNEL]) throw new Error('This server has no #welcome channel.');
@@ -1228,6 +1230,7 @@ async function ensureDcTables(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS p_dc_member (act_id TEXT, creator_id TEXT, discord_id TEXT, username TEXT, name TEXT, joined_at TEXT, vip INTEGER DEFAULT 0,
     vip_at TEXT, warned_at TEXT, removed_at TEXT, reason TEXT, PRIMARY KEY (act_id, creator_id))`).run();
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS p_dc_join (state TEXT PRIMARY KEY, act_id TEXT, discord_id TEXT, username TEXT, token TEXT, created_at TEXT)`).run();
+  for (const c of ['email TEXT', 'tries INTEGER']) await env.DB.prepare(`ALTER TABLE p_dc_join ADD COLUMN ${c}`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE p_dc_member ADD COLUMN welcomed_at TEXT`).run().catch(() => {});
   /* Posting levels (dclevels.js, 2026-12-08) and GoAffPro members (creator_id 'gap_<affiliate id>', source 'goaffpro'). */
   for (const c of ['level TEXT', 'level_at TEXT', 'nudged_at TEXT', 'nudged14_at TEXT', 'source TEXT', 'email TEXT'])
@@ -1249,10 +1252,11 @@ async function gapGet(key, p) {
   return r.json();
 }
 /** An approved affiliate with this email, or null. */
-export async function gapAffiliateByEmail(env, act, email) {
+export async function gapAffiliateByEmail(env, act, email, { strict = false } = {}) {
   const key = await gapKey(env, act), e = String(email || '').trim().toLowerCase();
   if (!key || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return null;
-  const j = await gapGet(key, `/admin/affiliates?email=${encodeURIComponent(e)}&fields=${GAP_FIELDS}`).catch(() => null);
+  /* strict: a GoAffPro error throws (the page says "try again"), never reads as "not an affiliate". */
+  const j = await gapGet(key, `/admin/affiliates?email=${encodeURIComponent(e)}&fields=${GAP_FIELDS}`).catch(err => { if (strict) throw err; return null; });
   const a = ((j && j.affiliates) || []).find(x => String(x.email || '').toLowerCase() === e && (!x.status || x.status === 'approved'));
   return a ? { id: String(a.id), name: a.name || [a.first_name, a.last_name].filter(Boolean).join(' ') || e.split('@')[0], email: e } : null;
 }
@@ -1290,18 +1294,16 @@ export async function handleTrybeJoin(request, env, url, path, d) {
     const me = await (await fetch(`${DC_API}/users/@me`, { headers: { Authorization: `Bearer ${tok.access_token}` } })).json().catch(() => ({}));
     await env.DB.prepare(`INSERT OR REPLACE INTO p_dc_join (state, act_id, discord_id, username, token, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
       .bind(state, b.act_id, me.id || null, me.username || null, tok.access_token, new Date().toISOString()).run();
-    const done = await env.DB.prepare(`SELECT creator_id FROM p_dc_member WHERE act_id = ?1 AND discord_id = ?2 AND removed_at IS NULL`).bind(b.act_id, me.id).first().catch(() => null);
-    if (done) return /^gap_/.test(done.creator_id) ? html(pageHtml("You're in", `<h1>You're already in</h1><a class="btn dc" href="https://discord.com/channels/${hEsc((await dcDoc(env, b.act_id) || {}).guild_id || '')}">Open Discord</a>`)) : claimFinish(env, d, b, state, done.creator_id);
-    /* GoAffPro affiliates (2026-12-08): on a brand with a GoAffPro key, a Discord email that matches an approved
-       affiliate joins straight away; anyone else picks Trybe (name search) or types their GoAffPro email. */
+    const done = await env.DB.prepare(`SELECT creator_id, name, username, email FROM p_dc_member WHERE act_id = ?1 AND discord_id = ?2 AND removed_at IS NULL`).bind(b.act_id, me.id).first().catch(() => null);
+    if (done) return /^gap_/.test(done.creator_id) ? gapFinish(env, b, state, { id: done.creator_id.slice(4), name: done.name || done.username, email: done.email || '' }) : claimFinish(env, d, b, state, done.creator_id);
+    /* GoAffPro affiliates (2026-12-08): Trybe comes first (most creators are on both, and only the Trybe link counts
+       uploads toward Featured and VIP); someone not on Trybe joins with their affiliate email below, filled in with
+       their verified Discord email when they have one. */
     const gap = !!(await gapKey(env, b.act_id));
-    if (gap && me.email && me.verified) {
-      const aff = await gapAffiliateByEmail(env, b.act_id, me.email);
-      if (aff) return gapFinish(env, b, state, aff);
-    }
+    if (gap && me.email && me.verified) await env.DB.prepare(`UPDATE p_dc_join SET email = ?2 WHERE state = ?1`).bind(state, String(me.email).toLowerCase()).run().catch(() => {});
     return html(pageHtml(`Join ${b.display_name}`, `<h1>Find your Trybe profile</h1><p>Type your name the way it shows on Trybe.</p>
       <form method="get" action="/join/find"><input type="hidden" name="s" value="${hEsc(state)}"><input name="q" autofocus required placeholder="Your name on Trybe" aria-label="Your name on Trybe"><p style="margin-top:10px"><button class="btn">Find me</button></p></form>
-      ${gap ? gapForm(state) : ''}<p class="steps">Step 2 of 3</p>`));
+      ${gap ? gapForm(state, false, me.verified ? me.email : '') : ''}<p class="steps">Step 2 of 3</p>`));
   }
   if (path === '/join/find') {
     const state = url.searchParams.get('s') || '', q = String(url.searchParams.get('q') || '').toLowerCase().trim();
@@ -1318,10 +1320,15 @@ export async function handleTrybeJoin(request, env, url, path, d) {
   if (path === '/join/gap' && request.method === 'POST') {
     const f = await request.formData();
     const state = String(f.get('s') || ''), email = String(f.get('e') || '');
-    const j = await env.DB.prepare(`SELECT act_id FROM p_dc_join WHERE state = ?1`).bind(state).first().catch(() => null);
+    const j = await env.DB.prepare(`SELECT act_id, tries FROM p_dc_join WHERE state = ?1`).bind(state).first().catch(() => null);
     const b = j ? await env.DB.prepare(`SELECT act_id, slug, display_name FROM p_amb_brand WHERE act_id = ?1`).bind(j.act_id).first() : null;
     if (!b) return html(pageHtml('Join', '<h1>Start again</h1><p>Open the join link again.</p>'), 400);
-    const aff = await gapAffiliateByEmail(env, b.act_id, email);
+    /* 5 tries per sign-in, so the form is not a way to test which emails are affiliates. */
+    if ((+j.tries || 0) >= 5) return html(pageHtml('Join', '<h1>Too many tries</h1><p>Message the team and we will get you in.</p>'), 429);
+    await env.DB.prepare(`UPDATE p_dc_join SET tries = COALESCE(tries, 0) + 1 WHERE state = ?1`).bind(state).run();
+    let aff;
+    try { aff = await gapAffiliateByEmail(env, b.act_id, email, { strict: true }); }
+    catch { return html(pageHtml('Join', '<h1>We could not check right now</h1><p>Try again in a minute.</p>'), 502); }
     if (!aff) return html(pageHtml('Join', `<h1>We could not find that email</h1><p>Use the email you signed up with on the ${hEsc(b.display_name)} affiliate program. Your application needs to be approved first.</p>${gapForm(state, true)}`), 404);
     return gapFinish(env, b, state, aff);
   }
@@ -1350,11 +1357,13 @@ export async function handleTrybeJoin(request, env, url, path, d) {
     <p>The creator Discord: this week's videos to film, notes before you upload, the winners every Friday and the Monday call.</p>
     <a class="btn dc" href="${hEsc(auth)}">Join with Discord</a><p class="steps">Step 1 of 3. For creators in the ${hEsc(b.display_name)} program on Trybe${gap ? ' or the affiliate program' : ''}.</p>`, look));
 }
-const gapForm = (state, focus = false) => `<p style="margin-top:6px"><b>Signed up as an affiliate instead?</b></p><form method="post" action="/join/gap"><input type="hidden" name="s" value="${hEsc(state)}"><input name="e" type="email" required${focus ? ' autofocus' : ''} placeholder="The email you signed up with" aria-label="Affiliate email"><p style="margin-top:10px"><button class="btn">Join as an affiliate</button></p></form>`;
+const gapForm = (state, focus = false, email = '') => `<p style="margin-top:6px"><b>Not on Trybe? Join with your affiliate email</b></p><form method="post" action="/join/gap"><input type="hidden" name="s" value="${hEsc(state)}"><input name="e" type="email" required${focus ? ' autofocus' : ''}${email ? ` value="${hEsc(email)}"` : ''} placeholder="The email you signed up with" aria-label="Affiliate email"><p style="margin-top:10px"><button class="btn">Join as an affiliate</button></p></form>`;
 /** The New role for someone just in, on a levels server. */
 async function giveNewRole(env, act, dcd, tok, discordId, creatorId) {
   if (!dcd.levels || !dcd.roles || !dcd.roles.new) return;
-  await dcCall(tok, 'PUT', `/guilds/${dcd.guild_id}/members/${discordId}/roles/${dcd.roles.new}`);
+  const row = await env.DB.prepare(`SELECT level FROM p_dc_member WHERE act_id = ?1 AND creator_id = ?2`).bind(act, creatorId).first().catch(() => null);
+  if (row && row.level && row.level !== 'new') return;   // already Active or Featured: the levels run owns their role
+  if (!(await dcRole(tok, 'PUT', `/guilds/${dcd.guild_id}/members/${discordId}/roles/${dcd.roles.new}`))) return;
   await env.DB.prepare(`UPDATE p_dc_member SET level = COALESCE(level, 'new'), level_at = COALESCE(level_at, ?3) WHERE act_id = ?1 AND creator_id = ?2`).bind(act, creatorId, new Date().toISOString()).run();
 }
 async function gapFinish(env, b, state, aff) {
@@ -1367,7 +1376,7 @@ async function gapFinish(env, b, state, aff) {
   const add = await fetch(`${DC_API}/guilds/${dcd.guild_id}/members/${j.discord_id}`, { method: 'PUT', headers: { Authorization: `Bot ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ access_token: j.token }) });
   if (!add.ok && add.status !== 204) return html(pageHtml('Join', `<h1>Discord said no (${add.status})</h1><p>Try again in a minute.</p>`), 502);
   await env.DB.prepare(`INSERT INTO p_dc_member (act_id, creator_id, discord_id, username, name, joined_at, source, email) VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'goaffpro', ?7)
-    ON CONFLICT(act_id, creator_id) DO UPDATE SET discord_id = excluded.discord_id, username = excluded.username, name = excluded.name, email = excluded.email, removed_at = NULL, reason = NULL, warned_at = NULL`)
+    ON CONFLICT(act_id, creator_id) DO UPDATE SET discord_id = excluded.discord_id, username = excluded.username, name = COALESCE(excluded.name, name), email = COALESCE(NULLIF(excluded.email, ''), email), removed_at = NULL, reason = NULL, warned_at = NULL`)
     .bind(b.act_id, cid, j.discord_id, j.username, aff.name, new Date().toISOString(), aff.email).run();
   await giveNewRole(env, b.act_id, dcd, tok, j.discord_id, cid).catch(() => {});
   await env.DB.prepare(`DELETE FROM p_dc_join WHERE state = ?1`).bind(state).run();
@@ -1393,6 +1402,17 @@ async function claimFinish(env, d, b, state, cid) {
   const setup = dcd.levels && dcd.channels && dcd.channels[SETUP_CHANNEL];
   const open = setup ? `https://discord.com/channels/${dcd.guild_id}/${setup}` : `https://discord.com/channels/${dcd.guild_id}`;
   return html(pageHtml("You're in", `<h1>You're in, ${hEsc(firstName(c.name))}</h1><p>Start with ${setup ? '#get-set-up' : '#welcome'}. This week's videos are in #this-week.</p><a class="btn dc" href="${open}">Open Discord</a>`, dcd.look || {}));
+}
+/** A role change that waits out Discord's rate limit (up to 3 tries). true only when it went through. */
+async function dcRole(tok, method, p) {
+  for (let i = 0; i < 3; i++) {
+    const r = await fetch(`${DC_API}${p}`, { method, headers: { Authorization: `Bot ${tok}` } });
+    if (r.ok || r.status === 204) return true;
+    if (r.status !== 429) return method === 'DELETE' && r.status === 404;
+    const wait = Math.min(10, +((await r.json().catch(() => ({}))).retry_after) || 1);
+    await new Promise(res => setTimeout(res, wait * 1000 + 100));
+  }
+  return false;
 }
 async function dcCall(tok, method, p, body) {
   const r = await fetch(`${DC_API}${p}`, { method, headers: { Authorization: `Bot ${tok}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
@@ -1516,6 +1536,17 @@ export async function discordLevels(env, d, act, { dry = true, today } = {}) {
   const boost = await readBoost(tok, dcd, addDays(today, -60)).catch(() => new Map());
   const brand = (await env.DB.prepare(`SELECT display_name FROM p_amb_brand WHERE act_id = ?1`).bind(act).first().catch(() => null))?.display_name || 'the brand';
   const roleOf = { new: dcd.roles.new, active: dcd.roles.active, featured: dcd.roles.featured };
+  /* The first real run is a silent baseline: everyone already in gets their level role with no post, and they are
+     marked welcomed and nudged, so turning levels on never DMs or tags the people who were here before. Nudges go
+     only to people who joined on or after that day. */
+  let start = await getSetting(env, `discordLevelsStart:${act}`);
+  if (!start && !dry) {
+    start = today;
+    const at = new Date().toISOString();
+    await env.DB.prepare(`UPDATE p_dc_member SET welcomed_at = COALESCE(welcomed_at, ?2), nudged_at = COALESCE(nudged_at, ?3), nudged14_at = COALESCE(nudged14_at, ?3) WHERE act_id = ?1`).bind(act, at, today).run();
+    await putSetting(env, `discordLevelsStart:${act}`, start);
+  }
+  const startDay = start || today;
   const out = { act, today, dry, members: members.length, up: [], down: [], nudge: [], counts: { new: 0, active: 0, featured: 0 }, errors: [] };
   for (const m of members) {
     const mine = subs.filter(s => s.creator_id === m.creator_id);
@@ -1530,15 +1561,19 @@ export async function discordLevels(env, d, act, { dry = true, today } = {}) {
         const upward = LEVELS.indexOf(to) > LEVELS.indexOf(cur || 'new') && to !== 'new';
         (cur && !upward ? out.down : upward ? out.up : []).push({ ...row, ...(cur ? {} : { first: true }) });
         if (!dry) {
-          for (const l of LEVELS) if (l !== to) await dcCall(tok, 'DELETE', `/guilds/${dcd.guild_id}/members/${m.discord_id}/roles/${roleOf[l]}`);
-          await dcCall(tok, 'PUT', `/guilds/${dcd.guild_id}/members/${m.discord_id}/roles/${roleOf[to]}`);
-          await env.DB.prepare(`UPDATE p_dc_member SET level = ?3, level_at = ?4 WHERE act_id = ?1 AND creator_id = ?2`).bind(act, m.creator_id, to, new Date().toISOString()).run();
+          /* The role first; the level is saved only once Discord took it, and after the post, so a failed step is
+             tried again tomorrow instead of leaving Locus and Discord apart. */
+          let ok = true;
+          if (cur) for (const l of LEVELS) if (l !== to) ok = (await dcRole(tok, 'DELETE', `/guilds/${dcd.guild_id}/members/${m.discord_id}/roles/${roleOf[l]}`)) && ok;
+          ok = (await dcRole(tok, 'PUT', `/guilds/${dcd.guild_id}/members/${m.discord_id}/roles/${roleOf[to]}`)) && ok;
+          if (!ok) throw new Error('Discord did not take the role change');
           /* The first placement (no level yet, e.g. everyone already in when levels went on) is silent: no post. */
           if (upward && cur && dcd.channels && dcd.channels[LEVELUP_CHANNEL]) await dcHookSay(env, act, dcd, LEVELUP_CHANNEL, noDash(levelUpText(to, `<@${m.discord_id}>`, dcd.channels)), null, null, { users: [m.discord_id] });
-          else if (cur && !upward) await dmSay(tok, m.discord_id, levelDownText(firstName(m.name), to, dcd.channels));
+          else if (cur && !upward) await dmSay(tok, m.discord_id, levelDownText(firstName(m.name), to, dcd.channels, cur));
+          await env.DB.prepare(`UPDATE p_dc_member SET level = ?3, level_at = ?4 WHERE act_id = ?1 AND creator_id = ?2`).bind(act, m.creator_id, to, new Date().toISOString()).run();
         }
       }
-      const due = nudgeDue({ ...m, level: to }, c, today);
+      const due = day(m.joined_at) >= startDay ? nudgeDue({ ...m, level: to }, c, today) : null;
       if (due) {
         out.nudge.push({ ...row, nudge: due });
         if (!dry) {
@@ -1548,7 +1583,7 @@ export async function discordLevels(env, d, act, { dry = true, today } = {}) {
       }
     } catch (e) { out.errors.push(`${m.name || m.creator_id}: ${e.message}`); }
   }
-  await putSetting(env, `discordLevels:${act}`, JSON.stringify(out)).catch(() => {});
+  if (!dry) await putSetting(env, `discordLevels:${act}`, JSON.stringify(out)).catch(() => {});
   return out;
 }
 /** The hourly tick: once a Central day from 10am, every levels server that has its posts on (engage). */
@@ -1805,7 +1840,7 @@ export async function handleTrybe(request, env, url, path, json, h) {
     if (path === '/api/trybe/discord-members' && request.method === 'GET') return json(await trybeDiscordMembers(env, d, act));
     if (path === '/api/trybe/discord-sync') return json(await trybeDiscordSync(env, d, act, { dry: request.method === 'GET' || !!b.dry }));
     /* Posting levels (dclevels.js, 2026-12-08): GET = what today's run would do, POST = run it now. */
-    if (path === '/api/trybe/discord-levels') return json(await discordLevels(env, d, act, { dry: request.method === 'GET' || !!b.dry }));
+    if (path === '/api/trybe/discord-levels') return json(await discordLevels(env, d, act, { dry: request.method !== 'POST' || !!b.dry }));
     /* GoAffPro (2026-12-08): GET = connected or not; PUT {token} = save the brand's API key after one real call. The key
        is never sent back. DELETE = forget it. */
     if (path === '/api/trybe/goaffpro') {

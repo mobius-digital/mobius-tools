@@ -564,6 +564,18 @@ export const CATALOG = [
     why: 'New creators know where to start.',
     where: ['trybe.js:welcomeAll'],
     example: () => hm({ title: 'Welcome to the club', summary: 'Say hi in #intros, then read #start-here.' }) }),
+  E('discord_level_up', CREATORS, 'Creator Discord level up', {
+    channel: 'Discord', who: 'Creators in a levels server (Party Patch)', kind: 'creator_discord', status: 'keep', onRenderer: false,
+    when: 'Once a day from 10am Central, in #level-ups, tagging only the creator who moved up to Active or Featured. The first placement is silent.',
+    why: 'Creators see that posting moves them up, so they post more.',
+    where: ['trybe.js:discordLevels'],
+    example: () => hm({ title: 'Level up', summary: 'Alex just hit Active: 3 videos in 30 days. Free sample restocks and a repost on our page.' }) }),
+  E('discord_level_dm', CREATORS, 'Creator Discord level and nudge DMs', {
+    channel: 'Discord', who: 'One creator in a levels server (Party Patch)', kind: 'creator_discord', status: 'keep', onRenderer: false,
+    when: 'Once a day from 10am Central: a DM when a creator slides down a level, and on day 3 and day 14 after joining when they have not posted yet (once each).',
+    why: 'The creator knows how to keep or get back their level, and new people get going.',
+    where: ['trybe.js:discordLevels', 'trybe.js:dmSay'],
+    example: () => hm({ title: 'Your first video', summary: 'Hey Alex, pick one idea in #this-week and post it with your link. It counts toward Active.' }) }),
   E('discord_daily', CREATORS, 'Creator Discord daily question', {
     channel: 'Discord', who: 'Creators in the brand\'s Discord', kind: 'creator_discord', status: 'keep', audit: 'a48', onRenderer: false,
     when: 'On request (no longer on a timer), one question or poll from a rotating bank.',

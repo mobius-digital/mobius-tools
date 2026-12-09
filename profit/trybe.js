@@ -402,7 +402,7 @@
     /* Posting levels (2026-12-08, Party Patch): New / Active / Featured by posting, moved by the 10am run. */
     const levelsHtml = () => {
       const L = m.levels_last, c = (L && L.counts) || {};
-      const moves = L ? [...(L.up || []).map(r => `<li><span class="v2pill good">Up</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">to ${esc(r.to)}, ${r.posts_30d} posts in 30 days</span></li>`),
+      const moves = L ? [...(L.up || []).map(r => `<li><span class="v2pill good">${r.first ? 'Placed' : 'Up'}</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">to ${esc(r.to)}, ${r.posts_30d} posts in 30 days</span></li>`),
         ...(L.down || []).map(r => `<li><span class="v2pill">Down</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">to ${esc(r.to)}</span></li>`),
         ...(L.nudge || []).map(r => `<li><span class="v2pill warn">Nudge</span><b>${esc(r.name || 'A creator')}</b><span class="tb-sub">${r.nudge === 'day14' ? 'day 14' : 'day 3'}, nothing posted yet</span></li>`)] : [];
       return `<div class="tb-mem-h"><h4>Posting levels</h4><button type="button" class="v2btn ghost" data-mem="lv-dry">See today's moves</button></div>

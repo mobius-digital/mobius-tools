@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 105,
-  "notOnRenderer": 72,
-  "keep": 59,
+  "total": 107,
+  "notOnRenderer": 74,
+  "keep": 61,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -4673,6 +4673,99 @@
       "text": {
        "type": "mrkdwn",
        "text": "Say hi in #intros, then read #start-here."
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "discord_level_up",
+   "group": "Creator program (Mobius only)",
+   "name": "Creator Discord level up",
+   "channel": "Discord",
+   "who": "Creators in a levels server (Party Patch)",
+   "kind": "creator_discord",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "Once a day from 10am Central, in #level-ups, tagging only the creator who moved up to Active or Featured. The first placement is silent.",
+   "why": "Creators see that posting moves them up, so they post more.",
+   "where": [
+    "trybe.js:discordLevels"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Creator Discord posts",
+   "example": {
+    "text": "Level up. Alex just hit Active: 3 videos in 30 days. Free sample restocks and a repost on our page.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Level up"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Alex just hit Active: 3 videos in 30 days. Free sample restocks and a repost on our page."
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "discord_level_dm",
+   "group": "Creator program (Mobius only)",
+   "name": "Creator Discord level and nudge DMs",
+   "channel": "Discord",
+   "who": "One creator in a levels server (Party Patch)",
+   "kind": "creator_discord",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "Once a day from 10am Central: a DM when a creator slides down a level, and on day 3 and day 14 after joining when they have not posted yet (once each).",
+   "why": "The creator knows how to keep or get back their level, and new people get going.",
+   "where": [
+    "trybe.js:discordLevels",
+    "trybe.js:dmSay"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Creator Discord posts",
+   "example": {
+    "text": "Your first video. Hey Alex, pick one idea in #this-week and post it with your link. It counts toward Active.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Your first video"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Hey Alex, pick one idea in #this-week and post it with your link. It counts toward Active."
       }
      },
      {

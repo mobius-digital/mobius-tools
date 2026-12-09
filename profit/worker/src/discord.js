@@ -198,13 +198,13 @@ async function build(env, token, act, d, brand, opt) {
   }
   /* Roles in the brand color (VIP stays gold everywhere). */
   const roles = await dc(token, 'GET', `/guilds/${g}/roles`);
-  const role = async (name, color) => {
-    const r = roles.find(x => x.name === name) || await dc(token, 'POST', `/guilds/${g}/roles`, { name, mentionable: true, hoist: true, color });
+  const role = async (name, color, mentionable = true) => {
+    const r = roles.find(x => x.name === name) || await dc(token, 'POST', `/guilds/${g}/roles`, { name, mentionable, hoist: true, color });
     if (r.color !== color) await dc(token, 'PATCH', `/guilds/${g}/roles/${r.id}`, { color }).catch(() => {});
     return r.id;
   };
   const team = await role('Team', colorInt), vip = await role('VIP', VIP_GOLD);
-  const lv = d.levels ? { new: await role('New', LEVEL_COLORS.New), active: await role('Active', LEVEL_COLORS.Active), featured: await role('Featured', LEVEL_COLORS.Featured) } : null;
+  const lv = d.levels ? { new: await role('New', LEVEL_COLORS.New, false), active: await role('Active', LEVEL_COLORS.Active, false), featured: await role('Featured', LEVEL_COLORS.Featured, false) } : null;
   /* Categories and channels: found by the id we kept, else by name; renamed to the brand's style. */
   const have = await dc(token, 'GET', `/guilds/${g}/channels`);
   const byId = id => have.find(c => c.id === id);

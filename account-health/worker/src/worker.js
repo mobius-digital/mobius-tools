@@ -8605,8 +8605,8 @@ const AH_APP = {
           /* OFF everywhere (Cole 2026-12-02: no automatic creator Discord posts) EXCEPT a server with posting levels on
              (Party Patch: Cole 2026-12-08 "Yes, build it"): there the 5pm welcome and the 10am levels run (level-ups in
              #level-ups, nudges by DM) go out on their own. discordWelcomeTick skips every server without levels. */
-          if (creatorsOn && subCanAfford(20)) { const w = await discordWelcomeTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!w?.skipped && (w?.welcomed?.length || w?.errors?.length)) ran.discordWelcome = w; }
           if (creatorsOn && subCanAfford(40)) { const lv = await discordLevelsTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!lv?.skipped && (lv?.ran?.length || lv?.errors?.length)) ran.discordLevels = lv; }
+          if (creatorsOn && subCanAfford(20)) { const w = await discordWelcomeTick(env, trybeDeps()).catch(e => ({ error: e.message })); if (!w?.skipped && (w?.welcomed?.length || w?.errors?.length)) ran.discordWelcome = w; }
           /* Cole's calendar blocks: once a Central day, open tasks whose block day passed move to the next one. */
           if ((await getSetting(env, 'blockRollDay').catch(() => null)) !== centralDate() && subCanAfford(60)) {
             ran.blocks = await blockRollTick(env).catch(e => ({ error: e.message }));

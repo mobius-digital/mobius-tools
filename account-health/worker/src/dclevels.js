@@ -66,7 +66,8 @@ export function levelUpText(level, tag, ch) {
   if (level === 'featured') return `⭐ ${tag} just made **Featured**: 3 of your videos are running as ads right now. You're in line for Featured prizes. Huge.`;
   return `🔥 ${tag} just hit **Active**: 3 videos in 30 days. Free sample restocks and a repost on our page are yours. Keep it going and you're on your way to Featured.`;
 }
-export function levelDownText(first, level, ch) {
+export function levelDownText(first, level, ch, from) {
+  if (from === 'featured' && level === 'active') return `Hey ${first}, quick heads up: fewer than 3 of your Trybe videos are running as ads right now, so you're at **${LEVEL_NAME.active}** for now. Upload a few more to Trybe and you can be back to **${LEVEL_NAME.featured}** soon. Ideas for this week are in ${link(ch, 'this-week')}.`;
   return `Hey ${first}, quick heads up: you've posted fewer than 3 videos in the last 30 days, so you're back to **${LEVEL_NAME[level]}** for now. Post 3 in 30 days and you're right back up. Ideas for this week are in ${link(ch, 'this-week')}, and you can drop a draft in ${link(ch, 'feedback-before-upload')} for notes first.`;
 }
 export function nudgeText(kind, first, brand, ch) {
