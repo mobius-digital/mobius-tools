@@ -22,7 +22,7 @@ import { session } from '../../session.js';
 import { callsFor } from '../../calls.js';
 import { quickYes, sayNo, mayWrite } from '../ads/act.js';
 import { decidable } from '../ads/act-model.js';
-import { campaignsBox } from './campaigns.js';
+import { metaTreeBox } from './metatree.js';
 import { clientsSection } from './clients.js';
 import { openAdPanel } from '../ads/detail.js';
 import { windowFor } from '../../window.js';
@@ -174,7 +174,7 @@ function openBrand(b, from) {
     h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Top 3 ads yesterday'), h('span', { class: 's' }, 'Triple Whale last click')),
       (b.top_ads || []).length ? h('div', { class: 'mr-ads' }, b.top_ads.slice(0, 3).map((a, i) => adTile(a, i, x => openAd(x, i, b)))) : h('p', { class: 'mr-ans' }, 'No ad made a sale yesterday.')),
     h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Calls waiting'), h('span', { class: 's' }, 'The Buyer list')), callsBox),
-    brand ? campaignsBox(brand) : null,
+    brand ? metaTreeBox(brand) : null,
     h('div', { class: 'mr-shs mr-threel', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' },
       lst('Launches today', (b.launches_today || []).map(x => [x.title, [x.ads != null ? x.ads + ' ' + M.plural(x.ads, 'ads') : null, x.state].filter(Boolean).join(' · '), brand && x.id ? M.cardHref(brand.slug, x.id) : null]), 'Nothing launches today.'),
       lst('Client asks open', (b.asks_open || []).map(x => ['“' + x.text + '”', [x.channel, x.who, x.hours != null ? x.hours + ' hours' : null].filter(Boolean).join(' · '), x.link || null, true]), 'No client is waiting.')),
