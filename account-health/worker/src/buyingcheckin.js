@@ -590,13 +590,14 @@ export function dayTree(rd0, { goalCpa, goalRoas } = {}) {
     for (const w of WINS) { addInto(sr.raw[w], ad.raw[w]); addInto(cr.raw[w], ad.raw[w]); addInto(brandRaw[w], ad.raw[w]); }
     const M = Object.fromEntries(WINS.map(w => [w, metricsOf(ad.raw[w])]));
     const row = { level: 'ad', id: ad.id, name: ad.name, status: ad.status, test: ad.test, video: (ad.raw.d7.video_3s || 0) > 0,
-      y: M.y, d3: M.d3, d7: M.d7, tired: tiredOf(M.d3, M.f), wait: waitOf(ad.first_day, rd0.y, ad.spend30, ad.sales30, G), first_day: ad.first_day,
+      y: M.y, d3: M.d3, d7: M.d7, tired: tiredOf(M.d3, M.f), wait: on(ad.status) ? waitOf(ad.first_day, rd0.y, ad.spend30, ad.sales30, G) : null, first_day: ad.first_day,
       live: on(ad.status) };
-    sr.ads.push(row); adRows.push({ ...row, adset: sr.name, campaign: cr.name, adset_id: ad.adset_id, prospecting: sr.prospecting });
+    /* the tree shows what spent this week or is on now; an off ad that never spent is noise */
+    if (row.live || (M.d7 && M.d7.spend > 0)) sr.ads.push(row); adRows.push({ ...row, adset: sr.name, campaign: cr.name, adset_id: ad.adset_id, prospecting: sr.prospecting });
   }
   const fin = r => { const M = Object.fromEntries(WINS.map(w => [w, metricsOf(r.raw[w])])); delete r.raw; return Object.assign(r, { y: M.y, d3: M.d3, d7: M.d7 }); };
   const bySpend = (a, b) => ((b.d7 && b.d7.spend) || 0) - ((a.d7 && a.d7.spend) || 0);
-  const campaigns = [...camps.values()].map(c => { c.sets.forEach(s => { fin(s); s.ads.sort(bySpend); }); c.sets.sort(bySpend); return fin(c); })
+  const campaigns = [...camps.values()].map(c => { c.sets.forEach(s => { fin(s); s.ads.sort(bySpend); }); c.sets = c.sets.filter(s => s.ads.length && ((s.d7 && s.d7.spend > 0) || on(s.status))); c.sets.sort(bySpend); return fin(c); })
     .filter(c => (c.d7 && c.d7.spend > 0)).sort(bySpend);
   const brand = Object.fromEntries(WINS.filter(w => w !== 'f').map(w => [w, metricsOf(brandRaw[w])]));
   /* the creative read */
