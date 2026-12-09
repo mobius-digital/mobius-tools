@@ -38,8 +38,8 @@ const clip = (s, n) => String(s).slice(0, n);
 export const DOT = { good: 'large_green_circle', warn: 'large_yellow_circle', bad: 'red_circle' };
 const dotText = t => (DOT[t] ? `:${DOT[t]}: ` : '');
 const PLATFORM_SQUARE = { Meta: 'large_blue_square', Google: 'large_green_square', Amazon: 'large_orange_square', TikTok: 'black_large_square' };
-export const STYLES = ['a', 'b', 'c', 'd'];
-const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C', d: 'Layout D' };
+export const STYLES = ['a', 'b', 'c', 'd', 'e'];
+const STYLE_NAME = { a: 'Layout A', b: 'Layout B', c: 'Layout C', d: 'Layout D', e: 'Layout E' };
 
 const mrkdwn = text => ({ type: 'mrkdwn', text });
 const section = text => ({ type: 'section', text: mrkdwn(text) });
@@ -161,6 +161,25 @@ function styleD(m) {
   const tables = { text, blocks: [tag('d'), header(m.title), context(m.top), ...body], attachments: withChanges(m, []) };
   return [tables, styleA(m).slice(-2)[0]];
 }
+/* E (Cole, 2026-12-09 night, after D: "I don't like it being a table... it needs to look elegant... quick, and the
+ * details in the thread"): round 2's colored bars kept, each section cut to one or two lines of words, no fields grid,
+ * no table. Yesterday leads with its three numbers bold; the week and the month are one line each with the MER bold.
+ * Every plan sits in one small gray line under its section. The online store split and the platforms are in the thread. */
+function styleE(m) {
+  const $ = n => (has(n) ? money(n, m.currency) : '-');
+  const sales = m.multi ? 'total sales' : 'sales';
+  const body = (s, i) => {
+    const b = v => (i === 0 ? `*${v}*` : v);
+    const line = `${b($(s.total))} ${sales}  ·  ${b($(s.spend))} ad spend  ·  *${x(s.mer) || '-'}* MER`;
+    const head = i === 0 ? `*${s.name}*` : `*${s.name}*  ·  ${s.when}`;
+    const plan = s.plan && s.spend_plan ? `Plan ${$(s.plan)} sales on ${$(s.spend_plan)} spend` : s.plan ? `Plan ${$(s.plan)} sales` : s.spend_plan ? `Plan ${$(s.spend_plan)} spend` : '';
+    return [section(`${head}\n${line}`),...(plan ? [context(plan)] : [])];
+  };
+  const text = fallbackText(m);
+  const msg = { text, blocks: [tag('e'), header(m.title), context(m.top)],
+    attachments: withChanges(m, m.sections.map((s, i) => ({ color: STATUS_COLOR[s.tone] || GRAY_BAR, blocks: body(s, i) }))) };
+  return [msg, roundTwo('e', m)];
+}
 /* the last resort: round 2's shape (sections with fields inside the bars, which Slack took), with the new numbers */
 function roundTwo(style, m) {
   const body = s => [section(`*${s.name}*`), context(s.when), fieldsBlock(stats(m, s))];
@@ -171,7 +190,7 @@ function roundTwo(style, m) {
 /** The daily in a trial style: the messages to try in order (see the top of this file). */
 export function dailyStyle(style, input) {
   const m = dailyModel(input);
-  const list = style === 'd' ? styleD(m) : style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
+  const list = style === 'e' ? styleE(m) : style === 'd' ? styleD(m) : style === 'b' ? styleB(m) : style === 'c' ? styleC(m) : styleA(m);
   return retag(style, list);
 }
 /* every message leads with its own style's line; a safer shape says it is one, so Cole knows what he is looking at */
@@ -232,6 +251,20 @@ function threadList(style, opts = {}) {
     /* one table a message, if Slack holds to that: the sales split as fields */
     const one = { text, blocks: [tag('b'), ...salesHead, ...(t.sales.length ? [salesFields] : []), ...spendHead, ...(t.chans.length ? [spendTable] : [])] };
     return [both, one, old];
+  }
+  if (style === 'e') {
+    /* plain lines, no tables: the sales split for each period, then one bar per platform in its color */
+    const secs = (opts.daily?.sections || []);
+    const split = x => [`${t.sales[0]?.label || 'Online store'} ${$(x.store)}`, ...x.channels.map(c => `${c.label} ${$(c.sales)}`)].join('  ·  ');
+    const salesBlocks = t.sales.length ? [
+      section(`*Sales by channel*  ·  ${t.lead}\n${t.sales.map(c => `${c.label}  *${$(c.sales)}*`).join('\n')}${t.total != null ? `\nTotal  *${$(t.total)}*` : ''}`),
+      ...(secs.length > 1 ? [context(secs.slice(1).map(x => `${x.name}: ${split(x)}  ·  total ${has(x.total) ? $(x.total) : '-'}`).join('\n'))] : []),
+      { type: 'divider' },
+    ] : [];
+    const blocks = [tag('e'), ...salesBlocks, ...(t.chans.length ? [section('*Ad spend by channel*'), context(t.ctx)] : [])];
+    const attachments = t.chans.map(c => { const st = platStats(t, c);
+      return { color: PLATFORM_COLOR[c.name] || GRAY_BAR, blocks: [section(`*${c.name}*  ·  ${st[0].value} ad spend\n${st.length > 1 ? `${st[1].value} sales  ·  ${st[2].value} orders  ·  ${st[3].value} per order` : 'Attribution not synced yet'}`)] }; });
+    return [{ text, blocks, ...(attachments.length ? { attachments } : {}) }, old];
   }
   if (style === 'd') {
     /* four short columns each, so both fit a phone (a 5-column table scrolled sideways in Slack's narrow thread pane) */

@@ -64,8 +64,8 @@ check('every section carries a plan on every number that has one: Sales plan, Ad
   for (const st of STYLES) {
     const s = statTexts(dailyStyle(st, BASE)[0]);
     for (const v of ['$4,100', '$1,500', '$8,200', '$3,000', '$33,000', '$12,000']) assert.ok(s.includes(v), `${st}: shows ${v}`);
-    if (st !== 'd') assert.ok(s.includes('Online store') || s.includes('online store $8,219'), `${st}: the online store line`);
-    else assert.ok(!s.includes('online store $'), 'd: the online store split lives in the thread');
+    if (!['d', 'e'].includes(st)) assert.ok(s.includes('Online store') || s.includes('online store $8,219'), `${st}: the online store line`);
+    else assert.ok(!s.includes('online store $'), `${st}: the online store split lives in the thread`);
   }
   const a = dailyStyle('a', BASE)[0];
   for (const att of a.attachments.slice(0, 3)) {
