@@ -378,6 +378,21 @@ const CORE_MS = 10 * 60e3;
 async function brandsKept(env, d, errors, fresh) {
   return kept(env, d, `brands:${d.centralDate()}`, fresh, () => brandsOf(env, d, errors), CORE_MS);
 }
+/** Standing brand rules from Cole. noCut: a cut becomes a hold with this reason. handsOff: every move becomes a hold
+ *  (someone else runs the buying). Keyed by Locus brand id. */
+export const BRAND_HOLDS = {
+  brand_vetripaws: { noCut: 'Cole: VetriPaws spend stays where it is for now. Fix it with better ads and a better offer, not a cut.' },
+  brand_ice_and_gold: { handsOff: 'Fela runs Ice & Gold buying herself. Read only here.' },
+};
+/** Applies a brand's standing rule to its moves. Pure. */
+export function applyHold(moves, hold) {
+  if (!hold) return moves;
+  return moves.map(m => {
+    if (hold.handsOff) return { ...m, kind: 'hold', to: m.from, pct: 0, yes: false, why: `${m.why} ${hold.handsOff}` };
+    if (hold.noCut && m.kind === 'cut') return { ...m, kind: 'hold', to: m.from, pct: 0, yes: false, why: `${m.why} ${hold.noCut}` };
+    return m;
+  });
+}
 /** One brand's core: store MER over the last 7 days and its budget moves, kept 10 minutes. The chips make it for
  *  every brand at once, so the open brand's calls answer from memory. */
 async function coreOf(env, d, a, fresh) {
@@ -388,7 +403,7 @@ async function coreOf(env, d, a, fresh) {
       storeRead(env, d, a, from, y, errors).catch(e => { errors.push(`store: ${e.message}`); return null; }),
       budgetHolders(env, a, d, errors).catch(e => { errors.push(`budgets: ${e.message}`); return null; }),
     ]);
-    const moves = movesOf(holders, { goalCpa: num(a.target_cpa), storeMer: st && st.mer, floor: num(a.target_roas) });
+    const moves = applyHold(movesOf(holders, { goalCpa: num(a.target_cpa), storeMer: st && st.mer, floor: num(a.target_roas) }), BRAND_HOLDS[a.act_id]);
     return { st, moves, errors };
   }, CORE_MS);
 }
@@ -422,7 +437,7 @@ export async function buildCalls(env, d, act, { slot, fresh = false } = {}) {
   errors.push(...core.errors);
   return {
     part: 'calls', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, act_id: a.act_id, name: a.name, window: { from, to: y },
-    hero: heroLite(a, core.st), moves: core.moves, decisions, rules, errors: errors.map(noDash),
+    hero: heroLite(a, core.st), moves: core.moves, hold: BRAND_HOLDS[a.act_id] || null, decisions, rules, errors: errors.map(noDash),
   };
 }
 
