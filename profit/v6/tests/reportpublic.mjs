@@ -164,7 +164,7 @@ await ok('daily: the day\'s four numbers each carry their forecast or goal; week
   assert.equal(v.platforms[1].note, 'Sales not credited yet'); assert.equal(v.platforms[1].sales, null);
   assert.deepEqual(v.changes, { title: 'What we changed yesterday', lines: ['Budgets: 2 raised. Gift guide $300 to $400 a day.'], href: 'https://mobiuslocus.com/profit/?open=adupdates&act=brand_northlake_golf' });
   assert.deepEqual(v.nav.map(x => x.href), ['?d=2026-12-07', '?all'], 'no day after the latest');
-  assert.ok(!/[–—]/.test(JSON.stringify(v)), 'no en or em dash');
+  assert.ok(!new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']').test(JSON.stringify(v)), 'no en or em dash');
 });
 
 await ok('daily: one-channel brand, an older day, no goal, a forged link, an empty answer', () => {

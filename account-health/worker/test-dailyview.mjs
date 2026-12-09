@@ -94,7 +94,7 @@ await check('the answer is a whitelist: no cost, margin, note, Slack id, ad acco
   assert.deepEqual(Object.keys(r.body).sort(), ['brand', 'break_even', 'changes', 'currency', 'date', 'goal_mer', 'goal_set', 'latest', 'multi', 'oldest', 'platforms', 'scope', 'sections', 'updates_url'].sort());
   for (const s of r.body.sections) assert.deepEqual(Object.keys(s).sort(), ['cac', 'channels', 'from', 'key', 'mer', 'name', 'new_cust', 'plan', 'sales', 'spend', 'spend_plan', 'store', 'to', 'tone'].sort());
   for (const p of r.body.platforms) assert.deepEqual(Object.keys(p).sort(), ['cpa', 'name', 'orders', 'roas', 'sales', 'spend'].sort());
-  assert.ok(!/[–—]/.test(text), 'no en or em dash');
+  assert.ok(!new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']').test(text), 'no en or em dash');
   assert.ok(!text.includes('*'), 'no Slack bold marks');
 });
 
