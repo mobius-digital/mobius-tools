@@ -292,19 +292,19 @@ async function budgetHolders(env, a, d, errors) {
   if (!holders.length) return [];
   /* spend and sales per campaign and ad set, 7 days, 3 days and today, through the ads table */
   const [spendRows, saleRows] = await Promise.all([q(env, errors, 'ad_daily', `SELECT a.campaign_id c, a.adset_id s, SUM(CASE WHEN d.date BETWEEN ?1 AND ?2 THEN d.spend ELSE 0 END) s7,
-      SUM(CASE WHEN d.date BETWEEN ?3 AND ?2 THEN d.spend ELSE 0 END) s3, SUM(CASE WHEN d.date = ?4 THEN d.spend ELSE 0 END) st
+      SUM(CASE WHEN d.date BETWEEN ?3 AND ?2 THEN d.spend ELSE 0 END) s3, SUM(CASE WHEN d.date = ?4 THEN d.spend ELSE 0 END) st, SUM(CASE WHEN d.date = ?2 THEN d.spend ELSE 0 END) sy
       FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE d.act_id IN (${inl(n, 5)}) AND d.date BETWEEN ?1 AND ?4 GROUP BY a.campaign_id, a.adset_id`, f7, y, f3, today, ...A),
     q(env, errors, 'tw_ad_attr', `SELECT a.campaign_id c, a.adset_id s, SUM(CASE WHEN t.date BETWEEN ?2 AND ?3 THEN t.orders ELSE 0 END) o7,
-      SUM(CASE WHEN t.date BETWEEN ?4 AND ?3 THEN t.orders ELSE 0 END) o3
+      SUM(CASE WHEN t.date BETWEEN ?4 AND ?3 THEN t.orders ELSE 0 END) o3, SUM(CASE WHEN t.date = ?3 THEN t.orders ELSE 0 END) oy
       FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id WHERE t.act_id = ?1 AND t.model = 'lastPlatformClick' AND t.date BETWEEN ?2 AND ?3 AND a.act_id IN (${inl(n, 5)})
       GROUP BY a.campaign_id, a.adset_id`, a.act_id, f7, y, f3, ...A)]);
   if (!spendRows || !saleRows) return null;
   const add = (h, k, v) => { h[k] = (h[k] || 0) + (+v || 0); };
   for (const h of holders) {
-    h.spend7 = 0; h.spend3 = 0; h.spentToday = 0; h.sales7 = 0; h.sales3 = 0;
+    h.spend7 = 0; h.spend3 = 0; h.spentToday = 0; h.sales7 = 0; h.sales3 = 0; h.spendY = 0; h.salesY = 0;
     const hit = r => (h.level === 'campaign' ? String(r.c) === h.id : String(r.s) === h.id);
-    for (const r of spendRows) if (hit(r)) { add(h, 'spend7', r.s7); add(h, 'spend3', r.s3); add(h, 'spentToday', r.st); }
-    for (const r of saleRows) if (hit(r)) { add(h, 'sales7', r.o7); add(h, 'sales3', r.o3); }
+    for (const r of spendRows) if (hit(r)) { add(h, 'spend7', r.s7); add(h, 'spend3', r.s3); add(h, 'spentToday', r.st); add(h, 'spendY', r.sy); }
+    for (const r of saleRows) if (hit(r)) { add(h, 'sales7', r.o7); add(h, 'sales3', r.o3); add(h, 'salesY', r.oy); }
     h.sales7 = Math.round(h.sales7 * 100) / 100; h.sales3 = Math.round(h.sales3 * 100) / 100;
     h.prospecting = PROSPECTING.test(h.name || '');
   }
@@ -318,7 +318,7 @@ function movesOf(holders, ctx) {
     const m = budgetMove(h, ctx);
     if (!m) continue;
     out.push({ id: `budget:${h.level}:${h.id}`, level: h.level, object: h.id, name: clip(h.name, 140), campaign: clip(h.campaign, 140), type: h.type,
-      ...m, why: clip(m.why, 400), spentToday: Math.round((h.spentToday || 0) * 100) / 100, spend7: Math.round(h.spend7), sales7: h.sales7 });
+      ...m, why: clip(m.why, 400), spentToday: Math.round((h.spentToday || 0) * 100) / 100, spend7: Math.round(h.spend7), sales7: h.sales7, spendY: Math.round(h.spendY || 0), salesY: Math.round((h.salesY || 0) * 100) / 100 });
   }
   const rank = { cut: 0, raise: 1, hold: 2 };
   return out.sort((p, z) => rank[p.kind] - rank[z.kind] || (z.spend7 || 0) - (p.spend7 || 0));
@@ -404,7 +404,7 @@ async function coreOf(env, d, a, fresh) {
       budgetHolders(env, a, d, errors).catch(e => { errors.push(`budgets: ${e.message}`); return null; }),
     ]);
     const moves = applyHold(movesOf(holders, { goalCpa: num(a.target_cpa), storeMer: st && st.mer, floor: num(a.target_roas) }), BRAND_HOLDS[a.act_id]);
-    return { st, moves, errors };
+    return { st, moves, holders: holders || [], errors };
   }, CORE_MS);
 }
 const heroLite = (a, st) => ({ mer: st ? st.mer : null, floor: num(a.target_roas), scope: st ? st.scope : null, goal_cpa: num(a.target_cpa), goal_roas: num(a.target_roas) });
@@ -488,6 +488,198 @@ export async function buildBrand(env, d, act, { slot, fresh = false } = {}) {
   return { ...c, ...w, part: 'all', hero: { ...c.hero, ...w.hero }, moves: c.moves, decisions: c.decisions, rules: c.rules, slot: c.slot, today: c.today, errors: [...c.errors, ...w.errors] };
 }
 
+/* ---------- the day read (2026-12-09 rework, Cole: "In the morning I look at yesterday's results, and then the later
+ * check-ins through the day I look at how today is doing") ----------
+ * part=day: YESTERDAY per brand, campaign, ad set and ad, with the 3 and 7 days beside it as trend, plus the creative
+ * strategist's read (who carries the spend, tired ads, new ads in their wait window, winners). D1 only.
+ * part=now: TODAY so far against a normal day by this hour (checknow.js brandNow through d.now), each live budget's
+ * spend today, and what looks broken. Safety only: the page offers no raises in the afternoon.
+ * Every attributed number is Triple Whale (lastPlatformClick, first click beside it); Meta's own purchases are the
+ * second opinion; spend, CTR, CPM, frequency, hook, hold, add to cart and checkouts are Meta's, per ad per day. */
+const DAY_MS = 10 * 60e3;
+const AD_COLS = ['spend', 'impressions', 'reach', 'link_clicks', 'video_3s', 'video_thruplay', 'add_to_cart', 'initiate_checkout', 'purchases', 'revenue'];
+export const WINS = ['y', 'd3', 'd7', 'f'];   // f = the 7 days before the last 3 (fatigue base)
+export const FATIGUE = { ctrDrop: 0.2, minSpend: 30 };
+export const WAIT_DAYS = 3;
+const zero = () => Object.fromEntries([...AD_COLS, 'tw', 'tw_rev', 'tw1', 'tw1_rev'].map(k => [k, 0]));
+const addInto = (t, s) => { for (const k of Object.keys(t)) t[k] += s[k] || 0; return t; };
+const rd = (v, p = 2) => (v == null ? null : Math.round(v * 10 ** p) / 10 ** p);
+/** One window's raw sums -> the numbers on the page. Pure. Ratios are null when the base is 0. */
+export function metricsOf(r) {
+  if (!r || !(r.spend > 0 || r.impressions > 0 || r.tw > 0)) return null;
+  const v3 = r.video_3s || 0;
+  return {
+    spend: rd(r.spend), sales: rd(r.tw), revenue: rd(r.tw_rev), cpa: r.tw > 0 ? rd(r.spend / r.tw) : null, roas: r.spend > 0 ? rd(r.tw_rev / r.spend) : null,
+    first: rd(r.tw1), first_roas: r.spend > 0 ? rd(r.tw1_rev / r.spend) : null, meta_sales: rd(r.purchases), meta_roas: r.spend > 0 ? rd(r.revenue / r.spend) : null,
+    ctr: r.impressions > 0 ? rd(r.link_clicks / r.impressions, 5) : null, cpm: r.impressions > 0 ? rd(r.spend / r.impressions * 1000) : null,
+    freq: r.reach > 0 ? rd(r.impressions / r.reach) : null, hook: v3 > 0 && r.impressions > 0 ? rd(v3 / r.impressions, 4) : null,
+    hold: v3 > 0 ? rd(r.video_thruplay / v3, 4) : null, atc: rd(r.add_to_cart), checkouts: rd(r.initiate_checkout),
+  };
+}
+/** Tired: last 3 days' CTR down 20%+ on the 7 days before AND frequency up, with real spend. Pure. */
+export function tiredOf(d3, f) {
+  if (!d3 || !f || !(d3.spend >= FATIGUE.minSpend) || d3.ctr == null || !(f.ctr > 0) || d3.freq == null || f.freq == null) return null;
+  const drop = 1 - d3.ctr / f.ctr;
+  return drop >= FATIGUE.ctrDrop && d3.freq > f.freq ? { ctr_from: f.ctr, ctr_to: d3.ctr, freq_from: f.freq, freq_to: d3.freq, drop: rd(drop) } : null;
+}
+/** Still in its wait window (Cole's line: 2x goal spent AND 3 days): -> { days, left } or null once judged. Pure. */
+export function waitOf(firstDay, y, spend30, sales30, G) {
+  if (!firstDay) return null;
+  const days = Math.round((Date.parse(y + 'T12:00:00Z') - Date.parse(firstDay + 'T12:00:00Z')) / 864e5) + 1;
+  if (sales30 > 0 && days >= WAIT_DAYS) return null;
+  const left = G > 0 ? Math.max(0, 2 * G - (spend30 || 0)) : null;
+  if (days >= WAIT_DAYS && (left == null || left <= 0)) return null;
+  return { days, left: left == null ? null : Math.round(left) };
+}
+const testNum = name => { const m = /^\s*#?(\d{2,4})(?!\d)/.exec(String(name || '')); return m ? m[1] : null; };
+
+async function dayRead(env, d, a, errors) {
+  const today = d.centralDate(), y = d.addDays(today, -1), d3 = d.addDays(y, -2), d7 = d.addDays(y, -6), fTo = d.addDays(y, -3), fFrom = d.addDays(y, -9), d30 = d.addDays(y, -29);
+  const A = a.meta_acts, n = A.length;
+  const W = { y: [y, y], d3: [d3, y], d7: [d7, y], f: [fFrom, fTo] };
+  const sumCols = AD_COLS.map(c => Object.entries(W).map(([w, [lo, hi]]) => `SUM(CASE WHEN d.date BETWEEN '${lo}' AND '${hi}' THEN d.${c} ELSE 0 END) ${w}_${c}`).join(', ')).join(', ');
+  const twCols = Object.entries(W).map(([w, [lo, hi]]) => `SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'lastPlatformClick' THEN t.orders ELSE 0 END) ${w}_tw,
+    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'lastPlatformClick' THEN t.revenue ELSE 0 END) ${w}_tw_rev,
+    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'fullFirstClick' THEN t.orders ELSE 0 END) ${w}_tw1,
+    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'fullFirstClick' THEN t.revenue ELSE 0 END) ${w}_tw1_rev`).join(', ');
+  const [adRows, twRows, adMeta, camps, sets, synced] = await Promise.all([
+    q(env, errors, 'ad_daily', `SELECT d.ad_id, ${sumCols}, SUM(d.spend) s30, MIN(CASE WHEN d.spend > 0 THEN d.date END) first_day
+      FROM ad_daily d WHERE d.act_id IN (${inl(n, 3)}) AND d.date BETWEEN ?1 AND ?2 GROUP BY d.ad_id HAVING SUM(d.spend) > 0`, d30, y, ...A),
+    q(env, errors, 'tw_ad_attr', `SELECT t.ad_id, ${twCols}, SUM(CASE WHEN t.model = 'lastPlatformClick' THEN t.orders ELSE 0 END) o30
+      FROM tw_ad_attr t WHERE t.act_id = ?1 AND t.date BETWEEN ?2 AND ?3 AND t.model IN ('lastPlatformClick', 'fullFirstClick') GROUP BY t.ad_id`, a.act_id, d30, y),
+    q(env, errors, 'ads', `SELECT ad_id, name, adset_id, campaign_id, status, first_spend_date FROM ads WHERE act_id IN (${inl(n)})`, ...A),
+    q(env, errors, 'meta_campaigns', `SELECT campaign_id, name, objective, status, daily_budget FROM meta_campaigns WHERE act_id IN (${inl(n)})`, ...A),
+    q(env, errors, 'meta_adsets', `SELECT adset_id, campaign_id, name, status, daily_budget FROM meta_adsets WHERE act_id IN (${inl(n)})`, ...A),
+    q(env, errors, 'tw_ad_attr', `SELECT COUNT(*) n FROM tw_ad_attr WHERE act_id = ?1 AND date = ?2`, a.act_id, y),
+  ]);
+  if (!adRows) return null;
+  const tw = new Map((twRows || []).map(r => [String(r.ad_id), r]));
+  const meta = new Map((adMeta || []).map(r => [String(r.ad_id), r]));
+  const C = new Map((camps || []).map(c => [String(c.campaign_id), c])), S = new Map((sets || []).map(s => [String(s.adset_id), s]));
+  const G = num(a.target_cpa);
+  const ads = [];
+  for (const r of adRows) {
+    const id = String(r.ad_id), m = meta.get(id) || {}, t = tw.get(id) || {};
+    const c = C.get(String(m.campaign_id)) || {};
+    if (LEAD_OBJ.test(c.objective || '')) continue;
+    const raw = {};
+    for (const w of WINS) {
+      raw[w] = zero();
+      for (const k of AD_COLS) raw[w][k] = +r[`${w}_${k}`] || 0;
+      for (const k of ['tw', 'tw_rev', 'tw1', 'tw1_rev']) raw[w][k] = +t[`${w}_${k}`] || 0;
+    }
+    const first = [m.first_spend_date, r.first_day].filter(Boolean).sort()[0] || null;
+    ads.push({ id, name: clip(m.name || id, 140), campaign_id: String(m.campaign_id || ''), adset_id: String(m.adset_id || ''), status: m.status || null,
+      raw, first_day: first, spend30: +r.s30 || 0, sales30: +t.o30 || 0, test: testNum(m.name) });
+  }
+  return { ads, C, S, G, y, windows: W, tw_synced: !!(synced && synced[0] && +synced[0].n > 0) };
+}
+/** The tree and the creative read from the day read. Pure. */
+export function dayTree(rd0, { goalCpa, goalRoas } = {}) {
+  const { ads, C, S } = rd0, G = num(goalCpa);
+  const on = s => String(s || '').toUpperCase() === 'ACTIVE';
+  const camps = new Map(), sets = new Map(), brandRaw = Object.fromEntries(WINS.map(w => [w, zero()]));
+  const rowOf = (lvl, id, name, extra) => ({ level: lvl, id, name, raw: Object.fromEntries(WINS.map(w => [w, zero()])), ...extra });
+  const adRows = [];
+  for (const ad of ads) {
+    const c = C.get(ad.campaign_id) || {}, s = S.get(ad.adset_id) || {};
+    if (!camps.has(ad.campaign_id)) camps.set(ad.campaign_id, rowOf('campaign', ad.campaign_id, clip(c.name || 'Campaign ' + ad.campaign_id, 140), { status: c.status || null, budget: num(c.daily_budget), sets: [] }));
+    const cr = camps.get(ad.campaign_id);
+    if (!sets.has(ad.adset_id)) { const sr = rowOf('adset', ad.adset_id, clip(s.name || 'Ad set ' + ad.adset_id, 140), { status: s.status || null, budget: num(s.daily_budget), prospecting: PROSPECTING.test(s.name || ''), ads: [] }); sets.set(ad.adset_id, sr); cr.sets.push(sr); }
+    const sr = sets.get(ad.adset_id);
+    for (const w of WINS) { addInto(sr.raw[w], ad.raw[w]); addInto(cr.raw[w], ad.raw[w]); addInto(brandRaw[w], ad.raw[w]); }
+    const M = Object.fromEntries(WINS.map(w => [w, metricsOf(ad.raw[w])]));
+    const row = { level: 'ad', id: ad.id, name: ad.name, status: ad.status, test: ad.test, video: (ad.raw.d7.video_3s || 0) > 0,
+      y: M.y, d3: M.d3, d7: M.d7, tired: tiredOf(M.d3, M.f), wait: waitOf(ad.first_day, rd0.y, ad.spend30, ad.sales30, G), first_day: ad.first_day,
+      live: on(ad.status) };
+    sr.ads.push(row); adRows.push({ ...row, adset: sr.name, campaign: cr.name, adset_id: ad.adset_id, prospecting: sr.prospecting });
+  }
+  const fin = r => { const M = Object.fromEntries(WINS.map(w => [w, metricsOf(r.raw[w])])); delete r.raw; return Object.assign(r, { y: M.y, d3: M.d3, d7: M.d7 }); };
+  const bySpend = (a, b) => ((b.d7 && b.d7.spend) || 0) - ((a.d7 && a.d7.spend) || 0);
+  const campaigns = [...camps.values()].map(c => { c.sets.forEach(s => { fin(s); s.ads.sort(bySpend); }); c.sets.sort(bySpend); return fin(c); })
+    .filter(c => (c.d7 && c.d7.spend > 0)).sort(bySpend);
+  const brand = Object.fromEntries(WINS.filter(w => w !== 'f').map(w => [w, metricsOf(brandRaw[w])]));
+  /* the creative read */
+  const total7 = (brand.d7 && brand.d7.spend) || 0;
+  const share = x => (total7 > 0 && x.d7 ? rd(x.d7.spend / total7, 3) : null);
+  const carriers = adRows.filter(x => x.d7 && x.d7.spend > 0).sort(bySpend).slice(0, 8).map(x => ({ ...x, share: share(x) }));
+  const con = new Map();
+  for (const x of adRows) {
+    if (!x.test || !x.d7) continue;
+    const k = x.test;
+    if (!con.has(k)) con.set(k, { test: k, ads: 0, spend: 0, sales: 0, revenue: 0, top: x });
+    const g = con.get(k); g.ads++; g.spend += x.d7.spend || 0; g.sales += x.d7.sales || 0; g.revenue += x.d7.revenue || 0;
+    if ((x.d7.spend || 0) > ((g.top.d7 && g.top.d7.spend) || 0)) g.top = x;
+  }
+  const concepts = [...con.values()].filter(g => g.spend > 0).sort((a, b) => b.spend - a.spend).slice(0, 6)
+    .map(g => ({ test: g.test, ads: g.ads, spend: rd(g.spend), sales: rd(g.sales), cpa: g.sales > 0 ? rd(g.spend / g.sales) : null, roas: g.spend > 0 ? rd(g.revenue / g.spend) : null,
+      share: total7 > 0 ? rd(g.spend / total7, 3) : null, top: { id: g.top.id, name: g.top.name } }));
+  const tired = adRows.filter(x => x.tired && x.live).sort((a, b) => b.tired.drop - a.tired.drop).slice(0, 8);
+  const waiting = adRows.filter(x => x.wait && x.live).sort((a, b) => (a.wait.days - b.wait.days)).slice(0, 12);
+  const winners = adRows.filter(x => x.d7 && x.d7.sales >= 3 && G > 0 && x.d7.cpa != null && x.d7.cpa <= G).sort((a, b) => a.d7.cpa - b.d7.cpa).slice(0, 8);
+  const slim = x => ({ id: x.id, name: x.name, adset: x.adset, campaign: x.campaign, video: x.video, y: x.y, d3: x.d3, d7: x.d7, tired: x.tired, wait: x.wait, share: x.share ?? share(x), first_day: x.first_day });
+  return { brand, campaigns, creative: { carriers: carriers.map(slim), concepts, tired: tired.map(slim), waiting: waiting.map(slim), winners: winners.map(slim), spend7: rd(total7) } };
+}
+/** One brand, the morning half: yesterday whole, with 3 and 7 days as trend. Kept 10 minutes. */
+export async function buildDay(env, d, act, { fresh = false } = {}) {
+  const today = d.centralDate();
+  const brandErrors = [];
+  const a = (await brandsKept(env, d, brandErrors, fresh)).find(x => x.act_id === act);
+  if (!a) return null;
+  return kept(env, d, `day:${today}:${act}`, fresh, async () => {
+    const errors = [...brandErrors];
+    const y = d.addDays(today, -1), d3 = d.addDays(y, -2);
+    const [core, rd0, sY, s3] = await Promise.all([
+      coreOf(env, d, a, false).catch(e => { errors.push(`store: ${e.message}`); return null; }),
+      dayRead(env, d, a, errors).catch(e => { errors.push(`ads: ${e.message}`); return null; }),
+      storeRead(env, d, a, y, y, errors).catch(e => { errors.push(`store: ${e.message}`); return null; }),
+      storeRead(env, d, a, d3, y, errors).catch(e => { errors.push(`store: ${e.message}`); return null; }),
+    ]);
+    const t = rd0 ? dayTree(rd0, { goalCpa: a.target_cpa, goalRoas: a.target_roas }) : { brand: {}, campaigns: [], creative: null };
+    const st7 = core && core.st;
+    const store = w => (w ? { mer: w.mer, sales: w.sales, spend: w.spend, orders: w.orders, new_pct: w.orders > 0 && w.newc != null ? w.newc / w.orders : null } : null);
+    const missing = [];
+    if (rd0 && !rd0.tw_synced) missing.push(`Triple Whale has not sent ${y}'s ad credit yet, so yesterday's sales read 0 until it lands (it usually does by 8am).`);
+    if (!a.tw_shop) missing.push('Triple Whale is not connected for this brand, so sales and ROAS are missing. Meta numbers still show.');
+    return { part: 'day', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), act_id: a.act_id, name: a.name, day: y, windows: { y: [y, y], d3: [d3, y], d7: [d.addDays(y, -6), y] },
+      goal_cpa: num(a.target_cpa), goal_roas: num(a.target_roas), floor: num(a.target_roas),
+      store: { y: store(sY), d3: store(s3), d7: store(st7) }, ads: t.brand, campaigns: t.campaigns, creative: t.creative, missing, errors: errors.map(noDash) };
+  }, DAY_MS);
+}
+/** One brand, the afternoon half: today so far against a normal day by this hour, each live budget's spend today, and
+ *  what looks broken. Reads Triple Whale live through checknow (kept 10 minutes there). */
+export async function buildNow(env, d, act, { fresh = false } = {}) {
+  const errors = [];
+  const a = (await brandsKept(env, d, errors, fresh)).find(x => x.act_id === act);
+  if (!a) return null;
+  const today = d.centralDate(), hour = d.centralHour();
+  const A = a.meta_acts, n = A.length;
+  const [now, spendRows, core] = await Promise.all([
+    d.brandNow ? Promise.resolve().then(() => d.brandNow(env, a, { fresh })).catch(e => { errors.push(`today: ${e.message}`); return null; }) : null,
+    q(env, errors, 'ad_daily', `SELECT a.campaign_id c, a.adset_id s, SUM(d.spend) spend, SUM(d.impressions) imps, SUM(d.link_clicks) clicks, SUM(d.add_to_cart) atc
+      FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE d.act_id IN (${inl(n, 2)}) AND d.date = ?1 GROUP BY a.campaign_id, a.adset_id`, today, ...A),
+    coreOf(env, d, a, false).catch(e => { errors.push(`budgets: ${e.message}`); return null; }),
+  ]);
+  const holders = (core && core.holders) || [];
+  const rows = spendRows || [];
+  const budgets = holders.map(h => {
+    const hit = r => (h.level === 'campaign' ? String(r.c) === h.id : String(r.s) === h.id);
+    const t = rows.filter(hit).reduce((s, r) => ({ spend: s.spend + (+r.spend || 0), imps: s.imps + (+r.imps || 0), clicks: s.clicks + (+r.clicks || 0), atc: s.atc + (+r.atc || 0) }), { spend: 0, imps: 0, clicks: 0, atc: 0 });
+    const pace = h.budget > 0 ? t.spend / h.budget : null;
+    let flag = null;
+    if (pace != null && pace >= 0.95 && hour < 18) flag = { level: 'med', text: `Spent ${Math.round(pace * 100)}% of its $${Math.round(h.budget)} budget by ${hour > 12 ? hour - 12 + 'pm' : hour + 'am'}: it will sit out the evening.` };
+    else if (t.spend === 0 && hour >= 10 && h.spend7 > 0) flag = { level: 'high', text: 'No spend today. Check it is on, billing, and that its ads are approved.' };
+    return { id: `budget:${h.level}:${h.id}`, level: h.level, name: clip(h.name, 140), campaign: clip(h.campaign, 140), type: h.type, budget: h.budget, spend: Math.round(t.spend * 100) / 100,
+      pace: pace == null ? null : Math.round(pace * 100) / 100, ctr: t.imps > 0 ? t.clicks / t.imps : null, cpm: t.imps > 0 ? t.spend / t.imps * 1000 : null, atc: t.atc, normal: h.spend7 > 0 ? Math.round(h.spend7 / 7) : null, flag };
+  }).sort((p, z) => (z.spend || 0) - (p.spend || 0));
+  const signs = [...((now && now.signs) || []), ...budgets.filter(b => b.flag).map(b => ({ level: b.flag.level, metric: 'budget', text: `${b.name}: ${b.flag.text}` }))];
+  const rank = { high: 0, med: 1, good: 2 };
+  signs.sort((p, z) => rank[p.level] - rank[z.level]);
+  return { part: 'now', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), act_id: a.act_id, name: a.name, today, hour,
+    now: now ? { today_so_far: now.today_so_far, normal_by_now: now.normal_by_now, normal_day: now.normal_day, vs: now.vs, share_of_day: now.share_of_day, curve: now.curve, last3h: now.last3h || null, notes: now.notes || [], as_of: now.as_of } : null,
+    signs: signs.map(s => ({ ...s, text: noDash(s.text) })), budgets, errors: errors.map(noDash) };
+}
+
 /* ---------- the routes ---------- */
 export async function handleBuyingCheckin(request, env, url, path, isOwner, d, json, who) {
   if (path !== '/api/buying-checkin' && !path.startsWith('/api/buying-checkin/')) return null;
@@ -501,7 +693,7 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
         return { ...r, brands: r.brands.map(b => { const set = [...(done[b.act_id] || new Set())]; return { ...b, decided: set.length, decided_budget: set.filter(x => String(x).startsWith('budget:')).length }; }) };
       }));
       const part = url.searchParams.get('part');
-      const r = part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
+      const r = part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'day' ? await buildDay(env, d, act, { fresh }) : part === 'now' ? await buildNow(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
       return r ? json(r) : json({ error: 'That brand is not on the check-in.' }, 404);
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
