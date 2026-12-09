@@ -50,6 +50,9 @@ const AGENCY = [
   /* the owner's read at 5am and 4pm (2026-12-08): both companies, yesterday, this week and this month against goal, the red flags
      with Mine and Hand off. The new look only. pages/morning */
   L('morning', 'Morning report', 'sun', 'owner', 'Yesterday, this week and this month against goal for every brand and the second company, and the red flags to take or hand off.', [t('index', 'Morning report')], { view: 'agency', v7: true }),
+  /* the owner's buying check-in (2026-12-09): one brand at a time, budget moves and ads on / off with Yes and No, morning
+     decide and afternoon safety, the rules and the four open questions. The new look only. pages/checkin */
+  L('checkin', 'Buying check-in', 'target', 'owner', 'One brand at a time: store MER against the floor, the funnel and its weakest step, who gets credit, and the budget moves and ads to turn off with Yes and No.', [t('index', 'Buying check-in')], { view: 'agency', v7: true }),
   L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'All brands')], { view: 'agency' }),
   L('meetings', 'Meetings', 'calendar', 'team', 'The Monday team meeting brand by brand, and a client meeting for one brand: the weekly report as it will be sent, what we changed, what is being made, and what the meeting decided.',
     [t('team', 'Team meeting'), t('client', 'Client call'), t('past', 'Past meetings')], { view: 'agency' }),

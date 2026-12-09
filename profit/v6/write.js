@@ -87,6 +87,10 @@ export const WRITES = Object.freeze({
   'morning.done':    W('ah', 'POST', '/api/morning-report/done'),
   'morning.undo':    W('ah', 'POST', '/api/morning-report/undo'),
   'morning.clientline': W('ah', 'POST', '/api/morning-report/client-line'),
+  /* Buying check-in (owner): a Yes or No on one move of one check-in, and an answer to one of the four rule questions.
+     The Meta change itself goes through meta.check and meta.write first. */
+  'checkin.decide': W('ah', 'POST', '/api/buying-checkin/decide'),
+  'checkin.rule':   W('ah', 'POST', '/api/buying-checkin/rule'),
   /* Creators (P6): review a creator video in Trybe (approve pays the creator), and read Trybe again now */
   'trybe.review': W('ah', 'POST', '/api/trybe/review'),
   'trybe.sync': W('ah', 'POST', '/api/trybe/sync'),
