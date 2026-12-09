@@ -187,24 +187,30 @@ function styleE(m) {
   return [make(t => md(`# ${t}`), t => md(`## ${t}`)), make(t => md(`# ${t}`), header), make(header, header), roundTwo('e', m)];
 }
 /* F and G (Cole, 2026-12-09 late: "still too long... they wake up: here's what happened yesterday, here's what we
- * changed; the rest in the thread, or a link"). The main message is YESTERDAY ONLY: the brand and day, goal and
- * break-even, one bar with yesterday's three numbers as a heading (money in K over $1,000; MER stays exact), one short
- * plan line, the changes. F puts the week, the month and every channel in the thread; G posts no thread and links the
- * full daily page (dailyPageHtml, served by the worker at /d/<brand>/<date>.<sig>). */
+ * changed; the rest in the thread, or a link"). The main message is YESTERDAY ONLY. Round 2 of F/G (same night): no
+ * brand and date heading, no "x% over plan" line; the goal, then the FORECAST beside the ACTUAL in two short columns
+ * (Slack fields, which keep their two columns on a phone, so nothing wraps), money in K over $1,000, MER exact, the
+ * bar in the MER color. F puts the week, the month and every channel in the thread; G posts no thread and links the
+ * full daily page (dailyPageHtml, mobiuslocus.com/daily/<brand>/<date>.<sig>). */
 export const kMoney = (n, cur = 'USD') => !has(n) ? '-' : Math.abs(n) < 1000 ? money(n, cur)
   : new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || 'USD', notation: 'compact', maximumFractionDigits: 1 }).format(n);
-const vsShort = (label, v, plan) => { const s = vsPlan(v, plan); return s ? `${label} ${s.replace(' plan', '')}` : ''; };
-const planLine = s => [vsShort('Sales', s.total, s.plan), vsShort('Spend', s.spend, s.spend_plan)].filter(Boolean).join('  ·  ');
+/** The forecast column (plan sales, plan spend, the goal MER) and the actual column, as one section's fields. No plan
+ *  and no goal = the actual alone. `head` puts a bold line above both columns (the thread's period name). */
+export function forecastFields(m, s, head = '') {
+  const k = n => kMoney(n, m.currency);
+  const anyF = s.plan || s.spend_plan || m.goal;
+  const f = `*Forecast*\n${s.plan ? k(s.plan) : '-'} sales\n${s.spend_plan ? k(s.spend_plan) : '-'} spend\n${m.goal ? x(m.goal) : '-'} MER`;
+  const a = `*Actual*\n*${k(s.total)}* sales\n*${k(s.spend)}* spend\n*${x(s.mer) || '-'}* MER`;
+  return { type: 'section', ...(head ? { text: mrkdwn(head) } : {}), fields: [...(anyF ? [mrkdwn(f)] : []), mrkdwn(a)] };
+}
+const goalWords = m => (m.goal ? `Goal *${x(m.goal)}* MER${m.be ? `  ·  break-even *${x(m.be)}*` : ''}` : m.top);
 function styleFG(style, m) {
-  const k = n => kMoney(n, m.currency), d = m.sections[0];
-  const goalLine = m.goal ? `Goal *${x(m.goal)}* MER${m.be ? `  ·  break-even *${x(m.be)}*` : ''}` : m.top;
-  const nums = `${k(d.total)} ${m.multi ? 'total sales' : 'sales'}  ·  ${k(d.spend)} spend  ·  ${x(d.mer) || '-'} MER`;
-  const pl = planLine(d);
+  const d = m.sections[0];
   const link = style === 'g' && m.daily_url ? [{ type: 'actions', elements: [{ type: 'button', action_id: 'noop_open', text: { type: 'plain_text', text: 'See the full daily' }, url: m.daily_url }] }] : [];
-  const more = style === 'f' ? [context('Week, month and every channel are in the thread.')] : [];
-  const make = h => ({ text: fallbackText(m), blocks: [tag(style), h(m.title), context(goalLine)],
-    attachments: withChanges(m, [{ color: STATUS_COLOR[d.tone] || GRAY_BAR, blocks: [h === header ? section(`*${nums}*`) : md(`## ${nums}`), ...(pl ? [context(pl)] : []), ...link, ...more] }]) });
-  return [make(t => md(`# ${t}`)), make(header), roundTwo(style, m)];
+  const more = style === 'f' ? [context('The week, the month and each channel are in the thread.')] : [];
+  const main = { text: fallbackText(m), blocks: [tag(style), context(`*${d.name}*, ${d.when}  ·  ${goalWords(m)}`)],
+    attachments: withChanges(m, [{ color: STATUS_COLOR[d.tone] || GRAY_BAR, blocks: [forecastFields(m, d), ...link, ...more] }]) };
+  return [main, roundTwo(style, m)];
 }
 /* the last resort: round 2's shape (sections with fields inside the bars, which Slack took), with the new numbers */
 function roundTwo(style, m) {
@@ -221,7 +227,8 @@ export function dailyStyle(style, input) {
 }
 /* every message leads with its own style's line; a safer shape says it is one, so Cole knows what he is looking at */
 function retag(style, list) {
-  return list.map((msg, i) => ({ ...msg, blocks: [tag(style, i), ...msg.blocks.slice(1)], attachments: msg.attachments && msg.attachments.length ? msg.attachments : undefined }));
+  const quiet = style === 'f' || style === 'g'; /* Cole: the two finalists show as the real thing, no layout line */
+  return list.map((msg, i) => ({ ...msg, blocks: [...(quiet ? [] : [tag(style, i)]), ...msg.blocks.slice(1)], attachments: msg.attachments && msg.attachments.length ? msg.attachments : undefined }));
 }
 
 /* ---- the thread ---- */
@@ -285,8 +292,7 @@ function threadList(style, opts = {}) {
     const k = n => kMoney(n, t.currency);
     const secs = (opts.daily?.sections || []), multi = !!opts.daily?.multi;
     const label = t.sales[0]?.label || 'Online store';
-    const periods = secs.map(s => { const pl = planLine(s);
-      return { color: STATUS_COLOR[s.tone] || GRAY_BAR, blocks: [section(`*${s.name}*\n${k(s.total)} ${multi ? 'total sales' : 'sales'}  ·  ${k(s.spend)} spend  ·  *${x(s.mer) || '-'}* MER`), ...(pl ? [context(pl)] : [])] }; });
+    const periods = secs.map(s => ({ color: STATUS_COLOR[s.tone] || GRAY_BAR, blocks: [forecastFields({ ...opts.daily, currency: t.currency }, s, `*${s.name}*`)] }));
     const split = t.sales.length && secs.length ? [{ color: GRAY_BAR, blocks: [section(`*Sales by channel*\n${secs.map(s => `${s.name}:  ${label} ${k(s.store)}  ·  ${s.channels.map(c => `${c.label} ${k(c.sales)}`).join('  ·  ')}`).join('\n')}`)] }] : [];
     const plats = t.chans.map(c => { const st = platStats(t, c);
       const roas = c.attr && c.spend > 0 ? `${((c.attr.rev || 0) / c.spend).toFixed(2)}x` : null;
@@ -353,29 +359,59 @@ function threadList(style, opts = {}) {
 
 /* ---- the full daily as a page (layout G's button) ---- */
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-/** One self-contained page: yesterday, week and month in their MER colors with the plan, the sales split, each
- *  platform, the changes. No scripts, no outside files. */
+const TONE_WORDS = { good: 'At or above goal', warn: 'Under goal, above break-even', bad: 'Under break-even' };
+/* the Locus mark (logo/locus/locus-mark-on-light.svg); the dot follows the text color so it works on dark too */
+const LOCUS_MARK = '<svg viewBox="0 0 48 48" width="28" height="28" aria-hidden="true"><defs><linearGradient id="lo" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"/><stop offset=".45" stop-color="#FF7A1A"/><stop offset="1" stop-color="#FF5226"/></linearGradient></defs><g transform="translate(1.5 1.5)"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#lo)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31.5" cy="17.5" r="5" fill="currentColor"/></g></svg>';
+/** One page in Locus's own look (Onest and Bricolage Grotesque, the warm paper, ember orange, the L mark): each period
+ *  as actual beside forecast, the sales split, each platform, the changes. No scripts; light and dark; a phone keeps
+ *  every row on one line (three numbers a row, platforms two by two). */
 export function dailyPageHtml(input, channels = []) {
   const m = dailyModel(input);
   const t = threadModel({ currency: m.currency, channels, date: input.date, today: input.today, daily: m });
-  const k = n => esc(kMoney(n, m.currency)), C = { good: '#2EB67D', warn: '#ECB22E', bad: '#E01E5A' };
-  const PC = { Meta: '#0866FF', Google: '#34A853', Amazon: '#FF9900', TikTok: '#111111' };
-  const card = (color, inner) => `<section class="card" style="border-left-color:${color}">${inner}</section>`;
-  const periods = m.sections.map(s => card(C[s.tone] || '#A0A0A0', `<h2>${esc(s.name)}</h2>
-    <div class="nums"><div><b>${k(s.total)}</b><span>${m.multi ? 'total sales' : 'sales'}</span></div><div><b>${k(s.spend)}</b><span>ad spend</span></div><div><b>${esc(x(s.mer) || '-')}</b><span>Store MER</span></div></div>
-    ${planLine(s) ? `<p class="plan">${esc(planLine(s))}</p>` : ''}`)).join('');
+  const k = n => esc(kMoney(n, m.currency));
+  const stat = (big, label, small = '') => `<div class="st"><b>${big}</b><span>${label}</span>${small ? `<i>${small}</i>` : ''}</div>`;
+  const pill = tone => (tone && TONE_WORDS[tone] ? `<span class="pill ${tone}"><em></em>${TONE_WORDS[tone]}</span>` : '');
+  const periods = m.sections.map((s, i) => `<section class="card${i ? '' : ' lead'}"><div class="ch"><h2>${esc(s.name)}</h2>${pill(s.tone)}</div>
+    <div class="row3">${stat(k(s.total), m.multi ? 'total sales' : 'sales', s.plan ? `forecast ${k(s.plan)}` : '')}${stat(k(s.spend), 'ad spend', s.spend_plan ? `forecast ${k(s.spend_plan)}` : '')}${stat(esc(x(s.mer) || '-'), 'Store MER', m.goal ? `goal ${esc(x(m.goal))}` : '')}</div></section>`).join('');
   const label = t.sales[0]?.label || 'Online store';
-  const split = t.sales.length ? card('#A0A0A0', `<h2>Sales by channel</h2><table>${m.sections.map(s => `<tr><th>${esc(s.name)}</th><td>${esc(label)} ${k(s.store)}</td>${s.channels.map(c => `<td>${esc(c.label)} ${k(c.sales)}</td>`).join('')}<td><b>${k(s.total)}</b></td></tr>`).join('')}</table>`) : '';
+  const split = t.sales.length ? `<h3 class="sub">Sales by channel</h3><section class="card list">${m.sections.map(s => `<div class="li"><div><b>${esc(s.name)}</b><span>${esc(label)} ${k(s.store)}${s.channels.map(c => ` · ${esc(c.label)} ${k(c.sales)}`).join('')}</span></div><strong>${k(s.total)}</strong></div>`).join('')}</section>` : '';
   const plats = t.chans.map(c => { const st = platStats(t, c), roas = c.attr && c.spend > 0 ? `${((c.attr.rev || 0) / c.spend).toFixed(2)}x` : null;
-    return card(PC[c.name] || '#A0A0A0', `<h3>${esc(c.name)}</h3><div class="nums"><div><b>${k(c.spend)}</b><span>spend</span></div>${st.length > 1 ? `<div><b>${k(c.attr.rev || 0)}</b><span>sales</span></div><div><b>${esc(roas)}</b><span>ROAS</span></div><div><b>${esc(st[3].value)}</b><span>CPA · ${esc(st[2].value)} orders</span></div>` : '<div><span>attribution not synced yet</span></div>'}</div>`); }).join('');
-  const changes = (input.changes || []).length ? card('#A0A0A0', `<h2>Yesterday's changes</h2><ul>${input.changes.map(l => `<li>${esc(String(l).replace(/\*/g, ''))}</li>`).join('')}</ul>${input.updates_url ? `<a class="btn" href="${esc(input.updates_url)}">See every change in Locus</a>` : ''}`) : '';
+    return `<section class="card"><div class="ch"><h2><em class="sq" style="background:${PLATFORM_COLOR[c.name] || '#A0A0A0'}"></em>${esc(c.name)}</h2></div><div class="row4">${stat(k(c.spend), 'spend')}${st.length > 1
+      ? `${stat(k(c.attr.rev || 0), 'sales')}${stat(esc(roas), 'ROAS')}${stat(esc(st[3].value), `CPA · ${esc(st[2].value)} orders`)}` : '<div class="st"><span>attribution not synced yet</span></div>'}</div></section>`; }).join('');
+  const changes = (input.changes || []).length ? `<h3 class="sub">What we changed yesterday</h3><section class="card"><ul>${input.changes.map(l => `<li>${esc(String(l).replace(/\*/g, ''))}</li>`).join('')}</ul>${input.updates_url ? `<a class="btn" href="${esc(input.updates_url)}">See every change in Locus</a>` : ''}</section>` : '';
   const goal = m.goal ? `Goal <b>${esc(x(m.goal))}</b> MER${m.be ? ` · break-even <b>${esc(x(m.be))}</b>` : ''}` : esc(m.top);
-  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(m.title)}</title>
-<style>body{margin:0;background:#F6F5F3;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#1d1c1d}main{max-width:640px;margin:0 auto;padding:28px 18px 48px}
-h1{font-size:28px;line-height:1.2;margin:0 0 6px}.goal{color:#616061;margin:0 0 22px}.card{background:#fff;border-radius:12px;border-left:5px solid;padding:16px 18px;margin:0 0 12px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-h2{font-size:18px;margin:0 0 10px}h3{font-size:16px;margin:0 0 8px}.nums{display:flex;flex-wrap:wrap;gap:8px 28px}.nums div{display:flex;flex-direction:column}.nums b{font-size:22px}.nums span{font-size:13px;color:#616061}
-.plan{margin:10px 0 0;font-size:14px;color:#616061}.sub{font-size:13px;color:#616061;margin:22px 0 10px;text-transform:uppercase;letter-spacing:.04em}table{border-collapse:collapse;font-size:14px;width:100%}th{text-align:left;padding:4px 12px 4px 0;white-space:nowrap}td{padding:4px 12px 4px 0;white-space:nowrap}
-ul{margin:0;padding-left:20px}li{margin:4px 0}.btn{display:inline-block;margin-top:12px;padding:8px 14px;border:1px solid #ccc;border-radius:8px;color:#1d1c1d;text-decoration:none;font-size:14px}.foot{font-size:12px;color:#8a8a8a;margin-top:20px}</style></head>
-<body><main><h1>${esc(m.title)}</h1><p class="goal">${goal}</p>${periods}${split}${plats ? `<p class="sub">Ad spend by platform · ${esc(t.lead)}</p>${plats}` : ''}${changes}
-<p class="foot">Store MER = online store sales ÷ all ad spend. Platform sales: ${esc(ATTR_LABEL)}. Mobius Digital.</p></main></body></html>`;
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark"><title>${esc(m.brand)} · ${esc(longDay(m.date))}</title><link rel="icon" href="https://mobiuslocus.com/logo/locus/locus-app-1024.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..800&family=Onest:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#FCFBFA;--surface:#FFFFFF;--ink:#1D1915;--ink2:#4A433C;--muted:#665E56;--faint:#756C63;--line:rgba(60,35,15,.08);--line2:rgba(60,35,15,.14);--brand:#FF7A1A;--brand-ink:#C2410C;
+--good:#1F7A47;--good-bg:rgba(46,129,80,.10);--warn:#7A5A00;--warn-dot:#D9A400;--warn-bg:#FBF3CC;--bad:#B83A2B;--bad-bg:rgba(188,68,52,.09)}
+@media (prefers-color-scheme:dark){:root{--bg:#0E0C0B;--surface:#151311;--ink:#F7F1EB;--ink2:#D9D0C7;--muted:#B3AAA1;--faint:#9C938A;--line:rgba(255,236,218,.07);--line2:rgba(255,236,218,.13);--brand-ink:#FFA45C;
+--good:#86C79B;--good-bg:rgba(134,199,155,.12);--warn:#F0CC4A;--warn-dot:#F0CC4A;--warn-bg:#332A08;--bad:#EE9A8C;--bad-bg:rgba(233,145,131,.12)}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Onest',system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:680px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px}.logo{display:flex;align-items:center;gap:8px;font:700 19px/1 'Bricolage Grotesque',sans-serif;letter-spacing:-.01em;color:var(--ink)}
+.brand{font-size:13px;font-weight:600;color:var(--muted);border:1px solid var(--line2);border-radius:999px;padding:5px 11px;white-space:nowrap}
+h1{font:700 32px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;margin:0 0 6px}.goal{color:var(--muted);margin:0 0 22px}.goal b{color:var(--ink)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin:0 0 10px;box-shadow:0 1px 2px rgba(60,35,15,.04)}
+.card.lead{border-color:var(--line2);box-shadow:0 2px 10px rgba(60,35,15,.06)}
+.ch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}h2{font:700 17px/1.2 'Bricolage Grotesque',sans-serif;margin:0;display:flex;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;border-radius:999px;padding:4px 10px;white-space:nowrap}.pill em{width:7px;height:7px;border-radius:50%;background:currentColor}
+.pill.good{color:var(--good);background:var(--good-bg)}.pill.warn{color:var(--warn);background:var(--warn-bg)}.pill.warn em{background:var(--warn-dot)}.pill.bad{color:var(--bad);background:var(--bad-bg)}
+.row3,.row4{display:grid;gap:12px}.row3{grid-template-columns:repeat(3,1fr)}.row4{grid-template-columns:repeat(4,1fr)}
+.st{display:flex;flex-direction:column;min-width:0}.st b{font:700 26px/1.1 'Bricolage Grotesque',sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}.lead .st b{font-size:30px}
+.st span{font-size:13px;color:var(--muted);margin-top:3px}.st i{font-style:normal;font-size:12px;color:var(--faint);margin-top:2px}
+.sq{width:10px;height:10px;border-radius:3px;display:inline-block}
+.sub{font:600 12px/1 'Onest',sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin:24px 2px 10px}
+.list{padding:4px 18px}.li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.li:first-child{border-top:0}
+.li div{display:flex;flex-direction:column;min-width:0}.li span{font-size:13px;color:var(--muted)}.li strong{font:700 18px/1 'Bricolage Grotesque',sans-serif;white-space:nowrap}
+ul{margin:0;padding-left:18px}li{margin:5px 0;color:var(--ink2)}
+.btn{display:inline-flex;align-items:center;height:36px;margin-top:14px;padding:0 16px;border-radius:10px;background:var(--brand);color:#fff;font-weight:600;font-size:14px;text-decoration:none}
+.foot{font-size:12px;color:var(--faint);margin:24px 2px 0}
+@media (max-width:520px){h1{font-size:28px}.row4{grid-template-columns:repeat(2,1fr)}.st b{font-size:22px}.lead .st b{font-size:25px}.card{padding:14px 15px}.row3{gap:8px}}
+</style></head>
+<body><main><div class="top"><div class="logo">${LOCUS_MARK}Locus</div><div class="brand">${esc(m.brand)}</div></div>
+<h1>${esc(longDay(m.date))}</h1><p class="goal">${goal}</p>${periods}${split}${plats ? `<h3 class="sub">Ad spend by platform · ${esc(t.lead)}</h3>${plats}` : ''}${changes}
+<p class="foot">Store MER = online store sales ÷ all ad spend. Platform sales: ${esc(ATTR_LABEL)}. Forecast = this month's plan for the day.</p></main></body></html>`;
 }

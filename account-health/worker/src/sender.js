@@ -46,7 +46,7 @@ export const SENDER_KINDS = {
 };
 export const SENDER_VALUES = ['cole', 'locus'];
 export const APP_NAME = 'Locus';
-const ICON = 'https://mobiuslocus.com/favicon.png';
+const ICON = 'https://mobiuslocus.com/logo/locus/locus-app-1024.png';
 const NO_MAILBOX = 'Locus email is not set up yet, so these still come from you.';
 
 const okWho = v => (SENDER_VALUES.includes(v) ? v : null);

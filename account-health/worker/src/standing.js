@@ -934,7 +934,7 @@ function batchBlocks(rec, bt, over = null) {
 /* A preview carrying the picture: Slack can refuse a fresh upload for a moment, so retry a few times (as postRetry),
    then post the same preview without the picture. Without a picture it is the one post it always was. */
 async function threadPreview(env, deps, bt, d) {
-  const post = blocks => deps.slackApi(env, 'chat.postMessage', { channel: bt.channel, thread_ts: bt.ts, text: d.m.text, blocks, attachments: d.m.attachments, unfurl_links: false, username: 'Locus', icon_url: 'https://mobiuslocus.com/favicon.png' }).catch(e => ({ ok: false, error: e.message }));
+  const post = blocks => deps.slackApi(env, 'chat.postMessage', { channel: bt.channel, thread_ts: bt.ts, text: d.m.text, blocks, attachments: d.m.attachments, unfurl_links: false, username: 'Locus', icon_url: 'https://mobiuslocus.com/logo/locus/locus-app-1024.png' }).catch(e => ({ ok: false, error: e.message }));
   const bl = d.m.blocks;
   let r = await post(bl);
   if (!(bl || []).some(isCard)) return r;
@@ -951,7 +951,7 @@ async function saveBatch(env, deps, rec, bt, update = true, over = null) {
 }
 /** Redraw the batch message only (nothing saved): Sending... the moment a Send is tapped. */
 async function showBatch(env, deps, rec, bt, over = null) {
-  if (bt.ts) await deps.slackApi(env, 'chat.update', { channel: bt.channel, ts: bt.ts, text: 'Client updates', blocks: batchBlocks(rec, bt, over), username: 'Locus', icon_url: 'https://mobiuslocus.com/favicon.png' }).catch(() => null);
+  if (bt.ts) await deps.slackApi(env, 'chat.update', { channel: bt.channel, ts: bt.ts, text: 'Client updates', blocks: batchBlocks(rec, bt, over), username: 'Locus', icon_url: 'https://mobiuslocus.com/logo/locus/locus-app-1024.png' }).catch(() => null);
 }
 /** The one message for a check-in. */
 export async function postBatch(env, deps, rec) {
@@ -969,7 +969,7 @@ export async function postBatch(env, deps, rec) {
     drafts.push(d);
   }
   if (!bt.items.length) return { ok: true, empty: true };
-  const r = await deps.slackApi(env, 'chat.postMessage', { channel: uid, text: 'Client updates', blocks: batchBlocks(rec, bt), unfurl_links: false, username: 'Locus', icon_url: 'https://mobiuslocus.com/favicon.png' });
+  const r = await deps.slackApi(env, 'chat.postMessage', { channel: uid, text: 'Client updates', blocks: batchBlocks(rec, bt), unfurl_links: false, username: 'Locus', icon_url: 'https://mobiuslocus.com/logo/locus/locus-app-1024.png' });
   if (!r || !r.ok) return { ok: false, error: (r && r.error) || 'slack' };
   bt.channel = r.channel; bt.ts = r.ts;
   await saveBatch(env, deps, rec, bt, false);
@@ -1083,7 +1083,7 @@ export async function handleClientUpdateButton(env, ctx, payload, deps, { ACK, x
         attachments: (m.attachments || []).map(x => ({ ...x, blocks: strip(x.blocks) })).filter(x => !x.blocks || x.blocks.length || x.text) };
     return xfetch(payload.response_url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => {});
   };
-  const inThread = t => deps.slackApi(env, 'chat.postMessage', { channel: payload.channel && payload.channel.id, thread_ts: payload.message && payload.message.ts, text: t, username: 'Locus', icon_url: 'https://mobiuslocus.com/favicon.png' }).catch(() => {});
+  const inThread = t => deps.slackApi(env, 'chat.postMessage', { channel: payload.channel && payload.channel.id, thread_ts: payload.message && payload.message.ts, text: t, username: 'Locus', icon_url: 'https://mobiuslocus.com/logo/locus/locus-app-1024.png' }).catch(() => {});
   ctx.waitUntil((async () => {
     if (a.action_id === 'ws_capprove') {
       /* The CLIENT's Approve (Yak): only in that brand's client channel (or Cole), only on a check-in under 6 hours old

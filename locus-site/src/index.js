@@ -69,6 +69,12 @@ export default {
         headers: { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store', 'X-Locus-Build': build } });
     }
 
+    // A client's full daily (/daily/<brand>/<date>.<sig>, the link under the Slack daily). The account-health worker
+    // checks the signature and draws the page; it is answered here so the link reads mobiuslocus.com.
+    if (path.startsWith('/daily/') && env.AH) {
+      return env.AH.fetch(new Request('https://ah.internal/d/' + path.slice('/daily/'.length), { method: 'GET' }));
+    }
+
     // 3. Versioned files.
     const m = path.match(VERSIONED);
     if (m) {

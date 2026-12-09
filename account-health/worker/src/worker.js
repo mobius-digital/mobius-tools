@@ -3572,7 +3572,7 @@ async function dailySig(env, act, date) {
   return [...mac.slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 async function dailyPageUrl(env, act, date) {
-  return `https://mobius-account-health.mobius-digital.workers.dev/d/${encodeURIComponent(act)}/${date}.${await dailySig(env, act, date)}`;
+  return `https://mobiuslocus.com/daily/${encodeURIComponent(act)}/${date}.${await dailySig(env, act, date)}`;
 }
 async function serveDailyPage(env, path) {
   const mm = /^\/d\/([^/]{1,80})\/(\d{4}-\d{2}-\d{2})\.([a-f0-9]{20})$/.exec(path);
@@ -3603,7 +3603,7 @@ async function briefTestSend(env, acct, { date = null, note = null, style = null
   let top, thread, used = null, threadUsed = null, refused = [];
   if (st) {
     const input = await clientDailyFor(env, acct, day, null, full, { raw: true, today });
-    if (st === 'g') input.daily_url = await dailyPageUrl(env, acct.act_id, day);
+    if (st === 'g' || st === 'f') input.daily_url = await dailyPageUrl(env, acct.act_id, day);
     const a = (full?.days || []).find(x => x.date === day)?.a;
     const channels = a && a.sales != null ? await clientChannelsFor(env, acct, day, a).catch(() => []) : [];
     const d = await postFirstTaken(env, post, dm, dailyStyle(st, input), { kind: 'client_daily' });
