@@ -136,7 +136,7 @@ check('the thread: Sales by channel above Ad spend by channel, in each style; a 
   for (const st of STYLES) {
     const list = threadStyle(st, { channels: CH, date: '2026-12-08', today: '2026-12-09', daily: m });
     assert.ok(list.length >= 2, `${st}: safer shapes behind the trial`);
-    for (const t of list) { const s = JSON.stringify(t); assert.ok(!EM.test(s)); assert.ok(s.indexOf('Sales by channel') < s.indexOf('Ad spend by channel'), `${st}: sales first`); }
+    for (const t of list) { const s = JSON.stringify(t); assert.ok(!EM.test(s)); const at = w => { const i = s.indexOf(w + ' by channel'); return i >= 0 ? i : s.indexOf('"' + w + '"'); }; assert.ok(at('Sales') >= 0 && at('Sales') < at('Ad spend'), `${st}: sales first`); }
     const s = JSON.stringify(list[0]);
     for (const v of ['$8,219', '$284', '$2,309', '$6,368', '118', '$19.57', 'Triple Whale, last click']) assert.ok(s.includes(v), `${st}: ${v}`);
     assert.equal(list[0].blocks[0].elements[0].text, `Layout ${st.toUpperCase()}`);
