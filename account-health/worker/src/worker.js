@@ -41,7 +41,7 @@ import { handleMake as handleMakeApp, serveMakeMedia, runExit } from './make.js'
 import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, useFetch as calendarFetch, calendarData, teamOf as calendarTeam, clientCalendarFor } from './calendar.js';
 /* The client posts (2026-10-19 reporting audit): the six-line daily and the weekly / monthly shape, built from stored numbers. */
 import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
-import { dailyStyle, threadStyle, dailyModel, STYLES } from './clientstyles.js';
+import { dailyStyle, threadStyle, dailyModel, STYLES, dailyPageHtml } from './clientstyles.js';
 import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
 /* Brand costs and net profit after fixed costs (2026-11-25): the same pure functions the profit worker prices with. */
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
@@ -3564,6 +3564,32 @@ async function postFirstTaken(env, post, channel, list, opts) {
  *  opened by the bot, so the note (Cole's user token) lands in the same conversation, right under the daily.
  *  ROUND 3 (2026-12-09 night): `style` 'a' | 'b' | 'c' posts a trial layout instead (clientstyles.js), each message led
  *  by a "Layout A" line; when Slack refuses a shape the next safer one is posted and the refusal is in `refused`. */
+/* The full daily as a page (trial layout G's button): public, signed per brand and day (HMAC with SESSION_SECRET, like
+   the covers), recomputed on every open from the same numbers the daily uses. noindex, no scripts. */
+async function dailySig(env, act, date) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.SESSION_SECRET || env.ADMIN_TOKEN || 'dev'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`daily:${act}:${date}`)));
+  return [...mac.slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function dailyPageUrl(env, act, date) {
+  return `https://mobius-account-health.mobius-digital.workers.dev/d/${encodeURIComponent(act)}/${date}.${await dailySig(env, act, date)}`;
+}
+async function serveDailyPage(env, path) {
+  const mm = /^/d/([^/]{1,80})/(d{4}-d{2}-d{2}).([a-f0-9]{20})$/.exec(path);
+  const nf = () => new Response('not found', { status: 404 });
+  if (!mm) return nf();
+  const act = decodeURIComponent(mm[1]), day = mm[2];
+  if (mm[3] !== await dailySig(env, act, day)) return nf();
+  const acct = await acctOf(env, act).catch(() => null);
+  if (!acct) return nf();
+  const full = await briefData(env, acct, day).catch(() => null);
+  if (!full) return new Response('The numbers for that day are not in yet.', { status: 404 });
+  const input = await clientDailyFor(env, acct, day, null, full, { raw: true, today: addDays(day, 1) });
+  const a = (full?.days || []).find(x => x.date === day)?.a;
+  const channels = a && a.sales != null ? await clientChannelsFor(env, acct, day, a).catch(() => []) : [];
+  return new Response(dailyPageHtml(input, channels), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, max-age=300', 'X-Robots-Tag': 'noindex' } });
+}
+
 async function briefTestSend(env, acct, { date = null, note = null, style = null } = {}, { api = slackApi, post = slackPost } = {}) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : addDays(localDate(acct.tz || BRIEF_TZ), -1);
   const today = addDays(day, 1);
@@ -3577,6 +3603,7 @@ async function briefTestSend(env, acct, { date = null, note = null, style = null
   let top, thread, used = null, threadUsed = null, refused = [];
   if (st) {
     const input = await clientDailyFor(env, acct, day, null, full, { raw: true, today });
+    if (st === 'g') input.daily_url = await dailyPageUrl(env, acct.act_id, day);
     const a = (full?.days || []).find(x => x.date === day)?.a;
     const channels = a && a.sales != null ? await clientChannelsFor(env, acct, day, a).catch(() => []) : [];
     const d = await postFirstTaken(env, post, dm, dailyStyle(st, input), { kind: 'client_daily' });
@@ -9119,6 +9146,7 @@ const AH_APP = {
     }
     /* Ad covers (creative.js): public by a signed ad id, cached by the browser for a year. */
     if (path.startsWith('/cover/') && request.method === 'GET') return serveCover(env, path);
+    if (path.startsWith('/d/') && request.method === 'GET') return serveDailyPage(env, path);
     /* A Production picture for the review post in Slack (checkin.js, 2026-10-26): public, signed, no expiry. */
     if (path.startsWith('/rv/') && request.method === 'GET') return serveReviewPic(env, path);
     /* Locus Social covers and copied videos (social.js): public by an unguessable key. */
