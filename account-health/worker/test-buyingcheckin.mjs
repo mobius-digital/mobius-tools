@@ -246,7 +246,7 @@ await ok('the chips: every brand with a Meta account, store MER over 7 days, bud
 
 await ok('one brand: hero, funnel with Triple Whale pixel steps, credit views, budget moves', async () => {
   fresh(); twCalls.length = 0;
-  const r = await call('GET', '/api/buying-checkin?act=brand_northlake_golf');
+  const r = await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=all');
   assert.equal(r.status, 200);
   const b = r.body;
   assert.equal(b.hero.mer, 3);
@@ -277,8 +277,9 @@ await ok('one brand: hero, funnel with Triple Whale pixel steps, credit views, b
 
 await ok('a brand with no Triple Whale says what is missing and still shows Meta', async () => {
   fresh();
-  const r = await call('GET', '/api/buying-checkin?act=brand_copper_kettle');
+  const r = await call('GET', '/api/buying-checkin?act=brand_copper_kettle&part=why');
   const b = r.body;
+  assert.equal(b.part, 'why');
   assert.equal(b.hero.sales, null);
   assert.equal(b.hero.cpa, null);
   assert.ok(b.hero.meta_spend > 0);
@@ -288,9 +289,32 @@ await ok('a brand with no Triple Whale says what is missing and still shows Meta
   assert.match(b.attr.read, /Only Meta's own count/);
 });
 
+await ok('speed: the calls half never reads Triple Whale live, the why half does, and both reuse what the chips read', async () => {
+  fresh(); twCalls.length = 0;
+  const qs = []; const orig = env.DB.prepare; env.DB.prepare = sql => { qs.push(sql); return orig(sql); };
+  try {
+    await call('GET', '/api/buying-checkin');
+    const chipQs = qs.length; assert.ok(chipQs > 0);
+    qs.length = 0;
+    const c = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body;
+    assert.equal(c.part, 'calls');
+    assert.deepEqual(twCalls, [], 'no live Triple Whale read for the calls');
+    assert.equal(c.hero.mer, 3); assert.equal(c.hero.goal_cpa, 30); assert.equal(c.hero.goal_roas, 2.5);
+    assert.ok(c.moves.some(m => m.id === 'budget:campaign:C1'));
+    assert.equal(c.funnel, undefined, 'the funnel waits for the why half');
+    assert.ok(!qs.some(x => /meta_campaigns|ad_daily|tw_daily/.test(x)), 'the store read and budgets come from the chips: ' + qs.join(' | '));
+    const w = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=why')).body;
+    assert.equal(w.part, 'why'); assert.equal(w.funnel.weak.key, 'atc'); assert.equal(w.hero.mer, 3);
+    assert.equal(twCalls.length, 2);
+    await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=why');
+    assert.equal(twCalls.length, 2, 'kept: a second open does not read Triple Whale again');
+  } finally { env.DB.prepare = orig; }
+});
+
 await ok('a brand off the page is a 404', async () => {
   fresh();
   assert.equal((await call('GET', '/api/buying-checkin?act=brand_no_meta')).status, 404);
+  assert.equal((await call('GET', '/api/buying-checkin?act=brand_no_meta&part=why')).status, 404);
 });
 
 await ok('decide records yes and no per brand per check-in, and clear takes it back', async () => {

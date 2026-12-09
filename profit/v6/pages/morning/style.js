@@ -180,12 +180,6 @@ body:has(.l7-sheet.mr-sheet.on) .sheet-host{z-index:96 !important}
 .mr-lst ul{list-style:none;padding:0;margin:0}
 .mr-lst li{padding:8px 0;border-top:1px solid var(--line);font-size:var(--t2)}
 .mr-lst li small{display:block;color:var(--muted);font-size:var(--t1)}
-.mr-calls{list-style:none;margin:0;padding:0}
-.mr-calls li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
-.mr-calls li:first-child{border-top:0}
-.mr-calls .t{font-weight:600}
-.mr-calls .t small{display:block;font-weight:500;color:var(--muted);font-size:var(--t1)}
-.mr-calls .done{font-size:var(--t1);color:var(--muted)}
 /* 2026-12-08: the parts that open (top ads, calls, launches, asks), one tap Yes, the campaigns panel */
 button.mr-ad.tap{font:inherit;color:inherit;text-align:left;border:0;cursor:pointer;width:100%;transition:transform var(--d-press) var(--ease-out),box-shadow var(--d-press)}
 button.mr-ad.tap:hover{box-shadow:var(--sh-tile),0 0 0 2px color-mix(in oklab,var(--ember) 45%,transparent)}
@@ -194,9 +188,6 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-row:hover .go,.mr-row:focus-visible .go{color:var(--ember)}
 .mr-row .go{color:var(--muted);font-weight:700;flex:none}
 .mr-lst li:has(.mr-row){padding:4px 0}
-.mr-calls .t{font:inherit;font-weight:600;color:inherit;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;min-width:0}
-.mr-calls .t .more{display:inline-block;margin-top:4px;font-size:var(--t1);font-weight:600;text-decoration:underline;text-underline-offset:2px;color:var(--ink-2)}
-.mr-calls .t:hover .more{color:var(--ember)}
 .mr-yn{display:flex;gap:8px}
 .mr-yn .mr-btn{min-width:64px}
 .mr-said{display:grid;gap:6px;justify-items:end;text-align:right;max-width:340px}

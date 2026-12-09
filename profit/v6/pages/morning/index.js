@@ -1,7 +1,7 @@
 /* Agency > Morning report (owner, the new look only). Cole reads it at 5:00am and 4:00pm, about 20 minutes, read only;
    the one thing it does is take each red flag (Mine) or hand it to someone (Hand off). Approved mock 2026-12-08
-   (the claude.ai mock page) with Cole's six changes: Yes and No on the brand sheet's calls,
-   the hand off says the exact ask and shows the message before Send, Lucky hand offs go into the person's own Google
+   (the claude.ai mock page) with Cole's six changes (the brand sheet's Yes and No on ad calls moved to the Buying
+   check-in on 2026-12-09: ad calls live only there, the sheet says how many wait and links to it), the hand off says the exact ask and shows the message before Send, Lucky hand offs go into the person's own Google
    Tasks, a likely why line on every Mobius flag, cost per click and site conversion in the brand table, and the
    stock is not read here: it lives in the second company's own HQ app.
 
@@ -10,7 +10,7 @@
    card mean), the Mobius brands (store MER against goal, tap for the sheet), the Mobius flags, the second company
    (each channel on its own, never added together; what is not connected says so and what it needs), its flags.
    Read: GET /api/morning-report (reads.js). Writes, through write.js: morning.mine, morning.handoff, morning.done,
-   morning.undo, and the buyer list Yes and No through pages/ads/act.js (the same path as the Buyer list). */
+   morning.undo. No ad call is answered here: the Buying check-in (pages/checkin) is the ad calls page. */
 
 import { h } from '../../kit/v7-dom.js';
 import { sheet7, toast7, stateBox, skeleton7 } from '../../kit/v7.js';
@@ -20,8 +20,6 @@ import { write, setWriter } from '../../write.js';
 import { isV7 } from '../../look.js';
 import { session } from '../../session.js';
 import { callsFor } from '../../calls.js';
-import { quickYes, sayNo, mayWrite } from '../ads/act.js';
-import { decidable } from '../ads/act-model.js';
 import { metaTreeBox } from './metatree.js';
 import { loadDailies, dailyStrip, dailyBlock, sendAllButton, clientOnlyCards } from './clients.js';
 import { chartHover, tipTitle } from '../../kit/hovertip.js';
@@ -178,7 +176,7 @@ function openBrand(b, from) {
   const C = DATA.cols, c = b.cols || [], col = k => [0, 1, 2].map(i => (c[i] || {})[k] ?? null), st = M.stateOf(b);
   const days = b.days14 || [];
   const atG = days.filter(x => x.mer != null && b.goal_mer && x.mer >= b.goal_mer).length;
-  const callsBox = h('div', null, h('p', { class: 'mr-note' }, 'Reading the calls...'));
+  const callsBox = h('div', null, h('p', { class: 'mr-note' }, 'Counting the ad calls...'));
   const brand = brandOf(b.act_id);
   const body = h('div', { class: 'mr-sh mr' }, pill(st.tone, st.word), dailyBlock(b.act_id, b.name),
     metricTable([
@@ -191,7 +189,7 @@ function openBrand(b, from) {
       legend: h('div', { class: 'mr-legend' }, h('span', null, h('i', { class: 'bar' }), 'Store MER'), b.goal_mer ? h('span', null, h('i'), 'Goal ' + M.xx(b.goal_mer)) : null, b.break_even ? h('span', null, h('i', { class: 'be' }), 'Break-even ' + M.xx(b.break_even)) : null) }),
     h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Top 3 ads yesterday'), h('span', { class: 's' }, 'Triple Whale last click')),
       (b.top_ads || []).length ? h('div', { class: 'mr-ads' }, b.top_ads.slice(0, 3).map((a, i) => adTile(a, i, x => openAd(x, i, b)))) : h('p', { class: 'mr-ans' }, 'No ad made a sale yesterday.')),
-    h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Calls waiting'), h('span', { class: 's' }, 'The Buyer list')), callsBox),
+    h('div', { class: 'mr-shs' }, callsBox),
     brand ? metaTreeBox(brand) : null,
     h('div', { class: 'mr-shs mr-threel', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' },
       lst('Launches today', (b.launches_today || []).map(x => [x.title, [x.ads != null ? x.ads + ' ' + M.plural(x.ads, 'ads') : null, x.state].filter(Boolean).join(' · '), brand && x.id ? M.cardHref(brand.slug, x.id) : null]), 'Nothing launches today.'),
@@ -200,90 +198,24 @@ function openBrand(b, from) {
   if (from && from.focus) from.focus();   // Escape puts focus back on the card
   const s = sheet7({ title: b.name, body, wide: true, expand: true });
   s.el.classList.add('mr-sheet');
-  fillCalls(callsBox, brand, b);
+  fillCalls(callsBox, brand, b, () => s.close());
 }
-/* ---------- calls: one tap Yes, No with a reason, the details in a full panel ---------- */
-/* Yes is one tap (2026-12-08, Cole: typing the client line first was "too tedious"): pages/ads/act.js quickYes makes the
-   change with the client line written from the call's reason, and the row then shows that line with Change. The Yes
-   sheet still opens when something needs a person: a change over 50%, one turned off by hand before, a failed check.
-   No keeps its reason box (it is filed as a lesson for the brand's calls). */
-function answerBox(c, after) {
-  if (!mayWrite(c) || !decidable(c)) return h('span', { class: 'done' }, 'Answer on the Buyer list');
-  const label = (c.raw && c.raw.action) || c.label || 'this call';
-  const yes = h('button', { type: 'button', class: 'mr-btn pri', 'aria-label': 'Yes: ' + label }, 'Yes');
-  const no = h('button', { type: 'button', class: 'mr-btn', 'aria-label': 'No: ' + label }, 'No');
-  const box = h('div', { class: 'mr-yn' }, yes, no);
-  const landed = res => { if (box.isConnected) box.replaceWith(saidBox(res)); after && after(res); };
-  yes.addEventListener('click', async () => {
-    yes.disabled = no.disabled = true; yes.textContent = 'Doing it...';
-    /* onDone lands the row: at once after a one tap Yes, or later when the Yes sheet opened instead and was answered */
-    let r; try { r = await quickYes(c, res => { if (res && res.decision === 'yes') landed(res); }); } catch (e) { r = { error: errText(e) }; }
-    if (!(r && r.ok) && box.isConnected) { yes.disabled = no.disabled = false; yes.textContent = 'Yes'; if (r && r.error) toast7({ text: 'Not done: ' + r.error }); }
-  });
-  no.addEventListener('click', () => sayNo(c, res => { if (res && res.decision === 'no') landed(res); }));
-  return box;
-}
-/* what the row says after an answer; after a Yes, the client line with Change (morning.clientline) */
-function saidBox(res) {
-  if (!res || res.decision !== 'yes') return h('span', { class: 'done' }, res && res.decision === 'no' ? 'Said no.' : 'Back to waiting.');
-  const box = h('div', { class: 'mr-said' });
-  const show = line => {
-    const ch = h('button', { type: 'button', class: 'mr-link' }, 'Change');
-    box.replaceChildren(...keep(h('span', { class: 'done' }, 'Done. ' + (res.summary || '')), line ? h('span', { class: 'cl' }, 'Client reads: ', h('q', null, line), ch) : null));
-    ch.addEventListener('click', () => edit(line));
-  };
-  const edit = line => {
-    const ta = h('textarea', { rows: '3', maxlength: '600', 'aria-label': 'What the client reads' }); ta.value = line || '';
-    const save = h('button', { type: 'button', class: 'mr-btn pri' }, 'Save'), cancel = h('button', { type: 'button', class: 'mr-btn' }, 'Cancel');
-    cancel.addEventListener('click', () => show(line));
-    save.addEventListener('click', async () => {
-      const v = ta.value.trim(); save.disabled = true; save.textContent = 'Saving...';
-      try { const j = await write('morning.clientline', { writes: res.writes || [res.write_id], client_why: v }); if (j && j.error) throw new Error(j.error); res.client_why = (j && j.client_why) ?? v; show(res.client_why); toast7({ text: 'Client line saved.' }); }
-      catch (e) { save.disabled = false; save.textContent = 'Save'; toast7({ text: 'Not saved: ' + errText(e) }); }
-    });
-    box.replaceChildren(h('label', { class: 'mr-lab' }, 'What the client reads', ta), h('div', { class: 'mr-cs-go' }, cancel, save));
-    ta.focus();
-  };
-  show(res.client_why || '');
-  return box;
-}
-/* the Buyer list's own calls for the brand (calls.js callsFor), the same calls as the Buyer list */
-async function fillCalls(box, brand, b) {
+/* ---------- ad calls: they live on the Buying check-in (2026-12-09, Cole: one page for ad calls). The Morning report
+   says what is wrong across the business; the check-in is where the ads change. Here: only how many wait, and the
+   way there with this brand open. ---------- */
+const checkinHref = act => '#/agency/all/checkin/index' + (act ? '?act=' + encodeURIComponent(act) : '');
+async function fillCalls(box, brand, b, close) {
   if (!brand) { box.replaceChildren(h('p', { class: 'mr-note' }, 'This brand is not on your login.')); return; }
   let r; try { r = await callsFor(brand, { mode: 'rules' }); } catch (e) { r = { calls: [], error: errText(e) }; }
   if (!box.isConnected) return;
-  const open = (r.calls || []).filter(c => !c.decided && !c.expired);
-  if (r.error && !open.length) { box.replaceChildren(h('p', { class: 'mr-note' }, 'The calls could not be read: ' + r.error)); return; }
-  if (!open.length) { box.replaceChildren(h('p', { class: 'mr-note' }, 'No calls waiting.')); return; }
-  box.replaceChildren(...keep(h('ul', { class: 'mr-calls' }, open.slice(0, 8).map(c => {
-    const raw = c.raw || {};
-    const t = h('button', { type: 'button', class: 't', 'aria-label': 'Details: ' + (raw.action || c.label || 'call') + ', ' + (raw.name || c.objectName || '') },
-      raw.action || c.label || 'Call', h('small', null, [raw.name || c.objectName, raw.why].filter(Boolean).join(' · ')), h('span', { class: 'more' }, 'Details'));
-    t.addEventListener('click', () => openCall(c, brand, b));
-    return h('li', null, t, answerBox(c));
-  })), open.length > 8 ? h('p', { class: 'mr-note' }, `${open.length - 8} more on the Buyer list.`) : null));
+  const open = (r.calls || []).filter(c => !c.decided && !c.expired && !c.handsOff && c.action).length;
+  const word = r.error && !open ? 'Ad calls could not be counted' : open ? `${open} ad ${M.plural(open, 'calls')} waiting` : 'No ad calls waiting';
+  box.replaceChildren(h('a', { class: 'mr-row', href: checkinHref(b.act_id), onclick: () => close && close() },
+    h('span', null, word, h('small', null, 'Budget moves and ads on or off are on the Buying check-in.')), h('span', { class: 'go', 'aria-hidden': 'true' }, '›')));
 }
 /* back to the brand sheet this came from; the second company's ads have no brand sheet, so no back */
 const backTo = b => { if (!b || !b.cols) return null; const x = h('button', { type: 'button', class: 'mr-back' }, '‹ ' + b.name); x.addEventListener('click', () => openBrand(b)); return x; };
 const adsHref = (brand, q) => `#/brand/${encodeURIComponent(brand.slug)}/ads/meta${q ? '?' + q : ''}`;
-/* one call in a full panel (2026-12-08: the details were a small popup that could not be made bigger) */
-function openCall(c, brand, b) {
-  const raw = c.raw || {};
-  const where = [raw.campaign || null, raw.adset && raw.adset !== raw.name ? raw.adset : null].filter(Boolean);
-  const target = c.level === 'ad' && (raw.ad_id || c.objectId) ? 'ad=' + encodeURIComponent(raw.ad_id || c.objectId) : c.objectId ? 'row=' + encodeURIComponent(raw.adset_id || c.objectId) : '';
-  const facts = (c.facts || []).filter(f => f && f.label);
-  const said = h('div', { class: 'mr-callact' }, answerBox(c));
-  const body = h('div', { class: 'mr-sh mr' }, backTo(b),
-    h('p', { class: 'mr-call-what' }, raw.action || c.label || 'Call'),
-    h('p', { class: 'mr-call-on' }, [M.levelWord(c.level), c.objectName || raw.name].filter(Boolean).join(': '), where.length ? h('small', null, 'In ' + where.join(', ')) : null),
-    facts.length ? h('div', { class: 'mr-facts' }, facts.map(f => h('div', { class: f.tone === 'bad' ? 'b' : f.tone === 'good' ? 'g' : '' }, h('span', null, f.label), h('b', null, f.value)))) : null,
-    c.reason || raw.why_full ? h('div', { class: 'mr-shs' }, h('h3', null, 'Why'), h('p', { class: 'mr-ans' }, c.reason || raw.why_full)) : null,
-    c.goal && c.goal.name ? h('p', { class: 'mr-note' }, 'Judged on ' + c.goal.name + (c.window && c.window.label ? ', ' + c.window.label.toLowerCase() : '') + '.') : null,
-    c.aiNote ? h('p', { class: 'mr-note' }, c.aiNote) : null,
-    said,
-    h('div', { class: 'mr-shfoot' }, brand ? h('a', { class: 'mr-btn', href: adsHref(brand, target) }, 'Open in Ads') : null));
-  const s = sheet7({ title: (raw.action || c.label || 'Call'), body, wide: true, expand: true }); s.el.classList.add('mr-sheet');
-}
 /* one top ad: the picture, its numbers yesterday, its ad set and campaign (live from Meta), and the way into Ads */
 async function openAd(a, i, b) {
   const brand = brandOf(b.act_id);
@@ -513,7 +445,7 @@ function draw(el, ctx, d) {
   const emptyNote = empty.length ? h('p', { class: 'mr-note' }, `Not shown: ${empty.map(b => b.name).join(', ')}. No store sales or ad spend are coming in for ${empty.length === 1 ? 'it' : 'them'} yet.`) : null;
   const mflags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Mobius red flags'), h('p', null, 'Mine puts it on The List. Hand off sends it to someone.')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-mobius' }, flagList('mobius')));
   const lflags = h('section', { class: 'mr-sec', id: 'mr-lf', 'aria-labelledby': 'mr-lfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-lfh' }, lname + ' red flags')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-lucky' }, flagList('lucky')));
-  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand. Each card sends its daily.'), sendAllButton()), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
+  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand. Each card sends its daily. Ad calls are on the ', h('a', { href: checkinHref(null) }, 'Buying check-in'), '.'), sendAllButton()), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
   const lucky = luckySection(d);
   const phone = matchMedia('(max-width: 767px)').matches;
   const google = d.google && (d.google.list !== 'ok' || d.google.lucky !== 'ok') ? h('p', { class: 'mr-note', role: 'status' }, googleWords(d.google)) : null;

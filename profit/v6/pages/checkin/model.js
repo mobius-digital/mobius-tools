@@ -54,12 +54,12 @@ export function slotView(moves, half) {
   return (moves || []).map(m => (half === 'pm' && m.kind === 'raise' && m.yes ? { ...m, yes: false, wait: 'Raises happen at the morning check-in.' } : m));
 }
 
-/** The words on a budget move: "Raise Holiday | CBO $300 to $375 (25%)". */
+/** The one line of what to do on a budget move: "Raise Holiday | CBO $300 to $375". */
 export function moveTitle(m) {
   const verb = m.kind === 'raise' ? 'Raise' : m.kind === 'cut' ? 'Cut' : 'Hold';
   const name = m.name || 'this budget';
   if (m.kind === 'hold') return `${verb} ${name} at ${usd(m.from)}`;
-  return `${verb} ${name} ${usd(m.from)} to ${usd(m.to)} (${Math.round(Math.abs(m.to - m.from) / m.from * 100)}%)`;
+  return `${verb} ${name} ${usd(m.from)} to ${usd(m.to)}`;
 }
 
 /** The new amount after Meta's live budget turns out to differ from the one the worker read: same share, same floor. */
@@ -112,6 +112,29 @@ export function onOffRows(calls, hero) {
   const rank = { off: 0, on: 1, hold: 2 };
   return out.sort((a, b) => rank[a.tag] - rank[b.tag]);
 }
+
+/** Every call for one brand in one list, the order Cole taps them: cuts and ads off first, then raises and ads on.
+    Budget moves (the worker's) and the Buyer list's on / off calls together, so the page shows one list, not two
+    cards. Anything that cannot be tapped (a hold, an ad not at its line, a raise in the afternoon) goes to `held`.
+    -> { tap: [item], held: [item] }, item = { id, src: 'budget'|'call', kind, title, why, ad, move?, row? } */
+export function callList(moves, rows, half) {
+  const tap = [], held = [];
+  for (const m of slotView(moves, half)) {
+    const it = { id: m.id, src: 'budget', kind: m.kind, title: moveTitle(m), why: clean(m.wait ? m.wait + ' ' + (m.why || '') : m.why), ad: null, move: m };
+    (m.yes ? tap : held).push(it);
+  }
+  for (const r of rows || []) {
+    const c = r.call || {};
+    const id = 'call:' + ((c.raw && c.raw.key) || c.id);
+    const it = { id, src: 'call', kind: r.tag, title: r.title, why: clean(r.why), ad: r.ad || null, row: r };
+    (r.yes ? tap : held).push(it);
+  }
+  const rank = { cut: 0, off: 1, raise: 2, on: 3, hold: 4 };
+  tap.sort((a, b) => (rank[a.kind] ?? 5) - (rank[b.kind] ?? 5));
+  return { tap, held };
+}
+/** The word over a call: what kind of change it is. */
+export const kindWord = k => ({ cut: 'Budget cut', raise: 'Budget raise', off: 'Turn off', on: 'Turn on', hold: 'Not yet' })[k] || '';
 
 /** "N to tap" on a brand chip: budget moves with a Yes still open, plus open on / off calls at their line. */
 export function toTap(chip, rows) {

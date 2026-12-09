@@ -71,13 +71,23 @@ export function sampleChips() {
       budget_open: b.moves.filter(m => m.yes).length, decided: decided(act_id), decided_budget: Object.keys(DEC[act_id] || {}).filter(k => k.startsWith('budget:')).length, tw: !b.missing.length })),
     errors: [] };
 }
-export function sampleBrand(act, slot) {
+/** GET /api/buying-checkin?act= : the calls half (store MER and goals, budget moves, this check-in's decisions). */
+export function sampleCalls(act, slot) {
   const b = BRANDS[act] || BRANDS.brand_northlake_golf;
-  const s = slot || TODAY + ':am';
-  return { asOf: new Date().toISOString(), today: TODAY, slot: s, act_id: act, name: b.name, window: WIN, prev: PREV, hero: b.hero,
-    funnel: { cur: funnel(b.cur), prev: funnel(b.prev), weak: b.weak, read: b.read, not_wired: ['checkouts'] }, attr: b.attr,
-    moves: b.moves, decisions: { ...((DEC[act] || {})) }, rules: { ...RULES }, missing: b.missing, errors: [] };
+  const x = b.hero;
+  return { part: 'calls', asOf: new Date().toISOString(), today: TODAY, slot: slot || TODAY + ':am', act_id: act, name: b.name, window: WIN,
+    hero: { mer: x.mer, floor: x.floor, scope: x.scope, goal_cpa: x.goal_cpa, goal_roas: x.goal_roas },
+    moves: b.moves, decisions: { ...((DEC[act] || {})) }, rules: { ...RULES }, errors: [] };
 }
+/** GET /api/buying-checkin?act=&part=why : the why half (store hero, funnel, credit). */
+export function sampleWhy(act) {
+  const b = BRANDS[act] || BRANDS.brand_northlake_golf;
+  return { part: 'why', asOf: new Date().toISOString(), act_id: act, name: b.name, window: WIN, prev: PREV, hero: b.hero,
+    funnel: { cur: funnel(b.cur), prev: funnel(b.prev), weak: b.weak, read: b.read, not_wired: ['checkouts'] }, attr: b.attr,
+    missing: b.missing, errors: [] };
+}
+/** Both halves in one (?part=all). */
+export function sampleBrand(act, slot) { return { ...sampleCalls(act, slot), ...sampleWhy(act), part: 'all', slot: slot || TODAY + ':am', decisions: { ...((DEC[act] || {})) }, rules: { ...RULES } }; }
 
 /* the writes, in memory */
 const BUDGET = {};

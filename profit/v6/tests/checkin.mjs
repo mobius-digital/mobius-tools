@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as M from '../pages/checkin/model.js';
-import { sampleChips, sampleBrand, sampleWrite, _resetSample } from '../pages/checkin/sample.js';
+import { sampleChips, sampleBrand, sampleCalls, sampleWhy, sampleWrite, _resetSample } from '../pages/checkin/sample.js';
 import { WRITES } from '../write.js';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
@@ -46,6 +46,24 @@ ok('the Buyer list calls: turn off only at the line, budget calls left to the bu
   assert.equal(M.toTap({ budget_open: 2, decided_budget: 1 }, rows), 1 + rows.filter(r => r.yes).length);
 });
 
+ok('one list of calls: cuts and ads off first, then raises and ads on; holds and afternoon raises are held', () => {
+  const moves = [{ id: 'budget:campaign:1', kind: 'raise', yes: true, name: 'Holiday | CBO', from: 200, to: 250, why: '$20 a sale' },
+    { id: 'budget:adset:2', kind: 'cut', yes: true, name: 'Test 412', from: 60, to: 45, why: '$103 a sale' },
+    { id: 'budget:adset:3', kind: 'hold', yes: false, name: 'New people', from: 150, to: 150, why: 'never cut' }];
+  const rows = [{ call: { id: 'a', raw: { key: 'bl_1' } }, tag: 'off', title: 'Turn off Ad 9', why: '$310 with no sale', yes: true, ad: 'ad_9' },
+    { call: { id: 'b', raw: { key: 'bl_2' } }, tag: 'on', title: 'Turn on Ad 4', why: 'back', yes: true },
+    { call: { id: 'c', raw: { key: 'bl_3' } }, tag: 'hold', title: 'Keep Ad 2', why: 'not at its line', yes: false }];
+  const am = M.callList(moves, rows, 'am');
+  assert.deepEqual(am.tap.map(x => x.kind), ['cut', 'off', 'raise', 'on']);
+  assert.equal(am.tap[2].title, 'Raise Holiday | CBO $200 to $250');
+  assert.equal(am.tap[1].id, 'call:bl_1'); assert.equal(am.tap[1].ad, 'ad_9');
+  assert.deepEqual(am.held.map(x => x.kind), ['hold', 'hold']);
+  const pm = M.callList(moves, rows, 'pm');
+  assert.deepEqual(pm.tap.map(x => x.kind), ['cut', 'off', 'on']);
+  assert.match(pm.held.find(x => x.kind === 'raise').why, /morning/);
+  assert.equal(M.kindWord('off'), 'Turn off');
+});
+
 ok('the afternoon check-in holds raises; cuts stay', () => {
   const moves = [{ kind: 'raise', yes: true, why: 'a' }, { kind: 'cut', yes: true, why: 'b' }];
   const pm = M.slotView(moves, 'pm');
@@ -78,7 +96,7 @@ ok('the words: values, notes, the hero line, a move title', () => {
   assert.match(M.heroSay({ mer: 2.2, floor: 2.5 }, [{ kind: 'cut', yes: true }]), /^Under the 2\.50x floor\. No raises today\. Cut what is over goal: 1/);
   assert.match(M.heroSay({ mer: 3.1, floor: 2.5 }, [{ kind: 'raise', yes: true }]), /^Over the 2\.50x floor\. 1 can take more money\.$/);
   assert.match(M.heroSay({ mer: null, floor: 2.5 }, []), /not read/);
-  assert.equal(M.moveTitle({ kind: 'raise', name: 'CBO', from: 2100, to: 2625 }), 'Raise CBO $2,100 to $2,625 (25%)');
+  assert.equal(M.moveTitle({ kind: 'raise', name: 'CBO', from: 2100, to: 2625 }), 'Raise CBO $2,100 to $2,625');
   assert.equal(M.QUESTIONS.length, 4);
   assert.deepEqual(M.QUESTIONS.map(q => q.key), ['cbo_testing', 'test_minimum', 'atc_in_cut', 'mon_thu']);
 });
@@ -93,6 +111,26 @@ ok('the sample world: made up brands, one without Triple Whale, writes kept in m
   const nl = sampleBrand('brand_northlake_golf');
   assert.equal(nl.funnel.weak.key, 'atc');
   assert.ok(!DASH.test(JSON.stringify([c, b, nl])));
+  const calls = sampleCalls('brand_northlake_golf'), why = sampleWhy('brand_northlake_golf');
+  assert.equal(calls.part, 'calls'); assert.equal(calls.funnel, undefined, 'the calls half carries no funnel');
+  assert.equal(calls.hero.goal_cpa, 47); assert.ok(calls.moves.length);
+  assert.equal(why.part, 'why'); assert.equal(why.funnel.weak.key, 'atc'); assert.equal(why.moves, undefined);
+});
+
+ok('the page: built from v7 parts, no title of its own, calls before the why, the why read after the calls', () => {
+  const src = readFileSync(new URL('../pages/checkin/index.js', import.meta.url), 'utf8');
+  const style = readFileSync(new URL('../pages/checkin/style.js', import.meta.url), 'utf8');
+  assert.match(src, /btn\('Yes', \{ kind: 'yes'/, 'Yes is the shared primary button');
+  assert.ok(!/h\('h1'/.test(src), 'no second page title');
+  assert.ok(!/Buying check-in: /.test(src), 'the head says Buying check-in once');
+  assert.ok(src.indexOf("id: 'ci7-calls'") < src.indexOf("id: 'ci7-whyw'"), 'calls first');
+  const open = src.slice(src.indexOf('async function openBrand'));
+  assert.ok(open.indexOf('DATA = r.data') > 0 && open.indexOf('DATA = r.data') < open.indexOf('loadWhy(act)'), 'the why half is asked for after the calls paint');
+  assert.ok(!/callsFor\('all'/.test(src), 'never every brand Buyer list in one read');
+  assert.ok(!/(background|color):\s*#|linear-gradient|border-radius/.test(style), 'style.js is layout only');
+  const morning = readFileSync(new URL('../pages/morning/index.js', import.meta.url), 'utf8');
+  assert.ok(!/quickYes|sayNo|answerBox/.test(morning), 'the Morning report answers no ad call');
+  assert.match(morning, /checkin\/index/, 'the Morning report links to the check-in');
 });
 
 await (async () => {

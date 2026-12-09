@@ -4,8 +4,17 @@
  *
  * Routes (owner only, 403 for anyone else):
  *   GET  /api/buying-checkin                 the brand chips: store MER (7 days), floor, goal, budget moves open
- *   GET  /api/buying-checkin?act=<brand>     one brand: hero, funnel (this 7 days vs the 7 before), attribution,
- *                                            budget moves, this check-in's decisions. ?slot=YYYY-MM-DD:am|pm, ?fresh=1
+ *   GET  /api/buying-checkin?act=<brand>     one brand, the calls half (fast, D1 only): store MER, goals, budget
+ *                                            moves, this check-in's decisions. ?slot=YYYY-MM-DD:am|pm, ?fresh=1
+ *   GET  /api/buying-checkin?act=<brand>&part=why
+ *                                            one brand, the why half (slow: Triple Whale's live pixel read): the store
+ *                                            hero, funnel (this 7 days vs the 7 before), the 3 views of credit
+ *
+ * SPEED (2026-12-09 rework, Cole: "It's super slow"): the first version read every brand one after the other for the
+ * chips, then read the open brand again whole, live Triple Whale included, before anything showed. Now the chips read
+ * every brand at the same time, and keep each brand's store MER and budget moves (the "core") for 10 minutes, so the
+ * calls half of the first brand answers from memory; the Triple Whale reads live only in the why half, which the page
+ * asks for after the calls are on screen, one brand at a time.
  *   POST /api/buying-checkin/decide  {act, slot, move_id, kind, decision: yes|no|clear, note?, write_id?}
  *                                    records a Yes or No for one move in one check-in (the Meta change itself goes
  *                                    through /api/meta/write first, from the page, with client_why and undo)
@@ -225,16 +234,20 @@ async function brandsOf(env, d, errors) {
 async function storeRead(env, d, a, from, to, errors) {
   const W = { today: d.centralDate() };
   const lo = d.addDays(from, -1);
-  const tw = await q(env, errors, 'tw_daily', `SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3 AND metric IN (${inl(TW_IDS.length, 4)})`, a.act_id, lo, to, ...TW_IDS);
+  /* the three reads at the same time */
+  const [tw, shop, mrows] = await Promise.all([
+    q(env, errors, 'tw_daily', `SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3 AND metric IN (${inl(TW_IDS.length, 4)})`, a.act_id, lo, to, ...TW_IDS),
+    Promise.resolve().then(() => (d.readShop || readShop)(env, [a], lo, to, { web: true })).catch(e => { errors.push(`store switch: ${e.message}`); return null; }),
+    q(env, errors, 'daily_insights', `SELECT date, SUM(spend) spend FROM daily_insights WHERE act_id IN (${inl(a.meta_acts.length, 3)}) AND date BETWEEN ?1 AND ?2 GROUP BY date`, lo, to, ...a.meta_acts),
+  ]);
   const piv = {};
   for (const r of tw || []) (piv[r.metric] ??= {})[r.date] = num(r.value);
   let dec = {};
-  try {
-    const shop = await (d.readShop || readShop)(env, [a], lo, to, { web: true });
-    dec = await (d.storeSwitchMany || storeSwitchMany)(env, [a], { [a.act_id]: piv }, lo, to, { web: { from: lo, to }, shop });
-  } catch (e) { errors.push(`store switch: ${e.message}`); }
+  if (shop) {
+    try { dec = await (d.storeSwitchMany || storeSwitchMany)(env, [a], { [a.act_id]: piv }, lo, to, { web: { from: lo, to }, shop }); }
+    catch (e) { errors.push(`store switch: ${e.message}`); }
+  }
   const meta = {};
-  const mrows = await q(env, errors, 'daily_insights', `SELECT date, SUM(spend) spend FROM daily_insights WHERE act_id IN (${inl(a.meta_acts.length, 3)}) AND date BETWEEN ?1 AND ?2 GROUP BY date`, lo, to, ...a.meta_acts);
   for (const r of mrows || []) meta[r.date] = { spend: +r.spend || 0, impressions: 0, link_clicks: 0 };
   const S = brandSeries(a, { piv: { [a.act_id]: piv }, dec, meta: { [a.act_id]: meta }, shopToday: {} }, W, d);
   const c = colOf(S, { from, to }, d);
@@ -262,8 +275,10 @@ async function twCredit(env, a, from, to, errors) {
 async function budgetHolders(env, a, d, errors) {
   const today = d.centralDate(), y = d.addDays(today, -1), f7 = d.addDays(y, -6), f3 = d.addDays(y, -2);
   const A = a.meta_acts, n = A.length;
-  const camps = await q(env, errors, 'meta_campaigns', `SELECT campaign_id, name, objective, status, daily_budget FROM meta_campaigns WHERE act_id IN (${inl(n)})`, ...A);
-  const sets = await q(env, errors, 'meta_adsets', `SELECT adset_id, campaign_id, name, status, daily_budget FROM meta_adsets WHERE act_id IN (${inl(n)})`, ...A);
+  const [camps, sets] = await Promise.all([
+    q(env, errors, 'meta_campaigns', `SELECT campaign_id, name, objective, status, daily_budget FROM meta_campaigns WHERE act_id IN (${inl(n)})`, ...A),
+    q(env, errors, 'meta_adsets', `SELECT adset_id, campaign_id, name, status, daily_budget FROM meta_adsets WHERE act_id IN (${inl(n)})`, ...A),
+  ]);
   if (!camps || !sets) return null;
   const C = new Map(camps.map(c => [String(c.campaign_id), c]));
   const on = s => String(s || '').toUpperCase() === 'ACTIVE';
@@ -276,13 +291,13 @@ async function budgetHolders(env, a, d, errors) {
   }
   if (!holders.length) return [];
   /* spend and sales per campaign and ad set, 7 days, 3 days and today, through the ads table */
-  const spendRows = await q(env, errors, 'ad_daily', `SELECT a.campaign_id c, a.adset_id s, SUM(CASE WHEN d.date BETWEEN ?1 AND ?2 THEN d.spend ELSE 0 END) s7,
+  const [spendRows, saleRows] = await Promise.all([q(env, errors, 'ad_daily', `SELECT a.campaign_id c, a.adset_id s, SUM(CASE WHEN d.date BETWEEN ?1 AND ?2 THEN d.spend ELSE 0 END) s7,
       SUM(CASE WHEN d.date BETWEEN ?3 AND ?2 THEN d.spend ELSE 0 END) s3, SUM(CASE WHEN d.date = ?4 THEN d.spend ELSE 0 END) st
-      FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE d.act_id IN (${inl(n, 5)}) AND d.date BETWEEN ?1 AND ?4 GROUP BY a.campaign_id, a.adset_id`, f7, y, f3, today, ...A);
-  const saleRows = await q(env, errors, 'tw_ad_attr', `SELECT a.campaign_id c, a.adset_id s, SUM(CASE WHEN t.date BETWEEN ?2 AND ?3 THEN t.orders ELSE 0 END) o7,
+      FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE d.act_id IN (${inl(n, 5)}) AND d.date BETWEEN ?1 AND ?4 GROUP BY a.campaign_id, a.adset_id`, f7, y, f3, today, ...A),
+    q(env, errors, 'tw_ad_attr', `SELECT a.campaign_id c, a.adset_id s, SUM(CASE WHEN t.date BETWEEN ?2 AND ?3 THEN t.orders ELSE 0 END) o7,
       SUM(CASE WHEN t.date BETWEEN ?4 AND ?3 THEN t.orders ELSE 0 END) o3
       FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id WHERE t.act_id = ?1 AND t.model = 'lastPlatformClick' AND t.date BETWEEN ?2 AND ?3 AND a.act_id IN (${inl(n, 5)})
-      GROUP BY a.campaign_id, a.adset_id`, a.act_id, f7, y, f3, ...A);
+      GROUP BY a.campaign_id, a.adset_id`, a.act_id, f7, y, f3, ...A)]);
   if (!spendRows || !saleRows) return null;
   const add = (h, k, v) => { h[k] = (h[k] || 0) + (+v || 0); };
   for (const h of holders) {
@@ -336,14 +351,16 @@ async function decisionCounts(env, slot) {
 
 /* ---------- the answers ---------- */
 const MEM = new Map();
-async function kept(env, d, key, fresh, make) {
+/* kept answers per worker instance. A promise is kept, not just its value, so two reads at once share one read. */
+async function kept(env, d, key, fresh, make, ms = CACHE_MS) {
   const now = d.now ? +d.now() : Date.now();
   const m = MEM.get(key);
-  if (!fresh && m && m.t > now - CACHE_MS) return m.v;
-  const v = await make();
-  MEM.set(key, { t: now, v });
-  if (MEM.size > 100) for (const [k, x] of MEM) if (x.t < now - CACHE_MS) MEM.delete(k);
-  return v;
+  if (!fresh && m && m.t > now - m.ms) return m.p;
+  const p = Promise.resolve().then(make);
+  MEM.set(key, { t: now, ms, p });
+  p.catch(() => { if (MEM.get(key) && MEM.get(key).p === p) MEM.delete(key); });
+  if (MEM.size > 200) for (const [k, x] of MEM) if (x.t < now - x.ms) MEM.delete(k);
+  return p;
 }
 /** Triple Whale's pixel funnel for a window (live summary page), kept 30 minutes. null = not read. */
 async function twFunnel(env, d, a, from, to, errors, fresh) {
@@ -356,65 +373,104 @@ async function twFunnel(env, d, a, from, to, errors, fresh) {
     });
   } catch (e) { errors.push(`Triple Whale funnel: ${e.message}`); return null; }
 }
-/** The chips: every brand's store MER (7 days), its floor and goal, and how many budget moves wait for a tap. */
-export async function buildChips(env, d, { slot } = {}) {
+const CORE_MS = 10 * 60e3;
+/** The brands on the page, kept 10 minutes (the account list and the Meta connections). */
+async function brandsKept(env, d, errors, fresh) {
+  return kept(env, d, `brands:${d.centralDate()}`, fresh, () => brandsOf(env, d, errors), CORE_MS);
+}
+/** One brand's core: store MER over the last 7 days and its budget moves, kept 10 minutes. The chips make it for
+ *  every brand at once, so the open brand's calls answer from memory. */
+async function coreOf(env, d, a, fresh) {
+  const today = d.centralDate(), y = d.addDays(today, -1), from = d.addDays(y, -6);
+  return kept(env, d, `core:${today}:${a.act_id}`, fresh, async () => {
+    const errors = [];
+    const [st, holders] = await Promise.all([
+      storeRead(env, d, a, from, y, errors).catch(e => { errors.push(`store: ${e.message}`); return null; }),
+      budgetHolders(env, a, d, errors).catch(e => { errors.push(`budgets: ${e.message}`); return null; }),
+    ]);
+    const moves = movesOf(holders, { goalCpa: num(a.target_cpa), storeMer: st && st.mer, floor: num(a.target_roas) });
+    return { st, moves, errors };
+  }, CORE_MS);
+}
+const heroLite = (a, st) => ({ mer: st ? st.mer : null, floor: num(a.target_roas), scope: st ? st.scope : null, goal_cpa: num(a.target_cpa), goal_roas: num(a.target_roas) });
+
+/** The chips: every brand's store MER (7 days), its floor and goal, and how many budget moves wait for a tap. Every
+ *  brand is read at the same time. */
+export async function buildChips(env, d, { slot, fresh = false } = {}) {
   const errors = [];
   const today = d.centralDate(), y = d.addDays(today, -1), from = d.addDays(y, -6);
   slot = slotOk(slot) ? slot : slotOf(today, d.centralHour());
-  const brands = await brandsOf(env, d, errors);
-  const done = await decisionCounts(env, slot);
-  const out = [];
-  for (const a of brands) {
-    let st = null, moves = [];
-    try { st = await storeRead(env, d, a, from, y, errors); } catch (e) { errors.push(`${a.name}: ${e.message}`); }
-    try {
-      const holders = await budgetHolders(env, a, d, errors);
-      moves = movesOf(holders, { goalCpa: num(a.target_cpa), storeMer: st && st.mer, floor: num(a.target_roas) });
-    } catch (e) { errors.push(`${a.name} moves: ${e.message}`); }
-    const taken = done[a.act_id] || new Set();
-    out.push({ act_id: a.act_id, name: a.name, slug: a.slug || null, mer: st ? st.mer : null, floor: num(a.target_roas), goal_cpa: num(a.target_cpa),
-      budget_open: moves.filter(m => m.yes && !taken.has(m.id)).length, tw: !!a.tw_shop });
-  }
+  const [brands, done] = await Promise.all([brandsKept(env, d, errors, fresh), decisionCounts(env, slot)]);
+  const out = await Promise.all(brands.map(async a => {
+    let core = null;
+    try { core = await coreOf(env, d, a, fresh); errors.push(...core.errors.map(e => `${a.name}: ${e}`)); } catch (e) { errors.push(`${a.name}: ${e.message}`); }
+    const taken = done[a.act_id] || new Set(), st = core && core.st, moves = (core && core.moves) || [];
+    return { act_id: a.act_id, name: a.name, slug: a.slug || null, mer: st ? st.mer : null, floor: num(a.target_roas), goal_cpa: num(a.target_cpa),
+      budget_open: moves.filter(m => m.yes && !taken.has(m.id)).length, tw: !!a.tw_shop };
+  }));
   return { asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, window: { from, to: y }, brands: out, errors: errors.map(noDash) };
 }
-/** One brand, whole. */
-export async function buildBrand(env, d, act, { slot, fresh = false } = {}) {
+
+/** One brand, the calls half: what to tap. Fast (D1 only, the core usually from memory). */
+export async function buildCalls(env, d, act, { slot, fresh = false } = {}) {
   const errors = [];
-  const today = d.centralDate(), y = d.addDays(today, -1), from = d.addDays(y, -6), pTo = d.addDays(from, -1), pFrom = d.addDays(pTo, -6);
+  const today = d.centralDate(), y = d.addDays(today, -1), from = d.addDays(y, -6);
   slot = slotOk(slot) ? slot : slotOf(today, d.centralHour());
-  const a = (await brandsOf(env, d, errors)).find(x => x.act_id === act);
+  const a = (await brandsKept(env, d, errors, fresh)).find(x => x.act_id === act);
   if (!a) return null;
-  const goalCpa = num(a.target_cpa), goalRoas = num(a.target_roas);
-  const [st, mCur, mPrev, cCur, cPrev, fCur, fPrev] = await Promise.all([
-    storeRead(env, d, a, from, y, errors).catch(e => { errors.push(`store: ${e.message}`); return null; }),
-    metaWindow(env, a, from, y, errors), metaWindow(env, a, pFrom, pTo, errors),
-    twCredit(env, a, from, y, errors), twCredit(env, a, pFrom, pTo, errors),
-    twFunnel(env, d, a, from, y, errors, fresh), twFunnel(env, d, a, pFrom, pTo, errors, fresh),
-  ]);
-  const last = cCur && cCur.lastPlatformClick, lastP = cPrev && cPrev.lastPlatformClick;
-  const win = (m, f, l) => ({ spend: m ? m.spend : null, impressions: m ? m.impressions : null, reach: m && m.reach > 0 ? m.reach : null, clicks: m ? m.clicks : null,
-    visits: f ? f.visits : null, atc: f ? f.atc : null, checkouts: null, purchases: f ? f.purchases : null, sales: l ? l.orders : null, revenue: l ? l.revenue : null });
-  const cur = funnelSteps(win(mCur, fCur, last)), prev = funnelSteps(win(mPrev, fPrev, lastP));
-  const weak = weakestStep(cur, prev);
-  const missing = [];
-  if (!a.tw_shop) missing.push('Triple Whale is not connected for this brand, so site visits, carts and Triple Whale credit are missing.');
-  else if (!fCur) missing.push('Triple Whale did not send the site funnel (visits, carts) for this week.');
-  if (!last) missing.push('No Triple Whale credit on Meta ads this week.');
-  if (!mCur) missing.push('No Meta numbers this week.');
-  let holders = null;
-  try { holders = await budgetHolders(env, a, d, errors); } catch (e) { errors.push(`budgets: ${e.message}`); }
-  const moves = movesOf(holders, { goalCpa, storeMer: st && st.mer, floor: goalRoas });
-  const spend = mCur ? mCur.spend : null;
-  const hero = { mer: st ? st.mer : null, floor: goalRoas, scope: st ? st.scope : null, store_sales: st ? st.sales : null, all_spend: st ? st.spend : null,
-    meta_spend: spend, sales: last ? last.orders : null, cpa: last && last.orders > 0 && spend != null ? spend / last.orders : null, goal_cpa: goalCpa, goal_roas: goalRoas,
-    new_pct: st && st.orders > 0 && st.newc != null ? st.newc / st.orders : null };
-  const attr = { last: last || null, first: (cCur && cCur.fullFirstClick) || null, meta: mCur ? { orders: mCur.purchases, revenue: mCur.revenue } : null, spend };
+  const [core, decisions, rules] = await Promise.all([coreOf(env, d, a, fresh), decisionsOf(env, a.act_id, slot), decisionsOf(env, '_rules', 'rules')]);
+  errors.push(...core.errors);
   return {
-    asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, act_id: a.act_id, name: a.name, window: { from, to: y }, prev: { from: pFrom, to: pTo },
-    hero, funnel: { cur, prev, weak, read: funnelRead(cur, prev, weak), not_wired: ['checkouts'] }, attr: { ...attr, read: attrRead(attr) },
-    moves, decisions: await decisionsOf(env, a.act_id, slot), rules: await decisionsOf(env, '_rules', 'rules'),
-    missing, errors: errors.map(noDash),
+    part: 'calls', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, act_id: a.act_id, name: a.name, window: { from, to: y },
+    hero: heroLite(a, core.st), moves: core.moves, decisions, rules, errors: errors.map(noDash),
   };
+}
+
+/** One brand, the why half: the store hero, the funnel against last week, the 3 views of credit. Slow (Triple Whale's
+ *  live pixel read), so the page asks for it after the calls are on screen; kept 30 minutes. */
+export async function buildWhy(env, d, act, { fresh = false } = {}) {
+  const today = d.centralDate(), y = d.addDays(today, -1), from = d.addDays(y, -6), pTo = d.addDays(from, -1), pFrom = d.addDays(pTo, -6);
+  const brandErrors = [];
+  const a = (await brandsKept(env, d, brandErrors, fresh)).find(x => x.act_id === act);
+  if (!a) return null;
+  return kept(env, d, `why:${today}:${act}`, fresh, async () => {
+    const errors = [...brandErrors];
+    const [core, mCur, mPrev, cCur, cPrev, fCur, fPrev] = await Promise.all([
+      coreOf(env, d, a, false).catch(e => { errors.push(`store: ${e.message}`); return null; }),
+      metaWindow(env, a, from, y, errors), metaWindow(env, a, pFrom, pTo, errors),
+      twCredit(env, a, from, y, errors), twCredit(env, a, pFrom, pTo, errors),
+      twFunnel(env, d, a, from, y, errors, fresh), twFunnel(env, d, a, pFrom, pTo, errors, fresh),
+    ]);
+    const st = core && core.st;
+    const last = cCur && cCur.lastPlatformClick, lastP = cPrev && cPrev.lastPlatformClick;
+    const win = (m, f, l) => ({ spend: m ? m.spend : null, impressions: m ? m.impressions : null, reach: m && m.reach > 0 ? m.reach : null, clicks: m ? m.clicks : null,
+      visits: f ? f.visits : null, atc: f ? f.atc : null, checkouts: null, purchases: f ? f.purchases : null, sales: l ? l.orders : null, revenue: l ? l.revenue : null });
+    const cur = funnelSteps(win(mCur, fCur, last)), prev = funnelSteps(win(mPrev, fPrev, lastP));
+    const weak = weakestStep(cur, prev);
+    const missing = [];
+    if (!a.tw_shop) missing.push('Triple Whale is not connected for this brand, so site visits, carts and Triple Whale credit are missing.');
+    else if (!fCur) missing.push('Triple Whale did not send the site funnel (visits, carts) for this week.');
+    if (!last) missing.push('No Triple Whale credit on Meta ads this week.');
+    if (!mCur) missing.push('No Meta numbers this week.');
+    const spend = mCur ? mCur.spend : null;
+    const hero = { ...heroLite(a, st), store_sales: st ? st.sales : null, all_spend: st ? st.spend : null,
+      meta_spend: spend, sales: last ? last.orders : null, cpa: last && last.orders > 0 && spend != null ? spend / last.orders : null,
+      new_pct: st && st.orders > 0 && st.newc != null ? st.newc / st.orders : null };
+    const attr = { last: last || null, first: (cCur && cCur.fullFirstClick) || null, meta: mCur ? { orders: mCur.purchases, revenue: mCur.revenue } : null, spend };
+    return {
+      part: 'why', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), act_id: a.act_id, name: a.name, window: { from, to: y }, prev: { from: pFrom, to: pTo },
+      hero, funnel: { cur, prev, weak, read: funnelRead(cur, prev, weak), not_wired: ['checkouts'] }, attr: { ...attr, read: attrRead(attr) },
+      missing, errors: errors.map(noDash),
+    };
+  });
+}
+
+/** One brand, whole (both halves in one answer). Kept for scripts and tests; the page asks for the halves. */
+export async function buildBrand(env, d, act, { slot, fresh = false } = {}) {
+  const c = await buildCalls(env, d, act, { slot, fresh });
+  if (!c) return null;
+  const w = await buildWhy(env, d, act, { fresh });
+  return { ...c, ...w, part: 'all', hero: { ...c.hero, ...w.hero }, moves: c.moves, decisions: c.decisions, rules: c.rules, slot: c.slot, today: c.today, errors: [...c.errors, ...w.errors] };
 }
 
 /* ---------- the routes ---------- */
@@ -424,12 +480,13 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
   try {
     if (path === '/api/buying-checkin' && request.method === 'GET') {
       const act = url.searchParams.get('act'), slot = url.searchParams.get('slot'), fresh = url.searchParams.get('fresh') === '1';
-      if (!act) return json(await kept(env, d, `chips:${slot || ''}`, fresh, () => buildChips(env, d, { slot })).then(async r => {
+      if (!act) return json(await kept(env, d, `chips:${d.centralDate()}:${slot || ''}`, fresh, () => buildChips(env, d, { slot, fresh }), CORE_MS).then(async r => {
         /* the open counts move with every tap, so they are read again even from a kept answer */
         const done = await decisionCounts(env, r.slot);
         return { ...r, brands: r.brands.map(b => { const set = [...(done[b.act_id] || new Set())]; return { ...b, decided: set.length, decided_budget: set.filter(x => String(x).startsWith('budget:')).length }; }) };
       }));
-      const r = await buildBrand(env, d, act, { slot, fresh });
+      const part = url.searchParams.get('part');
+      const r = part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
       return r ? json(r) : json({ error: 'That brand is not on the check-in.' }, 404);
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
