@@ -18,7 +18,7 @@
    checkin.rule. */
 
 import { h, ic } from '../../kit/v7-dom.js';
-import { card, tile, btn, tabs7, seg, stateChip, table7, sheet7, toast7, stateBox, skeleton7 } from '../../kit/v7.js';
+import { card, tile, btn, tabs7, seg, stateChip, table7, treeTable7, sheet7, toast7, stateBox, skeleton7 } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { isV7 } from '../../look.js';
@@ -27,7 +27,7 @@ import { callsFor } from '../../calls.js';
 import { adCreatives } from '../../metrics.js';
 import { quickYes, sayNo, mayWrite } from '../ads/act.js';
 import { decidable, bodyOf, expectOf, isBig, bigText, autoClientLine } from '../ads/act-model.js';
-import { readChips, readCalls, readWhy } from './reads.js';
+import { readChips, readCalls, readWhy, readDay, readNow } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { css } from './style.js';
 import * as M from './model.js';
@@ -40,6 +40,9 @@ let DATA = null;              // the open brand's calls half
 let RULES = {};               // the four questions' answers (checkin.rule)
 const BUYER = new Map();      // act -> the Buyer list's calls for that brand (rules mode), or { error }
 const WHY = new Map();        // act -> the why half, kept for the session
+const DAY = new Map();        // act -> the morning read (yesterday + creative), kept for the session
+const NOW = new Map();        // act -> the afternoon read (today so far)
+const OPEN = new Set();       // campaign tree rows open
 const THUMBS = new Map();
 let SHOW_HELD = false;
 
@@ -52,10 +55,10 @@ const merTone = (mer, floor) => (mer == null || floor == null ? null : mer >= fl
 
 /* ---------- the top: two tabs, the two check-ins, when it was read ---------- */
 function top() {
-  const asOf = CHIPS && CHIPS.asOf ? 'Read ' + new Date(CHIPS.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + (CHIPS.window ? ` · last 7 days to ${short(CHIPS.window.to)}` : '') : '';
+  const asOf = CHIPS && CHIPS.asOf ? 'Read ' + new Date(CHIPS.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + (CHIPS.window ? (HALF === 'pm' ? ' · today so far' : ` · yesterday, ${short(CHIPS.window.to)}`) : '') : '';
   return h('div', { class: 'ci7-top' },
-    tabs7({ items: [{ id: 'check', label: 'Check-in' }, { id: 'rules', label: 'The rules' }], value: TAB, label: 'Page', onChange: k => { TAB = k; paint(); } }),
-    TAB === 'check' ? seg({ items: [{ id: 'am', label: 'Morning: decide' }, { id: 'pm', label: 'Afternoon: safety' }], value: HALF, label: 'Which check-in', onChange: k => { if (k !== HALF) { HALF = k; openBrand(ACT); } } }) : null,
+    tabs7({ items: [{ id: 'check', label: 'Check-in' }, { id: 'creative', label: 'Creative' }, { id: 'rules', label: 'The rules' }], value: TAB, label: 'Page', onChange: k => { TAB = k; paint(); if (k === 'creative' && ACT) loadDay(ACT); } }),
+    TAB === 'check' ? seg({ items: [{ id: 'am', label: 'Morning: yesterday' }, { id: 'pm', label: 'Afternoon: today' }], value: HALF, label: 'Which check-in', onChange: k => { if (k !== HALF) { HALF = k; openBrand(ACT); } } }) : null,
     asOf ? h('span', { class: 'l7-wn ci7-asof' }, asOf) : null);
 }
 
@@ -69,7 +72,7 @@ function brandTiles() {
     const tone = merTone(c.mer, c.floor);
     const t = tile({
       label: c.name, text: M.xx(c.mer),
-      sub: h('div', { class: 'l7-wn ci7-bsub' }, c.floor != null ? goalCell('goal ' + M.xx(c.floor), tone) : 'No goal set', h('b', null, rows ? `${n} to tap` : `${n}+ to tap`)),
+      sub: h('div', { class: 'l7-wn ci7-bsub' }, h('span', null, 'Store MER, 7 days'), c.floor != null ? goalCell('goal ' + M.xx(c.floor), tone) : 'No goal set', h('b', null, rows ? `${n} to tap` : `${n}+ to tap`)),
       aria: `${c.name}, store MER ${M.xx(c.mer)}${c.floor != null ? ', goal ' + M.xx(c.floor) : ''}, ${n} to tap`,
       onClick: () => { if (c.act_id !== ACT) openBrand(c.act_id); },
     });
@@ -135,7 +138,7 @@ function moveRow(it, acts) {
   return h('div', { class: 'l7-tile l7-move' + (thumb ? '' : ' nothumb'), 'data-id': it.id }, thumb,
     h('div', { class: 'l7-mm' },
       h('div', { class: 'l7-mbody' },
-        h('span', { class: 'l7-mk' }, M.kindWord(it.kind)),
+        it.kind ? h('span', { class: 'l7-mk' }, M.kindWord(it.kind)) : null,
         h('div', { class: 'l7-mh' }, h('h3', null, it.title)),
         it.why ? h('p', null, it.why) : null,
         acts),
@@ -233,11 +236,137 @@ async function fillThumbs(ids) {
   EL.querySelectorAll('.l7-thumb span[data-ad]').forEach(sp => { const t = THUMBS.get(sp.dataset.ad); if (t) sp.replaceWith(h('img', { src: t, alt: '', loading: 'lazy', 'data-ad': sp.dataset.ad })); });
 }
 
+/* ---------- the morning: yesterday, with 3 and 7 days beside it as the trend ---------- */
+const dayOf = () => { const x = ACT ? DAY.get(ACT) : null; return x || null; };
+function dayState(title) {
+  const x = dayOf();
+  if (!x || x.loading) return h('div', { class: 'l7-card' }, skeleton7('tiles'));
+  if (x.error) return h('div', { class: 'l7-card' }, stateBox({ kind: 'error', title, text: errText(x.error), action: 'Try again', onAction: () => loadDay(ACT, true) }));
+  return null;
+}
+function dayHero() {
+  const wait = dayState('Yesterday did not load'); if (wait) return wait;
+  const d = dayOf().data, y = (d.ads && d.ads.y) || {}, d3 = d.ads && d.ads.d3, d7 = d.ads && d.ads.d7;
+  const s = d.store || {}, sy = s.y || {};
+  const c = card({ title: 'Yesterday' + (d.day ? ', ' + short(d.day) : ''), answer: M.clean(M.daySay(d)) });
+  const sub = (txt, extra) => h('div', { class: 'l7-wn' }, extra || null, txt);
+  c.append(h('div', { class: 'ci7-tiles' },
+    tile({ label: 'Store MER', text: M.xx(sy.mer), src: 'shopify', cls: 'ci7-hero', sub: sub(M.trend(s.d3, s.d7, 'mer', M.xx), d.floor != null ? goalCell('floor ' + M.xx(d.floor) + ' · ', merTone(sy.mer, d.floor)) : null) }),
+    tile({ label: 'Meta spend', text: M.money(y.spend), sub: sub(M.trend(d3, d7, 'spend', M.money)) }),
+    tile({ label: 'Sales', text: M.int(y.sales), sub: sub(`TW last click · first click ${M.int(y.first)} · Meta ${M.int(y.meta_sales)}`) }),
+    tile({ label: 'Per sale', text: y.cpa == null ? M.DASH : M.money(y.cpa), sub: sub(M.trend(d3, d7, 'cpa', M.money), d.goal_cpa != null ? goalCell('goal ' + M.money(d.goal_cpa) + ' · ', M.goalTone(y.cpa, d.goal_cpa, true), true) : null) }),
+    tile({ label: 'ROAS', text: M.xx(y.roas), sub: sub(M.trend(d3, d7, 'roas', M.xx)) }),
+    tile({ label: 'CTR · CPM', text: M.pct(y.ctr, 2), sub: sub(`CPM ${M.money(y.cpm)} · freq ${y.freq == null ? M.DASH : (+y.freq).toFixed(2)}`) }),
+    tile({ label: 'Carts · checkouts', text: M.int(y.atc), sub: sub(`${M.int(y.checkouts)} checkouts · ${M.int(sy.orders)} store orders`) })));
+  for (const t of [...(d.missing || []), ...((d.errors || []).length ? ['Not read this time: ' + d.errors.slice(0, 3).join('; ') + '.'] : [])]) c.append(h('p', { class: 'l7-note' }, M.clean(t)));
+  return c;
+}
+const TREE_COLS = () => [
+  { key: 'name', label: 'Campaign, ad set, ad', name: true, keep: true, fmt: (v, r) => h('span', null, v || '', r.tired ? ' ' : null, r.tired ? stateChip('bad', 'Tired') : null, r.wait ? ' ' : null, r.wait ? stateChip(null, `Wait ${r.wait.days}d`) : null) },
+  { key: 'spend', label: 'Spend', num: true, fmt: v => M.money(v) },
+  { key: 'sales', label: 'Sales', num: true, fmt: v => M.int(v) },
+  { key: 'cpa', label: 'Per sale', num: true, keep: true, fmt: (v, r) => goalCell(v == null ? M.DASH : M.money(v), M.goalTone(v, dayOf().data.goal_cpa, true), true) },
+  { key: 'roas', label: 'ROAS', num: true, fmt: v => M.xx(v) },
+  { key: 'cpa3', label: '3d per sale', num: true, drop: true, fmt: v => (v == null ? M.DASH : M.money(v)) },
+  { key: 'cpa7', label: '7d per sale', num: true, fmt: v => (v == null ? M.DASH : M.money(v)) },
+  { key: 'first', label: 'First click', num: true, drop: true, fmt: v => M.int(v) },
+  { key: 'meta', label: 'Meta says', num: true, drop: true, fmt: v => M.int(v) },
+  { key: 'ctr', label: 'CTR', num: true, fmt: v => M.pct(v, 2) },
+  { key: 'cpm', label: 'CPM', num: true, drop: true, fmt: v => M.money(v) },
+  { key: 'freq', label: 'Freq', num: true, drop: true, fmt: v => (v == null ? M.DASH : (+v).toFixed(2)) },
+  { key: 'hook', label: 'Hook', num: true, drop: true, fmt: v => M.pct(v, 0) },
+  { key: 'hold', label: 'Hold', num: true, drop: true, fmt: v => M.pct(v, 0) },
+  { key: 'atc', label: 'Carts', num: true, drop: true, fmt: v => M.int(v) },
+  { key: 'checkouts', label: 'Checkouts', num: true, drop: true, fmt: v => M.int(v) },
+];
+function treeCard() {
+  const x = dayOf();
+  if (!x || x.loading || x.error) return null;
+  const d = x.data, rows = M.treeRows(d.campaigns);
+  const c = card({ title: 'Campaigns, ad sets and ads', answer: 'Yesterday, Triple Whale last click. Open a campaign to see its sets, a set to see its ads. Judge the set before the ad.' });
+  c.append(treeTable7({ cols: TREE_COLS(), rows, sortKey: 'spend', density: 'compact', open: [...OPEN],
+    kids: r => (r.level === 'campaign' ? 'ad sets' : 'ads'), onToggle: (id, on) => { if (on) OPEN.add(id); else OPEN.delete(id); }, empty: 'No Meta spend yesterday.' }).el);
+  return c;
+}
+
+/* ---------- the afternoon: today so far against a normal day by this hour ---------- */
+const nowOf = () => (ACT ? NOW.get(ACT) : null);
+function nowBlock() {
+  const x = nowOf();
+  if (!x || x.loading) return h('div', { class: 'l7-card' }, skeleton7('tiles'));
+  if (x.error) return h('div', { class: 'l7-card' }, stateBox({ kind: 'error', title: 'Today did not load', text: errText(x.error), action: 'Try again', onAction: () => loadNow(ACT, true) }));
+  const nw = x.data, n = nw.now || {};
+  const c = card({ title: 'Today so far', answer: M.clean(M.nowSay(nw)) });
+  c.append(h('div', { class: 'ci7-tiles' }, M.nowTiles(n).map(t => tile({ label: t.label, text: t.now,
+    sub: h('div', { class: 'l7-wn' }, `normal by now ${t.normal}`, t.vs != null ? ' · ' : null, t.vs != null ? goalCell(M.pctShort(t.vs), t.key === 'spend' ? null : t.vs >= 0.9 ? 'good' : t.vs < 0.75 ? 'bad' : null) : null) }))));
+  const signs = nw.signs || [];
+  if (signs.length) c.append(h('ul', { class: 'ci7-list' }, signs.map(sg => h('li', null, stateChip(sg.level === 'high' ? 'bad' : null, sg.level === 'high' ? 'Check now' : sg.level === 'med' ? 'Watch' : 'Note'), ' ', M.clean(sg.text)))));
+  if (n.curve) c.append(h('p', { class: 'l7-note' }, M.clean('Normal by now uses ' + n.curve + '. Afternoon is for safety: cuts and fixes only, raises wait for the morning.')));
+  for (const t of [...(n.notes || []), ...((nw.errors || []).length ? ['Not read this time: ' + nw.errors.slice(0, 3).join('; ') + '.'] : [])]) c.append(h('p', { class: 'l7-note' }, M.clean(t)));
+  return c;
+}
+function budgetsToday() {
+  const x = nowOf();
+  if (!x || !x.data) return null;
+  const rows = (x.data.budgets || []).map(b => ({ ...b, flagText: b.flag ? b.flag.text : '' }));
+  const c = card({ title: 'Budgets today', answer: rows.some(r => r.flag) ? 'Flagged rows first. A budget near its cap early sits out the evening.' : 'Every budget is pacing normally.' });
+  rows.sort((a, b) => (b.flag ? 1 : 0) - (a.flag ? 1 : 0) || (b.spend || 0) - (a.spend || 0));
+  c.append(table7({ density: 'compact', rows, cols: [
+    { key: 'name', label: 'Budget', fmt: (v, r) => h('span', null, v, r.level === 'adset' && r.campaign ? h('span', { class: 'l7-wn' }, ' in ' + r.campaign) : null) },
+    { key: 'type', label: 'Type' },
+    { key: 'budget', label: 'Budget', num: true, fmt: v => M.money(v) },
+    { key: 'spend', label: 'Spent', num: true, fmt: v => M.money(v) },
+    { key: 'pace', label: 'Of budget', num: true, fmt: v => M.pctShort(v) },
+    { key: 'normal', label: 'Normal day', num: true, fmt: v => M.money(v) },
+    { key: 'ctr', label: 'CTR', num: true, fmt: v => M.pct(v, 2) },
+    { key: 'cpm', label: 'CPM', num: true, fmt: v => M.money(v) },
+    { key: 'atc', label: 'Carts', num: true, fmt: v => M.int(v) },
+    { key: 'flagText', label: 'Flag', fmt: (v, r) => (r.flag ? h('span', null, stateChip(r.flag.level === 'high' ? 'bad' : null, 'Check'), ' ', M.clean(v)) : '') },
+  ], empty: 'No active budget spent today.' }));
+  return c;
+}
+
+/* ---------- creative: what carries the spend, what is tired, what is waiting, what to make more of ---------- */
+const crOf = () => { const x = dayOf(); return x && x.data ? x.data.creative || {} : null; };
+function creativeAds() { const cr = crOf(); if (!cr) return []; return [...new Set([...(cr.carriers || []), ...(cr.tired || []), ...(cr.waiting || []), ...(cr.winners || [])].map(a => a.id))]; }
+function adMove(a, kind, line) {
+  const y = a.y || {}, w = a.d7 || {};
+  const why = line || `Yesterday ${M.money(y.spend)}, ${M.int(y.sales)} sales${y.cpa != null ? ' at ' + M.money(y.cpa) : ''}. 7 days ${M.money(w.spend)}, ${M.int(w.sales)} sales${w.cpa != null ? ' at ' + M.money(w.cpa) : ''}.`;
+  return moveRow({ id: 'cr:' + kind + ':' + a.id, ad: a.id, kind: null, title: a.name, why: M.clean((a.adset ? a.adset + '. ' : '') + why) }, null);
+}
+function creativeBody() {
+  const wait = dayState('The creative read did not load'); if (wait) return wait;
+  const d = dayOf().data, cr = d.creative || {}, G = d.goal_cpa;
+  const share = v => M.pctShort(v);
+  const out = h('div', { class: 'l7-rows' });
+  const carry = card({ title: 'What carries the spend', answer: `Last 7 days, ${M.money(cr.spend7)} on Meta. The share is each ad's part of that.` });
+  carry.append(h('div', { class: 'l7-moves' }, (cr.carriers || []).map(a => adMove(a, 'c', `${share(a.share)} of the week's spend. 7 days ${M.money((a.d7 || {}).spend)}, ${M.int((a.d7 || {}).sales)} sales${(a.d7 || {}).cpa != null ? ' at ' + M.money(a.d7.cpa) : ''}${a.video && (a.y || {}).hook != null ? `. Hook ${M.pct(a.y.hook, 0)}, hold ${M.pct(a.y.hold, 0)}` : ''}.`))));
+  if (!(cr.carriers || []).length) carry.append(h('p', { class: 'l7-note' }, 'No ad spent in the last 7 days.'));
+  out.append(carry);
+  const pair = h('div', { class: 'l7-pair' });
+  const win = card({ title: 'Make more of these', answer: G != null ? `3+ sales in 7 days at or under the ${M.money(G)} goal.` : 'No goal cost per sale set, so no winners are called.' });
+  win.append((cr.winners || []).length ? h('div', { class: 'l7-moves' }, cr.winners.map(a => adMove(a, 'w'))) : h('p', { class: 'l7-note' }, 'No ad is there yet.'));
+  const tired = card({ title: 'Getting tired', answer: 'Click-through down 20%+ against the week before, and the same people seeing it more. New creative, not more budget.' });
+  tired.append((cr.tired || []).length ? h('div', { class: 'l7-moves' }, cr.tired.map(a => adMove(a, 't', a.tired ? `CTR ${M.pct(a.tired.ctr_from, 2)} to ${M.pct(a.tired.ctr_to, 2)}, frequency ${(+a.tired.freq_from).toFixed(1)} to ${(+a.tired.freq_to).toFixed(1)}.` : null))) : h('p', { class: 'l7-note' }, 'Nothing is wearing out.'));
+  pair.append(win, tired); out.append(pair);
+  const waitC = card({ title: 'New ads in their wait window', answer: 'Not judged until 2x the goal is spent and 3 days have passed. Leave them alone.' });
+  waitC.append((cr.waiting || []).length ? h('div', { class: 'l7-moves' }, cr.waiting.map(a => adMove(a, 'n', `Day ${a.wait.days}${a.wait.left > 0 ? `, ${M.money(a.wait.left)} more to spend before a call` : ''}. Spent ${M.money((a.d7 || {}).spend)} so far.`))) : h('p', { class: 'l7-note' }, 'No new ads waiting.'));
+  const con = card({ title: 'Concepts', answer: 'Ads grouped by the test number at the start of the name, last 7 days.' });
+  con.append(table7({ density: 'compact', rows: (cr.concepts || []).map(x => ({ ...x, topName: x.top ? x.top.name : '' })), sortKey: 'spend', cols: [
+    { key: 'test', label: 'Test' }, { key: 'ads', label: 'Ads', num: true, fmt: v => M.int(v) },
+    { key: 'spend', label: 'Spend', num: true, fmt: v => M.money(v) }, { key: 'share', label: 'Share', num: true, fmt: v => M.pctShort(v) },
+    { key: 'sales', label: 'Sales', num: true, fmt: v => M.int(v) },
+    { key: 'cpa', label: 'Per sale', num: true, fmt: v => goalCell(v == null ? M.DASH : M.money(v), M.goalTone(v, G, true), true) },
+    { key: 'roas', label: 'ROAS', num: true, fmt: v => M.xx(v) }, { key: 'topName', label: 'Best ad' } ], empty: 'No numbered tests spent this week.' }));
+  out.append(h('div', { class: 'l7-pair' }, waitC, con));
+  return out;
+}
+
 /* ---------- why: the store, who gets credit, the funnel ---------- */
 function whyBlock() {
   const act = DATA && DATA.act_id;
   const w = act ? WHY.get(act) : null;
-  const head = h('div', { class: 'ci7-sech' }, h('h2', null, 'Why'), h('span', { class: 'l7-wn' }, 'Last 7 days against the 7 before'));
+  const head = h('div', { class: 'ci7-sech' }, h('h2', null, 'The week behind it'), h('span', { class: 'l7-wn' }, 'Last 7 days against the 7 before: the trend, not the verdict'));
   if (!w || w.loading) return h('section', { class: 'ci7-why', 'aria-label': 'Why' }, head, h('div', { class: 'l7-pair' }, h('div', { class: 'l7-card' }, skeleton7('tiles')), h('div', { class: 'l7-card' }, skeleton7('tiles'))), h('div', { class: 'l7-card' }, skeleton7('tiles')));
   if (w.error) return h('section', { class: 'ci7-why', 'aria-label': 'Why' }, head, h('div', { class: 'l7-card' }, stateBox({ kind: 'error', title: 'The numbers did not load', text: errText(w.error), action: 'Try again', onAction: () => loadWhy(act, true) })));
   const d = w.data;
@@ -320,9 +449,23 @@ function question(q) {
 function paint() {
   if (!EL || !EL.isConnected) return;
   EL.replaceChildren(h('div', { class: 'l7 ci7' }, top(), TAB === 'rules' ? rulesTab() : checkBody()));
+  if (TAB === 'creative') fillThumbs(creativeAds());
 }
 function checkBody() {
-  return h('div', { class: 'l7-rows' }, brandTiles(), h('div', { id: 'ci7-calls' }, callsCard()), h('div', { id: 'ci7-whyw' }, DATA ? whyBlock() : null));
+  if (TAB === 'creative') return h('div', { class: 'l7-rows' }, brandTiles(), h('div', { id: 'ci7-dayw' }, creativeBody()));
+  if (HALF === 'pm') return h('div', { class: 'l7-rows' }, brandTiles(), h('div', { id: 'ci7-noww' }, nowBlock()), h('div', { id: 'ci7-calls' }, callsCard()), h('div', { id: 'ci7-budw' }, budgetsToday()));
+  return h('div', { class: 'l7-rows' }, brandTiles(), h('div', { id: 'ci7-dayw' }, dayHero()), h('div', { id: 'ci7-calls' }, callsCard()), h('div', { id: 'ci7-treew' }, treeCard()), h('div', { id: 'ci7-whyw' }, DATA ? whyBlock() : null));
+}
+function paintDay() {
+  if (!EL) return;
+  const a = EL.querySelector('#ci7-dayw'); if (a) a.replaceChildren(TAB === 'creative' ? creativeBody() : dayHero());
+  if (TAB === 'creative') fillThumbs(creativeAds());
+  const t = EL.querySelector('#ci7-treew'); if (t) t.replaceChildren(treeCard());
+}
+function paintNow() {
+  if (!EL) return;
+  const a = EL.querySelector('#ci7-noww'); if (a) a.replaceChildren(nowBlock());
+  const b = EL.querySelector('#ci7-budw'); if (b) b.replaceChildren(budgetsToday());
 }
 function paintCalls() { const x = EL && EL.querySelector('#ci7-calls'); if (x) x.replaceChildren(callsCard()); }
 function paintWhy() { const x = EL && EL.querySelector('#ci7-whyw'); if (x) x.replaceChildren(DATA ? whyBlock() : ''); }
@@ -351,11 +494,29 @@ async function loadWhy(act, fresh = false) {
   WHY.set(act, r.data ? { data: r.data } : { error: r.error || 'No answer' });
   if (EL && DATA && DATA.act_id === act) paintWhy();
 }
+/* the morning read and the afternoon read: read once a session per brand (Refresh reads again) */
+async function loadDay(act, fresh = false) {
+  const have = DAY.get(act);
+  if (have && !fresh && (have.data || have.loading)) return have.loading || null;
+  const p = readDay(act, { fresh }).then(r => { DAY.set(act, r.data ? { data: r.data } : { error: r.error || 'No answer' }); if (EL && ACT === act) paintDay(); });
+  DAY.set(act, { loading: p });
+  if (EL && ACT === act) paintDay();
+  return p;
+}
+async function loadNow(act, fresh = false) {
+  const have = NOW.get(act);
+  if (have && !fresh && (have.data || have.loading)) return have.loading || null;
+  const p = readNow(act, { fresh }).then(r => { NOW.set(act, r.data ? { data: r.data } : { error: r.error || 'No answer' }); if (EL && ACT === act) paintNow(); });
+  NOW.set(act, { loading: p });
+  if (EL && ACT === act) paintNow();
+  return p;
+}
 async function openBrand(act) {
   if (!act) return;
   ACT = act; SHOW_HELD = false; try { localStorage.setItem(LS, act); } catch {}
   const my = ++TICKET;
-  DATA = null; paint();
+  DATA = null; OPEN.clear(); paint();
+  if (HALF === 'pm' && TAB !== 'creative') loadNow(act); else loadDay(act);
   const slot = CHIPS && CHIPS.today ? M.slotFor(CHIPS.today, HALF) : null;
   loadBuyer(act).then(() => { if (my === TICKET && EL) { BUYER_VIEW(); } });
   const r = await readCalls(act, slot);
@@ -363,7 +524,8 @@ async function openBrand(act) {
   if (!r.data) { EL.replaceChildren(h('div', { class: 'l7 ci7' }, top(), h('div', { class: 'l7-rows' }, brandTiles(), h('div', { class: 'l7-card' }, stateBox({ kind: 'error', title: 'This brand did not load', text: errText(r.error), action: 'Try again', onAction: () => openBrand(act) }))))); return; }
   DATA = r.data; RULES = { ...(DATA.rules || {}) };
   paint();
-  loadWhy(act);
+  if (HALF === 'pm' && TAB !== 'creative') { await loadNow(act); }
+  else { await loadDay(act); if (my === TICKET) loadWhy(act); }
   prefetchOthers(my);
 }
 /* the buyer list for a brand just landed: redraw its calls and the tiles */

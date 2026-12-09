@@ -70,6 +70,7 @@ import { morningTick, handleMorning } from './morning.js';
 import { coleMorningTick, handleColeMorning, goalMer } from './colemorning.js';
 import { handleMorningReport, breakEvenOf } from './morningreport.js';
 import { handleBuyingCheckin } from './buyingcheckin.js';
+import { brandNow } from './checknow.js';
 import { standingTick, handleStanding, handleClientUpdateButton } from './standing.js';
 import { todayTick } from './todaypost.js';
 import { laneBlocks, laneLines, lanePost, laneWho, laneOwner, fyi, roundupTick } from './lane.js';
@@ -8197,7 +8198,8 @@ async function morningClients(env) {
 /* morningreport.js: Cole's Morning report page (2026-12-08). spendFor = the Daily Brief's spend per day; liveDailyBudget = today's
    Meta budgets; googleToken = the service account's domain-wide delegation (Google Tasks); fetch = the counted xfetch. */
 /* Buying check-in (owner only; buyingcheckin.js): the Morning report's reads plus Triple Whale's pixel funnel for a window. */
-function buyingCheckinDeps() { return { centralDate, centralHour, addDays, listAccounts, spendFor, twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map }; }
+function buyingCheckinDeps() { return { centralDate, centralHour, addDays, listAccounts, spendFor, twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map,
+  brandNow: (env, a, o) => brandNow(env, autoDeps(), a, o) }; }
 function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n), clientDailies: morningClients }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
 /* meetings.js: Fireflies in, Asana / the weekly report / Requests / Slack out. */

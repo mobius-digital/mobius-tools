@@ -153,3 +153,57 @@ export const QUESTIONS = [
 
 const DASHES = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g');
 export const clean = s => String(s == null ? '' : s).replace(DASHES, ',');
+
+/* ---------- the morning read (yesterday) and the afternoon read (today), 2026-12-09 rework ---------- */
+/** "3d $62 · 7d $66": a number over the trend windows, for the line under a tile or cell. */
+export function trend(d3, d7, key, fmt) {
+  const v = w => (w && w[key] != null ? fmt(w[key]) : DASH);
+  return `3d ${v(d3)} · 7d ${v(d7)}`;
+}
+/** good | bad | null against a goal. low = lower is better (cost per sale). */
+export function goalTone(v, goal, low) {
+  v = n(v); goal = n(goal);
+  if (v == null || goal == null) return null;
+  return low ? (v <= goal ? 'good' : 'bad') : (v >= goal ? 'good' : 'bad');
+}
+/** The morning's one line for a brand: yesterday against goal, with the week as the trend. */
+export function daySay(day) {
+  if (!day) return '';
+  const y = day.ads && day.ads.y, w = day.ads && day.ads.d7, s = day.store && day.store.y, floor = n(day.floor), G = n(day.goal_cpa);
+  if (!y) return 'No Meta spend yesterday.';
+  const bits = [];
+  if (s && s.mer != null && floor != null) bits.push(`Store MER ${xx(s.mer)} yesterday, ${s.mer >= floor ? 'over' : 'under'} the ${xx(floor)} floor`);
+  if (y.cpa != null && G != null) bits.push(`Meta ${money(y.cpa)} a sale against the ${money(G)} goal`);
+  else if (y.spend > 0 && !(y.sales > 0)) bits.push(`${money(y.spend)} on Meta with no Triple Whale sale yet`);
+  if (w && w.cpa != null) bits.push(`${money(w.cpa)} over 7 days`);
+  return bits.length ? bits.join('. ') + '.' : `${money(y.spend)} spent yesterday.`;
+}
+/** A row of the campaign tree: one window's numbers flattened onto the row, so the table sorts on them. */
+const flat = r => {
+  const y = r.y || {}, d3 = r.d3 || {}, d7 = r.d7 || {};
+  return { id: r.level + ':' + r.id, oid: r.id, level: r.level, name: r.name, budget: r.budget ?? null, video: !!r.video,
+    spend: y.spend ?? null, sales: y.sales ?? null, cpa: y.cpa ?? null, roas: y.roas ?? null, first: y.first ?? null, meta: y.meta_sales ?? null,
+    ctr: y.ctr ?? null, cpm: y.cpm ?? null, freq: y.freq ?? null, hook: y.hook ?? null, hold: y.hold ?? null, atc: y.atc ?? null, checkouts: y.checkouts ?? null,
+    cpa3: d3.cpa ?? null, cpa7: d7.cpa ?? null, spend7: d7.spend ?? null, roas7: d7.roas ?? null, tired: r.tired || null, wait: r.wait || null };
+};
+/** campaigns > ad sets > ads as treeTable7 rows. Pure. */
+export function treeRows(campaigns) {
+  return (campaigns || []).map(c => ({ ...flat(c), children: (c.sets || []).map(s => ({ ...flat(s), children: (s.ads || []).map(a => flat(a)) })) }));
+}
+/** Today so far against normal by this hour: [{ key, label, now, normal, vs }] for the four tiles. Pure. */
+export function nowTiles(now) {
+  if (!now) return [];
+  const t = now.today_so_far || {}, b = now.normal_by_now || {}, v = now.vs || {};
+  return [['revenue', 'Store revenue', money], ['orders', 'Orders', int], ['spend', 'Ad spend', money], ['mer', 'MER', xx]]
+    .map(([key, label, f]) => ({ key, label, now: t[key] == null ? DASH : f(t[key]), normal: b[key] == null ? DASH : f(b[key]), vs: n(v[key]), raw: n(t[key]) }));
+}
+/** The afternoon's one line. */
+export function nowSay(nw) {
+  if (!nw || !nw.now) return 'Today is not read yet for this brand.';
+  const bad = (nw.signs || []).filter(s => s.level === 'high' || s.level === 'med');
+  const v = nw.now.vs || {}, share = n(nw.now.share_of_day);
+  if (bad.length) return bad[0].text;
+  if (v.revenue != null) return `Revenue is at ${Math.round(v.revenue * 100)}% of a normal day by this hour${share != null ? ` (${Math.round(share * 100)}% of a normal day's sales are usually in by now)` : ''}. Nothing looks broken.`;
+  return 'Nothing looks broken so far today.';
+}
+export const pctShort = v => (n(v) == null ? DASH : Math.round(n(v) * 100) + '%');

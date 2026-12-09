@@ -184,8 +184,8 @@ function fresh() {
   db.exec(`CREATE TABLE connections (brand_id TEXT, kind TEXT, external_id TEXT)`);
   db.exec(`CREATE TABLE daily_insights (act_id TEXT, date TEXT, spend REAL, impressions INTEGER, reach INTEGER, clicks INTEGER, link_clicks INTEGER, purchases REAL, revenue REAL)`);
   db.exec(`CREATE TABLE tw_ad_attr (act_id TEXT, date TEXT, ad_id TEXT, model TEXT, revenue REAL, orders REAL, platform TEXT)`);
-  db.exec(`CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL)`);
-  db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT, adset_id TEXT, campaign_id TEXT)`);
+  db.exec(`CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL, impressions INTEGER DEFAULT 0, reach INTEGER DEFAULT 0, link_clicks INTEGER DEFAULT 0, video_3s INTEGER DEFAULT 0, video_thruplay INTEGER DEFAULT 0, add_to_cart REAL DEFAULT 0, initiate_checkout REAL DEFAULT 0, purchases REAL DEFAULT 0, revenue REAL DEFAULT 0)`);
+  db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT, adset_id TEXT, campaign_id TEXT, status TEXT, first_spend_date TEXT)`);
   db.exec(`CREATE TABLE meta_campaigns (act_id TEXT, campaign_id TEXT PRIMARY KEY, name TEXT, objective TEXT, status TEXT, daily_budget REAL)`);
   db.exec(`CREATE TABLE meta_adsets (act_id TEXT, adset_id TEXT PRIMARY KEY, campaign_id TEXT, name TEXT, status TEXT, daily_budget REAL)`);
   db.exec(`INSERT INTO connections VALUES ('brand_northlake_golf', 'meta', 'act_100'), ('brand_copper_kettle', 'meta', 'act_200')`);
@@ -195,15 +195,18 @@ function fresh() {
     db.prepare(`INSERT INTO daily_insights VALUES ('act_100', ?, 800, 80000, 40000, 1800, 1600, 40, 3200)`).run(dt);
     db.prepare(`INSERT INTO daily_insights VALUES ('act_200', ?, 170, 3000, 2000, 20, 0, 2, 120)`).run(dt);
     /* the CBO winner: $300 a day, 12 sales a day ($25); the ABO test: $60 a day, 1 sale every other day */
-    db.prepare(`INSERT INTO ad_daily VALUES ('act_100', 'A1', ?, ?)`).run(dt, dt === TODAY ? 90 : 300);
-    db.prepare(`INSERT INTO ad_daily VALUES ('act_100', 'T1', ?, ?)`).run(dt, dt === TODAY ? 50 : 60);
+    /* A1: CTR 2% and frequency 1.5 until the last 3 days, then 1.2% at frequency 2.4 (tired) */
+    const late = i >= 1 && i <= 3;
+    db.prepare(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, reach, link_clicks, video_3s, video_thruplay, add_to_cart, initiate_checkout, purchases, revenue) VALUES ('act_100', 'A1', ?, ?, 30000, ?, ?, 9000, 3000, 40, 20, 14, 1400)`).run(dt, dt === TODAY ? 90 : 300, late ? 12500 : 20000, late ? 360 : 600);
+    db.prepare(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, reach, link_clicks) VALUES ('act_100', 'T1', ?, ?, 4000, 3000, 40)`).run(dt, dt === TODAY ? 50 : 60);
+    if (i === 1 || i === 2) db.prepare(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, reach, link_clicks) VALUES ('act_100', 'N1', ?, 20, 2000, 1800, 30)`).run(dt);
     if (dt !== TODAY) {
       db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'A1', 'lastPlatformClick', 1200, 12, 'facebook-ads')`).run(dt);
       db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'A1', 'fullFirstClick', 1300, 13, 'facebook-ads')`).run(dt);
       if (i % 2 === 0) db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'T1', 'lastPlatformClick', 50, 1, 'facebook-ads')`).run(dt);
     }
   }
-  db.exec(`INSERT INTO ads VALUES ('act_100', 'A1', 'Putter video', 'S1', 'C1'), ('act_100', 'T1', 'Test still', 'S2', 'C2')`);
+  db.exec(`INSERT INTO ads VALUES ('act_100', 'A1', '412 B | Putter video', 'S1', 'C1', 'ACTIVE', NULL), ('act_100', 'T1', 'Test still', 'S2', 'C2', 'ACTIVE', NULL), ('act_100', 'N1', '415 A | New still', 'S1', 'C1', 'ACTIVE', NULL)`);
   db.exec(`INSERT INTO meta_campaigns VALUES ('act_100', 'C1', 'Holiday | CBO', 'OUTCOME_SALES', 'ACTIVE', 300),
     ('act_100', 'C2', 'Testing | ABO', 'OUTCOME_SALES', 'ACTIVE', NULL), ('act_100', 'C3', 'Giveaway', 'OUTCOME_LEADS', 'ACTIVE', 200), ('act_100', 'C4', 'Old', 'OUTCOME_SALES', 'PAUSED', 500)`);
   db.exec(`INSERT INTO meta_adsets VALUES ('act_100', 'S1', 'C1', 'Holiday | Everyone', 'ACTIVE', NULL), ('act_100', 'S2', 'C2', 'Test 412', 'ACTIVE', 60)`);
@@ -360,6 +363,71 @@ await ok('a failed Triple Whale read leaves the site steps null and says so, nev
   assert.ok(b.errors.some(e => /Triple Whale funnel/.test(e)));
   assert.ok(b.missing.some(m => /did not send the site funnel/.test(m)));
 });
+
+/* ---------- the day read (morning: yesterday) and the now read (afternoon: today) ---------- */
+{
+  const { metricsOf, tiredOf, waitOf } = await import('./src/buyingcheckin.js');
+  await ok('metricsOf: ratios null on a 0 base, hook and hold only on video', () => {
+    const m = metricsOf({ spend: 100, impressions: 10000, reach: 5000, link_clicks: 150, video_3s: 0, video_thruplay: 0, add_to_cart: 4, initiate_checkout: 2, purchases: 3, revenue: 300, tw: 2, tw_rev: 250, tw1: 3, tw1_rev: 320 });
+    assert.equal(m.cpa, 50); assert.equal(m.roas, 2.5); assert.equal(m.ctr, 0.015); assert.equal(m.cpm, 10); assert.equal(m.freq, 2);
+    assert.equal(m.hook, null); assert.equal(m.hold, null); assert.equal(m.first, 3); assert.equal(m.meta_sales, 3); assert.equal(m.checkouts, 2);
+    assert.equal(metricsOf({ spend: 0, impressions: 0, tw: 0 }), null);
+    assert.equal(metricsOf({ spend: 50, impressions: 1000, tw: 0, tw_rev: 0 }).cpa, null);
+  });
+  await ok('tired = CTR down 20% AND frequency up, with $30+ spend in 3 days', () => {
+    assert.ok(tiredOf({ spend: 90, ctr: 0.012, freq: 2.4 }, { spend: 700, ctr: 0.02, freq: 1.5 }));
+    assert.equal(tiredOf({ spend: 90, ctr: 0.012, freq: 1.4 }, { spend: 700, ctr: 0.02, freq: 1.5 }), null, 'frequency not up');
+    assert.equal(tiredOf({ spend: 90, ctr: 0.018, freq: 2.4 }, { spend: 700, ctr: 0.02, freq: 1.5 }), null, 'only 10% down');
+    assert.equal(tiredOf({ spend: 20, ctr: 0.01, freq: 3 }, { spend: 700, ctr: 0.02, freq: 1.5 }), null, 'too little spend');
+  });
+  await ok('wait window: under 3 days, or under 2x goal with no sale', () => {
+    assert.deepEqual(waitOf('2026-12-07', '2026-12-08', 40, 0, 30), { days: 2, left: 20 });
+    assert.deepEqual(waitOf('2026-12-01', '2026-12-08', 40, 0, 30), { days: 8, left: 20 });
+    assert.equal(waitOf('2026-12-01', '2026-12-08', 80, 0, 30), null, 'spent past 2x goal and 3 days: judged');
+    assert.equal(waitOf('2026-12-01', '2026-12-08', 40, 2, 30), null, 'has sales and 3+ days');
+  });
+  await ok('part=day: yesterday is the headline per campaign, ad set and ad, with 3 and 7 days beside it', async () => {
+    fresh();
+    const r = await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=day');
+    assert.equal(r.status, 200);
+    const b = r.body;
+    assert.equal(b.part, 'day'); assert.equal(b.day, '2026-12-08');
+    assert.equal(b.ads.y.spend, 380); assert.equal(b.ads.y.sales, 12);
+    assert.equal(b.ads.d7.sales, 87);
+    assert.equal(b.store.y.mer, 3); assert.equal(b.store.d7.mer, 3);
+    const c1 = b.campaigns.find(c => c.id === 'C1');
+    assert.equal(c1.y.spend, 320); assert.equal(c1.y.sales, 12); assert.equal(c1.y.cpa, 26.67); assert.equal(c1.budget, 300);
+    assert.equal(c1.sets[0].ads[0].id, 'A1');
+    const a1 = c1.sets[0].ads[0];
+    assert.ok(a1.video); assert.equal(a1.y.hook, 0.3); assert.equal(a1.y.first, 13); assert.equal(a1.y.meta_sales, 14); assert.equal(a1.y.atc, 40); assert.equal(a1.y.checkouts, 20);
+    assert.ok(b.campaigns.every(c => c.id !== 'C3'), 'no lead campaign');
+    assert.ok(b.creative.tired.some(x => x.id === 'A1'), 'A1 is tired');
+    assert.ok(b.creative.waiting.some(x => x.id === 'N1'), 'N1 is new');
+    assert.equal(b.creative.carriers[0].id, 'A1');
+    assert.equal(b.creative.concepts[0].test, '412');
+    assert.ok(b.creative.winners.some(x => x.id === 'A1'), 'A1 at $25 a sale is a winner');
+    assert.ok(!DASH.test(JSON.stringify(b)));
+  });
+  await ok('budget moves carry yesterday too', async () => {
+    fresh();
+    const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body;
+    const raise = b.moves.find(m => m.id === 'budget:campaign:C1');
+    assert.equal(raise.spendY, 320); assert.equal(raise.salesY, 12);
+  });
+  await ok('part=now: today against normal by this hour, budgets spent today, broken things flagged', async () => {
+    fresh();
+    const d = deps({ centralHour: () => 15, brandNow: async () => ({ today_so_far: { revenue: 900, orders: 9, spend: 500, mer: 1.8 }, normal_by_now: { revenue: 2000, orders: 20, spend: 600, mer: 3 }, normal_day: { revenue: 3000 }, vs: { revenue: 0.45 }, share_of_day: 0.66, curve: 'x', signs: [{ level: 'high', metric: 'revenue', text: 'Revenue is at 45% of a normal day by this hour.' }], notes: [] }) });
+    const r = await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=now', null, { d });
+    const b = r.body;
+    assert.equal(b.part, 'now'); assert.equal(b.now.vs.revenue, 0.45);
+    assert.equal(b.signs[0].level, 'high');
+    const c1 = b.budgets.find(x => x.id === 'budget:campaign:C1');
+    assert.equal(c1.spend, 90); assert.equal(c1.budget, 300);
+    const s2 = b.budgets.find(x => x.id === 'budget:adset:S2');
+    assert.equal(s2.spend, 50);
+    assert.ok(!DASH.test(JSON.stringify(b)));
+  });
+}
 
 console.log(`\n${n} passed${process.exitCode ? ', some FAILED' : ''}`);
 

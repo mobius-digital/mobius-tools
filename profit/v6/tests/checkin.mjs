@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as M from '../pages/checkin/model.js';
-import { sampleChips, sampleBrand, sampleCalls, sampleWhy, sampleWrite, _resetSample } from '../pages/checkin/sample.js';
+import { sampleChips, sampleBrand, sampleCalls, sampleWhy, sampleWrite, sampleDay, sampleNow, _resetSample } from '../pages/checkin/sample.js';
 import { WRITES } from '../write.js';
 
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
@@ -146,6 +146,37 @@ await (async () => {
   assert.equal(sampleBrand('brand_summit_sticks').rules.mon_thu.decision, 'no');
   n++; console.log('PASS  the sample writes: dry run, write, decision, rule');
 })();
+
+ok('the morning read: yesterday is the headline, the tree carries 3 and 7 days, the line names the goal', () => {
+  const d = sampleDay('brand_northlake_golf');
+  const rows = M.treeRows(d.campaigns);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, 'campaign:cmp_1');
+  assert.equal(rows[0].children.length, 2);
+  const set = rows[0].children[0];
+  assert.equal(set.children.length, 2);
+  assert.equal(set.spend, set.children.reduce((a, r) => a + r.spend, 0));
+  const v = set.children.find(r => r.video);
+  assert.ok(v.tired && v.cpa7 != null && v.hook != null);
+  assert.ok(rows[0].children[1].children[0].wait);
+  const say = M.daySay(d);
+  assert.match(say, /yesterday/); assert.match(say, /goal/);
+  assert.ok(!DASH.test(say));
+  assert.equal(M.daySay({ ads: {} }), 'No Meta spend yesterday.');
+  assert.equal(M.trend({ cpa: 40 }, null, 'cpa', M.money), '3d $40 · 7d -');
+  assert.equal(M.goalTone(30, 40, true), 'good'); assert.equal(M.goalTone(3, 2.5), 'good'); assert.equal(M.goalTone(null, 40, true), null);
+});
+
+ok('the afternoon read: today against normal by now, the first sign is the line', () => {
+  const nw = sampleNow('brand_northlake_golf');
+  const t = M.nowTiles(nw.now);
+  assert.deepEqual(t.map(x => x.key), ['revenue', 'orders', 'spend', 'mer']);
+  assert.equal(t[0].now, '$1,120'); assert.equal(t[0].normal, '$1,810'); assert.equal(t[0].vs, 0.62);
+  assert.match(M.nowSay(nw), /No orders in the last 3 hours/);
+  assert.match(M.nowSay({ now: { vs: { revenue: 0.95 }, share_of_day: 0.5 }, signs: [] }), /95% of a normal day/);
+  assert.equal(M.nowSay(null), 'Today is not read yet for this brand.');
+  assert.ok(nw.budgets.some(b => b.flag));
+});
 
 ok('every write the page sends is a write.js name; no innerHTML, no dashes', () => {
   const dir = new URL('../pages/checkin/', import.meta.url);
