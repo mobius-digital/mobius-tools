@@ -58,10 +58,11 @@ export const CATALOG = [
     when: 'Each morning for yesterday, when Cole taps Send (or auto post is on). A missed day of the last two gets its own post; ad spend by channel goes in the thread. A draft the team edited goes out as their text.',
     why: 'The client sees yesterday and the month so far against the goal without opening anything.',
     where: ['worker.js:sendBrief', 'worker.js:editClientPost'],
-    /* The real renderer (clientpost.js dailyCard, 2026-11-26), drawn from made up numbers. */
-    example: () => { const { text, blocks } = dailyCard({ brand: B1, date: '2026-11-25', today: '2026-11-26', at: AT, now: AT,
-      day: { sales: 3240, spend: 1200, mer: 2.70, amer: 1.35, plan: 3000 }, month: { ym: '2026-11', sales: 61200, plan: 75000, spend: 24000, new_rev: 30100 },
-      others: [3900, 2800], next: 'Black Friday ads go live tonight at 6pm.' }); return { text, blocks }; } }),
+    /* The real renderer (clientpost.js dailyCard, round 2 2026-12-09: a bar per section from its MER against the goal),
+       drawn from made up numbers. */
+    example: () => { const { text, blocks, attachments } = dailyCard({ brand: B1, date: '2026-11-25', today: '2026-11-26', goal_mer: 2.5, break_even: 1.8,
+      day: { sales: 3240, spend: 1200, mer: 2.70, amer: 1.35, plan: 3000 }, week: { from: '2026-11-23', sales: 8100, spend: 3600 },
+      month: { ym: '2026-11', sales: 61200, plan: 75000, spend: 24000, new_rev: 30100 } }); return { text, blocks, attachments }; } }),
   E('client_daily_thread_failed', CLIENT, 'Client daily thread did not post', {
     channel: 'internal channel', who: 'Cole', kind: 'internal_alert', status: 'move', audit: 'a23', onRenderer: true,
     when: 'Right after a client daily went out but its thread reply failed.',

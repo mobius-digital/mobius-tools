@@ -41,6 +41,7 @@ import { handleMake as handleMakeApp, serveMakeMedia, runExit } from './make.js'
 import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, useFetch as calendarFetch, calendarData, teamOf as calendarTeam, clientCalendarFor } from './calendar.js';
 /* The client posts (2026-10-19 reporting audit): the six-line daily and the weekly / monthly shape, built from stored numbers. */
 import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
+import { dailyStyle, threadStyle, dailyModel, STYLES } from './clientstyles.js';
 import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
 /* Brand costs and net profit after fixed costs (2026-11-25): the same pure functions the profit worker prices with. */
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
@@ -3546,23 +3547,57 @@ async function postClientNote(env, acct, date, channel, note, { post = slackPost
 
 /** The test send (POST /api/brief-test): the same build as sendBrief, posted to Cole's DM with the Locus app. The DM is
  *  opened by the bot, so the note (Cole's user token) lands in the same conversation, right under the daily. */
-async function briefTestSend(env, acct, { date = null, note = null } = {}, { api = slackApi, post = slackPost } = {}) {
+/** Post a list of messages best first: the first Slack takes wins. Each refusal is kept with Slack's own words, so the
+ *  round 3 trials say exactly what Slack would not draw (clientstyles.js). Returns { p, used, refused }. */
+async function postFirstTaken(env, post, channel, list, opts) {
+  const refused = [];
+  for (let i = 0; i < list.length; i++) {
+    const m = list[i];
+    try {
+      const p = await post(env, channel, m.text, m.blocks, { ...opts, ...(m.attachments ? { attachments: m.attachments } : {}) });
+      return { p, used: i, refused };
+    } catch (e) { refused.push({ try: i, error: String(e?.message || e) }); }
+  }
+  return { p: null, used: null, refused };
+}
+/** The test send (POST /api/brief-test): the same build as sendBrief, posted to Cole's DM with the Locus app. The DM is
+ *  opened by the bot, so the note (Cole's user token) lands in the same conversation, right under the daily.
+ *  ROUND 3 (2026-12-09 night): `style` 'a' | 'b' | 'c' posts a trial layout instead (clientstyles.js), each message led
+ *  by a "Layout A" line; when Slack refuses a shape the next safer one is posted and the refusal is in `refused`. */
+async function briefTestSend(env, acct, { date = null, note = null, style = null } = {}, { api = slackApi, post = slackPost } = {}) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? date : addDays(localDate(acct.tz || BRIEF_TZ), -1);
   const today = addDays(day, 1);
+  const st = String(style || '').toLowerCase();
+  if (style && !STYLES.includes(st)) return { error: `style must be one of ${STYLES.join(', ')}` };
   const full = await briefData(env, acct, day).catch(() => null);
   if (!full) return { error: `no numbers for ${acct.name} on ${day}` };
   const open = await api(env, 'conversations.open', { users: COLE_SLACK });
   const dm = open?.channel?.id;
   if (!dm) return { error: `could not open the DM with the app (${open?.error || 'no channel'})` };
-  const rest = await clientThreadFor(env, acct, day, full, today).catch(() => null);
-  const built = await clientDailyFor(env, acct, day, null, full, { card: true, thread: rest, today });
-  const top = await post(env, dm, built.text, built.blocks, { kind: 'client_daily', ...(built.attachments ? { attachments: built.attachments } : {}) });
-  let thread = null;
-  if (rest && top?.ts) thread = await post(env, dm, rest.text, rest.blocks, { kind: 'client_daily', thread_ts: top.ts, ...(rest.attachments ? { attachments: rest.attachments } : {}) });
+  let top, thread, used = null, threadUsed = null, refused = [];
+  if (st) {
+    const input = await clientDailyFor(env, acct, day, null, full, { raw: true, today });
+    const a = (full?.days || []).find(x => x.date === day)?.a;
+    const channels = a && a.sales != null ? await clientChannelsFor(env, acct, day, a).catch(() => []) : [];
+    const d = await postFirstTaken(env, post, dm, dailyStyle(st, input), { kind: 'client_daily' });
+    top = d.p; used = d.used; refused = d.refused.map(r => ({ part: 'daily', ...r }));
+    const tl = threadStyle(st, { currency: acct.currency, channels, date: day, today, daily: dailyModel(input) });
+    if (tl && top?.ts) {
+      const t = await postFirstTaken(env, post, dm, tl, { kind: 'client_daily', thread_ts: top.ts });
+      thread = t.p; threadUsed = t.used; refused.push(...t.refused.map(r => ({ part: 'thread', ...r })));
+    }
+  } else {
+    const rest = await clientThreadFor(env, acct, day, full, today).catch(() => null);
+    const built = await clientDailyFor(env, acct, day, null, full, { card: true, thread: rest, today });
+    top = await post(env, dm, built.text, built.blocks, { kind: 'client_daily', ...(built.attachments ? { attachments: built.attachments } : {}) });
+    if (rest && top?.ts) thread = await post(env, dm, rest.text, rest.blocks, { kind: 'client_daily', thread_ts: top.ts, ...(rest.attachments ? { attachments: rest.attachments } : {}) });
+  }
+  if (st && !top?.ts) return { error: `Slack refused every shape of layout ${st.toUpperCase()}`, refused };
   const n = String(note || '').trim() || (await briefNoteFor(env, acct.act_id, day).catch(() => null))
     || `Test note for ${acct.name}: this is where your note goes, as you, right under the daily.`;
   const noteMsg = top?.ts ? await post(env, dm, n, null, { asUser: true }) : null;
-  return { ok: true, act: acct.act_id, date: day, channel: dm, daily_ts: top?.ts || null, thread_ts: thread?.ts || null, note_ts: noteMsg?.ts || null };
+  return { ok: true, act: acct.act_id, date: day, channel: dm, daily_ts: top?.ts || null, thread_ts: thread?.ts || null, note_ts: noteMsg?.ts || null,
+    ...(st ? { style: st, daily_shape: used, thread_shape: threadUsed, refused } : {}) };
 }
 
 /* INTERNAL-ONLY BRANDS POST TO THEIR OWN CHANNEL (Cole, 2026-10-25: Lucky has no client channel, and the team still
@@ -3722,7 +3757,7 @@ async function clientChangesFor(env, acct, date) {
    (colemorning.js goalMer) and break-even (morningreport.js breakEvenOf); the gray "Yesterday's changes" block from the
    Change Log replaces WHAT WE'RE DOING. Cole's note is NEVER in the daily: sendBrief posts it as him, right under it.
    `next: false` (a missed day's catch-up post) leaves the changes block out. `thread` is kept for old callers. */
-async function clientDailyFor(env, acct, date, text, data, { next = true, card = false, thread, today = null } = {}) {
+async function clientDailyFor(env, acct, date, text, data, { next = true, card = false, thread, today = null, raw = false } = {}) {
   const days = (data?.days || []).filter(x => x.a?.sales != null && x.date <= date);
   const day = days.find(x => x.date === date) || null;
   const mtd = days.reduce((n, x) => n + (x.a.sales || 0), 0);
@@ -3742,7 +3777,9 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
   let week = null;
   const inWeek = days.filter(x => x.date >= wk);
   if (inWeek.length) {
-    week = { sales: inWeek.reduce((n, x) => n + salesOf(x), 0), spend: inWeek.reduce((n, x) => n + (x.a.spend || 0), 0) };
+    week = { sales: inWeek.reduce((n, x) => n + salesOf(x), 0), spend: inWeek.reduce((n, x) => n + (x.a.spend || 0), 0),
+      /* round 3: the week's plans = the sum of its days' plans (the month's goals split by day) */
+      plan: inWeek.reduce((n, x) => n + (x.f?.sales || 0), 0), spend_plan: inWeek.reduce((n, x) => n + (x.f?.spend || 0), 0) };
     if (wk < mStart) {
       const prevEnd = addDays(mStart, -1);
       const pd = await briefData(env, acct, prevEnd).catch(() => null);
@@ -3751,25 +3788,29 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
       if (W) { const sd = await storeDaily(env, acct, wk, prevEnd, { web: { from: wk, to: prevEnd } }).catch(() => null); if (sd?.scope === 'web') pWeb = Object.fromEntries(sd.days.map(d => [d.date, d.sales])); }
       /* the online store's week needs the online store split for those days too; without it the week is left out */
       if (!pd || (W && !pWeb)) week = null;
-      else for (const x of pDays) { week.sales += W ? (pWeb[x.date] || 0) : (x.a.sales || 0); week.spend += x.a.spend || 0; }
+      else for (const x of pDays) { week.sales += W ? (pWeb[x.date] || 0) : (x.a.sales || 0); week.spend += x.a.spend || 0; week.plan += x.f?.sales || 0; week.spend_plan += x.f?.spend || 0; }
     }
   }
   if (week) week.from = wk;
-  const m = dailyCard({
+  const input = {
     extra: ch.extra, scope: W ? 'web' : null,
     goal_mer: goalMer(data, acct), break_even: breakEvenOf(acct),
     changes: changeLines(chRows, acct.currency), updates_url: UPDATES_URL(acct.act_id),
     brand: acct.name, date, currency: acct.currency,
-    day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null, plan_mer: day?.f?.mer ?? null },
+    day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null, plan_mer: day?.f?.mer ?? null, spend_plan: day?.f?.spend ?? null },
     week,
     /* "plan" = the plan TO DATE (the month's sales goal split evenly, the days so far), not the whole month's. */
     month: { ym: monthOf(date), sales: W ? webMonth : days.length ? mtd : (data?.mtd?.sales ?? null),
       plan: days.some(x => x.f?.sales != null) ? days.reduce((n, x) => n + (x.f?.sales || 0), 0) : (data?.mtd?.sales_f ?? null),
-      spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null) },
+      spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null),
+      spend_plan: days.some(x => x.f?.spend != null) ? days.reduce((n, x) => n + (x.f?.spend || 0), 0) : null },
     /* No goal typed for the month: no inherited number reaches the client, "No goal set for <Month>" instead. */
     goal_set: data?.goals_planned !== false,
     today: today || localDate(acct.tz || BRIEF_TZ),
-  });
+  };
+  /* raw: the numbers themselves, for the round 3 trial styles (clientstyles.js dailyStyle) */
+  if (raw) return input;
+  const m = dailyCard(input);
   return card ? m : m.plain;
 }
 /** The weekly / monthly client post (clientpost.js weeklyPost) for a report row: How we read it (approved by a person,
@@ -10678,9 +10719,10 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     if (path === '/api/cole-morning' || path === '/api/cole-morning/send') return handleColeMorning(request, env, path, isOwner, coleMorningDeps(), json);
     /* Cole's Morning report page and its flag buttons (owner only; morningreport.js). */
     if (path === '/api/morning-report' || path.startsWith('/api/morning-report/')) return handleMorningReport(request, env, url, path, isOwner, morningReportDeps(), json);
-    /* TEST SEND OF THE CLIENT DAILY (round 2, 2026-12-09 night; owner only). POST {act, date?, note?}: builds today's
+    /* TEST SEND OF THE CLIENT DAILY (round 2, 2026-12-09 night; owner only). POST {act, date?, note?, style?}: builds today's
        daily, its thread and a note exactly as sendBrief would, and posts them to Cole's own DM with the Locus app
-       instead of the client channel: the daily and thread as the bot, the note as Cole. Nothing is recorded as sent. */
+       instead of the client channel: the daily and thread as the bot, the note as Cole. Nothing is recorded as sent.
+       style a | b | c (round 3) posts a trial layout (clientstyles.js); the answer lists any shape Slack refused, in its words. */
     if (path === '/api/brief-test' && request.method === 'POST') {
       if (!isOwner) return json({ error: 'Only the owner sends a test daily.' }, 403);
       const b = await request.json().catch(() => ({}));

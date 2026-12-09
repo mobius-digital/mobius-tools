@@ -226,7 +226,9 @@ export async function slackPostWith(env, xfetch, channel, text, blocks, opts = {
     if (jr.ok || inv?.ok || inv?.error === 'already_in_channel') j = await send({ ...base, username: opts.username || 'Mobius Account Health', ...face });
     else j.error = `not_in_channel - add the Locus app to that channel in Slack (/invite @Locus)${jr.error ? `; join failed: ${jr.error}` : ''}${inv?.error ? `; invite as Cole failed: ${inv.error}` : ''}`;
   }
-  if (!j.ok) throw new Error(`Slack: ${j.error || 'unknown error'}`);
+  /* Slack's own reasons ride along (an invalid_blocks names the block and the field), so a refused layout says why */
+  const why = Array.isArray(j.response_metadata?.messages) && j.response_metadata.messages.length ? ` (${j.response_metadata.messages.join('; ')})` : '';
+  if (!j.ok) throw new Error(`Slack: ${j.error || 'unknown error'}${why}`);
   return { ts: j.ts, channel: j.channel };
 }
 
