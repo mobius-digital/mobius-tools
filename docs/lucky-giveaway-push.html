@@ -1,0 +1,228 @@
+<title>Lucky Giveaway Push</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* Layout: one column checklist. Scorecard, then today's steps, then copy-paste messages, details folded away */
+:root{
+  --bg:#f2f5f2; --panel:#ffffff; --fg:#14231c; --muted:#5a6b62; --line:#d7e0da;
+  --green:#0f3b2e; --gold:#b98d2c; --goldsoft:#f4ead2; --red:#b3402e; --redsoft:#f8e4df; --ok:#2f7a4f; --oksoft:#e0f0e6;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Source Sans 3","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1612; --panel:#15211b; --fg:#e7eee9; --muted:#9fb1a7; --line:#27372f;
+  --green:#7fc4a2; --gold:#e0b65a; --goldsoft:#33291a; --red:#f08a76; --redsoft:#3a1f1a; --ok:#7fd1a0; --oksoft:#173326; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1612; --panel:#15211b; --fg:#e7eee9; --muted:#9fb1a7; --line:#27372f;
+  --green:#7fc4a2; --gold:#e0b65a; --goldsoft:#33291a; --red:#f08a76; --redsoft:#3a1f1a; --ok:#7fd1a0; --oksoft:#173326; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.55 var(--body)}
+.wrap{max-width:780px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:34px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.05}
+h1{font-size:clamp(38px,8vw,58px);font-weight:800;color:var(--green);text-transform:uppercase}
+h2{font-size:28px;font-weight:700;text-transform:uppercase;color:var(--green)}
+h3{font-size:20px;font-weight:700}
+p{margin:0;max-width:65ch}
+.eyebrow{font:700 12px/1 var(--body);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin-bottom:8px}
+.sec{display:grid;gap:12px}
+.small{font-size:14px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:2px;align-content:start}
+.kpi .n{font-family:var(--display);font-size:38px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:14px;color:var(--muted)}
+.kpi.bad .n{color:var(--red)} .kpi.good .n{color:var(--ok)}
+.verdict{background:var(--green);color:#fff;border-radius:12px;padding:16px 18px;font-size:17px}
+:root[data-theme="dark"] .verdict{color:#0d1612}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .verdict{color:#0d1612}}
+.steps{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.steps li{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:start}
+.steps input{width:20px;height:20px;margin-top:2px;accent-color:var(--ok)}
+.steps label{cursor:pointer}
+.steps .t{font-weight:700}
+.steps .s{display:block;font-size:14px;color:var(--muted)}
+.msg{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:10px;min-width:0}
+.msg .top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.msg .to{font:700 12px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--gold)}
+.msg pre{margin:0;white-space:pre-wrap;word-wrap:break-word;font:15px/1.5 var(--body);background:var(--bg);border-radius:8px;padding:12px;min-width:0}
+button.copy{font:700 13px var(--body);padding:7px 14px;border-radius:999px;border:1px solid var(--gold);background:var(--goldsoft);color:var(--fg);cursor:pointer}
+button.copy:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 16px}
+details[open]{padding-bottom:14px}
+summary{cursor:pointer;padding:14px 0;font-family:var(--display);font-size:20px;font-weight:700;text-transform:uppercase;color:var(--green)}
+details .in{display:grid;gap:10px}
+details ul,details ol{margin:0;padding-left:20px;display:grid;gap:5px}
+.vid{border-top:1px solid var(--line);padding-top:10px;display:grid;gap:2px}
+.vid:first-child{border-top:0;padding-top:0}
+.vid b{font-weight:700}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Lucky Golf · Fit Your Foursome · ends Nov 16</div>
+    <h1>Cole's giveaway steps</h1>
+  </header>
+
+  <section class="sec">
+    <h2>How it's doing</h2>
+    <div class="kpis">
+      <div class="kpi"><span class="n">143</span><span class="l">entries total, since Oct 14</span></div>
+      <div class="kpi good"><span class="n">70%</span><span class="l">of page visitors enter (101 of 144 on Oct 20)</span></div>
+      <div class="kpi good"><span class="n">$0.44</span><span class="l">per entry ($44 of ads, 139 clicks, Oct 20)</span></div>
+      <div class="kpi bad"><span class="n">$44</span><span class="l">spent of a $200 a day budget. $0 since Oct 21</span></div>
+      <div class="kpi bad"><span class="n">0</span><span class="l">video posts submitted</span></div>
+      <div class="kpi bad"><span class="n">1</span><span class="l">giveaway email sent (Oct 14)</span></div>
+    </div>
+    <p class="verdict">The page works great. The ad stopped spending because Meta never heard about a single signup. The campaign looks for "Lead", and the page only told Klaviyo. Meta saw zero results and stopped showing it. Fixed in the new page.</p>
+    <p class="small">Campaign "[MD] Lucky Giveaway | Leads" is on, $200 a day, status Learning, one ad (440 | UGC). Every dollar Lucky spent since Oct 19 is accounted for, and none of it went to the giveaway after Oct 20. The giveaway page has had 3 visits since Oct 21.</p>
+  </section>
+
+  <section class="sec">
+    <h2>Your steps today</h2>
+    <ol class="steps">
+      <li><input type="checkbox" id="s1"><label for="s1"><span class="t">Publish the new giveaway page</span><span class="s">Shopify &gt; Online Store &gt; Themes &gt; "Lucky v5.6 (Carver sets + giveaway fix)" &gt; Publish. It keeps the Carver sets work that went live yesterday. This fixes the ad: every signup now tells Meta, so the $200 a day can spend. Also adds +10 for the video and "Black Friday deal two days early". Rules page already updated.</span></label></li>
+      <li><input type="checkbox" id="s2"><label for="s2"><span class="t">Send the 3 messages below</span><span class="s">Ahsan (turn the ad back on), Nick + Nikola (emails), the Aces in Discord.</span></label></li>
+      <li><input type="checkbox" id="s3"><label for="s3"><span class="t">Fix your Instagram</span><span class="s">Giveaway link first in your bio. Pin the shower video now with the caption below. Make a "GIVEAWAY" story highlight.</span></label></li>
+      <li><input type="checkbox" id="s4"><label for="s4"><span class="t">Film 2 videos</span><span class="s">Four Bags and Bag Funeral (scripts under Videos). Send the raw clips to Ravo.</span></label></li>
+      <li><input type="checkbox" id="s5"><label for="s5"><span class="t">Post 3 stories tonight</span><span class="s">Link sticker to the giveaway on each, plus a countdown sticker to Nov 16 on one.</span></label></li>
+      <li><input type="checkbox" id="s6"><label for="s6"><span class="t">Email Tina about towels</span><span class="s">Message below. We have about half the towels and 40% of the divot tools the sale needs.</span></label></li>
+    </ol>
+  </section>
+
+  <section class="sec">
+    <h2>Messages to copy</h2>
+
+    <div class="msg"><div class="top"><span class="to">Slack #lucky-ads · Ahsan</span><button class="copy" type="button">Copy</button></div>
+<pre>@Ahsan the giveaway campaign ([MD] Lucky Giveaway | Leads) is on at $200 a day but has only spent $44, all on Oct 20. That day got 101 entries, so $0.44 an entry. It stopped because the giveaway page never sent Meta a Lead event, so Meta saw zero results.
+
+I just published a page fix so every entry now fires Lead on our pixel. Please:
+1. Check Events Manager tomorrow and confirm Lead events are coming in.
+2. If it still isn't spending by Tuesday, duplicate it with landing page views as the goal.
+3. Add my new videos as they come in from Ravo.
+4. On Nov 1, show the Early Bird ads to everyone who entered.
+
+Send me cost per entry every Monday.</pre></div>
+
+    <div class="msg"><div class="top"><span class="to">Slack #lucky-email · Nick + Nikola</span><button class="copy" type="button">Copy</button></div>
+<pre>@Nick @Nikola the giveaway has 143 entries, and only one email has gone out for it (Oct 14). Can we add these?
+
+Oct 26: We're giving away 4 full sets (whole list, plus a text)
+Oct 30: Forward this to your foursome (film your old clubs for 10 bonus entries)
+Nov 1: Early Bird is live, and you're still in the draw
+Nov 9: The black putter is here, and it's in the prize (plus a text)
+Nov 15: Last weekend to win
+Nov 16: Ends tonight (morning email, noon text, evening email)
+Nov 19: We have a winner. Everyone who entered gets early access Nov 24 (plus a text)
+
+Also:
+1. A welcome email for new entrants (list REM - Nov Giveaway). I can't find one. It should say: you're in, post your old clubs for 10 more entries, and you get the Black Friday deal two days early.
+2. Every offer email says "One per order. While supplies last." for the towel and divot tool.</pre></div>
+
+    <div class="msg"><div class="top"><span class="to">Discord · the Aces</span><button class="copy" type="button">Copy</button></div>
+<pre>Aces, we need you on the giveaway this week.
+
+We're giving away 4 full sets of Lucky clubs: one winner, plus 3 buddies they pick. Free to enter at luckygolf.com/pages/giveaway. Ends Nov 16.
+
+Your job: post one video about it by Friday Oct 30 on IG or TikTok. Easy ideas:
+- Show your old, beat-up clubs: "if your bag looks like this, enter"
+- Text your group chat about it and film the replies
+- Line up 4 bags: "one for you, three for your boys"
+
+Tag @luckygolfofficial, put "link in bio: luckygolf.com/pages/giveaway", and mark it as an ad (#ad or the paid partnership label). Send me the link when it's up. Best video gets reposted on the main page.</pre></div>
+
+    <div class="msg"><div class="top"><span class="to">Instagram · caption for the pinned post</span><button class="copy" type="button">Copy</button></div>
+<pre>We're giving away 4 full sets of clubs. One for you, three for your buddies. 3 Carver wedges, a putter, a Stryker, polos and hats in every set.
+
+Free to enter, link in bio. Post a video of the clubs you play now, tag us, and get 10 more entries.
+
+Tag the 3 you're bringing. Ends Nov 16.</pre></div>
+
+    <div class="msg"><div class="top"><span class="to">Text or Slack · Ravo</span><button class="copy" type="button">Copy</button></div>
+<pre>Ravo, I'm sending giveaway clips today and a few more this week. Same day turnaround if you can: 15 to 25 seconds, big captions in the first second, and end every one with "Free to enter. Link in bio. Ends November 16." Vertical, for IG, TikTok and ads.</pre></div>
+
+    <div class="msg"><div class="top"><span class="to">Email · Tina</span><button class="copy" type="button">Copy</button></div>
+<pre>Hi Tina, we need more towels and divot tools for Black Friday. Can you make 800 towels and 700 divot tools, same designs as the last order, and ship by air so they reach our warehouse by Nov 20? Please send the price and the ship date. Thank you!</pre></div>
+  </section>
+
+  <section class="sec">
+    <h2>Answers</h2>
+    <details>
+      <summary>How do I see who posted a video?</summary>
+      <div class="in">
+        <p>People paste their video link on the giveaway page after they enter. Each one shows up in Klaviyo two ways:</p>
+        <ul>
+          <li>Klaviyo &gt; Analytics &gt; Metrics &gt; "Giveaway Post Submitted". It shows up after the first post. None so far.</li>
+          <li>Klaviyo &gt; Lists &gt; "REM - Nov Giveaway" &gt; any profile &gt; the "gw_post" field holds their link.</li>
+        </ul>
+        <p>Also check Instagram: notifications for tags, and the #luckygolfgiveaway hashtag. Ask me anytime and I'll pull the full list of posts.</p>
+        <p class="small">What they have to do: post a public IG or TikTok video of the clubs they play now and why they need replacing, follow and tag @luckygolfofficial, use #luckygolfgiveaway, then paste the link on the page.</p>
+      </div>
+    </details>
+    <details>
+      <summary>What happens after someone enters?</summary>
+      <div class="in">
+        <ul>
+          <li>The page says "You're in" and shows the video bonus box.</li>
+          <li>Below that: tag your three on Instagram, and code FOURSOME (free hat with any club, refunded if they win). There's no $5 code.</li>
+          <li>They join the Klaviyo list "REM - Nov Giveaway". No welcome email is set up for that list yet. That's in Nick's message.</li>
+          <li>From the new page: everyone who enters gets the Black Friday deal two days early (Nov 24) and first pick of the new putter drop.</li>
+        </ul>
+      </div>
+    </details>
+    <details>
+      <summary>Videos you can film at home (10)</summary>
+      <div class="in">
+        <p class="small">Every one ends: "Free to enter. Link in bio. Ends November 16." Don't show the black putter before Nov 9.</p>
+        <div class="vid"><b>1. Four Bags (today)</b><span>You waddle in carrying 4 golf bags, clubs falling out. "Me carrying your foursome's new clubs."</span></div>
+        <div class="vid"><b>2. Bag Funeral (today)</b><span>Slow mo: an old wedge drops in the trash, lid slams. "Your old wedges the day you win. Film yours for 10 more entries."</span></div>
+        <div class="vid"><b>3. The Call</b><span>Mirror, phone to ear: "Hey, is this Mike? You just won." Three takes, louder each time.</span></div>
+        <div class="vid"><b>4. Garage Door</b><span>Door rises on all 4 sets laid out on the floor. Doubles as the prize photo.</span></div>
+        <div class="vid"><b>5. The Fridge</b><span>Open the fridge, shelves full of wedges. "My wife asked where the groceries went."</span></div>
+        <div class="vid"><b>6. Dinner for Four</b><span>Table set for four, a wedge on each plate. "Tag the 3 you'd bring."</span></div>
+        <div class="vid"><b>7. Count It Like Cash</b><span>Flick wedges onto the counter like counting money. "$3,700 of clubs. Free to enter."</span></div>
+        <div class="vid"><b>8. Bed of Gear</b><span>Top down, buried in clubs and polos. "I have until Nov 17 to get this out of my bedroom."</span></div>
+        <div class="vid"><b>9. Text Your 3</b><span>Screen record your real group chat: "who's in". Their real replies.</span></div>
+        <div class="vid"><b>10. Practice Draw (Nov 13 to 16)</b><span>Dog or kid pulls a name from a bowl. "Practice run. Real draw is Nov 17."</span></div>
+      </div>
+    </details>
+    <details>
+      <summary>The plan, date by date</summary>
+      <div class="in">
+        <ul>
+          <li><b>Oct 26:</b> relaunch. Four Bags video, pin it, email + text, ad back on.</li>
+          <li><b>Oct 27 to 30:</b> one video a day. Stories daily ("who's your 4th?" poll). Aces post by Oct 30.</li>
+          <li><b>Nov 1:</b> Early Bird starts. Email says you're still in the draw.</li>
+          <li><b>Nov 9:</b> black putter reveal: "and it's in the prize." Biggest moment.</li>
+          <li><b>Nov 13 to 16:</b> last chance. Countdown stories, Practice Draw video, emails + texts.</li>
+          <li><b>Nov 17:</b> draw it on Instagram Live, call the winner on camera.</li>
+          <li><b>Nov 19:</b> winner email + "everyone who entered gets early access Nov 24".</li>
+        </ul>
+      </div>
+    </details>
+    <details>
+      <summary>Towels and divot tools</summary>
+      <div class="in">
+        <ul>
+          <li>Coming: 600 towels and 400 divot tools. Needed: about 1,300 and 1,000 (Early Bird plus Black Friday week, one per order).</li>
+          <li>Divot tools run out the first day of early access, towels around Black Friday.</li>
+          <li>Keep the offer and the ads. Order more by air (message to Tina above).</li>
+          <li>Add "One per order. While supplies last." everywhere the offer shows.</li>
+          <li>If Tina can't get them here by Nov 20: Black Friday gift goes to 2+ club orders only. Decide Oct 30.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('button.copy').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const pre=b.closest('.msg').querySelector('pre');
+    const done=()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1600)};
+    const pick=()=>{const r=document.createRange();r.selectNodeContents(pre);const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected, press copy'};
+    try{navigator.clipboard.writeText(pre.innerText).then(done,pick)}catch(e){pick()}
+  });
+});
+document.querySelectorAll('.steps input').forEach(c=>{
+  try{c.checked=localStorage.getItem('gw-'+c.id)==='1'}catch(e){}
+  c.addEventListener('change',()=>{try{localStorage.setItem('gw-'+c.id,c.checked?'1':'0')}catch(e){}});
+});
+</script>
