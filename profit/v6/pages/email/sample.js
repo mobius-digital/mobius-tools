@@ -73,7 +73,7 @@ const SENT = [
   ['c11', 'The gift sale opens Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
   ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: the gift sale opens Thursday 6pm. Reply STOP to opt out.'],
 ];
-/* Older sends (Hiro game plan step 7: Themes, Health and Tests need a fuller 90 days): the same Northlake store from late
+/* Older sends (Themes, Health and Tests need a fuller 90 days): the same Northlake store from late
    summer into fall, a mix of offers and angles. They go out at different times of day, so send timing has more than one
    hour to compare. [id, subject, day, channel, recipients, open, click, sales, orders, unsub, preview, store time] */
 const OLDER = [
@@ -112,6 +112,8 @@ const spamOf = id => [0.00006, 0.00009, 0.00012, 0.00018, 0.00031, 0.00064][hash
 const SPREAD = ['07:00', '10:30', '19:00', '13:00', '08:00', '11:00', '17:30', '20:00', '10:00', '09:00', '18:30', '12:00'];
 const utcOf = (d, local) => { const [hh, mm] = local.split(':').map(Number), u = hh + 6; return (u >= 24 ? addDays(d, 1) : d) + 'T' + String(u % 24).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
 const spread = () => { try { return new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('sends') === 'spread'; } catch { return false; } };
+/* two older sends went out in each person's own time zone (Klaviyo send_strategy is_local) */
+const LOCAL = new Set(['o4', 'o10']);
 function campaigns(act) {
   const f = factor(act), k = shift(), wide = spread();
   return { timezone: 'America/Chicago', campaigns: [...OLDER, ...SENT].map(([id, name, sent, channel, rec, open, click, sales, orders, unsub, preview, at]) => {
@@ -119,7 +121,7 @@ function campaigns(act) {
     return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: (at ? utcOf(d, at) : wide ? utcOf(d, SPREAD[SENT.findIndex(x => x[0] === id)]) : d + 'T' + (channel === 'sms' ? '23:05' : '23:00')) + ':00+00:00',
       audiences: { included: channel === 'sms' ? ['list_text'] : ['list_news', 'seg_engaged'], excluded: ['seg_unengaged'] },
       recipients: rcp, delivered: Math.round(rcp * 0.991), open_rate: open, click_rate: click, conversions: Math.round(orders * SCALE * f), conversion_value: r2(sales * SCALE * f),
-      conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub, ...(channel === 'sms' ? {} : { bounce_rate: bounceOf(id), spam_complaint_rate: spamOf(id) }) };
+      conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub, ...(LOCAL.has(id) ? { is_local: true, send_method: 'static' } : {}), ...(channel === 'sms' ? {} : { bounce_rate: bounceOf(id), spam_complaint_rate: spamOf(id) }) };
   }).reverse(),
   upcoming: [
     { id: 'u1', channel: 'email', name: 'Holiday gift guide', subject: 'Holiday gift guide', status: 'Scheduled', send_at: addDays(today(), 1) + 'T23:00:00+00:00' },

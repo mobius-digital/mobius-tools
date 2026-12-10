@@ -285,7 +285,7 @@ const tabsFor = (line, brand) => {
 };
 /* The new look only (Cole, Dec 1: "One menu line 'Email / SMS'"): the line reads Email / SMS and gains the send
    Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
-/* Themes, Health and Tests (Hiro game plan step 7, Dec 10 2026; pages/email/themes.js, health.js, tests.js): sends by
+/* Themes, Health and Tests (Dec 10 2026; pages/email/themes.js, health.js, tests.js): sends by
    offer and angle, list health graded, and A/B tests. The new look only. */
 export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), t('calendar', 'Calendar'), t('campaigns', 'Campaigns'), t('flows', 'Flows'),
   t('themes', 'Themes'), t('health', 'Health'), t('tests', 'Tests')] };

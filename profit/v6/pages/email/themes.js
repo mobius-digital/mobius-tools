@@ -1,4 +1,4 @@
-/* Email / SMS > Themes (the new look only; Hiro game plan step 7, 2026-12-10).
+/* Email / SMS > Themes (the new look only, 2026-12-10).
    Its question: which offers and angles sell?
    Its job: pick the offer and the angle of the next send. A group opens its campaigns; nothing here sends or edits.
      1. Sends by offer or angle (?by=): one row per group with campaigns, recipients, open rate, click rate, sales per
@@ -23,7 +23,7 @@ import { FLOWS_ATTR } from './model.js';
 import { themesRead } from './more/reads.js';
 import { emFrame, ptChip, multiLine, note } from './more/view.js';
 import { THEME_BY, themeOf, groupsOf, themeSentence, trendOf, TREND_METRICS, subjectRows, timingOf, TIMING_BY, inside, beforeOf, coverFrom,
-  HOW, money, cents, count, pct, plural, spanText, md, SUBJECT_MIN } from './more/model.js';
+  HOW, money, cents, count, pct, plural, spanText, md, SUBJECT_MIN, TIMING_MIN } from './more/model.js';
 import { addDays } from '../../window.js';
 
 let FRAME = null;
@@ -62,7 +62,7 @@ function draw(ctx, d) {
   return h('div', { class: 'l7 cx em8' }, ask('Which offers and angles sell?', ['klaviyo']),
     cover && win.from < cover ? note('Klaviyo gives results from ' + md(cover) + ' on, so sends before that are not in these numbers.') : null,
     !prevOk && before ? note('The days before (' + spanText(before.from, before.to) + ') fall outside Klaviyo’s results, so nothing is compared.') : null,
-    holder, subjectCard(now, W), timingBox,
+    holder, subjectCard(now, W, d.testIds), timingBox,
     howFold([...HOW.common, ...HOW.themes, d.cal && d.cal.length ? null : 'The calendar had no sale or drop in these months, so every label came from the words.']));
 }
 
@@ -135,8 +135,8 @@ function sendTable(rows, caption) {
 }
 const tags = r => h('span', { class: 'em8-tags' }, h('span', { class: 'em8-tag' }, r.offer.label + (r.offerFrom === 'calendar' ? ' (calendar)' : '')), h('span', { class: 'em8-tag' }, r.angle.label));
 
-function subjectCard(now, W) {
-  const rows = subjectRows(now);
+function subjectCard(now, W, testIds) {
+  const rows = subjectRows(now, 10, testIds);
   const c = card({ title: 'Subject lines', win: W, answer: rows.length ? '"' + rows[0].subject + '" was opened most: ' + pct(rows[0].open) + ' of ' + count(rows[0].recipients) + ' people.' : null });
   if (!rows.length) { c.append(note('No email in ' + W + ' went to ' + count(SUBJECT_MIN) + ' or more people with an open rate from Klaviyo.')); return c; }
   const s = { open: rankShade(rows, 'open'), click: rankShade(rows, 'click'), sales: rankShade(rows, 'sales') };
@@ -155,24 +155,26 @@ function timingCard(d, st, paint) {
   const from = addDays(d.today, -90);
   const rows = d.rows.filter(r => r.sent >= from);
   const T = timingOf(rows, st.timing);
-  const best = T.rows.filter(r => r.read >= 2 && r.spr != null).sort((a, b) => b.spr - a.spr)[0];
+  const best = T.rows.filter(r => r.enough && r.spr != null).sort((a, b) => b.spr - a.spr)[0];
   const c = card({ title: 'When sends do best', win: 'Last 90 days', answer: best ? best.label + ' sends earned the most per recipient: ' + cents(best.spr) + ', against ' + cents(T.avg.spr) + ' for the average send.' : null });
   const pick = seg({ label: 'Group sends by', value: st.timing, items: TIMING_BY.map(x => ({ id: x.id, label: x.label })), onChange: v => { st.timing = v; setParam('timing', v === 'hour' ? 'hour' : null); paint(); } });
   [...pick.querySelectorAll('button')].forEach(b => (b.dataset.fk = 'timing:' + b.dataset.id));
   c.append(h('div', { class: 'cx-tools' }, pick));
   if (!T.rows.length) { c.append(note('No send with results in the last 90 days.')); return c; }
+  if (st.timing === 'hour' && T.local) c.append(note(plural(T.local, 'send') + ' went out in each person\u2019s own time zone or at Klaviyo\u2019s smart send time, so ' + (T.local === 1 ? 'it has' : 'they have') + ' no one hour and ' + (T.local === 1 ? 'is' : 'are') + ' left out here.'));
+  if (!T.rows.some(r => r.enough)) c.append(note('No ' + (st.timing === 'hour' ? 'hour' : 'day') + ' has ' + TIMING_MIN + ' sends yet, so nothing is compared with the average.'));
   if (st.timing === 'hour' && T.rows.length === 1) c.append(note('Every send in the last 90 days went out at ' + T.rows[0].label + ', so there is no other hour to compare with.'));
-  const vsAvg = (v, avg, rate) => (rate ? ptChip(v, avg) : pillCell(v, avg));
+  const vsAvg = (v, avg, rate, r) => (!r.enough ? h('span', { class: 'cx-q' }, 'Under ' + TIMING_MIN + ' sends') : rate ? ptChip(v, avg) : pillCell(v, avg));
   const cv = (txt, chip) => h('span', { class: 'em8-cv' }, h('span', null, txt), chip);
   const avgRow = { key: 'avg', label: 'Average send', ...T.avg, avg: true };
   c.append(table7({ caption: 'Sends by ' + (st.timing === 'hour' ? 'hour of day' : 'day of week') + ', last 90 days, against the average send', rows: T.rows, total: avgRow, sortKey: null, cols: [
     { key: 'label', label: st.timing === 'hour' ? 'Hour, store time' : 'Day', sort: false },
-    { key: 'campaigns', label: 'Sends', num: true, sort: false, fmt: v => count(v) },
+    { key: 'campaigns', label: 'Sends', num: true, sort: false, keep: true, fmt: v => count(v) },
     { key: 'recipients', label: 'Recipients', num: true, drop: true, sort: false, fmt: v => count(v) },
-    { key: 'open', label: 'Open rate', num: true, sort: false, drop: true, fmt: (v, r) => (r.avg ? pct(v) : cv(pct(v), vsAvg(v, T.avg.open, true))) },
-    { key: 'click', label: 'Click rate', num: true, sort: false, drop: true, fmt: (v, r) => (r.avg ? pct(v) : cv(pct(v), vsAvg(v, T.avg.click, true))) },
-    { key: 'order', label: 'Order rate', num: true, sort: false, drop: true, fmt: (v, r) => (r.avg ? pct(v) : cv(pct(v), vsAvg(v, T.avg.order, true))) },
-    { key: 'spr', label: 'Sales per recipient', num: true, sort: false, keep: true, fmt: (v, r) => (r.avg ? cents(v) : cv(cents(v), vsAvg(v, T.avg.spr, false))) },
-  ] }), h('p', { class: 'cx-sub' }, 'Each pill compares that ' + (st.timing === 'hour' ? 'hour' : 'day') + ' with the average send. Rates move in points.'));
+    { key: 'open', label: 'Open rate', num: true, sort: false, drop: true, fmt: (v, r) => (r.avg ? pct(v) : cv(pct(v), vsAvg(v, T.avg.open, true, r))) },
+    { key: 'click', label: 'Click rate', num: true, sort: false, drop: true, fmt: (v, r) => (r.avg ? pct(v) : cv(pct(v), vsAvg(v, T.avg.click, true, r))) },
+    { key: 'order', label: 'Order rate', num: true, sort: false, drop: true, fmt: (v, r) => (r.avg ? pct(v) : cv(pct(v), vsAvg(v, T.avg.order, true, r))) },
+    { key: 'spr', label: 'Sales per recipient', num: true, sort: false, keep: true, fmt: (v, r) => (r.avg ? cents(v) : cv(cents(v), vsAvg(v, T.avg.spr, false, r))) },
+  ] }), h('p', { class: 'cx-sub' }, 'Each pill compares that ' + (st.timing === 'hour' ? 'hour' : 'day') + ' with the average send, once it has ' + TIMING_MIN + ' sends. Rates move in points.'));
   return c;
 }

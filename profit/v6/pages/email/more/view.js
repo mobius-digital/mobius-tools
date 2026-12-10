@@ -47,16 +47,16 @@ export function klaviyoMissing(brand, err, what = 'This page') {
 
 /** A change pill for a rate in points (a rate minus a rate, never a percent of a percent). A small rate gets decimals,
     so a click rate moving from 0.7% to 0.9% reads "Up 0.2 pts", not "Flat". */
-export function ptPill(now, before, { lowBetter = false, neutral = false, word = 'the period before', fmt = pct } = {}) {
+export function ptPill(now, before, { lowBetter = false, neutral = false, word = 'the period before', fmt = pct, step = 0 } = {}) {
   if (!ok(now) || !ok(before)) return ok(before) ? h('div', { class: 'cx-vs' }, h('span', null, 'vs ' + fmt(before) + ' ' + word)) : h('div', { class: 'cx-vs' }, h('span', null, 'Nothing to compare with ' + word));
-  return h('div', { class: 'cx-vs' }, ptChip(now, before, { lowBetter, neutral }), h('span', null, 'vs ' + fmt(before) + ' ' + word));
+  return h('div', { class: 'cx-vs' }, ptChip(now, before, { lowBetter, neutral, step }), h('span', null, 'vs ' + fmt(before) + ' ' + word));
 }
-/** Just the chip, for a table cell. */
-export function ptChip(now, before, { lowBetter = false, neutral = false } = {}) {
+/** Just the chip, for a table cell. step: a change smaller than this reads Flat (half a grade step on Health). */
+export function ptChip(now, before, { lowBetter = false, neutral = false, step = 0 } = {}) {
   if (!ok(now) || !ok(before)) return h('span', { class: 'cx-q' }, ok(now) ? 'New' : '');
   const big = Math.max(Math.abs(+now), Math.abs(+before));
-  const dec = big < 0.02 ? 2 : big < 0.1 ? 1 : 0;
-  const d = +((+now - +before) * 100).toFixed(dec);
+  const dec = big < 0.002 ? 3 : big < 0.02 ? 2 : big < 0.1 ? 1 : 0;
+  const d = Math.abs(+now - +before) < step ? 0 : +((+now - +before) * 100).toFixed(dec);
   const words = d === 0 ? 'Flat' : (d > 0 ? 'Up ' : 'Down ') + Math.abs(d) + (Math.abs(d) === 1 ? ' pt' : ' pts');
   const tone = d === 0 || neutral ? null : (d > 0) !== lowBetter ? 'good' : 'bad';
   return stateChip(tone, words);

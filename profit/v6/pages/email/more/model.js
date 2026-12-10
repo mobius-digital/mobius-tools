@@ -1,4 +1,4 @@
-/* Email / SMS > Themes, Health and Tests (Hiro game plan step 7, 2026-12-10): the numbers and words the three tabs
+/* Email / SMS > Themes, Health and Tests (2026-12-10): the numbers and words the three tabs
    draw, worked out once, with no DOM. tests/email-themes.mjs checks them.
 
    The reads are the ones the Email pages already make (pages/email/reads.js), plus one new read for Tests:
@@ -22,7 +22,7 @@ export const money = v => (!ok(v) ? 'No data' : '$' + Math.round(+v).toLocaleStr
 export const cents = v => (!ok(v) ? 'No data' : '$' + (+v).toFixed(2));
 export const count = v => (!ok(v) ? 'No data' : Math.round(+v).toLocaleString('en-US'));
 /** A rate as a percent: 1 decimal under 10%, 2 under 1%, never a long tail. */
-export const pct = v => { if (!ok(v)) return 'No data'; const x = +v * 100; const d = Math.abs(x) < 2 ? 2 : Math.abs(x) < 10 ? 1 : 0; return x.toFixed(d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') + '%'; };
+export const pct = v => { if (!ok(v)) return 'No data'; const x = +v * 100; const d = Math.abs(x) < 0.1 ? 3 : Math.abs(x) < 2 ? 2 : Math.abs(x) < 10 ? 1 : 0; return x.toFixed(d).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '') + '%'; };
 export const plural = (k, one, many) => count(k) + ' ' + (+k === 1 ? one : many || one + 's');
 
 /* ---------- Klaviyo's coverage ---------- */
@@ -52,6 +52,8 @@ export function sendRows(camps, tz = 'America/Chicago', cal = []) {
     const at = localOf(x.send_time || x.sent, zone), sms = x.channel === 'sms', bad = allFailed || (smsFailed && sms);
     const r = { id: String(x.id), name: x.name || x.subject || 'Untitled campaign', subject: x.subject || null, preview: x.preview || null, tags: x.tags || null,
       channel: sms ? 'sms' : 'email', sent: at.date, send_local: at.local, notRead: bad,
+      /* a send that goes out in each person's own time zone, or at Klaviyo's smart send time, has no one hour */
+      oneHour: !(x.is_local || /smart/i.test(String(x.send_method || ''))),
       recipients: bad ? null : n(x.recipients), delivered: bad ? null : n(x.delivered), open_rate: sms || bad ? null : n(x.open_rate), click_rate: bad ? null : n(x.click_rate),
       orders: bad ? null : n(x.conversions), sales: bad ? null : n(x.conversion_value), order_rate: bad ? null : n(x.conversion_rate), unsub_rate: bad ? null : n(x.unsubscribe_rate),
       bounce_rate: sms || bad ? null : n(x.bounce_rate), spam_rate: sms || bad ? null : n(x.spam_complaint_rate) };
@@ -120,8 +122,8 @@ export function trendOf(rows = [], by = 'offer', metric = 'sales', today) {
 
 /* subject lines: the email sends in the dates with the best open rate */
 export const SUBJECT_MIN = 500;
-export function subjectRows(rows = [], k = 10) {
-  return rows.filter(r => r.channel === 'email' && !r.notRead && ok(r.open_rate) && (r.recipients || 0) >= SUBJECT_MIN && (r.subject || r.name))
+export function subjectRows(rows = [], k = 10, testIds = new Set()) {
+  return rows.filter(r => r.channel === 'email' && !r.notRead && !testIds.has(r.id) && ok(r.open_rate) && (r.recipients || 0) >= SUBJECT_MIN && (r.subject || r.name))
     .sort((a, b) => b.open_rate - a.open_rate).slice(0, k)
     .map(r => ({ key: r.id, subject: r.subject || r.name, preview: r.preview, name: r.name, sent: r.sent, recipients: r.recipients, open: r.open_rate, click: r.click_rate, sales: r.sales, offer: r.offer, angle: r.angle }));
 }
@@ -130,14 +132,18 @@ export function subjectRows(rows = [], k = 10) {
 const DOW = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const hourWords = hr => (hr % 12 || 12) + (hr < 12 ? ' AM' : ' PM');
 export const TIMING_BY = [{ id: 'day', label: 'Day of week' }, { id: 'hour', label: 'Hour of day' }];
-/** -> { rows: [{ key, label, ...sumUp }], avg: sumUp(all) } (a day or hour with no send is left out, never a 0 row) */
+/** -> { rows: [{ key, label, ...sumUp, enough }], avg: sumUp(all), local } (a day or hour with no send is left out, never a 0
+    row). The hour view leaves out sends that went out in each person's own time zone (local, counted). A day or hour
+    needs TIMING_MIN sends before it gets a pill or the answer line (enough). */
+export const TIMING_MIN = 4;
 export function timingOf(rows = [], by = 'day') {
-  const sent = rows.filter(r => !r.notRead && r.send_local);
+  const all = rows.filter(r => !r.notRead && r.send_local);
+  const sent = by === 'hour' ? all.filter(r => r.oneHour !== false) : all;
   const keyOf = r => (by === 'hour' ? +r.send_local.slice(11, 13) : (new Date(r.sent + 'T12:00:00Z').getUTCDay() + 6) % 7);
   const map = new Map();
   for (const r of sent) { const k = keyOf(r); if (!isFinite(k)) continue; if (!map.has(k)) map.set(k, []); map.get(k).push(r); }
-  const out = [...map.entries()].sort((a, b) => a[0] - b[0]).map(([k, list]) => ({ key: String(k), label: by === 'hour' ? hourWords(k) : DOW[k], ...sumUp(list) }));
-  return { rows: out, avg: sumUp(sent) };
+  const out = [...map.entries()].sort((a, b) => a[0] - b[0]).map(([k, list]) => { const u = sumUp(list); return { key: String(k), label: by === 'hour' ? hourWords(k) : DOW[k], ...u, enough: u.read >= TIMING_MIN }; });
+  return { rows: out, avg: sumUp(sent), local: all.length - sent.length };
 }
 
 /* ---------- Health ---------- */
@@ -146,7 +152,7 @@ export const GRADES = [{ id: 'excellent', label: 'Excellent', pts: 100 }, { id: 
 /* cuts: the Excellent, Good and Fair lines. higher: more is better (opens, clicks); else less is better. */
 export const EMAIL_METRICS = [
   { id: 'open', label: 'Open rate', higher: true, cuts: [0.40, 0.30, 0.20] },
-  { id: 'click', label: 'Click rate', higher: true, cuts: [0.02, 0.01, 0.005] },
+  { id: 'click', label: 'Click rate', higher: true, cuts: [0.025, 0.012, 0.006] },
   { id: 'bounce', label: 'Bounce rate', higher: false, cuts: [0.005, 0.01, 0.02] },
   { id: 'unsub', label: 'Unsubscribe rate', higher: false, cuts: [0.002, 0.004, 0.008] },
   { id: 'spam', label: 'Spam complaint rate', higher: false, cuts: [0.0002, 0.0005, 0.001] },
@@ -156,6 +162,11 @@ export const SMS_METRICS = [
   { id: 'unsub', label: 'Unsubscribe rate', higher: false, cuts: [0.01, 0.02, 0.03] },
 ];
 export const metricsOf = ch => (ch === 'sms' ? SMS_METRICS : EMAIL_METRICS);
+/** Half the smallest gap between a metric's lines: a change smaller than that reads Flat. */
+export const stepOf = m => (m && m.cuts ? m.cuts.slice(1).reduce((s, c, i) => Math.min(s, Math.abs(c - m.cuts[i])), Infinity) / 2 : 0);
+/** When a result lands in the tables: opens and clicks only when Poor (a Fair open rate is normal for a big list);
+    bounces, unsubscribes and spam complaints at Fair, since they hurt the list. */
+export const flagAt = m => (m.higher ? 3 : 2);
 /** A rate's grade on a metric, or null with no rate. */
 export function gradeOf(m, v) {
   if (!ok(v)) return null;
@@ -222,7 +233,8 @@ export function scoreWeeks(daily, today, ch = 'email') {
   });
 }
 
-/** Campaigns and flows with a Fair or Poor result on any metric (a send to under 250 people is too small to grade).
+/** Campaigns and flows to look at: a Poor open or click rate, or a Fair or Poor bounce, unsubscribe or spam complaint
+    rate (a send to under 250 people is too small to grade).
     -> [{ key, name, kind, sent, recipients, cells: { metric id: { value, grade } }, worst }] worst first */
 export const GRADE_MIN = 250;
 export function problemRows(items = [], ch = 'email') {
@@ -230,8 +242,9 @@ export function problemRows(items = [], ch = 'email') {
   return items.filter(x => (x.recipients || 0) >= GRADE_MIN).map(x => {
     const cells = Object.fromEntries(ms.map(m => [m.id, { value: x[m.id], grade: gradeOf(m, x[m.id]) }]));
     const worst = ms.reduce((w, m) => Math.max(w, cells[m.id].grade ? GRADES.indexOf(cells[m.id].grade) : -1), -1);
-    return { ...x, cells, worst };
-  }).filter(x => x.worst >= 2).sort((a, b) => b.worst - a.worst || (b.recipients || 0) - (a.recipients || 0));
+    const flagged = ms.filter(m => cells[m.id].grade && GRADES.indexOf(cells[m.id].grade) >= flagAt(m)).map(m => m.id);
+    return { ...x, cells, worst, flagged };
+  }).filter(x => x.flagged.length).sort((a, b) => b.worst - a.worst || (b.recipients || 0) - (a.recipients || 0));
 }
 /** A campaign row's rates by the Health metric ids. */
 export const campaignRates = r => ({ key: 'c:' + r.id, id: r.id, name: r.subject || r.name, sub: r.subject && r.subject !== r.name ? r.name : null, kind: 'campaign', sent: r.sent, channel: r.channel, recipients: r.recipients,
@@ -263,7 +276,9 @@ export function hasSms(rows = [], flows = [], daily = null) {
 export const TEST_METRICS = [{ id: 'spr', label: 'Sales per recipient', fmt: 'cents', sales: true }, { id: 'order', label: 'Order rate', fmt: 'pct', sales: true },
   { id: 'click', label: 'Click rate', fmt: 'pct' }, { id: 'open', label: 'Open rate', fmt: 'pct' }];
 export const testMetricOf = id => TEST_METRICS.find(m => m.id === id) || TEST_METRICS[0];
-export const TEST_MIN = { recipients: 1000, orders: 10, lead: 0.10 };
+/* a call needs every version to reach 1,000 recipients; a rate's lead must pass a two-proportion test at about 90%
+   (z 1.645); sales per recipient needs the order rate's test to pass, or 30 orders on every version */
+export const TEST_MIN = { recipients: 1000, z: 1.645, orders: 30 };
 /** Klaviyo's test answer (what=campaign_tests) joined to the sends list for names and dates. -> [{ id, name, subject, sent,
     channel, variants: [{ key, name, recipients, open, click, orders, sales, spr, order }] }] newest first */
 export function testsOf(answer, rows = []) {
@@ -279,27 +294,39 @@ export function testsOf(answer, rows = []) {
     return { id: String(t.campaign_id), name: r.name || t.name || 'Campaign ' + t.campaign_id, subject: r.subject || null, sent: r.sent || (t.sent ? String(t.sent).slice(0, 10) : null), channel: r.channel || 'email', variants };
   }).filter(t => t.variants.length >= 2).sort((a, b) => String(b.sent || '').localeCompare(String(a.sent || '')));
 }
-/** The call on one test by a metric: a winner, or too early with the reason in plain words. */
+/** The two-proportion z score for rate a on na people against rate b on nb (0 when it cannot be worked out). */
+export function zOf(a, na, b, nb) {
+  if (!(na > 0 && nb > 0) || !ok(a) || !ok(b)) return 0;
+  const p = (a * na + b * nb) / (na + nb), se = Math.sqrt(p * (1 - p) * (1 / na + 1 / nb));
+  return se > 0 ? (a - b) / se : 0;
+}
+/** The call on one test by a metric: a winner, leading but not sure yet, or too early, each with why in plain words.
+    -> { state: 'winner' | 'leading' | 'early', winner, leader, lead, why } */
 export function callTest(t, metric = 'spr') {
   const m = testMetricOf(metric);
   const vs = t.variants;
-  if (vs.some(v => !ok(v[m.id]))) return { state: 'early', winner: null, why: 'Klaviyo has no ' + m.label.toLowerCase() + ' for every version.' };
+  if (vs.some(v => !ok(v[m.id]))) return { state: 'early', winner: null, leader: null, why: 'Klaviyo has no ' + m.label.toLowerCase() + ' for every version.' };
   const small = vs.reduce((a, v) => Math.min(a, v.recipients || 0), Infinity);
-  if (small < TEST_MIN.recipients) return { state: 'early', winner: null, why: 'Each version needs ' + count(TEST_MIN.recipients) + ' recipients. The smallest had ' + count(small) + '.' };
-  const orders = vs.reduce((a, v) => a + (v.orders || 0), 0);
-  if (m.sales && orders < TEST_MIN.orders) return { state: 'early', winner: null, why: 'The versions have ' + plural(orders, 'order') + ' between them. A call on sales needs ' + TEST_MIN.orders + '.' };
-  const sorted = vs.slice().sort((a, b) => b[m.id] - a[m.id]);
-  const [a, b] = sorted;
+  if (small < TEST_MIN.recipients) return { state: 'early', winner: null, leader: null, why: 'Each version needs ' + count(TEST_MIN.recipients) + ' recipients. The smallest had ' + count(small) + '.' };
+  const [a, b] = vs.slice().sort((x, y) => y[m.id] - x[m.id]);
   const lead = b[m.id] > 0 ? a[m.id] / b[m.id] - 1 : a[m.id] > 0 ? Infinity : 0;
-  if (lead < TEST_MIN.lead) return { state: 'early', winner: null, why: 'The top two are within ' + Math.round(TEST_MIN.lead * 100) + '% of each other on ' + m.label.toLowerCase() + '.' };
-  return { state: 'winner', winner: a.key, lead, why: a.name + ' won on ' + m.label.toLowerCase() + ', ' + (isFinite(lead) ? Math.round(lead * 100) + '% ahead' : 'the only one with any') + '.' };
+  const ahead = isFinite(lead) ? Math.round(lead * 100) + '% ahead' : 'the only one with any';
+  let sure;
+  if (m.id === 'spr') {
+    const z = zOf(a.order, a.recipients, b.order, b.recipients);
+    sure = (a.order >= b.order && z >= TEST_MIN.z) || vs.every(v => (v.orders || 0) >= TEST_MIN.orders);
+  } else sure = zOf(a[m.id], a.recipients, b[m.id], b.recipients) >= TEST_MIN.z;
+  if (!(lead > 0)) return { state: 'leading', winner: null, leader: null, lead: 0, why: 'The top two are level on ' + m.label.toLowerCase() + '.' };
+  if (!sure) return { state: 'leading', winner: null, leader: a.key, lead, why: a.name + ' leads on ' + m.label.toLowerCase() + ', ' + ahead + ', but the gap could still be chance' + (m.id === 'spr' ? ': it needs a clear gap in order rate, or ' + TEST_MIN.orders + ' orders on every version.' : '.') };
+  return { state: 'winner', winner: a.key, leader: a.key, lead, why: a.name + ' won on ' + m.label.toLowerCase() + ', ' + ahead + '.' };
 }
-/** Klaviyo's answer for tests: ok, none, or not read (with why). */
+/** Klaviyo's answer for tests: ok; refused (Klaviyo would not split results by version); busy (the read failed just
+    now); nokey or error. */
 export function testsState(answer, err) {
   if (err) return { state: isNoKey(err) ? 'nokey' : 'error', why: String(err) };
   if (!answer) return { state: 'error', why: 'Klaviyo did not answer' };
-  if (answer.tests_error) return { state: 'unread', why: String(answer.tests_error) };
-  if (failedNote(answer.results_note)) return { state: 'unread', why: String(answer.results_note) };
+  if (answer.tests_error) return { state: 'refused', why: String(answer.tests_error) };
+  if (failedNote(answer.results_note)) return { state: 'busy', why: String(answer.results_note) };
   return { state: 'ok', why: null };
 }
 
@@ -317,18 +344,23 @@ export const HOW = {
     'Sales per recipient is sales over everyone the sends went to. Sales per campaign is sales over the sends with results.',
     'The change pills compare each group with the same group in the days just before.',
     'Over time keeps its own 12 weeks, whatever the dates at the top. A week with no send in a group is $0 of sales, and a gap for the rates.',
-    'Subject lines lists email sends to ' + count(SUBJECT_MIN) + ' or more people. Send timing reads the store time zone.',
+    'Subject lines lists email sends to ' + count(SUBJECT_MIN) + ' or more people, A/B tests left out (they are on the Tests tab).',
+    'Send timing reads the store time zone. A day or hour needs ' + TIMING_MIN + ' sends before it gets a pill. Sends that went out in each person\u2019s own time zone, or at Klaviyo\u2019s smart send time, are left out of the hours.',
   ],
   health: [
-    'The score is the average of the grades: Excellent counts 100, Good 80, Fair 55, Poor 25. 85 or more is Excellent, 70 Good, 50 Fair, under 50 Poor.',
-    "The score reads Klaviyo's counts by day for every email, campaigns and flows: received, opened, clicked, bounced, spam complaints and unsubscribes. Opens and clicks are people a day.",
-    'Bounce rate is bounces over emails sent. The other rates are over emails received.',
+    'Email gets a score out of 100: the average of its five grades, where Excellent counts 100, Good 80, Fair 55, Poor 25. 85 or more is Excellent, 70 Good, 50 Fair, under 50 Poor.',
+    'The lines: open rate Excellent 40% or more, Good 30%, Fair 20%. Click rate Excellent 2.5% or more, Good 1.2%, Fair 0.6%. Bounce rate Excellent under 0.5%, Good under 1%, Fair under 2%. Unsubscribe rate Excellent under 0.2%, Good under 0.4%, Fair under 0.8%. Spam complaint rate Excellent under 0.02%, Good under 0.05%, Fair under 0.1%.',
+    'Texts are graded on two measures, click rate (Excellent 8% or more, Good 5%, Fair 3%) and unsubscribe rate (Excellent under 1%, Good under 2%, Fair under 3%), so they get two grades, not a score. Text clicks can include link previews some phones open on their own, so a click rate may read high.',
+    "The grades read Klaviyo's counts by day for every send, campaigns and flows: received, opened, clicked, bounced, spam complaints and unsubscribes. Opens and clicks are people a day.",
+    'Bounce rate is bounces over emails sent. The other rates are over emails received. A change smaller than half the gap between two grade lines reads Flat.',
     'The score over time keeps its own 12 weeks, whatever the dates at the top.',
-    'The tables list campaigns and flows sent to ' + count(GRADE_MIN) + ' or more people with a Fair or Poor result on any metric. Texts have no opens, bounces or spam complaints in Klaviyo.',
+    'The tables list campaigns and flows sent to ' + count(GRADE_MIN) + ' or more people with a Poor open or click rate, or a Fair or Poor bounce, unsubscribe or spam complaint rate. A Fair open or click rate is common on a big list, so it is not listed.',
   ],
   tests: [
     "Klaviyo's A/B test results per version, over its last 90 days. The dates at the top do not change this page.",
-    'A winner needs every version to reach ' + count(TEST_MIN.recipients) + ' recipients, ' + TEST_MIN.orders + ' orders between them when judged on sales, and a lead of ' + Math.round(TEST_MIN.lead * 100) + '% or more. Anything less is too early to call.',
+    'Klaviyo sends each version to a slice of the list, then sends the winner to the rest. So versions can differ in size and send time, and the version sent to the rest gets later, bigger numbers.',
+    'A winner needs every version to reach ' + count(TEST_MIN.recipients) + ' recipients and a gap that is very unlikely to be chance (a two-proportion test at about 90%). On sales per recipient, the order rate must pass that test, or every version needs ' + TEST_MIN.orders + ' orders.',
+    'Leading, not sure yet means one version is ahead but the gap could still be chance. Too early means a version went to too few people.',
     'Shading compares the versions of one test: the darker cell is the better one.',
   ],
 };

@@ -1,4 +1,4 @@
-// node tests/email-themes.mjs (from profit/v6). Hiro game plan step 7 (2026-12-10): Email / SMS gets Themes, Health and
+// node tests/email-themes.mjs (from profit/v6). 2026-12-10: Email / SMS gets Themes, Health and
 // Tests. Here: every label rule, the group math and sentences, the trend, subject lines and timing, the grades, the score
 // and its tables, the test calls, the sample world, missing data as a note, the menu, router, Ask, What's new, DESIGN.md
 // and the copy rules. The worker's what=campaign_tests read is tested in account-health/worker/test-klaviyo.mjs.
@@ -31,7 +31,16 @@ await ok('offer rules: one case per rule, the most specific first', () => {
     ['$10 off your next order', 'usd'], ['Save $25 today', 'usd'],
     ['Free shipping, today only', 'ship'],
     ['Early access starts now', 'early'], ['VIP access: shop before everyone', 'early'],
+    ['B1G2 on polos', 'bogo'], ['Buy 1 Get 2 free', 'bogo'],
+    ['Save 20% this week', 'pct'], ['20%off sitewide', 'pct'], ['1/2 off hats', 'pct'],
+    ['10 dollars off', 'usd'],
+    ['Ships free today', 'ship'], ['Free 2-day shipping', 'ship'], ['Free ground shipping on belts', 'ship'], ['Free shipping with every order', 'ship'],
+    ['Free hat when you spend $75', 'gift'],
+    ['The Mystery Box is back', 'bundle'], ['A combo deal for two', 'bundle'],
+    ['Early Black Friday access', 'early'],
   ];
+  for (const s of ['Feel free to reply with your questions', 'Free returns with every order', 'A free gift card with every order', 'Drinks are on the house', 'The combo everyone asked about'])
+    assert.equal(lab(s).offer.id, 'none', s + ' is no offer');
   for (const [s, id] of cases) assert.equal(lab(s).offer.id, id, s);
   assert.equal(lab('Free gift and 20% off').offer.id, 'gift', 'gift beats percent off');
   assert.equal(lab('Our story').offer.id, 'none');
@@ -42,14 +51,17 @@ await ok('angle rules: one case per rule, a deadline first, Not labeled when not
   const cases = [
     ['Ends tonight: 20% off', 'last'], ['Last chance for free shipping', 'last'], ['Hours left', 'last'],
     ['Through Sunday: the pair deal', 'time'], ['A pouch with any order, while they last', 'time'], ['Today only', 'time'],
-    ['The holiday gift guide', 'holiday'], ['Black Friday starts now', 'holiday'], ['Order by Dec 16 to arrive by Christmas', 'holiday'],
+    ['The holiday gift guide', 'holiday'], ['Black Friday starts now', 'holiday'], ['Christmas gift ideas', 'holiday'], ['Order by Dec 16 to arrive by Christmas', 'time'],
     ['Back in stock: the pink belt', 'restock'], ['The Carver is back', 'restock'],
-    ['Introducing the Stryker', 'launch'], ['Just dropped', 'launch'],
-    ['4,812 golfers rated it 4.9', 'proof'], ['Our best sellers', 'proof'], ['Fan favorites', 'proof'],
+    ['Introducing the Stryker', 'launch'], ['Just dropped', 'launch'], ['New: the waxed belt', 'launch'], ['New colors for fall', 'launch'], ['Meet the Ridgeline in Slate', 'launch'],
+    ['4,812 golfers rated it 4.9', 'proof'], ['Our best sellers', 'proof'], ['Fan favorites', 'proof'], ['Real reviews from real golfers', 'proof'],
+    ['Limited-time pricing', 'time'], ['48 hours only', 'time'], ['Sale ends 12/17', 'time'], ['Order by Dec 17', 'time'], ['Only 3 left in black', 'time'],
     ['How to pick a wedge', 'teach'], ['Why we cut to fit', 'teach'],
     ['Spotlight: the gold finish', 'product'], ['Shop the collection', 'product'],
   ];
   for (const [s, id] of cases) assert.equal(lab(s).angle.id, id, s);
+  for (const s of ['Is back pain slowing your swing', 'Review your order', 'What is new with you', 'Meet our team'])
+    assert.notEqual(lab(s).angle.id === 'restock' || lab(s).angle.id === 'proof' || lab(s).angle.id === 'launch', true, s + ': ' + lab(s).angle.id);
   assert.equal(lab('Hello').angle.id, 'unlabeled');
   assert.equal(lab('Hello').angle.label, 'Not labeled');
 });
@@ -154,7 +166,13 @@ await ok('subject lines and timing: email sends to 500 or more by open rate; day
   assert.ok(D.rows.length >= 3 && D.rows.length <= 7);
   assert.ok(D.rows.every(r => /day$/.test(r.label)));
   assert.equal(D.rows.reduce((t, r) => t + r.campaigns, 0), rows.filter(r => !r.notRead).length);
+  assert.ok(D.rows.some(r => r.enough) && D.rows.every(r => r.enough === (r.read >= M.TIMING_MIN)), 'a pill needs ' + M.TIMING_MIN + ' sends');
+  assert.equal(M.timingOf(rows, 'day').local, 0, 'local sends still count by day');
+  const S2 = M.subjectRows(rows, 40, new Set(['c1']));
+  assert.ok(!S2.some(r => r.key === 'c1') && M.subjectRows(rows, 40).some(r => r.key === 'c1'), 'A/B test sends are left out of subject lines');
   const H = M.timingOf(rows, 'hour');
+  assert.equal(H.local, 2, 'sends in each person\'s own time zone are left out of the hours');
+  assert.equal(H.rows.reduce((t, r) => t + r.campaigns, 0), rows.filter(r => !r.notRead).length - 2);
   assert.ok(H.rows.length >= 2, 'older sends go out at other hours: ' + H.rows.map(r => r.label).join());
   assert.ok(H.rows.every(r => / (AM|PM)$/.test(r.label)));
   assert.ok(H.avg.spr > 0);
@@ -163,7 +181,8 @@ await ok('subject lines and timing: email sends to 500 or more by open rate; day
 await ok('grades and lines: every metric graded both ways, the line written under it', () => {
   const [open, click, bounce, unsub, spam] = M.EMAIL_METRICS;
   assert.equal(M.gradeOf(open, 0.41).id, 'excellent'); assert.equal(M.gradeOf(open, 0.35).id, 'good'); assert.equal(M.gradeOf(open, 0.25).id, 'fair'); assert.equal(M.gradeOf(open, 0.1).id, 'poor');
-  assert.equal(M.gradeOf(click, 0.02).id, 'excellent'); assert.equal(M.gradeOf(click, 0.004).id, 'poor');
+  assert.equal(M.gradeOf(click, 0.025).id, 'excellent'); assert.equal(M.gradeOf(click, 0.015).id, 'good'); assert.equal(M.gradeOf(click, 0.008).id, 'fair'); assert.equal(M.gradeOf(click, 0.005).id, 'poor');
+  assert.equal(M.thresholdText(click), 'Excellent 2.5% or more, Good 1.2 to 2.5%, Fair 0.6 to 1.2%, Poor under 0.6%');
   assert.equal(M.gradeOf(bounce, 0.004).id, 'excellent'); assert.equal(M.gradeOf(bounce, 0.015).id, 'fair'); assert.equal(M.gradeOf(bounce, 0.02).id, 'poor');
   assert.equal(M.gradeOf(unsub, 0.003).id, 'good');
   assert.equal(M.gradeOf(spam, 0.0001).id, 'excellent'); assert.equal(M.gradeOf(spam, 0.0012).id, 'poor');
@@ -171,6 +190,15 @@ await ok('grades and lines: every metric graded both ways, the line written unde
   assert.equal(M.thresholdText(open), 'Excellent 40% or more, Good 30 to 40%, Fair 20 to 30%, Poor under 20%');
   assert.equal(M.thresholdText(spam), 'Excellent under 0.02%, Good 0.02 to 0.05%, Fair 0.05 to 0.1%, Poor 0.1% or more');
   assert.equal(M.thresholdText(M.SMS_METRICS[1]), 'Excellent under 1%, Good 1 to 2%, Fair 2 to 3%, Poor 3% or more');
+});
+
+await ok('small rates: three decimals under 0.1%, and a change under half a grade step is Flat', () => {
+  assert.equal(M.pct(0.00012), '0.012%'); assert.equal(M.pct(0.0104), '1.04%'); assert.equal(M.pct(0.41), '41%');
+  const spam = M.EMAIL_METRICS.find(m => m.id === 'spam');
+  assert.ok(Math.abs(M.stepOf(spam) - 0.00015) < 1e-12);
+  assert.ok(Math.abs(M.stepOf(M.EMAIL_METRICS.find(m => m.id === "open")) - 0.05) < 1e-12);
+  assert.match(src('pages/email/more/view.js'), /Math\.abs\(\+now - \+before\) < step \? 0/);
+  assert.match(src('pages/email/health.js'), /step: stepOf\(/);
 });
 
 await ok('score: the average of the grades, a missing count is named and left out, never a 0', () => {
@@ -211,9 +239,15 @@ await ok('problem tables: Fair or Poor only, worst first, small sends left out; 
     { key: 'c', name: 'C', recipients: 5000, open: 0.25, click: 0.03, bounce: 0.003, unsub: 0.001, spam: 0.0001 },
     { key: 'd', name: 'D', recipients: 100, open: 0.05, click: 0, bounce: 0.2, unsub: 0.1, spam: 0.01 },
   ];
+  items.push({ key: 'e', name: 'E', recipients: 5000, open: 0.15, click: 0.03, bounce: 0.003, unsub: 0.001, spam: 0.0001 });
   const P = M.problemRows(items);
-  assert.deepEqual(P.map(x => x.key), ['b', 'c']);
+  assert.deepEqual(P.map(x => x.key), ['b', 'e'], 'a Fair open rate (c) is not listed; a Poor one (e) is');
   assert.equal(P[0].cells.bounce.grade.id, 'poor');
+  assert.deepEqual(P[0].flagged, ['bounce']);
+  const unsub = M.problemRows([{ key: 'u', recipients: 5000, open: 0.45, click: 0.03, bounce: 0.003, unsub: 0.005, spam: 0.0001 }]);
+  assert.deepEqual(unsub[0].flagged, ['unsub'], 'a Fair unsubscribe rate is listed');
+  const smsP = M.problemRows([{ key: 's', recipients: 5000, click: 0.04, unsub: 0.005 }, { key: 't', recipients: 5000, click: 0.02, unsub: 0.005 }], 'sms');
+  assert.deepEqual(smsP.map(x => x.key), ['t'], 'a Fair text click rate is not listed');
   const sample = get('flows_report');
   const F = sample.flows.map(f => M.flowRates(f, 'email')).filter(Boolean);
   assert.ok(F.length >= 3);
@@ -237,16 +271,24 @@ await ok('tests: versions joined to their sends, a winner or too early with why'
   assert.equal(M.callTest(by('c1')).state, 'winner');
   assert.match(M.callTest(by('c1')).why, /won on sales per recipient, \d+% ahead/);
   assert.equal(M.callTest(by('o13')).state, 'winner');
-  assert.equal(M.callTest(by('o5')).state, 'early');
-  assert.match(M.callTest(by('o5')).why, /within 10%/);
+  assert.equal(M.callTest(by('o5')).state, 'leading');
+  assert.match(M.callTest(by('o5')).why, /could still be chance/);
   assert.equal(M.callTest(by('c11')).state, 'early');
   assert.match(M.callTest(by('c11')).why, /needs 1,000 recipients/);
   const o13open = M.callTest(by('o13'), 'open');
-  assert.equal(o13open.state, 'early', 'the pair photo wins sales, not opens');
-  const few = { variants: [{ key: 'a', name: 'A', recipients: 5000, orders: 3, spr: 0.2 }, { key: 'b', name: 'B', recipients: 5000, orders: 2, spr: 0.1 }] };
-  assert.match(M.callTest(few).why, /5 orders between them/);
+  assert.equal(o13open.state, 'leading', 'the pair photo wins sales, not opens');
+  const few = { variants: [{ key: 'a', name: 'A', recipients: 5000, orders: 3, order: 3 / 5000, spr: 0.2 }, { key: 'b', name: 'B', recipients: 5000, orders: 2, order: 2 / 5000, spr: 0.1 }] };
+  assert.equal(M.callTest(few).state, 'leading', 'double the sales on 5 orders is not a winner');
+  assert.match(M.callTest(few).why, /30 orders on every version/);
   assert.equal(M.callTest(few, 'click').state, 'early', 'no click rate');
   assert.match(M.callTest(few, 'click').why, /no click rate/);
+  /* the two-proportion test: 42% vs 40% on 5,000 each passes (z about 2), on 1,000 each it does not */
+  assert.ok(M.zOf(0.42, 5000, 0.40, 5000) > 1.645); assert.ok(M.zOf(0.42, 1000, 0.40, 1000) < 1.645);
+  const rate = n => ({ variants: [{ key: 'a', name: 'A', recipients: n, open: 0.42 }, { key: 'b', name: 'B', recipients: n, open: 0.40 }] });
+  assert.equal(M.callTest(rate(5000), 'open').state, 'winner'); assert.equal(M.callTest(rate(1000), 'open').state, 'leading');
+  const many = { variants: [{ key: 'a', name: 'A', recipients: 5000, orders: 40, order: 0.008, spr: 0.5 }, { key: 'b', name: 'B', recipients: 5000, orders: 38, order: 0.0076, spr: 0.4 }] };
+  assert.equal(M.callTest(many).state, 'winner', '30 orders on every version carries sales per recipient');
+  assert.match(M.HOW.tests.join(' '), /sends the winner to the rest/);
   assert.deepEqual(M.testsOf({ tests: [{ campaign_id: 'q', variants: [{ id: 'v' }] }] }, rows), [], 'one version is not a test');
 });
 
@@ -254,8 +296,9 @@ await ok('tests state: ok, not connected, refused (kept), busy (not kept)', () =
   assert.equal(M.testsState(get('campaign_tests'), null).state, 'ok');
   assert.equal(M.testsState(null, 'Klaviyo is not connected for this brand').state, 'nokey');
   assert.equal(M.testsState(null, 'HTTP 500').state, 'error');
-  assert.equal(M.testsState({ tests: [], tests_error: 'Klaviyo did not return test versions' }).state, 'unread');
-  assert.equal(M.testsState({ tests: [], results_note: 'Test results could not be read: 429' }).state, 'unread');
+  assert.equal(M.testsState({ tests: [], tests_error: 'Klaviyo did not return test versions' }).state, 'refused');
+  assert.equal(M.testsState({ tests: [], results_note: 'Test results could not be read: 429' }).state, 'busy');
+  assert.equal(M.testsState({ tests: [], results_note: 'A/B test results per version, open_rate and click_rate are fractions' }).state, 'ok', 'a note that says rate is not a failure');
   assert.equal(M.testsState({ tests: [], results_note: 'No email campaigns in the last 90 days.' }).state, 'ok');
 });
 
@@ -294,6 +337,12 @@ await ok('words and rules: no dashes, American English, no AI, no team controls,
   assert.match(src('pages/email/themes.js'), /controls: \['range'\]/);
   assert.match(src('pages/email/health.js'), /controls: \['range'\]/);
   assert.match(src('pages/email/tests.js'), /controls: \[\]/, 'Tests is Klaviyo\'s last 90 days: no date picker');
+  assert.match(src('pages/email/tests.js'), /param\('test_by'\)/, 'Tests keeps its own ?test_by=, apart from Themes ?by=');
+  assert.doesNotMatch(src('pages/email/tests.js'), /param\('by'\)/);
+  assert.match(src('pages/email/tests.js'), /S\.state === 'busy'[\s\S]*?try again in about a minute/i, 'a busy Klaviyo is said as busy');
+  assert.match(src('pages/email/tests.js'), /Flow splits are not read yet/);
+  assert.match(src('pages/email/health.js'), /Text clicks can include link previews/);
+  assert.match(src('pages/email/health.js'), /if \(!texts\) out\.push\(weeksCard/, 'texts get no score over time');
   assert.match(M.HOW.common[0], /Klaviyo's own credit/);
   assert.match(src('pages/email/more/view.js'), /This brand sends with Attentive/);
   assert.match(src('pages/email/more/view.js'), /No Klaviyo on this brand/);
