@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobius Talk Rhythm</title>
+<meta name="claude:search" content="A one-page plan for how an agency talks to its clients and its team every weekday: daily stats, a daily client message, a Thursday pipeline update, Monday weekly reports and a daily team check-in. Shows the week as a grid, what is broken today, sample Slack messages and a build checklist. Like an operating rhythm or communication cadence.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a plan Cole reads in one minute, decides, and hands to the team
+   IDEA the week timetable pinned on an agency wall: one lane per audience, a cell per day
+   PICTURE the Mon to Fri grid: Client stats / Client message / Team, with the noon line
+   COLOUR Locus ember #F26411 leads, deep warm ink, Slack-style green/yellow bars in mocks
+   TYPE Bricolage Grotesque titles (Locus house face) + Onest text
+   LAYOUT answer line, then the week grid full width; below, broken today, mocks side by side, checklist */
+:root{color-scheme:light dark;--bg:light-dark(#fffaf6,#17110d);--panel:light-dark(#ffffff,#221913);--ink:light-dark(#1d140e,#f6ece4);--mute:light-dark(#6d5d52,#b9a598);--line:light-dark(#ecdfd5,#3a2c22);--em:#F26411;--emsoft:light-dark(#fde6d6,#3d2414);--good:#2EB67D;--warn:#ECB22E;--bad:#E01E5A;--blue:#62BDEA}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Onest,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Bricolage Grotesque",Onest,sans-serif;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(30px,4.4vw,48px);font-weight:800;text-wrap:balance;max-width:22ch}
+h2{font-size:clamp(22px,2.6vw,28px);font-weight:800;margin-bottom:14px}
+h3{font-size:18px;font-weight:600;margin-bottom:6px}
+p{margin:0 0 10px;max-width:70ch}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--em);color:#fff}
+.top p{color:#fff;font-size:18px;margin-top:12px;max-width:62ch}
+.top .who{font-size:14px;opacity:.85;margin-top:16px}
+.week{display:grid;grid-template-columns:140px repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
+.week .h{font-weight:600;font-size:14px;color:var(--mute);padding:4px 8px}
+.lane{font-family:"Bricolage Grotesque",sans-serif;font-weight:600;font-size:15px;padding:10px 8px;display:flex;align-items:center}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.4}
+.cell b{display:block;font-size:15px;margin-bottom:2px}
+.cell.hot{background:var(--emsoft);border-color:color-mix(in srgb,var(--em) 45%,transparent)}
+.cell.all{grid-column:span 5}
+.when{font-size:13px;color:var(--mute);margin-top:4px}
+.noon{display:flex;gap:10px;align-items:center;margin:14px 0 0;font-size:15px}
+.noon i{flex:none;width:34px;height:4px;border-radius:2px;background:var(--em)}
+.broke{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:12px}
+.bk{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.bk .n{font-family:"Bricolage Grotesque",sans-serif;font-size:34px;font-weight:800;color:var(--bad);line-height:1}
+.bk p{font-size:15px;margin:6px 0 0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.slack{background:light-dark(#fff,#1a1d21);color:light-dark(#1d1c1d,#d1d2d3);border:1px solid var(--line);border-radius:12px;padding:16px;font:15px/1.46 -apple-system,"Segoe UI",Lato,sans-serif}
+.slack .nm{font-weight:800}.slack .tm{font-size:12px;color:light-dark(#616061,#9a9b9d);margin-left:6px}
+.slack .t{font-size:20px;font-weight:800;margin:8px 0 10px}
+.bar{border-left:4px solid var(--good);padding:2px 0 2px 12px;margin:8px 0}
+.bar.w{border-color:var(--warn)}.bar.u{border-color:var(--blue)}
+.bar .k{font-weight:800;font-size:13px;letter-spacing:.01em}
+.slack ul{margin:4px 0 0;padding-left:20px}
+.cap{font-size:13px;color:var(--mute);margin-top:8px}
+.menu{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:10px;margin-top:8px}
+.menu div{border-top:2px solid var(--em);padding-top:8px;font-size:15px}
+.menu b{display:block}
+.list{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.list li{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:15px}
+.tag{font-weight:600;font-size:13px;border-radius:99px;padding:2px 10px;align-self:start;text-align:center;background:var(--emsoft);color:light-dark(#9a3a00,#ffb98a)}
+.tag.c{background:light-dark(#e3f0fa,#18303f);color:light-dark(#1d5f86,#9fd6f5)}
+.q{background:var(--emsoft);border-radius:14px;padding:18px}
+.q ol{margin:0;padding-left:22px}.q li{margin:6px 0}
+details{margin-top:12px}summary{cursor:pointer;font-weight:600;color:var(--em)}
+.logo{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin-top:10px}
+.logo div{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){.week{grid-template-columns:minmax(0,1fr)}.week .h{display:none}.lane{padding:14px 0 2px;font-size:17px}.cell.all{grid-column:auto}.cell[data-d]::before{content:attr(data-d);display:block;font-size:12px;color:var(--mute);font-weight:600}}
+@media(prefers-reduced-motion:no-preference){.cell.hot{transition:transform .2s}.cell.hot:hover{transform:translateY(-2px)}}
+</style>
+</head>
+<body>
+
+<header class="band top"><div class="wrap">
+<h1>Every client hears from us every day by noon. Every teammate posts every day.</h1>
+<p>It all runs from your Morning report at 5:00. You read the stats, tap Send per brand, and send one real message. Anything still unsent at noon goes out by itself.</p>
+<div class="who">Plan for Mobius Digital · Dec 8, 2026 · nothing built yet, waiting on your yes</div>
+</div></header>
+
+<section class="band"><div class="wrap">
+<h2>The week</h2>
+<div class="week" role="table" aria-label="Weekly rhythm">
+<div></div><div class="h">Monday</div><div class="h">Tuesday</div><div class="h">Wednesday</div><div class="h">Thursday</div><div class="h">Friday</div>
+
+<div class="lane">Client stats</div>
+<div class="cell all hot"><b>Daily stats, every day</b>Yesterday, this week, month so far, each against plan. Waits in your Morning report at 5:00. You tap Send. Unsent at noon = Locus sends it.</div>
+
+<div class="lane">Client message</div>
+<div class="cell hot" data-d="Monday"><b>Weekly report</b>Last week: what we saw. This week: what we're focused on and why. Sent after the client call.</div>
+<div class="cell" data-d="Tuesday"><b>An idea</b>An ad we found that fits them, a landing page fix, an offer idea.</div>
+<div class="cell" data-d="Wednesday"><b>In the works</b>A Trybe video worth seeing, a first look at ads in progress, or a video ask for the founder.</div>
+<div class="cell hot" data-d="Thursday"><b>Pipeline update</b>Monday's focus, what got made, what went live (with pictures), what's next, what we need from them.</div>
+<div class="cell" data-d="Friday"><b>Stat of the week</b>One number from their account they haven't seen, plus the weekend plan.</div>
+
+<div class="lane">Team</div>
+<div class="cell" data-d="Monday"><b>Week plan by 7:30</b>Strategists post each brand's focus in #daily-checkin. It feeds the 8:00 team call and the weekly report.</div>
+<div class="cell" data-d="Tuesday"><b>Daily check-in</b>Plan in the morning, wrap-up at night, in #daily-checkin. You reply in the thread.</div>
+<div class="cell" data-d="Wednesday"><b>Daily check-in</b>Same. Strategist drafts Thursday's pipeline update by end of day.</div>
+<div class="cell" data-d="Thursday"><b>Daily check-in</b>Same. This week's ads should be live today.</div>
+<div class="cell" data-d="Friday"><b>Daily check-in</b>Same, plus one line each: what slipped and why.</div>
+
+<div class="lane">Any day</div>
+<div class="cell all"><b>When we change something</b>Budget moves and new ads going live keep posting to the client as they happen (already working through Locus Updates).</div>
+</div>
+<div class="noon"><i></i><span><b>The noon rule:</b> by 12:00 every client has their stats and one message. Your 5:20 to 7:00 Mobius block is when it gets done.</span></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Where it stands today</h2>
+<div class="broke">
+<div class="bk"><div class="n">2 weeks</div><p>Weekly reports not sent to any client (Nov 23-29 and Nov 30-Dec 6). Last sent Nov 23. The "what we saw" part was never written, so they sat as drafts.</p></div>
+<div class="bk"><div class="n">0</div><p>November monthly reports sent. All 8 are drafts.</p></div>
+<div class="bk"><div class="n">0, 0, 1</div><p>Team check-ins posted Friday, today and Monday. #daily-checkin still posts at 5am; people stopped answering.</p></div>
+<div class="bk"><div class="n">5am</div><p>Daily stats do go out, on their own, to Bonk, Dartee, Grunk, I&amp;G, Party Patch and Yak. You never see them, so it feels like they stopped.</p></div>
+</div>
+<p class="cap">The "weekly brief before the call" was a thing: strategists post their week plan in #daily-checkin before the Monday call (built Nov 16). It is not being posted.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>What the client sees</h2>
+<div class="two">
+<div>
+<h3>Daily stats (new format)</h3>
+<div class="slack">
+<span class="nm">Cole Wetzler</span><span class="tm">6:12 AM</span>
+<div class="t">Bonk Golf · Monday, Dec 7</div>
+<div class="bar"><div class="k">YESTERDAY</div>Sales $8,503 · Ad spend $1,745 · MER 4.87x (plan 2.50x)</div>
+<div class="bar"><div class="k">THIS WEEK</div>Sales $8,503 · Ad spend $1,745 · MER 4.87x</div>
+<div class="bar"><div class="k">DECEMBER SO FAR</div>Sales $63,626 (plan $21,226) · Ad spend $17,643 · MER 3.61x</div>
+<div class="bar u"><div class="k">WHAT WE'RE DOING</div>Christmas order-by ads go live Thursday.</div>
+</div>
+<p class="cap">Real Bonk numbers from Dec 7. Colored bar = green over plan, yellow under. Same look as the Black Friday updates you picked. Posts as you, full brief stays in the thread.</p>
+</div>
+<div>
+<h3>Thursday pipeline update</h3>
+<div class="slack">
+<span class="nm">Cole Wetzler</span><span class="tm">9:40 AM</span>
+<div class="t">Bonk Golf · This week</div>
+<div class="bar u"><div class="k">FOCUS</div>Christmas order-by ads and the Vault launch.</div>
+<div class="bar u"><div class="k">MADE</div><ul><li>12 order-by statics</li><li>3 Vault videos</li></ul></div>
+<div class="bar"><div class="k">LIVE</div><ul><li>12 order-by statics went live Wed (pictures in thread)</li></ul></div>
+<div class="bar w"><div class="k">NEXT</div><ul><li>Vault videos live Friday</li></ul></div>
+<div class="bar w"><div class="k">NEED FROM YOU</div><ul><li>Last shipping date for Christmas</li></ul></div>
+</div>
+<p class="cap">Sample. Locus fills it from Monday's focus, the production cards and the Change Log; the strategist checks it Wednesday.</p>
+</div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>The daily message: what to talk about</h2>
+<p>Locus puts one ready idea per brand in your Morning report each day. Send it, change it, or pick another.</p>
+<div class="menu">
+<div><b>Ad we found</b>A competitor or category ad that would work for them, and why.</div>
+<div><b>Creator video</b>The best Trybe video that came in, before it's an ad.</div>
+<div><b>Founder ask</b>A 30-second video only the founder can film, with the script.</div>
+<div><b>Landing page</b>Where people drop off on their page, and the fix.</div>
+<div><b>Stat of the day</b>Best seller from ads, new customer share, repeat rate, top city.</div>
+<div><b>Test result</b>What won, what lost, what we do next.</div>
+<div><b>Date ahead</b>Order-by cutoff, next sale, a holiday they should plan for.</div>
+<div><b>Email or SMS idea</b>A send that matches what's working in ads right now.</div>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>New logo everywhere</h2>
+<p>Doable. The Slack app icon, the Shopify app icon and listing pictures, the Google sign-in screen and the Meta app all take a square file, 1024px or bigger. What we have now:</p>
+<div class="logo">
+<div><b>Locus mark (Sep 6)</b>Vector, up to 2048px. This is the current Slack and app icon.</div>
+<div><b>Locus bead (Oct 11)</b>Blue bead with orbit ring. Vector, icons to 512px.</div>
+<div><b>Mobius icon + logo</b>App icon 1024px, logo files for email.</div>
+<div><b>Not found</b>An ember-orange logo to match the new Locus look. If that is the new one, send me the file.</div>
+</div>
+<details><summary>What "the back end of Shopify" means</summary><p>It is what a store owner sees when they open our app inside their Shopify admin: the app's icon in the side menu and the panels it shows. Those take the same icon file plus the Locus look. The app is in Shopify review, so we swap the icon now and the listing screenshots after approval, so the review isn't restarted.</p></details>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>What gets built</h2>
+<ul class="list">
+<li><span class="tag">Me</span><span>Morning report gets a <b>Clients</b> panel: each brand's stats with Send, today's message idea with Send, Thursday update, Monday report. One tap each, as you.</span></li>
+<li><span class="tag">Me</span><span>Daily stats wait for you, and send themselves at noon if you haven't. New three-bar format.</span></li>
+<li><span class="tag">Me</span><span>Monday: Locus writes the "what we saw / what's next" part at 5am from the strategists' week plan, so reports never stall again.</span></li>
+<li><span class="tag">Me</span><span>Thursday pipeline update drafted Wednesday night for every brand.</span></li>
+<li><span class="tag">Me</span><span>Team row in the Morning report: who posted their plan, who didn't. Nudge at 10am.</span></li>
+<li><span class="tag">Me</span><span>New logo on the Slack app, Shopify app, Google sign-in and Meta app, once you pick the file.</span></li>
+<li><span class="tag c">You</span><span>Say the rhythm on Monday's team call. I'll draft the message for #mobius-updates.</span></li>
+</ul>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<div class="q">
+<h2>Need from you</h2>
+<ol>
+<li>Build this? Yes / no.</li>
+<li>Which file is the new logo?</li>
+<li>Send last week's weekly reports today (I write the missing part), and skip the older ones?</li>
+</ol>
+</div>
+</div></section>
+
+</body>
+</html>

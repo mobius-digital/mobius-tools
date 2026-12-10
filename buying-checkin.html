@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buying check-in (mock)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0d0b;--p:#191510;--p2:#211b15;--line:#2e261e;--t:#f4ece4;--m:#a8998a;--e:#F26411;--g:#4ccf8a;--r:#ff6b5a;--a:#f2b441}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--t);font:15px/1.45 Onest,system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:22px 22px 40px}
+h1,h2,.big{font-family:"Bricolage Grotesque",sans-serif}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.top h1{font-size:26px;font-weight:800;letter-spacing:-.02em}
+.seg{display:flex;background:var(--p);border:1px solid var(--line);border-radius:999px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:7px 14px;border-radius:999px;color:var(--m);font-weight:600;font-size:13px}
+.seg button.on{background:var(--e);color:#fff}
+.sub{color:var(--m);font-size:13px;margin-left:auto}
+.mock{background:#2a1a0d;color:#ffb98a;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid #5a3415}
+.brands{display:flex;gap:10px;margin:18px 0;overflow-x:auto}
+.b{all:unset;cursor:pointer;flex:1;min-width:150px;background:var(--p);border:1px solid var(--line);border-radius:18px;padding:12px 14px;transition:transform .12s, border-color .12s}
+.b:active{transform:scale(.98)}
+.b.on{border-color:var(--e);box-shadow:0 0 0 1px var(--e),0 10px 30px -12px rgba(242,100,17,.55)}
+.b .n{font-weight:600;font-size:14px;display:flex;align-items:center;gap:7px}
+.dot{width:8px;height:8px;border-radius:50%}
+.b .v{font-family:"Bricolage Grotesque";font-size:26px;font-weight:800;margin-top:4px}
+.b .l{color:var(--m);font-size:12px}
+.b .cnt{float:right;background:var(--p2);border-radius:999px;font-size:11px;padding:2px 8px;color:var(--m)}
+.grid{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+.card{background:var(--p);border:1px solid var(--line);border-radius:22px;padding:18px}
+.hero{background:radial-gradient(120% 140% at 0% 0%,rgba(242,100,17,.28),transparent 55%),var(--p)}
+.k{color:var(--m);font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.big{font-size:64px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.row{display:flex;gap:22px;flex-wrap:wrap;margin-top:14px}
+.stat .v{font-family:"Bricolage Grotesque";font-size:22px;font-weight:700}
+.stat .l{color:var(--m);font-size:12px}
+.good{color:var(--g)}.bad{color:var(--r)}.warn{color:var(--a)}
+.say{margin-top:14px;font-size:15px;color:#e9dccf}
+h2{font-size:17px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px}
+h2 .pill{font-family:Onest;font-size:11px;font-weight:600;background:var(--p2);color:var(--m);padding:2px 8px;border-radius:999px}
+.funnel{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:4px}
+@media(max-width:700px){.funnel{grid-template-columns:repeat(4,1fr)}}
+.f{background:var(--p2);border-radius:14px;padding:10px 8px;text-align:center;border:1px solid transparent}
+.f .v{font-family:"Bricolage Grotesque";font-weight:700;font-size:18px}
+.f .l{color:var(--m);font-size:11px}
+.f.brk{border-color:var(--r);background:#2a1512}
+.f.na{opacity:.45}
+.diag{margin-top:10px;font-size:13px;color:#e9dccf;background:var(--p2);border-radius:12px;padding:9px 12px}
+.attr{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.a{background:var(--p2);border-radius:14px;padding:12px}
+.a .v{font-family:"Bricolage Grotesque";font-size:22px;font-weight:700}
+.a .l{color:var(--m);font-size:12px}
+.read{margin-top:8px;font-size:13px;color:var(--m)}
+.move{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line)}
+.move:first-of-type{border-top:0}
+.tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;white-space:nowrap;margin-top:2px}
+.t-raise{background:#123222;color:var(--g)}.t-cut{background:#3a1713;color:var(--r)}.t-off{background:#3a1713;color:var(--r)}.t-new{background:#2d2410;color:var(--a)}.t-done{background:var(--p2);color:var(--m)}
+.move .d{flex:1;font-size:14px}
+.move .w{color:var(--m);font-size:12px;margin-top:2px}
+.yn{display:flex;gap:6px}
+.yn button{all:unset;cursor:pointer;font-weight:700;font-size:13px;padding:7px 13px;border-radius:12px;background:var(--p2);color:var(--m);transition:transform .1s}
+.yn button:active{transform:scale(.95)}
+.yn .y.on{background:var(--g);color:#06220f}.yn .n.on{background:var(--r);color:#2a0702}
+.stack{display:flex;flex-direction:column;gap:16px}
+.hide{display:none}
+/* rules */
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.rules{grid-template-columns:1fr}}
+.rules ol,.rules ul{padding-left:18px;margin-top:6px}.rules li{margin:5px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+td,th{text-align:left;padding:7px 6px;border-top:1px solid var(--line);vertical-align:top}
+th{color:var(--m);font-weight:600;font-size:12px}
+.q{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0}
+.q .d{flex:1}.q .who{color:var(--m);font-size:12px;margin-top:3px}
+</style></head><body><div class="wrap">
+
+<div class="top">
+  <h1>Buying check-in</h1>
+  <div class="seg" id="tabs"><button class="on" data-t="check">Check-in</button><button data-t="rules">The rules</button></div>
+  <div class="seg" id="when"><button class="on">Morning · decide</button><button>Afternoon · safety</button></div>
+  <span class="mock">Mock with real numbers, Dec 2-8</span>
+</div>
+
+<div id="check">
+  <div class="brands" id="brands"></div>
+  <div class="grid">
+    <div class="stack">
+      <div class="card hero" id="hero"></div>
+      <div class="card"><h2>Funnel, last 7 days <span class="pill">Meta → site</span></h2><div class="funnel" id="funnel"></div><div class="diag" id="diag"></div></div>
+      <div class="card"><h2>Who gets credit <span class="pill">3 views of the same sales</span></h2><div class="attr" id="attr"></div><div class="read" id="aread"></div></div>
+    </div>
+    <div class="stack">
+      <div class="card"><h2>Budget moves <span class="pill">every check-in</span></h2><div id="budget"></div></div>
+      <div class="card"><h2>Ads on / off <span class="pill">Mon + Thu, or a test hits its line</span></h2><div id="onoff"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="rules" class="hide">
+  <div class="rules">
+    <div class="card"><h2>The 2 check-ins</h2>
+      <ul>
+        <li><b>Morning (decide):</b> read 3 and 7 days. All budget moves happen here, once per campaign per day.</li>
+        <li><b>Afternoon (safety):</b> today only. Catch breakage: a set spending with 0 sales, the site or checkout down, a rejected ad. No ad cuts on half a day.</li>
+        <li><b>Mid-day budget cut:</b> never below what it already spent today.</li>
+        <li><b>Ads on/off:</b> batched Monday and Thursday. Tests that hit their spend line come off any day.</li>
+      </ul>
+      <h2 style="margin-top:16px">Read in this order</h2>
+      <ol><li>Store MER vs floor. Site, offer, stock working.</li><li>Campaigns: budget, CPA and ROAS vs goal, trend.</li><li>Ad sets, biggest first: the funnel.</li><li>Ads, only inside a set you're deciding on.</li></ol>
+    </div>
+    <div class="card"><h2>Budget rules</h2>
+      <ul>
+        <li><b>Raise 20 to 30%</b> when 7-day CPA is at goal with 3+ sales and store MER is above the floor.</li>
+        <li><b>Hold 2 days</b> after a raise. Don't cut a 1-day bump.</li>
+        <li><b>Hit the ceiling?</b> If a raise pushes CPA over goal for 3 days, go back to the last budget that held.</li>
+        <li><b>Cut 20 to 30%</b> when 7-day CPA is over 1.3x goal, or store MER is under the floor for 3 days.</li>
+        <li><b>No raise anywhere</b> in a brand under its MER floor.</li>
+      </ul>
+    </div>
+    <div class="card"><h2>Test cut-off lines <span class="pill">G = goal cost per sale</span></h2>
+      <table><tr><th>Spent</th><th>Shows</th><th>Call</th></tr>
+      <tr><td>1x G</td><td>Click-through under half the best ads</td><td class="bad">Off early</td></tr>
+      <tr><td>2x G</td><td>No add to carts</td><td class="bad">Off</td></tr>
+      <tr><td>3x G</td><td>No sales</td><td class="bad">Off</td></tr>
+      <tr><td>3x G</td><td>Sales over 1.5x G, carts weak</td><td class="bad">Off</td></tr>
+      <tr><td>3x G</td><td>Sales over 1.5x G, carts strong, 2+ first-click</td><td class="warn">4 more days</td></tr>
+      <tr><td>3x G+</td><td>3+ sales at or under G</td><td class="good">Graduate to main set</td></tr></table>
+    </div>
+    <div class="card"><h2>What broke → what to do</h2>
+      <table><tr><th>Broke</th><th>Do</th></tr>
+      <tr><td>Cost per 1,000 views up + same people seeing it more</td><td>New creative, don't raise</td></tr>
+      <tr><td>Click-through low</td><td>New angle or offer</td></tr>
+      <tr><td>Clicks fine, few carts</td><td>Page, price or offer doesn't match the ad</td></tr>
+      <tr><td>Carts fine, few checkouts</td><td>Shipping or cart problem, fix the site</td></tr>
+      <tr><td>Checkouts fine, few sales</td><td>Test checkout today</td></tr>
+      <tr><td>Over 30% of prospecting sales are repeat buyers</td><td>Check buyer exclusion, don't raise</td></tr>
+      <tr><td>Ad ROAS fine, store MER falling</td><td>Trust MER for budget</td></tr></table>
+    </div>
+    <div class="card" style="grid-column:1/-1"><h2>4 changes the research suggests <span class="pill">your call</span></h2>
+      <div id="qs"></div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+const B=[
+{id:'dartee',name:'Dartee',dot:'var(--r)',mer:'2.40x',floor:'2.5x',merc:'bad',spend:'$13.4K',sales:'236',cpa:'$57',goal:'$47',cpac:'bad',newp:'79%',
+ say:'Under the floor. Last night\'s 4 budget trims are live, so hold budgets today and clean up what isn\'t working.',
+ funnel:[['$28','CPM'],['1.75%','Click-through'],['6,388','Clicks'],['11,619','Site visits'],['1,032','Add to cart'],['n/a','Checkouts',1],['365','Purchases']],brk:-1,
+ diag:'Funnel is healthy end to end (1.9% site conversion). The gap is cost: $57 a sale vs $47. Answer = cheaper creative winners, not site fixes.',
+ attr:[['236 · 1.82x','Triple Whale last click'],['wiring','Triple Whale first click'],['274 · 1.89x','Meta says']],aread:'Meta and Triple Whale agree within 15%, so the numbers are real.',
+ budget:[['done','Holiday Video $620 → $465','Done at midnight'],['done','Holiday Stills $288 → $200','Done at midnight'],['done','CBO #2 $187 → $150, Evan $85 → $45','Done at midnight'],['cut','Turn off the Catalog test ($200 a day)','$793 for 7 sales, $113 each']],
+ onoff:[['off','Turn off Creator Pool','$405 in 14 days, 0.91x'],['off','Turn off Anthony Kaminski\'s set','$101, 0 sales'],['new','Make "Order by Dec 16" ads','Due Thu Dec 10']]},
+{id:'bonk',name:'Bonk',dot:'var(--g)',mer:'3.16x',floor:'2.5x',merc:'good',spend:'$15.0K',sales:'739',cpa:'$20',goal:'$25',cpac:'good',newp:'96%',
+ say:'Beating goal with 7 gifting days left. Push money in.',
+ funnel:[['$20','CPM'],['1.91%','Click-through'],['10,783','Clicks'],['15,381','Site visits'],['2,113','Add to cart'],['n/a','Checkouts',1],['885','Purchases']],brk:-1,
+ diag:'Strong all the way down: 4.5% site conversion. Nothing broken.',
+ attr:[['739 · 2.75x','Triple Whale last click'],['wiring','Triple Whale first click'],['718 · 2.69x','Meta says']],aread:'All views agree. Clear winner: raise.',
+ budget:[['raise','Raise CBO #2 $2,100 → $2,520 (20%)','321 at $20.79 a sale, last gifting week']],
+ onoff:[['done','4 ads off: Breakfast Ball + 3 stocking stuffers','Done this morning (your call)'],['off','Turn off 321-2','$68 a sale, copy says $42.95'],['new','Copy of 321-3 with $34.95 + free divot tool','Old copy says $42.95']]},
+{id:'grunk',name:'Grunk',dot:'var(--r)',mer:'2.08x',floor:'3.0x',merc:'bad',spend:'$2.1K',sales:'55',cpa:'$38',goal:'$38',cpac:'',newp:'67%',
+ say:'At break-even, under the floor. No raises. The problem is the site, not the ads.',
+ funnel:[['$16','CPM'],['2.13%','Click-through'],['1,814','Clicks'],['15,612','Site visits'],['324','Add to cart'],['n/a','Checkouts',1],['101','Purchases']],brk:4,
+ diag:'Clicks are cheap and strong, but only 2% of visitors add to cart and 0.6% buy (Bonk: 4.5%). Fix the mystery box page or offer before adding money.',
+ attr:[['55 · 1.84x','Triple Whale last click'],['wiring','Triple Whale first click'],['75 · 2.17x','Meta says']],aread:'Meta claims 36% more than Triple Whale. Trust Triple Whale.',
+ budget:[['hold','Hold everything until Fri Dec 11','Mystery Box is 1 day old']],
+ onoff:[['off','Turn off 421-9 (3 polos $99)','$167 for 1 sale'],['new','419-8 with "Order by Dec 16"','Current one says Dec 12']]},
+{id:'yak',name:'Yak',dot:'var(--g)',mer:'4.1x',floor:'2.5x',merc:'good',spend:'$1.1K',sales:'38 orders',cpa:'$40',goal:'$32',cpac:'',newp:'74%',
+ say:'Store is strong, only $50 a day is running. Give it room.',
+ funnel:[['–','CPM',1],['–','Click-through',1],['–','Clicks',1],['–','Site visits',1],['–','Add to cart',1],['–','Checkouts',1],['38','Orders']],brk:-1,
+ diag:'Yak isn\'t on our Triple Whale data plan yet, so no funnel. Fix: add it, or read Meta + Shopify directly.',
+ attr:[['1.18x','Triple Whale last click'],['wiring','Triple Whale first click'],['–','Meta says']],aread:'Store MER says 4.1x while ads get credit for 1.18x: ads are feeding sales Triple Whale can\'t see.',
+ budget:[['raise','Raise Evergreen $50 → $75','Store MER 4.1x, under the month plan']],
+ onoff:[['off','Turn off empty Holiday 2026 campaign','No live sets'],['new','Load cards #23, #24 when they land','Due Dec 11']]},
+{id:'vetripaws',name:'VetriPaws',dot:'var(--a)',mer:'–',floor:'',merc:'',spend:'$1.2K',sales:'17 (Meta)',cpa:'$73',goal:'$50',cpac:'bad',newp:'–',
+ say:'Getting better ($114 → $73 a sale) but over goal. Triple Whale is missing all 7 days.',
+ funnel:[['$60','CPM'],['–','Click-through',1],['–','Clicks',1],['–','Site visits',1],['–','Add to cart',1],['–','Checkouts',1],['17','Purchases']],brk:0,
+ diag:'$60 per 1,000 views is expensive (Bonk pays $20). Cheaper reach = new creative. Triple Whale tracking needs fixing first.',
+ attr:[['no data','Triple Whale last click'],['no data','Triple Whale first click'],['17 · $73','Meta says']],aread:'Only Meta\'s view today. Fix Triple Whale on VetriPaws.',
+ budget:[['hold','Hold Creator Pool $50 until Fri','7 new videos Dec 8']],
+ onoff:[['off','Turn off 125 | Still','$80, 0 sales (you keep VetriPaws on unless you say)'],['new','Load card #167 Thursday','3 statics ready']]}
+];
+const tagMap={raise:['t-raise','Raise'],cut:['t-cut','Cut'],off:['t-off','Off'],new:['t-new','New'],done:['t-done','Done'],hold:['t-done','Hold']};
+let cur=0;
+function moves(list){return list.map(m=>{const t=tagMap[m[0]];const ask=!['done','hold'].includes(m[0]);
+ return `<div class="move"><span class="tag ${t[0]}">${t[1]}</span><div class="d">${m[1]}<div class="w">${m[2]}</div></div>${ask?'<div class="yn"><button class="y">Yes</button><button class="n">No</button></div>':''}</div>`}).join('')}
+function render(){
+ document.getElementById('brands').innerHTML=B.map((b,i)=>{const asks=[...b.budget,...b.onoff].filter(m=>!['done','hold'].includes(m[0])).length;
+  return `<button class="b ${i==cur?'on':''}" data-i="${i}"><span class="cnt">${asks} to tap</span><div class="n"><span class="dot" style="background:${b.dot}"></span>${b.name}</div><div class="v ${b.merc}">${b.mer}</div><div class="l">store MER${b.floor?' · floor '+b.floor:''}</div></button>`}).join('');
+ const b=B[cur];
+ document.getElementById('hero').innerHTML=`<div class="k">Store MER, last 7 days</div><div class="big ${b.merc}">${b.mer}</div><div class="read">${b.floor?'floor '+b.floor:'not tracked'}</div>
+ <div class="row"><div class="stat"><div class="v">${b.spend}</div><div class="l">Meta spend</div></div><div class="stat"><div class="v">${b.sales}</div><div class="l">sales</div></div><div class="stat"><div class="v ${b.cpac}">${b.cpa}</div><div class="l">per sale · goal ${b.goal}</div></div><div class="stat"><div class="v">${b.newp}</div><div class="l">new customers</div></div></div>
+ <div class="say">${b.say}</div>`;
+ document.getElementById('funnel').innerHTML=b.funnel.map((f,i)=>`<div class="f ${i==b.brk?'brk':''} ${f[2]?'na':''}"><div class="v">${f[0]}</div><div class="l">${f[1]}</div></div>`).join('');
+ document.getElementById('diag').textContent=b.diag;
+ document.getElementById('attr').innerHTML=b.attr.map(a=>`<div class="a"><div class="v">${a[0]}</div><div class="l">${a[1]}</div></div>`).join('');
+ document.getElementById('aread').textContent=b.aread;
+ document.getElementById('budget').innerHTML=moves(b.budget);
+ document.getElementById('onoff').innerHTML=moves(b.onoff);
+}
+document.addEventListener('click',e=>{
+ const br=e.target.closest('.b');if(br){cur=+br.dataset.i;render();return}
+ const yn=e.target.closest('.yn button');if(yn){yn.parentNode.querySelectorAll('button').forEach(x=>x.classList.remove('on'));yn.classList.add('on');return}
+ const tb=e.target.closest('#tabs button');if(tb){document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x==tb));check.classList.toggle('hide',tb.dataset.t!='check');rules.classList.toggle('hide',tb.dataset.t!='rules');return}
+ const wb=e.target.closest('#when button');if(wb){document.querySelectorAll('#when button').forEach(x=>x.classList.toggle('on',x==wb))}
+});
+const Q=[['Test inside the CBO on brands under $1K a day','Ben Radack: no ABO tests under $1K a day. One CBO, the test is a second ad set. ABO tests stay for Lucky, Dartee, Bonk.'],
+['Let a NEW test set have a minimum for its first 3-4 days','Ben + Barry Hott do this. It comes off by itself after 4 days. Everything else stays "let it fight".'],
+['Add "add to cart rate vs best ads" to the cut rule','Ben: weak carts + weak ROAS = off; strong carts + weak ROAS = keep. Needs the per-ad funnel build.'],
+['Batch ad on/off calls to Monday + Thursday','Phil Kiel\'s rhythm. Check-ins move budgets; clear test cut-offs still happen any day.']];
+document.getElementById('qs').innerHTML=Q.map(q=>`<div class="q"><div class="d"><b>${q[0]}</b><div class="who">${q[1]}</div></div><div class="yn"><button class="y">Yes</button><button class="n">No</button></div></div>`).join('');
+render();
+</script></body></html>

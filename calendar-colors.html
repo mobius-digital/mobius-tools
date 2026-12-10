@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calendar colors: pick a look</title>
+<style>
+  :root { --ink:#1d2228; --mute:#6b7178; --line:#e6e3de; --bg:#faf9f7; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 -apple-system, "Segoe UI", Inter, system-ui, sans-serif; }
+  main { max-width:1180px; margin:0 auto; padding:36px 24px 80px; }
+  h1 { font-size:26px; margin:0 0 6px; letter-spacing:-.01em; }
+  .lede { color:var(--mute); margin:0 0 22px; max-width:720px; }
+  .tabs { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 18px; }
+  .tab { border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px 8px 10px; cursor:pointer; display:flex; align-items:center; gap:10px; font:inherit; color:var(--ink); }
+  .tab[aria-selected="true"] { border-color:var(--ink); box-shadow:0 0 0 1px var(--ink) inset; }
+  .sw { display:flex; gap:2px; }
+  .sw i { width:12px; height:18px; border-radius:3px; display:block; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; }
+  .phead { display:flex; justify-content:space-between; align-items:baseline; gap:16px; flex-wrap:wrap; margin-bottom:12px; }
+  .phead h2 { font-size:19px; margin:0; }
+  .phead p { margin:0; color:var(--mute); }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 16px; margin:0 0 14px; font-size:13px; color:var(--mute); }
+  .legend span { display:flex; align-items:center; gap:6px; }
+  .legend i { width:14px; height:14px; border-radius:4px; display:block; }
+  .week { display:grid; grid-template-columns:44px repeat(5, 1fr); border-top:1px solid var(--line); }
+  .times { position:relative; }
+  .times .tl { position:absolute; right:6px; font-size:11px; color:var(--mute); transform:translateY(-7px); }
+  .day { position:relative; border-left:1px solid var(--line); }
+  .dname { position:sticky; top:0; text-align:center; font-size:12px; font-weight:600; color:var(--mute); padding:6px 0; border-bottom:1px solid var(--line); background:#fff; z-index:2; }
+  .grid { position:relative; }
+  .hr { position:absolute; left:0; right:0; border-top:1px solid #f1efeb; }
+  .ev { position:absolute; left:3px; right:3px; border-radius:6px; padding:3px 7px; overflow:hidden; font-size:11.5px; line-height:1.25; }
+  .ev b { font-weight:600; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ev small { opacity:.75; }
+  .ev.join { border-radius:0; }
+  .ev.first { border-radius:6px 6px 0 0; }
+  .ev.last { border-radius:0 0 6px 6px; }
+  .ev.join + .ev.join { }
+  .notes { display:grid; grid-template-columns:repeat(auto-fit, minmax(260px, 1fr)); gap:14px; margin-top:22px; }
+  .note { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .note h3 { margin:0 0 6px; font-size:14px; }
+  .note p { margin:0; color:var(--mute); font-size:14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Round 2: four takes on the Locus look</h1>
+  <p class="lede">D is the one you said was closest. E to H each change one thing about it. Tell me the letter, or what bugs you ("too pale", "too gray", "no orange").</p>
+
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <section class="panel">
+    <div class="phead"><h2 id="pname"></h2><p id="pdesc"></p></div>
+    <div class="legend" id="legend"></div>
+    <div class="week" id="week"></div>
+  </section>
+
+  <div class="notes">
+    <div class="note"><h3>Creator calls, fixed</h3><p>One column from 4:30 to 7:00, back to back, a lighter shade of the Mobius blue (Lucky's call at 6:30 in light green). The old "Creator calls" bar on top of them is what made the thin strips. It goes.</p></div>
+    <div class="note"><h3>Client calls</h3><p>Monday 7:30 to 1:30 reads as one blue band. No extra "call block" on top, because that splits every call into strips.</p></div>
+    <div class="note"><h3>How I'd set it</h3><p>Google lets each calendar take any color, so these exact shades work. I give each group its own calendar color and clear the single-event colors. Nothing changes until you pick.</p></div>
+  </div>
+</main>
+<script>
+const KINDS = [
+  ['deep', 'Focus blocks'], ['client', 'Client calls + team'], ['mobius', 'Mobius daily + check'], ['creator', 'Creator calls'],
+  ['lucky', 'Lucky'], ['luckyl', 'Lucky calls'], ['routine', 'Report, gym, messages, shutdown'],
+];
+const P = {
+  D: { name: 'D. Locus (the one you liked most)', desc: 'For reference. Fog blues and greens, focus blocks in muted ember.', text: '#1d2228',
+       c: { client:'#8FA7BE', mobius:'#B3C4D4', creator:'#CDD9E4', lucky:'#93AE98', luckyl:'#BCCFC0', deep:'#E39A72', routine:'#E3DFD8' } },
+  E: { name: 'E. Locus, warmer', desc: 'Same idea, less cold. Blues lean slate, greens lean sage, routine goes sand instead of gray.', text: '#24211d',
+       c: { client:'#9AAABB', mobius:'#B9C4CF', creator:'#D3DAE1', lucky:'#A3B49A', luckyl:'#C7D2BF', deep:'#E8A27C', routine:'#EEE7DC' } },
+  F: { name: 'F. Locus, clearer', desc: 'A step more color so groups read at a glance. Still muted, not bright.', text: '#1a1f24',
+       c: { client:'#7393B2', mobius:'#9DB3C8', creator:'#C2D0DE', lucky:'#7FA387', luckyl:'#AAC5AF', deep:'#E0884F', routine:'#E4E0D9' } },
+  G: { name: 'G. Locus, quiet', desc: 'Fewest colors. Mobius one blue, Lucky one green, focus ember. Routine is white with a thin line, so it barely shows.', text: '#1d2228',
+       c: { client:'#A4B7CA', mobius:'#A4B7CA', creator:'#D2DDE7', lucky:'#A6BDA9', luckyl:'#A6BDA9', deep:'#E39A72', routine:'#FFFFFF' } },
+  H: { name: 'H. Locus ink', desc: 'Dark Locus look: charcoal blues and greens with white text, focus in ember. Strong but not loud.', text: '#ffffff',
+       c: { client:'#3F5970', mobius:'#5A7389', creator:'#7F93A5', lucky:'#3F6550', luckyl:'#668671', deep:'#D06A33', routine:'#8E8982' } },
+};
+const DAYS = ['Mon','Tue','Wed','Thu','Fri'];
+const t = s => { const [h,m] = s.split(':').map(Number); return h + m/60; };
+const R = (a,b,title,kind,sub='') => ({a:t(a), b:t(b), title, kind, sub});
+const morning = [R('5:00','5:20','Morning report','routine'), R('5:20','7:00','Mobius daily','mobius')];
+const tueFri = d => [
+  ...morning, R('7:00','7:45','Lucky daily','lucky'), R('7:45','10:00','Block 1: today\'s #1','deep'),
+  R('10:00','12:30','Gym + lunch','routine'), R('12:30','13:00','Messages','routine'),
+  ...d, R('16:00','16:30','Mobius check','mobius'), R('16:30','19:30','Block 3','deep'), R('19:30','20:00','Shut down','routine'),
+];
+const WEEK = {
+  Mon: [...morning, R('7:00','7:30','Lucky daily','lucky'), R('7:30','8:00','Lucky weekly call','luckyl'),
+        R('8:00','9:00','Team Meeting','client'), R('9:00','9:30','Messages','routine'),
+        R('9:30','10:00','Ice & Gold','client'), R('10:00','10:30','Dartee','client'), R('10:30','11:00','Yak Sports','client'),
+        R('11:00','12:00','VitaPharm','client'), R('12:00','12:30','Grunk','client'), R('12:30','13:30','Bonk','client'),
+        R('13:30','16:00','Gym + lunch','routine'), R('16:00','16:30','Mobius check','mobius'),
+        R('16:30','17:00','VetriPaws creators','creator'), R('17:00','17:30','Dartee creators','creator'),
+        R('17:30','18:00','Ice & Gold creators','creator'), R('18:00','18:30','Party Patch creators','creator'),
+        R('18:30','19:00','Lucky creators','luckyl'), R('19:30','20:00','Shut down','routine')],
+  Tue: tueFri([R('13:00','14:00','Lucky weekly','luckyl'), R('14:00','16:00','Block 2','deep')]),
+  Wed: tueFri([R('13:00','16:00','Block 2: #2 and #3','deep')]),
+  Thu: tueFri([R('13:00','16:00','Filming (Lucky)','lucky')]),
+  Fri: tueFri([R('13:00','14:00','Weekly plan','routine'), R('14:00','16:00','Content plan','routine')]),
+};
+const START = 5, END = 20, PX = 44;
+const fmt = h => { const hh = Math.floor(h), mm = Math.round((h-hh)*60); const ap = hh >= 12 ? 'pm' : 'am'; const h12 = ((hh+11)%12)+1; return h12 + (mm ? ':' + String(mm).padStart(2,'0') : '') + ap; };
+
+function draw(key) {
+  const p = P[key];
+  document.getElementById('pname').textContent = p.name;
+  document.getElementById('pdesc').textContent = p.desc;
+  document.getElementById('legend').innerHTML = KINDS.map(([k,l]) => `<span><i style="background:${p.c[k]}"></i>${l}</span>`).join('');
+  const H = (END-START)*PX;
+  let html = `<div class="times"><div class="dname" style="visibility:hidden">x</div><div style="position:relative;height:${H}px">` +
+    Array.from({length: END-START+1}, (_,i) => `<div class="tl" style="top:${i*PX}px">${fmt(START+i).replace(':00','')}</div>`).join('') + `</div></div>`;
+  for (const d of DAYS) {
+    const evs = WEEK[d];
+    html += `<div class="day"><div class="dname">${d}</div><div class="grid" style="height:${H}px">` +
+      Array.from({length: END-START}, (_,i) => `<div class="hr" style="top:${i*PX}px"></div>`).join('') +
+      evs.map((e, i) => {
+        const prev = evs[i-1], next = evs[i+1];
+        const joinUp = prev && prev.b === e.a && (prev.kind === e.kind);
+        const joinDn = next && next.a === e.b && (next.kind === e.kind);
+        const cls = joinUp && joinDn ? 'join' : joinUp ? 'last' : joinDn ? 'first' : '';
+        const top = (e.a-START)*PX + (joinUp ? 0 : 1), hgt = (e.b-e.a)*PX - (joinUp ? 0 : 1) - (joinDn ? 0 : 1);
+        const dark = p.text === '#ffffff';
+        const sep = joinUp ? `box-shadow: inset 0 1px 0 ${dark ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.07)'};` : '';
+        return `<div class="ev ${cls}" style="top:${top}px;height:${hgt}px;background:${p.c[e.kind]};color:${p.text};${p.c[e.kind]==="#FFFFFF"?"box-shadow:inset 0 0 0 1px #d6d0c6;":""}${sep}"><b>${e.title}</b>${(e.b-e.a) >= 0.75 ? `<small>${fmt(e.a)} to ${fmt(e.b)}</small>` : ''}</div>`;
+      }).join('') + `</div></div>`;
+  }
+  document.getElementById('week').innerHTML = html;
+  document.querySelectorAll('.tab').forEach(b => b.setAttribute('aria-selected', b.dataset.k === key));
+}
+document.getElementById('tabs').innerHTML = Object.entries(P).map(([k,p]) =>
+  `<button class="tab" role="tab" data-k="${k}"><span class="sw">${['client','creator','lucky','deep','routine'].map(c => `<i style="background:${p.c[c]}"></i>`).join('')}</span>${p.name}</button>`).join('');
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => draw(b.dataset.k));
+draw('D');
+</script>
+</body>
+</html>

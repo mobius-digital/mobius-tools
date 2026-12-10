@@ -140,6 +140,112 @@
         "account-health/worker/wrangler.toml"
       ],
       "port": 8797
+    },
+    {
+      "name": "tools-static-8789",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8789"
+      ],
+      "port": 8789
+    },
+    {
+      "name": "creator-texts",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8787",
+        "--directory",
+        "C:/Users/wetzl/Lucky Golf/Creator Playbook/texts"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "creators",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "C:/Users/wetzl/Lucky Golf/Affiliate Program",
+        "run",
+        "dev",
+        "--",
+        "-p",
+        "3000"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "profit-real-dev",
+      "runtimeExecutable": "npx.cmd",
+      "runtimeArgs": [
+        "wrangler",
+        "dev",
+        "--remote",
+        "--port",
+        "8834",
+        "--inspector-port",
+        "9334",
+        "--config",
+        ".claude/worktrees/beautiful-swartz-a0c2db/profit/worker/wrangler.toml"
+      ],
+      "port": 8834
+    },
+    {
+      "name": "workshop-wt",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8791",
+        "--directory",
+        ".claude/worktrees/workshop-explain"
+      ],
+      "port": 8791
+    },
+    {
+      "name": "morning-report",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8771",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "C:/Users/wetzl/AppData/Local/Temp/claude/s/088459606665/scratchpad/mr/profit"
+      ],
+      "port": 8771
+    },
+    {
+      "name": "morning-tree",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8772",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        ".claude/worktrees/agent-a409c3d99210adc9d/profit"
+      ],
+      "port": 8772
+    },
+    {
+      "name": "checkin-tree",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8773",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        ".claude/worktrees/agent-a7a1deb92afb1862b"
+      ],
+      "port": 8773
     }
   ]
 }

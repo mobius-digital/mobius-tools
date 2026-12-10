@@ -1,0 +1,355 @@
+<title>Mobius Call System</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&display=swap">
+<style>
+/* Layout: one column, a tab row for the five views (Monday, Post my week, the call, Amazon, to fix). Slack forms drawn as Slack draws them. */
+:root{
+  --bg:#f6f7f9;--panel:#ffffff;--ink:#16191f;--ink-2:#454b57;--muted:#6b7280;--line:#e3e6eb;
+  --accent:#3b5bdb;--accent-bg:#e8edfd;
+  --meta:#1877f2;--google:#188038;--amazon:#d9622b;--tiktok:#c2185b;--email:#7048e8;--maker:#5f6b7a;
+  --good:#1e8e3e;--good-bg:#e6f4ea;--warn:#b26a00;--warn-bg:#fdf3e1;--bad:#c5221f;--bad-bg:#fce8e6;
+  --slack:#ffffff;--slack-ink:#1d1c1d;--slack-btn:#007a5a;
+  --display:"Space Grotesk",system-ui,sans-serif;--body:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#111318;--panel:#1a1d24;--ink:#eef0f4;--ink-2:#c3c8d2;--muted:#8d94a1;--line:#2b303a;
+  --accent:#8ea4ff;--accent-bg:#232b45;
+  --meta:#5b9dff;--google:#4cc276;--amazon:#f08a52;--tiktok:#f06292;--email:#a48bff;--maker:#9aa6b6;
+  --good:#5bd17c;--good-bg:#173323;--warn:#f0b24d;--warn-bg:#3a2c12;--bad:#ff7b72;--bad-bg:#3d1b1a;
+  --slack:#1f2127;--slack-ink:#e8e8e8;--slack-btn:#2bac76;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111318;--panel:#1a1d24;--ink:#eef0f4;--ink-2:#c3c8d2;--muted:#8d94a1;--line:#2b303a;
+  --accent:#8ea4ff;--accent-bg:#232b45;
+  --meta:#5b9dff;--google:#4cc276;--amazon:#f08a52;--tiktok:#f06292;--email:#a48bff;--maker:#9aa6b6;
+  --good:#5bd17c;--good-bg:#173323;--warn:#f0b24d;--warn-bg:#3a2c12;--bad:#ff7b72;--bad-bg:#3d1b1a;
+  --slack:#1f2127;--slack-ink:#e8e8e8;--slack-btn:#2bac76;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 60px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{font-family:var(--display);font-weight:600;text-wrap:balance;margin:0}
+h1{font-size:30px;letter-spacing:-.01em}
+h2{font-size:21px}
+h3{font-size:16px}
+p{margin:0}
+.sub{color:var(--muted);font-size:14px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);padding-block:8px;z-index:5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.tab{font:500 14px var(--body);border:1px solid var(--line);background:var(--panel);color:var(--ink-2);border-radius:999px;padding:7px 14px;cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.tab:focus-visible,.role:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.view{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.tl{display:grid;grid-template-columns:120px 1fr auto;gap:0 14px}
+.tl>div{padding:9px 0;border-top:1px solid var(--line)}
+.tl>div:nth-child(-n+3){border-top:0}
+.tl .t{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tl .w{color:var(--muted);font-size:13px;text-align:right;white-space:nowrap}
+.new{display:inline-block;font:600 11px var(--body);letter-spacing:.06em;text-transform:uppercase;background:var(--accent-bg);color:var(--accent);border-radius:4px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.roles{display:flex;flex-wrap:wrap;gap:8px}
+.role{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:8px 12px;cursor:pointer;font:500 14px var(--body);color:var(--ink)}
+.role .d{width:10px;height:10px;border-radius:50%}
+.role[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+/* Slack modal */
+.modal{background:var(--slack);color:var(--slack-ink);border:1px solid var(--line);border-radius:10px;overflow:hidden;font:15px/1.45 -apple-system,"Segoe UI",Lato,var(--body);min-width:0}
+.mh{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);font-weight:700;font-size:18px}
+.mh small{font-weight:400;font-size:13px;color:var(--muted)}
+.mb{padding:14px 18px;display:flex;flex-direction:column;gap:12px;max-height:620px;overflow:auto}
+.ctx{font-size:13px;color:var(--muted)}
+.ctx b{color:var(--slack-ink)}
+.fld label{display:block;font-weight:700;font-size:14px;margin-bottom:5px}
+.fld label i{font-weight:400;font-style:normal;color:var(--muted);font-size:13px}
+.inp{border:1px solid #8b8b8b80;border-radius:6px;padding:8px 10px;color:var(--muted);font-size:14px;min-height:36px}
+.inp.typed{color:var(--slack-ink)}
+.sel{display:flex;justify-content:space-between}
+.hdr{font-weight:800;font-size:17px;padding-top:6px;border-top:1px solid var(--line)}
+.sbtn{align-self:flex-start;border:1px solid #8b8b8b80;border-radius:6px;padding:5px 12px;font-weight:600;font-size:14px;background:transparent;color:var(--slack-ink)}
+.mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 18px;border-top:1px solid var(--line)}
+.mf span{border-radius:6px;padding:6px 14px;font-weight:700;font-size:14px;border:1px solid #8b8b8b80}
+.mf .go{background:var(--slack-btn);color:#fff;border-color:var(--slack-btn)}
+.post{background:var(--slack);color:var(--slack-ink);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:14px;display:flex;gap:10px}
+.av{width:36px;height:36px;border-radius:6px;background:var(--accent);flex:none}
+.post .nm{font-weight:700}
+.post .nm small{font-weight:400;color:var(--muted);margin-left:6px}
+.note{border-left:3px solid var(--accent);padding:2px 0 2px 12px;color:var(--ink-2);font-size:14px;border-radius:0}
+.note.warn{border-left-color:var(--warn)}
+/* call steps */
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.step{border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:4px;border-top:4px solid var(--c,var(--ink-2))}
+.step b{font-family:var(--display);font-size:15px}
+.step span{font-size:13px;color:var(--muted)}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}
+.flow .n{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 10px;font-weight:500}
+.flow .a{color:var(--muted)}
+ul.clean{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
+/* status table */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-top:1px solid var(--line);vertical-align:top}
+th{font:600 11px var(--body);letter-spacing:.07em;text-transform:uppercase;color:var(--muted);border-top:0}
+.pill{display:inline-block;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:600;white-space:nowrap}
+.ok{background:var(--good-bg);color:var(--good)}.no{background:var(--bad-bg);color:var(--bad)}.part{background:var(--warn-bg);color:var(--warn)}
+.fix{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;align-items:start}
+.fix .pill{margin-top:2px}
+@media (max-width:560px){.tl{grid-template-columns:88px 1fr}.tl .w{grid-column:2;text-align:left;padding-top:0;border-top:0}h1{font-size:25px}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:6px">
+    <h1>Mobius Call System</h1>
+    <p class="sub">How a Mobius week runs in Locus, as of Mon Nov 16. Tap through the tabs.</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Views">
+    <button class="tab" role="tab" data-v="monday" id="t-monday">1. The Monday</button>
+    <button class="tab" role="tab" data-v="post" id="t-post">2. Post my week</button>
+    <button class="tab" role="tab" data-v="call" id="t-call">3. The team call</button>
+    <button class="tab" role="tab" data-v="amazon" id="t-amazon">4. Amazon audit</button>
+    <button class="tab" role="tab" data-v="fix" id="t-fix">5. What to fix</button>
+  </nav>
+
+  <!-- 1. MONDAY -->
+  <section class="view" id="v-monday" role="tabpanel" aria-labelledby="t-monday">
+    <div class="card">
+      <h2>Monday, hour by hour</h2>
+      <div class="tl">
+        <div class="t">5:00am</div><div>Weekly report posts in each brand's internal channel. Check-in post goes up in #daily-checkin.</div><div class="w">Locus</div>
+        <div class="t">5:30am</div><div>/buy all: the ad moves are made before the call.</div><div class="w">Cole</div>
+        <div class="t">By 7:30am</div><div><b>Post my week</b> in #daily-checkin: theme, then each brand's focus and batches.<span class="new">New</span></div><div class="w">Noma, Ahsan, Radhesh, Hamza</div>
+        <div class="t">7:00am</div><div>Reminder names anyone with no week posted.</div><div class="w">Locus</div>
+        <div class="t">8:00am</div><div>Team call, 60 min. Locus Monday call screen, shared.</div><div class="w">Team</div>
+        <div class="t">9:30 to 1:30</div><div>Client calls, 30 min each. Client call screen.</div><div class="w">Cole</div>
+        <div class="t">Afternoon</div><div>Briefs written from the batches the call approved.</div><div class="w">Noma, Ahsan</div>
+        <div class="t">4:30 to 7:30pm</div><div>Creator calls on Discord: Grunk, Dartee, I&amp;G, Party Patch, then Lucky.</div><div class="w">Cole</div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Every weekday</h3>
+        <ul class="clean">
+          <li>5am: Locus posts the day's check-in in #daily-checkin.</li>
+          <li>Morning: <b>Post my plan</b> (per brand, what you're on today).</li>
+          <li>End of day: <b>Post what I did</b> (tick the morning lines).</li>
+          <li>Blocked? Pick who it's on. It becomes a Locus task.</li>
+          <li>A batch moved to Review posts its ads as pictures in the brand channel. No notes in 24h = approved.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Rest of the week</h3>
+        <ul class="clean">
+          <li>Tue or Wed: creative kickoff with William and Ravo.</li>
+          <li>Kickoff + 2 working days: creative delivered.</li>
+          <li>Within 24h: one numbered feedback note on the card. One round.</li>
+          <li>Friday: #winners in each creator Discord. Cole approves ads.</li>
+          <li>Next Monday: approved ads go live (or sooner).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. POST MY WEEK -->
+  <section class="view" id="v-post" role="tabpanel" aria-labelledby="t-post" hidden>
+    <div class="card">
+      <h2>What each person sees</h2>
+      <p class="sub">Tap a role. Left: the Slack form. Right: what it posts and where it shows on the call. Example text is made up.</p>
+      <div class="roles" role="group" aria-label="Role">
+        <button class="role" data-r="meta" aria-pressed="true"><span class="d" style="background:var(--meta)"></span>Strategist (Meta)</button>
+        <button class="role" data-r="google" aria-pressed="false"><span class="d" style="background:var(--google)"></span>Google (Radhesh)</button>
+        <button class="role" data-r="amazon" aria-pressed="false"><span class="d" style="background:var(--amazon)"></span>Amazon (Hamza)</button>
+        <button class="role" data-r="maker" aria-pressed="false"><span class="d" style="background:var(--maker)"></span>Design + video (William, Ravo)</button>
+      </div>
+    </div>
+    <div class="grid2" id="roleView"></div>
+  </section>
+
+  <!-- 3. THE CALL -->
+  <section class="view" id="v-call" role="tabpanel" aria-labelledby="t-call" hidden>
+    <div class="card">
+      <h2>The Monday team call</h2>
+      <p class="sub">Work &gt; Meetings &gt; Run a call &gt; Monday call. Share the screen, press Next.</p>
+      <div class="flow"><span class="n">Scoreboard</span><span class="a">→</span><span class="n">Noma's brands</span><span class="a">→</span><span class="n">Ahsan's brands</span><span class="a">→</span><span class="n">Agency</span><span class="a">→</span><span class="n">Finish</span></div>
+      <p>Scoreboard first: every brand's sales, spend, MER and goal on one screen. Then about 10 minutes a brand:</p>
+      <div class="steps">
+        <div class="step" style="--c:var(--ink-2)"><b>1 Last week</b><span>Sales, spend, MER, orders, cost per new customer. Channel table (Meta, Google, Amazon, Email).</span></div>
+        <div class="step" style="--c:var(--meta)"><b>2 Meta</b><span>Results + the strategist's plan lines. Each line: Yes, Changes or No.</span></div>
+        <div class="step" style="--c:var(--google)"><b>3 Google</b><span>Results + Radhesh's plan lines. Yes, Changes or No.</span></div>
+        <div class="step" style="--c:var(--amazon)"><b>4 Amazon</b><span>Amazon sales + orders, Hamza's plan lines. Yes, Changes or No.</span></div>
+        <div class="step" style="--c:var(--email)"><b>5 Email</b><span>Klaviyo sales + this week's sends.</span></div>
+        <div class="step" style="--c:var(--tiktok)"><b>6 Trybe</b><span>Creator videos waiting on a call, winners.</span></div>
+        <div class="step" style="--c:var(--maker)"><b>7 Being made</b><span>Production cards (brief, making, review, ready) + dates in the next 3 weeks.</span></div>
+        <div class="step" style="--c:var(--accent)"><b>8 Typed</b><span>Tasks (who + when), what we need from the client (week-post needs land here), what we owe them.</span></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <h3>Finish does this</h3>
+        <ul class="clean">
+          <li>Every task goes to Locus Tasks with owner and date.</li>
+          <li>Approved batches become briefs.</li>
+          <li>Client asks go on their Requests page.</li>
+          <li>"This week" goes into each client's report.</li>
+          <li>One recap line per brand in Slack.</li>
+          <li>Next Monday, open tasks show as "last week's to-dos".</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>The other two calls</h3>
+        <p><b>Client call</b> (30 min): their news, last week, ads, this week, requests, coming up, Finish. Never shows internal tasks.</p>
+        <p><b>Creator call</b> (20 min, Lucky 45): what's new, play the winners, what to film, questions, one ask with a date.</p>
+        <p><b>Creative kickoff</b>: the idea, who it's for, refs, assets, agree count + due date. One note on the card.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. AMAZON -->
+  <section class="view" id="v-amazon" role="tabpanel" aria-labelledby="t-amazon" hidden>
+    <div class="card">
+      <h2>Where Amazon shows up</h2>
+      <p class="sub">Checked today in the code and live data. Bonk's Amazon comes from Triple Whale's orders (79 orders, $3,610 last week). Dartee, Lucky and Party Patch come from Triple Whale's Amazon connection.</p>
+      <div class="tw"><table>
+        <thead><tr><th>Place</th><th>Amazon?</th><th>Detail</th></tr></thead>
+        <tbody>
+          <tr><td>Weekly report</td><td><span class="pill ok">Yes</span></td><td>Amazon row with sales and orders vs last week. Bonk since today.</td></tr>
+          <tr><td>Client daily Slack post</td><td><span class="pill ok">Yes</span></td><td>Amazon yesterday + month to date. Added today.</td></tr>
+          <tr><td>Client weekly Slack post</td><td><span class="pill ok">Yes</span></td><td>Amazon line with last week. Added today.</td></tr>
+          <tr><td>Team call: Last week</td><td><span class="pill ok">Yes</span></td><td>Amazon row in the channel table (sales only, no spend).</td></tr>
+          <tr><td>Team call: its own section</td><td><span class="pill ok">Yes</span></td><td>Added today: step 4 Amazon, sales + orders + Hamza's plan lines.</td></tr>
+          <tr><td>Hamza's week plan</td><td><span class="pill ok">Yes</span></td><td>DM button Mondays, lands in the Amazon section, the recap and his My work.</td></tr>
+          <tr><td>Amazon ad spend</td><td><span class="pill no">No</span></td><td>Bonk's Amazon Ads aren't connected. MER counts Amazon sales but not Amazon ad spend, so Bonk's MER reads a bit high.</td></tr>
+          <tr><td>Client call "This week"</td><td><span class="pill ok">Yes</span></td><td>Approved Amazon lines show next to Meta, Google, email.</td></tr>
+          <tr><td>Quarterly report</td><td><span class="pill part">n/a</span></td><td>Locus has weekly and monthly reports only. Monthly gets Amazon the same way as weekly.</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+  </section>
+
+  <!-- 5. FIX -->
+  <section class="view" id="v-fix" role="tabpanel" aria-labelledby="t-fix" hidden>
+    <div class="card">
+      <h2>What still needs work</h2>
+      <div class="fix">
+        <span class="pill no">Broken</span><div><b>Calls never finish.</b> No call since Nov 10 is finished, and noon auto-finish isn't closing them. So last week's tasks never carry into this week.</div>
+        <span class="pill no">Gap</span><div><b>No week plan has ever been posted.</b> Until today the call also skipped Locus's copies, so "This week" was always empty. Fixed today; first real use is this morning.</div>
+        <span class="pill ok">Done</span><div><b>Amazon on the team call</b>, Hamza's plan, client call, recap.</div>
+        <span class="pill ok">Done</span><div><b>Google + Amazon</b>: focus only, no batches. <b>One need + From who</b> on every form. <b>Makers</b>: no week, 3-line daily.</div>
+        <span class="pill part">Update</span><div><b>The playbook in Locus</b> (How we work) still says to reply under the weekly report. Change it to Post my week.</div>
+        <span class="pill part">Later</span><div><b>Amazon ad spend</b> for Bonk: needs Amazon Ads connected in Triple Whale.</div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+const ROLES = {
+  meta: {
+    title: 'Noma, strategist', note: 'Her own brands open by themselves (Dartee, Ice & Gold). Every batch has a channel, Meta preselected.',
+    form: [
+      ['ctx', '<b>Your plan for the week.</b> One line for the theme, then each brand: the main focus and the batches you\'re making.'],
+      ['in', "This week's theme (all your brands)", 'Every BF ad loaded by Wed, December gifting briefs by Fri', 1],
+      ['hdr', 'Dartee'],
+      ['in', 'Main focus', 'Black Friday weekend ads approved by Wed', 1],
+      ['in', 'Batch 1', 'Batch 430 · BF weekend statics · 8 ads · due Wed', 1],
+      ['sel', 'Batch 1 channel', 'Meta'],
+      ['in', 'Batch 2', 'Batch 431 · Gifting founder video · 3 cuts · due Fri', 1],
+      ['sel', 'Batch 2 channel', 'Meta'],
+      ['btn', '+ Add batch'],
+      ['hdr', 'Ice & Gold'],
+      ['in', 'Main focus', 'Black Friday ads loaded and approved by Wed'],
+      ['in', 'Batch 1', 'Batch 15 · Game of Belts · 8 statics · due Wed'],
+      ['sel', 'Batch 1 channel', 'Meta'],
+      ['btn', '+ Add batch'],
+      ['btn', '+ Add a brand ▾'],
+      ['in', 'Walkthroughs this week', 'Tue 10am with Ravo and William (Dartee 15, Lucky 14)'],
+      ['in', 'What I need (leave empty if nothing)', 'Dartee: the final Early Bird price, so I can finish batch 16'],
+      ['sel', 'From who', 'Cole, the client, a creator or the team'],
+    ],
+    post: ["Noma's week · Mon Nov 16 to Fri", '<b>This week:</b> Every BF ad loaded by Wed, December gifting briefs by Fri', '<b>Dartee</b><br><i>Main focus:</i> Black Friday weekend ads approved by Wed<br>• <b>Batch 1</b> · Meta: Batch 430 · BF weekend statics · 8 ads · due Wed<br>• <b>Batch 2</b> · Meta: Batch 431 · Gifting founder video · 3 cuts · due Fri'],
+    lands: 'On the call: Dartee > 2 Meta, as plan lines the team votes Yes / Changes / No. A Google or Email batch goes to that section. Also copied to #dartee-internal.'
+  },
+  google: {
+    title: 'Radhesh, Google', note: 'No batches. Theme, then one focus per brand. His brands open by themselves. No daily plan, never marked missing.',
+    form: [
+      ['ctx', '<b>Your plan for the week.</b> The theme across your brands, then the main focus for each one.'],
+      ['in', "This week's theme (all your brands)", 'BF search ad groups built and paused, budgets moved to winners', 1],
+      ['hdr', 'Lucky'], ['in', 'Main focus', 'Pmax Wedges $110 to $65, Pmax Hats $30 to $55. BF branded ad group built, paused until Nov 26.', 1],
+      ['hdr', 'Grunk'], ['in', 'Main focus', 'Move budget from Pmax Wedges to Pmax Hats. Build the BF search ad group.'],
+      ['hdr', 'Bonk'], ['in', 'Main focus', 'Move budget from Pmax Wedges to Pmax Hats. Build the BF search ad group.'],
+      ['hdr', 'Dartee'], ['in', 'Main focus', 'Move budget from Pmax Wedges to Pmax Hats. Build the BF search ad group.'],
+      ['btn', '+ Add a brand ▾'],
+      ['in', 'What I need (leave empty if nothing)', 'Bonk: access to the Merchant Center feed', 1],
+      ['sel', 'From who', 'The client', 1],
+    ],
+    post: ["Radhesh's week · Mon Nov 16 to Fri · Google", '<b>This week:</b> BF search ad groups built and paused, budgets moved to winners', '<b>Lucky</b><br><i>Main focus:</i> Pmax Wedges $110 to $65, Pmax Hats $30 to $55. BF branded ad group built, paused until Nov 26.', '🔴 <b>Needs from the client:</b> Bonk: access to the Merchant Center feed'],
+    lands: "On the call: Lucky > 3 Google > Radhesh's Google plan, Yes / Changes / No. His client need shows under Bonk > What we need from the client."
+  },
+  amazon: {
+    title: 'Hamza, Amazon', note: "No batches. Theme + one focus for Bonk. He isn't in #daily-checkin, so Locus DMs him the button every Monday.",
+    dm: true,
+    form: [
+      ['ctx', '<b>Your plan for the week.</b> The theme across your brands, then the main focus for each one.'],
+      ['in', "This week's theme (all your brands)", 'BF deals set up on Amazon', 1],
+      ['hdr', 'Bonk'], ['in', 'Main focus', 'BF lightning deal on the top 3 hats. New photos on the Lefty listing.', 1],
+      ['btn', '+ Add a brand ▾'],
+      ['in', 'What I need (leave empty if nothing)', 'Bonk: 3 lifestyle photos for the Lefty listing'],
+      ['sel', 'From who', 'Cole, the client, a creator or the team'],
+    ],
+    post: ["Hamza's week · Mon Nov 16 to Fri · Amazon", '<b>Bonk</b><br><i>Main focus:</i> BF lightning deal on the top 3 hats. New photos on the Lefty listing.'],
+    lands: "On the call: Bonk > 4 Amazon (new): Amazon sales + orders, then Hamza's Amazon plan, Yes / Changes / No."
+  },
+  maker: {
+    title: 'William or Ravo', note: 'No week post. If they tap Post my week, Locus says their week is their Production cards. Daily plan = three lines.',
+    daily: true,
+    form: [
+      ['ctx', "<b>Still finishing</b> is filled from yesterday's plan lines you did not tick."],
+      ['in', 'Still finishing from yesterday', 'Grunk: 381 giveaway', 1],
+      ['in', "Today's main goal", 'Dartee 430: 8 BF weekend statics to Review by 3pm', 1],
+      ['in', 'Anything else today', "Revisions on Lucky 466 from Noma's notes"],
+      ['in', 'What I need (leave empty if nothing)', 'Dartee 430: the product photos from Noma'],
+      ['sel', 'From who', 'Cole, the client, a creator or the team'],
+    ],
+    post: ["William's plan", '<b>Still finishing:</b><br>• Grunk: 381 giveaway', '<b>Main goal today:</b> Dartee 430: 8 BF weekend statics to Review by 3pm'],
+    lands: 'Their week shows on the call under Being made (Production cards). End of day they tick these lines; unticked ones carry to tomorrow.'
+  }
+};
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function formHtml(r) {
+  const rows = r.form.map(([k, a, b, typed]) => {
+    if (k === 'ctx') return `<div class="ctx">${a}</div>`;
+    if (k === 'hdr') return `<div class="hdr">${esc(a)}</div>`;
+    if (k === 'btn') return `<span class="sbtn">${esc(a)}</span>`;
+    if (k === 'sel') return `<div class="fld"><label>${esc(a)} <i>(optional)</i></label><div class="inp sel${typed ? ' typed' : ''}"><span>${esc(b)}</span><span>▾</span></div></div>`;
+    return `<div class="fld"><label>${esc(a)} <i>(optional)</i></label><div class="inp${typed ? ' typed' : ''}">${esc(b)}</div></div>`;
+  }).join('');
+  const title = r.daily ? 'Post my plan' : 'Post my week';
+  return `<div class="modal"><div class="mh"><span>${title}</span><small>${esc(r.title)}</small></div><div class="mb">${rows}</div><div class="mf"><span>Cancel</span><span class="go">Post</span></div></div>`;
+}
+function sideHtml(r) {
+  const [head, ...lines] = r.post;
+  return `<div class="card">
+    <h3>${esc(r.title)}</h3>
+    <p class="note">${esc(r.note)}</p>
+    ${r.dm ? `<div class="post"><div class="av" style="background:var(--amazon)"></div><div><div class="nm">Locus<small>Direct message · 7:00 AM</small></div><div>Morning Hamza. Post your week for today's Monday call: the main focus and what you're working on, per brand.</div><span class="sbtn" style="margin-top:8px;display:inline-block;background:var(--slack-btn);color:#fff;border-color:var(--slack-btn)">Post my week</span></div></div>` : ''}
+    <p class="sub">What Locus posts in the #daily-checkin thread</p>
+    <div class="post"><div class="av"></div><div style="display:flex;flex-direction:column;gap:6px;min-width:0"><div class="nm">Locus<small>8:02 AM</small></div><div><b>${esc(head)}</b></div>${lines.map(l => `<div>${l}</div>`).join('')}</div></div>
+    <p class="note${r.warn ? ' warn' : ''}">${esc(r.lands)}</p>
+  </div>`;
+}
+function showRole(k) {
+  document.querySelectorAll('.role').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === k)));
+  document.getElementById('roleView').innerHTML = formHtml(ROLES[k]) + sideHtml(ROLES[k]);
+  try { localStorage.setItem('mcs-role', k); } catch (e) {}
+}
+document.querySelectorAll('.role').forEach(b => b.addEventListener('click', () => showRole(b.dataset.r)));
+const VIEWS = ['monday', 'post', 'call', 'amazon', 'fix'];
+function showView(v) {
+  if (!VIEWS.includes(v)) v = 'monday';
+  VIEWS.forEach(x => { document.getElementById('v-' + x).hidden = x !== v; document.getElementById('t-' + x).setAttribute('aria-selected', String(x === v)); });
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => { location.hash = t.dataset.v; showView(t.dataset.v); }));
+window.addEventListener('hashchange', () => showView(location.hash.slice(1)));
+let start = 'meta'; try { start = localStorage.getItem('mcs-role') || 'meta'; } catch (e) {}
+showRole(ROLES[start] ? start : 'meta');
+showView(location.hash.slice(1));
+</script>

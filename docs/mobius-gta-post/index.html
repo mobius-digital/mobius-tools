@@ -1,0 +1,169 @@
+<title>Mobius Q4 City Reel</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;600;800&display=swap">
+<style>
+/* Layout: one column. How the inspo was made (real frames) -> our action shot list -> how we make it -> caption */
+:root{
+  --bg:#fbf6f4; --fg:#1d1622; --muted:#6b5f6e; --line:#eadfe0; --card:#ffffff;
+  --pink:#e8478f; --sun:#f29a2e; --ok:#1f9d63;
+  --display:'Bebas Neue',Impact,'Arial Narrow',sans-serif;
+  --body:'Inter',system-ui,-apple-system,Segoe UI,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#140f19;--fg:#f4ecf2;--muted:#a898ab;--line:#2c2333;--card:#1d1624;--pink:#ff6aa8;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#140f19;--fg:#f4ecf2;--muted:#a898ab;--line:#2c2333;--card:#1d1624;--pink:#ff6aa8;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+.wrap{max-width:1100px;margin:0 auto;padding-block:28px 64px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:40px}
+h1{font-family:var(--display);font-size:clamp(40px,7vw,68px);letter-spacing:1px;line-height:.95;margin:0;font-weight:400;text-wrap:balance}
+h1 span{color:var(--pink)}
+h2{font-family:var(--display);font-size:32px;letter-spacing:1px;margin:0 0 10px;font-weight:400}
+h3{margin:0 0 6px;font-size:16px}
+p{margin:0}
+.lede{font-size:17px;max-width:62ch;margin-top:10px;color:var(--muted)}
+.tag{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:2px 8px;border-radius:20px;background:var(--line)}
+.answer{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.answer div{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:12px 14px}
+.answer b{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.answer p{margin-top:4px;font-weight:600}
+.ref{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:20px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+@media (max-width:720px){.ref{grid-template-columns:1fr}}
+.frames{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.frames figure{margin:0;flex:0 0 110px;display:flex;flex-direction:column;gap:4px}
+.frames img{width:110px;border-radius:6px;display:block}
+.frames figcaption{font-size:11px;color:var(--muted);line-height:1.3}
+.ref ul,.box ul{margin:8px 0 0;padding-left:18px}
+.ref li,.box li{margin:4px 0}
+.ref a{color:var(--pink);font-weight:600}
+.verdict{margin-top:10px;font-weight:700}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--card)}
+table{border-collapse:collapse;width:100%;min-width:700px;font-size:14px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+td:first-child{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--muted)}
+td b{display:block}
+.hud{display:inline-block;font-family:var(--display);font-size:17px;letter-spacing:1px;background:#111;color:#fff;padding:1px 8px;border-radius:3px}
+.hud.fail{color:#ff3b3b}
+.hud.go{color:#ffcf5a}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.box.pick{border:2px solid var(--ok)}
+.pill{display:inline-block;font-size:11px;font-weight:700;color:#fff;background:var(--ok);padding:2px 8px;border-radius:20px;margin-bottom:6px}
+.cap{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;white-space:pre-wrap;max-width:65ch}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+button{font:inherit;font-weight:600;background:var(--fg);color:var(--bg);border:0;border-radius:6px;padding:7px 14px;cursor:pointer}
+button:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.t{font-size:12px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header>
+  <span class="tag">Mobius Digital · own post · Reels + TikTok · 9:16 · 30s</span>
+  <h1>How they made it, and <span>how we make ours</span></h1>
+  <p class="lede">Nobody is playing GTA 6 and screen recording. The Toyota reel is made with AI video tools, the same kind Higgsfield has. The motion comes from the video model, not from still pictures with text on them.</p>
+</header>
+
+<section class="answer">
+  <div><b>Toyota</b><p>100% AI. Made-up guy, no filming.</p></div>
+  <div><b>Manors</b><p>Golf ref, so it goes to the Lucky reel, not this one</p></div>
+  <div><b>Ours</b><p>The Toyota way, with you as the guy, from your photos</p></div>
+  <div><b>First step</b><p>One 5s test shot, ~16 credits</p></div>
+</section>
+
+<section>
+  <h2>The Toyota reel, frame by frame</h2>
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="ref">
+      <div class="frames" aria-label="Toyota reel frames">
+        <figure><img src="inspo/toyota-1.png" alt="Runner from behind on a palm street, Toyota of North Miami title"><figcaption>0s · title over the run</figcaption></figure>
+        <figure><img src="inspo/toyota-2.png" alt="Runner approaching the dealership at sunset"><figcaption>5s · runs at the dealership</figcaption></figure>
+        <figure><img src="inspo/toyota-3.png" alt="Car with game-style stat bars"><figcaption>10s · car + game stat bars</figcaption></figure>
+        <figure><img src="inspo/toyota-4.png" alt="Second car with stat bars"><figcaption>15s · next car</figcaption></figure>
+        <figure><img src="inspo/toyota-5.png" alt="Guy opening a yellow Supra"><figcaption>21s · gets in the Supra</figcaption></figure>
+      </div>
+      <div>
+        <h3>Toyota of North Miami · 30s · 12.6K likes</h3>
+        <ul>
+          <li>Fully AI made. About 6 short clips stitched together.</li>
+          <li>One made-up guy in a Hawaiian shirt, filmed from behind like a game camera, running the whole time.</li>
+          <li>Game stuff added on top: title, stat bars on each car.</li>
+          <li>Story = a mission: run to the dealership, pick a car, drive off.</li>
+        </ul>
+        <p class="verdict">Why it works: it moves every second, and it's one guy on one mission.</p>
+        <p class="t" style="margin-top:6px"><a href="https://www.instagram.com/reel/Df0fiHBlCxk/" target="_blank" rel="noopener">Open reel</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Our reel, shot by shot</h2>
+  <p class="t" style="margin-bottom:10px">Every shot is a moving AI clip of you, game camera behind you, nonstop action. Game text goes on top in the edit.</p>
+  <div class="tbl"><table>
+    <thead><tr><th>Time</th><th>What happens on screen</th><th>Game text on top</th></tr></thead>
+    <tbody>
+      <tr><td>0 to 4s</td><td><b>You sprint down a wet neon street at sunset</b>Camera chasing behind you, phone buzzing in your hand, a box of orders under your arm.</td><td><span class="hud">Q4 CITY</span> then <span class="hud go">MISSION: SURVIVE BLACK FRIDAY</span></td></tr>
+      <tr><td>4 to 9s</td><td><b>You burst into the warehouse</b>Label printer spitting labels, boxes everywhere, you vault a stack of boxes.</td><td>Orders counter ticking up fast</td></tr>
+      <tr><td>9 to 14s</td><td><b>You slide into the desk chair</b>Three screens of ads and orders, you type like crazy, coffee cups piling up.</td><td><span class="hud go">★★★★★</span> stress level</td></tr>
+      <tr><td>14 to 18s</td><td><b>Clock hits 12:00, Dec 1</b>Screens go quiet, color drains out, your face hits the keyboard.</td><td><span class="hud fail">BURNED OUT</span> No plan for December</td></tr>
+      <tr><td>18 to 21s</td><td><b>Phone rings on the desk</b>You lift your head, grab it.</td><td><span class="hud">INCOMING CALL: MOBIUS</span></td></tr>
+      <tr><td>21 to 26s</td><td><b>Sunrise. You walk out calm</b>Coffee in hand (Mobius mug), sunglasses on, palm trees, camera behind you like the start.</td><td>Stat bars: December plan, January plan, Repeat buyers, Sleep, all full</td></tr>
+      <tr><td>26 to 30s</td><td><b>End card</b>Mobius logo over the sunset street.</td><td>We plan the part after Black Friday. <span class="hud go">COMMENT "AFTER"</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>How we make it</h2>
+  <div class="cols">
+    <div class="box pick">
+      <span class="pill">My pick</span>
+      <h3>The Toyota way: all AI, starring you</h3>
+      <ul>
+        <li>You send 3 photos: face front, face side, full body.</li>
+        <li>Higgsfield (Kling 4.0) makes each shot as a moving clip, using your photos so it's your face, not a made-up guy.</li>
+        <li>6 clips, about 5s each, plus the end card I make on the laptop.</li>
+        <li>I cut it on the laptop: text, stars, stat bars, logo, color.</li>
+        <li>No filming. Done in a day.</li>
+        <li>Cost: about 130 of your 521 credits.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Other way: film you, AI repaints it</h3>
+      <ul>
+        <li>You film 6 short phone clips doing the actions: run down a street, walk into the office, type at the desk, face on the keyboard, answer the phone, walk out with coffee.</li>
+        <li>Higgsfield repaints each clip in game graphics.</li>
+        <li>Most real moves, but needs about an hour of filming.</li>
+        <li>Cost about the same.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="box" style="margin-top:16px">
+    <h3>Before spending the full 130</h3>
+    <p>I make shot 1 only (you sprinting down the neon street, 5 seconds) for about 16 credits. You watch it. If it looks right, I make the rest.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Caption</h2>
+  <div class="cap" id="cap">You made the ads. You ran the sale. You answered every DM.
+
+Black Friday is happening right now. But what's the plan for December? For January? For getting those new buyers to order again?
+
+That's the part that burns owners out. It's also the part we plan.
+
+Comment AFTER and we'll send you how we plan the weeks after Black Friday.
+
+#shopify #blackfriday #gta6 #ecommerce</div>
+  <div class="row"><button id="copy" type="button">Copy caption</button><span class="t" id="copied" hidden>Copied</span></div>
+  <p class="t" style="margin-top:12px">Rules kept: real face from your photos, no made-up person. No Rockstar logo or GTA wordmark: our title says Q4 CITY and the fail screen says BURNED OUT in our own type. "GTA 6" only in a hashtag.</p>
+</section>
+</div>
+
+<script>
+document.getElementById('copy').addEventListener('click',function(){
+  var c=document.getElementById('cap'),ok=document.getElementById('copied');
+  function done(){ok.hidden=false;setTimeout(function(){ok.hidden=true},1500)}
+  function sel(){var r=document.createRange();r.selectNodeContents(c);var s=getSelection();s.removeAllRanges();s.addRange(r)}
+  try{navigator.clipboard.writeText(c.innerText).then(done,sel)}catch(e){sel()}
+});
+</script>

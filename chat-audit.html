@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your chats, audited</title>
+<meta name="claude:search" content="A one-page audit of a month of chat habits: how many chats get opened per day, how many run at once, how often work switches between two companies, and why it feels scattered. Then a clickable Monday-to-Friday calendar where each block opens its checklist, rules for messages and media buying, and one ranked task list worked from the top. Looks like a ruled planning-office report with a bar chart of chats per day.">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, direct, a coach's one-pager, not a scolding
+   IDEA: a planning-office report: the finding, the evidence, the fix
+   PICTURE: a month of bars (chats started per day) with your "3 at once" line drawn across
+   COLOUR and TYPE: stone ground, black ink, brick for trouble, Schibsted Grotesk
+   LAYOUT: finding + chart first screen, then 5 causes, then the day, then 3 rules */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#141210,#eeeae4);--mute:light-dark(#5d5750,#a59d93);--rule:light-dark(#cfcac3,#38332e);--brick:#c8371e;--ok:light-dark(#2f6b4a,#7fc29b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1100px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;text-wrap:balance;font-weight:700}
+h2{font-size:28px;line-height:1.1;margin:0 0 18px;text-wrap:balance}
+.lede{font-size:19px;max-width:62ch;margin:0 0 24px;color:var(--ink)}
+.small{font-size:13px;color:var(--mute)}
+.figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:2px solid var(--ink);margin:22px 0 0}
+.figs div{padding:14px 12px 4px 0;border-right:1px solid var(--rule)}.figs div:last-child{border:0}
+.figs b{display:block;font-size:clamp(28px,4vw,40px);line-height:1}.figs span{font-size:14px;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--rule);padding:18px 18px 10px;margin-top:26px}
+.fig{position:relative;height:260px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+table{width:100%;border-collapse:collapse}td{padding:14px 10px;border-top:1px solid var(--rule);vertical-align:top}
+tr:first-child td{border-top:2px solid var(--ink)}td.n{font-weight:700;font-size:22px;white-space:nowrap;text-align:right;width:6.5em;color:var(--brick)}
+td.k{font-weight:700;width:30%}
+.day{list-style:none;padding:0;margin:0;border-top:2px solid var(--ink)}
+.day li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:16px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.day time{font-weight:700;font-size:20px;white-space:nowrap}.day p{margin:2px 0 0;color:var(--mute)}
+.rules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:2px solid var(--ink)}
+.rules div{padding:16px 16px 8px 0;border-right:1px solid var(--rule);margin-right:16px}.rules div:last-child{border:0}
+.rules b{font-size:20px;display:block;margin-bottom:6px}
+.dark{background:#141210;color:#eeeae4}.dark .small{color:#a59d93}
+.gc{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:0;border:1px solid var(--rule);background:var(--panel);font-family:Roboto,Arial,sans-serif;color:light-dark(#1f1f1f,#e3e3e3)}
+.gc h3{margin:0;font:500 15px Roboto,Arial,sans-serif;padding:12px 14px;border-bottom:1px solid var(--rule)}
+.cal{border-right:1px solid var(--rule)}.chips{padding:8px 14px 10px 64px;border-bottom:1px solid var(--rule);display:grid;gap:4px}
+.chip{background:light-dark(#e8f0fe,#28344a);color:light-dark(#0b57d0,#a8c7fa);border-radius:4px;padding:3px 8px;font-size:13px}
+.grid{position:relative;height:820px}.hr{position:absolute;left:0;right:0;border-top:1px solid var(--rule);font-size:11px;color:var(--mute);padding-left:8px}
+.ev{position:absolute;left:64px;right:10px;border-radius:6px;padding:2px 8px;font-size:12.5px;line-height:1.3;overflow:hidden;border-left:4px solid}
+.ev b{font-weight:500}.r{background:light-dark(#eef0f3,#2a2d31);border-color:#8a939c}.m{background:light-dark(#dcecf9,#1e3443);border-color:#2e8cbb}.l{background:light-dark(#dcefe3,#1d3527);border-color:#34a465}.b{background:light-dark(#fbe5dd,#3a211b);border-color:#c8371e}.c{background:#2e8cbb;color:#fff;border-color:#1b6a92}
+.tk{padding:6px 0}.tk div{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:8px 14px;font-size:14px;border-bottom:1px solid var(--rule)}
+.tk i{width:18px;height:18px;border:2px solid #8a939c;border-radius:50%;display:block;margin-top:1px}.tk s{color:var(--mute);font-size:12px;text-decoration:none;display:block}
+.tk .top{background:light-dark(#fff7f5,#2b1d1a)}
+@media(max-width:700px){.gc{grid-template-columns:1fr}.cal{border-right:0;border-bottom:1px solid var(--rule)}}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}.tabs button{font:600 15px "Schibsted Grotesk",sans-serif;min-height:44px;padding:0 18px;border:1px solid var(--rule);background:var(--panel);color:var(--ink);border-radius:22px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wk{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:18px;align-items:start}
+.gcal{background:var(--panel);border:1px solid var(--rule);font-family:Roboto,Arial,sans-serif;color:light-dark(#1f1f1f,#e3e3e3)}
+.gcal .chips{padding:8px 10px 10px 58px;border-bottom:1px solid var(--rule);display:grid;gap:4px;min-height:20px}
+.gcal .grid{position:relative;height:1050px}.ev{left:58px;cursor:pointer;text-align:left;font-family:inherit;color:inherit}
+.ev:focus-visible,.ev.on{outline:3px solid var(--brick);outline-offset:1px}
+.ev small{display:block;opacity:.75;font-size:11.5px}
+.pop{position:sticky;top:16px;background:var(--panel);border:1px solid var(--rule);padding:18px 20px;font-family:Roboto,Arial,sans-serif}
+.pop h3{font:500 22px/1.2 Roboto,Arial,sans-serif;margin:0 0 4px;display:flex;gap:10px;align-items:baseline}.pop h3 i{width:14px;height:14px;border-radius:4px;flex:none;display:inline-block}
+.pop .when{color:var(--mute);font-size:14px;margin:0 0 14px}.pop ul{margin:0;padding-left:20px}.pop li{margin:0 0 8px}
+@media(max-width:760px){.wk{grid-template-columns:1fr}.pop{position:static;order:-1}}
+.wv .wvs{overflow-x:auto;border:1px solid var(--rule);background:var(--panel);font-family:Roboto,Arial,sans-serif;color:light-dark(#1f1f1f,#e3e3e3)}
+.wvin{min-width:780px;position:relative}.wh{display:grid;grid-template-columns:48px repeat(5,minmax(0,1fr));border-bottom:1px solid var(--rule)}
+.wh>div{padding:8px 5px;border-left:1px solid var(--rule)}.wh>div:first-child{border:0}.wh b{font:500 15px Roboto,Arial,sans-serif}
+.wh .chip{display:block;font-size:11.5px;padding:2px 6px;margin:0 0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wb{display:grid;grid-template-columns:48px repeat(5,minmax(0,1fr));position:relative;height:1000px}.wb .hr{font-size:10.5px;padding-left:4px;pointer-events:none}
+.wcol{position:relative;border-left:1px solid var(--rule)}.wcol .ev{left:2px;right:3px;font-size:11.5px;padding:2px 5px;line-height:1.25}.wcol .ev small{font-size:10.5px}
+.wpop{position:absolute;width:300px;z-index:5;background:var(--panel);border:1px solid var(--rule);box-shadow:0 12px 32px rgba(0,0,0,.22);border-radius:8px;padding:14px 16px 8px;font-family:Roboto,Arial,sans-serif}
+.wpop h3{font:500 19px/1.2 Roboto,Arial,sans-serif;margin:0 26px 4px 0;display:flex;gap:8px;align-items:baseline}.wpop h3 i{width:12px;height:12px;border-radius:3px;flex:none;display:inline-block}
+.wpop .when{color:var(--mute);font-size:13px;margin:0 0 10px}.wpop ul{margin:0;padding-left:18px;font-size:14px}.wpop li{margin:0 0 7px}
+.wpop .x{position:absolute;top:6px;right:6px;width:36px;height:36px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;border-radius:50%}
+.wv[hidden],.wk[hidden]{display:none}
+.rep{max-width:560px;background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:18px 18px 10px;font-family:Roboto,Arial,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.08)}
+.rep h3{font:500 20px Roboto,Arial,sans-serif;margin:0}.rep .sub{color:var(--mute);font-size:13px;margin:2px 0 12px}
+.rep h4{font:600 12.5px Roboto,Arial,sans-serif;color:var(--mute);margin:14px 0 4px;letter-spacing:0}
+.rr{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--rule);font-size:14px}
+.rr .v{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.rr .g{color:var(--mute);font-size:12.5px;white-space:nowrap}
+.dot{width:10px;height:10px;border-radius:50%}.ok{background:#34a465}.wn{background:#e0a100}.bd{background:#c8371e}
+.flag{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 10px;margin:6px 0;border-radius:8px;background:light-dark(#fbe5dd,#3a211b);font-size:14px}
+.flag button{font:500 13px Roboto,Arial,sans-serif;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid #c8371e;background:transparent;color:inherit;cursor:pointer}
+.flag button.done{background:#c8371e;color:#fff}
+.qa{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}.qa div{border-top:1px solid var(--rule);padding:14px 0}.qa b{display:block;font-size:17px;margin-bottom:4px}.qa p{margin:0;color:var(--mute)}
+@media(max-width:700px){.qa{grid-template-columns:1fr}}
+.rgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;align-items:start}.rgrid .rep{max-width:none}
+.rhead,.rrow{display:grid;grid-template-columns:14px minmax(0,1fr) 64px 64px 64px;gap:8px;align-items:center}
+.rhead{font-size:12px;color:var(--mute);padding:4px 0}.rhead span:nth-child(n+3){text-align:right}
+.rrow{width:100%;padding:9px 0;border:0;border-top:1px solid var(--rule);background:none;color:inherit;font:14px Roboto,Arial,sans-serif;text-align:left;cursor:pointer;min-height:40px}
+.rrow span:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.rrow .cv{display:inline-flex;gap:5px;align-items:center;justify-content:flex-end}
+.rdet{font-size:13px;color:var(--mute);padding:2px 0 10px 22px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.rdet b{display:block;color:var(--ink);font-weight:500;font-size:14px}
+.rr2{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--rule);font-size:14px}.rr2 b{font-weight:500;text-align:right}
+.tasks{background:var(--panel);border:1px solid var(--rule);border-radius:14px;padding:18px;font-family:Roboto,Arial,sans-serif}.tasks h3{font:500 18px Roboto,Arial,sans-serif;margin:0}
+.ti{display:grid;grid-template-columns:20px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid var(--rule);font-size:14px}.ti i{width:16px;height:16px;border:2px solid #8a939c;border-radius:50%;margin-top:2px}
+.ti small{display:block;color:var(--mute);font-size:12px}.ti.new{background:light-dark(#fbe5dd,#3a211b);margin:0 -8px;padding:9px 8px;border-radius:8px}
+@media(max-width:760px){.rgrid{grid-template-columns:1fr}.rhead,.rrow{grid-template-columns:12px minmax(0,1fr) 52px 52px 52px;gap:6px}.rdet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.lx{--e:#F26411;--p:#17130f;--p2:#221b15;--t:#f6efe8;--m:#b3a596;--ln:#3a2f26;background:radial-gradient(120% 80% at 85% -10%,rgba(242,100,17,.28),transparent 60%),#100d0a;color:var(--t);border-radius:22px;padding:clamp(16px,3vw,28px);font-family:Onest,system-ui,sans-serif}
+.lxtop{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap}.lxk{font-size:13px;color:var(--e);font-weight:600}
+.lx h3{font:800 clamp(26px,4vw,38px)/1.05 "Bricolage Grotesque",sans-serif;margin:2px 0 0}.lxsub{color:var(--m);font-size:14px;margin:8px 0 6px}
+.lxtabs{display:flex;gap:6px;flex-wrap:wrap}.lxtabs button{font:600 14px Onest,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--ln);background:var(--p2);color:var(--t);cursor:pointer}
+.lxtabs button[aria-selected=true]{background:var(--e);border-color:var(--e);color:#160a02}
+.lxh{font:600 15px Onest,sans-serif;color:var(--m);margin:22px 0 10px}
+.lxg{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.card{background:linear-gradient(180deg,var(--p2),var(--p));border:1px solid var(--ln);border-radius:16px;padding:14px;text-align:left;color:var(--t);font-family:Onest,sans-serif;cursor:pointer;min-height:44px}
+.card:hover{border-color:#5a4535}.card[aria-expanded=true]{border-color:var(--e);box-shadow:0 0 0 1px var(--e),0 10px 30px rgba(242,100,17,.18)}
+.card .n{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:600}.card .big{font:800 34px/1 "Bricolage Grotesque",sans-serif;margin:10px 0 4px;font-variant-numeric:tabular-nums}
+.card .big small{font:500 13px Onest,sans-serif;color:var(--m);margin-left:4px}.card .row{display:flex;gap:12px;font-size:12.5px;color:var(--m)}.card .row b{color:var(--t);font-weight:600}
+.lxd{margin-top:10px;background:var(--p2);border:1px solid var(--e);border-radius:16px;padding:16px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.lxd div b{display:block;font:800 24px "Bricolage Grotesque",sans-serif}.lxd div span{font-size:13px;color:var(--m)}.lxd p{grid-column:1/-1;margin:0;font-size:13px;color:var(--m)}
+.lxf{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:rgba(200,55,30,.14);border:1px solid rgba(242,100,17,.35);border-radius:14px;padding:12px 14px;margin:0 0 8px}
+.lxf .t{font-size:14.5px}.lxf .t small{display:block;color:var(--m);font-size:12.5px}.lxf .a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.lxb{font:600 13px Onest,sans-serif;min-height:40px;padding:0 14px;border-radius:20px;border:1px solid var(--e);background:transparent;color:var(--t);cursor:pointer}.lxb.on{background:var(--e);color:#160a02}
+.pick{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--m)}.pick button{font:500 13px Onest,sans-serif;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--ln);background:var(--p);color:var(--t);cursor:pointer}
+.pick button.on{border-color:var(--e);color:var(--e)}
+.lxw{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.lxc{background:var(--p2);border:1px solid var(--ln);border-radius:16px;padding:14px}.lxc>b{font-size:15px}.lxc>small{display:block;color:var(--m);font-size:12.5px;margin:2px 0 8px}
+.it{border-top:1px solid var(--ln);padding:8px 0;font-size:14px}.it small{display:block;color:var(--m);font-size:12px}.it.empty{color:var(--m);font-size:13px}
+.ld{width:9px;height:9px;border-radius:50%;display:inline-block}.ld.ok{background:#3ccf7a}.ld.wn{background:#f2b50f}.ld.bd{background:#ff4d3a}
+@media(max-width:700px){.lxd{grid-template-columns:repeat(2,minmax(0,1fr))}.lxw{grid-template-columns:1fr}.lxf{grid-template-columns:1fr}.lxf .a{justify-content:flex-start}}
+@media(max-width:700px){.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.figs div:nth-child(2){border:0}.rules{grid-template-columns:1fr}.rules div{border:0;border-bottom:1px solid var(--rule);margin:0}td.k{width:auto}}
+@media(max-width:600px){.stack tr{display:grid;padding-block:8px;border-top:1px solid var(--rule)}.stack td{border:0;padding:3px 0;text-align:left;width:auto}.day li{grid-template-columns:5.5em minmax(0,1fr)}}
+.spec{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:10px 0 18px}.sc{background:var(--panel);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}.sc h3{margin:0 0 6px;font-size:16px}.sc p{margin:0;font-size:14px;line-height:1.5}.sc.flag{border-color:#c8371e}.sh{margin:22px 0 4px;font-size:20px}
+.tl{list-style:none;padding:0;margin:12px 0 8px;border-left:2px solid var(--rule)}.tl li{padding:8px 0 10px 16px;position:relative;font-size:15px;line-height:1.5}.tl li::before{content:"";position:absolute;left:-6px;top:14px;width:10px;height:10px;border-radius:50%;background:#c8371e}.tl li b{display:block;margin-bottom:2px}.tl li span{display:block;margin-top:4px}.tl li i{font-style:normal;font-weight:600;background:var(--panel);border:1px solid var(--rule);border-radius:6px;padding:0 6px}.tl.chk li::before{background:#2e8cbb}
+</style></head><body>
+
+<section class="band"><div class="wrap">
+<h1>It isn't the workload. Every thought becomes a new chat.</h1>
+<p class="lede">Last 30 days: you opened 385 chats yourself, about 12 a day, up to 24. On your worst days 10 to 13 were running at once. Every one comes back with a question, you answer them all in a burst, lose the thread, and open a new chat to find the old one. That loop is the stress.</p>
+<div class="figs">
+<div><b>12</b><span>chats a day (median)</span></div>
+<div><b>13</b><span>running at once, Dec 6</span></div>
+<div><b>36%</b><span>dropped after 1–2 messages</span></div>
+<div><b>10×</b><span>Lucky ↔ Mobius switches in one day</span></div>
+</div>
+<div class="panel"><div class="fig"><svg id="ch" role="img" aria-label="Chats you started per day, Nov 8 to Dec 8"></svg></div>
+<p class="small">Chats you started each day (robot runs not counted). The line is 3, the most one person can really hold.</p></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>The five things that happen every day</h2>
+<table class="stack"><tbody>
+<tr><td class="k">You open a chat for every thought</td><td>A call, a Slack ping, an idea, a question: each gets its own chat right away. Dec 1, 3, 5 and 6 each had 21 to 24.</td><td class="n">385</td></tr>
+<tr><td class="k">You answer them all at once</td><td>Dec 6 at 11:12 you sent 10 chats a message in the same minute. Then you read none of the replies.</td><td class="n">10 / min</td></tr>
+<tr><td class="k">Your sidebar is mostly robots</td><td>198 chats open, 170 marked unread. 156 are automatic runs ("Usage guard", "Trybe jobs"). Only 42 are real. That is the "unopened chats" feeling.</td><td class="n">156</td></tr>
+<tr><td class="k">You lose the thread and restart</td><td>56 chats ran out of memory and restarted from a summary. About 94 times you asked "did we have a session on this?"</td><td class="n">150</td></tr>
+<tr><td class="k">No company gets a whole block</td><td>Your calendar already has Lucky days and Mobius days (since Oct 27). The chats ignore it: up to 10 switches a day. Plus 29 chats started after 9pm.</td><td class="n">10×</td></tr>
+</tbody></table>
+<p class="small">About 40 times you wrote some version of "I didn't read that, too much text." That is the same problem from the other side: too many chats talking at you.</p>
+</div></section>
+
+<section class="band" id="week" style="padding-top:0"><div class="wrap">
+<h2>Your week. Tap any block to see what's inside it.</h2>
+<p class="lede">Week view first, like your calendar. Tap a day for the big version. Tuesday to Friday are almost the same day. Monday is calls and ends at 7:30. Thursday afternoon is filming. Friday afternoon is planning. Every other day ends with a 30-minute shutdown at 7:30. <b>Live on your Google Calendar since Dec 8.</b> Each block is a repeating event, and its notes (what you see when you tap it) are the checklist. Your old blocks (Start, Buy, Promote, Build, Deliver, Buffer) are gone.</p>
+<div class="tabs" role="tablist" id="tabs"></div>
+<div class="wv" id="wv"></div>
+<div class="wk" id="wk"><div class="gcal"><div class="chips" id="chips"></div><div class="grid" id="grid"></div></div>
+<aside class="pop" id="pop" aria-live="polite"></aside></div>
+<p class="small">Mock-up, not a screenshot. Blue = Mobius, green = Lucky, orange = your list (either company, whatever is on top), grey = you (coffee, gym, messages, planning), solid = a call with people. The chips at the top are that day's 3 from Google Tasks.</p>
+</div></section>
+
+<section class="band" style="padding-top:0" id="report"><div class="wrap">
+<h2>What the morning report holds</h2>
+<p class="lede">One Locus page, open at 5:00 and again at 4:00. It tells you <b>what</b> happened, never why. The why is Mobius daily (5:20) or a block. A Locus chat designs and builds it in the real Locus look, from this list.</p>
+<div class="spec">
+<div class="sc"><h3>Top line</h3><p>One sentence per company. "Mobius: 6 of 8 brands on goal, Grunk and VetriPaws under." "Lucky: $5.1K yesterday across 4 channels, web MER 2.3x."</p></div>
+<div class="sc"><h3>Time columns</h3><p>Yesterday, this week, this month, each against goal. Monday shows last full week. The 1st shows last full month. At 4:00 the first column becomes "today so far" with spend pace.</p></div>
+</div>
+<h3 class="sh">Mobius Digital</h3>
+<div class="spec">
+<div class="sc"><h3>A card per brand</h3><p>Web MER (online store sales over all ad spend) vs goal, colored. Spend. A 14-day line. Nothing else on the card.</p></div>
+<div class="sc"><h3>Tap a brand: it opens on top</h3><p>A sheet over the page, not a panel at the bottom. Spend, web sales, MER, new customers, CAC, AOV for all three columns. 14-day chart vs goal. Top 3 ads yesterday. Calls waiting, launches today, client asks open in Slack. Close it and you're back where you were.</p></div>
+<div class="sc"><h3>Ads: top 3 winners, that's it</h3><p>Thumbnail, spend, sales, cost per sale. It tells you what creative to ask for more of. Losing ads are not on the report: cutting them is Locus calls at 5:20, where you tap Yes or No. No audiences, placements or hourly data. Want to dig? That's the brand's page in Locus, at 5:20, not at 5:00.</p></div>
+<div class="sc flag"><h3>Mobius red flags</h3><p>Under break-even 3 days in a row. Spend stopped or ad rejected. Spending faster than budget. Tracking gap (Triple Whale vs store off by a lot). Client message unanswered over 24 hours. Launch late. Each flag: <b>Mine</b> (goes on your Google Tasks list) or <b>Hand off</b> (pick the person and a due date; they get a Locus task and a Slack DM).</p></div>
+</div>
+<h3 class="sh">Lucky Golf</h3>
+<div class="spec">
+<div class="sc"><h3>A card per channel, never added together</h3><p><b>Website</b>: sales, orders, web MER. <b>Amazon</b>: sales, orders, ad spend, buy box. <b>TikTok Shop</b>: sales, orders. <b>Whatnot</b>: sales, shows, buyers. Tap one for the same sheet: three columns, 14-day line, top products. Lucky's ads card sits here too, with its top 3 ads.</p></div>
+<div class="sc"><h3>Stock and factories</h3><p>Items under 6 weeks of stock. Orders on the way, with dates. Factory replies waiting. Next deadline: factory orders by Jan 15, before Chinese New Year (confirm with Tina).</p></div>
+<div class="sc"><h3>Creators, customers, social</h3><p>Creator videos waiting and payouts due. Open support emails, Whatnot DMs, returns. Yesterday's posts with views, and what's scheduled today.</p></div>
+<div class="sc"><h3>Cash</h3><p>Cash on hand and payments due in the next 7 days, from the Lucky Ledger. One line.</p></div>
+<div class="sc flag"><h3>Lucky red flags</h3><p>An item runs out within 3 weeks. Buy box lost. A 1 or 2 star review. A factory quiet for 3 days. A post didn't go out. Refunds jump. Cash under the floor. Same buttons: <b>Mine</b> or <b>Hand off</b> (Arin, Dan, the team).</p></div>
+</div>
+<p class="small">The page holds about 20 numbers and a few flags. If it ever takes more than 20 minutes, something got added that belongs on a brand page instead.</p>
+</div></section>
+
+<section class="band" style="padding-top:0" id="walk"><div class="wrap">
+<h2>A day, walked through</h2>
+<p class="lede"><b>The report is looking. Mobius daily is doing.</b> At 5:00 you only read and sort: every red flag gets Mine or Hand off, and nothing gets fixed. At 5:20, Mobius daily is where the agency work happens: you tap Yes or No on Locus calls, look into the small flags you kept, push the pipeline, approve Trybe videos and answer clients. Example Wednesday, sample numbers:</p>
+<ol class="tl">
+<li><b>5:00 Report</b>Bonk green. Ice &amp; Gold red: under break-even 3 days. Dartee spending faster than budget. Lucky: Carver 02 runs out in 2.9 weeks (41 on hand, selling 14 a week over the last 4 weeks: 41 / 14 = 2.9).<br>You tap: Ice &amp; Gold <i>Mine</i>, Dartee <i>Hand off: William, today</i>, Carver <i>Mine</i> (factory calls are yours). 15 minutes. You fix nothing.</li>
+<li><b>5:20 Mobius daily</b><span>1. Locus calls, 6 waiting. "Turn off Dartee 418-34, $96, no sales": Yes. "Raise Bonk $2,600 to $3,100, 3.3x for 5 days": Yes. Locus already did the math, you just agree or don't.</span><span>2. The Ice &amp; Gold flag you kept: run the 5 checks below (5 minutes). Answer: the site, because conversion fell from 2.0% to 1.1%. The bundle page is sold out. Message Fela in #ice-gold.</span><span>3. Pipeline: Dartee card 431 is Ready. Tell Noma to load it.</span><span>4. Trybe: approve 4 videos, send 1 back.</span><span>5. Client Slack. Stop at 7:00.</span></li>
+<li><b>7:00 Lucky daily</b>Fuway answered about the Carver order: a 1-minute reply. Creator videos. Arin's Whatnot DMs.</li>
+<li><b>7:45 Block 1</b>Today's #1. Slack closed.</li>
+<li><b>12:30 Messages</b>William: "Dartee budget fixed." Fela: "restocking the bundle Friday."</li>
+<li><b>4:00 Mobius check</b>Same page, now "today so far". Dartee is on pace. The Handed off box shows William's task <i>done</i>.</li>
+<li><b>7:30 Shut down</b>Send Fuway the Carver reorder. Rank the list.</li>
+</ol>
+
+<h3 class="sh">Hand off, with examples</h3>
+<div class="spec">
+<div class="sc"><h3>Mobius: the team is in Locus</h3><p>Flag "Dartee spending $2,410 a day vs $2,000". Tap Hand off, pick William and Today. The box already holds the ask, which you can edit: "Find which campaign is over and bring spend back to budget, or tell me why it should stay." Tap Send.<br>William gets a Slack DM with the flag, the numbers, that ask and the due date. The same item sits in his Locus tasks. He fixes it and taps Done.<br>Your report shows "William, done 9:40am". If it isn't done by the due date, "check: William, Dartee budget" lands on your list so it can't slip.</p></div>
+<div class="sc"><h3>Lucky: the team isn't in Locus</h3><p>Flag "Whatnot buyer got the wrong wedge". Hand off to Arin, due tomorrow. Flag "1-star Amazon review". Hand off to Dan, due Friday.<br>Lucky runs on Google (luckygolf.com) and you're the admin, so Locus can write the task <b>straight into Dan's own Google Tasks list</b>, with the due date, the same as if he typed it himself. He sees it in Google Tasks, Gmail and Calendar. When he checks it off, your report shows done. Anyone without a luckygolf.com email gets a text or message instead, and you mark it done.</p></div>
+<div class="sc"><h3>What you keep (Mine)</h3><p>Anything that's a decision only you can make: factory orders, offers, a client relationship call. It goes on The List, and you rank it at 7:30.</p></div>
+</div>
+
+<h3 class="sh">Do real companies run tasks like this?</h3>
+<div class="spec">
+<div class="sc"><h3>Calendar for time, one tool for tasks</h3><p>Teams put <b>when</b> on the calendar and <b>who owes what</b> in one task tool: Asana, ClickUp, Monday, Linear or Notion. Nobody runs tasks on a calendar. Mobius already has this: Locus tasks, mirrored from Asana.</p></div>
+<div class="sc"><h3>Google already does this</h3><p>Lucky is on Google Workspace. As the admin, you can let Locus add tasks to a teammate's Google Tasks: the same app your list lives in. No new app for Dan.</p></div>
+<div class="sc"><h3>My call: don't build a new task app</h3><p>Mobius uses Locus tasks. Lucky's tasks go straight into each person's Google Tasks. Your report's Handed off box shows both companies in one place, and that's your all-in-one list. For schedules, you and Dan share Google Calendars with each other. Revisit only if Lucky grows past about 5 people.</p></div>
+</div>
+
+<h3 class="sh">Something looks bad: 5 checks, in order, stop at the first yes</h3>
+<p class="lede" style="margin-top:4px">This is the line between analyzing and over-analyzing: a short, fixed list that ends in a move. Never browse.</p>
+<ol class="tl chk">
+<li><b>1. Is it only this brand?</b>All brands down at once means a Meta issue, a holiday or the weather. Do nothing. Look again tomorrow.</li>
+<li><b>2. Did spend change?</b>Budget raised a lot in the last 3 days means MER dips while Meta learns. Wait 3 days.</li>
+<li><b>3. Is it the ads?</b>Cost per click or CPM up 20%+, or clicks down, means the ads are tired. Locus refresh calls say so. Move: new ads, hand off to the team.</li>
+<li><b>4. Is it the site?</b>Visitors normal but conversion rate down means checkout is broken, something's sold out, or a price, offer or page changed. Move: hand off to the client or the site person.</li>
+<li><b>5. Is it email or the offer?</b>A big Klaviyo send last week, a sale that ended, or no email this week means MER follows the email and sale calendar. Move: ask for a send, or accept it.</li>
+</ol>
+<p class="small"><b>Better still: Locus does the 5 checks for you</b> and writes one line on the flag, like "Likely the site: conversion 1.1% vs 2.0% (30-day avg). Ads normal. No email in 9 days." Then you rarely dig. That's the change I'd add to the build, in place of a pile of extra numbers. Every check uses data Locus already has: spend, cost per click, CPM, click rate, visitors, conversion rate, Klaviyo sends, stock.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<h2>Your questions, answered</h2>
+<div class="qa">
+<div><b>5:00: what do I look at?</b><p>The morning report page in Locus. Every brand: yesterday, this week, this month vs goal. Lucky by channel. Calls for today, factory replies waiting, your 3. 20 minutes, read only.</p></div>
+<div><b>Monday and the 1st of the month?</b><p>The columns switch on their own: Monday shows last full week, the 1st shows last full month. Try the tabs above the report. Client reports are separate and still go to clients as they do now.</p></div>
+<div><b>Breakdowns, or just high level?</b><p>Tap a brand for its spend, web sales, new customers and CAC. That's as deep as it goes. The "why" is Mobius daily (5:20) for a Mobius brand, or a block if it's big.</p></div>
+<div><b>Slack or Locus?</b><p>Locus. You built the new design to use it. Open it at 5:00 and 4:00. No Slack DM.</p></div>
+<div><b>Hyperfixating</b><p>The report shows what, never why. Add to list puts the itch somewhere safe (try it above: the item lands in your list on the right). If it's still nagging you at shutdown, rank it #1 for tomorrow.</p></div>
+<div><b>Factories at 7:00, not earlier?</b><p>Doesn't matter. At 5 or 7am it's their evening (7 to 9pm in China), so nobody answers fast either way. What counts is the 7:30pm send, which is their 9:30am.</p></div>
+<div><b>Filming on a course day?</b><p>Thursday 1 to 4 by default. Going to the course? Swap it with Block 3 or take both. The list just waits a day.</p></div>
+<div><b>Weekly plan: what is it?</b><p>Friday 1 to 2, four steps: score the week (did the #1s get done?), weed the list, pick the #1 for each day next week, look at next week's calendar for calls and deadlines.</p></div>
+<div><b>Is an hour of content planning enough?</b><p>No, so it's 2 hours now (Friday 2 to 4). It's only Lucky and your own accounts, not the client brands. 15 minutes on the content report, then an hour on Lucky (one Thursday shoot feeds Instagram, TikTok and Shorts), then 45 minutes on your X.</p></div>
+<div><b>A content report?</b><p>Yes: what posted, views, follows, top posts, and the best posts from accounts you follow. It's a list item to build, read at the start of Friday's content block.</p></div>
+<div><b>Monday after the creator calls?</b><p>Cut. After the Lucky creator call, 7:00 to 7:30 is open, then shutdown at 7:30 like every day. A calls day with no deep work, and that's fine.</p></div>
+<div><b>Why 3 a day? Where is the list?</b><p>Really one: #1 has to get done, #2 and #3 are extras. It's all one Google Tasks list. The 3 chips are just the top 3 dated for that day.</p></div>
+<div><b>Calls and messages</b><p>New calls go in Block 2 (1 to 4), never Block 1. Messages wait for 12:30 and 4:00. A message that turns into a task goes into Google Tasks.</p></div>
+<div><b>Colors</b><p>Blue is Mobius, green is Lucky, orange is your list (whichever company is on top). Grey is you: report, gym, messages, planning.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Messages during the day</h2>
+<table class="stack"><tbody>
+<tr><td class="k">Normal client or team message</td><td>Waits for 12:30 or 4:00. That's still a reply within 3 hours, which is fast for an agency. Turn Slack notifications off during big blocks.</td></tr>
+<tr><td class="k">Answer right away only if</td><td>Money is burning (ad running wrong, site or checkout down), a launch is today, or a client call is about to start. That's it.</td></tr>
+<tr><td class="k">Ad hoc task</td><td>Under 2 minutes: do it. Longer: one line in Google Tasks. It gets ranked at shutdown.</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Media buying: approve, don't hunt</h2>
+<table class="stack"><tbody>
+<tr><td class="k">When to look</td><td>5:15 and 4:00. Never in between unless Locus pings you. Random checks are where the rabbit holes start.</td></tr>
+<tr><td class="k">Budget change or optimization?</td><td>Most days it's a budget change. Only touch an ad when Locus calls it (it already waits 2x goal spend and 3 days). No call means leave it.</td></tr>
+<tr><td class="k">Making ads</td><td>Stop. The team makes them, you approve in Locus. If you catch yourself building a static, park it as a brief for the team.</td></tr>
+<tr><td class="k">Locus or Claude?</td><td>Locus is where you look: what's live, what's ready, what to call. Claude is where work gets done once Locus or the Now list says so. Open Locus first, every time.</td></tr>
+</tbody></table>
+</div></section>
+
+<section class="band dark" id="list"><div class="wrap">
+<h2>One list. The calendar holds time, never tasks.</h2>
+<p class="lede" style="color:#eeeae4">Your idea is right: one ever-growing list for both companies, worked from the top. The fix to your worries is keeping tasks off the calendar. The calendar only holds the blocks. The list says what goes in them. Nothing has to be moved around, because nothing is booked.</p>
+<ul class="day">
+<li><time>Add</time><div><b>Anything, anytime, one line</b><p>Lucky or Mobius, plus a size: S (under 1 hour), M (about 2 hours), L (half a day). It goes to the bottom. It lives in Google Tasks, which sits right inside Google Calendar.</p></div></li>
+<li><time>Hand off</time><div><b>Ask "who else can do this?" first</b><p>If someone else can, put their name and a date on it and it leaves your list. Only things that need you stay. (Hormozi: most of a big list can be delegated.)</p></div></li>
+<li><time>Rank</time><div><b>Only the top matters</b><p>One #1: the thing that's holding the most back right now. Then #2 and #3. Everything under that is just "the list". No scores, no categories. Moving something up = dragging it into the top 3.</p></div></li>
+<li><time>7:30pm</time><div><b>Pick tomorrow</b><p>At shutdown, drag the list into order and give the top 3 tomorrow's date. They show at the top of tomorrow in Calendar. 10 minutes.</p></div></li>
+<li><time>Start</time><div><b>Timer on</b><p>Set a timer for the size (S 1h, M 2h, L 4h).</p></div></li>
+<li><time>Timer ends</time><div><b>Three choices, never "push"</b><p>Ship a smaller version now. Or add half the time once. Or write the next step and put it back at #1 for tomorrow. Nothing slides, because nothing else had a time slot.</p></div></li>
+<li><time>Friday</time><div><b>Weed the list</b><p>Anything untouched for 30 days: delete it or hand it off. Re-pick the #1.</p></div></li>
+</ul>
+<p class="small">Dates only go on things with a real outside deadline (factory orders by Jan 15, a sale start). Those jump to the top when they're close.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Your list today, top to bottom</h2>
+<table class="stack"><tbody>
+<tr><td class="n">1</td><td><b>Factory follow-ups and decisions</b>, Tina reorder. Real deadline: orders by Jan 15. L</td></tr>
+<tr><td class="n">2</td><td><b>End-of-year sale offer</b>, then site, ads, email. M</td></tr>
+<tr><td class="n">3</td><td><b>Brief the 3 ad tests</b> (apparel, warm vs cold states, creator campaign). You write the brief, the team builds it. M</td></tr>
+<tr><td class="n">4</td><td><b>Amazon</b>: audit, then ads live. L</td></tr>
+<tr><td class="n">5</td><td><b>Creator app + 7-video refund</b> (check if it's built first). L</td></tr>
+<tr><td class="n">6</td><td><b>Trybe hub + SOP</b> for the Mobius brands. L</td></tr>
+<tr><td class="n">7</td><td><b>Lucky app redesign.</b> L</td></tr>
+<tr><td class="n">8</td><td><b>Social system</b>: Thursday batch, scheduled for the week. M</td></tr>
+<tr><td class="n">9</td><td><b>Live selling</b>: post the host role. S</td></tr>
+<tr><td class="n">10</td><td><b>Mobius on X</b>: a week of posts every Friday. S</td></tr>
+<tr><td class="n">11</td><td><b>Morning report in Locus</b>: one screen, both companies, Slack DM at 4:55am and 3:55pm. M</td></tr>
+</tbody></table>
+<p class="small">About 28 hours of work at these sizes, against about 16 hours of big blocks a week. With overruns, that's 2 to 3 weeks, so December fits.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<h2>Three rules</h2>
+<div class="rules">
+<div><b>3 open, max</b><p>If 3 chats are working, the next idea goes on the park list, not into a chat.</p></div>
+<div><b>One front door</b><p>New thoughts go to the "Today" chat. It decides: do now, park, or open a chat for it later.</p></div>
+<div><b>Close what you open</b><p>Every chat ends Done (archive) or Parked (one line on the list). Never just left.</p></div>
+</div>
+<p class="small">Built from your chat history, Nov 8 to Dec 8 2026: 1,391 chats total, 385 started by you.</p>
+</div></section>
+
+<script>{
+const d=[8,6,10,14,9,19,6,4,13,13,13,13,10,12,13,10,21,13,6,11,11,7,17,23,12,22,13,21,24,8,3];
+const s=document.getElementById('ch');
+const draw=()=>{const W=s.clientWidth,H=s.clientHeight,p=26,b=22,mx=26,n=d.length,bw=(W-p)/n;
+const y=v=>H-b-(v/mx)*(H-b-8);let o='';
+[0,10,20].forEach(v=>{o+=`<line x1="${p}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" stroke-opacity=".15"/><text x="0" y="${y(v)+4}" font-size="12" fill="currentColor" opacity=".6">${v}</text>`});
+d.forEach((v,i)=>{const x=p+i*bw+bw*.15,hot=v>=20;o+=`<rect x="${x}" y="${y(v)}" width="${bw*.7}" height="${y(0)-y(v)}" fill="${hot?'#c8371e':'currentColor'}" opacity="${hot?1:.55}"><title>${v} chats</title></rect>`});
+o+=`<line x1="${p}" x2="${W}" y1="${y(3)}" y2="${y(3)}" stroke="#2f8a5a" stroke-width="2"/><text x="${W-4}" y="${y(3)-6}" font-size="12" text-anchor="end" fill="#2f8a5a">3</text>`;
+const lab=W<520?[[0,'Nov 8'],[30,'Dec 8']]:[[0,'Nov 8'],[8,'Nov 16'],[16,'Nov 24'],[23,'Dec 1'],[30,'Dec 8']];
+lab.forEach(([i,t])=>{o+=`<text x="${p+i*bw+bw/2}" y="${H-4}" font-size="12" text-anchor="middle" fill="currentColor" opacity=".6">${t}</text>`});
+s.innerHTML=o};
+const ro=new ResizeObserver(draw);ro.observe(s);
+}</script>
+
+<script>{
+const R='r',M='m',L='l',C='c';
+const B='b';
+const start=[['5:00','5:20',R,'Morning report',['Open the report page in Locus. Read only: no replies, no fixing.','Every brand: yesterday, this week, this month vs goal. Lucky by channel. Calls for today, factory replies waiting, your 3.','Something red? Tap Add to list and let it go. It gets looked at in Mobius daily (small) or in a block (big).']],
+['5:20','7:00',M,'Mobius daily',['Today’s calls (Locus Buyer list): the moves Locus suggests, like "cut this ad" or "raise this budget". Tap Yes or No on each.','Pipeline (Locus launch board): ads ready to load? Tell the team to load them. Anything stuck? Ping whoever owns it.','Client Slack: answer everything.','Lucky’s ads are in here too. It’s a brand in Locus like the others.','Stop at 7:00am, finished or not.']],
+['7:00','7:45',L,'Lucky daily',['Factory replies from overnight. Can’t answer in 2 minutes? It goes on the list.','Creator videos waiting: approve or send back.','Arin and Whatnot DMs.','Amazon and social: only if the report flagged something (buy box lost, bad review, post didn’t go out).','Numbers are already done. You saw them at 5:00.']]];
+const B1=['7:45','10:00',B,'Block 1: today’s #1',['Do chip #1 (top of today in Calendar). One chat only. Slack closed.','Timer on: S 1 hour, M 2 hours, L 4 hours (an L carries into Block 2).','Timer ends: ship a smaller version, add half the time once, or write the next step and put it back at #1.']];
+const gym=['10:00','12:30',R,'Gym + lunch',['No new chats.','Phone only for real emergencies: money burning, site or checkout down.']];
+const msg=['12:30','1:00',R,'Messages',['Clients, team, Tina, Dan, Arin. Answer everything in one go.','Anything new over 2 minutes goes on the list. Don’t start it now.']];
+const B2=(a)=>[a,'4:00',B,'Block 2: #2 and #3',['Chips #2 and #3, same timer rules.','Done early? Take the next item in Google Tasks (the same list, just below today’s 3).','Ad hoc calls get booked here, never in Block 1.']];
+const mc=['4:00','4:30',M,'Mobius check',['Afternoon report (same screen as the morning): spend pace vs budget, anything broken (ad rejected, spend stuck at 0), new calls from Locus.','Approve the budget moves.','Client Slack: answer everything.','No strategy here. Strategy is Monday.']];
+const B3=(a,b)=>[a||'4:30',b||'7:30',B,'Block 3: next on the list',['Finish what’s open, then the next item in Google Tasks.','Ad hoc stuff from today goes here first.','Dinner wherever it fits.']];
+const sd=['7:30','8:00',R,'Shut down',['Factories: it’s 9:30am in China. Send follow-ups now so answers come back overnight.','Archive the chats you finished. Close the rest.','Google Tasks: drag the list into order, give the top 3 tomorrow’s date.','Laptop closed at 8.']];
+const call=(a,b,t,x)=>[a,b,C,t,[x||'Call. Open the brand in Locus 5 minutes before.']];
+const mon=[start[0],[ '5:20','7:00',M,'Mobius daily',['Same as every day, plus: skim each brand you’re seeing today in Locus.','Stop at 7:00.']],
+['7:00','7:30',L,'Lucky daily (short)',['Factory replies and creator videos only. The rest waits for Tuesday.']],call('7:30','8:00','Lucky weekly call (Nick S.)','Weekly Lucky call.'),call('8:00','9:00','Team meeting','Mobius team. Always first.'),['9:00','9:30',R,'Messages',['Answer everything before the client calls start.']],
+call('9:30','10:00','Ice & Gold'),call('10:00','10:30','Dartee'),call('10:30','11:00','Yak Sports'),call('11:00','12:00','VitaPharm'),call('12:00','12:30','Grunk'),call('12:30','1:30','Bonk'),
+['1:30','4:00',R,'Gym + lunch',['Late gym on Mondays because of calls.']],mc,
+call('4:30','5:00','VetriPaws creator call'),call('5:00','5:30','Dartee creator call'),call('5:30','6:00','Ice & Gold creator call'),call('6:00','6:30','Party Patch creator call'),call('6:30','7:00','Lucky creator call'),['7:30','8:00',R,'Shut down',['7:00 to 7:30 is open: yours to use however you want.','Factories: it’s 9:30am in China. Send follow-ups.','Archive chats, date tomorrow’s 3 in Google Tasks.','Laptop closed at 8.']]];
+const tue=[...start,B1,gym,msg,call('1:00','2:00','Lucky weekly (Nick Y.)','Weekly Lucky call.'),B2('2:00'),mc,B3(),sd];
+const wed=[...start,B1,gym,msg,B2('1:00'),mc,B3(),sd];
+const thu=[...start,B1,gym,msg,['1:00','4:00',L,'Filming (Lucky content)',['Afternoon on purpose: daylight on the course. Sunrise is about 7:10 and sunset about 4:30 in December.','Shoot from the shot list you wrote on Friday.','Product, how-tos, anything for social and ads. Raw clips go to video edit.','Next week’s Lucky social gets built from today’s footage.','Going to the course? Swap this with Block 3, or take both. The list waits a day.']],mc,B3(),sd];
+const fri=[...start,B1,gym,msg,['1:00','2:00',R,'Weekly plan',['1. Score the week (10 min): how many #1s got done? What didn’t, and why?','2. Weed the list (15 min): anything untouched 30 days, delete it or hand it off.','3. Rank next week (20 min): pick the #1 for Tuesday to Friday and give each one its day.','4. Look at next week’s calendar (15 min): calls, deadlines (factory orders by Jan 15), anything to prep.']],['2:00','4:00',R,'Content plan',['Only Lucky and your own Mobius/personal accounts. Client brand social isn’t yours.','First 15 min: the content report (what posted, views, follows, top posts, what the accounts you follow did well).','Lucky (1 hour): pick next week’s posts, write Thursday’s shot list. One shoot feeds Instagram, TikTok and Shorts.','You/Mobius (45 min): pick 5 X posts and what you’ll record this weekend.','Planning only. Filming is Thursday (Lucky) and the weekend (you).']],mc,B3(),sd];
+const D={Mon:[mon,[]],Tue:[tue,['Factory follow-ups + Tina reorder','End-of-year sale offer','Brief the 3 ad tests for the team']],Wed:[wed,['Amazon audit','Sale: site + email','Creator app + 7-video refund']],Thu:[thu,['Creator app + 7-video refund','Trybe hub + SOP','Morning report in Locus']],Fri:[fri,['Trybe hub + SOP','Post live-selling host role','Amazon ads live']]};
+const CL={r:'#8a939c',m:'#2e8cbb',l:'#34a465',c:'#1b6a92',b:'#c8371e'};
+const T=t=>{let[h,m]=t.split(':').map(Number);return (h<5?h+12:h)*60+m};
+const S0=300,E0=1200,g=document.getElementById('grid'),pop=document.getElementById('pop'),tabs=document.getElementById('tabs'),chips=document.getElementById('chips');
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+function norm(list){let prev=0;return list.map(e=>{let a=T(e[0]),b=T(e[1]);while(a<prev-1)a+=720;while(b<=a)b+=720;prev=a;return {a,b,c:e[2],t:e[3],d:e[4],s:e[0],e:e[1]}})}
+function show(ev,btn){document.querySelectorAll('.ev.on').forEach(x=>x.classList.remove('on'));btn&&btn.classList.add('on');
+pop.innerHTML=`<h3><i style="background:${CL[ev.c]}"></i>${esc(ev.t)}</h3><p class="when">${esc(ev.s)} to ${esc(ev.e)} · ${esc(cur)}, repeats weekly</p><ul>${ev.d.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`}
+let cur='Week';const wv=document.getElementById('wv'),wk=document.getElementById('wk');
+const body=(e,i,px,extra)=>`<button class="ev ${e.c}" ${extra} data-i="${i}" style="top:${(e.a-S0)*px+1}px;height:${(e.b-e.a)*px-2}px"><b>${esc(e.t)}</b>${(e.b-e.a)>=45?`<small>${esc(e.s)} to ${esc(e.e)}</small>`:''}</button>`;
+const card=(e,day)=>`<h3><i style="background:${CL[e.c]}"></i>${esc(e.t)}</h3><p class="when">${esc(e.s)} to ${esc(e.e)} · ${esc(day)}, repeats weekly</p><ul>${e.d.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+function show(ev,btn){document.querySelectorAll('.ev.on').forEach(x=>x.classList.remove('on'));btn&&btn.classList.add('on');pop.innerHTML=card(ev,cur)}
+function drawWeek(){wv.hidden=false;wk.hidden=true;const days=Object.keys(D),H=1000,px=H/(E0-S0);
+let hr='';for(let h=5;h<=20;h++)hr+=`<div class="hr" style="top:${(h*60-S0)*px}px">${(h-1)%12+1}${h<12?'am':'pm'}</div>`;
+const evs=days.map(d=>norm(D[d][0]));
+wv.innerHTML=`<div class="wvs"><div class="wvin"><div class="wh"><div></div>${days.map(d=>`<div><b>${d}</b></div>`).join('')}</div>
+<div class="wh"><div></div>${days.map(d=>`<div>${D[d][1].length?D[d][1].map(x=>`<span class="chip" title="${esc(x)}">◯ ${esc(x)}</span>`).join(''):'<span class="small">Calls day</span>'}</div>`).join('')}</div>
+<div class="wb">${hr}<div></div>${evs.map((ev,k)=>`<div class="wcol" data-d="${k}">${ev.map((e,i)=>body(e,i,px,'')).join('')}</div>`).join('')}</div>
+<div class="wpop" id="wpop" hidden role="dialog" aria-label="Block details"></div></div></div>`;
+const wp=wv.querySelector('#wpop'),inn=wv.querySelector('.wvin');
+const close=()=>{wp.hidden=true;wv.querySelectorAll('.ev.on').forEach(x=>x.classList.remove('on'))};
+wv.querySelectorAll('.wcol').forEach(col=>col.querySelectorAll('.ev').forEach(b=>b.onclick=ev=>{ev.stopPropagation();const k=+col.dataset.d,e=evs[k][+b.dataset.i];
+wv.querySelectorAll('.ev.on').forEach(x=>x.classList.remove('on'));b.classList.add('on');
+wp.innerHTML=`<button class="x" aria-label="Close">×</button>`+card(e,days[k]);wp.hidden=false;wp.querySelector('.x').onclick=close;
+const ir=inn.getBoundingClientRect(),br=b.getBoundingClientRect(),W=300;let x=br.right-ir.left+8;if(x+W>inn.scrollWidth)x=br.left-ir.left-W-8;if(x<0)x=8;
+let y=br.top-ir.top;const ph=wp.offsetHeight;if(y+ph>inn.offsetHeight)y=Math.max(0,inn.offsetHeight-ph-8);wp.style.left=x+'px';wp.style.top=y+'px'}));
+inn.onclick=e=>{if(!wp.contains(e.target))close()};document.onkeydown=e=>{if(e.key==='Escape')close()};
+tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.textContent==='Week'))}
+function draw(day){cur=day;if(day==='Week')return drawWeek();wv.hidden=true;wk.hidden=false;const [list,ch]=D[day],ev=norm(list),H=g.clientHeight||1050,px=H/(E0-S0);
+let o='';for(let h=5;h<=20;h++)o+=`<div class="hr" style="top:${(h*60-S0)*px}px">${(h-1)%12+1}${h<12?'am':'pm'}</div>`;
+o+=ev.map((e,i)=>body(e,i,px,'')).join('');
+g.innerHTML=o;chips.innerHTML=ch.length?ch.map(x=>`<span class="chip">◯ ${esc(x)}</span>`).join(''):'<span class="small" style="padding:3px 0">Monday: no list items, it’s a calls day.</span>';
+g.querySelectorAll('.ev').forEach(b=>b.onclick=()=>{show(ev[+b.dataset.i],b);if(innerWidth<760)pop.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'})});
+const first=ev.find(e=>e.t.startsWith('Block 1')||e.t.startsWith('Filming'))||ev[1];show(first,g.querySelector(`.ev[data-i="${ev.indexOf(first)}"]`));
+tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-selected',b.textContent===day))}
+tabs.innerHTML=['Week',...Object.keys(D)].map(d=>`<button role="tab" aria-selected="false">${d}</button>`).join('');
+tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>draw(b.textContent));
+draw('Week');
+let lastW=0;const ro=new ResizeObserver(()=>{if(cur!=='Week')draw(cur)});ro.observe(g);
+}</script>
+</body></html>

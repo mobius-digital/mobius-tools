@@ -17,3 +17,8 @@ account-health/worker/.env
 account-health/worker/node_modules/
 node_modules/
 **/node_modules/
+iteration-test/
+
+.dev.vars*
+!.dev.vars.example
+!.env.example

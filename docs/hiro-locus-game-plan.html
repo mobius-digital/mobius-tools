@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locus Game Plan From Hiro</title>
+<meta name="claude:search" content="A game plan for the Locus agency app based on a full walk of the Hiro retention analytics tool. It shows a clickable mock of a new Locus side menu with hover flyouts, an inventory of what Hiro has against what Locus has, six chart shapes to copy, answers to review questions, and a build order of ten steps. Warm paper and ember orange look. Also called a benchmark audit or competitor teardown.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Onest:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one answer up top, then five numbered blocks; detail lives in fold-outs. Locus look: paper, ember, chunky rounded panels. */
+:root{
+  --bg:#F6F3EE; --panel:#FFFFFF; --ink:#1B1714; --muted:#6C635B; --line:#E5DFD6;
+  --ember:#F26411; --ember-soft:#FDE6D6; --good:#1E8759; --bad:#C43F2A; --bar:#D8D1C8;
+  --display:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif; --body:"Onest","Segoe UI",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#171513; --panel:#211E1B; --ink:#F3EEE8; --muted:#A79D93; --line:#373129;
+  --ember:#FF7B30; --ember-soft:#3B2515; --good:#4EC48C; --bad:#F0735D; --bar:#4B453E; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#171513; --panel:#211E1B; --ink:#F3EEE8; --muted:#A79D93; --line:#373129;
+  --ember:#FF7B30; --ember-soft:#3B2515; --good:#4EC48C; --bad:#F0735D; --bar:#4B453E; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 var(--body)}
+main{max-width:1040px;margin:0 auto;padding:36px 20px 80px;display:flex;flex-direction:column;gap:28px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.12}
+h1{font-size:clamp(30px,5vw,46px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:26px;font-weight:700;letter-spacing:-.01em}
+h3{font-size:17px;font-weight:700}
+p{margin:0;max-width:68ch}
+.muted{color:var(--muted)} .small{font-size:13.5px}
+.eyebrow{font:600 12.5px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--ember)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:16px}
+.answer{background:var(--ink);color:var(--bg);border-radius:24px;padding:28px;display:flex;flex-direction:column;gap:14px}
+.answer p{font-size:19px;line-height:1.45;max-width:60ch}
+.answer .eyebrow{color:var(--ember)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{font:500 13px/1 var(--body);padding:8px 12px;border-radius:999px;border:1px solid color-mix(in srgb,var(--bg) 30%,transparent)}
+.num{font-family:var(--display);font-weight:700;color:var(--ember);font-size:15px;width:30px;height:30px;border-radius:10px;background:var(--ember-soft);display:inline-grid;place-items:center;flex:none}
+.head{display:flex;gap:12px;align-items:center}
+.new{font:600 10.5px/1 var(--body);letter-spacing:.05em;text-transform:uppercase;color:var(--ember);background:var(--ember-soft);padding:3px 6px;border-radius:6px;margin-left:6px;white-space:nowrap}
+ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+li{max-width:68ch}
+/* ---------- menu mock ---------- */
+.mockwrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px}
+@media (max-width:800px){.mockwrap{grid-template-columns:1fr}}
+.mock{position:relative;display:flex;height:890px;border:1px solid var(--line);border-radius:16px;background:var(--bg);overflow:visible}
+.rail{width:56px;flex:none;border-right:1px solid var(--line);background:var(--panel);border-radius:16px 0 0 16px;padding:8px;display:flex;flex-direction:column;gap:2px;transition:width .26s cubic-bezier(.2,.8,.2,1)}
+.mock.open .rail{width:216px;overflow-y:auto}
+.rtop{display:flex;align-items:center;justify-content:center;height:36px;margin-bottom:4px}
+.mock.open .rtop{justify-content:space-between;padding-left:10px}
+.rtop b{display:none;font:700 18px/1 var(--display)}
+.mock.open .rtop b{display:block}
+.tog{width:36px;height:34px;border:0;border-radius:10px;background:none;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.tog:hover{background:var(--bg);color:var(--ink)}
+.tog svg,.rb svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gl{display:none;font:600 10.5px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:8px 10px 6px}
+.mock.open .gl{display:block}
+.ri{position:relative}
+.rb{width:100%;display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--muted);font:500 14px/1 var(--body);cursor:pointer;text-align:left}
+.rb span{display:none;white-space:nowrap}
+.mock.open .rb span{display:inline}
+.rb svg.chev{width:14px;height:14px;margin-left:auto;display:none;transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+.mock.open .rb svg.chev{display:block}
+.ri.exp>.rb svg.chev{transform:rotate(90deg)}
+.ri.on>.rb{background:var(--ember-soft);color:var(--ember)}
+.rb:hover{color:var(--ink)} .rb:focus-visible,.fly a:focus-visible,.acc a:focus-visible,.tog:focus-visible,.sub button:focus-visible{outline:2px solid var(--ember);outline-offset:2px}
+.fly{position:absolute;left:44px;top:-6px;z-index:5;min-width:200px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 12px 30px rgba(0,0,0,.14);visibility:hidden;opacity:0;transform:translateX(-8px);transition:opacity .15s ease,transform .15s ease,visibility .15s}
+.fly.up{top:auto;bottom:-6px}
+.fly.one{min-width:0;padding:8px 6px 2px}
+.mock:not(.open) .ri:hover>.fly,.mock:not(.open) .ri:focus-within>.fly,.mock:not(.open) .ri.show>.fly{visibility:visible;opacity:1;transform:none}
+.mock.open .fly{display:none}
+.fly b{display:block;font:600 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted);padding:4px 8px 8px;white-space:nowrap}
+.fly a,.acc a{display:flex;align-items:center;justify-content:space-between;padding:7px 8px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14px;cursor:pointer}
+.fly a:hover,.acc a:hover{background:var(--bg)}
+.fly a.cur,.acc a.cur{color:var(--ember);font-weight:600}
+.acc{display:grid;grid-template-rows:0fr;transition:grid-template-rows .26s cubic-bezier(.2,.8,.2,1)}
+.acc>div{overflow:hidden;min-height:0;padding-left:28px}
+.mock.open .ri.exp>.acc{grid-template-rows:1fr}
+.mock:not(.open) .acc{display:none}
+.acc a{font-size:13.5px;padding:5px 8px;color:var(--muted)}
+.mock.open .ri.exp>.acc a{animation:drop .24s both}
+.acc a:nth-child(2){animation-delay:.03s}.acc a:nth-child(3){animation-delay:.06s}.acc a:nth-child(4){animation-delay:.09s}.acc a:nth-child(5){animation-delay:.12s}.acc a:nth-child(6){animation-delay:.15s}.acc a:nth-child(7){animation-delay:.18s}.acc a:nth-child(n+8){animation-delay:.21s}
+@keyframes drop{from{opacity:0;transform:translateY(-6px)}}
+.new.mv{color:var(--muted);background:color-mix(in srgb,var(--muted) 16%,transparent)}
+.sep{height:1px;background:var(--line);margin:6px 4px}
+.stage{flex:1;min-width:0;padding:16px 18px;display:flex;flex-direction:column;gap:14px}
+.crumb{font-size:13.5px;color:var(--muted)} .crumb strong{color:var(--ink);font-weight:600}
+.stage h3{font-size:22px}
+.sub{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);padding-bottom:0}
+.sub button{border:0;background:none;padding:8px 10px;font:500 13.5px/1 var(--body);color:var(--muted);border-bottom:2px solid transparent;cursor:pointer}
+.sub button.on{color:var(--ink);border-color:var(--ember)}
+.ghost{flex:1;border:1px dashed var(--line);border-radius:14px;display:grid;place-items:center;color:var(--muted);font-size:14.5px;text-align:center;padding:20px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.fl{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--muted);background:var(--bg);display:flex;flex-direction:column;gap:3px}
+.fl b{font-size:14.5px;color:var(--ink)} .fl i{font-style:normal;font:700 12px/1 var(--display);color:var(--ember)}
+.cal{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1.4fr);gap:16px;align-items:center}
+@media (max-width:700px){.cal{grid-template-columns:1fr}.cal .arrow{transform:rotate(90deg);justify-self:center}}
+.cal .old{display:flex;flex-direction:column;gap:8px}
+.cal .old div{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;font-size:13.5px;color:var(--muted)}
+.cal .old b{color:var(--ink);display:block}
+.cal .arrow{font:700 26px/1 var(--display);color:var(--ember)}
+.cal .one{border:1px solid var(--line);border-radius:16px;padding:14px;background:var(--bg);display:flex;flex-direction:column;gap:12px}
+.lay{display:flex;flex-wrap:wrap;gap:6px}
+.lay span{font:500 12.5px/1 var(--body);padding:7px 10px;border-radius:999px;background:var(--ember-soft);color:var(--ember)}
+.lay span.off{background:none;border:1px solid var(--line);color:var(--muted)}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.week div{border:1px solid var(--line);border-radius:8px;background:var(--panel);min-height:70px;padding:5px;font-size:10.5px;line-height:1.25;color:var(--muted);display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.week div b{color:var(--ink);font-size:11px}
+.week em{font-style:normal;background:var(--ember-soft);color:var(--ember);border-radius:4px;padding:2px 3px;overflow-wrap:anywhere}
+.week em.k{background:color-mix(in srgb,var(--ink) 10%,transparent);color:var(--ink)}
+.qa{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.qa>div{border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+.qa p,.qa li{font-size:14.5px;color:var(--muted)} .qa li strong,.qa p strong{color:var(--ink)}
+/* ---------- inventory ---------- */
+details{border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+summary{cursor:pointer;padding:14px 18px;font:600 15.5px/1.3 var(--body);display:flex;justify-content:space-between;gap:12px;align-items:center;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:500 20px/1 var(--display);color:var(--muted)}
+details[open] summary::after{content:"\2212"}
+summary .cnt{font-weight:400;color:var(--muted);font-size:13.5px;margin-left:auto}
+.tw{overflow-x:auto;padding:0 18px 16px}
+table{border-collapse:collapse;width:100%;min-width:620px;font-size:14px}
+th{text-align:left;font:600 12px/1 var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding:8px 10px 8px 0;border-bottom:1px solid var(--line)}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}
+tr:last-child td{border-bottom:0}
+.call{font:600 12px/1 var(--body);padding:5px 8px;border-radius:999px;white-space:nowrap;display:inline-block}
+.add{background:var(--ember-soft);color:var(--ember)} .have{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.skip{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted)} .later{border:1px solid var(--line);color:var(--muted)}
+/* ---------- sketches ---------- */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px}
+.sk{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:10px;background:var(--panel)}
+.sk .q{font-size:14px;color:var(--muted)}
+.sk svg{width:100%;height:auto;display:block}
+.pr{display:grid;grid-template-columns:54px 1fr;gap:4px 10px;align-items:center;font-size:12.5px}
+.pill{font:600 12px/1 var(--body);padding:5px 0;border-radius:999px;text-align:center}
+.up{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)} .dn{background:color-mix(in srgb,var(--bad) 16%,transparent);color:var(--bad)}
+.bul{grid-column:1/-1;position:relative;height:10px;border-radius:5px;background:var(--line);margin-bottom:8px}
+.bul i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--ember)}
+.bul u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.seg{display:flex;height:26px;border-radius:8px;overflow:hidden;gap:2px}
+.seg span{display:block;height:100%}
+.hatch{background-image:repeating-linear-gradient(135deg,transparent 0 4px,var(--panel) 4px 6px)}
+.leg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted)}
+.leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:5px}
+.heat{border-collapse:separate;border-spacing:3px;min-width:0;font-size:12px;font-variant-numeric:tabular-nums}
+.heat td,.heat th{border:0;padding:5px 6px;text-align:right;border-radius:6px;letter-spacing:0;text-transform:none;font-weight:500}
+.heat td:first-child,.heat th:first-child{text-align:left;color:var(--muted)}
+/* ---------- build order ---------- */
+.steps{display:flex;flex-direction:column;gap:10px}
+.step{display:grid;grid-template-columns:30px 1fr auto;gap:6px 14px;align-items:start;padding:16px 18px;border:1px solid var(--line);border-radius:16px;background:var(--panel)}
+.step p{font-size:14.5px;color:var(--muted)} .step h3{margin-bottom:4px}
+.size{font:600 12px/1 var(--body);padding:6px 9px;border-radius:8px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+@media (max-width:560px){.step{grid-template-columns:30px 1fr}.size{grid-column:2;justify-self:start}}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.wn{display:grid;grid-template-columns:120px 1fr;gap:16px;border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--bg)}
+@media (max-width:560px){.wn{grid-template-columns:1fr}}
+.wn .dates{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:6px} .wn .dates b{color:var(--ink)}
+.shot{height:84px;border-radius:10px;background:linear-gradient(135deg,var(--ember-soft),var(--panel));border:1px solid var(--line);display:grid;place-items:center;font-size:12.5px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.rail{transition:none}}
+</style>
+</head>
+<body>
+<main>
+
+<section class="answer">
+  <span class="eyebrow">The answer</span>
+  <h1>Hiro beats Locus in three places. Locus already holds the data for two of them.</h1>
+  <p>One: you can read Hiro's menu. Two: its customer pages answer "who comes back, when, and what do they buy next". Three: its agency page shows every client's month against last year in one sentence each. The plan is ten builds. The menu is first because it is your biggest complaint and it needs no new data.</p>
+  <div class="chips">
+    <span class="chip">Version 2, after your notes on the menu</span>
+    <span class="chip">Walked 42 of 42 Hiro pages</span>
+    <span class="chip">Plus What's new, account settings, client settings</span>
+    <span class="chip">Read only. Nothing saved, sent or exported in Hiro</span>
+    <span class="chip">Nothing built yet. This is the plan to review</span>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">1</span><h2>The menu, version 2</h2></div>
+  <p>Rebuilt after your notes. Locus has two kinds of pages: numbers you read and work you do. The menu now says so. Click a line with an arrow and it drops open. Press the button at the top of the rail to fold it down to icons, then hover an icon.</p>
+  <div class="mockwrap">
+    <div class="mock open" id="mock">
+      <nav class="rail" id="rail" aria-label="Proposed Locus menu"></nav>
+      <div class="stage">
+        <div class="crumb" id="crumb"></div>
+        <h3 id="ptitle"></h3>
+        <div class="sub" id="sub"></div>
+        <div class="ghost" id="ghost"></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <h3>What changed from version 1</h3>
+      <ul>
+        <li><strong>Production left Creative.</strong> You were right. It is a board of work. Email / SMS has no "what are you working on" tab, so Creative should not either. One board under Work, with a brand filter.</li>
+        <li><strong>Tasks is in the menu.</strong> Today it is called My day and hides behind a button in the top bar.</li>
+        <li><strong>One calendar.</strong> Locus has three today. See the picture below.</li>
+        <li><strong>Library became Files.</strong> It holds the brand's photos, everything we made and saved ads to copy. It is what you make ads from, so it sits with Work.</li>
+        <li><strong>Creative now reads like Email / SMS:</strong> Overview, the ads, Themes, Wearing out, Tests.</li>
+        <li><strong>Every number area opens on Overview.</strong></li>
+        <li><strong>Arrows and motion.</strong> A line with pages has an arrow that turns when it opens. The rail slides, the pages drop in one after another, the flyout slides out from its icon.</li>
+        <li><strong>"Hide labels" is gone.</strong> One button at the top beside the logo, the way Hiro does it.</li>
+      </ul>
+      <p class="small muted">In the real build the motion is done with the Feel skill from Construct and checked in a browser. It switches off for anyone whose device asks for less motion.</p>
+    </div>
+  </div>
+
+  <h3>Why this order</h3>
+  <p class="small muted">Numbers follow the money from top to bottom. Work follows the day.</p>
+  <div class="flow">
+    <div class="fl"><i>1</i><b>Home</b>The answer for today.</div>
+    <div class="fl"><i>2</i><b>Ads, Creative, Creators, Email / SMS</b>What brings people in.</div>
+    <div class="fl"><i>3</i><b>Store</b>Where they buy.</div>
+    <div class="fl"><i>4</i><b>Customers</b>Who comes back.</div>
+    <div class="fl"><i>5</i><b>Plan</b>Are we on goal and making money.</div>
+    <div class="fl"><i>6</i><b>Reports</b>What the client gets.</div>
+  </div>
+  <div class="flow">
+    <div class="fl"><i>Work</i><b>Tasks</b>What I do today.</div>
+    <div class="fl"><i>Work</i><b>Production</b>What the team is making.</div>
+    <div class="fl"><i>Work</i><b>Calendar</b>When it goes out.</div>
+    <div class="fl"><i>Work</i><b>Files</b>What we make it from.</div>
+    <div class="fl"><i>Work</i><b>Changes</b>What we changed, with Undo.</div>
+  </div>
+
+  <h3>The same family of tabs in every area</h3>
+  <p class="small muted">Learn one area and you know the rest. A blank means that area has no such page.</p>
+  <div style="overflow-x:auto">
+  <table>
+    <thead><tr><th>Area</th><th>Opens on</th><th>The list</th><th>Grouped</th><th>Health</th><th>Tests</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Ads</strong></td><td>Overview, every channel</td><td>Meta, Google, TikTok, Amazon, Orders</td><td class="muted">none</td><td class="muted">none</td><td class="muted">none</td></tr>
+      <tr><td><strong>Creative</strong></td><td>Overview <span class="new">New</span></td><td>What works, every ad</td><td>Themes: angle, format, hook <span class="new">New</span></td><td>Wearing out <span class="new">New</span></td><td>Tests <span class="new">New</span></td></tr>
+      <tr><td><strong>Email / SMS</strong></td><td>Overview</td><td>Campaigns, Flows, List</td><td>Themes: offer, angle <span class="new">New</span></td><td>Health <span class="new">New</span></td><td>Tests <span class="new">New</span></td></tr>
+      <tr><td><strong>Store</strong></td><td>Overview, today's Sales</td><td>Products, Website, Funnel</td><td>Offers <span class="new">New</span></td><td class="muted">none</td><td class="muted">Later, landing pages</td></tr>
+      <tr><td><strong>Customers</strong></td><td>Overview, today's Value</td><td>Lifecycle, Retention, Product paths <span class="new">New</span></td><td>Groups <span class="new">New</span></td><td class="muted">none</td><td class="muted">none</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h3>One calendar in place of three</h3>
+  <div class="cal">
+    <div class="old">
+      <div><b>Plan, Calendar</b>Sales, launches, emails, social posts, ads going live. Already the full one.</div>
+      <div><b>Email / SMS, Calendar</b>Sends only. The same sends are on the Plan calendar.</div>
+      <div><b>Production, Calendar view</b>Cards by due date.</div>
+    </div>
+    <span class="arrow" aria-hidden="true">&rarr;</span>
+    <div class="one">
+      <strong>Work, Calendar</strong>
+      <div class="lay"><span>Sales and offers</span><span>Launches</span><span>Emails and texts</span><span>Social posts</span><span>Ads going live</span><span class="off">Work due</span></div>
+      <div class="week">
+        <div><b>Mon</b><em>BOGO starts</em></div>
+        <div><b>Tue</b><em class="k">Email 9am</em></div>
+        <div><b>Wed</b><em>3 ads live</em></div>
+        <div><b>Thu</b><em class="k">Text 6pm</em><em class="k">Reel</em></div>
+        <div><b>Fri</b><em>Polo launch</em></div>
+        <div><b>Sat</b></div>
+        <div><b>Sun</b><em>BOGO ends</em></div>
+      </div>
+      <span class="small muted">Each chip is a layer you switch on or off. "See sends on the calendar" in Email / SMS opens it with only Emails and texts on. The Production board keeps Board and List, and its dates show as Work due.</span>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">2</span><h2>What Hiro has, and what Locus has today</h2></div>
+  <p>Hiro is an email and SMS tool, so every number there is "sales email gets credit for". In Locus the same pages would split sales by any channel: ads, email, or no click at all. "Locus today" comes from the live menu and page code on main.</p>
+  <div id="inv" style="display:flex;flex-direction:column;gap:10px"></div>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">3</span><h2>Six chart shapes worth copying</h2></div>
+  <p>Each one answers a question in about three seconds. Shapes only, drawn in Locus colors with example numbers.</p>
+  <div class="grid">
+    <div class="sk">
+      <h3>Pacing row</h3><span class="q">Is each brand ahead of last year this month?</span>
+      <div class="pr"><span class="pill up">+28%</span><span><b>Brand A</b> $4.3K so far, $1.2K ahead of this day last year. On pace for $6.2K.</span><div class="bul"><i style="width:62%"></i><u style="left:44%"></u></div></div>
+      <div class="pr"><span class="pill dn">-14%</span><span><b>Brand B</b> $9.1K so far, $1.5K behind. On pace for $38K.</span><div class="bul"><i style="width:21%"></i><u style="left:25%"></u></div></div>
+      <div class="pr"><span class="pill up">+3%</span><span><b>Brand C</b> $2.0K so far, level with last year.</span><div class="bul"><i style="width:30%"></i><u style="left:29%"></u></div></div>
+      <div class="leg"><span><i style="background:var(--ember)"></i>So far</span><span><i style="background:var(--ink);width:2px"></i>Same day last year</span><span><i style="background:var(--line)"></i>Last year's whole month</span></div>
+    </div>
+    <div class="sk">
+      <h3>Order number bar</h3><span class="q">How many orders were a first, second or third order, and did marketing touch them?</span>
+      <div class="seg">
+        <span style="width:48%;background:var(--ember)"></span><span class="hatch" style="width:32%;background-color:var(--ember)"></span>
+        <span style="width:7%;background:var(--ink)"></span><span class="hatch" style="width:4%;background-color:var(--ink)"></span>
+        <span style="width:6%;background:var(--muted)"></span><span class="hatch" style="width:3%;background-color:var(--muted)"></span>
+      </div>
+      <div class="leg"><span><i style="background:var(--ember)"></i>First order 845</span><span><i style="background:var(--ink)"></i>Second 115</span><span><i style="background:var(--muted)"></i>Third or more 94</span></div>
+      <span class="small muted">Solid means an ad or email click came before the order. Striped means no click.</span>
+    </div>
+    <div class="sk">
+      <h3>Come-back curve</h3><span class="q">How fast do first-time buyers order again?</span>
+      <svg viewBox="0 0 320 150" role="img" aria-label="Weekly bars of second orders with a rising total line and markers at 1, 3 and 6 months">
+        <g fill="var(--bar)"><rect x="14" y="62" width="9" height="68"/><rect x="27" y="92" width="9" height="38"/><rect x="40" y="104" width="9" height="26"/><rect x="53" y="110" width="9" height="20"/><rect x="66" y="114" width="9" height="16"/><rect x="79" y="117" width="9" height="13"/><rect x="92" y="119" width="9" height="11"/><rect x="105" y="121" width="9" height="9"/><rect x="118" y="122" width="9" height="8"/><rect x="131" y="123" width="9" height="7"/><rect x="144" y="124" width="9" height="6"/><rect x="157" y="124" width="9" height="6"/><rect x="170" y="125" width="9" height="5"/><rect x="183" y="125" width="9" height="5"/><rect x="196" y="126" width="9" height="4"/><rect x="209" y="126" width="9" height="4"/><rect x="222" y="127" width="9" height="3"/><rect x="235" y="127" width="9" height="3"/><rect x="248" y="127" width="9" height="3"/><rect x="261" y="128" width="9" height="2"/><rect x="274" y="128" width="9" height="2"/><rect x="287" y="128" width="9" height="2"/></g>
+        <g stroke="var(--muted)" stroke-dasharray="3 3" stroke-width="1"><line x1="62" y1="18" x2="62" y2="130"/><line x1="166" y1="18" x2="166" y2="130"/><line x1="296" y1="18" x2="296" y2="130"/></g>
+        <polyline fill="none" stroke="var(--ember)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="18,112 31,92 44,78 57,68 70,60 96,50 122,43 166,36 209,32 252,29 296,27"/>
+        <circle cx="296" cy="27" r="4" fill="var(--ember)"/>
+        <g font-size="10" fill="var(--muted)" font-family="Onest,sans-serif"><text x="62" y="12" text-anchor="middle">1 month 5.1%</text><text x="166" y="12" text-anchor="middle">3 months 7.5%</text><text x="290" y="12" text-anchor="end">6 months 8.0%</text><text x="14" y="145">Weeks since the first order</text></g>
+      </svg>
+    </div>
+    <div class="sk">
+      <h3>Shaded month table</h3><span class="q">Are newer customers coming back more than older ones?</span>
+      <table class="heat" id="heat" aria-label="Repeat rate by first order month"></table>
+      <span class="small muted">Darker is better. A dash means the month is too new to judge. Locus has this as the cohort triangle on Customers, Value.</span>
+    </div>
+    <div class="sk">
+      <h3>Product paths</h3><span class="q">What do they buy first, second and third?</span>
+      <svg viewBox="0 0 320 150" role="img" aria-label="Flow diagram from first purchase to second to third purchase">
+        <g opacity=".45"><path d="M18 10 C80 10 80 10 142 10 L142 40 C80 40 80 46 18 46Z" fill="var(--ember)"/><path d="M18 46 C80 46 80 60 142 60 L142 84 C80 84 80 70 18 70Z" fill="var(--ember)"/><path d="M18 78 C80 78 80 84 142 84 L142 100 C80 100 80 100 18 100Z" fill="var(--ink)"/><path d="M18 100 C80 100 80 108 142 108 L142 126 C80 126 80 118 18 118Z" fill="var(--ink)"/><path d="M150 10 C215 10 215 10 280 10 L280 30 C215 30 215 28 150 28Z" fill="var(--ember)"/><path d="M150 60 C215 60 215 40 280 40 L280 60 C215 60 215 82 150 82Z" fill="var(--ember)"/><path d="M150 108 C215 108 215 70 280 70 L280 82 C215 82 215 120 150 120Z" fill="var(--ink)"/></g>
+        <g><rect x="10" y="10" width="8" height="60" rx="2" fill="var(--ember)"/><rect x="10" y="78" width="8" height="40" rx="2" fill="var(--ink)"/><rect x="10" y="126" width="8" height="16" rx="2" fill="var(--muted)"/><rect x="142" y="10" width="8" height="30" rx="2" fill="var(--ember)"/><rect x="142" y="60" width="8" height="40" rx="2" fill="var(--muted)"/><rect x="142" y="108" width="8" height="18" rx="2" fill="var(--ink)"/><rect x="280" y="10" width="8" height="20" rx="2" fill="var(--ember)"/><rect x="280" y="40" width="8" height="20" rx="2" fill="var(--muted)"/><rect x="280" y="70" width="8" height="12" rx="2" fill="var(--ink)"/></g>
+        <g font-size="10" fill="var(--muted)" font-family="Onest,sans-serif"><text x="22" y="148">First order</text><text x="146" y="148" text-anchor="middle">Second</text><text x="288" y="148" text-anchor="end">Third</text></g>
+      </svg>
+      <span class="small muted">The table under it reads: started with wedge, next bought putter, 212 people, 18%.</span>
+    </div>
+    <div class="sk">
+      <h3>Discount depth bars</h3><span class="q">How much of our sales needed a discount, and how deep?</span>
+      <div class="small muted">Email and ad sales</div>
+      <div class="seg" style="height:20px"><span style="width:12%;background:var(--bar)"></span><span style="width:10%;background:color-mix(in srgb,var(--ember) 25%,var(--bar))"></span><span style="width:26%;background:color-mix(in srgb,var(--ember) 50%,var(--bar))"></span><span style="width:34%;background:color-mix(in srgb,var(--ember) 78%,var(--bar))"></span><span style="width:18%;background:var(--ember)"></span></div>
+      <div class="small muted">All store sales</div>
+      <div class="seg" style="height:20px"><span style="width:24%;background:var(--bar)"></span><span style="width:14%;background:color-mix(in srgb,var(--ember) 25%,var(--bar))"></span><span style="width:26%;background:color-mix(in srgb,var(--ember) 50%,var(--bar))"></span><span style="width:24%;background:color-mix(in srgb,var(--ember) 78%,var(--bar))"></span><span style="width:12%;background:var(--ember)"></span></div>
+      <div class="leg"><span><i style="background:var(--bar)"></i>Full price</span><span><i style="background:color-mix(in srgb,var(--ember) 50%,var(--bar))"></i>10 to 30% off</span><span><i style="background:var(--ember)"></i>50% off or more</span></div>
+    </div>
+  </div>
+  <details>
+    <summary>Small habits Hiro uses on every card <span class="cnt">7 to make standard in Locus</span></summary>
+    <div style="padding:0 18px 16px"><ul>
+      <li>A plain sentence under every card title that says what the card answers.</li>
+      <li>Every big number has a green or red change pill and a line under it: "vs $14K the period before".</li>
+      <li>Trend charts keep their own window (last 12 months) while the big numbers follow the date you picked. One month of data never becomes a one-bar chart.</li>
+      <li>Table cells shaded by rank, so the best row is the darkest without sorting.</li>
+      <li>A fold on each page: "How it's calculated", with a short list of limits. Locus does this on Customers. Make it every page.</li>
+      <li>Empty pages say why and what to do next, in a blue note, instead of a blank chart.</li>
+      <li>Loading shows grey shapes plus one line of words: "Updating campaign performance".</li>
+    </ul></div>
+  </details>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">4</span><h2>What's new: a dated page of what we shipped</h2></div>
+  <p>Hiro posts every week or two. Five posts between October 4 and November 18. Each feature gets the same four parts, so writing one takes ten minutes.</p>
+  <div class="wn">
+    <div class="dates"><b>Dec 9, 2026</b><span>Menu you can read</span><span>Pacing board</span><span style="margin-top:8px">Dec 2, 2026</span><span>Nov 24, 2026</span></div>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div><span class="new" style="margin-left:0">New</span> <span class="small muted">Agency, All brands, Pacing</span></div>
+      <h3>See every brand's month against last year</h3>
+      <span class="small muted">One row per brand with a sentence you can read out loud on a client call.</span>
+      <div class="shot">Screenshot or short screen recording of the page</div>
+      <span class="small muted">Three short points, then a link that opens the page.</span>
+    </div>
+  </div>
+  <p class="small muted">It opens from the profile menu, with a dot on the bell when there is a new post. Clients see only the posts marked for clients. Rule for every build chat: a shipped feature is not done until its post is written.</p>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">5</span><h2>Build order</h2></div>
+  <p>Each step is one build chat. S is about half a day, M one day, L two to three days. I build, you review each on the live app.</p>
+  <div class="steps" id="steps"></div>
+  <details>
+    <summary>What I would not copy, and why <span class="cnt">6 skipped, 2 moved to later</span></summary>
+    <div style="padding:0 18px 16px"><ul>
+      <li><strong>Segment Analysis. Skip.</strong> You export a file from Klaviyo and upload it to see who is in a segment. Hand work every time.</li>
+      <li><strong>Segment Growth. Skip.</strong> How many people sit in each Klaviyo segment over time. A count with no sales beside it.</li>
+      <li><strong>Export Data. Skip.</strong> A page where you pick columns and download a spreadsheet. Every Locus table can already be copied out.</li>
+      <li><strong>Tracked Metrics. Skip.</strong> Counts another Klaviyo event, such as "started checkout", as the result in place of orders. Locus counts orders, which is the right default.</li>
+      <li><strong>Custom Dashboard editor. Skip.</strong> Locus Home already has tiles you can move, add and resize, and clients log in to the same app.</li>
+      <li><strong>Slide library. Skip.</strong> Hiro's report builder comes with 26 ready-made slides to drop into a client deck. One good monthly deck beats a library. That is step 10.</li>
+      <li><strong>Segment Performance. Later.</strong> Sales, opens and clicks from sends to one audience against another, such as VIP buyers against people who never bought. It was empty for Lucky because nobody had picked segments to track. It is the useful one of the three, so it follows the Email build.</li>
+      <li><strong>Flow Comparison. Later.</strong> Two groups of flows side by side, such as the old welcome flow against the new one. Only useful in the week a flow is rebuilt, so it waits until Nick asks.</li>
+    </ul></div>
+  </details>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">+</span><h2>What Hiro showed about Lucky on the way through</h2></div>
+  <p class="small muted">Last 30 days unless it says otherwise. These are Hiro's numbers, so "email" means Klaviyo credit.</p>
+  <div class="two">
+    <ul>
+      <li>Of 1,054 orders, 845 were first orders. Only 209 came from someone who had bought before.</li>
+      <li>Half of returning buyers wait 132 days or more between orders. With an email click it drops to 114 days.</li>
+      <li>Of first-time buyers, 5.1% order again inside a month and 8.0% inside six months.</li>
+      <li>The top cart is Carver 02 plus Eclipse Mallet plus Mallet Cover: 49 orders, $13.2K, $268 a cart.</li>
+    </ul>
+    <ul>
+      <li>87.5% of email sales used a discount, against 75.6% for the whole store.</li>
+      <li>By offer type: free gift emails made $11.6K, BOGO $7.6K, percent off $5.4K.</li>
+      <li>Email health scores 60 out of 100, "Fair". Opens are strong at 51%. Clicks are weak at 0.35%.</li>
+      <li>A new subscriber who buys does it in 3 days on average. 3.0% buy in the first month.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">Q</span><h2>Your questions from the review</h2></div>
+  <div class="qa">
+    <div>
+      <h3>Should every section have its own tests?</h3>
+      <p><strong>Yes, where the data is real.</strong> Locus has no tests page anywhere today.</p>
+      <ul>
+        <li><strong>Email / SMS:</strong> ready now. Klaviyo records each split send and its winner.</li>
+        <li><strong>Creative:</strong> Meta does not tell us what is a test, so we name it: the DATOS test at Bonk, the AI models at Ice &amp; Gold. Locus keeps the start day, the day we read it and the verdict. Today that lives in my notes.</li>
+        <li><strong>Landing pages:</strong> works when two pages get the same ads, like the three VetriPaws pages.</li>
+      </ul>
+      <p>One test card, the same in all three. Step 8.</p>
+    </div>
+    <div>
+      <h3>Does Creative cover TikTok and Snapchat?</h3>
+      <p><strong>Not yet. Today What works is Meta only.</strong></p>
+      <ul>
+        <li><strong>TikTok:</strong> Locus reads it by campaign, not by ad. Step 4 adds the ad read so its videos join the wall.</li>
+        <li><strong>Google:</strong> search ads and Performance Max send no ad pictures, so Google shows as text rows.</li>
+        <li><strong>Snapchat:</strong> it is in Locus only as a place orders came from. There is no ad connection, so it needs connecting first.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>What is Library, and does it belong?</h3>
+      <p>It holds three things: the brand's photos, every image and video we made, and saved ads to copy. It answers "what do we have to make the next ad with". That is a tool for making, so it moves to Work and gets the plainer name Files.</p>
+    </div>
+    <div>
+      <h3>Why did Production sit in Creative?</h3>
+      <p>Because the cards are ads. That was the wrong reason. A client opening Creative wants to know which ads make money. The team opening Production wants to know what is due. Two jobs, two places. Clients keep their review page for approving ads.</p>
+    </div>
+    <div>
+      <h3>Is there more worth auditing first?</h3>
+      <p><strong>Not before the menu.</strong> Steps 1 and 2 need no data, so they can start tonight. If you get into another tool you like, I can walk it the same way while the builds run, and add what it shows to this page.</p>
+    </div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="head"><span class="num">?</span><h2>Four things I need from you</h2></div>
+  <ul>
+    <li><strong>Menu version 2:</strong> yes or no on the two groups, Numbers and Work, and on the order.</li>
+    <li><strong>Names:</strong> Work, Tasks and Files. Say so if another word fits better.</li>
+    <li><strong>Clients:</strong> my pick is that clients see Calendar and their review page under Work, and never Tasks or the Production board.</li>
+    <li><strong>Snapchat:</strong> which brands spend there today? That decides whether connecting it is worth a build.</li>
+  </ul>
+</section>
+
+</main>
+<script>
+(function(){
+var I={home:'<path d="M3 11l9-7 9 7v9H3z"/>',ads:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',creative:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6"/>',creators:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="M16 10l5-3v10l-5-3"/>',store:'<path d="M4 9l1-5h14l1 5M4 9v11h16V9M4 9h16M9 20v-6h6v6"/>',email:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 8l9 6 9-6"/>',customers:'<circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-4 3-6 7-6s7 2 7 6M17 5a3.5 3.5 0 010 7M22 20c0-3-1.5-5-4-5.6"/>',plan:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/>',reports:'<path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h7"/>',changes:'<path d="M4 8h10a6 6 0 010 12H8M4 8l4-4M4 8l4 4"/>',agency:'<path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"/>',tasks:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 12l3 3 5-6"/>',production:'<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',files:'<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',panel:'<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/>'};
+function p(n,tag,sub){return{n:n,tag:tag||0,sub:sub||null}}
+var G=[
+ {g:'Numbers',items:[
+  {id:'home',l:'Home',tabs:[]},
+  {id:'ads',l:'Ads',tabs:[p('Overview',2),p('Meta'),p('Google'),p('TikTok'),p('Amazon'),p('Orders')]},
+  {id:'creative',l:'Creative',tabs:[p('Overview',1),p('What works'),p('Themes',1),p('Wearing out',1),p('Tests',1)]},
+  {id:'creators',l:'Creators',tabs:[p('People'),p('Videos'),p('To review')]},
+  {id:'email',l:'Email / SMS',tabs:[p('Overview'),p('Campaigns',0,['Sends','Subject lines','Gallery']),p('Flows',0,['All flows','One flow','Map']),p('Themes',1),p('List',1,['Growth','Forms','What a subscriber is worth','How long they stay']),p('Health',1),p('Tests',1)]},
+  {id:'store',l:'Store',tabs:[p('Overview',2),p('Products',0,['Top products','Bought together']),p('Offers',1),p('Website'),p('Funnel')]},
+  {id:'customers',l:'Customers',tabs:[p('Overview',2),p('Lifecycle',1,['New','Returning','By order number','Time between orders','Winbacks']),p('Retention',1,['Repeat rate','By first product','Value over time']),p('Product paths',1),p('Groups',1),p('Channel overlap')]},
+  {id:'plan',l:'Plan',tabs:[p('Pace'),p('Profit')]},
+  {id:'reports',l:'Reports',tabs:[p('Weekly'),p('Monthly'),p('Sale recaps')]}]},
+ {g:'Work',items:[
+  {id:'tasks',l:'Tasks',tabs:[p('Mine'),p('By brand'),p('Team')]},
+  {id:'production',l:'Production',tabs:[p('Board'),p('List')]},
+  {id:'calendar',l:'Calendar',tabs:[]},
+  {id:'files',l:'Files',tabs:[p('Photos'),p('Made by us'),p('Reference ads')]},
+  {id:'changes',l:'Changes',tabs:[]}]},
+ {g:'Agency',items:[
+  {id:'agency',l:'Agency',tabs:[p('All brands',0,['Today','Pacing','Best sends and ads']),p('Morning report'),p('Meetings'),p('Team'),p('Money'),p('Clients'),p('Approvals'),p('Automations'),p('Notes'),p('Tracking')]}]}
+];
+var NOTE={
+ 'ads/Overview':'Every channel in one table. This is today’s All channels tab, moved to the front so Ads opens on the whole picture.',
+ 'creative/Overview':'Every platform in one place: spend on ads that meet goal, ads wearing out, new ads this week. Chips pick Meta, TikTok, Google or Snapchat.',
+ 'creative/What works':'The wall of ads, biggest spend first. Today it is Meta only. Step 4 adds TikTok ads. Google has no ad pictures to show, and Snapchat is not connected yet.',
+ 'creative/Themes':'Ads grouped by angle, format and hook: share of spend against share of sales. The same idea and the same word as Themes in Email / SMS.',
+ 'creative/Wearing out':'Ads whose click rate is falling while people see them more often. Today this is a section inside What works. It gets its own tab.',
+ 'creative/Tests':'Each test as a card: what we are testing, A against B, the day it started, the day we read it, and the winner.',
+ 'email/Campaigns':'Every send, its subject line and the email itself. Gallery is a wall of every email.',
+ 'email/Flows':'Every flow and its messages. Map draws all flows on one canvas with the numbers on each step.',
+ 'email/Themes':'Sends grouped by offer and angle, so you see which kind of email earns: free gift, BOGO, percent off.',
+ 'email/List':'Is the list growing, where do signups come from, and what is one subscriber worth in a year?',
+ 'email/Health':'One score out of 100 for whether emails reach the inbox, with the sends that hurt it.',
+ 'email/Tests':'Every split send with its winner. Klaviyo already records this, so it is ready to read.',
+ 'store/Overview':'Today’s Sales tab, under the same first name as every other area.',
+ 'store/Products':'Top products, plus the carts people build: which items are bought together.',
+ 'store/Offers':'How much of our sales needed a discount, how deep, and which offer type earns most.',
+ 'customers/Overview':'Today’s Value tab, with new against returning buyers added on top.',
+ 'customers/Lifecycle':'New against returning buyers, how long between orders, and who we won back after 90 days.',
+ 'customers/Retention':'Of people who bought once, how many buy again, how fast, and which first product brings the best customers.',
+ 'customers/Product paths':'What people buy first, second and third. The bundles and follow-up emails to build.',
+ 'customers/Groups':'Every customer sorted into Champions, Loyal, At risk and Gone quiet, and who moved this month.',
+ 'plan/Pace':'The month against its goal. The calendar that sat here moved to Work, so Plan is only goal and profit.',
+ 'tasks':'Today’s My day, moved into the menu. Your tasks across every brand, each with a person and a due date.',
+ 'production':'The board of what the team is making. It left Creative because it is work to do, and Creative is numbers to read. One board with a brand filter replaces the two boards of today.',
+ 'calendar':'The one calendar. Sales, launches, emails and texts, social posts, ads going live and work due, each a layer you switch on or off.',
+ 'files':'Today’s Library under a plainer name: the brand’s photos, everything we made, and saved ads to copy.',
+ 'changes':'Every change on the brand with who, why and Undo. It is a record of work, so it sits with Work.',
+ 'agency/All brands':'Every brand side by side. Pacing shows each brand’s month against last year in one sentence.'
+};
+var mock=document.getElementById('mock'),rail=document.getElementById('rail');
+function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
+function sv(d,c){return '<svg viewBox="0 0 24 24" aria-hidden="true"'+(c?' class="'+c+'"':'')+'>'+d+'</svg>'}
+var TAG=['','<span class="new">New</span>','<span class="new mv">Changed</span>'];
+var refs=[],rows=[],cur={area:null,tab:null,sub:0};
+function hideFly(){refs.forEach(function(r){r.ri.classList.remove('show')})}
+function stage(){
+ var m=cur.area,t=cur.tab,name=t?t.n:m.l;
+ document.getElementById('crumb').innerHTML='<strong>Lucky Golf</strong> &nbsp;|&nbsp; '+m.l+(t?' &rsaquo; '+t.n:'');
+ document.getElementById('ptitle').textContent=name;
+ var sub=document.getElementById('sub');sub.innerHTML='';
+ if(t&&t.sub){t.sub.forEach(function(s,i){var b=el('button',i===cur.sub?'on':'',s);b.type='button';b.addEventListener('click',function(){cur.sub=i;stage()});sub.appendChild(b)});sub.style.display='flex'}else sub.style.display='none';
+ var note=(t&&NOTE[m.id+'/'+t.n])||NOTE[m.id]||'This page stays as it is today.';
+ document.getElementById('ghost').textContent=note+(t&&t.sub?' Showing the tab: '+t.sub[cur.sub]+'.':'');
+}
+function select(m,t){
+ cur={area:m,tab:t,sub:0};
+ refs.forEach(function(r){r.ri.classList.toggle('on',r.m===m);r.ri.classList.toggle('exp',r.m===m&&m.tabs.length>0)});
+ rows.forEach(function(r){r.a.classList.toggle('cur',r.m===m&&r.t===t)});
+ stage();
+}
+function tabRow(m,t){
+ var a=el('a',null,'<span>'+t.n+'</span>'+TAG[t.tag]);a.tabIndex=0;a.setAttribute('role','link');
+ function go(ev){ev.stopPropagation();select(m,t);hideFly()}
+ a.addEventListener('click',go);a.addEventListener('keydown',function(ev){if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();go(ev)}});
+ rows.push({m:m,t:t,a:a});return a;
+}
+var top=el('div','rtop','<b>Locus</b>'),tg=el('button','tog',sv(I.panel));tg.type='button';
+function lab(){var o=mock.classList.contains('open'),w=o?'Fold the menu down to icons':'Open the menu with words';tg.setAttribute('aria-label',w);tg.title=w}
+tg.addEventListener('click',function(){mock.classList.toggle('open');hideFly();lab()});lab();top.appendChild(tg);rail.appendChild(top);
+var n=0;
+G.forEach(function(g,gi){
+ if(gi)rail.appendChild(el('div','sep'));
+ rail.appendChild(el('div','gl',g.g));
+ g.items.forEach(function(m){
+  var ri=el('div','ri');
+  var b=el('button','rb',sv(I[m.id])+'<span>'+m.l+'</span>'+(m.tabs.length?sv('<path d="M9 6l6 6-6 6"/>','chev'):''));b.type='button';b.setAttribute('aria-label',m.l);
+  b.addEventListener('click',function(){
+   if(!m.tabs.length){select(m,null);hideFly();return}
+   if(mock.classList.contains('open')){
+    if(ri.classList.contains('exp')){ri.classList.remove('exp');return}
+    select(m,cur.area===m?cur.tab:m.tabs[0]);
+   }else{var was=ri.classList.contains('show');hideFly();if(!was)ri.classList.add('show')}
+  });
+  ri.appendChild(b);
+  var f=el('div','fly'+(n>8?' up':'')+(m.tabs.length?'':' one'),'<b>'+m.l+'</b>');
+  m.tabs.forEach(function(t){f.appendChild(tabRow(m,t))});ri.appendChild(f);
+  if(m.tabs.length){var acc=el('div','acc'),inn=el('div');m.tabs.forEach(function(t){inn.appendChild(tabRow(m,t))});acc.appendChild(inn);ri.appendChild(acc)}
+  refs.push({m:m,ri:ri});rail.appendChild(ri);n++;
+ });
+});
+select(G[0].items[2],G[0].items[2].tabs[0]);
+
+/* inventory */
+var INV=[
+ ['The frame around every page',10,[
+  ['Icons with hover flyouts, and a button that opens the rail with words','Icons only','add','Step 1'],
+  ['A line that says Client, Area, Page','Page title only','add','Step 1'],
+  ['Arrows on the lines that open, with the pages listed under them','Pages only show after you click in','add','Step 1'],
+  ['Date picker with saved ranges such as BFCM','Short preset list and a calendar','have','Keep'],
+  ['Compare to the period before, last year, or custom','Compare switch with the same choices','have','Keep'],
+  ['Trend charts keep their own window (last 12 months)','Charts follow the picked dates','add','Step 9'],
+  ['Saved views and presets on every filter bar','Saved columns on Ads','later','After step 10'],
+  ['"How it’s calculated" and its limits on each page','On Customers only','add','Step 9'],
+  ['What’s new page with dates and screenshots','A first-visit tour','add','Step 2'],
+  ['"Data up to date" pill with Refresh now','Refresh button with a status dot','have','Keep']]],
+ ['Campaigns',6,[
+  ['Overview: sales, deliveries, opens, clicks for email and SMS','Email / SMS, Overview','have','Keep'],
+  ['Deep Dive: every send, shaded cells, top 20% filter, the email itself','Campaigns table and the send sheet','have','Add shaded cells in step 9'],
+  ['Campaign Tags: AI labels each send by category, angle, offer and moment','Nothing','add','Step 7, as Themes'],
+  ['Subject Lines ranked by open rate','Nothing','add','Step 7, a tab'],
+  ['Campaign Creatives: a wall of every email','Nothing','add','Step 7, as Gallery'],
+  ['Message Timing: best day and hour','Best times to send, on Overview','have','Keep']]],
+ ['Flows',6,[
+  ['Overview and Deep Dive: every flow, then each message in it','Flows table, a flow opens its messages','have','Keep'],
+  ['Products bought from each flow','Nothing','later','After step 7'],
+  ['Flow Map: every flow drawn on one canvas with numbers per step','Nothing','later','After step 7'],
+  ['Flow Journeys: the messages a new subscriber got before the first order','Nothing','later','Hiro’s own is still beta'],
+  ['Flow Creatives','Nothing','add','Step 7, inside Gallery'],
+  ['Flow Comparison: two groups of flows side by side','Nothing','later','When Nick asks']]],
+ ['List Growth',7,[
+  ['Subscriber Trends: joins, leaves, net, and where signups came from','Nothing','add','Step 7'],
+  ['Unsubscribes split by buyers and non-buyers','Nothing','add','Step 7'],
+  ['Form Performance: views, signups, signup rate per form','Nothing','add','Step 7'],
+  ['Subscriber Value: what one subscriber spends in a year','Nothing','add','Step 7'],
+  ['Subscriber Retention: share still subscribed after 1, 12, 18 months','Nothing','add','Step 7'],
+  ['Segment Performance: sales from sends to one audience against another','Nothing','later','After step 7'],
+  ['Segment Analysis, Segment Growth','Nothing','skip','Skip']]],
+ ['Store',3,[
+  ['Orders: filter by product, tag, source, discount, order number','Store, Products and Ads, Orders','later','Filters after step 6'],
+  ['Cart Combos: which items are bought together','Nothing','add','Step 6'],
+  ['Offers and Discounts: share of sales discounted and how deep','Nothing','add','Step 6'],
+  ['Landing Pages: which page converts best from email clicks','Store, Website (all visits)','later','After step 7']]],
+ ['Lifecycle',6,[
+  ['First-Time Customers and Returning Customers, by channel','New customer tiles; share of sales from returning','add','Step 5'],
+  ['By Purchase Stage: first to second, second to third','Second, third, fourth order timing on Value','have','Moves into Lifecycle in step 5'],
+  ['Time Between Orders: a bar chart in 30-day steps','When they come back, on Value','have','Reshape in step 5'],
+  ['Winbacks: who came back after 90 days and what they bought','Nothing','add','Step 5'],
+  ['RFM: Champions, Loyal, At Risk, Inactive, and who moved','Nothing','add','Step 5, as Groups']]],
+ ['Cohorts',5,[
+  ['Repeat Purchase Rate: curve plus month table','Cohort triangle on Value','have','Add the curve in step 5'],
+  ['Retention by Product and LTV by Product','Pick a first product, see what they bought next','have','Becomes a full table in step 5'],
+  ['Product Paths: first, second, third purchase as a flow','Next-product bars for one product','add','Step 5'],
+  ['LTV over time','LTV against cost at day 30 to 365','have','Keep'],
+  ['Subscriber to First Purchase: days from signup to first order','Nothing','add','Step 7']]],
+ ['Agency',1,[
+  ['Snapshot and a table of every client','All brands and Morning report','have','Keep'],
+  ['Pacing: each client’s month against last year or last month','Plan, Pace for one brand at a time','add','Step 3'],
+  ['Top Performing Campaigns across clients, as picture tiles','Nothing across brands','add','Step 3']]],
+ ['Reporting',7,[
+  ['Report Generator: a slide deck with live numbers and AI notes','Weekly and monthly reports with a builder','later','Step 10, deck export'],
+  ['Custom Dashboard that clients log in to','Home with movable tiles; client logins','have','Keep'],
+  ['Slack alerts: metric dropped, flow stopped sending','Slack posts and Automations','add','Step 10'],
+  ['Deliverability: a score out of 100 with graded rows','Nothing','add','Step 7, as Health'],
+  ['A/B Tests: every split send with its winner','Nothing','add','Step 8, a Tests tab'],
+  ['Export Data, Tracked Metrics','Tables can be copied','skip','Skip']]]
+];
+var LAB={add:'Add',have:'Locus has it',later:'Later',skip:'Skip'};
+var inv=document.getElementById('inv');
+INV.forEach(function(g,gi){
+ var d=el('details');if(gi===0)d.open=true;
+ var adds=g[2].filter(function(r){return r[2]==='add'}).length;
+ d.appendChild(el('summary',null,'<span>'+g[0]+'</span><span class="cnt">'+g[1]+(g[1]===1?' Hiro page':gi===0?' parts':' Hiro pages')+' · '+adds+' to add</span>'));
+ var h='<div class="tw"><table><thead><tr><th>Hiro has</th><th>Locus today</th><th>Call</th><th>When</th></tr></thead><tbody>';
+ g[2].forEach(function(r){h+='<tr><td>'+r[0]+'</td><td class="muted">'+r[1]+'</td><td><span class="call '+r[2]+'">'+LAB[r[2]]+'</span></td><td class="muted">'+r[3]+'</td></tr>'});
+ d.insertAdjacentHTML('beforeend',h+'</tbody></table></div>');inv.appendChild(d);
+});
+
+/* heat table */
+var H=[['First order','Buyers','1 mo','3 mo','6 mo'],['Jun',412,4.1,6.8,8.4],['Jul',388,4.6,7.2,8.1],['Aug',455,5.3,7.9,null],['Sep',397,4.9,7.1,null],['Oct',520,5.8,null,null],['Nov',1310,5.1,null,null]];
+var ht=document.getElementById('heat'),hh='<tr>'+H[0].map(function(x){return '<th>'+x+'</th>'}).join('')+'</tr>';
+H.slice(1).forEach(function(r){hh+='<tr><td>'+r[0]+'</td><td>'+r[1].toLocaleString('en-US')+'</td>'+r.slice(2).map(function(v){if(v==null)return '<td class="muted">-</td>';var a=Math.round(Math.min(1,(v-3.5)/5.5)*70+12);return '<td style="background:color-mix(in srgb,var(--ember) '+a+'%,transparent)">'+v.toFixed(1)+'%</td>'}).join('')+'</tr>'});
+ht.innerHTML=hh;
+
+/* steps */
+var ST=[
+ ['Menu version 2','The two groups, the new order, arrows, motion, the fold button and the where-you-are line. Production, Tasks, Calendar and Files move under Work, and the three calendars become one. Pages move, none are rebuilt. Done when you can name every line without clicking.','M · no new data'],
+ ['What’s new page','Dated posts with a tag, one picture, three points and a link. A dot on the bell for new posts. Every later step ships with its post.','S · no new data'],
+ ['Agency pacing board','A Pacing tab on All brands: one sentence and one bar per brand, against last year or last month, with Behind, Within 10% and Ahead chips. Plus a Best sends and ads tab as picture tiles.','M · data in Locus'],
+ ['Creative for every platform','The new tabs: Overview, Themes and Wearing out. TikTok ads join the wall. Google shows as text rows. Snapchat only if a brand spends there.','M · new TikTok read'],
+ ['Customers: Lifecycle, Retention, Product paths, Groups','The biggest gap. Who is new and who came back, how long between orders, what they buy next, and the Champions to Gone quiet groups. Split by ad click, email click or no click.','L · orders in Locus'],
+ ['Store: Offers and Bought together','Share of sales that needed a discount and how deep, by offer type. Which items share a cart, to build bundles from.','M · orders in Locus'],
+ ['Email / SMS: List, Themes, Health','List growth, forms, what a subscriber is worth, how long they stay. AI sorts every send by offer and angle. One inbox health score. Ice &amp; Gold waits because it is on Attentive.','L · new Klaviyo reads'],
+ ['Tests','One test card used in three places. Email / SMS first, since Klaviyo already has the winners. Then Creative, where we name each test and its read day. Landing pages last.','M · Klaviyo, then by hand'],
+ ['Card habits across the app','The sentence under each title, change pills with a "vs" line, the trend window, shaded cells, and How it’s calculated on every page.','M · no new data'],
+ ['Alerts and a monthly deck','Two new automations: a number dropped below its usual range, and a flow stopped sending. Monthly report exports as slides with notes written by AI for you to edit.','M · data in Locus']
+];
+var st=document.getElementById('steps');
+ST.forEach(function(s,i){st.insertAdjacentHTML('beforeend','<div class="step"><span class="num">'+(i+1)+'</span><div><h3>'+s[0]+'</h3><p>'+s[1]+'</p></div><span class="size">'+s[2]+'</span></div>')});
+})();
+</script>
+</body>
+</html>

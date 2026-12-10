@@ -1,0 +1,277 @@
+<title>Call System Rework</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Public+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, a sticky section bar, each call drawn as a numbered run sheet (order is real: it is the call's order). */
+:root{
+  --bg:#f6f7f4; --surface:#ffffff; --fg:#17201b; --muted:#5d6a62; --line:#dde2dc;
+  --accent:#1f7a52; --accent-soft:#e3f1e9; --warn:#a3560c; --warn-soft:#fbeedd; --bad:#b3261e; --bad-soft:#fbe6e4;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Public Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111613; --surface:#18201b; --fg:#e7ece8; --muted:#9aa89f; --line:#2a352e;
+  --accent:#4cc28c; --accent-soft:#16301f; --warn:#e3a35a; --warn-soft:#33240f; --bad:#f08a80; --bad-soft:#3a1714; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111613; --surface:#18201b; --fg:#e7ece8; --muted:#9aa89f; --line:#2a352e;
+  --accent:#4cc28c; --accent-soft:#16301f; --warn:#e3a35a; --warn-soft:#33240f; --bad:#f08a80; --bad-soft:#3a1714; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.55}
+.wrap{max-width:860px;margin:0 auto;padding-block:28px 80px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.15;margin:0}
+h1{font-size:clamp(28px,5vw,40px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:24px;font-weight:800;margin-bottom:6px}
+h3{font-size:17px;font-weight:600}
+p{margin:0}
+.eyebrow{font:500 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.lede{font-size:17px;max-width:65ch;color:var(--fg)}
+.muted{color:var(--muted)}
+nav.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line);margin:22px 0 8px;overflow-x:auto}
+nav.bar ul{display:flex;gap:4px;list-style:none;margin:0;padding:8px 0;white-space:nowrap}
+nav.bar a{display:block;padding:6px 10px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:600;font-size:13px}
+nav.bar a:hover,nav.bar a:focus-visible{background:var(--accent-soft);color:var(--accent);outline:none}
+section{padding-top:34px;display:grid;gap:14px}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.fact{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:4px}
+.fact b{font-family:var(--display);font-size:26px;font-weight:800;color:var(--bad)}
+.fact.ok b{color:var(--accent)}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.list li{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:4px;min-width:0}
+.list li strong{font-weight:600}
+q,.quote{font-family:var(--mono);font-size:12.5px;color:var(--muted);quotes:none}
+.quote::before{content:"\201C"}.quote::after{content:"\201D"}
+.steps{counter-reset:s;display:grid;gap:0;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow:hidden}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px 1fr auto;gap:12px;padding:12px 14px;border-top:1px solid var(--line);align-items:start}
+.steps li:first-child{border-top:0}
+.steps li::before{content:counter(s);font:800 18px/1.2 var(--display);color:var(--accent)}
+.steps li > div{min-width:0;display:grid;gap:3px}
+.steps .t{font:500 12px/1.4 var(--mono);color:var(--muted);white-space:nowrap}
+.steps li.new{background:var(--accent-soft)}
+.tag{display:inline-block;font:500 11px/1 var(--mono);padding:4px 6px;border-radius:4px;background:var(--accent-soft);color:var(--accent);vertical-align:middle;margin-left:6px}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+.tag.no{background:var(--bad-soft);color:var(--bad)}
+.callout{border-left:3px solid var(--accent);padding:4px 0 4px 14px;max-width:65ch}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:640px){.two{grid-template-columns:1fr}.steps li{grid-template-columns:30px 1fr}.steps .t{grid-column:2}}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;gap:8px;min-width:0}
+.card{display:grid;grid-template-columns:72px 1fr;gap:12px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+.thumb{width:72px;aspect-ratio:4/5;border-radius:6px;background:linear-gradient(160deg,var(--accent-soft),var(--line));max-width:100%}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px 10px;font-variant-numeric:tabular-nums}
+.metrics span{display:grid;font-size:13px;font-weight:600}
+.metrics span i{font:400 10.5px/1.3 var(--mono);color:var(--muted);font-style:normal;text-transform:uppercase;letter-spacing:.04em}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:500 11px/1.2 var(--mono);text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+footer{margin-top:40px;color:var(--muted);font-size:13px}
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">Mobius Digital · Team call Nov 9 · read from Fireflies + live Locus</p>
+  <h1 style="margin-top:10px">The calls are fine. The loop never closes.</h1>
+  <p class="lede" style="margin-top:12px">The Monday screen is better than it was. What breaks it is everything around it: plans that are not posted before 8, a Finish button nobody presses, and ad cards that are a weaker copy of the ones Locus already has. Below: what is broken, the run sheet for each call, the team's ideas with a verdict, and what to build.</p>
+
+  <nav class="bar" aria-label="Sections"><ul>
+    <li><a href="#broken">What is broken</a></li>
+    <li><a href="#monday">Monday call</a></li>
+    <li><a href="#cards">Ad cards</a></li>
+    <li><a href="#client">Client call</a></li>
+    <li><a href="#trybe">Trybe call</a></li>
+    <li><a href="#ideas">Team ideas</a></li>
+    <li><a href="#build">Build order</a></li>
+    <li><a href="#ask">Your calls</a></li>
+  </ul></nav>
+
+  <!-- 1 -->
+  <section id="broken">
+    <p class="eyebrow">1 · What is broken</p>
+    <h2>Six problems, all visible in today's call</h2>
+    <div class="facts">
+      <div class="fact"><b>0 of 4</b><span>Monday calls ever finished (Oct 19, 26, Nov 2, Nov 9). So "Did last week's to-dos get done?" always says nothing was due.</span></div>
+      <div class="fact"><b>1 of 3</b><span>strategists posted a plan before 8am today (Noma, 7:41). Ahsan and Radhesh had nothing for the screen to read.</span></div>
+      <div class="fact"><b>4 of 21</b><span>client calls finished since Oct 19. Every report's "What we're doing this week" box is empty because nothing flows in.</span></div>
+    </div>
+    <ul class="list">
+      <li><strong>1. Finish is optional, so nothing carries over.</strong><span class="muted">Every call is still "live" in Locus. The 9 items Fireflies pulled from today sit unconfirmed. Next Monday will open blank again.</span></li>
+      <li><strong>2. Plans arrive late or in the wrong shape.</strong><span class="muted">Noma's plan was 180 ads (60 CM, 60 Christmas, 60 gifting). You cut it to about 20 / 25 to 30 / 20 live on the call. That cut should happen in the plan, before the call.</span></li>
+      <li><strong>3. "Done" means three different things.</strong><span class="muted">Ahsan said Grunk BF/CM was "all done, good to go". It was assigned to William, not made. You had to stop and ask twice.</span><span class="quote">They're not done yet. They're just briefed. Right.</span></li>
+      <li><strong>4. The ad cards on the call are thinner than the ones in Locus.</strong><span class="muted">Three best and three worst, no CTR, no ad set, no rest of the set, and "every ad from Nov 6" breaks out too much. Clicking an item opened a new page.</span><span class="quote">I don't want this to take me to a new section. I want something to pop out.</span></li>
+      <li><strong>5. Drops and context reach the strategist too late.</strong><span class="muted">Drop reminders go out only 7 days before, and they tag the strategist only if the brand's call sheet names one. Drops Nick types in Lineup tag nobody. Ahsan missed Racing that way, and he has no "why" behind collections from Nick.</span></li>
+      <li><strong>6. Everyone runs their own task system.</strong><span class="muted">Noma forwards every Slack message to her own DMs. Ahsan built a Claude + Slack + Asana morning list. William's AI connectors are stuck waiting on your admin approval. Locus Tasks has an "Only mine" filter, but no page of your own.</span></li>
+    </ul>
+    <p class="muted">Also found: Ice &amp; Gold cards 412 to 425 carry Dartee's numbers and still show on Dartee's "being made" list. Cause: "New brief" picks whatever brand the board is filtered to, so briefs made while looking at Dartee become Dartee briefs. And the Monday to-do box says "Asana gets ticked too". It doesn't.</p>
+  </section>
+
+  <!-- 2 -->
+  <section id="monday">
+    <p class="eyebrow">2 · Monday team call · 8:00 CT · about 60 min</p>
+    <h2>Same order for every brand, red brands first</h2>
+    <p class="lede">This is the order you described at 53:46, with the gaps filled. Green rows are new. Aim for 6 minutes a brand, 7 brands, then 10 minutes for team and Locus.</p>
+
+    <div class="box"><h3>Before the call (by 7:45)</h3>
+      <ul class="list">
+        <li><strong>Each strategist posts one plan per brand in the brand's internal channel</strong><span class="muted">Fixed shape, so Locus can read it: <b>Meta</b> / <b>Google</b> / <b>Email</b> / <b>Trybe</b>. Each line = focus, why (one number), how many ads, launch date, first-revision date with William. Radhesh posts the Google section.</span></li>
+        <li><strong>Locus nudges at 7:00</strong> to anyone with no plan, and the screen shows "No plan posted" in red on that brand.</li>
+      </ul>
+    </div>
+
+    <ol class="steps">
+      <li><div><strong>Scoreboard</strong><span class="muted">Sales, spend, MER, new-customer cost against goal. Show "MER without lead ads" on the tile. You worked it out by voice for Dartee, Grunk and Lucky today.</span></div><span class="t">30s · Locus</span></li>
+      <li><div><strong>Channels</strong><span class="muted">Meta, Google, TikTok, Snapchat, Klaviyo, Amazon in one row, Triple Whale by default with a switch to in-platform. Tap one and its campaigns open under it, in place.</span></div><span class="t">1m · Locus</span></li>
+      <li><div><strong>What won, what lost</strong><span class="muted">The normal Locus ad cards (section 3), grouped by ad set. Tap a card and a side panel opens with every metric and the rest of its set.</span></div><span class="t">1m · Locus</span></li>
+      <li><div><strong>Last week's promises</strong><span class="muted">Ticks from last Monday's Finish. Anything not done shows the owner. This only works once Finish runs.</span></div><span class="t">30s · Locus</span></li>
+      <li class="new"><div><strong>Creative or funnel?</strong><span class="muted">One line from the strategist: is this brand's problem the ads (CTR, hook) or the site (CTR fine, no sales)? Shows CTR vs conversion rate and the Clarity link. You asked for this at 37:57.</span></div><span class="t">30s · strategist</span></li>
+      <li><div><strong>This week's plan</strong><span class="muted">Read from the Slack post, split by channel. Thumbs up or down per batch, edit count and date in place. Rename from "What are we doing this week" to the strategist's name: "Noma's plan".</span></div><span class="t">1.5m · strategist</span></li>
+      <li class="new"><div><strong>Offer and dates check</strong><span class="muted">What is live on the site, when it ends, and do the ads say the same thing. Would have caught EBF ads saying "Nov 1 to 16" against a Nov 20 end, and Ice &amp; Gold's $125 vs $150 page.</span></div><span class="t">30s · Locus</span></li>
+      <li class="new"><div><strong>Drops coming (next 3 weeks)</strong><span class="muted">From the calendar, with the strategist named and a "launch ads" card already made for each drop.</span></div><span class="t">20s · Locus</span></li>
+      <li><div><strong>Being made</strong><span class="muted">Board cards with one status word: Brief, Making, Review, Ready, Live. "Done" is not a status. Ready means William delivered and it can launch.</span></div><span class="t">30s · Locus</span></li>
+      <li><div><strong>Trybe</strong> <span class="tag">only Trybe brands</span><span class="muted">Top creator videos last week, videos waiting on a decision, the ask for creators this week. One Skip button for brands not in it.</span></div><span class="t">1m · strategist</span></li>
+      <li class="new"><div><strong>Money moves</strong><span class="muted">Raise, hold or cut per campaign, typed as one line (Grunk: cut; Ice &amp; Gold: raise). Feeds the media buying call and the client's Updates page.</span></div><span class="t">20s · you</span></li>
+      <li><div><strong>Extra ideas</strong><span class="muted">Anything someone says on the call (William's exploding hybrid head). Typed as a sentence, posted to the brand's internal channel on Finish.</span></div><span class="t">typed</span></li>
+      <li><div><strong>From the client / to the client</strong><span class="muted">Two lists, not one. "Need from them" (B-roll, founder video, drop context). "We send them" (inspo to Fela, Google mini report from Radhesh). Both land on the client call deck.</span></div><span class="t">typed</span></li>
+      <li><div><strong>Tasks</strong><span class="muted">Owner + date, one line each. Go to Locus Tasks and the person's morning list.</span></div><span class="t">typed</span></li>
+    </ol>
+
+    <div class="box"><h3>Finish (cannot be skipped)</h3>
+      <ul class="list">
+        <li><strong>Finish per brand, not per call.</strong><span class="muted">A "Finish brand" button at the bottom of each brand saves it and moves to the next. Leaving the call half done still keeps the brands you covered.</span></li>
+        <li><strong>Auto-finish at noon</strong> with whatever was typed, then Fireflies fills only what was said and not typed. You stop being the bottleneck.</li>
+        <li><strong>Writes to:</strong> Tasks, the brand's Slack recap (lane format), the weekly report's "This week", the client call deck.</li>
+      </ul>
+    </div>
+
+    <div class="callout"><strong>What you missed in your list:</strong> offer and dates check, money moves, creative-or-funnel, drops with the strategist tagged, email (you mentioned early access Nov 24 and 25 but email has no row), landing pages owed (Dartee and Lucky gifting pages have no owner in Locus), and who is blocked on whom.</div>
+  </section>
+
+  <!-- 3 -->
+  <section id="cards">
+    <p class="eyebrow">3 · Ad cards</p>
+    <h2>Why the call has its own cards, and what to do</h2>
+    <div class="lede" style="display:grid;gap:10px">
+      <p>The call screen was built off the weekly report, so it got its own small card: picture, ROAS, spend, sales, cost per sale. Tapping it only plays the video. The real numbers (CTR, CPM, frequency, hook, hold, the rest of its ad set) live in the Ads page's side sheet, and the call screen sends you there in a new tab.</p>
+      <p>Locus has no single shared card either. The Ads page, Updates, the dashboard, Today's calls and the reports each draw their own copy. Trybe has a third style and its own player.</p>
+      <p><strong>Fix:</strong> make one card and one side sheet, and use them everywhere. The side sheet you already like on the Ads page becomes the thing every ad opens, in place, on every screen.</p>
+    </div>
+    <div class="two">
+      <div class="box"><h3>One card everywhere</h3>
+        <div class="card"><div class="thumb" aria-hidden="true"></div><div style="display:grid;gap:6px;min-width:0">
+          <div><strong>E38 | Still</strong> <span class="tag">Keep</span><br><span class="muted" style="font-size:12.5px">EBF · New people · 1 of 9 ads in set</span></div>
+          <div class="metrics"><span><i>Spend</i>$585</span><span><i>Sales TW</i>19</span><span><i>ROAS</i>5.09</span><span><i>CPA</i>$31</span><span><i>CTR</i>&mdash;</span><span><i>Freq</i>&mdash;</span></div>
+        </div></div>
+        <p class="muted" style="font-size:13px">Dartee's top ad last week (Bubble Gum Gator). Dashes are numbers the call screen does not carry today.</p>
+      </div>
+      <div class="box"><h3>Where it shows</h3>
+        <ul class="list">
+          <li><strong>Monday call</strong><span class="muted">Full card with verdict and set scorecard.</span></li>
+          <li><strong>Client call</strong><span class="muted">Same card, client version: no verdict chip, no internal tags.</span></li>
+          <li><strong>Trybe call</strong><span class="muted">Same card plus creator name and the review buttons. Before launch it shows the video; after launch, the same metrics.</span></li>
+          <li><strong>Tap any card</strong><span class="muted">Side panel: video plays, every metric, the rest of its ad set. Never a new tab during a call.</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="callout">Your bigger question, "do I have to move around Locus to see all the ads": during a call, no. The call screen should hold the views you need (channels, campaigns, ad sets, ads) and open them in place. Outside a call, the Ads page stays the one place for all ads, and it uses this same card.</p>
+  </section>
+
+  <!-- 4 -->
+  <section id="client">
+    <p class="eyebrow">4 · Client call · 25 min in a 30 min slot</p>
+    <h2>The Monday call's output, shown to the client</h2>
+    <p class="lede">The client deck already has the right slides. It looks thin because it is fed by the Monday call, and the Monday call never finishes. Fix Finish and this fills itself.</p>
+    <ol class="steps">
+      <li><div><strong>Their news</strong><span class="muted">What changed on their side: drops, stock, site edits, events. Typed.</span></div><span class="t">3m</span></li>
+      <li><div><strong>Scoreboard and channels</strong><span class="muted">Same tiles as Monday, client words, no internal goal notes.</span></div><span class="t">5m</span></li>
+      <li><div><strong>Ads that won</strong><span class="muted">The same cards, client version. Tap to play.</span></div><span class="t">4m</span></li>
+      <li class="new"><div><strong>What we changed</strong><span class="muted">Straight from their Updates page (the client_why lines): "Turned off X, raised Y, here's why."</span></div><span class="t">3m</span></li>
+      <li><div><strong>This week</strong><span class="muted">The plan you approved Monday, rewritten for them. No typing on the call.</span></div><span class="t">3m</span></li>
+      <li><div><strong>What we need / what we're sending</strong><span class="muted">The two lists from Monday. Client ticks theirs in Requests.</span></div><span class="t">3m</span></li>
+      <li class="new"><div><strong>Ideas to decide together</strong><span class="muted">For calls like Yak today where the point is to plan with them. Two or three options, they pick.</span></div><span class="t">2m</span></li>
+      <li><div><strong>Coming up</strong><span class="muted">Calendar: drops, sale dates, order-by cutoffs.</span></div><span class="t">2m</span></li>
+      <li><div><strong>Finish</strong><span class="muted">Recap to their channel, asks to Requests. Same auto-finish rule.</span></div><span class="t">1m</span></li>
+    </ol>
+  </section>
+
+  <!-- 5 -->
+  <section id="trybe">
+    <p class="eyebrow">5 · Trybe creator calls · Mondays 4:30 to 7:00 CT · 30 min each</p>
+    <h2>Same cards, plus a decision on every video</h2>
+    <p class="lede">The pieces exist but sit in two places. Ads &gt; Trybe already has Approve / Changes / Reject, and it writes the decision straight back to Trybe. The creator call screen does not have those buttons, uses a different card, and makes no tasks. Bring the review buttons and the normal card into the call.</p>
+    <ol class="steps">
+      <li><div><strong>Last week's winners</strong><span class="muted">Creator videos that are live, on the normal ad card with the creator's name. Shows the creators what "good" earns.</span></div><span class="t">5m</span></li>
+      <li><div><strong>Waiting on a decision</strong><span class="muted">Every submitted video: Run it / Needs changes (note written on the card) / No. Strategist decides before the call; the call only covers the "Needs changes".</span></div><span class="t">10m</span></li>
+      <li><div><strong>What to make next</strong><span class="muted">The strategist's mini briefs and inspo, pulled from the Monday plan's Trybe line.</span></div><span class="t">8m</span></li>
+      <li class="new"><div><strong>Leaderboard</strong><span class="muted">Approved videos per creator, two-week window. Runs your Amazon gift card contest without a spreadsheet.</span></div><span class="t">2m</span></li>
+      <li><div><strong>Finish</strong><span class="muted">Posts the ask to the brand's Discord and saves the decisions.</span></div><span class="t">1m</span></li>
+    </ol>
+    <div class="callout"><strong>Discord vs Locus:</strong> Discord is where creators talk and send early cuts. The official yes or no is pressed in Locus, which sends it to Trybe. A thumbs up in Discord never reaches launch.</div>
+  </section>
+
+  <!-- 6 -->
+  <section id="ideas">
+    <p class="eyebrow">6 · The team's ideas</p>
+    <h2>Every idea from the call, with a verdict</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Idea</th><th>From</th><th>Verdict</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Personal page in Locus ("my own office"): my tasks, brainstorm, archive</td><td>Noma, Ahsan</td><td><span class="tag">Yes, small</span></td><td>"My work": my tasks across brands (list or calendar), cards I own, reviews waiting on me, drops I'm tagged on, and a notes pad. No Gantt.</td></tr>
+        <tr><td>Morning task list built from Slack + Asana</td><td>Ahsan</td><td><span class="tag">Yes</span></td><td>He built it for himself. Locus should send it to everyone as one DM at 5am, from the same "My work" data.</td></tr>
+        <tr><td>Turn a Slack message into a task without AI cost</td><td>You (54 cents worry)</td><td><span class="tag">Yes</span></td><td>React with a pin emoji on any message: it becomes a task for whoever is tagged. No AI call, so no cost. Replaces Noma's forward-to-myself habit.</td></tr>
+        <tr><td>Asana-style views (calendar, timeline)</td><td>Ahsan</td><td><span class="tag warn">Partly</span></td><td>Locus Tasks has list and board. Add a calendar view on "My work". Skip timeline. Cut Asana after BFCM, not before.</td></tr>
+        <tr><td>Product launch ads, not only promo ads</td><td>William</td><td><span class="tag">Yes</span></td><td>Every drop on the calendar makes a "launch ads" card for the strategist 14 days out.</td></tr>
+        <tr><td>Tag the strategist on drop reminders</td><td>Ahsan</td><td><span class="tag">Yes</span></td><td>He missed Racing because the reminder named nobody. Set one strategist per brand, tag them at 14 and 7 days, Lineup drops included.</td></tr>
+        <tr><td>The "why" behind each collection from Nick</td><td>Ahsan</td><td><span class="tag">Yes</span></td><td>Three short fields when a client adds a drop: the story, who it's for, design details. One 15 min call per big drop.</td></tr>
+        <tr><td>B-roll library by brand, product, action</td><td>Ahsan</td><td><span class="tag warn">After Dec 1</span></td><td>Good idea, he said so himself: it waits for the quiet week. Commission creators won't shoot B-roll until they move up a tier.</td></tr>
+        <tr><td>Website check with Clarity</td><td>Ahsan</td><td><span class="tag">Yes</span></td><td>Link it on the "creative or funnel" row per brand.</td></tr>
+        <tr><td>Claude / ChatGPT connectors need admin access</td><td>William</td><td><span class="tag">Do today</span></td><td>Your approval only. Several requests are waiting.</td></tr>
+        <tr><td>Google video specs (15 to 30s, product shot every 5s)</td><td>Radhesh</td><td><span class="tag">Yes</span></td><td>Make it a brief type in Production so every brand's YouTube ask looks the same.</td></tr>
+        <tr><td>"Ads to brief" section on the call</td><td>You</td><td><span class="tag no">Remove</span></td><td>Strategists brief themselves. Today Finish turns that box into numbered briefs; after the change, the strategist makes their own cards and the call only approves the plan.</td></tr>
+        <tr><td>Simpler weekly report: overview, channels, campaigns, winning ads</td><td>You</td><td><span class="tag">Yes</span></td><td>Same skeleton as the call so the report and the call never disagree (Grunk and Lucky reports said "pull budget back" against your raises).</td></tr>
+        <tr><td>Creator contest (most approved videos wins)</td><td>You</td><td><span class="tag">Yes</span></td><td>The leaderboard on the Trybe call does the counting.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <!-- 7 -->
+  <section id="build">
+    <p class="eyebrow">7 · Build order</p>
+    <h2>Before BFCM vs after Dec 1</h2>
+    <div class="two">
+      <div class="box"><h3>This week (makes Monday Nov 16 work)</h3>
+        <ul class="list">
+          <li><strong>Finish per brand + auto-finish at noon</strong></li>
+          <li><strong>The normal ad card + side panel on all three call screens</strong></li>
+          <li><strong>Channel row that opens campaigns in place, MER without leads</strong></li>
+          <li><strong>Plan shape + 7:00 "no plan" nudge</strong> (the nudge is already built for Nov 16)</li>
+          <li><strong>Status words fixed:</strong> "done" only means Ready</li>
+          <li><strong>New brief asks for the brand</strong> and I&amp;G 412 to 425 move back to two-digit numbers</li>
+          <li><strong>Drop reminders at 14 and 7 days tag the strategist</strong> (Lineup drops too) and make the launch card</li>
+          <li><strong>Creator call gets the Trybe review buttons</strong> already on Ads &gt; Trybe</li>
+        </ul>
+      </div>
+      <div class="box"><h3>After Dec 1</h3>
+        <ul class="list">
+          <li><strong>"My work" page + 5am personal DM</strong></li>
+          <li><strong>Pin emoji = task</strong></li>
+          <li><strong>Trybe leaderboard</strong> for the creator contest</li>
+          <li><strong>Weekly report rebuilt on the call's skeleton</strong></li>
+          <li><strong>Cut Asana</strong> (mirror off) and Frame</li>
+          <li><strong>B-roll library</strong> with Ahsan and Ravo</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- 8 -->
+  <section id="ask">
+    <p class="eyebrow">8 · Your calls</p>
+    <h2>Three things only you can decide</h2>
+    <ul class="list">
+      <li><strong>Auto-finish at noon?</strong><span class="muted">My pick: yes. You skip Finish every week; the system should not depend on it.</span></li>
+      <li><strong>Where do Trybe decisions count: Locus or Discord?</strong><span class="muted">My pick: Locus (it already sends the decision to Trybe). Discord is the chat.</span></li>
+      <li><strong>Asana cut date?</strong><span class="muted">My pick: Dec 1, once "My work" is live. Not during BFCM.</span></li>
+    </ul>
+  </section>
+
+  <footer>Sources: Fireflies "Team Meeting" Nov 9 2026 (74 min, transcript 3:00 to 68:07 plus Fireflies notes for the rest); Locus call screens, call history and code on main read Nov 9.</footer>
+</div>
