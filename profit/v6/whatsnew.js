@@ -57,6 +57,9 @@ export const RELEASES = [
         link: { line: 'creative', tab: 'tests' } },
       { id: 'ads-over-time', tag: 'Improved', where: 'Ads > Overview, Meta, Google and TikTok', title: 'Ads charts can show the last 90 days or 12 months',
         text: 'The spend and sales charts on Ads have the same Over time choice as Home and Store: match the dates at the top, or look back 90 days or 12 months by day, week or month. Your pick is kept.' },
+      { id: 'best-sends-ads', tag: 'New', who: 'team', where: 'All brands > Best sends and ads', title: 'The best ads and emails across every brand, as pictures',
+        text: 'The 12 Meta ads and the 8 email or text sends that sold the most across every brand, last 7 or 30 days, each shown as it looked. Press one to open it in its brand.',
+        link: { line: 'all-brands', tab: 'best' } },
       { id: 'card-habits', tag: 'Improved', where: 'Every page', title: 'Every card says what it shows, and how it is worked out',
         text: 'Cards now carry a short sentence under the title, and the ones with worked out numbers have a How it’s calculated fold at the foot that also says the limits.',
         bullets: [

@@ -235,7 +235,7 @@ await ok('storeSales: breakdown off and noInclude on skips the store read; the d
 
 await ok('menu and router: All brands has Today then Pacing; the page is built; read only; team only', () => {
   const menu = readFileSync(new URL('../menu.js', import.meta.url), 'utf8');
-  assert.match(menu, /L\('all-brands', 'All brands'[^\n]*\[t\('index', 'Today'\), t\('pacing', 'Pacing'\)\]/);
+  assert.match(menu, /L\('all-brands', 'All brands'[^\n]*\[t\('index', 'Today'\), t\('pacing', 'Pacing'\)[,\]]/);
   assert.match(readFileSync(new URL('../router.js', import.meta.url), 'utf8'), /'all-brands\/pacing'/);
   for (const f of ['pacing.js', 'pacing-reads.js', 'pacing-model.js', 'pacing-sample.js']) {
     const src = readFileSync(new URL('../pages/all-brands/' + f, import.meta.url), 'utf8');

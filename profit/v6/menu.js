@@ -57,7 +57,7 @@ const AGENCY = [
   /* the owner's back office (2026-12-10, back office plan step 1): errors anyone hits and whether the app is up. Later steps
      (releases and undo, job alarms, usage and AI spend) add cards here. The new look only. pages/backoffice */
   L('backoffice', 'Back office', 'alert', 'owner', `Is ${APP_NAME} up, and is anything breaking for anyone: every error people hit, with who and where, and every outage.`, [t('index', 'Back office')], { view: 'agency', v7: true }),
-  L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'Today'), t('pacing', 'Pacing')], { view: 'agency' }),
+  L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'Today'), t('pacing', 'Pacing'), t('best', 'Best sends and ads')], { view: 'agency' }),
   L('meetings', 'Meetings', 'calendar', 'team', 'The Monday team meeting brand by brand, and a client meeting for one brand: the weekly report as it will be sent, what we changed, what is being made, and what the meeting decided.',
     [t('team', 'Team meeting'), t('client', 'Client call'), t('past', 'Past meetings')], { view: 'agency' }),
   /* the new look only (v7-creative, 2026-12-05): the production board for every brand. It is the team's work queue,
