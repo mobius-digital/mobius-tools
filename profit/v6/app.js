@@ -13,6 +13,7 @@ import { read, fixture, setUser, wipeSaved, resetCache, purgeSaved } from './dat
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, checkPlatforms, setFeatures } from './menu.js';
 import * as router from './router.js';
+import { installErrorReporting } from './errors.js';
 import { backAddress, clientForward, gateFor, onboardForward, openBrands, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, keysWatcher, SAMPLE_INVITE } from './pages/signin/model.js';
 
 const app = document.getElementById('app');
@@ -24,6 +25,8 @@ let started = false;   // the shell and router are up (the app has drawn)
 let builtOn = null;    // the token the session on screen was built on
 let keysDirty = false; // the keys changed while boot ran (before started)
 document.title = APP_NAME;
+/* Back office: script errors anywhere in the app go to the owner's error list (errors.js). First, so boot errors count. */
+installErrorReporting();
 
 /** A centered note with one link: a failed boot or an invite that could not be read. */
 function note(title, text, link) {

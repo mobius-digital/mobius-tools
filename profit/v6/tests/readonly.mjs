@@ -121,6 +121,7 @@ const ALLOWED = {
   'mywork.done':  { worker: 'ah', method: 'PUT',  path: '/api/mywork/done' },
   'mywork.plan':  { worker: 'ah', method: 'POST', path: '/api/mywork/plan' },
   'actions.add':  { worker: 'ah', method: 'POST', path: '/api/actions' },
+  'backoffice.fixed': { worker: 'ah', method: 'POST', path: '/api/backoffice/error/fixed' },
   'morning.mine':    { worker: 'ah', method: 'POST', path: '/api/morning-report/mine' },
   'morning.handoff': { worker: 'ah', method: 'POST', path: '/api/morning-report/handoff' },
   'morning.done':    { worker: 'ah', method: 'POST', path: '/api/morning-report/done' },
@@ -187,9 +188,9 @@ await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.ok(Object.isFrozen(WRITES));
   for (const k of Object.keys(WRITES)) assert.ok(Object.isFrozen(WRITES[k]), k + ' is frozen');
 });
-await ok('write.js exports write, WRITES and setWriter only', async () => {
+await ok('write.js exports write, WRITES, setWriter and reportError only', async () => {
   const mod = await import('../write.js');
-  assert.deepEqual(Object.keys(mod).sort(), ['WRITES', 'setWriter', 'write']);
+  assert.deepEqual(Object.keys(mod).sort(), ['WRITES', 'reportError', 'setWriter', 'write']);
 });
 await ok('a name off the list is refused before any request', async () => {
   setWriter(null);

@@ -2099,7 +2099,27 @@ export default {
     /* A write clears the GET memo (memo.js) so nothing old is served after a save. */
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) bumpMemo();
     const req = await normalizeBrandIds(request, env).catch(() => request);
-    return guardBrands(req, env, sessionEmail, r => this.handle(r || req, env, ctx), CORS);
+    /* Back office errors (account-health backoffice.js, 2026-12-10): an uncaught throw or a 5xx answer on an /api/ route
+       is posted to the account-health worker in the background (source 'profit'). The answer is unchanged. */
+    const apiPath = new URL(request.url).pathname;
+    const note = (msg, stack, status) => {
+      if (!env.AUTH || !apiPath.startsWith('/api/')) return;
+      const p = (async () => env.AUTH.fetch(new Request(`${AUTH_WORKER}/api/backoffice/error`, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ source: 'profit', place: request.method + ' ' + apiPath, status, message: msg, stack, who: await sessionEmail(env, request).catch(() => null) }) })))().catch(() => {});
+      try { ctx.waitUntil(p); } catch { /* no ctx in a test */ }
+    };
+    try {
+      const res = await guardBrands(req, env, sessionEmail, r => this.handle(r || req, env, ctx), CORS);
+      if (res && res.status >= 500) {
+        let msg = null;
+        try { const t = await res.clone().text(); msg = (JSON.parse(t).error) || t.slice(0, 300); } catch { /* not JSON */ }
+        note(msg, null, res.status);
+      }
+      return res;
+    } catch (e) {
+      note(e && e.message || String(e), e && e.stack, 500);
+      return json({ error: 'Something went wrong on our side. It has been logged.' }, 500);
+    }
   },
 
   async handle(request, env, ctx) {

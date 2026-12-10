@@ -68,6 +68,7 @@ import { handlePrefs, morningPeople } from './prefs.js';
 import { handleNotifyAreas } from './notifyareas.js';
 import { morningTick, handleMorning } from './morning.js';
 import { coleMorningTick, handleColeMorning, goalMer } from './colemorning.js';
+import { handleBackoffice, recordError } from './backoffice.js';
 import { handleMorningReport, breakEvenOf } from './morningreport.js';
 import { handleBuyingCheckin } from './buyingcheckin.js';
 import { brandNow } from './checknow.js';
@@ -9031,7 +9032,27 @@ const AH_APP = {
         if (bid && bid !== raw) { u.searchParams.set('act', bid); request = new Request(u.toString(), request); }
       }
     } catch { /* an unreadable act stays as it was; the handler answers for it */ }
-    return guardBrands(request, env, sessionEmail, r => AH_APP.handle(r || request, env, ctx), CORS);
+    /* Back office errors (backoffice.js): an uncaught throw or a 5xx answer on an /api/ route is recorded in p_error, in
+       the background, so the Back office page shows what failed, for whom and how often. The answer is unchanged. */
+    const apiPath = new URL(request.url).pathname;
+    const note = (e, status) => {
+      if (!apiPath.startsWith('/api/') || apiPath.startsWith('/api/backoffice')) return;
+      const p = (async () => recordError(env, { source: 'server', place: request.method + ' ' + apiPath, status, message: e ? (e.message || String(e)) : null,
+        stack: e && e.stack, who: await sessionEmail(env, request).catch(() => null) }))();
+      try { ctx.waitUntil(p); } catch { /* no ctx in a test */ }
+    };
+    try {
+      const res = await guardBrands(request, env, sessionEmail, r => AH_APP.handle(r || request, env, ctx), CORS);
+      if (res && res.status >= 500) {
+        let msg = null;
+        try { const t = await res.clone().text(); msg = (JSON.parse(t).error) || t.slice(0, 300); } catch { /* not JSON */ }
+        note(msg ? { message: msg } : null, res.status);
+      }
+      return res;
+    } catch (e) {
+      note(e, 500);
+      return json({ error: 'Something went wrong on our side. It has been logged.' }, 500);
+    }
   },
 
   async handle(request, env, ctx) {
@@ -9058,6 +9079,15 @@ const AH_APP = {
       if (viewerWho && String(viewerWho).toLowerCase() !== ownerAddr && (await roleFor(env, viewerWho)) === 'viewer') {
         return json({ error: 'Your account has view-only access, so this cannot be changed. Ask an admin on your team.' }, 403);
       }
+    }
+
+    /* Back office (backoffice.js): errors and uptime. The error and uptime posts carry no session; the rest is owner only
+       (Cole's own sign-in or the admin key, the same test as isOwner further down). */
+    if (path === '/api/backoffice' || path.startsWith('/api/backoffice/')) {
+      const boWho = await sessionEmail(env, request).catch(() => null);
+      const boOwner = (!!env.ADMIN_TOKEN && request.headers.get('Authorization') === 'Bearer ' + env.ADMIN_TOKEN)
+        || (!!boWho && String(boWho).toLowerCase() === String(env.OWNER_EMAIL || 'cole@go-mobius-digital.com').toLowerCase());
+      return handleBackoffice(request, env, url, path, boOwner, json);
     }
 
     /* BUTTONS ON THE SLACK CARD. Every action the Daily Brief and Reports tabs
