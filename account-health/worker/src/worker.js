@@ -5311,7 +5311,18 @@ async function hourlyPacing(env, acct) {
   const l7cum = Array.from({ length: 24 }, (_, h) => prevDays.length ? +(prevDays.reduce((s, d) => s + d[h], 0) / prevDays.length).toFixed(2) : null);
   const curHour = Math.floor(localHourFrac(acct.tz));
   const lastFull = Math.max(0, curHour - 1);        // compare through the last completed hour on both sides
-  const spent = todayCum[lastFull] ?? 0;
+  const hourlySpent = todayCum[lastFull] ?? 0;
+  /* META'S HOURLY BREAKDOWN LAGS ITS DAILY TOTAL BY HOURS. 2026-11-17 at 2pm:
+     Bonk's hourly rows said $0.59 for today while the plain daily total said
+     $197, and the delivery check paged #bonk-internal "100% down" two days in
+     a row. Today's plain total is the truth for "spent so far"; the hourly
+     rows only give the SHAPE of a normal day (l7_cum). */
+  let dayTotal = null;
+  try {
+    const t = await meta(env, `${metaId}/insights`, { level: 'account', fields: 'spend', time_range: { since: today, until: today } });
+    if (t?.data) dayTotal = +(t.data[0]?.spend || 0);
+  } catch { /* hourly number stands */ }
+  const spent = dayTotal != null ? Math.max(hourlySpent, dayTotal) : hourlySpent;
   const l7ByNow = l7cum[lastFull];
   const l7Total = l7cum[23];
   return {
@@ -5319,7 +5330,8 @@ async function hourlyPacing(env, acct) {
     today, hour: curHour,
     today_cum: todayCum.slice(0, Math.max(1, curHour)),   // elapsed hours only
     l7_cum: l7cum,
-    spent, l7_by_now: l7ByNow, l7_daily_avg: l7Total,
+    spent, spent_hourly: hourlySpent, spent_day_total: dayTotal,
+    l7_by_now: l7ByNow, l7_daily_avg: l7Total,
     vs_pace: l7ByNow ? spent / l7ByNow - 1 : null,
     projected: l7ByNow && l7Total ? +(spent / (l7ByNow / l7Total)).toFixed(2) : null,
     pulled_at: new Date().toISOString(),
@@ -7009,6 +7021,8 @@ async function checkToday(env, a) {
   let p;
   try { p = await hourlyPacing(env, a); } catch { return null; }
   if (!p || !(p.l7_by_now >= DELIVERY_MIN_SPEND / 2)) return null;   // too early / too small to judge
+  // No daily total from Meta = only the lagging hourly rows to go on: don't page on that.
+  if (p.spent_day_total == null) return null;
   if (p.spent > p.l7_by_now * DELIVERY_FLOOR) return null;
   return p.spent === 0
     ? `🚨 *${a.name}* has spent *nothing* so far today (normally about ${money(p.l7_by_now, a.currency)} by this hour). Check billing, campaign status and policy.`
