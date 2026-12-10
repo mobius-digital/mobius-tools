@@ -54,7 +54,7 @@ const AGENCY = [
   /* the owner's buying check-in (2026-12-09): one brand at a time, budget moves and ads on / off with Yes and No, morning
      decide and afternoon safety, the rules and the four open questions. The new look only. pages/checkin */
   L('checkin', 'Buying check-in', 'target', 'owner', 'One brand at a time: store MER against the floor, the funnel and its weakest step, who gets credit, and the budget moves and ads to turn off with Yes and No.', [t('index', 'Buying check-in')], { view: 'agency', v7: true }),
-  L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'All brands')], { view: 'agency' }),
+  L('all-brands', 'All brands', 'grid', 'team', 'Today for every brand side by side: store sales, ad spend and MER against goal.', [t('index', 'Today'), t('pacing', 'Pacing')], { view: 'agency' }),
   L('meetings', 'Meetings', 'calendar', 'team', 'The Monday team meeting brand by brand, and a client meeting for one brand: the weekly report as it will be sent, what we changed, what is being made, and what the meeting decided.',
     [t('team', 'Team meeting'), t('client', 'Client call'), t('past', 'Past meetings')], { view: 'agency' }),
   /* the new look only (v7-creative, 2026-12-05): the production board for every brand. It is the team's work queue,
