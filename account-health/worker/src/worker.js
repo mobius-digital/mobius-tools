@@ -57,7 +57,7 @@ import { handleMeetings, handleFirefliesHook, meetingsTick, agencyFilter } from 
 import { handleCalls, finishCall } from './callscreen.js';
 import { stampLayout, layoutChange } from './reportlayout.js';
 import { handleActions, actionTick, handleActionButton, handleReaction, onActionDone, onActionPlaced, slackName, markDone } from './actions.js';
-import { blockActionPlaced, blockActionDone, blockRollTick, setBlockFetch, setBlockDone, handleGcalPush, blockSyncTick, blockMigrate, ensureWatches } from './blocks.js';
+import { blockActionPlaced, blockActionDone, blockRollTick, setBlockFetch, setBlockDone, handleGcalPush, blockSyncTick, blockMigrate, ensureWatches, deskToday } from './blocks.js';
 import { minOffTick, handleMinOffButton, minOffOn } from './minoff.js';
 import { checkinTick, checkinAction, submitCheckin, checkinErrors, reviewPost, reviewAction, reviewSubmit, serveReviewPic, ensureDay } from './checkin.js';
 import { callNudgeTick } from './callnudge.js';
@@ -10844,6 +10844,13 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     if (path === '/api/cole-morning' || path === '/api/cole-morning/send') return handleColeMorning(request, env, path, isOwner, coleMorningDeps(), json);
     /* Cole's Morning report page and its flag buttons (owner only; morningreport.js). */
     if (path === '/api/morning-report' || path.startsWith('/api/morning-report/')) return handleMorningReport(request, env, url, path, isOwner, morningReportDeps(), json);
+    /* The Desk (v6 pages/desk, 2026-12-10): today on Cole's calendar, read only, owner only (blocks.js deskToday). */
+    if (path === '/api/desk/today') {
+      if (!isOwner) return json({ error: 'The desk is the owner’s.' }, 403);
+      if (request.method !== 'GET') return json({ error: 'GET only.' }, 405);
+      try { return json(await deskToday(env, { date: url.searchParams.get('date') })); }
+      catch (e) { return json({ error: 'The calendar did not answer: ' + String(e && e.message || e).slice(0, 200) }, 502); }
+    }
     /* Buying check-in page: one brand at a time, budget moves with Yes and No, the open rule questions (owner only; buyingcheckin.js). */
     if (path === '/api/buying-checkin' || path.startsWith('/api/buying-checkin/')) return handleBuyingCheckin(request, env, url, path, isOwner, buyingCheckinDeps(), json, who);
     /* TEST SEND OF THE CLIENT DAILY (round 2, 2026-12-09 night; owner only). POST {act, date?, note?, style?}: builds today's

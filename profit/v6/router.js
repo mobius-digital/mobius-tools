@@ -197,6 +197,7 @@ BUILT.add('settings/index');
 BUILT.add('requests/index');
 /* Morning report (2026-12-08): the owner's 5am and 4pm read */
 BUILT.add('morning/index');
+BUILT.add('desk/index');
 BUILT.add('checkin/index');
 BUILT.add('backoffice/index');
 /* Menu v2: the Overview that links an area's tabs (Creators, Reports) */

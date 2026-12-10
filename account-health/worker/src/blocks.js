@@ -90,6 +90,45 @@ async function instances(env, b, { until } = {}) {
     .map(e => ({ id: e.id, cal: CAL[b.cal], date: String(e.start.dateTime).slice(0, 10), start: e.start.dateTime, end: e.end.dateTime }));
 }
 
+/* ---------- the Desk's day (2026-12-10) ---------- */
+/* Today on Cole's calendar for the Desk page (v6 pages/desk): his primary calendar (calls) and the three block
+   calendars, one list in time order. Read only. A task event carries its Locus action id (`task`), so the Desk can
+   say "a Locus task" and finishing that task in Locus removes the event (blockActionDone). Events Cole declined and
+   cancelled ones are left out. One calendar that fails does not stop the others: its key goes in `errors`. */
+const offsetOn = day => {
+  const z = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'shortOffset' }).formatToParts(new Date(day + 'T12:00:00Z')).find(p => p.type === 'timeZoneName');
+  const m = /GMT([+-])(\d{1,2})(?::(\d{2}))?/.exec(z ? z.value : '');
+  return m ? `${m[1]}${m[2].padStart(2, '0')}:${m[3] || '00'}` : '-06:00';
+};
+export async function deskToday(env, { date } = {}) {
+  const day = ymdOk(date) ? date : new Date().toLocaleDateString('en-CA', { timeZone: TZ });
+  const off = offsetOn(day);
+  const q = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', timeMin: `${day}T00:00:00${off}`, timeMax: `${day}T23:59:59${off}`, timeZone: TZ, maxResults: '100' });
+  const cals = [['calls', OWNER], ['lucky', CAL.lucky], ['mobius', CAL.mobius], ['routine', CAL.routine]];
+  const errors = [];
+  const lists = await Promise.all(cals.map(async ([kind, id]) => {
+    try { return { kind, items: (await gcal(env, `calendars/${encodeURIComponent(id)}/events?${q}`)).items || [] }; }
+    catch (e) { errors.push({ cal: kind, error: String(e && e.message || e).slice(0, 200) }); return { kind, items: [] }; }
+  }));
+  return { date: day, tz: TZ, events: deskEvents(lists), errors, as_of: new Date().toISOString() };
+}
+/** The pure half of deskToday: [{ kind, items: Google events }] -> the Desk's event rows, all-day first, then by start. */
+export function deskEvents(lists) {
+  const events = [];
+  for (const { kind, items } of lists || []) for (const e of items || []) {
+    if (!e || e.status === 'cancelled') continue;
+    const me = (e.attendees || []).find(a => a.self);
+    if (me && me.responseStatus === 'declined') continue;
+    const allDay = !e.start?.dateTime;
+    events.push({ id: e.id, cal: kind, title: String(e.summary || '(no title)').slice(0, 140), start: e.start?.dateTime || e.start?.date || null, end: e.end?.dateTime || e.end?.date || null,
+      all_day: allDay, free: e.transparency === 'transparent', task: e.extendedProperties?.private?.locusAction || null, people: (e.attendees || []).filter(a => !a.self && !a.resource).length,
+      meet: e.hangoutLink || null, link: e.htmlLink || null });
+  }
+  events.sort((a, b) => (a.all_day === b.all_day ? String(a.start).localeCompare(String(b.start)) : a.all_day ? -1 : 1));
+  return events;
+}
+export const _offsetOn = offsetOn;
+
 /* ---------- which block (Haiku) ---------- */
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['block'], properties: { block: { type: 'string', enum: BLOCKS.map(b => b.key) } } };
 async function brandName(env, act) {
