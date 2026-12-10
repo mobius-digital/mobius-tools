@@ -500,15 +500,22 @@ export function groupBars({ series = [], points = [], axis = v => String(v), onP
 /* ---------- the hero line ---------- */
 /** cur / prev: [{ label, value, tip }] (prev may be shorter or empty). Draws the area, the line, the dashed last
     period and a crosshair that follows the pointer or the finger. */
-export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis, tight = false } = {}) {
+/* gaps: a point with no value (null) breaks the line there instead of drawing a 0 (Store > Offers' weeks with no orders) */
+export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last period'], from = '', to = '', fmt = v => String(v), axis, tight = false, gaps = false } = {}) {
   const n = cur.length;
   const vals = [...cur, ...prev].map(p => +p.value).filter(v => isFinite(v));
   /* tight: a rate that sits in a narrow band (2.4% to 2.7%) draws on its own band, not from zero; the axis says where it starts */
   let lo = 0, top = niceTop(Math.max(...cur.map(p => +p.value || 0), ...prev.map(p => +p.value || 0), 0));
   if (tight && vals.length > 1) { const mn = Math.min(...vals), mx = Math.max(...vals), pad = Math.max((mx - mn) * 0.6, mx * 0.04); lo = Math.max(0, mn - pad); top = mx + pad; } // the data's own top (a 2% rate draws to 2.5%, not 100%); all zero draws to 1 // a round top, so the three axis lines read as round numbers
   const X = i => (n <= 1 ? 50 : (i / (n - 1)) * 100), Y = v => 100 - (((+v || 0) - lo) / ((top - lo) || 1)) * 100;
+  const miss = p => gaps && (p == null || p.value == null || !isFinite(+p.value));
   const path = arr => arr.map((p, i) => (i ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(p.value).toFixed(2)).join(' ');
-  const svg = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n > 1 ? `<path class="sa" d="${path(cur)} L100 100 L0 100 Z"/>` : ''}${prev.length > 1 ? `<path class="sp" d="${path(prev.slice(0, n))}"/>` : ''}${n > 1 ? `<path class="sl" d="${path(cur)}"/>` : ''}</svg>`;
+  /* with gaps: one run per stretch of points that have a value */
+  const runs = arr => { const out = []; let r = null; arr.forEach((p, i) => { if (miss(p)) { r = null; return; } if (!r) out.push(r = []); r.push(i); }); return out; };
+  const gpath = arr => runs(arr).map(r => r.map((i, j) => (j ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(arr[i].value).toFixed(2)).join(' ')).join(' ');
+  const garea = arr => runs(arr).filter(r => r.length > 1).map(r => r.map((i, j) => (j ? 'L' : 'M') + X(i).toFixed(2) + ' ' + Y(arr[i].value).toFixed(2)).join(' ') + ` L${X(r[r.length - 1]).toFixed(2)} 100 L${X(r[0]).toFixed(2)} 100 Z`).join(' ');
+  const svg = gaps ? `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n > 1 ? `<path class="sa" d="${garea(cur)}"/>` : ''}${prev.length > 1 ? `<path class="sp" d="${gpath(prev.slice(0, n))}"/>` : ''}${n > 1 ? `<path class="sl" d="${gpath(cur)}"/>` : ''}</svg>`
+    : `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n > 1 ? `<path class="sa" d="${path(cur)} L100 100 L0 100 Z"/>` : ''}${prev.length > 1 ? `<path class="sp" d="${path(prev.slice(0, n))}"/>` : ''}${n > 1 ? `<path class="sl" d="${path(cur)}"/>` : ''}</svg>`;
   const box = h('div', { class: 'l7-hsv', tabindex: '0', role: 'img', 'aria-label': legend[0] + ' by day' });
   box.innerHTML = svg;
   const xl = h('i', { class: 'xl' }), xd = h('i', { class: 'xd' });
@@ -525,7 +532,7 @@ export function heroLine({ cur = [], prev = [], legend = ['This period', 'Last p
     xl.style.transform = `translateX(${x}px)`; xd.style.transform = `translate(${x}px, ${y}px)`;
     box.classList.add('on');
     const p = cur[i], q = prev[i];
-    showTip(r.left + x, r.top + y, p.tip || { t: p.label, v: fmt(p.value), s: q ? legend[1] + ' ' + fmt(q.value) : null });
+    showTip(r.left + x, r.top + y, p.tip || { t: p.label, v: miss(p) ? 'No data' : fmt(p.value), s: q ? legend[1] + ' ' + (miss(q) ? 'no data' : fmt(q.value)) : null });
   };
   const at = cx => { const r = box.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (cx - r.left) / r.width)) * (n - 1)); };
   box.addEventListener('pointermove', e => show(at(e.clientX)));

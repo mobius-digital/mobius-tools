@@ -129,6 +129,7 @@ import { useFetch as surveyFetch, surveyReport, storeFairing, storeKno, forgetSu
 import { storeKey as klaviyoStore, forgetKey as klaviyoForget, useFetch as klaviyoFetch, klaviyoView } from './klaviyo.js';
 import { klaviyoWriteRoute, klaviyoCan } from './klaviyowrite.js';
 import { handleLeaks, leaksFor } from './leaks.js';
+import { handleStoreOffers } from './offers.js';
 import { adsInvite as googleAdsInvite } from './google.js';
 import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsCredit, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
@@ -10543,6 +10544,15 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       const r = await handleLeaks(request, env, url, path, json, { isAdmin, sessionEmail, brandsFor, resolveBrandId, isClient: r => !!clientScope(r),
         deps: () => ({ getSetting, putSetting, xfetch, mintSession, canAfford: n => subCanAfford(n) }) });
       if (r) return r;
+    }
+    /* Store > Offers and Store > Bought together (offers.js, Hiro game plan step 6, 2026-12-10): read only, the brand's
+       Triple Whale orders. Everyone for their own brand (brandguard.js CLIENT_RULES). */
+    if (path === '/api/store/offers' || path === '/api/store/together') {
+      return handleStoreOffers(request, url, path, json, { isAdmin: () => isAdmin(request, env),
+        deps: () => ({ db: env.DB, hasKey: !!env.TW_API_KEY, today: tz => localDate(tz || 'America/Chicago'),
+          /* each warehouse read gets 25 seconds; a read that hangs fails soft (offers.js says which days) */
+          twSql: (shop, sql, from, to) => twSql(env, { xfetch: (u, o) => xfetch(u, { ...o, signal: AbortSignal.timeout(25000) }) }, { shop, sql, from, to })
+            .catch(e => ({ error: String((e && e.message) || e) })) }) });
     }
     /* Brand settings > Categories (categories.js, 2026-12-06): which Shopify collections are product categories, and
        custom ones; Customers > Value groups by them. Team only (not on brandguard CLIENT_RULES). */
