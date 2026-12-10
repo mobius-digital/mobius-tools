@@ -618,6 +618,11 @@ button.mcard:active { transform: scale(.985); }
 .rbtn .badge { position: absolute; top: 3px; right: 1px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--grad); color: var(--on-brand); font-size: 10px; line-height: 16px; font-weight: 700; text-align: center; box-shadow: 0 0 0 2px var(--rail); }
 .me-btn { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; background: var(--surface-3); color: var(--ink-2); font-size: 12px; font-weight: 600; box-shadow: inset 0 0 0 1px var(--line-strong); }
 @media (hover: hover) { .me-btn:hover { color: var(--ink); box-shadow: inset 0 0 0 1px var(--ember-500); } }
+/* What's new: a dot on the profile button and its menu line while a release is newer than the last visit (whatsnew.js) */
+.me-btn { position: relative; }
+.wn-dot { display: block; width: 8px; height: 8px; border-radius: 50%; background: var(--ember, var(--ember-500)); box-shadow: 0 0 0 2px var(--surface, var(--bg)); flex: none; }
+.me-btn > .wn-dot { position: absolute; top: 2px; right: 2px; }
+.menu-i > .wn-dot { margin-left: auto; }
 
 .main { min-width: 0; display: flex; flex-direction: column; position: relative; isolation: isolate; }
 .top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--sp-2); min-height: var(--top-h); padding: var(--sp-2) var(--pad-page); background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); box-shadow: 0 1px 0 var(--line); }
