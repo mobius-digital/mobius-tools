@@ -62,6 +62,7 @@ export const CSS = `
 .wn-go:active { transform: scale(.97); }
 @media (hover: hover) { .wn-go:hover { border-color: color-mix(in oklab, var(--ink) 30%, transparent); text-decoration: none; } .wn-go:hover .ic { transform: translateX(2px); } }
 .wn-go.sm { min-height: 36px; margin-top: 12px; padding: 0 14px; font-size: var(--t1); }
+@media (max-width: 767px), (pointer: coarse) { .wn-go.sm { min-height: 44px; } }
 
 /* small items: tiles two across inside the card */
 .wn-small { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 8px 2px 2px; }

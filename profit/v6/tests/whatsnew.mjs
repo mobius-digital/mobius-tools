@@ -8,6 +8,8 @@ import { RELEASES, releasesFor, canSeeItem, isClientView, latestFor, isUnread, r
 import { lineOf, canOpen, CLIENT_LINES, TOP, HIDDEN_IDS, AD_PLATFORMS, ALL_CHANNELS_TAB, ORDERS_TAB, EMAIL_V7, STORE_V7 } from '../menu.js';
 import { BUILT } from '../router.js';
 import { APP_NAME } from '../config.js';
+import { setSession } from '../session.js';
+import { normalise } from '../router.js';
 
 /* the new look (every login's default): v7-only lines (Automations, the Notifications Settings tab) are in the menu */
 globalThis.location = { search: '?v7=1', href: 'http://x/?v7=1', hash: '' };
@@ -137,6 +139,30 @@ await ok('the page: a hidden line everyone may open, in the client allowlist, a 
   assert.ok(canOpen(l, 'client') && canOpen(l, 'team'));
   assert.ok(TOP.includes('whats-new') && HIDDEN_IDS.includes('whats-new'));
   assert.ok(BUILT.has('whats-new/index'));
+});
+
+await ok('a brandless #/whats-new: a client and See as client get their own brand, the team keeps the top route', () => {
+  const OWN = { id: 'brand_northlake_golf', name: 'Northlake Golf', slug: 'northlake-golf' };
+  const OTHER = { id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', slug: 'copper-kettle-pets' };
+  const raw = { top: 'whats-new', view: 'brand', brand: null, line: 'whats-new', tab: 'index' };
+  setSession({ me: { email: 'dana@example.com', role: 'client', client: { brands: [{ id: OWN.id }] } }, brands: [OWN], brand: null, preview: null, asClient: false });
+  let n = normalise(raw);
+  assert.deepEqual([n.top, n.line, n.brand], ['whats-new', 'whats-new', OWN.slug], 'client: its own brand, never All brands');
+  setSession({ me: { email: 'cole@example.com', role: 'owner' }, brands: [OTHER, OWN], brand: null, preview: null, asClient: true });
+  n = normalise(raw);
+  assert.equal(n.brand, OTHER.slug, 'See as client: a brand, never All brands');
+  setSession({ me: { email: 'avery@example.com', role: 'team' }, brands: [OWN, OTHER], brand: null, preview: null, asClient: false });
+  n = normalise(raw);
+  assert.deepEqual([n.top, n.brand], ['whats-new', null], 'team: the brandless top route as before');
+  n = normalise({ ...raw, brand: OWN.slug });
+  assert.equal(n.brand, OWN.slug, 'a brand in the address is kept');
+});
+
+await ok('the old look shows no What\u2019s new link and no dot (shell.js)', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  assert.match(src, /isV7\(\) \? link\('What\u2019s new'/);
+  assert.match(src, /const dot = isV7\(\) && hasNew\(S\.session\)/);
 });
 
 done('whatsnew');

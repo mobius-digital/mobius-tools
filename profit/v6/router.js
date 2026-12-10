@@ -14,7 +14,7 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand, movedRoute } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand, rememberedBrand, movedRoute } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
@@ -50,6 +50,8 @@ export function normalise(r) {
   if (r.top) {
     const line = lineOf(r.top);
     /* the sample world opens the design sheet and the gallery for the team; never for a client (they say "All brands") */
+    /* a client (or See as client) on a brandless What's new: its own brand, never "All brands" or the switcher list */
+    if (!brand && r.top === 'whats-new' && (role === 'client' || s.asClient)) brand = brandBySlug(rememberedBrand()) || (s.brands || [])[0] || null;
     if (canOpen(line, role) || (SAMPLE && role !== 'client' && (r.top === 'design' || r.top === 'gallery') || (SAMPLE && role !== 'client' && r.top === 'kit'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
   /* Menu v2 (Dec 9 2026): an old address opens the line's new place (Creative > Production is Work > Production,

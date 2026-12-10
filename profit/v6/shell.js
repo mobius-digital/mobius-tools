@@ -218,7 +218,7 @@ function profileMenu(anchor) {
     h('div', { class: 'menu-sep' }),
     isV7() ? link('Tasks', 'day', hrefOf(r.view, r.brand, 'tasks')) : link('My day', 'day', hrefOf(r.view, r.brand, 'my-day')),
     link('Profile', 'users', hrefOf(r.view, r.brand, 'profile')),
-    link('What’s new', 'bolt', '#/whats-new' + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''), hasNew(ss) ? h('i', { class: 'wn-dot', role: 'img', 'aria-label': 'New since your last visit' }) : null),
+    isV7() ? link('What’s new', 'bolt', '#/whats-new' + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''), hasNew(ss) ? h('i', { class: 'wn-dot', role: 'img', 'aria-label': 'New since your last visit' }) : null) : null,
     r.view === 'brand' ? link('Brand settings', 'gear', hrefOf('brand', r.brand, 'settings')) : null,
     /* Agency settings (audit 12-06: v6 had none, the bell sent the team into the old app): the team and owner */
     ss.role !== 'client' && !ss.asClient ? link('Agency settings', 'plug', hrefOf('agency', 'all', 'settings')) : null,
@@ -243,7 +243,7 @@ function profileMenu(anchor) {
 }
 function meButton() {
   const me = (S.session || {}).me || {};
-  const dot = hasNew(S.session);
+  const dot = isV7() && hasNew(S.session);
   const b = h('button', { type: 'button', class: 'me-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Profile, theme and sign out' + (dot ? ', something new in What’s new' : '') }, isV7() ? ic('users') : initials(me.name), dot ? h('i', { class: 'wn-dot', 'aria-hidden': 'true' }) : null);
   b.addEventListener('click', () => profileMenu(b));
   return b;
