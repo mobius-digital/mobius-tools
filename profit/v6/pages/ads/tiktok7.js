@@ -60,7 +60,7 @@ export function renderTiktok7(el, ctx, d) {
   const best = rows.filter(r => okN(r.roas) && r.spend > 0).sort((a, b) => b.roas - a.roas)[0];
   const top = rows.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
   const c = card({ title: 'ROAS by campaign', win: winText(win), sub: 'Each TikTok campaign, what it spent and the sales it was credited with.',
-    how: { text: 'Spend, impressions, clicks, CTR and CPM are TikTok’s own. Sales, orders, ROAS and CPA are ' + creditBy(model) + '. Orders, TikTok says is TikTok’s own count, shown for the gap.', limits: 'An ROAS under the goal carries a down arrow.' },
+    how: { text: 'Spend, impressions, clicks, CTR and CPM are TikTok’s own. Sales, orders, ROAS and CPA are ' + creditBy(model) + '. Orders, TikTok says is TikTok’s own count, shown for the gap.', limits: 'Credited sales count only orders the credit could tie to a TikTok ad, so someone who watched an ad and bought later by another way is not counted here.' },
     answer: !rows.length ? (camps.state === 'ok' ? 'No TikTok campaign spent in these dates.' : 'Campaigns did not load.') : top.name + ' took the most, ' + money(top.spend) + '.' + (best ? ' ' + (best.id === top.id ? 'It also' : best.name) + ' had the best ROAS, ' + ratio(best.roas) + '.' : '') });
   if (camps.state !== 'ok') c.append(stateBox({ kind: 'error', title: 'TikTok campaigns did not load', text: String(camps.stateNote || '') }));
   else if (!rows.length) c.append(stateBox({ kind: 'empty', title: 'No TikTok campaigns spent from ' + win.dates }));

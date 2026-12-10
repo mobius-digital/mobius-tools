@@ -508,8 +508,8 @@ function sendTable(rows, open, best = null) {
     { key: 'sent', label: 'Sent', fmt: (v, r) => whenText(r), drop: true },
     { key: 'lists', label: 'Sent to lists', fmt: v => v || 'Not named', drop: true },
     { key: 'recipients', label: 'Sent to', num: true, fmt: count },
-    { key: 'open_rate', label: 'Opened', num: true, fmt: (v, r) => (r.channel === 'sms' ? h('span', { title: 'Texts have no opens', 'aria-label': 'Texts have no opens' }, '-') : pct(v)), shade: 'high', shadeBy: r => (r.channel === 'sms' ? null : r.open_rate) },
-    { key: 'click_rate', label: 'Clicked', num: true, fmt: v => pct(v, 2), shade: 'high' },
+    { key: 'open_rate', label: 'Opened', num: true, fmt: (v, r) => (r.channel === 'sms' ? h('span', { title: 'Texts have no opens', 'aria-label': 'Texts have no opens' }, '-') : pct(v)), shade: 'high', shadeBy: r => (r.channel === 'sms' ? null : r.open_rate) }, /* emails only: texts have no opens, and a text's click rate is not on the same scale */
+    { key: 'click_rate', label: 'Clicked', num: true, fmt: v => pct(v, 2), shade: 'high', shadeBy: r => (r.channel === 'sms' ? null : r.click_rate) },
     { key: 'orders', label: 'Orders', num: true, fmt: count },
     { key: 'sales', label: 'Sales', num: true, fmt: (v, r) => (r.notRead ? 'Not read' : inlineBar(v, top, best && r.id === best.id)), keep: true }], rows });
 }

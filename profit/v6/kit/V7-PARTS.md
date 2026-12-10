@@ -61,10 +61,9 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `tabs7({ items, value, onChange })` | Tabs with a sliding ink line, for sections of a page. |
 | `table7({ cols, rows, total, sortKey, sortDir, onRow, density })` | The table (DESIGN 5d): real `<table>`, sortable headers, numbers right, sticky head and totals row, 44 or 32px rows, stacked rows on a phone (`keep` marks the columns a phone shows). Status cells carry an arrow and a word. A column with `shade: 'high'` or `'low'` (and `shadeBy`) is rank shaded with a key line above (DESIGN 5o). |
 | `howFold7(how)` | The How it's calculated fold (DESIGN 5o). `card({ how })` adds it for you, last in the card. |
-| `vsLine(now, before, opts)` | The change pill and "vs X the period before" (DESIGN 5o). `tile({ vs })` adds it under the number. |
+| `vsLine(now, before, opts)` | The change pill and "vs X the period before" (DESIGN 5o). `tile({ vs })` adds it under the number. Pass the read's own `change` (deltaPct) and `better` so tone follows the metric, and `compareWords(window)` for the words. |
 | `shadeCell(text, level)`, `shadeKey({ low })` | A rank shaded cell and the key line; `table7` uses both. |
 | `trendControl({ value, onChange, spans, grains })` | The over time window chips (DESIGN 5o); pair with `trendChoice`, `setTrend` and `trendWindow` from `window.js`. Math in `kit/habits.js`. |
-| `note7(text, { action, onAction })` | The blue note: why something is missing and what happens next. |
 | `lineChart(opts)` | `heroLine` inside a card: this period solid ember, the one before dashed, scrub for the tooltip. |
 | `stackBar({ parts, fmt, label })` | One total split in parts, colored by channel (`--meta`, `--email`, `--direct`...), legend under it. |
 | `donut({ parts, fmt, center })` | Share of a total, five slices or fewer, the total in the middle. |

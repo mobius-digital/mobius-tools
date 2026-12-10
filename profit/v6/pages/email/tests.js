@@ -63,7 +63,7 @@ function draw(ctx, d) {
   const named = d.named || { tests: [], error: null };
   const paint = () => { const back = holdFocus(holder); holder.replaceChildren(campaignCard(ctx, d, S, st, paint, named)); back(); };
   paint();
-  const flows = card({ title: 'Flow tests', win: KL90, sub: 'A/B splits inside flows, like a welcome series with two versions.' });
+  const flows = card({ title: 'Flow tests', win: KL90, sub: 'Flows that send two versions to see which works better, like a welcome series with two openings.' });
   flows.append(note('Flow splits are not read yet. Each flow\u2019s messages and their results are on the Flows tab.'));
   page.append(holder, flows, note('Landing page tests come later. For now, a page test shows here only when it runs as a Klaviyo A/B test.'), howFold([...HOW.tests, ...TEST_HOW_NAMED, HOW.common[0]]));
   return page;

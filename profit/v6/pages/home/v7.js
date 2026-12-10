@@ -12,7 +12,7 @@ import { AI_NAME } from '../../config.js';
 import { numText } from '../../kit/number.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { modelLabel, modelOf } from '../../sources.js';
-import { windowFor, trendChoice, setTrend, trendWindow } from '../../window.js';
+import { windowFor, trendChoice, setTrend, trendWindow, compareWords } from '../../window.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
 import { CATALOG } from '../../defs.js';
 import * as M from '../../metrics.js';
@@ -24,6 +24,9 @@ import { fig, card, tile, well, stateChip, btn, heroPanel, heroLine, glass, aiCa
 /* ---------- formats (the one number rule: $1,000 and up without cents, ratios 2 decimals) ---------- */
 const money = v => (v == null ? 'No data' : numText(v, 'money').replace(/\.00$/, '')); // whole dollars drop the .00
 /** Who gave the credit, in words: 'Triple Whale last click' for a Triple Whale model, the platform's name for its own count. */
+/* the Sales by day fold: the store's own sales formula (scopeOf) and the compare window's own words */
+const SALES_HOW = (scope, cw) => (scope && scope.formula ? scope.formula + '.' : 'Store sales: Shopify total sales less tax, for the channels counted in Brand settings.') +
+  ' Each bar adds up the days in it, and the best bar is the highest.' + (cw ? ' The dashed outline is ' + compareWords(cw) + ' (' + (cw.dates || '') + '), shown when there are 14 bars or fewer.' : ' With a compare picked at the top, the dashed outline shows it when there are 14 bars or fewer.');
 const creditBy = id => { const m = modelOf(id); if (m && m.lc) return m.label; return m && m.tw ? 'Triple Whale ' + String(m.label).toLowerCase() : modelLabel(id, 'meta'); };
 const ratio = v => (v == null ? 'No data' : numText(v, 'ratio'));
 const count = v => (v == null ? 'No data' : Math.round(v).toLocaleString('en-US'));
@@ -391,16 +394,24 @@ export class Home7 {
     const first = at();
     const el = card({ title: 'Sales by ' + wordOf(first.grain), win: first.span && !first.span.matched ? first.span.label : winText(this.win), cls: 'l7-sales',
       sub: 'Online store sales over time, one bar per day, week or month. The chart can reach further back than the dates at the top.',
-      how: { text: 'Store sales are Shopify total sales less tax for the online store, plus any channel counted in Brand settings. Each bar adds up the days in it. The best bar is the highest. The period before is the same number of days just before, drawn as a dashed outline when there are 14 bars or fewer.',
+      how: { text: SALES_HOW(null, null),
         limits: ['Today is still filling in, so its bar is short until the day ends.', 'A week or month cut by the start of the window reads low.'] } });
-    const body = h('div', { class: 'l7-twrap' });
+    /* the control is made once (focus stays on it after a pick); each paint takes a ticket so a slow read for an old
+       pick never writes the answer line over a newer one */
+    const slotBox = h('div');
+    const body = h('div', { class: 'l7-twrap' }, trendControl({ value: tc, onChange: v => { tc = setTrend(v); paint(); } }), slotBox);
+    let ticket = 0;
     const paint = () => {
+      const my = ++ticket;
       const { w, span, grain } = at();
       const word = wordOf(grain);
       const h2 = el.querySelector('h2'); if (h2) h2.textContent = 'Sales by ' + word;
       const pill = el.querySelector('.l7-win'); if (pill) pill.textContent = span && !span.matched ? span.label : winText(this.win);
-      body.replaceChildren(trendControl({ value: tc, onChange: v => { tc = setTrend(v); paint(); } }), this.slot(async () => {
+      el.querySelector('.l7-ans')?.remove();
+      slotBox.replaceChildren(this.slot(async () => {
       const m = await this.metric('store_sales', w, { series: true, compare: span && !span.matched ? 'none' : this.opts.compare });
+      if (my !== ticket) return null;
+      const howP = el.querySelector('.l7-how-b p'); if (howP) howP.textContent = SALES_HOW(M.scopeOf(m), m.compare && m.compare.window);
       const s = m.series || [];
       if (!s.length) return h('p', { class: 'l7-empty' }, HD.heroEmptyText(m));
       const cur = bucketSeries(s, grain), prev = bucketSeries(m.compareSeries || [], grain);
@@ -478,7 +489,7 @@ export class Home7 {
   sourcesCard() {
     const w = this.win;
     const el = card({ title: 'Sales by channel', win: winText(w), cls: 'l7-sources', sub: 'How much of the store’s sales each channel was credited with, next to what was spent on it.',
-      how: { text: 'Sales per channel are the credit from the attribution model you picked (Triple Whale by default). Spend is each platform’s own. ROAS is credited sales over spend. Direct is what is left of store sales after the credited channels.', limits: 'Platforms can claim more than the store sold. When they do, Direct reads $0 and the shares are of the credited sales.' } });
+      how: { text: 'Sales per channel are the sales each channel gets credit for, counted the way picked at the top (Triple Whale by default). Spend is each platform’s own. ROAS is credited sales over spend. Direct is what is left of store sales after the credited channels.', limits: 'Platforms can claim more than the store sold. When they do, Direct reads $0 and the shares are of the credited sales.' } });
     el.append(this.slot(async () => {
       const [store, spend, nc, credit] = await Promise.all([this.metric('store_sales', w, { compare: 'none' }), this.metric('ad_spend', w, { breakdown: true, compare: 'none' }), this.metric('new_customers', w, { compare: 'none' }), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] }))]);
       const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
@@ -566,7 +577,7 @@ export class Home7 {
       const f = asFmt(m.format);
       const c = m.compare;
       return h('div', { class: 'l7-mrow' },
-        tile({ label: m.label, value: m.value, fmt: f, vs: c && c.value != null ? { before: c.value, lowBetter: d.better === 'down', word: c.kind === 'year' ? 'last year' : 'the period before' } : null, sub: !(c && c.value != null) && m.state !== 'ok' && m.stateNote ? h('div', { class: 'l7-wn' }, m.stateNote) : null, onClick: () => this.openMetric(key) }),
+        tile({ label: m.label, value: m.value, fmt: f, vs: c && c.value != null ? { before: c.value, change: c.deltaPct ?? null, better: c.better ?? null, pts: m.format === 'pct', word: compareWords(c.window) } : null, sub: !(c && c.value != null) && m.state !== 'ok' && m.stateNote ? h('div', { class: 'l7-wn' }, m.stateNote) : null, onClick: () => this.openMetric(key) }),
         (m.series || []).length > 1 ? barChart({ points: m.series.map(p => ({ label: md(p.date), value: p.value || 0, tip: { t: dow(p.date) + ', ' + md(p.date), v: f(p.value) } })), axis: v => (m.format === 'money' ? short(v) : m.format === 'ratio' ? v.toFixed(1) + 'x' : String(Math.round(v))), height: 140, bestLabel: null, best: false }) : null);
     }, 160));
     return el;

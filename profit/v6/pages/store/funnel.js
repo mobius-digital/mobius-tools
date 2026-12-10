@@ -165,12 +165,14 @@ function sourcesCard(ctx, list) {
   const rows = list.filter(s => okN(s.sessions) && s.sessions > 0).map(s => ({ ...s, conv: ratioOf(s.orders, s.sessions) })).sort((a, b) => (b.conv ?? -1) - (a.conv ?? -1));
   if (!rows.length) return null;
   const tot = rows.reduce((t, s) => t + s.sessions, 0);
+  /* a source's conversion is shaded only with enough visits to judge: 1% of all and at least 20 (as Landing pages) */
+  const minVisits = Math.max(20, tot * 0.01);
   const big = [...rows].sort((a, b) => b.sessions - a.sessions)[0];
   const ans = big && okN(big.conv) ? `${big.name} brings ${Math.round((big.sessions / tot) * 100)}% of visits and converts at ${pct(big.conv)}; ${rows[0].name} converts best, at ${pct(rows[0].conv)}.` : null;
   const c = card({ title: 'Conversion by source', sub: 'Where visits came from, and how often each ends in an order.', answer: ans });
   c.append(withTable(rankBars({ label: 'Conversion by source', rows: rows.map(s => ({ label: s.name, sub: count(s.sessions) + ' sessions · ' + (okN(s.orders) ? count(s.orders) : '0') + ' orders', value: s.conv, valueText: okN(s.conv) ? pct(s.conv) : 'Not read',
     tip: { t: s.name, v: (okN(s.conv) ? pct(s.conv) : 'Not read') + ' conversion', s: Math.round((s.sessions / tot) * 100) + '% of visits' } })) }),
-    { cols: [{ key: 'name', label: 'Source' }, { key: 'sessions', label: 'Sessions', num: true, fmt: count, keep: true, shade: 'high' }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read'), shade: 'high' }, { key: 'conv', label: 'Conversion', num: true, fmt: v => (okN(v) ? pct(v) : 'Not read'), keep: true, shade: 'high' }], rows, sortKey: 'sessions' }));
+    { cols: [{ key: 'name', label: 'Source' }, { key: 'sessions', label: 'Sessions', num: true, fmt: count, keep: true, shade: 'high' }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read'), shade: 'high' }, { key: 'conv', label: 'Conversion', num: true, fmt: v => (okN(v) ? pct(v) : 'Not read'), keep: true, shade: 'high', shadeBy: s => (s.sessions >= minVisits ? s.conv : null) }], rows, sortKey: 'sessions' }));
   c.append(h('p', { class: 'st7-note' }, 'Google Analytics gives sessions and orders by source, not the steps between.'));
   return c;
 }

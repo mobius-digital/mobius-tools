@@ -41,7 +41,7 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
      cost, never a second payback worked out here */
   const pc = paybackChip(d.first);
   const c = card({ title: 'Customer value vs cost', win: histWin, answer: worthLine(curve, pc),
-    how: { text: 'Sales per customer over cost to win is what the average new customer has spent with the brand, divided by what one cost to win: ad spend over new customers. Above 1x means their sales have covered what they cost to get.', limits: 'This is sales, not profit: product cost is not taken off here. The payback after costs is on Plan > Profit.' } });
+    how: { text: 'Sales per customer over cost to win is what the average new customer spent with the brand in their first 90 days, divided by what one cost to win: ad spend over new customers. Above 1x means their sales have covered what they cost to get.', limits: 'This is sales, not profit: product cost is not taken off here. The payback after costs is on Plan > Profit.' } });
   const r = t.ratio.value;
   const state = !okN(r) ? h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.')
     : pc.tone !== undefined ? stateChip(pc.tone, pc.text) : h('p', { class: 'cu7-note' }, pc.text);

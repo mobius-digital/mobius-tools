@@ -2357,7 +2357,9 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 .l7-bnote .l7-btn { margin-top: 10px; }
 .l7-trend { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
 .l7-trend .l7-chip svg:first-child { width: 16px; height: 16px; }
+.l7-trend .l7-chip { min-height: 44px; }
 @media (max-width: 767px) {
   .l7-rk { min-width: 0; }
+  .l7-shkey.wide { display: none; }
   .l7-trend .l7-chip { min-height: 44px; }
 }

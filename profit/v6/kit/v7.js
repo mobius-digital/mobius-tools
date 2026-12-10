@@ -103,7 +103,13 @@ export function card({ title, win, answer, sub, how, cls = '', ai = false, head 
   if (title || win || head) el.append(h('div', { class: 'l7-card-h' }, typeof title === 'string' ? h('h2', null, title) : title, head, win ? h('span', { class: 'l7-win' }, win) : null));
   if (sub) el.append(h('p', { class: 'l7-csub' }, sub));
   if (answer) el.append(h('p', { class: 'l7-ans' }, answer));
-  if (how) el.append(howFold7(how));
+  if (how) {
+    /* the fold is the last child in the DOM too (reading and tab order), not only by CSS order: whatever the page
+       appends later goes in before it */
+    const fold = howFold7(how), add = el.append.bind(el);
+    add(fold);
+    el.append = (...kids) => { fold.remove(); add(...kids, fold); };
+  }
   return el;
 }
 
@@ -120,15 +126,13 @@ const howBody = how => {
 export function howFold7(how, { label = 'How it’s calculated' } = {}) {
   return h('details', { class: 'l7-how' }, h('summary', null, label), h('div', { class: 'l7-how-b' }, ...howBody(how)));
 }
-/** The blue note: why something is missing and what happens next. Info only, never good or bad, never a fake zero. */
-export function note7(text, { action, onAction } = {}) {
-  if (!text) return null;
-  return h('div', { class: 'l7-bnote', role: 'note' }, ic('info'), h('div', null, h('p', null, text), action ? h('button', { type: 'button', class: 'l7-btn', onclick: onAction }, action) : null));
-}
 /** The change pill and the line beside it: "Up 12%  vs $14K the period before". fmt prints the before number. pts:
     a rate, said in points. lowBetter: a cost. neutral: spend, no good or bad. Nothing before: says so, no pill. */
-export function vsLine(now, before, { fmt = v => String(v), lowBetter = false, neutral = false, pts = false, word = 'the period before' } = {}) {
-  const p = pts ? ptsPillOf(now, before, { lowBetter, neutral }) : pillOf(changeOf(now, before), { lowBetter, neutral });
+/* change and better: the read's own compare (metrics.js compareOf deltaPct and better: true, false or null). When given,
+   they win: the arrow from change, the tone from better, no tone when better is null (spend, or no direction). */
+export function vsLine(now, before, { fmt = v => String(v), lowBetter = false, neutral = false, pts = false, word = 'the period before', change, better } = {}) {
+  let p = pts ? ptsPillOf(now, before, { lowBetter, neutral }) : pillOf(change !== undefined ? change : changeOf(now, before), { lowBetter, neutral });
+  if (p && better !== undefined) p = { words: p.words, tone: p.words === 'Flat' || better == null ? null : better ? 'good' : 'bad' };
   const has = before != null && before !== '' && isFinite(+before);
   if (!p) return h('div', { class: 'l7-vs' }, h('span', null, has ? 'vs ' + fmt(before) + ' ' + word : 'Nothing to compare with ' + word));
   return h('div', { class: 'l7-vs' }, stateChip(p.tone, p.words), h('span', null, 'vs ' + fmt(before) + ' ' + word));
@@ -148,16 +152,22 @@ export function trendControl({ value, onChange, spans = TREND_SPANS.map(s => s.i
   let v = cleanTrend(value);
   const SP = TREND_SPANS.filter(s => spans.includes(s.id)), GR = TREND_GRAINS.filter(g => grains.includes(g.id));
   const box = h('div', { class: 'l7-trend', role: 'group', 'aria-label': 'Over time window' });
-  const draw = () => {
-    const sp = SP.find(s => s.id === v.span) || SP[0], gr = GR.find(g => g.id === v.grain) || GR[0];
-    const a = chip(sp.short, { menu: true, icon: 'calendar', aria: 'Over time: ' + sp.label + '. Change how far back the chart reaches', onClick: b => menu(b, { title: 'Over time', note: 'Only this chart. The dates at the top stay as they are.',
-      items: SP.map(s => ({ label: s.label, checked: s.id === sp.id, onPick: () => set({ span: s.id }) })) }) });
-    const g = GR.length > 1 ? chip(gr.id === 'auto' ? 'Auto grouping' : 'By ' + gr.label.toLowerCase(), { menu: true, aria: 'Group by: ' + gr.label, onClick: b => menu(b, { title: 'Group by',
-      items: GR.map(x => ({ label: x.label, note: x.id === 'auto' ? 'Days up to 60 days, then weeks, then months' : null, checked: x.id === gr.id, onPick: () => set({ grain: x.id }) })) }) }) : null;
-    box.replaceChildren(a, g || '');
+  const cur = () => ({ sp: SP.find(s => s.id === v.span) || SP[0], gr: GR.find(g => g.id === v.grain) || GR[0] });
+  const grainText = gr => (gr.id === 'auto' ? 'Auto grouping' : 'By ' + gr.label.toLowerCase());
+  const set = next => { v = cleanTrend({ ...v, ...next }); paint(); onChange && onChange(v); };
+  /* the chips are made once and only their words change, so focus stays on the chip after a pick */
+  const a = chip(cur().sp.short, { menu: true, icon: 'calendar', onClick: b => menu(b, { title: 'Over time', note: 'Only this chart. The dates at the top stay as they are.',
+    items: SP.map(s => ({ label: s.label, checked: s.id === cur().sp.id, onPick: () => set({ span: s.id }) })) }) });
+  const g = GR.length > 1 ? chip(grainText(cur().gr), { menu: true, onClick: b => menu(b, { title: 'Group by',
+    items: GR.map(x => ({ label: x.label, note: x.id === 'auto' ? 'Days up to 60 days, then weeks, then months' : null, checked: x.id === cur().gr.id, onPick: () => set({ grain: x.id }) })) }) }) : null;
+  const words = (b, t) => { const lab = [...b.children].find(x => x && x.tagName === 'SPAN' && x.textContent !== ''); if (lab) lab.textContent = t; };
+  const paint = () => {
+    const { sp, gr } = cur();
+    words(a, sp.short); a.setAttribute('aria-label', 'Over time: ' + sp.label + '. Change how far back the chart reaches');
+    if (g) { words(g, grainText(gr)); g.setAttribute('aria-label', 'Group by: ' + gr.label); }
   };
-  const set = next => { v = cleanTrend({ ...v, ...next }); draw(); onChange && onChange(v); };
-  draw();
+  paint();
+  box.append(a, ...(g ? [g] : []));
   return box;
 }
 /** A tile: label, number, window. onClick makes it a button (everything with a number is touchable). */
@@ -885,7 +895,13 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
   draw();
   if (caption) table.append(h('caption', null, caption));
   table.append(thead, tbody); if (tfoot) table.append(tfoot);
-  if (showKey && shades.size && rows.length > 1) wrap.append(shadeKey({ low: cols.some(c => c.shade === 'low') }));
+  /* the key only when a cell is really shaded; on a phone only when a shaded column is one a phone shows (the first or keep) */
+  const shadedCols = cols.filter((c, i) => shades.has(c.key) && [...shades.get(c.key).values()].some(lv => lv > 0));
+  if (showKey && shadedCols.length && rows.length > 1) {
+    const k = shadeKey({ low: shadedCols.some(c => c.shade === 'low') });
+    if (!shadedCols.some(c => c.keep || c === cols[0])) k.classList.add('wide');
+    wrap.append(k);
+  }
   wrap.append(table);
   return wrap;
 }

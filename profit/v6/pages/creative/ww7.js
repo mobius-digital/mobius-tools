@@ -502,7 +502,7 @@ class Page {
     this.watchBody = h('div', null, skeleton7('rows', { n: 4 }));
     this.watchAns = h('p', { class: 'l7-ans' }, 'Checking every ad with $50 or more spent.');
     const c = card({ title: 'Fatigued ads', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch', sub: 'Ads people are tiring of: fewer click while the same people see them more often.',
-      how: { text: 'Each Meta ad with $50 or more spent is checked on its last 7 days against the 7 before. Refresh means its CTR fell 20% or more while its frequency rose. Watch means CTR is slipping, not yet far enough to change anything.', limits: 'Google and TikTok send no frequency per ad, so only Meta ads are checked.' } });
+      how: { text: 'Each Meta ad with $50 or more spent is checked on its last 7 days against the 7 before. Refresh means the share of people who click fell 20% or more while the same people saw it more times. Watch means clicks are slipping, not yet far enough to change anything.', limits: 'Google and TikTok do not say how many times the same person saw an ad, so only Meta ads are checked.' } });
     c.append(this.watchAns, this.watchBody);
     return c;
   }

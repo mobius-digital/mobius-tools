@@ -193,6 +193,22 @@ await ok('the new look: the Store question, hero with the sentence and one tile 
   assert.doesNotMatch(text(root), /with \?sample=1|not connected yet/);
 });
 
+await ok('Store sales by day on a longer over time window: a real read for those dates, the total row is not called the tiles', async () => {
+  const { setTrend } = await import('../window.js');
+  setTrend({ span: '90d', grain: 'auto' });
+  try {
+    const { el } = await draw(true);
+    await tick(); await tick(); await tick();
+    const card = byCls(el, 'l7-card').find(c => /^Store sales by/.test(text(c)));
+    assert.match(text(card), /^Store sales by week/);
+    const src = fs.readFileSync(path.join(ROOT, 'pages/store/sales7.js'), 'utf8');
+    assert.match(src, /longer \? 'The total row is the total for ' \+ ctx\.win\.dates \+ ', not the tiles above\.'/);
+    assert.match(src, /daysTable\(\{ \.\.\.ctx, win \}, d, g, S, longer\)/);
+    assert.doesNotMatch(text(card), /Reading store sales/, 'the longer read landed');
+    assert.match(text(card), /The tiles above still read the dates at the top/);
+  } finally { setTrend({ span: 'match', grain: 'auto' }); }
+});
+
 await ok('the old look is unchanged: six tiles, the open day table, no new-look piece', async () => {
   const { el } = await draw(false);
   assert.equal(isV7(), false);
