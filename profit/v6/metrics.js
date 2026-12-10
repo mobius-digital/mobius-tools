@@ -258,7 +258,9 @@ async function storeMetric(key, brand, win, opts = {}) {
     if (key === 'store_sales') f.compare = await sameHoursCompare(key, b, win, kind, 'sales');
     else f.compareNote = 'Same hours: not read by the hour yet';
   }
-  if (key === 'store_sales' || key === 'orders') {
+  /* the store read only feeds the breakdown and the Amazon / TikTok Shop add: with neither asked for it is skipped
+     (All brands > Pacing reads a month a brand at a time with breakdown: false, noInclude: true) */
+  if ((key === 'store_sales' || key === 'orders') && !(opts.breakdown === false && opts.noInclude)) {
     const s = await loadStore(b, win, opts);
     const st = brandRow(s.data, b), sc0 = st && st.cur, sc = walkCur(sc0, scp.id);
     if (sc) {
@@ -2461,9 +2463,11 @@ export function paceFrom(i = {}, ctx = {}) {
 }
 
 /* ======================= agency pacing (All brands > Pacing) =======================
-   Is each brand ahead of last year (or last month) this month? Store sales month to date against the same days of the
-   benchmark month. Pure: the page's reads hand in Metrics, this works the numbers out. */
+   Is each brand ahead of last year (or last month) this month? Store sales over the FINISHED days of the month (the
+   1st through yesterday, in the brand's own time zone) against the same days of the benchmark month. Pure: the
+   page's reads hand in Metrics, this works the numbers out. */
 const PACE_BAND = 0.10;   // within 10% behind counts as Within 10%; exactly 10% behind is Within
+const ymdAdd = (s, n) => { const d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 /** The month a pacing row compares with: vs 'year' = the same month a year back, vs 'month' = the month before
     (January compares with December of the year before). ym: 'YYYY-MM'. */
 export function pacingBenchMonth(ym, vs = 'year') {
@@ -2476,39 +2480,64 @@ export function pacingBenchMonth(ym, vs = 'year') {
 export function pacingBenchDay(ymB, dayN) {
   return ymB + '-' + String(Math.max(1, Math.min(+dayN, monthLen(ymB)))).padStart(2, '0');
 }
+/** The finished days of the month for a brand whose own date is `today`: { month, dim, through (yesterday, or null on
+    the 1st), n (finished days), first }. */
+export function pacingDays(today) {
+  const month = String(today).slice(0, 7), n = +String(today).slice(8, 10) - 1;
+  return { month, dim: monthLen(month), n, first: month + '-01', through: n > 0 ? ymdAdd(today, -1) : null, today };
+}
 /** Where a % against the benchmark lands: 'behind' (more than 10% behind), 'within' (behind by 10% or less),
-    'ahead' (level or ahead), 'none' (no benchmark). pct: soFar / benchmark to date - 1. */
+    'ahead' (level or ahead), 'none' (no benchmark). pct: so far / benchmark to date - 1. */
 export function pacingStatus(pct) {
   if (!okNum(pct)) return 'none';
   const p = Math.round(+pct * 1e6) / 1e6;   // 0.9 / 1 - 1 reads -0.0999999: exactly 10% behind is Within
   return p < -PACE_BAND ? 'behind' : p < 0 ? 'within' : 'ahead';
 }
-/** pacingFrom({ cur, bench, last7, day, vs }): one brand's row.
-    cur: Store sales for the 1st of the month through today so far (a Metric with its series by day), the window Plan >
-    Pace reads; bench: Store sales for the whole benchmark month (a Metric with its series); last7: Store sales for the
-    last 7 closed days (the run rate Pace projects with), or null; day: the brand's own today 'YYYY-MM-DD'.
-    -> { month, dim, dayN, vs, benchMonth, benchDay, soFar, benchToDate, benchTotal, gap, pct, status, beat, projection,
-         reason, scopeNote, source, asOf } (a number that cannot be read is null, never 0) */
-export function pacingFrom({ cur = null, bench = null, last7 = null, day, vs = 'year' } = {}) {
-  const month = String(day).slice(0, 7), dim = monthLen(month), dayN = +String(day).slice(8, 10);
-  const benchMonth = pacingBenchMonth(month, vs), benchDay = pacingBenchDay(benchMonth, dayN), bDim = monthLen(benchMonth);
-  const out = { month, dim, dayN, vs, benchMonth, benchDay, soFar: null, benchToDate: null, benchTotal: null, gap: null, pct: null,
-    status: 'none', beat: false, projection: null, reason: null, scopeNote: null,
+const webOnlyOf = m => { const sc = m && m.scope ? STORE_SCOPE[m.scope] : null; return sc ? !!sc.webOnly : null; };
+/** pacingFrom({ cur, bench, last7, today, vs }): one brand's row.
+    cur: Store sales for the 1st through yesterday (a Metric with its series by day; null on the 1st, nothing is read);
+    bench: Store sales for the whole benchmark month (a Metric with its series); last7: Store sales for the last 7
+    closed days, or null; today: the brand's own date 'YYYY-MM-DD'.
+    status: 'behind' | 'within' | 'ahead' | 'none' (no benchmark) | 'unread' (this month: no finished day yet, not
+    synced in full, not read or not connected). Every closed day must be read, on both sides, or there is no number.
+    -> { month, dim, dayN, through, n, vs, benchMonth, benchDay, benchAll, soFar, benchToDate, benchTotal, gap, pct,
+         status, beat, projection, reason, source, asOf } (a number that cannot be read is null, never 0) */
+export function pacingFrom({ cur = null, bench = null, last7 = null, today, vs = 'year' } = {}) {
+  const D = pacingDays(today);
+  const benchMonth = pacingBenchMonth(D.month, vs), bDim = monthLen(benchMonth);
+  const benchDay = D.n > 0 ? pacingBenchDay(benchMonth, D.n) : null;
+  const out = { month: D.month, dim: D.dim, dayN: D.n + 1, through: D.through, n: D.n, vs, benchMonth, benchDay,
+    benchAll: D.n > 0 && D.n >= bDim, soFar: null, benchToDate: null, benchTotal: null, gap: null, pct: null,
+    status: 'unread', beat: false, projection: null, reason: null,
     source: (cur && cur.source) || src('shopify'), asOf: (cur && cur.asOf) || null };
-  let soFar = mval(cur);
-  if (soFar == null && cur && Array.isArray(cur.series) && cur.series.some(p => p && okNum(p.value)) && cur.state !== 'error' && cur.state !== 'not_connected')
-    soFar = r2(cur.series.reduce((t, p) => t + (p && okNum(p.value) ? +p.value : 0), 0));
-  if (soFar == null) { out.reason = cur && cur.state === 'not_connected' ? 'The store is not connected' : 'This month is not read yet' + (cur && cur.stateNote ? ' (' + cur.stateNote + ')' : ''); return out; }
-  out.soFar = r2(soFar);
-  const mp = monthPace({ mtd: soFar, day, last7: mval(last7) });
+  if (!D.n) { out.reason = 'No finished days yet this month'; return out; }
+  if (!cur || cur.state === 'not_connected') { out.reason = 'The store is not connected'; return out; }
+  if (cur.state === 'error') { out.reason = 'This month could not be read' + (cur.stateNote ? ' (' + cur.stateNote + ')' : ''); return out; }
+  /* this month: every finished day read, or no number (a day not synced is never a $0) */
+  const have = new Map(((cur && cur.series) || []).filter(p => p && p.date && okNum(p.value) && p.date >= D.first && p.date <= D.through).map(p => [p.date, +p.value]));
+  const mine = Array.from({ length: D.n }, (_, k) => D.month + '-' + String(k + 1).padStart(2, '0'));
+  const synced = mine.filter(d => have.has(d)).length;
+  if (synced < D.n) { out.reason = 'This month: ' + synced + ' of ' + D.n + ' days synced'; return out; }
+  const soFar = r2(mine.reduce((t, d) => t + have.get(d), 0));
+  out.soFar = soFar;
+  /* at the last 7 days' rate: Pace's monthPace from yesterday, so today counts as a day left */
+  const mp = monthPace({ mtd: soFar, day: D.through, last7: mval(last7) });
   out.projection = mp && mp.projected != null ? mp.projected : null;
+  out.status = 'none';
   /* the benchmark: every day through the matching day must be read, or there is no benchmark (never a short sum) */
-  const by = new Map(((bench && bench.series) || []).filter(p => p && p.date && okNum(p.value)).map(p => [p.date, +p.value]));
+  if (!bench || bench.state === 'error' || bench.state === 'not_connected') { out.reason = bench && bench.stateNote ? 'Could not read it (' + bench.stateNote + ')' : 'Could not read it'; return out; }
+  const by = new Map((bench.series || []).filter(p => p && p.date && okNum(p.value)).map(p => [p.date, +p.value]));
   const dates = Array.from({ length: bDim }, (_, k) => benchMonth + '-' + String(k + 1).padStart(2, '0'));
   const need = dates.filter(d => d <= benchDay), missing = need.filter(d => !by.has(d));
-  if (!bench || bench.state === 'error' || bench.state === 'not_connected') { out.reason = bench && bench.stateNote ? 'Could not read it (' + bench.stateNote + ')' : 'Could not read it'; return out; }
   if (!by.size) { out.reason = 'No store sales read for it'; return out; }
   if (missing.length) { out.reason = 'Only ' + (need.length - missing.length) + ' of its first ' + need.length + ' days are synced'; return out; }
+  /* the same thing on both sides: the online store now against every Shopify channel then is no comparison */
+  const a = webOnlyOf(cur), b = webOnlyOf(bench);
+  if (a != null && b != null && a !== b) {
+    out.reason = a ? 'It counts every Shopify channel (the online store split was not read then), so it cannot be compared with the online store now'
+      : 'This month counts every Shopify channel (its online store split is not read yet), so it cannot be compared with the online store then';
+    return out;
+  }
   const toDate = r2(need.reduce((t, d) => t + by.get(d), 0));
   if (!(toDate > 0)) { out.reason = 'It had no store sales by this day'; return out; }
   out.benchToDate = toDate;
@@ -2517,15 +2546,14 @@ export function pacingFrom({ cur = null, bench = null, last7 = null, day, vs = '
   out.pct = soFar / toDate - 1;
   out.status = pacingStatus(out.pct);
   out.beat = out.benchTotal != null && out.benchTotal > 0 && soFar >= out.benchTotal;
-  /* the online store split may not have been read back then: say so when the two scopes differ */
-  if (cur && bench && cur.scope && bench.scope && cur.scope !== bench.scope) out.scopeNote = 'The benchmark counts every Shopify channel (the online store split was not read then)';
   return out;
 }
-/** Counts per status, and the rows sorted most behind first (no benchmark last, then by name). */
+/** Counts per status, and the rows sorted most behind first (no benchmark, then not read, last; then by name). */
 export function pacingRows(rows = []) {
-  const counts = { behind: 0, within: 0, ahead: 0, none: 0, beat: 0 };
+  const counts = { behind: 0, within: 0, ahead: 0, none: 0, unread: 0, beat: 0 };
   for (const r of rows) { counts[r.pace.status] = (counts[r.pace.status] || 0) + 1; if (r.pace.beat) counts.beat++; }
-  const sorted = [...rows].sort((a, b) => (a.pace.pct == null) - (b.pace.pct == null) || (a.pace.pct ?? 0) - (b.pace.pct ?? 0) || String(a.name).localeCompare(String(b.name)));
+  const tail = s => (s === 'none' ? 1 : s === 'unread' ? 2 : 0);
+  const sorted = [...rows].sort((a, b) => tail(a.pace.status) - tail(b.pace.status) || (a.pace.pct ?? 0) - (b.pace.pct ?? 0) || String(a.name).localeCompare(String(b.name)));
   return { rows: sorted, counts };
 }
 

@@ -1,6 +1,6 @@
 /* All brands > Pacing: the sample world (data.js is not edited). The store fixture holds two brands (Northlake Golf,
    Copper Kettle Pets); their month so far is the fixture's own (the read Home and Plan > Pace make), every other brand's
-   month is made here from a daily base. The benchmark months are made here too, shaped by the season (Black Friday in
+   finished days are made here from a daily base. The benchmark months are made here too, shaped by the season (Black Friday in
    November, the gift run up to mid December) and scaled so each brand lands where its profile says: some ahead, some
    behind, one inside 10%, one already past last year, and Fairway Supply (a new client) with no last year at all.
    Sample only: the worker never sees this. */
@@ -32,13 +32,13 @@ function season(d) {
 }
 const shape = (id, d) => WEEK[wd(d)] * wob(id, d) * season(d);
 
-/** The month so far for a brand with no fixture: the 1st through today, today a part day by the hour. */
-export function sampleMonthSoFar(brand, today, hourFrac = 0.6) {
-  const p = pacingProfile(brand.id), ym = today.slice(0, 7);
+/** The finished days of the month for a brand with no fixture: the 1st through `through` (yesterday). */
+export function sampleMonthSoFar(brand, through) {
+  const p = pacingProfile(brand.id), ym = through.slice(0, 7);
   const series = [];
-  for (let k = 1; k <= +today.slice(8, 10); k++) {
+  for (let k = 1; k <= +through.slice(8, 10); k++) {
     const d = ym + '-' + String(k).padStart(2, '0');
-    series.push({ date: d, value: r2(p.base * shape(brand.id, d) * (d === today ? hourFrac : 1)) });
+    series.push({ date: d, value: r2(p.base * shape(brand.id, d)) });
   }
   return series;
 }
