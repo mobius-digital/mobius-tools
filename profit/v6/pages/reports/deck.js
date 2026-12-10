@@ -2,7 +2,9 @@
    team member on a monthly report, never for a client or "See as client".
    A sheet with the seven slides as small previews (deckmodel.js), each with its speaker notes in a box the person
    edits. "Write the notes" asks AI to write them from the report's frozen numbers (write deck.notes; the worker keeps
-   to the automations AI day limit and logs the cost); slides a person edited are kept. "Save notes" saves the boxes
+   to the automations AI day limit and logs the cost); slides a person edited are kept, and boxes changed here but not
+   saved yet are saved first, so a press never wipes them. The page sends its own slide outline with the press, so the
+   AI writes about the slides drawn here. "Save notes" saves the boxes
    (write deck.save). "Download .pptx" writes the file in the browser (pptx.js), notes included.
    Why a .pptx and not a print view: a .pptx is zipped XML, so it is written here with no library, opens in
    PowerPoint, Keynote and Google Slides, and carries speaker notes, which a printed page cannot.
@@ -37,7 +39,12 @@ export async function openDeck(d, { sample = false } = {}) {
   const boxes = {}, status = h('p', { class: 'dk-st', role: 'status', 'aria-live': 'polite' });
   const err = h('p', { class: 'dk-err', role: 'alert', hidden: true });
   const say = (t, bad) => { if (bad) { err.hidden = false; err.textContent = t; } else { err.hidden = true; status.textContent = t; } };
-  const fill = notes => { for (const key of DECK_KEYS) if (boxes[key]) boxes[key].value = (notes && notes[key]) || ''; };
+  /* what the boxes held when last loaded or saved: a box that differs is an unsaved edit */
+  let saved = {};
+  const fill = notes => { for (const key of DECK_KEYS) if (boxes[key]) boxes[key].value = (notes && notes[key]) || ''; saved = read(); };
+  const unsaved = () => { const now = read(); return DECK_KEYS.filter(key => now[key] !== (saved[key] || '')); };
+  const outline = deck.slides.map(s => ({ key: s.key, title: s.title, lines: s.lines }));
+  const sampleSave = notes => { const was = SAMPLE.get(sk) || { notes: {}, edited: [], ai: {} }; SAMPLE.set(sk, { ...was, notes, edited: DECK_KEYS.filter(x => notes[x] && notes[x] !== (was.ai || {})[x]) }); };
   const read = () => Object.fromEntries(DECK_KEYS.map(key => [key, boxes[key] ? boxes[key].value.slice(0, MAX_NOTE) : '']));
 
   const list = h('ol', { class: 'dk-list' }, deck.slides.map((s, i) => {
@@ -47,10 +54,13 @@ export async function openDeck(d, { sample = false } = {}) {
   }));
   const busy = on => [writeB, saveB, dlB].forEach(b => { b.disabled = on; b.setAttribute('aria-busy', on ? 'true' : 'false'); });
   const writeB = btn('Write the notes', { kind: 'yes', icon: 'ai', onClick: async () => {
-    busy(true); say('Writing the notes...');
+    busy(true);
     try {
+      /* unsaved edits first: saved, they count as the person's and AI leaves them alone */
+      if (unsaved().length) { say('Saving your edits first...'); const notes = read(); if (sample) sampleSave(notes); else await write('deck.save', { ...k, notes }); saved = notes; }
+      say('Writing the notes...');
       if (sample) { const ai = sampleNotes(deck), mine = SAMPLE.get(sk) || { notes: {}, edited: [] }; const notes = { ...ai }; for (const e of mine.edited) notes[e] = mine.notes[e]; SAMPLE.set(sk, { notes, edited: mine.edited, ai }); fill(notes); }
-      else { const j = await write('deck.notes', k); fill(j.notes); say(j.kept && j.kept.length ? `Notes written. Kept your edits on ${j.kept.length} ${j.kept.length === 1 ? 'slide' : 'slides'}.` : 'Notes written.'); busy(false); return; }
+      else { const j = await write('deck.notes', { ...k, slides: outline }); fill(j.notes); say(j.kept && j.kept.length ? `Notes written. Kept your edits on ${j.kept.length} ${j.kept.length === 1 ? 'slide' : 'slides'}.` : 'Notes written.'); busy(false); return; }
       say('Notes written.');
     } catch (e) { say((e && e.message) || 'The notes did not come. Try again.', true); status.textContent = ''; }
     busy(false);
@@ -59,8 +69,9 @@ export async function openDeck(d, { sample = false } = {}) {
     busy(true); say('Saving...');
     try {
       const notes = read();
-      if (sample) { const was = SAMPLE.get(sk) || { notes: {}, edited: [], ai: {} }; SAMPLE.set(sk, { ...was, notes, edited: DECK_KEYS.filter(x => notes[x] && notes[x] !== (was.ai || {})[x]) }); }
+      if (sample) sampleSave(notes);
       else await write('deck.save', { ...k, notes });
+      saved = notes;
       say('Notes saved.'); toast('Notes saved', { tone: 'good' });
     } catch (e) { say((e && e.message) || 'The notes were not saved. Try again.', true); status.textContent = ''; }
     busy(false);
@@ -109,14 +120,14 @@ const CSS = `
 .dk-note > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--slate); }
 .dk-note p { margin: 0; }
 .dk-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 18px; }
-.dk-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; align-items: start; }
-.dk-row > .dk-sl { max-width: 360px; }
-.dk-sl { margin: 0; position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--r2, 10px); background: #fff; color: #1A1D24; border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); border-top: 3px solid var(--ember); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 9px; line-height: 1.35; }
+.dk-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 12px 16px; align-items: start; }
+.dk-row > .dk-sl { max-width: 420px; }
+.dk-sl { margin: 0; position: relative; aspect-ratio: 16 / 9; border-radius: var(--r2, 10px); background: #fff; color: #1A1D24; border: 1px solid color-mix(in oklab, var(--ink) 12%, transparent); border-top: 3px solid var(--ember); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 11px; line-height: 1.35; }
 .dk-sl .dk-t { font-family: var(--f-display, inherit); font-weight: 700; font-size: 13px; padding-left: 8px; border-left: 3px solid var(--ember); }
-.dk-sl ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; overflow: hidden; }
+.dk-sl ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; overflow-wrap: anywhere; }
 .dk-sl b { font-weight: 700; }
 .dk-sl .dk-l { color: #5B6270; }
-.dk-ft { margin-top: auto; color: #5B6270; font-size: 8px; }
+.dk-ft { margin-top: auto; color: #5B6270; font-size: 11px; }
 .dk-sl.dk-cover { background: var(--ember); color: #fff; border-color: var(--ember-lo); justify-content: flex-end; }
 .dk-cover .dk-brand { font-family: var(--f-display, inherit); font-size: 20px; font-weight: 800; }
 .dk-cover .dk-t { border: 0; padding: 0; font-weight: 600; }

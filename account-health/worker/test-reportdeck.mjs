@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
 /* the two dashes, built from char codes so this file holds neither */
 const EM = String.fromCharCode(0x2014), EN = String.fromCharCode(0x2013), DASH = new RegExp('[' + EM + EN + ']');
-import { handleReportDeck, writeDeckNotes, saveDeckNotes, deckFacts, cleanNotes, DECK_KEYS, DECK_AI_USD, _reset } from './src/reportdeck.js';
+import { handleReportDeck, writeDeckNotes, saveDeckNotes, deckFacts, cleanNotes, slideOutline, DECK_KEYS, DECK_TITLES, DECK_AI_USD, _reset } from './src/reportdeck.js';
 
 let db;
 const bindSql = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
@@ -40,6 +40,7 @@ const d = {
   json: (o, status = 200) => ({ status, body: o }),
   acctOf: async (e, act) => (act === ACCT.act_id ? ACCT : null),
   sessionEmail: async () => 'sam@agency.example',
+  brandsFor: async () => null,
   clientScope: r => (r.headers.get('x-client') ? { brands: ['brand_northlake'] } : null),
   claude: async (e, o) => { calls.push(o); return answer ?? JSON.stringify({ notes: NOTES }); },
   getSetting: async (e, k) => setting(k),
@@ -114,8 +115,47 @@ await ok('no report yet, a bad answer from the AI, a client login, a bad period:
   assert.equal(bad.status, 400); assert.match(bad.body.error, /without JSON/);
   assert.equal((await call('GET', '/api/report-deck?act=brand_northlake&period=monthly&start=2026-02-01', null, { 'x-client': '1' })).status, 403);
   assert.equal((await call('GET', '/api/report-deck?act=brand_northlake&period=yearly&start=2026-02-01')).status, 400);
+  assert.equal((await call('GET', '/api/report-deck?act=brand_northlake&period=weekly&start=2026-02-01')).status, 400, 'monthly only');
   assert.equal((await call('PUT', '/api/report-deck', { ...KEY, notes: {} })).status, 400);
   assert.equal(await call('GET', '/api/report-other'), null, 'not this module\'s route');
+});
+await ok('a bad answer still counts its cost (counted before it is read) and frees the press', async () => {
+  fresh(); calls = []; answer = 'sorry, no JSON here';
+  assert.equal((await call('POST', '/api/report-deck/notes', KEY)).status, 400);
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  assert.equal(+setting(`aiSpend:auto:day:${day}`), DECK_AI_USD, 'the failed call is on the day log');
+  assert.equal(setting('deckBusy:brand_northlake:monthly:2026-02-01'), null, 'the claim is released');
+  answer = null;
+  assert.equal((await call('POST', '/api/report-deck/notes', KEY)).status, 200);
+});
+await ok('two presses at once: one AI call, the second is refused while the first runs', async () => {
+  fresh(); calls = []; answer = null;
+  let open; const gate = new Promise(r => { open = r; });
+  const slow = { ...d, claude: async (e, o) => { calls.push(o); await gate; return JSON.stringify({ notes: NOTES }); } };
+  const first = writeDeckNotes(env, slow, ACCT, 'monthly', '2026-02-01');
+  await new Promise(r => setTimeout(r, 10));
+  await assert.rejects(writeDeckNotes(env, slow, ACCT, 'monthly', '2026-02-01'), e => e.status === 409 && /already being written/.test(e.message));
+  open(); await first;
+  assert.equal(calls.length, 1);
+});
+await ok('the prompt describes the slides the page sent (the same model draws them); without one, the same seven in words', async () => {
+  fresh(); calls = []; answer = null;
+  const slides = [{ key: 'numbers', title: 'The month in numbers', lines: [{ label: 'Store sales', value: '$84,210', note: 'up 7%' }] }, { key: 'bogus', title: 'x', lines: [] }];
+  const r = await call('POST', '/api/report-deck/notes', { ...KEY, slides });
+  assert.equal(r.status, 200);
+  assert.match(calls[0].user, /"key":"numbers","title":"The month in numbers","lines":\["Store sales: \$84,210: up 7%"\]/);
+  assert.ok(!/bogus/.test(calls[0].user));
+  assert.ok(!/title \(brand and month\)/.test(calls[0].system), 'no slide list of its own in the system prompt');
+  const fallback = slideOutline(null);
+  assert.deepEqual(fallback.map(x => x.key), DECK_KEYS); assert.equal(fallback[1].title, DECK_TITLES.numbers);
+});
+await ok('a teammate held to other brands cannot read or write this deck', async () => {
+  fresh();
+  const held = { ...d, brandsFor: async () => new Set(['brand_other']) };
+  const url = new URL('https://x.test/api/report-deck?act=brand_northlake&period=monthly&start=2026-02-01');
+  assert.equal((await handleReportDeck(new Request(url), env, url.pathname, url, held)).status, 403);
+  const ok2 = { ...d, brandsFor: async () => new Set(['brand_northlake']) };
+  assert.equal((await handleReportDeck(new Request(url), env, url.pathname, url, ok2)).status, 200);
 });
 await ok('cleanNotes keeps only the slides, strips markdown marks and dashes, caps the length', () => {
   const c = cleanNotes({ title: `## Hello ${EM} there`, sales: 'x'.repeat(2000), nope: 'y', ads: 5 });

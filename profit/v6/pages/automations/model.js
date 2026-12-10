@@ -13,7 +13,7 @@ const METRIC_WORD = { spend: 'ad spend', mer: 'MER', roas: 'Meta ROAS (Triple Wh
 const WINDOW_WORD = { yesterday: 'yesterday', last7: 'over the last 7 days' };
 const EVERY_WORD = { day: 'Every day', weekday: 'Every weekday', week: 'Every week', month: 'On the 1st of the month' };
 /* the usual range trigger's numbers (account-health usualrange.js RANGE_WORD; alerts.js METRICS labels, revenue = store sales).
-   A cost (CPA) sets it off when it rises above its range. */
+   A cost (CPA) sets it off when it rises well above its range. */
 const USUAL_WORD = { revenue: 'store sales', orders: 'orders', new_customers: 'new customers', spend: 'ad spend', mer: 'MER', cpa: 'CPA', aov: 'AOV', roas: 'Meta ROAS (Triple Whale)' };
 const COST = new Set(['cpa']);
 export const ROLES = { owner: 'the brand owner', buyer: 'the buyer', strategist: 'the strategist', maker: 'the card\'s maker', email_owner: 'the email owner', reviewer: 'the reviewer' };
@@ -38,7 +38,7 @@ export function sentenceOf(a, { brandName } = {}) {
       S('when.metric', METRIC_WORD[w.metric] || w.metric); T(' '); S('when.window', WINDOW_WORD[w.window] || w.window); T(' is ');
       S('when.compare', w.compare === 'above' ? 'over' : 'under'); T(' '); S('when.line', w.line === 'goal' ? 'the brand\'s goal' : w.metric === 'spend' ? `$${Number(w.line).toLocaleString('en-US')}` : `${Number(w.line).toFixed(2)}x`);
     } else if (w.type === 'usual_range') {
-      S('when.usual', USUAL_WORD[w.metric] || w.metric); T(COST.has(w.metric) ? ' yesterday rose above its usual range' : ' yesterday fell below its usual range');
+      S('when.usual', USUAL_WORD[w.metric] || w.metric); T(COST.has(w.metric) ? ' yesterday rose well above its usual range' : ' yesterday fell well below its usual range');
     } else if (w.type === 'flow_stopped') { T('a Klaviyo flow that was sending has sent nothing for '); S('when.days', `${w.days} day${w.days === 1 ? '' : 's'}`); }
     else T('this happens');
   }

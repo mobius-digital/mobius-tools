@@ -11982,7 +11982,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       /* ---- The monthly deck's speaker notes (2026-12-10, reportdeck.js): AI writes them from the frozen numbers on a
          press (the automations AI day limit), the team edits them. TEAM ONLY, like How we read it. ---- */
       if (path === '/api/report-deck' || path === '/api/report-deck/notes') {
-        const r = await handleReportDeck(request, env, path, url, { ...readDeps(), getSetting, putSetting });
+        const r = await handleReportDeck(request, env, path, url, { ...readDeps(), getSetting, putSetting, brandsFor });
         if (r) return r;
       }
       /* ---- Weekly / Monthly reports (interface = Mobius Profit's Reports tab) ---- */

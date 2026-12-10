@@ -46,7 +46,8 @@
  *   sync_failing     a brand's store numbers have not synced for N hours (tw_daily.synced_at)
  *   metric           spend, MER or ROAS for a brand crossed a line (tw_daily, daily_insights; ROAS = Triple Whale)
  *   usual_range      a number for a finished day fell below its usual range (a cost: rose above it). The range is the
- *                    middle 80% of the brand's own 28 days before, the alerts.js metric list and history (usualrange.js)
+ *                    same weekday over the 8 weeks before (6 with data needed); it fires more than 15% under the
+ *                    lowest, about 1 day in 50 or fewer on a steady number (usualrange.js)
  *   flow_stopped     a Klaviyo flow that was sending has sent nothing (or under a tenth of its usual) for N days, from
  *                    the cached flows_report read (flowstop.js). Klaviyo brands only; Attentive brands are skipped
  * automationTick(env, d, { events }) also takes events handed to it ({ type: 'card_status', status, card }).
@@ -72,7 +73,7 @@
  *   GET    /api/notices, POST /api/notices/done */
 import { catalogTypes, catalogView, notifyOf, applyBody, saveNotify, savedNotify, ensureNotify, defaultNotify } from './notify.js';
 import { featuresNow } from './jobflags.js';
-import { RANGE_METRICS, RANGE_WORD, HOW_RANGE, isCost, usualCheck, rangeFmt } from './usualrange.js';
+import { RANGE_METRICS, RANGE_WORD, HOW_RANGE, CUT, isCost, usualCheck, rangeFmt } from './usualrange.js';
 import { stoppedFlows, flowLine, HOW_FLOW, PRIOR_DAYS } from './flowstop.js';
 
 const ORG = 'default';
@@ -281,7 +282,7 @@ export function sentence(a, { brandName } = {}) {
       S('when.metric', METRIC_WORD[w.metric] || w.metric); T(' '); S('when.window', WINDOW_WORD[w.window] || w.window); T(' is ');
       S('when.compare', w.compare === 'above' ? 'over' : 'under'); T(' '); S('when.line', w.line === 'goal' ? 'the brand\'s goal' : w.metric === 'spend' ? `$${Number(w.line).toLocaleString('en-US')}` : `${Number(w.line).toFixed(2)}x`);
     } else if (w.type === 'usual_range') {
-      S('when.usual', RANGE_WORD[w.metric] || w.metric); T(isCost(w.metric) ? ' yesterday rose above its usual range' : ' yesterday fell below its usual range');
+      S('when.usual', RANGE_WORD[w.metric] || w.metric); T(isCost(w.metric) ? ' yesterday rose well above its usual range' : ' yesterday fell well below its usual range');
     } else if (w.type === 'flow_stopped') { T('a Klaviyo flow that was sending has sent nothing for '); S('when.days', `${w.days} day${w.days === 1 ? '' : 's'}`); }
     else T('this happens');
   }
@@ -328,7 +329,7 @@ export const TEMPLATES = [
   N('live_tomorrow', 'Production', 'When something goes live [tomorrow] on the calendar and its ads are not Ready, tell [the strategist].', 'the calendar trigger'),
   N('creator_waiting', 'Production', 'When creator videos have waited [2 days] for review, give [the reviewer] one line a day with the count.', 'the creator videos trigger'),
   N('sale_no_email', 'Email and SMS', 'When a sale starts [tomorrow] and no campaign is scheduled for it, tell [the email owner].', 'email numbers by day'),
-  R('number_unusual', 'Ads', { when: { type: 'usual_range', metric: 'revenue' }, tell: who('owner', 'buyer') }, { note: `How it's calculated: ${HOW_RANGE} Costs like CPA set it off when they rise above the range.` }),
+  R('number_unusual', 'Ads', { when: { type: 'usual_range', metric: 'revenue' }, tell: who('owner', 'buyer') }, { note: `How it's calculated: ${HOW_RANGE}` }),
   R('flow_stopped', 'Email and SMS', { when: { type: 'flow_stopped', days: 2 }, tell: who('email_owner') }, { note: `How it's calculated: ${HOW_FLOW}` }),
   N('flow_drop', 'Email and SMS', 'When a flow\'s weekly revenue falls by [half] against its normal week, tell [the email owner].', 'email numbers by day'),
   R('plan_sends', 'Email and SMS', { when: { type: 'schedule', every: 'week', day: 'mon', hour: 8 }, do: [{ type: 'task', text: 'Plan this week\'s sends', due_days: 1 }], tell: who('email_owner') }),
@@ -659,18 +660,21 @@ export async function eventsFor(env, d, a, ctx) {
         title: `${acct.name}: ${METRIC_WORD[w.metric]} ${WINDOW_WORD[w.window]} is ${fmtMetric(w.metric, got.value)}, ${w.compare === 'above' ? 'over' : 'under'} the line of ${fmtMetric(w.metric, line)}` });
     }
   } else if (w.type === 'usual_range') {
-    /* yesterday against the 28 days before it (usualrange.js); a missing day is "no data", never a drop */
-    for (const acct of brandsOf(a, accts)) {
-      const c = clockIn(acct.tz, now);
-      if (!ctx.dry && c.hour < 8) continue;
+    /* yesterday against the same weekday over the 8 weeks before (usualrange.js); a missing or part day is "no data", never a drop */
+    const keyOf = (acct, day) => `usual:${acct.act_id}:${w.metric}:${day}`;
+    const todo = brandsOf(a, accts).map(acct => ({ acct, c: clockIn(acct.tz, now) })).filter(x => ctx.dry || x.c.hour >= 8);
+    /* a brand and number already judged for that day (its key is in the log) is not read again every hour */
+    const { done } = ctx.dry || !a.id ? { done: new Set() } : await seenKeys(env, a, todo.map(x => keyOf(x.acct, addDay(x.c.date, -1))));
+    for (const { acct, c } of todo) {
       const day = addDay(c.date, -1), word = RANGE_WORD[w.metric] || w.metric;
+      if (done.has(keyOf(acct, day))) continue;
       const got = await usualCheck(env, d, acct, w.metric, day);
       if (got.gap || got.short || got.none) { skipped.push(`${acct.name}: ${got.gap || got.short || got.none}`); continue; }
       if (!got.fire) continue;
       const cost = isCost(w.metric), r = got.range;
-      out.push({ type: w.type, key: `usual:${acct.act_id}:${w.metric}:${day}`, thing: `usual:${acct.act_id}:${w.metric}`, brand_id: acct.act_id, brand: acct.name, problem: true,
+      out.push({ type: w.type, key: keyOf(acct, day), thing: `usual:${acct.act_id}:${w.metric}`, brand_id: acct.act_id, brand: acct.name, problem: true,
         value: got.value, low: r.low, high: r.high,
-        title: `${acct.name}: ${word} yesterday came in at ${rangeFmt(w.metric, got.value)}, ${cost ? 'over' : 'under'} its usual range of ${rangeFmt(w.metric, r.low)} to ${rangeFmt(w.metric, r.high)} (the middle 80% of its last ${r.n} days with data)` });
+        title: `${acct.name}: ${word} yesterday came in at ${rangeFmt(w.metric, got.value)}, more than ${CUT * 100}% ${cost ? 'over the highest' : 'under the lowest'} of the same weekday over the last ${r.n} weeks with data (${rangeFmt(w.metric, r.low)} to ${rangeFmt(w.metric, r.high)})` });
     }
   } else if (w.type === 'flow_stopped') {
     /* Klaviyo only, read once a morning (8 to 10am in the brand's zone) from the cached flows report (flowstop.js) */
@@ -684,8 +688,8 @@ export async function eventsFor(env, d, a, ctx) {
       if (!d.klaviyoView) { skipped.push(`${acct.name}: Klaviyo cannot be read here`); continue; }
       const to = addDay(c.date, -1), from = addDay(to, -(w.days - 1)), pTo = addDay(from, -1), pFrom = addDay(pTo, -(PRIOR_DAYS - 1));
       if (d.subCanAfford && !d.subCanAfford(8)) { skipped.push(`${acct.name}: no room this hour, tried again next hour`); continue; }
-      const read = async (f, t) => { try { const r = await d.klaviyoView(env, acct.act_id, 'flows_report', null, { from: f, to: t }); return r && !r.error && !/could not be read/i.test(r.results_note || '') ? r : null; } catch { return null; } };
-      const recent = await read(from, to), prior = recent ? await read(pFrom, pTo) : null;
+      const read = async (f, t, slot) => { try { const r = await d.klaviyoView(env, acct.act_id, 'flows_report', null, { from: f, to: t, tz: acct.tz, slot }); return r && !r.error && !/could not be read/i.test(r.results_note || '') ? r : null; } catch { return null; } };
+      const recent = await read(from, to, 'autonow'), prior = recent ? await read(pFrom, pTo, 'autoprior') : null;
       if (!recent || !prior) { skipped.push(`${acct.name}: Klaviyo's flow numbers could not be read this time, so nothing was judged (no data is not a stop)`); continue; }
       const got = stoppedFlows(recent, prior, w.days);
       for (const why of got.left) skipped.push(`${acct.name}: ${why}`);
@@ -828,7 +832,7 @@ when, exactly one, with only its own fields:
 - {"type":"report_unsent","hour":0-23}  a report is still a draft at an hour
 - {"type":"sync_failing","hours":6-240}  a brand's store numbers have not synced for some hours
 - {"type":"metric","metric":"spend"|"mer"|"roas","window":"yesterday"|"last7","compare":"below"|"above","line":NUMBER or "goal"}  spend in dollars; MER and ROAS as a multiple, like 2.5
-- {"type":"usual_range","metric":"revenue"|"orders"|"new_customers"|"spend"|"mer"|"cpa"|"aov"|"roas"}  yesterday's number fell below its usual range (CPA: rose above it); revenue = store sales
+- {"type":"usual_range","metric":"revenue"|"orders"|"new_customers"|"spend"|"mer"|"cpa"|"aov"|"roas"}  yesterday's number fell well below its usual range: more than 15% under the lowest of the same weekday over the 8 weeks before (CPA: 15% over the highest); revenue = store sales
 - {"type":"flow_stopped","days":1-14}  a Klaviyo email flow that was sending has sent nothing for some days
 STAGE is one of: brief, making, review, ready, scheduled, live, off.
 if, each one of: {"type":"days","value":"weekdays"|"weekend"}, {"type":"title_has","value":"a few words in the card or report name"}

@@ -41,7 +41,7 @@ export const RELEASES = [
       { id: 'alerts-deck', tag: 'New', who: 'team', where: 'Agency > Automations and Reports > Monthly', title: 'Two new alerts, and the monthly report as slides',
         text: 'Two ready-made automations to switch on, and an Export as slides button on every monthly report.',
         bullets: [
-          ['A number out of its usual range.', 'Tells you when yesterday\'s store sales, orders, spend, MER, ROAS or another number fell below the middle 80% of its own last 28 days. A cost like CPA tells you when it rises above. A day with no data is never called a drop.'],
+          ['A number out of its usual range.', 'Tells you when yesterday\'s store sales, orders, spend, MER, ROAS or another number came in more than 15% under the lowest of the same weekday over the last 8 weeks. A cost like CPA tells you when it rises 15% over the highest. On a steady number that is about 1 day in 50 or fewer, so it means something. A day with no data, or not fully synced, is never called a drop.'],
           ['A flow stopped sending.', 'Tells you when a Klaviyo flow that was sending has sent nothing for 2 days. Flows switched off on purpose are left out. Brands on Attentive are skipped, since this needs Klaviyo.'],
           ['Slides with notes.', 'Seven slides from the month\'s report, each with speaker notes AI writes from the numbers. Edit the notes, save them, and download a PowerPoint file that opens in Keynote and Google Slides too.'],
         ],

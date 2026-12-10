@@ -44,7 +44,7 @@ export function slideXml(s, deck, i, n) {
       + box(M, 1600000, W - 2 * M, 1400000, para(run(deck.brand, { sz: 5400, b: true, color: 'FFFFFF', face: '+mj-lt' })), { anchor: 'b' })
       + box(M, 3150000, W - 2 * M, 1600000, para(run(s.title, { sz: 2800, color: 'FFFFFF' })) + (s.lines || []).map(l => para(run(lineText(l), { sz: 1600, color: 'FFF3EA' }), { space: 300 })).join(''));
   } else {
-    const lines = (s.lines || []).map(l => (typeof l === 'string' ? para(run(l, { sz: 1800 })) : para(run(l.label + '   ', { sz: 1600, color: MUTED }) + run(l.value, { sz: 2200, b: true }) + (l.note ? run('   ' + l.note, { sz: 1400, color: MUTED }) : ''), { space: 900 }))).join('');
+    const lines = (s.lines || []).slice(0, 8).map(l => (typeof l === 'string' ? para(run(l, { sz: 1800 })) : para(run(l.label + '   ', { sz: 1600, color: MUTED }) + run(l.value, { sz: 2200, b: true }) + (l.note ? run('   ' + l.note, { sz: 1400, color: MUTED }) : ''), { space: 900 }))).join('');
     shapes = bar(0, 0, W, 91440) + bar(M, 640000, 91440, 640000)
       + box(M + 228600, 600000, W - 2 * M, 720000, para(run(s.title, { sz: 3200, b: true, face: '+mj-lt' })), { anchor: 'ctr' })
       + box(M, 1650000, W - 2 * M, 4500000, lines || para(run('Nothing to show for this part.', { sz: 1800, color: MUTED })))
@@ -64,7 +64,7 @@ export function notesXml(text) {
 }
 
 /* ---------- the fixed parts ---------- */
-const THEME = name => `${HEAD}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${name}"><a:themeElements>`
+const THEME = name => `${HEAD}<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="${xml(name)}"><a:themeElements>`
   + `<a:clrScheme name="${xml(APP_NAME)}"><a:dk1><a:srgbClr val="${INK}"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="2B2F38"/></a:dk2><a:lt2><a:srgbClr val="F4F2EF"/></a:lt2>`
   + `<a:accent1><a:srgbClr val="${EMBER}"/></a:accent1><a:accent2><a:srgbClr val="FF8A3D"/></a:accent2><a:accent3><a:srgbClr val="E2540A"/></a:accent3><a:accent4><a:srgbClr val="2563EB"/></a:accent4><a:accent5><a:srgbClr val="0D9488"/></a:accent5><a:accent6><a:srgbClr val="64748B"/></a:accent6>`
   + `<a:hlink><a:srgbClr val="${EMBER}"/></a:hlink><a:folHlink><a:srgbClr val="E2540A"/></a:folHlink></a:clrScheme>`

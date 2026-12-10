@@ -3,14 +3,31 @@
      deckSlides(d)  -> { brand, title, sub, file, slides: [{ key, title, lines, notes }] }
    Seven slides, the same keys the worker's notes use (account-health reportdeck.js DECK_KEYS): title, numbers, sales,
    ads, email, worked, next. Every number is the one the page shows (the frozen copy when there is one); a number that
-   is missing says "No data", never a zero. Changes are against the month before, with its name. */
+   is missing says "No data", never a zero. Changes are against the month before, with its name.
+   Fit: every slide holds MAX_LINES lines at most and every line MAX_CHARS characters at most (cut at a word, with
+   "..."), so no slide runs past its foot in PowerPoint, Google Slides or Keynote. No raw ad codes or Change Log
+   summaries go on a slide: ads show their headline (or "a video ad"), changes the team's own plain words (client_why)
+   and a count of the rest. */
 
 import { numText } from '../../kit/number.js';
 import { bestAds, isPlatformChange } from './model.js';
 
 export const DECK_KEYS = ['title', 'numbers', 'sales', 'ads', 'email', 'worked', 'next'];
-export const DECK_TITLES = { title: 'Title', numbers: 'The month in numbers', sales: 'Sales', ads: 'Ads', email: 'Email', worked: 'What worked', next: 'Next month' };
+export const DECK_TITLES = { title: 'Monthly report', numbers: 'The month in numbers', sales: 'Sales', ads: 'Ads', email: 'Email', worked: 'What worked', next: 'Next month' };
 export const MAX_NOTE = 1500;
+export const MAX_LINES = 7, MAX_CHARS = 90;
+/** One line cut to fit: at a word, with "..." (never mid word when a space is near). */
+export function clip(t, n = MAX_CHARS) {
+  const x = String(t == null ? '' : t).replace(/\s+/g, ' ').trim();
+  if (x.length <= n) return x;
+  const cut = x.slice(0, n - 3), sp = cut.lastIndexOf(' ');
+  return (sp > n * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,.;:]+$/, '') + '...';
+}
+/** A slide's lines made to fit: MAX_LINES at most, each part clipped. */
+export const fitLines = lines => (lines || []).slice(0, MAX_LINES).map(l => (typeof l === 'string' ? clip(l)
+  : { ...l, label: clip(l.label, 48), value: clip(l.value, 24), note: l.note == null ? null : clip(l.note, 36) }));
+/** An ad as a client reads it: its headline when Meta gave one, else what kind of ad it is. Never the ad's code name. */
+export const adWords = a => (a && a.title && String(a.title).trim() ? `"${clip(a.title, 44)}"` : a && a.mediaType === 'video' ? 'a video ad' : 'an image ad');
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON = MONTH.map(m => m.slice(0, 3));
 const monthOf = s => (s ? MONTH[+s.slice(5, 7) - 1] : '');
@@ -41,7 +58,7 @@ export function deckSlides(d) {
   const before = monthOf(d.prevP ? d.prevP.from : '') || 'the month before';
   const data = d.frozenRead && d.frozenRead.data ? d.frozenRead.data : null;
   const slides = [];
-  slides.push({ key: 'title', title: 'Monthly report', lines: [month, p.from && p.to ? `${md(p.from)} to ${md(p.to)}, ${p.from.slice(0, 4)}` : ''].filter(Boolean) });
+  slides.push({ key: 'title', title: DECK_TITLES.title, lines: [month, p.from && p.to ? `${md(p.from)} to ${md(p.to)}, ${p.from.slice(0, 4)}` : ''].filter(Boolean) });
   slides.push({ key: 'numbers', title: DECK_TITLES.numbers, lines: [
     line('Store sales', d.store, 'money', before, cur), line('Ad spend', d.spend, 'money', before, cur), line('MER (store sales / ad spend)', d.mer, 'ratio', before, cur),
     line('New customers', d.nc, 'count', before, cur), line('Cost per new customer', d.ncCost, 'money', before, cur)] });
@@ -55,20 +72,24 @@ export function deckSlides(d) {
   /* seven lines at most, so the slide never runs over its foot: the total, the biggest platforms, ROAS, then top ads */
   const plat = rows.filter(r => okN(r.value)).slice(0, 3).map(r => ({ label: r.label || PNAME[r.id] || r.id, value: numText(+r.value, 'money', { cur }), note: okN(r.share) ? Math.round(r.share * 100) + '% of spend' : null }));
   const adLines = [line('Ad spend', d.spend, 'money', before, cur), ...plat, ...roasLines.slice(0, 2)];
-  slides.push({ key: 'ads', title: DECK_TITLES.ads, lines: [...adLines, ...top.slice(0, Math.max(0, 7 - adLines.length)).map(a => `Top ad: ${a.name || 'An ad'}, ${numText(a.spend, 'money', { cur })} spent`)] });
+  slides.push({ key: 'ads', title: DECK_TITLES.ads, lines: [...adLines, ...top.slice(0, Math.max(0, MAX_LINES - adLines.length)).map(a => `Top ad: ${adWords(a)}, ${numText(a.spend, 'money', { cur })} spent`)] });
   const email = d.emailOwn && okN(d.emailOwn.value) ? d.emailOwn : null;
   slides.push({ key: 'email', title: DECK_TITLES.email, lines: email
     ? [{ label: 'Email sales (the email tool\'s own count)', value: numText(+email.value, 'money', { cur }), note: val(d.store) ? Math.round((+email.value / val(d.store)) * 100) + '% of store sales' : null }]
     : ['No email number in this report. Say what went out in the notes.'] });
-  const changes = ((d.ch && d.ch.rows) || []).filter(r => r && !isPlatformChange(r)).slice(0, 4);
+  const team = ((d.ch && d.ch.rows) || []).filter(r => r && !isPlatformChange(r));
+  const why = team.map(r => String(r.clientWhy || r.client_why || '').trim()).filter(Boolean).slice(0, 3);
+  const rest = team.length - why.length;
   const said = data && data.summary ? data.summary : d.frozenRead && d.frozenRead.summary ? d.frozenRead.summary : '';
   slides.push({ key: 'worked', title: DECK_TITLES.worked, lines: [
     ...(said ? [String(said).split(/(?<=\.)\s/)[0]] : []),
-    ...changes.map(r => `${md(String(r.at || r.t || '').slice(0, 10))}: ${r.summary || r.category || 'A change'}`)] });
+    ...why,
+    ...(rest > 0 ? [`${why.length ? 'Plus' : 'We made'} ${rest} ${why.length ? 'more ' : ''}${rest === 1 ? 'change' : 'changes'} to budgets and ads this month.`] : [])] });
   const lines = v => (Array.isArray(v) ? v : []).map(x => (typeof x === 'string' ? x : x && (x.text || x.title)) || '').map(s => String(s).trim()).filter(Boolean);
   const plan = lines(data && data.this_week), need = lines(data && data.need_from_you);
-  slides.push({ key: 'next', title: DECK_TITLES.next, lines: [...plan.slice(0, 5), ...need.slice(0, 3).map(x => 'We need from you: ' + x)] });
-  for (const s of slides) if (!s.lines.length) s.lines = ['Nothing here yet. Add it in the notes.'];
+  const asks = need.slice(0, 2).map(x => 'We need from you: ' + x);
+  slides.push({ key: 'next', title: DECK_TITLES.next, lines: [...plan.slice(0, MAX_LINES - asks.length), ...asks] });
+  for (const s of slides) s.lines = s.lines.length ? fitLines(s.lines) : ['Nothing here yet. Add it in the notes.'];
   const slug = String(brand).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'brand';
   return { brand, title: `Monthly report, ${month}`, sub: month, file: `${slug}-${String(p.from || '').slice(0, 7)}-report.pptx`, slides };
 }

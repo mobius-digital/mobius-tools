@@ -719,9 +719,9 @@ export const SAMPLE_TEMPLATES = fill([
   "on": false,
   "tap": false,
   "ai": false,
-  "note": "How it's calculated: Its usual range is the middle 80% of its own days over the 28 days before: 4 days in 5 land inside it. It needs at least 14 of those days synced. A day with no data is never counted as a zero. Costs like CPA set it off when they rise above the range.",
+  "note": "How it's calculated: It compares yesterday with the same weekday over the 8 weeks before (a Sunday with the 8 Sundays before it), and needs 6 of those days with data. It goes off only when yesterday is at least 15% under the lowest of them; a cost like CPA when it is 15% over the highest. On steady numbers that is rare, about 1 day in 50 or fewer. A day with no data, or one not fully synced yet, is never counted as a drop.",
   "automation": {
-   "name": "When store sales yesterday fell below its usual range, for any brand, tell the brand owner and the buyer.",
+   "name": "When store sales yesterday fell well below its usual range, for any brand, tell the brand owner and the buyer.",
    "brand": "all",
    "when": {
     "type": "usual_range",
@@ -747,7 +747,7 @@ export const SAMPLE_TEMPLATES = fill([
    "may_act_alone": false
   },
   "sentence": {
-   "text": "When store sales yesterday fell below its usual range, for any brand, tell the brand owner and the buyer.",
+   "text": "When store sales yesterday fell well below its usual range, for any brand, tell the brand owner and the buyer.",
    "parts": [
     {
      "t": "text",
@@ -760,7 +760,7 @@ export const SAMPLE_TEMPLATES = fill([
     },
     {
      "t": "text",
-     "text": " yesterday fell below its usual range"
+     "text": " yesterday fell well below its usual range"
     },
     {
      "t": "text",
@@ -803,7 +803,7 @@ export const SAMPLE_TEMPLATES = fill([
   "on": false,
   "tap": false,
   "ai": false,
-  "note": "How it's calculated: Counts the messages each Klaviyo flow sent in the last finished days against its own pace over the 28 days before. It sets off when a flow that sent at least 20 messages in those 28 days sends under a tenth of its usual. Flows switched off or still a draft in Klaviyo are left out. A quiet flow can also mean nobody set it off, and Klaviyo cannot tell those apart. Klaviyo brands only: a brand on Attentive or with no Klaviyo key is skipped.",
+  "note": "How it's calculated: Counts the messages each Klaviyo flow sent in the last finished days against its own pace over the 28 days before. It sets off when a flow that sent at least 20 messages in those 28 days sends under a tenth of its usual. Flows switched off, still a draft, archived or deleted in Klaviyo are left out. A quiet flow can also mean nobody set it off, and Klaviyo cannot tell those apart. Klaviyo brands only: a brand on Attentive or with no Klaviyo key is skipped.",
   "automation": {
    "name": "When a Klaviyo flow that was sending has sent nothing for 2 days, for any brand, tell the email owner.",
    "brand": "all",

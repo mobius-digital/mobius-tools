@@ -336,5 +336,5 @@ CREATE UNIQUE INDEX IF NOT EXISTS p_test_key ON p_test (act_id, test_key);
 
 -- The monthly deck's speaker notes (2026-12-10, src/reportdeck.js; migration profit/worker/migrations/deck-001.sql). Also made on first use.
 CREATE TABLE IF NOT EXISTS p_report_deck (
-  act_id TEXT NOT NULL, period TEXT NOT NULL, period_start TEXT NOT NULL, notes_json TEXT, ai_json TEXT, edited_json TEXT,
+  act_id TEXT NOT NULL, org_id TEXT NOT NULL DEFAULT 'default', period TEXT NOT NULL, period_start TEXT NOT NULL, notes_json TEXT, ai_json TEXT, edited_json TEXT,
   notes_at TEXT, edited_at TEXT, edited_by TEXT, updated_at TEXT, PRIMARY KEY (act_id, period, period_start));

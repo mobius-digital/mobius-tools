@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ok, done } from './_fixtures.mjs';
-import { deckSlides, withNotes, sampleNotes, changeWords, DECK_KEYS } from '../pages/reports/deckmodel.js';
+import { deckSlides, withNotes, sampleNotes, changeWords, clip, fitLines, adWords, DECK_KEYS, DECK_TITLES, MAX_LINES, MAX_CHARS } from '../pages/reports/deckmodel.js';
 import { pptxFiles, zipBytes, crc32, xml, EMBER } from '../pages/reports/pptx.js';
 import { WRITES } from '../write.js';
 
@@ -21,9 +21,9 @@ const D = {
   store: M(84210, 78700), spend: { ...M(30100, 30100), breakdown: { rows: [{ id: 'meta', label: 'Meta', value: 24000, share: 0.797 }, { id: 'google', label: 'Google', value: 6100, share: 0.203 }] } },
   mer: M(2.8, 2.6), nc: M(null, 590), ncCost: M(51.2, null), ord: M(1210, 1150), avg: M(69.6, 68.4),
   roas: { meta: { value: 2.17 }, google: { value: null } },
-  ads: { rows: [{ name: 'Carver video', spend: 4000 }, { name: 'Lead form', spend: 9000, campaign: { name: 'Giveaway leads' } }, { name: 'Small', spend: 10 }] },
+  ads: { rows: [{ name: 'LG-BF19-THREE-B', title: 'The Carver, built to spin', mediaType: 'video', spend: 4000 }, { name: 'Lead form', spend: 9000, campaign: { name: 'Giveaway leads' } }, { name: 'Small', spend: 10 }] },
   emailOwn: { value: 9100, label: 'Email' },
-  ch: { rows: [{ at: '2026-11-12T15:00:00Z', summary: 'Raised the prospecting budget to $900 a day', actor: 'sam@example.com' }, { at: '2026-11-13T15:00:00Z', summary: 'Ad paused by Meta' }] },
+  ch: { rows: [{ at: '2026-11-12T15:00:00Z', summary: 'Budget: campaign "[MD] CBO" daily budget $700 to $900', clientWhy: 'We raised the budget on the ads that sell best.', actor: 'sam@example.com' }, { at: '2026-11-14T15:00:00Z', summary: 'Turn off LG-FV2-B2: ACTIVE to PAUSED', actor: 'sam@example.com' }, { at: '2026-11-13T15:00:00Z', summary: 'Ad paused by Meta' }] },
   row: { status: 'draft' },
   frozenRead: { data: { summary: 'A strong month. Black Friday carried it.', weeks: [{ from: '2026-11-02', sales: 20000 }], this_week: ['Launch the spring polo ads'], need_from_you: [{ text: 'Approve the March sale dates' }] } },
 };
@@ -48,10 +48,25 @@ await ok('sales, ads, email, what worked, next month come from the page data', (
   assert.ok(s.sales.includes('Week of Nov 2: $20,000 in sales'));
   assert.deepEqual(s.ads[1], { label: 'Meta', value: '$24,000', note: '80% of spend' });
   assert.ok(s.ads.includes('Meta ROAS 2.17x (Triple Whale)')); assert.ok(!s.ads.some(l => /Google ROAS/.test(l)), 'no ROAS line without a number');
-  assert.ok(s.ads.includes('Top ad: Carver video, $4,000 spent')); assert.ok(!s.ads.some(l => /Lead form/.test(l)), 'lead ads are not best ads');
+  assert.ok(s.ads.includes('Top ad: "The Carver, built to spin", $4,000 spent')); assert.ok(!JSON.stringify(s.ads).includes('LG-BF19'), 'no ad code on a slide'); assert.ok(!s.ads.some(l => /Lead form/.test(l)), 'lead ads are not best ads');
   assert.equal(s.email[0].value, '$9,100'); assert.equal(s.email[0].note, '11% of store sales');
-  assert.deepEqual(s.worked, ['A strong month.', 'Nov 12: Raised the prospecting budget to $900 a day']);
+  assert.deepEqual(s.worked, ['A strong month.', 'We raised the budget on the ads that sell best.', 'Plus 1 more change to budgets and ads this month.'], 'the team\'s own words, never a Change Log summary');
   assert.deepEqual(s.next, ['Launch the spring polo ads', 'We need from you: Approve the March sale dates']);
+});
+await ok('every slide fits: at most 7 lines of at most 90 characters, cut at a word; titles match the worker', async () => {
+  const long = 'We will launch the new spring polo ads across every placement and test three new hooks against the winner';
+  const big = { ...D, frozenRead: { data: { ...D.frozenRead.data, this_week: Array(9).fill(long), need_from_you: Array(4).fill(long) } } };
+  for (const sl of deckSlides(big).slides) {
+    assert.ok(sl.lines.length <= MAX_LINES, sl.key + ' has ' + sl.lines.length + ' lines');
+    for (const l of sl.lines) assert.ok((typeof l === 'string' ? l : l.label + l.value + (l.note || '')).length <= MAX_CHARS + 20, sl.key);
+  }
+  const next = deckSlides(big).slides.find(x => x.key === 'next').lines;
+  assert.equal(next.length, 7); assert.equal(next.filter(l => /^We need from you/.test(l)).length, 2, 'the asks always make it on');
+  assert.ok(next[0].endsWith('...') && next[0].length <= MAX_CHARS && !/\s\.\.\.$/.test(next[0]));
+  assert.equal(clip('short'), 'short'); assert.equal(fitLines(Array(12).fill('x')).length, MAX_LINES);
+  assert.equal(adWords({ name: 'B45', mediaType: 'video' }), 'a video ad'); assert.equal(adWords({ name: 'B45' }), 'an image ad');
+  const { DECK_TITLES: W } = await import('../../../account-health/worker/src/reportdeck.js');
+  assert.deepEqual(W, DECK_TITLES, 'the AI is told the same slide titles the page draws');
 });
 await ok('a report with nothing for a slide says so in words', () => {
   const s = Object.fromEntries(deckSlides({ ...D, emailOwn: null, ch: { rows: [] }, frozenRead: null }).slides.map(x => [x.key, x.lines]));

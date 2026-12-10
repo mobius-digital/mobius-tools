@@ -41,7 +41,7 @@ function world() {
   const run = (id, a, h, result, why, brand, ai = 0) => ({ id, automation_id: a, brand_id: brand || null, brand: brand ? NAME[brand] : null, started_at: ago(h, now), result, why, title: why, ai_in: ai ? 980 : 0, ai_out: ai ? 140 : 0, ai_usd: ai, tapped_by: null, tapped_at: null });
   const runs = [
     run('rn_01', 'au_s2', 1.2, 'done', 'Card 418, Holiday sale images v5, sat in Ready for 2 days. Put "Load it" on Jordan Lee\'s list and told Jordan Lee in the bell and Slack', 'brand_northlake_golf'),
-    run('rn_12', 'au_s5', 2.1, 'done', 'Tallgrass Apparel: store sales yesterday came in at $612.40, under its usual range of $1,180 to $2,940 (the middle 80% of its last 28 days with data). Told the brand owner and the buyer', 'brand_tallgrass_apparel'),
+    run('rn_12', 'au_s5', 2.1, 'done', 'Tallgrass Apparel: store sales yesterday came in at $612.40, more than 15% under the lowest of the same weekday over the last 8 weeks with data ($1,180 to $2,940). Told the brand owner and the buyer', 'brand_tallgrass_apparel'),
     run('rn_02', 'au_s1', 3.4, 'skipped', 'Every plan was in by 10am, so nobody was told (only if missing)'),
     run('rn_03', 'au_s1', 27.4, 'done', 'Avery Stone had no plan in by 10am. Told you in the bell'),
     run('rn_04', 'au_s3', 52.1, 'held', 'Drafted the weekly report for Northlake Golf, Harbor & Pine and Summit Sticks and held them. Waits in your morning read', null, 0.3),

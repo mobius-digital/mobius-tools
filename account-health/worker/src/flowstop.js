@@ -10,6 +10,7 @@
  * What it can tell and what it cannot:
  *  - Klaviyo says a flow's status: live (sending), manual (built but switched off) or draft. A manual or draft flow is
  *    off on purpose, so it is left out and the log says so. A flow with no status is counted as live, and said.
+ *  - An archived flow, or one no longer in Klaviyo's flow list (deleted), is left out too: it stopped on purpose.
  *  - A flow can go quiet because nobody set it off (no sign ups, no carts left, a slow week). Klaviyo cannot tell that
  *    apart from a broken flow, so the message says so and names the usual pace, never "it is broken".
  *  - KLAVIYO ONLY. Ice & Gold sends with Attentive, which is not connected directly (settings emailTool:<brand> =
@@ -24,18 +25,26 @@ const OFF = { manual: 'switched off in Klaviyo (manual)', draft: 'still a draft 
 /** Pure. recent and prior are flows_report answers ({ flows: [{ id, name, status, recipients }] }). days = N.
  *  -> { stopped: [{ id, name, status, sent, expected, prior, status_known }], left: [why], counted } */
 export function stoppedFlows(recent, prior, days) {
-  const now = Object.fromEntries(((recent && recent.flows) || []).map(f => [f.id, f]));
+  const list = (recent && recent.flows) || [];
+  const now = Object.fromEntries(list.map(f => [f.id, f]));
   const stopped = [], left = [];
   let counted = 0;
+  /* the recent read lists every flow Klaviyo still has (not archived, sending or not): with no list at all, nothing
+     can be told apart, so nothing is judged */
+  if (!list.length) return { stopped, left: ['Klaviyo listed no flows this time, so nothing was judged'], counted };
   for (const f of (prior && prior.flows) || []) {
     const before = +f.recipients || 0;
     if (before < MIN_PRIOR) continue;
-    const st = String((now[f.id] && now[f.id].status) || f.status || '').toLowerCase();
+    const cur = now[f.id];
+    /* archived (on purpose) or gone from Klaviyo (deleted, or archived with no sends): not a stop */
+    if ((cur && cur.archived) || (!cur && f.archived)) { left.push(`${f.name || f.id} is archived in Klaviyo, so it was not counted`); continue; }
+    if (!cur || cur.deleted) { left.push(`${f.name || f.id} is no longer in Klaviyo's flow list (deleted or archived), so it was not counted`); continue; }
+    const st = String(cur.status || f.status || '').toLowerCase();
     if (OFF[st]) { left.push(`${f.name || f.id} is ${OFF[st]}, so it was not counted`); continue; }
     counted++;
     const expected = before / PRIOR_DAYS * days;
     if (expected < MIN_EXPECTED) continue;
-    const sent = now[f.id] ? +now[f.id].recipients || 0 : 0;
+    const sent = +cur.recipients || 0;
     if (sent > expected * FAR_BELOW) continue;
     stopped.push({ id: f.id, name: f.name || f.id, status: st || null, status_known: !!st, sent, expected: Math.round(expected), prior: before });
   }
@@ -48,4 +57,4 @@ export function flowLine(brand, f, days) {
   const what = f.sent === 0 ? `has sent nothing for ${days} day${days === 1 ? '' : 's'}` : `sent only ${f.sent.toLocaleString('en-US')} in ${days} day${days === 1 ? '' : 's'}`;
   return `${brand}: the Klaviyo flow "${f.name}" ${what} (${pace}). It may be broken, or nobody set it off.${f.status_known ? '' : ' Klaviyo did not say whether it is switched on, so it was counted as on.'}`;
 }
-export const HOW_FLOW = `Counts the messages each Klaviyo flow sent in the last finished days against its own pace over the ${PRIOR_DAYS} days before. It sets off when a flow that sent at least ${MIN_PRIOR} messages in those ${PRIOR_DAYS} days sends under a tenth of its usual. Flows switched off or still a draft in Klaviyo are left out. A quiet flow can also mean nobody set it off, and Klaviyo cannot tell those apart. Klaviyo brands only: a brand on Attentive or with no Klaviyo key is skipped.`;
+export const HOW_FLOW = `Counts the messages each Klaviyo flow sent in the last finished days against its own pace over the ${PRIOR_DAYS} days before. It sets off when a flow that sent at least ${MIN_PRIOR} messages in those ${PRIOR_DAYS} days sends under a tenth of its usual. Flows switched off, still a draft, archived or deleted in Klaviyo are left out. A quiet flow can also mean nobody set it off, and Klaviyo cannot tell those apart. Klaviyo brands only: a brand on Attentive or with no Klaviyo key is skipped.`;
