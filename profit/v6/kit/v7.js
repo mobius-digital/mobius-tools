@@ -116,7 +116,7 @@ export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' +
 /** good | bad | null, with its words. Color is never the only signal: the icon and the words say it too. */
 export function stateChip(tone, text) {
   // an arrow and a word, never color alone: the arrow follows the direction the words say, else the tone
-  const t = text && typeof text === 'object' ? text.textContent : String(text || ''), dirIc = /^(up|above)/i.test(t) ? 'arrow-up' : /^(down|under|below)/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
+  const t = text && typeof text === 'object' ? text.textContent : String(text || ''), dirIc = /^(up|above)\b/i.test(t) ? 'arrow-up' : /^(down|under|below)\b/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
   return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, dirIc ? ic(dirIc) : null, text);
 }
 export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) => {

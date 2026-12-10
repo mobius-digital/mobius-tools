@@ -133,7 +133,9 @@ export const TABS_V7 = {
     tp('videos', 'Videos', null, 'The approved videos running as ads, with their results.'),
     tp('people', 'People', null, 'Every creator and where each one sits on the ladder.')],
   store: [t('sales', 'Overview'), t('products', 'Products'), t('website', 'Website'), t('funnel', 'Funnel')],
-  customers: [t('value', 'Overview'), t('overlap', 'Channel overlap')],
+  /* Customers reads like the other areas (Hiro game plan step 5, Dec 10 2026): Overview (Value), then Lifecycle,
+     Retention, Product paths and Groups (pages/customers/lifecycle.js, retention.js, paths.js, groups.js), Channel overlap */
+  customers: [t('value', 'Overview'), t('lifecycle', 'Lifecycle'), t('retention', 'Retention'), t('paths', 'Product paths'), t('groups', 'Groups'), t('overlap', 'Channel overlap')],
   plan: [t('pace', 'Overview'), t('profit', 'Profit')],
   reports: [OVERVIEW('Every report the brand gets, and what each one covers.'),
     tp('daily', 'Daily', null, 'Yesterday against goal: sales, spend and MER, a row per platform.'),
@@ -141,7 +143,8 @@ export const TABS_V7 = {
     tp('monthly', 'Monthly', null, 'The month against goal, profit after costs and the month ahead.'),
     tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.')],
 };
-const TEXT_V7 = { creative: 'The ads themselves on every platform: what sold, every ad, themes by angle, format and hook, what is wearing out and the tests.' };
+const TEXT_V7 = { creative: 'The ads themselves on every platform: what sold, every ad, themes by angle, format and hook, what is wearing out and the tests.',
+  customers: 'Who buys and who comes back: customer value, first and repeat orders, how fast people return, what they buy next, customer groups and channel overlap.' };
 /* Numbers, in the new look's order (Email / SMS before Store) */
 const NUMBERS_ORDER = ['home', 'ads', 'creative', 'creators', 'email', 'store', 'customers', 'plan', 'reports'];
 const NUMBERS = () => NUMBERS_ORDER.map(id => AREAS.find(l => l.id === id)).filter(Boolean);

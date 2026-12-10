@@ -780,6 +780,8 @@ button.mcard:active { transform: scale(.985); }
 
 /* Line tabs in the page head (shell tabRow): links styled as the kit tabs; Ads carries the platform logos */
 .ptabs { margin-top: var(--sp-3); }
+/* a line with many tabs (Customers has six) scrolls its tabs on a phone instead of widening the page */
+.page > .phead, .phead-in, .phead-r, .phead-r > .ptabs { min-width: 0; max-width: 100%; }
 .ptabs .ptab { position: relative; height: 40px; display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--muted); font-weight: 500; white-space: nowrap; text-decoration: none; }
 .ptabs .ptab[aria-current="page"] { color: var(--ink); font-weight: 600; }
 .ptabs .ptab[aria-current="page"]::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; border-radius: var(--r-pill); background: var(--grad-h); }
