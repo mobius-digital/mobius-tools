@@ -38,6 +38,15 @@ export const RELEASES = [
           ['Step 1.', 'Releases and undo, job alarms, and usage come next on the same page.'],
         ],
         link: { line: 'backoffice', tab: 'index' } },
+      { id: 'tests-card', tag: 'New', where: 'Creative > Tests and Email / SMS > Tests', title: 'One test card, with a question and a read day',
+        text: 'Ad tests and email A/B tests now share one card: what the test asks, where it runs, whether it is Running, Ready to read or Read, each version side by side with a trophy on the winner, and the call in plain words.',
+        bullets: [
+          ['Highlight winners by.', 'Pick the measure every test is called on: ROAS, cost per sale or CTR for ads, sales per recipient or a rate for email.'],
+          ['Honest calls.', 'A winner needs a gap that is very unlikely to be chance. Until then the card says Leading, not sure yet, and about how many more orders would settle it.'],
+          ['Too early is said.', 'An ad test is not read before every ad has spent twice the goal cost per sale and the test has run 3 days.'],
+          ['Named tests.', 'Our team can name any ad set, ad group or campaign as a test, write the question it answers and the day to read it, and write down what it showed.'],
+        ],
+        link: { line: 'creative', tab: 'tests' } },
       { id: 'creative-all-platforms', tag: 'New', where: 'Creative', title: 'Creative covers every ad platform',
         text: 'Creative now reads like Email / SMS: it opens on an Overview, and Meta, Google and TikTok sit side by side. Sales are Triple Whale’s credit for each ad.',
         bullets: [

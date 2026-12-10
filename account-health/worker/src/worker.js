@@ -31,6 +31,7 @@ import { handleOnboard, onboardTick } from './onboard.js';
 import { listBrands, addConnection, createBrand, brandByChannel, connectionNote, KINDS as BRAND_KINDS, metaOf, isBrandId, resolveBrandId, acctOf, metaSyncRows, setTripleWhale, storagePrefix, brandOf, connGet, connSet } from './brands.js';
 import { whoIs, channelInfo, brandForChannel, readAccess, writeAccess, OWNER_SLACK } from './slackaccess.js';
 import { handleNotes, notesNightTick } from './notes.js';
+import { handleTests } from './abtests.js';
 import { movedTick, movedPreview } from './moved.js';
 import { ensureCreative, putCover, serveCover, assetKeyOf, creativeTick, tagTick, keyTick, adBreakdown as adSplit, adOriginal, useFetch as creativeFetch } from './creative.js';
 import { marketFor, metaDay, chatterFor, useFetch as marketFetch } from './market.js';
@@ -11961,6 +11962,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
          reaches GET/POST /api/notes and GET /api/notes/shot only (brandguard CLIENT_RULES), its own notes only. ---- */
       if (path === '/api/notes' || path.startsWith('/api/notes/')) {
         const r = await handleNotes(request, env, path, url, notesDeps());
+        if (r) return r;
+      }
+      /* ---- Named tests (2026-12-10, abtests.js): the Tests pages' test records (question, read day, takeaway). A
+         Locus record, never a platform write. A client reaches GET only (brandguard CLIENT_RULES), its own brand. ---- */
+      if (path === '/api/abtests' || path.startsWith('/api/abtests/')) {
+        const r = await handleTests(request, env, path, url, { json, clientScope, sessionEmail, acctOf, brandsFor });
         if (r) return r;
       }
       /* ---- How we read it (2026-11-26, reportread.js): talking points, the team's view, the AI draft, approve (and

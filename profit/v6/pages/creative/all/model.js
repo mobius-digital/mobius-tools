@@ -267,12 +267,21 @@ export const isTestName = s => TEST_RX.test(String(s || ''));
 /** Tests found by name, per platform. rows: every ad row (Meta and Google); tiktok: TikTok rows (campaigns).
     -> [{ key, platform, name, campaign, level ('ad set' | 'ad group' | 'campaign'), rows, spend, sales, purchases, roas,
          cpa, winner, verdict, credited }] biggest spend first. A winner needs 3+ sales and the best ROAS of the test. */
-export function findTests(rows = [], tiktok = []) {
+export function findTests(rows = [], tiktok = [], { keys = null } = {}) {
   const groups = new Map();
   const put = (key, base, r) => { const g = groups.get(key) || groups.set(key, { key, ...base, rows: [] }).get(key); g.rows.push(r); };
+  /* keys: the test keys the team named in this app (pages/testcard/named.js), so any ad set, ad group or campaign can be a
+     test, named Test or not. A named ad set wins over its campaign, as a name does. */
+  const named = k => !!(keys && keys.has(k));
   for (const r of rows) {
     if (r.lead) continue;
-    if (r.platform === 'meta' && (isTestName(r.set) || isTestName(r.campaign))) {
+    if (r.platform === 'meta' && (named(metaSetKey(r)) || named(metaCampKey(r)))) {
+      const bySet = named(metaSetKey(r));
+      put(bySet ? metaSetKey(r) : metaCampKey(r), { platform: 'meta', name: bySet ? r.set || r.campaign : r.campaign, campaign: r.campaign, level: bySet ? 'ad set' : 'campaign' }, r);
+    } else if (r.platform === 'google' && (named(googleSetKey(r)) || named(googleCampKey(r)))) {
+      const bySet = named(googleSetKey(r));
+      put(bySet ? googleSetKey(r) : googleCampKey(r), { platform: 'google', name: bySet ? r.set : r.campaign, campaign: r.campaign, level: bySet ? 'ad group' : 'campaign' }, r);
+    } else if (r.platform === 'meta' && (isTestName(r.set) || isTestName(r.campaign))) {
       const bySet = isTestName(r.set);
       put('meta:' + (bySet ? r.setId || r.set : r.campaign), { platform: 'meta', name: bySet ? r.set || r.campaign : r.campaign, campaign: r.campaign, level: bySet ? 'ad set' : 'campaign' }, r);
     } else if (r.platform === 'google' && (isTestName(r.set) || isTestName(r.campaign))) {
@@ -280,7 +289,7 @@ export function findTests(rows = [], tiktok = []) {
       put('google:' + (bySet ? r.campaign + '|' + r.set : r.campaign), { platform: 'google', name: bySet ? r.set : r.campaign, campaign: r.campaign, level: bySet ? 'ad group' : 'campaign' }, r);
     }
   }
-  for (const r of tiktok) if (isTestName(r.name)) put('tiktok:' + r.id, { platform: 'tiktok', name: r.name, campaign: r.name, level: 'campaign' }, r);
+  for (const r of tiktok) if (isTestName(r.name) || named('tiktok:' + r.id)) put('tiktok:' + r.id, { platform: 'tiktok', name: r.name, campaign: r.name, level: 'campaign' }, r);
   const sum = (list, k) => { const v = list.map(x => x[k]).filter(ok); return v.length ? v.reduce((a, b) => a + +b, 0) : null; };
   return [...groups.values()].map(g => {
     const credited = g.rows.filter(x => x.credit !== 'none');
@@ -294,6 +303,42 @@ export function findTests(rows = [], tiktok = []) {
     return { ...g, spend: r2(spend), sales: sales == null ? null : r2(sales), purchases, roas: div(sales, cSpend), cpa: purchases > 0 ? cSpend / purchases : null, winner, verdict, credited: credited.length > 0 };
   }).sort((a, b) => b.spend - a.spend);
 }
+/* the test key of a row's ad set or campaign, the same key findTests gives the group (named tests are stored by it) */
+export const metaSetKey = r => (r.setId || r.set ? 'meta:' + (r.setId || r.set) : null);
+export const metaCampKey = r => (r.campaign ? 'meta:' + r.campaign : null);
+export const googleSetKey = r => (r.set ? 'google:' + r.campaign + '|' + r.set : null);
+export const googleCampKey = r => (r.campaign ? 'google:' + r.campaign : null);
+/** Everything the team can name as a test: each Meta ad set and campaign, each Google ad group and campaign, each TikTok
+    campaign that spent in these dates, biggest spend first. -> [{ key, platform, level, name, campaign, ads, spend }] */
+export function testTargets(rows = [], tiktok = []) {
+  const out = new Map();
+  const add = (key, base, r) => { if (!key) return; const t = out.get(key) || out.set(key, { key, ...base, ads: 0, spend: 0 }).get(key); t.ads++; t.spend += +r.spend || 0; };
+  for (const r of rows) {
+    if (r.lead) continue;
+    if (r.platform === 'meta') { add(metaSetKey(r), { platform: 'meta', level: 'ad set', name: r.set || r.campaign, campaign: r.campaign }, r); add(metaCampKey(r), { platform: 'meta', level: 'campaign', name: r.campaign, campaign: r.campaign }, r); }
+    else if (r.platform === 'google') { add(googleSetKey(r), { platform: 'google', level: 'ad group', name: r.set, campaign: r.campaign }, r); add(googleCampKey(r), { platform: 'google', level: 'campaign', name: r.campaign, campaign: r.campaign }, r); }
+  }
+  for (const r of tiktok) add('tiktok:' + r.id, { platform: 'tiktok', level: 'campaign', name: r.name, campaign: r.name }, r);
+  return [...out.values()].map(t => ({ ...t, spend: r2(t.spend) })).sort((a, b) => b.spend - a.spend);
+}
+
+/* ---------- the test call (the shared engine, pages/tests/verdict.js) ---------- */
+/** "Highlight winners by" on Creative > Tests. ROAS and cost per sale are Triple Whale's; money per is gated on sales
+    per click (a two-proportion test), or 20 sales on every ad; a leader needs 3 sales. CTR is a rate on impressions. */
+export const CX_TEST_METRICS = [
+  { id: 'roas', label: 'ROAS', sales: true, gate: { id: 'cvr', base: 'clicks', label: 'sales per click' }, count: 'purchases', minLead: BEST_MIN_SALES },
+  { id: 'cpa', label: 'Cost per sale', sales: true, lower: true, gate: { id: 'cvr', base: 'clicks', label: 'sales per click' }, count: 'purchases', minLead: BEST_MIN_SALES },
+  { id: 'ctr', label: 'CTR', base: 'impressions', minBase: 1000, baseWord: 'impressions', unitWord: 'clicks' },
+];
+export const CX_TEST_RULES = { src: 'Triple Whale', unit: 'ad', minCount: 20, countWord: 'sales', countOne: 'sale', only: 'the only one with any sales' };
+export const cxTestMetricOf = id => CX_TEST_METRICS.find(m => m.id === id) || CX_TEST_METRICS[0];
+/** A test's ads as versions for the engine: sales per click, and an ad with spend and no sale costs "more than any"
+    (it loses on cost per sale instead of leaving the test uncalled). */
+export function testVersions(t) {
+  return t.rows.map(r => ({ ...r, cvr: ok(r.purchases) && +r.clicks > 0 ? +r.purchases / +r.clicks : null,
+    cpa: ok(r.cpa) ? r.cpa : ok(r.purchases) && +r.purchases === 0 && +r.spend > 0 ? Infinity : r.cpa }));
+}
+
 /** Why a platform shows no tests, and what to do next. */
 export function noTestsWhy(id, { connected = true } = {}) {
   const what = id === 'google' ? 'a Google campaign or ad group' : id === 'tiktok' ? 'a TikTok campaign' : 'a Meta ad set or campaign';

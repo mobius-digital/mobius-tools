@@ -326,3 +326,10 @@ CREATE TABLE IF NOT EXISTS p_team_rating (person TEXT NOT NULL, week TEXT NOT NU
 CREATE TABLE IF NOT EXISTS slack_fyi (id INTEGER PRIMARY KEY AUTOINCREMENT, act_id TEXT NOT NULL DEFAULT '', lane TEXT NOT NULL, line TEXT NOT NULL,
   day TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (datetime('now')), posted_at TEXT, UNIQUE (act_id, day, lane, line));
 CREATE INDEX IF NOT EXISTS slack_fyi_open ON slack_fyi (posted_at, act_id);
+
+-- Named tests (2026-12-10, src/abtests.js; migration profit/worker/migrations/tests-001.sql). Also made on first use.
+CREATE TABLE IF NOT EXISTS p_test (
+  id TEXT PRIMARY KEY, act_id TEXT NOT NULL, test_key TEXT NOT NULL, platform TEXT NOT NULL, level TEXT,
+  object_name TEXT, question TEXT, read_on TEXT, started TEXT, takeaway TEXT, read_at TEXT, read_by TEXT,
+  created_at TEXT NOT NULL, created_by TEXT, updated_at TEXT, updated_by TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS p_test_key ON p_test (act_id, test_key);

@@ -328,6 +328,9 @@ export const CLIENT_RULES = [
   R('POST', '/api/notes', 'need', { fields: ['page', 'page_label', 'text', 'shot', 'version', 'viewport'] }),
   R('GET', '/api/notes', 'opt'),
   R('GET', '/api/notes/shot', 'none'),
+  /* Named tests (abtests.js, 2026-12-10): a client reads its own brand's named tests (question, read day, takeaway);
+     naming, marking read and removing are the team's. */
+  R('GET', '/api/abtests'),
   /* Requests and approvals (requests.js): the handler checks every item id against the brand. */
   R('GET', '/api/requests'),
   R('POST', '/api/requests'),
