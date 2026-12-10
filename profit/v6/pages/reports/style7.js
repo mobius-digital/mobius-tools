@@ -177,6 +177,7 @@ a.rp7-step:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
   .rp7-pname { font-size: 22px; }
   .rp7-hact { margin-left: 0; flex-basis: 100%; flex-wrap: wrap; }
   .rp7-hact { flex-wrap: nowrap; } .rp7-hact button { padding: 0 12px !important; } .rp7-hact button > span:not(.ic) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .rp7-hact .rp7-every, .rp7-hact .rp-every-btn, .rp7-hact .shr-btn.page { height: 44px; min-width: 44px; justify-content: center; }   /* a phone tap target (step 10, the 44px rule) */
   .rp7-hact .shr-btn.page { padding: 0 12px; } .rp7-hact .shr-btn.page > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 /* prior week marks stay readable on the glass hero in light mode */

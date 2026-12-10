@@ -112,6 +112,10 @@ export const WRITES = Object.freeze({
   'meetings.keep': W('ah', 'POST', '/api/meetings/keep'),
   'report.skip': W('ah', 'POST', '/api/report-skip'),
   'report.link': W('ah', 'POST', '/api/report-link'),
+  /* the monthly deck (Reports > Monthly > Export as slides, team only): AI writes the speaker notes from the report's
+     frozen numbers { act, period, start }; a person's edits are saved { act, period, start, notes: { slide: text } } */
+  'deck.notes': W('ah', 'POST', '/api/report-deck/notes'),
+  'deck.save': W('ah', 'PUT', '/api/report-deck'),
   /* the report builder (2026-12-01): save a brand's report layout (a v6 report spec, team only; use: true makes it the
      brand's layout), and pick or clear it (layout_id null = today's default order) */
   'layout.save': W('profit', 'PUT', '/api/dashboard'),

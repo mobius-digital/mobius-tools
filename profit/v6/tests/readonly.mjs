@@ -114,6 +114,8 @@ const ALLOWED = {
   'report.generate': { worker: 'ah', method: 'POST', path: '/api/report-generate' },
   'read.draft': { worker: 'ah', method: 'POST', path: '/api/report-read/draft' },
   'read.save': { worker: 'ah', method: 'PUT', path: '/api/report-read' },
+  'deck.notes': { worker: 'ah', method: 'POST', path: '/api/report-deck/notes' },
+  'deck.save': { worker: 'ah', method: 'PUT', path: '/api/report-deck' },
   'me.delivery':  { worker: 'ah', method: 'PUT',  path: '/api/me/delivery' },
   'me.prefs':     { worker: 'ah', method: 'PUT',  path: '/api/me/prefs' },
   'me.areas':     { worker: 'ah', method: 'PUT',  path: '/api/me/notify-areas' },

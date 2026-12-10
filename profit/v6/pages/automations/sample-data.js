@@ -713,6 +713,161 @@ export const SAMPLE_TEMPLATES = fill([
   }
  },
  {
+  "key": "number_unusual",
+  "group": "Ads",
+  "ready": true,
+  "on": false,
+  "tap": false,
+  "ai": false,
+  "note": "How it's calculated: Its usual range is the middle 80% of its own days over the 28 days before: 4 days in 5 land inside it. It needs at least 14 of those days synced. A day with no data is never counted as a zero. Costs like CPA set it off when they rise above the range.",
+  "automation": {
+   "name": "When store sales yesterday fell below its usual range, for any brand, tell the brand owner and the buyer.",
+   "brand": "all",
+   "when": {
+    "type": "usual_range",
+    "metric": "revenue"
+   },
+   "if": [],
+   "do": [],
+   "tell": {
+    "who": [
+     {
+      "kind": "role",
+      "role": "owner"
+     },
+     {
+      "kind": "role",
+      "role": "buyer"
+     }
+    ],
+    "text": ""
+   },
+   "state": "draft",
+   "template": "number_unusual",
+   "may_act_alone": false
+  },
+  "sentence": {
+   "text": "When store sales yesterday fell below its usual range, for any brand, tell the brand owner and the buyer.",
+   "parts": [
+    {
+     "t": "text",
+     "text": "When "
+    },
+    {
+     "t": "slot",
+     "key": "when.usual",
+     "text": "store sales"
+    },
+    {
+     "t": "text",
+     "text": " yesterday fell below its usual range"
+    },
+    {
+     "t": "text",
+     "text": ", for "
+    },
+    {
+     "t": "slot",
+     "key": "brand",
+     "text": "any brand"
+    },
+    {
+     "t": "text",
+     "text": ", tell "
+    },
+    {
+     "t": "slot",
+     "key": "tell.who.0",
+     "text": "the brand owner"
+    },
+    {
+     "t": "text",
+     "text": " and "
+    },
+    {
+     "t": "slot",
+     "key": "tell.who.1",
+     "text": "the buyer"
+    },
+    {
+     "t": "text",
+     "text": "."
+    }
+   ]
+  }
+ },
+ {
+  "key": "flow_stopped",
+  "group": "Email and SMS",
+  "ready": true,
+  "on": false,
+  "tap": false,
+  "ai": false,
+  "note": "How it's calculated: Counts the messages each Klaviyo flow sent in the last finished days against its own pace over the 28 days before. It sets off when a flow that sent at least 20 messages in those 28 days sends under a tenth of its usual. Flows switched off or still a draft in Klaviyo are left out. A quiet flow can also mean nobody set it off, and Klaviyo cannot tell those apart. Klaviyo brands only: a brand on Attentive or with no Klaviyo key is skipped.",
+  "automation": {
+   "name": "When a Klaviyo flow that was sending has sent nothing for 2 days, for any brand, tell the email owner.",
+   "brand": "all",
+   "when": {
+    "type": "flow_stopped",
+    "days": 2
+   },
+   "if": [],
+   "do": [],
+   "tell": {
+    "who": [
+     {
+      "kind": "role",
+      "role": "email_owner"
+     }
+    ],
+    "text": ""
+   },
+   "state": "draft",
+   "template": "flow_stopped",
+   "may_act_alone": false
+  },
+  "sentence": {
+   "text": "When a Klaviyo flow that was sending has sent nothing for 2 days, for any brand, tell the email owner.",
+   "parts": [
+    {
+     "t": "text",
+     "text": "When "
+    },
+    {
+     "t": "text",
+     "text": "a Klaviyo flow that was sending has sent nothing for "
+    },
+    {
+     "t": "slot",
+     "key": "when.days",
+     "text": "2 days"
+    },
+    {
+     "t": "text",
+     "text": ", for "
+    },
+    {
+     "t": "slot",
+     "key": "brand",
+     "text": "any brand"
+    },
+    {
+     "t": "text",
+     "text": ", tell "
+    },
+    {
+     "t": "slot",
+     "key": "tell.who.0",
+     "text": "the email owner"
+    },
+    {
+     "t": "text",
+     "text": "."
+    }
+   ]
+  }
+ },
+ {
   "key": "flow_drop",
   "group": "Email and SMS",
   "ready": false,
@@ -1392,6 +1547,14 @@ export const SAMPLE_OPTIONS = fill({
   {
    "id": "metric",
    "label": "A number crosses a line"
+  },
+  {
+   "id": "usual_range",
+   "label": "A number fell below its usual range"
+  },
+  {
+   "id": "flow_stopped",
+   "label": "An email flow stopped sending"
   }
  ],
  "when.status": [
@@ -1610,6 +1773,48 @@ export const SAMPLE_OPTIONS = fill({
   {
    "id": "above",
    "label": "over"
+  }
+ ],
+ "when.usual": [
+  {
+   "id": "revenue",
+   "label": "store sales",
+   "cost": false
+  },
+  {
+   "id": "orders",
+   "label": "orders",
+   "cost": false
+  },
+  {
+   "id": "new_customers",
+   "label": "new customers",
+   "cost": false
+  },
+  {
+   "id": "spend",
+   "label": "ad spend",
+   "cost": false
+  },
+  {
+   "id": "mer",
+   "label": "MER",
+   "cost": false
+  },
+  {
+   "id": "cpa",
+   "label": "CPA",
+   "cost": true
+  },
+  {
+   "id": "aov",
+   "label": "AOV",
+   "cost": false
+  },
+  {
+   "id": "roas",
+   "label": "Meta ROAS (Triple Whale)",
+   "cost": false
   }
  ],
  "if.days": [

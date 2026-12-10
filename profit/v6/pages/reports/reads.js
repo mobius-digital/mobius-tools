@@ -103,3 +103,14 @@ export async function reportLayouts(brand, { allowed = false } = {}) {
 }
 /* the sample brand's live layout for a period kind (what a report made now would freeze) */
 const sampleLiveLayout = (act, kind) => { const j = sampleLayouts(act); return liveFrom(j.dashboards.find(x => x.id === j.report_layout_id), kind); };
+
+/* ---------- the monthly deck's speaker notes (team only, Hiro game plan step 10) ----------
+   ah GET /api/report-deck?act=&period=&start=: { notes, ai, edited, notes_at, edited_at, edited_by, report_status }.
+   TEAM ONLY: the worker refuses a client; the page asks only for the team. The sample world keeps notes in the tab
+   (deck.js), so it never asks. -> { deck, state, stateNote } */
+export async function reportDeck(brand, p) {
+  if (!brand || brand === 'all' || !p || isSample()) return { deck: null, state: 'ok', stateNote: null };
+  const r = await load(`/api/report-deck?act=${enc(brand.id)}&period=${enc(p.kind)}&start=${enc(p.from)}`, 'ah', { maxAge: 0, fresh: true });
+  if (!r.data) return { deck: null, state: 'error', stateNote: r.error ? String(r.error.message || r.error) : 'Could not read the notes' };
+  return { deck: r.data, state: 'ok', stateNote: null };
+}

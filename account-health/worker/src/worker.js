@@ -41,6 +41,7 @@ import { lookupDoor, lookupSlack, lookupWhyTap } from './lookups.js';
 import { handleReview, reviewTick } from './review.js';
 import { handleAlerts, alertTick } from './alerts.js';
 import { handleAutomations, automationTick } from './automations.js';
+import { handleReportDeck } from './reportdeck.js';
 import { handleSocial, socialTick, serveSocialMedia, useFetch as socialFetch } from './social.js';
 import { handleSocialPost, socialPostTick, socialResultsTick, socialNudgeTick, handleSocialButton, useFetch as socialPostFetch } from './socialpost.js';
 import { handleMake as handleMakeApp, serveMakeMedia, runExit } from './make.js';
@@ -8133,7 +8134,9 @@ function strategistDeps() {
 }
 /* What checknow.js, alerts.js and the scheduled checks need from here. */
 /* Automations (automations.js): the same reads as the alerts, plus the report engine and who is asking. */
-function automationDeps() { return { ...autoDeps(), clientScope, brandsFor, resolveBrandId, makeReport, roleFor, emailAllowed, ownerEmail: 'cole@go-mobius-digital.com' }; }
+function automationDeps() { return { ...autoDeps(), clientScope, brandsFor, resolveBrandId, makeReport, roleFor, emailAllowed, ownerEmail: 'cole@go-mobius-digital.com',
+  /* the flow_stopped trigger reads the cached Klaviyo flows report for two date ranges (klaviyo.js, kept 6 hours) */
+  klaviyoView: (env, act, what, bg, opts) => klaviyoView(env, act, what, bg, opts) }; }
 function autoDeps() {
   return { getSetting, putSetting, listAccounts, localDate, localHourFrac, addDays, twSummary, twShift, metaAll, pickAction, PURCHASE_TYPES, xfetch,
     subCanAfford, centralHour, centralDate, slackApi, isAdmin, sessionEmail, goalsFor, daysInMonth, twMetaDaily, mintSession, postDashboard };
@@ -11974,6 +11977,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
          send). TEAM ONLY: not on brandguard CLIENT_RULES, and the handler refuses a client scope again. ---- */
       if (path === '/api/report-read' || path.startsWith('/api/report-read/')) {
         const r = await handleReportRead(request, env, path, url, readDeps());
+        if (r) return r;
+      }
+      /* ---- The monthly deck's speaker notes (2026-12-10, reportdeck.js): AI writes them from the frozen numbers on a
+         press (the automations AI day limit), the team edits them. TEAM ONLY, like How we read it. ---- */
+      if (path === '/api/report-deck' || path === '/api/report-deck/notes') {
+        const r = await handleReportDeck(request, env, path, url, { ...readDeps(), getSetting, putSetting });
         if (r) return r;
       }
       /* ---- Weekly / Monthly reports (interface = Mobius Profit's Reports tab) ---- */
