@@ -1,0 +1,312 @@
+<title>Lucky Live Weekend</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800;900&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one sticky tab bar, one panel at a time (hash routed). Status first, then the show, then what-ifs. */
+:root{
+  --bg:#f4f2ea; --panel:#fffdf6; --ink:#122219; --muted:#5d6b62; --line:#ddd7c6;
+  --green:#0c3322; --gold:#a97f12; --goldsoft:#f2e6c2; --tt:#1d6680; --ttsoft:#dbedf3;
+  --ok:#25744a; --oksoft:#dcefe2; --warn:#9a5a00; --warnsoft:#f8e7cc; --bad:#b02a20; --badsoft:#f7dcd8;
+  --display:"Archivo",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1611; --panel:#13221a; --ink:#ebe6d7; --muted:#9db0a4; --line:#28392f;
+  --green:#dcc78f; --gold:#e2b94b; --goldsoft:#3a3117; --tt:#7cc3dc; --ttsoft:#15303a;
+  --ok:#6cc58a; --oksoft:#173527; --warn:#f0a64a; --warnsoft:#3a2a12; --bad:#f2867c; --badsoft:#3d1c19; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1611; --panel:#13221a; --ink:#ebe6d7; --muted:#9db0a4; --line:#28392f;
+  --green:#dcc78f; --gold:#e2b94b; --goldsoft:#3a3117; --tt:#7cc3dc; --ttsoft:#15303a;
+  --ok:#6cc58a; --oksoft:#173527; --warn:#f0a64a; --warnsoft:#3a2a12; --bad:#f2867c; --badsoft:#3d1c19; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:15px/1.55 var(--body)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.wrap{max-width:960px;margin:0 auto;padding-block:22px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:22px}
+h1,h2,h3{font-family:var(--display);margin:0;color:var(--green);text-wrap:balance}
+h1{font-size:clamp(28px,5vw,40px);font-weight:900;letter-spacing:-.01em}
+h2{font-size:21px;font-weight:800}
+h3{font-size:15.5px;font-weight:800}
+p{margin:0}
+.eyebrow{font:800 11.5px var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.lead{font-size:16.5px;max-width:66ch}
+.sub{color:var(--muted);max-width:70ch}
+nav.tabs{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:8px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--line)}
+nav.tabs a{flex:none;font:700 13px var(--body);padding:7px 13px;border-radius:99px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none}
+nav.tabs a[aria-current="page"]{background:var(--green);color:var(--bg);border-color:var(--green)}
+nav.tabs a:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+section.panel{display:grid;gap:16px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:8px;align-content:start;min-width:0}
+ul,ol{margin:0;padding-left:20px;display:grid;gap:6px}
+.pill{display:inline-block;font:800 10.5px var(--display);letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;border-radius:5px;white-space:nowrap;justify-self:start}
+.p-ok{background:var(--oksoft);color:var(--ok)} .p-hand{background:var(--warnsoft);color:var(--warn)} .p-no{background:var(--badsoft);color:var(--bad)}
+.status{display:grid;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.srow{display:grid;grid-template-columns:96px 1fr;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:start}
+.srow:last-child{border-bottom:0}
+.srow small{display:block;color:var(--muted);font-size:13px;margin-top:2px}
+.tally{display:flex;flex-wrap:wrap;gap:10px}
+.tally div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:grid;min-width:110px}
+.tally b{font:900 26px var(--display);font-variant-numeric:tabular-nums}
+.tally .o b{color:var(--ok)} .tally .h b{color:var(--warn)} .tally .n b{color:var(--bad)}
+.tally span{font-size:12.5px;color:var(--muted)}
+.game{display:grid;grid-template-columns:40px 1fr;gap:12px;padding:14px;border-bottom:1px solid var(--line)}
+.game:last-child{border-bottom:0}
+.game > div{min-width:0}
+.num{font:900 22px var(--display);color:var(--gold);line-height:1.1}
+.apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-top:8px}
+.apps div{font-size:13px;padding:7px 10px;border-radius:7px;min-width:0}
+.apps .w{background:var(--goldsoft)} .apps .t{background:var(--ttsoft)}
+.apps b{font:800 10.5px var(--display);letter-spacing:.07em;text-transform:uppercase;display:block}
+.chip{display:inline-block;font:600 12.5px var(--body);padding:2px 8px;border-radius:5px;background:var(--goldsoft);margin:4px 4px 0 0}
+.tier{display:grid;grid-template-columns:120px 1fr;gap:14px;padding:14px;border-bottom:1px solid var(--line)}
+.tier:last-child{border-bottom:0}
+.tier > div{min-width:0;display:grid;gap:4px}
+.tier .v{font:900 24px var(--display);font-variant-numeric:tabular-nums;color:var(--green);line-height:1.1}
+.tier .v small{display:block;font:600 12px var(--body);color:var(--muted);margin-top:4px}
+.rule{border-left:3px solid var(--gold);padding:10px 14px;background:var(--panel);border-radius:0 8px 8px 0}
+.qa{display:grid;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.qa details{border-bottom:1px solid var(--line)}
+.qa details:last-child{border-bottom:0}
+.qa summary{cursor:pointer;padding:12px 14px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.qa summary::-webkit-details-marker{display:none}
+.qa summary::after{content:"+";font:800 18px var(--display);color:var(--gold);line-height:1}
+.qa details[open] summary::after{content:"−"}
+.qa summary:focus-visible{outline:2px solid var(--gold);outline-offset:-2px}
+.qa .a{padding:0 14px 14px}
+.qgroup{font:800 11.5px var(--display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:6px}
+.flow{display:grid;gap:10px}
+.lane{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:14px;display:grid;gap:10px;min-width:0}
+.steps{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px}
+.step{flex:1 1 130px;border-radius:8px;padding:8px 10px;font-size:13px;border:1px solid var(--line);background:var(--bg);min-width:0}
+.step b{display:block;font:800 12.5px var(--display);color:var(--green)}
+.step.off{border-style:dashed;color:var(--muted)}
+.arrow{align-self:center;color:var(--gold);font:900 16px var(--display)}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:13.5px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font:800 11.5px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.num2{font-variant-numeric:tabular-nums;white-space:nowrap}
+.blk{display:block;padding:3px 7px;border-radius:6px;margin:0 0 4px}
+.blk.w{background:var(--goldsoft)} .blk.t{background:var(--ttsoft)}
+.talk{background:var(--green);color:var(--bg);border-radius:12px;padding:18px;display:grid;gap:8px}
+.talk .eyebrow{color:var(--goldsoft)}
+.talk p{font-size:15.5px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .talk{background:var(--panel);color:var(--ink);border:1px solid var(--line)} :root:not([data-theme="light"]) .talk .eyebrow{color:var(--gold)}}
+:root[data-theme="dark"] .talk{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+:root[data-theme="dark"] .talk .eyebrow{color:var(--gold)}
+@media (max-width:520px){.srow,.tier{grid-template-columns:1fr;gap:6px}}
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:8px">
+  <div class="eyebrow">Lucky Golf · Fri Nov 27 to Mon Nov 30 · Central time</div>
+  <h1>Lucky Live Weekend</h1>
+  <p class="lead">Same 6 games on TikTok and Whatnot. The viewer count decides what you run. A follower giveaway is always on.</p>
+</header>
+
+<nav class="tabs" aria-label="Sections">
+  <a href="#status">Is it ready?</a><a href="#games">The 6 games</a><a href="#viewers">By viewer count</a><a href="#whatif">What if…</a><a href="#backend">Behind the scenes</a><a href="#schedule">Schedule</a><a href="#money">Money + pay</a>
+</nav>
+
+<section class="panel" id="p-status">
+  <h2>Is it ready?</h2>
+  <div class="tally">
+    <div class="o"><b>7</b><span>Ready</span></div>
+    <div class="h"><b>5</b><span>Done by hand</span></div>
+    <div class="n"><b>3</b><span>Not set up</span></div>
+  </div>
+  <div class="status">
+    <div class="srow"><span class="pill p-ok">Ready</span><div><b>Whatnot listings and prices</b><small>Deals with no polo, $40 mystery box, 10 covers 1 hybrid, hat wall, $1 clubs. Updated this morning.</small></div></div>
+    <div class="srow"><span class="pill p-ok">Ready</span><div><b>Whatnot show loads itself</b><small>Schedule the show in Whatnot and every game plus 5 giveaways drop in, in order, within a minute.</small></div></div>
+    <div class="srow"><span class="pill p-ok">Ready</span><div><b>Whatnot wins land in Showroom</b><small>Buy Now wins log themselves. Auction wins take one tap (which hat, cover or club).</small></div></div>
+    <div class="srow"><span class="pill p-ok">Ready</span><div><b>Mystery boxes in Showroom</b><small>Showroom fills the boxes before the show. Live, tap the number the buyer picked.</small></div></div>
+    <div class="srow"><span class="pill p-ok">Ready</span><div><b>Whatnot orders ship</b><small>After the show, Autopilot makes the Shopify orders and sends labels to Ceries.</small></div></div>
+    <div class="srow"><span class="pill p-ok">Ready</span><div><b>TikTok products</b><small>Shopify items are in the TikTok Shop. Orders go to Shopify and Ceries ships them.</small></div></div>
+    <div class="srow"><span class="pill p-ok">Ready</span><div><b>Live stock</b><small>Showroom turns a club red when a hand or loft is out. Whatnot Buy Now stock comes from Shopify.</small></div></div>
+    <div class="srow"><span class="pill p-hand">By hand</span><div><b>2-wedge set giveaway on Whatnot</b><small>The host adds it in the Whatnot app each night (Add giveaway). 30 seconds.</small></div></div>
+    <div class="srow"><span class="pill p-hand">By hand</span><div><b>TikTok giveaway winners</b><small>Use TikTok's giveaway tool. Write the winner's @name. Cole sends the item as a $0 order after the shift.</small></div></div>
+    <div class="srow"><span class="pill p-hand">By hand</span><div><b>TikTok golden tickets, cover draw, free hat</b><small>Write the @name and order number on the notepad. Cole adds the free wedge, hybrid or hat after the shift.</small></div></div>
+    <div class="srow"><span class="pill p-hand">By hand</span><div><b>Free hat at $140 on Whatnot</b><small>The runner adds the hat in Showroom as a Free bonus for that buyer.</small></div></div>
+    <div class="srow"><span class="pill p-hand">By hand</span><div><b>Props</b><small>Cole: 40 boxes, Sharpie, 40 index cards, deck of cards, 2 gold slips. Other hosts use envelopes.</small></div></div>
+    <div class="srow"><span class="pill p-no">Not set up</span><div><b>TikTok deal prices</b><small>TikTok sells at the website price until flash deals are made in TikTok Seller Center ($198, $148, $99, $149, $149).</small></div></div>
+    <div class="srow"><span class="pill p-no">Not set up</span><div><b>Mystery box on TikTok</b><small>Needs a $40 Mystery Box product in Shopify that TikTok approves (can take hours). Until then, boxes are Whatnot only.</small></div></div>
+    <div class="srow"><span class="pill p-no">Not set up</span><div><b>TikTok connected to Showroom</b><small>Built but off. It needs app keys from TikTok Partner Center. Not needed this weekend: the notepad covers it.</small></div></div>
+  </div>
+</section>
+
+<section class="panel" id="p-games" hidden>
+  <h2>The 6 games</h2>
+  <p class="sub">Run them in this order, then loop. Auctions run about 15 seconds on both apps (TikTok calls it LIVE Auction). TikTok's shop is on probation: 50 orders a day max, giveaways included.</p>
+  <div class="status">
+    <div class="game"><div class="num">1</div><div><h3>Club deals</h3>
+      <p>Hold the club up, say the website price, then the deal. Move on when it slows.</p>
+      <div><span class="chip">3 wedges $198</span><span class="chip">2 wedges $148</span><span class="chip">1 wedge $99</span><span class="chip">Putter $149</span><span class="chip">Hybrid $149</span></div>
+      <div class="apps"><div class="w"><b>Whatnot</b>In the show. Buyer picks hand and loft.</div><div class="t"><b>TikTok</b>Pin it, start the flash deal.</div></div></div></div>
+    <div class="game"><div class="num">2</div><div><h3>Mystery boxes: pick a number</h3>
+      <p>$40 each. Buyer picks a number, you open it on camera and read the card. Every box: hat, cover, towel, divot tool ($96 on the site). A few hold a putter, hybrid, full Lucky set or $100 gift card.</p>
+      <div class="apps"><div class="w"><b>Whatnot</b>Sell "Mystery Box - Pick a Number". Runner taps the number.</div><div class="t"><b>TikTok</b>Not until the product is approved. Tease it: "on Whatnot tonight".</div></div></div></div>
+    <div class="game"><div class="num">3</div><div><h3>Club on screen</h3>
+      <p>One wedge, putter or hybrid. Winner takes it. 5 in a row, only when 30+ are watching.</p>
+      <div class="apps"><div class="w"><b>Whatnot</b>$1 start auction.</div><div class="t"><b>TikTok</b>LIVE Auction from $1. The order is the exact club, nothing to log.</div></div></div></div>
+    <div class="game"><div class="num">4</div><div><h3>10 covers, 1 hybrid</h3>
+      <p>Buyer picks any cover off the wall (blade, mallet, driver, any color). After 10 sell, pull a card ace to 10: that buyer also gets a hybrid.</p>
+      <div class="apps"><div class="w"><b>Whatnot</b>Auction, buyer picks off the wall.</div><div class="t"><b>TikTok</b>Pin covers, count 10 orders on the notepad, then draw.</div></div></div></div>
+    <div class="game"><div class="num">5</div><div><h3>Hat wall</h3>
+      <p>Buyer picks a hat off the shelf. Two hide a golden ticket for a free wedge.</p>
+      <div class="apps"><div class="w"><b>Whatnot</b>Auction, buyer picks a hat.</div><div class="t"><b>TikTok</b>LIVE Auction of the exact hat you hold up. Wins #5 and #15 get the tickets.</div></div></div></div>
+    <div class="game"><div class="num">6</div><div><h3>Free hat at $140</h3>
+      <p>A rule you say all show: spend $140 in one show, get a free hat. A putter or 2 wedges gets you there.</p></div></div>
+  </div>
+  <div class="rule">Never sell towels, divot tools or single covers on their own. No polos this weekend. Draws use a deck of cards, never dice.</div>
+  <div class="talk">
+    <div class="eyebrow">Say this every stream</div>
+    <p>"Other shops give away stickers. We give away clubs."</p>
+    <p>"Our margin on these is thin. If you like it, buy on luckygolf.com. That's how we keep dropping product."</p>
+    <p>"Follow and stick around. We're building a crew here." Then read the chat out loud and say names, all show.</p>
+  </div>
+</section>
+
+<section class="panel" id="p-viewers" hidden>
+  <h2>What to run by viewer count</h2>
+  <p class="sub">Check the viewer count before every game. $1 starts only make money with a crowd. Under the line, start higher or sell at a set price.</p>
+  <div class="status">
+    <div class="tier"><div class="v">0–19<small>slow</small></div><div>
+      <p><b>No auctions.</b> Club deals and giveaways only. Talk to every person by name and say what's next ("putter giveaway at 30 viewers").</p>
+      <p class="sub">Still under 10 after 20 minutes: give away a wedge to pull people in, then back to deals.</p></div></div>
+    <div class="tier"><div class="v">20–49<small>building</small></div><div>
+      <p><b>Deals, mystery boxes, covers and hats.</b> Covers and hats from $1. No $1 clubs yet.</p></div></div>
+    <div class="tier"><div class="v">50+<small>good</small></div><div>
+      <p><b>All 6 games.</b> Club on screen from $1, 5 in a row.</p></div></div>
+    <div class="tier"><div class="v">60+<small>peak</small></div><div>
+      <p><b>Big giveaways.</b> 2-wedge set, putter or hybrid. Announce each one 15 minutes ahead.</p></div></div>
+  </div>
+  <div class="grid2">
+    <div class="box"><h3>Where each item breaks even</h3>
+      <ul><li>Cover or hat: <b>$8</b> (they always clear it)</li><li>Wedge or hybrid: <b>$23</b></li><li>Putter: <b>$36</b></li></ul>
+      <p class="sub">That's why $1 clubs wait for 50+ viewers.</p></div>
+    <div class="box"><h3>When something sells too low</h3>
+      <p>Honor it. Never cancel a win. Start the next one higher and go to deals for a bit.</p></div>
+  </div>
+</section>
+
+<section class="panel" id="p-whatif" hidden>
+  <h2>What if…</h2>
+  <p class="sub">Tap a question.</p>
+  <div class="qgroup">Selling</div>
+  <div class="qa">
+    <details><summary>Bids keep stalling low</summary><div class="a">Stop auctions. Run club deals for 10 minutes, start a giveaway, come back when viewers climb. See "By viewer count".</div></details>
+    <details><summary>Nobody is buying the deals</summary><div class="a">Switch games: mystery boxes, then the cover game. Tell a story about the club (who uses it, how it spins). Say the website price every time.</div></details>
+    <details><summary>The hand, loft or size they want is out</summary><div class="a">Showroom shows it red. Offer the closest one. Never promise something that's out. If they don't want the swap, say we'll refund it, and tell Cole.</div></details>
+    <details><summary>A buyer picks a box number that's taken</summary><div class="a">"That one's gone, pick another." Keep opened boxes off the table so only the numbers left are on camera.</div></details>
+    <details><summary>All the mystery boxes sold</summary><div class="a">Say "sold out, more next show" and say when. Showroom makes a new set for the next show.</div></details>
+    <details><summary>Someone wants a custom combo</summary><div class="a">Whatnot: yes if it's at least the deal price, sell it as a quick Buy Now. TikTok: send them to luckygolf.com.</div></details>
+    <details><summary>Someone asks for a discount code</summary><div class="a">These are the lowest prices of the year. The live deals are the discount.</div></details>
+  </div>
+  <div class="qgroup">Giveaways</div>
+  <div class="qa">
+    <details><summary>The winner doesn't answer</summary><div class="a">Whatnot handles it. On TikTok give them 5 minutes, then redraw.</div></details>
+    <details><summary>"Are these giveaways real?"</summary><div class="a">Name the last winner on air and what they won. It ships from our warehouse like any order.</div></details>
+    <details><summary>Can buyers get a better shot?</summary><div class="a">No. Every giveaway is for followers and free to enter. Never tie a giveaway to buying.</div></details>
+  </div>
+  <div class="qgroup">Tech</div>
+  <div class="qa">
+    <details><summary>The stream drops</summary><div class="a">Go live again right away on the Lucky account. Say "we're back" and restart the giveaway that was running.</div></details>
+    <details><summary>Showroom isn't showing wins</summary><div class="a">Keep selling. Write every win on the notepad (@name, item, price). Cole fixes it after the show.</div></details>
+    <details><summary>Bad wifi or phone dying</summary><div class="a">Phone on the charger the whole time. Switch to a phone hotspot if the video freezes.</div></details>
+    <details><summary>Two people try to go live on the same app</summary><div class="a">Only one live per app on the Lucky account. Check the group chat and the schedule before you start.</div></details>
+  </div>
+  <div class="qgroup">People and rules</div>
+  <div class="qa">
+    <details><summary>A troll in the chat</summary><div class="a">Mute or block. Don't answer it on air.</div></details>
+    <details><summary>"When does it ship?" or "Can I return it?"</summary><div class="a">"It ships from our warehouse and tracking comes by email. For returns, message us on luckygolf.com." Don't promise a date.</div></details>
+    <details><summary>TikTok warns or mutes the live</summary><div class="a">Never say gamble, bet or lottery. Say "every box has $96 of gear". Keep giveaways free to enter.</div></details>
+    <details><summary>A host can't make their shift</summary><div class="a">Text the group at least 2 hours before. The host before stays on longer, or we skip the slot.</div></details>
+    <details><summary>Ending your shift</summary><div class="a">Run one last giveaway, say who's on next and when. If they're there, have them join as a guest, then end. They start right after.</div></details>
+  </div>
+</section>
+
+<section class="panel" id="p-backend" hidden>
+  <h2>Behind the scenes</h2>
+  <p class="sub">Whatnot is connected to Showroom through Whatnot's API. TikTok is not connected to Showroom. It runs through Shopify instead.</p>
+  <div class="flow">
+    <div class="lane">
+      <div class="eyebrow">Whatnot · connected</div>
+      <div class="steps">
+        <div class="step"><b>Showroom</b>Built the listings, loads them into each show</div><div class="arrow">→</div>
+        <div class="step"><b>Whatnot show</b>Buyer wins or buys</div><div class="arrow">→</div>
+        <div class="step"><b>Showroom live feed</b>Buy Now logs itself. Auction = 1 tap.</div><div class="arrow">→</div>
+        <div class="step"><b>Autopilot</b>After the show: Shopify order + label</div><div class="arrow">→</div>
+        <div class="step"><b>Ceries</b>Packs and ships</div>
+      </div>
+    </div>
+    <div class="lane">
+      <div class="eyebrow">TikTok · through Shopify</div>
+      <div class="steps">
+        <div class="step"><b>Shopify</b>Products sync to the TikTok Shop</div><div class="arrow">→</div>
+        <div class="step"><b>TikTok live</b>Buyer buys the pinned item</div><div class="arrow">→</div>
+        <div class="step"><b>Shopify order</b>Arrives by itself</div><div class="arrow">→</div>
+        <div class="step"><b>Ceries</b>Packs and ships</div>
+      </div>
+      <div class="steps">
+        <div class="step"><b>Notepad</b>Giveaway winners, golden tickets, cover draw, free hats</div><div class="arrow">→</div>
+        <div class="step"><b>Cole after the shift</b>Makes $0 Shopify orders</div><div class="arrow">→</div>
+        <div class="step"><b>Ceries</b>Ships</div>
+      </div>
+      <div class="steps"><div class="step off"><b>Showroom TikTok mode</b>Built, switched off. Needs TikTok Partner Center keys. After the weekend.</div></div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="box"><h3>Whatnot runner's job</h3>
+      <ol><li>Open showroom.luckygolf.com, pick tonight's show.</li><li>Before going live: make the mystery boxes, write the cards.</li><li>Live: tap each auction win (which hat, cover, club, box number).</li><li>Someone hits $140: add a hat as Free bonus.</li></ol></div>
+    <div class="box"><h3>TikTok host's notepad</h3>
+      <ul><li>Giveaway winners (@name, prize)</li><li>Hat orders #5 and #15 (golden tickets)</li><li>Cover game: the 10 orders, then the one drawn</li><li>Anyone who spent $140</li></ul>
+      <p class="sub">Text a photo of it to Cole when the shift ends.</p></div>
+  </div>
+</section>
+
+<section class="panel" id="p-schedule" hidden>
+  <h2>Schedule</h2>
+  <p class="sub">Each host goes live from their own phone on the Lucky account. Two lives at once at most: one TikTok, one Whatnot.</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Day</th><th>TikTok</th><th>Whatnot</th></tr></thead>
+    <tbody>
+      <tr><td><b>Fri 27</b><br><span class="sub">Black Friday</span></td><td><span class="blk t">12–3pm Dan</span><span class="blk t">3–6pm Jay</span><span class="blk t">6–9pm Cole (first test)</span><span class="blk t">9–11pm Jay</span></td><td><span class="blk w">7–10pm Dan</span></td></tr>
+      <tr><td><b>Sat 28</b></td><td><span class="blk t">9am–12 Cole</span><span class="blk t">12–3pm Jay</span><span class="blk t">3–6pm Dan</span><span class="blk t">6–9pm Jay</span></td><td><span class="blk w">7–10pm Cole · 40 boxes</span></td></tr>
+      <tr><td><b>Sun 29</b></td><td><span class="blk t">11am–2 Dan</span><span class="blk t">2–5pm Cole</span><span class="blk t">5–8pm Jay</span></td><td><span class="blk w">6–9pm Dan</span></td></tr>
+      <tr><td><b>Mon 30</b><br><span class="sub">Cyber Monday</span></td><td><span class="blk t">9am–12 Dan</span><span class="blk t">12–3pm Jay</span><span class="blk t">3–6pm Jay's girlfriend</span><span class="blk t">6–9pm Dan</span><span class="blk t">9pm–12 Jay</span></td><td><span class="blk w">7–11pm Cole · last call</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section class="panel" id="p-money" hidden>
+  <h2>Money + pay</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Game</th><th>What we keep</th><th>Note</th></tr></thead>
+    <tbody>
+      <tr><td>Club deals</td><td class="num2">60–75¢ per $1</td><td>The money maker. Push these.</td></tr>
+      <tr><td>Mystery boxes $40</td><td class="num2">about 30¢ per $1</td><td>Even with the big prizes inside.</td></tr>
+      <tr><td>Club on screen</td><td class="num2">profit over $23 / $36</td><td>Wedge or hybrid / putter. Crowd only.</td></tr>
+      <tr><td>Covers and hats</td><td class="num2">break even at $8</td><td>The hook, not the profit.</td></tr>
+      <tr><td>Giveaways</td><td class="num2">about $125 a night</td><td>The cost of new followers.</td></tr>
+    </tbody>
+  </table></div>
+  <div class="grid2">
+    <div class="box"><h3>Platform fees</h3>
+      <ul><li><b>Whatnot:</b> 8% + 2.9% + 30¢ per order. Buyer pays shipping.</li><li><b>TikTok:</b> about 6–8% per order.</li></ul></div>
+    <div class="box"><h3>Commission</h3>
+      <p><b>Jay and Jay's girlfriend: flat 10%</b> of what sells on their shift. Every weekend price is under 75% of retail, so 10% is what the normal rule pays anyway. Cole and Dan take no cut.</p></div>
+  </div>
+</section>
+</div>
+
+<script>
+(function(){
+  var ids=['status','games','viewers','whatif','backend','schedule','money'];
+  function show(){
+    var h=(location.hash||'').slice(1); if(ids.indexOf(h)<0) h='status';
+    ids.forEach(function(id){var p=document.getElementById('p-'+id); if(p) p.hidden=(id!==h);});
+    document.querySelectorAll('nav.tabs a').forEach(function(a){ if(a.getAttribute('href')==='#'+h) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
+  }
+  window.addEventListener('hashchange',function(){show(); window.scrollTo(0,0);});
+  show();
+})();
+</script>
