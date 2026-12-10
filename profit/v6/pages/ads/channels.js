@@ -58,6 +58,22 @@ function nil(why) {
 }
 const logoOf = r => (r.logo ? svgNode(sourceLogo(r.logo, 16)) : h('span', { class: 'ch-dot', 'aria-hidden': 'true' }, ic(r.id === 'organic' ? 'users' : r.page ? 'mail' : 'store')));
 
+/** The paid rows the chart draws (Meta, Google, TikTok) from an allChannels answer: [{ id, label }]. */
+export const paidOf = t => (t.rows || []).filter(r => r.kind === 'paid' && ['meta', 'google', 'tiktok'].includes(r.tab || r.id)).map(r => ({ id: r.tab || r.id, label: r.label }));
+/** Each paid platform's credited sales and own spend by day for win: [{ id, label, rows: [{ date, spend, sales }] }].
+    The over time window reads it again for a longer span (channels7.js). */
+export async function channelSeries(brand, win, model, paid) {
+  const opts = { model };
+  return Promise.all(paid.map(async r => {
+    const p = r.id;
+    const [sl, sp] = await Promise.all([creditedSales(brand, p, win, opts).catch(() => null), platformSpend(brand, p, win, opts).catch(() => null)]);
+    const by = new Map();
+    ((sp && sp.series) || []).forEach(x => by.set(x.date, { date: x.date, spend: x.value, sales: null }));
+    ((sl && sl.series) || []).forEach(x => { const o = by.get(x.date) || { date: x.date, spend: null }; o.sales = x.value; by.set(x.date, o); });
+    return { id: p, label: r.label, rows: [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1)) };
+  }));
+}
+
 export default {
   title: 'Ads',
   controls: ['range', 'attribution'],
@@ -66,16 +82,7 @@ export default {
     if (!ctx.brand) return { noBrand: true };
     const t = await allChannels(ctx.brand, ctx.win, { model: ctx.attribution });
     /* the chart (v7, 12-05): each paid platform's credited sales and own spend by day, the reads its own tab uses */
-    const opts = { model: ctx.attribution };
-    const paid = (t.rows || []).filter(r => r.kind === 'paid' && ['meta', 'google', 'tiktok'].includes(r.tab || r.id));
-    const series = await Promise.all(paid.map(async r => {
-      const p = r.tab || r.id;
-      const [sl, sp] = await Promise.all([creditedSales(ctx.brand, p, ctx.win, opts).catch(() => null), platformSpend(ctx.brand, p, ctx.win, opts).catch(() => null)]);
-      const by = new Map();
-      ((sp && sp.series) || []).forEach(x => by.set(x.date, { date: x.date, spend: x.value, sales: null }));
-      ((sl && sl.series) || []).forEach(x => { const o = by.get(x.date) || { date: x.date, spend: null }; o.sales = x.value; by.set(x.date, o); });
-      return { id: p, label: r.label, rows: [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1)) };
-    }));
+    const series = await channelSeries(ctx.brand, ctx.win, ctx.attribution, paidOf(t));
     return { t, series };
   },
   render(el, ctx, d) {

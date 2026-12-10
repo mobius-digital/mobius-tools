@@ -55,6 +55,8 @@ export const RELEASES = [
           ['Named tests.', 'Our team can name any ad set, ad group or campaign as a test, write the question it answers and the day to read it, and write down what it showed.'],
         ],
         link: { line: 'creative', tab: 'tests' } },
+      { id: 'ads-over-time', tag: 'Improved', where: 'Ads > Overview, Meta, Google and TikTok', title: 'Ads charts can show the last 90 days or 12 months',
+        text: 'The spend and sales charts on Ads have the same Over time choice as Home and Store: match the dates at the top, or look back 90 days or 12 months by day, week or month. Your pick is kept.' },
       { id: 'card-habits', tag: 'Improved', where: 'Every page', title: 'Every card says what it shows, and how it is worked out',
         text: 'Cards now carry a short sentence under the title, and the ones with worked out numbers have a How it’s calculated fold at the foot that also says the limits.',
         bullets: [

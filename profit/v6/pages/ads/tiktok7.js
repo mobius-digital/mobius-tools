@@ -6,6 +6,7 @@
    TikTok's own count beside it as "TikTok says". The header now names Triple Whale for results, not only TikTok.
    Read only. */
 
+import { trendChoice } from '../../window.js';
 import { h, ic } from '../../kit.js';
 import { card, table7, stateBox, stateChip, metricPop } from '../../kit/v7.js';
 import { tiktokGoal } from './other-view.js';
@@ -88,5 +89,6 @@ export function renderTiktok7(el, ctx, d) {
     c.append(h('p', { class: 'l7-note' }, 'No TikTok goal set, so ROAS and CPA aren’t judged against one. ', h('a', { class: 'l7-quiet-a', href: '#/brand/' + slug + '/settings/index' }, 'Set a TikTok goal')));
   }
   /* spend by day: a card only past 14 bars; a short range draws its days inside the Ad spend tile */
-  if (wantsSpendCard(win, days)) page.append(spendCard({ name: T, rows: days, win, cur, model }));
+  /* or whenever the person keeps a longer over time window (it reaches past the dates at the top) */
+  if (wantsSpendCard(win, days) || trendChoice().span !== 'match') page.append(spendCard({ name: T, rows: days, win, cur, model, brand, platform: 'tiktok' }));
 }

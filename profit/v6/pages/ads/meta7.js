@@ -18,13 +18,14 @@ import { h, ic } from '../../kit/v7-dom.js';
 import { AI_NAME } from '../../config.js';
 import { numText } from '../../kit/number.js';
 import { modelLabel, modelOf, pixelModel } from '../../sources.js';
-import { foldChanges, foldSame, platformSpend } from '../../metrics.js';
+import { foldChanges, foldSame, platformSpend, creditedSales } from '../../metrics.js';
+import { windowFor, trendChoice, setTrend, trendWindow } from '../../window.js';
 import { changeOverview, overviewLines } from './changes-sum.js';
 import { callsFor, callFor } from '../../calls.js';
 import { isSample } from '../../data.js';
 import { setWriter } from '../../write.js';
 import { queryNow } from '../../kit/query.js';
-import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip } from '../../kit/v7.js';
+import { card, tile, stateChip, btn, sheet7, table7, withTable, channelLines, adSetRow, stateBox, relTime, rise, metricPop, statGrid, funnel, skeleton7, treeTable7, search7, select7, chip, trendControl } from '../../kit/v7.js';
 import { bucketFor, bucketSeries } from '../home/v7.js';
 import { deliveryOf, derive, withShares, chartDays, salesSpendDays } from './model.js';
 import { openAdPanel } from './detail.js';
@@ -507,36 +508,77 @@ class Meta7 {
   findSet(adId) { for (const s of this.sets) if ((s.children || []).some(a => String(a.id) === String(adId))) return s; return null; }
 
   /* ---------- 3. paired cards ---------- */
-  days() {
-    const { spend, sales, paid, tree } = this.d;
+  /** The chart's rows from a read d ({ spend, sales, paid?, tree? }), bucketed by grain (null = by the length). A longer
+      over time read has no campaign tree, so ROAS there is sales over all spend, and left out when lead ads spent. */
+  days(d = this.d, pick = null) {
+    const { spend, sales, paid, tree } = d;
     const tPaid = (paid && paid.series) || [];
     const leadSpend = !!(spend.breakdown && spend.breakdown.rows.some(r => r.id === 'lead_ads' && r.value > 0));
-    const days = chartDays({ spend: spend.series || [], sales: sales.series || [], salesSpend: salesSpendDays(tPaid, tree.campaigns || []), leadSpend });
-    const n = days.length, grain = bucketFor(n);
+    const days = chartDays({ spend: spend.series || [], sales: sales.series || [], salesSpend: tree ? salesSpendDays(tPaid, tree.campaigns || []) : null, leadSpend });
+    const n = days.length, grain = pick || bucketFor(n);
     if (grain === 'day') return { grain, leadSpend, rows: days.map(x => ({ from: x.date, to: x.date, spend: x.spend, base: x.salesSpend, sales: x.sales })) };
     const B = k => bucketSeries(days.map(x => ({ date: x.date, value: x[k] })), grain);
     const sp = B('spend'), sa = B('sales'), ba = B('salesSpend');
     return { grain, leadSpend, rows: sp.map((p, i) => ({ from: p.from, to: p.to, spend: p.value, base: ba[i] ? ba[i].value : null, sales: sa[i] ? sa[i].value : null })) };
   }
 
+  /** The over time read for a longer span: Meta spend and credited sales only (no compare, no tree). Kept per span. */
+  trendRead(span) {
+    const key = span.from + '/' + span.to;
+    this.trendReads = this.trendReads || new Map();
+    if (!this.trendReads.has(key)) {
+      const w = windowFor(this.b, { preset: 'custom', from: span.from, to: span.to });
+      const opts = { compare: 'none', model: this.d.model };
+      const p = Promise.all([platformSpend(this.b, 'meta', w, opts), creditedSales(this.b, 'meta', w, opts)]).then(([spend, sales]) => ({ spend, sales, w }));
+      p.catch(() => this.trendReads.delete(key));
+      this.trendReads.set(key, p);
+    }
+    return this.trendReads.get(key);
+  }
+
   chartCard() {
-    const { spend, sales, ro } = this.d, w = this.win;
-    const salesOk = sales.state !== 'error' && okN(sales.value);
-    const el = card({ title: 'Spend and sales by day', win: winText(w), cls: 'l7-spsl', sub: 'What Meta spent each day against the sales it was credited with.',
-      how: { text: 'Spend is Meta’s own. Sales are ' + this.credit + ' for Meta ads, on the day of the order. A long range is drawn by week.', limits: 'Sales credit for the last day or two can still grow as late orders are matched to clicks.' } });
-    const { grain, rows, leadSpend } = this.days();
-    if (rows.length < 2) { el.append(h('p', { class: 'l7-note' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.')); return el; }
-    const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));
-    const chart = channelLines({ label: 'Meta spend and credited sales by ' + grain, labels, fmt: money, axis: short, height: 290,
-      series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--ink-2)', values: rows.map(r => r.spend) }] });
-    el.append(withTable(chart, {
-      cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
-      rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
-      total: { d: 'Total', spend: okN(spend.value) ? +spend.value : rows.reduce((a, r) => a + (+r.spend || 0), 0), sales: salesOk ? +sales.value : null, roas: salesOk && okN(ro.value) ? +ro.value : null },
-    }, { label: 'Show spend and sales as' }));
-    /* the Chart / Table switch sits in the card's head, so the chart starts right under the title */
-    const sw = el.querySelector('.l7-view-sw'), head = el.querySelector('.l7-card-h');
-    if (sw && head) head.insertBefore(sw, head.querySelector('.l7-win'));
+    const w = this.win;
+    const word = g => (g === 'day' ? 'day' : g === 'week' ? 'week' : 'month');
+    let tc = trendChoice();
+    const first = trendWindow(w, tc);
+    const el = card({ title: 'Spend and sales by ' + word(first ? first.grain : 'day'), win: first && !first.matched ? first.label : winText(w), cls: 'l7-spsl',
+      sub: 'What Meta spent against the sales it was credited with. The chart can reach further back than the dates at the top.',
+      how: { text: 'Spend is Meta’s own. Sales are ' + this.credit + ' for Meta ads, on the day of the order. Pick Last 90 days or Last 12 months above the chart to see further back; the dates at the top stay as they are.',
+        limits: ['Sales credit for the last day or two can still grow as late orders are matched to clicks.', 'On a longer window ROAS is sales over all Meta spend, and is left out when lead ads spent.', 'A week or month cut by the start of the window reads low.'] } });
+    const out = h('div');
+    el.append(h('div', { class: 'l7-twrap' }, trendControl({ value: tc, onChange: v => { tc = setTrend(v); paint(); } }), out));
+    let ticket = 0;
+    const draw = (d, span, longer) => {
+      const { grain, rows, leadSpend } = this.days(d, span ? span.grain : null);
+      const h2 = el.querySelector('h2'); if (h2) h2.textContent = 'Spend and sales by ' + word(grain);
+      const pill = el.querySelector('.l7-win'); if (pill) pill.textContent = longer ? span.label : winText(w);
+      if (rows.length < 2) return out.replaceChildren(h('p', { class: 'l7-note' }, w.partial && !longer ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.'));
+      const { spend, sales } = d, ro = longer ? null : this.d.ro;
+      const salesOk = sales.state !== 'error' && okN(sales.value);
+      const labels = rows.map(r => (grain === 'day' ? md(r.from) : grain === 'week' ? 'Week of ' + md(r.from) : MON[+r.from.slice(5, 7) - 1] + ' ' + r.from.slice(0, 4)));
+      const chart = channelLines({ label: 'Meta spend and credited sales by ' + word(grain), labels, fmt: money, axis: short, height: 290,
+        series: [{ label: 'Sales (' + this.credit + ')', color: 'var(--ember)', values: rows.map(r => r.sales) }, { label: 'Spend (Meta)', color: 'var(--ink-2)', values: rows.map(r => r.spend) }] });
+      const spendTotal = okN(spend.value) ? +spend.value : rows.reduce((a, r) => a + (+r.spend || 0), 0);
+      const roTotal = longer ? (leadSpend || !salesOk ? null : div(+sales.value, spendTotal)) : salesOk && okN(ro && ro.value) ? +ro.value : null;
+      out.replaceChildren(withTable(chart, {
+        cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
+        rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
+        total: { d: 'Total', spend: spendTotal, sales: salesOk ? +sales.value : null, roas: roTotal },
+      }, { label: 'Show spend and sales as' }));
+      /* the Chart / Table switch sits in the card's head, so the chart starts right under the title */
+      const sw = out.querySelector('.l7-view-sw'), head = el.querySelector('.l7-card-h');
+      el.querySelectorAll('.l7-card-h > .l7-view-sw').forEach(x => x !== sw && x.remove());
+      if (sw && head) head.insertBefore(sw, head.querySelector('.l7-win'));
+    };
+    const paint = () => {
+      const my = ++ticket;
+      const span = trendWindow(w, tc);
+      if (!span || span.matched) return draw(this.d, span, false);
+      out.replaceChildren(h('p', { class: 'l7-note', 'aria-live': 'polite' }, 'Reading Meta spend and sales for ' + span.label + '.'), skeleton7('line'));
+      this.trendRead(span).then(d => { if (my === ticket && el.isConnected !== false) draw(d, span, true); },
+        e => { if (my === ticket) out.replaceChildren(stateBox({ kind: 'error', title: 'The longer window did not load', text: (e && e.message) || 'Try again in a moment.', action: 'Try again', onAction: paint })); });
+    };
+    paint();
     return el;
   }
 
