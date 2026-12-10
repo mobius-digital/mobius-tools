@@ -246,10 +246,10 @@ await ok('Brand settings: one Frame copy switch per brand, the team only, writte
   assert.match(v, /read\('\/api\/production\/frame-copy'/);
 });
 
-await ok('the every-brand board says where it sits: Creative / Production, with the picked brand\'s Library and What works', () => {
+await ok('the every-brand board says where it sits: Work / Production (Menu v2), with the picked brand\'s Files and What works', () => {
   const b = src('pages/creative/board7.js');
-  assert.match(b, /'Creative'\), h\('span', \{ class: 'sep'/);
-  assert.match(b, /href\('library'\)/); assert.match(b, /href\('what-works'\)/);
+  assert.match(b, /'Work'\), h\('span', \{ class: 'sep'/);
+  assert.match(b, /href\('files\/index'\)/); assert.match(b, /href\('creative\/what-works'\)/);
 });
 
 setWriter(null);

@@ -119,11 +119,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   function drawPlace() {
     if (!every) { placeEl.hidden = true; return; }
     const b = st.brand && (s.brands || []).find(x => x.id === st.brand);
-    const href = tab => '#/brand/' + encodeURIComponent((b && (b.slug || b.id)) || '') + '/creative/' + tab;
-    swap(placeEl, h('span', { class: 'area' }, ic('image'), 'Creative'), h('span', { class: 'sep', 'aria-hidden': 'true' }, '/'),
+    /* Menu v2 (Dec 9): Production sits under Work beside Files; What works stays under Creative */
+    const href = path => '#/brand/' + encodeURIComponent((b && (b.slug || b.id)) || '') + '/' + path;
+    swap(placeEl, h('span', { class: 'area' }, ic('board'), 'Work'), h('span', { class: 'sep', 'aria-hidden': 'true' }, '/'),
       h('b', { 'aria-current': 'page' }, 'Production', h('span', { class: 'b7-quiet' }, b ? ', ' + b.name : ', every brand')),
-      b ? h('span', { class: 'b7-siblings' }, h('a', { href: href('library') }, 'Library'), h('a', { href: href('what-works') }, 'What works'))
-        : h('span', { class: 'b7-quiet' }, 'Pick a brand for its Library and What works'));
+      b ? h('span', { class: 'b7-siblings' }, h('a', { href: href('files/index') }, 'Files'), h('a', { href: href('creative/what-works') }, 'What works'))
+        : h('span', { class: 'b7-quiet' }, 'Pick a brand for its Files and What works'));
   }
 
   /* ---------- the bar ---------- */
