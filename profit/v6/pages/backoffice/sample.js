@@ -32,6 +32,8 @@ export function sampleBackoffice(state) {
     test_copy: sampleTestCopy(state),
     jobs: sampleJobs(state),
     usage: sampleUsage(state),
+    labs: state === 'off' ? {} : { 'new-reports': ['sam@example.com'] },
+    audit: sampleAudit(state),
   };
 }
 
@@ -52,6 +54,7 @@ function sampleReleases(state) {
 export function sampleWrite(name, body) {
   if (name === 'backoffice.fixed') return { ok: true, fixed_at: body.undo ? null : new Date().toISOString() };
   if (name === 'backoffice.rollback') return { ok: true, started: true };
+  if (name === 'backoffice.labs') return { ok: true };
   return { error: 'Not in the sample.' };
 }
 
@@ -94,4 +97,17 @@ function sampleUsage(state) {
     f('Creative tagging', 1.9, 1200, 0.4, 'claude-haiku-4-5'), f('Free lookups', 0.12, 340, 0.03, 'claude-haiku-5-5')];
   return { recorded: true, days: 30, from: '', today: '', pages, people, since: '2026-11-11',
     spend: { total: 53.02, total7: 13.93, today: 1.99, features, daily: [], since: '2026-11-11' } };
+}
+
+function sampleAudit(state) {
+  if (state === 'off' || state === 'empty') return { rows: [], people: [], more: null };
+  const r = (id, m, who, method, path, body, act = null, source = 'engine') => ({ id, at: ago(m), who, source, method, path, act, status: 200, body });
+  const rows = [
+    r(9, 6, 'pat@example.com', 'POST', '/api/meta/write', '{"act":"brand_demo","kind":"budget","object":"Prospecting","amount":120}', 'brand_demo'),
+    r(8, 40, 'sam@example.com', 'PUT', '/api/accounts/brand_demo', '{"target_cpa":42,"name":"Demo Golf"}', 'brand_demo', 'profit'),
+    r(7, 95, 'jo@example.com', 'POST', '/api/requests', '{"act":"brand_demo","kind":"request","title":"New photos for the sale"}', 'brand_demo'),
+    r(6, 60 * 5, 'pat@example.com', 'PUT', '/api/settings', '{"morningDm":"on","token":"(hidden)"}'),
+    r(5, 60 * 26, 'admin key', 'POST', '/api/calendar/event', '{"act":"brand_demo","name":"Holiday sale","start":"2026-12-18"}', 'brand_demo'),
+  ];
+  return { rows, people: [{ who: 'pat@example.com', n: 14, last_at: ago(6) }, { who: 'sam@example.com', n: 6, last_at: ago(40) }, { who: 'jo@example.com', n: 2, last_at: ago(95) }], more: null };
 }

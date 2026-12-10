@@ -74,6 +74,8 @@ import { handleNotifyAreas } from './notifyareas.js';
 import { morningTick, handleMorning } from './morning.js';
 import { coleMorningTick, handleColeMorning, goalMer } from './colemorning.js';
 import { handleBackoffice, recordError } from './backoffice.js';
+import { copyFor, auditNote, pruneAudit } from './audit.js';
+import { labsFor } from './labs.js';
 import { handleMorningReport, breakEvenOf } from './morningreport.js';
 import { handleBuyingCheckin } from './buyingcheckin.js';
 import { brandNow } from './checknow.js';
@@ -9023,6 +9025,7 @@ const AH_APP = {
       env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
       const nightStart = Date.now();
       ctx.waitUntil(pruneUsage(env).catch(() => {}));
+      ctx.waitUntil(pruneAudit(env).catch(() => {}));
       ctx.waitUntil(nightly(env).then(() => recordTick(env, 'nightly', null, Date.now() - nightStart),
         e => recordTick(env, 'nightly', null, Date.now() - nightStart, e && e.message || 'failed')));
     }
@@ -9067,8 +9070,12 @@ const AH_APP = {
         stack: e && e.stack, who: await sessionEmail(env, request).catch(() => null) }))();
       try { ctx.waitUntil(p); } catch { /* no ctx in a test */ }
     };
+    /* Back office audit log (audit.js): every change a person makes through this worker, one row, in the background. */
+    const auditCopy = copyFor(request);
+    const auditWho = () => (env.ADMIN_TOKEN && request.headers.get('Authorization') === 'Bearer ' + env.ADMIN_TOKEN) ? 'admin key' : sessionEmail(env, request);
     try {
       const res = await guardBrands(request, env, sessionEmail, r => AH_APP.handle(r || request, env, ctx), CORS);
+      if (auditCopy) { try { ctx.waitUntil(auditNote(env, request, auditCopy, res, { source: 'engine', who: auditWho })); } catch { /* no ctx in a test */ } }
       if (res && res.status >= 500) {
         let msg = null;
         try { const t = await res.clone().text(); msg = (JSON.parse(t).error) || t.slice(0, 300); } catch { /* not JSON */ }
@@ -10971,7 +10978,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
          (roleFor, settings.userRoles); every write but its own prefs is refused for it above, so v6 draws no team
          button for it (2026-12-01 audit, ISO-2). The owner is never a viewer. */
       const viewer = !isOwner && !!sess?.email && (await roleFor(env, sess.email)) === 'viewer';
-      return json({ email: sess?.email || null, exp: sess?.exp || null, master: adminKey, role: isOwner ? 'owner' : 'team', ...(viewer ? { access: 'viewer' } : {}) });
+      /* labs: the unfinished screens this teammate was picked for (labs.js). The owner sees every lab, so none listed. */
+      const labs = !isOwner && sess?.email ? await labsFor(env, sess.email).catch(() => []) : [];
+      return json({ email: sess?.email || null, exp: sess?.exp || null, master: adminKey, role: isOwner ? 'owner' : 'team', ...(viewer ? { access: 'viewer' } : {}), ...(labs.length ? { labs } : {}) });
     }
 
     try {

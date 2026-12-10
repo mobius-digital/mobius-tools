@@ -198,3 +198,61 @@ export function featureWords(f) {
   return `${f.feature}: ${usd(f.usd)}, ${f.calls} call${f.calls === 1 ? '' : 's'}` + (f.usd7 ? ` (${usd(f.usd7)} this week)` : '')
     + (m ? `, mostly ${m.model}${m.guessed ? ' (priced as Opus 5.5)' : ''}` : '');
 }
+
+/* ---------------- labs and the audit log (step 6) ---------------- */
+
+/** Every lab to show: the ones marked in the menu (lines) plus any saved with people but no line yet.
+    [{ id, lines: ['Label', ...], people: [emails] }], marked ones first, then by name. */
+export function labRows(saved, lines) {
+  const by = new Map();
+  for (const l of lines || []) { const r = by.get(l.id) || { id: l.id, lines: [], people: [] }; r.lines.push(l.label); by.set(l.id, r); }
+  for (const [id, people] of Object.entries(saved || {})) { const r = by.get(id) || { id, lines: [], people: [] }; r.people = (people || []).slice(); by.set(id, r); }
+  return [...by.values()].sort((a, b) => (b.lines.length > 0) - (a.lines.length > 0) || a.id.localeCompare(b.id));
+}
+
+/** The Labs card's answer line. */
+export function labsAnswer(rows) {
+  if (!(rows || []).length) return 'No screen is behind a lab right now. Mark a menu line with lab: \'<name>\' and it shows only to you and the people you pick here.';
+  const live = rows.filter(r => r.lines.length), n = live.length;
+  const people = new Set(rows.flatMap(r => r.people)).size;
+  return (n ? `${n} unfinished ${n === 1 ? 'screen is' : 'screens are'} behind a lab` : 'No menu line uses these labs yet')
+    + (people ? `, open to ${people} ${people === 1 ? 'person' : 'people'} besides you.` : ', seen only by you.');
+}
+
+/** A typed email list (commas, spaces or semicolons) -> the addresses, lower case, no repeats, bad ones dropped. */
+export function emailsFrom(text) {
+  return [...new Set(String(text || '').split(/[\s,;]+/).map(e => e.trim().toLowerCase()).filter(e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+}
+
+/** "PUT /api/accounts/brand_x" -> "Brand settings"; unknown routes read as the route itself, without /api/. */
+const PLACE_WORDS = [
+  [/^\/api\/meta\/(write|undo)/, 'Meta ad change'], [/^\/api\/google\/write/, 'Google Ads change'], [/^\/api\/klaviyo\/write/, 'Klaviyo change'],
+  [/^\/api\/accounts\//, 'Brand settings'], [/^\/api\/(plan|goals)/, 'Goals and plan'], [/^\/api\/settings/, 'Agency settings'],
+  [/^\/api\/calendar/, 'Calendar'], [/^\/api\/clients/, 'Client logins'], [/^\/api\/studio/, 'Studio'], [/^\/api\/launch/, 'Launch to Meta'],
+  [/^\/api\/requests/, 'Requests'], [/^\/api\/alerts/, 'Alerts'], [/^\/api\/backoffice\/labs/, 'Labs'], [/^\/api\/backoffice/, 'Back office'],
+  [/^\/api\/brand-links/, 'Integrations'], [/^\/api\/brands/, 'Brands'], [/^\/api\/supply\//, 'Stock'], [/^\/api\/season/, 'Season'],
+  [/^\/api\/production/, 'Production'], [/^\/api\/dashboards?/, 'Dashboards'], [/^\/api\/me\//, 'Own settings'],
+];
+export function changePlace(path) {
+  const p = String(path || '');
+  for (const [re, w] of PLACE_WORDS) if (re.test(p)) return w;
+  return p.replace(/^\/api\//, '') || 'Unknown';
+}
+
+/** The body summary in a line: '{"act":"x","budget":50}' -> 'act: x, budget: 50' (cut at 140). */
+export function bodyWords(body) {
+  let v; try { v = JSON.parse(body); } catch { v = body; }
+  let out;
+  if (v && typeof v === 'object' && !Array.isArray(v)) out = Object.entries(v).map(([k, x]) => k + ': ' + (x && typeof x === 'object' ? JSON.stringify(x) : String(x))).join(', ');
+  else out = v == null || v === '' ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+  return out.length > 140 ? out.slice(0, 139) + '…' : out;
+}
+
+/** The audit card's answer line. */
+export function auditAnswer(a) {
+  if (!a || a.error) return 'The change log did not answer.';
+  const rows = a.rows || [], people = a.people || [];
+  if (!rows.length) return 'Nothing changed yet. From now on every change anyone makes, from any screen, lands here with who and when.';
+  const top = people[0];
+  return `${people.length} ${people.length === 1 ? 'person' : 'people'} changed things in the last 30 days` + (top ? `, most of all ${top.who || 'unknown'} (${top.n}).` : '.');
+}

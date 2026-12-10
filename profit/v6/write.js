@@ -85,6 +85,7 @@ export const WRITES = Object.freeze({
   /* Back office (owner): mark one kind of error fixed, or open it again ({ fp, undo }) */
   'backoffice.fixed': W('ah', 'POST', '/api/backoffice/error/fixed'),
   'backoffice.rollback': W('ah', 'POST', '/api/backoffice/rollback'),
+  'backoffice.labs': W('ah', 'PUT', '/api/backoffice/labs'),
   'morning.mine':    W('ah', 'POST', '/api/morning-report/mine'),
   'morning.handoff': W('ah', 'POST', '/api/morning-report/handoff'),
   'morning.done':    W('ah', 'POST', '/api/morning-report/done'),

@@ -18,9 +18,10 @@ import { load } from '../../reads.js';
 import { write, setWriter } from '../../write.js';
 import { APP_NAME } from '../../config.js';
 import { sampleBackoffice, sampleWrite } from './sample.js';
+import { labLines } from '../../menu.js';
 import * as M from './model.js';
 
-let TICKET = 0, FILTER = 'open';
+let TICKET = 0, FILTER = 'open', WHO = '';
 const errText = e => (e && (e.message || e.error)) || 'That did not go through. Try again.';
 const fmtWhen = iso => { try { return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); } catch { return ''; } };
 
@@ -42,9 +43,23 @@ const CSS = `
 .bo .bo-rel .bo-tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--well, rgba(127,127,127,.12));white-space:nowrap}
 .bo .bo-rel .bo-tag.live{color:var(--good)}.bo .bo-rel .bo-tag.hand{color:var(--bad)}
 .bo .bo-warn{color:var(--bad);font-weight:600}
+.bo .bo-lab{padding:12px 0;border-top:1px solid var(--line)}
+.bo .bo-lab .bo-ppl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0}
+.bo .bo-lab .bo-add{display:flex;gap:8px;margin:8px 0 0;max-width:460px}
+.bo .bo-lab input{flex:1;min-width:0;font:inherit;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+.bo .bo-aud td{vertical-align:top}
 .bo-sheet dt{color:var(--muted)}.bo-sheet dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:720px){.bo .bo-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
+
+async function readAudit(who, before) {
+  if (isSample()) {
+    const a = sampleBackoffice(stateParam()).audit;
+    return { data: { ...a, rows: a.rows.filter(r => !who || r.who === who) }, error: null };
+  }
+  const q = new URLSearchParams(); if (who) q.set('who', who); if (before) q.set('before', before);
+  return load('/api/backoffice/audit?' + q, 'ah', { maxAge: 0, fresh: true });
+}
 
 async function readAll() {
   if (isSample()) { await new Promise(r => setTimeout(r, 40)); return { data: sampleBackoffice(stateParam()), error: null }; }
@@ -98,7 +113,7 @@ export default {
     const alive = () => my === TICKET && el.isConnected;
     addStyles('backoffice', CSS);
     if (isSample()) setWriter(sampleWrite);
-    ctx.setHead && ctx.setHead({ title: 'Back office', sub: 'Errors, uptime and releases' });
+    ctx.setHead && ctx.setHead({ title: 'Back office', sub: 'Errors, uptime, releases, labs and the change log' });
     const root = h('div', { class: 'l7 bo' }, pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), skeleton7('tiles'));
     el.replaceChildren(root);
     let DATA = null;
@@ -223,7 +238,60 @@ export default {
         aiCard.append(h('p', { class: 'bo-where' }, 'Counted where each call leaves the engine, at list price. Studio images (OpenAI) and video (Gemini) are not in this bill.'));
       }
 
-      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, jobCard, relCard, tcCard, useCard, aiCard);
+      /* Labs: unfinished screens, seen by the owner and the people picked per lab */
+      const labs = M.labRows(d.labs, labLines());
+      const labCard = card({ title: 'Labs', win: 'Unfinished screens', answer: M.labsAnswer(labs) });
+      const saveLab = async (id, people, remove = false) => {
+        try {
+          await write('backoffice.labs', { lab: id, emails: people, remove });
+          if (remove) delete d.labs[id]; else d.labs = { ...(d.labs || {}), [id]: people };
+          draw();
+          toast7({ text: remove ? 'Lab forgotten.' : 'Saved. They see it the next time they open ' + APP_NAME + '.' });
+        } catch (err) { toast7({ text: errText(err) }); }
+      };
+      for (const lab of labs) {
+        const inp = h('input', { type: 'email', placeholder: 'name@example.com', 'aria-label': 'Add a person to ' + lab.id });
+        const add = () => { const more = M.emailsFrom(inp.value); if (!more.length) { toast7({ text: 'Type an email address.' }); return; } saveLab(lab.id, [...new Set([...lab.people, ...more])]); };
+        inp.addEventListener('keydown', ev => { if (ev.key === 'Enter') add(); });
+        labCard.append(h('div', { class: 'bo-lab' },
+          h('span', { class: 'bo-msg' }, lab.lines.length ? lab.lines.join(', ') : lab.id),
+          h('span', { class: 'bo-where' }, lab.lines.length ? 'Lab ' + lab.id : 'No menu line uses this lab'),
+          h('div', { class: 'bo-ppl' }, lab.people.length ? lab.people.map(e => btn(e + ' ×', { kind: 'quiet', onClick: () => saveLab(lab.id, lab.people.filter(x => x !== e)) }))
+            : h('span', { class: 'bo-where' }, 'Only you so far.'),
+            !lab.lines.length ? btn('Forget this lab', { kind: 'quiet', onClick: () => saveLab(lab.id, [], true) }) : null),
+          h('div', { class: 'bo-add' }, inp, btn('Add', { kind: 'quiet', onClick: add }))));
+      }
+
+      /* Who changed what: every change from any screen, newest first */
+      const au = d.audit || { rows: [], people: [] };
+      const audCard = card({ title: 'Who changed what', win: 'Every change, kept a year', answer: M.auditAnswer(au) });
+      if ((au.people || []).length) {
+        audCard.append(h('div', { class: 'bo-chips', role: 'group', 'aria-label': 'Whose changes' }, [{ who: '', label: 'Everyone' }, ...au.people.map(p => ({ who: p.who, label: `${p.who || 'unknown'} (${p.n})` }))].map(p => {
+          const b = h('button', { type: 'button', class: 'l7-chip', 'aria-pressed': String(WHO === (p.who || '')) }, p.label);
+          b.addEventListener('click', async () => {
+            WHO = p.who || '';
+            const r = await readAudit(WHO);
+            if (r && r.data) d.audit = { ...r.data, people: au.people };
+            draw();
+          });
+          return b;
+        })));
+      }
+      if ((au.rows || []).length) {
+        audCard.append(h('div', { class: 'bo-aud' }, table7({ density: 'compact', caption: 'Changes', rows: au.rows, cols: [
+          { key: 'at', label: 'When', fmt: v => fmtWhen(v) },
+          { key: 'who', label: 'Who', fmt: v => v || 'unknown' },
+          { key: 'path', label: 'What', sort: false, fmt: (v, r) => h('span', null, h('span', { class: 'bo-msg' }, M.changePlace(v)), h('span', { class: 'bo-where' }, M.bodyWords(r.body) || r.method + ' ' + v)) },
+          { key: 'act', label: 'Brand', drop: true, fmt: v => v || '' },
+        ] })));
+        if (au.more) audCard.append(btn('Show older', { kind: 'quiet', onClick: async () => {
+          const r = await readAudit(WHO, au.more);
+          if (r && r.data) { d.audit = { ...au, rows: [...au.rows, ...(r.data.rows || [])], more: r.data.more }; draw(); }
+        } }));
+        audCard.append(h('p', { class: 'bo-where' }, 'Keys and passwords are hidden. The row before a change on the same place shows what it was.'));
+      }
+
+      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, jobCard, relCard, tcCard, useCard, aiCard, labCard, audCard);
     };
 
     readAll().then(r => {

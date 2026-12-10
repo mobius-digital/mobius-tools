@@ -123,6 +123,7 @@ const ALLOWED = {
   'actions.add':  { worker: 'ah', method: 'POST', path: '/api/actions' },
   'backoffice.fixed': { worker: 'ah', method: 'POST', path: '/api/backoffice/error/fixed' },
   'backoffice.rollback': { worker: 'ah', method: 'POST', path: '/api/backoffice/rollback' },
+  'backoffice.labs': { worker: 'ah', method: 'PUT', path: '/api/backoffice/labs' },
   'morning.mine':    { worker: 'ah', method: 'POST', path: '/api/morning-report/mine' },
   'morning.handoff': { worker: 'ah', method: 'POST', path: '/api/morning-report/handoff' },
   'morning.done':    { worker: 'ah', method: 'POST', path: '/api/morning-report/done' },
