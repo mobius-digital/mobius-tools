@@ -35,9 +35,11 @@ const hourName = hr => (hr % 12 || 12) + (hr < 12 ? 'am' : 'pm');
 const SUMS = new Set(['money', 'money_precise', 'count']);
 
 /* ---------- the chart kit for this panel: SVG with one hover layer, widths from the box they sit in ---------- */
-/** A box that draws itself at its own width now and again when it resizes. draw(width) -> svg string. */
-export function sized(draw, { height, hover } = {}) {
-  const box = h('div', { class: 'v7c', style: { height: height + 'px' } });
+/** A box that draws itself at its own width now and again when it resizes. draw(width) -> svg string. A box with a
+    hover takes keyboard focus (label: what it says), so the arrow keys read it point by point like the pointer does. */
+export function sized(draw, { height, hover, label } = {}) {
+  const box = h('div', { class: 'v7c', style: { height: height + 'px' }, tabindex: hover ? '0' : null,
+    'aria-label': hover && label ? label + '. Use the left and right arrow keys to read each point.' : null });
   const tip = h('div', { class: 'v7c-tip', role: 'status', 'aria-live': 'polite' });
   let w = 0;
   const paint = () => {
@@ -77,7 +79,7 @@ export function columnsChart({ cur, prev, labels, tipTitle, format, goal, height
   const draw = W => {
     const pw = W - L - R, ph = H - T - B, slot = pw / n, bw = Math.min(28, slot * (prev ? 0.42 : 0.6)), cw = prev ? Math.min(10, bw * 0.45) : 0;
     const y = v => T + ph - (v / top) * ph;
-    let s = `<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(names.cur)} by day">`;
+    let s = `<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(names.title || names.cur + ' by day')}">`;
     for (let v = 0; v <= top + 1e-9; v += step) s += `<line class="v7c-g${v === 0 ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(axisText(v, format))}</text>`;
     const every = Math.ceil(n / Math.max(2, Math.floor(pw / 56)));
     for (let i = 0; i < n; i++) {
@@ -89,7 +91,7 @@ export function columnsChart({ cur, prev, labels, tipTitle, format, goal, height
     if (okN(goal)) s += `<line class="v7c-goal" x1="${L}" x2="${W - R}" y1="${y(goal)}" y2="${y(goal)}"/><text class="v7c-gl" x="${W - R}" y="${y(goal) - 5}" text-anchor="end">Goal ${esc(numText(goal, format))}</text>`;
     return s + '</svg>';
   };
-  return sized(draw, { height: H, hover: (box, svg, tip, W) => {
+  return sized(draw, { height: H, label: names.title || names.cur + ' by day', hover: (box, svg, tip, W) => {
     const pw = W - L - R, slot = pw / n;
     const ph = H - T - B, y = v => T + ph - (v / top) * ph;
     hoverLayer(box, svg, tip, { n, x: i => L + slot * i + slot / 2, y: i => (okN(cur[i]) && cur[i] > 0 ? y(cur[i]) : null), plotTop: T, plotBottom: H - B, sw: { cur: 'bar', cmp: 'muted' }, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
@@ -117,7 +119,7 @@ export function linesChart({ cur, prev, labels, tipTitle, format, goal, goalLabe
     const pw = W - L - R, ph = H - T - B;
     const x = i => xAt(pw, i), y = v => T + ph - ((v - lo) / (top - lo)) * ph;
     const path = a => { let d = '', pen = false; a.forEach((v, i) => { if (!okN(v)) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ',' + y(v).toFixed(1); pen = true; }); return d; };
-    let s = `<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(names.cur)}${names.prev ? ' against ' + esc(names.prev) : ''}">`;
+    let s = `<svg xmlns="${NS}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(names.title || names.cur)}${names.prev ? ' against ' + esc(names.prev) : ''}">`;
     s += `<defs><linearGradient id="v7fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--data)" stop-opacity=".18"/><stop offset="1" stop-color="var(--data)" stop-opacity="0"/></linearGradient></defs>`;
     for (let v = lo; v <= top + 1e-9; v += step) s += `<line class="v7c-g${v === lo ? ' base' : ''}" x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}"/><text class="v7c-ax" x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${esc(axisText(v, format))}</text>`;
     const every = xs ? 1 : Math.ceil(n / Math.max(2, Math.floor(pw / 56)));
@@ -143,7 +145,7 @@ export function linesChart({ cur, prev, labels, tipTitle, format, goal, goalLabe
     }
     return s + '</svg>';
   };
-  return sized(draw, { height: H, hover: (box, svg, tip, W) => {
+  return sized(draw, { height: H, label: names.title || names.cur, hover: (box, svg, tip, W) => {
     const pw = W - L - R, ph = H - T - B, y = v => T + ph - ((v - lo) / (top - lo)) * ph;
     hoverLayer(box, svg, tip, { n, x: i => xAt(pw, i), y: i => (okN(cur[i]) ? y(cur[i]) : null), plotTop: T, plotBottom: H - B, sw: { cur: 'line', cmp: prevSolid ? 'part' : 'dash', aft: 'part' }, rows: i => tipTitle(i, cur[i], prev ? prev[i] : null) });
   } });

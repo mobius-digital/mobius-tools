@@ -1,32 +1,40 @@
 /* Home on the v7 design system (profit/DESIGN.md section 5c, the approved mock of 2026-12-05), on live data.
-   Default cards: the hero (Store sales, the line against the last period, the glass metric), the AI card, Sales by day,
-   Today so far, Where sales came from, What a new customer is worth. Edit home: drag or move, Remove, and
+   Default cards: the main card (Cole 12-10: Store sales, Ad spend, MER and Cost per new customer side by side over one
+   chart that any of the four can draw, hour by hour on the Today window; it replaced the hero line, Sales by day and
+   Today so far, which said the same thing three times), the AI card, Sales by channel, New customer value. Edit home: drag or move, Remove, and
    "Add a card" opens the card library; saved per person and brand (setting home7:<brand id>).
    Numbers: metrics.js only. Attribution: the picked model (Triple Whale last click by default). MER: online store
    sales over ad spend without Amazon ads; the Include Amazon / TikTok Shop switch adds their sales to the top and
    Amazon ads to the bottom (Cole 12-06), and it reads "MER incl. ..." with no verdict. Every number says its window. Read only, except Yes / Not now on an AI move, which go
    through pages/ads/act.js (the Meta check, the write and the decision, the same as Ads). */
 
-import { h, ic, tooltip } from '../../kit.js';
+import { h, ic, tooltip, addStyles } from '../../kit.js';
 import { AI_NAME } from '../../config.js';
 import { numText } from '../../kit/number.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { modelLabel, modelOf } from '../../sources.js';
 import { windowFor, trendChoice, setTrend, trendWindow, compareWords } from '../../window.js';
-import { goalFor, breakEvenFor } from '../../goals.js';
 import { CATALOG } from '../../defs.js';
 import * as M from '../../metrics.js';
 import * as HD from './homedata.js';
 import { callsFor } from '../../calls.js';
 import { customersFor, costFor } from '../customers/reads.js';
-import { fig, card, tile, well, stateChip, btn, heroPanel, heroLine, glass, aiCard, barChart, menu, metricPop, cardLibrary, rise, sheet7, withTable, table7, trendControl } from '../../kit/v7.js';
+import { card, tile, well, btn, heroPanel, howFold7, aiCard, barChart, metricPop, cardLibrary, rise, sheet7, withTable, table7, trendControl } from '../../kit/v7.js';
+import { columnsChart, linesChart, V7_CSS } from '../metric/v7.js';
+import { tipTitle, hideTip } from '../../kit/hovertip.js';
 
 /* ---------- formats (the one number rule: $1,000 and up without cents, ratios 2 decimals) ---------- */
 const money = v => (v == null ? 'No data' : numText(v, 'money').replace(/\.00$/, '')); // whole dollars drop the .00
 /** Who gave the credit, in words: 'Triple Whale last click' for a Triple Whale model, the platform's name for its own count. */
-/* the Sales by day fold: the store's own sales formula (scopeOf) and the compare window's own words */
-const SALES_HOW = (scope, cw) => (scope && scope.formula ? scope.formula + '.' : 'Store sales: Shopify total sales less tax, for the channels counted in Brand settings.') +
-  ' Each bar adds up the days in it, and the best bar is the highest.' + (cw ? ' The dashed outline is ' + compareWords(cw) + ' (' + (cw.dates || '') + '), shown when there are 14 bars or fewer.' : ' With a compare picked at the top, the dashed outline shows it when there are 14 bars or fewer.');
+/* the main card's fold: where each of the four numbers comes from (it took Sales by day's fold) */
+const MAIN_HOW = isToday => ({
+  text: 'Store sales: Shopify total sales less tax, for the channels counted in Brand settings. Ad spend: what each ad platform says it spent. ' +
+    'MER: store sales over ad spend. Cost per new customer: ad spend over new customers. ' +
+    (isToday ? 'Today the chart is hour by hour in the store’s own time zone; MER by the hour is MER so far, today’s sales over today’s spend up to that hour.'
+      : 'Each bar or point is one day, week or month. A week or month adds up its days, and its MER and cost per new customer use only the days that have both numbers.') +
+    ' The dashed shape is the period before, shown for store sales when a compare is picked at the top.',
+  limits: ['A day with a number missing shows a gap, never $0.', 'Today is still filling in, so its bar is short until the day ends.', 'New customers are not read by the hour, so cost per new customer has no hourly chart.', 'A week or month cut by the start of the window reads low.'],
+});
 const creditBy = id => { const m = modelOf(id); if (m && m.lc) return m.label; return m && m.tw ? 'Triple Whale ' + String(m.label).toLowerCase() : modelLabel(id, 'meta'); };
 const ratio = v => (v == null ? 'No data' : numText(v, 'ratio'));
 const count = v => (v == null ? 'No data' : Math.round(v).toLocaleString('en-US'));
@@ -41,8 +49,8 @@ const winText = w => (!w ? '' : !w.label || w.label === w.dates ? w.dates || '' 
 const SCOPE_NAME = { amazon: 'Amazon', tiktok_shop: 'TikTok Shop' };
 
 /* ---------- the cards ---------- */
-export const DEFAULT_ORDER = ['sales', 'today', 'sources', 'customers'];
-const CARD_NAME = { sales: 'Sales by day', today: 'Today so far', sources: 'Where sales came from', customers: 'What a new customer is worth' };
+export const DEFAULT_ORDER = ['sources', 'customers'];
+const CARD_NAME = { sources: 'Sales by channel', customers: 'New customer value' };
 const METRIC_GROUPS = [
   { name: 'Store', keys: ['store_sales', 'orders', 'new_customers', 'aov'] },
   { name: 'All ads', keys: ['ad_spend', 'store_mer', 'new_customer_mer', 'cac'] },
@@ -50,15 +58,16 @@ const METRIC_GROUPS = [
   { name: 'Ads: Google', keys: ['google_spend', 'google_sales', 'google_roas', 'google_cpa'] },
   { name: 'Ads: TikTok', keys: ['tiktok_spend'] },
 ];
-const GLASS = [
-  { id: 'store_mer', label: 'MER', note: 'Online store sales over all ad spend' },
-  { id: 'new_customer_mer', label: 'New customer MER', note: 'New customer sales over all ad spend' },
-  { id: 'blended_roas', label: 'Blended ROAS', note: 'Ad sales Triple Whale credits, over all ad spend' },
-  { id: 'cac', label: 'Cost per new customer', note: 'All ad spend over new customers' },
+/* the main card's four numbers: the read, the words, the format, how its change reads and how it is charted */
+const MAIN = [
+  { id: 'sales', key: 'store_sales', label: 'Store sales', fmt: money, format: 'money', chart: 'bars' },
+  { id: 'spend', key: 'ad_spend', label: 'Ad spend', fmt: money, format: 'money', chart: 'bars' },
+  { id: 'mer', key: 'store_mer', label: 'MER', fmt: ratio, format: 'ratio', chart: 'line' },
+  { id: 'cac', key: 'cac', label: 'Cost per new customer', fmt: money, format: 'money', chart: 'line', lowBetter: true },
 ];
-
-/** The glass pick, saved per person for every brand. */
-export const GLASS_KEY = 'home7:glass';
+/** Which of the four the main chart draws, saved per person for every brand. */
+export const CHART_KEY = 'home7:chart';
+export const mainPick = v => (MAIN.some(m => m.id === v) ? v : 'sales');
 
 /** Bucket a daily series by the range: up to 60 days by day, up to a year by week, past that by month. */
 export function bucketFor(days) { return days <= 60 ? 'day' : days <= 366 ? 'week' : 'month'; }
@@ -110,15 +119,10 @@ export class Home7 {
     const v = settingNow(this.layoutKey(), null) || {};
     const order = Array.isArray(v.order) ? v.order.filter(x => DEFAULT_ORDER.includes(x) || /^m:/.test(x)) : DEFAULT_ORDER.slice();
     DEFAULT_ORDER.forEach(k => { if (!order.includes(k) && !(v.hidden || []).includes(k)) order.push(k); });
-    /* the glass metric is one pick for every brand (audit 12-06: a pick saved on Bonk alone made Bonk's hero CAC
-       while every other brand showed MER); an old per-brand pick is ignored */
-    const gp = settingNow(GLASS_KEY, null);
-    return { order, hidden: Array.isArray(v.hidden) ? v.hidden : [], ai: v.ai !== false, glass: GLASS.some(g => g.id === gp) ? gp : 'store_mer' };
+    return { order, hidden: Array.isArray(v.hidden) ? v.hidden : [], ai: v.ai !== false };
   }
   saveLayout(patch) {
-    const { glass: gp, ...rest } = patch;
-    if (gp !== undefined) saveSetting(GLASS_KEY, gp);
-    if (Object.keys(rest).length) { const { glass: _g, ...cur } = this.layout(); saveSetting(this.layoutKey(), { ...cur, ...rest }); }
+    if (Object.keys(patch).length) saveSetting(this.layoutKey(), { ...this.layout(), ...patch });
   }
 
   head() {
@@ -136,7 +140,7 @@ export class Home7 {
     this.head();
     const L = this.layout();
     const grid = h('div', { class: 'l7 l7-home' + (this.editing ? ' editing' : '') });
-    const top = h('div', { class: 'l7-top' + (L.ai ? '' : ' solo') }, rise(this.hero(L), 0), L.ai ? rise(this.ai(), 1) : null);
+    const top = h('div', { class: 'l7-top' + (L.ai ? '' : ' solo') }, rise(this.hero(), 0), L.ai ? rise(this.ai(), 1) : null);
     grid.append(top);
     if (this.editing) grid.append(this.editBar(L));
     const rows = h('div', { class: 'l7-rows' });
@@ -147,8 +151,6 @@ export class Home7 {
     this.root.replaceChildren(grid);
   }
   cardFor(k) {
-    if (k === 'sales') return this.salesCard();
-    if (k === 'today') return this.todayCard();
     if (k === 'sources') return this.sourcesCard();
     if (k === 'customers') return this.customersCard();
     if (/^m:/.test(k)) return this.metricCard(k.slice(2));
@@ -240,108 +242,155 @@ export class Home7 {
     return el;
   }
 
-  /* ---------- the hero ---------- */
-  hero(L) {
-    const w = this.win, cmp = this.opts.compare;
-    const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Store sales'), h('span', { class: 'l7-win' }, winText(w)));
-    const big = h('div', { class: 'l7-hero-n' }, h('div', { class: 'l7-skel', style: 'height:96px;width:60%' }));
-    const line = h('div', { class: 'l7-hero-line' });
-    const stats = h('div', { class: 'l7-hstats' });
-    const g = h('div', { class: 'l7-glass-slot' });
-    /* one tile row (Home mock): under 1000px the glass becomes the first tile of the row (l7-gtile) and the CAC tile,
-       which the glass can show, steps out, so no number shows twice */
-    const panel = heroPanel({ label: 'Store sales, ' + winText(w), kids: [head, big, line, stats], glass: g, chips: null });
+  /* ---------- the main card (Cole 12-10): four numbers, one chart, the fold ----------
+     Store sales, Ad spend, MER and Cost per new customer for the dates at the top, each with its change pill. Under
+     them one chart for the same dates; pointing at a day shows all four numbers for that day in the one shared
+     tooltip (kit/hovertip.js through metric/v7.js), and pressing a number switches what the chart draws. On the Today
+     window the chart is hour by hour (metrics.todayByHour, the read Today so far used). The day numbers come from the
+     day series the tiles already read (Store sales, Ad spend, New customers): MER and cost per new customer by day are
+     worked out in homedata.js dayRows, with a gap wherever a part is missing. */
+  hero() {
+    addStyles('mx-v7-styles', V7_CSS);
+    const w = this.win, cmp = this.opts.compare, isToday = w.preset === 'today';
+    const label = id => (id === 'mer' ? this.merWord() : MAIN.find(m => m.id === id).label);
+    let pick = mainPick(settingNow(CHART_KEY, null));
+    const head = h('div', { class: 'l7-card-h' }, h('h2', null, 'Sales and ad spend'), h('span', { class: 'l7-win' }, winText(w)));
+    const ans = h('p', { class: 'l7-hero-ans' }, h('span', { class: 'l7-skel', style: 'display:block;height:20px;width:70%', 'aria-hidden': 'true' }));
+    const stats = h('div', { class: 'l7-hstats l7-four', role: 'group', 'aria-label': 'The four numbers. Press one to chart it.' });
+    stats.append(...MAIN.map(() => h('div', { class: 'l7-tile l7-hstat' }, h('div', { class: 'l7-skel', style: 'height:64px', 'aria-hidden': 'true' }))));
+    const chartTitle = h('h3', null, '');
+    const openBtn = btn('', { onClick: () => this.openMetric(MAIN.find(m => m.id === pick).key) });
+    let tc = trendChoice();
+    const trend = isToday ? null : trendControl({ value: tc, onChange: v => { tc = setTrend(v); paint(); } });
+    const legend = h('div', { class: 'l7-one-lg', 'aria-hidden': 'true' });
+    const chartHead = h('div', { class: 'l7-one-ch' }, chartTitle, legend, h('span', { class: 'sp' }), trend, openBtn);
+    const chartBox = h('div', { class: 'l7-one-chart' }, h('div', { class: 'l7-skel', style: 'height:240px', 'aria-hidden': 'true' }));
+    /* a phone puts Open under the chart, so the chart starts higher on the first screen; a desktop keeps it in the head */
+    const foot = h('div', { class: 'l7-one-foot' });
+    const phoneQ = typeof matchMedia === 'function' ? matchMedia('(max-width: 767px)') : null;
+    const placeOpen = () => (phoneQ && phoneQ.matches ? foot.append(openBtn) : chartHead.append(openBtn));
+    placeOpen();
+    if (phoneQ && phoneQ.addEventListener) phoneQ.addEventListener('change', placeOpen);
+    const panel = heroPanel({ label: 'Sales and ad spend, ' + winText(w), kids: [head, ans, stats, chartHead, chartBox, foot, howFold7(MAIN_HOW(isToday))] });
+    panel.classList.add('l7-one');
+
+    /* the numbers for the dates at the top: the tiles and the answer line */
+    const o = { series: true, compare: cmp };
+    const tops = Promise.all([this.metric('store_sales', w, o), this.metric('ad_spend', w, { ...o, breakdown: true }), this.metric('new_customers', w, o),
+      this.metric('store_mer', w, { compare: cmp }), this.metric('cac', w, { compare: cmp })]);
+    /* today: a $0 with no hourly read behind it is a missing read, not a sale-less day (audit 12-06, Yak) */
+    const hoursRead = isToday ? M.todayByHour(this.b).catch(() => ({ hours: [] })) : null;
+    const missingP = (async () => {
+      if (!isToday) return false;
+      const [[sales, spend], hrs] = await Promise.all([tops, hoursRead]);
+      return HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours, spend: spend.value, nowHour: HD.hourIn(this.b.tz) });
+    })().catch(() => false);
+    /* the goal lines: read with the tops, so a saved MER or cost pick draws its goal on the first paint */
+    const goalOf = m => (m && m.goal && m.goal.value != null ? +m.goal.value : null);
+    const goalsP = tops.then(([, , , mer, cac]) => ({ mer: this.scope().length > 0 ? null : goalOf(mer), cac: goalOf(cac) })).catch(() => ({ mer: null, cac: null }));
+    const tilesOn = () => [...stats.children].forEach(t => { if (!t || !t.dataset || !t.dataset.pick) return; const on = t.dataset.pick === pick; t.classList[on ? 'add' : 'remove']('on'); t.setAttribute('aria-pressed', String(on)); });
+    /* a tap on another number charts it; a tap on the number already charted opens it (what it is made of, day by day) */
+    const setPick = id => { if (id === pick) return this.openMetric(MAIN.find(m => m.id === id).key); pick = id; saveSetting(CHART_KEY, id); tilesOn(); draw(); };
     (async () => {
-      const sales = await this.metric('store_sales', w, { series: true, compare: cmp });
-      const c = sales.compare;
-      const dp = c && c.deltaPct != null ? c.deltaPct : null;
-      /* no number: a plain line that says why, never "No data" in giant type (audit 12-06, VetriPaws) */
-      if (sales.value == null) { big.replaceChildren(h('p', { class: 'l7-hero-one' }, HD.heroEmptyText(sales))); line.replaceChildren(); return; }
-      /* today at $0 with no hourly read behind it is a missing read, not a sale-less day (audit 12-06, Yak) */
-      if (w.partial && !(sales.value > 0)) {
-        const [hrs, sp] = await Promise.all([M.todayByHour(this.b).catch(() => ({ hours: [] })), this.metric('ad_spend', w, { compare: 'none' }).catch(() => ({}))]);
-        if (HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours, spend: sp.value, nowHour: HD.hourIn(this.b.tz) })) { big.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No store read yet today.')); line.replaceChildren(); return; }
-      }
-      /* the number opens the shared metric panel (compare chart, picker, expand), like every tile */
-      const openSales = h('button', { type: 'button', class: 'l7-gopen', style: 'color:inherit', 'aria-label': 'Open Store sales' }, fig(sales.value, money, { cls: 'l7-hn' }));
-      openSales.addEventListener('click', () => this.openMetric('store_sales'));
-      big.replaceChildren(...[openSales,
-        dp != null ? stateChip(dp >= 0 ? 'good' : 'bad', (dp >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(dp * 100)) + '% ' + (cmp === 'year' ? 'vs last year' : cmp === 'week' ? 'vs a week back' : 'vs the period before')) : null].filter(Boolean));
-      const cur = (sales.series || []).map(p => ({ label: dow(p.date) + ', ' + md(p.date), value: p.value }));
-      const prev = (sales.compareSeries || []).map(p => ({ label: md(p.date), value: p.value }));
-      const prevName = cmp === 'none' ? '' : cmp === 'year' ? 'Last year' : 'The period before';
-      if (cur.length > 1) line.replaceChildren(withTable(heroLine({ cur, prev, fmt: money, axis: short, from: md(w.from), to: md(w.to), legend: [winText(w), prevName] }), {
-        caption: 'Store sales by day', cols: [{ key: 'name', label: 'Day', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: money, keep: true }, ...(prev.length ? [{ key: 'p', label: prevName, num: true, fmt: money, keep: true }] : [])],
-        rows: (sales.series || []).map((p, i) => ({ name: dow(p.date) + ', ' + md(p.date), v: p.value, p: prev[i] ? prev[i].value : null })) }));
-      else line.replaceChildren(h('p', { class: 'l7-hero-one' }, HD.heroOneDayLine({ days: daysIn(w), partial: !!w.partial, todayCard: L.order.includes('today') })));
-    })().catch(e => big.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No store sales: ' + HD.cleanError(e && e.message))));
-    (async () => {
-      /* the fourth tile is whichever of Cost per new customer and MER the glass is not showing, so no number shows
-         twice (audit 12-06: Bonk's glass and tile both read $16.47) */
-      const fourth = L.glass === 'cac' ? 'store_mer' : 'cac';
-      const [spend, nc, four, credit, store] = await Promise.all([this.metric('ad_spend', w, { breakdown: true }), this.metric('new_customers', w), this.metric(fourth, w), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] })), this.metric('store_sales', w, { series: true, compare: cmp })]);
+      const [[sales, spend, nc, mer, cac], missing] = await Promise.all([tops, missingP]);
+      const vs = (m, x = {}) => (cmp === 'none' ? null : { before: m && m.compare ? m.compare.value : null, change: m && m.compare ? m.compare.deltaPct ?? null : undefined, better: m && m.compare ? m.compare.better ?? null : undefined, word: compareWords((m && m.compare && m.compare.window) || (sales.compare && sales.compare.window)), ...x });
+      const scoped = this.scope().length > 0;
       const parts = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative && r.value > 0).map(r => r.label + ' ' + money(r.value)).slice(0, 2).join(' · ') : '';
-      /* ads only: email and SMS are not ad sales (audit 12-06: Lucky's $93,078 was ads $79,903 plus email $13,176) */
-      const split = HD.creditedSplit(credit.rows, store.value);
-      this.credited = split.ads; this.spendTotal = spend.value;
-      const stat = (label, v, fmt, sub, key) => tile({ label, value: v, fmt, sub: sub ? h('div', { class: 'l7-wn' }, sub) : null, cls: 'l7-hstat', onClick: key ? () => this.openMetric(key) : null });
-      this.gtile = h('div', { class: 'l7-tile l7-hstat l7-gtile' });
-      const creditSub = [split.adsShare != null ? pctTxt(split.adsShare) + ' of store sales' : null, split.email ? 'Email and SMS ' + money(split.email) + ' apart' : null, 'Credit: ' + creditBy(this.model.id)].filter(Boolean).join(' · ');
-      /* today: Triple Whale credits orders after the fact, so an empty count is "not credited yet", never $0 */
-      const creditTile = w.partial && !(split.ads > 0)
-        ? tile({ label: 'Ad sales credited', text: 'Not credited yet', sub: h('div', { class: 'l7-wn' }, 'Credit for today lands through the day'), cls: 'l7-hstat' })
-        : stat('Ad sales credited', split.ads, money, creditSub, null);
-      stats.replaceChildren(this.gtile,
-        stat('Ad spend', spend.value, money, parts, 'ad_spend'),
-        stat('New customers', nc.value, count, null, 'new_customers'),
-        tile({ label: fourth === 'cac' ? 'Cost per new customer' : this.merWord(), value: four.value, fmt: fourth === 'cac' ? money : ratio, sub: fourth === 'store_mer' && HD.merNote(four) ? h('div', { class: 'l7-wn l7-mernote' }, HD.merNote(four)) : null, cls: 'l7-hstat dup', onClick: () => this.openMetric(fourth) }),
-        creditTile);
-      this.drawGlass(g, this.gtile, L);
-    })().catch(() => {});
+      const merGoal = scoped ? null : goalOf(mer), cacGoal = goalOf(cac);
+      const subs = {
+        sales: null,
+        spend: parts ? h('div', { class: 'l7-wn' }, parts) : null,
+        mer: HD.merNote(mer) || merGoal ? h('div', null, HD.merNote(mer) ? h('div', { class: 'l7-wn l7-mernote' }, HD.merNote(mer)) : null, merGoal ? h('div', { class: 'l7-wn' }, 'Goal ' + ratio(merGoal)) : null) : null,
+        cac: h('div', { class: 'l7-wn l7-keep' }, missing ? 'New customers not read yet' : nc.value != null ? count(nc.value) + ' new customers' : 'New customers not read', cacGoal ? ' · Goal ' + money(cacGoal) : ''),
+      };
+      const reads = { sales, spend, mer, cac };
+      const tiles = MAIN.map(d => {
+        const m = reads[d.id], notRead = missing && d.id !== 'spend';
+        const t = tile({ label: label(d.id), value: m.value, fmt: d.fmt, text: notRead ? 'Not read yet' : undefined, vs: notRead ? null : vs(m, { lowBetter: !!d.lowBetter, neutral: d.id === 'spend' }),
+          sub: subs[d.id], cls: 'l7-hstat l7-pick', onClick: () => setPick(d.id) });
+        /* a screen reader hears "Chart" before the whole tile (label, number, pill, goal), not a short label over it */
+        t.prepend(h('span', { class: 'l7-sr' }, 'Chart '));
+        t.dataset.pick = d.id;
+        return t;
+      });
+      stats.replaceChildren(...tiles);
+      tilesOn();
+      const a = missing ? null : HD.mainAnswer({ sales: sales.value, spend: spend.value, mer: mer.value, cac: cac.value });
+      /* native replaceChildren takes no arrays and prints null: flatten and drop the empty parts */
+      ans.replaceChildren(...(missing ? ['No store read yet today. Ad spend so far is ', h('b', null, money(spend.value)), '.']
+        : !a ? [HD.heroEmptyText(sales)]
+        : [h('b', null, money(a.sales)), ' in store sales', a.spend != null ? [' on ', h('b', null, money(a.spend)), ' of ad spend'] : null, a.mer != null ? [': ', h('b', null, ratio(a.mer)), ' ' + this.merWord()] : null, a.cac != null ? [' and ', h('b', null, money(a.cac)), ' per new customer'] : null, '.']).flat().filter(x => x != null));
+    })().catch(e => { stats.replaceChildren(); ans.replaceChildren('No store sales: ' + HD.cleanError(e && e.message)); });
+
+    /* the chart: rows for the window (memo per window and grain, so a switch of number reads nothing new) */
+    const at = () => {
+      if (isToday) return { w, span: null, grain: 'hour', matched: true };
+      const span = trendWindow(w, tc);
+      const matched = !span || span.matched;
+      return { w: matched ? w : windowFor(this.b, { preset: 'custom', from: span.from, to: span.to }), span, matched, grain: span ? span.grain : bucketFor(daysIn(w)) };
+    };
+    const memo = new Map();
+    const rowsFor = ({ w: cw, grain, matched }) => {
+      const k = grain + '|' + cw.from + '|' + cw.to;
+      if (!memo.has(k)) memo.set(k, (async () => {
+        if (grain === 'hour') {
+          const [hrs, missing] = await Promise.all([hoursRead, missingP]);
+          return { rows: HD.hourRows(hrs.hours, HD.hourIn(this.b.tz)), prev: null, missing };
+        }
+        const oo = { series: true, compare: matched ? cmp : 'none' };
+        const [s, p, n] = await Promise.all([this.metric('store_sales', cw, oo), this.metric('ad_spend', cw, { ...oo, breakdown: true }), this.metric('new_customers', cw, oo)]);
+        const rows = HD.bucketRows(HD.dayRows({ sales: s.series, spend: p.series, nc: n.series }), grain);
+        /* the period before, bucket by bucket over the same number of days (never a 6-day week beside a 1-day stub) */
+        const prev = matched && cmp !== 'none' && (s.compareSeries || []).length ? HD.alignPrev(rows, s.compareSeries) : null;
+        return { rows, prev, note: [s.seriesNote, p.seriesNote].filter(Boolean).join('. ') || null, empty: !(s.series || []).length ? HD.heroEmptyText(s) : null };
+      })());
+      return memo.get(k);
+    };
+    let ticket = 0;
+    const draw = () => {
+      const my = ++ticket;
+      hideTip(); // the last drawing's box goes with it
+      const win = at();
+      const d = MAIN.find(m => m.id === pick), grain = win.grain;
+      const unit = grain === 'hour' ? 'hour' : grain;
+      chartTitle.textContent = (pick === 'mer' && grain === 'hour' ? label('mer') + ' so far' : label(pick)) + ' by ' + unit + (win.span && !win.matched ? ', ' + win.span.label : '');
+      openBtn.querySelector('span') ? (openBtn.querySelector('span').textContent = 'Open ' + label(pick)) : openBtn.append(h('span', null, 'Open ' + label(pick)));
+      Promise.all([rowsFor(win), pick === 'mer' || pick === 'cac' ? goalsP : null]).then(([R, goals]) => {
+        if (my !== ticket) return;
+        head.querySelector('.l7-view-sw')?.remove(); // the Chart / Table switch of the last drawing (the dock moved it here)
+        legend.replaceChildren();
+        if (R.missing) return chartBox.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No store read yet today. Sales, MER and cost per new customer show by the hour once the store answers.'));
+        if (R.empty && pick !== 'spend') return chartBox.replaceChildren(h('p', { class: 'l7-hero-one' }, R.empty));
+        if (pick === 'cac' && grain === 'hour') return chartBox.replaceChildren(h('p', { class: 'l7-hero-one' }, 'New customers are not read by the hour, so cost per new customer has no chart for today. The number above is today so far.'));
+        const rows = R.rows, field = pick === 'mer' && grain === 'hour' ? 'running' : pick;
+        const vals = rows.map(r => r[field]);
+        if (!rows.length || vals.every(v => v == null)) return chartBox.replaceChildren(h('p', { class: 'l7-hero-one' }, 'No ' + (grain === 'hour' ? 'hour by hour' : 'day by day') + ' numbers for these dates yet.'));
+        const prev = pick === 'sales' && R.prev && (d.chart === 'line' || rows.length <= 31) ? R.prev.slice(0, rows.length) : null;
+        const goal = goals ? goals[pick] : null;
+        const prevName = cmp === 'year' ? 'Last year' : cmp === 'week' ? 'A week back' : 'The period before';
+        const name = (r, i) => (grain === 'hour' ? tipTitle(r.hour, 'hour') + ' to ' + tipTitle((r.hour + 1) % 24, 'hour') : tipTitle(r.from, grain));
+        const tipRows = i => HD.mainTip(rows[i], { pick, grain, name: name(rows[i], i), merWord: this.merWord(), prev: prev ? prev[i] : null, prevName, fmt: { money, ratio, count } });
+        /* the last hour's label stays blank: the chart always prints the last label, and 11 PM ran into 10 PM */
+        const labels = rows.map(r => (grain === 'hour' ? (r.hour === 23 ? '' : hourName(r.hour)) : grain === 'month' ? MON[+r.from.slice(5, 7) - 1] : md(r.from)));
+        /* cur names the series; title is the whole chart (by hour, week or month too), so no "by day by day" */
+        const names = { cur: pick === 'mer' && grain === 'hour' ? label('mer') + ' so far' : label(pick), title: chartTitle.textContent };
+        const chart = d.chart === 'bars'
+          ? columnsChart({ cur: vals, prev, labels, tipTitle: tipRows, format: 'money', height: 240, names })
+          : linesChart({ cur: vals, prev, labels, tipTitle: tipRows, format: d.format, goal, goalLabel: 'Goal', height: 240, names, fit: true });
+        legend.append(...[h('span', null, h('i', { class: 'sw ' + (d.chart === 'bars' ? 'bar' : 'ln') }), pick === 'mer' && grain === 'hour' ? label('mer') + ' so far' : label(pick)),
+          prev ? h('span', null, h('i', { class: 'sw ' + (d.chart === 'bars' ? 'cmpb' : 'dsh') }), prevName) : null,
+          goal != null ? h('span', null, h('i', { class: 'sw gl' }), 'Goal') : null].filter(Boolean));
+        const W = unit[0].toUpperCase() + unit.slice(1);
+        const fmtN = f => v => (v == null ? 'No data' : f(v));
+        const table = { caption: chartTitle.textContent + ', with the other numbers', cols: [{ key: 'name', label: W, sort: false }, { key: 'sales', label: 'Store sales', num: true, fmt: fmtN(money), keep: true },
+          { key: 'spend', label: 'Ad spend', num: true, fmt: fmtN(money) }, { key: 'mer', label: this.merWord(), num: true, fmt: fmtN(ratio), keep: true }, { key: 'cac', label: 'Cost per new customer', num: true, fmt: fmtN(money) }, { key: 'nc', label: 'New customers', num: true, fmt: fmtN(count) }],
+          rows: rows.filter(r => !r.next).map((r, i) => ({ name: name(r, i), sales: r.sales, spend: r.spend, mer: grain === 'hour' ? r.running : r.mer, cac: r.cac, nc: r.nc })) };
+        chartBox.replaceChildren(...[withTable(chart, table), R.note ? h('p', { class: 'l7-wn l7-one-note' }, R.note + '.') : null].filter(Boolean));
+      }).catch(e => { if (my === ticket) chartBox.replaceChildren(h('p', { class: 'l7-hero-one' }, 'Could not load the chart. ' + HD.cleanError(e && e.message))); });
+    };
+    const paint = () => draw();
+    draw();
     return panel;
-  }
-  async glassValue(id) {
-    const w = this.win;
-    if (id === 'blended_roas') return { value: this.spendTotal > 0 && this.credited ? this.credited / this.spendTotal : null, format: 'ratio' };
-    const m = await this.metric(id, w);
-    /* New customer MER counts every first order (Cole 12-07); the email and SMS share is its note */
-    if (id === 'new_customer_mer') {
-      const es = await import('../customers/reads.js').then(C => C.customersFor(this.b, w)).then(r => M.firstOrderEmailShare(r && r.answer)).catch(() => null);
-      return { value: m.value, format: m.format, note: es ? es.text : null };
-    }
-    return { value: m.value, format: m.format, note: id === 'store_mer' ? HD.merNote(m) : id === 'store_sales' ? m.partsText || null : null };
-  }
-  async drawGlass(slot, gtile, L) {
-    const pick = L.glass, def = GLASS.find(x => x.id === pick);
-    const scoped = this.scope().length > 0;
-    const label = pick === 'store_mer' ? this.merWord() : def.label;
-    const sw = h('button', { type: 'button', class: 'l7-gsw', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, h('span', null, label), ic('chevron'));
-    const pickMenu = anchor => menu(anchor, { title: 'Show in the glass', items: GLASS.map(x => ({ label: x.id === 'store_mer' ? this.merWord() : x.label, note: x.note, checked: x.id === pick, onPick: () => { this.saveLayout({ glass: x.id }); this.draw(); } })) });
-    sw.addEventListener('click', () => pickMenu(sw));
-    const v = await this.glassValue(pick);
-    const fmt = asFmt(v.format);
-    let ok = null, fill = null, ticks = [];
-    if (pick === 'store_mer' && !scoped && v.value != null) {
-      const [goal, be] = await Promise.all([goalFor(this.b, 'store_mer', { from: this.win.from }).catch(() => null), breakEvenFor(this.b, 'store_mer', { win: this.win }).catch(() => null)]);
-      const gv = goal && goal.value, bv = be && be.value;
-      const top = Math.max(v.value, gv || 0, bv || 0) * 1.25 || 1;
-      fill = (v.value / top) * 100;
-      if (gv) ticks.push({ kind: 'goal', at: (gv / top) * 100, label: 'Goal ' + ratio(gv) });
-      if (bv) ticks.push({ kind: 'be', at: (bv / top) * 100, label: 'Break-even ' + ratio(bv) });
-      if (gv) ok = h('span', { class: 'l7-ok' }, ic(v.value >= gv ? 'arrow-up' : 'arrow-down'), v.value >= gv ? 'On goal' : 'Under goal');
-    }
-    /* the glass number opens the shared metric panel too (audit 12-06: clicking MER opened nothing) */
-    const openG = h('button', { type: 'button', class: 'l7-gopen', style: 'color:inherit', 'aria-label': 'Open ' + label }, fig(v.value, fmt));
-    openG.addEventListener('click', () => this.openMetric(pick === 'blended_roas' ? 'ad_spend' : pick));
-    /* the MER number's own label when its top is every store channel or Amazon is left out (coordinator 12-06) */
-    slot.replaceChildren(...[glass({ switcher: sw, value: openG, ok, fill, ticks }), v.note ? h('p', { class: 'l7-wn l7-gnote l7-mernote' }, v.note) : null].filter(Boolean));
-    /* tablet and phone: the glass is the first tile of the one tile row; its label picks the metric, the number opens it */
-    if (!gtile) return;
-    const sw2 = h('button', { type: 'button', class: 'l7-gsw2', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Metric in this tile: ' + label + '. Change' }, h('span', null, label), ic('chevron'));
-    sw2.addEventListener('click', () => pickMenu(sw2));
-    const open = h('button', { type: 'button', class: 'l7-gopen', 'aria-label': 'Open ' + label }, fig(v.value, fmt));
-    open.addEventListener('click', () => this.openMetric(pick === 'blended_roas' ? 'ad_spend' : pick));
-    gtile.replaceChildren(...[sw2, open, ok ? ok.cloneNode(true) : null, v.note ? h('div', { class: 'l7-wn l7-mernote' }, v.note) : null].filter(Boolean));
   }
 
   /* ---------- the AI card ---------- */
@@ -379,110 +428,6 @@ export class Home7 {
       slot.replaceChildren(aiCard({ moves, head, read: "Today's ad calls for " + this.b.name + ', Triple Whale attribution', none: 'No moves right now. Every ad set is inside its rules or still in its wait window.' }));
     })().catch(() => slot.replaceChildren(aiCard({ moves: [], none: AI_NAME + ' could not read today’s ad calls just now. Try Refresh.' })));
     return slot;
-  }
-
-  /* ---------- Sales by day ---------- */
-  salesCard() {
-    /* the over time window (DESIGN 5o): its own choice, apart from the dates at the top; Match the dates by default */
-    let tc = trendChoice();
-    const at = () => {
-      const span = trendWindow(this.win, tc);
-      const w = !span || span.matched ? this.win : windowFor(this.b, { preset: 'custom', from: span.from, to: span.to });
-      return { w, span, grain: span ? span.grain : bucketFor(daysIn(this.win)) };
-    };
-    const wordOf = g => (g === 'day' ? 'day' : g === 'week' ? 'week' : 'month');
-    const first = at();
-    const el = card({ title: 'Sales by ' + wordOf(first.grain), win: first.span && !first.span.matched ? first.span.label : winText(this.win), cls: 'l7-sales',
-      sub: 'Online store sales over time, one bar per day, week or month. The chart can reach further back than the dates at the top.',
-      how: { text: SALES_HOW(null, null),
-        limits: ['Today is still filling in, so its bar is short until the day ends.', 'A week or month cut by the start of the window reads low.'] } });
-    /* the control is made once (focus stays on it after a pick); each paint takes a ticket so a slow read for an old
-       pick never writes the answer line over a newer one */
-    const slotBox = h('div');
-    const body = h('div', { class: 'l7-twrap' }, trendControl({ value: tc, onChange: v => { tc = setTrend(v); paint(); } }), slotBox);
-    let ticket = 0;
-    const paint = () => {
-      const my = ++ticket;
-      const { w, span, grain } = at();
-      const word = wordOf(grain);
-      const h2 = el.querySelector('h2'); if (h2) h2.textContent = 'Sales by ' + word;
-      const pill = el.querySelector('.l7-win'); if (pill) pill.textContent = span && !span.matched ? span.label : winText(this.win);
-      el.querySelector('.l7-ans')?.remove();
-      slotBox.replaceChildren(this.slot(async () => {
-      const m = await this.metric('store_sales', w, { series: true, compare: span && !span.matched ? 'none' : this.opts.compare });
-      if (my !== ticket) return null;
-      const howP = el.querySelector('.l7-how-b p'); if (howP) howP.textContent = SALES_HOW(M.scopeOf(m), m.compare && m.compare.window);
-      const s = m.series || [];
-      if (!s.length) return h('p', { class: 'l7-empty' }, HD.heroEmptyText(m));
-      const cur = bucketSeries(s, grain), prev = bucketSeries(m.compareSeries || [], grain);
-      const showPrev = cur.length <= 14 && prev.length > 0;
-      const total = cur.reduce((t, p) => t + p.value, 0), avg = total / cur.length;
-      const bi = cur.reduce((b, p, i) => (p.value > cur[b].value ? i : b), 0);
-      const pts = cur.map((p, i) => ({
-        label: grain === 'day' ? (cur.length <= 14 ? dow(p.from) : md(p.from)) : grain === 'week' ? md(p.from) : MON[+p.from.slice(5, 7) - 1],
-        sub: grain === 'day' && cur.length <= 14 ? md(p.from).split(' ')[1] : null,
-        value: p.value, prev: showPrev && prev[i] ? prev[i].value : null, next: p.from > this.today,
-        tip: { t: grain === 'day' ? dow(p.from) + ', ' + md(p.from) : grain === 'week' ? 'Week of ' + md(p.from) : MON[+p.from.slice(5, 7) - 1] + ' ' + p.from.slice(0, 4), v: money(p.value), s: showPrev && prev[i] ? 'The period before ' + money(prev[i].value) : p.from === this.today ? 'Today so far' : null },
-        from: p.from, to: p.to,
-      }));
-      el.querySelector('.l7-ans')?.remove();
-      /* a best and an average need more than one bar (audit 12-06, Today read "Best day: Sun, Dec 6") */
-      if (cur.length > 1) el.insertBefore(h('p', { class: 'l7-ans' }, 'Best ' + word + ': ', h('b', null, pts[bi].tip.t + ', ' + money(cur[bi].value)), '. Average ' + money(avg) + ' a ' + word + '.'), body);
-      const W = word[0].toUpperCase() + word.slice(1);
-      return withTable(barChart({
-        points: pts, axis: v => (v === 0 ? '$0' : short(v)), bestLabel: cur.length > 1 ? 'Best ' + word : null, best: cur.length > 1,
-        legend: [h('span', null, h('i', { class: 'sw' }), 'Store sales'), cur.length > 1 ? h('span', null, h('i', { class: 'sb' }), 'Best ' + word) : null, showPrev ? h('span', null, h('i', { class: 'ds' }), 'The period before (dashed, or a line in a taller bar)') : null],
-        onPick: (i, p) => metricPop({ title: p.tip.t, value: money(p.value), win: p.from === p.to ? md(p.from) : md(p.from) + ' to ' + md(p.to),
-          rows: [['Store sales', money(p.value)], p.prev != null ? ['The period before', money(p.prev)] : null, ['Share of the range', total > 0 ? pctTxt(p.value / total) : 'No data']].filter(Boolean),
-          text: 'Online store sales' + (this.scope().length ? ' plus ' + this.scope().map(x => SCOPE_NAME[x]).join(' and ') : '') + ', Shopify total sales less tax.' }),
-      }), { caption: 'Store sales by ' + word, cols: [{ key: 'name', label: W, sort: false }, { key: 'value', label: 'Store sales', num: true, fmt: money, keep: true }, ...(showPrev ? [{ key: 'prev', label: 'The period before', num: true, fmt: money, keep: true }] : []), { key: 'share', label: 'Share', num: true, fmt: pctTxt }],
-        rows: pts.map(p => ({ name: p.tip.t, value: p.value, prev: p.prev, share: total > 0 ? p.value / total : null })) });
-    }, 340));
-    };
-    el.append(body);
-    paint();
-    return el;
-  }
-
-  /* ---------- Today so far ---------- */
-  todayCard() {
-    const el = card({ title: 'Today so far', win: 'Today, ' + md(this.today), cls: 'l7-today', sub: 'Store sales hour by hour today, with MER, sales, ad spend and orders so far.',
-      how: { text: 'Each bar is one hour of store sales in the store’s own time zone. MER so far is today’s store sales over today’s ad spend on every platform.', limits: 'Ad spend lands through the day, so MER early in the day can read high or low. Hours still to come are dashed.' } });
-    el.append(this.slot(async () => {
-      const tw = windowFor(this.b, { preset: 'today' });
-      const [hrs, orders, mer, sales, spend, goal] = await Promise.all([
-        M.todayByHour(this.b).catch(() => ({ hours: [] })), this.metric('orders', tw, { compare: 'none' }), this.metric('store_mer', tw, { compare: 'none' }),
-        this.metric('store_sales', tw, { compare: 'none' }), this.metric('ad_spend', tw, { compare: 'none' }), goalFor(this.b, 'store_mer', { from: this.today }).catch(() => null)]);
-      const gv = goal && goal.value, scoped = this.scope().length > 0;
-      /* no store read yet (audit 12-06: Yak at 7 PM read $0, 0 orders, 0.00x against $151 of spend): say so, never a
-         fake $0 */
-      const missing = HD.todayStoreMissing({ sales: sales.value, hours: hrs.hours, spend: spend.value, nowHour: HD.hourIn(this.b.tz) });
-      const NO_READ = 'No store read yet today';
-      const merChip = !missing && mer.value != null && gv && !scoped ? stateChip(mer.value >= gv ? 'good' : 'bad', (mer.value >= gv ? 'On goal ' : 'Under goal ') + ratio(gv)) : null;
-      /* the label on the number: all store sales until the online store split is read, Amazon left out (coordinator 12-06) */
-      const merNote = HD.merNote(mer);
-      const merSub = merChip || merNote ? h('div', null, merChip, merNote ? h('div', { class: 'l7-wn l7-mernote' }, merNote) : null) : null;
-      /* on the Today window the hero already shows today's numbers: the card keeps only the hours (audit 12-06) */
-      const quad = this.win.preset === 'today' ? null : h('div', { class: 'l7-quad' },
-        missing ? tile({ label: 'Store ' + this.merWord(), text: 'Not read yet' }) : tile({ label: 'Store ' + this.merWord(), value: mer.value, fmt: ratio, sub: merSub, onClick: () => this.openMetric('store_mer', tw) }),
-        missing ? tile({ label: 'Sales', text: 'Not read yet' }) : tile({ label: 'Sales', value: sales.value, fmt: money, onClick: () => this.openMetric('store_sales', tw) }),
-        tile({ label: 'Ad spend', value: spend.value, fmt: money, onClick: () => this.openMetric('ad_spend', tw) }),
-        missing ? tile({ label: 'Orders', text: 'Not read yet' }) : tile({ label: 'Orders', value: orders.value, fmt: count, onClick: () => this.openMetric('orders', tw) }));
-      if (missing) return h('div', { class: 'l7-today-b' }, quad, h('p', { class: 'l7-empty' }, NO_READ + '. ' + (sales.stateNote ? HD.cleanError(sales.stateNote).replace(/\.?$/, '. ') : '') + 'Sales, orders and MER show once the store answers.'));
-      const by = new Map((hrs.hours || []).map(x => [x.hour, x]));
-      const nowH = hrs.hours && hrs.hours.length ? Math.max(...hrs.hours.map(x => x.hour)) : -1;
-      const pts = Array.from({ length: 24 }, (_, i) => {
-        const x = by.get(i);
-        return { label: i % 4 === 0 ? hourName(i).replace(' ', '') : '', value: x ? x.sales : 0, next: i > nowH,
-          tip: { t: hourName(i) + ' to ' + hourName((i + 1) % 24), v: x ? money(x.sales) : i > nowH ? 'Still to come' : '$0', s: x && x.spend ? 'Ad spend ' + money(x.spend) + (x.running != null ? ', ' + this.merWord() + ' so far ' + ratio(x.running) : '') : null } };
-      });
-      const peak = pts.reduce((b, p, i) => (!p.next && p.value > pts[b].value ? i : b), 0);
-      const hours = barChart({ points: pts, axis: v => (v === 0 ? '$0' : short(v)), inWell: true, bestLabel: null, height: 150, labelEvery: 1 });
-      const foot = nowH >= 0 && pts[peak].value > 0 ? h('p', { class: 'l7-foot' }, 'Busiest hour so far: ', h('b', null, hourName(peak) + ', ' + money(pts[peak].value)), '. Hours still to come are dashed.') : h('p', { class: 'l7-foot' }, 'No hourly read for today yet.');
-      const hourRows = pts.map((p, i) => ({ name: p.tip.t, sales: p.next ? null : p.value, spend: by.get(i) ? by.get(i).spend : null })).filter(r => r.sales != null);
-      return h('div', { class: 'l7-today-b' }, quad, withTable(well('l7-hours', hours), { caption: 'Store sales by hour today', cols: [{ key: 'name', label: 'Hour', sort: false }, { key: 'sales', label: 'Sales', num: true, fmt: money, keep: true }, { key: 'spend', label: 'Ad spend', num: true, fmt: v => (v == null ? 'No data' : money(v)), keep: true }], rows: hourRows }), foot);
-    }, 300));
-    return el;
   }
 
   /* ---------- Where sales came from ---------- */

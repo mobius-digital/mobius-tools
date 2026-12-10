@@ -38,8 +38,9 @@ export function tourSteps({ client = false, canNote = true, phone = false, brand
       text: phone ? 'Tap here to change the days every number covers. The Compare switch sits beside it.' : 'Pick the days every number on the page covers. Compare with the period before or last year.',
       targets: phone ? ['.pchip-row:not([hidden]) .db', '.pchip-row:not([hidden]) .pchip', '.ctlrow .db'] : ['.ctlrow .db', '.pchip-row:not([hidden]) .db', '.pchip-row:not([hidden]) .pchip'] },
     { id: 'number', title: 'Every number opens',
-      text: phone ? 'Tap a number to see what it is made of, day by day, and where it comes from.' : 'Hover a number for the detail. Click it to see what it is made of, day by day, and where it comes from.',
-      targets: ['#content button.l7-tile', '#content .l7-hero-n', '#content .l7-num'] },
+      text: phone ? 'Tap a number to see what it is made of, day by day, and where it comes from. On Home the first tap charts it and the next tap opens it.' : 'Hover a number for the detail. Click it to see what it is made of, day by day, and where it comes from. On Home the first click charts it and the next click opens it.',
+      /* Home: the number the chart draws (a tap on it opens it); a tap on another number switches the chart */
+      targets: ['#content button.l7-pick.on', '#content button.l7-tile', '#content .l7-hero-n', '#content .l7-num'] },
   ];
   if (canNote) steps.push({ id: 'note', title: 'Send a note', last: true,
     text: 'One button for anything: something broken, an idea or a question. One thing per note, and add a picture if it helps. We read every note at 9pm Central each night. Open it again to see New, Fixing or Fixed and our reply.' +
