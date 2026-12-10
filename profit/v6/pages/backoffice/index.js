@@ -203,7 +203,27 @@ export default {
           : h('p', { class: 'bo-where' }, `All ${jb.jobs.length} jobs in the hourly run worked last time.`));
       }
 
-      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, jobCard, relCard, tcCard);
+      const u = d.usage;
+      const useCard = card({ title: 'Who uses what', win: u && u.days ? `Last ${u.days} days` : 'Pages', answer: M.usageAnswer(u) });
+      if (u && (u.pages || []).length) {
+        useCard.append(table7({ density: 'compact', caption: 'Pages', sortKey: 'opens', rows: u.pages.map(p => ({ ...p, name: M.pageWords(p.page) })), cols: [
+          { key: 'name', label: 'Page' }, { key: 'opens', label: 'Opens', num: true }, { key: 'opens7', label: 'This week', num: true },
+          { key: 'people', label: 'People', num: true }, { key: 'client_opens', label: 'By clients', num: true, drop: true },
+        ] }));
+        useCard.append(h('ul', { class: 'bo-out' }, u.people.slice(0, 30).map(p => h('li', { class: p.role === 'client' && !p.opens7 ? 'now' : '' }, M.personWords(p, fmtWhen)))));
+      }
+      const sp = u && u.spend;
+      const aiCard = card({ title: 'Claude bill', win: 'Per feature', answer: M.spendAnswer(sp) });
+      if (sp && (sp.features || []).length) {
+        aiCard.append(table7({ density: 'compact', caption: 'Claude cost per feature', sortKey: 'usd', rows: sp.features.map(f => ({ ...f, model: (f.models[0] || {}).model || '' })), cols: [
+          { key: 'feature', label: 'Feature' }, { key: 'usd', label: `${u.days} days`, num: true, fmt: v => M.usd(v) },
+          { key: 'usd7', label: 'This week', num: true, fmt: v => M.usd(v) }, { key: 'calls', label: 'Calls', num: true },
+          { key: 'model', label: 'Main model', drop: true },
+        ] }));
+        aiCard.append(h('p', { class: 'bo-where' }, 'Counted where each call leaves the engine, at list price. Studio images (OpenAI) and video (Gemini) are not in this bill.'));
+      }
+
+      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, jobCard, relCard, tcCard, useCard, aiCard);
     };
 
     readAll().then(r => {

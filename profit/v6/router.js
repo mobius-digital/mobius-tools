@@ -21,6 +21,7 @@ import { modeFor } from './modes.js';
 import { afterShow } from './prefetch.js';
 import { stopAdMedia } from './kit/admedia.js';
 import { isV7 } from './look.js';
+import { noteSeen } from './usage.js';
 
 let SHELL = null;          // shell.js, or null (then a plain frame)
 let current = null, currentCtx = null, currentFrame = null, ticket = 0, mod = null;
@@ -457,6 +458,7 @@ function onHash() {
   const same = current && href(current) === want;
   current = route;
   show(route, { soft: same });
+  if (!same && !route.missing) noteSeen(want);   // Back office page use (usage.js)
 }
 /* a control the page lists changed: load and render again, in place */
 const rerun = what => () => { if (current && mod && (mod.controls || []).includes(what)) show(current, { soft: true }); };
