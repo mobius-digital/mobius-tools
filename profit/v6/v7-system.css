@@ -1372,8 +1372,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
   .l7-tbl td.bud:not(:empty)::before { content: attr(data-label); font-size: var(--t1); font-weight: 500; color: var(--muted); }
   .l7-ads7 .l7-tbl tbody th span .l7-nm-l { white-space: normal; }
   .l7-ads7 .l7-tbl tbody th .l7-nm-t small { white-space: normal; }
-  /* the tab row scrolls on a phone: a soft fade at the edge says there is more */
-  .l7-ads7 .l7-bar7:has([role="tablist"]) { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent); }
+  /* the tab row's own fade (app.css [data-fade]) says there is more; the bar no longer fades */
   .l7-ads7 .l7-tbl td.row2, .l7-ads7 .l7-tbl td.row2 * { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
 }
 @container (max-width: 600px) {

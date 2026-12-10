@@ -8,6 +8,7 @@
      openFromAddress(fnForKey)   on a page load: if ?panel= is set, calls fnForKey(key) to open the right panel
      closePanel()               closes the open one */
 
+import { edgeFade } from './edgefade.js';
 import { h, ic, nextId } from '../kit.js';
 import { setQuery, crossNow, crossToQuery, queryNow } from './query.js';
 import { reduced } from '../motion.js';
@@ -28,7 +29,7 @@ export function openPanel(o = {}) {
   const sub = h('p', { class: 'mp-sub' }, [o.sub, o.source].filter(Boolean).join(' · '));
   const v7 = isV7();
   const closeBtn = h('button', { type: 'button', class: v7 ? 'l7-x mp-x' : 'rbtn mp-x', 'aria-label': 'Close' }, ic('close'));
-  const tabs = (o.tabs || []).length ? h('div', { class: 'mp-tabs', role: 'tablist', 'aria-label': 'Views' }) : null;
+  const tabs = (o.tabs || []).length ? edgeFade(h('div', { class: 'mp-tabs', role: 'tablist', 'aria-label': 'Views' })) : null;
   const body = h('div', { class: 'mp-b', role: tabs ? 'tabpanel' : null, tabindex: '-1' });
   const handle = side === 'bottom' ? h('div', { class: 'mp-handle', 'aria-hidden': 'true' }, h('i')) : null;
   /* the new look: one quiet ⋯ in the head (Copy link, Download CSV, Copy as a picture) instead of a footer of buttons */

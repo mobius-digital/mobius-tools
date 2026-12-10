@@ -6,6 +6,7 @@
    is the word "under" on the number), and for someone who may write a campaign's on or off switch and its daily budget
    edited in place (v7-write.js: POST /api/google/write, pause, resume and budget only; a shared budget is not offered). */
 
+import { edgeFade } from '../../kit/edgefade.js';
 import { h, ic, swap, segmented, tooltip, numText, grainFor, grainToggle, lastLoadedChart, pointName, gateChart, trendKind } from '../../kit.js';
 import { hbar, stackBar, cellBar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
@@ -162,7 +163,7 @@ export function renderGoogle(el, ctx, d) {
   /* tabs */
   const TABS = [{ id: 'campaigns', label: 'Campaigns' }, { id: 'terms', label: 'Search terms' }, { id: 'pmax', label: 'Performance Max' }, { id: 'ads', label: 'Ads' }, { id: 'changes', label: 'Changes' }];
   let tab = TABS.some(x => x.id === pageNow().tab) ? pageNow().tab : 'campaigns';
-  const tabBar = h('div', { class: 'g-tabs', role: 'tablist', 'aria-label': 'Google views' });
+  const tabBar = edgeFade(h('div', { class: 'g-tabs', role: 'tablist', 'aria-label': 'Google views' }));
   const body = h('div', { class: 'g-body', role: 'tabpanel' });
   const drawTabs = () => swap(tabBar, ...TABS.map(x => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(x.id === tab) }, x.label); b.addEventListener('click', () => { tab = x.id; setPage({ tab: x.id === 'campaigns' ? null : x.id }); drawTabs(); drawBody(); }); return b; }));
   const drawBody = () => {

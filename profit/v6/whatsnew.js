@@ -100,6 +100,8 @@ export const RELEASES = [
       { id: 'whats-new', menu: true, tag: 'New', where: 'Profile menu > What’s new', title: 'This page',
         text: 'Every change worth knowing about, by date, with a link to the page it lives on. A dot on the profile menu means something new landed since your last visit.',
         link: { line: 'whats-new', tab: 'index' } },
+      { id: 'tab-fade', tag: 'Improved', small: true, where: 'Phones', title: 'Tabs that run off the screen fade at the edge',
+        text: 'On a phone, a row of tabs too wide for the screen now fades on the side that has more, so you know to swipe for the rest.' },
     ],
   },
   {

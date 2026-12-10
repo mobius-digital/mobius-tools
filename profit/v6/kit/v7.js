@@ -27,6 +27,7 @@
      stateParam / byState       ?state=empty in the address shows that state on a card, for review
    Nothing here reads data or writes anywhere; pages pass what to draw. */
 
+import { edgeFade } from './edgefade.js';
 import { h, ic, svgNode } from './v7-dom.js';
 import { sourceLogo } from '../icons.js';
 import { AI_NAME } from '../config.js';
@@ -858,7 +859,7 @@ export function tabs7({ items = [], value, onChange, label = 'Sections' } = {}) 
   wrap.append(...btns, line);
   pick(value ?? btns[0]?.dataset.id, false);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => place(true)).observe(wrap);
-  return wrap;
+  return edgeFade(wrap);
 }
 
 /* ---------- table ---------- */

@@ -11,6 +11,7 @@
    meta.write door, so every change is in the Change Log with Undo), paused rows quiet, and a campaign's or an ad set's
    name opens its drill-in with the day by day charts (rowpanel.js). The old look is untouched. */
 
+import { edgeFade } from '../../kit/edgefade.js';
 import { h, ic, tooltip, segmented, swap, delta, numText, miniBullet, goalStatus, grainFor, grainToggle, grainChart, pointName, lastLoadedChart, gateChart, trendKind } from '../../kit.js';
 import { hbar, BAR } from '../../kit/bar.js';
 import { wholeColumn, columnText } from '../../kit/number.js';
@@ -446,7 +447,7 @@ export function renderMeta(el, ctx, d) {
     onThumb: r => { if (r.level === 'ad') openAd(r); },
     onOrders: r => openOrdersPanel({ row: r, brand, win: rw, model: d.model }),
   });
-  const presetTabs = h('div', { class: 'ads-presets', role: 'tablist', 'aria-label': 'Column sets' });
+  const presetTabs = edgeFade(h('div', { class: 'ads-presets', role: 'tablist', 'aria-label': 'Column sets' }));
   const pdesc = h('div', { class: 'ads-pdesc' });
   const drawPresets = () => {
     swap(presetTabs, ...PRESETS_HERE.map(p => { const b = h('button', { type: 'button', role: 'tab', 'aria-selected': String(p.id === preset.id) }, p.label); b.addEventListener('click', () => { preset = p; setPage({ preset: p.id }); table.setColumns(colsFor(p)); drawPresets(); }); return b; }));
