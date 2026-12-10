@@ -130,7 +130,7 @@ await ok('the tab is in the new look only; the old look keeps its platform tabs'
   assert.deepEqual(tabsNow(), ['meta', 'google'], 'old look unchanged');
   assert.deepEqual(lineOf('ads', null).tabs.map(t => t.id), AD_PLATFORMS.map(t => t.id));
   globalThis.location = { search: '?v7=1', href: 'http://x/?v7=1' };
-  try { assert.deepEqual(tabsNow(), ['meta', 'google', 'channels', 'orders']); } finally { delete globalThis.location; }
+  try { assert.deepEqual(tabsNow(), ['channels', 'meta', 'google', 'orders']); } finally { delete globalThis.location; }
   assert.ok(BUILT.has('ads/orders'));
   const src = read('pages/ads/orders.js');
   assert.match(src, /data-look="v7"/, 'every style sits behind the new look');

@@ -4,7 +4,8 @@
 
    Brand menu (the SAME for owner, team and client; a client keeps the attribution picker):
      (Sale day)   pins on top only on the brand's sale peak days (a sale of 10 days or fewer that is on today)
-     Home | Ads (Meta, Google, TikTok, Amazon) | Creative | Store | Customers | Plan | Reports | Changes
+     Old look: Home | Ads (Meta, Google, TikTok, Amazon) | Creative | Store | Customers | Plan | Reports | Changes
+     New look (Menu v2, below): Numbers (Home ... Reports) and Work (Tasks, Production, Calendar, Files, Changes)
    Agency extras (team and owner only): All brands, Meetings, Team, Money, Clients, Approvals, Notes, Tracking. They open the agency view.
    Approvals and notices also live in the bell and My day (top bar), never as a brand menu line.
    The word on screen is "Suggestions", never the engine's word.
@@ -99,6 +100,60 @@ const HIDDEN = [
 ];
 const REQUESTS = HIDDEN.find(l => l.id === 'requests');
 
+/* ---------- Menu v2, the new look only (Cole, Dec 9 2026, after the Hiro walk) ----------
+   The app has two kinds of pages: numbers you read and work you do, and the menu says so in two labeled groups, then
+   Agency. Numbers follow the money top to bottom (Home, what brings people in, where they buy, who comes back, are we
+   on goal, what the client gets); Work follows the day.
+     Numbers  Home, Ads, Creative, Creators, Email / SMS, Store, Customers, Plan, Reports
+     Work     Tasks (was My day), Production (was Creative > Production), Calendar (one calendar; for now it opens
+              Plan > Calendar, the layers from Email / SMS and Production come later), Files (was Creative > Library),
+              Changes
+   Every number area with tabs opens on an Overview tab: the area's own summary page where it has one (Ads All
+   channels, Store Sales, Customers Value, Plan Pace), else a light page that links each tab with one line (Creators,
+   Reports). A Work line opens an existing page: tab.page names the page module (router.js importPage).
+   The old look keeps its one ungrouped menu, unchanged; old addresses move both ways (movedRoute). */
+const tp = (id, label, page, text) => ({ ...t(id, label), page: page || null, text: text || null });
+const WORK = [
+  L('tasks', 'Tasks', 'day', 'all', 'What needs you today: approvals, asks and notices, one count shared with the bell.', [tp('index', 'Tasks', 'my-day/index')]),
+  L('board', 'Production', 'board', 'all', 'The ads being made for this brand, from brief to live: what waits for review, what is ready to load and what is late.', [tp('index', 'Production', 'creative/production')]),
+  L('calendar', 'Calendar', 'calendar', 'all', 'One calendar for the brand: sales, launches and sends by day.', [tp('index', 'Calendar', 'plan/calendar')]),
+  L('files', 'Files', 'folder', 'all', 'What ads are made from: the brand’s photos, everything we made and saved ads to copy.', [tp('index', 'Files', 'creative/library')]),
+];
+/* the Overview page that links an area's tabs (pages/overview/index.js), for areas with no summary page yet */
+const OVERVIEW = (text) => tp('overview', 'Overview', 'overview/index', text);
+/** The new look's tabs per area: Overview first. Ads is shaped per brand in tabsFor (its platforms vary). */
+export const TABS_V7 = {
+  creative: [t('what-works', 'What works')],
+  creators: [OVERVIEW('Where the creator program stands: videos to review, videos running as ads, and each creator.'),
+    tp('review', 'To review', null, 'Creator videos waiting for a yes or a send back.'),
+    tp('videos', 'Videos', null, 'The approved videos running as ads, with their results.'),
+    tp('people', 'People', null, 'Every creator and where each one sits on the ladder.')],
+  store: [t('sales', 'Overview'), t('products', 'Products'), t('website', 'Website'), t('funnel', 'Funnel')],
+  customers: [t('value', 'Overview'), t('overlap', 'Channel overlap')],
+  plan: [t('pace', 'Overview'), t('profit', 'Profit')],
+  reports: [OVERVIEW('Every report the brand gets, and what each one covers.'),
+    tp('daily', 'Daily', null, 'Yesterday against goal: sales, spend and MER, a row per platform.'),
+    tp('weekly', 'Weekly', null, 'The week against goal and forecast, best ads, what we changed and what happened.'),
+    tp('monthly', 'Monthly', null, 'The month against goal, profit after costs and the month ahead.'),
+    tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.')],
+};
+const TEXT_V7 = { creative: 'The ads themselves on every platform: what works by format, angle and what is on screen.' };
+/* Numbers, in the new look's order (Email / SMS before Store) */
+const NUMBERS_ORDER = ['home', 'ads', 'creative', 'creators', 'email', 'store', 'customers', 'plan', 'reports'];
+const NUMBERS = () => NUMBERS_ORDER.map(id => AREAS.find(l => l.id === id)).filter(Boolean);
+const WORK_LINES = () => [...WORK, AREAS.find(l => l.id === 'changes')];
+
+/* Old addresses, both ways: the new look moves an old line to its new place, the old look moves a new line back.
+   -> { line, tab } or null when the address did not move. Pure. */
+const MOVES = [['creative', 'production', 'board', 'index'], ['creative', 'library', 'files', 'index'], ['my-day', '*', 'tasks', 'index'], ['plan', 'calendar', 'calendar', 'index']];
+export function movedRoute(line, tab, v7 = isV7()) {
+  for (const [ol, ot, nl, nt] of MOVES) {
+    if (v7 && line === ol && (ot === '*' || tab === ot)) return { line: nl, tab: nt };
+    if (!v7 && line === nl) return { line: ol, tab: ot === '*' ? 'index' : ot };
+  }
+  return null;
+}
+
 /* Mobius-only switches (agency features from GET /api/settings, set in app.js). A line with { feature } shows and
    opens only when that flag is exactly true; v6 never writes a flag. */
 let FEATURES = {};
@@ -114,7 +169,11 @@ AREAS.splice(AREAS.findIndex(l => l.id === 'creative') + 1, 0, CREATORS);
    (its own brand only, no other brand's name, number or count, no team-only button, Data only holds) and adds it here.
    Left off: Creators (the team's review queue), every agency line, the build pages. */
 export const CLIENT_LINES = Object.freeze(['sale-day', 'home', 'ads', 'creative', 'store', 'email', 'customers', 'plan', 'reports', 'changes',
-  'requests', 'my-day', 'notifications', 'profile', 'settings', 'more']);
+  'requests', 'my-day', 'notifications', 'profile', 'settings', 'more',
+  /* Menu v2's Work lines (Dec 9 2026): each opens a page a client already had, with the same exposure. Tasks is My
+     day; Production is Creative > Production, which shows a client the review page (pages/creative/production.js),
+     never the team board; Calendar is Plan > Calendar; Files is Creative > Library. */
+  'tasks', 'board', 'calendar', 'files']);
 const canSee = (who, role, id) => (role === 'client' ? who === 'all' && (!id || CLIENT_LINES.includes(id))
   : who === 'owner' ? role === 'owner' : true);
 
@@ -204,27 +263,33 @@ export function platformTabs(tabs, brand) {
   const main = mainOf(seen);
   return main && on.some(x => x.id === main) ? [on.find(x => x.id === main), ...on.filter(x => x.id !== main)] : on;
 }
+/* Menu v2: in the new look Ads opens on its Overview (All channels, every source in one table), then the platforms,
+   main one first, then Orders */
+export const ADS_OVERVIEW_TAB = t('channels', 'Overview');
 const tabsFor = (line, brand) => {
-  if (line.id !== 'ads') return line.tabs;
+  if (line.id !== 'ads') return isV7() && TABS_V7[line.id] ? TABS_V7[line.id] : line.tabs;
   const plat = platformTabs(line.tabs, brand);
-  /* the new look: the platforms first (Ads opens on the main one), then All channels and Orders */
-  return isV7() ? [...plat, ALL_CHANNELS_TAB, ORDERS_TAB] : plat;
+  return isV7() ? [ADS_OVERVIEW_TAB, ...plat, ORDERS_TAB] : plat;
 };
 /* The new look only (Cole, Dec 1: "One menu line 'Email / SMS'"): the line reads Email / SMS and gains the send
    Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
 export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), t('calendar', 'Calendar'), t('campaigns', 'Campaigns'), t('flows', 'Flows')] };
 /* The new look only (Cole, Dec 4: "funnel should be its own page"): Store gains Funnel after Website. The old look keeps
    Sales, Products and Website, its funnel inside Website, unchanged. */
-export const STORE_V7 = { tabs: [t('sales', 'Sales'), t('products', 'Products'), t('website', 'Website'), t('funnel', 'Funnel')] };
-const shape = (l, brand) => (l.id === 'email' && isV7() ? { ...l, ...EMAIL_V7, count: null } : l.id === 'store' && isV7() ? { ...l, ...STORE_V7, count: null } : { ...l, tabs: tabsFor(l, brand), count: null });
+export const STORE_V7 = { tabs: TABS_V7.store };
+const shape = (l, brand) => (l.id === 'email' && isV7() ? { ...l, ...EMAIL_V7, count: null }
+  : { ...l, ...(isV7() && TEXT_V7[l.id] ? { text: TEXT_V7[l.id] } : {}), tabs: tabsFor(l, brand), count: null });
 
 /** The menu for a view and a role. Everyone gets the same brand menu; the team and owner add the agency group. */
 export function menuFor(view, role, { brand, now } = {}) {
   const agency = role !== 'client' ? [{ group: 'Agency', lines: AGENCY.filter(l => canSee(l.who, role, l.id)) }] : [];
+  const sale = peakOn(brand, now) ? [SALE_DAY] : [];
   /* a client's menu ends on Requests: its approvals and questions with the team (the old app's menu line) */
-  const groups = view === 'agency' && role !== 'client'
-    ? [...agency]
-    : [{ group: null, lines: [...(peakOn(brand, now) ? [SALE_DAY] : []), ...AREAS, ...(role === 'client' ? [REQUESTS] : [])] }, ...agency];
+  const req = role === 'client' ? [REQUESTS] : [];
+  const brandGroups = isV7()
+    ? [{ group: 'Numbers', lines: [...sale, ...NUMBERS()] }, { group: 'Work', lines: [...WORK_LINES(), ...req] }]
+    : [{ group: null, lines: [...sale, ...AREAS, ...req] }];
+  const groups = view === 'agency' && role !== 'client' ? [...agency] : [...brandGroups, ...agency];
   return [...groups, PREVIEW]
     .map(g => ({ group: g.group, lines: g.lines.filter(l => canSee(l.who, role, l.id) && featOn(l)).map(l => shape(l, brand)) }))
     .filter(g => g.lines.length);
@@ -235,9 +300,12 @@ export function menuFor(view, role, { brand, now } = {}) {
 export function areasFor(view, role, { brand, brands = [], last, now } = {}) {
   const list = Array.isArray(brands) ? brands : [];
   const b = brand || (last && list.find(x => x.slug === last || x.id === last)) || list[0] || null;
-  const g = menuFor('brand', role, { brand: b, now }).find(x => !x.group);
-  return { brand: b, lines: g ? g.lines : [] };
+  const groups = brandGroupsOf(menuFor('brand', role, { brand: b, now }));
+  return { brand: b, lines: groups.flatMap(g => g.lines), groups };
 }
+/* the brand groups of a menu: the old look's one ungrouped group, or the new look's Numbers and Work */
+const BRAND_GROUPS = [null, 'Numbers', 'Work'];
+const brandGroupsOf = groups => groups.filter(g => BRAND_GROUPS.includes(g.group));
 /** The last brand opened, kept under its own key (LS6.brand): the last route (LS6.last) holds an agency address
     once an agency page is open, so it cannot say which brand to go back to after a reload. */
 const storeOf = s => s || (typeof localStorage !== 'undefined' ? localStorage : null);
@@ -263,13 +331,13 @@ export function agencyRail(view, role, { brand, now } = {}) {
 }
 /** A line by id, from any menu (the router uses it; who can open it is checked there). */
 export function lineOf(id, brand) {
-  for (const l of [SALE_DAY, ...AREAS, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
+  for (const l of [SALE_DAY, ...AREAS, ...WORK, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
   return null;
 }
 export const canOpen = (line, role) => !!line && canSee(line.who, role, line.id) && featOn(line);
 /** Lines that open by address even when they are not in the menu: the top bar and account menu lines, and Sale day
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */
-export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id, 'changes'];
+export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id, 'changes', 'tasks'];
 /** The top routes, with no view or brand: #/design, #/data and #/gallery. */
 export const TOP = ['design', 'data', 'gallery', 'kit'];
 
