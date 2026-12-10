@@ -5,7 +5,7 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { recordError, fingerprint, outagesFrom, upShare, handleBackoffice, _resetBackoffice, GAP_MIN, releaseView, testCopyView, isTestRelease } from './src/backoffice.js';
+import { recordError, fingerprint, outagesFrom, upShare, handleBackoffice, _resetBackoffice, GAP_MIN, releaseView, testCopyView, isTestRelease, checksDue, kickChecks } from './src/backoffice.js';
 
 let db;
 const bindSql = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
@@ -183,6 +183,23 @@ await t('test copy releases stay out of production: own card, no drift, no roll 
   const v = releaseView(rows.filter(r => !isTestRelease(r)), [{ target: 'mobius-profit', version_id: 'v1' }]);
   assert.equal(v.releases.length, 1);
   assert.deepEqual(v.drift, []);
+});
+
+await t('the five-minute tick starts uptime every 10 minutes and live-check once an hour', async () => {
+  assert.deepEqual(checksDue(0), ['uptime.yml']);
+  assert.deepEqual(checksDue(5), []);
+  assert.deepEqual(checksDue(15), ['live-check.yml']);
+  assert.deepEqual(checksDue(10), ['uptime.yml']);
+  let n = 0; for (let m = 0; m < 60; m += 5) n += checksDue(m).filter(w => w === 'uptime.yml').length;
+  assert.equal(n, 6);
+  assert.deepEqual(await kickChecks({}), { skipped: 'no token' });
+  const calls = [];
+  const r = await kickChecks({ GITHUB_DISPATCH_TOKEN: 'gh' }, { now: '2026-12-10T19:10:00Z', fetch: async (u, o) => { calls.push([u, JSON.parse(o.body)]); return { ok: true, status: 204 }; } });
+  assert.deepEqual(r.started, ['uptime.yml']);
+  assert.match(calls[0][0], /mobius-digital\/mobius-tools\/actions\/workflows\/uptime\.yml\/dispatches$/);
+  assert.equal(calls[0][1].ref, 'main');
+  const bad = await kickChecks({ GITHUB_DISPATCH_TOKEN: 'gh' }, { now: '2026-12-10T19:15:00Z', fetch: async () => ({ ok: false, status: 403 }) });
+  assert.deepEqual(bad.failed, ['live-check.yml 403']);
 });
 
 console.log(`\n${pass} back office checks passed`);

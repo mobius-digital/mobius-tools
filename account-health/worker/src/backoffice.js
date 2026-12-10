@@ -367,3 +367,31 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
   }
   return json({ error: 'not found' }, 404);
 }
+
+/* THE TIMER FOR THE GITHUB CHECKS (2026-12-10). GitHub never ran uptime.yml or live-check.yml on their own schedule
+   (no scheduled run in the repo since 2026-11-06, workflows active, a disable + enable did not wake them), so the
+   five-minute Cloudflare tick starts them with the same token Roll back uses (Actions: write on the repo):
+   uptime.yml on every tick that opens a 10-minute slot, live-check.yml once an hour at :15. The GitHub schedules stay
+   in the files: if GitHub ever runs them, a duplicate run is harmless (same concurrency group). */
+export function checksDue(minute) {
+  const out = [];
+  if (minute % 10 < 5) out.push('uptime.yml');
+  if (minute >= 15 && minute < 20) out.push('live-check.yml');
+  return out;
+}
+
+export async function kickChecks(env, deps = {}) {
+  if (!env.GITHUB_DISPATCH_TOKEN) return { skipped: 'no token' };
+  const f = deps.fetch || fetch;
+  const now = deps.now ? new Date(deps.now) : new Date();
+  const started = [], failed = [];
+  for (const wf of checksDue(now.getUTCMinutes())) {
+    const res = await f(`https://api.github.com/repos/${REPO}/actions/workflows/${wf}/dispatches`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'locus-backoffice', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main' }),
+    }).catch(e => ({ ok: false, status: 0 }));
+    (res.ok ? started : failed).push(res.ok ? wf : `${wf} ${res.status}`);
+  }
+  return { started, failed };
+}

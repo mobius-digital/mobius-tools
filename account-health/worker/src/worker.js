@@ -74,7 +74,7 @@ import { handlePrefs, morningPeople } from './prefs.js';
 import { handleNotifyAreas } from './notifyareas.js';
 import { morningTick, handleMorning } from './morning.js';
 import { coleMorningTick, handleColeMorning, goalMer } from './colemorning.js';
-import { handleBackoffice, recordError } from './backoffice.js';
+import { handleBackoffice, recordError, kickChecks } from './backoffice.js';
 import { copyFor, auditNote, pruneAudit } from './audit.js';
 import { labsFor } from './labs.js';
 import { handleMorningReport, breakEvenOf } from './morningreport.js';
@@ -8808,6 +8808,8 @@ const AH_APP = {
       env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
       /* Job alarms (jobs.js, Back office step 4): this timer ran; say once when a timer is late or a job keeps failing. */
       ctx.waitUntil(recordTick(env, 'five').then(() => jobAlarmTick(env, jobAlarmDeps())).catch(e => console.log('job alarms: ' + e.message)));
+      /* Back office: start GitHub's uptime and live-is-main checks (GitHub's own schedule never fires; backoffice.js). */
+      if (!isTestCopy(env)) ctx.waitUntil(kickChecks(env, { fetch: xfetch }).then(r => { if (r.failed && r.failed.length) console.log('check kick: ' + r.failed.join(', ')); }).catch(e => console.log('check kick: ' + e.message)));
       /* Platform status (pulse.js, 2026-11-06): the outage monitor that was the separate Pulse worker. */
       ctx.waitUntil(pulseTick(env, { F: xfetch, slackApi, urgent: { raise: o => alertRaise(env, o), clear: (type, thing) => alertClear(env, type, thing) } }).then(r => { if (r.changes) return recordRun(env, 'lastPulse', r); }).catch(e => console.log('pulse: ' + e.message)));
       /* Social posting (settings feature:socialPosting): missing = on, today's behavior; 'off' parks it. */
