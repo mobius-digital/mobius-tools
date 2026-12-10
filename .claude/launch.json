@@ -202,6 +202,20 @@
         "profit/worker/wrangler.toml"
       ],
       "port": 8873
+    },
+    {
+      "name": "bfd-v5",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8805",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "profit"
+      ],
+      "port": 8805
     }
   ]
 }
