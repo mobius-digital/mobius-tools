@@ -61,6 +61,8 @@ export function dailyModel(a) {
   /* the one number rule, with whole dollars kept whole ($315, not $315.00), as Weekly prints them */
   const money = v => (ok(v) ? numText(+v, 'money', { cur }).replace(/\.00$/, '') : 'No data');
   const cents = v => (ok(v) ? numText(+v, 'money_precise', { cur }) : 'No data');
+  /* table money in whole dollars ($256, not $255.69) so a phone column never wraps */
+  const whole = v => (ok(v) ? numText(Math.round(+v), 'money', { cur }).replace(/\.00$/, '') : 'No data');
   const ratio = v => (ok(v) ? numText(+v, 'ratio') : 'No data');
   const count = v => (ok(v) ? Math.round(+v).toLocaleString('en-US') : 'No data');
   const goal = ok(a.goal_mer) && +a.goal_mer > 0 ? +a.goal_mer : null;
@@ -69,7 +71,7 @@ export function dailyModel(a) {
   const day = secs.find(s => s.key === 'day') || secs[0];
   const yesterday = DAY_RE.test(String(a.latest)) && date === a.latest;
   return {
-    state: 'ok', date, cur, money, cents, ratio, count, goal, be, web, multi, yesterday,
+    state: 'ok', date, cur, money, cents, whole, ratio, count, goal, be, web, multi, yesterday,
     goalSet: a.goal_set !== false,
     salesLabel: multi ? 'Total sales' : web ? 'Online store sales' : 'Store sales',
     storeLabel: web ? 'Online store' : 'Store',
@@ -238,7 +240,7 @@ function channelsCard(m) {
     ...labels.slice(0, 8).map(l => ({ name: l, ...Object.fromEntries(secs.map(s => { const hit = (s.channels || []).find(x => x && String(x.label).trim() === l); return [s.key, hit && ok(hit.sales) ? +hit.sales : 0]; })) }))];
   const total = { name: 'Total sales', ...Object.fromEntries(secs.map(s => [s.key, ok(s.sales) ? +s.sales : null])) };
   const c = card({ title: 'Sales by channel', answer: ok(m.day.store) && ok(m.day.sales) && +m.day.sales > 0 ? `The store was ${Math.round(+m.day.store / +m.day.sales * 100)}% of ${m.yesterday ? 'yesterday\'s' : 'the day\'s'} sales.` : null });
-  c.append(stacked(table7({ cols: [{ key: 'name', label: 'Channel', sort: false }, ...secs.map(s => ({ key: s.key, label: head(s), num: true, sort: false, keep: true, fmt: v => (ok(v) ? m.money(v) : '') }))], rows, total }), secs.length));
+  c.append(stacked(table7({ cols: [{ key: 'name', label: 'Channel', sort: false }, ...secs.map(s => ({ key: s.key, label: head(s), num: true, sort: false, keep: true, fmt: v => (ok(v) ? m.whole(v) : '') }))], rows, total }), secs.length));
   return c;
 }
 
@@ -256,8 +258,8 @@ function platformsCard(m) {
   c.append(stacked(table7({
     cols: [
       { key: 'name', label: 'Platform', sort: false, fmt: (v, r) => nameCell({ mark: logo(v), label: v }) },
-      { key: 'spend', label: 'Spend', num: true, keep: true, fmt: v => m.money(v) },
-      { key: 'sales', label: 'Sales', num: true, keep: true, fmt: (v, r) => (v == null ? none(r) : m.money(v)) },
+      { key: 'spend', label: 'Spend', num: true, keep: true, fmt: v => m.whole(v) },
+      { key: 'sales', label: 'Sales', num: true, keep: true, fmt: (v, r) => (v == null ? none(r) : m.whole(v)) },
       { key: 'orders', label: 'Orders', num: true, fmt: (v, r) => (v == null ? none(r) : m.count(v)) },
       { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, r) => (v == null ? (r.synced ? 'No sales' : none(r)) : m.ratio(v)) },
       { key: 'cpa', label: 'CPA', num: true, keep: true, fmt: (v, r) => (v == null ? (r.synced ? 'No orders' : none(r)) : m.cents(v)) },
