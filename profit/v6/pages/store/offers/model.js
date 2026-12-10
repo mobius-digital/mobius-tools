@@ -6,7 +6,7 @@
    next, never a made up 0. Rates move in points, never a percent of a percent. */
 
 import { money, count, pct } from '../../customers/life/model.js';
-import { DEPTHS, AUTO, SINGLE, MIN_COMBO, MIN_PAIR, TREND_WEEKS, GIFT_UNDER } from './core.js';
+import { DEPTHS, AUTO, SINGLE, MIN_COMBO, MIN_PAIR, TREND_WEEKS, GIFT_UNDER, ADDON_WORDS } from './core.js';
 
 export { money, count, pct, DEPTHS, AUTO, MIN_COMBO, MIN_PAIR, TREND_WEEKS };
 const ok = v => v != null && v !== '' && isFinite(+v);
@@ -36,6 +36,14 @@ const WHY = {
   bad_range: 'Pick a range at the top.',
 };
 /** -> { state: 'ok' | 'empty' | <reason>, title, note, A } */
+/** The period before, or null when Triple Whale left days out of it: a short period is never compared against, so
+    every change pill reads "Nothing to compare" instead of a jump that is only missing days. */
+export const wasOf = A => (A && A.partial && A.partial.before ? null : A ? A.was : null);
+/** The blue note for a read with missing days, saying when the changes are left blank. */
+export function partialNote(A) {
+  if (!A || !A.partial || !A.partial.note) return null;
+  return A.partial.note + (A.partial.before ? ' The period before is missing days too, so the changes against it are left blank.' : '');
+}
 export function stateOf(A, what = 'offers') {
   if (!A) return { state: 'failed', title: 'Could not read the orders', note: WHY.failed };
   if (A.have === false) {
@@ -67,19 +75,20 @@ export function clickState(A) {
 /** The four tiles: share discounted (all, and after a click), the average discount, the sales that had one. */
 export function offerFigs(A) {
   const c = clickState(A);
-  const N = A.now, W = A.was;
+  const N = A.now, W = wasOf(A) || {};
   return [
     { id: 'share', label: 'Share of sales discounted', now: shareOf(N.all), before: shareOf(W.all), fmt: 'pct', neutral: true },
     { id: 'share_mkt', label: 'Discounted, after a click', now: c.ok ? shareOf(N.mkt) : null, before: c.ok ? shareOf(W.mkt) : null, fmt: 'pct', neutral: true },
     { id: 'avg', label: 'Average discount', now: avgOf(N.all), before: avgOf(W.all), fmt: 'pct', neutral: true },
-    { id: 'disc_sales', label: 'Discounted sales', now: N.all.disc_sales, before: W.all.disc_sales, fmt: 'money', neutral: true },
+    { id: 'disc_sales', label: 'Discounted sales', now: N.all.disc_sales, before: W.all ? W.all.disc_sales : null, fmt: 'money', neutral: true },
   ];
 }
 
 /** The card's answer: "61% of store sales had a discount, up 26 pts on the period before. After an ad or email click
     it was 64%, 3 pts more than all store sales. The average discount was 22% off the full price." */
 export function offerSentence(A) {
-  const a = shareOf(A.now.all), b = shareOf(A.was.all), m = shareOf(A.now.mkt), avg = avgOf(A.now.all);
+  const W = wasOf(A);
+  const a = shareOf(A.now.all), b = W ? shareOf(W.all) : null, m = shareOf(A.now.mkt), avg = avgOf(A.now.all);
   const all = allLabel(A).toLowerCase();
   if (!ok(a)) return 'No paying orders in these dates.';
   if (!A.now.all.disc_orders) return `No order in these dates had a discount: every ${A.scope === 'all' ? 'sale' : 'store sale'} was at full price.`;
@@ -180,7 +189,7 @@ export function howOffers(A) {
     'Discount depth: the product discounts divided by the product sales at full price, rounded to the nearest half point, so shipping, tax and cents never change it. $3.49 off $34.95 counts as 10%. Average discount: all product discounts divided by the full price of the discounted orders.',
     'Sales with a discount: the sales of orders that had any discount, as a share of all sales.',
     'After an ad or email click: Triple Whale’s last click before the order was an ad (Meta, Google, TikTok and the like) or an email or SMS (Klaviyo, Attentive and the like). Direct, organic and the Shop app count only in all store sales. Click records go back about 400 days.',
-    'The period before is as many days, ending the day before these dates' + (A && A.before ? ' (' + spanText(A.before.from, A.before.to) + ').' : '.'),
+    'The period before is as many days, ending the day before these dates' + (A && A.before ? ' (' + spanText(A.before.from, A.before.to) + ').' : '.') + ' When Triple Whale leaves days out of it, the changes are left blank rather than compared against a short period.',
     'Over time keeps its own window, the last ' + TREND_WEEKS + ' full weeks, whatever dates are picked at the top. A week with no orders is left as a gap.',
     'Offer names come from the brand’s calendar: a code takes a sale’s name when it was used only during that sale, on at least half its days, across every day read. Codes used once in the ' + TREND_WEEKS + ' weeks are one row, Single use codes.',
     'These pages are new in December 2026. If a number looks off against Triple Whale, tell your Mobius team.',
@@ -195,11 +204,11 @@ export const byOf = v => (v === 'type' ? 'type' : 'product');
 const multiShare = p => div(p.multi, p.orders);
 const singleAov = p => div(p.sales - p.multi_sales, p.orders - p.multi);
 export function togetherFigs(A) {
-  const N = A.now, W = A.was, t = A.by === 'type';
+  const N = A.now, W = wasOf(A), t = A.by === 'type';
   return [
-    { id: 'multi', label: t ? 'Orders with 2+ product types' : 'Orders with 2+ products', now: multiShare(N), before: multiShare(W), fmt: 'pct', neutral: true },
-    { id: 'aov_multi', label: t ? 'AOV with 2+ product types' : 'AOV with 2+ products', now: div(N.multi_sales, N.multi), before: div(W.multi_sales, W.multi), fmt: 'money' },
-    { id: 'aov_one', label: t ? 'AOV with one product type' : 'AOV with one product', now: singleAov(N), before: singleAov(W), fmt: 'money' },
+    { id: 'multi', label: t ? 'Orders with 2+ product types' : 'Orders with 2+ products', now: multiShare(N), before: W ? multiShare(W) : null, fmt: 'pct', neutral: true },
+    { id: 'aov_multi', label: t ? 'AOV with 2+ product types' : 'AOV with 2+ products', now: div(N.multi_sales, N.multi), before: W ? div(W.multi_sales, W.multi) : null, fmt: 'money' },
+    { id: 'aov_one', label: t ? 'AOV with one product type' : 'AOV with one product', now: singleAov(N), before: W ? singleAov(W) : null, fmt: 'money' },
   ];
 }
 export function togetherSentence(A) {
@@ -234,13 +243,15 @@ export function pairSentence(P, by = 'product') {
 export function howTogether(A) {
   return [
     'Orders come from Triple Whale’s order table, with every product in each order (what was bought, not the cart).',
-    'Paying orders only: canceled orders and orders with nothing paid for products (free orders, gift card only orders) are left out. Every sales channel is counted, because a cart is a cart wherever it was paid.',
+    'Paying orders only: canceled orders and orders with nothing paid for products (free orders, gift card only orders) are left out.',
+    (A && A.scope === 'all' ? 'Every sales channel is counted: Triple Whale has no orders marked as online store for this brand, so the online store could not be split out.' : 'Online store orders only (Triple Whale’s channel "web"), the same rule as Offers. Amazon lists a club under its own product number, so counting it would show the same club twice. If a store’s orders are not marked "web", every channel is counted and this line says so.'),
     'Sales and AOV are product sales after discounts: no shipping, no tax, refunds not taken off.',
-    'Each product counts once per order, however many were bought and in however many variants. Gift cards, items under $' + GIFT_UNDER + ' (free gifts and small add-ons) and lines with no product are left out.',
+    'Each product counts once per order, however many were bought and in however many variants. Gift cards, items under $' + GIFT_UNDER + ' and lines with no product are left out.',
+    'Add-ons are not products here: ' + ADDON_WORDS + '. An order of one product plus protection is a one-product order.',
     'A combination is the exact set of different products in one order, most bought product first. It shows once ' + MIN_COMBO + ' or more orders had it.',
     'Added alongside: of the orders with the product picked, the share that also had each other product, whatever else was in the order. A pair shows once ' + MIN_PAIR + ' or more orders had it.',
     'By product type groups products by the type set in the store; a product with no type is "No type".',
-    'The period before is as many days, ending the day before these dates' + (A && A.before ? ' (' + spanText(A.before.from, A.before.to) + ').' : '.'),
+    'The period before is as many days, ending the day before these dates' + (A && A.before ? ' (' + spanText(A.before.from, A.before.to) + ').' : '.') + ' When Triple Whale leaves days out of it, the changes are left blank rather than compared against a short period.',
     'These pages are new in December 2026. If a number looks off against Triple Whale, tell your Mobius team.',
   ].concat(A && A.cut ? ['Ranges longer than a year read the last year of them.'] : []);
 }

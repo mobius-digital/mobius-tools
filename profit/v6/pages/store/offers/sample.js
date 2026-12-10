@@ -84,6 +84,8 @@ export function sampleOrders(act, end = iso(Date.now() - DAY), span = 200) {
       const id = String(9000000 + (n++));
       orders.push({ id, d: day, n: isNew ? 1 : 0, r: Math.round((g - x) * 100) / 100, ship, g, x, c: code, s: r() < 0.04 ? 'shopify_draft_order' : 'web',
         items: items.map(it => ({ id: it.id, name: it.name, type: it.type, price: it.price })) });
+      /* about a third of the golf orders add returns and package protection: an add-on, never a product in Bought together */
+      if (S.deals && n % 3 === 0) orders[orders.length - 1].items.push({ id: 'p_nl_protect', name: 'Free Returns + Package Protection', type: '', price: 6.95 });
       /* Triple Whale has a click record for most orders, not all */
       if (r() < 0.95) clicks[id] = pickW(r, deal ? DEAL_SRC : FIRST_SRC);
     }

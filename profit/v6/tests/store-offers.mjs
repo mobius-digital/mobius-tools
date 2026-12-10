@@ -180,7 +180,7 @@ await ok('review fixes: gaps not zeros, single use codes, type words, combinatio
   const three = { ...TT, combos: [{ names: ['A', 'B', 'C'], items: 3, orders: 7 }] };
   assert.match(M.togetherSentence(three), /most common combination is A, B and C: 7 orders/);
   assert.match(M.togetherSentence({ ...three, combos: [{ names: ['A', 'B'], items: 2, orders: 7 }] }), /most common pair is A and B/);
-  for (const f of ['pages/store/offers.js', 'pages/store/together.js']) assert.match(src(f), /A\.partial && A\.partial\.note/, f + ' shows a partial read note');
+  for (const f of ['pages/store/offers.js', 'pages/store/together.js']) assert.match(src(f), /partialNote\(A\)/, f + ' shows a partial read note');
   assert.match(src('pages/store/offers/view.js'), /role: 'img'/);
   assert.match(src('pages/store/offers/view.js'), /white-space: normal/);
   assert.match(M.howOffers(A).join(' '), /refunds are not taken off/);
@@ -190,6 +190,31 @@ await ok('review fixes: gaps not zeros, single use codes, type words, combinatio
   assert.equal(core.bandOf(core.depthOf(34.95, 3.49)), 'd10', '$3.49 off $34.95 reads as a 10% code');
   const before = S.sampleOffers(NL, FROM7, TO).was.all.orders;
   assert.ok(before > 850 && before < 1250, 'a normal Northlake week is about the Store Overview sample week (1,039 orders): ' + before);
+});
+
+await ok('live fixes 12-10: a short period before is never compared against; add-ons are not products', () => {
+  const T = S.sampleTogether(NL, FROM30, TO);
+  assert.ok(M.togetherFigs(T).every(f => f.before != null), 'a whole period before is compared');
+  const P = { ...T, partial: { failed: [{ from: day(-60), to: day(-47) }], truncated: [], now: false, before: true, note: 'Triple Whale did not answer for x, so those days are missing here. Try again in a few minutes.' } };
+  assert.ok(M.togetherFigs(P).every(f => f.before === null), 'missing days before: every change pill is blank');
+  assert.match(M.partialNote(P), /changes against it are left blank/);
+  assert.doesNotMatch(M.partialNote({ ...P, partial: { ...P.partial, before: false } }), /left blank/);
+  assert.equal(M.partialNote(T), null);
+  const A = S.sampleOffers(NL, FROM30, TO);
+  const PA = { ...A, partial: { failed: [], truncated: [], before: true, note: 'x.' } };
+  assert.ok(M.offerFigs(PA).every(f => f.before === null)); assert.equal(M.wasOf(PA), null);
+  assert.doesNotMatch(M.offerSentence(PA), /period before/);
+  assert.match(src('pages/store/offers.js'), /B = wasOf\(A\)/);
+  /* the sample golf store sells package protection on about a third of orders: never a product, never in a combination */
+  const lines = S.sampleOrders(NL).orders.flatMap(o => o.items);
+  assert.ok(lines.some(i => /Package Protection/.test(i.name)), 'the sample has the add-on');
+  assert.ok(!T.items.some(i => /Protection/.test(i.name)) && !T.combos.some(c => c.names.some(n => /Protection/.test(n))));
+  assert.equal(T.scope, 'web', 'online store orders only');
+  const how = M.howTogether(T).join(' ');
+  assert.match(how, /Add-ons are not products here: shipping or package protection, Route, insurance/);
+  assert.match(how, /one-product order/); assert.match(how, /Online store orders only/);
+  assert.match(M.howTogether({ ...T, scope: 'all' }).join(' '), /Every sales channel is counted/);
+  assert.match(M.howTogether(T).join(' ') + M.howOffers(A).join(' '), /left blank rather than compared against a short period/);
 });
 
 done('store-offers.mjs');
