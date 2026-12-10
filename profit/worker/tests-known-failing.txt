@@ -1,0 +1,3 @@
+# Test files that already failed on main when the release gate went in (2026-12-10). They still run in CI but do
+# not block a release. Fix one, then delete its line (.github/scripts/run-tests.mjs).
+test-storesource.mjs

@@ -5,7 +5,7 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { recordError, fingerprint, outagesFrom, upShare, handleBackoffice, _resetBackoffice, GAP_MIN } from './src/backoffice.js';
+import { recordError, fingerprint, outagesFrom, upShare, handleBackoffice, _resetBackoffice, GAP_MIN, releaseView } from './src/backoffice.js';
 
 let db;
 const bindSql = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
@@ -17,10 +17,11 @@ const prep = sql => {
     async run() { if (!/\?\d/.test(sql)) { db.exec(sql); return { meta: {} }; } st().run(vals(sql, args)); return { meta: {} }; } };
   return o;
 };
-const fresh = () => { db = new DatabaseSync(':memory:'); _resetBackoffice(); return { DB: { prepare: prep }, UPTIME_TOKEN: 'up-test' }; };
+const fresh = () => { db = new DatabaseSync(':memory:'); _resetBackoffice(); return { DB: { prepare: prep }, BACKOFFICE_TOKEN: 'up-test' }; };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 const req = (method, path, body, headers = {}) => new Request('https://ah.test' + path, { method, headers, body: body == null ? undefined : JSON.stringify(body) });
-const call = async (env, r, owner = false) => { const u = new URL(r.url); const res = await handleBackoffice(r, env, u, u.pathname, owner, json); return { status: res.status, body: await res.json() }; };
+const call = async (env, r, owner = false, deps = {}) => { const u = new URL(r.url); const res = await handleBackoffice(r, env, u, u.pathname, owner, json, deps); return { status: res.status, body: await res.json() }; };
+const ci = { Authorization: 'Bearer up-test' };
 
 let pass = 0;
 const t = async (name, fn) => { await fn(); pass++; console.log('ok', name); };
@@ -99,6 +100,69 @@ await t('outages: failed checks and long gaps', () => {
   assert.equal(still[0].to, null);
   const silent = outagesFrom([{ at: at(0), ok: 1 }], Date.parse(at(GAP_MIN + 30)));
   assert.equal(silent.length, 1);
+});
+
+await t('releases need the token; a deploy becomes what is live', async () => {
+  const env = fresh();
+  assert.equal((await call(env, req('POST', '/api/backoffice/release', { target: 'w', version_id: 'v1' }))).status, 401);
+  assert.equal((await call(env, req('POST', '/api/backoffice/release', { target: 'w', version_id: 'v1', commit: 'abc', message: 'one' }, ci))).status, 200);
+  await call(env, req('POST', '/api/backoffice/release', { target: 'w', version_id: 'v2', commit: 'def', message: 'two' }, ci));
+  const r = await call(env, req('GET', '/api/backoffice'), true);
+  const list = r.body.releases.list;
+  assert.equal(list.length, 2);
+  const v2 = list.find(x => x.version_id === 'v2'), v1 = list.find(x => x.version_id === 'v1');
+  assert.equal(v2.live, true); assert.equal(v2.can_roll_back, false);
+  assert.equal(v1.live, false); assert.equal(v1.can_roll_back, true);
+  assert.deepEqual(r.body.releases.drift, []);
+});
+
+await t('a version nobody shipped from main is filed as by hand and shows as drift', async () => {
+  const env = fresh();
+  await call(env, req('POST', '/api/backoffice/release', { target: 'w', version_id: 'v1' }, ci));
+  const live = await call(env, req('POST', '/api/backoffice/live', { targets: [{ target: 'w', version_id: 'vX', by: 'laptop@x.com' }] }, ci));
+  assert.equal(live.body.hand, 1);
+  const again = await call(env, req('POST', '/api/backoffice/live', { targets: [{ target: 'w', version_id: 'vX' }] }, ci));
+  assert.equal(again.body.hand, 0);
+  const r = await call(env, req('GET', '/api/backoffice'), true);
+  assert.equal(r.body.releases.drift.length, 1);
+  assert.equal(r.body.releases.drift[0].main, 'v1');
+  const hand = r.body.releases.list.find(x => x.kind === 'hand');
+  assert.equal(hand.can_roll_back, false);
+  assert.equal(r.body.releases.list.find(x => x.version_id === 'v1').can_roll_back, true);
+});
+
+await t('roll back: owner only, refuses hand and live versions, dispatches rollback.yml on main', async () => {
+  const env = fresh();
+  await call(env, req('POST', '/api/backoffice/release', { target: 'w', version_id: 'v1' }, ci));
+  await call(env, req('POST', '/api/backoffice/release', { target: 'w', version_id: 'v2' }, ci));
+  await call(env, req('POST', '/api/backoffice/live', { targets: [{ target: 'w', version_id: 'vX' }] }, ci));
+  await call(env, req('POST', '/api/backoffice/release', { target: 'w', version_id: 'v2' }, ci));
+  assert.equal((await call(env, req('POST', '/api/backoffice/rollback', { id: 'w:v1:deploy' }))).status, 403);
+  assert.equal((await call(env, req('POST', '/api/backoffice/rollback', { id: 'w:vX:hand' }), true)).status, 409);
+  assert.equal((await call(env, req('POST', '/api/backoffice/rollback', { id: 'w:v2:deploy' }), true)).status, 409);
+  assert.equal((await call(env, req('POST', '/api/backoffice/rollback', { id: 'w:v1:deploy' }), true)).status, 503);
+  env.GITHUB_DISPATCH_TOKEN = 'gh';
+  let sent;
+  const fetch = async (u, o) => { sent = { u, o }; return new Response(null, { status: 204 }); };
+  const r = await call(env, req('POST', '/api/backoffice/rollback', { id: 'w:v1:deploy' }), true, { fetch, who: 'cole@x.com' });
+  assert.equal(r.status, 200);
+  assert.match(sent.u, /actions\/workflows\/rollback\.yml\/dispatches$/);
+  const body = JSON.parse(sent.o.body);
+  assert.equal(body.ref, 'main');
+  assert.deepEqual({ t: body.inputs.target, v: body.inputs.version_id, by: body.inputs.by }, { t: 'w', v: 'v1', by: 'cole@x.com' });
+  const bad = await call(env, req('POST', '/api/backoffice/rollback', { id: 'w:v1:deploy' }), true, { fetch: async () => new Response('nope', { status: 403 }) });
+  assert.equal(bad.status, 502);
+});
+
+await t('after a roll back the older version is live and nothing reads as drift', () => {
+  const rows = [
+    { target: 'w', version_id: 'v1', kind: 'rollback', at: '3' },
+    { target: 'w', version_id: 'v2', kind: 'deploy', at: '2' },
+    { target: 'w', version_id: 'v1', kind: 'deploy', at: '1' },
+  ];
+  const v = releaseView(rows, [{ target: 'w', version_id: 'v1' }]);
+  assert.deepEqual(v.drift, []);
+  assert.equal(v.releases[1].can_roll_back, true);
 });
 
 console.log(`\n${pass} back office checks passed`);

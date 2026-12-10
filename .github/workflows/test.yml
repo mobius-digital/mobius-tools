@@ -1,0 +1,44 @@
+# The tests that block a release (Back office step 2, 2026-12-10, Cole: "SOPs in place whenever we make changes").
+#
+# Runs on every pull request (so the PR shows a red or green check before anyone merges) and is called by the deploy
+# workflows before they ship (deploy-workers.yml, publish-mobiuslocus.yml): a failing test means nothing deploys.
+# Three suites: the v6 app screens, the account-health engine, the profit worker. Files that already failed on main
+# when the gate went in are listed in each folder's tests-known-failing.txt: they run and print, but do not block.
+# Fix one, delete its line. Runner: .github/scripts/run-tests.mjs (retries a failed file once).
+name: Tests
+
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        suite:
+          - { name: 'App screens (v6)', dir: 'profit/v6/tests', pattern: '^[a-z0-9].*\.mjs$', import: '', known: '' }
+          - { name: 'Engine (account health)', dir: 'account-health/worker', pattern: '^test-.*\.mjs$', import: 'account-health/worker/stubwasm.mjs', known: 'account-health/worker/tests-known-failing.txt' }
+          - { name: 'Engine (profit)', dir: 'profit/worker', pattern: '^test-.*\.mjs$', import: '', known: 'profit/worker/tests-known-failing.txt' }
+    name: ${{ matrix.suite.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Run
+        run: |
+          args=("${{ matrix.suite.dir }}" '${{ matrix.suite.pattern }}')
+          [ -n "${{ matrix.suite.import }}" ] && args+=(--import "${{ matrix.suite.import }}")
+          [ -n "${{ matrix.suite.known }}" ] && args+=(--known "${{ matrix.suite.known }}")
+          node .github/scripts/run-tests.mjs "${args[@]}"

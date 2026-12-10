@@ -33,4 +33,7 @@ export async function ok(name, fn) {
 export function done(file) {
   console.log(`${file}: ${n} passed, ${failed} failed`);
   if (failed) process.exitCode = 1;
+  /* a page module left a timer running (prod-drag-v7 did): exit once the result is printed, so CI never waits out the
+     5 minute limit on a file that already passed */
+  setTimeout(() => process.exit(process.exitCode || 0), 300).unref();
 }

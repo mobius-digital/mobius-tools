@@ -9081,13 +9081,14 @@ const AH_APP = {
       }
     }
 
-    /* Back office (backoffice.js): errors and uptime. The error and uptime posts carry no session; the rest is owner only
+    /* Back office (backoffice.js): errors, uptime and releases. The error post carries no session, the uptime, release
+       and live posts carry BACKOFFICE_TOKEN (GitHub Actions); the rest is owner only
        (Cole's own sign-in or the admin key, the same test as isOwner further down). */
     if (path === '/api/backoffice' || path.startsWith('/api/backoffice/')) {
       const boWho = await sessionEmail(env, request).catch(() => null);
       const boOwner = (!!env.ADMIN_TOKEN && request.headers.get('Authorization') === 'Bearer ' + env.ADMIN_TOKEN)
         || (!!boWho && String(boWho).toLowerCase() === String(env.OWNER_EMAIL || 'cole@go-mobius-digital.com').toLowerCase());
-      return handleBackoffice(request, env, url, path, boOwner, json);
+      return handleBackoffice(request, env, url, path, boOwner, json, { fetch: xfetch, who: boWho });
     }
 
     /* BUTTONS ON THE SLACK CARD. Every action the Daily Brief and Reports tabs

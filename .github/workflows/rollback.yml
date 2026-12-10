@@ -1,0 +1,77 @@
+# Roll back one part of the app to an earlier release (Back office step 2, 2026-12-10).
+#
+# Started by the Roll back button on Agency > Back office: the account-health worker asks GitHub to run this with the
+# worker name and the Cloudflare version id of a release that shipped from main (backoffice.js, GITHUB_DISPATCH_TOKEN).
+# It can also be run by hand from the Actions tab. It runs `wrangler rollback`, which points the worker back at that
+# version in about a minute, then records the roll back on the Back office page.
+#
+# What it does NOT do: undo a database change, or change main. The next merge to main ships over a roll back, so
+# revert the bad change on main as well.
+#
+# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID (the deploy ones), BACKOFFICE_TOKEN; optional SLACK_UPTIME_WEBHOOK.
+name: Roll back
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'Worker name (mobiuslocus-site, mobius-account-health, mobius-profit, locus-engine, ...)'
+        required: true
+      version_id:
+        description: 'Cloudflare version id to go back to'
+        required: true
+      by:
+        description: 'Who pressed Roll back'
+        required: false
+        default: ''
+      reason:
+        description: 'Why'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rollback-${{ github.event.inputs.target }}
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    if: ${{ github.repository == 'mobius-digital/mobius-tools' }}
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKOFFICE_TOKEN: ${{ secrets.BACKOFFICE_TOKEN }}
+      SLACK_UPTIME_WEBHOOK: ${{ secrets.SLACK_UPTIME_WEBHOOK }}
+      TARGET: ${{ github.event.inputs.target }}
+      VERSION: ${{ github.event.inputs.version_id }}
+      RELEASE_BY: ${{ github.event.inputs.by || github.actor }}
+      REASON: ${{ github.event.inputs.reason }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Check the inputs
+        run: |
+          set -euo pipefail
+          # only workers this repo deploys, and only a Cloudflare version id
+          echo "$TARGET" | grep -qE '^[a-z0-9-]{3,60}$' || { echo "::error::bad worker name"; exit 1; }
+          echo "$VERSION" | grep -qE '^[0-9a-f-]{8,60}$' || { echo "::error::bad version id"; exit 1; }
+          grep -rqsE "^name = \"$TARGET\"" */worker/wrangler.toml locus-site/wrangler.toml || { echo "::error::$TARGET is not a worker in this repo"; exit 1; }
+      - name: Roll back
+        run: |
+          set -euo pipefail
+          msg="Roll back by ${RELEASE_BY}${REASON:+: $REASON} (run $GITHUB_RUN_ID)"
+          npx --yes wrangler@4 rollback "$VERSION" --name "$TARGET" -m "${msg:0:100}" -y | tee rollback.out
+      - name: Record it on the Back office page
+        run: bash .github/scripts/record-release.sh "$TARGET" "$VERSION" rollback
+      - name: Tell Slack
+        if: always()
+        run: |
+          [ -n "${SLACK_UPTIME_WEBHOOK:-}" ] || exit 0
+          state="${{ job.status }}"
+          text="Roll back of $TARGET to $VERSION by $RELEASE_BY: $state. Revert the change on main too, or the next merge ships it again."
+          curl -s -m 15 -X POST "$SLACK_UPTIME_WEBHOOK" -H 'Content-Type: application/json' --data "$(jq -n --arg t "$text" '{text:$t}')" >/dev/null || true

@@ -18,7 +18,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The release gate (Back office step 2): a failing test means nothing ships.
+  tests:
+    uses: ./.github/workflows/test.yml
+
   publish:
+    needs: tests
     runs-on: ubuntu-latest
     if: ${{ github.repository == 'mobius-digital/mobius-tools' }}
     permissions:
@@ -26,6 +31,7 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKOFFICE_TOKEN: ${{ secrets.BACKOFFICE_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
@@ -41,8 +47,9 @@ jobs:
           set -euo pipefail
           [ -n "$CLOUDFLARE_API_TOKEN" ] || { echo "CLOUDFLARE_API_TOKEN is not set."; exit 1; }
           build=$(git rev-parse --short=12 HEAD)
-          cd locus-site
-          npx --yes wrangler@4 deploy --var "BUILD:$build"
+          msg=$(git log -1 --pretty=%s | cut -c1-100)
+          (cd locus-site && npx --yes wrangler@4 deploy --var "BUILD:$build" --tag "$build" --message "$msg") | tee deploy.out
+          bash .github/scripts/record-release.sh mobiuslocus-site deploy.out
 
       - name: Check the live site
         run: |

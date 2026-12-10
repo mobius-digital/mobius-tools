@@ -28,10 +28,26 @@ export function sampleBackoffice(state) {
       site_ms_24h: checks ? 230 : null, api_ms_24h: checks ? 360 : null,
       outages: checks ? [{ from: ago(60 * 24 * 3 + 130), to: ago(60 * 24 * 3 + 108), minutes: 22, why: 'Site answered 522' }] : [],
     },
+    releases: sampleReleases(state),
   };
+}
+
+function sampleReleases(state) {
+  if (state === 'off' || state === 'empty') return { set_up: state !== 'off', roll_back_ready: false, list: [], drift: [] };
+  const rel = (target, v, m, msg, kind = 'deploy', extra = {}) => ({ id: `${target}:${v}:${kind}`, at: ago(m), target, version_id: v, commit_sha: v.replace(/\W/g, '').padEnd(12, '0'), message: msg, by_who: 'owner@example.com', kind, live: false, can_roll_back: true, ...extra });
+  const list = [
+    rel('mobiuslocus-site', 'aa11', 35, 'Back office step 1: errors and uptime', 'deploy', { live: true, can_roll_back: false }),
+    rel('mobiuslocus-site', 'bb22', 60 * 5, 'Creative across every ad platform'),
+    rel('mobiuslocus-site', 'cc33', 60 * 26, 'Morning report: tasks from both Google accounts'),
+    rel('mobius-account-health', 'dd44', 20, 'Hotfix tried from a laptop', 'hand', { live: true, can_roll_back: false, by_who: null, commit_sha: null }),
+    rel('mobius-account-health', 'ee55', 36, 'Back office step 1: errors and uptime'),
+    rel('mobius-profit', 'ff66', 36, 'Back office step 1: errors and uptime', 'deploy', { live: true, can_roll_back: false }),
+  ];
+  return { set_up: true, roll_back_ready: true, list, drift: [{ target: 'mobius-account-health', version_id: 'dd44', main: 'ee55' }], last_live_check: ago(20) };
 }
 
 export function sampleWrite(name, body) {
   if (name === 'backoffice.fixed') return { ok: true, fixed_at: body.undo ? null : new Date().toISOString() };
+  if (name === 'backoffice.rollback') return { ok: true, started: true };
   return { error: 'Not in the sample.' };
 }
