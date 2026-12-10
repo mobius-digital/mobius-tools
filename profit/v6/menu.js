@@ -125,7 +125,9 @@ const WORK = [
 const OVERVIEW = (text) => tp('overview', 'Overview', 'overview/index', text);
 /** The new look's tabs per area: Overview first. Ads is shaped per brand in tabsFor (its platforms vary). */
 export const TABS_V7 = {
-  creative: [t('what-works', 'What works')],
+  /* Creative reads like Email / SMS (Hiro game plan step 4, Dec 10 2026): Overview, every ad, grouped, health, tests,
+     on every ad platform the app reads (pages/creative/overview.js, what-works.js, themes.js, wearing.js, tests.js) */
+  creative: [t('overview', 'Overview'), t('what-works', 'What works'), t('themes', 'Themes'), t('wearing', 'Wearing out'), t('tests', 'Tests')],
   creators: [OVERVIEW('Where the creator program stands: videos to review, videos running as ads, and each creator.'),
     tp('review', 'To review', null, 'Creator videos waiting for a yes or a send back.'),
     tp('videos', 'Videos', null, 'The approved videos running as ads, with their results.'),
@@ -139,7 +141,7 @@ export const TABS_V7 = {
     tp('monthly', 'Monthly', null, 'The month against goal, profit after costs and the month ahead.'),
     tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.')],
 };
-const TEXT_V7 = { creative: 'The ads themselves on every platform: what works by format, angle and what is on screen.' };
+const TEXT_V7 = { creative: 'The ads themselves on every platform: what sold, every ad, themes by angle, format and hook, what is wearing out and the tests.' };
 /* Numbers, in the new look's order (Email / SMS before Store) */
 const NUMBERS_ORDER = ['home', 'ads', 'creative', 'creators', 'email', 'store', 'customers', 'plan', 'reports'];
 const NUMBERS = () => NUMBERS_ORDER.map(id => AREAS.find(l => l.id === id)).filter(Boolean);

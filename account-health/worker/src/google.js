@@ -377,7 +377,8 @@ export async function adsTree(env, act, from, to) {
  *  asked again (review of PR #540: a miss kept for good never recovers). Clicks Triple Whale saw with no ad id
  *  ('google:(no ad)', twattr.js) are NOT given to any campaign: Search clicks arrive without one too, so they come back
  *  as their own `no_ad` total. A lookup Google refused is a failed read ({ error }), never zeros on every campaign.
- *  -> { campaigns: [{ id, revenue, purchases }], rest (ads Google does not list), no_ad, total } */
+ *  -> { campaigns: [{ id, revenue, purchases }], ads: [{ id, campaign_id, revenue, purchases }] (each ad's own credit,
+ *  for Creative), rest (ads Google does not list), no_ad, total } */
 export const CREDIT_IDS_PER_READ = 300;
 export async function adsCredit(env, act, from, to, model) {
   [from, to] = adsWindow(from, to);
@@ -435,7 +436,10 @@ export function creditByCampaign(byAd, map, noAd = { rev: 0, ord: 0 }) {
   const na = noAd.rev || noAd.ord ? { revenue: r2(noAd.rev), purchases: r2(noAd.ord) } : null;
   const campaigns = Object.values(by).map(c => ({ ...c, revenue: r2(c.revenue), purchases: r2(c.purchases) })).sort((a, b) => b.revenue - a.revenue);
   const total = { revenue: r2(campaigns.reduce((s, c) => s + c.revenue, 0) + rest.revenue + (na ? na.revenue : 0)), purchases: r2(campaigns.reduce((s, c) => s + c.purchases, 0) + rest.purchases + (na ? na.purchases : 0)) };
-  return { campaigns, rest: rest.revenue || rest.purchases ? { revenue: r2(rest.revenue), purchases: r2(rest.purchases), unknown_ads: rest.unknown_ads } : null, no_ad: na, total };
+  /* each ad's own credit too (Creative, 2026-12-10: Google ads sit beside Meta ads with Triple Whale's sales, never
+     Google's own conversions), biggest first. Read only, from the same sum. */
+  const ads = [...byAd].map(([id, a]) => ({ id, campaign_id: map[id] || null, revenue: r2(a.rev), purchases: r2(a.ord) })).sort((a, b) => b.revenue - a.revenue);
+  return { campaigns, ads, rest: rest.revenue || rest.purchases ? { revenue: r2(rest.revenue), purchases: r2(rest.purchases), unknown_ads: rest.unknown_ads } : null, no_ad: na, total };
 }
 
 /** The top 50 search terms by spend: what people typed before they clicked (Search and Shopping). */

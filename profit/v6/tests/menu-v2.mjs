@@ -69,7 +69,7 @@ await ok('every number area with tabs opens on Overview', () => v7(() => {
     assert.equal(pageKey(M.lineOf('creators'), M.lineOf('creators').tabs[0]), 'overview/index');
     assert.ok(BUILT.has('overview/index'));
     /* Production and Library left Creative; Calendar left Plan */
-    assert.deepEqual(M.lineOf('creative').tabs.map(t => t.id), ['what-works']);
+    assert.deepEqual(M.lineOf('creative').tabs.map(t => t.id), ['overview', 'what-works', 'themes', 'wearing', 'tests']);
     assert.deepEqual(M.lineOf('plan').tabs.map(t => t.id), ['pace', 'profit']);
     assert.match(M.lineOf('creative').text, /every platform/);
   } finally { M.setFeatures({}); }

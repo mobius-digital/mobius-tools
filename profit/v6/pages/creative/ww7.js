@@ -3,8 +3,10 @@
 
    The page's question: which ads are making money right now, and which are wearing out?
    Its job: keep the winners running, ask for new versions of the tiring ones, turn an ad off where you read it.
-   Covers Meta only, and says so in its first line: Google sends no ad pictures (search text and Performance Max asset
-   groups) and TikTok is read by campaign, so neither has ads to show here yet.
+   Every ad platform (2026-12-10): a chip row (All, Meta, Google, TikTok...; ?platform=) and Tiles or List (the list is
+   one table, cells shaded by rank). Google's 20 biggest ads and asset groups sit beside Meta's with Triple Whale's
+   credit per ad (no pictures: a tile shows the ad's type and first headline); TikTok is read by campaign, so its chip
+   shows a note and its campaigns on spend and clicks. The goal chips and the fatigue watch stay Meta's.
 
    Top to bottom (card size follows the data):
      1. The question line, then one row of tiles: spend on ads meeting goal, ads wearing out, spend on new ads (with
@@ -46,8 +48,12 @@ import { tileModel, goalState, bestAd, wallCounts, isOff, STATE_LABEL, groupRows
 import { sampleThumb } from './ww/sample.js';
 import { addStyles } from '../../kit.js';
 import { WW7_CSS } from './ww7-css.js';
+/* every ad platform (Hiro game plan step 4, 2026-12-10): the platform chips, Google's ads beside Meta's, TikTok's note */
+import { googleFor, tiktokFor, paidFor, connected, uncreditedText } from './all/reads.js';
+import { metaRow, platformList, noAdsWhy, platformOf, WHY } from './all/model.js';
+import { platformChips, note as cxNote, adsTable, cxStyles, mark } from './all/view.js';
 
-const SORT = 'whatworks.sort';
+const SORT = 'whatworks.sort', VIEW7 = 'whatworks.view7';
 const smooth = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');
 let ALIVE = false, TICKET = 0;
 
@@ -107,7 +113,9 @@ class Page {
     if (isSample()) this.ads.forEach((a, i) => { const s = sampleThumb(a, i); if (!a.thumb) a.thumb = s.thumb; if (s.videoUrl && !a.videoUrl) a.videoUrl = s.videoUrl; if (s.mediaType && !a.mediaType) a.mediaType = s.mediaType; if (s.duration && !a.duration) a.duration = s.duration; });
     this.line = sourceLine(o.model);
     const q = new URLSearchParams(location.search);
-    this.st = { states: new Set((q.get('show') || '').split(',').filter(x => x in WORDS)), sort: settingNow(SORT, 'spend'), all: false, group: 'angle', watch: null, fading: new Set() };
+    this.st = { states: new Set((q.get('show') || '').split(',').filter(x => x in WORDS)), sort: settingNow(SORT, 'spend'), all: false, group: 'angle', watch: null, fading: new Set(),
+      platform: q.get('platform') || 'all', view: settingNow(VIEW7, 'tiles') === 'list' ? 'list' : 'tiles' };
+    this.other = { loaded: false, platforms: [], google: { state: 'none', rows: [] }, tiktok: { state: 'none', rows: [] } };
     this.controls = controlsFor(ctx.session, this.b, { failed: false });
     this.makeCards = canMakeCards(ctx.session);
     this.rows = treeOf(this.ads);
@@ -129,6 +137,7 @@ class Page {
     this.drawWall();
     this.fillPictures(sortAds(this.ads, 'spend').slice(0, 60));
     this.startWatch();
+    this.loadOther();
     /* ?ad=<id> opens that ad's sheet (a link from a call, a Slack note or a screenshot run) */
     const want = new URLSearchParams(location.search).get('ad');
     const hit = want && this.ads.find(a => String(a.id) === want);
@@ -138,7 +147,7 @@ class Page {
   ask() {
     /* the question only (shared fault 7: no explainer under it); Meta only, the badges say whose numbers */
     return pageAsk({ q: 'Which ads make money, and which are fatigued?',
-      src: [srcBadge('meta'), srcBadge(this.line.logo === 'triple_whale' ? 'tw' : null)].filter(Boolean) });
+      src: [srcBadge('meta'), connected(this.b, 'google') ? srcBadge('google') : null, srcBadge(this.line.logo === 'triple_whale' ? 'tw' : null)].filter(Boolean) });
   }
   credit() { return this.line.logo === 'triple_whale' ? 'Triple Whale' : this.line.logo === 'meta' ? 'Meta’s own count' : 'our own tracking'; }
 
@@ -190,12 +199,16 @@ class Page {
     this.wallTools = h('div', { class: 'l7-ww-tools' });
     this.wallMore = h('div', { class: 'l7-ww-more' });
     this.wallAns = h('p', { class: 'l7-ans' });
+    this.platRow = h('div', { class: 'l7-ww-plat' });
     const c = card({ title: 'All ads', cls: 'l7-ww-wallcard' });
-    c.append(this.wallAns, this.wallTools, this.wallBody, this.wallMore);
+    c.append(this.platRow, this.wallAns, this.wallTools, this.wallBody, this.wallMore);
     return c;
   }
   stateOf(a) { return this.st.fading.has(a.id) ? 'fading' : goalState(a, this.goals); }
   drawWall() {
+    cxStyles();
+    this.drawPlat();
+    if (this.st.platform !== 'all' && this.st.platform !== 'meta') { this.drawOther(this.st.platform); return; }
     const g = this.goals, ads = this.ads;
     /* one bucket per ad, so the chips add up to the total (audit 2026-12-06); fatigued is a mark on top, said as such */
     const c = wallCounts(ads, g);
@@ -210,12 +223,12 @@ class Page {
       : plural(ads.length, 'ad') + ': ' + parts.join(', ') + '.'
         + (best ? ' Best: ' + best.name + (isOff(best) ? ' (off now)' : '') + ', ' + this.bestLine(best) : c.meeting ? ' None has 3 sales on goal yet, so no best ad.' : '')
         + (this.st.fading.size ? ' ' + this.st.fading.size + ' of them are fatigued.' : '');
-    this.wallAns.replaceChildren(...[yday, text].filter(Boolean));
+    this.wallAns.replaceChildren(...[yday, text + (this.st.platform === 'all' ? this.googleLine() : '')].filter(Boolean));
     const ids = [...(hasGoal(g) ? ['meeting', 'under', 'early', ...(c.other ? ['other'] : [])] : []), ...(this.st.fading.size ? ['fading'] : [])];
     const chips = ids.map(id => chip(id === 'fading' ? 'Fatigued (any of these)' : WORDS[id], { on: this.st.states.has(id), count: n(id), onClick: () => { this.st.states.has(id) ? this.st.states.delete(id) : this.st.states.add(id); this.st.all = false; this.keepAddress(); this.drawWall(); } }));
     const sort = select7({ value: this.st.sort, label: 'Sort by', options: SORTS.map(s => ({ value: s.value, label: 'Sort: ' + s.label })), onChange: v => { this.st.sort = v; saveSetting(SORT, v); this.drawWall(); } });
     const back = keepFocus(this.wallTools);
-    this.wallTools.replaceChildren(h('div', { class: 'l7-ww-chips', role: 'group', 'aria-label': 'Show only' }, chips), sort.el);
+    this.wallTools.replaceChildren(h('div', { class: 'l7-ww-chips', role: 'group', 'aria-label': 'Show only' }, chips), h('div', { class: 'l7-ww-tr' }, sort.el, this.viewSeg()));
     back();
     if (!ads.length) { this.wallBody.replaceChildren(stateBox({ kind: 'empty', title: 'No ads spent in ' + this.win.dates, text: 'Pick a longer range at the top to see more ads.' })); this.wallMore.replaceChildren(); return; }
     const states = [...this.st.states];
@@ -225,14 +238,122 @@ class Page {
     const w = (this.wallBody.clientWidth || this.wallCard.clientWidth - 40 || 1000);
     const per = innerWidth < 768 ? 2 : Math.max(1, Math.floor((w + 16) / (200 + 16)));
     const first = per * (innerWidth < 768 ? 3 : 2);
-    const shown = this.st.all ? list : list.slice(0, first);
-    this.wallBody.replaceChildren(adWall(shown.map(a => this.tileOf(a)), { label: 'Ads, ' + this.win.dates }));
-    this.wallMore.replaceChildren(...(list.length > shown.length ? [btn('Show all ' + list.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } })] : []));
-    this.fillPictures(shown);
+    /* All: Google's ads join the Meta ads (only with no goal chip on: the goal chips judge Meta's goal) */
+    const gRows = this.st.platform === 'all' && !states.length ? this.googleRows() : [];
+    /* one list on the picked sort (no value last), Meta and Google mixed: each item carries the numbers the sorts read */
+    const nums = x => ({ spend: x.spend, purchases: x.purchases, roas: x.roas, cpa: x.cpa, ctr: x.ctr, age: x.age });
+    const items = gRows.length ? sortAds([...list.map(a => ({ meta: a, ...nums(a) })), ...gRows.map(r => ({ g: r, ...nums(r) }))], this.st.sort) : list.map(a => ({ meta: a }));
+    if (this.st.view === 'list') {
+      const rows = items.map(x => (x.meta ? metaRow(x.meta, this.model) : x.g));
+      const cut = this.st.all ? rows : rows.slice(0, 25);
+      this.wallBody.replaceChildren(adsTable(cut, { caption: 'Ads, ' + this.win.dates, sortKey: null, shadeRows: rows, onRow: r => (r.meta ? this.openAd(r.meta) : this.googleSheet(r)) }));
+      this.wallMore.replaceChildren(...(rows.length > cut.length ? [btn('Show all ' + rows.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } })] : []));
+      this.fillPictures(list.slice(0, 25));
+      return;
+    }
+    const shown = this.st.all ? items : items.slice(0, first);
+    this.wallBody.replaceChildren(adWall(shown.map(x => (x.meta ? this.tileOf(x.meta) : this.googleTile(x.g))), { label: 'Ads, ' + this.win.dates }));
+    this.wallMore.replaceChildren(...(items.length > shown.length ? [btn('Show all ' + items.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } })] : []));
+    this.fillPictures(shown.filter(x => x.meta).map(x => x.meta));
+  }
+  /* ---------- every platform ---------- */
+  /** Google, TikTok and the platform spend, read after the Meta wall is up (never holds the page back). */
+  loadOther() {
+    const b = this.b, win = this.win, model = this.model;
+    const fail = e => ({ state: 'error', stateNote: String((e && e.message) || e), rows: [] });
+    Promise.all([paidFor(b, win, model).catch(() => ({ rows: [] })),
+      connected(b, 'google') ? googleFor(b, win, model).catch(fail) : { state: 'none', rows: [] },
+      connected(b, 'tiktok') ? tiktokFor(b, win).catch(fail) : { state: 'none', rows: [] }])
+      .then(([paid, google, tiktok]) => {
+        if (!this.alive()) return;
+        this.other = { loaded: true, platforms: platformList(paid.rows), google, tiktok };
+        if (!document.querySelector('.l7-ww .playing')) this.drawWall();
+      });
+  }
+  googleRows() { return (this.other.google && this.other.google.rows) || []; }
+  /** The chips: All, then Meta, then each other platform with spend or rows (Google, TikTok, Pinterest...). */
+  platformItems() {
+    const ids = ['meta'];
+    for (const p of this.other.platforms) if (!ids.includes(p.id)) ids.push(p.id);
+    if (this.googleRows().length && !ids.includes('google')) ids.push('google');
+    if ((this.other.tiktok.rows || []).length && !ids.includes('tiktok')) ids.push('tiktok');
+    const n = id => (id === 'meta' ? this.ads.length : id === 'google' ? this.googleRows().length : null);
+    return [{ id: 'all', label: 'All', count: this.ads.length + this.googleRows().length }, ...ids.map(id => ({ id, label: platformOf(id).label, count: n(id) }))];
+  }
+  drawPlat() {
+    const items = this.platformItems();
+    if (!items.some(x => x.id === this.st.platform)) { if (this.other.loaded) this.st.platform = 'all'; }
+    /* one platform only (Meta) and nothing else read yet: no chip row to pick from */
+    if (items.length <= 2 && this.other.loaded) { this.platRow.replaceChildren(); return; }
+    const back = keepFocus(this.platRow);
+    this.platRow.replaceChildren(platformChips(items, this.st.platform, id => { this.st.platform = id; this.st.all = false; this.keepAddress(); this.drawWall(); }));
+    back();
+  }
+  viewSeg() {
+    return seg({ items: [{ id: 'tiles', label: 'Tiles' }, { id: 'list', label: 'List' }], value: this.st.view, label: 'Show as', onChange: v => { this.st.view = v; saveSetting(VIEW7, v); this.st.all = false; this.drawWall(); } });
+  }
+  googleLine() {
+    const g = this.googleRows();
+    if (!g.length) return '';
+    const spend = g.reduce((t, r) => t + (+r.spend || 0), 0);
+    const credited = g.filter(r => r.revenue != null), sales = credited.reduce((t, r) => t + (+r.revenue || 0), 0);
+    return ' Google: ' + plural(g.length, 'ad') + ', ' + money(spend) + ' spent' + (credited.length ? ', ' + money(sales) + ' in sales.' : '.');
+  }
+  /** A platform other than Meta: its own ads (Google), or a note and what it does send (TikTok's campaigns). */
+  drawOther(id) {
+    const P = platformOf(id);
+    const back = keepFocus(this.wallTools);
+    this.wallTools.replaceChildren(id === 'google' ? h('div', { class: 'l7-ww-tr' }, this.viewSeg()) : h('span'));
+    back();
+    this.wallMore.replaceChildren();
+    if (!this.other.loaded) { this.wallAns.textContent = 'Reading ' + P.label + '.'; this.wallBody.replaceChildren(skeleton7('tiles')); return; }
+    if (id === 'google') {
+      const g = this.other.google, rows = sortAds(this.googleRows(), this.st.sort === 'roas' ? 'roas' : 'spend');
+      if (g.state === 'error') { this.wallAns.textContent = 'Google did not answer.'; this.wallBody.replaceChildren(stateBox({ kind: 'error', title: 'Google did not load', text: g.stateNote || 'Try again in a minute.', action: 'Try again', onAction: this.refresh })); return; }
+      const best = rows.filter(r => r.revenue != null && r.purchases >= 3).sort((a, b) => b.roas - a.roas)[0];
+      const nGroups = rows.filter(r => r.kind === 'Performance Max').length, nAds = rows.length - nGroups;
+      this.wallAns.textContent = !rows.length ? 'No Google ad spent in ' + winText(this.win) + '.' : [nAds ? plural(nAds, 'Google ad') : null, nGroups ? plural(nGroups, 'asset group') : null].filter(Boolean).join(' and ') + ' spent ' + money(rows.reduce((t, r) => t + (+r.spend || 0), 0)) + '.' + (best ? ' Best: ' + best.name + ', ' + ratio(best.roas) + ' ROAS on ' + plural(Math.round(best.purchases), 'sale') + '.' : '');
+      const notes = [cxNote(WHY.googleTop + ' Google sends no pictures, so a tile shows the ad’s type and first headline.'), !g.split && this.model !== 'platform' ? cxNote(WHY.googleNoAdCredit) : null,
+        g.groupsError ? cxNote(WHY.googlePmaxFail) : null, g.uncredited ? cxNote(uncreditedText(g.uncredited)) : null].filter(Boolean);
+      if (!rows.length) { this.wallBody.replaceChildren(...notes); return; }
+      const cut = this.st.all ? rows : rows.slice(0, 12);
+      this.wallBody.replaceChildren(this.st.view === 'list' ? adsTable(cut, { caption: 'Google ads, ' + this.win.dates, onRow: r => this.googleSheet(r) }) : adWall(cut.map(r => this.googleTile(r)), { label: 'Google ads' }), ...notes);
+      this.wallMore.replaceChildren(...(rows.length > cut.length ? [btn('Show all ' + rows.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } })] : []));
+      return;
+    }
+    const t = id === 'tiktok' ? this.other.tiktok.rows || [] : [];
+    this.wallAns.textContent = id === 'tiktok' && t.length ? plural(t.length, 'TikTok campaign') + ' spent ' + money(t.reduce((s, r) => s + (+r.spend || 0), 0)) + '.' : P.label + ' has no single ads to show.';
+    this.wallBody.replaceChildren(...[cxNote(noAdsWhy(id)), t.length ? table7({ caption: 'TikTok campaigns, ' + this.win.dates, rows: t, sortKey: 'spend', cols: [
+      { key: 'name', label: 'Campaign' }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'ctr', label: 'CTR', num: true, keep: true, fmt: v => pct(v, 2) },
+      { key: 'cpm', label: 'CPM', num: true, fmt: cents }, { key: 'clicks', label: 'Clicks', num: true, drop: true, fmt: count }] }) : null].filter(Boolean));
+  }
+  /** A Google ad as a tile: no picture from Google, so its type and first headline stand in, with the Google mark. */
+  googleTile(r) {
+    const stats = r.revenue != null ? [{ label: 'Sales', value: money(r.revenue) }, { label: 'ROAS', value: ratio(r.roas) }] : [{ label: 'Spend', value: money(r.spend) }, { label: 'CTR', value: pct(r.ctr, 2) }];
+    const el = adTile({ ad: { name: r.name, headline: r.headline || r.name, mediaType: 'image' }, stats, set: r.set || r.campaign ? { name: r.set || r.campaign } : null, onOpen: () => this.googleSheet(r) });
+    const kind = el.querySelector('.l7-ad-none > span');
+    if (kind) kind.textContent = r.kind;
+    const pic = el.querySelector('.l7-ad-pic');
+    if (pic) pic.append(h('span', { class: 'l7-ad-tag l7-ww-gtag' }, mark('google'), h('span', null, 'Google')));
+    return el;
+  }
+  /** A Google ad's sheet: its headlines and numbers, read only (Google ads change in Google Ads; Ads > Google moves
+      campaigns). */
+  googleSheet(r) {
+    const body = h('div', { class: 'l7-ww-sheet' },
+      h('div', { class: 'l7-sh-tags' }, stateChip(null, r.kind), r.strength ? stateChip(null, 'Ad strength: ' + r.strength) : null),
+      h('p', { class: 'l7-wn' }, [r.set ? 'Ad group ' + r.set : null, r.campaign ? 'Campaign ' + r.campaign : null].filter(Boolean).join(', ')),
+      r.headlines && r.headlines.length ? h('ul', { class: 'l7-ww-heads' }, r.headlines.slice(0, 8).map(x => h('li', null, x))) : null,
+      statGrid([{ label: 'Spend', value: money(r.spend) }, { label: 'Sales', value: r.revenue != null ? money(r.revenue) : 'Not credited' },
+        { label: 'ROAS', value: ratio(r.roas) }, { label: 'CPA', value: cents(r.cpa) }, { label: 'CTR', value: pct(r.ctr, 2) }, { label: 'CPM', value: cents(r.cpm) }]),
+      h('p', { class: 'l7-ww-src' }, 'Spend, CTR, CPM: Google. Sales, ROAS, CPA: ' + (r.revenue != null ? this.credit() : 'not credited') + '.' + (r.why ? ' ' + r.why : '')),
+      r.url ? h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, r.url.replace(/^https?:\/\//, '').replace(/\/$/, '')) : null);
+    sheet7({ title: r.name || 'Google ad', body });
   }
   bestLine(a) { if (!a) return ''; return plural(Math.round(+a.purchases || 0), 'sale') + ' at ' + cents(a.cpa) + ' each, ' + ratio(a.roas) + ' ROAS on ' + money(a.spend) + '.'; }
   keepAddress() {
-    try { const u = new URL(location.href); const v = [...this.st.states].join(','); v ? u.searchParams.set('show', v) : u.searchParams.delete('show'); history.replaceState(history.state, '', u); } catch {}
+    try { const u = new URL(location.href); const v = [...this.st.states].join(','); v ? u.searchParams.set('show', v) : u.searchParams.delete('show');
+      this.st.platform && this.st.platform !== 'all' ? u.searchParams.set('platform', this.st.platform) : u.searchParams.delete('platform'); history.replaceState(history.state, '', u); } catch {}
   }
   statsOf(a) {
     const g = this.goals;
