@@ -134,7 +134,7 @@ export function runPast7(root, ctx) {
     const tableRows = shown.map(r => ({ ...r, label: labelOf(r), firstLine: r.type === 'call' ? firstDecided(r) : '',
       subWord: r.type === 'recording' ? 'Recording' + (r.kind === 'monday' ? ', team' : r.kind === 'client' ? ', client' : '') : 'Nothing filed yet',
       sortName: labelOf(r), filedN: r.filed ? r.filed.total : -1, openN: r.open == null ? -1 : r.open }));
-    const list = card({ title: 'Past meetings', win: 'Last 60 days', cls: 'mt7p-list' });
+    const list = card({ title: 'Past meetings', win: 'Last 60 days', cls: 'mt7p-list', sub: 'Every meeting from the last 60 days, newest first, with its notes.' });
     /* the page's answer (pageAsk shows the question only): the meetings that count, plus how many recordings filed nothing */
     const foldLine = folded ? h('p', { class: 'mt7p-fold' }, h('span', null, plural(folded, 'recording') + ' filed nothing, so ' + (folded === 1 ? 'it is' : 'they are') + ' folded away.'),
       btn('Show ' + (folded === 1 ? 'it' : 'them'), { kind: 'quiet', icon: 'chevron-right', onClick: () => pick({ type: 'recording' }) })) : null;

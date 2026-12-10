@@ -127,7 +127,7 @@ export function convertible(rows) {
 function pagesBlock(ctx, d) {
   const L = d.landing;
   if (!L.rows.length) {
-    const e = card({ title: 'Landing page conversion', cls: 'st7-w12' });
+    const e = card({ title: 'Landing page conversion', cls: 'st7-w12', sub: 'Which pages people land on turn the most visits into orders.' });
     e.append(stateBox(L.state === 'error' ? { kind: 'error', title: 'Landing pages did not load', text: [L.gaNote, L.adsNote].filter(Boolean).join('. ') }
       : { kind: 'empty', title: L.gaNote || 'No landing pages in these dates', text: L.stateNote || 'Pick a longer range at the top.' }));
     return [e];
@@ -137,7 +137,7 @@ function pagesBlock(ctx, d) {
   const ranked = convertible(rows).slice(0, 10);
   const avg = d.funnel && d.funnel.steps ? (d.funnel.steps.find(s => s.id === 'orders') || {}).rate : null;
   const wideNow = () => !window.matchMedia || window.matchMedia('(min-width: 1001px)').matches;
-  const detail = card({ title: 'Page details', cls: 'st7-w5 st7-detail' });
+  const detail = card({ title: 'Page details', cls: 'st7-w5 st7-detail', sub: 'The page you pick: its picture, its numbers by day and the ads that send people to it.' });
   const show = (r, btn) => {
     if (!wideNow()) { openPage7(ctx, d, r); return; }
     list.querySelectorAll('.l7-rank-r.on').forEach(x => x.classList.remove('on'));
@@ -147,13 +147,14 @@ function pagesBlock(ctx, d) {
   };
   const best = ranked[0], worst = ranked[ranked.length - 1];
   const answer = best ? best.name + ' converts best, at ' + pct(best.conversion) + (okN(avg) ? ' against ' + pct(avg) + ' for the site' : '') + (worst && worst !== best ? '. ' + worst.name + ' converts least, at ' + pct(worst.conversion) + '.' : '.') : 'No page has enough visits to judge yet.';
-  const c = card({ title: 'Landing page conversion', win: 'Google Analytics (GA4), pages with 1% of visits or more', answer, cls: 'st7-w7' });
+  const c = card({ title: 'Landing page conversion', win: 'Google Analytics (GA4), pages with 1% of visits or more', sub: 'The pages people land on, best converting first.', answer, cls: 'st7-w7',
+    how: { text: 'Conversion is orders over sessions that started on the page, from Google Analytics (GA4). A page needs 1% of all visits, and at least 20, to be ranked. Above site and Below site mean 15% better or worse than the whole site. Meta spend is the spend on ads whose link points at the page; ROAS is its sales credit over that spend.', limits: 'Google Analytics misses visits from people who block it, so its orders can be lower than the store’s.' } });
   const list = ranked.length ? rankBars({ label: 'Landing pages by conversion', onPick: (x, btn) => show(x.r, btn), rows: ranked.map(r => ({ r, label: r.name, sub: count(r.sessions) + ' sessions · ' + (okN(r.orders) ? count(r.orders) : '0') + ' orders' + (okN(r.adSpend) ? ' · Meta ' + money(r.adSpend) : ''),
     value: r.conversion, valueText: pct(r.conversion), chip: okN(avg) && avg > 0 ? (r.conversion >= avg * 1.15 ? stateChip('good', 'Above site') : r.conversion <= avg * 0.85 ? stateChip('bad', 'Below site') : null) : null,
     tip: { t: r.name, v: pct(r.conversion) + ' conversion', s: [count(r.sessions) + ' sessions', okN(r.adSpend) ? 'Meta ' + money(r.adSpend) : null, 'Press to open'].filter(Boolean).join(' · ') } })) }) : h('div');
-  const cols = [{ key: 'name', label: 'Page' }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'conversion', label: 'Conversion', num: true, fmt: rateTxt, keep: true },
-    { key: 'atcRate', label: 'Add to cart rate', num: true, fmt: rateTxt }, { key: 'adSpend', label: 'Meta spend', num: true, fmt: v => (okN(v) ? money(v) : L.adsState === 'error' ? 'Did not load' : 'No spend') },
-    { key: 'roas', label: roasLabel, num: true, fmt: (v, r) => (okN(v) ? ratio(v) : okN(r.adSpend) ? 'No sales' : '') }];
+  const cols = [{ key: 'name', label: 'Page' }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'conversion', label: 'Conversion', num: true, fmt: rateTxt, keep: true, shade: 'high' },
+    { key: 'atcRate', label: 'Add to cart rate', num: true, fmt: rateTxt, shade: 'high' }, { key: 'adSpend', label: 'Meta spend', num: true, fmt: v => (okN(v) ? money(v) : L.adsState === 'error' ? 'Did not load' : 'No spend') },
+    { key: 'roas', label: roasLabel, num: true, fmt: (v, r) => (okN(v) ? ratio(v) : okN(r.adSpend) ? 'No sales' : ''), shade: 'high' }];
   c.append(withTable(list, { cols, rows, sortKey: 'sessions', onRow: r => openPage7(ctx, d, r) }));
   const notes = [(wideNow() ? '' : 'Press a page to see its picture, its days and the ads sending people there. ') + 'The table view lists every page, ' + rows.length + ' in all.'];
   if (L.adsState === 'error') notes.push(L.adsNote + '. Pages show their Analytics numbers only.');
@@ -175,7 +176,7 @@ export function deviceCard(f) {
   const answer = mob && desk && okN(mob.conversion) && okN(desk.conversion) && desk.conversion > 0
     ? 'Mobile converts at ' + pct(mob.conversion) + ' and desktop at ' + pct(desk.conversion) + '; mobile brings ' + pct(mob.sessions / tot) + ' of visits.'
     : best ? best.label + ' converts best, at ' + pct(best.conversion) + '.' : null;
-  const c = card({ title: 'Conversion by device', win: 'Google Analytics (GA4)', answer });
+  const c = card({ title: 'Conversion by device', win: 'Google Analytics (GA4)', sub: 'How often a visit on a phone, a computer or a tablet ends in an order.', answer });
   const list = rankBars({ label: 'Conversion by device', rows: [...rows].sort((a, b) => (b.conversion || 0) - (a.conversion || 0)).map(d => ({ label: d.label, sub: count(d.sessions) + ' sessions · ' + (okN(d.orders) ? count(d.orders) : '0') + ' orders', value: okN(d.conversion) ? d.conversion : 0, valueText: rateTxt(d.conversion) })) });
   c.append(withTable(list, { cols: [{ key: 'label', label: 'Device' }, { key: 'sessions', label: 'Sessions', num: true, fmt: visits, keep: true }, { key: 'share', label: 'Of visits', num: true, fmt: pct },
     { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'conversion', label: 'Conversion', num: true, fmt: rateTxt, keep: true }], rows: rows.map(d => ({ ...d, share: +d.sessions / tot })), sortKey: 'sessions' }));

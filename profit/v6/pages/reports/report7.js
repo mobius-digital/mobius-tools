@@ -231,7 +231,7 @@ function readBody(text) {
 }
 function readCard(S) {
   const { d, team } = S;
-  const c = card({ title: 'Summary', cls: 'rp7-readc', head: d.sent ? h('span', { class: 'rp7-mini' }, 'As approved and sent') : null });
+  const c = card({ title: 'Summary', cls: 'rp7-readc', sub: 'What happened in these dates and why, in a few lines.', head: d.sent ? h('span', { class: 'rp7-mini' }, 'As approved and sent') : null });
   c.dataset.k = 'read';
   const text = readText(d);
   if (!team) {
@@ -371,7 +371,7 @@ function planCard(S) {
   const lines = v => (Array.isArray(v) ? v : []).map(x => (typeof x === 'string' ? x : x && (x.text || x.title)) || '').map(s => String(s).trim()).filter(Boolean);
   const tw = lines(data && data.this_week), need = lines(data && data.need_from_you);
   const nextLabel = d.p.kind === 'monthly' ? 'Plan for ' + nextName(d.p) : 'Plan for ' + datesLabel(addDays(d.p.to, 1), addDays(d.p.to, 7));
-  const c = card({ title: nextLabel, cls: 'rp7-plan' });
+  const c = card({ title: nextLabel, cls: 'rp7-plan', sub: 'What we will do next, and anything we need from you.' });
   c.dataset.k = 'plan';
   if (!tw.length && !need.length) { c.append(h('p', { class: 'l7-ans' }, 'The plan lands here after the call, one step per line.')); return c; }
   if (tw.length) c.append(h('ol', { class: 'rp7-steps' }, tw.map(x => h('li', null, x))));
@@ -428,7 +428,7 @@ function daysCard(S) {
   const s = d.store.series || [];
   const weekly = d.p.kind === 'weekly';
   const titleText = weekly ? 'Day by day' : 'Week by week';
-  const c = card({ title: titleText, win: d.win.dates, cls: 'rp7-days' });
+  const c = card({ title: titleText, win: d.win.dates, cls: 'rp7-days', sub: weekly ? 'Store sales, ad spend and MER for each day of the week.' : 'Store sales, ad spend and MER for each week of the month.' });
   c.dataset.k = 'day_by_day';
   if (!s.length) { c.append(stateBox({ kind: 'empty', title: 'No days read yet', text: plainNote(d.store.stateNote, 'the store days') || 'The store has not synced these days yet.' })); return c; }
   const at = m => Object.fromEntries(((m && m.series) || []).map(x => [x.date, x.value]));

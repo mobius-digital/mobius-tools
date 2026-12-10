@@ -74,7 +74,7 @@ function draw(el, ctx, A) {
   page.append(c2);
 
   /* 3. added alongside a product */
-  const c3 = card({ title: 'Added alongside', win: W });
+  const c3 = card({ title: 'Added alongside', win: W, sub: 'Pick a product to see what else was in the same orders.' });
   const list = pickable(A);
   if (!list.length) c3.append(note('Nothing was bought with another ' + thing + ' often enough to show yet.'));
   else {

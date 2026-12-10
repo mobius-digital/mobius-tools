@@ -38,14 +38,14 @@ export function renderAmazon7(el, ctx, d) {
   const spend = d.row && okN(d.row.value) ? +d.row.value : null;
   const settings = () => { location.hash = '#/brand/' + encodeURIComponent(brand.slug || brand.id) + '/settings/index'; };
   if (!(spend > 0) && !(d.amzSales > 0) && !(d.adSales > 0)) {
-    const nc = card({ title: 'No Amazon numbers for ' + win.dates, answer: 'Amazon ad spend and Amazon sales come through Triple Whale. Neither came through for these dates.' });
+    const nc = card({ title: 'No Amazon numbers for ' + win.dates, sub: 'Amazon ad spend and sales, once they come through Triple Whale.', answer: 'Amazon ad spend and Amazon sales come through Triple Whale. Neither came through for these dates.' });
     nc.append(stateBox({ kind: 'empty', title: 'Connect Amazon for ' + brand.name, text: 'Connect Amazon to Triple Whale, then check the brand in Brand settings.', action: 'Open Brand settings', onAction: settings }));
     page.append(nc);
     return;
   }
   ctx.setHead({ title: 'Ads', asOf: d.all && d.all.asOf, sources: [{ id: 'amazon', name: 'Amazon (through Triple Whale)', asOf: d.all && d.all.asOf ? Date.parse(d.all.asOf) : null, state: d.all ? d.all.state : 'ok' }] });
   const tacos = div(spend, d.amzSales);
-  const c = card({ title: 'Amazon', win: winText(win), head: h('span', { class: 'ads-tag' }, merTag(d.amazonInMer != null ? d.amazonInMer : undefined)) });
+  const c = card({ title: 'Amazon', win: winText(win), sub: 'Amazon ad spend against Amazon sales, all from Triple Whale.', head: h('span', { class: 'ads-tag' }, merTag(d.amazonInMer != null ? d.amazonInMer : undefined)) });
   c.append(h('div', { class: 'l7-quad', role: 'group', 'aria-label': 'Amazon totals' },
     tile({ label: 'Amazon ad spend', value: spend, fmt: money, src: 'amazon', sub: h('div', { class: 'l7-wn' }, 'Read through Triple Whale') }),
     tile({ label: 'Amazon sales', value: d.amzSales, fmt: money, text: okN(d.amzSales) ? null : 'Not read', src: 'tw', sub: h('div', { class: 'l7-wn' }, okN(d.amzOrders) ? Math.round(d.amzOrders) + ' orders, Triple Whale' : 'Triple Whale has no Amazon sales for these dates') }),

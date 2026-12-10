@@ -33,8 +33,8 @@ page session builds from the same parts instead of drawing its own. Everything s
 
 | Part | Use |
 |---|---|
-| `card({ title, win, answer, ai, cls })` | The card: t3 title, the window pill, a one-line answer. Append the body. `ai: true` gives the ember rim and aura. |
-| `tile({ label, value, fmt, text, win, sub, src, onClick })` | A tile with a t4 number. `fmt` formats the value (it counts up once). `text` instead of value for words. `src` ('shopify', 'meta', 'tw', 'google', 'klaviyo', 'amazon', 'tts') adds the source badge (`srcBadge`, `SOURCES`). |
+| `card({ title, win, sub, answer, how, ai, cls })` | The card: t3 title, the window pill, the sentence under the title (`sub`), a one-line answer, and the How it's calculated fold (`how`). Append the body. `ai: true` gives the ember rim and aura. |
+| `tile({ label, value, fmt, text, win, sub, src, onClick, vs })` | A tile with a t4 number. `fmt` formats the value (it counts up once). `text` instead of value for words. `src` ('shopify', 'meta', 'tw', 'google', 'klaviyo', 'amazon', 'tts') adds the source badge (`srcBadge`, `SOURCES`). |
 | `well(cls, ...kids)` | The sunk surface for a chart or a stack bar. Sunk is only for wells; buttons are flat. |
 | `stateChip(tone, text)` | `'good'`, `'bad'` or null. Always words plus an icon, never color alone. |
 | `btn(label, { kind, icon, onClick })` | Flat pill button: one fill, 1px border, press darkens and scales to .97. `kind: 'yes'` is the ember primary, `'ico'` is a 44px round icon button. |
@@ -59,7 +59,12 @@ page session builds from the same parts instead of drawing its own. Everything s
 | `chip(label, { on, icon, count, disabled, onClick, menu })` | Filter chip: flat, `on` is an ink fill, `menu` adds the chevron and `aria-haspopup`. |
 | `seg({ items, value, onChange, label })` | Segmented control: sunk track, flat thumb. For two to four views of the same thing. |
 | `tabs7({ items, value, onChange })` | Tabs with a sliding ink line, for sections of a page. |
-| `table7({ cols, rows, total, sortKey, sortDir, onRow, density })` | The table (DESIGN 5d): real `<table>`, sortable headers, numbers right, sticky head and totals row, 44 or 32px rows, stacked rows on a phone (`keep` marks the columns a phone shows). Status cells carry an arrow and a word. |
+| `table7({ cols, rows, total, sortKey, sortDir, onRow, density })` | The table (DESIGN 5d): real `<table>`, sortable headers, numbers right, sticky head and totals row, 44 or 32px rows, stacked rows on a phone (`keep` marks the columns a phone shows). Status cells carry an arrow and a word. A column with `shade: 'high'` or `'low'` (and `shadeBy`) is rank shaded with a key line above (DESIGN 5o). |
+| `howFold7(how)` | The How it's calculated fold (DESIGN 5o). `card({ how })` adds it for you, last in the card. |
+| `vsLine(now, before, opts)` | The change pill and "vs X the period before" (DESIGN 5o). `tile({ vs })` adds it under the number. |
+| `shadeCell(text, level)`, `shadeKey({ low })` | A rank shaded cell and the key line; `table7` uses both. |
+| `trendControl({ value, onChange, spans, grains })` | The over time window chips (DESIGN 5o); pair with `trendChoice`, `setTrend` and `trendWindow` from `window.js`. Math in `kit/habits.js`. |
+| `note7(text, { action, onAction })` | The blue note: why something is missing and what happens next. |
 | `lineChart(opts)` | `heroLine` inside a card: this period solid ember, the one before dashed, scrub for the tooltip. |
 | `stackBar({ parts, fmt, label })` | One total split in parts, colored by channel (`--meta`, `--email`, `--direct`...), legend under it. |
 | `donut({ parts, fmt, center })` | Share of a total, five slices or fewer, the total in the middle. |

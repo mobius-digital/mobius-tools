@@ -40,7 +40,8 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
   /* payback is Plan > Profit's first order answer, word for word in its numbers (review 12-06): never sales over ad
      cost, never a second payback worked out here */
   const pc = paybackChip(d.first);
-  const c = card({ title: 'Customer value vs cost', win: histWin, answer: worthLine(curve, pc) });
+  const c = card({ title: 'Customer value vs cost', win: histWin, answer: worthLine(curve, pc),
+    how: { text: 'Sales per customer over cost to win is what the average new customer has spent with the brand, divided by what one cost to win: ad spend over new customers. Above 1x means their sales have covered what they cost to get.', limits: 'This is sales, not profit: product cost is not taken off here. The payback after costs is on Plan > Profit.' } });
   const r = t.ratio.value;
   const state = !okN(r) ? h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.')
     : pc.tone !== undefined ? stateChip(pc.tone, pc.text) : h('p', { class: 'cu7-note' }, pc.text);
@@ -160,7 +161,7 @@ function nextCard(ctx, d, histWin) {
   const pj0 = M.productJourneyFrom(d.answer, mctx, { by: 'product' });
   if (pj0.state !== 'ok') return null;
   const st = { by: 'product', key: firstPick(pj0.rows).key };
-  const c = card({ title: 'Second order products', win: histWin });
+  const c = card({ title: 'Second order products', win: histWin, sub: 'Pick what someone bought first to see what they bought next.' });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
   /* where the categories come from (2026-12-06): the brand's own (Brand settings > Categories) or the store's product type */
   const catSrc = h('p', { class: 'cu7-note', hidden: '' });
@@ -262,7 +263,7 @@ export function renderV7(el, ctx, d) {
   const grid = h('div', { class: 'cu7-grid' });
   const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
   put(rise(worthCard(ctx, d, t, curve, histWin, costWin), 0), 12);
-  const range = card({ title: 'New customers', win: ctx.win.dates });
+  const range = card({ title: 'New customers', win: ctx.win.dates, sub: 'New customers in the dates at the top, and what each one cost to get.' });
   range.append(rangeTiles(ctx, d));
   put(range, 12);
   put(timingCard(ctx, d, histWin), 12);

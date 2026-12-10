@@ -215,14 +215,14 @@ export function renderCalendarV7(el, d, { client = false, query = '', mode = 'da
   }
   const n = counts();
   const total = Object.values(n).reduce((a, b) => a + b, 0);
-  const monthCard = card({ title: monthName(d.month) + ' ' + d.month.slice(0, 4), cls: 'pl7-w12',
+  const monthCard = card({ title: monthName(d.month) + ' ' + d.month.slice(0, 4), cls: 'pl7-w12', sub: 'Sales, launches, sends, posts and ads on the days they happen.',
     answer: total ? `${n.sales + n.launches} ${n.sales + n.launches === 1 ? 'sale or launch' : 'sales and launches'}, ${n.sends} ${n.sends === 1 ? 'email or text' : 'emails and texts'}, ${n.social} social ${n.social === 1 ? 'post' : 'posts'} and ${n.ads} ${n.ads === 1 ? 'ad' : 'ads'} going live.` : 'Nothing is dated this month yet.' });
   monthCard.append(h('div', { class: 'pl7-tools' }, stepper(d.month, d.today), h('span', { class: 'sp' }), client ? null : btn('Add a date', { kind: 'primary', icon: 'plus', onClick: () => editSheet(null, d.month === d.today.slice(0, 7) ? d.today : d.month + '-01') })),
     h('div', { class: 'pl7-tools' }, chipsBox), monthBox);
   if (!client) monthCard.append(h('p', { class: 'pl7-note' }, 'Drag a date you added to move it. Sends, social posts and ads come from Klaviyo, ' + APP_NAME + ' Social and the Production board.'));
 
   /* ---------- coming up ---------- */
-  const nextCard = card({ title: 'Coming up', win: 'Today to ' + dayName(new Date(Date.parse(d.today + 'T12:00:00Z') + 14 * 864e5).toISOString().slice(0, 10)), cls: 'pl7-w12 pl7-next' });
+  const nextCard = card({ title: 'Coming up', sub: 'What goes out in the next 14 days.', win: 'Today to ' + dayName(new Date(Date.parse(d.today + 'T12:00:00Z') + 14 * 864e5).toISOString().slice(0, 10)), cls: 'pl7-w12 pl7-next' });
   const nextBox = h('div');
   function drawNext() {
     const list = comingUp(items.filter(i => layers.has(i.layer)), d.today, 14);
@@ -233,7 +233,7 @@ export function renderCalendarV7(el, d, { client = false, query = '', mode = 'da
   nextCard.append(nextBox);
 
   /* ---------- how past sales did: only sales that ran (confirmed on the plan); numbers fill in after the first paint ---------- */
-  const pastCard = card({ title: 'Past sales', win: 'Store numbers over each one\'s dates', cls: 'pl7-w5' });
+  const pastCard = card({ title: 'Past sales', win: 'Store numbers over each one\'s dates', cls: 'pl7-w5', sub: 'How each sale that ran did, read from the store over its dates.' });
   const pastBox = h('div');
   pastCard.append(pastBox);
   const drawPast = offers => {

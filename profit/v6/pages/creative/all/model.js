@@ -159,33 +159,9 @@ export function chipsFor(platforms = [], rows = []) {
   return [{ id: 'all', label: 'All', count: rows.length }, ...platforms.map(p => ({ id: p.id, label: p.label, logo: p.logo, count: can(p.id, 'ads') ? n(p.id) : null }))];
 }
 
-/* ---------- change ---------- */
-/** The change from before to now as a share (0.12 = up 12%), or null when there is no before. */
-export const changeOf = (now, before) => (ok(now) && ok(before) && +before !== 0 ? +now / +before - 1 : null);
-/** { tone, words } for a change pill. lowBetter: a cost (CPA) that is good when it falls. Under half a percent is Flat. */
-export function pillOf(change, { lowBetter = false } = {}) {
-  if (change == null || !isFinite(change)) return null;
-  if (Math.abs(change) < 0.005) return { tone: null, words: 'Flat' };
-  const up = change > 0, good = lowBetter ? !up : up;
-  return { tone: good ? 'good' : 'bad', words: (up ? 'Up ' : 'Down ') + Math.abs(Math.round(change * 100)) + '%' };
-}
-
-/* ---------- rank shading ---------- */
-/** Each row's shade in one column, 0 (none) to 4 (best), by rank among the rows with a value. lowBetter: the smallest
-    value is best (cost per sale). Rows with no value get 0. -> Map(key -> level) */
-export function rankShade(rows = [], key, { lowBetter = false, id = r => r.key } = {}) {
-  /* a zero (or a cost of 0) is never the best of a column; one row alone has nothing to rank against */
-  const have = rows.filter(r => ok(r[key]) && +r[key] > 0);
-  const out = new Map(rows.map(r => [id(r), 0]));
-  if (have.length < 2) return out;
-  const vals = [...new Set(have.map(r => +r[key]))].sort((a, b) => (lowBetter ? a - b : b - a));
-  const n = vals.length;
-  if (n < 2) return out;
-  /* ties share a shade: the level follows the value's place among the distinct values */
-  const level = v => 4 - Math.min(3, Math.floor((vals.indexOf(v) / n) * 4));
-  for (const r of have) out.set(id(r), level(+r[key]));
-  return out;
-}
+/* ---------- change and rank shading: the card habits, one copy for every page (kit/habits.js, DESIGN 5o) ---------- */
+import { changeOf, pillOf, rankShade } from '../../../kit/habits.js';
+export { changeOf, pillOf, rankShade };
 
 /* ---------- best ads across platforms ---------- */
 export const BEST_MIN_SALES = 3;

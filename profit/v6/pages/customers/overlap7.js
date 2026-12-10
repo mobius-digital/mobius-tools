@@ -182,6 +182,7 @@ export function renderOverlapV7(page, ctx, P, ov, when) {
   const put = (node, w) => { if (node) { node.classList.add('cu7-w' + w); grid.append(node); } };
   const twice = okN(ov.claimed) && okN(ov.real) ? Math.max(0, ov.claimed - ov.real) : null;
   const claim = card({ title: 'Claimed vs real orders', win: when,
+    how: { text: 'Claimed adds up the orders each ad channel says it brought: an order clicked on Meta and on Google counts once for each. Real counts each order with a paid ad click once. Extra claims is claimed minus real. Store orders is every order in the dates, with or without a click.', limits: 'Only clicks Triple Whale saw count, so an order after an ad view with no click is not here.' },
     answer: twice ? `The channels claim ${count(ov.claimed)} orders, but there were ${count(ov.real)}. That is ${count(twice)} extra claims (${pctText(twice / ov.real)} over the real count): the same orders counted again by a second channel.` : 'No order is claimed by more than one channel.' });
   claim.append(claimTiles(ov, when, P));
   put(claim, 12);

@@ -121,7 +121,7 @@ function bestCard(ctx, d, W) {
 
 /* 3b. wearing out: Meta's refresh rule, read after the page is up */
 function wearCard(ctx, d, live) {
-  const c = card({ title: 'Wearing out', win: watchDates(d.win.to) });
+  const c = card({ title: 'Wearing out', win: watchDates(d.win.to), sub: 'Meta ads people are tiring of, so you know which need a new version.' });
   const body = h('div');
   const metaAds = d.meta.data ? d.meta.data.ads.filter(a => +a.spend > 0) : [];
   const thumbs = new Map(d.meta.rows.map(r => [r.id, r.thumb]));

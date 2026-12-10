@@ -51,7 +51,7 @@ export function renderOrders7(el, ctx, d) {
 
   const S = { q: '', channel: null, who: null, orders: first.orders.slice(), next: first.next, busy: false };
   /* one plain question (Cole 12-06: "what is this for?"); the answer is where the credit went */
-  const c = card({ title: 'Credit by order', win: winText(win), answer: 'Reading the orders.' });
+  const c = card({ title: 'Credit by order', win: winText(win), sub: 'Each order, the clicks that came before it, and which one got the credit.', answer: 'Reading the orders.' });
   const answer = c.querySelector('.l7-ans');
   const split = h('div'), body = h('div'), more = h('div', { class: 'l7-bar7' }), count = h('span', { class: 'l7-count', 'aria-live': 'polite' });
   const open = o => openPath(o, ctx, money, mName);

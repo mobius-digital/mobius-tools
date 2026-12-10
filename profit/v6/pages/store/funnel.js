@@ -130,7 +130,8 @@ export function narrowFunnel(steps) {
 function funnelCard(ctx, f, steps) {
   const cmp = ctx.compare && ctx.compare !== 'none' && f.hasPrev;
   const src = f.via === 'google_analytics' ? 'Google Analytics visits' : 'Triple Whale pixel';
-  const c = card({ title: 'Drop-off by step', win: src, answer: funnelSentence(steps), cls: 'st7-main st7-w8' });
+  const c = card({ title: 'Drop-off by step', win: src, sub: 'How many visits reach each step, from landing to an order.', answer: funnelSentence(steps), cls: 'st7-main st7-w8',
+    how: { text: 'Each step counts the sessions that reached it: a visit, an add to cart, a checkout and an order. Of sessions is the step over all sessions; of the step before is the step over the one above it.', limits: 'Google Analytics and the Triple Whale pixel miss visits from people who block them, so orders here can be lower than the store’s.' } });
   const rows = steps.map((s, i) => ({ label: s.label, value: s.value, rate: i ? s.rate : null, step: i && okN(steps[i - 1].value) && +steps[i - 1].value > 0 ? +s.value / +steps[i - 1].value : null,
     prev: s.prev, prevRate: i ? s.prevRate : null }));
   c.append(withTable(narrowFunnel(steps), {
@@ -149,7 +150,7 @@ function funnelCard(ctx, f, steps) {
 /** Fix this first: the page's one ember moment, its own card beside the funnel (never a box inside it). The biggest leak,
     what closing it is worth, and the table that shows it. */
 function fixCard(ctx, f, leak) {
-  const c = card({ title: 'Biggest leak', cls: 'st7-fix st7-w4' });
+  const c = card({ title: 'Biggest leak', cls: 'st7-fix st7-w4', sub: 'The one device or landing page that loses the most orders against the rest of the site.' });
   if (!leak) { c.append(h('p', { class: 'st7-fix-p' }, f.via === 'google_analytics' ? 'No device or landing page falls clearly behind the rest of the site in these dates.' : 'Connect Google Analytics to see which device and page lose the most people.')); return c; }
   const who = leak.seg.name;
   c.append(h('span', { class: 'st7-fix-k' }, who + ', ' + (leak.from === 'sessions' ? 'visit' : leak.from === 'carts' ? 'cart' : 'checkout') + ' to ' + REACH[leak.to]),
@@ -166,10 +167,10 @@ function sourcesCard(ctx, list) {
   const tot = rows.reduce((t, s) => t + s.sessions, 0);
   const big = [...rows].sort((a, b) => b.sessions - a.sessions)[0];
   const ans = big && okN(big.conv) ? `${big.name} brings ${Math.round((big.sessions / tot) * 100)}% of visits and converts at ${pct(big.conv)}; ${rows[0].name} converts best, at ${pct(rows[0].conv)}.` : null;
-  const c = card({ title: 'Conversion by source', answer: ans });
+  const c = card({ title: 'Conversion by source', sub: 'Where visits came from, and how often each ends in an order.', answer: ans });
   c.append(withTable(rankBars({ label: 'Conversion by source', rows: rows.map(s => ({ label: s.name, sub: count(s.sessions) + ' sessions · ' + (okN(s.orders) ? count(s.orders) : '0') + ' orders', value: s.conv, valueText: okN(s.conv) ? pct(s.conv) : 'Not read',
     tip: { t: s.name, v: (okN(s.conv) ? pct(s.conv) : 'Not read') + ' conversion', s: Math.round((s.sessions / tot) * 100) + '% of visits' } })) }),
-    { cols: [{ key: 'name', label: 'Source' }, { key: 'sessions', label: 'Sessions', num: true, fmt: count, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }, { key: 'conv', label: 'Conversion', num: true, fmt: v => (okN(v) ? pct(v) : 'Not read'), keep: true }], rows, sortKey: 'sessions' }));
+    { cols: [{ key: 'name', label: 'Source' }, { key: 'sessions', label: 'Sessions', num: true, fmt: count, keep: true, shade: 'high' }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read'), shade: 'high' }, { key: 'conv', label: 'Conversion', num: true, fmt: v => (okN(v) ? pct(v) : 'Not read'), keep: true, shade: 'high' }], rows, sortKey: 'sessions' }));
   c.append(h('p', { class: 'st7-note' }, 'Google Analytics gives sessions and orders by source, not the steps between.'));
   return c;
 }
@@ -183,7 +184,7 @@ function daysCard(ctx, f) {
   const cur = days.map(d => ({ label: md(d.date), value: d.rate }));
   const prev = cmp ? days.map((_, i) => ({ label: f.prevDays[i] ? md(f.prevDays[i].date) : '', value: f.prevDays[i] && okN(f.prevDays[i].rate) ? f.prevDays[i].rate : null })) : [];
   const hi = days.reduce((a, d) => (d.rate > a.rate ? d : a)), lo = days.reduce((a, d) => (d.rate < a.rate ? d : a));
-  const c = card({ cls: 'st7-cday', title: 'Conversion by day', win: 'Orders per session', answer: `Best ${md(hi.date)} at ${pct(hi.rate)}, lowest ${md(lo.date)} at ${pct(lo.rate)}.` });
+  const c = card({ cls: 'st7-cday', title: 'Conversion by day', win: 'Orders per session', sub: 'The share of visits that ended in an order, day by day.', answer: `Best ${md(hi.date)} at ${pct(hi.rate)}, lowest ${md(lo.date)} at ${pct(lo.rate)}.` });
   c.append(withTable(lineChart({ tight: true, cur, prev: prev.some(p => okN(p.value)) ? prev : [], fmt: pct, axis: pct, from: cur[0].label, to: cur[cur.length - 1].label, legend: [ctx.win.dates, prev.length ? 'Period before' : ''] }),
     { cols: [{ key: 'label', label: 'Day', sort: false }, { key: 'sessions', label: 'Sessions', num: true, fmt: count }, { key: 'orders', label: 'Orders', num: true, fmt: count }, { key: 'rate', label: 'Conversion', num: true, fmt: pct, keep: true }],
       rows: days.map(d => ({ label: md(d.date), sessions: d.sessions, orders: d.orders, rate: d.rate })) }));
@@ -205,17 +206,17 @@ export function renderFunnel7(el, ctx, f, ga = null) {
   const grid = h('div', { class: 'st7-grid' });
   grid.append(rise(funnelCard(ctx, f, steps), 0));
   grid.append(fixCard(ctx, f, leak));
-  if (segs.devices.length) { const c = card({ title: 'Funnel by device', id: 'st7-device', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
+  if (segs.devices.length) { const c = card({ title: 'Funnel by device', id: 'st7-device', cls: 'st7-w12', sub: 'The same steps for phones, computers and tablets.', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
   if (segs.pages.length) {
     const top = segs.pages.slice(0, 10);
-    const c = card({ title: 'Funnel by landing page', win: 'Top ' + top.length + ' by sessions', id: 'st7-page', cls: 'st7-w12', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') });
+    const c = card({ title: 'Funnel by landing page', win: 'Top ' + top.length + ' by sessions', id: 'st7-page', cls: 'st7-w12', sub: 'The same steps for the pages people land on most.', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') });
     c.append(stepTable(top, { label: 'Landing page', leak }));
     c.append(h('p', { class: 'st7-goto' }, 'See each page and the ads sending people to it on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/website' }, 'Website'), '.'));
     grid.append(c);
   }
   const sc = sourcesCard(ctx, segs.sources), dc = daysCard(ctx, f);
   [sc, dc].filter(Boolean).forEach((x, _, all) => { x.className += ' ' + (all.length > 1 ? 'st7-w6' : 'st7-w12'); grid.append(x); });
-  if (f.via !== 'google_analytics') { const n = card({ title: 'By device, page and source', cls: 'st7-w12' }); n.append(h('p', { class: 'st7-note' }, 'These breakdowns need Google Analytics. Connect it in Settings to see where each kind of visit drops.')); grid.append(n); }
+  if (f.via !== 'google_analytics') { const n = card({ title: 'By device, page and source', cls: 'st7-w12', sub: 'Where each kind of visit drops off, once Google Analytics is connected.' }); n.append(h('p', { class: 'st7-note' }, 'These breakdowns need Google Analytics. Connect it in Settings to see where each kind of visit drops.')); grid.append(n); }
   page.append(grid);
   el.append(page);
 }

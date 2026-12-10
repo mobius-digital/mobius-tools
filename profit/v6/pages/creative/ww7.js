@@ -200,7 +200,7 @@ class Page {
     this.wallMore = h('div', { class: 'l7-ww-more' });
     this.wallAns = h('p', { class: 'l7-ans' });
     this.platRow = h('div', { class: 'l7-ww-plat' });
-    const c = card({ title: 'All ads', cls: 'l7-ww-wallcard' });
+    const c = card({ title: 'All ads', cls: 'l7-ww-wallcard', sub: 'Every ad that spent in these dates, its picture first, with what it spent and sold.' });
     c.append(this.platRow, this.wallAns, this.wallTools, this.wallBody, this.wallMore);
     return c;
   }
@@ -501,7 +501,8 @@ class Page {
   watch() {
     this.watchBody = h('div', null, skeleton7('rows', { n: 4 }));
     this.watchAns = h('p', { class: 'l7-ans' }, 'Checking every ad with $50 or more spent.');
-    const c = card({ title: 'Fatigued ads', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch' });
+    const c = card({ title: 'Fatigued ads', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch', sub: 'Ads people are tiring of: fewer click while the same people see them more often.',
+      how: { text: 'Each Meta ad with $50 or more spent is checked on its last 7 days against the 7 before. Refresh means its CTR fell 20% or more while its frequency rose. Watch means CTR is slipping, not yet far enough to change anything.', limits: 'Google and TikTok send no frequency per ad, so only Meta ads are checked.' } });
     c.append(this.watchAns, this.watchBody);
     return c;
   }
@@ -583,7 +584,7 @@ class Page {
     const pick = seg({ items: GROUPS.filter(x => x.rollup).map(x => ({ id: x.id, label: x.label })), value: this.st.group, label: 'Group by', onChange: id => { this.st.group = id; draw(); } });
     /* the head row holds the title and the Chart / Table switch (as in the card beside it, so the two line up); the
        group switch leads the body. The range is the page's, so no pill */
-    c = card({ title: 'ROAS by ad type', cls: 'l7-ww-groups' });
+    c = card({ title: 'ROAS by ad type', cls: 'l7-ww-groups', sub: 'Ads grouped by type, angle or hook, and the return on each group’s spend.' });
     c.append(h('div', { class: 'l7-ww-seg' }, pick), ans, body);
     draw();
     return c;
@@ -591,7 +592,8 @@ class Page {
   tireCard() {
     const cols = tireColumns(this.data.fatigue);
     const cross = crossesAt(cols, this.goals.cpa);
-    const c = card({ title: 'CPA by ad age', cls: 'l7-ww-tire' });
+    const c = card({ title: 'CPA by ad age', cls: 'l7-ww-tire', sub: 'What a sale costs as ads get older, so you know when to have new ones ready.',
+      how: { text: 'Ads are grouped by how long they have been running. CPA is each group’s spend over its sales. The dashed line is the goal cost per sale, and the first age over it is named.', limits: 'An age with fewer than 5 sales is marked small sample, and its CPA can swing a lot.' } });
     c.append(h('p', { class: 'l7-ans' }, !cols.some(x => x.value != null) ? 'Not enough sales by age to say.' : cross ? 'CPA crosses the ' + cents(this.goals.cpa) + ' goal in ' + cross.toLowerCase() + '. Have new versions ready before then.' : okN(this.goals.cpa) ? 'No age with enough sales is over the ' + cents(this.goals.cpa) + ' goal.' : 'No CPA goal, so no crossing point.'));
     if (cols.some(x => x.value != null)) {
       /* the goal line (the brand's goal cost per sale) across the plot; the ages over it are tinted, and say so in words */

@@ -30,6 +30,7 @@
 import { h, ic, svgNode } from './v7-dom.js';
 import { sourceLogo } from '../icons.js';
 import { AI_NAME } from '../config.js';
+import { changeOf, pillOf, ptsPillOf, rankShade, TREND_SPANS, TREND_GRAINS, cleanTrend } from './habits.js';
 
 const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('still'); } catch { return false; } };
 const phone = () => { try { return matchMedia('(max-width: 767px)').matches; } catch { return false; } };
@@ -94,11 +95,70 @@ export function unitize(s) {
 
 /* ---------- surfaces ---------- */
 /** A card: title (t3), the window it covers, an answer line. Returns the element; append parts to it. */
-export function card({ title, win, answer, cls = '', ai = false, head = null, id } = {}) {
+/** A card. sub: the plain sentence under the title, what the card shows (DESIGN 5o: every card has one, or an answer).
+    answer: the one-line read of the numbers. how: the "How it's calculated" fold at the foot of the card (a string, a
+    list of strings, or { text, limits }); it always sits last, whatever the page appends after. */
+export function card({ title, win, answer, sub, how, cls = '', ai = false, head = null, id } = {}) {
   const el = h('section', { class: 'l7-card' + (ai ? ' l7-ai' : '') + (cls ? ' ' + cls : ''), 'aria-label': typeof title === 'string' ? title : null, id: id || null });
   if (title || win || head) el.append(h('div', { class: 'l7-card-h' }, typeof title === 'string' ? h('h2', null, title) : title, head, win ? h('span', { class: 'l7-win' }, win) : null));
+  if (sub) el.append(h('p', { class: 'l7-csub' }, sub));
   if (answer) el.append(h('p', { class: 'l7-ans' }, answer));
+  if (how) el.append(howFold7(how));
   return el;
+}
+
+/* ---------- card habits (DESIGN 5o, Hiro game plan step 9): the sentence, the change pill with its vs line, rank
+   shading and the How it's calculated fold. The math is kit/habits.js; these draw it. ---------- */
+const howBody = how => {
+  if (how && how.nodeType) return [how];
+  if (Array.isArray(how)) { const l = how.filter(Boolean); return l.length > 1 ? [h('ul', null, l.map(x => h('li', null, x)))] : l.map(x => h('p', null, x)); }
+  if (how && typeof how === 'object') return [how.text ? h('p', null, how.text) : null, ...(how.lines ? [h('ul', null, how.lines.filter(Boolean).map(x => h('li', null, x)))] : []),
+    how.limits ? h('p', { class: 'l7-how-lim' }, h('b', null, 'Limits. '), [].concat(how.limits).filter(Boolean).join(' ')) : null].filter(Boolean);
+  return [h('p', null, String(how))];
+};
+/** The "How it's calculated" fold: a plain paragraph and the honest limits. Closed until asked. */
+export function howFold7(how, { label = 'How it’s calculated' } = {}) {
+  return h('details', { class: 'l7-how' }, h('summary', null, label), h('div', { class: 'l7-how-b' }, ...howBody(how)));
+}
+/** The blue note: why something is missing and what happens next. Info only, never good or bad, never a fake zero. */
+export function note7(text, { action, onAction } = {}) {
+  if (!text) return null;
+  return h('div', { class: 'l7-bnote', role: 'note' }, ic('info'), h('div', null, h('p', null, text), action ? h('button', { type: 'button', class: 'l7-btn', onclick: onAction }, action) : null));
+}
+/** The change pill and the line beside it: "Up 12%  vs $14K the period before". fmt prints the before number. pts:
+    a rate, said in points. lowBetter: a cost. neutral: spend, no good or bad. Nothing before: says so, no pill. */
+export function vsLine(now, before, { fmt = v => String(v), lowBetter = false, neutral = false, pts = false, word = 'the period before' } = {}) {
+  const p = pts ? ptsPillOf(now, before, { lowBetter, neutral }) : pillOf(changeOf(now, before), { lowBetter, neutral });
+  const has = before != null && before !== '' && isFinite(+before);
+  if (!p) return h('div', { class: 'l7-vs' }, h('span', null, has ? 'vs ' + fmt(before) + ' ' + word : 'Nothing to compare with ' + word));
+  return h('div', { class: 'l7-vs' }, stateChip(p.tone, p.words), h('span', null, 'vs ' + fmt(before) + ' ' + word));
+}
+/** A cell's words on its rank shade, 0 (none) to 4 (best in its column). */
+export const shadeCell = (text, level) => h('span', { class: 'l7-rk s' + (level || 0) }, text);
+/** The key above a shaded table: what dark means. low: a column where the lowest is best is in the table. */
+export function shadeKey({ low = false } = {}) {
+  return h('p', { class: 'l7-shkey' }, h('i', { class: 's1', 'aria-hidden': 'true' }), h('i', { class: 's4', 'aria-hidden': 'true' }),
+    h('span', null, 'Darker is better within its column' + (low ? ' (for a cost, the lowest is darkest)' : '') + '.'));
+}
+
+/** The over time window, a control of its own (Hiro's "Over time charts"): how far back a chart reaches (Match the
+    dates, Last 90 days, Last 12 months) and its grain (Auto, Day, Week, Month). value: { span, grain }; onChange(next).
+    spans: the span ids this chart can read (the rest are left out, never shown and refused). */
+export function trendControl({ value, onChange, spans = TREND_SPANS.map(s => s.id), grains = TREND_GRAINS.map(g => g.id) } = {}) {
+  let v = cleanTrend(value);
+  const SP = TREND_SPANS.filter(s => spans.includes(s.id)), GR = TREND_GRAINS.filter(g => grains.includes(g.id));
+  const box = h('div', { class: 'l7-trend', role: 'group', 'aria-label': 'Over time window' });
+  const draw = () => {
+    const sp = SP.find(s => s.id === v.span) || SP[0], gr = GR.find(g => g.id === v.grain) || GR[0];
+    const a = chip(sp.short, { menu: true, icon: 'calendar', aria: 'Over time: ' + sp.label + '. Change how far back the chart reaches', onClick: b => menu(b, { title: 'Over time', note: 'Only this chart. The dates at the top stay as they are.',
+      items: SP.map(s => ({ label: s.label, checked: s.id === sp.id, onPick: () => set({ span: s.id }) })) }) });
+    const g = GR.length > 1 ? chip(gr.id === 'auto' ? 'Auto grouping' : 'By ' + gr.label.toLowerCase(), { menu: true, aria: 'Group by: ' + gr.label, onClick: b => menu(b, { title: 'Group by',
+      items: GR.map(x => ({ label: x.label, note: x.id === 'auto' ? 'Days up to 60 days, then weeks, then months' : null, checked: x.id === gr.id, onPick: () => set({ grain: x.id }) })) }) }) : null;
+    box.replaceChildren(a, g || '');
+  };
+  const set = next => { v = cleanTrend({ ...v, ...next }); draw(); onChange && onChange(v); };
+  draw();
+  return box;
 }
 /** A tile: label, number, window. onClick makes it a button (everything with a number is touchable). */
 /** Where a number comes from, as a small badge: 'shopify', 'meta', 'google', 'tw' (Triple Whale), 'klaviyo', 'amazon', 'tts'. */
@@ -108,8 +168,11 @@ export const SOURCE_SHORT = { tw: 'TW', tts: 'TikTok', klaviyo: 'Klaviyo', shopi
 const LOGO_ID = { tw: 'triple_whale', tts: 'tiktok' };
 const srcMark = src => { const id = LOGO_ID[src] || src; const t = document.createElement('template'); t.innerHTML = sourceLogo(id, 14); return t.content.firstChild; };
 export const srcBadge = src => (src ? h('span', { class: 'l7-src s-' + src, title: 'From ' + (SOURCES[src] || src) }, h('i', { 'aria-hidden': 'true' }), srcMark(src), h('span', { class: 'l7-src-l' }, SOURCES[src] || src), h('span', { class: 'l7-src-s', 'aria-hidden': 'true' }, SOURCE_SHORT[src] || SOURCES[src] || src)) : null);
-export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', aria, src } = {}) {
-  const kids = [h('div', { class: 'l7-lbl' }, h('span', null, label), srcBadge(src)), text != null ? h('span', { class: 'l7-num' }, ...unitize(text)) : fig(value, fmt), sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
+/* vs: { before, now, fmt, lowBetter, neutral, pts, word } draws the change pill and "vs X the period before" under the
+   number (DESIGN 5o); now and fmt default to the tile's own. */
+export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', aria, src, vs } = {}) {
+  const vsEl = vs ? vsLine(vs.now !== undefined ? vs.now : value, vs.before, { ...vs, fmt: vs.fmt || fmt || (x => String(x)) }) : null;
+  const kids = [h('div', { class: 'l7-lbl' }, h('span', null, label), srcBadge(src)), text != null ? h('span', { class: 'l7-num' }, ...unitize(text)) : fig(value, fmt), vsEl, sub || null, win ? h('div', { class: 'l7-wn' }, win) : null];
   return onClick ? h('button', { type: 'button', class: 'l7-tile ' + cls, 'aria-label': aria || null, onclick: onClick }, ...kids) : h('div', { class: 'l7-tile ' + cls }, ...kids);
 }
 export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' + cls : '') }, ...kids);
@@ -793,12 +856,16 @@ export function tabs7({ items = [], value, onChange, label = 'Sections' } = {}) 
     totals row (or null). onRow(row) makes rows open something (Enter works too). Density: 'comfy' 44px or 'compact' 32px.
     On a phone, or in any box under 600px (a sheet), each row stacks: the first column, then the columns marked keep (the two that matter).
     Columns marked drop leave when the box is under 860px, so a table never scrolls sideways at tablet width. */
-export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 'desc', onRow, caption, density = 'comfy', empty = 'Nothing to show.' } = {}) {
+/* A column with shade: 'high' (or true) or 'low' gets rank shading (DESIGN 5o): each cell darkens with its rank in the
+   column, the lowest darkest for 'low' (a cost). shadeKey: false hides the key line above the table. */
+export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 'desc', onRow, caption, density = 'comfy', empty = 'Nothing to show.', shadeKey: showKey = true } = {}) {
   let key = sortKey || null, dir = sortDir;
   const wrap = h('div', { class: 'l7-tbl' + (density === 'compact' ? ' compact' : '') });
   const table = h('table');
   const thead = h('thead'), tbody = h('tbody'), tfoot = total ? h('tfoot') : null;
-  const cell = (c, r) => { const v = r[c.key]; return c.fmt ? c.fmt(v, r) : v == null ? '' : String(v); };
+  const shades = new Map(cols.filter(c => c.shade).map(c => [c.key, rankShade(rows, c.shadeBy || c.key, { lowBetter: c.shade === 'low', id: r => r })]));
+  const plain = (c, r) => { const v = r[c.key]; return c.fmt ? c.fmt(v, r) : v == null ? '' : String(v); };
+  const cell = (c, r) => { const out = plain(c, r); const lv = r !== total && shades.has(c.key) ? shades.get(c.key).get(r) : 0; return lv && out !== '' && out != null ? shadeCell(out, lv) : out; };
   const draw = () => {
     const sorted = key ? [...rows].sort((a, b) => { const x = a[key], y = b[key]; const k = typeof x === 'number' && typeof y === 'number' ? x - y : String(x ?? '').localeCompare(String(y ?? '')); return dir === 'asc' ? k : -k; }) : rows;
     thead.replaceChildren(h('tr', null, cols.map(c => {
@@ -818,6 +885,7 @@ export function table7({ cols = [], rows = [], total = null, sortKey, sortDir = 
   draw();
   if (caption) table.append(h('caption', null, caption));
   table.append(thead, tbody); if (tfoot) table.append(tfoot);
+  if (showKey && shades.size && rows.length > 1) wrap.append(shadeKey({ low: cols.some(c => c.shade === 'low') }));
   wrap.append(table);
   return wrap;
 }

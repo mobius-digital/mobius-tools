@@ -37,14 +37,14 @@ function draw(ctx, { L, hist }) {
   const histWin = histWinOf(hist);
   const page = h('div', { class: 'l7 cx lc' }, lifeAsk('What do customers buy first, second and third?'));
   if (!P.first_buyers) {
-    page.append(allHistoryLine(card({ title: 'Product paths', win: histWin })), note('No first order has products to follow yet. Products come from Triple Whale carts; once carts carry product ids for this brand, paths show here the next morning.'));
+    page.append(allHistoryLine(card({ title: 'Product paths', win: histWin, sub: 'What people buy first, second and third.' })), note('No first order has products to follow yet. Products come from Triple Whale carts; once carts carry product ids for this brand, paths show here the next morning.'));
     page.append(howFold([...howCommon(L, hist), HOW_CARTS, HOW_EARLY]));
     return page;
   }
 
   /* 1. stepped columns */
   const st = { first: param('first'), then: param('then') };
-  const c1 = allHistoryLine(card({ title: 'First, second and third orders', win: histWin }));
+  const c1 = allHistoryLine(card({ title: 'First, second and third orders', win: histWin, sub: 'Pick a first product to see what those people bought next, and after that.' }));
   const say = h('p', { class: 'lc-say lc-pad' }), cols = h('div', { class: 'lc-cols' });
   const facts = h('p', { class: 'cx-sub' }, count(P.first_buyers) + ' first-time buyers with products, ' + count(P.second_buyers) + ' came back for a second order (' + pct(P.second_buyers / P.first_buyers) + '), ' + count(P.third_buyers) + ' for a third.');
   const col = (title, sub, rows, pick, onPick, none) => h('section', { class: 'lc-col', 'aria-label': title },

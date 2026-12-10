@@ -2322,3 +2322,42 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 .l7-ov-t b { font-family: var(--display); font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; }
 .l7-ov-t span { color: var(--ink-2); font-size: var(--t2); line-height: 1.45; }
 .l7-ov-row > .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
+
+/* ---------- Card habits (DESIGN 5o, Hiro game plan step 9): the sentence under the title, the change pill with its
+   vs line, rank shading, the How it's calculated fold, the blue note and the over time window ---------- */
+.l7-csub { padding: 0 12px 12px; margin: -6px 0 0; color: var(--muted); font-size: var(--t2); line-height: 1.45; max-width: 72ch; text-wrap: pretty; }
+.l7-csub + .l7-ans { margin-top: -4px; }
+.l7-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--t1); color: var(--muted); margin-top: 6px; }
+.l7-vs .l7-state { padding: 3px 9px 3px 6px; font-size: var(--t1); }
+.l7-how { order: 99; margin: 8px 12px 0; border-top: 1px solid var(--line); font-size: var(--t2); color: var(--ink-2); }
+.l7-how summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink-2); list-style: none; }
+.l7-how summary::-webkit-details-marker { display: none; }
+.l7-how summary::before { content: ''; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(-45deg); transition: transform var(--d-fast, .18s) var(--ease-out); }
+.l7-how[open] summary::before { transform: rotate(45deg); }
+@media (hover: hover) { .l7-how summary:hover { color: var(--ink); } }
+.l7-how summary:focus-visible { outline: 2px solid var(--ember-500, var(--ember)); outline-offset: 2px; border-radius: 6px; }
+.l7-how-b { display: grid; gap: 8px; padding: 0 0 12px; max-width: 80ch; line-height: 1.5; }
+.l7-how-b p, .l7-how-b ul { margin: 0; }
+.l7-how-b ul { padding-left: 18px; display: grid; gap: 6px; }
+.l7-how-lim { color: var(--muted); }
+.l7-how-lim b { color: var(--ink-2); }
+.l7-rk { display: inline-block; min-width: 64px; padding: 4px 8px; border-radius: 6px; text-align: right; font-variant-numeric: tabular-nums; }
+.l7-rk.s1 { background: color-mix(in oklab, var(--ink) 3%, transparent); }
+.l7-rk.s2 { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.l7-rk.s3 { background: color-mix(in oklab, var(--ink) 10%, transparent); color: var(--ink); }
+.l7-rk.s4 { background: color-mix(in oklab, var(--ink) 15%, transparent); color: var(--ink); font-weight: 600; }
+.l7-shkey { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 12px 8px; font-size: var(--t1); color: var(--muted); }
+.l7-shkey i { display: inline-block; width: 18px; height: 12px; border-radius: 3px; }
+.l7-shkey i.s1 { background: color-mix(in oklab, var(--ink) 3%, transparent); border: 1px solid var(--line); }
+.l7-shkey i.s4 { background: color-mix(in oklab, var(--ink) 15%, transparent); }
+.l7-shkey span { margin-left: 2px; }
+.l7-bnote { display: flex; gap: 12px; align-items: flex-start; margin: 0 12px 12px; padding: 14px 16px; border-radius: var(--r3, 12px); border: 1px solid color-mix(in oklab, var(--slate) 50%, transparent); background: color-mix(in oklab, var(--slate) 16%, var(--surface)); color: var(--ink); font-size: var(--t2); line-height: 1.5; }
+.l7-bnote > svg { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--slate); }
+.l7-bnote p { margin: 0; max-width: 72ch; text-wrap: pretty; }
+.l7-bnote .l7-btn { margin-top: 10px; }
+.l7-trend { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 12px 12px; }
+.l7-trend .l7-chip svg:first-child { width: 16px; height: 16px; }
+@media (max-width: 767px) {
+  .l7-rk { min-width: 0; }
+  .l7-trend .l7-chip { min-height: 44px; }
+}

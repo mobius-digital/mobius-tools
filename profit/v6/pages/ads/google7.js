@@ -96,7 +96,7 @@ export function renderGoogle7(el, ctx, d) {
   const money = moneyOf(cur), page = root('l7-g7');
   el.append(page);
   if (d.notConnected) {
-    const nc = card({ title: 'Google Ads is not connected', answer: 'Then spend, sales credited by Triple Whale, campaigns, search terms and ads show here.' });
+    const nc = card({ title: 'Google Ads is not connected', sub: 'Google spend and sales show here once the account is connected.', answer: 'Then spend, sales credited by Triple Whale, campaigns, search terms and ads show here.' });
     nc.append(stateBox({ kind: 'empty', title: 'Connect Google Ads for ' + brand.name, text: 'Connect it in Brand settings.', action: 'Open Brand settings', onAction: () => { location.hash = '#/brand/' + encodeURIComponent(brand.slug || brand.id) + '/settings/index'; } }));
     page.append(nc);
     return;
@@ -136,7 +136,7 @@ export function renderGoogle7(el, ctx, d) {
     const v = { campaigns: () => campaignsTab({ rows, ctl, brand, cur, goal, win, model, spend, tree, credit, onChange: draw }), terms: () => termsTab({ brand, win, cur, rows }), pmax: () => pmaxTab({ brand, win, cur }), ads: () => adsTab({ brand, win, cur }), changes: () => changesTab({ brand, win }) }[tab];
     Promise.resolve(v()).then(n => body.replaceChildren(n), e => body.replaceChildren(stateBox({ kind: 'error', title: 'This tab did not load', text: String((e && e.message) || e), action: 'Retry', onAction: draw })));
   };
-  const tabsCard = card({ title: 'Google Ads', win: winText(win) });
+  const tabsCard = card({ title: 'Google Ads', win: winText(win), sub: 'Campaigns, search terms, Performance Max, ads and account changes, one tab each.' });
   tabsCard.append(h('div', { class: 'l7-bar7' }, tabs7({ items: TABS, value: tab, label: 'Google views', onChange: id => { tab = id; setPage({ tab: id === 'campaigns' ? null : id }); draw(); } })), body);
   page.append(tabsCard);
   draw();
@@ -147,7 +147,8 @@ export function renderGoogle7(el, ctx, d) {
   /* Google by campaign type: only when a type holds more than one campaign (else it repeats the campaigns row for row) */
   const types = typeRows(rows);
   if (camps.state === 'ok' && !types.some(t => t.campaigns > 1)) return;
-  const tc = card({ title: 'ROAS by campaign type', win: winText(win),
+  const tc = card({ title: 'ROAS by campaign type', win: winText(win), sub: 'Search, Shopping, Performance Max and the rest, each with what it spent and the sales it was credited with.',
+    how: { text: 'Campaigns are grouped by their Google type. Spend is Google’s own. Sales, orders, ROAS and CPA are ' + creditBy(model) + '. Sales, Google says is Google’s own count, shown for the gap.', limits: 'Performance Max can show ads on search, shopping and video at once, so its type covers all of them.' },
     answer: types.length ? typeAnswer(types, money) : camps.state === 'ok' ? 'No campaign spent in these dates.' : 'Campaigns did not load.' });
   if (types.length) {
     /* finding 45 (audit 2026-12-06): the chart first, ROAS per type as ranked bars, the table one switch away */
@@ -155,10 +156,10 @@ export function renderGoogle7(el, ctx, d) {
       { key: 'name', label: 'Campaign type', fmt: (v, r) => h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, v), h('small', null, r.campaigns + (r.campaigns === 1 ? ' campaign' : ' campaigns'))), title: r => r.name },
       { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
       { key: 'share', label: 'Share', num: true, fmt: v => (okN(v) ? Math.round(v * 100) + '%' : '') },
-      { key: 'sales', label: 'Sales', num: true, fmt: money },
+      { key: 'sales', label: 'Sales', num: true, fmt: money, shade: 'high' },
       { key: 'orders', label: 'Orders', num: true, fmt: count },
-      { key: 'roas', label: 'ROAS', num: true, fmt: (v, r) => roasCell(v, goal, r.name === 'Total'), keep: true },
-      { key: 'cpa', label: 'CPA', num: true, fmt: money },
+      { key: 'roas', label: 'ROAS', num: true, fmt: (v, r) => roasCell(v, goal, r.name === 'Total'), keep: true, shade: 'high' },
+      { key: 'cpa', label: 'CPA', num: true, fmt: money, shade: 'low' },
       { key: 'gSales', label: 'Sales, Google says', num: true, fmt: money }];
     tc.append(withTable(typeChart(types, { money, goal }), { sortKey: 'spend', caption: 'Google by campaign type. Spend is Google’s own. Sales, Orders, ROAS and CPA are ' + creditBy(model) + '.', cols, rows: types }));
   } else tc.append(stateBox({ kind: camps.state === 'ok' ? 'empty' : 'error', title: camps.state === 'ok' ? 'No campaigns spent from ' + win.dates : 'Campaigns did not load', text: camps.state === 'ok' ? null : String(camps.stateNote || '') }));

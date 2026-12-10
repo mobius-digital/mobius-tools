@@ -216,7 +216,7 @@ export const planAsk = (q, part) => h('p', { class: 'pl7-ask' }, h('b', null, q)
 
 /** Suggestions (Rules or AI mode only; Data only never shows one): each line says what to do, then the rule that fired. */
 export function suggestCard(list) {
-  const c = card({ title: 'Suggestions', win: 'From the numbers on this page', cls: 'pl7-w12' });
+  const c = card({ title: 'Suggestions', win: 'From the numbers on this page', cls: 'pl7-w12', sub: 'What to do next, each with the rule that suggested it.' });
   c.append(h('ul', { class: 'pl7-sug' }, ...list.map(s => h('li', null, s.text, s.rule ? h('small', null, 'Why: ' + s.rule) : null))));
   return c;
 }

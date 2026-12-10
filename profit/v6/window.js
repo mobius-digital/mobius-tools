@@ -4,6 +4,12 @@
 
 import { settingNow, saveSetting } from './data.js';
 import { datesLabel } from './fmt.js';
+import { trendStore } from './kit/habits.js';
+
+/* The over time window (DESIGN 5o): its own choice, apart from the dates above, one per person (saveSetting 'trend').
+   The math lives in kit/habits.js; this file hands it the settings store. */
+trendStore({ get: settingNow, set: saveSetting });
+export { trendChoice, setTrend, onTrend, trendWindow, TREND_SPANS, TREND_GRAINS } from './kit/habits.js';
 
 export const PRESETS = [
   { id: 'today', label: 'Today' },

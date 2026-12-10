@@ -269,7 +269,7 @@ function platformsCard(m) {
 
 /* ---------- what we changed that day ---------- */
 function changesCard(m, b) {
-  const c = card({ title: m.yesterday ? 'What we changed yesterday' : `What we changed on ${dayShort(m.date)}` });
+  const c = card({ title: m.yesterday ? 'What we changed yesterday' : `What we changed on ${dayShort(m.date)}`, sub: 'Every change our team made to the ads that day, in plain words.' });
   if (!m.changes.length) c.append(stateBox({ kind: 'empty', title: 'No changes that day', text: 'We let the ads run.' }));
   else c.append(h('ul', { class: 'dy7-chl' }, m.changes.map(x => h('li', null, ic('check'), h('span', null, x)))));
   c.append(h('a', { class: 'rp7-more-l', href: `#/brand/${encodeURIComponent(b.slug)}/changes/index` }, 'See every change', ic('chevron-right')));

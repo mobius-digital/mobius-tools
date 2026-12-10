@@ -225,7 +225,7 @@ function drawReview(body, ctx, st) {
   const oldest = Math.max(0, ...groups.flatMap(g => g.items.map(i => i.days || 0)));
   const say = items.length ? plural(items.length, 'video waits', 'videos wait') + ' from ' + plural(groups.length, 'creator', 'creators') + (oldest ? '. The oldest has waited ' + plural(oldest, 'day', 'days') + '.' : '.') : 'Nothing is waiting for a review.';
   const grid = h('div', { class: 'cr7-grid' });
-  const main = card({ title: 'Waiting for a yes', win: 'oldest first', cls: 'cr7-w8' });
+  const main = card({ title: 'Waiting for a yes', win: 'oldest first', cls: 'cr7-w8', sub: 'Creator videos sent in that still need an approve or a send back.' });
   if (!items.length) main.append(stateBox({ kind: 'empty', title: 'All caught up', text: 'New creator videos show here as they come in from Trybe.' }));
   else main.append(h('div', { class: 'cr7-rcards' }, groups.flatMap(g => g.items).map(it => {
       const b = h('button', { type: 'button', class: 'cr7-rc', 'aria-label': `Video by ${it.creator}, ${it.product || 'no product'}, ${waitWords(it.days)}` },

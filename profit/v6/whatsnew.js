@@ -47,6 +47,14 @@ export const RELEASES = [
           ['Named tests.', 'Our team can name any ad set, ad group or campaign as a test, write the question it answers and the day to read it, and write down what it showed.'],
         ],
         link: { line: 'creative', tab: 'tests' } },
+      { id: 'card-habits', tag: 'Improved', where: 'Every page', title: 'Every card says what it shows, and how it is worked out',
+        text: 'Cards now carry a short sentence under the title, and the ones with worked out numbers have a How it’s calculated fold at the foot that also says the limits.',
+        bullets: [
+          ['Change pills.', 'A number with a change says what it is compared with, like Up 12% vs $14K the period before. A rate moves in points.'],
+          ['Shaded tables.', 'Ranking tables shade each number by rank in its column, darker is better. For a cost, the lowest is darkest. Zeros and blanks stay plain.'],
+          ['Over time.', 'Home and Store > Sales by day have their own window: Match the dates, Last 90 days or Last 12 months, by day, week or month. Your pick is saved for next time.'],
+        ],
+        link: { line: 'store', tab: 'sales' } },
       { id: 'creative-all-platforms', tag: 'New', where: 'Creative', title: 'Creative covers every ad platform',
         text: 'Creative now reads like Email / SMS: it opens on an Overview, and Meta, Google and TikTok sit side by side. Sales are Triple Whale’s credit for each ad.',
         bullets: [
