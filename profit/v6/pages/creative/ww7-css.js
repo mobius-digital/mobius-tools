@@ -89,4 +89,11 @@ export const WW7_CSS = `
 .l7-ww .l7-ww-off { left: 8px; right: auto; }
 .l7-ww .l7-ww-wall .l7-ad-st { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
 .l7-ww .l7-ww-yday { font-weight: 600; }
+/* every platform (2026-12-10): the platform chips, the sort and Tiles / List together, Google's mark on a tile */
+.l7-ww-plat:not(:empty) { margin: 0 0 12px; }
+.l7-ww-tr { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.l7-ww .l7-ww-gtag { display: inline-flex; align-items: center; gap: 4px; left: 8px; right: auto; }
+.l7-ww .l7-ww-gtag svg { width: 14px; height: 14px; }
+.l7-ww-heads { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: var(--t2); }
+.l7-ww .l7-ww-wall + .cx-note, .l7-ww .l7-ww-wall ~ .cx-note { margin-top: 12px; }
 `;

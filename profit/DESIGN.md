@@ -262,6 +262,24 @@ The system is shared (faces, colour, parts, motion). The layout is not. Cole: "t
 - A page with one card is not a page. Either give it the depth that earns the page (a funnel broken down by source, device and landing page, step drop-off by day) or fold it into its parent.
 - Where the reader would act, let them act on the page: pause or resume, a budget, a filter or a drill-down. Every write goes through Locus `meta_write`, with undo in the Change Log. Triple Whale's Ads view and Ads Manager are the bar.
 
+## 5j. Creative across every platform (Hiro game plan step 4, 2026-12-10)
+
+Creative reads like Email / SMS: the new look's tabs are Overview, What works, Themes, Wearing out, Tests (menu.js `TABS_V7.creative`; the old look keeps What works, Production, Library). Each page owns one question:
+
+- **Overview**: what sold on each platform, and which ads need a new version? One tile row (spend, sales, ROAS, ads), then spend and sales by platform (wide), best ads paired with wearing out, active tests paired with new ads by week (its own 12 week window).
+- **What works**: every ad. A platform chip row (All, Meta, Google, TikTok...), Tiles or List. Google ads have no picture: the tile shows the ad type and first headline with the Google mark. The goal chips and the ad set first sheet stay Meta's.
+- **Themes**: ads grouped by angle, format or hook (`?by=`), one table per grouping, a row opens its ads (`?group=`). Tags exist for Meta only; Google joins Format with its own ad type. A platform with no tags gets a note, never a made up group.
+- **Wearing out**: CTR down 20% or more with frequency up, last 7 days against the 7 before. The word is Refresh, never Cut.
+- **Tests**: anything named as a test (ad set, ad group, campaign). The leader needs 3 sales and the best ROAS.
+
+Parts these pages share (`pages/creative/all/view.js`):
+
+- **Blue note** (`.cx-note`, the `--slate` token): why a platform has nothing here and what to do next. Info only, never good or bad.
+- **Change pill + "vs $X the period before"** under every big number: the state chip says Up or Down with an arrow; lower is better flips the tone for cost per sale.
+- **Rank shading** (`.cx-sh s0..s4`): a number cell darkens with its rank in its column (neutral ink, never ember or green, so color keeps its four jobs). Cost per sale: the lowest is darkest. A blank is never shaded, and a key above the table says what dark means.
+- **How it's calculated** fold closes every page. Loading is grey shapes plus one line of words.
+- Sales are Triple Whale's credit per ad, never a platform's own purchases. Spend, CTR, CPM and frequency are the platform's.
+
 ## 6. Motion
 
 | Token | Value | Job | Source |

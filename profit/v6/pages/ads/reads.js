@@ -45,7 +45,8 @@ export async function googleTree(brand, win) {
 }
 /** Triple Whale's credit per Google campaign (ah /api/google/ads-credit): Triple Whale files Google credit under the ad
     id it saw, so the worker maps ad ids to campaigns. send: the model's send value. -> envelope with
-    { byId: Map(campaign id -> { revenue, purchases, noAd }), rest: { revenue, purchases, noAd } | null, total } */
+    { byId: Map(campaign id -> { revenue, purchases, noAd }), byAd: Map(ad id -> { revenue, purchases }) | null (null: the
+    worker sends no ads list yet), rest: { revenue, purchases, noAd } | null, total } */
 export async function googleCredit(brand, win, send = 'lastPlatformClick') {
   const r = await load(`/api/google/ads-credit?${qs(brand, win)}&model=${enc(send)}`, 'ah', { maxAge: age(win) });
   const d = r.data || {};
@@ -56,7 +57,10 @@ export async function googleCredit(brand, win, send = 'lastPlatformClick') {
   const e = envelope(r, d.campaigns || [], src0, win, 'Triple Whale credit per campaign');
   const byId = new Map((d.campaigns || []).map(c => [String(c.id), { revenue: c.revenue, purchases: c.purchases }]));
   const two = x => (x && (x.revenue || x.purchases) ? { revenue: x.revenue, purchases: x.purchases } : null);
-  return { ...e, byId, rest: two(d.rest), noAd: two(d.no_ad), total: d.total || null };
+  /* each ad's own credit (Creative, 2026-12-10); a worker before that sends no ads list, and byAd is then null, never
+     an empty map that would read as "no sales" */
+  const byAd = Array.isArray(d.ads) ? new Map(d.ads.map(a => [String(a.id), { revenue: a.revenue, purchases: a.purchases }])) : null;
+  return { ...e, byId, byAd, rest: two(d.rest), noAd: two(d.no_ad), total: d.total || null };
 }
 /** The Google Ads change history. */
 export async function googleChanges(brand, win) {
