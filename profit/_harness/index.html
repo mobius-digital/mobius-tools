@@ -1,0 +1,77 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CS harness</title>
+<link rel="stylesheet" href="/mobius.css"><link rel="stylesheet" href="../v2.css"><link rel="stylesheet" href="../lx.css"><link rel="stylesheet" href="../phone.css">
+<style>body{margin:0;background:var(--bg)}main{padding:24px}</style></head>
+<body><main id="main"></main>
+<script src="../icons.js"></script><script src="../lx.js"></script><script src="../v2.js"></script><script src="../callscreen.js"></script>
+<script>
+(async () => {
+  /* Locus's own theme: the <style> blocks inside index.html (tokens, kit), so the preview looks like Locus. */
+  try { const html = await (await fetch('../index.html')).text(); const m = html.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []; document.head.insertAdjacentHTML('afterbegin', m.join('')); } catch {}
+  const ORDER = ['brand_grunk_dolfer', 'brand_lucky_golf', 'brand_dartee_golf', 'brand_yak_sports', 'brand_bonk_golf', 'brand_ice_and_gold', 'brand_party_patch'];
+  const B = {}; for (const id of ORDER) B[id] = await (await fetch(`data/${id}.json`)).json();
+  const X = await (await fetch('data/extra.json')).json();
+  const GOAL = { brand_bonk_golf: 25, brand_dartee_golf: 47, brand_grunk_dolfer: 24, brand_ice_and_gold: 57, brand_lucky_golf: 64, brand_party_patch: 21, brand_yak_sports: 36 };
+  const CRE = { brand_grunk_dolfer: 1, brand_dartee_golf: 1, brand_ice_and_gold: 1, brand_party_patch: 1 };
+  const isLead = a => /lead|giveaway/i.test(a.campaign || '');
+  const rowsOf = id => {
+    const ads = B[id].ads.map(a => ({ id: a.ad_id, name: a.name, media_type: a.media_type, campaign: a.campaign, obj: isLead(a) ? 'leads' : 'sales', spend: a.spend, revenue: a.revenue, purchases: a.purchases, cpa: a.cpa, roas: a.roas, ctr: a.ctr, cpm: a.cpm, frequency: a.frequency, hook: a.hook, hold: a.hold, impressions: a.impressions, clicks: a.clicks, age: 10, first_spend: a.created, leads: isLead(a) ? Math.round(a.clicks * 0.4) : 0, cpl: isLead(a) && a.clicks ? a.spend / (a.clicks * 0.4) : null, _set: a.adset }));
+    const sets = {}; for (const r of ads) { const s = sets[r._set] = sets[r._set] || { id: r._set, name: r._set, spend: 0, purchases: 0, revenue: 0, ads: 0, leads: 0 }; s.spend += r.spend; s.purchases += r.purchases || 0; s.revenue += r.revenue || 0; s.ads++; s.leads += r.leads; }
+    for (const s of Object.values(sets)) { s.cpa = s.purchases ? s.spend / s.purchases : null; s.roas = s.spend ? s.revenue / s.spend : null; s.cpl = s.leads ? s.spend / s.leads : null; }
+    const rank = {}; ads.sort((p, q) => q.spend - p.spend).forEach(r => { const s = sets[r._set]; r.adset = s; r.set_share = r.spend / s.spend; r.set_rank = rank[r._set] = (rank[r._set] || 0) + 1; });
+    return ads;
+  };
+  const read = id => { const b = B[id]; return { period: 'weekly', period_start: '2026-11-02', period_end: '2026-11-08', status: 'sent', totals: b.totals, prior: b.prior, plan: { mer: b.plan_mer }, leads: b.leads, winners: [], losers: [], channels: (b.channels || []).map(c => ({ id: c.id, label: c.label, cur: { spend: c.spend, revenue: c.revenue, roas: c.roas, purchases: c.purchases }, prev: c.prev })) }; };
+  const making = id => (B[id].cards || []).filter(c => ['brief', 'making', 'review', 'ready'].includes(c.column)).map((c, i) => ({ id: 'card' + i, num: c.num, title: c.title, board: c.column, owner: c.assignee, due: c.due }));
+  const winners = id => ((X.creator[id] || {}).winners || []).map(w => ({ creator: w.creator, product: w.product, orders: w.sales, thumb: w.thumb_file ? 'thumbs/' + w.thumb_file : null, ad_id: null, sub_id: null }));
+  const screen = { kind: 'monday', today: '2026-11-09', monday: '2026-11-09', agency_open: [], team: ['Cole', 'Ahsan', 'Noma', 'William', 'Ravo', 'Radhesh'],
+    brands: ORDER.map(id => ({ act_id: id, name: B[id].name, read: read(id), open: [], posts: B[id].posts || [], making: making(id), asks: B[id].asks || [], creators: !!CRE[id], winners: CRE[id] ? winners(id) : [] })),
+    call: { id: 'monday:2026-11-09', status: 'live', state: { brands: { brand_dartee_golf: { read: '', jobs: [], asks: [], seeded: true, batches: [
+      { text: 'Cyber Monday Brief 1: stop overpaying for golf gear, headline test (3 headlines)', owner: 'William', due: '2026-11-11' },
+      { text: 'Cyber Monday Brief 2: the belt is golf equipment, 3 concepts', owner: 'William', due: '' },
+      { text: 'Christmas Brief 1: the Christmas gift audit, lineup of golf gifts crossed off', owner: '', due: '' },
+      { text: 'Gifting Brief 1: easiest upgrade to any golf outfit, lifestyle carousel', owner: '', due: '' },
+      { text: 'Gifting Brief 3: assign personalities to the belts (Bubble Gum Gator style)', owner: '', due: '' } ] } } } } };
+  const ok = v => Promise.resolve(JSON.parse(JSON.stringify(v)));
+  const H = {
+    S: { act: 'all', accounts: ORDER.map(id => ({ act_id: id, name: B[id].name, currency: 'USD' })), model: 'lastPlatformClick', role: 'owner', meEmail: 'cole@go-mobius-digital.com', cmp: 'prev' },
+    RUN: () => 1, rangeQ: () => 'days=7', rangeLabel: () => 'Last 7 days',
+    show: t => console.log('show', t),
+    api(path) {
+      const q = new URL(path, location.href).searchParams, act = q.get('act');
+      if (path.startsWith('/api/hub/command')) return ok({ brands: ORDER.map(id => ({ act_id: id, reasons: [{ sev: B[id].totals.mer < 1.5 ? 'bad' : B[id].totals.mer < 2.5 ? 'warn' : 'good' }] })) });
+      if (path.startsWith('/api/hub/creative')) return ok({ currency: 'USD', goals: { cpa: GOAL[act] }, ads: rowsOf(act), window: { from: q.get('from'), to: q.get('to') }, fatigue: [], weeks: [] });
+      if (path.startsWith('/api/brand/rules')) return ok({ rules: {} });
+      if (path.startsWith('/api/hub/ad-days')) return ok({ days: [] });
+      return Promise.reject(new Error('harness: ' + path));
+    },
+    apiAH(path, opt) {
+      const q = new URL(path, location.href).searchParams, act = q.get('act');
+      if (path.startsWith('/api/calls/screen') && q.get('kind') === 'client') return ok({ kind: 'client', today: '2026-11-09', act_id: act, name: B[act].name, week: read(act), month: null, ads: { review: [], approved: [], live: [] }, asks: B[act].asks || [], approvals: [], coming: X.calendar.filter(r => r.act === act).map(r => ({ name: r.title, start: r.date, confirmed: r.status === 'conf', offer: r.offer || '' })), has_client_channel: true, monday: { meta: ['Gifting ads that lean into each belt\'s personality', 'Cyber Monday: about 20 ads, headline test'], google: ['YouTube test with 15 to 30 second product videos'], send: ['Founder video inspiration'] }, call: { id: 'client:' + act, status: 'live', state: {} }, team: [] });
+      if (path.startsWith('/api/calls/screen') && q.get('kind') === 'creator') { const c = X.creator[act] || {}; return ok({ kind: 'creator', today: '2026-11-09', act_id: act, name: B[act].name, week: { title: c.week, offer: c.offer, daily: c.daily || [], selling: c.selling || [] }, winners: (c.winners || []).map(w => ({ creator: w.creator, product: w.product, orders: w.sales, thumb: w.thumb_file ? 'thumbs/' + w.thumb_file : null })), warn: [], call: { id: 'creator:' + act, status: 'live', state: {} }, team: [] }); }
+      if (path.startsWith('/api/calls/screen')) return ok(screen);
+      if (path.startsWith('/api/calls/state')) { console.log('state', opt && opt.body && opt.body.length); return ok({ ok: true }); }
+      if (path.startsWith('/api/ads?')) return ok({ ads: B[act].ads });
+      if (path.startsWith('/api/calendar')) return ok({ items: X.calendar.filter(r => r.act === act).map(r => ({ act: r.act, name: r.title, start: r.date, confirmed: r.status === 'conf', offer: r.offer || '' })) });
+      if (path.startsWith('/api/trybe/review') && opt && opt.method === 'POST') return ok({ ok: true });
+      if (path.startsWith('/api/trybe/review')) return ok({ items: X.review.map((r, i) => ({ ...r, id: 'submission_' + i, thumb: r.thumb_file ? 'thumbs/' + r.thumb_file : null, line: r.caption })).filter(r => (r.brand || '').toLowerCase().startsWith(B[act].name.toLowerCase().split(' ')[0])) });
+      if (path.startsWith('/api/calls/google')) return ok({ rows: [{ label: 'Performance Max', spend: 820, campaigns: 2 }, { label: 'Brand search', spend: 140, campaigns: 1 }] });
+      if (path.startsWith('/api/ad-creatives')) { const ids = (q.get('ads') || '').split(','); const assets = {}; for (const id of ids) assets[id] = { thumb: `thumbs/${id}.webp`, link: 'https://example.com/products/x', headline: 'Headline', body: 'Body copy' }; return ok({ assets }); }
+      if (path.startsWith('/api/ad-video')) return ok({ error: 'No preview in the harness.' });
+      if (path.startsWith('/api/meta/live')) { const cs = {}, ss = {}; B[act].ads.forEach((a, i) => { const cid = 'c_' + (a.campaign || '').replace(/\W/g, ''); cs[cid] = cs[cid] || { name: a.campaign, status: 'ACTIVE', daily: /BFCM|Giveaway/.test(a.campaign) ? 400 : null }; ss[a.adset] = { name: a.adset, status: 'ACTIVE', campaign: cid, daily: cs[cid].daily ? null : 50 }; }); return ok({ can: true, accounts: [{ can: true }], campaigns: cs, adsets: ss, ads: {} }); }
+      if (path.startsWith('/api/activities')) return ok({ rows: [{ summary: 'Giveaway leads budget $300 to $400 a day', event_time: '2026-11-07T15:00:00Z', actor: 'Cole', manual: 1 }, { summary: 'EBF Past buyers: daily cap $60', event_time: '2026-11-07T15:02:00Z', actor: 'Cole', manual: 1 }, { summary: 'Paused 3105 | Still', event_time: '2026-11-07T15:05:00Z', actor: 'Cole', manual: 1 }] });
+      if (path.startsWith('/api/google/website')) return ok({ cur: { sessions: 21840, addToCarts: 1630, checkouts: 610, ecommercePurchases: 117 }, prev: { sessions: 15210, addToCarts: 1105, checkouts: 402, ecommercePurchases: 76 }, channels: [{ group: 'Paid Social', sessions: 14100, addToCarts: 820, checkouts: 280, ecommercePurchases: 61, prev: { sessions: 9800, addToCarts: 600, checkouts: 190, ecommercePurchases: 38 } }, { group: 'Paid Search', sessions: 2400, addToCarts: 300, checkouts: 140, ecommercePurchases: 26 }, { group: 'Email', sessions: 1900, addToCarts: 260, checkouts: 110, ecommercePurchases: 22 }] });
+      if (path.startsWith('/api/google/ads')) return ok({ campaigns: [{ id: '1', name: 'PMax | All products', status: 'ENABLED', type: 'PERFORMANCE_MAX', budget: 120, spend: 820, impressions: 91000, clicks: 1450 }, { id: '2', name: 'Search | Brand', status: 'ENABLED', type: 'SEARCH', budget: 25, spend: 140, impressions: 3100, clicks: 610 }, { id: '3', name: 'Shopping | Belts', status: 'PAUSED', type: 'SHOPPING', budget: 40, spend: 107, impressions: 18000, clicks: 300 }] });
+      if (path.startsWith('/api/klaviyo') && /campaigns/.test(path)) return ok({ campaigns: [{ name: 'Early Black Friday: BOGO 50%', channel: 'email', send_at: '2026-11-03T15:00:00Z', recipients: 41000, open_rate: .41, click_rate: .012, conversion_value: 2100 }, { name: 'Gift guide', channel: 'email', send_at: '2026-11-06T15:00:00Z', recipients: 39000, open_rate: .38, click_rate: .009, conversion_value: 860 }, { name: 'BOGO reminder', channel: 'sms', send_at: '2026-11-05T22:00:00Z', recipients: 6000, click_rate: .031, conversion_value: 640 }] });
+      if (path.startsWith('/api/klaviyo')) return ok({ flows: [{ name: 'Abandoned cart', recipients: 1800, revenue: 2300 }, { name: 'Welcome series', recipients: 4100, revenue: 1500 }, { name: 'Browse abandon', recipients: 2600, revenue: 420 }] });
+      if (path.startsWith('/api/meta/write') || path.startsWith('/api/google/write')) { const b = JSON.parse(opt.body); return ok(b.dry ? { summary: `${b.kind} ${b.level} ${b.object}${b.amount ? ` to $${b.amount}` : ''}`, before: { status: 'ACTIVE', daily_budget: 40000 } } : { ok: true, summary: `Done: ${b.kind}` }); }
+      if (path.startsWith('/api/trybe/review') && opt && opt.method === 'POST') return ok({ ok: true });
+      return Promise.reject(new Error('harness AH: ' + path));
+    },
+  };
+  window.H = H;
+  localStorage.setItem('cs_layout', '2'); localStorage.removeItem('cs_pos');
+  window.addEventListener('error', e => { (window.__errs = window.__errs || []).push(e.message); });
+  const qs = new URLSearchParams(location.search); window.__kind = qs.get('call') || qs.get('k') || 'monday';
+  CallScreen.open(H, qs.get('k') || 'monday', qs.get('a') || '');
+})();
+</script></body></html>

@@ -1,0 +1,10 @@
+{"items":[
+{"act_id":"","text":"Build team work and quality scorecard","owner":"","due":"2026-11-11","area":"ops","detail":"In the Locus agency view: what each person works on, how much, how good, to audit and judge the team"},
+{"act_id":"","text":"Make standard skills for recurring jobs","owner":"","due":"2026-11-11","area":"ops","detail":"Examples: Whatnot customer service, Trybe weekly review, and more. Each skill should produce the same review page with Yes/No and replies, like /buy."},
+{"act_id":"","text":"Get from someone on the team: Waiting for confirmed availability.","owner":"Noma","due":"","area":"ops","detail":"Noma is blocked on someone on the team (daily check-in, Tue Nov 3)."}
+],
+"waiting":[
+{"act_id":"brand_ice_and_gold","title":"New products - Give new products for after BFCM to create","due":""},
+{"act_id":"brand_dartee_golf","title":"New B-Roll based on Jett's winning video with more out there colors","due":"2026-11-03"},
+{"act_id":"brand_dartee_golf","title":"Lizard collection shots","due":"2026-11-09"}
+]}

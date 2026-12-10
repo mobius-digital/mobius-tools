@@ -1,0 +1,29 @@
+{
+ "brand_grunk_dolfer": {"name":"Grunk Dolfer","when":"Mondays at 4:30 pm Central, starting Nov 16","week":"Week of Nov 9",
+  "offer":{"head":"Early Black Friday: buy one, get one 50% off.","line":"Every polo, hat, hoodie and Den Caddy. Mix and match. No code. Ends Nov 16."},
+  "daily":[{"day":"Mon","title":"Inner dialogue on every tee box (skit)","opener":"Don't slice it. Don't slice it. Do NOT slice it."},{"day":"Tue","title":"How long until he notices the Chunkman (gift prank)","opener":"I just bought my husband a golf polo and I'm not telling him what's on it."},{"day":"Wed","title":"Unbox it, then take it to the range","opener":"Fall drop came in. We're going straight to the range."},{"day":"Thu","title":"My buddies roast my blow-up hole (with the crew)","opener":"Oh, he's cooked."},{"day":"Fri","title":"Everything your game needs except talent (rant to camera)","opener":"People ask if our polos make you better at golf. No."}],
+  "selling":["Tyson H. made 27 sales in the last 30 days from 5 videos.","The 3 best selling videos open on the print or the hat up close, not on a face.","Chunkman and Gamo polos are in 4 of the 6 best selling videos. The other 2 are hats."],
+  "same":{"line":"Golf is a drinking sport. This is Chunkman, not Jumpman.","who":"Matt Davenport"},
+  "winners":[
+   {"creator":"Tyson Heller","product":"Blue ChunkMan Polo, Desert Gamo, Red ChunkMan Polo, The Black Drinko","sales":3,"thumb":"https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/24604c85-f870-43f0-b621-5010e363d8b4/thumbnail_24604c85-f870-43f0-b621-5010e363d8b4.jpg"},
+   {"creator":"Rudy Concepcion","product":"Grunk Navy Open Hat, Blue ChunkMan Polo","sales":1,"thumb":"https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/a807c160-c024-4d2e-8acf-fa1d07cc11df/thumbnail_a807c160-c024-4d2e-8acf-fa1d07cc11df.jpg"},
+   {"creator":"Tyson Heller","product":"Blue ChunkMan Polo, Desert Gamo, Red ChunkMan Polo, The Black Drinko","sales":1,"thumb":"https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/69373013-13ce-496f-8706-490055801337/thumbnail_69373013-13ce-496f-8706-490055801337.jpg"},
+   {"creator":"Rudy Concepcion","product":"Grunk Navy Open Hat","sales":1,"thumb":"https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/c292fa70-a987-4dca-bca6-1bcfb198ac88/thumbnail_c292fa70-a987-4dca-bca6-1bcfb198ac88.jpg"}]},
+ "brand_dartee_golf": {"name":"Dartee Golf","when":"Mondays at 5:00 pm Central, starting Nov 16","week":"Week of Nov 9",
+  "offer":{"head":"Early Black Friday: buy one belt, get a second belt 50% off.","line":"On darteegolf.com through Nov 16."},
+  "daily":[{"day":"Mon","title":"The only golf gift he'll actually use","opener":"If your guy golfs, stop scrolling."},{"day":"Tue","title":"Didn't need his size (gift reaction)","opener":"Open it. I didn't have to guess your size."},{"day":"Wed","title":"First round with it (on the course)","opener":"First round with this. Let's see."},{"day":"Thu","title":"Belt companies think we're idiots","opener":"Belt companies think we're idiots. Here's a few holes, good luck."},{"day":"Fri","title":"18 holes. Not touching my pockets once.","opener":"18 holes. I'm not touching my pockets once."}],
+  "selling":["Patrick B.'s Desert Storm Tan video made 10 sales in the last 30 days. It opens with a question about the belt.","Rudy C.'s Volcanic Ash video made 7 sales. He says who the belt is for in his first line.","Each of the best selling videos shows one belt and says its name. Not a pile of belts."],
+  "same":{"line":"Golfers, look no further. This is the only golf belt you'll need.","who":"Rudy C."},
+  "winners":[
+   {"creator":"Jett Slepak","product":"","sales":2,"thumb":"https://cdn.jointrybe.com/tmp/thumbnail_ea1966e4-1eb4-4a98-8ca0-91eda4cac66a.jpg"},
+   {"creator":"Gavin Murray-Berg","product":"Midnight Black Caiman","sales":1,"thumb":"https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/0eaf2c6e-390c-4c9d-9444-6055492b6064/thumbnail_0eaf2c6e-390c-4c9d-9444-6055492b6064.jpg"},
+   {"creator":"Jett Slepak","product":"","sales":1,"thumb":"https://cdn.jointrybe.com/tmp/thumbnail_25790c70-adf2-4b55-afd6-ba2f5d7071bb.jpg"},
+   {"creator":"Jett Slepak","product":"","sales":1,"thumb":"https://cdn.jointrybe.com/tmp/thumbnail_1798819a-ea39-44e8-98c6-84a9cc500ce5.jpg"}]},
+ "brand_ice_and_gold": {"name":"Ice & Gold","when":"Mondays at 5:30 pm Central, starting Nov 16","week":"Week of Nov 9",
+  "offer":{"head":"Free US shipping on every order.","line":"Read the price of your piece off iceandgold.com the day you post."},
+  "daily":[{"day":"Mon","title":"My cheap earrings did this","opener":"This is what cheap earrings do to your ears."},{"day":"Tue","title":"Day one of not taking this necklace off","opener":"Day one of not taking this necklace off."},{"day":"Wed","title":"This is what a $15 necklace did to my neck","opener":"Has a necklace ever turned your neck green? Mine did this."},{"day":"Thu","title":"The three things I never take off","opener":"The three things I never take off."},{"day":"Fri","title":"He opened it, went quiet, and put it on (gift)","opener":"It's his birthday and he has no say in what he's getting."}],
+  "selling":["Gold Link Earrings are the piece creators sell most right now.","12 creators have made sales with their videos.","Videos that name one piece do better than a haul of many pieces."],
+  "same":null,
+  "winners":[
+   {"creator":"Savanah Maitlen","product":"Gold Link Earrings","sales":1,"thumb":"https://cdn.jointrybe.com/tmp/thumbnail_ed36afed-13c2-4e39-af59-376ddf57fa99.jpg"}]}
+}

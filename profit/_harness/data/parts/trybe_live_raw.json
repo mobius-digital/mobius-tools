@@ -1,0 +1,294 @@
+{
+ "brand_grunk_dolfer": {
+  "queue_parsed": 13,
+  "queue_cut": false,
+  "queue_states": {
+   "off": 11,
+   "not_launched": 2
+  },
+  "live_parsed": 45,
+  "live_cut": true,
+  "account": {
+   "spend": 9871.69,
+   "orders": 189,
+   "cpa": 52.23,
+   "days": 30,
+   "trybe_spend": 2151.38,
+   "trybe_orders": 29,
+   "share": 0.22,
+   "trybe_cpa": 74.19
+  },
+  "top5": [
+   {
+    "creator": "Tyson Heller",
+    "product": "Blue ChunkMan Polo, Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+    "sales": 9,
+    "revenue": 492.94,
+    "spend": 367.75,
+    "cpa": 40.86,
+    "on": 0,
+    "campaign": "[MD] CBO | Creator Campaign"
+   },
+   {
+    "creator": "Tyson Heller",
+    "product": "Grunk Masters Hat",
+    "sales": 5,
+    "revenue": 511.08,
+    "spend": 256.59,
+    "cpa": 51.32,
+    "on": 0,
+    "campaign": "[MD] CBO | Creator Campaign"
+   },
+   {
+    "creator": "Tyson Heller",
+    "product": "Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+    "sales": 3,
+    "revenue": 121.08,
+    "spend": 257.78,
+    "cpa": 85.93,
+    "on": 0,
+    "campaign": "[MD] CBO | Creator Campaign"
+   },
+   {
+    "creator": "Tyson Heller",
+    "product": "Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+    "sales": 2,
+    "revenue": 318.72,
+    "spend": 133.31,
+    "cpa": 66.66,
+    "on": 0,
+    "campaign": "[MD] CBO | Creator Campaign"
+   },
+   {
+    "creator": "Rudy Concepcion",
+    "product": "Grunk Navy Open Hat",
+    "sales": 2,
+    "revenue": 401.04,
+    "spend": 46.56,
+    "cpa": 23.28,
+    "on": 0,
+    "campaign": "[MD] CBO | Creator Campaign"
+   }
+  ]
+ },
+ "brand_dartee_golf": {
+  "queue_parsed": 26,
+  "queue_cut": false,
+  "queue_states": {
+   "off": 12,
+   "rejected": 2,
+   "not_launched": 12
+  },
+  "live_parsed": 33,
+  "live_cut": true,
+  "account": {
+   "spend": 18561.24,
+   "orders": 188,
+   "cpa": 98.73,
+   "days": 30,
+   "trybe_spend": 4388.81,
+   "trybe_orders": 38,
+   "share": 0.24,
+   "trybe_cpa": 115.5
+  },
+  "top5": [
+   {
+    "creator": "Rudy Concepcion",
+    "product": "Volcanic Ash",
+    "sales": 7,
+    "revenue": 722.7,
+    "spend": 853.59,
+    "cpa": 121.94,
+    "on": 0,
+    "campaign": "[MD] Creator Content"
+   },
+   {
+    "creator": "Jett Slepak",
+    "product": "",
+    "sales": 7,
+    "revenue": 741.45,
+    "spend": 405.05,
+    "cpa": 57.86,
+    "on": 0,
+    "campaign": "[MD] Creator Content"
+   },
+   {
+    "creator": "Patrick Bottinelli",
+    "product": "Desert Storm Tan",
+    "sales": 4,
+    "revenue": 344.25,
+    "spend": 336.83,
+    "cpa": 84.21,
+    "on": 0,
+    "campaign": "[MD] Creator Content"
+   },
+   {
+    "creator": "Jesse Stinnett",
+    "product": "Volcanic Ash",
+    "sales": 3,
+    "revenue": 378.2,
+    "spend": 448.44,
+    "cpa": 149.48,
+    "on": 0,
+    "campaign": "[MD] Creator Content"
+   },
+   {
+    "creator": "Caleb Schroeder",
+    "product": "Sahara Sunset",
+    "sales": 2,
+    "revenue": 274.55,
+    "spend": 307.63,
+    "cpa": 153.82,
+    "on": 0,
+    "campaign": "[MD] Creator Content"
+   }
+  ]
+ },
+ "brand_ice_and_gold": {
+  "queue_parsed": 11,
+  "queue_cut": false,
+  "queue_states": {
+   "off": 7,
+   "no_spend": 2,
+   "not_launched": 2
+  },
+  "live_parsed": 53,
+  "live_cut": true,
+  "account": {
+   "spend": 4803.19,
+   "orders": 55,
+   "cpa": 87.33,
+   "days": 30,
+   "trybe_spend": 1918.78,
+   "trybe_orders": 7,
+   "share": 0.4,
+   "trybe_cpa": 274.11
+  },
+  "top5": [
+   {
+    "creator": "Savanah Maitlen",
+    "product": "Gold Link Earrings",
+    "sales": 3,
+    "revenue": 427.5,
+    "spend": 10.6,
+    "cpa": 3.53,
+    "on": 0,
+    "campaign": "Advantage+ 9/9 (winning creatives)"
+   },
+   {
+    "creator": "kelly starling",
+    "product": "Men's Gold Lion Coin Pendant with Chain",
+    "sales": 1,
+    "revenue": 127.5,
+    "spend": 155.61,
+    "cpa": 155.61,
+    "on": 0,
+    "campaign": "Mix & Match Trybe (8/27) ABO"
+   },
+   {
+    "creator": "Alexandra Griffiths",
+    "product": "Women's Gold Letter Pendant Necklace",
+    "sales": 1,
+    "revenue": 118.15,
+    "spend": 82.21,
+    "cpa": 82.21,
+    "on": 0,
+    "campaign": "[MD] Creator Content"
+   },
+   {
+    "creator": "Terrica Thomas",
+    "product": "Mixed Metal Link Earrings",
+    "sales": 1,
+    "revenue": 127.5,
+    "spend": 39.61,
+    "cpa": 39.61,
+    "on": 0,
+    "campaign": "Mix & Match Trybe (8/27) ABO"
+   },
+   {
+    "creator": "Gabrielle Calderon",
+    "product": "Mixed Metal Link Earrings",
+    "sales": 1,
+    "revenue": 127.5,
+    "spend": 6.27,
+    "cpa": 6.27,
+    "on": 0,
+    "campaign": "Mix & Match Trybe (8/27) ABO"
+   }
+  ]
+ },
+ "brand_party_patch": {
+  "queue_parsed": 51,
+  "queue_cut": false,
+  "queue_states": {
+   "rejected": 3,
+   "not_launched": 8,
+   "off": 3,
+   "no_spend": 37
+  },
+  "live_parsed": 11,
+  "live_cut": true,
+  "account": {
+   "spend": 2016.22,
+   "orders": 70,
+   "cpa": 28.8,
+   "days": 30,
+   "trybe_spend": 1442.96,
+   "trybe_orders": 19,
+   "share": 0.72,
+   "trybe_cpa": 75.95
+  },
+  "top5": [
+   {
+    "creator": "Randi Carter",
+    "product": "TRYBE Party Patches",
+    "sales": 12,
+    "revenue": 404.01,
+    "spend": 789.07,
+    "cpa": 65.76,
+    "on": 0,
+    "campaign": "[MD] Partnership Ads"
+   },
+   {
+    "creator": "Kari Stratton",
+    "product": "TRYBE Party Patches",
+    "sales": 7,
+    "revenue": 225.96,
+    "spend": 495.2,
+    "cpa": 70.74,
+    "on": 0,
+    "campaign": "[MD] Partnership Ads"
+   },
+   {
+    "creator": "Tyler gauthier",
+    "product": "TRYBE Party Patches",
+    "sales": 0,
+    "revenue": 0,
+    "spend": 30.49,
+    "cpa": null,
+    "on": 0,
+    "campaign": "[MD] Partnership Ads"
+   },
+   {
+    "creator": "Crystal Cotton",
+    "product": "TRYBE Party Patches",
+    "sales": 0,
+    "revenue": 0,
+    "spend": 14.2,
+    "cpa": null,
+    "on": 0,
+    "campaign": "[MD] Partnership Ads"
+   },
+   {
+    "creator": "Veronica Ruggiero",
+    "product": "TRYBE Party Patches",
+    "sales": 0,
+    "revenue": 0,
+    "spend": 11.32,
+    "cpa": null,
+    "on": 0,
+    "campaign": "[MD] Partnership Ads"
+   }
+  ]
+ }
+}
