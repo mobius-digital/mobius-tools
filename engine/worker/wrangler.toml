@@ -39,3 +39,23 @@ OLD_PW_ORIGIN = "https://mobius-profit.mobius-digital.workers.dev"
 
 [observability]
 enabled = true
+
+# THE TEST COPY (Back office step 3, 2026-12-10): locus-engine-staging on the test database, LOCUS_ENV = "test"
+# (profit/worker/src/testcopy.js holds every outbound send). Its old-worker fallbacks are the -staging workers.
+[env.staging]
+name = "locus-engine-staging"
+workers_dev = true
+preview_urls = true
+d1_databases = [
+  { binding = "DB", database_name = "mobius-locus-test", database_id = "982d0f0a-d424-4943-b74d-d757e310d24c" },
+  { binding = "CAL", database_name = "mobius-locus-test", database_id = "982d0f0a-d424-4943-b74d-d757e310d24c" },
+]
+services = [
+  { binding = "OLD_AH", service = "mobius-account-health-staging" },
+  { binding = "OLD_PW", service = "mobius-profit-staging" },
+]
+observability = { enabled = true }
+[env.staging.vars]
+LOCUS_ENV = "test"
+OLD_AH_ORIGIN = "https://mobius-account-health-staging.mobius-digital.workers.dev"
+OLD_PW_ORIGIN = "https://mobius-profit-staging.mobius-digital.workers.dev"

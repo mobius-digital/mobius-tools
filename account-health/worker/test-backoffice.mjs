@@ -5,7 +5,7 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { recordError, fingerprint, outagesFrom, upShare, handleBackoffice, _resetBackoffice, GAP_MIN, releaseView } from './src/backoffice.js';
+import { recordError, fingerprint, outagesFrom, upShare, handleBackoffice, _resetBackoffice, GAP_MIN, releaseView, testCopyView, isTestRelease } from './src/backoffice.js';
 
 let db;
 const bindSql = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
@@ -163,6 +163,26 @@ await t('after a roll back the older version is live and nothing reads as drift'
   const v = releaseView(rows, [{ target: 'w', version_id: 'v1' }]);
   assert.deepEqual(v.drift, []);
   assert.equal(v.releases[1].can_roll_back, true);
+});
+
+await t('test copy releases stay out of production: own card, no drift, no roll back', () => {
+  const rows = [
+    { target: 'mobius-profit-staging', version_id: 's1', kind: 'staging', at: '5' },
+    { target: 'mobius-profit-staging', version_id: 'p1', kind: 'preview', at: '6', message: 'PR 612: Back office step 3' },
+    { target: 'mobiuslocus-site-staging', version_id: 'p2', kind: 'preview', at: '7', message: 'PR 612: Back office step 3' },
+    { target: 'mobius-profit', version_id: 'v1', kind: 'deploy', at: '1' },
+  ];
+  assert.equal(isTestRelease(rows[0]), true);
+  assert.equal(isTestRelease(rows[3]), false);
+  const tc = testCopyView(rows);
+  assert.equal(tc.last.version_id, 's1');
+  assert.equal(tc.previews.length, 1);
+  assert.equal(tc.previews[0].pr, 612);
+  assert.equal(tc.previews[0].targets.length, 2);
+  assert.match(tc.previews[0].url, /^https:\/\/pr-612-mobiuslocus-site-staging\./);
+  const v = releaseView(rows.filter(r => !isTestRelease(r)), [{ target: 'mobius-profit', version_id: 'v1' }]);
+  assert.equal(v.releases.length, 1);
+  assert.deepEqual(v.drift, []);
 });
 
 console.log(`\n${pass} back office checks passed`);

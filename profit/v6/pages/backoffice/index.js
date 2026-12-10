@@ -6,7 +6,8 @@
    Top to bottom: the answer line, four tiles (up in the last 24 hours, last check, open errors, people hit today),
    the errors list (Open / Fixed / All; a row opens its sheet with the full message, where, who and the stack; Mark
    fixed), then uptime (the week, how fast it answers, every outage), then releases (per part of the app: what shipped
-   from main, what is live, Roll back on an earlier main release; a version deployed by hand is flagged).
+   from main, what is live, Roll back on an earlier main release; a version deployed by hand is flagged), then the test
+   copy (on production: when main last reached it and each PR's preview; on the test copy: every call it held back).
    Read: GET /api/backoffice (account-health backoffice.js), owner only. Writes: backoffice.fixed, backoffice.rollback. */
 
 import { h } from '../../kit/v7-dom.js';
@@ -178,7 +179,21 @@ export default {
         }
       }
 
-      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, relCard);
+      const tc = d.test_copy;
+      const tcCard = card({ title: 'Test copy', win: tc && tc.here ? 'This copy' : 'Main and pull requests', answer: M.testCopyAnswer(tc, fmtWhen) });
+      if (tc && tc.here) {
+        if ((tc.held || []).length) tcCard.append(h('ul', { class: 'bo-out' }, tc.held.slice(0, 20).map(c => h('li', null, fmtWhen(c.at) + ' · ' + M.heldWords(c)))));
+      } else if (tc) {
+        tcCard.append(h('p', { class: 'bo-where' }, 'Test database with one demo brand. Meta, Slack, email and payments are held there, never sent.'));
+        tcCard.append(h('div', { class: 'bo-rel' }, h('ul', null, [
+          h('li', null, h('div', null, h('span', { class: 'bo-msg' }, 'Main'), h('span', { class: 'bo-where' }, tc.last ? fmtWhen(tc.last.at) + ' · ' + (tc.last.message || '') : 'Not shipped yet')),
+            btn('Open', { kind: 'quiet', onClick: () => window.open(tc.url, '_blank', 'noopener') })),
+          ...(tc.previews || []).map(p => h('li', null, h('div', null, h('span', { class: 'bo-msg' }, `Pull request ${p.pr}: ${p.message}`), h('span', { class: 'bo-where' }, fmtWhen(p.at))),
+            btn('Open', { kind: 'quiet', onClick: () => window.open(p.url, '_blank', 'noopener') }))),
+        ])));
+      }
+
+      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, relCard, tcCard);
     };
 
     readAll().then(r => {
