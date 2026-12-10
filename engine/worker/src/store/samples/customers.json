@@ -1741,7 +1741,7 @@
           "median_none": 77,
           "buckets": [
             {
-              "from": 0,
+              "from": 1,
               "to": 30,
               "orders": 0,
               "click": 0,
@@ -1841,7 +1841,7 @@
           "median_none": null,
           "buckets": [
             {
-              "from": 0,
+              "from": 1,
               "to": 30,
               "orders": 0,
               "click": 0,
@@ -1902,314 +1902,366 @@
           {
             "week": 1,
             "customers": 1,
+            "at_risk": 1,
             "back": 0,
             "rate": 0
           },
           {
             "week": 2,
             "customers": 1,
+            "at_risk": 1,
             "back": 0,
             "rate": 0
           },
           {
             "week": 3,
             "customers": 1,
+            "at_risk": 1,
             "back": 1,
             "rate": 1
           },
           {
             "week": 4,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 5,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 6,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 7,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 8,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 9,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 10,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 11,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 12,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 13,
             "customers": 1,
-            "back": 1,
+            "at_risk": 0,
+            "back": 0,
             "rate": 1
           },
           {
             "week": 14,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 15,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 16,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 17,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 18,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 19,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 20,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 21,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 22,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 23,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 24,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 25,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 26,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 27,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 28,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 29,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 30,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 31,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 32,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 33,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 34,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 35,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 36,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 37,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 38,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 39,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 40,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 41,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 42,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 43,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 44,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 45,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 46,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 47,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 48,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 49,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 50,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 51,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           },
           {
             "week": 52,
             "customers": 0,
+            "at_risk": 0,
             "back": 0,
-            "rate": null
+            "rate": 1
           }
         ],
         "marks": [
@@ -2304,13 +2356,7 @@
         "chains": [
           {
             "from": "p1",
-            "next": [
-              {
-                "id": "p3",
-                "third": 1,
-                "then": []
-              }
-            ]
+            "next": []
           }
         ],
         "names": {

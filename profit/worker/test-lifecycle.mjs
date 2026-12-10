@@ -185,4 +185,52 @@ ok('an empty brand answers with zeros and empty lists, never a throw', () => {
   assert.equal(E.retention.curve[0].rate, null);
 });
 
+ok('same-day orders are one order everywhere: not a second order, not a come back, products joined, the click kept', () => {
+  const S = L.lifecycleOf([P(['2026-11-12', 30, ['w'], 'organic'], ['2026-11-12', 20, ['g'], 'meta'], ['2026-11-15', 10, ['t'], 'organic'])],
+    { from: '2026-11-11', to: '2026-11-20', histTo: '2026-11-20' });
+  assert.equal(S.window.stages.first.orders, 1); assert.equal(S.window.stages.first.revenue, 50); assert.equal(S.window.stages.first.ads, 1, 'the click of any part');
+  assert.equal(S.window.stages.second.orders, 1, 'Nov 15 is the second order');
+  assert.equal(S.window.gaps.buckets[0].orders, 1); assert.equal(S.window.gaps.median_days, 3);
+  assert.deepEqual(S.paths.steps[0].map(x => x.id).sort(), ['g', 'w']); assert.deepEqual(S.paths.steps[1].map(x => x.id), ['t']);
+});
+
+ok('winback means more than 90 days, the same line as the buckets (61 to 90, then 91 and up)', () => {
+  const W = L.lifecycleOf([P(['2026-08-13'], ['2026-11-11']), P(['2026-08-12'], ['2026-11-11'])], { from: '2026-11-11', to: '2026-11-20', histTo: '2026-11-20' });
+  assert.equal(W.window.winbacks.orders, 1, '90 days is not a winback, 91 is');
+  const b = W.window.gaps.buckets;
+  assert.equal(b[2].orders, 1); assert.equal(b[3].orders, 1);
+  assert.equal(b.slice(3).reduce((t, x) => t + x.orders, 0), W.window.winbacks.orders, 'winbacks are the last three buckets');
+});
+
+ok('the come-back curve never falls, newer buyers count for the weeks they lived through', () => {
+  const ppl = [];
+  for (let i = 0; i < 200; i++) {
+    const first = new Date(Date.parse('2025-06-01T12:00:00Z') + i * 2 * 86400e3).toISOString().slice(0, 10);
+    const back = i % 3 === 0 ? new Date(Date.parse(first + 'T12:00:00Z') + (10 + (i % 50)) * 86400e3).toISOString().slice(0, 10) : null;
+    ppl.push(back && back <= '2026-06-01' ? P([first], [back]) : P([first]));
+  }
+  const R = L.lifecycleOf(ppl, { from: '2026-05-01', to: '2026-06-01', histTo: '2026-06-01' }).retention;
+  const rates = R.curve.map(p => p.rate).filter(v => v != null);
+  for (let i = 1; i < rates.length; i++) assert.ok(rates[i] >= rates[i - 1] - 1e-12, 'week ' + (i + 1) + ' fell');
+  assert.ok(rates[rates.length - 1] > 0.2 && rates[rates.length - 1] < 0.45);
+});
+
+ok('paths: the columns, the table and the chains come from one cut (top 8 first, top 6 next each)', () => {
+  const ppl = [];
+  for (let a = 0; a < 3; a++) for (let b = 0; b < 9; b++) for (let k = 0; k < 3; k++) ppl.push(P(['2026-01-01', 50, ['a' + a]], ['2026-02-01', 50, ['a' + a, 'b' + b]], ['2026-03-01', 50, ['a' + a, 'b' + b, 'c']]));
+  const Pp = L.lifecycleOf(ppl, { from: '2026-03-01', to: '2026-03-31', histTo: '2026-06-01' }).paths;
+  for (const a of ['a0', 'a1', 'a2']) {
+    const nexts = Pp.rows.filter(r => r.step === 1 && r.from === a).map(r => r.to);
+    assert.equal(nexts.length, L.PATH_NEXT);
+    assert.deepEqual(Pp.chains.find(c => c.from === a).next.map(x => x.id), nexts, 'the chain for ' + a + ' lists the same next products');
+    assert.ok(Pp.chains.find(c => c.from === a).next.every(x => x.third === 3 && x.then[0].id === 'c'));
+  }
+});
+
+ok('a month of 200,000 first-time buyers does not overflow the stack', () => {
+  const big = Array.from({ length: 200000 }, (_, i) => ({ orders: [{ date: '2026-01-' + String(1 + (i % 28)).padStart(2, '0'), total: 10, products: [], source: '' }] }));
+  const R = L.lifecycleOf(big, { from: '2026-01-01', to: '2026-01-31', histTo: '2026-06-01' }).retention;
+  assert.equal(R.months[0].customers, 200000);
+});
+
 console.log(`\n${n} passed`);

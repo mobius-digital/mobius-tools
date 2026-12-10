@@ -13,7 +13,8 @@
    Color: ember for the line (the brand), ink for the click (solid) and no click (stripes), the email mark for email. */
 
 import { h } from '../../../kit/v7-dom.js';
-import { tile, stackBar, showTip, hideTip, metricPop, stateBox } from '../../../kit/v7.js';
+import { tile, stackBar, showTip, hideTip, metricPop, stateBox, stateChip } from '../../../kit/v7.js';
+import { windowFor } from '../../../window.js';
 import { addStyles } from '../../../kit.js';
 import { headSource, headAsOf, SHELF } from '../../../heads.js';
 import { cxStyles, note, vsPill, pageFrame, ask } from '../../creative/all/view.js';
@@ -34,20 +35,30 @@ export function hoverable(el, tip) {
   return el;
 }
 
+/** A change pill for a rate, in points (a share minus a share, never a percent of a percent): "Up 1 pt". neutral:
+    a move that is neither good nor bad keeps its arrow and words with no green or red. */
+export function ptsPill(now, before, { lowBetter = false, neutral = false, word = 'the period before', fmt = pct } = {}) {
+  if (!ok(now) || !ok(before)) return ok(before) ? h('div', { class: 'cx-vs' }, h('span', null, 'vs ' + fmt(before) + ' ' + word)) : h('div', { class: 'cx-vs' }, h('span', null, 'Nothing to compare with ' + word));
+  const d = Math.round((+now - +before) * 100);
+  const words = d === 0 ? 'Flat' : (d > 0 ? 'Up ' : 'Down ') + Math.abs(d) + (Math.abs(d) === 1 ? ' pt' : ' pts');
+  const tone = d === 0 || neutral ? null : (d > 0) !== lowBetter ? 'good' : 'bad';
+  return h('div', { class: 'cx-vs' }, stateChip(tone, words), h('span', null, 'vs ' + fmt(before) + ' ' + word));
+}
+
 /** One row of tiles (DESIGN 5g: one row per page or per view), each with its change against the period before. */
 export function figRow(figs, { win, beforeWin, word = 'the period before' } = {}) {
   return h('div', { class: 'l7-krow' + (figs.length === 4 ? ' l7-k4' : '') + ' lc-krow', role: 'group', 'aria-label': win || 'These dates' }, figs.map(f => {
     const fmt = fmtOf(f.fmt);
     const lowBetter = f.fmt === 'days';
     return tile({ label: f.label, value: ok(f.now) ? +f.now : null, fmt: v => fmt(v), src: 'tw',
-      sub: vsPill(f.now, f.before, fmt, { lowBetter, neutral: !!f.neutral, word }),
+      sub: f.fmt === 'pct' ? ptsPill(f.now, f.before, { neutral: !!f.neutral, word }) : vsPill(f.now, f.before, fmt, { lowBetter, neutral: !!f.neutral, word }),
       aria: f.label + ', ' + fmt(f.now) + (win ? ', ' + win : '') + '. Open the details',
       onClick: () => metricPop({ title: f.label, value: fmt(f.now), win, rows: [['These dates', fmt(f.now)], ['The period before' + (beforeWin ? ', ' + beforeWin : ''), fmt(f.before)]],
         text: 'From Triple Whale’s order history, paying orders only.' }) });
   }));
 }
 
-/** Orders by order number as one bar (Hiro's order number bar): each stage's width is its orders, its solid part the
+/** Orders by order number as one bar: each stage's width is its orders, its solid part the
     orders with an ad or email click first, its striped part no click. A legend under it carries each count and its pill. */
 export function stageBar(rows, { onPick } = {}) {
   const total = rows.reduce((t, r) => t + r.orders, 0) || 1;
@@ -71,11 +82,14 @@ export function stageBar(rows, { onPick } = {}) {
 }
 
 /** The legend rows under the stage bar: each stage's orders, its share and its change. */
-export function stageLegend(rows) {
-  return h('ul', { class: 'lc-legend' }, rows.map((r, i) => h('li', null,
-    h('span', { class: 'lc-ln' }, h('i', { class: 'lc-sw', style: `background:${TONE[i]}` }), h('b', null, r.label), h('small', null, r.def)),
-    h('span', { class: 'lc-lv' }, h('b', null, count(r.orders)), h('small', null, pct(r.share) + ' of orders')),
-    vsPill(r.orders, r.before, count))));
+export function stageLegend(rows, { onPick } = {}) {
+  return h('ul', { class: 'lc-legend' }, rows.map((r, i) => {
+    const kids = [h('span', { class: 'lc-ln' }, h('i', { class: 'lc-sw', style: `background:${TONE[i]}` }), h('b', null, r.label), h('small', null, r.def)),
+      h('span', { class: 'lc-lv' }, h('b', null, count(r.orders)), h('small', null, pct(r.share) + ' of orders')),
+      vsPill(r.orders, r.before, count)];
+    /* the legend opens the same view as its piece of the bar (a 44px target on a phone) */
+    return h('li', null, onPick ? h('button', { type: 'button', class: 'lc-lb', 'data-fk': 'legend:' + r.id, 'aria-label': `${r.label}: ${count(r.orders)} orders. Look closer`, onclick: () => onPick(r) }, ...kids) : kids);
+  }));
 }
 
 /** A part split by click: Ad click, Email or SMS click, No click. */
@@ -102,24 +116,28 @@ export function curveChart(points, { height = 240, label = 'Share of first-time 
   const line = points.map((p, i) => (i ? 'L' : 'M') + x(p.week).toFixed(1) + ' ' + y(p.rate).toFixed(1)).join(' ');
   const area = line + ` L${x(points[n - 1].week).toFixed(1)} ${y(0)} L${x(points[0].week).toFixed(1)} ${y(0)} Z`;
   const grid = [0, 0.5, 1].map(f => `<line x1="0" x2="${W}" y1="${y(top * f)}" y2="${y(top * f)}" class="lc-gl${f === 0 ? ' base' : ''}" vector-effect="non-scaling-stroke"/>`).join('');
-  const MK = [[30 / 7, '1 month'], [90 / 7, '3 months'], [180 / 7, '6 months'], [365 / 7, '12 months']].filter(([w]) => w <= maxW);
+  /* the 12 month mark sits on the last week (52 weeks is 364 days) */
+  const MK = [[30 / 7, '1 month'], [90 / 7, '3 months'], [180 / 7, '6 months'], [365 / 7, '12 months']].map(([w, t]) => [Math.min(w, maxW), t]).filter(([w]) => w <= maxW);
   const marks = MK.map(([w]) => `<line x1="${x(w)}" x2="${x(w)}" y1="${padT}" y2="${H - padB}" class="lc-mk" vector-effect="non-scaling-stroke"/>`).join('');
   const id = 'lcg' + Math.random().toString(36).slice(2, 8);
   const plot = h('div', { class: 'lc-plot' });
   plot.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--ember)" stop-opacity=".32"/><stop offset="1" stop-color="var(--ember)" stop-opacity="0"/></linearGradient></defs>${grid}${marks}<path d="${area}" fill="url(#${id})"/><path d="${line}" class="lc-ln" vector-effect="non-scaling-stroke"/><line class="lc-x" y1="${padT}" y2="${H - padB}" x1="0" x2="0" vector-effect="non-scaling-stroke"/></svg><span class="lc-dot" aria-hidden="true"></span>`;
   plot.append(...[0.5, 1].map(f => h('span', { class: 'lc-yl', 'aria-hidden': 'true', style: `top:${(y(top * f) / H) * 100}%` }, Math.round(top * f * 100) + '%')));
   const xl = h('div', { class: 'lc-xl', 'aria-hidden': 'true' }, MK.map(([w, t]) => h('span', { style: `left:${(x(w) / W) * 100}%` + (x(w) / W > 0.9 ? ';transform:translateX(-100%)' : '') }, h('span', { class: 'lc-full' }, t), h('span', { class: 'lc-short' }, t.replace(/ months?$/, ' mo')))));
-  box.append(plot, xl);
+  const live = h('span', { class: 'l7-sr', 'aria-live': 'polite' });
+  box.append(plot, xl, live);
   const svg = plot.firstChild, cross = svg.querySelector('.lc-x'), dot = plot.querySelector('.lc-dot');
   let at = -1;
-  const show = i => {
+  const show = (i, announce = false) => {
     at = Math.max(0, Math.min(n - 1, i));
     const p = points[at], r = svg.getBoundingClientRect();
     const px = (x(p.week) / W) * r.width, py = (y(p.rate) / H) * r.height;
     cross.setAttribute('x1', x(p.week)); cross.setAttribute('x2', x(p.week)); box.classList.add('on');
     dot.style.transform = `translate(${px}px, ${py}px)`;
     const wk = p.week === 1 ? '1 week' : p.week + ' weeks';
-    showTip(r.left + px, r.top + py, { t: 'Within ' + wk + ' of the first order', v: pct(p.rate) + ' ordered again', s: count(p.back) + ' of ' + count(p.customers) + ' first-time buyers old enough' });
+    const tip = { t: 'Within ' + wk + ' of the first order', v: pct(p.rate) + ' ordered again', s: 'From ' + count(p.customers) + ' first-time buyers followed that far' };
+    showTip(r.left + px, r.top + py, tip);
+    if (announce) live.textContent = tip.t + ': ' + tip.v + '.';
   };
   const off = () => { at = -1; box.classList.remove('on'); hideTip(); };
   const pick = cx => { const r = svg.getBoundingClientRect(); const wx = ((cx - r.left) / r.width) * W; let best = 0; points.forEach((p, i) => { if (Math.abs(x(p.week) - wx) < Math.abs(x(points[best].week) - wx)) best = i; }); show(best); };
@@ -127,13 +145,21 @@ export function curveChart(points, { height = 240, label = 'Share of first-time 
   box.addEventListener('pointerdown', e => pick(e.clientX));
   box.addEventListener('pointerleave', off);
   box.addEventListener('blur', off);
-  box.addEventListener('focus', () => show(at >= 0 ? at : Math.min(n - 1, 12)));
+  box.addEventListener('focus', () => show(at >= 0 ? at : Math.min(n - 1, 12), true));
   box.addEventListener('keydown', e => {
     const step = { ArrowRight: 1, ArrowLeft: -1, PageUp: 4, PageDown: -4 }[e.key];
-    if (step) { e.preventDefault(); show((at < 0 ? 0 : at) + step); }
-    else if (e.key === 'Home') { e.preventDefault(); show(0); } else if (e.key === 'End') { e.preventDefault(); show(n - 1); }
+    if (step) { e.preventDefault(); show((at < 0 ? 0 : at) + step, true); }
+    else if (e.key === 'Home') { e.preventDefault(); show(0, true); } else if (e.key === 'End') { e.preventDefault(); show(n - 1, true); }
   });
   return box;
+}
+
+/** The one line under a card title on a page that reads all order history (Retention, Product paths). -> the card */
+export function allHistoryLine(card) {
+  const head = card.querySelector('.l7-card-h');
+  const line = h('p', { class: 'cx-sub lc-allh' }, 'Uses all order history, not the dates at the top.');
+  head ? head.after(line) : card.prepend(line);
+  return card;
 }
 
 /** The page's opening line: its question, with Triple Whale as the source. */
@@ -146,11 +172,12 @@ export function lifeNote(life) {
 
 /** One run of a Customers page: the read, grey shapes plus words after 300ms, the note when data is missing, else
     draw(ctx, life, d). A failed read is an error with Try again. -> the frame (stop it on cleanup). */
-export function lifeFrame(el, ctx, { words, failTitle, draw }) {
+export function lifeFrame(el, ctx, { words, failTitle, draw, allHistory = false }) {
   cxStyles(); lifeStyles();
   if (!ctx.brand) { el.replaceChildren(h('div', { class: 'l7 cx lc' }, stateBox({ kind: 'empty', title: 'Pick a brand', text: 'Customers are read one brand at a time. Pick a brand at the top.' }))); return null; }
   const frame = pageFrame(el, { words, failTitle,
-    read: () => customersFor(ctx.brand, ctx.win),
+    /* a page that reads all history (Retention, Paths) asks with one fixed window, so the date picker never refetches it */
+    read: () => customersFor(ctx.brand, allHistory ? windowFor(ctx.brand, { preset: '30d' }) : ctx.win),
     draw: d => {
       if (d.state === 'error') throw new Error(d.stateNote || 'Customers did not answer');
       const src = [headSource({ id: 'triple_whale', name: 'Triple Whale orders', asOf: d.asOf, error: null, shelf: SHELF.nightly })];
@@ -193,6 +220,11 @@ const CSS = `
 .lc-key span { display: inline-flex; align-items: center; gap: 8px; }
 .lc-sw { display: inline-block; flex: none; width: 18px; height: 12px; border-radius: 3px; }
 .lc-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 24px; }
+.lc-allh { margin: -4px 0 6px; }
+.lc-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; white-space: normal; overflow-wrap: anywhere; min-width: 0; }
+.lc-lb { display: grid; gap: 6px; align-content: start; width: 100%; min-height: 44px; padding: 8px; margin: -8px; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.lc-lb:hover { background: color-mix(in oklab, var(--ink) 4%, transparent); }
+.lc-lb:focus-visible { outline: 2px solid var(--ember-500, var(--ember)); outline-offset: 2px; }
 .lc-legend li { display: grid; gap: 6px; align-content: start; padding-top: 12px; border-top: 1px solid var(--line); }
 .lc-ln { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; }
 .lc-ln b { font-weight: 600; color: var(--ink); } .lc-ln small { grid-column: 2; font-size: var(--t1); color: var(--muted); }
@@ -252,6 +284,8 @@ const CSS = `
   .lc-bar { height: 48px; }
   .lc-seg-l.small { display: none; }
   .lc-xl .lc-full { display: none; }
+  .lc .l7-coh td, .lc .l7-coh th { height: 44px; }
+  .lc-link a { display: inline-flex; align-items: center; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .lc-seg { transition: none; } }
 `;

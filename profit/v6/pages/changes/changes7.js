@@ -22,8 +22,8 @@ function plainWhat(r) {
   const m = MONEY.exec(w), on = r.name ? ' on ' + r.name : '';
   let t = '';
   if (m) { const a = +m[1].replace(/,/g, ''), b = +m[3].replace(/,/g, ''); t = (b >= a ? 'Raised the budget' : 'Lowered the budget') + on; }
-  else if (/ACTIVE to PAUSED|On → Off/i.test(w) || /turned off/i.test(w)) t = 'Turned off' + (r.name ? ' ' + r.name : '');
-  else if (/PAUSED to ACTIVE|Off → On/i.test(w) || /turned on/i.test(w)) t = 'Turned on' + (r.name ? ' ' + r.name : '');
+  else if (/ACTIVE to PAUSED|\bOn → Off\b/i.test(w) || /turned off/i.test(w)) t = 'Turned off' + (r.name ? ' ' + r.name : '');
+  else if (/PAUSED to ACTIVE|\bOff → On\b/i.test(w) || /turned on/i.test(w)) t = 'Turned on' + (r.name ? ' ' + r.name : '');
   else if (/^new ad set/i.test(w)) t = 'New ad set' + (r.name ? ' ' + r.name : '');
   else if (/^new ad\b/i.test(w)) t = 'New ad' + (r.name ? ' ' + r.name : '');
   if (!t) return raw;

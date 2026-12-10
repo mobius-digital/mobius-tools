@@ -1796,7 +1796,7 @@ async function customerJourney(env, acct, winFrom, winTo) {
     const all = { ...titles, ...more };
     if (lids.length) st = await productStatuses(env, acct).catch(() => st);
     lifecycle = nameLifecycle(raw, all, id => !!retiredMark(id, all[id], st.statuses).retired);
-  } catch { lifecycle = undefined; }
+  } catch { lifecycle = { error: true }; }
 
   /* Where orders come from: first orders vs repeat orders, by last-platform-click source,
      grouped into what a strategist decides on: paid (which platform), email and SMS, or on

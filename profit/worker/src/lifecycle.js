@@ -13,7 +13,9 @@
      gift) is dropped before anything is counted, so it is never someone's first order. How many were dropped is said.
    - A click: the order's last click source from Triple Whale. Ads (Meta, Google, TikTok and the other ad platforms) or
      email and SMS = a marketing click came before the order. Anything else (direct, organic, the Shop app) = no click.
-     Hiro credits email only; this splits ads, email and no click.
+   - Same-day orders are one order: a customer's paying orders on one day (a split checkout) merge into one before
+     anything is counted (totals added, products joined, the click kept if any part had one), so Lifecycle, time
+     between orders, returning customers, Retention and Product paths all count orders the same way.
    - Order number = the place of the order among that customer's paying orders. Customers first seen in the first 60
      days of history may have bought before it starts, so Retention and Product paths leave them out (like Value).
    - Carts carry the products of earlier visits (productflow.js, 2026-12-06), so an order's products are only what is
@@ -53,8 +55,9 @@ export function periodBefore(from, to) {
 const STAGES = ['first', 'second', 'third'];
 const split = () => ({ orders: 0, revenue: 0, ads: 0, email: 0, none: 0 });
 const add = (s, o) => { s.orders++; s.revenue += o.total; s[clickOf(o.source)]++; };
-/* days since the order before, as Hiro buckets them (30 day steps, then 90 to 180, 180 to 365, a year or more) */
-export const GAP_BUCKETS = [[0, 30], [31, 60], [61, 90], [91, 180], [181, 365], [366, null]];
+/* days since the order before (30 day steps, then 91 to 180, 181 to 365, over a year). A winback is a gap of MORE than
+   90 days, so the winbacks are exactly the last three buckets. */
+export const GAP_BUCKETS = [[1, 30], [31, 60], [61, 90], [91, 180], [181, 365], [366, null]];
 export const WINBACK_DAYS = 90;
 
 function windowRead(people, from, to, { keysOf }) {
@@ -77,7 +80,7 @@ function windowRead(people, from, to, { keysOf }) {
       gapAll.push(gap); (click ? gapClick : gapNone).push(gap);
       const b = buckets.find(x => gap >= x.from && (x.to == null || gap <= x.to));
       b.orders++; b[click ? 'click' : 'none']++;
-      if (gap >= WINBACK_DAYS) {
+      if (gap > WINBACK_DAYS) {
         add(winback, o); won = true;
         for (const p of keysOf(c, i)) bump(winProducts, p);
       }
@@ -96,6 +99,26 @@ export const MONTH_COLS = [1, 2, 3, 6, 12];
 /* the day of the 2nd order, from the first: the first later paying order on another day (a 2nd order on the same day
    is a split checkout, not a come back) */
 const backDay = c => { for (let i = 1; i < c.orders.length; i++) { const g = days(c.orders[0].date, c.orders[i].date); if (g >= 1) return g; } return null; };
+/* the come-back curve as a running product of weekly chances (Kaplan-Meier): each week, of those not back yet and
+   followed through the week, the share who came back. Newer buyers count for the weeks they have lived through, and
+   the curve can never fall. */
+function curveOf(list, weeks) {
+  let stay = 1, followed = false;
+  const out = [];
+  for (let w = 1; w <= weeks; w++) {
+    const a = 7 * (w - 1), b = 7 * w;
+    let risk = 0, back = 0, grown = 0;
+    for (const c of list) {
+      if (c.age >= b) grown++;
+      if (c.back != null && c.back <= a) continue;
+      const inWeek = c.back != null && c.back > a && c.back <= b;
+      if (inWeek) { back++; risk++; } else if (c.age >= b) risk++;
+    }
+    if (risk) { stay *= 1 - back / risk; followed = true; }
+    out.push({ week: w, customers: grown, at_risk: risk, back, rate: followed ? 1 - stay : null });
+  }
+  return out;
+}
 const backWithin = (list, d) => {
   const grown = list.filter(c => c.age >= d);
   const back = grown.filter(c => c.back != null && c.back <= d).length;
@@ -104,7 +127,7 @@ const backWithin = (list, d) => {
 
 function retentionRead(certain, histTo) {
   const list = certain.map(c => ({ first: c.orders[0].date, age: days(c.orders[0].date, histTo), back: backDay(c) }));
-  const curve = Array.from({ length: CURVE_WEEKS }, (_, i) => ({ week: i + 1, ...backWithin(list, 7 * (i + 1)) }));
+  const curve = curveOf(list, CURVE_WEEKS);
   const marks = [30, 90, 180, 365].map(d => ({ days: d, ...backWithin(list, d) }));
   const gaps = list.filter(c => c.back != null).map(c => c.back);
   /* by first order month: the share back within 1, 2, 3, 6 and 12 months; null until every customer of the month is
@@ -112,7 +135,7 @@ function retentionRead(certain, histTo) {
   const byMonth = {};
   for (const c of list) (byMonth[c.first.slice(0, 7)] ??= []).push(c);
   const months = Object.keys(byMonth).sort().slice(-12).map(ym => {
-    const cs = byMonth[ym], youngest = Math.min(...cs.map(c => c.age));
+    const cs = byMonth[ym], youngest = cs.reduce((m, c) => (c.age < m ? c.age : m), Infinity);
     return { month: ym, customers: cs.length, cells: MONTH_COLS.map(m => (youngest >= 30 * m ? cs.filter(c => c.back != null && c.back <= 30 * m).length / cs.length : null)) };
   });
   /* the change: back within 90 days for the first-time buyers of the latest 90 days that are all 90 days in, against
@@ -123,7 +146,7 @@ function retentionRead(certain, histTo) {
 }
 
 /* ---------- Product paths: what they buy first, second and third ---------- */
-export const PATH_TOP = 8;
+export const PATH_TOP = 8, PATH_NEXT = 6;
 function pathsRead(certain, keysOf) {
   const step = [{}, {}, {}], starts = [{}, {}], pairs = [{}, {}], chains = {}, chainBase = {};
   let withProducts = 0, second = 0, third = 0;
@@ -153,12 +176,14 @@ function pathsRead(certain, keysOf) {
   }
   rows.sort((x, y) => x.step - y.step || y.people - x.people || String(x.from + x.to).localeCompare(String(y.from + y.to)));
   const keep = rows.filter(r => r.people >= 2);
+  /* one cut for the columns, the table and the chains: the top 8 first products, each with its top 6 next products */
   const top1 = topOf(step[0]).map(x => x.id);
-  const chainOut = top1.map(a => ({ from: a, next: Object.entries(chainBase[a] || {}).sort(byN).slice(0, 5)
-    .map(([b, base]) => ({ id: b, third: base, then: Object.entries((chains[a] || {})[b] || {}).sort(byN).slice(0, 4).map(([id, people]) => ({ id, people })) })) }));
+  const step1 = top1.flatMap(a => keep.filter(r => r.step === 1 && r.from === a).slice(0, PATH_NEXT));
+  const chainOut = top1.map(a => ({ from: a, next: step1.filter(r => r.from === a)
+    .map(r => ({ id: r.to, third: (chainBase[a] || {})[r.to] || 0, then: Object.entries((chains[a] || {})[r.to] || {}).sort(byN).slice(0, 4).map(([id, people]) => ({ id, people })) })) }));
   return { first_buyers: withProducts, second_buyers: second, third_buyers: third,
     steps: step.map(topOf),
-    rows: [...keep.filter(r => r.step === 1).slice(0, 40), ...keep.filter(r => r.step === 2).slice(0, 40)], chains: chainOut };
+    rows: [...step1, ...keep.filter(r => r.step === 2).slice(0, 40)], chains: chainOut };
 }
 
 /* ---------- Groups: recency, frequency and money, now against the period before ---------- */
@@ -208,6 +233,21 @@ function groupsRead(people, from, to) {
     moves: Object.entries(moves).sort(byN).map(([k, people]) => { const [a, b] = k.split('>'); return { from: a, to: b, people }; }) };
 }
 
+/* a customer's paying orders on one day are one order (a split checkout): totals added, products joined in order,
+   the click kept when any part had one (the first part's source otherwise) */
+function sameDay(orders) {
+  const out = [];
+  for (const o of orders) {
+    const last = out[out.length - 1];
+    if (last && last.date === o.date) {
+      last.total += o.total;
+      for (const p of o.products) if (!last.products.includes(p)) last.products.push(p);
+      if (clickOf(last.source) === 'none' && clickOf(o.source) !== 'none') last.source = o.source;
+    } else out.push({ ...o, products: o.products.slice() });
+  }
+  return out;
+}
+
 /**
  * lifecycleOf(customers, { from, to, histTo, reliableFrom, isGift }) -> the journey.lifecycle answer
  *   customers: [{ orders: [{ date, total, products, source }] }] oldest order first (guests left out by the caller)
@@ -222,7 +262,7 @@ export function lifecycleOf(everyone, { from, to, histTo, reliableFrom, isGift =
       if (+o.total > 0) orders.push({ date: o.date, total: +o.total, products: (o.products || []).map(String), source: o.source });
       else { zero++; if (from && to && inside(o.date, from, to)) zeroInWin++; }
     }
-    if (orders.length) people.push({ orders });
+    if (orders.length) people.push({ orders: sameDay(orders) });
   }
   /* an order's products: what is new in it against every earlier order of the same customer, gifts left out */
   const keysOf = (c, i) => {

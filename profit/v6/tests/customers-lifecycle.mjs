@@ -79,10 +79,10 @@ await ok('Lifecycle views: four, picked by ?view=, each a row of tiles with a be
   assert.match(f.sentence, /bought for the first time/);
   const g = M.gapView(L);
   assert.equal(g.orders, L.window.gaps.buckets.reduce((t, b) => t + b.orders, 0));
-  assert.deepEqual(g.buckets.map(b => b.label), ['0 to 30', '31 to 60', '61 to 90', '91 to 180', '181 to 365', '365+ days']);
+  assert.deepEqual(g.buckets.map(b => b.label), ['1 to 30 days', '31 to 60 days', '61 to 90 days', '91 to 180 days', '181 to 365 days', 'Over a year']);
   assert.ok(g.figs.every(x => x.neutral), 'days between orders are neither good nor bad');
   const w = M.winbackView(L);
-  assert.match(w.sentence, /90 days or more/);
+  assert.match(w.sentence, /more than 90 days/);
   assert.ok(w.products.every(p => p.name), 'winback products have names');
   assert.equal(M.fmtOf('money')(1234), '$1,234'); assert.equal(M.fmtOf('pct')(0.213), '21%'); assert.equal(M.fmtOf('days')(1), '1 day');
   assert.equal(M.fmtOf('count')(null), 'No data', 'a missing number says so');
@@ -173,6 +173,39 @@ await ok('sample is quick and the same each time', () => {
   const a = sampleLifecycle(NL, FROM, TO), b = sampleLifecycle(NL, FROM, TO);
   assert.ok(Date.now() - t < 3000);
   assert.deepEqual(a.window.stages, b.window.stages);
+});
+
+await ok('review fixes: points not a percent of a percent, one 3 month group, retired per cell, a failed build has its own note', () => {
+  /* 3 month tile: the newest grown group with its change only when both groups have 20+, else no change */
+  const R = L.retention, t = M.threeMonth(R);
+  if (R.trend.now.customers >= 20 && R.trend.before.customers >= 20) { assert.equal(t.trend, true); assert.equal(t.value, R.trend.now.rate); assert.match(t.sub, /^First bought /); }
+  const thin = M.threeMonth({ marks: [{ days: 90, customers: 5, back: 1, rate: 0.2 }], trend: { now: { customers: 5, rate: 0.2 }, before: { customers: 50, rate: 0.1 } } });
+  assert.equal(thin.trend, false); assert.equal(thin.value, null);
+  assert.match(src('pages/customers/retention.js'), /ptsPill\(t3\.value, t3\.before/);
+  assert.match(src('pages/customers/life/view.js'), /f\.fmt === 'pct' \? ptsPill/);
+  assert.match(src('pages/customers/life/view.js'), / pt' : ' pts'/);
+  /* retired per cell */
+  const rows = M.pathRows({ rows: [{ step: 1, from: 'a', to: 'b', people: 9, starting: 20, share: 0.45 }], names: { a: 'Alpha', b: 'Beta' }, retired: { a: true } });
+  assert.equal(rows[0].fromRetired, true); assert.equal(rows[0].toRetired, false);
+  /* shares that add to 100 */
+  assert.deepEqual(M.shares100([1, 1, 1]).reduce((a, v) => a + v, 0), 100);
+  assert.deepEqual(M.shares100([0, 0, 0]), [0, 0, 0]);
+  /* a caught build crash */
+  const f = M.lifeOf({ journey: { have: true, lifecycle: { error: true } } }, brandOf(NL));
+  assert.equal(f.state, 'failed'); assert.doesNotMatch(f.note, /few minutes/);
+  /* winback buckets */
+  assert.equal(M.gapView(L).buckets.at(-1).label, 'Over a year');
+  /* Retention and Paths read all history: no date picker */
+  for (const p of ['retention', 'paths']) { assert.match(src('pages/customers/' + p + '.js'), /controls: \[\]/); assert.match(src('pages/customers/' + p + '.js'), /allHistory: true/); }
+  /* no competitor named in anything a client reads */
+  for (const p of ['lifecycle', 'retention', 'paths', 'groups', 'life/model', 'life/view']) {
+    const code = src('pages/customers/' + p + '.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    assert.doesNotMatch(code, /Hiro/, p);
+  }
+  assert.doesNotMatch(src('pages/customers/retention.js'), /cohort table/);
+  /* the arrow rule: up, above and over point up */
+  assert.match(src('kit/v7.js'), /\^\(up\|above\|over\)\\b/);
+  assert.ok(!src('pages/changes/changes7.js').includes(String.fromCharCode(8)), 'no backspace characters in the Changes regex');
 });
 
 done('customers-lifecycle.mjs');

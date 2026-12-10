@@ -217,7 +217,7 @@ async function lifecycleFor(ctx, acct, people, opts) {
     return lifecycleIds(raw).length ? nameLifecycle(raw, titles, id => !!retiredMark(id, titles[id], statuses).retired) : raw;
   } catch (e) {
     swallowed('the lifecycle could not be built, the rest of the journey answers', e);
-    return undefined;
+    return { error: true };
   }
 }
 

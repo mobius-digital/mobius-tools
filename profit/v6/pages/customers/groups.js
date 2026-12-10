@@ -1,4 +1,4 @@
-/* Customers > Groups (the new look; Hiro game plan step 5, 2026-12-10; Hiro's RFM page).
+/* Customers > Groups (the new look; game plan step 5, 2026-12-10).
    Its question: who are the customers now, by how recently, how often and how much they buy, and how did that move
    since the period before?
    Its job: see which group is growing or slipping, then pick one to see where its people came from and went.
@@ -52,12 +52,12 @@ function draw(ctx, { L, hist }) {
   const c2 = card({ title: 'Every group', answer: 'Each customer sits in one group, by when they last ordered, how many times and how much they spent. Pick a group to see who moved in and out.' });
   const sh = { people: rankShade(rows, 'people'), perCustomer: rankShade(rows, 'perCustomer'), sales: rankShade(rows, 'sales') };
   const moveBox = h('div');
-  const open = (r, tr) => {
+  const open = (r, tr, scroll = true) => {
     st.group = r.id; setParam('group', r.id);
     moveBox.replaceChildren(moveCard(G, r, asOf, was));
-    c2.querySelectorAll('tbody tr').forEach(x => x.classList.toggle('lc-on', x === tr));
-    if (tr) tr.setAttribute('aria-current', 'true');
-    moveBox.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
+    c2.querySelectorAll('tbody tr').forEach(x => { x.classList.toggle('lc-on', x === tr); if (x === tr) x.setAttribute('aria-current', 'true'); else x.removeAttribute('aria-current'); });
+    /* a group picked from the address opens in place: the page does not jump on load */
+    if (scroll) moveBox.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' });
   };
   const tbl = table7({ caption: 'Customer groups', rows, onRow: (r, tr) => open(r, tr), cols: [
     { key: 'name', label: 'Group', fmt: (v, r) => h('span', { class: 'lc-gname' }, h('b', null, v), h('small', null, r.rule)), title: r => r.name + ': ' + r.rule },
@@ -69,7 +69,7 @@ function draw(ctx, { L, hist }) {
   ] });
   c2.append(h('div', { class: 'cx-key', 'aria-hidden': 'true' }, 'Shade:', h('i', { class: 's1' }), 'less', h('i', { class: 's4' }), 'more'), tbl);
   page.append(c2, moveBox);
-  if (st.group) { const r = rows.find(x => x.id === st.group); const i = rows.indexOf(r); queueMicrotask(() => open(r, c2.querySelectorAll('tbody tr')[i])); }
+  if (st.group) { const r = rows.find(x => x.id === st.group); const i = rows.indexOf(r); queueMicrotask(() => open(r, c2.querySelectorAll('tbody tr')[i], false)); }
   else moveBox.append(note('Pick a group in the table to see where its people came from and where the period before’s went.'));
 
   page.append(howFold([
@@ -87,7 +87,12 @@ function draw(ctx, { L, hist }) {
 function moveCard(G, r, asOf, was) {
   const m = movesFor(G, r.id);
   const c = card({ title: 'Moves: ' + r.name, answer: r.rule + '. ' + count(r.people) + ' people on ' + asOf + ', ' + (m.stayed ? count(m.stayed) + ' of them were here on ' + was + ' too.' : 'none of them were here on ' + was + '.') });
-  const list = (rows, none) => (rows.length ? rankBars({ label: 'People', best: false, rows: rows.slice(0, 6).map(x => ({ label: x.name, value: x.people, valueText: count(x.people), tip: { t: x.name, v: count(x.people) + ' people' } })) }) : h('p', { class: 'cx-q' }, none));
+  const list = (rows, none) => {
+    if (!rows.length) return h('p', { class: 'cx-q' }, none);
+    const more = rows.slice(6), left = more.reduce((t, x) => t + x.people, 0);
+    return h('div', null, rankBars({ label: 'People', best: false, rows: rows.slice(0, 6).map(x => ({ label: x.name, value: x.people, valueText: count(x.people), tip: { t: x.name, v: count(x.people) + ' people' } })) }),
+      more.length ? h('p', { class: 'cx-sub' }, 'And ' + more.length + ' more ' + (more.length === 1 ? 'group' : 'groups') + ', ' + count(left) + (left === 1 ? ' person' : ' people') + '.') : null);
+  };
   c.append(h('div', { class: 'lc-body lc-moves' },
     h('section', null, h('h3', null, 'Came in from'), list(m.into, 'No one moved in from another group.')),
     h('section', null, h('h3', null, 'Went out to'), list(m.outOf, 'No one who was here on ' + was + ' left.'))),

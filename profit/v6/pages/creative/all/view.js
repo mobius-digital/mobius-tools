@@ -48,6 +48,8 @@ export function vsPill(now, before, fmt = money, { lowBetter = false, neutral = 
 }
 /** Just the pill, for a table cell. */
 export function pillCell(now, before, { lowBetter = false, neutral = false } = {}) {
+  /* nothing now and nothing before: no change to show, and not "New" either */
+  if (+now === 0 && +before === 0 && now != null && before != null) return '';
   const p = tone(pillOf(changeOf(now, before), { lowBetter }), neutral);
   return p ? stateChip(p.tone, p.words) : h('span', { class: 'cx-q' }, 'New');
 }
