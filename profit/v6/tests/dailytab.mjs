@@ -46,6 +46,8 @@ await ok('the model: yesterday, the day stepper inside the window, the four numb
   assert.equal(older.yesterday, false); assert.equal(older.name, 'Tuesday'); assert.equal(older.next, '2026-12-02');
   const oldest = dailyModel({ ...a, date: a.oldest });
   assert.equal(oldest.prev, null, 'no day before the oldest');
+  assert.equal(m.whole(255.69), '$256', 'table money is whole dollars so a phone column never wraps');
+  assert.equal(m.whole(1750), '$1,750');
 });
 
 await ok('no numbers, no goal, a store-only brand', () => {
