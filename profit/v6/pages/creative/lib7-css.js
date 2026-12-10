@@ -90,7 +90,7 @@ export const LIB7_CSS = `
   .l7-lib-acts { width: 100%; margin-left: 0; }
   /* three tabs on a phone: tighter, and the row scrolls sideways if a count makes it wider than the card */
   .l7-lib-tabs .l7-tabs button { padding-inline: 8px; }
-  .l7-lib-tabs .l7-tabs { scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 24px), transparent); }
+  .l7-lib-tabs .l7-tabs { scrollbar-width: none; }
   .l7-lib-tabs .l7-tabs::-webkit-scrollbar { display: none; }
   /* one filter row that scrolls sideways, an edge fade saying more is there, so the photos start higher */
   .l7-lib-chips { margin-bottom: 14px; }

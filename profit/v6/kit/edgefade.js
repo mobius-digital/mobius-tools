@@ -21,5 +21,9 @@ export function edgeFade(row) {
   row.addEventListener('scroll', mark, { passive: true });
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(mark).observe(row);
   else if (typeof requestAnimationFrame !== 'undefined') requestAnimationFrame(mark);
+  /* the box keeps its width when the words inside change: a web font landing, a picked tab turning bold, new tabs */
+  try { if (typeof document !== 'undefined' && document.fonts && document.fonts.ready) document.fonts.ready.then(mark, () => {}); } catch { /* no font API */ }
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(() => (typeof requestAnimationFrame !== 'undefined' ? requestAnimationFrame(mark) : mark()))
+    .observe(row, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['aria-selected'] });
   return row;
 }

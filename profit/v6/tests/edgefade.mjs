@@ -50,5 +50,7 @@ await ok('every in-page tab row wears the fade, and the CSS draws it', () => {
   const css = read('app.css');
   for (const s of ['r', 'l', 'l r']) assert.ok(css.includes(`[role="tablist"][data-fade="${s}"]`), s);
   assert.doesNotMatch(read('v7-system.css'), /l7-bar7:has\(\[role="tablist"\]\) \{ -webkit-mask/);
+  assert.doesNotMatch(read('pages/creative/lib7-css.js'), /\.l7-lib-tabs \.l7-tabs \{[^}]*mask-image/);
+  assert.ok(css.includes('[role="tablist"][data-fade] { scroll-padding-inline: 24px; }'));
 });
 done('edgefade');
