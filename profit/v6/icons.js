@@ -68,6 +68,9 @@ const ICON = {
   sun: '<circle cx="12" cy="12" r="4"/>' + p('M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4'),
   moon: p('M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z'),
   menu: p('M4 7h16M4 12h16M4 17h16'),
+  /* Menu v2 (Dec 9 2026): Files, and the rail's open / fold button (a panel with its side column) */
+  folder: p('M3 6.5A1.5 1.5 0 0 1 4.5 5h4.6l2 2.2h8.4A1.5 1.5 0 0 1 21 8.7V18a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z'),
+  sidebar: p('M4 4.5h16v15H4zM9.5 4.5v15'),
   signout: p('M10 5H5v14h5M14 8l4 4-4 4M18 12H9'),
   empty: p('M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10'),
   wallet: p('M4 7h15v12H4zM4 7l11-3v3M15 13h2'),

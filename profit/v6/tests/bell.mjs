@@ -16,7 +16,7 @@ const { resetSample, breakSample, PEOPLE } = await import('../pages/my-day/sampl
 const { loadBell, bellArgs, bellWrite, forgetWaiting, loadWaiting } = await import('../bell.js');
 const { session, setSession } = await import('../session.js');
 const { setWriter } = await import('../write.js');
-const { lineOf } = await import('../menu.js');
+const { lineOf, movedRoute } = await import('../menu.js');
 const { BUILT } = await import('../router.js');
 
 await useFixtures();
@@ -130,9 +130,11 @@ await ok('every address is a v6 page or an outside link, never the old app (audi
     assert.ok(!/v5\//.test(u), 'never the old app: ' + u);
     const m = /^#\/(brand|agency)\/([^/?]+)\/([a-z-]+)\/([a-z-]+)(\?.*)?$/.exec(u);
     assert.ok(m, 'v6 address: ' + u);
-    const line = lineOf(m[3]);
+    /* Menu v2: an old address (Creative > Production, My day) opens its new place in the new look (router normalise) */
+    const mv = movedRoute(m[3], m[4]);
+    const line = lineOf(mv ? mv.line : m[3]);
     assert.ok(line, 'a v6 line: ' + u);
-    assert.ok(line.id === 'ads' || line.tabs.some(t => t.id === m[4]), 'a v6 tab: ' + u);
+    assert.ok(line.id === 'ads' || line.tabs.some(t => t.id === (mv ? mv.tab : m[4])), 'a v6 tab: ' + u);
     assert.ok(BUILT.has(m[3] + '/' + m[4]), 'a built v6 page, never the placeholder: ' + u);
   }
 });

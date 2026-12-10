@@ -123,7 +123,7 @@ function draw(el, ctx, d) {
   const n = countOf(bell);
   const { mine: own, agency } = split(bell);
   const me = mine(d.board);
-  ctx.setHead({ title: 'My day', sub: (d.person.name ? d.person.name + ', ' : '') + dayWords(d.today),
+  ctx.setHead({ title: isV7() ? 'Tasks' : 'My day', sub: (d.person.name ? d.person.name + ', ' : '') + dayWords(d.today),
     actions: isV7() ? [] : d.writes ? [me && me.state !== 'out' ? button("I'm out today", { kind: 'ghost', size: 'sm', onClick: askOut }) : null, button('Task', { size: 'sm', icon: 'plus', onClick: () => addTask(d, ctx.brand) })].filter(Boolean) : [] });
   if (isV7()) { const at = location.hash.split('?')[0]; import('./myday7.js').then(V => { if (location.hash.split('?')[0] !== at || !el.isConnected) return; V.renderMyDay7(el, ctx, d, { act, openPlan, askOut, addTask, TICKED, clock }); }); return; }
   const failed = bell.failed && bell.failed.length ? 'Could not read: ' + bell.failed.join(', ') : null;
@@ -145,7 +145,8 @@ function draw(el, ctx, d) {
 }
 
 export default {
-  title: 'My day',
+  /* Menu v2: the new look calls it Tasks (Work > Tasks) */
+  title: () => (isV7() ? 'Tasks' : 'My day'),
   controls: [],
   load: () => loadData(),
   render(el, ctx, d) {

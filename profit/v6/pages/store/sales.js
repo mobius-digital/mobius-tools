@@ -144,8 +144,10 @@ function sampleCharts(ctx) {
   return [a, b];
 }
 
+/* Menu v2: the new look calls this tab Store > Overview */
+const SALES_T = () => (isV7() ? 'Overview' : 'Sales');
 export default {
-  title: 'Sales',
+  title: () => SALES_T(),
   controls: ['range', 'compare'],
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
@@ -153,9 +155,9 @@ export default {
   },
   render(el, ctx, d) {
     storeStyles();
-    if (d.agency) { ctx.setHead({ title: 'Sales' }); el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
+    if (d.agency) { ctx.setHead({ title: SALES_T() }); el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
     const s = d.sales;
-    ctx.setHead({ title: 'Sales', asOf: s.asOf, sources: [{ id: s.source ? s.source.id : 'shopify', name: s.source ? s.source.name : 'Shopify', asOf: s.asOf ? Date.parse(s.asOf) : null, state: s.state === 'error' ? 'error' : 'ok' }] });
+    ctx.setHead({ title: SALES_T(), sub: isV7() ? 'Store sales and Store MER' : null, asOf: s.asOf, sources: [{ id: s.source ? s.source.id : 'shopify', name: s.source ? s.source.name : 'Shopify', asOf: s.asOf ? Date.parse(s.asOf) : null, state: s.state === 'error' ? 'error' : 'ok' }] });
     if (s.state === 'not_connected') { el.append(empty({ title: 'The store is not connected', text: 'Connect Shopify or Triple Whale in Brand settings to see store sales.', icon: 'plug' })); return; }
     /* the new look: its own page on the v7 kit (sales7.js) */
     if (isV7()) {

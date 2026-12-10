@@ -14,7 +14,7 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand, movedRoute } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
@@ -52,6 +52,10 @@ export function normalise(r) {
     /* the sample world opens the design sheet and the gallery for the team; never for a client (they say "All brands") */
     if (canOpen(line, role) || (SAMPLE && role !== 'client' && (r.top === 'design' || r.top === 'gallery') || (SAMPLE && role !== 'client' && r.top === 'kit'))) return { top: r.top, view: 'brand', brand: brand ? brand.slug : null, line: r.top, tab: 'index' };
   }
+  /* Menu v2 (Dec 9 2026): an old address opens the line's new place (Creative > Production is Work > Production,
+     Creative > Library is Files, My day is Tasks, Plan > Calendar is Calendar), and back again in the old look */
+  const mv = movedRoute(r.line, r.tab);
+  if (mv) r = { ...r, line: mv.line, tab: mv.tab };
   /* an agency line (All brands, Team, Money, Clients, Approvals) always opens the agency view */
   const asked = lineOf(r.line, brand);
   if (asked && asked.view === 'agency' && role !== 'client') { view = 'agency'; brand = null; }
@@ -136,8 +140,11 @@ let importer = key => import(`./pages/${key}.js`);
 /** A test door: swap how a page module is imported (and forget the ones kept). */
 export function _setImporter(fn) { importer = fn; MODS.clear(); }
 
+/** The page module a line's tab opens: the tab's own page (Menu v2's Work lines open an existing page), else
+    pages/<line>/<tab>.js. */
+export const pageKey = (line, tab) => (tab && tab.page) || (line && line.id) + '/' + (tab && tab.id);
 function importPage(line, tab) {
-  const key = line + '/' + tab;
+  const key = pageKey(line, tab);
   if (!BUILT.has(key)) return Promise.resolve(null);
   /* a failed import (a dropped connection, a deploy mid visit) is not kept: the next visit or Try again imports again.
      When the app was loaded from an older deploy (/_v/<build>/ answers 404 for an old build), reload once so the whole
@@ -173,6 +180,8 @@ BUILT.add('requests/index');
 /* Morning report (2026-12-08): the owner's 5am and 4pm read */
 BUILT.add('morning/index');
 BUILT.add('checkin/index');
+/* Menu v2: the Overview that links an area's tabs (Creators, Reports) */
+BUILT.add('overview/index');
 
 BUILT.add('creative/production');
 BUILT.add('production/index');
@@ -197,7 +206,7 @@ function plainFrame(el) {
 /* Lines with no v6 page yet open the matching page of the current app (?open=<id>&act=<brand id|all>). */
 const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'store/funnel': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
 function oldLink(line, tab, brand) {
-  const id = OLD[line.id + '/' + tab.id] || OLD[line.id + '/index'];
+  const id = OLD[pageKey(line, tab)] || OLD[line.id + '/index'];
   const a = document.createElement('a'); a.className = 'btn primary';
   a.href = '../?' + (id ? 'open=' + id + '&' : '') + 'act=' + encodeURIComponent(brand ? brand.id : 'all');
   a.textContent = 'Open in the current ' + APP_NAME; return a;
@@ -236,7 +245,7 @@ async function showPage(route, { soft = false } = {}) {
     /* v7: an Ads platform the brand has not connected opens its own page (the not-connected state), as normalise() promises */
     || (isV7() && line.id === 'ads' && AD_PLATFORMS.find(p => p.id === route.tab)) || line.tabs[0];
   let m, failed = null;
-  try { m = await importPage(line.id, tabDef.id); } catch (e) { m = null; failed = e; }
+  try { m = await importPage(line, tabDef); } catch (e) { m = null; failed = e; }
   if (my !== ticket) return;
   const controls = (m && m.controls) || [];
   const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode'), attr: m && m.attrLine !== undefined ? m.attrLine : null }) : plainFrame(document.getElementById('app'));
@@ -407,6 +416,9 @@ export const missingText = slug => `No brand "${String(slug || '').slice(0, 40)}
 
 function sayRefused(raw, route) {
   let text = null;
+  /* an old address that moved (Menu v2: Creative > Production is Work > Production) is not a refusal */
+  const mv = movedRoute(raw.line, raw.tab);
+  if (mv) raw = { ...raw, ...mv };
   if (route.missing) {
     text = null;
   } else if (!raw.top && raw.view === 'agency' && route.view !== 'agency') {

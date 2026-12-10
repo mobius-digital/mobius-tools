@@ -36,7 +36,8 @@ async function readAll(act, { fresh = false } = {}) {
 /* No load(): the page reads inside render (as Production does), so a newer saved read (lx:fresh) never redraws the
    grid under an open sheet. Each render gets a ticket; an answer for an older ticket is dropped. */
 export default {
-  title: 'Library',
+  /* Menu v2: the new look calls it Files (Work > Files) */
+  title: () => (isV7() ? 'Files' : 'Library'),
   controls: [],
   render(el, ctx) {
     /* the new look has its own page (lib7.js); the old look below is unchanged */

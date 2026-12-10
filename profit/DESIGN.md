@@ -145,8 +145,13 @@ Phone: `--r1` 28px, the rest unchanged.
 
 ## 5. Layout
 
-- **The rail**: 72px, left, icons only (24px line icons, 1.5px stroke), a pill marker behind the active one,
-  labels as tooltips; the mode switch and Agency sit in its foot. On phones it becomes a bottom bar of 5. **[Locus]**
+- **The rail**: open by default, 240px, left, with labels in small-caps groups (Numbers, Work, Agency); a line
+  with pages gets a chevron that opens them in place (one open at a time). The fold button (remembered per person)
+  turns it into the 72px icon rail (24px line icons, 1.5px stroke, a pill marker behind the active one), where
+  hovering or focusing an icon opens a flyout card with its pages. The mode switch, bell and person sit in its
+  foot. On phones it becomes a bottom bar of 5 plus More, grouped the same way. **[Locus: Menu v2, 12-09]**
+- **The breadcrumb**: Area > Page in the top bar after the brand chip, the area clickable; only where the area has
+  pages. **[Locus: Menu v2]**
 - **The chip bar**: one row at the top: brand chip, date chip, compare chip, then Updated, Share, the person.
   Chips are flat pills: one fill, a 1px border. **[Locus: Cole 12-05]**
 - **The grid**: 12 columns, 24px gaps, page max 1440px, 32px side margins (16px on phones).

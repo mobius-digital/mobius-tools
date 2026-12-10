@@ -8,7 +8,7 @@
    proposal is only words until decide(..., true) sends ask.apply { id }. */
 
 import { AI_NAME } from '../../config.js';
-import { lineOf } from '../../menu.js';
+import { lineOf, movedRoute } from '../../menu.js';
 import { can, viewOnly } from '../../session.js';
 
 /* the only two writes this folder sends (tests/ask.mjs scans for any other) */
@@ -33,12 +33,15 @@ export function historyOf(thread = []) {
     .flatMap(t => [{ role: 'user', text: String(t.q) }, { role: 'assistant', text: String(t.text || '') }]);
 }
 
+/* Menu v2 moved pages (Tasks, Files, Production, Calendar): Ask keeps reading them by their old ids, so the page
+   context stays the same as before the move */
+const screenId = r => { const m = movedRoute(r.line, r.tab, false); return m ? m.line + '/' + (m.tab || 'index') : r.line + '/' + (r.tab || 'index'); };
 const routeText = r => (r ? '#/' + [r.view || 'brand', r.brand || 'all', r.line, r.tab || 'index'].join('/') : null);
 /** What the person is looking at: page, brand and dates. No page summary yet (cut in this build). */
 export function screenOf({ route, brand, win, title } = {}) {
   return {
     screen: String(title || '').trim() || 'This page',
-    screen_id: route ? route.line + '/' + (route.tab || 'index') : 'ask',
+    screen_id: route ? screenId(route) : 'ask',
     route: routeText(route),
     brand_selected: brand ? brand.name : 'Agency view (every client)',
     act_id: brand ? brand.id : null,
