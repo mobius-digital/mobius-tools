@@ -9,6 +9,10 @@ export const SPANS = [{ id: '7', label: 'Last 7 days', preset: '7d' }, { id: '30
 export const spanFrom = q => SPANS.find(s => s.id === new URLSearchParams(String(q || '')).get('days')) || SPANS[0];
 const okN = v => v !== null && v !== undefined && v !== '' && isFinite(+v);
 const slugOf = b => encodeURIComponent(b.slug || b.id);
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shortDay = d => MON[+String(d).slice(5, 7) - 1] + ' ' + +String(d).slice(8, 10);
+/** More than one currency among the ranked rows: the sort is on each brand's own numbers, so the page says so. */
+export const mixedCurrency = rows => new Set(rows.map(r => r.cur)).size > 1;
 
 /** The best Meta ads across every brand: credited sales first, then ROAS. Ads with no credited sale are left out. */
 export function bestAds(perBrand = [], { top = 12 } = {}) {
@@ -35,6 +39,9 @@ export function bestSends(perBrand = [], { top = 8 } = {}) {
     if (!p || !p.brand) continue;
     const m = p.model;
     if (!m || m.error) { missed.push({ name: p.brand.name, why: m && m.noKey ? 'Klaviyo is not connected' : (m && m.error) || p.note || 'Klaviyo did not answer' }); continue; }
+    /* results Klaviyo did not return, and sends older than the newest 60 it lists, are said, never dropped quietly */
+    if (m.reason) missed.push({ name: p.brand.name, why: (m.sent || []).every(r => r.notRead) ? 'Klaviyo did not return results' : 'Klaviyo did not return results for its texts' });
+    if (m.covered === false && m.coverFrom) missed.push({ name: p.brand.name, why: 'only sends since ' + shortDay(m.coverFrom) + ' counted, Klaviyo lists the newest 60' });
     for (const r of m.sent || []) {
       if (r.notRead || !okN(r.sales) || +r.sales <= 0) continue;
       all.push({ id: String(r.id), messageId: r.message_id || r.id, brand: p.brand.name, brandId: p.brand.id, brandRef: p.brand, cur: p.brand.currency || 'USD',

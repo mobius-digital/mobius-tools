@@ -43,6 +43,19 @@ await ok('sends: ranked by Klaviyo sales, unread results never ranked as $0, no 
   assert.deepEqual(r.missed, [{ name: 'Gamma', why: 'Klaviyo is not connected' }]);
 });
 
+await ok('sends: results Klaviyo did not return, and sends past the newest 60, are said under the card', async () => {
+  const r = bestSends([
+    { brand: A, model: { reason: 'Klaviyo answered but did not return results', sent: [{ id: 'c1', notRead: true, sales: null }] } },
+    { brand: B, model: { covered: false, coverFrom: '2026-11-24', sent: [{ id: 's1', sales: 50, recipients: 10 }] } },
+  ]);
+  assert.deepEqual(r.rows.map(x => x.id), ['s1']);
+  assert.deepEqual(r.missed, [{ name: 'Alpha', why: 'Klaviyo did not return results' }, { name: 'Beta Golf', why: 'only sends since Nov 24 counted, Klaviyo lists the newest 60' }]);
+});
+
+await ok('ads are always read on Triple Whale last click, whatever model a person saved', async () => {
+  assert.match(read('pages/all-brands/best-reads.js'), /ads\(b, win, \{ model: 'tw_pixel' \}\)/);
+});
+
 await ok('the answer names the brand with the most winners', async () => {
   assert.equal(leaderLine([{ brand: 'Alpha' }, { brand: 'Beta' }, { brand: 'Alpha' }], 'ad'), 'Alpha has 2 of the 3 best ads.');
   assert.equal(leaderLine([{ brand: 'Alpha' }, { brand: 'Beta' }], 'send'), 'Alpha has the top send; no brand has more than one.');
