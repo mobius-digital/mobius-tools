@@ -45,6 +45,7 @@ import { snapshotPublic, handleSnapshot } from './snapshot.js';
 import { clientPagePublic, handleClientPage } from './clientpage.js';
 import { handleHub, isGift, giftIds } from './hub.js';
 import { productFlow, flowIds, flowNameIds, nameFlow, retiredMark, categoryLookup } from './productflow.js';
+import { lifecycleOf, lifecycleIds, nameLifecycle } from './lifecycle.js';
 import { handleExpenses, loadExpenses, spread, applyAdSpend, netAfter, netInPosts } from './expenses.js';
 import { handleCosts, costsPage, loadCostRules, ruleCosts, shippingRuled, partlyCosted } from './costs.js';
 // The account-health worker is the Mobius auth server (it mints the Google sessions).
@@ -1761,12 +1762,14 @@ async function customerJourney(env, acct, winFrom, winTo) {
     next: nextTop.map(([id, n]) => ({ id, name: name(id), ...sold(id), customers: n })),
   };
   /* first product -> second order, by product and category, gifts left out (additive, v7 Customers 2026-12-02) */
+  let giftOf = () => false;
   try {
     const all = flowIds(certain);
     const [prices, gifts, types, catSet] = await Promise.all([productPrices(env, acct, all).catch(() => ({})), giftIds(env, acct.act_id).catch(() => new Set()), productTypes(env, acct, all).catch(() => ({})), productCategorySet(env, acct.act_id).catch(() => null)]);
     /* the brand's own categories (Brand settings > Categories: collections and custom) when it set any, else the product type */
     const own = categoryLookup(catSet);
     const typeOf = own || (id => types[id]);
+    giftOf = id => isGift(id, prices[id], gifts);
     let raw = productFlow(certain, { isGift: id => isGift(id, prices[id], gifts), typeOf });
     /* the ids the flow names may be unpriced on a first load (an unlisted add-on): read them (one store read at most,
        misses are kept a day), then filter again with their prices so a protection line never shows as "next" */
@@ -1782,6 +1785,18 @@ async function customerJourney(env, acct, winFrom, winTo) {
     products.flow = nameFlow(raw, { ...titles, ...named }, st.statuses);
     products.flow.category_source = own ? 'brand' : 'type';
   } catch { /* the flow is extra: the rest of the journey still answers */ }
+
+  /* Lifecycle, Retention, Product paths and Groups (lifecycle.js, v7 Customers 2026-12-10): paying orders only, every
+     customer's orders by number, with the click before each. Extra like the flow: a failure leaves it out. */
+  let lifecycle;
+  try {
+    const raw = lifecycleOf(people, { from: winFrom, to: winTo, histTo, reliableFrom, isGift: giftOf });
+    const lids = lifecycleIds(raw).filter(id => !(id in titles));
+    const more = lids.length ? await productTitles(env, acct, lids).catch(() => ({})) : {};
+    const all = { ...titles, ...more };
+    if (lids.length) st = await productStatuses(env, acct).catch(() => st);
+    lifecycle = nameLifecycle(raw, all, id => !!retiredMark(id, all[id], st.statuses).retired);
+  } catch { lifecycle = { error: true }; }
 
   /* Where orders come from: first orders vs repeat orders, by last-platform-click source,
      grouped into what a strategist decides on: paid (which platform), email and SMS, or on
@@ -1803,7 +1818,7 @@ async function customerJourney(env, acct, winFrom, winTo) {
     first_aov: firstAov, returning_aov: returningAov, repeat_rate_ever: certain.length ? repeaters.length / certain.length : null,
     days_to_second: gapMedian, gap_buckets: gapBuckets(repeaters), gap_by_order: gapByOrder(certain), orders_per_customer_365: ordersPerCustomer365,
     curve, ltv_cac: lc365 ? { horizon: 365, ...lc365 } : lc90 ? { horizon: 90, ...lc90 } : null,
-    cohorts: cohorts.slice(-14), products, sources, window: win,
+    cohorts: cohorts.slice(-14), products, sources, window: win, lifecycle,
   };
 }
 

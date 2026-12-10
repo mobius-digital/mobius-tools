@@ -12,6 +12,7 @@ import { soft, pivotOf } from './shared.js';
 import { swallowed } from '../platform/log.js';
 import { productCatalog, isGift } from './titles.js';
 import { productFlow, nameFlow, retiredMark, categoryLookup } from './productflow.js';
+import { lifecycleOf, lifecycleIds, nameLifecycle } from './lifecycle.js';
 
 const HORIZONS = [30, 60, 90, 180, 365];
 /* Days from first to second order, binned (v6 Customers > Value, 2026-12-01). Same lines in profit/worker/src/worker.js. */
@@ -206,6 +207,20 @@ function windowOf(people, from, to) {
   return { from, to, orders, returning_orders: back, returning_share: orders ? pct(back, orders) : null, revenue, returning_revenue: backRev };
 }
 
+/* Lifecycle, Retention, Product paths and Groups (lifecycle.js, v7 Customers 2026-12-10): paying orders only, every
+   customer's orders by number with the click before each. Extra like the flow: a failure leaves it out. */
+async function lifecycleFor(ctx, acct, people, opts) {
+  const cat = acct.tw_shop ? await soft(productCatalog(ctx, acct), null, 'product names could not be read, ids are shown instead') : null;
+  const { prices = {}, gifts = new Set(), titles = {}, statuses = {} } = cat || {};
+  try {
+    const raw = lifecycleOf(people, { ...opts, isGift: id => isGift(id, prices[id], gifts) });
+    return lifecycleIds(raw).length ? nameLifecycle(raw, titles, id => !!retiredMark(id, titles[id], statuses).retired) : raw;
+  } catch (e) {
+    swallowed('the lifecycle could not be built, the rest of the journey answers', e);
+    return { error: true };
+  }
+}
+
 /** The journey of one brand's customers. { have: false, reason } when there are no order rows. */
 export async function customerJourney(ctx, acct, winFrom, winTo) {
   const rows = await soft(ctx.db.all('store.ordersAll', { act: acct.act_id }), [], 'the order rows could not be read');
@@ -233,5 +248,6 @@ export async function customerJourney(ctx, acct, winFrom, winTo) {
     curve, ltv_cac: lc365 ? { horizon: 365, ...lc365 } : lc90 ? { horizon: 90, ...lc90 } : null,
     cohorts: cohorts.slice(-14), products: await productsOf(ctx, acct, certain),
     sources: { first: sourceMix(certain.map(c => c.orders[0])), repeat: sourceMix(repeatOrders) },
-    window: windowOf(people, winFrom, winTo) };
+    window: windowOf(people, winFrom, winTo),
+    lifecycle: await lifecycleFor(ctx, acct, people, { from: winFrom, to: winTo, histTo, reliableFrom }) };
 }

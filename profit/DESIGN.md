@@ -281,6 +281,17 @@ Parts these pages share (`pages/creative/all/view.js`):
 - Sales are Triple Whale's last click credit per ad, never a platform's own purchases, so these pages have no attribution picker (What works keeps its own). A brand with no Triple Whale shows spend and clicks with a note. A cell that cannot be filled says why on tap ("Not credited ?"), never a made up 0. Spend, CTR, CPM and frequency are the platform's.
 - Rank shading skips zeros, a column of one, and gives ties the same shade.
 
+## 5k. Customers: lifecycle, retention, paths and groups (Hiro game plan step 5, 2026-12-10)
+
+Customers' new look tabs are Overview (the Value page), Lifecycle, Retention, Product paths, Groups, Channel overlap (menu.js `TABS_V7.customers`; the old look keeps Overview and Channel overlap, and a link to a new tab opens its Customers page). Everyone sees them, clients too, so the words are plain and there is no team only control and no sync button. Each page owns one question:
+
+- **Lifecycle**: who bought for the first, second or third time, and did an ad or email bring them? ONE segmented bar of orders by order number. Solid = an ad or email click came first (Triple Whale's last click), striped = no click; the stripes are a pattern, so the split never rests on color alone. A legend under it carries each count, its share and its pill. Then one card with four views (`?view=`): First-time customers, Returning customers, Time between orders, Winbacks (a gap of 90+ days). Hiro credits email only; we split ad click, email or SMS click and no click.
+- **Retention**: how fast do first-time buyers order again? The come-back curve (share back by weeks since the first order, 1, 3, 6 and 12 months marked, ember line on its gradient, arrow keys walk the weeks) keeps its own window: all order history. Its 3 month tile compares the newest 90 days of buyers who are all 90 days in with the 90 days before. Then a shaded month table (the stronger the color the better, a dash with "Too new to judge" when not every buyer of the month is that far in). Spend since first order stays the cohort table on Overview, linked, not drawn twice.
+- **Product paths**: what do they buy first, second and third? Three stepped columns that follow the picks (`?first=`, `?then=`), then a table (started with, next bought, people, share) shaded by rank. A path needs 5 or more people. No change pill: paths read the whole history, so there is no honest period before.
+- **Groups**: who are the customers now, and how did they move? Eight plain groups, first match wins (Gone a year, Best customers, Came back, New, Bought once recently, Big spenders slipping, Slipping away, Bought once and gone quiet). One named bar per group with its change on the period before, a table with pills (fewer is better for the slipping groups) and a row opens who came in and went out (`?group=`).
+
+Where the numbers come from: `/api/customers` `journey.lifecycle`, worked out in the worker by `lifecycle.js` from Triple Whale's order history. The same file sits in three places (profit worker, engine worker, `pages/customers/life/core.js` for the sample world); a test fails if they differ. Paying orders only ($0 orders and guest checkouts out). Products are only what is new in a cart. Customers first seen in the first 60 days of history are left out of Retention and Paths. No Triple Whale, an answer from before this, or no paying orders: a blue note with why and what happens next, never a 0.
+
 ## 6. Motion
 
 | Token | Value | Job | Source |

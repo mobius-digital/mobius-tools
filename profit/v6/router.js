@@ -116,6 +116,10 @@ export const BUILT = new Set([
   'email/campaigns',
   'email/flows',
   'customers/value',
+  'customers/lifecycle',
+  'customers/retention',
+  'customers/paths',
+  'customers/groups',
   'customers/overlap',
   'ads/channels',
   'ads/orders',
@@ -213,7 +217,7 @@ function plainFrame(el) {
   } };
 }
 /* Lines with no v6 page yet open the matching page of the current app (?open=<id>&act=<brand id|all>). */
-const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/overview': 'tests', 'creative/themes': 'tests', 'creative/wearing': 'tests', 'creative/tests': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'store/funnel': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
+const OLD = { 'sale-day/index': 'warlive', 'creative/what-works': 'tests', 'creative/overview': 'tests', 'creative/themes': 'tests', 'creative/wearing': 'tests', 'creative/tests': 'tests', 'creative/production': 'production', 'creative/library': 'library', 'store/sales': 'store', 'store/products': 'stock', 'store/website': 'website', 'store/funnel': 'website', 'customers/value': 'customers', 'customers/overlap': 'customers', 'customers/repeat': 'customers', 'customers/lifecycle': 'customers', 'customers/retention': 'customers', 'customers/paths': 'customers', 'customers/groups': 'customers', 'plan/pace': 'month', 'plan/profit': 'profit', 'plan/calendar': 'calendar', 'changes/index': 'changes', 'all-brands/index': 'morning', 'team/index': 'workload', 'money/index': 'economics', 'clients/index': 'settings', 'approvals/index': 'buyer', 'my-day/index': 'mywork', 'settings/index': 'settings' };
 function oldLink(line, tab, brand) {
   const id = OLD[pageKey(line, tab)] || OLD[line.id + '/index'];
   const a = document.createElement('a'); a.className = 'btn primary';

@@ -4,6 +4,8 @@
                                              gallery's channel overlap sample)
    Copper Kettle Pets has no Triple Whale: no journey, an empty paths answer. Summit Sticks shares Northlake's shapes. */
 
+import { sampleLifecycle } from './life/sample.js';
+
 export const NL = 'brand_northlake_golf', CK = 'brand_copper_kettle_pets';
 const NO_TW = 'No order history from Triple Whale yet. It fills in overnight once the brand has a Triple Whale shop.';
 
@@ -97,6 +99,8 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
       sources: { first: [['meta', 5180], ['google', 2350], ['own', 1120], ['email', 480], ['tiktok', 290]].map(([source, orders]) => ({ source, orders, share: orders / 9420 })),
         repeat: [['email', 2410], ['own', 1630], ['meta', 1150], ['google', 760], ['tiktok', 90]].map(([source, orders]) => ({ source, orders, share: orders / 6040 })) },
       window: { from, to, orders: 1039, returning_orders: 411, returning_share: 411 / 1039, revenue: 90500, returning_revenue: 35850 },
+      /* Lifecycle, Retention, Product paths and Groups: made up customers run through the workers' own lines */
+      lifecycle: sampleLifecycle(act, from, to),
     },
   };
 }

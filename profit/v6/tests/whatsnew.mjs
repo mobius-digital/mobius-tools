@@ -56,6 +56,7 @@ await ok('every link is a real menu line and one of its tabs', () => {
     if (line.id === 'email') EMAIL_V7.tabs.forEach(t => tabs.add(t.id));
     if (line.id === 'store') STORE_V7.tabs.forEach(t => tabs.add(t.id));
     if (line.id === 'creative') TABS_V7.creative.forEach(t => tabs.add(t.id));
+    if (line.id === 'customers') TABS_V7.customers.forEach(t => tabs.add(t.id));
     assert.ok(tabs.has(i.link.tab || 'index'), i.id + ': ' + i.link.line + ' has no tab ' + i.link.tab);
     /* an item everyone sees must link to a page a client may open */
     if (!i.who || i.who === 'all') assert.ok(canOpen(line, 'client'), i.id + ': a client cannot open ' + line.id);
