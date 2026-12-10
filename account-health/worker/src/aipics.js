@@ -279,8 +279,48 @@ export async function copyToCard(env, pic, card, who) {
   return id;
 }
 
+/** A picture that already sits in Slack (the client posted it, or we did) goes onto a scene without a download:
+ *  files.info with the bot token, the original into R2 as an 'ai' file, then setFile. Body {pic_id, file, size}. */
+export async function fromSlack(env, d, body, who) {
+  await ensurePics(env);
+  const p = await picRow(env, body.pic_id);
+  const fid = String(body.file || '').trim();
+  if (!/^F[A-Z0-9]{6,}$/.test(fid)) throw err(400, 'Give the Slack file id (F...).');
+  if (body.size === '4k' && !['approved', 'final'].includes(p.status)) throw err(400, 'The 4K goes on after the client approves.');
+  const tok = env.SLACK_BOT_TOKEN;
+  if (!tok) throw err(400, 'Slack is not connected.');
+  const info = await fetch(`https://slack.com/api/files.info?file=${encodeURIComponent(fid)}`, { headers: { Authorization: `Bearer ${tok}` } }).then(r => r.json()).catch(() => null);
+  if (!info || !info.ok || !info.file) throw err(400, `Slack would not give that file${info && info.error ? ` (${info.error})` : ''}.`);
+  const f = info.file;
+  if (!/^image\//.test(f.mimetype || '')) throw err(400, 'AI pictures are images.');
+  const res = await fetch(f.url_private_download || f.url_private, { headers: { Authorization: `Bearer ${tok}` } });
+  if (!res.ok) throw err(400, `Slack did not send the file (${res.status}).`);
+  const buf = await res.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > 50 * 1024 * 1024) throw err(400, 'That file is empty or too big.');
+  const id = rid(), name = String(f.name || 'picture.png');
+  const key = `work/${p.act_id}/${p.batch_id}/${id}-${name.replace(/[^\w.-]+/g, '_')}`;
+  await env.MEDIA.put(key, buf, { httpMetadata: { contentType: f.mimetype } });
+  await env.DB.prepare(`INSERT INTO p_work_file (id, batch_id, act_id, kind, version, ad, r2_key, name, mime, size, by_email, by_name, src) VALUES (?1, ?2, ?3, 'ai', NULL, NULL, ?4, ?5, ?6, ?7, ?8, ?9, ?10)`)
+    .bind(id, p.batch_id, p.act_id, key, name, f.mimetype, buf.byteLength, /@/.test(who || '') ? String(who).toLowerCase() : null, nameOf(who), `slack:${fid}`).run();
+  return { ...(await setFile(env, d, { pic_id: p.id, file_id: id, size: body.size === '4k' ? '4k' : '2k' }, who)), file_id: id };
+}
+
+/** An approval the client gave somewhere else (in Slack, on a call): who, when, where. Body {pic_id, by, at, link}. */
+export async function recordApproval(env, d, body, who) {
+  await ensurePics(env);
+  const p = await picRow(env, body.pic_id);
+  if (!p.file_id) throw err(400, 'Put the picture on first.');
+  const by = keep(body.by, 80); if (!by) throw err(400, 'Who approved it?');
+  const at = body.at && !isNaN(new Date(body.at)) ? new Date(body.at).toISOString().replace('T', ' ').slice(0, 19) : null;
+  const link = /^https:\/\//.test(String(body.link || '')) ? keep(body.link, 300) : '';
+  await touch(env, p.id, `status = CASE WHEN status = 'final' THEN status ELSE 'approved' END, decided_by = ?2, decided_at = COALESCE(?3, datetime('now')), sent_at = COALESCE(sent_at, ?3, datetime('now')), note = ?4`,
+    [by, at, link ? `Approved in Slack: ${link}` : 'Approved outside Locus.']);
+  await log(env, d, p.batch_id, `"${p.scene}": ${by} approved it${link ? ' in Slack' : ''} (recorded by ${nameOf(who)}).`, who);
+  return { ok: true, status: p.status === 'final' ? 'final' : 'approved' };
+}
+
 /* ---------- routes ---------- */
-const PATHS = new Set(['', '/save', '/file', '/check', '/status', '/delete', '/send', '/fingerprint', '/library'].map(p => `/api/production/pics${p}`));
+const PATHS = new Set(['', '/save', '/file', '/check', '/status', '/delete', '/send', '/fingerprint', '/library', '/slack', '/record'].map(p => `/api/production/pics${p}`));
 export const isPicPath = path => PATHS.has(path);
 export async function picRoutes(request, env, url, path, json, d, who, body) {
   const origin = url.origin;
@@ -294,5 +334,7 @@ export async function picRoutes(request, env, url, path, json, d, who, body) {
   if (path === '/api/production/pics/delete') return json(await deletePic(env, d, body, who));
   if (path === '/api/production/pics/send') return json(await sendPics(env, d, body, who));
   if (path === '/api/production/pics/fingerprint') return json(await saveFingerprint(env, body));
+  if (path === '/api/production/pics/slack') return json(await fromSlack(env, d, body, who));
+  if (path === '/api/production/pics/record') return json(await recordApproval(env, d, body, who));
   return json({ error: 'not found' }, 404);
 }
