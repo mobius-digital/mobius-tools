@@ -68,12 +68,33 @@ function override(param, key) {
   return /^https?:\/\/\S+$/i.test(v) ? v : '';
 }
 
+/* THE TEST COPY (Back office step 3): dev.<site> and every PR preview of the staging site worker
+   (pr-<n>-<site worker>-staging.<org>.workers.dev) call the -staging workers, which read the test database and hold
+   every outbound send. A preview calls the same PR's worker previews (pr-<n>-<worker>-staging...), uploaded by
+   staging.yml on every PR push. */
+const testHost = h => {
+  h = String(h || '').toLowerCase();
+  if (h === 'dev.' + APP_WORD + '.com' || h === 'dev.mobius' + APP_WORD + '.com') return { on: true, pr: '' };
+  const m = h.match(/^(?:(pr-\d+)-)?[a-z0-9-]+-staging\.[a-z0-9-]+\.workers\.dev$/);
+  return m ? { on: true, pr: m[1] || '' } : { on: false, pr: '' };
+};
+/** True on the test copy (dev host or a preview). The app shows a band saying so. */
+export const isTestCopy = (host = hasWin ? location.hostname : '') => testHost(host).on;
+/** The worker addresses for a test copy host, or null. Exported for tests. */
+export function testWorkers(host) {
+  const t = testHost(host);
+  if (!t.on) return null;
+  const at = (name) => `https://${t.pr ? t.pr + '-' : ''}${name}-staging.${ORG_HOST}.workers.dev`;
+  return { profit: at(ORG_KEY + '-profit'), ah: at(ORG_KEY + '-account-health'), engine: at(APP_WORD + '-engine') };
+}
+
 /** Where the workers live. */
 export function workers() {
+  const test = hasWin ? testWorkers(location.hostname) : null;
   return {
-    profit: (override('worker', LS.url) || DEFAULT_PROFIT_URL).replace(/\/+$/, ''),
-    ah: (override('ah', LS.ah) || DEFAULT_AH_URL).replace(/\/+$/, ''),
-    engine: (override('engine', 'pf_engine') || ENGINE_URL).replace(/\/+$/, ''),
+    profit: (override('worker', LS.url) || (test && test.profit) || DEFAULT_PROFIT_URL).replace(/\/+$/, ''),
+    ah: (override('ah', LS.ah) || (test && test.ah) || DEFAULT_AH_URL).replace(/\/+$/, ''),
+    engine: (override('engine', 'pf_engine') || (test && test.engine) || ENGINE_URL).replace(/\/+$/, ''),
   };
 }
 

@@ -42,7 +42,28 @@ export const RELEASE_SQL = `CREATE TABLE IF NOT EXISTS p_release (
 export const LIVE_SQL = `CREATE TABLE IF NOT EXISTS p_live (
   target TEXT PRIMARY KEY, version_id TEXT NOT NULL, checked_at TEXT NOT NULL, since TEXT, by_who TEXT)`;
 export const REPO = 'mobius-digital/mobius-tools';
-const KINDS = new Set(['deploy', 'rollback', 'hand']);
+const KINDS = new Set(['deploy', 'rollback', 'hand', 'staging', 'preview']);
+/* The test copy (step 3): staging.yml records its deploys as 'staging' and PR uploads as 'preview', on targets named
+   *-staging. They are never production releases: kept out of the release list, drift and roll back, shown on their own. */
+export const isTestRelease = r => r.kind === 'staging' || r.kind === 'preview' || /-staging$/.test(String(r.target || ''));
+export const TEST_COPY_URL = 'https://dev.mobiuslocus.com/profit/v6/';
+/** What the Test copy card shows on production: the newest staging deploy per target and the open PR previews. */
+export function testCopyView(rows) {
+  const test = rows.filter(isTestRelease);
+  const staging = {}, prs = {};
+  for (const r of test) {
+    if (r.kind === 'preview') {
+      const n = (String(r.message || '').match(/^PR (\d+):/) || [])[1];
+      if (!n) continue;
+      const p = prs[n] || (prs[n] = { pr: Number(n), at: r.at, message: String(r.message).replace(/^PR \d+:\s*/, ''),
+        url: TEST_COPY_URL.replace('dev.mobiuslocus.com', `pr-${n}-mobiuslocus-site-staging.mobius-digital.workers.dev`), targets: [] });
+      if (r.at > p.at) p.at = r.at;
+      if (!p.targets.includes(r.target)) p.targets.push(r.target);
+    } else if (!staging[r.target]) staging[r.target] = r;
+  }
+  const last = Object.values(staging).sort((a, b) => (a.at < b.at ? 1 : -1))[0] || null;
+  return { url: TEST_COPY_URL, last, targets: Object.values(staging), previews: Object.values(prs).sort((a, b) => b.pr - a.pr).slice(0, 10) };
+}
 
 export const MAX_ROWS = 3000;      // kinds of failure kept; the oldest by last seen go first
 export const GAP_MIN = 25;         // the check runs every 10 minutes; GitHub can run it late, so only a long gap counts
@@ -195,6 +216,7 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
     await env.DB.prepare(`INSERT OR REPLACE INTO p_release (id, at, target, version_id, commit_sha, message, by_who, kind, run_url)
       VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)`)
       .bind(id, at, cut(b.target, 60), cut(b.version_id, 60), cut(b.commit, 40), cut(b.message, 300), cut(b.by, 80), kind, cut(b.run_url, 300)).run();
+    if (kind === 'preview') return json({ ok: true, id });   // a preview version is uploaded, not live anywhere
     /* a deploy or rollback is now what runs there */
     await env.DB.prepare(`INSERT INTO p_live (target, version_id, checked_at, since, by_who) VALUES (?1, ?2, ?3, ?3, ?4)
       ON CONFLICT(target) DO UPDATE SET version_id = ?2, checked_at = ?3, since = ?3, by_who = ?4`)
@@ -242,6 +264,7 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
     const b = await parseJson(request, 2000) || {};
     const r = b.id ? await env.DB.prepare(`SELECT * FROM p_release WHERE id = ?1`).bind(String(b.id)).first() : null;
     if (!r) return json({ error: 'Which release?' }, 400);
+    if (isTestRelease(r)) return json({ error: 'That is a test copy version. Roll back only moves production.' }, 409);
     if (r.kind === 'hand') return json({ error: 'That version was deployed by hand, not from main. Roll back only goes to a version from main.' }, 409);
     const live = await env.DB.prepare(`SELECT version_id FROM p_live WHERE target = ?1`).bind(r.target).first();
     if (live && live.version_id === r.version_id) return json({ error: 'That version is already live.' }, 409);
@@ -274,7 +297,8 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
     const relRows = (await env.DB.prepare(`SELECT id, at, target, version_id, commit_sha, message, by_who, kind, run_url FROM p_release
       ORDER BY at DESC LIMIT 60`).all()).results || [];
     const liveRows = (await env.DB.prepare(`SELECT target, version_id, checked_at, since, by_who FROM p_live`).all()).results || [];
-    const rel = releaseView(relRows, liveRows);
+    const rel = releaseView(relRows.filter(r => !isTestRelease(r)), liveRows.filter(l => !isTestRelease(l)));
+    const testCopy = deps.held ? { here: true, url: TEST_COPY_URL, held: await deps.held(env).catch(() => []) } : { here: false, ...testCopyView(relRows) };
     const lastLiveCheck = liveRows.reduce((a, l) => (l.checked_at > a ? l.checked_at : a), '');
     return json({
       as_of: new Date(now).toISOString(),
@@ -286,6 +310,7 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
         drift: rel.drift,
         last_live_check: lastLiveCheck || null,
       },
+      test_copy: testCopy,
       summary: {
         open: errors.filter(e => e.open).length,
         kinds_24h: errors.filter(e => e.last_at >= dayAgo).length,

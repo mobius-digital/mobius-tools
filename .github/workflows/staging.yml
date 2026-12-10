@@ -1,0 +1,84 @@
+# THE TEST COPY (Back office step 3, 2026-12-10).
+#   push to main  -> tests, then deploy the -staging copies of the site and the three Locus workers
+#                    (dev.mobiuslocus.com; test database; every outbound send held, see profit/worker/src/testcopy.js)
+#   pull request  -> upload a preview version of each, alias pr-<n>, and comment the link on the PR.
+# Previews never replace what is live on staging. Nothing here touches production: every command carries --env staging.
+# Needs CLOUDFLARE_API_TOKEN (skipped without it). BACKOFFICE_TOKEN records each one in Agency > Back office.
+name: Test copy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: staging-${{ github.event.pull_request.number || 'main' }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    uses: ./.github/workflows/test.yml
+
+  ship:
+    needs: tests
+    runs-on: ubuntu-latest
+    # A PR from a fork gets no secrets; skip rather than fail.
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      BACKOFFICE_TOKEN: ${{ secrets.BACKOFFICE_TOKEN }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build the site
+        run: bash .github/pages/build-site.sh locus-site/dist tools
+
+      - name: Ship the test copy
+        id: ship
+        run: |
+          set -uo pipefail
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::warning::CLOUDFLARE_API_TOKEN is not set: no test copy."; exit 0; fi
+          build=$(git rev-parse --short=12 HEAD)
+          msg=$(git log -1 --pretty=%s | cut -c1-100)
+          fail=0
+          # Workers first, so the site never calls a worker version that is not there yet.
+          for spec in "account-health/worker:mobius-account-health-staging" "profit/worker:mobius-profit-staging" \
+                      "engine/worker:locus-engine-staging" "locus-site:mobiuslocus-site-staging"; do
+            dir=${spec%%:*}; name=${spec##*:}
+            extra=(); [ "$dir" = locus-site ] && extra=(--var "BUILD:$build")
+            if [ -n "$PR" ]; then
+              (cd "$dir" && npx --yes wrangler@4 versions upload --env staging --preview-alias "pr-$PR" \
+                 --tag "$build" --message "PR $PR: $msg" "${extra[@]}") > out.txt 2>&1
+              code=$?; cat out.txt
+              v=$(grep -oE 'Worker Version ID: [0-9a-f-]+' out.txt | tail -1 | awk '{print $4}')
+              [ $code -eq 0 ] && [ -n "$v" ] && bash .github/scripts/record-release.sh "$name" "$v" preview || fail=1
+            else
+              (cd "$dir" && npx --yes wrangler@4 deploy --env staging --tag "$build" --message "$msg" "${extra[@]}") > out.txt 2>&1
+              code=$?; cat out.txt
+              [ $code -eq 0 ] && bash .github/scripts/record-release.sh "$name" out.txt staging || fail=1
+            fi
+          done
+          echo "fail=$fail" >> "$GITHUB_OUTPUT"
+          [ $fail -eq 0 ] || echo "::warning::part of the test copy did not ship; the log above says which."
+
+      - name: Comment the preview link
+        if: github.event_name == 'pull_request' && env.CLOUDFLARE_API_TOKEN != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const n = context.issue.number;
+            const url = `https://pr-${n}-mobiuslocus-site-staging.mobius-digital.workers.dev/profit/v6/`;
+            const body = `**Test copy of this PR:** ${url}\n\nTest database, demo brand only. Nothing it does leaves it: Meta, Slack, email and payments are held and listed in Agency > Back office.\n<!-- locus-preview -->`;
+            const { data } = await github.rest.issues.listComments({ ...context.repo, issue_number: n, per_page: 100 });
+            const old = data.find(c => (c.body || '').includes('<!-- locus-preview -->'));
+            if (old) await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body });
+            else await github.rest.issues.createComment({ ...context.repo, issue_number: n, body });

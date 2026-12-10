@@ -109,3 +109,22 @@ export function releasesAnswer(rel) {
   if (!(rel.list || []).length) return 'No release recorded yet. The next merge to main shows up here.';
   return 'Everything live shipped from main. Roll back puts an earlier release back in about a minute.';
 }
+
+/** The Test copy card's answer line. On production: is the test copy current, and which PRs have a preview. On the test
+    copy itself: what it held back from going out. */
+export function testCopyAnswer(tc, fmt = x => x) {
+  if (!tc) return 'The test copy is not set up yet.';
+  if (tc.here) {
+    const n = (tc.held || []).length;
+    return n ? `This is the test copy. It held ${n} call${n === 1 ? '' : 's'} that would have left it; none went out.`
+      : 'This is the test copy. Nothing has tried to leave it yet.';
+  }
+  if (!tc.last) return 'Nothing has shipped to the test copy yet. It ships on the next merge to main once the Cloudflare key is in GitHub.';
+  const p = (tc.previews || []).length;
+  return `The test copy runs main as of ${fmt(tc.last.at)}.` + (p ? ` ${p} pull request${p === 1 ? ' has' : 's have'} a preview of its own.` : ' No open pull request has a preview.');
+}
+
+/** One held call in words: "POST slack.com /api/chat.postMessage: sends a message or payment". */
+export function heldWords(c) {
+  return `${c.verb || 'POST'} ${c.host || ''}${c.path || ''}: ${c.why || 'held'}`;
+}

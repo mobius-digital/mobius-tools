@@ -15,8 +15,10 @@ on:
 permissions:
   contents: read
 
+# The group names the CALLING workflow: deploy-workers, publish-mobiuslocus and staging all call this on the same push,
+# and one shared group cancelled the others (PR 601's worker deploy never ran).
 concurrency:
-  group: tests-${{ github.event.pull_request.number || github.sha }}
+  group: tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:

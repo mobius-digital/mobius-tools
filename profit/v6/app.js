@@ -8,7 +8,7 @@
    Sample mode (?sample=1, &as=team, &as=client): fixtures only, no network call at all. ?sample=1&invite=1 draws the
    invite page and ?sample=1&signin=demo the plain sign in page; nothing is sent from either. */
 
-import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview, previewEnded, latchPreviewEnded } from './config.js';
+import { APP_NAME, SAMPLE, SAMPLE_ROLE, QS, LS, LS6, token, preview, previewEnded, latchPreviewEnded, isTestCopy } from './config.js';
 import { read, fixture, setUser, wipeSaved, resetCache, purgeSaved } from './data.js';
 import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, checkPlatforms, setFeatures } from './menu.js';
@@ -102,6 +102,16 @@ window.addEventListener('lx:preview-ended', () => {
   setTimeout(go, 1500);
   purgeSaved(was).then(go, go);
 });
+
+/* The test copy (dev host or a PR preview) says so on every screen: test database, nothing leaves it. */
+function testCopyBand() {
+  if (!isTestCopy() || document.getElementById('testCopyBand')) return;
+  const b = document.createElement('div');
+  b.id = 'testCopyBand';
+  b.textContent = 'Test copy: demo data only. Nothing here reaches Meta, Slack, email or a client.';
+  b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:9999;padding:4px 12px;font:600 12px/1.4 system-ui,sans-serif;text-align:center;background:#f5c542;color:#1a1a1a;pointer-events:none';
+  document.body.appendChild(b);
+}
 
 async function boot() {
   if (!SAMPLE && previewEnded()) await purgeSaved(clearSeeAs()).catch(() => {});
@@ -255,4 +265,5 @@ async function keysChanged() {
   return watchKeys();
 }
 
+testCopyBand();
 boot().catch(e => note(`Could not open ${APP_NAME}`, (e && e.message) || 'Something went wrong while starting.', { href: location.href, label: 'Try again' }));

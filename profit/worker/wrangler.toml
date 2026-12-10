@@ -42,3 +42,18 @@ GOOGLE_CLIENT_ID = "1095210859237-eqn8nsr9p3mcui7cuq17l3jas4dgpl8a.apps.googleus
 # Secrets (set once):
 #   npx wrangler secret put ADMIN_TOKEN      master key
 #   npx wrangler secret put SESSION_SECRET   MUST match the other tool workers (shared SSO)
+
+# THE TEST COPY (Back office step 3, 2026-12-10): mobius-profit-staging on the test database, LOCUS_ENV = "test"
+# (src/testcopy.js holds every outbound send). See account-health/worker/wrangler.toml [env.staging].
+[env.staging]
+name = "mobius-profit-staging"
+workers_dev = true
+preview_urls = true
+d1_databases = [
+  { binding = "DB", database_name = "mobius-locus-test", database_id = "982d0f0a-d424-4943-b74d-d757e310d24c" },
+]
+services = [ { binding = "AUTH", service = "mobius-account-health-staging" } ]
+r2_buckets = [ { binding = "MEDIA", bucket_name = "mobius-amb-media-staging" } ]
+[env.staging.vars]
+LOCUS_ENV = "test"
+GOOGLE_CLIENT_ID = "1095210859237-eqn8nsr9p3mcui7cuq17l3jas4dgpl8a.apps.googleusercontent.com"

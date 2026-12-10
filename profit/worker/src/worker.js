@@ -1,4 +1,5 @@
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
+import { testCopyGuard } from './testcopy.js';
 import { memo, bumpMemo } from './memo.js';
 import { metaOf, isBrandId, resolveBrandId } from './brandids.js';
 /**
@@ -2111,6 +2112,7 @@ export default {
   /* Per-brand access wraps every request (brandguard.js). Old brand ids are turned into brand ids
      first (normalizeBrandIds), so the guard and every handler below see brand ids only. */
   async fetch(request, env, ctx) {
+    testCopyGuard(env);   // the test copy (LOCUS_ENV = test): nothing leaves it (testcopy.js)
     /* A write clears the GET memo (memo.js) so nothing old is served after a save. */
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method)) bumpMemo();
     const req = await normalizeBrandIds(request, env).catch(() => request);

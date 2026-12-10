@@ -1,4 +1,5 @@
 import { syncAdStatus, adStatusAfterWrite, AD_STATUS_FIELDS, AD_STATUS_PAGE, AD_LIVEISH } from './adstatus.js';
+import { testCopyGuard, isTestCopy, heldCalls } from '../../../profit/worker/src/testcopy.js';
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
@@ -8762,6 +8763,7 @@ const AH_APP = {
      gets minutes, where waitUntil after a Slack ack gets about thirty seconds. max_retries is
      0 so a failure is said in the thread once, never posted twice. */
   async queue(batch, env) {
+    testCopyGuard(env);
     env = meterEnv(env); subReset(env);
     for (const m of batch.messages) {
       if (m.body?.kind === 'welcome') await welcomeOnJoinByChannel(env, m.body.channel).catch(e => console.log('welcome job: ' + e.message));
@@ -8775,6 +8777,7 @@ const AH_APP = {
     }
   },
   async scheduled(event, env, ctx) {
+    testCopyGuard(env);
     ctx.waitUntil(ensureSlackColumns(meterEnv(env)).catch(() => {}));
     // Cloudflare cron expressions are fixed at deploy time and always UTC, so the
     // Daily Brief trigger runs EVERY hour and the worker decides whether this is
@@ -9005,6 +9008,7 @@ const AH_APP = {
 
   /* Per-brand access wraps every request (brandguard.js). */
   async fetch(request, env, ctx) {
+    testCopyGuard(env);   // the test copy (LOCUS_ENV = test): nothing leaves it (profit/worker/src/testcopy.js)
     /* STAGING ONLY (env.STAGING = "1", never set in production): run a scheduled tick on demand so a
        copy of the database can be checked end to end. ?cron=hourly|nightly. Admin token required. */
     if (env.STAGING === '1' && new URL(request.url).pathname === '/api/_tick') {
@@ -9088,7 +9092,7 @@ const AH_APP = {
       const boWho = await sessionEmail(env, request).catch(() => null);
       const boOwner = (!!env.ADMIN_TOKEN && request.headers.get('Authorization') === 'Bearer ' + env.ADMIN_TOKEN)
         || (!!boWho && String(boWho).toLowerCase() === String(env.OWNER_EMAIL || 'cole@go-mobius-digital.com').toLowerCase());
-      return handleBackoffice(request, env, url, path, boOwner, json, { fetch: xfetch, who: boWho });
+      return handleBackoffice(request, env, url, path, boOwner, json, { fetch: xfetch, who: boWho, held: isTestCopy(env) ? heldCalls : null });
     }
 
     /* BUTTONS ON THE SLACK CARD. Every action the Daily Brief and Reports tabs

@@ -78,5 +78,17 @@ await ok('releases: grouped app parts first, words for where each came from, dri
   assert.equal(M.releasesAnswer({ set_up: false }), 'Releases are not being recorded yet.');
   assert.equal(M.targetWords('ledger-worker'), 'ledger-worker');
 });
+await ok('test copy: production card lists main and previews, the test copy lists what it held', async () => {
+  const d = sampleBackoffice('');
+  assert.match(M.testCopyAnswer(d.test_copy, x => 'then'), /runs main as of then\. 1 pull request has a preview/);
+  const h = sampleBackoffice('held').test_copy;
+  assert.match(M.testCopyAnswer(h), /held 2 calls/);
+  assert.equal(M.heldWords(h.held[0]), 'POST slack.com/api/chat.postMessage: sends a message or payment');
+  assert.match(M.testCopyAnswer(sampleBackoffice('off').test_copy), /Nothing has shipped/);
+  const { testWorkers } = await import('../config.js');
+  assert.equal(testWorkers('mobiuslocus.com'), null);
+  assert.match(testWorkers('pr-7-mobiuslocus-site-staging.mobius-digital.workers.dev').profit, /^https:\/\/pr-7-.*-profit-staging\./);
+  assert.match(testWorkers('dev.mobiuslocus.com').ah, /-account-health-staging\./);
+});
 
 done('backoffice-v7');

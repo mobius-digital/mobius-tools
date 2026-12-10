@@ -27,3 +27,15 @@ custom_domain = true
 [[services]]
 binding = "AH"
 service = "mobius-account-health"
+
+# THE TEST COPY (Back office step 3, 2026-12-10): dev.mobiuslocus.com. The same build, served by
+# mobiuslocus-site-staging; the app sees the dev host (profit/v6/config.js) and calls the -staging workers, which read
+# the test database and hold every outbound send. PR previews: `wrangler versions upload --env staging
+# --preview-alias pr-<n>` (staging.yml) = https://pr-<n>-mobiuslocus-site-staging.mobius-digital.workers.dev.
+# Put Cloudflare Access in front of dev.mobiuslocus.com and the staging workers.dev / preview URLs (Zero Trust).
+[env.staging]
+name = "mobiuslocus-site-staging"
+workers_dev = true
+preview_urls = true
+routes = [ { pattern = "dev.mobiuslocus.com", custom_domain = true } ]
+services = [ { binding = "AH", service = "mobius-account-health-staging" } ]

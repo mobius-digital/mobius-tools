@@ -29,6 +29,7 @@ export function sampleBackoffice(state) {
       outages: checks ? [{ from: ago(60 * 24 * 3 + 130), to: ago(60 * 24 * 3 + 108), minutes: 22, why: 'Site answered 522' }] : [],
     },
     releases: sampleReleases(state),
+    test_copy: sampleTestCopy(state),
   };
 }
 
@@ -50,4 +51,14 @@ export function sampleWrite(name, body) {
   if (name === 'backoffice.fixed') return { ok: true, fixed_at: body.undo ? null : new Date().toISOString() };
   if (name === 'backoffice.rollback') return { ok: true, started: true };
   return { error: 'Not in the sample.' };
+}
+
+function sampleTestCopy(state) {
+  if (state === 'off') return { here: false, url: 'https://dev.example.com/', last: null, targets: [], previews: [] };
+  if (state === 'held') return { here: true, url: 'https://dev.example.com/', held: [
+    { at: ago(3), verb: 'POST', host: 'slack.com', path: '/api/chat.postMessage', why: 'sends a message or payment' },
+    { at: ago(9), verb: 'POST', host: 'graph.facebook.com', path: '/v23.0/123', why: 'changes something outside' },
+  ] };
+  return { here: false, url: 'https://dev.example.com/', last: { target: 'mobiuslocus-site-staging', at: ago(34), message: 'Back office step 2' },
+    targets: [], previews: [{ pr: 602, at: ago(12), message: 'Back office step 3: test copy and previews', url: 'https://pr-602.example.com/', targets: ['a', 'b', 'c', 'd'] }] };
 }
