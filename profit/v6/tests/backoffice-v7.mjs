@@ -1,0 +1,68 @@
+// node tests/backoffice-v7.mjs (from profit/v6). Back office step 1: the page's pure parts (words, filters, the up/down
+// state), the page-side error reporter's filters, the menu line is owner only and built, and the write is wired.
+import assert from 'node:assert/strict';
+import { ok, done } from './_fixtures.mjs';
+import * as M from '../pages/backoffice/model.js';
+import { sampleBackoffice } from '../pages/backoffice/sample.js';
+import { worthSending, buildOf } from '../errors.js';
+import { BUILT } from '../router.js';
+import { lineOf } from '../menu.js';
+import { RELEASES } from '../whatsnew.js';
+import { APP_NAME } from '../config.js';
+
+globalThis.location = { search: '?v7=1', href: 'http://x/?v7=1', hash: '' };
+
+await ok('percent and minutes read plainly', () => {
+  assert.equal(M.pct(1), '100%');
+  assert.equal(M.pct(0.99876), '99.8%');
+  assert.equal(M.pct(null), 'No checks yet');
+  assert.equal(M.minutes(45), '45 min');
+  assert.equal(M.minutes(130), '2 hr 10 min');
+  assert.equal(M.minutes(120), '2 hr');
+});
+await ok('up, down, quiet and the answer line', () => {
+  const now = Date.parse('2026-12-10T12:00:00Z');
+  const at = m => new Date(now - m * 60e3).toISOString();
+  assert.equal(M.nowState({ set_up: false }, now), 'off');
+  assert.equal(M.nowState({ set_up: true, last_check: null }, now), 'quiet');
+  assert.equal(M.nowState({ set_up: true, last_check: { at: at(5), ok: 1 } }, now), 'up');
+  assert.equal(M.nowState({ set_up: true, last_check: { at: at(5), ok: 0 } }, now), 'down');
+  assert.equal(M.nowState({ set_up: true, last_check: { at: at(45), ok: 1 } }, now), 'quiet');
+  assert.equal(M.answerLine({ uptime: { set_up: true, last_check: { at: at(5), ok: 1 } }, summary: { open: 0 } }, now), APP_NAME + ' is up, and nothing is breaking.');
+  assert.equal(M.answerLine({ uptime: { set_up: false }, summary: { open: 2 } }, now), 'The uptime check is not switched on yet, and 2 errors are open.');
+});
+await ok('error rows, people and places', () => {
+  const d = sampleBackoffice();
+  assert.equal(M.errorRows(d.errors, 'open').length, 3);
+  assert.equal(M.errorRows(d.errors, 'fixed').length, 1);
+  assert.equal(M.errorRows(d.errors, 'all')[3].open, false, 'open ones first');
+  assert.equal(M.peopleWords([]), 'No one signed in');
+  assert.equal(M.peopleWords(['a']), '1 person');
+  assert.equal(M.placeWords('#/ads/meta'), 'Ads > Meta');
+  assert.equal(M.placeWords('#/sale-day'), 'Sale day');
+  assert.equal(M.placeWords('GET /api/x'), 'GET /api/x');
+  assert.match(M.outageWords({ from: 'x', to: null, minutes: 12, why: 'Site answered 522' }), /^Down now for 12 min/);
+});
+await ok('the page reporter skips noise and reads the build', () => {
+  assert.equal(worthSending('Script error.', '', 'https://mobiuslocus.com'), false);
+  assert.equal(worthSending('ResizeObserver loop completed with undelivered notifications.', '', ''), false);
+  assert.equal(worthSending('x is undefined', 'chrome-extension://abc/x.js', 'https://mobiuslocus.com'), false);
+  assert.equal(worthSending('x is undefined', 'https://cdn.other.com/a.js', 'https://mobiuslocus.com'), false);
+  assert.equal(worthSending('x is undefined', 'https://mobiuslocus.com/_v/abc123/profit/v6/app.js', 'https://mobiuslocus.com'), true);
+  assert.equal(buildOf('https://mobiuslocus.com/_v/a1b2c3d4e5f6/profit/v6/errors.js'), 'a1b2c3d4e5f6');
+  assert.equal(buildOf('http://localhost/profit/v6/errors.js'), null);
+});
+await ok('menu line is owner only, built, and on What’s new', () => {
+  assert.ok(BUILT.has('backoffice/index'));
+  const line = lineOf('backoffice');
+  assert.ok(line, 'menu line exists');
+  assert.equal(line.who, 'owner');
+  assert.ok(RELEASES.some(r => r.items.some(i => i.id === 'backoffice' && i.who === 'owner')));
+});
+await ok('no em dashes', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['../pages/backoffice/index.js', '../pages/backoffice/model.js', '../pages/backoffice/sample.js', '../errors.js']) {
+    assert.ok(!/\u2014/.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f + ' has an em dash');
+  }
+});
+done('backoffice-v7');

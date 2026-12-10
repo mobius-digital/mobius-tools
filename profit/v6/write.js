@@ -82,6 +82,8 @@ export const WRITES = Object.freeze({
   'mywork.plan':  W('ah', 'POST', '/api/mywork/plan'),
   'actions.add':  W('ah', 'POST', '/api/actions'),
   /* Morning report (owner): a flag onto Cole's Google Tasks list, or handed to someone, then done or undone */
+  /* Back office (owner): mark one kind of error fixed, or open it again ({ fp, undo }) */
+  'backoffice.fixed': W('ah', 'POST', '/api/backoffice/error/fixed'),
   'morning.mine':    W('ah', 'POST', '/api/morning-report/mine'),
   'morning.handoff': W('ah', 'POST', '/api/morning-report/handoff'),
   'morning.done':    W('ah', 'POST', '/api/morning-report/done'),
@@ -211,6 +213,16 @@ function pathOf(spec, body) {
   const id = String((body && (body.id || body.act)) || '');
   if (!/^[\w-]{3,80}$/.test(id)) throw new ApiError('Pick a brand first', 0);
   return spec.path.replace(':id', encodeURIComponent(id));
+}
+
+/** Back office (errors.js): one error report to the account-health worker. Its own door on purpose: no sign-in header
+    (a client login has no rule for it), no hold for See as client or a viewer (their errors count too), no cache reset,
+    text/plain so there is no preflight, keepalive so it finishes while the page unloads. Never throws. */
+export function reportError(body) {
+  if (isSample()) return;
+  try {
+    fetch(workers().ah + '/api/backoffice/error', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), keepalive: true }).catch(() => {});
+  } catch { /* never let the reporter throw */ }
 }
 
 /** Send one named write. -> the worker's JSON answer. */

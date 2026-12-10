@@ -31,6 +31,13 @@ export const RELEASES = [
           ['Old links work.', 'A saved link to an old page still opens the right place.'],
         ],
         link: { line: 'ads', tab: 'channels' } },
+      { id: 'backoffice', tag: 'New', who: 'owner', where: 'Agency > Back office', title: `See what breaks, and whether ${APP_NAME} is up`,
+        text: 'Every error anyone hits on a screen or in the engine is listed once, with how often, who and where. Mark one fixed and it opens again if it comes back.',
+        bullets: [
+          ['Uptime.', `${APP_NAME} is checked every 10 minutes from outside. You get a message the moment it goes down, and every outage is listed.`],
+          ['Step 1.', 'Releases and undo, job alarms, and usage come next on the same page.'],
+        ],
+        link: { line: 'backoffice', tab: 'index' } },
       { id: 'creative-all-platforms', tag: 'New', where: 'Creative', title: 'Creative covers every ad platform',
         text: 'Creative now reads like Email / SMS: it opens on an Overview, and Meta, Google and TikTok sit side by side. Sales are Triple Whale’s credit for each ad.',
         bullets: [
