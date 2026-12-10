@@ -30,6 +30,12 @@ import { offersOf, togetherFrom, groupTogether, ordersWithItems, periodBefore, t
 const SLICE_DAYS = 14;
 const CACHE_S = 30 * 60, SLICE_CACHE_S = 24 * 3600;
 const CLOSED_AFTER = 3;
+/* Triple Whale refuses reads that come too fast (live 2026-12-10: 5 of 14 slices failed at four at a time): two at a
+   time, and a failed slice is tried twice more, 1s then 3s later, while the read is under RETRY_BUDGET_MS. */
+const AT_ONCE = 2;
+export const RETRY_WAITS = [1000, 3000];
+const RETRY_BUDGET_MS = 60000;
+const wait = ms => new Promise(r => setTimeout(r, ms));
 
 /** The range asked for, made safe: real days, never past yesterday, a year at most. -> { from, to, cut } | { error } */
 export function rangeOf(from, to, today) {
@@ -87,10 +93,13 @@ async function cachePut(key, value, seconds) {
 }
 const logFail = (what, act, e) => { try { console.log(`store offers ${what} ${act}: ${String(e).slice(0, 400)}`); } catch { /* logging never breaks a read */ } };
 
-/** Reads one SQL over slices, four at a time. Closed slices come from the cache when they can.
+/** Reads one SQL over slices, two at a time, each failed slice tried again up to twice. Closed slices come from the
+    cache when they can, so a reload reads only the slices that were missing.
+    deps.sleep(ms) and deps.now() stand in for the clock in tests.
     -> { rows, failed: [{ from, to }], truncated: [{ from, to }] } */
 export async function readSlices(deps, a, { sql, countSql, kind, slices, today }) {
   const closed = addDays(today, -CLOSED_AFTER);
+  const sleep = deps.sleep || wait, now = deps.now || Date.now, start = now();
   const rows = [], failed = [], truncated = [];
   /* the count per day, one read per span; a failed count only skips the check */
   const counts = new Map();
@@ -100,15 +109,23 @@ export async function readSlices(deps, a, { sql, countSql, kind, slices, today }
     if (got && Array.isArray(got.rows)) for (const r of got.rows) counts.set(String(r.d || '').slice(0, 10), +r.n || 0);
     else logFail(kind + ' count', a.act_id, got && got.error);
   }
-  for (let i = 0; i < slices.length; i += 4) {
-    await Promise.all(slices.slice(i, i + 4).map(async s => {
+  const readOne = async s => {
+    for (let t = 0; ; t++) {
+      const r = await deps.twSql(a.tw_shop, sql, s.from, s.to).catch(e => ({ error: e }));
+      if (r && !r.error && Array.isArray(r.rows)) return r.rows;
+      logFail(kind + (t ? ' retry ' + t : ''), a.act_id, (r && r.error) || 'no rows');
+      if (t >= RETRY_WAITS.length || now() - start + RETRY_WAITS[t] > RETRY_BUDGET_MS) return null;
+      await sleep(RETRY_WAITS[t]);
+    }
+  };
+  for (let i = 0; i < slices.length; i += AT_ONCE) {
+    await Promise.all(slices.slice(i, i + AT_ONCE).map(async s => {
       const key = `tw/${a.act_id}/${kind}/${s.from}/${s.to}/v2`;
       const isClosed = s.to <= closed;
       let got = isClosed ? await cacheGet(key) : null;
       if (!got) {
-        const r = await deps.twSql(a.tw_shop, sql, s.from, s.to).catch(e => ({ error: e }));
-        if (!r || r.error || !Array.isArray(r.rows)) { logFail(kind, a.act_id, r && r.error); failed.push(s); return; }
-        got = r.rows;
+        got = await readOne(s);
+        if (!got) { failed.push(s); return; }
         if (counts.size) {
           let want = 0;
           for (let d = s.from; d <= s.to; d = addDays(d, 1)) want += counts.get(d) || 0;
@@ -125,10 +142,14 @@ export async function readSlices(deps, a, { sql, countSql, kind, slices, today }
 }
 
 /** What a page says when part of a read is missing. */
-export function partialOf(failed, truncated) {
+export function partialOf(failed, truncated, periods = {}) {
   if (!failed.length && !truncated.length) return null;
   const list = xs => xs.map(s => (s.from === s.to ? s.from : s.from + ' to ' + s.to)).join(', ');
-  return { failed, truncated,
+  /* which periods a missing or short slice touches: { now, before, trend }. A period that is not whole is never
+     compared against (the page leaves its change pills blank). */
+  const hit = {};
+  for (const [k, w] of Object.entries(periods)) hit[k] = !!w && [...failed, ...truncated].some(s => s.from <= w.to && s.to >= w.from);
+  return { failed, truncated, ...hit,
     note: [failed.length ? `Triple Whale did not answer for ${list(failed)}, so those days are missing here.` : '',
       truncated.length ? `Triple Whale sent fewer orders than it holds for ${list(truncated)}, so those days are short.` : ''].filter(Boolean).join(' ') + ' Try again in a few minutes.' };
 }
@@ -160,7 +181,7 @@ export async function storeOffers(deps, act, from, to) {
   const { a, today, r, out } = await ready(deps, act, from, to);
   if (out) return out;
   const trend = trendWindow(addDays(today, -1));
-  return cached(`offers/${act}/${r.from}/${r.to}/${trend.to}/v2`, async () => {
+  return cached(`offers/${act}/${r.from}/${r.to}/${trend.to}/v3`, async () => {
     const slices = slicesOf(spansOf(r.from, r.to, trend));
     const got = await readSlices(deps, a, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices, today });
     if (got.failed.length === slices.length) return TW_FAIL;
@@ -171,7 +192,7 @@ export async function storeOffers(deps, act, from, to) {
       .bind(act, addDays(span.from, -1), addDays(span.to, 1)).all().catch(() => ({ results: [] }));
     for (const c of results || []) clicks.set(orderKey(c.order_id), c.source || 'organic');
     const ans = offersOf(got.rows, { from: r.from, to: r.to, trend, clicks, read: span });
-    return { ...ans, partial: partialOf(got.failed, got.truncated), cut: r.cut, asOf: new Date().toISOString() };
+    return { ...ans, partial: partialOf(got.failed, got.truncated, { now: r, before: periodBefore(r.from, r.to), trend }), cut: r.cut, asOf: new Date().toISOString() };
   });
 }
 
@@ -180,16 +201,16 @@ export async function storeTogether(deps, act, from, to, by) {
   const { a, today, r, out } = await ready(deps, act, from, to);
   if (out) return out;
   const kind = by === 'type' ? 'type' : 'product';
-  return cached(`together/${act}/${r.from}/${r.to}/${kind}/v2`, async () => {
+  return cached(`together/${act}/${r.from}/${r.to}/${kind}/v3`, async () => {
     const slices = slicesOf(spansOf(r.from, r.to, null));
-    const [o, l] = await Promise.all([
-      readSlices(deps, a, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices, today }),
-      readSlices(deps, a, { sql: LINES_SQL, countSql: LINES_COUNT_SQL, kind: 'lines', slices, today })]);
+    /* one after the other, so Triple Whale never has more than two reads from here at once */
+    const o = await readSlices(deps, a, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices, today });
+    const l = await readSlices(deps, a, { sql: LINES_SQL, countSql: LINES_COUNT_SQL, kind: 'lines', slices, today });
     if (o.failed.length === slices.length || l.failed.length === slices.length) return TW_FAIL;
     const orders = ordersWithItems(o.rows, l.rows);
     const ans = togetherFrom(groupTogether(orders, { from: r.from, to: r.to, by: kind }), { from: r.from, to: r.to, by: kind });
     const dedupe = xs => [...new Map(xs.map(s => [s.from, s])).values()];
-    return { ...ans, partial: partialOf(dedupe([...o.failed, ...l.failed]), dedupe([...o.truncated, ...l.truncated])), cut: r.cut, asOf: new Date().toISOString() };
+    return { ...ans, partial: partialOf(dedupe([...o.failed, ...l.failed]), dedupe([...o.truncated, ...l.truncated]), { now: r, before: periodBefore(r.from, r.to) }), cut: r.cut, asOf: new Date().toISOString() };
   });
 }
 

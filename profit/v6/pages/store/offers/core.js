@@ -25,7 +25,12 @@
    - Codes used once in the 12 weeks read are one row, Single use codes (one-off codes, gift codes, staff codes).
 
    Bought together reads one row per order (as above) and one row per product line (id, product id, name, type, price,
-   gift card); ordersWithItems joins them and groupTogether groups them, for the worker and the sample world alike. */
+   gift card); ordersWithItems joins them and groupTogether groups them, for the worker and the sample world alike.
+   Bought together rules (live check 2026-12-10):
+   - Online store only when the store has online store orders, the same rule as Offers: an Amazon order lists the club
+     under its ASIN, so counting every channel could show one club twice in a combination.
+   - Add-on lines are not products: shipping or package protection, Route, insurance, free returns, warranties, and
+     free or gift lines (ADDON_NAME, ADDON_TYPE, isAddon). A Carver 02 + protection order is a one-product order. */
 
 const CHANNEL_ADS = /^(meta|facebook|instagram)|google|youtube|tiktok|pinterest|snapchat|reddit|microsoft|bing|applovin|taboola|outbrain|criteo/;
 const CHANNEL_EMAIL = /klaviyo|attentive|postscript|sms|email|notify|mailchimp|omnisend|yotpo/;
@@ -183,6 +188,15 @@ export const MIN_COMBO = 5;
 export const MIN_PAIR = 3;
 export const GIFT_UNDER = 5;
 export const NO_TYPE = 'No type';
+/** Add-on lines, by name and by product type: left out of Bought together like gift cards (one list, tested). */
+export const ADDON_NAME = /package protection|shipping protection|order protection|delivery protection|route protection|^route$|insurance|free returns?|return protection|warranty|\(gift\)|^free\b|free gift|gift with purchase|\bgwp\b/i;
+export const ADDON_TYPE = /^(insurance|protection|shipping( protection)?|package protection|warranty|warranties|route|free gift|gift with purchase|gwp)$/i;
+export const ADDON_WORDS = 'shipping or package protection, Route, insurance, free returns, warranties, and free or gift lines (a name with "(Gift)" or starting with "Free")';
+/** True for a line that is an add-on, not a product: gift card, under $5, or an add-on by name or type. */
+export function isAddon(i) {
+  if (!i || i.gift || !(+i.price >= GIFT_UNDER)) return true;
+  return ADDON_NAME.test(String(i.name || '').trim()) || ADDON_TYPE.test(String(i.type || '').trim());
+}
 /* joins the products of a combination in its key: a character no product id or type ever holds */
 export const SEP = '\u0001';
 
@@ -201,17 +215,17 @@ export function ordersWithItems(orders, lines) {
     const o = orderOf(raw);
     if (!o || !(o.r > 0.005) || (o.id && ids.has(o.id))) continue;
     if (o.id) ids.add(o.id);
-    out.push({ id: o.id, d: o.d, r: o.r, items: byId.get(o.id) || [] });
+    out.push({ id: o.id, d: o.d, r: o.r, s: o.s, items: byId.get(o.id) || [] });
   }
   return out;
 }
 
-/** The products of one order as keys: each product (or type) once, gift cards, items under $5 and lines with no
-    product id left out, sorted. */
+/** The products of one order as keys: each product (or type) once, add-ons (gift cards, items under $5, protection,
+    insurance, free and gift lines: isAddon) and lines with no product id left out, sorted. */
 export function keysOf(items, by = 'product') {
   const ks = new Set();
   for (const i of items || []) {
-    if (i.gift || !(+i.price >= GIFT_UNDER)) continue;
+    if (isAddon(i)) continue;
     if (by === 'type') ks.add(i.type || NO_TYPE);
     else if (i.id) ks.add(String(i.id));
   }
@@ -220,13 +234,17 @@ export function keysOf(items, by = 'product') {
 
 /** Groups paying orders for Bought together: totals for the range and the period before, orders per product,
     exact combinations (5 or more orders) and pairs (3 or more).
-    orders: [{ d, r, items: [{ id, name, type, price, gift }] }] -> the input togetherFrom takes. */
+    Online store orders only when any order is marked 'web' (Offers' rule); else every channel, and scope says which.
+    orders: [{ d, r, s, items: [{ id, name, type, price, gift }] }] -> the input togetherFrom takes. */
 export function groupTogether(orders, { from, to, by = 'product' } = {}) {
   const before = periodBefore(from, to);
   const totals = { now: { p: 'now', o: 0, s: 0, m: 0, ms: 0 }, was: { p: 'was', o: 0, s: 0, m: 0, ms: 0 } };
   const items = new Map(), combos = new Map(), pairs = new Map();
+  const chan = o => String(o && o.s || '').toLowerCase().trim();
+  const web = (orders || []).some(o => chan(o) === 'web');
   for (const o of orders || []) {
     if (!(+o.r > 0)) continue;
+    if (web && chan(o) !== 'web' && chan(o) !== '') continue;
     const p = o.d >= from && o.d <= to ? 'now' : o.d >= before.from && o.d <= before.to ? 'was' : null;
     if (!p) continue;
     const keys = keysOf(o.items, by);
@@ -244,14 +262,14 @@ export function groupTogether(orders, { from, to, by = 'product' } = {}) {
     const ck = keys.join(SEP); const c = combos.get(ck) || { k: ck, o: 0, s: 0 }; c.o++; c.s += +o.r; combos.set(ck, c);
     for (const a of keys) for (const b of keys) if (a !== b) { const pk = a + SEP + SEP + b; const q = pairs.get(pk) || { a, b, o: 0 }; q.o++; pairs.set(pk, q); }
   }
-  return { totals: [totals.now, totals.was], items: [...items.values()], combos: [...combos.values()].filter(c => c.o >= MIN_COMBO),
+  return { scope: web ? 'web' : 'all', totals: [totals.now, totals.was], items: [...items.values()], combos: [...combos.values()].filter(c => c.o >= MIN_COMBO),
     pairs: [...pairs.values()].filter(p => p.o >= MIN_PAIR) };
 }
 
 /** The answer from what was grouped: totals [{ p: 'now' | 'was', o, s, m, ms }], items [{ id, n, o, s }],
     combos [{ k: ids joined by SEP, o, s }], pairs [{ a, b, o }]. by: 'product' | 'type'.
-    -> { have, by, window, before, now, was, items, combos, pairs: { id: [{ id, name, orders, share }] } } */
-export function togetherFrom({ totals = [], items = [], combos = [], pairs = [] } = {}, { from, to, by = 'product' } = {}) {
+    -> { have, by, scope, window, before, now, was, items, combos, pairs: { id: [{ id, name, orders, share }] } } */
+export function togetherFrom({ scope = 'all', totals = [], items = [], combos = [], pairs = [] } = {}, { from, to, by = 'product' } = {}) {
   const t = p => { const r = totals.find(x => x.p === p) || {}; return { orders: +r.o || 0, sales: round2(+r.s || 0), multi: +r.m || 0, multi_sales: round2(+r.ms || 0) }; };
   const now = t('now'), was = t('was');
   const names = {}, count = {};
@@ -271,5 +289,5 @@ export function togetherFrom({ totals = [], items = [], combos = [], pairs = [] 
   for (const k of Object.keys(with_)) with_[k] = with_[k].sort((x, y) => y.orders - x.orders || x.name.localeCompare(y.name)).slice(0, 10);
   const itemRows = Object.keys(names).map(id => ({ id, name: names[id], orders: count[id], pairs: (with_[id] || []).length }))
     .sort((a, b) => b.orders - a.orders || a.name.localeCompare(b.name));
-  return { have: true, by, window: { from, to }, before: periodBefore(from, to), now, was, items: itemRows, combos: list, pairs: with_ };
+  return { have: true, by, scope: scope === 'web' ? 'web' : 'all', window: { from, to }, before: periodBefore(from, to), now, was, items: itemRows, combos: list, pairs: with_ };
 }

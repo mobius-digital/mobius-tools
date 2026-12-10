@@ -17,7 +17,7 @@ import { rankShade } from '../creative/all/model.js';
 import { figRow, param, setParam } from '../customers/life/view.js';
 import { togetherFor } from './offers/reads.js';
 import { offersFrame } from './offers/view.js';
-import { togetherFigs, togetherSentence, comboRows, pickable, pairsFor, pairSentence, howTogether, BY, byOf, spanText, money, count, pct, MIN_COMBO } from './offers/model.js';
+import { togetherFigs, togetherSentence, partialNote, comboRows, pickable, pairsFor, pairSentence, howTogether, BY, byOf, spanText, money, count, pct, MIN_COMBO } from './offers/model.js';
 
 let FRAME = null;
 
@@ -49,7 +49,7 @@ function draw(el, ctx, A) {
       read: () => togetherFor(ctx.brand, ctx.win, v), draw: B => { const n = draw(el, ctx, B); back(); return n; } });
   } });
   page.append(h('div', { class: 'of-tools of-by' }, h('span', { class: 'cx-q' }, 'Group by'), by));
-  if (A.partial && A.partial.note) page.append(note(A.partial.note));
+  if (partialNote(A)) page.append(note(partialNote(A)));
 
   /* 1. the tiles */
   page.append(figRow(togetherFigs(A), { win: W, beforeWin: BW }));

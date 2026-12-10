@@ -20,7 +20,7 @@ import { ptsPill } from '../customers/life/view.js';
 import { offersFor, calendarFor } from './offers/reads.js';
 import { compareBars, depthBars, depthKey, gapChip, offersFrame } from './offers/view.js';
 import { clickState, offerSentence, depthRows, depthSentence, trendRows, trendText, codeRows, codeSentence, howOffers, shareOf, avgOf,
-  allLabel, MKT, MKT_SHORT, ptsGap, spanText, money, count, pct } from './offers/model.js';
+  allLabel, MKT, MKT_SHORT, ptsGap, spanText, money, count, pct, wasOf, partialNote } from './offers/model.js';
 
 let FRAME = null;
 
@@ -41,8 +41,8 @@ function draw(ctx, A, cal) {
   const BW = spanText(A.before.from, A.before.to);
   const ALL = allLabel(A), C = clickState(A);
   const page = h('div', { class: 'l7 cx of' }, ask('How much of our sales needed a discount, and how deep?', ['tw']));
-  const N = A.now, B = A.was;
-  if (A.partial && A.partial.note) page.append(note(A.partial.note));
+  const N = A.now, B = wasOf(A);
+  if (partialNote(A)) page.append(note(partialNote(A)));
 
   /* 1. sales with a discount */
   const c1 = card({ title: 'Sales with a discount', win: W, answer: offerSentence(A) });
@@ -52,10 +52,10 @@ function draw(ctx, A, cal) {
     ptsPill(al, was, { neutral: true, word: 'the period before (' + ALL.toLowerCase() + ')' }));
   c1.append(h('div', { class: 'of-body' },
     h('div', { class: 'of-two' },
-      block('Share of sales with a discount', shareOf(N.mkt), shareOf(N.all), shareOf(B.all)),
-      block('Average discount', avgOf(N.mkt), avgOf(N.all), avgOf(B.all))),
+      block('Share of sales with a discount', shareOf(N.mkt), shareOf(N.all), B ? shareOf(B.all) : null),
+      block('Average discount', avgOf(N.mkt), avgOf(N.all), B ? avgOf(B.all) : null)),
     h('div', null, h('p', { class: 'of-fact' }, h('b', null, money(N.all.disc_sales)), ' of sales came from ', h('b', null, count(N.all.disc_orders)), ' discounted ' + (N.all.disc_orders === 1 ? 'order' : 'orders') + ', ' + money(N.all.disc) + ' taken off.'),
-      vsPill(N.all.disc_sales, B.all.disc_sales, money, { neutral: true, word: 'the period before (' + BW + ')' })),
+      vsPill(N.all.disc_sales, B ? B.all.disc_sales : null, money, { neutral: true, word: 'the period before (' + BW + ')' })),
     C.note ? note(C.note) : null));
   page.append(c1);
 

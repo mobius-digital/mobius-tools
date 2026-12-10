@@ -134,6 +134,40 @@ await ok('togetherFrom: combos shown most bought product first; minimums kept', 
   assert.equal(T.pairs.b, undefined, 'a pair needs 3 orders');
 });
 
+await ok('Bought together: add-on lines (protection, insurance, free and gift lines) are not products', () => {
+  for (const n of ['Free Returns + Package Protection', 'Package Protection', 'Shipping Protection', 'Route Package Protection', 'Route', 'Order Insurance',
+    'Extended Warranty', 'Carver 02 Head Cover (Gift)', 'Free Hat', 'FREE Polo', 'Free Gift'])
+    assert.equal(C.isAddon({ name: n, price: 9.99 }), true, n);
+  for (const n of ['Carver 02 Wedge', 'Freedom Polo', 'Route 66 Hat', 'Gift Box Set', 'Stryker Putter'])
+    assert.equal(C.isAddon({ name: n, type: 'Wedges', price: 99 }), false, n);
+  assert.equal(C.isAddon({ name: 'Peace of mind', type: 'Insurance', price: 6 }), true, 'by product type');
+  assert.equal(C.isAddon({ name: 'Ball marker', price: 3 }), true, 'under $5');
+  assert.equal(C.isAddon({ name: 'Gift card', price: 50, gift: true }), true, 'gift card');
+  const orders = [], lines = [];
+  for (let i = 1; i <= 6; i++) {
+    orders.push({ id: String(i), d: '2026-12-05', g: '180', x: '0', s: 'web' });
+    lines.push({ id: String(i), k: 'carver', n: 'Carver 02', pr: '170', gc: '0' }, { id: String(i), k: 'prot', n: 'Free Returns + Package Protection', pr: '9.95', gc: '0' });
+  }
+  const T = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), { from: '2026-12-03', to: '2026-12-09' }), { from: '2026-12-03', to: '2026-12-09' });
+  assert.equal(T.now.orders, 6); assert.equal(T.now.multi, 0, 'Carver 02 + protection is a one-product order');
+  assert.deepEqual(T.combos, []); assert.deepEqual(T.items.map(i => i.name), ['Carver 02'], 'protection is not in the product list');
+});
+
+await ok('Bought together: online store orders only when the store has them, so an Amazon ASIN never doubles a club', () => {
+  const orders = [], lines = [];
+  for (let i = 1; i <= 6; i++) {
+    orders.push({ id: String(100 + i), d: '2026-12-05', g: '200', x: '0', s: 'web' }, { id: String(200 + i), d: '2026-12-05', g: '200', x: '0', s: 'amazon' });
+    lines.push({ id: String(100 + i), k: 'carver', n: 'Carver 02', pr: '170', gc: '0' }, { id: String(100 + i), k: 'glove', n: 'Glove', pr: '30', gc: '0' },
+      { id: String(200 + i), k: 'B0CARVER02', n: 'Lucky Carver 02 Wedge', pr: '170', gc: '0' }, { id: String(200 + i), k: 'carver', n: 'Carver 02', pr: '30', gc: '0' });
+  }
+  const T = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), { from: '2026-12-03', to: '2026-12-09' }), { from: '2026-12-03', to: '2026-12-09' });
+  assert.equal(T.scope, 'web'); assert.equal(T.now.orders, 6);
+  assert.deepEqual(T.combos.map(c => c.names), [['Carver 02', 'Glove']]);
+  assert.ok(!T.items.some(i => /^B0/.test(i.id)), 'no Amazon ASIN in the list');
+  const all = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders.filter(o => o.s === 'amazon'), lines), { from: '2026-12-03', to: '2026-12-09' }), { from: '2026-12-03', to: '2026-12-09' });
+  assert.equal(all.scope, 'all', 'no web orders: every channel, and the answer says so'); assert.equal(all.now.orders, 6);
+});
+
 /* the route, with a fake D1 and a fake warehouse */
 const BRANDS = { brand_x: { act_id: 'brand_x', name: 'X', tw_shop: 'x.myshopify.com', tz: 'America/Chicago' }, brand_none: { act_id: 'brand_none', name: 'None', tw_shop: null, tz: null } };
 let d1Window = null;
@@ -154,7 +188,8 @@ function fakeTw({ fail = () => false, cut = false } = {}) {
     return { rows: [] };
   };
 }
-const deps = (over = {}) => ({ db: fakeDb, hasKey: true, today: () => '2026-12-10', twSql: fakeTw(), ...over });
+const waits = [];
+const deps = (over = {}) => ({ db: fakeDb, hasKey: true, today: () => '2026-12-10', twSql: fakeTw(), sleep: async ms => { waits.push(ms); }, ...over });
 
 await ok('storeOffers: reads in slices, joins the clicks by order number with a day of slack, says why when it cannot', async () => {
   const A = await storeOffers(deps(), 'brand_x', '2026-12-03', '2026-12-09');
@@ -202,6 +237,52 @@ await ok('slices: closed slices are cached per brand, open ones never', async ()
     await readSlices(deps(), BRANDS.brand_x, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices: sl, today: '2026-12-10' });
     assert.equal(seen.filter(s => s.sql === ORDERS_SQL).length, sl.length - keys.length, 'cached slices are not read again');
   } finally { delete globalThis.caches; }
+});
+
+await ok('slices: two at a time; a failed slice is tried twice more (1s, 3s) before it counts as missing', async () => {
+  let live = 0, most = 0, tries = new Map();
+  const tw = fakeTw();
+  const flaky = (failFor) => async (shop, sql, from, to) => {
+    live++; most = Math.max(most, live); await new Promise(r => setTimeout(r, 2));
+    try {
+      if (sql === ORDERS_SQL) { const n = (tries.get(from) || 0) + 1; tries.set(from, n); if (n <= failFor(from)) return { error: 'busy' }; }
+      return await tw(shop, sql, from, to);
+    } finally { live--; }
+  };
+  const sl = slicesOf([{ from: '2026-09-01', to: '2026-12-09' }]);
+  waits.length = 0;
+  const A = await readSlices(deps({ twSql: flaky(f => (f === sl[1].from ? 2 : 0)) }), BRANDS.brand_x, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices: sl, today: '2026-12-10' });
+  assert.ok(most <= 2, 'never more than two reads at once, got ' + most);
+  assert.deepEqual(A.failed, [], 'two failures then an answer is not missing'); assert.deepEqual(waits, [1000, 3000]);
+  tries = new Map(); waits.length = 0;
+  const B = await readSlices(deps({ twSql: flaky(f => (f === sl[1].from ? 9 : 0)) }), BRANDS.brand_x, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices: sl, today: '2026-12-10' });
+  assert.deepEqual(B.failed, [sl[1]]); assert.equal(tries.get(sl[1].from), 3, 'one read and two retries');
+  tries = new Map(); waits.length = 0;
+  let t = 0;
+  const C2 = await readSlices(deps({ twSql: flaky(f => (f === sl[1].from ? 9 : 0)), now: () => (t += 70000) }), BRANDS.brand_x, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices: sl, today: '2026-12-10' });
+  assert.deepEqual(C2.failed, [sl[1]]); assert.equal(tries.get(sl[1].from), 1, 'no retry once the time budget is spent'); assert.deepEqual(waits, []);
+});
+
+await ok('slices: a reload reads only the slices that were missing', async () => {
+  const store = new Map();
+  globalThis.caches = { default: { async match(req) { const v = store.get(req.url); return v ? new Response(v) : undefined; }, async put(req, res) { store.set(req.url, await res.text()); } } };
+  try {
+    const sl = slicesOf([{ from: '2026-09-01', to: '2026-11-30' }]);
+    const bad = sl[2].from;
+    const one = await readSlices(deps({ twSql: fakeTw({ fail: (sql, from) => sql === ORDERS_SQL && from === bad }) }), BRANDS.brand_x, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices: sl, today: '2026-12-10' });
+    assert.deepEqual(one.failed.map(s => s.from), [bad]);
+    seen.length = 0;
+    const two = await readSlices(deps(), BRANDS.brand_x, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices: sl, today: '2026-12-10' });
+    assert.deepEqual(two.failed, []);
+    assert.deepEqual(seen.filter(s => s.sql === ORDERS_SQL).map(s => s.from), [bad], 'only the missing slice is read again');
+  } finally { delete globalThis.caches; }
+});
+
+await ok('partial: says whether the dates or the period before are missing days, so the page never compares against a short period', async () => {
+  const A = await storeTogether(deps({ twSql: fakeTw({ fail: (sql, from) => sql === ORDERS_SQL && from === '2026-10-11' }) }), 'brand_x', '2026-11-10', '2026-12-09', 'product');
+  assert.ok(A.partial); assert.equal(A.partial.before, true); assert.equal(A.partial.now, false);
+  const O = await storeOffers(deps({ twSql: fakeTw({ fail: (sql, from) => sql === ORDERS_SQL && from < '2026-10-01' }) }), 'brand_x', '2026-12-03', '2026-12-09');
+  assert.equal(O.partial.now, false); assert.equal(O.partial.before, false); assert.equal(O.partial.trend, true, 'only the 12 weeks are short');
 });
 
 await ok('handleStoreOffers: GET only, signed in, a brand required', async () => {
