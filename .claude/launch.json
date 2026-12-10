@@ -244,6 +244,21 @@
         "profit"
       ],
       "port": 8777
+    },
+    {
+      "name": "locus-fixes",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8779",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "profit"
+      ],
+      "port": 8779,
+      "autoPort": false
     }
   ]
 }
