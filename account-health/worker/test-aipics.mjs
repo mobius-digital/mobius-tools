@@ -135,5 +135,30 @@ await check('a client login cannot reach the team\'s AI picture routes', async (
   assert.equal((await call('/api/production/pics?id=c1', { client: true })).status, 403);
   assert.equal((await call('/api/production/pics/library?act=brand_bonk', { client: true })).status, 403);
 });
+await check('a picture already in Slack goes on a scene, and an approval given in Slack is recorded with who and when', async () => {
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (u, o) => {
+    u = String(u);
+    if (u.startsWith('https://slack.com/api/files.info')) return new Response(JSON.stringify({ ok: true, file: { name: 'shot-4.jpg', mimetype: 'image/jpeg', url_private_download: 'https://files.slack.com/x/shot-4.jpg' } }));
+    if (u === 'https://files.slack.com/x/shot-4.jpg') { assert.equal(o.headers.Authorization, 'Bearer xoxb'); return new Response(new Uint8Array([9, 9, 9])); }
+    return realFetch(u, o);
+  };
+  env.SLACK_BOT_TOKEN = 'xoxb';
+  try {
+    const s = await call('/api/production/pics/save', { method: 'POST', body: { id: 'c1', pic: { scene: 'Flat lay' } } });
+    assert.equal((await call('/api/production/pics/slack', { method: 'POST', body: { pic_id: s.body.id, file: 'nope' } })).status, 400);
+    const r = await call('/api/production/pics/slack', { method: 'POST', body: { pic_id: s.body.id, file: 'F0CRDJ4NE9F' } });
+    assert.equal(r.status, 200, JSON.stringify(r.body)); assert.equal(r.body.status, 'check');
+    const f = db.prepare(`SELECT * FROM p_work_file WHERE id = ?`).get(r.body.file_id);
+    assert.equal(f.kind, 'ai'); assert.equal(f.src, 'slack:F0CRDJ4NE9F'); assert.ok(R2.has(f.r2_key));
+    assert.equal((await call('/api/production/pics/record', { method: 'POST', body: { pic_id: s.body.id } })).status, 400, 'needs who');
+    const a = await call('/api/production/pics/record', { method: 'POST', body: { pic_id: s.body.id, by: 'Floyd', at: '2026-12-10T15:07:00Z', link: 'https://x.slack.com/archives/C1/p1' } });
+    assert.equal(a.body.status, 'approved');
+    const g = (await call('/api/production/pics?id=c1')).body.pics.find(x => x.id === s.body.id);
+    assert.equal(g.decided_by, 'Floyd'); assert.match(String(g.decided_at), /^2026-12-10 15:07/);
+    assert.ok((await call('/api/production/pics/library?act=brand_bonk&q=flat')).body.pics.length === 1);
+    assert.equal((await call('/api/production/pics/record', { method: 'POST', body: { pic_id: s.body.id, by: 'x' }, client: true })).status, 403);
+  } finally { globalThis.fetch = realFetch; delete env.SLACK_BOT_TOKEN; }
+});
 console.log(`\n${n} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);
