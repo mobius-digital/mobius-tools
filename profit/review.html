@@ -93,7 +93,7 @@
   };
   const fail = msg => { main.innerHTML = `<h1>This link does not open</h1><p class="muted">${esc(msg)}</p>`; };
   if (!/^[a-f0-9]{32}$/.test(t)) { fail('The link is not complete. Copy the whole link from the message.'); return; }
-  let D = null, NAME = '', ASK = null, BUSY = false, ERR = '';
+  let D = null, NAME = '', ASK = null, BUSY = false, ERR = '', PASK = null;
   try { NAME = localStorage.getItem('rv_name') || ''; } catch {}
   const short = iso => { if (!iso) return ''; if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) { const [y, m, dd] = iso.split('-').map(Number); return new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } const d = new Date(/Z|[+-]\d\d:?\d\d$/.test(iso) ? iso : String(iso).replace(' ', 'T') + 'Z'); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
   const label = ad => ad ? `Ad ${ad}` : 'The ad';
@@ -105,6 +105,19 @@
   const cardsOf = a => a.cards.map(c => { const f = D.files.find(x => x.id === c.file_id); return f && { ...f, card: c.k }; }).filter(Boolean);
   const viewerAds = () => ads().map(a => a.carousel ? { ad: a.ad, label: `${label(a.ad)}, carousel`, status: a.status, by: a.by, carousel: true, files: cardsOf(a) }
     : { ad: a.ad, label: label(a.ad), status: a.status, by: a.by, files: filesOf(a.ad) });
+  /* AI pictures (2026-12-10, aipics.js): the base pictures only, one tap each. Approve / Fix (with a note) / Shoot it
+     (do it as a real photo instead). Who and when is saved on the card. */
+  const pics = () => D.pics || [];
+  const PSTAT = { client: ['Waiting for you', 'var(--warn)'], approved: ['Approved', 'var(--good)'], final: ['Approved', 'var(--good)'], fix: ['Fix asked', 'var(--bad)'], shoot: ['Shoot it', 'var(--bad)'] };
+  const picCard = p => {
+    const f = p.file || {}, st = PSTAT[p.status] || PSTAT.client, open = p.status === 'client';
+    let acts;
+    if (PASK === p.id) acts = `<label style="display:flex;flex-direction:column;gap:6px;font-size:12.5px" class="muted">What should we fix?<textarea rows="3" data-paskbody placeholder="The zip looks wrong"></textarea></label>${ERR ? `<span class="err">${esc(ERR)}</span>` : ''}<div class="row" style="justify-content:flex-end"><button type="button" class="btn sm" data-pic="cancel">Cancel</button><button type="button" class="btn sm pri" data-pic="fixsend" data-id="${esc(p.id)}"${BUSY ? ' disabled' : ''}>Send</button></div>`;
+    else if (open) acts = `<div class="row" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px"><button type="button" class="btn sm ok" data-pic="approve" data-id="${esc(p.id)}"${BUSY ? ' disabled' : ''}>Approve</button><button type="button" class="btn sm" data-pic="fix" data-id="${esc(p.id)}">Fix</button><button type="button" class="btn sm" data-pic="shoot" data-id="${esc(p.id)}"${BUSY ? ' disabled' : ''}>Shoot it</button></div>`;
+    else acts = `<div class="row"><span class="muted" style="flex:1;font-size:12.5px">${esc(st[0])}${p.decided_by ? ` by ${esc(p.decided_by)}` : ''}${p.decided_at ? `, ${esc(short(p.decided_at))}` : ''}${p.note ? `: ${esc(p.note)}` : ''}</span>${p.status === 'final' ? '' : `<button type="button" class="btn sm" data-pic="change" data-id="${esc(p.id)}">Change</button>`}</div>`;
+    return `<article class="card"><a class="pv" href="${esc(f.view || f.url || '#')}" target="_blank" rel="noopener" aria-label="Open ${esc(p.scene)} full size"><img src="${esc(f.thumb || f.url || '')}" alt="${esc(p.scene)}" loading="lazy" decoding="async"><span class="ov" style="top:10px;left:10px">${esc(p.scene || 'Picture')}</span><span class="open"><span>View full size</span></span></a>
+      <div class="cb"><div class="row"><span class="st" style="--sc:${st[1]}"><i></i>${esc(st[0])}</span></div>${acts}</div></article>`;
+  };
   const setName = v => { NAME = String(v || '').trim(); try { localStorage.setItem('rv_name', NAME); } catch {} };
 
   const paint = () => {
@@ -119,7 +132,8 @@
       ${all.length ? `<div class="prog"><div><b style="font-size:20px">${decided} of ${all.length}</b> <span class="muted">decided</span></div>
         <div class="bars" role="img" aria-label="${decided} of ${all.length} ads decided">${all.map(a => `<span style="background:${a.status === 'review' ? 'var(--line-strong)' : STAT[a.status][1]}"></span>`).join('')}</div>
         <div class="legend"><span><b style="color:var(--good)">${n('approved')}</b> approved</span><span><b style="color:var(--bad)">${n('changes')}</b> changes asked</span><span><b style="color:var(--warn)">${n('review')}</b> waiting</span></div></div>` : ''}</section>`;
-    const nameBox = !NAME && canCall() ? `<form class="name" data-nameform><label>Your name<span class="muted" style="font-size:12.5px;font-weight:400">So the team knows who approved. Asked once on this device.</span><input data-namein autocomplete="name" maxlength="60" required></label><button class="btn pri" type="submit">Start reviewing</button></form>` : '';
+    const picWait = pics().some(p => p.status === 'client');
+    const nameBox = !NAME && (canCall() || picWait) ? `<form class="name" data-nameform><label>Your name<span class="muted" style="font-size:12.5px;font-weight:400">So the team knows who approved. Asked once on this device.</span><input data-namein autocomplete="name" maxlength="60" required></label><button class="btn pri" type="submit">Start reviewing</button></form>` : '';
     const card = a => {
       const cs = a.carousel ? cardsOf(a) : null, vs = filesOf(a.ad), top = cs ? cs[0] : vs[vs.length - 1]; if (!top) return '';
       const st = STAT[a.status] || STAT.review;
@@ -138,7 +152,9 @@
     const finished = all.length && canCall() && !n('review') ? `<div class="done"><b style="color:var(--good)">All ${all.length === 1 ? 'decided' : `${all.length} decided`}. Thank you${NAME ? `, ${esc(NAME)}` : ''}.</b><span class="muted">The team has it in Locus and Slack.</span></div>` : '';
     const briefHtml = D.brief && D.brief.html && D.brief.html.replace(/<span data-ph>[\s\S]*?<\/span>/g, '').replace(/<p><br><\/p>/g, '').trim();
     const brief = briefHtml ? `<details class="brief"><summary>Read the brief</summary><div class="doc">${briefHtml.replace(/<a href=/g, '<a target="_blank" rel="noopener" href=')}</div></details>` : '';
-    main.innerHTML = `${nameBox}${head}${ERR && !ASK ? `<p class="err" role="alert" style="margin:0;font-size:14px">${esc(ERR)} Try again.</p>` : ''}${all.length ? `<div class="grid">${all.map(card).join('')}</div>` : '<p class="muted">Mobius has not uploaded the ads yet.</p>'}${finished}${brief}
+    const pn = pics(), pdone = pn.filter(p => p.status !== 'client').length;
+    const picsBlock = pn.length ? `<section class="head" style="margin-top:4px"><div class="l"><span class="muted" style="font-size:13px;font-weight:600">Pictures · ${pdone} of ${pn.length} decided</span><h1 style="font-size:24px">Pictures for your OK</h1><p class="muted" style="margin:0;max-width:640px">Just the picture, no words yet. Approve it, ask for a fix, or say "Shoot it" and we will do it as a real photo.</p></div></section><div class="grid">${pn.map(picCard).join('')}</div>` : '';
+    main.innerHTML = `${nameBox}${picsBlock}${pn.length && !all.length ? '' : head}${ERR && !ASK ? `<p class="err" role="alert" style="margin:0;font-size:14px">${esc(ERR)} Try again.</p>` : ''}${all.length ? `<div class="grid">${all.map(card).join('')}</div>` : pn.length ? '' : '<p class="muted">Mobius has not uploaded the ads yet.</p>'}${finished}${brief}
       <footer><span>Questions? Leave a note on any ad, or message the team in your Slack channel.</span><span style="margin-left:auto">Review in Locus by Mobius Digital</span></footer>`;
     wire();
   };
@@ -149,6 +165,19 @@
     const rn = document.querySelector('[data-rename]'); if (rn) rn.onclick = () => { setName(''); paint(); const i = document.querySelector('[data-namein]'); if (i) i.focus(); };
     document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openViewer(b.dataset.open));
     const ab = document.querySelector('[data-askbody]'); if (ab) ab.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); const b = document.querySelector('[data-dec="send"]'); if (b) b.click(); } };
+    document.querySelectorAll('[data-pic]').forEach(b => b.onclick = async () => {
+      const what = b.dataset.pic;
+      if (what === 'cancel') { PASK = null; ERR = ''; paint(); return; }
+      if (needName()) return;
+      if (what === 'fix') { PASK = b.dataset.id; ERR = ''; paint(); const t = document.querySelector('[data-paskbody]'); if (t) t.focus(); return; }
+      if (what === 'change') { PASK = null; D.pics = pics().map(p => p.id === b.dataset.id ? { ...p, status: 'client' } : p); paint(); return; }
+      const note = what === 'fixsend' ? ((document.querySelector('[data-paskbody]') || {}).value || '').trim() : '';
+      if (what === 'fixsend' && !note) { ERR = 'Say what to fix.'; paint(); return; }
+      BUSY = true; paint();
+      try { await call('/pic', { name: NAME, pic_id: b.dataset.id, verdict: what === 'fixsend' ? 'fix' : what, note }); PASK = null; ERR = ''; await reload(); }
+      catch (e) { ERR = e.message; }
+      BUSY = false; paint();
+    });
     document.querySelectorAll('[data-dec]').forEach(b => b.onclick = async () => {
       const what = b.dataset.dec;
       if (what === 'cancel') { ASK = null; ERR = ''; paint(); return; }

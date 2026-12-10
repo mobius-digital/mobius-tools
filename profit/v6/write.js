@@ -57,6 +57,14 @@ export const WRITES = Object.freeze({
   /* Production board pass 2026-12-07 (prod-api.md): team alerts read, and the per-brand Frame copy switch */
   'prod.framecopy': W('ah', 'PUT', '/api/production/frame-copy'),
   'prod.upload': W('ah', 'POST', '/api/production/upload'),
+  'prod.picsave': W('ah', 'POST', '/api/production/pics/save'),
+  'prod.picfile': W('ah', 'POST', '/api/production/pics/file'),
+  'prod.piccheck': W('ah', 'POST', '/api/production/pics/check'),
+  'prod.picstatus': W('ah', 'POST', '/api/production/pics/status'),
+  'prod.picdelete': W('ah', 'POST', '/api/production/pics/delete'),
+  'prod.picsend': W('ah', 'POST', '/api/production/pics/send'),
+  'prod.fingerprint': W('ah', 'POST', '/api/production/pics/fingerprint'),
+  'prod.picad': W('ah', 'POST', '/api/production/pics/ad'),
   /* A file over 20 MB (uploadparts.js ONE_SHOT) goes up in parts, 2026-12-06: prod.upload opens an R2 multipart upload
      (?id&kind&name&ad&type&size -> { key, uploadId }), sends each part (?id&key&uploadId&n, the bytes as the body),
      makes it whole ({ id, key, uploadId, parts, name, type, size, kind, ad, log } -> the same file row a small upload

@@ -24,6 +24,8 @@ import { relativeTime } from '../../fmt.js';
 import { briefLines, lineOf, adState, fileOf, isLate } from './model.js';
 import { cardFor, send, why, uploadVersion } from './reads.js';
 import { openLoad } from './load.js';
+import { aiSection, AIPICS_CSS } from './aipics7.js';
+import { addStyles } from '../../kit.js';
 import { mark, said, setParam, query, oldCardLink, approveAllWords, commentWords, plural } from './sheet.js';
 import { panelFields, cardLinks, statusOf, moveChoices, mentionAt, mentionText, FORMATS, shortDay, threads,
   versionsOf, nextAdName, uploadProblem, dragHasFiles, progressWords, briefEdit, cleanBrief, briefHasBody, splitFeed, panelOrder, dropWords } from './board7-model.js';
@@ -96,6 +98,9 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   /* editing: the comment being edited; upload: the picker is open; upAd: the ad it goes to; sending: a file in flight */
   const st = { cur: null, open: true, ad: 0, asking: null, askText: {}, note: '', loadAt: 0, at, editing: null, editText: '', upload: false, upAd: '', sending: null };
   setParam('card', card.id);
+  /* AI pictures (aipics7.js): built once, re-appended under the brief on each repaint so its state survives */
+  addStyles('aipics7', AIPICS_CSS);
+  const ai = aiSection({ id: card.id, act: act || card.act_id, canWrite, onChange });
   const sh = sheet({ title: 'Card ' + (card.num || ''), body: box, width: 820,
     onClose: () => { st.open = false; if (!st.leaving && query().get('card') === card.id) setParam('card', null); } });
   if (sh.el) sh.el.classList.add('b7p-sheet');
@@ -570,7 +575,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   /* top to bottom (PANEL_ORDER): who and what, where it stands, the brief, the files, comments, activity */
   function body(s) {
     const c = { ...card, ...s.card };
-    const parts = { head: () => [head(s, c), fields(s, c), bar(s, c)], facts: () => null, brief: () => briefBlock(s), files: () => adsBlock(s), comments: () => commentsBlock(s), activity: () => activity(s) };
+    const parts = { head: () => [head(s, c), fields(s, c), bar(s, c)], facts: () => null, brief: () => [briefBlock(s), ai.el], files: () => adsBlock(s), comments: () => commentsBlock(s), activity: () => activity(s) };
     return [canWrite ? h('div', { class: 'b7p-dropnote', 'aria-hidden': 'true' }, ic('arrow-up'), h('span', null, 'Drop to upload as ', h('b', null, ''))) : null,
       h('div', { class: 'b7p-main' }, panelOrder({ canWrite }).map(k => parts[k]()),
         !canWrite ? h('p', { class: 'b7p-quiet' }, 'You can look here. Changes are made by the team.') : null)];

@@ -23,6 +23,7 @@ import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGro
   FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith, keyStep, undoOf } from './board7-model.js';
 import { attachDrag } from './drag7.js';
 import { openPanel, thumb, moveMenu } from './panel7.js';
+import { aiBadge } from './aipics7.js';
 import { BOARD7_CSS } from './board7-css.js';
 import { keepFocus, select7, pageAsk } from '../../kit/v7.js';
 import { drawMentions, mentionCount } from './mentions7.js';
@@ -199,6 +200,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
       isStale(c, today) ? h('span', { class: 'b7-flag', title: staleWhy(c, today) }, ic('clock'), 'Old card, close it?') : null,
       h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn', title: c.brand }, c.brand) : c.format ? h('span', null, c.format) : null,
+        c.ai && c.ai.n ? h('span', { class: 'b7-notes', title: aiBadge(c.ai) }, ic('image'), aiBadge(c.ai)) : null,
         c.open_notes ? h('span', { class: 'b7-notes', title: c.open_notes + ' open notes', 'aria-label': c.open_notes + ' open notes' }, ic('edit'), String(c.open_notes)) : null,
         h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone, title: chip.label || null }, chip.text) : null, person(c.assignee)),
       write ? more : null);

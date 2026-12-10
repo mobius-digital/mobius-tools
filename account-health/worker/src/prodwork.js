@@ -44,6 +44,7 @@ import { tellHandoff, clearClientHandoff } from './handoff.js';
 import { jobOn } from './jobflags.js';
 import { allows, choiceOf } from './notifyareas.js';
 import { assignedAlert, mentionAlert, alertsOf } from './prodalerts.js';
+import { reviewPics, clientTap } from './aipics.js';
 
 const LOCUS = 'https://mobiuslocus.com/profit/';
 const AI_MODEL = 'claude-sonnet-5-5';
@@ -1328,7 +1329,7 @@ export function adOf(name, num) {
   const h = own || hits.find(h => h[2] !== ' ') || hits[0];
   return `${parseInt(h[0], 10)}-${parseInt(h[1], 10)}`;
 }
-const kindOf = k => ['version', 'insp', 'inline'].includes(k) ? k : 'version';
+const kindOf = k => ['version', 'insp', 'inline', 'ai'].includes(k) ? k : 'version';   // 'ai' = an AI picture's 2K or 4K file (aipics.js): never a version, never moves the card
 const fileMime = (mime, name) => {
   let m = String(mime || '').split(';')[0].trim().toLowerCase();
   if (!m || m === 'application/octet-stream') { const ext = (/\.([a-z0-9]{2,5})$/i.exec(name || '') || [])[1]; m = { mov: 'video/quicktime', mp4: 'video/mp4', webm: 'video/webm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif' }[String(ext || '').toLowerCase()] || m; }
@@ -1510,7 +1511,7 @@ export async function clientBoard(env, d, origin, act) {
 /*  THE REVIEW LINK (no login)                                                                                       */
 /* ================================================================================================================ */
 export async function handleReviewLink(request, env, url, path, json, d) {
-  const m = /^\/api\/review\/([a-f0-9]{32})(\/note|\/decide)?$/.exec(path);
+  const m = /^\/api\/review\/([a-f0-9]{32})(\/note|\/decide|\/pic)?$/.exec(path);
   if (!m) return null;
   await ensureWork(env);
   const r = await env.DB.prepare(`SELECT id, act_id FROM p_br_batch WHERE share_token = ?1`).bind(m[1]).first();
@@ -1519,7 +1520,7 @@ export async function handleReviewLink(request, env, url, path, json, d) {
   try {
     if (!m[2] && request.method === 'GET') {
       const out = await getCard(env, d, origin, r.id, { ids: [r.act_id] });
-      return json({ card: { ...out.card, needs_client: out.card.needs_client || '' }, brief: out.brief, files: out.files.filter(f => f.kind === 'version'), comments: out.comments, ads: out.ads });
+      return json({ card: { ...out.card, needs_client: out.card.needs_client || '' }, brief: out.brief, files: out.files.filter(f => f.kind === 'version'), comments: out.comments, ads: out.ads, pics: await reviewPics(env, origin, r.id).catch(() => []) });
     }
     if (request.method !== 'POST') return json({ error: 'not found' }, 404);
     const body = await request.json().catch(() => ({}));
@@ -1527,6 +1528,8 @@ export async function handleReviewLink(request, env, url, path, json, d) {
     if (!name) return json({ error: 'Add your name so the team knows who wrote it.' }, 400);
     const scope = { ids: [r.act_id], name };
     if (m[2] === '/note') return json({ ok: true, ...(await addComment(env, d, { ...body, id: r.id }, name, scope, { name, guest: true })) });
+    /* an AI picture: Approve / Fix / Shoot it, one tap each (aipics.js) */
+    if (m[2] === '/pic') return json(await clientTap(env, d, r.id, body, name));
     const guest = { name, guest: true };
     return json(await (body.all === true || Array.isArray(body.file_ids) ? decideMany(env, d, { ...body, id: r.id }, name, scope, guest) : decide(env, d, { ...body, id: r.id }, name, scope, guest)));
   } catch (e) { return json({ error: e.message }, e.status || 500); }
