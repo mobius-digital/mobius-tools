@@ -50,6 +50,9 @@ AREAS.splice(AREAS.findIndex(l => l.id === 'store') + 1, 0, EMAIL);
 const AGENCY = [
   /* the owner's read at 5am and 4pm (2026-12-08): both companies, yesterday, this week and this month against goal, the red flags
      with Mine and Hand off. The new look only. pages/morning */
+  /* the owner's desk (2026-12-10): one always-on screen for the iPad on the stand: every client against goal, what needs him,
+     his day from his calendar, the team, what is connected, money behind a tap. Full screen hides the app around it. pages/desk */
+  L('desk', 'Desk', 'grid', 'owner', 'One screen for the stand: every client against goal, what needs you, your day, the team, what is connected and money behind a tap.', [t('index', 'Desk')], { view: 'agency', v7: true }),
   L('morning', 'Morning report', 'sun', 'owner', 'Yesterday, this week and this month against goal for every brand and the second company, and the red flags to take or hand off.', [t('index', 'Morning report')], { view: 'agency', v7: true }),
   /* the owner's buying check-in (2026-12-09): one brand at a time, budget moves and ads on / off with Yes and No, morning
      decide and afternoon safety, the rules and the four open questions. The new look only. pages/checkin */
