@@ -38,7 +38,10 @@ export function answerLine(d, now = Date.now(), app = APP_NAME) {
   const second = open === 0 ? 'nothing is breaking' : open === 1 ? '1 error is open' : open + ' errors are open';
   const drift = (d.releases && d.releases.drift) || [];
   const third = drift.length ? ' ' + (drift.length === 1 ? targetWords(drift[0].target) + ' is' : drift.length + ' parts are') + ' running code that did not ship from main.' : '';
-  return first + ', and ' + second + '.' + third;
+  const jb = d.jobs || {};
+  const late = (jb.late || []).length, bad = (jb.failing || []).length;
+  const fourth = late ? ' ' + (late === 1 ? 'A timer is' : late + ' timers are') + ' late.' : bad ? ' ' + (bad === 1 ? '1 job keeps' : bad + ' jobs keep') + ' failing.' : '';
+  return first + ', and ' + second + '.' + third + fourth;
 }
 
 /** The error rows for a filter, open first then newest. */
@@ -127,4 +130,25 @@ export function testCopyAnswer(tc, fmt = x => x) {
 /** One held call in words: "POST slack.com /api/chat.postMessage: sends a message or payment". */
 export function heldWords(c) {
   return `${c.verb || 'POST'} ${c.host || ''}${c.path || ''}: ${c.why || 'held'}`;
+}
+
+/** The Jobs card's answer line. */
+export function jobsAnswer(jb) {
+  if (!jb || jb.error || !jb.recorded) return 'Scheduled jobs are not recorded yet. They start the next time the timers run after this ships.';
+  const late = jb.timers.filter(t => t.late), bad = jb.jobs.filter(j => j.failing);
+  if (late.length) return late.map(t => t.label).join(' and ') + (late.length === 1 ? ' has' : ' have') + ' not run on time. Briefs, syncs and posts behind ' + (late.length === 1 ? 'it' : 'them') + ' are waiting.';
+  if (bad.length) return (bad.length === 1 ? bad[0].name + ' has' : bad.length + ' jobs have') + ` failed ${bad.length === 1 ? bad[0].fail_streak + ' runs' : '3 or more runs'} in a row. You get a Slack message when one starts failing and when it works again.`;
+  return `Every timer is on time and all ${jb.jobs.length} jobs worked on their last run.`;
+}
+
+/** One timer in words: "Every hour: ran 12 minutes ago, took 48 s". */
+export function timerWords(t, fmt = x => x) {
+  if (!t.last_at) return t.label + ': has not run since this was switched on';
+  return `${t.label}: ran ${fmt(t.last_at)}` + (t.late ? ', late' : '') + (t.ok === false ? `, failed: ${t.error || 'no message'}` : '');
+}
+
+/** One job in words: "brief: failed its last 4 runs: Triple Whale answered 502". */
+export function jobWords(j, fmt = x => x) {
+  if (j.fail_streak > 0) return `${j.name}: failed its last ${j.fail_streak} run${j.fail_streak === 1 ? '' : 's'}${j.last_error ? ': ' + j.last_error : ''}` + (j.ok_at ? ` (last worked ${fmt(j.ok_at)})` : '');
+  return `${j.name}: worked ${fmt(j.last_at)}`;
 }

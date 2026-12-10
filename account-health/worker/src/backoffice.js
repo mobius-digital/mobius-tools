@@ -1,3 +1,4 @@
+import { readJobs, heartbeat, dbSettings } from './jobs.js';
 /* Back office (2026-12-10, Cole: "go in this order"). Step 1: errors and uptime. Step 2: releases and roll back.
  *
  * ERRORS. Every failure anyone hits lands in p_error, one row per kind of failure (its fingerprint), with how often,
@@ -6,6 +7,9 @@
  *   profit: the same from the mobius-profit worker (it posts here through its AUTH service binding),
  *   page:   a script error or unhandled promise in the v6 app (profit/v6/errors.js posts here, no sign-in header).
  * A row marked fixed opens again the next time the same failure happens. The table holds at most MAX_ROWS rows.
+ *
+ * JOBS (step 4). Every timer run and every hourly job's result, late timers and failing jobs: jobs.js.
+ *   GET  /api/backoffice/heartbeat       Bearer BACKOFFICE_TOKEN: have the timers stopped? (uptime.yml says it from outside)
  *
  * UPTIME. The GitHub workflow .github/workflows/uptime.yml checks mobiuslocus.com and this worker every 10 minutes and
  * posts each result here with BACKOFFICE_TOKEN. A gap in the checks longer than GAP_MIN is counted as down too (when this
@@ -249,6 +253,12 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
     return json({ ok: true, hand });
   }
 
+  /* GitHub's uptime check asks this every 10 minutes: have the timers stopped? `say` is set once per change (jobs.js). */
+  if (path === '/api/backoffice/heartbeat' && m === 'GET') {
+    if (!ciOk(request, env)) return json({ error: 'unauthorized' }, 401);
+    return json(await heartbeat(env, dbSettings));
+  }
+
   if (!isOwner) return json({ error: 'Only the owner can see the back office.' }, 403);
   await ensure(env);
 
@@ -311,6 +321,7 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
         last_live_check: lastLiveCheck || null,
       },
       test_copy: testCopy,
+      jobs: await readJobs(env, now).catch(e => ({ error: e.message })),
       summary: {
         open: errors.filter(e => e.open).length,
         kinds_24h: errors.filter(e => e.last_at >= dayAgo).length,

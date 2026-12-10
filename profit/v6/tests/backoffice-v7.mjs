@@ -91,4 +91,16 @@ await ok('test copy: production card lists main and previews, the test copy list
   assert.match(testWorkers('dev.mobiuslocus.com').ah, /-account-health-staging\./);
 });
 
+await ok('jobs: a failing job is named, the answer line says it, a quiet day says all worked', async () => {
+  const d = sampleBackoffice('');
+  assert.match(M.jobsAnswer(d.jobs), /shopDaily has failed 4 runs in a row/);
+  assert.match(M.answerLine(d), /1 job keeps failing\./);
+  assert.match(M.jobWords(d.jobs.jobs[0], () => 'then'), /^shopDaily: failed its last 4 runs: Shopify answered 429 \(last worked then\)$/);
+  assert.match(M.timerWords(d.jobs.timers[1], () => '14 min ago'), /^Every hour: ran 14 min ago$/);
+  assert.match(M.jobsAnswer(sampleBackoffice('empty').jobs), /all 3 jobs worked/);
+  assert.match(M.jobsAnswer(sampleBackoffice('off').jobs), /not recorded yet/);
+  const late = { recorded: true, timers: [{ label: 'Every hour', late: true }], jobs: [], late: ['hourly'], failing: [] };
+  assert.match(M.jobsAnswer(late), /^Every hour has not run on time/);
+});
+
 done('backoffice-v7');

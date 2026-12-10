@@ -193,7 +193,17 @@ export default {
         ])));
       }
 
-      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, relCard, tcCard);
+      const jb = d.jobs;
+      const jobCard = card({ title: 'Scheduled jobs', win: 'Timers and their jobs', answer: M.jobsAnswer(jb) });
+      if (jb && jb.recorded) {
+        jobCard.append(h('ul', { class: 'bo-out' }, jb.timers.map(t => h('li', { class: t.late || t.ok === false ? 'now' : '' }, M.timerWords(t, fmtWhen)))));
+        const trouble = jb.jobs.filter(x => x.fail_streak > 0);
+        jobCard.append(trouble.length
+          ? h('ul', { class: 'bo-out' }, trouble.slice(0, 20).map(x => h('li', { class: x.failing ? 'now' : '' }, M.jobWords(x, fmtWhen))))
+          : h('p', { class: 'bo-where' }, `All ${jb.jobs.length} jobs in the hourly run worked last time.`));
+      }
+
+      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, jobCard, relCard, tcCard);
     };
 
     readAll().then(r => {
