@@ -1,0 +1,121 @@
+<title>Lucky 2026 Month by Month</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one column; the year as a bar strip, then the month table, loans, and the questions */
+:root{
+  --bg:#f4f7f4; --paper:#ffffff; --fg:#14201a; --muted:#5b6a61; --line:#dce4de;
+  --accent:#1d7048; --accent-soft:#e2f1e8; --bad:#b3261e; --bad-soft:#fbe4e2; --warn:#9a5a00; --warn-soft:#fbeed9;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1411; --paper:#151d19; --fg:#e5ece8; --muted:#98a99f; --line:#25312b;
+  --accent:#5cc492; --accent-soft:#17321f; --bad:#ff8a80; --bad-soft:#3a1a18; --warn:#f0a94a; --warn-soft:#32250e; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1411; --paper:#151d19; --fg:#e5ece8; --muted:#98a99f; --line:#25312b;
+  --accent:#5cc492; --accent-soft:#17321f; --bad:#ff8a80; --bad-soft:#3a1a18; --warn:#f0a94a; --warn-soft:#32250e; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);padding-block:32px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:820px;margin:0 auto;display:grid;gap:24px}
+h1,h2{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15} h2{font-size:20px}
+p{margin:0}
+.eyebrow{font:500 12px var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.lede{font-size:17px;max-width:65ch}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;display:grid;gap:14px;min-width:0}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14.5px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:12.5px}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.total td{font-weight:600;border-top:2px solid var(--fg);border-bottom:none}
+.pos{color:var(--accent)} .neg{color:var(--bad)}
+.bars{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;align-items:center;height:180px;position:relative}
+.bar{display:grid;grid-template-rows:1fr 1fr;height:100%}
+.bar .up{align-self:end;background:var(--accent);border-radius:4px 4px 0 0}
+.bar .dn{align-self:start;background:var(--bad);border-radius:0 0 4px 4px}
+.bar .zero{border-top:1px solid var(--line)}
+.labels{display:grid;grid-template-columns:repeat(11,1fr);gap:6px;font-size:11.5px;color:var(--muted);text-align:center}
+ol{margin:0;padding-left:20px;display:grid;gap:10px}
+.muted{color:var(--muted)}
+</style>
+
+<div class="wrap">
+<header style="display:grid;gap:10px">
+  <span class="eyebrow">Lucky Golf · January to November 2026 · checked against the bank, Shopify orders and Meta</span>
+  <h1>Lucky is down about $30K this year, not $66K.</h1>
+  <p class="lede">Cashew made every month look worse or swing wildly for three reasons: it counted sales when the money landed, it counted Ceries when the bill was paid, and its statements subtracted loan payments. Fixed, the year is five good months and six losing ones, with January, February, May, September and October as the problem months.</p>
+</header>
+
+<section class="sheet">
+  <h2>Profit by month, fixed</h2>
+  <div class="bars" role="img" aria-label="Monthly profit bars, January to November 2026">
+    <div class="bar"><div class="zero"></div><div class="dn" style="height:99%"></div></div>
+    <div class="bar"><div class="zero"></div><div class="dn" style="height:66%"></div></div>
+    <div class="bar"><div class="up" style="height:38%"></div><div class="zero"></div></div>
+    <div class="bar"><div class="up" style="height:33%"></div><div class="zero"></div></div>
+    <div class="bar"><div class="zero"></div><div class="dn" style="height:40%"></div></div>
+    <div class="bar"><div class="zero"></div><div class="dn" style="height:2%"></div></div>
+    <div class="bar"><div class="up" style="height:80%"></div><div class="zero"></div></div>
+    <div class="bar"><div class="zero"></div><div class="dn" style="height:8%"></div></div>
+    <div class="bar"><div class="zero"></div><div class="dn" style="height:34%"></div></div>
+    <div class="bar"><div class="zero"></div><div class="dn" style="height:57%"></div></div>
+    <div class="bar"><div class="up" style="height:10%"></div><div class="zero"></div></div>
+  </div>
+  <div class="labels"><span>Jan</span><span>Feb</span><span>Mar</span><span>Apr</span><span>May</span><span>Jun</span><span>Jul</span><span>Aug</span><span>Sep</span><span>Oct</span><span>Nov</span></div>
+
+  <div class="tbl"><table>
+    <tr><th>Month</th><th class="n">Cashew says</th><th class="n">Real</th><th>Why they differ</th></tr>
+    <tr><td>Jan</td><td class="n">-17,744</td><td class="n neg">-20,232</td><td>Fulfillment for late January was billed in February</td></tr>
+    <tr><td>Feb</td><td class="n">-12,289</td><td class="n neg">-13,377</td><td>Meta ads ran more than it billed</td></tr>
+    <tr><td>Mar</td><td class="n">7,936</td><td class="n pos">7,661</td><td>Small</td></tr>
+    <tr><td>Apr</td><td class="n">7,600</td><td class="n pos">6,626</td><td>Small</td></tr>
+    <tr><td>May</td><td class="n">-3,180</td><td class="n neg">-8,057</td><td>No Ceries bill booked for May</td></tr>
+    <tr><td>Jun</td><td class="n">8,506</td><td class="n neg">-170</td><td>No Ceries bill; late June payouts landed in July</td></tr>
+    <tr><td>Jul</td><td class="n">3,467</td><td class="n pos">16,204</td><td>Three Ceries bills paid in July belong to April to July</td></tr>
+    <tr><td>Aug</td><td class="n">-8,745</td><td class="n neg">-1,474</td><td>Late August sales paid out in September</td></tr>
+    <tr><td>Sep</td><td class="n">-130</td><td class="n neg">-6,952</td><td>The same August money, moved back out of September</td></tr>
+    <tr><td>Oct</td><td class="n">-11,860</td><td class="n neg">-11,523</td><td>Small</td></tr>
+    <tr><td>Nov</td><td class="n">-39,436</td><td class="n pos">about +2,000</td><td>Black Friday sales paid out in December; ads counted on the day they ran; Ceries at its real rate; Shopify Capital interest not booked yet</td></tr>
+    <tr class="total"><td>Year</td><td class="n">-65,875</td><td class="n neg">about -29,800</td><td></td></tr>
+  </table></div>
+  <p class="muted">November is lower than the $5,079 on the November page: Ceries's real rate is $5.36 per item (not $4.81), and November's Shopify Capital interest (about $1.5K) was never booked. Cashew's statement PDFs also subtracted loan payments as if they were costs, which made January to May look $14K to $21K worse.</p>
+</section>
+
+<section class="sheet">
+  <h2>Every loan, and whether it's booked right</h2>
+  <div class="tbl"><table>
+    <tr><th>Loan</th><th>Size</th><th>Booked right?</th></tr>
+    <tr><td>Kickfurther Co-Op #1</td><td>$99,170 of goods, $124,744 to pay back</td><td class="pos">Yes, paid off May 23</td></tr>
+    <tr><td>Kickfurther Co-Op #2</td><td>$24,312, about $27,889 back by Jan 2027</td><td class="pos">Yes</td></tr>
+    <tr><td>Kickfurther Co-Op #3</td><td>$15,750, about $19,830 back by Apr 2027</td><td class="pos">Yes (only one November payment showed; check a second around Nov 28)</td></tr>
+    <tr><td>Shopify Capital</td><td>$140,000 Apr 7, $69,000 Oct 7, $17,450 Nov 13</td><td>Mostly. Interest is booked monthly April to October; November's is missing, and the Nov 13 advance isn't on the Debts page</td></tr>
+    <tr><td>Griff Jenkins inventory</td><td>$190,000, settled Oct 10</td><td class="pos">Yes, as inventory</td></tr>
+    <tr><td>Mobius line of credit</td><td>$35,000, Nov 16 and 17</td><td>Yes. From Dec 22 the $192.50 fee in each $1,650.83 payment needs to count as a cost</td></tr>
+  </table></div>
+  <p class="muted">Paying back the amount borrowed is never a cost. Only the fees and interest are. That's how all of these are now set, except the two gaps above.</p>
+</section>
+
+<section class="sheet">
+  <h2>Questions only you can answer</h2>
+  <ol>
+    <li><b>Ceries, July 22, $5,986.</b> Same amount as the May 22 invoice (INV-LG-2026-30). Did we pay it twice, or is it the May 16 to June 15 bill?</li>
+    <li><b>Ceries, Sep 1 ($1,029) and Sep 25 ($2,191)</b> have no invoice number, and the Oct 16 to Nov 15 invoice is missing. Can you forward the Ceries invoices from September on?</li>
+    <li><b>Franchise Tax Board, $2,500 in April and $2,500 in June.</b> Estimated income tax payments (not a business cost), or something else?</li>
+    <li><b>Costs in Shopify</b> for the 4 putters (Eclipse Blade and Mallet, black), 3 left-hand gold wedges and the glove sold in November with no cost entered.</li>
+  </ol>
+</section>
+
+<section class="sheet">
+  <h2>What I fix next, in order</h2>
+  <ol>
+    <li>Switch Lucky's books to count sales on the order date for every channel (website, Whatnot, Amazon, TikTok). Payouts become "money arriving", so nothing counts twice.</li>
+    <li>Book each Ceries bill in the months it covers, after your answers on the July and September bills.</li>
+    <li>Book November's Shopify Capital interest and add the Nov 13 advance to the Debts page.</li>
+    <li>Set the Mobius loan payments so the $192.50 fee counts as a cost.</li>
+    <li>Close January to November in order, so the numbers stop moving and your accountant gets a clean year.</li>
+  </ol>
+</section>
+
+<p class="muted" style="font-size:12.5px">Sources: Lucky Ledger database (bank and card rows, Shopify orders and payouts), Meta's own spend report, Ceries invoice numbers in the bank lines. Read only; nothing was changed to produce this page.</p>
+</div>

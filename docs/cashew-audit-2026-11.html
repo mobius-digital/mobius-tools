@@ -1,0 +1,173 @@
+<title>November Books Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one reading column, each business a ledger sheet; money in mono, verdicts as pills */
+:root{
+  --bg:#f5f7f5; --paper:#ffffff; --fg:#17211c; --muted:#5d6b63; --line:#dde4df;
+  --accent:#1f6f4a; --accent-soft:#e3f1e9; --warn:#a15c00; --warn-soft:#fbeedb; --bad:#b3261e; --bad-soft:#fbe5e3;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:"Inter",system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1512; --paper:#161e1a; --fg:#e6ede9; --muted:#9aaba2; --line:#26322c;
+  --accent:#5cc492; --accent-soft:#183326; --warn:#f0a94a; --warn-soft:#33260f; --bad:#ff8a80; --bad-soft:#3a1b19; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1512; --paper:#161e1a; --fg:#e6ede9; --muted:#9aaba2; --line:#26322c;
+  --accent:#5cc492; --accent-soft:#183326; --warn:#f0a94a; --warn-soft:#33260f; --bad:#ff8a80; --bad-soft:#3a1b19; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.55 var(--body);padding-block:32px 64px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:860px;margin:0 auto;display:grid;gap:28px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.15}
+h2{font-size:21px}
+h3{font-size:15px;letter-spacing:.02em}
+p{margin:0}
+.eyebrow{font:500 12px var(--body);text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.lede{font-size:17px;max-width:65ch}
+.sheet{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:22px;display:grid;gap:18px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.tile{border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:grid;gap:2px}
+.tile .v{font:500 22px var(--mono);font-variant-numeric:tabular-nums}
+.tile .k{font-size:12.5px;color:var(--muted)}
+.tile.good .v{color:var(--accent)} .tile.bad .v{color:var(--bad)}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-weight:500;color:var(--muted);font-size:12.5px}
+td.n,th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.total td{font-weight:600;border-bottom:none;border-top:2px solid var(--fg)}
+.pill{display:inline-block;font:500 11.5px var(--body);padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pill.ok{background:var(--accent-soft);color:var(--accent)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+ul.finds{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+ul.finds li{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:start}
+ul.finds li p{min-width:0}
+.ask{border-left:3px solid var(--warn);padding:2px 0 2px 14px;display:grid;gap:4px}
+.muted{color:var(--muted)}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.cols>div{display:grid;gap:6px;align-content:start}
+ol{margin:0;padding-left:20px;display:grid;gap:8px}
+</style>
+
+<div class="wrap">
+
+<header style="display:grid;gap:10px">
+  <span class="eyebrow">Cashew audit · November 2026 · pulled Dec 1 from both live databases</span>
+  <h1>Mobius made about $15K. Lucky did not lose $32.7K.</h1>
+  <p class="lede">Mobius is right except one $8.9K Facebook charge nobody has claimed. Lucky's books mix two clocks: sales count when Shopify pays out, but product cost counts when the order happens. Black Friday orders shipped in November, their money lands in December, so November shows the cost without the sales.</p>
+</header>
+
+<!-- MOBIUS -->
+<section class="sheet">
+  <div style="display:grid;gap:4px">
+    <span class="eyebrow">Mobius Digital</span>
+    <h2>$27.5K billed, $19.5K in the bank, about $15.4K profit</h2>
+  </div>
+  <div class="tiles">
+    <div class="tile"><span class="v">$27,500</span><span class="k">Billed (8 retainers)</span></div>
+    <div class="tile"><span class="v">$19,500</span><span class="k">Actually collected</span></div>
+    <div class="tile"><span class="v">$12,066</span><span class="k">Real costs</span></div>
+    <div class="tile good"><span class="v">$15,434</span><span class="k">Profit, 56% (billed basis)</span></div>
+  </div>
+
+  <div class="tbl"><table>
+    <tr><th>Money in</th><th></th><th class="n">Nov</th></tr>
+    <tr><td>Bonk Golf</td><td><span class="pill ok">paid Nov 13</span></td><td class="n">5,000</td></tr>
+    <tr><td>Grunk Dolfer</td><td><span class="pill ok">paid Nov 4</span></td><td class="n">3,000</td></tr>
+    <tr><td>Dartee Golf</td><td><span class="pill ok">2 payments</span> October's came Nov 6, November's Nov 28</td><td class="n">5,000</td></tr>
+    <tr><td>Yak Sports</td><td><span class="pill ok">paid Nov 2</span></td><td class="n">2,500</td></tr>
+    <tr><td>Ice &amp; Gold</td><td><span class="pill ok">paid Nov 16</span></td><td class="n">2,500</td></tr>
+    <tr><td>Party Patch</td><td><span class="pill ok">paid Nov 30</span> retainer is $1,500 now (was $4,000 in Sep)</td><td class="n">1,500</td></tr>
+    <tr><td>Lucky Golf</td><td><span class="pill warn">in transit</span> left Lucky's bank Nov 27, not in Stripe yet (bank payment, Thanksgiving week)</td><td class="n">5,000</td></tr>
+    <tr><td>VetriPaws</td><td><span class="pill bad">not paid</span> no November payment anywhere; Oct was paid Oct 31</td><td class="n">3,000</td></tr>
+    <tr class="total"><td>Billed</td><td></td><td class="n">27,500</td></tr>
+  </table></div>
+
+  <div class="tbl"><table>
+    <tr><th>Money out</th><th></th><th class="n">Nov</th></tr>
+    <tr><td>Contractors</td><td>Ahsan 2,625 · Hamza 1,875 · WorldRemit 1,858 (2 payments) · Ravo 1,000 · Radhesh 900</td><td class="n">8,258</td></tr>
+    <tr><td>Software</td><td>Anthropic 1,906 (was 684 in Oct) is most of it</td><td class="n">2,722</td></tr>
+    <tr><td>Stripe + bank fees</td><td></td><td class="n">462</td></tr>
+    <tr><td>Meals, Higgsfield, product testing</td><td>incl. 2 restaurant charges still in Review (Edwardsville, $400)</td><td class="n">624</td></tr>
+    <tr class="total"><td>Real costs</td><td></td><td class="n">12,066</td></tr>
+    <tr><td>Facebook + TikTok Ads on the Amex</td><td><span class="pill bad">unclaimed</span> Nov 27 to 29, 8 charges. Mobius's own ad account is closed, so this is a client's spend on your card. Left out of profit above.</td><td class="n">9,077</td></tr>
+  </table></div>
+
+  <div class="cols">
+    <div><h3>Not profit, booked right</h3>
+      <p class="muted">$35K Amex loan in, $35K out to Lucky (Nov 16 and 17): both transfers. First Amex payment $1,650.83 on Dec 22; $192.50 of it is a fee (expense), the rest is a transfer.</p></div>
+    <div><h3>Owner draw</h3>
+      <p class="muted">$2,877.96 to your personal account Nov 4. Correctly kept out of costs.</p></div>
+  </div>
+</section>
+
+<!-- LUCKY -->
+<section class="sheet">
+  <div style="display:grid;gap:4px">
+    <span class="eyebrow">Lucky Golf</span>
+    <h2>Cashew says a $32.7K loss. On one clock it is roughly a $25K to $30K profit.</h2>
+  </div>
+  <div class="tiles">
+    <div class="tile"><span class="v">$142,552</span><span class="k">November orders (net of discounts + shipping, minus refunds)</span></div>
+    <div class="tile"><span class="v">$74,615</span><span class="k">What Cashew counts as sales (payouts that hit the bank)</span></div>
+    <div class="tile"><span class="v">$74,448</span><span class="k">Orders Nov 26 to 30 (Black Friday weekend)</span></div>
+    <div class="tile"><span class="v">$53,145</span><span class="k">Payouts landing Dec 1 and 2 (already in December's books)</span></div>
+  </div>
+
+  <div class="tbl"><table>
+    <tr><th>November, one clock (orders)</th><th class="n">Cashew today</th><th class="n">Matched</th></tr>
+    <tr><td>Sales</td><td class="n">74,615</td><td class="n">142,552</td></tr>
+    <tr><td>Product cost (from orders; 161 items have no cost in Shopify, so it's low)</td><td class="n">-34,991</td><td class="n">-34,991</td></tr>
+    <tr><td>Ads (Facebook 30.9K, Google 8.5K, PostPilot 3.7K, Klaviyo 2.1K, Vibe, TikTok, Snap)</td><td class="n">-49,666</td><td class="n">-49,666</td></tr>
+    <tr><td>Contractors (Mobius 5K, Nick Yates 4.8K, Lamine 400) + Dan 2.6K</td><td class="n">-12,800</td><td class="n">-12,800</td></tr>
+    <tr><td>Fees, software, creators, Kickfurther fees, other</td><td class="n">-7,515</td><td class="n">-7,515</td></tr>
+    <tr class="total"><td>Profit before missing bills</td><td class="n" style="color:var(--bad)">-30,357</td><td class="n" style="color:var(--accent)">+37,580</td></tr>
+    <tr><td class="muted">Still missing: Ceries November bill (Oct was $3.7K; Nov shipped 2,199 items), fees on the December payouts, cost on the 161 items</td><td class="n muted"></td><td class="n muted">-8K to -12K</td></tr>
+  </table></div>
+  <p class="muted">Cashew's own P&amp;L shows -$32,674 because it also nets a few small Review rows; same story.</p>
+
+  <ul class="finds">
+    <li><span class="pill bad">fix</span><p><b>Two clocks in one P&amp;L.</b> Sales follow the bank (your Nov 27 rule), product cost follows orders. Every big sale week will look like a loss, then the next month looks too good. This is the main reason the app feels "all over".</p></li>
+    <li><span class="pill bad">fix</span><p><b>A fake row.</b> Row 12079 "Lucky Golf -$32,674.34" (Nov 30) is the November P&amp;L PDF filed back into the books as a transaction. Same thing happened with a $61,900 PDF in early November. It sits below the line, but it should be deleted and Cashew should stop reading its own statements as receipts.</p></li>
+    <li><span class="pill warn">gap</span><p><b>No months are closed since August.</b> September, October and November are all open, so nothing is frozen for the CPA and old numbers can still move.</p></li>
+    <li><span class="pill warn">gap</span><p><b>Ceries has no November bill</b> and was booked under two names in September ("Ceries" and "Ceries (3PL)").</p></li>
+    <li><span class="pill ok">right</span><p>$35K from Mobius = transfer and on the Debts page. Kickfurther, Shopify Capital, inventory wires to Wenst ($21.5K) kept out of profit. Whatnot payouts counted once.</p></li>
+  </ul>
+</section>
+
+<!-- DECISIONS -->
+<section class="sheet">
+  <h2>Four things only you can answer</h2>
+  <div class="ask"><b>1. Whose $8,915 of Facebook ads went on the Mobius Amex Nov 27 to 29?</b>
+    <p class="muted">Amounts match Lucky's Meta billing ($2,213 and $1,091, same as Lucky's own Facebook rows). Most likely Lucky's ad account fell back to the Mobius card during Black Friday. If so, Lucky owes Mobius $8,915 (+$162 TikTok) and both books move it.</p></div>
+  <div class="ask"><b>2. Lucky's clock: count sales when the order happens (my pick), or keep counting when the money lands?</b>
+    <p class="muted">Orders: November reads right, product cost lines up, the bank is used as the check ("$53K of Black Friday money still on its way"). Bank: then product cost has to move to when inventory is paid, and the profit swings with every wire to Wenst. Either works for the CPA; mixing them doesn't.</p></div>
+  <div class="ask"><b>3. VetriPaws: chase the $3,000 November retainer?</b>
+    <p class="muted">Nothing from Vita Pharmaceutical since Oct 31.</p></div>
+  <div class="ask"><b>4. OK to delete Lucky row 12079 and close Lucky Sep, Oct and Mobius Nov once these are settled?</b></div>
+</section>
+
+<!-- WHAT CASHEW SHOULD BE -->
+<section class="sheet">
+  <h2>What Cashew should do</h2>
+  <p>One job for each set of books: <b>did we make money, is the cash where it should be, and what needs me.</b> Today Lucky has six sections and about twenty pages (forecast, plan, balance sheet, store, Caddie reports); most of them answer questions you don't ask. Proposal:</p>
+  <div class="cols">
+    <div><h3>Month</h3><p class="muted">The report card above: in, out, profit, collected vs billed, the matching check (orders vs payouts, money in transit), and the 3 to 5 things that need you. This is the home page.</p></div>
+    <div><h3>Books</h3><p class="muted">Review queue, receipts, close button. A month gets closed on the 5th, every month.</p></div>
+    <div><h3>Reports</h3><p class="muted">P&amp;L PDF and the CPA pack. Nothing else.</p></div>
+  </div>
+  <p class="muted">Everything else comes off the menu (it can stay in Settings). Checks Cashew should run on its own so this audit never has to be done by hand again:</p>
+  <ol>
+    <li>Sales and product cost on the same clock, with a "money still on its way" line.</li>
+    <li>Ad charges on one company's card that belong to another company: flag and suggest the bill-back.</li>
+    <li>A client who has not paid by the 10th: flag on Mobius.</li>
+    <li>A vendor that bills every month but is missing this month (Ceries): flag before close.</li>
+    <li>Never file Cashew's own statements as a transaction.</li>
+    <li>Lucky to Mobius money (retainer, loan payments, bill-backs) tagged the same way in both books, so both sides always agree.</li>
+  </ol>
+</section>
+
+<p class="muted" style="font-size:12.5px">Sources: Mobius ledger and Lucky ledger databases (read only, nothing changed), Shopify orders and payouts synced into the Lucky books, Meta ad account list. Mobius software, contractor and client lines are the bank and Stripe rows themselves.</p>
+</div>
