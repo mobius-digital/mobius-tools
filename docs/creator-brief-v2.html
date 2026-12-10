@@ -1,0 +1,468 @@
+<title>TRYBE Brief Rebuild</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a long read in one column, a scorecard table across, then the new brief drawn as the phone page a creator sees. */
+:root{
+  --bg:#f3f4f1; --paper:#ffffff; --ink:#17201b; --muted:#5d6861; --line:#d9ddd6;
+  --turf:#1f6b45; --turf-soft:#e2efe6; --flag:#c2410c; --flag-soft:#fbe9df; --sand:#f4ecd8; --sand-ink:#7a5b12;
+  --phone:#0f1512; --phone-ink:#eef3ef; --phone-muted:#9fb0a6; --phone-card:#18211c; --phone-line:#2a3630;
+  --display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --body:"Instrument Sans", "Segoe UI", system-ui, sans-serif;
+  --mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1311; --paper:#151c18; --ink:#e7ece8; --muted:#9aa69f; --line:#28322c;
+  --turf:#5cc48c; --turf-soft:#173225; --flag:#f08a5d; --flag-soft:#3a2016; --sand:#2c2615; --sand-ink:#e6c873;
+  --phone:#070b09; --phone-card:#121a16; --phone-line:#24302a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1311; --paper:#151c18; --ink:#e7ece8; --muted:#9aa69f; --line:#28322c;
+  --turf:#5cc48c; --turf-soft:#173225; --flag:#f08a5d; --flag-soft:#3a2016; --sand:#2c2615; --sand-ink:#e6c873;
+  --phone:#070b09; --phone-card:#121a16; --phone-line:#24302a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 80px}
+.wrap{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:56px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;line-height:1.1;margin:0}
+h1{font-size:clamp(34px,6vw,56px);font-weight:800;letter-spacing:-.02em}
+h2{font-size:clamp(24px,3.4vw,32px);font-weight:700;letter-spacing:-.01em}
+h3{font-size:19px;font-weight:700}
+p{margin:0;max-width:68ch}
+.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.sec{display:flex;flex-direction:column;gap:20px}
+.lede{font-size:19px;color:var(--muted);max-width:62ch}
+.hero{display:flex;flex-direction:column;gap:16px;padding-top:8px}
+.verdict-line{display:flex;flex-wrap:wrap;gap:8px}
+.pill{font-family:var(--mono);font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);background:var(--paper)}
+.pill.g{background:var(--turf-soft);border-color:transparent;color:var(--turf)}
+.pill.r{background:var(--flag-soft);border-color:transparent;color:var(--flag)}
+.grid4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+@media (max-width:720px){.grid4{grid-template-columns:1fr}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h3 .tag{font-family:var(--mono);font-size:12px;font-weight:600;padding:2px 8px;border-radius:6px;margin-left:8px;vertical-align:middle}
+.tag.g{background:var(--turf-soft);color:var(--turf)} .tag.r{background:var(--flag-soft);color:var(--flag)}
+ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px}
+li{max-width:66ch}
+.numbers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+@media (max-width:720px){.numbers{grid-template-columns:1fr}}
+.num{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:6px}
+.num b{font-family:var(--display);font-size:36px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.num span{color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;min-width:760px;font-size:14.5px}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line)}
+thead th{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--bg)}
+tbody tr:last-child td{border-bottom:0}
+td:first-child{font-weight:600;width:17%}
+.m{font-family:var(--mono);font-weight:600;margin-right:6px}
+.m.y{color:var(--turf)} .m.n{color:var(--flag)} .m.h{color:var(--sand-ink)}
+td.new{background:var(--turf-soft)}
+.callout{background:var(--sand);color:var(--ink);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:8px}
+.callout .eyebrow{color:var(--sand-ink)}
+/* the phone brief */
+.brief-stage{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:32px;align-items:start}
+@media (max-width:860px){.brief-stage{grid-template-columns:1fr}}
+.phone{background:var(--phone);color:var(--phone-ink);border-radius:28px;padding:22px 18px 28px;display:flex;flex-direction:column;gap:22px;
+  border:1px solid var(--phone-line);font-size:15px}
+.phone .eyebrow{color:var(--phone-muted)}
+.phone h2{font-size:26px;color:var(--phone-ink)}
+.phone h3{font-size:17px;color:var(--phone-ink)}
+.phone p,.phone li{color:var(--phone-ink)}
+.phone .sub{color:var(--phone-muted);font-size:14px}
+.blk{display:flex;flex-direction:column;gap:10px}
+.blk-h{display:flex;align-items:baseline;gap:10px}
+.blk-h .n{font-family:var(--mono);font-size:12px;color:#7fd3a3;min-width:20px}
+.pc{background:var(--phone-card);border:1px solid var(--phone-line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.steps div{background:var(--phone-card);border:1px solid var(--phone-line);border-radius:10px;padding:8px;font-size:12.5px;line-height:1.3}
+.steps b{display:block;font-family:var(--mono);color:#7fd3a3;font-size:11px}
+.stat{display:flex;gap:10px;align-items:flex-start}
+.stat b{font-family:var(--display);font-size:22px;color:#7fd3a3;min-width:52px;line-height:1.1}
+.choice{border-left:3px solid #7fd3a3}
+.choice.b2{border-left-color:#f3b562} .choice.b3{border-left-color:#8fb7ff}
+.kv{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 10px;font-size:14px}
+.kv dt{color:var(--phone-muted);font-family:var(--mono);font-size:11.5px;padding-top:2px;text-transform:uppercase;letter-spacing:.05em}
+.kv dd{margin:0}
+.hooks{display:flex;flex-direction:column;gap:6px}
+.hook{display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px;font-size:14px}
+.hook code{font-family:var(--mono);font-size:12px;color:#7fd3a3;padding-top:2px}
+.beats{counter-reset:b;list-style:none;padding:0;gap:6px}
+.beats li{counter-increment:b;display:grid;grid-template-columns:22px minmax(0,1fr);gap:6px;font-size:14px}
+.beats li::before{content:counter(b);font-family:var(--mono);font-size:12px;color:var(--phone-muted);padding-top:2px}
+.label{font-family:var(--mono);font-size:12.5px;background:#000;border:1px dashed var(--phone-line);border-radius:8px;padding:10px;color:#cfe9d9;overflow-wrap:anywhere}
+.checks{list-style:none;padding:0;gap:6px}
+.checks li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:8px;font-size:14px}
+.checks li::before{content:"";width:14px;height:14px;border:1.5px solid #7fd3a3;border-radius:4px;margin-top:3px}
+.say{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:13.5px}
+.say div{border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:4px}
+.say .ok{background:#123222} .say .no{background:#3a1d14}
+.say b{font-family:var(--mono);font-size:11px;letter-spacing:.06em}
+.say .ok b{color:#7fd3a3} .say .no b{color:#f3a07a}
+.btn{display:block;text-align:center;background:#7fd3a3;color:#0b1a12;font-weight:700;border-radius:12px;padding:12px;font-size:15px}
+.notes{display:flex;flex-direction:column;gap:14px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 16px)}
+@media (max-width:860px){.notes{position:static}}
+.note{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:14.5px}
+.note b{font-family:var(--mono);font-size:12px;color:var(--turf)}
+.src{font-size:14px;color:var(--muted)}
+.src a{color:var(--turf)}
+a:focus-visible{outline:2px solid var(--turf);outline-offset:2px}
+footer{color:var(--muted);font-size:13px}
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">Creator briefs · TRYBE · Oct 22, 2026</div>
+  <h1>Our creator link vs Phil Kiel's brief</h1>
+  <p class="lede">Phil's post says the brief is where TRYBE is won. He's half right. His brief fixes what ours is missing (what to say, what to film, what to hand the editor). It's also 20 pages, and ours exists because Cole tested long briefs and creators didn't read them. The answer is both: keep our video board as the front door and add one short monthly brief behind it.</p>
+  <div class="verdict-line">
+    <span class="pill g">Ours: great inspiration, not a brief</span>
+    <span class="pill g">Phil's: great brief, too long</span>
+    <span class="pill">New: board + one-page brief + a parts list</span>
+  </div>
+</header>
+
+<section class="sec">
+  <div class="eyebrow">Why this matters now</div>
+  <h2>Our creator videos cost twice what ours do</h2>
+  <div class="numbers">
+    <div class="num"><b>~$72</b><span>a purchase from TRYBE creator ads on Dartee and Grunk, vs ~$35 for our own ads (Oct 6 measure)</span></div>
+    <div class="num"><b>55%</b><span>of Ice &amp; Gold creator videos approved in the last 30 days (16 of 29). Almost half the work is wasted.</span></div>
+    <div class="num"><b>1</b><span>finished video per submission. No spare hooks, no b-roll. Our editors can't cut a second version.</span></div>
+  </div>
+  <p>The most common failure we logged is the same one Phil names: a creator holds the product up and lists features. Our board shows the right kind of video but never tells the creator what to say in it, what to film besides it, or what the offer is that day.</p>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">The four answers</div>
+  <h2>Good and bad, both sides</h2>
+  <div class="grid4">
+    <div class="card">
+      <h3>Ours<span class="tag g">Good</span></h3>
+      <ul>
+        <li>Videos first. Creators copy what they see, so we show them real ads that worked.</li>
+        <li>One page, phone first, readable in 30 seconds. People actually open it.</li>
+        <li>The phone rule: only formats a person can film start to finish.</li>
+        <li>Variety on purpose: 36 different looks on Dartee, which Meta's Andromeda rewards.</li>
+        <li>A short skip list that names the real failure ("holding the belt up and naming features").</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Ours<span class="tag r">Bad</span></h3>
+      <ul>
+        <li>No "what's selling" with numbers. "Ran as our ad" doesn't say why it worked.</li>
+        <li>No words. Zero spoken hooks, no script shape. Creators improvise the part that sells.</li>
+        <li>The offer is "only what is live on the site that day". The creator has to go find it.</li>
+        <li>No parts list: no separate hooks, no b-roll, no labels. We get one take and can't edit it.</li>
+        <li>No how-it-works, no due date, no reason to film this month. Output died off.</li>
+        <li>36 videos and no default. Too many choices with nothing saying "film this one first, like this".</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Phil's<span class="tag g">Good</span></h3>
+      <ul>
+        <li>Shares real numbers ("opening on the problem stops 2.5x more scrollers"). Creators get paid on sales, so they care.</li>
+        <li>Offer said exactly, plus a do and don't list. Kills ads that can't run.</li>
+        <li>Visual hooks filmed separately as silent 3 to 5 second clips. This is the best idea in the post.</li>
+        <li>Spoken hooks written out, tested lines the creator bends to fit their life.</li>
+        <li>Script in beats, not word for word. Structure without sounding read.</li>
+        <li>B-roll list and an upload label. The editor knows what's in the folder.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Phil's<span class="tag r">Bad</span></h3>
+      <ul>
+        <li>20-odd pages. Most creators are customers filming on a phone; they skim. A day per brand per month to build.</li>
+        <li>Two briefs only. Everyone films the same gift story, so the ads look alike and Meta groups them.</li>
+        <li>No example videos. He describes shots in words when a 10-second clip would teach it faster.</li>
+        <li>Six features is still too many. It invites the feature-list video he's trying to stop.</li>
+        <li>Built for an agency with an edit team. If nobody cuts the parts together, the parts list is wasted.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">Top to bottom</div>
+  <h2>Every part of a brief, side by side</h2>
+  <div class="tablewrap">
+    <table>
+      <thead><tr><th>Part</th><th>Ours today</th><th>Phil's</th><th>New brief</th></tr></thead>
+      <tbody>
+        <tr><td>How it works</td><td><span class="m h">~</span>4 steps strip, no dates, no pay</td><td><span class="m y">✓</span>Monthly loop on one page</td><td class="new"><span class="m y">✓</span>4 steps + due date + how you get paid, 3 lines</td></tr>
+        <tr><td>What's selling</td><td><span class="m n">✗</span>"Ran as our ad"</td><td><span class="m y">✓</span>Monthly, with numbers</td><td class="new"><span class="m y">✓</span>3 plain findings from our account, multiples not dollars</td></tr>
+        <tr><td>Example videos</td><td><span class="m y">✓</span>36 on a board</td><td><span class="m n">✗</span>Words only</td><td class="new"><span class="m y">✓</span>Board stays; each brief points to 1 video to copy</td></tr>
+        <tr><td>Product</td><td><span class="m n">✗</span>Nothing</td><td><span class="m y">✓</span>6 features, one line each</td><td class="new"><span class="m y">✓</span>3 features you can show with your hands</td></tr>
+        <tr><td>Offer</td><td><span class="m h">~</span>"Whatever is on the site"</td><td><span class="m y">✓</span>Exact price + rules</td><td class="new"><span class="m y">✓</span>Exact line to say, with the dates it's valid</td></tr>
+        <tr><td>Say it right</td><td><span class="m y">✓</span>3 lines</td><td><span class="m y">✓</span>Names + compliance phrases</td><td class="new"><span class="m y">✓</span>Say this / never say this, 4 lines each</td></tr>
+        <tr><td>Brief choices</td><td><span class="m n">✗</span>Pick any video</td><td><span class="m h">~</span>2 briefs</td><td class="new"><span class="m y">✓</span>3 briefs, each a different setting and person</td></tr>
+        <tr><td>Visual hooks</td><td><span class="m n">✗</span></td><td><span class="m y">✓</span>6 silent clips</td><td class="new"><span class="m y">✓</span>3 silent clips per brief, film all 3</td></tr>
+        <tr><td>Spoken hooks</td><td><span class="m n">✗</span></td><td><span class="m y">✓</span>4 per brief</td><td class="new"><span class="m y">✓</span>3 per brief, say all 3 back to back</td></tr>
+        <tr><td>Script</td><td><span class="m n">✗</span></td><td><span class="m y">✓</span>Beats, 40 to 45s</td><td class="new"><span class="m y">✓</span>5 beats, 30 to 45s, your words</td></tr>
+        <tr><td>B-roll</td><td><span class="m n">✗</span></td><td><span class="m y">✓</span>8 clips</td><td class="new"><span class="m y">✓</span>5 clips, named</td></tr>
+        <tr><td>Upload label</td><td><span class="m n">✗</span></td><td><span class="m y">✓</span>Brief · hooks · versions</td><td class="new"><span class="m y">✓</span>One copy-paste line</td></tr>
+        <tr><td>Checklist</td><td><span class="m y">✓</span>3 boxes</td><td><span class="m y">✓</span>10 boxes</td><td class="new"><span class="m y">✓</span>8 boxes</td></tr>
+        <tr><td>Length</td><td><span class="m y">✓</span>1 page</td><td><span class="m n">✗</span>20 pages</td><td class="new"><span class="m y">✓</span>1 phone page, about 3 minutes to read</td></tr>
+        <tr><td>Our cost / month</td><td><span class="m y">✓</span>Near zero</td><td><span class="m n">✗</span>1 day per brand</td><td class="new"><span class="m y">✓</span>About an hour; Locus drafts it from the account, we edit</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="sec" id="brief">
+  <div class="eyebrow">The new brief, full example</div>
+  <h2>Dartee, November</h2>
+  <p>This is exactly what a creator would see on their phone, under the video board on the same link. Left is the brief. Right is why each part is there.</p>
+
+  <div class="brief-stage">
+    <article class="phone" aria-label="Example creator brief for Dartee Golf, November">
+
+      <div class="blk">
+        <div class="eyebrow">Dartee Golf · November brief</div>
+        <h2>Film one of three videos this month</h2>
+        <p class="sub">Three minutes to read. Saves you a video we can't run.</p>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">01</span><h3>How it works</h3></div>
+        <div class="steps">
+          <div><b>1</b>Pick a brief below</div>
+          <div><b>2</b>Film the parts list</div>
+          <div><b>3</b>Upload on TRYBE with the label</div>
+          <div><b>4</b>We edit it and run it as an ad</div>
+        </div>
+        <p class="sub">Due by Sunday Nov 30. You earn your commission on every sale the ad makes. Every approved video also counts for the November contest.</p>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">02</span><h3>What's selling right now</h3></div>
+        <div class="pc">
+          <div class="stat"><b>4x</b><p>Our best video opens with an old belt going in the toilet. No talking for the first two seconds. It made back four times what we spent.</p></div>
+          <div class="stat"><b>2x</b><p>Videos that start with someone holding the belt and listing features cost us twice as much per sale. Please don't.</p></div>
+          <div class="stat"><b>#1</b><p>Midnight Black Caiman and Shadow Storm Black are the two best sellers. Wear one if you have it.</p></div>
+        </div>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">03</span><h3>The belt, in three things you can show</h3></div>
+        <ul>
+          <li><b>The ball marker lives in the buckle.</b> Pop it off on the green, click it back on. Show it, don't explain it.</li>
+          <li><b>No holes.</b> You cut the strap to your size with scissors once and it fits the same every time.</li>
+          <li><b>It looks like something.</b> Textured leather and loud Muni belts. People ask about it.</li>
+        </ul>
+        <p class="sub">Only mention what you've actually done with yours.</p>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">04</span><h3>The offer, said exactly</h3></div>
+        <div class="pc">
+          <p><b>Nov 1 to 16:</b> "Get a second belt for half off."</p>
+          <p><b>Any day:</b> "Free shipping over $109, and a 30-day money-back guarantee."</p>
+          <p class="sub">If you film after Nov 16, leave the half-off line out. A price in the video that doesn't match the site means the ad can't run.</p>
+        </div>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">05</span><h3>Pick one brief</h3></div>
+
+        <div class="pc choice">
+          <h3>A · Holes are done</h3>
+          <dl class="kv">
+            <dt>Who</dt><dd>You, talking to camera</dd>
+            <dt>Where</dt><dd>Your bathroom, closet or garage. Not the course.</dd>
+            <dt>Copy</dt><dd>Board video "You definitely don't need another belt"</dd>
+          </dl>
+          <div class="eyebrow">Visual hooks · silent, 3 to 5 sec each</div>
+          <div class="hooks">
+            <div class="hook"><code>V1</code><span>Old belt dropped in the trash or toilet, phone on the counter.</span></div>
+            <div class="hook"><code>V2</code><span>Scissors cutting the Dartee strap, close up.</span></div>
+            <div class="hook"><code>V3</code><span>Old belt held flat to the lens, all the stretched holes.</span></div>
+          </div>
+          <div class="eyebrow">Spoken hooks · say all three</div>
+          <div class="hooks">
+            <div class="hook"><code>S1</code><span>"One hole's too tight, the next one's too loose. Every belt I've owned."</span></div>
+            <div class="hook"><code>S2</code><span>"You definitely don't need another belt. Except this one."</span></div>
+            <div class="hook"><code>S3</code><span>"$100 for a golf belt? Yeah, I said the same thing."</span></div>
+          </div>
+          <div class="eyebrow">The beats · your words, 30 to 45 sec</div>
+          <ol class="beats">
+            <li>The problem with your old belt, in one line.</li>
+            <li>How long you put up with it.</li>
+            <li>The cut: you trimmed it once, it fits the same every time.</li>
+            <li>The marker: pop it off, click it back on.</li>
+            <li>The close: the offer line, then "link's below."</li>
+          </ol>
+        </div>
+
+        <div class="pc choice b2">
+          <h3>B · The gift he'll actually wear</h3>
+          <dl class="kv">
+            <dt>Who</dt><dd>You film, your partner or dad opens it</dd>
+            <dt>Where</dt><dd>Kitchen or couch, real gift wrap</dd>
+            <dt>Copy</dt><dd>Board video "Let's see how long it takes him to realize"</dd>
+          </dl>
+          <div class="eyebrow">Visual hooks · silent, 3 to 5 sec each</div>
+          <div class="hooks">
+            <div class="hook"><code>V1</code><span>Wrapped box held to the lens, him blurry in the background.</span></div>
+            <div class="hook"><code>V2</code><span>His hands tearing the paper.</span></div>
+            <div class="hook"><code>V3</code><span>His face the second he sees it. Keep rolling.</span></div>
+          </div>
+          <div class="eyebrow">Spoken hooks · say all three</div>
+          <div class="hooks">
+            <div class="hook"><code>S1</code><span>"Got my husband a golf belt. Let's see how long it takes him to find the hidden part."</span></div>
+            <div class="hook"><code>S2</code><span>"This is the only golf gift he hasn't returned."</span></div>
+            <div class="hook"><code>S3</code><span>"If your golfer has everything, he doesn't have this."</span></div>
+          </div>
+          <div class="eyebrow">The beats · your words, 30 to 45 sec</div>
+          <ol class="beats">
+            <li>The setup: what you got and who it's for.</li>
+            <li>The hand-off. Say nothing, let him open it.</li>
+            <li>He finds the marker. That's the moment. Don't cut it.</li>
+            <li>One line from him, whatever he really says.</li>
+            <li>The close: the offer line, then "link's below."</li>
+          </ol>
+        </div>
+
+        <div class="pc choice b3">
+          <h3>C · Four balls, one marker</h3>
+          <dl class="kv">
+            <dt>Who</dt><dd>You on the course, a buddy filming</dd>
+            <dt>Where</dt><dd>Any green or tee box, daylight</dd>
+            <dt>Copy</dt><dd>Board video "Four balls, one marker. Mine."</dd>
+          </dl>
+          <div class="eyebrow">Visual hooks · silent, 3 to 5 sec each</div>
+          <div class="hooks">
+            <div class="hook"><code>V1</code><span>Phone on the green at ball height, your hand pops the marker off the buckle.</span></div>
+            <div class="hook"><code>V2</code><span>Four balls on the green, only one marker. Yours.</span></div>
+            <div class="hook"><code>V3</code><span>Buddy points at your belt. You shrug.</span></div>
+          </div>
+          <div class="eyebrow">Spoken hooks · say all three</div>
+          <div class="hooks">
+            <div class="hook"><code>S1</code><span>"I might be bad at golf, but nobody's asking about your belt."</span></div>
+            <div class="hook"><code>S2</code><span>"18 holes. Didn't touch my pockets once."</span></div>
+            <div class="hook"><code>S3</code><span>"Every guy in my group has asked where I got this."</span></div>
+          </div>
+          <div class="eyebrow">The beats · your words, 30 to 45 sec</div>
+          <ol class="beats">
+            <li>The joke about your game.</li>
+            <li>The marker on the green, shown not said.</li>
+            <li>What your group said about it.</li>
+            <li>Which belt you wear, and why that one.</li>
+            <li>The close: the offer line, then "link's below."</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">06</span><h3>The parts list</h3></div>
+        <div class="pc">
+          <ul>
+            <li><b>3 visual hooks</b> from your brief (V1, V2, V3). Silent is fine.</li>
+            <li><b>3 spoken hooks</b> said back to back, one take.</li>
+            <li><b>The main video</b>, the five beats, 30 to 45 seconds.</li>
+            <li><b>5 b-roll clips</b>, 5 to 10 sec each: buckle close up, putting the belt on, the marker clicking back, belt with your outfit, your hands cutting the strap.</li>
+          </ul>
+          <p class="sub">Phone upright, at eye level, window light. No music, captions, text or filters (we add those). No other brand's logo in frame. Several short files are better than one long one.</p>
+        </div>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">07</span><h3>Say it right</h3></div>
+        <div class="say">
+          <div class="ok"><b>SAY</b>"Dartee" (DAR-tee)<br>"Magnetic ball marker"<br>"Textured leather"<br>"30-day money-back guarantee"</div>
+          <div class="no"><b>NEVER</b>"Real gator" or "real croc"<br>"It makes you play better"<br>Star ratings or review counts<br>"BOGO" or a deal not on the site</div>
+        </div>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">08</span><h3>Label your upload</h3></div>
+        <div class="label">Brief A · V1 V2 V3 · S1 S2 S3 · Main · Broll 1-5 · Midnight Black Caiman</div>
+        <p class="sub">Copy the line, change what you filmed. Our editor reads this first.</p>
+      </div>
+
+      <div class="blk">
+        <div class="blk-h"><span class="n">09</span><h3>Before you hit upload</h3></div>
+        <ul class="checks">
+          <li>The first two seconds show something happening, not you saying hi.</li>
+          <li>You never hold the belt up and list what it does.</li>
+          <li>The marker comes off and goes back on camera.</li>
+          <li>The offer is said exactly, and only if it's still live.</li>
+          <li>All 3 visual hooks and all 3 spoken hooks are in.</li>
+          <li>5 b-roll clips are in.</li>
+          <li>No music, no other logos.</li>
+          <li>The label line is on the upload.</li>
+        </ul>
+        <span class="btn">Upload on TRYBE</span>
+      </div>
+    </article>
+
+    <aside class="notes">
+      <div class="note"><b>01 How it works</b>Phil's point stands: if a creator has to ask how it works, the brief failed. A due date and the contest give a reason to film this month, which our link never had.</div>
+      <div class="note"><b>02 What's selling</b>Three lines, multiples not dollars. Our link already hides money, so this keeps that rule. Locus can fill these from Triple Whale each month.</div>
+      <div class="note"><b>03 The belt</b>Three features, each one something you do with your hands. Phil's six invites the feature-list video. Ours names the failure in the next section too.</div>
+      <div class="note"><b>04 The offer</b>Straight from Phil, with dates. Our current line ("only what is live on the site that day") makes the creator do our job.</div>
+      <div class="note"><b>05 Three briefs</b>Three, not two, and each one is a different person, place and look (bathroom, kitchen, green). That keeps the ads from looking alike to Meta. Each points at one board video to copy.</div>
+      <div class="note"><b>Visual vs spoken hooks</b>The biggest idea we take from Phil. The first two seconds are a picture. Filming them silent and separate lets us pair any visual with any spoken line: 3 x 3 = 9 openers from one creator.</div>
+      <div class="note"><b>Beats, not a script</b>Five one-line beats keep the shape that sells while the words stay the creator's. Word-for-word scripts read as ads.</div>
+      <div class="note"><b>06 Parts list</b>This is the real change. Today we get one finished take. With parts, Ravo can cut three to nine versions per creator and test hooks without asking for a refilm.</div>
+      <div class="note"><b>08 Label</b>Phil's label, shortened to one line. It's the difference between an editor opening a folder and knowing, and an editor scrubbing through 14 clips.</div>
+      <div class="note"><b>Offer check</b>The Early Bird half-off line goes in only once that page is live on darteegolf.com. If it isn't by Nov 1, the brief ships with the free shipping line alone.</div>
+    </aside>
+  </div>
+</section>
+
+<section class="sec" id="research">
+  <div class="eyebrow">What the outside research says</div>
+  <h2>Where the experts agree, and where they don't</h2>
+  <div class="grid4">
+    <div class="card"><h3>Everyone agrees</h3><ul>
+      <li>Beats, not lines. Script the hook, give the body as talking points. Reading from a script is the most-named failure.</li>
+      <li>2 to 3 hooks per video, each with its own visual action. Insense: swapping only the voiceover "is not enough".</li>
+      <li>Raw files: no music, captions, text or filters. The editor adds those.</li>
+      <li>5 to 8 b-roll clips filmed in the same setup.</li>
+    </ul></div>
+    <div class="card"><h3>Length</h3><ul>
+      <li>Billo: one page, one message per brief.</li>
+      <li>Insense: be complete, but under a 2-minute read.</li>
+      <li>Nobody has a real study on brief length. Phil's 20 pages is the outlier.</li>
+      <li>Our pick: full checklist, written short. About 3 minutes.</li>
+    </ul></div>
+    <div class="card"><h3>Meta and TikTok</h3><ul>
+      <li>Under Andromeda, small edits of one video don't count as new ads. Angle, person, place and hook must differ.</li>
+      <li>TikTok: say what it is by 3 seconds, land the hook by 6, low-polish native look.</li>
+      <li>Hook rate target: 30%+ of impressions watch 3 seconds.</li>
+    </ul></div>
+    <div class="card"><h3>Sharing numbers</h3><ul>
+      <li>Runneth and others share each creator's top ads back to them. Called the most underrated move, though nobody has outcome data.</li>
+      <li>TRYBE's own app already shows creators their ad results, so a "what's selling" block matches what they can see.</li>
+      <li>Under FTC rules the brand shares the blame for a creator's claims. The never-say list is protection, not style.</li>
+    </ul></div>
+  </div>
+  <p class="src">Sources: <a href="https://insense.pro/blog/ugc-brief">Insense</a>, <a href="https://billo.app/blog/ugc-brief-mistakes/">Billo</a>, <a href="https://runneth.com/blog/ugc-briefs">Runneth</a>, <a href="https://ads.tiktok.com/help/article/creative-best-practices">TikTok creative best practices</a>, <a href="https://www.tryatria.com/blog/the-winning-creative-playbook-for-2026-3-meta-ads-experts-help-you-tame-andromeda">Atria on Andromeda</a>, <a href="https://segwise.ai/blog/creative-brief-template-performance-creative">Segwise</a>, <a href="https://www.joinmavely.com/blog/what-to-know-about-ftc-endorsement-guidelines/">FTC endorsement guides summary</a>. Most are vendor blogs, so read their numbers as direction, not proof.</p>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">How this fits the link we have</div>
+  <h2>What changes on the creator link</h2>
+  <div class="callout">
+    <div class="eyebrow">Keep</div>
+    <p>The video board at the top, the phone rule, the variety, the one "Start here" star. Creators still land on videos first.</p>
+  </div>
+  <div class="grid4">
+    <div class="card"><h3>Add</h3><ul>
+      <li>A "This month's brief" section under the board, one per brand, swapped monthly.</li>
+      <li>Each brief card links to its board video ("Copy this one").</li>
+      <li>The parts list and label line, so editors get usable pieces.</li>
+    </ul></div>
+    <div class="card"><h3>Replace</h3><ul>
+      <li>The 4-step strip becomes the How it works block with a due date.</li>
+      <li>"Say it right" gets the exact offer line with dates, not "whatever is on the site".</li>
+      <li>The 3-box checklist becomes the 8-box one at the bottom.</li>
+    </ul></div>
+  </div>
+  <p>This only pays off if someone cuts the parts together. That's the honest catch: Phil's model works because his team edits every upload. If Ravo can't take TRYBE parts each week, ask creators for the main video and the three spoken hooks only, and drop the b-roll.</p>
+</section>
+
+<footer>Sources: Phil Kiel's post on X, Oct 22, 2026 (x.com/PhilKiel/status/2113216005728325780). Our live link: tools.go-mobius-digital.com/angles/dartee, read Oct 22. Our numbers: Locus creator-link rebuild measure (Oct 6), TRYBE dashboard for Ice &amp; Gold (Oct 21), Dartee 60-day ad set read (Oct 13).</footer>
+</div>
