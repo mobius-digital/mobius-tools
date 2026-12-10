@@ -33,6 +33,7 @@ import { sampleWrite as sampleProdWrite } from './sample.js';
 import { openNewCard } from './newcard7.js';
 import { PEOPLE, STUDIO, PHOTO_CAP, REF_CAP, MADE_CAP, STAGE_WORD, countRow, capLine, morePhotos, settingChips, photoSrc, refFace, savedBy, linkProblem, dayLabel, peopleStart, hasLooks, createFlow, safeHref, madeAt, metaWord, madeMatches, cardHref } from './lib/model.js';
 import { LIB7_CSS } from './lib7-css.js';
+import { approvedBody, AIPICS_CSS } from './aipics7.js';
 
 const PEOPLE_KEY = 'library.people';
 let ALIVE = false, TICKET = 0;
@@ -48,6 +49,7 @@ export function cleanupLibrary7() { ALIVE = false; TICKET++; if (isSample()) set
 
 function run(el, ctx) {
   addStyles('lib7-css', LIB7_CSS);
+  addStyles('aipics7', AIPICS_CSS);
   const my = ++TICKET;
   ALIVE = true;
   const alive = () => my === TICKET && ALIVE;
@@ -66,7 +68,7 @@ function page(el, ctx, first, alive) {
   const act = ctx.brand.id, write = canWrite(ctx.session), base = workers().ah;
   /* Made by us is read beside the rest and kept here: createFlow knows photos and references only */
   let made = first.made, lastMade = first.made;
-  const VIEWS = ['photos', 'made', 'refs'];
+  const VIEWS = ['photos', 'made', 'approved', 'refs'];
   const F = createFlow({ act, first, view: VIEWS.includes(query().get('v')) ? query().get('v') : 'photos', readAll: async o => { const d = await readAll(act, o); lastMade = d.made; return d; }, readRefs: async o => {
     const r = await inspoFor(act, o);
     if (r.error) throw new Error('Saved, but the list could not be read again: ' + r.error);
@@ -108,6 +110,7 @@ function page(el, ctx, first, alive) {
   function drawTabs() {
     const items = [{ id: 'photos', label: 'Photos', count: photoCount() == null ? null : num(photoCount()) },
       { id: 'made', label: 'Made by us', count: madeCount() == null ? null : num(madeCount()) },
+      { id: 'approved', label: 'Approved pictures', count: null },
       { id: 'refs', label: 'Reference ads', count: refCount() == null ? null : num(refCount()) }];
     tabsHost.replaceChildren(tabs7({ items, value: S().view, label: 'Library views', onChange: v => setView(v) }));
     const l = link();
@@ -117,7 +120,9 @@ function page(el, ctx, first, alive) {
       write ? btn('Add a reference ad', { kind: 'yes', icon: 'plus', onClick: openAdd }) : null].filter(Boolean));
   }
 
-  function drawBody() { return S().view === 'refs' ? drawRefs() : S().view === 'made' ? drawMade() : drawPhotos(); }
+  /* Approved pictures (aipics7.js): AI pictures a client approved on a card, both files kept, with Make an ad */
+  function drawApproved() { bodyEl.replaceChildren(approvedBody({ act, canWrite: write })); }
+  function drawBody() { return S().view === 'refs' ? drawRefs() : S().view === 'made' ? drawMade() : S().view === 'approved' ? drawApproved() : drawPhotos(); }
 
   /* ---------- Photos ---------- */
   let filtersEl = null, gridEl = null, nEl = null, capEl = null;

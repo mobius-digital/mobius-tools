@@ -34,6 +34,7 @@ import { asanaImport } from './asanaimport.js';
 import { frameCopyMap, setFrameCopy } from './framesync.js';
 import { autoRoutes, pauseOf, ensureAuto } from './boardauto.js';
 import { listBrandFiles } from './prodfiles.js';
+import { isPicPath, picRoutes, boardCounts, copyToCard, ensurePics } from './aipics.js';
 
 /* 2026-11-11 (the board runs itself, boardauto.js): Scheduled and Off are Meta's columns after Ready. */
 export const COLUMNS = ['brief', 'making', 'review', 'ready', 'scheduled', 'live', 'off'];
@@ -118,6 +119,9 @@ export async function listBoard(env, d, { act = 'all' } = {}) {
       c.thumb = v && /^image\//.test(v.mime || '') && d.origin ? await fileUrl(env, d.origin, v.id) : null;
       c.open_notes = nt.find(x => x.batch_id === c.id)?.n || 0;
     }
+    /* the AI pictures badge (aipics.js): "AI 3 of 5 approved" */
+    const ai = await boardCounts(env, out.map(c => c.id)).catch(() => ({}));
+    for (const c of out) if (ai[c.id]) c.ai = ai[c.id];
   }
   const mirror = await mirrorOn(env);
   const docs = (await env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE line_id = '' AND key = 'asana' AND act_id IN (${ph})`).bind(...ids).all().catch(() => ({ results: [] }))).results || [];
@@ -189,6 +193,13 @@ export async function handleProduction(request, env, url, path, json, d) {
     }
     /* Creative > Library "Made by us" (2026-12-06, prodfiles.js): every finished file on one brand's cards. A client reads its own brand. */
     if (path === '/api/production/files' && request.method === 'GET') return json(await listBrandFiles(env, dd, url.origin, { act: url.searchParams.get('act'), limit: url.searchParams.get('limit'), scope }));
+    /* AI pictures on a card (2026-12-10, aipics.js): the team's; a client answers on the review link */
+    if (isPicPath(path)) {
+      if (scope) return json({ error: 'The team\'s part of Production.' }, 403);
+      const body = request.method === 'POST' ? await request.json().catch(() => ({})) : null;
+      return await picRoutes(request, env, url, path, json, dd, who, body);
+    }
+    if (path === '/api/production/pics/ad' && request.method === 'POST' && !scope) return json(await picToAd(env, dd, await request.json().catch(() => ({})), who));
     const work = await workRoutes(request, env, url, path, json, dd, who, scope);
     if (work) return work;
     if (scope) return json({ error: 'The team\'s part of Production.' }, 403);
@@ -405,6 +416,23 @@ export async function duplicateCard(env, d, body, who) {
   const html = templateHtml('iter', format, made.num).replace(/<span data-ph>the ad it starts from, like [^<]*<\/span>/, `${sEsc(String(r.num || ''))}-1`);
   await saveCard(env, d, { id: made.id, brief: { v: 2, html, format, sizes: old.sizes || [] } }, who);
   return { ok: true, id: made.id, num: made.num, title: it.text, from: r.id };
+}
+
+/** "Make an ad" from an Approved picture (aipics.js): a new numbered card, its brief says which picture, the picture
+ *  (4K when there is one) is ad 1's first version. The card starts in Brief; the words and offer go on next. */
+async function picToAd(env, d, body, who) {
+  await ensureWork(env); await ensurePics(env);
+  const p = await env.DB.prepare(`SELECT * FROM p_ai_pic WHERE id = ?1 AND deleted_at IS NULL`).bind(String(body.pic_id || '')).first();
+  if (!p) throw Object.assign(new Error('No such picture.'), { status: 404 });
+  if (!['approved', 'final'].includes(p.status)) throw Object.assign(new Error('Only an approved picture makes an ad.'), { status: 400 });
+  const from = await rowById(env, p.batch_id).catch(() => null);
+  const it = { text: clean(`${p.scene || 'AI picture'}${p.product ? ` (${p.product})` : ''}`, 300), owner: '', due: '' };
+  const by = nameOfEmail(who);
+  const made = (await mirrorOn(env)) && (await hasAsana(env, p.act_id)) ? await makeBrief(env, d, p.act_id, it, null, by) : await localBrief(env, p.act_id, it, by);
+  const html = `<p><strong>Picture</strong></p><p>Approved AI picture "${sEsc(p.scene || '')}"${p.decided_by ? `, approved by ${sEsc(p.decided_by)}` : ''}${from ? ` (from #${sEsc(String(from.num || ''))})` : ''}. ${p.file4k_id ? 'The 4K file' : 'The 2K file (no 4K yet)'} is ad ${sEsc(String(made.num))}-1, version 1.</p>` + templateHtml('new', 'Static', made.num);
+  await saveCard(env, d, { id: made.id, brief: { v: 2, html, format: 'Static', sizes: [] } }, who);
+  const fid = await copyToCard(env, p, { id: made.id, act_id: p.act_id, num: made.num }, who).catch(() => null);
+  return { ok: true, id: made.id, num: made.num, title: it.text, file_id: fid };
 }
 
 /** "Reuse" on an Off card (the previous-ads library): a new numbered brief whose page is a copy of the old one, with a
