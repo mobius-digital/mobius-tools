@@ -48,6 +48,14 @@ export const RELEASES = [
           ['Tests.', 'Every ad set, ad group or campaign named as a test, its ads side by side and the leader marked once it has 3 sales.'],
         ],
         link: { line: 'creative', tab: 'overview' } },
+      { id: 'email-themes', tag: 'New', where: 'Email / SMS', title: 'Themes, health and tests',
+        text: 'Email / SMS has three new tabs after Flows. They read each send from Klaviyo, and sales are Klaviyo’s credit for each send.',
+        bullets: [
+          ['Themes.', 'Sends grouped by offer (free gift, buy one get one, % off and more) or by angle, with open rate, click rate, sales per recipient and sales, the change on the period before, and a line per group over time. Click a group to see its campaigns. Also the subject lines opened most, and which days and hours sell best.'],
+          ['Health.', 'One score out of 100 for opens, clicks, bounces, unsubscribes and spam complaints, each graded Excellent, Good, Fair or Poor with its line written under it, the score by week, and any campaign or flow with a Fair or Poor result.'],
+          ['Tests.', 'Every campaign A/B test, its versions side by side and the winner by sales per recipient, or "too early to call" when too few people got it.'],
+        ],
+        link: { line: 'email', tab: 'themes' } },
       { id: 'store-offers', tag: 'New', where: 'Store', title: 'Offers and bought together',
         text: 'Store has two new tabs. They read every paying order in Triple Whale, with its discount and what was in it.',
         bullets: [

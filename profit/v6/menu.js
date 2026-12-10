@@ -285,7 +285,10 @@ const tabsFor = (line, brand) => {
 };
 /* The new look only (Cole, Dec 1: "One menu line 'Email / SMS'"): the line reads Email / SMS and gains the send
    Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
-export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), t('calendar', 'Calendar'), t('campaigns', 'Campaigns'), t('flows', 'Flows')] };
+/* Themes, Health and Tests (Dec 10 2026; pages/email/themes.js, health.js, tests.js): sends by
+   offer and angle, list health graded, and A/B tests. The new look only. */
+export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), t('calendar', 'Calendar'), t('campaigns', 'Campaigns'), t('flows', 'Flows'),
+  t('themes', 'Themes'), t('health', 'Health'), t('tests', 'Tests')] };
 /* The new look only (Cole, Dec 4: "funnel should be its own page"): Store gains Funnel after Website. The old look keeps
    Sales, Products and Website, its funnel inside Website, unchanged. */
 export const STORE_V7 = { tabs: TABS_V7.store };

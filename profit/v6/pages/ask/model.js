@@ -107,6 +107,7 @@ const OPEN = {
   customers: 'customers/value', 'customers/lifecycle': 'customers/lifecycle', 'customers/retention': 'customers/retention', 'customers/paths': 'customers/paths', 'customers/groups': 'customers/groups', 'customers/overlap': 'customers/overlap', meta: 'ads/meta', 'meta/changes': 'changes/index', google: 'ads/google', tiktok: 'ads/tiktok', amazon: 'ads/amazon',
   platforms: 'home/index', production: 'creative/production', tests: 'creative/what-works', library: 'creative/library',
   sales: 'store/sales', store: 'store/sales', stock: 'store/products', website: 'store/website', 'store/offers': 'store/offers', 'store/together': 'store/together',
+  email: 'email/overview', 'email/campaigns': 'email/campaigns', 'email/flows': 'email/flows', 'email/themes': 'email/themes', 'email/health': 'email/health', 'email/tests': 'email/tests',
   reports: 'reports/weekly', changes: 'changes/index', 'black-friday': 'sale-day/index', warlive: 'sale-day/index',
 };
 /** The v6 address for an answer's open { line, tab }, on the brand on screen. null when the line is not known. */

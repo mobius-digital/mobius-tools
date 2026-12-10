@@ -14,6 +14,9 @@ import { connSet, connClear } from './brands.js';
  */
 const API = 'https://a.klaviyo.com';
 const REVISION = '2025-07-15';
+/* The reporting API's group_by (campaign and flow values reports) is not in 2025-07-15; it is documented in
+   2026-04-15 (checked on developers.klaviyo.com 2026-12-10, also in 2026-10-15). Only the A/B test read asks for it. */
+const TESTS_REVISION = '2026-04-15';
 let F = (...a) => fetch(...a);
 export function useFetch(f) { F = f; }
 const safeJson = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { return fb; } };
@@ -24,7 +27,7 @@ export async function klaviyo(key, path, init = {}) {
      few seconds is worth it; a longer one is not (the caller keeps its last good copy). */
   for (let tries = 0; ; tries++) {
     res = await F(`${API}${path}`, { method: init.method || 'GET',
-      headers: { Authorization: `Klaviyo-API-Key ${key}`, revision: REVISION, accept: 'application/vnd.api+json', ...(init.body ? { 'content-type': 'application/vnd.api+json' } : {}) },
+      headers: { Authorization: `Klaviyo-API-Key ${key}`, revision: init.revision || REVISION, accept: 'application/vnd.api+json', ...(init.body ? { 'content-type': 'application/vnd.api+json' } : {}) },
       body: init.body ? JSON.stringify(init.body) : undefined });
     const wait = +(res.headers?.get?.('retry-after') || 0);
     if (res.status !== 429 || tries >= 2 || wait > 6) break;
@@ -117,6 +120,9 @@ async function cached(env, key, fn, bg) {
   const p = (async () => {
     const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null);
     let v = null; if (row?.value) { try { v = JSON.parse(row.value); } catch {} }
+    /* an answer may say how long it is good for (keep_until): a refused A/B test grouping is kept an hour, not 6 */
+    const gone = v?.data?.keep_until && Date.now() > Date.parse(v.data.keep_until);
+    if (gone) v = null;
     const age = v?.at ? Date.now() - Date.parse(v.at) : Infinity;
     if (v && age < KLV_TTL) return { ...v.data, cached_at: v.at };
     const refresh = async () => {
@@ -148,10 +154,10 @@ export async function stampRead(env, accountId, at = new Date().toISOString(), a
     .bind(String(accountId || ''), at, act ? `klaviyo_${act}` : '').run().catch(() => {});
 }
 /** `bg` (optional) is the request's waitUntil: with it an expired copy is answered at once and refreshed behind. */
-const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'templates', 'audiences']);
+const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'templates', 'audiences', 'campaign_tests']);
 /* campaigns and flows_report changed shape on 2026-10-09 (SMS, upcoming, per-message results): new keys, so a copy
    cached before the deploy is never served as the new shape. */
-const ckey = (act, what) => `klv:${act}:${what}${what === 'campaigns' || what === 'flows_report' ? ':2' : ''}`;
+const ckey = (act, what) => `klv:${act}:${what}${what === 'campaigns' || what === 'flows_report' || what === 'campaign_tests' ? ':2' : ''}`;
 export async function klaviyoView(env, act, what = 'overview', bg, opts = {}) {
   if (what === 'attentive') return attentiveView(env, act, opts);
   /* flows for the date bar's dates (2026-12-06 audit: the Flows tab was fixed to 90 days whatever the dates said):
@@ -311,9 +317,61 @@ async function klaviyoViewRaw(env, act, what = 'overview', opts = {}) {
     const shape = x => ({ id: x.c.id, message_id: x.mid, channel: x.channel, name: x.c.attributes?.name, subject: x.subject, preview: x.preview, status: x.c.attributes?.status,
       sent: x.c.attributes?.send_time?.slice(0, 10) || null, send_time: x.c.attributes?.send_time || null, /* scheduled_at is WHEN it was scheduled; the send time is the strategy's datetime */
       send_at: x.c.attributes?.send_strategy?.datetime || x.c.attributes?.send_time || null, scheduled_at: x.c.attributes?.scheduled_at || null,
+      /* sent in each person's own time zone (or at smart send time): no one send hour (Themes > send timing) */
+      send_method: x.c.attributes?.send_strategy?.method || null, is_local: !!(x.c.attributes?.send_strategy?.options_static?.is_local ?? x.c.attributes?.send_strategy?.options?.is_local ?? x.c.attributes?.send_strategy?.is_local),
       audiences: x.c.attributes?.audiences || null });
     return { ...base, timezone: doc.timezone || null, campaigns: sent.map(x => ({ ...shape(x), ...(results[x.c.id] || {}) })), upcoming: upcoming.map(shape),
       results_note: err ? `Results could not be read: ${err}` : `open_rate, click_rate, conversion_rate are fractions (0.42 = 42%); conversion_value is revenue attributed to the campaign by Klaviyo (Placed Order), not Triple Whale.${notes.length ? ' ' + notes.join(' ') : ''}` };
+  }
+  /* A/B TESTS (Email / SMS > Tests, 2026-12-10): one campaign-values-report over the last 90 days for the email sends
+     the campaigns read lists, grouped by campaign, message and test version. Klaviyo requires campaign_id and
+     campaign_message_id in any group_by, and documents group_by from revision 2026-04-15 (TESTS_REVISION, this call
+     only). Rows can split one version by message or channel, so they are added up per campaign and version: a version is
+     never listed twice. Only campaigns with two or more versions are kept. Texts are not read here.
+     Never run live before this build:
+       - Klaviyo refuses a grouping (400 naming group_by or variation): tests_error, kept an hour (keep_until)
+       - any other 400, a 429 or 5xx: results_note "could not be read", not kept
+       - rows with no version key at all: tests_error (never "no tests"), and one raw row goes to the log */
+  if (what === 'campaign_tests') {
+    const camps = await klaviyoView(env, act, 'campaigns');
+    if (camps?.error) return { ...base, error: camps.error };
+    const ids = (camps?.campaigns || []).filter(c => c.channel === 'email').map(c => c.id);
+    if (!ids.length) return { ...base, tests: [], results_note: 'No email sends in the last 90 days.' };
+    let metric = null; try { metric = await placedOrderMetric(k); } catch (e) { return { ...base, tests: [], results_note: `Test results could not be read: Placed Order could not be found (${e.message})` }; }
+    const statistics = ['recipients', 'delivered', 'open_rate', 'click_rate', 'conversion_rate', 'conversions', 'conversion_value', 'unsubscribe_rate'];
+    const filter = 'contains-any(campaign_id,[' + ids.map(x => JSON.stringify(x)).join(',') + '])';
+    let rows = null, lastErr = null;
+    for (const group_by of [['campaign_id', 'campaign_message_id', 'variation', 'variation_name'], ['campaign_id', 'campaign_message_id', 'variation']]) {
+      try {
+        const r = await klaviyo(k, '/api/campaign-values-reports/', { method: 'POST', revision: TESTS_REVISION, body: { data: { type: 'campaign-values-report', attributes: { statistics, timeframe: { key: 'last_90_days' }, conversion_metric_id: metric, filter, group_by } } } });
+        rows = r.data?.attributes?.results || []; break;
+      } catch (e) { lastErr = e; if (e.status !== 400) break; }
+    }
+    if (!rows) {
+      const grouping = lastErr?.status === 400 && /group_by|group by|variation/i.test(`${lastErr.said || ''} ${lastErr.message || ''}`);
+      return grouping ? { ...base, tests: [], tests_error: `Klaviyo did not return test versions: ${lastErr.message}`, keep_until: new Date(Date.now() + 3600e3).toISOString() }
+        : { ...base, tests: [], results_note: `Test results could not be read: ${lastErr?.message || 'no answer'}` };
+    }
+    if (rows.length) console.log('klaviyo campaign_tests first row', act, JSON.stringify(rows[0]).slice(0, 600));
+    if (rows.length && !rows.some(r => r.groupings && (r.groupings.variation != null || r.groupings.variation_name != null)))
+      return { ...base, tests: [], tests_error: 'Klaviyo answered without test versions on any row', keep_until: new Date(Date.now() + 3600e3).toISOString() };
+    const by = {};
+    for (const row of rows) {
+      const g = row.groupings || {}, id = g.campaign_id, v = g.variation ?? g.variation_name;
+      if (!id || v == null || v === '') continue;
+      const st = row.statistics || {}, rec = +st.recipients || 0, del = +st.delivered || 0;
+      const t = ((by[id] ||= {})[String(v)] ||= { id: String(v), name: g.variation_name || null, recipients: 0, delivered: 0, conversions: 0, conversion_value: 0, opens: 0, clicks: 0, unsubs: 0, rw: 0 });
+      if (!t.name && g.variation_name) t.name = g.variation_name;
+      const w = del || rec;
+      t.recipients += rec; t.delivered += del; t.conversions += +st.conversions || 0; t.conversion_value += +st.conversion_value || 0;
+      t.opens += (+st.open_rate || 0) * w; t.clicks += (+st.click_rate || 0) * w; t.unsubs += (+st.unsubscribe_rate || 0) * w; t.rw += w;
+    }
+    const r4 = x => Math.round(x * 1e6) / 1e6;
+    const tests = Object.entries(by).filter(([, vs]) => Object.keys(vs).length >= 2).map(([campaign_id, vs]) => ({ campaign_id,
+      variants: Object.values(vs).map(t => ({ id: t.id, name: t.name, recipients: t.recipients, delivered: t.delivered, open_rate: t.rw ? r4(t.opens / t.rw) : null, click_rate: t.rw ? r4(t.clicks / t.rw) : null,
+        conversion_rate: t.recipients ? r4(t.conversions / t.recipients) : null, conversions: t.conversions, conversion_value: Math.round(t.conversion_value * 100) / 100, unsubscribe_rate: t.rw ? r4(t.unsubs / t.rw) : null }))
+        .sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id))) }));
+    return { ...base, tests, results_note: 'A/B test results per version, Klaviyo placed order credit, last 90 days. Rates are fractions (0.42 = 42%).' };
   }
   /* Flow results (Locus v2): one flow-values-report over the last 90 days, grouped by flow,
      with the flow names joined in. 2026-10-09: every flow that is not archived is listed (a flow switched off
