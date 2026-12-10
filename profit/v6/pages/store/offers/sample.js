@@ -18,7 +18,7 @@ const pickW = (r, list) => { const s = list.reduce((t, x) => t + x[1], 0); let v
 
 /* [id, name, type, price] */
 const SHOPS = {
-  [NL]: { seed: 11, perDay: 34, products: [['p_nl_w56', 'Tour Wedge 56', 'Wedges', 129], ['p_nl_w60', 'Tour Wedge 60', 'Wedges', 139], ['p_nl_w52', 'Classic Wedge 52', 'Wedges', 99],
+  [NL]: { seed: 11, perDay: 140, products: [['p_nl_w56', 'Tour Wedge 56', 'Wedges', 129], ['p_nl_w60', 'Tour Wedge 60', 'Wedges', 139], ['p_nl_w52', 'Classic Wedge 52', 'Wedges', 99],
     ['p_nl_putt', 'Milled Putter', 'Putters', 249], ['p_nl_glove', 'Range Glove', 'Gloves', 24], ['p_nl_towel', 'Cart Towel', 'Accessories', 19],
     ['p_nl_mark', 'Ball Marker Set', 'Accessories', 15], ['p_nl_cover', 'Club Cover', 'Accessories', 29], ['p_nl_hat', 'Rope Hat', 'Apparel', 34]],
     /* what goes in a cart first, and what is added alongside it */
@@ -27,7 +27,7 @@ const SHOPS = {
       p_nl_w52: [['p_nl_w56', 22], ['p_nl_glove', 12]], p_nl_putt: [['p_nl_cover', 30], ['p_nl_mark', 18], ['p_nl_glove', 8]], p_nl_glove: [['p_nl_towel', 22], ['p_nl_mark', 16], ['p_nl_hat', 10]],
       p_nl_hat: [['p_nl_towel', 18], ['p_nl_glove', 12]], p_nl_towel: [['p_nl_mark', 20], ['p_nl_glove', 10]], p_nl_cover: [['p_nl_mark', 12]], p_nl_mark: [['p_nl_towel', 12]] },
     multi: 0.34, deals: true },
-  [SS]: { seed: 29, perDay: 9, products: [['p_ss_pair', 'Carbon Trek Poles', 'Poles', 149], ['p_ss_ultra', 'Ultralight Pole', 'Poles', 89], ['p_ss_tips', 'Rubber Tip Set', 'Parts', 14],
+  [SS]: { seed: 29, perDay: 40, products: [['p_ss_pair', 'Carbon Trek Poles', 'Poles', 149], ['p_ss_ultra', 'Ultralight Pole', 'Poles', 89], ['p_ss_tips', 'Rubber Tip Set', 'Parts', 14],
     ['p_ss_strap', 'Wrist Strap Pair', 'Parts', 12], ['p_ss_bag', 'Pole Bag', 'Bags', 39]],
     first: [['p_ss_pair', 40], ['p_ss_ultra', 26], ['p_ss_bag', 10], ['p_ss_tips', 14], ['p_ss_strap', 10]],
     next: { p_ss_pair: [['p_ss_tips', 30], ['p_ss_bag', 18]], p_ss_ultra: [['p_ss_tips', 20], ['p_ss_strap', 14]], p_ss_bag: [['p_ss_tips', 10]], p_ss_tips: [['p_ss_strap', 10]], p_ss_strap: [['p_ss_tips', 8]] },
@@ -78,10 +78,11 @@ export function sampleOrders(act, end = iso(Date.now() - DAY), span = 200) {
       } else if (isNew && r() < 0.16) { code = 'WELCOME10'; x = Math.round(g * 0.1 * 100) / 100; deal = true; }
       else if (creators.length && r() < 0.035) { code = creators[Math.floor(r() * creators.length)]; x = Math.round(g * 0.15 * 100) / 100; deal = true; }
       else if (S.deals && g >= 150 && r() < 0.5) { x = 19; deal = true; }                 /* the free towel over $150, no code */
+      else if (S.deals && r() < 0.004) { code = 'THANKS-' + (1000 + n); x = Math.round(g * 0.15 * 100) / 100; deal = true; }   /* a one-off code from customer service */
       else if (S.deals && r() < 0.012) { code = 'STAFF50'; x = Math.round(g * 0.5 * 100) / 100; deal = true; }
       const ship = g - x >= 75 ? 0 : 8;
       const id = String(9000000 + (n++));
-      orders.push({ id, d: day, n: isNew ? 1 : 0, r: Math.round((g - x + ship) * 100) / 100, g, x, c: code, s: r() < 0.04 ? 'shopify_draft_order' : 'web',
+      orders.push({ id, d: day, n: isNew ? 1 : 0, r: Math.round((g - x) * 100) / 100, ship, g, x, c: code, s: r() < 0.04 ? 'shopify_draft_order' : 'web',
         items: items.map(it => ({ id: it.id, name: it.name, type: it.type, price: it.price })) });
       /* Triple Whale has a click record for most orders, not all */
       if (r() < 0.95) clicks[id] = pickW(r, deal ? DEAL_SRC : FIRST_SRC);
@@ -89,7 +90,7 @@ export function sampleOrders(act, end = iso(Date.now() - DAY), span = 200) {
     /* a creator sample now and then: a one-off code, all of it taken off */
     if (S.deals && r() < 0.3) {
       const it = P[pickW(r, S.first)];
-      orders.push({ id: String(9000000 + (n++)), d: day, n: 1, r: 8, g: it.price, x: it.price, c: 'SAMPLE-' + (++sampleNo), s: 'web', items: [{ ...it }] });
+      orders.push({ id: String(9000000 + (n++)), d: day, n: 1, r: 0, g: it.price, x: it.price, c: 'SAMPLE-' + (++sampleNo), s: 'web', items: [{ ...it }] });
     }
   }
   const out = { orders, clicks };
@@ -104,7 +105,7 @@ export function sampleOffers(act, from, to) {
   const o = sampleOrders(act);
   if (!o) return noTw();
   const end = iso(Date.now() - DAY);
-  return { ...offersOf(o.orders, { from, to: to > end ? end : to, trend: trendWindow(end), clicks: o.clicks }), cut: false, asOf: new Date(Date.now() - 12 * 60e3).toISOString() };
+  return { ...offersOf(o.orders, { from, to: to > end ? end : to, trend: trendWindow(end), clicks: o.clicks }), partial: null, cut: false, asOf: new Date(Date.now() - 12 * 60e3).toISOString() };
 }
 
 /** /api/store/together for a sample brand. */
@@ -112,6 +113,6 @@ export function sampleTogether(act, from, to, by = 'product') {
   const o = sampleOrders(act);
   if (!o) return noTw();
   const end = iso(Date.now() - DAY), t = to > end ? end : to;
-  return { ...togetherFrom(groupTogether(o.orders, { from, to: t, by }), { from, to: t, by }), cut: false, asOf: new Date(Date.now() - 12 * 60e3).toISOString() };
+  return { ...togetherFrom(groupTogether(o.orders, { from, to: t, by }), { from, to: t, by }), partial: null, cut: false, asOf: new Date(Date.now() - 12 * 60e3).toISOString() };
 }
 export { NL, CK, SS };

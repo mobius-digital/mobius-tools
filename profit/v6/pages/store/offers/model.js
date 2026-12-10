@@ -6,7 +6,7 @@
    next, never a made up 0. Rates move in points, never a percent of a percent. */
 
 import { money, count, pct } from '../../customers/life/model.js';
-import { DEPTHS, AUTO, MIN_COMBO, MIN_PAIR, TREND_WEEKS, SAMPLE_USES, GIFT_UNDER } from './core.js';
+import { DEPTHS, AUTO, SINGLE, MIN_COMBO, MIN_PAIR, TREND_WEEKS, GIFT_UNDER } from './core.js';
 
 export { money, count, pct, DEPTHS, AUTO, MIN_COMBO, MIN_PAIR, TREND_WEEKS };
 const ok = v => v != null && v !== '' && isFinite(+v);
@@ -122,25 +122,28 @@ export function depthSentence(A, rows = depthRows(A)) {
 export function trendRows(A) {
   const c = clickState(A).ok;
   return (A.trend && A.trend.weeks || []).map(w => ({ from: w.from, to: w.to, label: md(w.from), span: spanText(w.from, w.to),
-    share: shareOf(w.all), shareMkt: c ? shareOf(w.mkt) : null, avg: avgOf(w.all), avgMkt: c ? avgOf(w.mkt) : null, orders: w.all.orders }));
+    share: w.all.orders ? shareOf(w.all) : null, shareMkt: c && w.mkt.orders ? shareOf(w.mkt) : null,
+    avg: avgOf(w.all), avgMkt: c ? avgOf(w.mkt) : null, orders: w.all.orders }));
 }
 export const trendText = A => (A && A.trend ? 'Last ' + TREND_WEEKS + ' weeks, ' + spanText(A.trend.from, A.trend.to) : 'Last ' + TREND_WEEKS + ' weeks');
 
-/** The calendar's sale or drop a code ran with, if any: { name, offer }. A code matches when every use of it falls
-    inside the sale (a day of slack each side, for time zones) and it was used on most of the sale's days in the dates
-    read, so a welcome code or a creator code used now and then never takes the sale's name. items: /api/calendar items. */
+/** The calendar's sale or drop a code ran with, if any: { name, offer }. Judged across every day read (the range,
+    the period before and the 12 weeks): a code matches when it was never used outside the sale (a day of slack each
+    side, for time zones) and was used on at least half of the sale's days that were read, so a welcome code or a
+    creator code never takes the sale's name. code.seen: { first, last, days }; read: { from, to }. */
 const DAYMS = 86400e3;
 const dayN = d => Math.round(Date.parse(d + 'T12:00:00Z') / DAYMS);
-export function offerFor(code, items = [], win = null) {
-  if (!code || !code.first || !code.last) return null;
-  const f = dayN(code.first), l = dayN(code.last);
+export function offerFor(code, items = [], read = null) {
+  const q = code && code.seen;
+  if (!q || !q.first || !q.last) return null;
+  const f = dayN(q.first), l = dayN(q.last);
   const hits = (items || []).filter(e => {
     if (!e || !e.start || !e.end || !(e.kind === 'sale' || e.kind === 'drop' || e.offer)) return false;
     const s = dayN(e.start), t = dayN(e.end);
     if (f < s - 1 || l > t + 1) return false;
-    const a = win && win.from ? Math.max(s, dayN(win.from)) : s, b = win && win.to ? Math.min(t, dayN(win.to)) : t;
+    const a = read && read.from ? Math.max(s, dayN(read.from)) : s, b = read && read.to ? Math.min(t, dayN(read.to)) : t;
     const span = Math.max(1, b - a + 1);
-    return (code.days || 1) >= Math.max(1, Math.ceil(span / 2));
+    return (q.days || 1) >= Math.ceil(span / 2);
   });
   if (!hits.length) return null;
   /* the shortest one that covers it is the most specific */
@@ -152,8 +155,10 @@ export function offerFor(code, items = [], win = null) {
 export function codeRows(A, items = []) {
   const total = A.now.all.sales;
   return (A.codes || []).map(c => {
-    const o = c.auto ? null : offerFor(c, items, A.window);
-    return { key: c.code, code: c.code, auto: c.auto, name: c.auto ? 'Automatic discount' : c.code, offer: o, orders: c.orders, sales: c.sales,
+    const o = c.auto || c.single ? null : offerFor(c, items, A.read);
+    const name = c.auto ? 'Automatic discount' : c.single ? 'Single use codes' : c.code;
+    const sub = c.auto ? 'No code, taken off at checkout' : c.single ? count(c.count) + (c.count === 1 ? ' code' : ' codes') + ' used once each' : o && o.name ? o.name + (o.offer ? ': ' + o.offer : '') : 'Used ' + spanText(c.first, c.last);
+    return { key: c.code, code: c.code, auto: c.auto, single: !!c.single, name, sub, offer: o, orders: c.orders, sales: c.sales,
       share: div(c.sales, total), avg: div(c.disc, c.gross), newShare: div(c.new_orders, c.orders), mktShare: clickState(A).ok ? div(c.mkt, c.orders) : null,
       dates: spanText(c.first, c.last) };
   });
@@ -162,21 +167,23 @@ export function codeSentence(A, rows = codeRows(A)) {
   if (!rows.length) return 'No codes or automatic discounts were used in these dates.';
   const top = rows[0];
   const more = A.codes_count > rows.length ? ` ${count(A.codes_count)} codes in all; the ${count(rows.length)} with the most sales are here.` : '';
-  return `${top.auto ? 'Automatic discounts' : top.name}${top.offer && top.offer.name ? ' (' + top.offer.name + ')' : ''} brought the most: ${money(top.sales)} from ${count(top.orders)} ${top.orders === 1 ? 'order' : 'orders'}, ${pct(top.share)} of ${allLabel(A).toLowerCase()}.` + more;
+  return `${top.auto ? 'Automatic discounts' : top.single ? 'Single use codes' : top.name}${top.offer && top.offer.name ? ' (' + top.offer.name + ')' : ''} brought the most: ${money(top.sales)} from ${count(top.orders)} ${top.orders === 1 ? 'order' : 'orders'}, ${pct(top.share)} of ${allLabel(A).toLowerCase()}.` + more;
 }
 
 export function howOffers(A) {
   const lines = [
-    'Orders come from Triple Whale’s order table: each order’s sales, its product sales at full price, the product discounts and the discount code.',
-    (A && A.scope === 'all' ? 'Every sales channel is counted: this store has no online store orders in Triple Whale.' : 'Online store orders only, the same sales as Store MER. Amazon, TikTok Shop and in-person orders are left out.'),
-    'Paying orders only: orders of $0 or less (replacements, free gifts) are left out, and so are creator samples: a code used ' + SAMPLE_USES + ' times or fewer in the dates read, with half or more taken off' + (A && A.samples && A.samples.orders ? ` (${count(A.samples.orders)} in these dates).` : '.'),
-    'A discount is any product discount: a code, or an automatic discount with no code. A sale price set on the product itself is not a discount here, because the store sells it at that price.',
-    'Discount depth: the product discounts divided by the product sales at full price, so shipping and tax never change it. Average discount: all product discounts divided by the full price of the discounted orders.',
+    'Orders come from Triple Whale’s order table: each order’s product sales at full price, its product discounts and its discount code.',
+    'Sales here are product sales after discounts: no shipping, no tax, and refunds are not taken off, so they can sit a little apart from Store sales. AOV is those sales over orders.',
+    (A && A.scope === 'all' ? 'Every sales channel is counted: Triple Whale has no orders marked as online store for this brand, so the online store could not be split out.' : 'Online store orders only (Triple Whale’s channel "web"), the same sales as Store MER. Amazon, TikTok Shop and in-person orders are left out. If a store’s orders are not marked "web", every channel is counted and this line says so.'),
+    'Paying orders only: canceled orders and orders with nothing paid for products are left out. Free orders, 100% off (creator samples, replacements), are never in the numbers' + (A && A.samples && A.samples.orders ? ` (${count(A.samples.orders)} in these dates).` : '.'),
+    'A discount is any product discount: a code, or an automatic discount with no code. Automatic discounts are one row, whatever offer they came from. A sale price set on the product itself is not a discount here, because the store sells it at that price.',
+    'Discount depth: the product discounts divided by the product sales at full price, rounded to the nearest half point, so shipping, tax and cents never change it. $3.49 off $34.95 counts as 10%. Average discount: all product discounts divided by the full price of the discounted orders.',
     'Sales with a discount: the sales of orders that had any discount, as a share of all sales.',
-    'After an ad or email click: Triple Whale’s last click before the order was an ad (Meta, Google, TikTok and the like) or an email or SMS (Klaviyo, Attentive and the like). Direct, organic and the Shop app count only in all store sales.',
+    'After an ad or email click: Triple Whale’s last click before the order was an ad (Meta, Google, TikTok and the like) or an email or SMS (Klaviyo, Attentive and the like). Direct, organic and the Shop app count only in all store sales. Click records go back about 400 days.',
     'The period before is as many days, ending the day before these dates' + (A && A.before ? ' (' + spanText(A.before.from, A.before.to) + ').' : '.'),
-    'Over time keeps its own window, the last ' + TREND_WEEKS + ' full weeks, whatever dates are picked at the top.',
-    'Offer names come from the brand’s calendar: a code takes a sale’s name when it was only used during that sale, on most of its days.',
+    'Over time keeps its own window, the last ' + TREND_WEEKS + ' full weeks, whatever dates are picked at the top. A week with no orders is left as a gap.',
+    'Offer names come from the brand’s calendar: a code takes a sale’s name when it was used only during that sale, on at least half its days, across every day read. Codes used once in the ' + TREND_WEEKS + ' weeks are one row, Single use codes.',
+    'These pages are new in December 2026. If a number looks off against Triple Whale, tell your Mobius team.',
   ];
   if (A && A.cut) lines.push('Ranges longer than a year read the last year of them.');
   return lines;
@@ -188,21 +195,22 @@ export const byOf = v => (v === 'type' ? 'type' : 'product');
 const multiShare = p => div(p.multi, p.orders);
 const singleAov = p => div(p.sales - p.multi_sales, p.orders - p.multi);
 export function togetherFigs(A) {
-  const N = A.now, W = A.was;
+  const N = A.now, W = A.was, t = A.by === 'type';
   return [
-    { id: 'multi', label: 'Orders with 2+ products', now: multiShare(N), before: multiShare(W), fmt: 'pct', neutral: true },
-    { id: 'aov_multi', label: 'AOV with 2+ products', now: div(N.multi_sales, N.multi), before: div(W.multi_sales, W.multi), fmt: 'money' },
-    { id: 'aov_one', label: 'AOV with one product', now: singleAov(N), before: singleAov(W), fmt: 'money' },
+    { id: 'multi', label: t ? 'Orders with 2+ product types' : 'Orders with 2+ products', now: multiShare(N), before: multiShare(W), fmt: 'pct', neutral: true },
+    { id: 'aov_multi', label: t ? 'AOV with 2+ product types' : 'AOV with 2+ products', now: div(N.multi_sales, N.multi), before: div(W.multi_sales, W.multi), fmt: 'money' },
+    { id: 'aov_one', label: t ? 'AOV with one product type' : 'AOV with one product', now: singleAov(N), before: singleAov(W), fmt: 'money' },
   ];
 }
 export function togetherSentence(A) {
   const s = multiShare(A.now), a = div(A.now.multi_sales, A.now.multi), b = singleAov(A.now);
-  if (!A.now.multi) return 'No order in these dates had two different products.';
-  let t = `${pct(s)} of orders had two or more different products`;
-  if (ok(a) && ok(b) && b > 0) t += `, and those orders averaged ${money(a)} against ${money(b)} for one product`;
+  const what = A.by === 'type' ? 'product types' : 'products', one = A.by === 'type' ? 'one product type' : 'one product';
+  if (!A.now.multi) return `No order in these dates had two different ${what}.`;
+  let t = `${pct(s)} of orders had two or more different ${what}`;
+  if (ok(a) && ok(b) && b > 0) t += `, and those orders averaged ${money(a)} against ${money(b)} for ${one}`;
   t += '.';
   const top = A.combos[0];
-  if (top) t += ` The most common pair is ${top.names.join(' and ')}: ${count(top.orders)} orders.`;
+  if (top) t += ` The most common ${top.items > 2 ? 'combination' : 'pair'} is ${top.items > 2 ? top.names.slice(0, -1).join(', ') + ' and ' + top.names[top.names.length - 1] : top.names.join(' and ')}: ${count(top.orders)} orders.`;
   return t;
 }
 /** The combination rows: names joined with +, items, orders, sales, AOV and the share of all orders. */
@@ -226,11 +234,13 @@ export function pairSentence(P, by = 'product') {
 export function howTogether(A) {
   return [
     'Orders come from Triple Whale’s order table, with every product in each order (what was bought, not the cart).',
-    'Paying orders only: orders of $0 or less are left out. Every sales channel is counted, because a cart is a cart wherever it was paid.',
-    'Each product counts once per order, however many were bought. Gift cards, and items under $' + GIFT_UNDER + ' (free gifts and small add-ons), are left out.',
-    'A combination is the exact set of different products in one order. It shows once ' + MIN_COMBO + ' or more orders had it.',
+    'Paying orders only: canceled orders and orders with nothing paid for products (free orders, gift card only orders) are left out. Every sales channel is counted, because a cart is a cart wherever it was paid.',
+    'Sales and AOV are product sales after discounts: no shipping, no tax, refunds not taken off.',
+    'Each product counts once per order, however many were bought and in however many variants. Gift cards, items under $' + GIFT_UNDER + ' (free gifts and small add-ons) and lines with no product are left out.',
+    'A combination is the exact set of different products in one order, most bought product first. It shows once ' + MIN_COMBO + ' or more orders had it.',
     'Added alongside: of the orders with the product picked, the share that also had each other product, whatever else was in the order. A pair shows once ' + MIN_PAIR + ' or more orders had it.',
     'By product type groups products by the type set in the store; a product with no type is "No type".',
     'The period before is as many days, ending the day before these dates' + (A && A.before ? ' (' + spanText(A.before.from, A.before.to) + ').' : '.'),
+    'These pages are new in December 2026. If a number looks off against Triple Whale, tell your Mobius team.',
   ].concat(A && A.cut ? ['Ranges longer than a year read the last year of them.'] : []);
 }

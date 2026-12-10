@@ -88,9 +88,9 @@ await ok('codes take the calendar sale name only when they ran with it', () => {
   for (const c of ['JAKE15', 'MAYA15', 'TEEBOX15', 'STAFF50']) if (by(c)) assert.equal(by(c).offer, null, c + ' is not a sale');
   assert.equal(rows.find(r => r.auto).offer, null);
   assert.match(M.codeSentence(A, rows), /brought the most/);
-  assert.equal(M.offerFor({ first: '2026-11-01', last: '2026-11-03', days: 3 }, [{ kind: 'sale', name: 'X', start: '2026-11-01', end: '2026-11-03' }]).name, 'X');
-  assert.equal(M.offerFor({ first: '2026-11-01', last: '2026-11-03', days: 1 }, [{ kind: 'sale', name: 'X', start: '2026-11-01', end: '2026-11-03' }]), null, 'one day of a three day sale');
-  assert.equal(M.offerFor({ first: '2026-10-20', last: '2026-11-03', days: 9 }, [{ kind: 'sale', name: 'X', start: '2026-11-01', end: '2026-11-03' }]), null, 'used before the sale');
+  assert.equal(M.offerFor({ seen: { first: '2026-11-01', last: '2026-11-03', days: 3 } }, [{ kind: 'sale', name: 'X', start: '2026-11-01', end: '2026-11-03' }]).name, 'X');
+  assert.equal(M.offerFor({ seen: { first: '2026-11-01', last: '2026-11-03', days: 1 } }, [{ kind: 'sale', name: 'X', start: '2026-11-01', end: '2026-11-03' }]), null, 'one day of a three day sale');
+  assert.equal(M.offerFor({ seen: { first: '2026-10-20', last: '2026-11-03', days: 9 } }, [{ kind: 'sale', name: 'X', start: '2026-11-01', end: '2026-11-03' }]), null, 'used before the sale');
 });
 
 await ok('missing data is a note with why and what next, never a 0', () => {
@@ -161,6 +161,35 @@ await ok('words and rules: no dashes, American English, no team controls, every 
   assert.match(M.howTogether(null).join(' '), /Paying orders only/);
   /* no spread of a big list into Math.min or Math.max */
   for (const f of files) assert.doesNotMatch(src(f).replace(/Math\.max\(max, \.\.\.rows\.map/, ''), /Math\.(min|max)\(\.\.\./, f);
+});
+
+await ok('review fixes: gaps not zeros, single use codes, type words, combination words, partial notes, wrapping', () => {
+  const A = S.sampleOffers(NL, FROM7, TO);
+  const quiet = { ...A, trend: { ...A.trend, weeks: A.trend.weeks.map((w, i) => (i === 3 ? { ...w, all: { ...w.all, orders: 0, sales: 0, disc_sales: 0, disc: 0, gross_disc: 0 }, mkt: { ...w.mkt, orders: 0, sales: 0, disc_sales: 0, disc: 0, gross_disc: 0 } } : w)) } };
+  const T = M.trendRows(quiet);
+  assert.equal(T.length, core.TREND_WEEKS, 'an empty week keeps its place on the axis');
+  assert.equal(T[3].share, null); assert.equal(T[3].avg, null); assert.equal(T[3].shareMkt, null);
+  assert.match(src('pages/store/offers.js'), /gaps: true/);
+  assert.match(src('kit/v7.js'), /gaps = false/, 'the kit line takes gaps, off for every other page');
+  const rows = M.codeRows(S.sampleOffers(NL, FROM30, TO), []);
+  const one = rows.find(r => r.single);
+  assert.ok(one && /used once each/.test(one.sub) && one.name === 'Single use codes');
+  assert.ok(!rows.some(r => /^THANKS-/.test(r.code)), 'one-off codes never get their own row');
+  const TT = S.sampleTogether(NL, FROM30, TO, 'type');
+  assert.deepEqual(M.togetherFigs(TT).map(f => f.label), ['Orders with 2+ product types', 'AOV with 2+ product types', 'AOV with one product type']);
+  const three = { ...TT, combos: [{ names: ['A', 'B', 'C'], items: 3, orders: 7 }] };
+  assert.match(M.togetherSentence(three), /most common combination is A, B and C: 7 orders/);
+  assert.match(M.togetherSentence({ ...three, combos: [{ names: ['A', 'B'], items: 2, orders: 7 }] }), /most common pair is A and B/);
+  for (const f of ['pages/store/offers.js', 'pages/store/together.js']) assert.match(src(f), /A\.partial && A\.partial\.note/, f + ' shows a partial read note');
+  assert.match(src('pages/store/offers/view.js'), /role: 'img'/);
+  assert.match(src('pages/store/offers/view.js'), /white-space: normal/);
+  assert.match(M.howOffers(A).join(' '), /refunds are not taken off/);
+  assert.match(M.howOffers(A).join(' '), /Automatic discounts are one row/);
+  assert.match(M.howOffers(A).join(' '), /about 400 days/);
+  assert.match(M.howOffers({ ...A, scope: 'all' }).join(' '), /could not be split out/);
+  assert.equal(core.bandOf(core.depthOf(34.95, 3.49)), 'd10', '$3.49 off $34.95 reads as a 10% code');
+  const before = S.sampleOffers(NL, FROM7, TO).was.all.orders;
+  assert.ok(before > 850 && before < 1250, 'a normal Northlake week is about the Store Overview sample week (1,039 orders): ' + before);
 });
 
 done('store-offers.mjs');

@@ -42,6 +42,7 @@ function draw(ctx, A, cal) {
   const ALL = allLabel(A), C = clickState(A);
   const page = h('div', { class: 'l7 cx of' }, ask('How much of our sales needed a discount, and how deep?', ['tw']));
   const N = A.now, B = A.was;
+  if (A.partial && A.partial.note) page.append(note(A.partial.note));
 
   /* 1. sales with a discount */
   const c1 = card({ title: 'Sales with a discount', win: W, answer: offerSentence(A) });
@@ -76,18 +77,20 @@ function draw(ctx, A, cal) {
     h('div', { class: 'cx-key', 'aria-hidden': 'true' }, 'Shade:', h('i', { class: 's1' }), 'less', h('i', { class: 's4' }), 'more sales'), table));
   page.append(c2);
 
-  /* 3. over time, its own 12 weeks */
-  const T = trendRows(A).filter(w => w.orders > 0);
-  const TW = trendText(A);
+  /* 3. over time, its own 12 weeks: one card, two small lines; a week with no orders is a gap, never a 0 */
+  const T = trendRows(A);
+  const c3 = card({ title: 'Over time', win: trendText(A), answer: 'Each point is one week. The dates at the top do not change these lines.' });
   const line = (title, key, keyMkt) => {
-    const c = card({ title, win: TW });
-    if (T.length < 2) { c.append(note('Not enough weeks with orders to draw a line yet.')); return c; }
-    const tip = w => ({ t: 'Week of ' + w.span, v: ALL + ' ' + pct(w[key]), s: w[keyMkt] == null ? null : MKT_SHORT + ' ' + pct(w[keyMkt]) });
-    c.append(h('div', { class: 'of-body' }, lineChart({ cur: T.map(w => ({ label: w.label, value: w[key] || 0, tip: tip(w) })),
-      prev: C.ok ? T.map(w => ({ label: w.label, value: w[keyMkt] || 0 })) : [], legend: [ALL, MKT], from: T[0].label, to: T[T.length - 1].label, fmt: v => pct(v), axis: v => Math.round(v * 100) + '%' })));
-    return c;
+    const box = h('section', { class: 'of-line', 'aria-label': title }, h('h3', { class: 'of-h3' }, title));
+    if (T.filter(w => w[key] != null).length < 2) { box.append(note('Not enough weeks with orders to draw a line yet.')); return box; }
+    const v = x => (x == null ? 'no data' : pct(x));
+    const tip = w => ({ t: 'Week of ' + w.span, v: ALL + ' ' + v(w[key]), s: C.ok ? MKT_SHORT + ' ' + v(w[keyMkt]) : null });
+    box.append(lineChart({ gaps: true, cur: T.map(w => ({ label: w.label, value: w[key], tip: tip(w) })),
+      prev: C.ok ? T.map(w => ({ label: w.label, value: w[keyMkt] })) : [], legend: [ALL, MKT], from: T[0].label, to: T[T.length - 1].label, fmt: x => pct(x), axis: x => Math.round(x * 100) + '%' }));
+    return box;
   };
-  page.append(h('div', { class: 'of-pair' }, line('Share of sales with a discount, by week', 'share', 'shareMkt'), line('Average discount, by week', 'avg', 'avgMkt')));
+  c3.append(h('div', { class: 'of-body' }, h('div', { class: 'of-two' }, line('Share of sales with a discount', 'share', 'shareMkt'), line('Average discount', 'avg', 'avgMkt'))));
+  page.append(c3);
 
   /* 4. by code */
   const codes = codeRows(A, cal);
@@ -96,7 +99,7 @@ function draw(ctx, A, cal) {
     const cs = { orders: rankShade(codes, 'orders'), sales: rankShade(codes, 'sales') };
     c4.append(h('div', { class: 'cx-key', 'aria-hidden': 'true' }, 'Shade:', h('i', { class: 's1' }), 'less', h('i', { class: 's4' }), 'more'),
       table7({ caption: 'Discounts by code', rows: codes, sortKey: 'sales', cols: [
-        { key: 'name', label: 'Code', fmt: (v, r) => h('span', { class: 'of-code' }, h('b', null, v), h('small', null, r.auto ? 'No code, taken off at checkout' : r.offer && r.offer.name ? r.offer.name + (r.offer.offer ? ': ' + r.offer.offer : '') : 'Used ' + r.dates)), title: r => r.name },
+        { key: 'name', label: 'Code', fmt: (v, r) => h('span', { class: 'of-code' }, h('b', null, v), h('small', null, r.sub)), title: r => r.name },
         { key: 'orders', label: 'Orders', num: true, fmt: (v, r) => shade(count(v), cs.orders.get(r.key)) },
         { key: 'sales', label: 'Sales', num: true, keep: true, fmt: (v, r) => shade(money(v), cs.sales.get(r.key)) },
         { key: 'share', label: 'Share of sales', num: true, keep: true, fmt: v => pct(v) },

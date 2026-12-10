@@ -47,7 +47,7 @@ export function depthBars(rows, bars) {
     if (have) rows.forEach((r, i) => {
       const s = +r[shareKey] || 0;
       if (s <= 0) return;
-      const seg = h('span', { class: 'of-dseg', tabindex: '0', style: `flex:${s} 1 0;background:${RAMP[i]};color:${ON[i]}`, 'data-fk': b.id + ':' + r.id,
+      const seg = h('span', { class: 'of-dseg', tabindex: '0', role: 'img', style: `flex:${s} 1 0;background:${RAMP[i]};color:${ON[i]}`, 'data-fk': b.id + ':' + r.id,
         'aria-label': `${b.label}, ${r.label}: ${pct(s)} of sales` }, s >= 0.09 ? h('span', { 'aria-hidden': 'true' }, pct(s)) : null);
       hoverable(seg, () => ({ t: r.label + ', ' + b.label.toLowerCase(), v: pct(s) + ' of sales', s: b.salesText(r[salesKey]) }));
       bar.append(seg);
@@ -123,6 +123,10 @@ const CSS = `
 .of-tools .l7-dd { width: auto; min-width: 220px; max-width: 100%; }
 .of-by, .of-pick { justify-content: flex-start; }
 .of-combo-n { display: block; white-space: normal; overflow-wrap: anywhere; }
+/* names wrap on a phone instead of being cut: depth bands, codes, combinations */
+.of .l7-tbl tbody th, .of .l7-tbl tbody th > span, .of .l7-tbl tbody th span.of-combo-n { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.of .l7-rank-l, .of .l7-rank-l > * { white-space: normal; overflow: visible; text-overflow: clip; }
+.of-line { display: grid; gap: 8px; align-content: start; min-width: 0; }
 .of .l7-rank-l b { white-space: normal; overflow-wrap: anywhere; }
 .of-fact { margin: 0; font-size: var(--t1); color: var(--muted); }
 .of-fact b { color: var(--ink); font-weight: 600; }

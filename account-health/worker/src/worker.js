@@ -10545,7 +10545,9 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
     if (path === '/api/store/offers' || path === '/api/store/together') {
       return handleStoreOffers(request, url, path, json, { isAdmin: () => isAdmin(request, env),
         deps: () => ({ db: env.DB, hasKey: !!env.TW_API_KEY, today: tz => localDate(tz || 'America/Chicago'),
-          twSql: (shop, sql, from, to) => twSql(env, { xfetch }, { shop, sql, from, to }) }) });
+          /* each warehouse read gets 25 seconds; a read that hangs fails soft (offers.js says which days) */
+          twSql: (shop, sql, from, to) => twSql(env, { xfetch: (u, o) => xfetch(u, { ...o, signal: AbortSignal.timeout(25000) }) }, { shop, sql, from, to })
+            .catch(e => ({ error: String((e && e.message) || e) })) }) });
     }
     /* Brand settings > Categories (categories.js, 2026-12-06): which Shopify collections are product categories, and
        custom ones; Customers > Value groups by them. Team only (not on brandguard CLIENT_RULES). */

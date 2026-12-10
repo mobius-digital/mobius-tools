@@ -1,21 +1,35 @@
 /* Store > Offers and Store > Bought together (Hiro game plan step 6, 2026-12-10). Read only: two GET routes that ask
    Triple Whale's warehouse (the same SQL door as the Strategist's store_sql and Bonk's Amazon line) and this worker's
-   own tw_orders for the last click before each order. Nothing here writes, and nothing is kept but a short cache.
+   own tw_orders for the last click before each order. Nothing here writes, and nothing is kept but caches.
 
      GET /api/store/offers?act&from&to
-       Every paying order of the range, the period before and the trend's own 12 weeks (one row each, read in 14 day
-       slices so no answer is cut short), joined to its last click, counted by offerscore.js offersOf.
+       Every order of the range, the period before and the trend's own 12 weeks (one row each), joined to its last
+       click, counted by offerscore.js offersOf.
      GET /api/store/together?act&from&to&by=product|type
-       Grouped in the warehouse: orders with 2 or more different products as their sorted combination (5 or more
-       orders), every pair (3 or more), orders per product, and the totals for the range and the period before.
+       Every order of the range and the period before, plus one row per product line, grouped by offerscore.js.
+
+   SQL SAFETY (review 2026-12-10): the SQL uses only what Locus's working reads already use against orders_table
+   (worker.js amazonOrdersByDay: event_date BETWEEN, toString(event_date), uniq(order_id), gross_product_sales,
+   discount_amount_for_product, lower(source_name), cancelled_at IS NULL, GROUP BY d) plus ARRAY JOIN products_info
+   AS p with p.field (the Strategist's schema note, stratdata.js). Every value whose type is not certain is read as
+   toString and judged here (gift card: '1' or 'true'). No lambdas, no tupleElement, no arrays built in SQL.
+   LIVE CHECK, once after deploy (it has never run against Triple Whale): open Store > Offers and Bought together for
+   one brand with Triple Whale; if a note says a read failed, the worker log line "store offers" holds the
+   warehouse's words.
+
+   Reads come in 14 day slices, four at a time. A slice of days that are all closed (3 or more days old) is cached for
+   a day per brand; a count per day is read beside the rows, and a slice that came back with fewer orders than its
+   count is named in the answer (truncated). A slice that fails is named too, and the rest still shows.
 
    Everyone may read their own brand (brandguard.js CLIENT_RULES). A brand with no Triple Whale shop, or a worker with
-   no key, answers { have: false, reason } so the page says why instead of drawing a zero. */
+   no key, answers { have: false, reason } so the page says why instead of drawing a zero. The warehouse's own error
+   words go to the log, never to the page. */
 
-import { offersOf, togetherFrom, periodBefore, trendWindow, addDays, daysBetween, isDay, orderKey, MAX_DAYS, MIN_COMBO, MIN_PAIR, GIFT_UNDER, NO_TYPE } from './offerscore.js';
+import { offersOf, togetherFrom, groupTogether, ordersWithItems, periodBefore, trendWindow, readSpan, addDays, daysBetween, isDay, orderKey, MAX_DAYS } from './offerscore.js';
 
 const SLICE_DAYS = 14;
-const CACHE_S = 30 * 60;
+const CACHE_S = 30 * 60, SLICE_CACHE_S = 24 * 3600;
+const CLOSED_AFTER = 3;
 
 /** The range asked for, made safe: real days, never past yesterday, a year at most. -> { from, to, cut } | { error } */
 export function rangeOf(from, to, today) {
@@ -31,6 +45,7 @@ export function rangeOf(from, to, today) {
     touch, two when they do not. */
 export function spansOf(from, to, trend) {
   const a = { from: periodBefore(from, to).from, to };
+  if (!trend) return [a];
   if (trend.from <= addDays(a.to, 1) && trend.to >= addDays(a.from, -1)) return [{ from: a.from < trend.from ? a.from : trend.from, to: a.to > trend.to ? a.to : trend.to }];
   return [a, trend];
 }
@@ -42,97 +57,139 @@ export function slicesOf(spans, size = SLICE_DAYS) {
 }
 
 /* ---------- the SQL (one SELECT each; the dates come from the period, never from the address) ---------- */
-export const ORDERS_SQL = `SELECT toString(order_id) AS id, toString(event_date) AS d, toUInt8(is_new_customer) AS n,
-  round(order_revenue, 2) AS r, round(gross_product_sales, 2) AS g, round(discount_amount_for_product, 2) AS x,
-  toString(discount_code) AS c, lower(toString(source_name)) AS s
-FROM orders_table
-WHERE event_date BETWEEN @startDate AND @endDate AND order_revenue > 0 AND cancelled_at IS NULL`;
-
-/* each product once per order: gift cards and items under $5 (free gifts, add-ons) left out; by type, the store's
-   product type ('No type' when blank) */
-const keyOf = by => (by === 'type' ? `if(tupleElement(p, 'product_type') = '', '${NO_TYPE}', toString(tupleElement(p, 'product_type')))` : `toString(tupleElement(p, 'product_id'))`);
-const IDS = by => `arraySort(arrayDistinct(arrayMap(p -> ${keyOf(by)}, arrayFilter(p -> NOT tupleElement(p, 'is_gift_card') AND tupleElement(p, 'product_name_price') >= ${GIFT_UNDER}, products_info))))`;
-const PAID = `order_revenue > 0 AND cancelled_at IS NULL`;
-/** The four SELECTs for Bought together. from: the range's first day (the totals split the range from the period
-    before on it); checked to be a date before it gets here. */
-export function togetherSql(by, from) {
-  if (!isDay(from)) throw new Error('bad date');
-  const base = `SELECT ${IDS(by)} AS ids, order_revenue AS r, event_date AS d FROM orders_table WHERE event_date BETWEEN @startDate AND @endDate AND ${PAID}`;
-  return {
-    totals: `SELECT if(d >= toDate('${from}'), 'now', 'was') AS p, count() AS o, round(sum(r), 2) AS s, countIf(length(ids) >= 2) AS m, round(sumIf(r, length(ids) >= 2), 2) AS ms FROM (${base}) GROUP BY p`,
-    combos: `SELECT arrayStringConcat(ids, '|') AS k, count() AS o, round(sum(r), 2) AS s FROM (${base}) WHERE length(ids) >= 2 GROUP BY k HAVING o >= ${MIN_COMBO} ORDER BY o DESC LIMIT 60`,
-    pairs: `SELECT a, b, count() AS o FROM (SELECT ids FROM (${base}) WHERE length(ids) >= 2) ARRAY JOIN ids AS a ARRAY JOIN ids AS b WHERE a != b GROUP BY a, b HAVING o >= ${MIN_PAIR} ORDER BY o DESC LIMIT 3000`,
-    items: by === 'type'
-      ? `SELECT k AS id, k AS n, count() AS o, round(sum(r), 2) AS s FROM (${base}) ARRAY JOIN ids AS k GROUP BY k ORDER BY o DESC LIMIT 300`
-      : `SELECT toString(tupleElement(p, 'product_id')) AS id, any(toString(tupleElement(p, 'product_name'))) AS n, uniq(order_id) AS o, round(sum(order_revenue), 2) AS s FROM orders_table ARRAY JOIN products_info AS p WHERE event_date BETWEEN @startDate AND @endDate AND ${PAID} AND NOT tupleElement(p, 'is_gift_card') AND tupleElement(p, 'product_name_price') >= ${GIFT_UNDER} GROUP BY id ORDER BY o DESC LIMIT 300`,
-  };
-}
+const PAID = `event_date BETWEEN @startDate AND @endDate AND cancelled_at IS NULL AND gross_product_sales > 0`;
+/** One row per order: the line Locus's Amazon read uses for sales (gross product sales minus product discounts). */
+export const ORDERS_SQL = `SELECT toString(order_id) AS id, toString(event_date) AS d, toString(is_new_customer) AS n,
+  gross_product_sales AS g, discount_amount_for_product AS x, toString(discount_code) AS c, lower(source_name) AS s
+FROM orders_table WHERE ${PAID}`;
+/** Orders per day, to tell a cut short answer from a quiet day. */
+export const ORDERS_COUNT_SQL = `SELECT toString(event_date) AS d, uniq(order_id) AS n FROM orders_table WHERE ${PAID} GROUP BY d ORDER BY d`;
+/** One row per product line; types not certain are read as text. */
+export const LINES_SQL = `SELECT toString(order_id) AS id, toString(p.product_id) AS k, toString(p.product_name) AS n, toString(p.product_type) AS t,
+  toString(p.product_name_price) AS pr, toString(p.is_gift_card) AS gc
+FROM orders_table ARRAY JOIN products_info AS p WHERE ${PAID}`;
+export const LINES_COUNT_SQL = `SELECT toString(event_date) AS d, count() AS n FROM orders_table ARRAY JOIN products_info AS p WHERE ${PAID} GROUP BY d ORDER BY d`;
+export const ALL_SQL = [ORDERS_SQL, ORDERS_COUNT_SQL, LINES_SQL, LINES_COUNT_SQL];
 
 const NO_TW = { have: false, reason: 'no_tw', note: 'This brand has no Triple Whale shop connected, so its orders cannot be read here yet.' };
 const NO_KEY = { have: false, reason: 'no_key', note: 'Triple Whale is not set up on this server yet.' };
+const TW_FAIL = { have: false, reason: 'tw_error', note: 'Triple Whale did not answer the order read. Try again in a few minutes.' };
 
-async function cached(key, make) {
-  const c = typeof caches !== 'undefined' && caches.default ? caches.default : null;
-  const req = c ? new Request('https://locus.cache/' + key) : null;
-  if (c) { const hit = await c.match(req).catch(() => null); if (hit) return hit.json(); }
-  const out = await make();
-  if (c && out && out.have) await c.put(req, new Response(JSON.stringify(out), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + CACHE_S } })).catch(() => {});
-  return out;
+const cache = () => (typeof caches !== 'undefined' && caches.default ? caches.default : null);
+async function cacheGet(key) {
+  const c = cache(); if (!c) return null;
+  const hit = await c.match(new Request('https://locus.cache/' + key)).catch(() => null);
+  return hit ? hit.json().catch(() => null) : null;
+}
+async function cachePut(key, value, seconds) {
+  const c = cache(); if (!c) return;
+  await c.put(new Request('https://locus.cache/' + key), new Response(JSON.stringify(value), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=' + seconds } })).catch(() => {});
+}
+const logFail = (what, act, e) => { try { console.log(`store offers ${what} ${act}: ${String(e).slice(0, 400)}`); } catch { /* logging never breaks a read */ } };
+
+/** Reads one SQL over slices, four at a time. Closed slices come from the cache when they can.
+    -> { rows, failed: [{ from, to }], truncated: [{ from, to }] } */
+export async function readSlices(deps, a, { sql, countSql, kind, slices, today }) {
+  const closed = addDays(today, -CLOSED_AFTER);
+  const rows = [], failed = [], truncated = [];
+  /* the count per day, one read per span; a failed count only skips the check */
+  const counts = new Map();
+  if (countSql && slices.length) {
+    const from = slices.reduce((m, s) => (s.from < m ? s.from : m), slices[0].from), to = slices.reduce((m, s) => (s.to > m ? s.to : m), slices[0].to);
+    const got = await deps.twSql(a.tw_shop, countSql, from, to).catch(e => ({ error: e }));
+    if (got && Array.isArray(got.rows)) for (const r of got.rows) counts.set(String(r.d || '').slice(0, 10), +r.n || 0);
+    else logFail(kind + ' count', a.act_id, got && got.error);
+  }
+  for (let i = 0; i < slices.length; i += 4) {
+    await Promise.all(slices.slice(i, i + 4).map(async s => {
+      const key = `tw/${a.act_id}/${kind}/${s.from}/${s.to}/v2`;
+      const isClosed = s.to <= closed;
+      let got = isClosed ? await cacheGet(key) : null;
+      if (!got) {
+        const r = await deps.twSql(a.tw_shop, sql, s.from, s.to).catch(e => ({ error: e }));
+        if (!r || r.error || !Array.isArray(r.rows)) { logFail(kind, a.act_id, r && r.error); failed.push(s); return; }
+        got = r.rows;
+        if (counts.size) {
+          let want = 0;
+          for (let d = s.from; d <= s.to; d = addDays(d, 1)) want += counts.get(d) || 0;
+          const have = kind === 'orders' ? new Set(got.map(x => orderKey(x.id))).size : got.length;
+          if (have < want) { truncated.push(s); logFail(kind + ' cut short', a.act_id, `${s.from}..${s.to} ${have} of ${want}`); }
+          else if (isClosed) await cachePut(key, got, SLICE_CACHE_S);
+        } else if (isClosed) await cachePut(key, got, SLICE_CACHE_S);
+      }
+      for (const x of got) rows.push(x);
+    }));
+  }
+  const byDay = (p, q) => (p.from < q.from ? -1 : 1);
+  return { rows, failed: failed.sort(byDay), truncated: truncated.sort(byDay) };
+}
+
+/** What a page says when part of a read is missing. */
+export function partialOf(failed, truncated) {
+  if (!failed.length && !truncated.length) return null;
+  const list = xs => xs.map(s => (s.from === s.to ? s.from : s.from + ' to ' + s.to)).join(', ');
+  return { failed, truncated,
+    note: [failed.length ? `Triple Whale did not answer for ${list(failed)}, so those days are missing here.` : '',
+      truncated.length ? `Triple Whale sent fewer orders than it holds for ${list(truncated)}, so those days are short.` : ''].filter(Boolean).join(' ') + ' Try again in a few minutes.' };
 }
 
 /** The brand's row. deps: { db, hasKey, twSql(shop, sql, from, to), today(tz) } */
 async function brandOf(deps, act) {
   return deps.db.prepare(`SELECT act_id, name, tw_shop, tz FROM brand_accounts WHERE act_id = ?1`).bind(act).first().catch(() => null);
 }
+async function ready(deps, act, from, to) {
+  const a = await brandOf(deps, act);
+  if (!a) return { out: { have: false, reason: 'no_brand', note: 'No brand with that id.' } };
+  if (!a.tw_shop) return { out: NO_TW };
+  if (!deps.hasKey) return { out: NO_KEY };
+  const today = deps.today(a.tz);
+  const r = rangeOf(from, to, today);
+  if (r.error) return { out: { have: false, reason: 'bad_range', note: 'Pick a range at the top.' } };
+  return { a, today, r };
+}
+async function cached(key, make) {
+  const hit = await cacheGet(key);
+  if (hit) return hit;
+  const out = await make();
+  if (out && out.have && !out.partial) await cachePut(key, out, CACHE_S);
+  return out;
+}
 
 /** GET /api/store/offers */
 export async function storeOffers(deps, act, from, to) {
-  const a = await brandOf(deps, act);
-  if (!a) return { have: false, reason: 'no_brand', note: 'No brand with that id.' };
-  if (!a.tw_shop) return NO_TW;
-  if (!deps.hasKey) return NO_KEY;
-  const today = deps.today(a.tz);
-  const r = rangeOf(from, to, today);
-  if (r.error) return { have: false, reason: 'bad_range', note: r.error };
+  const { a, today, r, out } = await ready(deps, act, from, to);
+  if (out) return out;
   const trend = trendWindow(addDays(today, -1));
-  return cached(`offers/${act}/${r.from}/${r.to}/${trend.to}`, async () => {
+  return cached(`offers/${act}/${r.from}/${r.to}/${trend.to}/v2`, async () => {
     const slices = slicesOf(spansOf(r.from, r.to, trend));
-    const rows = [];
-    /* four slices at a time, so a long range never holds every request open at once */
-    for (let i = 0; i < slices.length; i += 4) {
-      const got = await Promise.all(slices.slice(i, i + 4).map(s => deps.twSql(a.tw_shop, ORDERS_SQL, s.from, s.to)));
-      for (const g of got) {
-        if (!g || g.error || !Array.isArray(g.rows)) return { have: false, reason: 'tw_error', note: 'Triple Whale did not answer the order read. Try again in a few minutes.', error: g && g.error ? String(g.error).slice(0, 300) : null };
-        for (const x of g.rows) rows.push(x);
-      }
-    }
-    const first = slices.reduce((m, s) => (s.from < m ? s.from : m), r.from);
-    const last = slices.reduce((m, s) => (s.to > m ? s.to : m), r.to);
+    const got = await readSlices(deps, a, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices, today });
+    if (got.failed.length === slices.length) return TW_FAIL;
+    const span = readSpan(r.from, r.to, trend);
+    /* tw_orders dates may be UTC: one day of slack each side (the join is by order number) */
     const clicks = new Map();
-    const { results } = await deps.db.prepare(`SELECT order_id, source FROM tw_orders WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3`).bind(act, first, last).all().catch(() => ({ results: [] }));
+    const { results } = await deps.db.prepare(`SELECT order_id, source FROM tw_orders WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3`)
+      .bind(act, addDays(span.from, -1), addDays(span.to, 1)).all().catch(() => ({ results: [] }));
     for (const c of results || []) clicks.set(orderKey(c.order_id), c.source || 'organic');
-    const out = offersOf(rows, { from: r.from, to: r.to, trend, clicks });
-    return { ...out, cut: r.cut, asOf: new Date().toISOString() };
+    const ans = offersOf(got.rows, { from: r.from, to: r.to, trend, clicks, read: span });
+    return { ...ans, partial: partialOf(got.failed, got.truncated), cut: r.cut, asOf: new Date().toISOString() };
   });
 }
 
 /** GET /api/store/together */
 export async function storeTogether(deps, act, from, to, by) {
-  const a = await brandOf(deps, act);
-  if (!a) return { have: false, reason: 'no_brand', note: 'No brand with that id.' };
-  if (!a.tw_shop) return NO_TW;
-  if (!deps.hasKey) return NO_KEY;
-  const today = deps.today(a.tz);
-  const r = rangeOf(from, to, today);
-  if (r.error) return { have: false, reason: 'bad_range', note: r.error };
+  const { a, today, r, out } = await ready(deps, act, from, to);
+  if (out) return out;
   const kind = by === 'type' ? 'type' : 'product';
-  return cached(`together/${act}/${r.from}/${r.to}/${kind}`, async () => {
-    const q = togetherSql(kind, r.from), was = periodBefore(r.from, r.to);
-    const [totals, items, combos, pairs] = await Promise.all([deps.twSql(a.tw_shop, q.totals, was.from, r.to), deps.twSql(a.tw_shop, q.items, r.from, r.to), deps.twSql(a.tw_shop, q.combos, r.from, r.to), deps.twSql(a.tw_shop, q.pairs, r.from, r.to)]);
-    const bad = [totals, items, combos, pairs].find(g => !g || g.error || !Array.isArray(g.rows));
-    if (bad) return { have: false, reason: 'tw_error', note: 'Triple Whale did not answer the order read. Try again in a few minutes.', error: bad && bad.error ? String(bad.error).slice(0, 300) : null };
-    const out = togetherFrom({ totals: totals.rows, items: items.rows, combos: combos.rows, pairs: pairs.rows }, { from: r.from, to: r.to, by: kind });
-    return { ...out, cut: r.cut, asOf: new Date().toISOString() };
+  return cached(`together/${act}/${r.from}/${r.to}/${kind}/v2`, async () => {
+    const slices = slicesOf(spansOf(r.from, r.to, null));
+    const [o, l] = await Promise.all([
+      readSlices(deps, a, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices, today }),
+      readSlices(deps, a, { sql: LINES_SQL, countSql: LINES_COUNT_SQL, kind: 'lines', slices, today })]);
+    if (o.failed.length === slices.length || l.failed.length === slices.length) return TW_FAIL;
+    const orders = ordersWithItems(o.rows, l.rows);
+    const ans = togetherFrom(groupTogether(orders, { from: r.from, to: r.to, by: kind }), { from: r.from, to: r.to, by: kind });
+    const dedupe = xs => [...new Map(xs.map(s => [s.from, s])).values()];
+    return { ...ans, partial: partialOf(dedupe([...o.failed, ...l.failed]), dedupe([...o.truncated, ...l.truncated])), cut: r.cut, asOf: new Date().toISOString() };
   });
 }
 
@@ -149,6 +206,7 @@ export async function handleStoreOffers(request, url, path, json, { isAdmin, dep
     if (path === '/api/store/offers') return json(await storeOffers(d, act, q('from'), q('to')));
     return json(await storeTogether(d, act, q('from'), q('to'), q('by')));
   } catch (e) {
-    return json({ have: false, reason: 'failed', note: 'Something went wrong reading the orders. Try again in a few minutes.', error: String((e && e.message) || e).slice(0, 300) });
+    logFail('failed', act, (e && e.stack) || e);
+    return json({ have: false, reason: 'failed', note: 'Something went wrong reading the orders. Try again in a few minutes.' });
   }
 }

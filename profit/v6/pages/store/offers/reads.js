@@ -14,18 +14,20 @@ import { sampleCalendar } from '../../plan/sample.js';
 const AGE = 30 * 60e3;
 const errOf = r => (r && r.error ? String(r.error.message || r.error) : null);
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/* when the worker answered from its cache, its own asOf is when the orders were read */
+const asOfFrom = r => { const t = r.data && r.data.asOf ? Date.parse(r.data.asOf) : NaN; return isFinite(t) ? t : r.asOf; };
 
 /** -> { answer, asOf, error } */
 export async function offersFor(brand, win) {
   if (isSample()) { await wait(60); return { answer: sampleOffers(brand.id, win.from, win.to), asOf: Date.now() - 12 * 60e3, error: null }; }
   const r = await load(`/api/store/offers?act=${enc(brand.id)}&from=${win.from}&to=${win.to}`, 'ah', { maxAge: AGE });
-  return { answer: r.data || null, asOf: r.asOf, error: r.data ? null : errOf(r) || 'The orders did not load' };
+  return { answer: r.data || null, asOf: asOfFrom(r), error: r.data ? null : errOf(r) || 'The orders did not load' };
 }
 
 export async function togetherFor(brand, win, by = 'product') {
   if (isSample()) { await wait(60); return { answer: sampleTogether(brand.id, win.from, win.to, by), asOf: Date.now() - 12 * 60e3, error: null }; }
   const r = await load(`/api/store/together?act=${enc(brand.id)}&from=${win.from}&to=${win.to}&by=${by === 'type' ? 'type' : 'product'}`, 'ah', { maxAge: AGE });
-  return { answer: r.data || null, asOf: r.asOf, error: r.data ? null : errOf(r) || 'The orders did not load' };
+  return { answer: r.data || null, asOf: asOfFrom(r), error: r.data ? null : errOf(r) || 'The orders did not load' };
 }
 
 /** The calendar's sales and drops around the range, for naming codes. Never fails the page: [] on any error. */

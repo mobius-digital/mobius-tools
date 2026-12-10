@@ -49,6 +49,7 @@ function draw(el, ctx, A) {
       read: () => togetherFor(ctx.brand, ctx.win, v), draw: B => { const n = draw(el, ctx, B); back(); return n; } });
   } });
   page.append(h('div', { class: 'of-tools of-by' }, h('span', { class: 'cx-q' }, 'Group by'), by));
+  if (A.partial && A.partial.note) page.append(note(A.partial.note));
 
   /* 1. the tiles */
   page.append(figRow(togetherFigs(A), { win: W, beforeWin: BW }));
