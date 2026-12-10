@@ -1,0 +1,1 @@
+{ products(first:20, query:"title:*glove*") { nodes { id title status handle totalInventory options { name values } variants(first:50){ nodes { id title sku inventoryQuantity inventoryPolicy price } } } } }

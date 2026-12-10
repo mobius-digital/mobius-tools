@@ -202,6 +202,18 @@
         "profit/worker/wrangler.toml"
       ],
       "port": 8873
+    },
+    {
+      "name": "bf-review",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8774",
+        "--directory",
+        "C:/Users/wetzl/AppData/Local/Temp/claude/C--Users-wetzl-OneDrive-Apps-Desktop-Mobius-Digital-Mobius-Digital-Tools--claude-worktrees-bold-haibt-17b807/8dc128d2-77ba-4de3-ae6c-19028022a1b4/scratchpad/review"
+      ],
+      "port": 8774
     }
   ]
 }
