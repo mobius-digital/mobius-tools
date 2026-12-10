@@ -135,7 +135,8 @@ export const TABS_V7 = {
     tp('review', 'To review', null, 'Creator videos waiting for a yes or a send back.'),
     tp('videos', 'Videos', null, 'The approved videos running as ads, with their results.'),
     tp('people', 'People', null, 'Every creator and where each one sits on the ladder.')],
-  store: [t('sales', 'Overview'), t('products', 'Products'), t('website', 'Website'), t('funnel', 'Funnel')],
+  /* Store adds Bought together and Offers (Hiro game plan step 6, Dec 10 2026; pages/store/together.js, offers.js) */
+  store: [t('sales', 'Overview'), t('products', 'Products'), t('together', 'Bought together'), t('offers', 'Offers'), t('website', 'Website'), t('funnel', 'Funnel')],
   /* Customers reads like the other areas (Hiro game plan step 5, Dec 10 2026): Overview (Value), then Lifecycle,
      Retention, Product paths and Groups (pages/customers/lifecycle.js, retention.js, paths.js, groups.js), Channel overlap */
   customers: [t('value', 'Overview'), t('lifecycle', 'Lifecycle'), t('retention', 'Retention'), t('paths', 'Product paths'), t('groups', 'Groups'), t('overlap', 'Channel overlap')],
@@ -146,7 +147,8 @@ export const TABS_V7 = {
     tp('monthly', 'Monthly', null, 'The month against goal, profit after costs and the month ahead.'),
     tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.')],
 };
-const TEXT_V7 = { creative: 'The ads themselves on every platform: what sold, every ad, themes by angle, format and hook, what is wearing out and the tests.',
+const TEXT_V7 = { store: 'Store sales, orders, AOV and new customers, products, what sells together, offers and discounts, the website and its funnel.',
+  creative: 'The ads themselves on every platform: what sold, every ad, themes by angle, format and hook, what is wearing out and the tests.',
   customers: 'Who buys and who comes back: customer value, first and repeat orders, how fast people return, what they buy next, customer groups and channel overlap.' };
 /* Numbers, in the new look's order (Email / SMS before Store) */
 const NUMBERS_ORDER = ['home', 'ads', 'creative', 'creators', 'email', 'store', 'customers', 'plan', 'reports'];

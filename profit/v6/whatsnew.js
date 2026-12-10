@@ -48,6 +48,13 @@ export const RELEASES = [
           ['Tests.', 'Every ad set, ad group or campaign named as a test, its ads side by side and the leader marked once it has 3 sales.'],
         ],
         link: { line: 'creative', tab: 'overview' } },
+      { id: 'store-offers', tag: 'New', where: 'Store', title: 'Offers and bought together',
+        text: 'Store has two new tabs. They read every paying order in Triple Whale, with its discount and what was in it.',
+        bullets: [
+          ['Offers.', 'How much of your sales had a discount and how deep, after an ad or email click against all store sales, by week, and by code with the sale it ran with.'],
+          ['Bought together.', 'The products people buy in one order, the AOV of those orders, and what is added most alongside any product you pick. By product or by product type.'],
+        ],
+        link: { line: 'store', tab: 'offers' } },
       { id: 'customers-lifecycle', tag: 'New', where: 'Customers', title: 'Lifecycle, retention, product paths and groups',
         text: 'Customers now has four new tabs after the Overview. They read every paying order in Triple Whale’s order history, and say how each order started: an ad click, an email or SMS click, or no click.',
         bullets: [

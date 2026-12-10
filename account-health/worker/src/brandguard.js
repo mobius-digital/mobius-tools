@@ -450,6 +450,9 @@ export const CLIENT_RULES = [
   R('PUT', '/api/clarity'),
   R('DELETE', '/api/clarity'),
   R('GET', '/api/store-view'),
+  /* Store > Offers and Bought together (offers.js, 2026-12-10): the brand's own orders, read only */
+  R('GET', '/api/store/offers'),
+  R('GET', '/api/store/together'),
 
   /* ---- PRODUCTS: Stock, Buying and Drops (2026-10-12, Cole: "the brand itself is the owner of the brand; buying and
      stock changes is literally a brand thing"). The brand reads its whole stock state through /api/supply/client

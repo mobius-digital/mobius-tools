@@ -78,7 +78,7 @@ const SUGGEST = {
   home: ['How is this month going against the goal?', 'What should I look at first today?', 'Why did MER move this week?'],
   ads: ['Which ads should we scale?', 'Which ads are wasting spend?', 'Why did ROAS drop?'],
   creative: ['Which ads are tired?', 'What should the next ads be about?', 'Which format sells best?'],
-  store: ['Why did sales move this week?', 'Which products sell best right now?', 'Where does the site lose people?'],
+  store: ['Why did sales move this week?', 'Which products sell best right now?', 'How much of our sales needed a discount?'],
   customers: ['Which products bring customers who come back?', 'How long until a second order?', 'Which customers are slipping away?'],
   plan: ['Are we on pace for the month?', 'What is left to spend this month?', 'What is coming up on the calendar?'],
   reports: ['Sum up this report in three lines', 'What should we tell the client?', 'What changed from the week before?'],
@@ -106,7 +106,7 @@ const OPEN = {
   calendar: 'plan/calendar', offers: 'plan/calendar', month: 'plan/pace', 'month/profit': 'plan/profit', profit: 'plan/profit',
   customers: 'customers/value', 'customers/lifecycle': 'customers/lifecycle', 'customers/retention': 'customers/retention', 'customers/paths': 'customers/paths', 'customers/groups': 'customers/groups', 'customers/overlap': 'customers/overlap', meta: 'ads/meta', 'meta/changes': 'changes/index', google: 'ads/google', tiktok: 'ads/tiktok', amazon: 'ads/amazon',
   platforms: 'home/index', production: 'creative/production', tests: 'creative/what-works', library: 'creative/library',
-  sales: 'store/sales', store: 'store/sales', stock: 'store/products', website: 'store/website',
+  sales: 'store/sales', store: 'store/sales', stock: 'store/products', website: 'store/website', 'store/offers': 'store/offers', 'store/together': 'store/together',
   reports: 'reports/weekly', changes: 'changes/index', 'black-friday': 'sale-day/index', warlive: 'sale-day/index',
 };
 /** The v6 address for an answer's open { line, tab }, on the brand on screen. null when the line is not known. */
