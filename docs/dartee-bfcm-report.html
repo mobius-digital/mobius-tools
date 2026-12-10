@@ -1,0 +1,455 @@
+<title>Dartee BFCM Report</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..700&family=Onest:wght@400;500;600;700&display=swap">
+<style>/* Locus v6 "Ember": Onest text, Bricolage Grotesque numbers, ember gradient = this year, dashed outline = last year (as Locus draws the prior period). */
+:root{--bg:#FCFBFA;--surface:#FFFFFF;--surface-2:#FAF8F6;--surface-3:#F3EEE8;--ink:#1D1915;--ink-2:#4A433C;--muted:#665E56;--line:rgba(60,35,15,.08);--line-strong:rgba(60,35,15,.16);
+--e1:#FF7A1A;--e2:#FF7A1A;--e3:#FF4D00;--grad:linear-gradient(135deg,#FF7A1A 0%,#FF4D00 100%);--brand:#FF7A1A;--brand-ink:#C2410C;--selected:#FFF1E4;
+--c25:#B9AEA3;--c25-ink:#756C63;--good:#1F7A47;--good-bg:rgba(46,129,80,.10);--bad:#B83A2B;--bad-bg:rgba(188,68,52,.09);
+--meta:#2F6FED;--google:#0F9D94;--new:#FF7A1A;--ret:#7C5CE0;
+--sh:inset 0 1px 0 rgba(255,255,255,.9),0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.04),0 8px 24px rgba(0,0,0,.04);
+--wash:radial-gradient(70% 130% at 100% 0%,rgba(255,122,26,.10),rgba(255,122,26,.03) 48%,rgba(255,122,26,0) 72%);
+--sans:'Onest',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--display:'Bricolage Grotesque','Onest',ui-sans-serif,system-ui,sans-serif;--serif:var(--display)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0E0C0B;--surface:#151311;--surface-2:#1B1816;--surface-3:#24201D;--ink:#F7F1EB;--ink-2:#D9D0C7;--muted:#B3AAA1;--line:rgba(255,236,218,.07);--line-strong:rgba(255,236,218,.16);--brand-ink:#FFA45C;--selected:#2A1C12;--c25:#6E655D;--c25-ink:#B3AAA1;--good:#86C79B;--good-bg:rgba(134,199,155,.12);--bad:#EE9A8C;--bad-bg:rgba(233,145,131,.12);--sh:inset 0 1px 0 rgba(255,243,230,.07),0 0 0 1px var(--line),0 1px 1px rgba(0,0,0,.35),0 10px 24px -10px rgba(0,0,0,.65);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0E0C0B;--surface:#151311;--surface-2:#1B1816;--surface-3:#24201D;--ink:#F7F1EB;--ink-2:#D9D0C7;--muted:#B3AAA1;--line:rgba(255,236,218,.07);--line-strong:rgba(255,236,218,.16);--brand-ink:#FFA45C;--selected:#2A1C12;--c25:#6E655D;--c25-ink:#B3AAA1;--good:#86C79B;--good-bg:rgba(134,199,155,.12);--bad:#EE9A8C;--bad-bg:rgba(233,145,131,.12);--sh:inset 0 1px 0 rgba(255,243,230,.07),0 0 0 1px var(--line),0 1px 1px rgba(0,0,0,.35),0 10px 24px -10px rgba(0,0,0,.65);color-scheme:dark}
+body{background-image:var(--wash);background-attachment:fixed}
+.big,.kv,.pv,.need b,.cv,.st b,.fstep .fb,.fstep .fa,h1{font-family:var(--display)}
+.big .grad{font-size:1.25em;font-weight:700}
+.card{border-radius:18px}
+.b25{background:transparent!important;border:1.5px dashed var(--c25)}
+.f25{background:transparent;border:1.5px dashed var(--c25)}
+.method{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.method div{background:var(--surface-2);border-radius:12px;padding:12px 14px;font-size:13px;color:var(--ink-2);min-width:0}
+.method b{display:block;color:var(--ink);margin-bottom:2px}
+.read{display:flex;flex-direction:column;gap:8px;margin:0;padding-left:20px;font-size:14px;color:var(--ink-2)}
+.read b{color:var(--ink)}
+.sales3{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.wf{display:flex;flex-direction:column;gap:6px;background:var(--surface-2);border-radius:12px;padding:14px;min-width:0}
+.wfr{display:grid;grid-template-columns:130px minmax(0,1fr) 70px;gap:10px;align-items:center;font-size:13px}
+.wfb{height:16px;border-radius:4px}
+.wfv{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+@media (max-width:600px){.method,.sales3{grid-template-columns:1fr}.wfr{grid-template-columns:96px minmax(0,1fr) 60px}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.5;font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+.page{max-width:1120px;margin:0 auto;padding-block:20px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:20px}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(23px,20px + 1vw,30px);font-weight:650;letter-spacing:-.03em;text-wrap:balance}
+h2{font-size:17px;font-weight:600;letter-spacing:-.01em}
+h3{font-size:14px;font-weight:600}
+.serif{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.15em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.muted{color:var(--muted)}
+.top{display:flex;flex-direction:column;gap:10px;position:relative}
+.brand{display:flex;gap:8px;align-items:center;font-weight:600;font-size:13px}
+.brand .dot{width:14px;height:14px;border-radius:50%;background:var(--grad)}
+.brand .sep{color:var(--muted)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;align-items:center;font-size:12.5px}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px}
+.s25{background:var(--c25)}.s26{background:var(--grad)}.sn2{background:var(--new)}.sr2{background:var(--ret)}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--surface);border-radius:12px;box-shadow:var(--sh);scrollbar-width:none;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+.tabs a{flex:none;padding:7px 12px;border-radius:9px;color:var(--ink-2);text-decoration:none;font-size:13px;font-weight:500}
+.tabs a:hover{background:var(--surface-2);color:var(--ink)}
+.card{background:var(--surface);border-radius:16px;box-shadow:var(--sh);padding:clamp(16px,10px + 1.2vw,24px);display:flex;flex-direction:column;gap:18px;scroll-margin-top:70px;min-width:0}
+.sh{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.sh2{margin-top:6px}
+.eyebrow{font-size:11px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.hero{background:var(--surface);background-image:var(--wash);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:center}
+.hero-l{display:flex;flex-direction:column;gap:10px}
+.big{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;font-size:clamp(28px,24px + 1.4vw,38px);font-weight:650;letter-spacing:-.035em}
+.big .v25{color:var(--c25-ink);font-size:.6em}
+.grad{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.say{color:var(--ink-2);max-width:60ch}
+.note{color:var(--muted);font-size:12.5px;max-width:80ch}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{background:var(--surface-2);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.kl{font-size:12px;color:var(--muted)}
+.kv{font-size:22px;font-weight:650;letter-spacing:-.03em}
+.ks{font-size:12px;color:var(--muted)}
+.chg{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;font-size:12px;font-weight:600;letter-spacing:0}
+.chg.up{background:var(--good-bg);color:var(--good)}.chg.dn{background:var(--bad-bg);color:var(--bad)}
+.v25{color:var(--c25-ink);font-weight:600}.v26{color:var(--ink);font-weight:650}
+.arr{color:var(--muted);font-size:.8em}
+.pill{padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.pill.live{background:var(--grad);color:#fff}
+.split{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:24px}
+.minw{min-width:0;display:flex;flex-direction:column;gap:10px}
+svg.line{width:100%;height:auto;overflow:visible}
+.ax{stroke:var(--line);stroke-width:1}
+.goal{stroke:var(--good);stroke-dasharray:4 4;stroke-width:1.2}
+.gt{fill:var(--good);font-size:11px;font-weight:600}
+.tk{fill:var(--muted);font-size:10.5px}
+.l25{fill:none;stroke:var(--c25);stroke-width:2.5}
+.l26{fill:none;stroke:var(--e2);stroke-width:3.5;stroke-linecap:round}
+.d26{fill:var(--e3);stroke:var(--surface);stroke-width:2}
+.todo{background:var(--surface-2);border-radius:12px;padding:16px}
+.need{display:flex;gap:10px;align-items:baseline}
+.need b{font-size:20px;letter-spacing:-.03em}
+.need span{color:var(--muted);font-size:12.5px}
+.steps{margin:4px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:7px;font-size:13px;color:var(--ink-2)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{padding:5px 10px;border-radius:8px;background:var(--surface-2);font-size:12.5px;color:var(--ink-2)}
+.hbars{display:flex;flex-direction:column;gap:12px}
+.hb{display:grid;grid-template-columns:110px minmax(0,1fr);grid-template-rows:auto auto;column-gap:12px;row-gap:3px;align-items:center}
+.hb .hl{grid-row:span 2;font-size:13px;font-weight:600}
+.ht{position:relative;height:18px;background:var(--surface-2);border-radius:5px;overflow:hidden;display:flex;align-items:center}
+.hf{height:100%;border-radius:5px}
+.f25{background:var(--c25)}.f26{background:var(--grad)}
+.hv{position:absolute;left:8px;font-size:11.5px;font-weight:600;color:var(--ink)}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.row4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.pair{background:var(--surface-2);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.pl{font-size:12px;color:var(--muted)}
+.pv{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:19px;letter-spacing:-.03em}
+.ps{font-size:12px;color:var(--muted)}
+.gchart{display:flex;gap:8px;align-items:flex-end;overflow-x:auto;padding-top:18px}
+.gcol{flex:1 0 64px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.bars{display:flex;gap:4px;align-items:flex-end;width:100%;justify-content:center}
+.b{width:42%;max-width:34px;border-radius:5px 5px 2px 2px;position:relative;min-height:2px}
+.b25{background:var(--c25)}.b26{background:var(--grad)}
+.b.tbd{background:repeating-linear-gradient(45deg,var(--line),var(--line) 3px,transparent 3px,transparent 6px)}
+.b i{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:600;color:var(--muted);white-space:nowrap;padding-bottom:2px}
+.b26 i{color:var(--ink)}
+.gl{font-size:12px;font-weight:600;color:var(--ink-2)}
+.merrow{display:flex;gap:8px;align-items:center;overflow-x:auto}
+.ml{flex:none;width:34px;font-size:11px;font-weight:600;color:var(--muted)}
+.mc{flex:1 0 56px;display:flex;justify-content:center;gap:6px;font-size:11.5px}
+.funnel{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:var(--surface-2)}
+.fhead,.fstep{display:grid;grid-template-columns:minmax(0,1.4fr) 1fr 1fr 70px;gap:10px;align-items:center;padding:10px 14px}
+.fhead{font-size:12px}
+.fstep{border-top:1px solid var(--line);font-size:15px}
+.fl{font-size:13px;color:var(--ink-2)}
+.fa{color:var(--c25-ink);font-weight:600}.fb{font-weight:650}
+.plat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pcol{background:var(--surface-2);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ph{display:flex;gap:8px;align-items:center;font-weight:600}
+.pd{width:8px;height:8px;border-radius:50%}.pd.meta{background:var(--meta)}.pd.google{background:var(--google)}
+.mini .pv{font-size:16px}
+.split2{display:flex;gap:10px;align-items:center;font-size:12px}
+.stack{flex:1;display:flex;height:22px;border-radius:6px;overflow:hidden;font-size:11px;font-weight:600;color:#fff}
+.stack>div{display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden}
+.sm{background:var(--meta)}.sg{background:var(--google)}
+.stack.big{height:28px}
+.sn{background:var(--new)}.sr{background:var(--ret)}
+.cstack{display:flex;flex-direction:column;gap:10px}
+.cst{display:grid;grid-template-columns:130px minmax(0,1fr);gap:12px;align-items:center;font-size:13px}
+.legend2{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
+.cohort{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.co{display:flex;gap:12px;align-items:center;background:var(--surface-2);border-radius:12px;padding:14px}
+.cv{font-size:28px;font-weight:650;letter-spacing:-.04em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.cl{font-size:12.5px;color:var(--ink-2)}
+.cmps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 24px}
+.cmp{display:flex;flex-direction:column;gap:5px;min-width:0}
+.cl2{font-size:13px;font-weight:600}
+.cbars{display:flex;flex-direction:column;gap:3px}
+.cb{display:flex;align-items:center;gap:8px;font-size:12px}
+.cf{height:14px;border-radius:4px;min-width:3px}
+.blocks{display:flex;gap:10px;align-items:flex-end;height:120px}
+.bk{flex:1;display:flex;flex-wrap:wrap;gap:3px;align-items:flex-end;justify-content:center}
+.bk .bb{width:40%;border-radius:4px 4px 1px 1px}
+.bk span{width:100%;text-align:center;font-size:11px;color:var(--muted)}
+.steps2{display:flex;gap:6px;flex-wrap:wrap}
+.st{display:flex;flex-direction:column;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface-2);min-width:64px}
+.st b{font-size:15px;letter-spacing:-.02em}.st span{font-size:11px;color:var(--muted)}
+.tl{display:flex;flex-direction:column;gap:10px}
+.tlr{display:flex;gap:6px;align-items:stretch}
+.yr{flex:none;width:44px;align-self:center;font-size:13px}
+.seg{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:10px;background:var(--surface-2);min-width:0;font-size:12px}
+.seg b{font-size:13px}.seg span{color:var(--muted)}
+.seg.hot{background:var(--grad);color:#fff}.seg.hot span{color:rgba(255,255,255,.85)}
+.seg.hot2{background:#2B2420;color:#fff}.seg.hot2 span{color:rgba(255,255,255,.75)}
+@media (max-width:860px){.hero,.split,.plat{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.row4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.row3,.cohort,.cmps{grid-template-columns:1fr}.tlr{flex-wrap:wrap}.yr{width:100%}.seg{flex:1 1 45%!important}.hb{grid-template-columns:84px minmax(0,1fr)}.cst{grid-template-columns:92px minmax(0,1fr)}.fhead,.fstep{grid-template-columns:minmax(0,1.2fr) 1fr 1fr 56px;padding:10px}}
+@media (prefers-reduced-motion:no-preference){.b,.hf,.cf{transition:height .4s,width .4s}}
+.story{gap:14px}
+.q{display:grid;grid-template-columns:34px minmax(0,1fr);gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.q:first-of-type{border-top:0}
+.qn{width:30px;height:30px;border-radius:50%;background:var(--grad);color:#1A0D04;display:grid;place-items:center;font-family:var(--display);font-weight:700}
+.q h3{font-size:16px;margin-bottom:4px;font-family:var(--display)}
+.q p{color:var(--ink-2);font-size:14.5px;line-height:1.6;max-width:78ch}
+.q ul{margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;color:var(--ink-2);font-size:14.5px;line-height:1.55}
+.q b{color:var(--ink)}
+.sets{display:flex;flex-direction:column;gap:7px}
+.srow{display:grid;grid-template-columns:210px minmax(0,1fr) 92px 82px 92px;gap:10px;align-items:center;font-size:12.5px}
+.sn2t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbar{position:relative;height:20px;background:var(--surface-2);border-radius:5px;overflow:hidden;display:flex;align-items:center}
+.sm2{color:var(--muted);font-variant-numeric:tabular-nums;text-align:right}
+@media (max-width:760px){.srow{grid-template-columns:1fr 1fr;row-gap:2px}.srow .sbar{grid-column:1 / -1;grid-row:2}.sn2t{grid-column:1 / -1}.sm2{text-align:left}}
+</style>
+<div class="page">
+<header class="top">
+  <div class="brand"><span class="dot"></span><span>Dartee Golf</span><span class="sep">/</span><span class="muted">Reports</span></div>
+  <h1>Black Friday to Cyber Monday <span class="serif">2025 vs 2026</span></h1>
+  <div class="legend"><span><i class="sw s25"></i>2025</span><span><i class="sw s26"></i>2026</span><span class="muted">Online store sales after discounts. Spend = Meta + Google. Triple Whale, Mon Nov 30, 9am ET.</span></div>
+</header>
+<nav class="tabs"><a href="#verdict">Verdict</a><a href="#read">What happened</a><a href="#sales">Gross vs kept</a><a href="#today">Today</a><a href="#month">Month</a><a href="#week">Sale week</a><a href="#funnel">Funnel</a><a href="#structure">Structure</a><a href="#ads">Ads</a><a href="#customers">Customers</a><a href="#email">Email</a><a href="#changes">Changes</a><a href="#offers">Offers</a><a href="#method">How we read it</a></nav>
+
+<section id="verdict" class="card hero">
+  <div class="hero-l">
+    <span class="eyebrow">Gross profit, Nov 1 through Sunday</span>
+    <div class="big"><span class="v25">$22,553</span><span class="arr">→</span><span class="grad">≈$24,500</span><span class="chg up">+9%</span></div>
+    <p class="say">Ahead overall. Early access and email made more; the Fri to Sun weekend made less because fewer new people came to the site.</p>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span class="kl">Sale week sales (Tue to Sun)</span><span class="kv">$55.1K</span><span class="ks">vs $51.6K <span class="chg up">+7%</span></span></div>
+    <div class="kpi"><span class="kl">Fri to Sun sales</span><span class="kv">$35.8K</span><span class="ks">vs $44.6K <span class="chg dn">-20%</span></span></div>
+    <div class="kpi"><span class="kl">Site visits, Fri to Sun</span><span class="kv">11.5K</span><span class="ks">vs 17.3K <span class="chg dn">-34%</span></span></div>
+    <div class="kpi"><span class="kl">Conversion rate, Fri to Sun</span><span class="kv">2.89%</span><span class="ks">vs 2.80% <span class="chg up">+3%</span></span></div>
+    <div class="kpi"><span class="kl">New customers, Fri to Sun</span><span class="kv">247</span><span class="ks">vs 406 <span class="chg dn">-39%</span></span></div>
+    <div class="kpi"><span class="kl">Average order</span><span class="kv">$108</span><span class="ks">vs $92 <span class="chg up">+17%</span></span></div>
+  </div>
+</section>
+
+<section id="read" class="card story">
+  <div class="sh"><h2>What happened, in plain words</h2></div>
+  <div class="q"><span class="qn">1</span><div><h3>What happened</h3>
+    <p>The whole sale week made more money than last year (+7% sales, +34% gross profit), because early access and email did $19K before Black Friday. But Black Friday weekend itself (Fri to Sun) made <b>20% less in sales and $3K less gross profit</b>, and brought in <b>159 fewer new customers</b> (247 vs 406).</p></div></div>
+  <div class="q"><span class="qn">2</span><div><h3>Why: fewer people reached the site</h3>
+    <p>The site did its job. Conversion rate was the same (2.9% vs 2.8%) and orders were bigger ($108 vs $92). The drop is visits: <b>11.5K vs 17.3K</b>. Each visit cost <b>31% more</b> ($1.52 vs $1.18), and we spent 14% less after the Saturday and Sunday cuts. If this year's spend had bought visits at last year's price, we'd have had about 3,400 more visits, which is roughly $10K more in sales: more than the whole gap.</p></div></div>
+  <div class="q"><span class="qn">3</span><div><h3>Why did visits cost more?</h3>
+    <p>On Black Friday Meta charged $47 per 1,000 people reached vs $31 last year, and the ads got the same click rate (1.37%), so each click cost 50% more. Two reasons, and we can't fully separate them:</p>
+    <ul><li><b>The market:</b> Meta was already 50% pricier per 1,000 in October. Then our ads made up for it with better click rates. On Black Friday they didn't.</li>
+    <li><b>How we ran it:</b> 263 ads spending vs about 50 last year, 289 new ads launched Thu to Sun (each one starts from zero with Meta), and 7 budget moves. Last year: one campaign, the top 3 ads took 60% of the money, and nothing changed after Friday morning. Spreading money over that many new ads usually means more of it goes to ads that haven't proven themselves yet.</li></ul></div></div>
+  <div class="q"><span class="qn">4</span><div><h3>What it was not</h3>
+    <p><b>Not the discount:</b> about 40% off both years. <b>Not the margin:</b> cost of goods 29% vs 30%. <b>Not the website:</b> same conversion rate. <b>Not Saturday's cut:</b> $1.2K less spend, same sales. <b>Sunday</b> is where the cuts hurt: $4.6K less in sales.</p></div></div>
+  <div class="q"><span class="qn">5</span><div><h3>What to do</h3>
+    <p><b>Today:</b> one budget, no new launches, email and SMS carry the evening. <b>Next year:</b> keep early access. Run one sale campaign with the best 40 to 50 ads loaded before the sale, and set the budget steps ahead of time. Test percent off vs free belt, because last year's 40% off brought more new people.</p></div></div>
+</section>
+
+<section id="sales" class="card">
+  <div class="sh"><h2>Gross sales vs what we kept</h2><span class="muted">Fri to Sun, online store</span></div>
+  <div class="sales3">
+    <div class="wf"><span class="eyebrow v25">2025 · 40% off sitewide</span>
+      <div class="wfr"><span>Full price value</span><div class="wfb f25" style="width:100%"></div><span class="wfv">≈$67.9K</span></div>
+      <div class="wfr"><span>Discount (in the price)</span><div class="wfb" style="width:40%;background:var(--bad-bg);border:1px solid var(--bad)"></div><span class="wfv">≈−$27.2K</span></div>
+      <div class="wfr"><span>Shipping paid</span><div class="wfb" style="width:5.7%;background:var(--surface-3)"></div><span class="wfv">+$3.9K</span></div>
+      <div class="wfr"><span><b>Sales kept</b></span><div class="wfb f25" style="width:65.7%"></div><span class="wfv">$44.6K</span></div>
+    </div>
+    <div class="wf"><span class="eyebrow">2026 · free belt + tiers</span>
+      <div class="wfr"><span>Gross sales</span><div class="wfb f26" style="width:85.4%"></div><span class="wfv">$58.0K</span></div>
+      <div class="wfr"><span>Discounts (incl. free belt)</span><div class="wfb" style="width:34.9%;background:var(--bad-bg);border:1px solid var(--bad)"></div><span class="wfv">−$23.7K</span></div>
+      <div class="wfr"><span>Shipping paid</span><div class="wfb" style="width:2.3%;background:var(--surface-3)"></div><span class="wfv">+$1.6K</span></div>
+      <div class="wfr"><span><b>Sales kept</b></span><div class="wfb f26" style="width:52.7%"></div><span class="wfv">$35.8K</span></div>
+    </div>
+  </div>
+  <div class="row3">
+    <div class="pair"><span class="pl">Discount depth</span><div class="pv"><span class="v25">40%</span><span class="arr">→</span><span class="v26">41%</span><span class="chg dn">+2%</span></div><span class="ps">Almost the same give-away both years</span></div>
+    <div class="pair"><span class="pl">Units sold</span><div class="pv"><span class="v25">965</span><span class="arr">→</span><span class="v26">812</span><span class="chg dn">-16%</span></div><span class="ps">Fri to Sun, incl. free belts</span></div>
+    <div class="pair"><span class="pl">Shipping paid by customers</span><div class="pv"><span class="v25">$3,864</span><span class="arr">→</span><span class="v26">$1,576</span><span class="chg dn">-59%</span></div><span class="ps">More orders over the $109 free-shipping line</span></div>
+  </div>
+  <p class="note">2025 marked prices down on the site (no code), so Triple Whale shows almost no discount. Its full-price value is estimated from the 40% off. 2026 sold at full price and took the discount at checkout, so the free belt shows as a discount.</p>
+</section>
+
+<section id="today" class="card">
+  <div class="sh"><h2>Cyber Monday today</h2><span class="pill live">Live day</span></div>
+  <div class="split">
+    <div class="minw">
+      <span class="eyebrow">Running total by hour (ET)</span>
+      <svg class="line" viewBox="-6 -6 620 192" role="img" aria-label="Last year's Cyber Monday running total compared with today so far">
+        <line x1="0" y1="160" x2="600" y2="160" class="ax"/>
+        <line x1="0" y1="13.2" x2="600" y2="13.2" class="goal"/>
+        <text x="4" y="7.2" class="gt">Goal: last year $15,655</text>
+        <polyline points="0.0,156.6 26.1,152.0 52.2,151.4 78.3,151.4 104.3,150.6 130.4,149.9 156.5,147.3 182.6,144.7 208.7,141.0 234.8,136.2 260.9,131.7 287.0,121.3 313.0,114.1 339.1,103.9 365.2,99.0 391.3,93.1 417.4,85.7 443.5,78.7 469.6,73.0 495.7,59.6 521.7,48.9 547.8,32.4 573.9,20.9 600.0,13.3" class="l25"/>
+        <polyline points="0.0,159.3 26.1,155.5 52.2,154.5 78.3,154.5 104.3,154.5 130.4,154.5 156.5,152.7 182.6,152.7 208.7,152.1" class="l26"/>
+        <circle cx="208.7" cy="152.1" r="4.5" class="d26"/>
+        <text x="0" y="180" class="tk">12a</text><text x="150" y="180" class="tk">6a</text><text x="292" y="180" class="tk">12p</text><text x="443" y="180" class="tk">6p</text><text x="575" y="180" class="tk">11p</text>
+      </svg>
+      <p class="note">So far $848 (8 orders) through the 8am hour vs $2,031 at the same point last year. Last year 80% of Monday came after 11am and $6,400 came between 7pm and midnight.</p>
+    </div>
+    <div class="todo minw">
+      <span class="eyebrow">What it takes to beat $15.7K</span>
+      <div class="need"><b>≈$6,800</b><span>total spend at last weekend's 2.3x</span></div>
+      <div class="need"><b>≈$9,300</b><span>at Sunday's 1.68x, which loses money</span></div>
+      <ol class="steps">
+        <li><b>One budget all day.</b> BFCM 2026 is $2,000. One raise at 1pm ET only if MER is 2.2x or better.</li>
+        <li><b>Email and SMS carry the night.</b> Confirm today's Cyber Monday sends and a 7pm last call.</li>
+        <li><b>Links Lizard</b> went on sale on the site this morning: 0 sold so far. 15 Lizard statics are built, none are in Meta.</li>
+        <li><b>No other new ads.</b> 30 Cyber Monday ads went on at midnight; 117 dated Black Friday ads came off.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip">Live in BFCM 2026: <b>185 ads</b></span><span class="chip">Brand videos 49</span><span class="chip">New people 2: 39</span><span class="chip">New people B, Cyber Monday: 37</span><span class="chip">Creator videos 22</span><span class="chip">New people 11</span><span class="chip">Past buyers 11</span><span class="chip">Giveaway list 11</span><span class="chip">EBF leftovers 5</span>
+  </div>
+</section>
+
+<section id="month" class="card">
+  <div class="sh"><h2>Month to date</h2><span class="muted">Nov 1 through Sunday</span></div>
+  <div class="hbars">
+    <div class="hb"><span class="hl">Sales</span><div class="ht"><div class="hf f25" style="width:91.8%"></div><span class="hv">$91.8K</span></div><div class="ht"><div class="hf f26" style="width:97.3%"></div><span class="hv">$97.3K</span></div></div>
+    <div class="hb"><span class="hl">Cost of goods</span><div class="ht"><div class="hf f25" style="width:27.3%"></div><span class="hv">$27.3K</span></div><div class="ht"><div class="hf f26" style="width:26.3%"></div><span class="hv">$26.3K</span></div></div>
+    <div class="hb"><span class="hl">Ad spend</span><div class="ht"><div class="hf f25" style="width:41.9%"></div><span class="hv">$41.9K</span></div><div class="ht"><div class="hf f26" style="width:46.4%"></div><span class="hv">$46.4K</span></div></div>
+    <div class="hb"><span class="hl">Gross profit</span><div class="ht"><div class="hf f25" style="width:22.6%"></div><span class="hv">$22.6K</span></div><div class="ht"><div class="hf f26" style="width:24.5%"></div><span class="hv">$24.5K</span></div></div>
+  </div>
+  <div class="row3">
+    <div class="pair"><span class="pl">Gross profit, Nov 1 to the Monday before</span><div class="pv"><span class="v25">$9.4K</span><span class="arr">→</span><span class="v26">$6.9K</span><span class="chg dn">-27%</span></div><span class="ps">BOGO month + giveaway leads: $6.3K more spend, same sales</span></div>
+    <div class="pair"><span class="pl">Gross profit, sale week (Tue to Sun)</span><div class="pv"><span class="v25">$13.1K</span><span class="arr">→</span><span class="v26">$17.6K</span><span class="chg up">+34%</span></div><span class="ps">Early access did $19.3K vs $7.0K</span></div>
+    <div class="pair"><span class="pl">Gross profit, Fri to Sun</span><div class="pv"><span class="v25">$11.0K</span><span class="arr">→</span><span class="v26">$8.0K</span><span class="chg dn">-28%</span></div><span class="ps">The weekend is the soft spot</span></div>
+  </div>
+  <p class="note">Gross profit = sales − cost of goods − Meta and Google. About 100 units this year (Up &amp; Down pack, Muni, new hats) have no cost in Triple Whale and are estimated.</p>
+</section>
+
+<section id="week" class="card">
+  <div class="sh"><h2>Sale week, day by day</h2><span class="muted">Sales</span></div>
+  <div class="gchart"><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:14px"><i>$1.9K</i></div><div class="b b26" style="height:56px"><i>$7.8K</i></div></div><span class="gl">Tue</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:12px"><i>$1.7K</i></div><div class="b b26" style="height:31px"><i>$4.3K</i></div></div><span class="gl">Wed</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:25px"><i>$3.4K</i></div><div class="b b26" style="height:52px"><i>$7.2K</i></div></div><span class="gl">Thu</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:150px"><i>$20.8K</i></div><div class="b b26" style="height:123px"><i>$17.0K</i></div></div><span class="gl">Fri</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:84px"><i>$11.6K</i></div><div class="b b26" style="height:81px"><i>$11.2K</i></div></div><span class="gl">Sat</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:88px"><i>$12.2K</i></div><div class="b b26" style="height:55px"><i>$7.6K</i></div></div><span class="gl">Sun</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:113px"><i>$15.7K</i></div><div class="b b26 tbd" style="height:6px"><i>today</i></div></div><span class="gl">Mon</span></div></div>
+  <div class="merrow"><span class="ml">MER</span><div class="mc"><span class="v25">1.9x</span><span class="v26">7.2x</span></div><div class="mc"><span class="v25">1.7x</span><span class="v26">2.9x</span></div><div class="mc"><span class="v25">3.1x</span><span class="v26">4.4x</span></div><div class="mc"><span class="v25">2.5x</span><span class="v26">2.1x</span></div><div class="mc"><span class="v25">1.9x</span><span class="v26">2.3x</span></div><div class="mc"><span class="v25">2.0x</span><span class="v26">1.7x</span></div><div class="mc"><span class="v25">2.7x</span><span class="v26">today</span></div></div>
+  <div class="sh sh2"><h3>Gross profit by day</h3></div>
+  <div class="gchart"><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:10px"><i>$424</i></div><div class="b b26" style="height:101px"><i>$4.3K</i></div></div><span class="gl">Tue</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:7px"><i>$279</i></div><div class="b b26" style="height:37px"><i>$1.6K</i></div></div><span class="gl">Wed</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:32px"><i>$1.4K</i></div><div class="b b26" style="height:88px"><i>$3.7K</i></div></div><span class="gl">Thu</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:150px"><i>$6.4K</i></div><div class="b b26" style="height:92px"><i>$4.0K</i></div></div><span class="gl">Fri</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:54px"><i>$2.3K</i></div><div class="b b26" style="height:76px"><i>$3.2K</i></div></div><span class="gl">Sat</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:55px"><i>$2.3K</i></div><div class="b b26" style="height:18px"><i>$776</i></div></div><span class="gl">Sun</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:124px"><i>$5.3K</i></div><div class="b b26 tbd" style="height:6px"><i>today</i></div></div><span class="gl">Mon</span></div></div>
+  <div class="row3">
+    <div class="pair"><span class="pl">Friday</span><div class="pv"><span class="v25">$20.8K</span><span class="arr">→</span><span class="v26">$17.0K</span><span class="chg dn">-18%</span></div><span class="ps">Same spend, $8.2K. Fewer visits.</span></div>
+    <div class="pair"><span class="pl">Saturday</span><div class="pv"><span class="v25">$11.6K</span><span class="arr">→</span><span class="v26">$11.2K</span><span class="chg dn">-4%</span></div><span class="ps">$1.2K less spend, same sales. The cut was right.</span></div>
+    <div class="pair"><span class="pl">Sunday</span><div class="pv"><span class="v25">$12.2K</span><span class="arr">→</span><span class="v26">$7.6K</span><span class="chg dn">-38%</span></div><span class="ps">The biggest gap of the weekend</span></div>
+  </div>
+</section>
+
+<section id="funnel" class="card">
+  <div class="sh"><h2>Where the weekend went</h2><span class="muted">Fri to Sun</span></div>
+  <div class="funnel">
+    <div class="fhead"><span></span><span class="v25">2025</span><span class="v26">2026</span><span></span></div>
+    <div class="fstep"><span class="fl">Ad spend</span><span class="fa">$20.4K</span><span class="fb">$17.5K</span><span class="chg dn">-14%</span></div>
+    <div class="fstep"><span class="fl">Site visits</span><span class="fa">17,314</span><span class="fb">11,482</span><span class="chg dn">-34%</span></div>
+    <div class="fstep"><span class="fl">Cost per visit</span><span class="fa">$1.18</span><span class="fb">$1.52</span><span class="chg dn">+29%</span></div>
+    <div class="fstep"><span class="fl">Conversion rate</span><span class="fa">2.80%</span><span class="fb">2.89%</span><span class="chg up">+3%</span></div>
+    <div class="fstep"><span class="fl">Orders</span><span class="fa">484</span><span class="fb">332</span><span class="chg dn">-31%</span></div>
+    <div class="fstep"><span class="fl">New customers</span><span class="fa">406</span><span class="fb">247</span><span class="chg dn">-39%</span></div>
+    <div class="fstep"><span class="fl">Average order</span><span class="fa">$92</span><span class="fb">$108</span><span class="chg up">+17%</span></div>
+    <div class="fstep"><span class="fl">Sales</span><span class="fa">$44.6K</span><span class="fb">$35.8K</span><span class="chg dn">-20%</span></div>
+  </div>
+  <p class="say">The site converted as well as last year and every order was bigger. Each visit cost 31% more, so fewer people arrived.</p>
+</section>
+
+<section id="structure" class="card">
+  <div class="sh"><h2>Was it the structure?</h2><span class="muted">Meta, Fri to Sun</span></div>
+  <div class="row4">
+    <div class="pair"><span class="pl">Click rate (CTR)</span><div class="pv"><span class="v25">1.41%</span><span class="arr">→</span><span class="v26">1.43%</span><span class="chg up">+1%</span></div><span class="ps">Fine. People clicked as much as last year.</span></div>
+    <div class="pair"><span class="pl">Cost per 1,000 people (CPM)</span><div class="pv"><span class="v25">$30.73</span><span class="arr">→</span><span class="v26">$41.59</span><span class="chg dn">+35%</span></div><span class="ps">This is what went up</span></div>
+    <div class="pair"><span class="pl">Cost per click</span><div class="pv"><span class="v25">$2.18</span><span class="arr">→</span><span class="v26">$2.92</span><span class="chg dn">+34%</span></div><span class="ps">Same CTR, higher CPM, so pricier clicks</span></div>
+    <div class="pair"><span class="pl">Money on the top 3 ads</span><div class="pv"><span class="v25">59%</span><span class="arr">→</span><span class="v26">20%</span><span class="chg dn">-66%</span></div><span class="ps">2025 found 3 winners and fed them</span></div>
+  </div>
+  <span class="eyebrow">Each ad set: cost per 1,000 people reached</span>
+  <div class="sets"><div class="srow"><span class="sn2t"><b class="v25">2025</b> BFCM | UGC (videos)</span><div class="sbar"><div class="hf f25" style="width:42.2%"></div><span class="hv">$30 per 1,000</span></div><span class="sm2">47% of money</span><span class="sm2">CTR 1.67%</span><span class="sm2">$1.77 / click</span></div><div class="srow"><span class="sn2t"><b class="v25">2025</b> BFCM | Still</span><div class="sbar"><div class="hf f25" style="width:46.4%"></div><span class="hv">$32 per 1,000</span></div><span class="sm2">37% of money</span><span class="sm2">CTR 0.99%</span><span class="sm2">$3.26 / click</span></div><div class="srow"><span class="sn2t"><b class="v25">2025</b> Early BF sets (2)</span><div class="sbar"><div class="hf f25" style="width:43.2%"></div><span class="hv">$30 per 1,000</span></div><span class="sm2">11% of money</span><span class="sm2">CTR 1.26%</span><span class="sm2">$2.40 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> New people (stills)</span><div class="sbar"><div class="hf f26" style="width:54.1%"></div><span class="hv">$38 per 1,000</span></div><span class="sm2">34% of money</span><span class="sm2">CTR 1.05%</span><span class="sm2">$3.59 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> Brand videos</span><div class="sbar"><div class="hf f26" style="width:54.0%"></div><span class="hv">$38 per 1,000</span></div><span class="sm2">22% of money</span><span class="sm2">CTR 1.54%</span><span class="sm2">$2.45 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> New people 2 (stills)</span><div class="sbar"><div class="hf f26" style="width:60.7%"></div><span class="hv">$43 per 1,000</span></div><span class="sm2">14% of money</span><span class="sm2">CTR 1.26%</span><span class="sm2">$3.37 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> Creator videos</span><div class="sbar"><div class="hf f26" style="width:86.5%"></div><span class="hv">$61 per 1,000</span></div><span class="sm2">8% of money</span><span class="sm2">CTR 1.95%</span><span class="sm2">$3.11 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> CBO #2 (373)</span><div class="sbar"><div class="hf f26" style="width:62.6%"></div><span class="hv">$44 per 1,000</span></div><span class="sm2">6% of money</span><span class="sm2">CTR 2.92%</span><span class="sm2">$1.50 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> Past buyers</span><div class="sbar"><div class="hf f26" style="width:91.6%"></div><span class="hv">$64 per 1,000</span></div><span class="sm2">6% of money</span><span class="sm2">CTR 0.96%</span><span class="sm2">$6.65 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> Creator content</span><div class="sbar"><div class="hf f26" style="width:92.8%"></div><span class="hv">$65 per 1,000</span></div><span class="sm2">4% of money</span><span class="sm2">CTR 1.83%</span><span class="sm2">$3.55 / click</span></div><div class="srow"><span class="sn2t"><b class="v26">2026</b> Accessories</span><div class="sbar"><div class="hf f26" style="width:46.0%"></div><span class="hv">$32 per 1,000</span></div><span class="sm2">3% of money</span><span class="sm2">CTR 2.09%</span><span class="sm2">$1.54 / click</span></div></div>
+  <div class="q"><span class="qn">?</span><div><h3>What this says</h3>
+    <p><b>About half of the higher cost is the market.</b> The same kind of set cost more this year: the main stills set $38 vs $32 per 1,000 (+17%), videos $38 vs $30 (+28%).</p>
+    <p><b>The other half is how the money was spread.</b> Smaller side sets (past buyers, creator videos, the second stills set) paid $43 to $65 per 1,000. Most money went to stills, the priciest clicks ($3.59), while last year almost half went to videos at $1.77 a click. And with about 300 ads, Meta never piled money onto winners: the top 3 ads got 20% vs 59% last year.</p>
+    <p><b>Would one campaign, one or two ad sets have been cheaper?</b> Very likely, by roughly 10 to 25% per click. That is about $2K to $5K more weekend sales, not the whole gap. The market was pricier either way. Launching new ads was not the problem by itself: last year's 36 new ads on Friday morning carried 84% of the spend. Launching 289 of them was.</p></div></div>
+</section>
+<section id="ads" class="card">
+  <div class="sh"><h2>Ads</h2><span class="muted">Spend Fri to Sun, then Friday in detail</span></div>
+  <div class="row3">
+    <div class="pair"><span class="pl">Meta spend, Fri to Sun</span><div class="pv"><span class="v25">$17.7K</span><span class="arr">→</span><span class="v26">$14.5K</span><span class="chg dn">-18%</span></div><span class="ps">Same Friday, then $1.7K less Sat and $1.5K less Sun</span></div>
+    <div class="pair"><span class="pl">Google spend, Fri to Sun</span><div class="pv"><span class="v25">$2.7K</span><span class="arr">→</span><span class="v26">$3.0K</span><span class="chg up">+13%</span></div></div>
+    <div class="pair"><span class="pl">Total spend, Fri to Sun</span><div class="pv"><span class="v25">$20.4K</span><span class="arr">→</span><span class="v26">$17.5K</span><span class="chg dn">-14%</span></div><span class="ps">This is the -14% in the funnel</span></div>
+  </div>
+  <span class="eyebrow">Friday, Black Friday itself</span>
+  <div class="plat">
+    <div class="pcol"><div class="ph"><i class="pd meta"></i>Meta</div>
+      <div class="mini"><span class="pl">Spend</span><div class="pv"><span class="v25">$7,374</span><span class="arr">→</span><span class="v26">$7,265</span><span class="chg dn">-1%</span></div></div>
+      <div class="mini"><span class="pl">CPM</span><div class="pv"><span class="v25">$31.46</span><span class="arr">→</span><span class="v26">$47.40</span><span class="chg dn">+51%</span></div></div>
+      <div class="mini"><span class="pl">Click rate (outbound)</span><div class="pv"><span class="v25">1.37%</span><span class="arr">→</span><span class="v26">1.37%</span><span class="chg up">same</span></div></div>
+      <div class="mini"><span class="pl">Cost per click</span><div class="pv"><span class="v25">$2.30</span><span class="arr">→</span><span class="v26">$3.46</span><span class="chg dn">+50%</span></div></div>
+      <div class="mini"><span class="pl">Orders, last click</span><div class="pv"><span class="v25">90</span><span class="arr">→</span><span class="v26">77</span><span class="chg dn">-14%</span></div></div>
+    </div>
+    <div class="pcol"><div class="ph"><i class="pd google"></i>Google</div>
+      <div class="mini"><span class="pl">Spend</span><div class="pv"><span class="v25">$842</span><span class="arr">→</span><span class="v26">$898</span><span class="chg up">+7%</span></div></div>
+      <div class="mini"><span class="pl">Click rate</span><div class="pv"><span class="v25">1.96%</span><span class="arr">→</span><span class="v26">1.33%</span><span class="chg dn">-32%</span></div></div>
+      <div class="mini"><span class="pl">Cost per click</span><div class="pv"><span class="v25">$1.88</span><span class="arr">→</span><span class="v26">$3.12</span><span class="chg dn">+66%</span></div></div>
+      <div class="mini"><span class="pl">Orders, last click</span><div class="pv"><span class="v25">64</span><span class="arr">→</span><span class="v26">36</span><span class="chg dn">-44%</span></div></div>
+      <div class="mini"><span class="pl">Sales, last click</span><div class="pv"><span class="v25">$5,628</span><span class="arr">→</span><span class="v26">$4,001</span><span class="chg dn">-29%</span></div></div>
+    </div>
+    <div class="pcol"><div class="ph">Spend split, Fri to Sun</div>
+      <div class="split2"><span class="muted">2025</span><div class="stack"><div style="width:86.4%" class="sm">Meta 86%</div><div style="width:13.6%" class="sg">14%</div></div></div>
+      <div class="split2"><span class="muted">2026</span><div class="stack"><div style="width:82.9%" class="sm">Meta 83%</div><div style="width:17.1%" class="sg">17%</div></div></div>
+      <p class="note">In October both years paid about the same per Meta click ($1.61 vs $1.55). The jump came on the sale weekend.</p>
+    </div>
+  </div>
+</section>
+
+<section id="customers" class="card">
+  <div class="sh"><h2>New vs returning</h2><span class="legend2"><i class="sw sn2"></i>New <i class="sw sr2"></i>Returning</span></div>
+  <div class="cstack">
+    <div class="cst"><span>Fri to Sun 2025</span><div class="stack big"><div class="sn" style="width:64.7%">$36.2K</div><div class="sr" style="width:14.9%">$8.3K</div></div></div>
+    <div class="cst"><span>Fri to Sun 2026</span><div class="stack big"><div class="sn" style="width:47.3%">$26.5K</div><div class="sr" style="width:16.6%">$9.3K</div></div></div>
+    <div class="cst"><span>Tue to Sun 2025</span><div class="stack big"><div class="sn" style="width:75.5%">$42.3K</div><div class="sr" style="width:16.5%">$9.3K</div></div></div>
+    <div class="cst"><span>Tue to Sun 2026</span><div class="stack big"><div class="sn" style="width:68.5%">$38.4K</div><div class="sr" style="width:29.9%">$16.8K</div></div></div>
+  </div>
+  <div class="row3">
+    <div class="pair"><span class="pl">New-customer MER, Fri to Sun</span><div class="pv"><span class="v25">1.78x</span><span class="arr">→</span><span class="v26">1.52x</span><span class="chg dn">-15%</span></div><span class="ps">Break-even is 1.5x. Sunday was 1.28x.</span></div>
+    <div class="pair"><span class="pl">Cost per new customer, Fri to Sun</span><div class="pv"><span class="v25">$50</span><span class="arr">→</span><span class="v26">$71</span><span class="chg dn">+42%</span></div></div>
+    <div class="pair"><span class="pl">Returning sales, sale week</span><div class="pv"><span class="v25">$9.3K</span><span class="arr">→</span><span class="v26">$16.8K</span><span class="chg up">+81%</span></div><span class="ps">Early access + email</span></div>
+  </div>
+  <div class="sh sh2"><h3>Did last year's sale buyers come back?</h3></div>
+  <div class="cohort">
+    <div class="co"><span class="cv">22%</span><span class="cl">of October 2025 full-price buyers bought again within a year</span></div>
+    <div class="co"><span class="cv">10%</span><span class="cl">of the 745 BFCM 2025 buyers bought again, about $13 each</span></div>
+    <div class="co"><span class="cv">11</span><span class="cl">of those 745 bought again this BFCM</span></div>
+  </div>
+</section>
+
+<section id="email" class="card">
+  <div class="sh"><h2>Email and SMS</h2><span class="muted">Klaviyo revenue by day (credits opens and clicks)</span></div>
+  <div class="gchart"><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:9px"><i>$272</i></div><div class="b b26" style="height:150px"><i>$4.4K</i></div></div><span class="gl">Tue</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:1px"><i>$21</i></div><div class="b b26" style="height:58px"><i>$1.7K</i></div></div><span class="gl">Wed</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:11px"><i>$327</i></div><div class="b b26" style="height:92px"><i>$2.7K</i></div></div><span class="gl">Thu</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:135px"><i>$4.0K</i></div><div class="b b26" style="height:128px"><i>$3.7K</i></div></div><span class="gl">Fri</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:40px"><i>$1.2K</i></div><div class="b b26" style="height:67px"><i>$2.0K</i></div></div><span class="gl">Sat</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:36px"><i>$1.1K</i></div><div class="b b26" style="height:32px"><i>$943</i></div></div><span class="gl">Sun</span></div><div class="gcol"><div class="bars" style="height:150px"><div class="b b25" style="height:80px"><i>$2.4K</i></div><div class="b b26 tbd" style="height:6px"><i>today</i></div></div><span class="gl">Mon</span></div></div>
+  <div class="row4">
+    <div class="pair"><span class="pl">Campaigns sent in November</span><div class="pv"><span class="v25">14</span><span class="arr">→</span><span class="v26">52</span><span class="chg up">+271%</span></div><span class="ps">2026: 37 email + 15 SMS</span></div>
+    <div class="pair"><span class="pl">Emails received in November</span><div class="pv"><span class="v25">76K</span><span class="arr">→</span><span class="v26">335K</span><span class="chg up">+341%</span></div><span class="ps">The giveaway doubled the list</span></div>
+    <div class="pair"><span class="pl">Klaviyo revenue, sale week</span><div class="pv"><span class="v25">$6.8K</span><span class="arr">→</span><span class="v26">$15.4K</span><span class="chg up">+126%</span></div><span class="ps">Tue to Sun</span></div>
+    <div class="pair"><span class="pl">Klaviyo revenue, Fri to Sun</span><div class="pv"><span class="v25">$6.2K</span><span class="arr">→</span><span class="v26">$6.6K</span><span class="chg up">+7%</span></div><span class="ps">Same money from twice the emails</span></div>
+  </div>
+  <div class="row3">
+    <div class="pair"><span class="pl">Email last-click sales, Fri to Sun (Triple Whale)</span><div class="pv"><span class="v25">$3,232</span><span class="arr">→</span><span class="v26">$2,519</span><span class="chg dn">-22%</span></div></div>
+    <div class="pair"><span class="pl">Klaviyo revenue, early access Tue to Thu</span><div class="pv"><span class="v25">$620</span><span class="arr">→</span><span class="v26">$8.8K</span><span class="chg up">+1319%</span></div></div>
+    <div class="pair"><span class="pl">Revenue per 1,000 emails, Fri to Sun</span><div class="pv"><span class="v25">$197</span><span class="arr">→</span><span class="v26">$89</span><span class="chg dn">-55%</span></div><span class="ps">Klaviyo revenue / emails received</span></div>
+  </div>
+</section>
+
+<section id="changes" class="card">
+  <div class="sh"><h2>How the account was run</h2></div>
+  <div class="cmps">
+    <div class="cmp"><span class="cl2">Meta campaigns spending in the sale</span><div class="cbars"><div class="cb"><div class="cf f25" style="width:40.0%"></div><b>2</b></div><div class="cb"><div class="cf f26" style="width:100.0%"></div><b>5</b></div></div></div>
+    <div class="cmp"><span class="cl2">Ad sets in the sale campaign</span><div class="cbars"><div class="cb"><div class="cf f25" style="width:57.1%"></div><b>4</b></div><div class="cb"><div class="cf f26" style="width:100.0%"></div><b>7</b></div></div></div>
+    <div class="cmp"><span class="cl2">Ads spending on Black Friday</span><div class="cbars"><div class="cb"><div class="cf f25" style="width:21.7%"></div><b>57</b></div><div class="cb"><div class="cf f26" style="width:100.0%"></div><b>263</b></div></div></div>
+    <div class="cmp"><span class="cl2">New ads launched Thu to Sun</span><div class="cbars"><div class="cb"><div class="cf f25" style="width:12.8%"></div><b>37</b></div><div class="cb"><div class="cf f26" style="width:100.0%"></div><b>289</b></div></div><span class="ps">2025: 36 on Friday morning, then none</span></div>
+    <div class="cmp"><span class="cl2">Email + SMS campaigns, sale week</span><div class="cbars"><div class="cb"><div class="cf f25" style="width:34.8%"></div><b>8</b></div><div class="cb"><div class="cf f26" style="width:100.0%"></div><b>23</b></div></div></div>
+    <div class="cmp"><span class="cl2">Logged account changes, Thu night to Sun</span><div class="cbars"><div class="cb"><span class="muted">2025 not logged</span></div><div class="cb"><div class="cf f26" style="width:100.0%"></div><b>451</b></div></div><span class="ps">Not counting Meta's own automatic entries</span></div>
+  </div>
+  <div class="split">
+    <div class="minw"><span class="eyebrow">Meta spend on Black Friday, 4-hour blocks</span><div class="blocks"><div class="bk"><div class="bb" style="height:7px;background:var(--c25)"></div><div class="bb" style="height:7px;background:var(--brand)"></div><span>12a</span></div><div class="bk"><div class="bb" style="height:14px;background:var(--c25)"></div><div class="bb" style="height:14px;background:var(--brand)"></div><span>4a</span></div><div class="bk"><div class="bb" style="height:57px;background:var(--c25)"></div><div class="bb" style="height:69px;background:var(--brand)"></div><span>8a</span></div><div class="bk"><div class="bb" style="height:47px;background:var(--c25)"></div><div class="bb" style="height:61px;background:var(--brand)"></div><span>12p</span></div><div class="bk"><div class="bb" style="height:75px;background:var(--c25)"></div><div class="bb" style="height:65px;background:var(--brand)"></div><span>4p</span></div><div class="bk"><div class="bb" style="height:89px;background:var(--c25)"></div><div class="bb" style="height:68px;background:var(--brand)"></div><span>8p</span></div></div></div>
+    <div class="minw"><span class="eyebrow">2026 sale budget, step by step</span><div class="steps2"><div class="st"><b>$1.5K</b><span>Thu</span></div><div class="st"><b>$5K</b><span>Fri 1am</span></div><div class="st"><b>$6.25K</b><span>Fri 1pm</span></div><div class="st"><b>$7.5K</b><span>Fri 2pm</span></div><div class="st"><b>$3.6K</b><span>Sat</span></div><div class="st"><b>$3K</b><span>Sun am</span></div><div class="st"><b>$2K</b><span>Sun pm</span></div><div class="st"><b>$2.35K</b><span>Sun late</span></div><div class="st"><b>$2K</b><span>Mon</span></div></div>
+      <p class="note">2025 ran one sale campaign and the top 3 ads took 60% of the spend.</p></div>
+  </div>
+</section>
+
+<section id="offers" class="card">
+  <div class="sh"><h2>The offers</h2></div>
+  <div class="tl">
+    <div class="tlr"><span class="yr v25">2025</span>
+      <div class="seg" style="flex:1"><b>Early BFCM</b><span>25% off + free hat, Nov 20 to 27</span></div>
+      <div class="seg hot" style="flex:1"><b>Black Friday to Cyber Monday</b><span>40% off sitewide, no code, Nov 28 to Dec 1</span></div>
+    </div>
+    <div class="tlr"><span class="yr v26">2026</span>
+      <div class="seg" style="flex:2.2"><b>Early Bird</b><span>2nd belt 50% off, Nov 1 to 20</span></div>
+      <div class="seg" style="flex:.9"><b>VIP + early access</b><span>Nov 21 to 25</span></div>
+      <div class="seg hot" style="flex:1"><b>Black Friday</b><span>Free $69 Rain Check + tiers</span></div>
+      <div class="seg hot2" style="flex:1"><b>Cyber Monday</b><span>Rain Check or Muni, to Dec 4</span></div>
+    </div>
+  </div>
+  <div class="row3">
+    <div class="pair"><span class="pl">Items per order, Friday</span><div class="pv"><span class="v25">2.0</span><span class="arr">→</span><span class="v26">2.5</span><span class="chg up">+22%</span></div></div>
+    <div class="pair"><span class="pl">Cost of goods, % of sales</span><div class="pv"><span class="v25">29.5%</span><span class="arr">→</span><span class="v26">28.9%</span><span class="chg up">-2%</span></div></div>
+    <div class="pair"><span class="pl">New customers, Fri to Sun</span><div class="pv"><span class="v25">406</span><span class="arr">→</span><span class="v26">247</span><span class="chg dn">-39%</span></div></div>
+  </div>
+  <p class="say">40% off brought in more new people. The free belt made bigger orders at a slightly better margin.</p>
+</section>
+
+<section id="method" class="card">
+  <div class="sh"><h2>How we read it</h2></div>
+  <div class="method">
+    <div><b>Sales</b>Online store (Shopify web) orders: product sales after discounts, plus shipping paid, before tax. Amazon and TikTok Shop left out.</div>
+    <div><b>Spend</b>Meta + Google as each platform reports it. MER = sales / spend.</div>
+    <div><b>Days line up by weekday</b>Thanksgiving was Nov 27, 2025 and Nov 26, 2026, so Friday is compared with Friday.</div>
+    <div><b>Gross profit</b>Sales − cost of goods − ad spend. Unit costs from Triple Whale, the same both years. Shipping, fees and returns left out.</div>
+    <div><b>New customers</b>A first paid order from that customer. Free and $0 orders left out.</div>
+    <div><b>Site visits and conversion</b>Triple Whale pixel sessions. Conversion rate = paid orders / sessions.</div>
+    <div><b>Email</b>Klaviyo's own revenue (credits opens and clicks, so it overlaps with ads) and Triple Whale last click shown side by side.</div>
+    <div><b>Changes</b>Locus change log for 2026. 2025 has no log, so it is read from the ad data: which ads ran and when.</div>
+  </div>
+  <p class="note">Source: Triple Whale, Klaviyo, Meta and the Locus change log. Pulled Mon Nov 30, 2026. Today (Cyber Monday) is still in progress and is left out of totals.</p>
+</section>
+</div>
