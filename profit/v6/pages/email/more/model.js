@@ -13,6 +13,7 @@
 import { ok, localOf, sumKey, isNoKey, failedNote } from '../model.js';
 import { addDays, daysBetween } from '../../../window.js';
 import { labelSend, OFFERS, ANGLES, NONE, UNLABELED } from './label.js';
+import { zOf, callVersions } from '../../testcard/verdict.js';
 
 const n = v => (ok(v) ? +v : null);
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -294,31 +295,20 @@ export function testsOf(answer, rows = []) {
     return { id: String(t.campaign_id), name: r.name || t.name || 'Campaign ' + t.campaign_id, subject: r.subject || null, sent: r.sent || (t.sent ? String(t.sent).slice(0, 10) : null), channel: r.channel || 'email', variants };
   }).filter(t => t.variants.length >= 2).sort((a, b) => String(b.sent || '').localeCompare(String(a.sent || '')));
 }
-/** The two-proportion z score for rate a on na people against rate b on nb (0 when it cannot be worked out). */
-export function zOf(a, na, b, nb) {
-  if (!(na > 0 && nb > 0) || !ok(a) || !ok(b)) return 0;
-  const p = (a * na + b * nb) / (na + nb), se = Math.sqrt(p * (1 - p) * (1 / na + 1 / nb));
-  return se > 0 ? (a - b) / se : 0;
-}
+/** The two-proportion z score (the shared test engine's, pages/tests/verdict.js). */
+export { zOf };
+/* the email measures as the shared engine reads them: rates are over recipients; sales per recipient is gated on the
+   order rate, or 30 orders on every version */
+const ENGINE = {
+  spr: { gate: { id: 'order', base: 'recipients', label: 'order rate' }, count: 'orders' },
+  order: { unitWord: 'orders' }, click: { unitWord: 'clicks' }, open: { unitWord: 'opens' },
+};
+export const TEST_RULES = { src: 'Klaviyo', unit: 'version', base: 'recipients', baseWord: 'recipients', minBase: TEST_MIN.recipients, minCount: TEST_MIN.orders, countWord: 'orders', z: TEST_MIN.z };
 /** The call on one test by a metric: a winner, leading but not sure yet, or too early, each with why in plain words.
-    -> { state: 'winner' | 'leading' | 'early', winner, leader, lead, why } */
+    -> { state: 'winner' | 'leading' | 'early', winner, leader, lead, why, more } */
 export function callTest(t, metric = 'spr') {
   const m = testMetricOf(metric);
-  const vs = t.variants;
-  if (vs.some(v => !ok(v[m.id]))) return { state: 'early', winner: null, leader: null, why: 'Klaviyo has no ' + m.label.toLowerCase() + ' for every version.' };
-  const small = vs.reduce((a, v) => Math.min(a, v.recipients || 0), Infinity);
-  if (small < TEST_MIN.recipients) return { state: 'early', winner: null, leader: null, why: 'Each version needs ' + count(TEST_MIN.recipients) + ' recipients. The smallest had ' + count(small) + '.' };
-  const [a, b] = vs.slice().sort((x, y) => y[m.id] - x[m.id]);
-  const lead = b[m.id] > 0 ? a[m.id] / b[m.id] - 1 : a[m.id] > 0 ? Infinity : 0;
-  const ahead = isFinite(lead) ? Math.round(lead * 100) + '% ahead' : 'the only one with any';
-  let sure;
-  if (m.id === 'spr') {
-    const z = zOf(a.order, a.recipients, b.order, b.recipients);
-    sure = (a.order >= b.order && z >= TEST_MIN.z) || vs.every(v => (v.orders || 0) >= TEST_MIN.orders);
-  } else sure = zOf(a[m.id], a.recipients, b[m.id], b.recipients) >= TEST_MIN.z;
-  if (!(lead > 0)) return { state: 'leading', winner: null, leader: null, lead: 0, why: 'The top two are level on ' + m.label.toLowerCase() + '.' };
-  if (!sure) return { state: 'leading', winner: null, leader: a.key, lead, why: a.name + ' leads on ' + m.label.toLowerCase() + ', ' + ahead + ', but the gap could still be chance' + (m.id === 'spr' ? ': it needs a clear gap in order rate, or ' + TEST_MIN.orders + ' orders on every version.' : '.') };
-  return { state: 'winner', winner: a.key, leader: a.key, lead, why: a.name + ' won on ' + m.label.toLowerCase() + ', ' + ahead + '.' };
+  return callVersions(t.variants, { ...m, ...ENGINE[m.id] }, TEST_RULES);
 }
 /** Klaviyo's answer for tests: ok; refused (Klaviyo would not split results by version); busy (the read failed just
     now); nokey or error. */

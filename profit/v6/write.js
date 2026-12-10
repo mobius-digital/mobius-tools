@@ -125,6 +125,11 @@ export const WRITES = Object.freeze({
   'ask.apply': W('ah', 'POST', '/api/ask/apply'),
   'notes.send': W('ah', 'POST', '/api/notes'),
   'notes.status': W('ah', 'PUT', '/api/notes/status'),
+  /* Tests (pages/testcard/named.js, 2026-12-10): the team names a test, marks it read, stops tracking it. An app record
+     (account-health abtests.js), never a platform write. */
+  'tests.save': W('ah', 'POST', '/api/abtests'),
+  'tests.read': W('ah', 'POST', '/api/abtests/read'),
+  'tests.remove': W('ah', 'DELETE', '/api/abtests'),
   /* Tracking > Tags (2026-12-01, account-health adtags.js): a check is always dry: true; apply is the owner's, after a
      check of the same ads; google.suffix is POST /api/google/write kind url_suffix (refused until the owner turns it on) */
   'adtags.check': W('ah', 'POST', '/api/adtags/apply'),

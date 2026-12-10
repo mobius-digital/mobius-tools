@@ -1798,7 +1798,7 @@ export async function ads(brand, win, opts = {}) {
     const spend = num(a.spend), purchases = num(a[m.purchases]), revenue = num(a[m.revenue]);
     return {
       id: String(a.id), name: a.name, status: a.status || null, mediaType: a.media_type || null, thumb: a.thumb || null, videoUrl: a.video_url || null, landingUrl: a.landing_url || null,
-      campaign: a.campaign || null, adsetId: a.adset_id ? String(a.adset_id) : a.adset && a.adset.id ? String(a.adset.id) : null,
+      campaign: a.campaign || null, campaignId: a.campaign_id ? String(a.campaign_id) : null, adsetId: a.adset_id ? String(a.adset_id) : a.adset && a.adset.id ? String(a.adset.id) : null,
       adsetName: a.adset && typeof a.adset === 'object' ? a.adset.name || null : a.adset || null,
       spend, impressions: num(a.impressions), clicks: num(a.clicks), ctr: num(a.ctr), cpm: num(a.cpm), cpc: num(a.cpc), frequency: num(a.frequency), hook: num(a.hook), hold: num(a.hold),
       atc: num(a.atc), checkouts: num(a.checkouts), leads: num(a.leads), purchases, revenue, roas: div(revenue, spend), cpa: div(spend, purchases),
