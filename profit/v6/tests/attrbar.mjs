@@ -18,7 +18,7 @@ await useFixtures();
 
 /* the pages with credited numbers (sales, orders, ROAS or CPA counted by a model), and pages without */
 const ATTRIBUTED = ['home/index', 'ads/channels', 'ads/orders', 'ads/meta', 'ads/google', 'ads/tiktok', 'creative/what-works', 'store/website',
-  'customers/overlap', 'email/overview', 'email/campaigns', 'email/flows', 'sale-day/index', 'reports/weekly', 'reports/monthly', 'data/index',
+  'customers/overlap', 'email/overview', 'email/campaigns', 'email/flows', 'sale-day/index', 'reports/weekly', 'reports/monthly', 'reports/daily', 'data/index',
   'creators/videos', 'creators/people', 'meetings/team', 'meetings/client', 'store/products'];
 const PLAIN = ['ads/amazon', 'store/sales', 'customers/value', 'plan/pace', 'plan/profit', 'changes/index', 'settings/index', 'creative/library', 'my-day/index'];
 const mod = async k => (await import('../pages/' + k + '.js')).default;

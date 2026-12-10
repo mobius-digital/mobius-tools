@@ -606,6 +606,8 @@ export const CLIENT_RULES = [
   /* The client's daily on the same page (2026-12-09, report.html?period=daily): the same report token, one brand,
      numbers only (account-health dailyview.js whitelists them). */
   RX('GET', /^\/api\/daily-view\/[a-f0-9]{16,}$/, 'none'),
+  /* Reports > Daily inside the app (2026-12-09): the same numbers for a signed-in login, its own brand named by act. */
+  R('GET', '/api/daily-view', 'need'),
   /* Save to Locus (2026-10-21): a client saves and reads inspiration for its own brand. */
   R('GET', '/api/inspo', 'need'),
   R('POST', '/api/inspo', 'need'),

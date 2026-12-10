@@ -7,7 +7,7 @@
  * Made up brands and numbers only. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dailyViewRoute, dailyViewJson, checkDailyDate, dailyWindow, DAILY_DAYS, BAD_LINK, NOT_OVER, TOO_OLD, BAD_DATE, NOT_IN } from './src/dailyview.js';
+import { dailyViewRoute, dailyViewFor, dailyViewJson, checkDailyDate, dailyWindow, DAILY_DAYS, BAD_LINK, NOT_OVER, TOO_OLD, BAD_DATE, NOT_IN } from './src/dailyview.js';
 import { CLIENT_RULES as AH_RULES } from './src/brandguard.js';
 import { CLIENT_RULES as PROFIT_RULES } from '../../profit/worker/src/brandguard.js';
 
@@ -123,7 +123,14 @@ await check('the numbers: sections, plans, tone, channels, platforms with ROAS a
 
 await check('worker.js: the route is public by token, the old /d/ link redirects, and the Slack button is the report page', () => {
   const src = fs.readFileSync(new URL('./src/worker.js', import.meta.url), 'utf8');
-  assert.match(src, /async function dailyPageUrl\(env, act, date\) \{\s*return reportPageUrl\(await reportToken\(env, act\), 'daily', date\);/);
+  /* 2026-12-09 (Cole): the button opens Reports > Daily inside the app, never a standalone page */
+  assert.match(src, /DAILY_APP_URL = 'https:\/\/mobiuslocus\.com\/profit\/v6\/'/);
+  const u = src.slice(src.indexOf('async function dailyPageUrl'), src.indexOf('async function serveDailyPage'));
+  assert.match(u, /#\/brand\/\$\{encodeURIComponent\(act\)\}\/reports\/daily\$\{day\}/);
+  assert.ok(!u.includes('reportPageUrl') && !u.includes('report.html'), 'not the standalone report page');
+  const sr = src.indexOf("path === '/api/daily-view' && request.method === 'GET'");
+  assert.ok(sr > 0, 'the signed-in route exists');
+  assert.match(src.slice(sr, sr + 400), /dailyViewFor\(acct, url\.searchParams\.get\('date'\), dailyViewDeps\(env\)\)/);
   const i = src.indexOf('async function serveDailyPage');
   const body = src.slice(i, src.indexOf('\n}\n', i));
   assert.ok(body.includes('dailySig(env, act, day)'), 'the signature is still checked before anything');
@@ -142,6 +149,28 @@ await check('both brandguard copies open GET /api/daily-view/<token> for a signe
     assert.equal(hit('GET', '/api/daily-view/0123'), undefined, name);
     assert.equal(hit('POST', '/api/daily-view/' + TOK), undefined, name + ': GET only');
     assert.equal(hit('GET', '/api/daily-view/' + TOK + '/x'), undefined, name);
+  }
+});
+
+await check('the signed-in route (Reports > Daily): the brand it is given, the same whitelist, the same refusals', async () => {
+  const { d, seen } = deps();
+  const acct = await d.acctOf('brand_sample');
+  const r = await dailyViewFor(acct, '2026-12-07', d);
+  assert.equal(r.status, 200); assert.equal(r.body.brand, 'Sample Golf'); assert.equal(r.body.date, '2026-12-07');
+  assert.deepEqual(seen.brief, [['brand_sample', '2026-12-07']]);
+  const text = JSON.stringify(r.body);
+  for (const x of SECRET) assert.ok(!text.includes(x), 'leaked: ' + x);
+  assert.equal((await dailyViewFor(acct, null, d)).body.date, '2026-12-08', 'no date = yesterday');
+  assert.equal((await dailyViewFor(acct, '2026-12-09', d)).body.error, NOT_OVER);
+  assert.equal((await dailyViewFor(null, '2026-12-08', d)).status, 404);
+});
+
+await check('both brandguard copies let a signed-in client name its own brand on GET /api/daily-view (need), GET only', () => {
+  for (const [name, rules] of [['account-health', AH_RULES], ['profit', PROFIT_RULES]]) {
+    const hit = (m, p) => rules.find(r => r.m === m && (r.p ? r.p === p : r.re && r.re.test(p)));
+    const r = hit('GET', '/api/daily-view');
+    assert.ok(r, name); assert.equal(r.act, 'need', name + ': a brand must be named and must be theirs');
+    assert.equal(hit('POST', '/api/daily-view'), undefined, name + ': GET only');
   }
 });
 

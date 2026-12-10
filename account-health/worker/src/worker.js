@@ -42,7 +42,7 @@ import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, u
 /* The client posts (2026-10-19 reporting audit): the six-line daily and the weekly / monthly shape, built from stored numbers. */
 import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
 import { dailyStyle, threadStyle, dailyModel, STYLES, dailyPageHtml } from './clientstyles.js';
-import { dailyViewRoute } from './dailyview.js';
+import { dailyViewRoute, dailyViewFor } from './dailyview.js';
 import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
 /* Brand costs and net profit after fixed costs (2026-11-25): the same pure functions the profit worker prices with. */
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
@@ -3574,10 +3574,13 @@ async function dailySig(env, act, date) {
   const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`daily:${act}:${date}`)));
   return [...mac.slice(0, 10)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-/* 2026-12-09: the full daily is Locus's own client report page (profit/v6/report.html, period=daily), opened by the
-   brand's report token, the same one the weekly and monthly links use (made here if the brand has none yet). */
+/* 2026-12-09 (Cole): the full daily is Reports > Daily INSIDE the Locus app (profit/v6, the app shell with the menu),
+   never a standalone page. A client with a Locus login lands straight on its own brand's day; signed out, the app signs
+   them in and keeps the address (pages/signin backAddress). The page reads GET /api/daily-view?act= (below). */
+export const DAILY_APP_URL = 'https://mobiuslocus.com/profit/v6/';
 async function dailyPageUrl(env, act, date) {
-  return reportPageUrl(await reportToken(env, act), 'daily', date);
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? `?start=${date}` : '';
+  return `${DAILY_APP_URL}#/brand/${encodeURIComponent(act)}/reports/daily${day}`;
 }
 async function serveDailyPage(env, path) {
   const mm = /^\/d\/([^/]{1,80})\/(\d{4}-\d{2}-\d{2})\.([a-f0-9]{20})$/.exec(path);
@@ -11724,6 +11727,14 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
         await upsertBrief(env, acct.act_id, date, draftStatus(acct), null, r.text, r.data, { health: r.health ?? null, steer });
         await slackSyncBrief(env, acct, date).catch(() => {});
         return json({ ok: true, date, health: r.health, narrative_error: r.narrative_error ?? null, steer });
+      }
+      /* Reports > Daily in the Locus app (2026-12-09): the client's daily for one brand and day, signed in. The same
+         whitelisted numbers as the token route (dailyview.js); brandguard CLIENT_RULES lets a client name its own brand. */
+      if (path === '/api/daily-view' && request.method === 'GET') {
+        const acct = await acctOf(env, url.searchParams.get('act')).catch(() => null);
+        if (!acct) return json({ error: 'Pick a brand.' }, 404);
+        const r = await dailyViewFor(acct, url.searchParams.get('date'), dailyViewDeps(env));
+        return json(r.body, r.status);
       }
       if (path === '/api/goal-suggest' && request.method === 'GET') {
         const act = url.searchParams.get('act');
