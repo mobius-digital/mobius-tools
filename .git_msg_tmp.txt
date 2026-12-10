@@ -1,0 +1,7 @@
+Social: viewer sound and slides, one-button bar with tags after saving, the Ready to post tray, Post something with Write it for me and a shop link
+
+Viewer: a video plays with sound the moment it opens (muted plus Tap for sound when the browser refuses), one speaker button remembered in localStorage, native controls for scrubbing, the mic and lightning toggle is gone. Every Instagram carousel and TikTok photo post shows all its slides in a swipeable strip with dots, arrows and a 1 of N count; the worker reads slides_src off the row first and copies to R2 lazily. The bottom bar is Make ours, Save and Open; the tag chips show after saving.
+
+Week: the tray is Ready to post with a count, source chips (Finished ads, Creator clips, Our own versions, Tagged in, Uploads) with a one-line hint, equal 4:5 thumbs with titles, and a Hide used toggle instead of the dropdown. Post something is the primary button and opens the composer with the tray inside; Fill the week stays secondary. The caption has Write it for me (Haiku, the brand voice) and a Shop link field that is appended to the caption and set as the Facebook link.
+
+Co-Authored-By: Claude Fable 5.1 <noreply@anthropic.com>
