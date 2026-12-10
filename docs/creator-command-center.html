@@ -1,0 +1,173 @@
+<title>Creator Command Center</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Figtree:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column. Your to-do on top, then one card per brand, then the message to paste. */
+:root{
+  --bg:#f3f4f1; --card:#ffffff; --fg:#17201b; --muted:#5d6a62; --line:#dde2dc;
+  --accent:#1f7a52; --accent-soft:#e1f1e8;
+  --wait:#a35f00; --wait-soft:#fdf0d9;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Figtree",ui-sans-serif,system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#111614; --card:#1a201d; --fg:#e8ede9; --muted:#9aa79f; --line:#2b332f;
+  --accent:#5cc394; --accent-soft:#18302459; --wait:#f0b257; --wait-soft:#3a2b1366; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#111614; --card:#1a201d; --fg:#e8ede9; --muted:#9aa79f; --line:#2b332f;
+  --accent:#5cc394; --accent-soft:#18302459; --wait:#f0b257; --wait-soft:#3a2b1366; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5}
+.wrap{max-width:860px;margin:0 auto;padding-block:28px 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:28px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+h1{font-size:30px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:19px;font-weight:600}
+h3{font-size:18px;font-weight:600}
+.sub{color:var(--muted);margin:4px 0 0}
+.eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.score{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:13px;font-weight:600}
+.chip.done{background:var(--accent-soft);color:var(--accent)}
+.chip.wait{background:var(--wait-soft);color:var(--wait)}
+.dot{width:8px;height:8px;border-radius:50%;background:currentColor}
+.todo{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:grid;gap:12px}
+.todo ol{margin:0;padding-left:22px;display:grid;gap:8px}
+.todo li b{font-weight:600}
+.brands{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:640px){.brands{grid-template-columns:1fr}}
+.brand{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;display:grid;gap:10px;align-content:start;min-width:0}
+.brand-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.brand ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.brand .next{font-size:14px;color:var(--wait);font-weight:500}
+a{color:var(--accent);font-weight:600}
+a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;display:grid;gap:12px}
+.msg pre{white-space:pre-wrap;font-family:var(--body);font-size:14px;margin:0;background:var(--bg);border-radius:10px;padding:14px;min-width:0}
+button{font:inherit;font-weight:600;background:var(--accent);color:var(--card);border:0;border-radius:999px;padding:8px 16px;cursor:pointer;justify-self:start}
+.rules{margin:0;padding-left:18px;display:grid;gap:4px;color:var(--muted)}
+.stamp{font-size:13px;color:var(--muted)}
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">TRYBE creators · gifting season</div>
+    <h1>Creator Command Center</h1>
+    <p class="sub">Everything happening on the creator push, in one place.</p>
+    <div class="score">
+      <span class="chip done"><span class="dot"></span>6 of 6 boards done</span>
+      <span class="chip done"><span class="dot"></span>All links on</span>
+    </div>
+    <p class="stamp">Updated Tue Oct 27, 2026, all boards done</p>
+  </header>
+
+  <section class="todo" aria-labelledby="t1">
+    <h2 id="t1">What you do</h2>
+    <ol>
+      <li><b>Post the approval message</b> in each brand's group chat (copy it at the bottom).</li>
+      
+      <li><b>Monday:</b> paste each brand's "film these 3" into its group chat.</li>
+    </ol>
+  </section>
+
+  <section aria-labelledby="t2" style="display:grid;gap:14px">
+    <h2 id="t2">Brands</h2>
+    <div class="brands">
+
+      <article class="brand">
+        <div class="brand-top"><h3>Dartee</h3><span class="chip done"><span class="dot"></span>Live</span></div>
+        <div class="eyebrow">Film these 3 Monday</div>
+        <ul><li>Guess the price</li><li>This one or that one</li><li>Pocket dump</li></ul>
+        <div class="next">11 added, 51 on the board. This one or that one + Pocket dump have no example video yet</div>
+        <a href="https://claude.ai/artifact/G4cmJobTMtkbEBdazvn9X1" target="_blank" rel="noopener">Open Dartee page</a>
+      </article>
+
+      <article class="brand">
+        <div class="brand-top"><h3>Grunk</h3><span class="chip done"><span class="dot"></span>Live</span></div>
+        <div class="eyebrow">Film these 3 Monday</div>
+        <ul><li>Dash-cam gift reveal</li><li>Whisper to her phone</li><li>The rule card</li></ul>
+        <div class="next">13 added, 46 on the board now</div>
+        <a href="https://claude.ai/artifact/8tRXQxnLhwVsDbJJqajBGq" target="_blank" rel="noopener">Open Grunk page</a>
+      </article>
+
+      <article class="brand">
+        <div class="brand-top"><h3>Ice &amp; Gold</h3><span class="chip done"><span class="dot"></span>Live</span></div>
+        <div class="eyebrow">Film these 3 Monday</div>
+        <ul><li>Hidden camera gift</li><li>Pick 4 for my people</li><li>Reply to the comment</li></ul>
+        <div class="next">8 added, 40 on the board now. Pick 4 has no example yet</div>
+        <a href="https://claude.ai/artifact/Bx4kr9rvXqWoTGmSnQf6mH" target="_blank" rel="noopener">Open Ice &amp; Gold page</a>
+      </article>
+
+      <article class="brand">
+        <div class="brand-top"><h3>Bonk</h3><span class="chip done"><span class="dot"></span>Live</span></div>
+        <div class="eyebrow">Film these 3 Monday</div>
+        <ul><li>Pocket dump</li><li>Putt cam</li><li>Gift table</li></ul>
+        <div class="next">14 added, 39 on the board now</div>
+        <a href="https://claude.ai/artifact/AnJrnJV1QJaddWNpkMio5N" target="_blank" rel="noopener">Open Bonk page</a>
+      </article>
+
+      <article class="brand">
+        <div class="brand-top"><h3>VetriPaws</h3><span class="chip done"><span class="dot"></span>Live</span></div>
+        <div class="eyebrow">Film these 3 Monday</div>
+        <ul><li>Dog opens his present</li><li>Guess his age</li><li>Expectation vs reality</li></ul>
+        <div class="next">6 added, 31 on the board. 8 skipped: no real example found (TikTok logged out in Chrome)</div>
+        <a href="https://claude.ai/artifact/2AT2MJCrrdiFi6kKTuBFGA" target="_blank" rel="noopener">Open VetriPaws page</a>
+      </article>
+
+      <article class="brand">
+        <div class="brand-top"><h3>Speedin</h3><span class="chip done"><span class="dot"></span>Live</span></div>
+        <div class="eyebrow">Film these 3 Monday</div>
+        <ul><li>The 10 second stocking stuffer</li><li>Backyard game, phone on the fence</li><li>Black Friday POV</li></ul>
+        <div class="next">10 added, 35 on the board. Link turned on</div>
+        <a href="https://claude.ai/artifact/RF7VMq4z1i5RZd7FrWhvjZ" target="_blank" rel="noopener">Open Speedin page</a>
+      </article>
+
+    </div>
+  </section>
+
+  <section class="msg" aria-labelledby="t3">
+    <h2 id="t3">Approval message to paste</h2>
+    <pre id="msgtext">Hey everyone 👋
+
+Big change to approvals starting this week.
+
+We're getting a lot pickier about which videos we approve. Here's the good part: every video we approve now gets real ad money behind it. We put spend on it and run it in the ad account all through gifting season. More spend means more people see your video, and that means a much better shot at commission.
+
+So it's harder to get approved. But if you do, it means we believe in your video and we're putting money behind it.
+
+What we keep seeing: the same video over and over. Someone talking to the camera, barely any cuts, a script that sounds like every other script. Those won't get approved anymore.
+
+What gets approved:
+• A real format, not just talking. Side by side, a challenge, a reveal, a game, a POV, a reaction. Show it, don't just say it.
+• Tight editing. Lots of cuts, clean clips, good light, product clearly in frame.
+• A first 2 seconds that stops the scroll.
+• Something we haven't seen yet.
+
+Start with the creator hub: [LINK]
+We update it every week with new videos, new formats and what's working in our ads right now. Pick one and make your own version, or bring your own idea. Just make it different.
+
+Gifting season is the biggest stretch of the year. Let's make videos we can't wait to put money behind 💰
+
+Questions? DM me.</pre>
+    <button id="copy" type="button">Copy message</button>
+  </section>
+
+  <section aria-labelledby="t4" style="display:grid;gap:8px">
+    <h2 id="t4">The rules we set</h2>
+    <ul class="rules">
+      <li>Approved video = it gets ad spend.</li>
+      <li>Everyone gets the board plus 3 formats every Monday.</li>
+      <li>Full briefs only for creators with 2 or more approved videos.</li>
+      <li>Every board video must be filmable with one phone and look different from the rest.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+document.getElementById('copy').addEventListener('click', function(){
+  var b=this, t=document.getElementById('msgtext').innerText;
+  try{
+    navigator.clipboard.writeText(t).then(function(){b.textContent='Copied'},function(){sel()});
+  }catch(e){sel()}
+  function sel(){var r=document.createRange();r.selectNodeContents(document.getElementById('msgtext'));var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected, press copy'}
+});
+</script>
