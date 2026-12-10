@@ -86,15 +86,15 @@ await ok('only the owner can mark "stop spend alone", and it is stored, not run'
   assert.equal(cleanAutomation(b).automation.may_act_alone, false);
   assert.equal(cleanAutomation(b, { owner: true }).automation.may_act_alone, true);
 });
-await ok('the gallery: 25 templates, every one off, one sentence each, no long dashes', () => {
+await ok('the gallery: 27 templates, every one off, one sentence each, no long dashes', () => {
   const g = gallery();
-  assert.equal(g.length, 25); assert.equal(TEMPLATES.length, 25);
+  assert.equal(g.length, 27); assert.equal(TEMPLATES.length, 27);
   assert.ok(g.every(t => t.on === false));
   assert.ok(g.filter(t => t.ready).every(t => t.automation.state === 'draft' && t.sentence.parts.some(p => p.t === 'slot')));
   assert.ok(g.filter(t => !t.ready).every(t => /Not ready yet/.test(t.waits) && t.sentence.parts.some(p => p.t === 'slot')));
   assert.ok(g.filter(t => t.ready).length >= 9);
   assert.ok(!/[—–]/.test(JSON.stringify(g)));
-  assert.equal(new Set(g.map(t => t.key)).size, 25);
+  assert.equal(new Set(g.map(t => t.key)).size, 27);
 });
 
 /* ---------------- 2. nothing saved = no work ---------------- */
@@ -147,7 +147,7 @@ await ok('a card entering Review tells the person once, in the bell and on the h
   const log = rows(`SELECT * FROM p_automation_run`);
   assert.equal(log.length, 1); assert.equal(log[0].result, 'done'); assert.equal(log[0].automation_id, a.id);
   const list = (await call('GET', '/api/automations')).body;
-  assert.equal(list.runs.length, 1); assert.match(list.automations[0].last_status, /^done/); assert.equal(list.templates.length, 25);
+  assert.equal(list.runs.length, 1); assert.match(list.automations[0].last_status, /^done/); assert.equal(list.templates.length, 27);
 });
 await ok('an event handed to the runner works the same, and is not doubled by the timer', async () => {
   fresh(); await turnOn();

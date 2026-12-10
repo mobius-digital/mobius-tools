@@ -34,6 +34,7 @@ import { panelModel, makeActions, madeWords, previewUrl, channelWords, MAX_READ,
 import { reportFrozen } from './reads.js';
 import { adThumbs } from '../customers/reads.js';
 import { addReport7Css } from './style7.js';
+import { deckButton } from './deck.js';
 
 const KIND = { weekly: 'Weekly report', monthly: 'Monthly report' };
 const UNIT = { weekly: 'week', monthly: 'month' };
@@ -71,6 +72,8 @@ export function renderReport7(root, ctx, d, opt) {
   S.layout = team ? opt.layoutButton(d) : null;
   S.share = opt.shareButton({ page: true, title: KIND[kind] + ', ' + d.name, range: d.win.dates, source: `Store: ${src0} · Spend: each platform · Sales: ${model0}`, brand: d.b.name, target: () => page });
   if (S.share && !S.share.getAttribute('aria-label')) S.share.setAttribute('aria-label', 'Share'); // the word hides on a phone
+  /* Export as slides (step 10): the team, on a monthly report only */
+  S.deck = deckButton(d, { team, kind, sample: !!opt.sample });
   const order = layoutOrder(d.layout, 'page', { client: !team });
   const top = order.filter(k => BLOCK[k] && BLOCK[k].zone === 'top');
   page.append(h('p', { class: 'rp7-ask' }, h('b', null, `How did ${kind === 'monthly' ? 'the month' : 'the week'} go${team ? ', and what do we tell the client' : ''}?`)));
@@ -139,7 +142,7 @@ function hero(S, withTiles) {
   const head = h('div', { class: 'rp7-hhead' },
     h('p', { class: 'rp7-eye' }, KIND[d.p.kind], ' · ', d.b.name),
     h('div', { class: 'rp7-period' }, step(prev, -1), h('h2', { class: 'rp7-pname' }, d.name), step(next, 1),
-      S.team || d.sent ? h('span', { class: 'rp7-st' + (stateTone ? ' ' + stateTone : st.tone === 'warn' ? ' warn' : '') }, st.tone === 'good' ? ic('check') : st.tone === 'warn' ? ic('clock') : null, st.text) : null, h('span', { class: 'rp7-hact' }, everyBtn(S), S.layout, S.share)));
+      S.team || d.sent ? h('span', { class: 'rp7-st' + (stateTone ? ' ' + stateTone : st.tone === 'warn' ? ' warn' : '') }, st.tone === 'good' ? ic('check') : st.tone === 'warn' ? ic('clock') : null, st.text) : null, h('span', { class: 'rp7-hact' }, everyBtn(S), S.deck, S.layout, S.share)));
   const prevV = s.compare && okN(s.compare.value) ? s.compare.value : null;
   const big = h('div', { class: 'l7-hero-n rp7-big' }, fig(s.value, money, { cls: 'l7-hn', label: 'Store sales' }), change(s.value, prevV, S.unit));
   const say = sentence(S);

@@ -71,20 +71,10 @@ const safe = (s, fb) => { try { return s ? JSON.parse(s) : fb; } catch { return 
 const hourWord = h => `${h % 12 === 0 ? 12 : h % 12}${h < 12 ? 'am' : 'pm'}`;
 const noDash = s => String(s || '').replace(/\s*[—–]\s*/g, ', ');
 
-export const METRICS = {
-  revenue: { label: 'revenue', kind: 'sum', fmt: 'money' },
-  orders: { label: 'orders', kind: 'sum', fmt: 'count' },
-  new_customers: { label: 'new customers', kind: 'sum', fmt: 'count' },
-  spend: { label: 'ad spend', kind: 'sum', fmt: 'money' },
-  mer: { label: 'MER', kind: 'ratio', fmt: 'x' },
-  cpa: { label: 'CPA', kind: 'ratio', fmt: 'money', lower: true },
-  roas: { label: 'Meta ROAS (Triple Whale)', kind: 'ratio', fmt: 'x', finished: true },
-  meta_cpm: { label: 'Meta CPM', kind: 'ratio', fmt: 'money', lower: true },
-  /* 2026-10-09, the War Room thresholds. */
-  aov: { label: 'AOV', kind: 'ratio', fmt: 'money' },
-  meta_spend: { label: 'Meta spend', kind: 'sum', fmt: 'money' },
-  stock_cover: { label: 'stock cover (days) on the best sellers', kind: 'stock', fmt: 'days', fixedOnly: true },
-};
+/* The metric list lives in metricdefs.js (2026-12-10) so the automations' usual range trigger (usualrange.js) reads the same
+   list without importing this file (which would close an import loop through morningcard.js). Same object, same keys. */
+import { METRICS } from './metricdefs.js';
+export { METRICS };
 export const WINDOWS = { today: 'today so far', yesterday: 'yesterday', last7: 'the last 7 days' };
 const BASELINES = { normal: 'a normal day', goal: 'the goal', fixed: 'a fixed number' };
 const fmtV = (m, v, cur = 'USD') => v == null ? 'n/a' : METRICS[m]?.fmt === 'days' ? `${Math.round(v)} days` : METRICS[m]?.fmt === 'money' ? (m === 'cpa' || m === 'meta_cpm' ? `${cur === 'USD' ? '$' : cur + ' '}${(+v).toFixed(2)}` : moneyOf(v, cur)) : METRICS[m]?.fmt === 'x' ? `${(+v).toFixed(2)}x` : String(Math.round(v));

@@ -38,6 +38,14 @@ export const RELEASES = [
           ['Step 1.', 'Releases and undo, job alarms, and usage come next on the same page.'],
         ],
         link: { line: 'backoffice', tab: 'index' } },
+      { id: 'alerts-deck', tag: 'New', who: 'team', where: 'Agency > Automations and Reports > Monthly', title: 'Two new alerts, and the monthly report as slides',
+        text: 'Two ready-made automations to switch on, and an Export as slides button on every monthly report.',
+        bullets: [
+          ['A number out of its usual range.', 'Tells you when yesterday\'s store sales, orders, spend, MER, ROAS or another number came in more than 15% under the lowest of the same weekday over the last 8 weeks. A cost like CPA tells you when it rises 15% over the highest. On a steady number that is about 1 day in 50 or fewer, so it means something. A day with no data, or not fully synced, is never called a drop.'],
+          ['A flow stopped sending.', 'Tells you when a Klaviyo flow that was sending has sent nothing for 2 days. Flows switched off on purpose are left out. Brands on Attentive are skipped, since this needs Klaviyo.'],
+          ['Slides with notes.', 'Seven slides from the month\'s report, each with speaker notes AI writes from the numbers. Edit the notes, save them, and download a PowerPoint file that opens in Keynote and Google Slides too.'],
+        ],
+        link: { line: 'reports', tab: 'monthly' } },
       { id: 'tests-card', tag: 'New', where: 'Creative > Tests and Email / SMS > Tests', title: 'One test card, with a question and a read day',
         text: 'Ad tests and email A/B tests now share one card: what the test asks, where it runs, whether it is Running, Ready to read or Read, each version side by side with a trophy on the winner, and the call in plain words.',
         bullets: [

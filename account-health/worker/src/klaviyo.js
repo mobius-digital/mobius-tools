@@ -115,11 +115,13 @@ const KLV_TTL = 6 * 3600e3;
 const KLV_STALE_MAX = 3 * 24 * 3600e3, MEM_TTL = 10 * 60e3;
 const MEM = new Map();
 const badData = d => !d || d.error || /could not be read/i.test(d.results_note || '');
-async function cached(env, key, fn, bg) {
-  const m = MEM.get(key); if (m && Date.now() - m.at < MEM_TTL) return m.p;
+async function cached(env, key, fn, bg, fits = null) {
+  const m = MEM.get(key); if (m && Date.now() - m.at < MEM_TTL && !fits) return m.p;
   const p = (async () => {
     const row = await env.DB.prepare(`SELECT value FROM settings WHERE key = ?1`).bind(key).first().catch(() => null);
     let v = null; if (row?.value) { try { v = JSON.parse(row.value); } catch {} }
+    /* a slot kept for one job (the flow check's two ranges) holds the last range it read: another range is a miss */
+    if (v && fits && !fits(v.data)) v = null;
     /* an answer may say how long it is good for (keep_until): a refused A/B test grouping is kept an hour, not 6 */
     const gone = v?.data?.keep_until && Date.now() > Date.parse(v.data.keep_until);
     if (gone) v = null;
@@ -163,6 +165,9 @@ export async function klaviyoView(env, act, what = 'overview', bg, opts = {}) {
   /* flows for the date bar's dates (2026-12-06 audit: the Flows tab was fixed to 90 days whatever the dates said):
      its own copy per range, so the 90 day copy stays as it is */
   const range = what === 'flows_report' ? flowRange(opts.from, opts.to) : null;
+  /* opts.slot (the automations flow check, 2026-12-10): one settings row per brand and slot that holds whatever range it
+     last read, so a daily job does not leave a dated row behind every day */
+  if (range && opts.slot && /^[a-z]{1,12}$/.test(opts.slot)) return cached(env, `${ckey(act, what)}:${opts.slot}`, () => klaviyoViewRaw(env, act, what, { ...opts, range }), bg, x => x && x.from === range.from && x.to === range.to);
   if (range) return cached(env, `${ckey(act, what)}:${range.from}:${range.to}`, () => klaviyoViewRaw(env, act, what, { ...opts, range }), bg);
   if (CACHED.has(what)) return cached(env, ckey(act, what), () => klaviyoViewRaw(env, act, what, opts), bg);
   if (what === 'flow') return cached(env, `klv:${act}:flow:${opts.id}`, () => klaviyoViewRaw(env, act, what, { ...opts, env, act }), bg);
@@ -396,7 +401,7 @@ async function klaviyoViewRaw(env, act, what = 'overview', opts = {}) {
           conversion_rate: st.conversion_rate ?? null, conversions: st.conversions || 0, revenue: st.conversion_value || 0, revenue_per_recipient: st.revenue_per_recipient ?? (st.recipients ? (st.conversion_value || 0) / st.recipients : null), unsubscribe_rate: st.unsubscribe_rate ?? null, bounce_rate: st.bounce_rate ?? null });
       }
     } catch (e) { note = `Flow results could not be read: ${e.message}`; }
-    const results = Object.values(by).map(b => ({ id: b.id, name: b.name || b.id, status: b.status, trigger: b.trigger, updated: b.updated, channels: [...b.channels], recipients: b.recipients, delivered: b.delivered,
+    const results = Object.values(by).map(b => ({ id: b.id, name: b.name || b.id, status: b.status, archived: !!b.archived, deleted: !names[b.id], trigger: b.trigger, updated: b.updated, channels: [...b.channels], recipients: b.recipients, delivered: b.delivered,
       open_rate: b.delivered ? b.opens / b.delivered : null, click_rate: b.delivered ? b.clicks / b.delivered : null, conversions: b.conversions, revenue: b.conversion_value,
       revenue_per_recipient: b.recipients ? b.conversion_value / b.recipients : null, conversion_rate: b.recipients ? b.conversions / b.recipients : null, unsubscribe_rate: b.delivered ? b.unsubs / b.delivered : null,
       spam_rate: b.delivered ? b.spam / b.delivered : null, bounce_rate: b.recipients ? b.bounces / b.recipients : null, messages: b.messages.sort((x, y) => y.recipients - x.recipients) }));

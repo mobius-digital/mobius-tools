@@ -273,6 +273,8 @@ function openEditor(env, a, { row = null, template = null, fresh = false, from =
       f.push(sel('The line', w.line === 'goal' ? 'goal' : 'num', [{ value: 'goal', label: 'The brand\'s goal' }, { value: 'num', label: 'A number I type' }], v => { a.when.line = v === 'goal' ? 'goal' : (w.metric === 'spend' ? 500 : 2); }));
       if (w.line !== 'goal') f.push(field({ label: w.metric === 'spend' ? 'Dollars' : 'Multiple, like 2.5', type: 'number', value: String(w.line), min: 0, step: w.metric === 'spend' ? 50 : 0.1, onInput: v => { a.when.line = v; paint(); } }).el);
     }
+    else if (w.type === 'usual_range') f.push(sel('The number', w.metric, opt('when.usual'), v => { a.when.metric = v; }, { hint: 'Yesterday against the same weekday over the last 8 weeks: it goes off at 15% under the lowest of them (CPA: 15% over the highest). Rare on steady numbers, about 1 day in 50 or fewer.' }));
+    else if (w.type === 'flow_stopped') f.push(num('Days with no sends', w.days, 1, 14, v => { a.when.days = v; }));
     f.push(sel('For', a.brand || 'all', [{ value: 'all', label: 'Any brand' }, ...env.brands.map(b => ({ value: b.id, label: b.name }))], v => { a.brand = v; }));
     return f;
   }
