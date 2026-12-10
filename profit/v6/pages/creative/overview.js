@@ -16,8 +16,8 @@ import { everythingFor, connected } from './all/reads.js';
 import { watchFor } from './ww/reads.js';
 import { weekColumns } from './ww/model.js';
 import { WATCH_MIN } from './ww/watch.js';
-import { rankShade, bestAcross, findTests, wearList, wearSentence, chipsFor, HOW, platformOf, can, noAdsWhy } from './all/model.js';
-import { cxStyles, note, vsPill, pillCell, howFold, adName, shade, ask, pageFrame, money, cents, ratio, count, pct, plural, md, winText, mark } from './all/view.js';
+import { rankShade, bestAcross, findTests, wearList, wearSentence, HOW, WHY, platformOf, can } from './all/model.js';
+import { cxStyles, isClient, whyCell, watchDates, note, vsPill, pillCell, howFold, adName, shade, ask, pageFrame, money, cents, ratio, count, pct, plural, md, winText, mark } from './all/view.js';
 
 let FRAME = null;
 
@@ -34,7 +34,8 @@ export function goCreative(ctx, tab, params = {}) {
 
 export default {
   title: 'Creative',
-  controls: ['range', 'compare', 'attribution'],
+  /* Triple Whale only and always against the period before: no attribution picker and no compare switch here */
+  controls: ['range'],
   render(el, ctx) {
     cxStyles();
     if (FRAME) FRAME.stop();
@@ -51,22 +52,23 @@ function draw(ctx, d, live) {
   ctx.setHead({ asOf: headAsOf(src), sources: src });
   const W = winText(d.win), T = d.total;
   const plats = d.platforms;
-  const srcs = [...plats.map(p => (['meta', 'google', 'tiktok', 'amazon'].includes(p.id) ? p.id : null)).filter(Boolean), 'tw'];
+  const srcs = [...plats.map(p => (['meta', 'google', 'tiktok', 'amazon'].includes(p.id) ? p.id : null)).filter(Boolean), d.model !== 'platform' ? 'tw' : null].filter(Boolean);
   const yday = d.win.forToday ? note('Showing yesterday, ' + d.win.dates + ': ad rows land after the nightly read, so today has none yet.') : null;
 
   /* 1. tiles */
-  const nMeta = d.meta.rows.length, nGoogle = d.google.rows.length;
+  const nMeta = d.meta.rows.length, nGoogle = d.google.rows.filter(r => r.kind !== 'Performance Max').length, nGroups = d.google.rows.length - nGoogle;
+  const tw = d.model !== 'platform';
   const tiles = h('div', { class: 'l7-krow', role: 'group', 'aria-label': 'Creative for ' + W },
     tile({ label: 'Ad spend', value: T.spend, fmt: money, sub: vsPill(T.spend, T.prevSpend, money, { neutral: true }) }),
-    tile({ label: 'Sales from ads', value: T.sales, fmt: money, src: 'tw', sub: vsPill(T.sales, T.prevSales, money) }),
+    tile({ label: 'Sales from ads', value: T.sales, fmt: money, src: tw ? 'tw' : null, sub: tw ? h('div', null, vsPill(T.sales, T.prevSales, money), h('div', { class: 'l7-wn cx-tsub' }, 'One order can count on two platforms, as in Triple Whale.')) : h('div', { class: 'l7-wn' }, 'Needs Triple Whale, not connected') }),
     tile({ label: 'ROAS', value: T.roas, fmt: ratio, sub: vsPill(T.roas, T.prevRoas, ratio) }),
-    tile({ label: 'Ads that spent', text: String(nMeta + nGoogle), sub: h('div', { class: 'l7-wn' }, [nMeta ? 'Meta ' + nMeta : null, nGoogle ? 'Google ' + nGoogle : null, d.tiktokRows.length ? 'TikTok ' + plural(d.tiktokRows.length, 'campaign') : null].filter(Boolean).join(', ') || 'No ads spent') }));
+    tile({ label: 'Ads that spent', text: String(nMeta + nGoogle), sub: h('div', { class: 'l7-wn' }, [nMeta ? 'Meta ' + nMeta : null, nGoogle ? 'Google ' + nGoogle + (nGroups ? ' (plus ' + plural(nGroups, 'asset group') + ')' : '') : nGroups ? 'Google ' + plural(nGroups, 'asset group') + ' only' : null, d.tiktokRows.length ? 'TikTok ' + plural(d.tiktokRows.length, 'campaign') : null].filter(Boolean).join(', ') || 'No ads spent') }));
 
   const root = h('div', { class: 'l7 cx' }, ask('What sold on each platform, and which ads need a new version?', srcs), yday, tiles,
     platformCard(ctx, d, W), h('div', { class: 'l7-pair' }, bestCard(ctx, d, W), wearCard(ctx, d, live)),
     h('div', { class: 'l7-pair' }, testsCard(ctx, d, W), weeksCard(d)),
     ...d.notes.map(n => note(n.text)),
-    howFold([...HOW.common, ...HOW.platforms, 'Ads that spent counts single ads on Meta and Google; TikTok is counted by campaign.',
+    howFold([...HOW.common, ...HOW.platforms, 'Ads that spent counts single ads on Meta and Google. Performance Max asset groups are not ads and are counted apart; TikTok is counted by campaign.',
       'The change pills compare with the same number of days just before (' + (d.prevWin ? d.prevWin.dates : 'the period before') + ').',
       'New ads by week always shows the last 12 weeks, whatever dates are picked at the top.']));
   return root;
@@ -77,11 +79,12 @@ function platformCard(ctx, d, W) {
   const plats = d.platforms;
   const T = d.total;
   const top = plats[0];
-  const answer = !plats.length ? 'No ad platform spent in ' + W + '.'
-    : top.label + ' took ' + pct(T.spend ? top.spend / T.spend : null) + ' of ad spend' + (top.sales != null ? ' and brought ' + money(top.sales) + ' in sales at ' + ratio(top.roas) + ' ROAS.' : '.')
+  const share = T.spend > 0 ? pct(top && top.spend / T.spend) : null;
+  const answer = !plats.length || !(T.spend > 0) ? 'No ad platform spent in ' + W + '.'
+    : top.label + ' took ' + share + ' of ad spend' + (top.sales != null && top.roas != null ? ' and brought ' + money(top.sales) + ' in sales at ' + ratio(top.roas) + ' ROAS.' : '.')
       + (plats.length > 1 ? ' ' + plats.slice(1).map(p => p.label + ' ' + money(p.spend)).join(', ') + '.' : '');
   const c = card({ title: 'Where the ad money went', win: W, answer });
-  if (!plats.length) { c.append(note('No platform has spend in these dates. Pick a longer range at the top, or check Brand settings > Connections.')); return c; }
+  if (!plats.length) { c.append(note('No platform has spend in these dates. Pick a longer range at the top' + (isClient(ctx) ? '.' : ', or check Brand settings > Connections.'))); return c; }
   const ads = id => (can(id, 'ads') ? d.rows.filter(r => r.platform === id).length : null);
   const rows = plats.map(p => ({ key: p.id, ...p, share: T.spend ? p.spend / T.spend : null, ads: ads(p.id) }));
   const s = { spend: rankShade(rows, 'spend'), sales: rankShade(rows, 'sales'), roas: rankShade(rows, 'roas') };
@@ -89,7 +92,7 @@ function platformCard(ctx, d, W) {
     { key: 'label', label: 'Platform', fmt: (v, r) => nameCell({ mark: mark(r.id), label: v, sub: r.ads != null ? plural(r.ads, 'ad') + ' read' : 'By campaign only' }) },
     { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => shade(money(v), s.spend.get(r.key)) },
     { key: 'spendChange', label: 'vs before', num: true, drop: true, sort: false, fmt: (v, r) => (r.prevSpend == null ? '' : pillCell(r.spend, r.prevSpend, { neutral: true })) },
-    { key: 'sales', label: 'Sales', num: true, keep: true, fmt: (v, r) => (v == null ? h('span', { title: r.why || '' }, 'Not credited') : shade(money(v), s.sales.get(r.key))) },
+    { key: 'sales', label: 'Sales', num: true, keep: true, fmt: (v, r) => (v == null ? whyCell('Not credited', r.why) : shade(money(v), s.sales.get(r.key))) },
     { key: 'salesChange', label: 'vs before', num: true, drop: true, sort: false, fmt: (v, r) => (r.sales == null || r.prevSales == null ? '' : pillCell(r.sales, r.prevSales)) },
     { key: 'roas', label: 'ROAS', num: true, fmt: (v, r) => (v == null ? '' : shade(ratio(v), s.roas.get(r.key))) },
     { key: 'share', label: 'Share of spend', num: true, drop: true, fmt: v => pct(v) },
@@ -103,9 +106,9 @@ function bestCard(ctx, d, W) {
   const best = bestAcross(d.rows, 5);
   const first = best[0];
   const answer = first ? first.name + ' on ' + platformOf(first.platform).label + ' leads: ' + plural(Math.round(first.purchases), 'sale') + ' at ' + ratio(first.roas) + ' ROAS.'
-    : 'No ad has 3 sales yet in ' + W + ', so none is called best.';
+    : d.model === 'platform' ? 'No sales to rank ads by: this brand has no Triple Whale.' : 'No ad has 3 sales yet in ' + W + ', so none is called best.';
   const c = card({ title: 'Best ads on any platform', win: W, answer });
-  if (!best.length) { c.append(note('An ad needs 3 Triple Whale sales before it can be called best. Pick a longer range at the top to see more.')); return c; }
+  if (!best.length) { c.append(note(d.model === 'platform' ? WHY.noTw : 'An ad needs 3 Triple Whale sales before it can be called best. Pick a longer range at the top to see more.')); return c; }
   c.append(h('ul', { class: 'cx-list', 'aria-label': 'Best ads' }, best.map(r => {
     const li = h('li', { class: 'cx-li go', tabindex: '0', role: 'link', 'aria-label': r.name + ', ' + ratio(r.roas) + ' ROAS. Open in What works' }, adName(r),
       h('span', { class: 'cx-li-n' }, ratio(r.roas), h('small', null, plural(Math.round(r.purchases), 'sale') + ', ' + money(r.spend))));
@@ -118,7 +121,7 @@ function bestCard(ctx, d, W) {
 
 /* 3b. wearing out: Meta's refresh rule, read after the page is up */
 function wearCard(ctx, d, live) {
-  const c = card({ title: 'Wearing out', win: 'Last 7 days vs the 7 before' });
+  const c = card({ title: 'Wearing out', win: watchDates(d.win.to) });
   const body = h('div');
   const metaAds = d.meta.data ? d.meta.data.ads.filter(a => +a.spend > 0) : [];
   const thumbs = new Map(d.meta.rows.map(r => [r.id, r.thumb]));
@@ -132,7 +135,7 @@ function wearCard(ctx, d, live) {
     if (!live()) return;
     const list = wearList(rows), fading = list.filter(r => r.state === 'fading');
     const spend = fading.reduce((t, r) => t + (+r.ad.spend || 0), 0), all = metaAds.reduce((t, a) => t + (+a.spend || 0), 0);
-    ans.textContent = fading.length ? plural(fading.length, 'ad') + ' are wearing out, holding ' + pct(all ? spend / all : null) + ' of Meta spend. Each needs a new version.' : 'No Meta ad is wearing out: none has CTR down 20% with frequency up.';
+    ans.textContent = fading.length ? plural(fading.length, 'ad is', 'ads are') + ' wearing out, holding ' + pct(all ? spend / all : null) + ' of Meta spend. Each needs a new version.' : 'No Meta ad is wearing out: none has CTR down 20% with frequency up.';
     body.replaceChildren(...[fading.length ? h('ul', { class: 'cx-list' }, fading.slice(0, 3).map(r => h('li', { class: 'cx-li' }, adName({ ...r.ad, platform: 'meta', thumb: r.ad.thumb || thumbs.get(String(r.ad.id)) || null, set: r.ad.adset ? r.ad.adset.name : r.ad.adsetName }), h('span', { class: 'cx-li-n' }, money(r.ad.spend)), h('p', null, wearSentence(r))))) : null,
       h('div', { class: 'cx-tools' }, btn('Open Wearing out', { icon: 'arrow', onClick: () => goCreative(ctx, 'wearing') })),
       d.google.rows.length ? note('Google is not checked: it sends no frequency, and no days per ad.') : null].filter(Boolean));

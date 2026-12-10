@@ -278,7 +278,8 @@ Parts these pages share (`pages/creative/all/view.js`):
 - **Change pill + "vs $X the period before"** under every big number: the state chip says Up or Down with an arrow; lower is better flips the tone for cost per sale.
 - **Rank shading** (`.cx-sh s0..s4`): a number cell darkens with its rank in its column (neutral ink, never ember or green, so color keeps its four jobs). Cost per sale: the lowest is darkest. A blank is never shaded, and a key above the table says what dark means.
 - **How it's calculated** fold closes every page. Loading is grey shapes plus one line of words.
-- Sales are Triple Whale's credit per ad, never a platform's own purchases. Spend, CTR, CPM and frequency are the platform's.
+- Sales are Triple Whale's last click credit per ad, never a platform's own purchases, so these pages have no attribution picker (What works keeps its own). A brand with no Triple Whale shows spend and clicks with a note. A cell that cannot be filled says why on tap ("Not credited ?"), never a made up 0. Spend, CTR, CPM and frequency are the platform's.
+- Rank shading skips zeros, a column of one, and gives ties the same shade.
 
 ## 6. Motion
 

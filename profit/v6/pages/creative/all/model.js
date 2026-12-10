@@ -41,7 +41,7 @@ export const NO_ADS_WHY = {
   amazon: 'Amazon ads are read as one total through Triple Whale, so single ads are not listed.',
   other: 'This platform is read as one total through Triple Whale, so single ads are not listed.',
 };
-export const noAdsWhy = id => NO_ADS_WHY[id] || NO_ADS_WHY.other.replace('this platform', platformOf(id).label);
+export const noAdsWhy = id => NO_ADS_WHY[id] || NO_ADS_WHY.other.replace('This platform', platformOf(id).label);
 
 /* What a platform can show on each tab. The pages say the reason in a note, never a blank or a made up number. */
 export const CAN = {
@@ -58,6 +58,10 @@ export const WHY = {
   googleNoAdCredit: 'Triple Whale’s Google credit is not split by ad yet on this account, so Google ads show spend and clicks only.',
   assetGroup: 'Performance Max asset groups get no Triple Whale credit of their own: Google’s clicks do not say which asset group they came from.',
   googleTop: 'Google sends its 20 ads and 20 asset groups with the most spend.',
+  googleNoClick: 'Triple Whale saw no click carrying this ad’s id in these dates, so no sale is credited to it.',
+  googlePmaxFail: 'Performance Max asset groups did not load from Google, so only Google’s single ads are listed.',
+  noTw: 'Sales, ROAS and cost per sale on these pages come from Triple Whale, which is not connected for this brand, so only spend and clicks show.',
+  noTwRow: 'No Triple Whale for this brand, so no sales are shown',
 };
 
 const ok = v => v != null && v !== '' && isFinite(+v);
@@ -70,11 +74,13 @@ const r2 = v => Math.round(v * 100) / 100;
     are Meta's own count (the attribution picker), said by credit. */
 export function metaRow(a, model = 'tw') {
   const t = a.tags || {};
+  /* Creative counts Triple Whale only: with no Triple Whale (model 'platform') a row has spend and clicks, never Meta's purchases */
+  const none = a.obj === 'leads' || model === 'platform';
   return { key: 'meta:' + a.id, platform: 'meta', id: String(a.id), name: a.name || String(a.id), kind: a.mediaType === 'video' ? 'Video' : a.mediaType === 'carousel' ? 'Carousel' : 'Image',
     thumb: a.thumb || null, campaign: a.campaign || null, set: (a.adset && a.adset.name) || a.adsetName || null, setId: a.adsetId || null,
     spend: num(a.spend), impressions: num(a.impressions), clicks: num(a.clicks), ctr: num(a.ctr), cpm: num(a.cpm), frequency: num(a.frequency),
-    purchases: a.obj === 'leads' ? null : num(a.purchases), revenue: a.obj === 'leads' ? null : num(a.revenue), roas: a.obj === 'leads' ? null : num(a.roas), cpa: a.obj === 'leads' ? null : num(a.cpa),
-    credit: a.obj === 'leads' ? 'none' : model === 'platform' ? 'platform' : 'tw', why: a.obj === 'leads' ? 'A lead ad buys leads, not sales' : null,
+    purchases: none ? null : num(a.purchases), revenue: none ? null : num(a.revenue), roas: none ? null : num(a.roas), cpa: none ? null : num(a.cpa),
+    credit: none ? 'none' : 'tw', why: a.obj === 'leads' ? 'A lead ad buys leads, not sales' : model === 'platform' ? WHY.noTwRow : null,
     angle: a.angle || t.angle || null, format: a.format || t.format || null, hook: t.hook || null, age: num(a.age), status: a.status || null, lead: a.obj === 'leads', meta: a };
 }
 
@@ -91,8 +97,8 @@ export function googleRows(ads = [], groups = [], byAd = null, model = 'tw') {
   const one = (x, asset) => {
     const id = String(x.id || (asset ? 'ag:' : 'ad:') + (x.name || x.campaign || ''));
     const spend = num(x.spend), impressions = num(x.impressions), clicks = num(x.clicks);
-    const c = !asset && byAd ? byAd.get(String(x.id)) || { revenue: 0, purchases: 0 } : null;
-    const why = own ? 'The picker is on the platform’s own count: Google’s conversions are not shown here' : asset ? WHY.assetGroup : !byAd ? WHY.googleNoAdCredit : null;
+    const c = !asset && byAd && x.id != null ? byAd.get(String(x.id)) || null : null;
+    const why = own ? WHY.noTwRow : asset ? WHY.assetGroup : !byAd ? WHY.googleNoAdCredit : !c ? WHY.googleNoClick : null;
     const revenue = c && !own ? r2(+c.revenue || 0) : null, purchases = c && !own ? r2(+c.purchases || 0) : null;
     const heads = (x.headlines || []).map(h => (typeof h === 'string' ? h : h && h.text)).filter(Boolean);
     return { key: 'google:' + id, platform: 'google', id, name: x.name || heads[0] || (asset ? 'Asset group' : googleKind(x.type) + ' ad'), headline: heads[0] || null, headlines: heads,
@@ -120,20 +126,21 @@ export function tiktokRows(campaigns = []) {
 /* ---------- platforms ---------- */
 /** The paid read's rows (hub/paid?platform=all) as platforms with spend, biggest first, Meta first when it spent.
     Each: { id, label, logo, spend, prevSpend, sales, prevSales, purchases, roas, prevRoas, credit } */
-export function platformList(rows = []) {
+export function platformList(rows = [], { noSales = false } = {}) {
   const out = [];
   for (const r of rows || []) {
     if (!r || !r.id || NOT_ADS.has(r.id)) continue;
     const spend = num(r.spend);
     if (!(spend > 0) && !(num(r.prev_spend) > 0)) continue;
     const p = platformOf(r.id);
-    const amazon = r.id === 'amazon';
+    const amazon = r.id === 'amazon' || noSales;
     const sales = amazon ? null : num(r.revenue), prevSales = amazon ? null : num(r.prev_revenue);
     out.push({ id: r.id, label: p.label, logo: p.logo, spend, prevSpend: num(r.prev_spend), sales, prevSales, purchases: amazon ? null : num(r.purchases),
-      roas: div(sales, spend), prevRoas: div(prevSales, num(r.prev_spend)), why: amazon ? 'Triple Whale does not credit Amazon ads' : null });
+      roas: div(sales, spend), prevRoas: div(prevSales, num(r.prev_spend)), why: noSales ? WHY.noTwRow : amazon ? 'Triple Whale does not credit Amazon ads' : null });
   }
   const rank = id => { const i = ORDER.indexOf(id); return i < 0 ? 99 : i; };
-  return out.sort((a, b) => (a.id === 'meta' ? -1 : b.id === 'meta' ? 1 : (b.spend || 0) - (a.spend || 0) || rank(a.id) - rank(b.id)));
+  const lead = p => p.id === 'meta' && (p.spend || 0) > 0;
+  return out.sort((a, b) => (lead(a) ? -1 : lead(b) ? 1 : (b.spend || 0) - (a.spend || 0) || rank(a.id) - rank(b.id)));
 }
 /** The totals over the platforms: spend, sales (platforms Triple Whale credits only), ROAS, and the same before. */
 export function platformTotal(list = []) {
@@ -166,12 +173,16 @@ export function pillOf(change, { lowBetter = false } = {}) {
 /** Each row's shade in one column, 0 (none) to 4 (best), by rank among the rows with a value. lowBetter: the smallest
     value is best (cost per sale). Rows with no value get 0. -> Map(key -> level) */
 export function rankShade(rows = [], key, { lowBetter = false, id = r => r.key } = {}) {
-  const have = rows.filter(r => ok(r[key]) && (!lowBetter || +r[key] > 0));
-  const sorted = have.slice().sort((a, b) => (lowBetter ? a[key] - b[key] : b[key] - a[key]));
+  /* a zero (or a cost of 0) is never the best of a column; one row alone has nothing to rank against */
+  const have = rows.filter(r => ok(r[key]) && +r[key] > 0);
   const out = new Map(rows.map(r => [id(r), 0]));
-  const n = sorted.length;
-  if (n < 2) { if (n === 1) out.set(id(sorted[0]), 4); return out; }
-  sorted.forEach((r, i) => out.set(id(r), 4 - Math.min(3, Math.floor((i / n) * 4))));
+  if (have.length < 2) return out;
+  const vals = [...new Set(have.map(r => +r[key]))].sort((a, b) => (lowBetter ? a - b : b - a));
+  const n = vals.length;
+  if (n < 2) return out;
+  /* ties share a shade: the level follows the value's place among the distinct values */
+  const level = v => 4 - Math.min(3, Math.floor((vals.indexOf(v) / n) * 4));
+  for (const r of have) out.set(id(r), level(+r[key]));
   return out;
 }
 
@@ -249,9 +260,9 @@ export function wearList(rows = []) {
 }
 
 /* ---------- tests ---------- */
-/** A test is named as one: the word test (tests, testing), A/B or split in the ad set, ad group or campaign name. The app
+/** A test is named as one: the word test (tests, testing) or A/B in the ad set, ad group or campaign name. The app
     has no test object of its own, and Meta's own A/B experiments are not read, so the name is the signal. */
-export const TEST_RX = /\b(test|tests|testing|a\s*\/\s*b|ab\s+test|split)\b/i;
+export const TEST_RX = /\b(test|tests|testing|a\s*\/\s*b)\b/i;
 export const isTestName = s => TEST_RX.test(String(s || ''));
 /** Tests found by name, per platform. rows: every ad row (Meta and Google); tiktok: TikTok rows (campaigns).
     -> [{ key, platform, name, campaign, level ('ad set' | 'ad group' | 'campaign'), rows, spend, sales, purchases, roas,
@@ -262,7 +273,7 @@ export function findTests(rows = [], tiktok = []) {
   for (const r of rows) {
     if (r.lead) continue;
     if (r.platform === 'meta' && (isTestName(r.set) || isTestName(r.campaign))) {
-      const bySet = isTestName(r.set) || !!r.setId;
+      const bySet = isTestName(r.set);
       put('meta:' + (bySet ? r.setId || r.set : r.campaign), { platform: 'meta', name: bySet ? r.set || r.campaign : r.campaign, campaign: r.campaign, level: bySet ? 'ad set' : 'campaign' }, r);
     } else if (r.platform === 'google' && (isTestName(r.set) || isTestName(r.campaign))) {
       const bySet = isTestName(r.set) && r.set;
@@ -293,7 +304,7 @@ export function noTestsWhy(id, { connected = true } = {}) {
 /* ---------- how it is calculated (the fold on every Creative page) ---------- */
 export const HOW = {
   common: [
-    'Sales, ROAS and cost per sale are Triple Whale’s credit for each ad on the model picked at the top (Last click by default), never a platform’s own count.',
+    'Sales, ROAS and cost per sale are Triple Whale’s last click credit for each ad, never a platform’s own count. These pages always read Triple Whale, so there is no attribution picker here.',
     'Spend, impressions, clicks, CTR, CPM and frequency are each platform’s own numbers.',
     'An order credited to two platforms counts on each, as in Triple Whale.',
   ],

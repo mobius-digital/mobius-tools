@@ -49,7 +49,7 @@ import { sampleThumb } from './ww/sample.js';
 import { addStyles } from '../../kit.js';
 import { WW7_CSS } from './ww7-css.js';
 /* every ad platform (Hiro game plan step 4, 2026-12-10): the platform chips, Google's ads beside Meta's, TikTok's note */
-import { googleFor, tiktokFor, paidFor, connected } from './all/reads.js';
+import { googleFor, tiktokFor, paidFor, connected, uncreditedText } from './all/reads.js';
 import { metaRow, platformList, noAdsWhy, platformOf, WHY } from './all/model.js';
 import { platformChips, note as cxNote, adsTable, cxStyles, mark } from './all/view.js';
 
@@ -240,12 +240,13 @@ class Page {
     const first = per * (innerWidth < 768 ? 3 : 2);
     /* All: Google's ads join the Meta ads (only with no goal chip on: the goal chips judge Meta's goal) */
     const gRows = this.st.platform === 'all' && !states.length ? this.googleRows() : [];
-    let items = [...list.map(a => ({ meta: a, spend: +a.spend || 0 })), ...gRows.map(r => ({ g: r, spend: +r.spend || 0 }))];
-    if (gRows.length && this.st.sort === 'spend') items = items.sort((x, y) => y.spend - x.spend);
+    /* one list on the picked sort (no value last), Meta and Google mixed: each item carries the numbers the sorts read */
+    const nums = x => ({ spend: x.spend, purchases: x.purchases, roas: x.roas, cpa: x.cpa, ctr: x.ctr, age: x.age });
+    const items = gRows.length ? sortAds([...list.map(a => ({ meta: a, ...nums(a) })), ...gRows.map(r => ({ g: r, ...nums(r) }))], this.st.sort) : list.map(a => ({ meta: a }));
     if (this.st.view === 'list') {
       const rows = items.map(x => (x.meta ? metaRow(x.meta, this.model) : x.g));
       const cut = this.st.all ? rows : rows.slice(0, 25);
-      this.wallBody.replaceChildren(adsTable(cut, { caption: 'Ads, ' + this.win.dates, sortKey: null, onRow: r => (r.meta ? this.openAd(r.meta) : this.googleSheet(r)) }));
+      this.wallBody.replaceChildren(adsTable(cut, { caption: 'Ads, ' + this.win.dates, sortKey: null, shadeRows: rows, onRow: r => (r.meta ? this.openAd(r.meta) : this.googleSheet(r)) }));
       this.wallMore.replaceChildren(...(rows.length > cut.length ? [btn('Show all ' + rows.length + ' ads', { onClick: () => { this.st.all = true; this.drawWall(); } })] : []));
       this.fillPictures(list.slice(0, 25));
       return;
@@ -310,8 +311,10 @@ class Page {
       const g = this.other.google, rows = sortAds(this.googleRows(), this.st.sort === 'roas' ? 'roas' : 'spend');
       if (g.state === 'error') { this.wallAns.textContent = 'Google did not answer.'; this.wallBody.replaceChildren(stateBox({ kind: 'error', title: 'Google did not load', text: g.stateNote || 'Try again in a minute.', action: 'Try again', onAction: this.refresh })); return; }
       const best = rows.filter(r => r.revenue != null && r.purchases >= 3).sort((a, b) => b.roas - a.roas)[0];
-      this.wallAns.textContent = !rows.length ? 'No Google ad spent in ' + winText(this.win) + '.' : plural(rows.length, 'Google ad') + ' and asset groups spent ' + money(rows.reduce((t, r) => t + (+r.spend || 0), 0)) + '.' + (best ? ' Best: ' + best.name + ', ' + ratio(best.roas) + ' ROAS on ' + plural(Math.round(best.purchases), 'sale') + '.' : '');
-      const notes = [cxNote(WHY.googleTop + ' Google sends no pictures, so a tile shows the ad’s type and first headline.'), !g.split && this.model !== 'platform' ? cxNote(WHY.googleNoAdCredit) : null].filter(Boolean);
+      const nGroups = rows.filter(r => r.kind === 'Performance Max').length, nAds = rows.length - nGroups;
+      this.wallAns.textContent = !rows.length ? 'No Google ad spent in ' + winText(this.win) + '.' : [nAds ? plural(nAds, 'Google ad') : null, nGroups ? plural(nGroups, 'asset group') : null].filter(Boolean).join(' and ') + ' spent ' + money(rows.reduce((t, r) => t + (+r.spend || 0), 0)) + '.' + (best ? ' Best: ' + best.name + ', ' + ratio(best.roas) + ' ROAS on ' + plural(Math.round(best.purchases), 'sale') + '.' : '');
+      const notes = [cxNote(WHY.googleTop + ' Google sends no pictures, so a tile shows the ad’s type and first headline.'), !g.split && this.model !== 'platform' ? cxNote(WHY.googleNoAdCredit) : null,
+        g.groupsError ? cxNote(WHY.googlePmaxFail) : null, g.uncredited ? cxNote(uncreditedText(g.uncredited)) : null].filter(Boolean);
       if (!rows.length) { this.wallBody.replaceChildren(...notes); return; }
       const cut = this.st.all ? rows : rows.slice(0, 12);
       this.wallBody.replaceChildren(this.st.view === 'list' ? adsTable(cut, { caption: 'Google ads, ' + this.win.dates, onRow: r => this.googleSheet(r) }) : adWall(cut.map(r => this.googleTile(r)), { label: 'Google ads' }), ...notes);

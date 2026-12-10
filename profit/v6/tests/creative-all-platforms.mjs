@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { useFixtures, ok, done, NL, NOW } from './_fixtures.mjs';
+import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const EM = String.fromCharCode(8212);
@@ -28,14 +28,14 @@ await ok('a Meta ad keeps Triple Whale credit and its ad set; a lead ad has no s
   assert.equal(l.revenue, null); assert.equal(l.lead, true); assert.match(l.why, /leads, not sales/);
 });
 
-await ok('Google ads get Triple Whale credit per ad; an ad it did not credit sold 0; asset groups and an unsplit worker say why', () => {
+await ok('Google ads get Triple Whale credit per ad; an ad it saw no click for is blank with why, never a made up 0; asset groups and an unsplit worker say why', () => {
   const ads = [{ id: 'g1', type: 'RESPONSIVE_SEARCH_AD', spend: 200, clicks: 50, impressions: 1000, headlines: ['Spin that stops'], campaign: 'Brand', ad_group: 'Test | Price' },
     { id: 'g2', type: 'RESPONSIVE_SEARCH_AD', spend: 50, clicks: 5, impressions: 400 }];
   const groups = [{ name: 'PMax all', spend: 300, clicks: 30, impressions: 3000 }];
   const rows = M.googleRows(ads, groups, new Map([['g1', { revenue: 600, purchases: 6 }]]));
   const [a, b, g] = rows;
   assert.equal(a.kind, 'Search'); assert.equal(a.revenue, 600); assert.equal(a.roas, 3); assert.equal(a.ctr, 0.05);
-  assert.equal(b.revenue, 0, 'not in the credit = sold 0');
+  assert.equal(b.revenue, null, 'not in the credit = blank'); assert.match(b.why, /no click carrying this ad/); assert.equal(b.credit, 'none');
   assert.equal(g.kind, 'Performance Max'); assert.equal(g.revenue, null); assert.match(g.why, /asset groups/i);
   const old = M.googleRows(ads, [], null);
   assert.equal(old[0].revenue, null); assert.match(old[0].why, /not split by ad/);
@@ -57,6 +57,18 @@ await ok('platforms: email and the rest are left out, Amazon has no sales, Meta 
   assert.ok(!amz || amz.sales == null, 'Amazon gets no sales from Triple Whale’s ad credit');
 });
 
+await ok('no Triple Whale (model platform): Meta rows carry no sales, never Meta’s own purchases', () => {
+  const r = M.metaRow(meta('1'), 'platform');
+  assert.equal(r.revenue, null); assert.equal(r.purchases, null); assert.equal(r.roas, null); assert.equal(r.credit, 'none'); assert.match(r.why, /Triple Whale/);
+  const p = M.platformList([{ id: 'meta', spend: 10, revenue: 50 }], { noSales: true });
+  assert.equal(p[0].sales, null);
+});
+
+await ok('Meta leads the platform list only when it spent', () => {
+  const list = M.platformList([{ id: 'google', spend: 500, revenue: 1500 }, { id: 'meta', spend: 0, prev_spend: 100, revenue: 0 }]);
+  assert.deepEqual(list.map(p => p.id), ['google', 'meta']);
+});
+
 await ok('change pills: up, down, flat and none; lower is better flips the tone', () => {
   assert.deepEqual(M.pillOf(M.changeOf(120, 100)), { tone: 'good', words: 'Up 20%' });
   assert.equal(M.pillOf(M.changeOf(80, 100)).tone, 'bad');
@@ -70,6 +82,9 @@ await ok('rank shading: the best in a column is darkest (cost per sale: the lowe
   const up = M.rankShade(rows, 'v'), down = M.rankShade(rows, 'v', { lowBetter: true });
   assert.equal(up.get('b'), 4); assert.equal(down.get('a'), 4);
   assert.ok(!up.get('c'));
+  assert.equal(M.rankShade([{ key: 'x', v: 9 }], 'v').get('x'), 0, 'one row alone is not shaded');
+  const z = M.rankShade([{ key: 'a', v: 0 }, { key: 'b', v: 5 }, { key: 'c', v: 5 }, { key: 'd', v: 1 }], 'v');
+  assert.equal(z.get('a'), 0, 'a zero is never shaded'); assert.equal(z.get('b'), z.get('c'), 'ties share a shade');
 });
 
 await ok('best ads across platforms need 3 sales and rank by ROAS', () => {
@@ -106,7 +121,11 @@ await ok('tests are found by name (ad set, ad group, campaign); a leader needs 3
   assert.equal(early[0].winner, null); assert.match(early[0].verdict, /Too early/);
   const tt = M.findTests([], M.tiktokRows([{ id: 'x', name: 'A/B spark', spend: 10, impressions: 100, clicks: 2 }]));
   assert.equal(tt[0].platform, 'tiktok'); assert.equal(tt[0].credited, false); assert.match(tt[0].verdict, /clicks only/);
-  assert.ok(!M.isTestName('Contest winners') && !M.isTestName('Latest drop'), 'Contest and Latest are not tests');
+  assert.ok(!M.isTestName('Contest winners') && !M.isTestName('Latest drop') && !M.isTestName('Split grip'), 'Contest, Latest and Split grip are not tests');
+  assert.ok(M.isTestName('A/B headlines') && M.isTestName('Testing hooks'));
+  const camp = (id, set) => M.metaRow(meta(id, { campaign: 'Test | New angles', adsetName: set, adsetId: set }));
+  const byCamp = M.findTests([camp('1', 'Broad'), camp('2', 'Lookalike')], []);
+  assert.equal(byCamp.length, 1, 'a campaign named as a test is one test, not one per ad set'); assert.equal(byCamp[0].level, 'campaign');
   assert.match(M.noTestsWhy('google'), /Test/); assert.match(M.noTestsWhy('tiktok', { connected: false }), /not connected/);
 });
 
@@ -134,6 +153,29 @@ await ok('a brand the paid read has no row for still shows its spend from its ow
   assert.ok(tt && tt.spend > 0 && tt.sales == null, 'TikTok spend from its campaigns, no sales');
   assert.equal(d.total.prevSpend, null, 'no partial before');
   assert.equal(M.platformTotal([{ spend: 10, prevSpend: 5, sales: 20, prevSales: 10 }, { spend: 10, prevSpend: null, sales: null }]).prevSpend, null);
+});
+
+await ok('Creative reads Triple Whale whatever the picker says; a brand with no Triple Whale shows no sales and says why', async () => {
+  const b = session().brands.find(x => x.id === NL);
+  const win = windowFor(b, { preset: 'custom', from: '2026-11-21', to: '2026-11-27' }, NOW);
+  const d = await everythingFor({ brand: b, win, attribution: 'platform_meta' });
+  assert.notEqual(d.model, 'platform'); assert.ok(d.rows.some(r => r.credit === 'tw'));
+  const ck = session().brands.find(x => x.id === CK);
+  const e = await everythingFor({ brand: ck, win: windowFor(ck, { preset: 'custom', from: '2026-11-21', to: '2026-11-27' }, NOW), attribution: 'tw_pixel' });
+  assert.equal(e.model, 'platform');
+  assert.ok(e.rows.every(r => r.revenue == null), 'no platform purchases as sales');
+  assert.ok(e.platforms.every(p => p.sales == null));
+  assert.ok(e.notes.some(n => /not connected/.test(n.text)));
+});
+
+await ok('a failed read of the period before leaves no before (no "New" on every group)', async () => {
+  const b = session().brands.find(x => x.id === NL);
+  const win = windowFor(b, { preset: 'custom', from: '2026-11-21', to: '2026-11-27' }, NOW);
+  const d = await everythingFor({ brand: b, win }, { prev: true });
+  assert.equal(d.prevFailed, false); assert.ok(Array.isArray(d.prevRows));
+  for (const f of ['pages/creative/themes.js']) assert.match(src(f), /hasBefore \? pillCell/);
+  for (const f of ['pages/creative/overview.js', 'pages/creative/themes.js', 'pages/creative/wearing.js', 'pages/creative/tests.js'])
+    assert.match(src(f), /controls: \['range'\]/, f + ' has no attribution picker or compare switch');
 });
 
 await ok('menu: the new look opens Creative on Overview, then What works, Themes, Wearing out, Tests; every page is built', () => {

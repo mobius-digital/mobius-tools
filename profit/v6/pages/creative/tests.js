@@ -3,7 +3,7 @@
    Its question: which tests are running, and is there a winner yet?
    Its job: call a test when one ad leads, and name the next test so it shows here.
    The app has no test object of its own, and Meta's own A/B experiments and Google's experiments are not read. What it
-   does know is the names: an ad set, ad group or campaign named as a test (Test, Testing, A/B, Split). Each one is a
+   does know is the names: an ad set, ad group or campaign named as a test (Test, Testing, A/B). Each one is a
    card: its ads side by side, cells shaded by rank, the leader marked once it has 3 sales and the best ROAS.
      Platform chips (All, Meta, Google, TikTok; ?platform=). A platform with no test gets a note saying why and what to
      do next. TikTok tests are read on spend and clicks only (TikTok is read by campaign; its own purchases are never
@@ -14,7 +14,7 @@ import { card, stateChip, stateBox } from '../../kit/v7.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { everythingFor, connected } from './all/reads.js';
 import { findTests, noTestsWhy, platformOf, HOW, BEST_MIN_SALES } from './all/model.js';
-import { cxStyles, note, howFold, adsTable, ask, pageFrame, platformChips, money, ratio, plural, winText, mark } from './all/view.js';
+import { cxStyles, holdFocus, note, howFold, adsTable, ask, pageFrame, platformChips, money, ratio, plural, winText, mark } from './all/view.js';
 import { goCreative } from './overview.js';
 
 let FRAME = null;
@@ -23,7 +23,7 @@ const setParam = (k, v) => { try { const u = new URL(location.href); v ? u.searc
 
 export default {
   title: 'Tests',
-  controls: ['range', 'compare', 'attribution'],
+  controls: ['range'],
   render(el, ctx) {
     cxStyles();
     if (FRAME) FRAME.stop();
@@ -46,7 +46,9 @@ function draw(ctx, d) {
   const st = { platform: ids.includes(want) ? want : 'all' };
   const chips = h('div'), holder = h('div', { class: 'cx' });
   const paint = () => {
+    const back = holdFocus(chips);
     chips.replaceChildren(platformChips([{ id: 'all', label: 'All', count: tests.length }, ...ids.map(id => ({ id, label: platformOf(id).label, count: tests.filter(t => t.platform === id).length }))], st.platform, id => { st.platform = id; setParam('platform', id === 'all' ? null : id); paint(); }));
+    back();
     const shown = st.platform === 'all' ? tests : tests.filter(t => t.platform === st.platform);
     const empty = (st.platform === 'all' ? ids : [st.platform]).filter(id => !tests.some(t => t.platform === id));
     holder.replaceChildren(...shown.map(t => testCard(ctx, t, W)),
@@ -54,9 +56,10 @@ function draw(ctx, d) {
       ...empty.map(id => note(platformOf(id).label + ': ' + noTestsWhy(id, { connected: connected(ctx.brand, id) }))));
   };
   paint();
-  return h('div', { class: 'l7 cx' }, ask('Which tests are running, and is there a winner yet?', ['meta', d.google.rows.length ? 'google' : null, 'tw'].filter(Boolean)), chips,
+  return h('div', { class: 'l7 cx' }, ask('Which tests are running, and is there a winner yet?', ['meta', d.google.rows.length ? 'google' : null, d.model !== 'platform' ? 'tw' : null].filter(Boolean)), chips,
     d.win.forToday ? note('Showing yesterday, ' + d.win.dates + ': ad rows land after the nightly read.') : null, holder,
-    howFold(['A test is anything named as one: an ad set, ad group or campaign with Test, Testing, A/B or Split in its name. There is no test object of its own yet.',
+    ...d.notes.map(n => note(n.text)),
+    howFold(['A test is anything named as one: an ad set, ad group or campaign with Test, Testing or A/B in its name. There is no test object of its own yet.',
       'Meta’s own A/B experiments and Google’s experiments are not read here.',
       'An ad leads a test once it has ' + BEST_MIN_SALES + ' or more sales and the best ROAS of the test. Until then the test is too early to call.',
       ...HOW.common,

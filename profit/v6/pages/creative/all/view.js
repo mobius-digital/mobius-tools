@@ -27,6 +27,10 @@ export const isClient = ctx => !!(ctx && ctx.session && (ctx.session.role === 'c
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const md = d => (d ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : '');
 export const winText = w => (!w ? '' : w.forToday ? 'Yesterday' : !w.label || w.label === w.dates ? w.dates || '' : w.label);
+const addDays = (ymd, n) => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const span = (a, b) => (a.slice(0, 7) === b.slice(0, 7) ? md(a) + ' to ' + +b.slice(8, 10) : md(a) + ' to ' + md(b));
+/** The refresh rule's two weeks as dates: the 7 days ending at the range's last day, and the 7 before them. */
+export const watchDates = to => (/^\d{4}-\d{2}-\d{2}$/.test(String(to || '')) ? span(addDays(to, -6), to) + ' vs ' + span(addDays(to, -13), addDays(to, -7)) : 'Last 7 days vs the 7 before');
 export const mark = id => svgNode(sourceLogo(platformOf(id).logo || id, 16));
 
 export function note(text, { action, onAction } = {}) {
@@ -59,7 +63,8 @@ export function waiting(words, shape = 'tiles') {
 
 export function platformChips(items = [], value, onPick) {
   return h('div', { class: 'cx-chips', role: 'group', 'aria-label': 'Platform' }, items.map(it => {
-    const b = chip(it.label, { on: it.id === value, count: it.count, onClick: () => onPick(it.id), aria: it.label + (it.count != null ? ', ' + it.count + ' ads' : '') + (it.id === value ? ', shown' : '') });
+    const b = chip(it.label, { on: it.id === value, count: it.count, onClick: () => onPick(it.id), aria: it.label + (it.count != null ? ', ' + it.count : '') });
+    b.dataset.fk = 'plat:' + it.id;
     if (it.id !== 'all') b.insertBefore(h('span', { class: 'cx-chip-m', 'aria-hidden': 'true' }, mark(it.id)), b.firstChild);
     /* one pick at a time: the chip that is on says so */
     b.setAttribute('aria-pressed', String(it.id === value));
@@ -79,17 +84,43 @@ export const shade = (text, level) => h('span', { class: 'cx-sh s' + (level || 0
 
 /** Ads from any platform as one table, every number cell shaded by its rank in its column (cost per sale: the lowest
     is darkest). A cell the app cannot fill says why on hover, never a zero. winner: a row key that gets the Best tag. */
-export function adsTable(rows = [], { caption = 'Ads', onRow, winner = null, sortKey = 'spend' } = {}) {
-  const s = { spend: rankShade(rows, 'spend'), revenue: rankShade(rows, 'revenue'), roas: rankShade(rows, 'roas'), cpa: rankShade(rows, 'cpa', { lowBetter: true }), ctr: rankShade(rows, 'ctr') };
-  const no = r => h('span', { class: 'cx-q', title: r.why || '' }, r.lead ? 'Lead ad' : 'Not credited');
+export function adsTable(rows = [], { caption = 'Ads', onRow, winner = null, sortKey = 'spend', shadeRows = rows } = {}) {
+  /* shadeRows: the whole list the shown rows came from (What works shows 25 of them), so a shade means the same rank */
+  const s = { spend: rankShade(shadeRows, 'spend'), revenue: rankShade(shadeRows, 'revenue'), roas: rankShade(shadeRows, 'roas'), cpa: rankShade(shadeRows, 'cpa', { lowBetter: true }), ctr: rankShade(shadeRows, 'ctr') };
+  const no = r => (r.lead ? h('span', { class: 'cx-q' }, 'Lead ad') : whyCell('Not credited', r.why));
+  /* on a phone a row keeps Sales and ROAS (the two numbers that say if it works); spend moves to the row's tap */
   return table7({ caption, rows, onRow, sortKey, cols: [
     { key: 'name', label: 'Ad', fmt: (v, r) => { const n = adName(r); if (winner && r.key === winner) n.querySelector('.cx-ad-n').after(h('span', { class: 'cx-win-tag' }, ic('flame'), 'Leader')); return n; }, title: r => r.name },
-    { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, r) => shade(money(v), s.spend.get(r.key)) },
+    { key: 'spend', label: 'Spend', num: true, fmt: (v, r) => shade(money(v), s.spend.get(r.key)) },
     { key: 'revenue', label: 'Sales', num: true, keep: true, fmt: (v, r) => (v == null ? no(r) : shade(money(v), s.revenue.get(r.key))) },
-    { key: 'roas', label: 'ROAS', num: true, fmt: (v, r) => (v == null ? (r.revenue == null ? '' : 'No data') : shade(ratio(v), s.roas.get(r.key))) },
+    { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, r) => (v == null ? (r.revenue == null ? '' : 'No data') : shade(ratio(v), s.roas.get(r.key))) },
     { key: 'cpa', label: 'CPA', num: true, drop: true, fmt: (v, r) => (v == null ? '' : shade(cents(v), s.cpa.get(r.key))) },
     { key: 'ctr', label: 'CTR', num: true, drop: true, fmt: (v, r) => (v == null ? '' : shade(pct(v, 2), s.ctr.get(r.key))) },
   ] });
+}
+
+/** Keep the keyboard where it was across a redraw of box: the element with the same data-fk (a chip, a group row), else
+    the same label. -> a function to call after the redraw. */
+export function holdFocus(box) {
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  if (!box || !a || !box.contains(a)) return () => {};
+  const fk = a.dataset && a.dataset.fk, label = a.getAttribute('aria-label') || a.textContent;
+  /* after the microtasks the redraw queued (a row marks itself once it is in its table) */
+  return () => queueMicrotask(() => {
+    const n = (fk && [...box.querySelectorAll('[data-fk]')].find(x => x.dataset.fk === fk))
+      || [...box.querySelectorAll('button, [tabindex]')].find(x => (x.getAttribute('aria-label') || x.textContent) === label);
+    if (n) n.focus({ preventScroll: true });
+  });
+}
+
+/** A cell that cannot be filled: its words, and a tap (or Enter) shows why under them; never only a hover title. */
+export function whyCell(text, why) {
+  if (!why) return h('span', { class: 'cx-q' }, text);
+  const more = h('small', { class: 'cx-why', hidden: '' }, why);
+  const b = h('button', { type: 'button', class: 'cx-whyb', 'aria-expanded': 'false', title: why }, text, h('span', { 'aria-hidden': 'true', class: 'cx-whyq' }, '?'));
+  b.addEventListener('click', e => { e.stopPropagation(); const open = more.hidden; more.hidden = !open; b.setAttribute('aria-expanded', String(open)); });
+  b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); });
+  return h('span', { class: 'cx-whyc' }, b, more);
 }
 
 /** The page's opening line: the question, with the sources it reads. */
@@ -119,6 +150,13 @@ export const CX_CSS = `
 .cx-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: var(--t1); color: var(--muted); margin-top: 6px; }
 .cx-vs .l7-state { padding: 3px 9px 3px 6px; font-size: var(--t1); }
 .cx-q { font-size: var(--t1); color: var(--muted); }
+.cx-whyc { display: inline-grid; justify-items: end; gap: 4px; max-width: 220px; }
+.cx-whyb { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 4px; border: 1px solid transparent; background: none; color: var(--muted); font: inherit; font-size: var(--t1); cursor: pointer; border-radius: 6px; }
+.cx-whyb:hover { color: var(--ink); }
+.cx-whyb:focus-visible { outline: 2px solid var(--ember-500); outline-offset: 2px; }
+.cx-whyq { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; border: 1px solid currentColor; font-size: 11px; line-height: 1; }
+.cx-why { display: block; font-size: var(--t1); color: var(--ink-2); text-align: right; white-space: normal; line-height: 1.4; }
+.cx-tsub { margin-top: 6px; }
 .cx-fold { font-size: var(--t2); color: var(--ink-2); padding: 4px 24px; }
 .cx-fold summary { cursor: pointer; min-height: 48px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink); list-style: none; }
 .cx-fold summary::-webkit-details-marker { display: none; }

@@ -13,7 +13,7 @@ import { card, table7, select7, stateBox } from '../../kit/v7.js';
 import { headSource, headAsOf, SHELF } from '../../heads.js';
 import { everythingFor } from './all/reads.js';
 import { themeGroups, themeSentence, themeOf, THEME_BY, UNTAGGED, rankShade, HOW, WHY } from './all/model.js';
-import { cxStyles, note, howFold, adsTable, shade, ask, pageFrame, pillCell, money, cents, ratio, pct, plural, winText } from './all/view.js';
+import { cxStyles, holdFocus, whyCell, note, howFold, adsTable, shade, ask, pageFrame, pillCell, money, cents, ratio, pct, plural, winText } from './all/view.js';
 import { goCreative } from './overview.js';
 
 let FRAME = null;
@@ -22,7 +22,7 @@ const setParam = (k, v) => { try { const u = new URL(location.href); v ? u.searc
 
 export default {
   title: 'Themes',
-  controls: ['range', 'compare', 'attribution'],
+  controls: ['range'],
   render(el, ctx) {
     cxStyles();
     if (FRAME) FRAME.stop();
@@ -40,10 +40,12 @@ function draw(ctx, d) {
   const W = winText(d.win);
   const st = { by: THEME_BY.some(t => t.id === param('by')) ? param('by') : 'angle', group: param('group') };
   const holder = h('div', { class: 'cx' });
-  const paint = () => holder.replaceChildren(...body(ctx, d, st, W, paint));
+  const paint = () => { const back = holdFocus(holder); holder.replaceChildren(...body(ctx, d, st, W, paint)); back(); };
   paint();
-  return h('div', { class: 'l7 cx' }, ask('Which angles, formats and hooks sell?', ['meta', d.google.rows.length ? 'google' : null, 'tw'].filter(Boolean)),
-    d.win.forToday ? note('Showing yesterday, ' + d.win.dates + ': ad rows land after the nightly read.') : null, holder,
+  return h('div', { class: 'l7 cx' }, ask('Which angles, formats and hooks sell?', ['meta', d.google.rows.length ? 'google' : null, d.model !== 'platform' ? 'tw' : null].filter(Boolean)),
+    d.win.forToday ? note('Showing yesterday, ' + d.win.dates + ': ad rows land after the nightly read.') : null,
+    d.prevFailed ? note('The days before ' + (d.prevWin ? d.prevWin.dates : 'these dates') + ' did not load, so no group is compared. Try again in a minute.') : null, holder,
+    ...d.notes.map(n => note(n.text)),
     howFold([...HOW.common,
       'Angle comes from the production card each Meta ad was made from (the number its name starts with).',
       'Format is the last part of a Meta ad’s name after a bar (Video, Static, UGC), else its picture type. On Google it is the ad’s own type (Search, Performance Max).',
@@ -56,6 +58,7 @@ function draw(ctx, d) {
 function body(ctx, d, st, W, paint) {
   const t = themeOf(st.by);
   const groups = themeGroups(d.rows, st.by, d.prevRows || []);
+  const hasBefore = !!d.prevRows;
   const pick = select7({ value: st.by, label: 'Group by', options: THEME_BY.map(x => ({ value: x.id, label: 'Group by: ' + x.label })), onChange: v => { st.by = v; st.group = null; setParam('by', v); setParam('group', null); paint(); } });
   const c = card({ title: 'Ads by ' + t.label.toLowerCase(), win: W, answer: themeSentence(groups, t.label, v => ratio(v)) });
   c.append(h('div', { class: 'cx-tools' }, pick.el || pick));
@@ -70,12 +73,16 @@ function body(ctx, d, st, W, paint) {
   const s = { spend: rankShade(groups, 'spend', { id: g => g.key }), sales: rankShade(groups, 'sales', { id: g => g.key }), roas: rankShade(groups, 'roas', { id: g => g.key }), cpa: rankShade(groups, 'cpa', { id: g => g.key, lowBetter: true }) };
   const open = g => { st.group = st.group === g.key ? null : g.key; setParam('group', st.group); paint(); requestAnimationFrame(() => { const x = document.getElementById('cx-group'); if (x) x.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); }); };
   c.append(table7({ caption: 'Ads by ' + t.label.toLowerCase() + ', ' + W, rows: groups, onRow: open, cols: [
-    { key: 'key', label: t.label, fmt: (v, g) => h('span', { class: 'cx-ad-t' }, h('span', { class: 'cx-ad-n' }, v + (st.group === v ? ' (open)' : '')), h('small', null, plural(g.ads, 'ad') + (g.small ? ', small sample' : ''))) },
-    { key: 'spend', label: 'Spend', num: true, keep: true, fmt: (v, g) => shade(money(v), s.spend.get(g.key)) },
-    { key: 'spendChange', label: 'vs before', num: true, drop: true, sort: false, fmt: (v, g) => pillCell(g.spend, g.prevSpend, { neutral: true }) },
-    { key: 'sales', label: 'Sales', num: true, keep: true, fmt: (v, g) => (v == null ? h('span', { class: 'cx-q' }, 'Not credited') : shade(money(v), s.sales.get(g.key))) },
-    { key: 'salesChange', label: 'vs before', num: true, drop: true, sort: false, fmt: (v, g) => (g.sales == null ? '' : pillCell(g.sales, g.prevSales)) },
-    { key: 'roas', label: 'ROAS', num: true, fmt: (v, g) => (v == null ? '' : shade(ratio(v), s.roas.get(g.key))) },
+    { key: 'key', label: t.label, fmt: (v, g) => {
+      const n = h('span', { class: 'cx-ad-t' }, h('span', { class: 'cx-ad-n' }, v), h('small', null, plural(g.ads, 'ad') + (g.small ? ', small sample' : '')));
+      /* the row says whether its ads are open below, and keeps the keyboard after a redraw */
+      queueMicrotask(() => { const tr = n.closest('tr'); if (tr) { tr.setAttribute('aria-expanded', String(st.group === v)); tr.dataset.fk = 'group:' + v; } });
+      return n; } },
+    { key: 'spend', label: 'Spend', num: true, fmt: (v, g) => shade(money(v), s.spend.get(g.key)) },
+    { key: 'spendChange', label: 'vs before', num: true, drop: true, sort: false, fmt: (v, g) => (hasBefore ? pillCell(g.spend, g.prevSpend, { neutral: true }) : '') },
+    { key: 'sales', label: 'Sales', num: true, keep: true, fmt: (v, g) => (v == null ? whyCell('Not credited', d.model === 'platform' ? WHY.noTwRow : 'No ad in this group has Triple Whale sales: Google asset groups and lead ads are not credited.') : shade(money(v), s.sales.get(g.key))) },
+    { key: 'salesChange', label: 'vs before', num: true, drop: true, sort: false, fmt: (v, g) => (g.sales == null || !hasBefore ? '' : pillCell(g.sales, g.prevSales)) },
+    { key: 'roas', label: 'ROAS', num: true, keep: true, fmt: (v, g) => (v == null ? '' : shade(ratio(v), s.roas.get(g.key))) },
     { key: 'cpa', label: 'CPA', num: true, drop: true, fmt: (v, g) => (v == null ? '' : shade(cents(v), s.cpa.get(g.key))) },
     { key: 'share', label: 'Share of spend', num: true, fmt: v => pct(v) },
   ] }), ...[gNote, tNote].filter(Boolean));
