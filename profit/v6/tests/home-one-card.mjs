@@ -105,4 +105,26 @@ await ok('the page: one main card, no Sales by day and no Today so far, Today = 
   assert.doesNotMatch(src, /'Today so far', win:|title: 'Sales by '/);
   assert.ok(!src.includes(String.fromCharCode(0x2014)) && !src.includes(String.fromCharCode(0x2013)), 'no em or en dashes');
 });
+await ok('alignPrev (review 12-10): the period before lines up bucket by bucket over the same number of days', () => {
+  const day = (from, n, v) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); return { date: d.toISOString().slice(0, 10), value: v }; });
+  /* Dec 3 (Thu) to Dec 9: weeks of 4 and 3 days; the period before (Nov 26 to Dec 2) has its own week line at Nov 30 */
+  const rows = HD.bucketRows(HD.dayRows({ sales: day('2026-12-03', 7, 10) }), 'week');
+  assert.deepEqual(rows.map(r => r.days), [4, 3]);
+  assert.deepEqual(HD.alignPrev(rows, day('2026-11-26', 7, 1)), [4, 3], 'four days beside four, three beside three');
+  assert.deepEqual(HD.alignPrev(rows, day('2026-11-26', 5, 1)), [4, null], 'a bucket the period before does not fill is left empty');
+  assert.deepEqual(HD.alignPrev(rows, []), [null, null]);
+});
+await ok('week and month tooltips (review 12-10) say which days a ratio left out', () => {
+  const rows = HD.bucketRows(HD.dayRows({ sales: [{ date: '2026-12-07', value: 100 }, { date: '2026-12-08', value: 100 }, { date: '2026-12-09', value: 100 }],
+    spend: [{ date: '2026-12-07', value: 50 }, { date: '2026-12-08', value: 50 }], nc: [{ date: '2026-12-07', value: 2 }, { date: '2026-12-08', value: 2 }, { date: '2026-12-09', value: 1 }] }), 'week');
+  assert.equal(rows.length, 1); assert.equal(rows[0].mer, 2, 'the day without spend is not in the ratio');
+  assert.equal(HD.leftOutText(rows[0].merOut, 'MER'), '1 day without ad spend left out of MER');
+  assert.equal(HD.leftOutText([], 'MER'), null);
+  assert.equal(HD.leftOutText(['ad spend', 'store sales'], 'MER'), '2 days without a number left out of MER');
+  const fmt = { money: v => '$' + v, ratio: v => v + 'x', count: v => String(v) };
+  const t = HD.mainTip(rows[0], { pick: 'mer', grain: 'week', name: 'Week of Dec 7', fmt });
+  assert.match(t.note, /5 new customers\. 1 day without ad spend left out of MER\. 1 day without ad spend left out of cost per new customer/);
+  const d = HD.mainTip(HD.bucketRows(HD.dayRows({ sales: [{ date: '2026-12-09', value: 1 }] }), 'day')[0], { grain: 'day', name: 'Dec 9', fmt });
+  assert.doesNotMatch(d.note, /left out/, 'a single day says nothing about left out days');
+});
 done('home-one-card');

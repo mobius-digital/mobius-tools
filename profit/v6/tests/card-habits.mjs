@@ -275,4 +275,49 @@ await ok('Home main card: the Today window charts hour by hour, with no over tim
   assert.equal(find(el, 'l7-trend').length, 0, 'no over time chips on Today');
   assert.match(chartTitle(el), /by hour$/);
 });
+await ok('Home main card (review 12-10): a tap on the charted number opens it, the tile reads "Chart" before all it says', async () => {
+  const { saveSetting } = await import('../data.js');
+  saveSetting('home7:chart', null);
+  const x = home(async (key, w) => fake(key, w));
+  const opened = []; x.openMetric = k => opened.push(k);
+  const el = x.hero();
+  await tick(); await tick();
+  const tiles = find(el, 'l7-pick');
+  await tiles[0].fire('click'); await tick();
+  assert.deepEqual(opened, ['store_sales'], 'the picked tile opens its panel');
+  assert.equal(chartTitle(el), 'Store sales by day', 'and the chart stays');
+  await tiles[1].fire('click'); await tick();
+  assert.deepEqual(opened, ['store_sales'], 'another tile only switches the chart');
+  assert.equal(chartTitle(el), 'Ad spend by day');
+  for (const t of tiles) {
+    assert.equal(t.getAttribute('aria-label'), null, 'no label over the pill, vs line and goal');
+    assert.equal(text(find(t, 'l7-sr')[0]), 'Chart ');
+  }
+});
+await ok('Home main card (review 12-10): a saved MER pick draws its goal line on the first paint, even when the ratios read last', async () => {
+  const { saveSetting } = await import('../data.js');
+  saveSetting('home7:chart', 'mer');
+  const late = [];
+  const x = home((key, w) => (key === 'store_mer' || key === 'cac'
+    ? new Promise(r => late.push(() => r({ ...fake(key, w), goal: { value: key === 'store_mer' ? 2.5 : 40 } })))
+    : Promise.resolve(fake(key, w))));
+  const el = x.hero();
+  await tick(); await tick();
+  assert.equal(find(el, 'l7-one-lg')[0].children.length, 0, 'the chart waits for the goal');
+  late.forEach(f => f());
+  await tick(); await tick(); await tick();
+  assert.equal(chartTitle(el), 'MER by day');
+  assert.match(text(find(el, 'l7-one-lg')[0]), /Goal/, 'the goal is drawn the first time');
+  saveSetting('home7:chart', null);
+});
+await ok('Home main card (review 12-10): the answer line drops a clause with no number, never "No data of ad spend"', async () => {
+  const x = home(async (key, w) => (key === 'ad_spend' || key === 'store_mer' || key === 'cac' ? { ...fake(key, w), value: null } : fake(key, w)));
+  const el = x.hero();
+  await tick(); await tick();
+  const ans = find(el, 'l7-hero-ans')[0].children.map(c => (typeof c === 'string' ? c : text(c))).join(''); // the mini DOM keeps text parts as strings
+  assert.equal(ans, '$100 in store sales.');
+  assert.doesNotMatch(ans, /No data|ad spend|null/);
+  const src = fs.readFileSync(path.join(ROOT, 'pages/home/v7.js'), 'utf8');
+  assert.match(src, /missing \? 'New customers not read yet'/, 'today with no store read: not read yet, never 0 new customers');
+});
 done('card-habits');

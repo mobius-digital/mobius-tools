@@ -35,7 +35,7 @@ export const RELEASES = [
         text: 'The top of Home is one card: store sales, ad spend, MER and cost per new customer side by side, with one chart under them for the dates you picked.',
         bullets: [
           ['Point at a day.', 'The chart shows all four numbers for that day in one box.'],
-          ['Tap a number.', 'The chart switches to it. Store sales is the default, and your pick is remembered.'],
+          ['Tap a number.', 'The chart switches to it; tap it again to open it. Store sales is the default, and your pick is saved on this device.'],
           ['Today by the hour.', 'Pick Today and the chart goes hour by hour, so the separate Today so far card is gone. Sales by day is gone too: the main chart does its job.'],
         ],
         link: { line: 'home', tab: 'index' } },

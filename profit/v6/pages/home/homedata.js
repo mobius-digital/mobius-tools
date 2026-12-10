@@ -228,22 +228,6 @@ export function channelTable(t) {
   return out.map((r, i) => ({ ...r, share: sh[i] }));
 }
 
-/** Not ad platforms: their credited sales are not "ad sales". */
-const NOT_ADS = new Set(['email', 'sms', 'klaviyo', 'attentive', 'postscript', 'omnisend', 'rest', 'amazon', 'organic', 'direct', 'extra']);
-/** Credited sales split: ads (Meta, Google, TikTok, ...) apart from email and SMS (audit 12-06: Lucky's "Ad sales
-    credited" $93,078 was ads $79,903 plus email $13,176). store: store sales, for the share. Pure.
-    -> { ads, email, adsShare } (null where nothing came through) */
-export function creditedSplit(rows, store) {
-  let ads = 0, email = 0, anyAds = false, anyEmail = false;
-  for (const r of rows || []) {
-    if (!r || !okNum(r.revenue)) continue;
-    if (/^(email|sms|klaviyo|attentive|postscript|omnisend)$/.test(r.id)) { email += +r.revenue; anyEmail = true; }
-    else if (!NOT_ADS.has(r.id)) { ads += +r.revenue; anyAds = true; }
-  }
-  ads = anyAds ? r2(ads) : null; email = anyEmail ? r2(email) : null;
-  return { ads, email, adsShare: ads != null && okNum(store) && +store > 0 ? ads / +store : null };
-}
-
 /** Today's store read is missing (audit 12-06: Yak at 7 PM read $0 sales, 0 orders, 0.00x against $151 of ad spend):
     no sales number; or $0 with no hourly read behind it; or $0 while ads spent today (live Yak: 14 hours of $0
     sales next to $151 of spend is a stalled read, not a day with no orders); or $0 with the hours stopping more than
@@ -266,13 +250,6 @@ export function hourIn(tz, now = new Date()) {
 export function merNote(m) {
   if (!m || m.value == null || !m.includes) return null;
   return m.scope === 'all' || /Amazon/.test(m.includes) ? m.includes : null;
-}
-
-/** The hero's line when there is no day by day line to draw: the one-day words only on a one-day window, and the
-    pointer to Today so far only when that card is on the page (audit 12-06: a 7-day window said "One day"). */
-export function heroOneDayLine({ days, partial, todayCard } = {}) {
-  if (days === 1) return partial ? (todayCard ? 'Today so far. The day by hour is in Today so far below.' : 'Today so far.') : (todayCard ? 'One day: the day by hour is in Today so far below.' : 'One day.');
-  return 'No day by day numbers for these dates yet.';
 }
 
 /** The hero's words when Store sales has no number (audit 12-06, VetriPaws): why, in plain words. m: the metric. */
@@ -301,7 +278,8 @@ export function dayRows({ sales = [], spend = [], nc = [] } = {}) {
 
 /** Day rows grouped by 'day', 'week' (Monday first) or 'month': sums per bucket. A ratio counts only the days that
     have both of its parts (a week with one day of spend missing is that week's other days), so a gap never pulls a
-    ratio up or down. -> [{ from, to, days, sales, spend, nc, mer, cac }] */
+    ratio up or down; merOut and cacOut count the days a ratio left out, so the tooltip can say so.
+    -> [{ from, to, days, sales, spend, nc, mer, cac, merOut, cacOut }] */
 export function bucketRows(rows = [], grain = 'day') {
   const keyOf = d => {
     if (grain === 'day') return d;
@@ -312,17 +290,40 @@ export function bucketRows(rows = [], grain = 'day') {
   for (const r of rows) {
     const k = keyOf(r.date);
     let b = out[out.length - 1];
-    if (!b || b.key !== k) out.push(b = { key: k, from: r.date, to: r.date, days: 0, s: [], p: [], n: [], ms: 0, mp: 0, mOk: false, cp: 0, cn: 0, cOk: false });
+    if (!b || b.key !== k) out.push(b = { key: k, from: r.date, to: r.date, days: 0, s: [], p: [], n: [], ms: 0, mp: 0, mOk: false, cp: 0, cn: 0, cOk: false, mOut: [], cOut: [] });
     b.to = r.date; b.days++;
     if (r.sales != null) b.s.push(r.sales);
     if (r.spend != null) b.p.push(r.spend);
     if (r.nc != null) b.n.push(r.nc);
-    if (r.sales != null && r.spend != null) { b.ms += r.sales; b.mp += r.spend; b.mOk = true; }
-    if (r.spend != null && r.nc != null) { b.cp += r.spend; b.cn += r.nc; b.cOk = true; }
+    if (r.sales != null && r.spend != null) { b.ms += r.sales; b.mp += r.spend; b.mOk = true; } else b.mOut.push(r.spend == null ? 'ad spend' : 'store sales');
+    if (r.spend != null && r.nc != null) { b.cp += r.spend; b.cn += r.nc; b.cOk = true; } else b.cOut.push(r.spend == null ? 'ad spend' : 'new customers');
   }
   const tot = a => (a.length ? r2(a.reduce((t, v) => t + v, 0)) : null);
   return out.map(b => ({ from: b.from, to: b.to, days: b.days, sales: tot(b.s), spend: tot(b.p), nc: tot(b.n),
-    mer: b.mOk && b.mp > 0 ? b.ms / b.mp : null, cac: b.cOk && b.cn > 0 ? b.cp / b.cn : null }));
+    mer: b.mOk && b.mp > 0 ? b.ms / b.mp : null, cac: b.cOk && b.cn > 0 ? b.cp / b.cn : null, merOut: b.mOut, cacOut: b.cOut }));
+}
+
+/** The words for the days a week or month ratio left out: '1 day without ad spend left out of MER'. out: the
+    bucketRows merOut or cacOut list (what each left-out day was missing). -> string or null */
+export function leftOutText(out, what) {
+  if (!out || !out.length) return null;
+  const n = out.length, why = out.every(x => x === out[0]) ? out[0] : 'a number';
+  return n + (n === 1 ? ' day' : ' days') + ' without ' + why + ' left out of ' + what;
+}
+
+/** The period before, lined up with the chart's buckets: each bucket gets the sum of the same number of days from
+    the period before, in order (the period before is the same length, so day 1 sits beside day 1). A week of 7 days
+    is never set beside a stray day: a bucket whose span the period before does not fill is null.
+    buckets: bucketRows rows; prevSeries: [{ date, value }]. -> [number | null] */
+export function alignPrev(buckets = [], prevSeries = []) {
+  const vals = (prevSeries || []).filter(p => p && p.date).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).map(p => (okNum(p.value) ? +p.value : null));
+  let i = 0;
+  return buckets.map(b => {
+    const part = vals.slice(i, i + b.days); i += b.days;
+    if (part.length < b.days) return null;
+    const nums = part.filter(v => v != null);
+    return nums.length ? r2(nums.reduce((t, v) => t + v, 0)) : null;
+  });
 }
 
 /** Today hour by hour for the main card, from metrics.todayByHour's hours ({ hour, sales, spend, running }). Hours
@@ -363,6 +364,8 @@ export function mainTip(r, { pick = 'sales', grain = 'day', name = '', merWord =
     { cls: pick === 'cac' ? 'cur' : 'none', label: 'Cost per new customer', value: hour ? 'Not by the hour' : f(r.cac, 'money') },
   ];
   if (prev != null) lines.push({ cls: 'cmp', label: prevName, value: f(prev, 'money') });
-  const note = hour ? 'New customers are not read by the hour' : r.nc != null ? fmt.count(r.nc) + ' new customers' : 'New customers not read';
-  return { title: name, lines, note };
+  const notes = [hour ? 'New customers are not read by the hour' : r.nc != null ? fmt.count(r.nc) + ' new customers' : 'New customers not read'];
+  /* a week or month: say which days a ratio left out (a day without ad spend is not in that week's MER) */
+  if (!hour && grain !== 'day') notes.push(leftOutText(r.merOut, merWord), leftOutText(r.cacOut, 'cost per new customer'));
+  return { title: name, lines, note: notes.filter(Boolean).join('. ') };
 }

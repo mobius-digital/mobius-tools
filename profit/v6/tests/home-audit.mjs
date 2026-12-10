@@ -12,13 +12,10 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 await useFixtures();
 
-await ok('11: the hero says why there is no number, never "null" or a one-day line on a 7-day window', () => {
+await ok('11: the hero says why there is no number, never "null"', () => {
   const t = HD.heroEmptyText({ value: null, state: 'not_connected', stateNote: 'Triple Whale is not connected' });
   assert.equal(t, 'No store sales: Triple Whale is not connected.');
   assert.doesNotMatch(HD.heroEmptyText({ value: null, state: 'pending', stateNote: null }), /null|undefined/);
-  assert.equal(HD.heroOneDayLine({ days: 7, partial: false, todayCard: true }), 'No day by day numbers for these dates yet.');
-  assert.match(HD.heroOneDayLine({ days: 1, partial: true, todayCard: true }), /Today so far below/);
-  assert.doesNotMatch(HD.heroOneDayLine({ days: 1, partial: true, todayCard: false }), /below/, 'no pointer to a card that is not there');
   const v7 = read('pages/home/v7.js');
   assert.doesNotMatch(v7, /fig\(sales\.value, money, \{ cls: 'l7-hn' \}\),\s*\n\s*dp != null/, 'the hero no longer hands replaceChildren a null child');
 });
@@ -45,14 +42,6 @@ await ok('13: today with no store read is "No store read yet today", a real $0 h
   assert.equal((read('pages/home/v7.js').match(/l7-mernote/g) || []).length, 1, 'every MER label carries l7-mernote');
   assert.match(read('v7-system.css'), /\.l7-home \.l7-hstats \.l7-wn\.l7-mernote \{ display: block; \}/);
   assert.match(read('pages/home/v7.js'), /No store read yet today/);
-});
-
-await ok('20: Ad sales credited is ads only; email and SMS sit apart; share of store sales', () => {
-  /* Lucky: $93,078 was ads $79,903 plus email $13,176 */
-  const s = HD.creditedSplit([{ id: 'meta', revenue: 60000 }, { id: 'google', revenue: 19903 }, { id: 'email', revenue: 13176 }, { id: 'rest', revenue: 500 }, { id: 'amazon', revenue: 900 }], 100000);
-  assert.equal(s.ads, 79903); assert.equal(s.email, 13176); assert.ok(Math.abs(s.adsShare - 0.79903) < 1e-9);
-  const none = HD.creditedSplit([{ id: 'email', revenue: 205.98 }], 1243);
-  assert.equal(none.ads, null, 'today with only email credited: no ad sales, never $205.98 as ad sales');
 });
 
 await ok('21: shares add up to exactly 100%, and every brand gets Meta, Google, Email and SMS and Direct', () => {
@@ -85,7 +74,7 @@ await ok('28 and 42: one bar has no Best or Average line; the period-before line
   assert.match(v7, /prev \? h\('span', null, h\('i', \{ class: 'sw '/, 'the period before has its own legend key');
 });
 
-await ok('19, 29, 41: the shared panel opens from Home, the glass pick is one for every brand, Data only drops the AI card', async () => {
+await ok('19, 29, 41: the shared panel opens from Home, the chart pick is one for every brand, Data only drops the AI card', async () => {
   const v7 = read('pages/home/v7.js');
   assert.match(v7, /import\('\.\.\/metric\/index\.js'\)/);
   /* 12-10: the glass is gone (all four numbers show at once); the Open button opens the charted number's panel, and
@@ -94,10 +83,6 @@ await ok('19, 29, 41: the shared panel opens from Home, the glass pick is one fo
   assert.match(v7, /this\.openMetric\(MAIN\.find\(m => m\.id === pick\)\.key\)/);
   assert.match(v7, /export const CHART_KEY = 'home7:chart'/);
   assert.doesNotMatch(v7, /Suggestions are off for this brand/);
-  const { saveSetting, settingNow } = await import('../data.js');
-  saveSetting('home7:glass', 'cac');
-  assert.equal(settingNow('home7:glass'), 'cac');
-  saveSetting('home7:glass', null);
 });
 
 await ok('30: the Store MER strip says its window (Dec 7: the page dates, read live, no check-in time)', async () => {

@@ -1758,20 +1758,6 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 /* ---------- frame pass (2026-12-05): the badge reads, Send a note sits in the rail foot ---------- */
 :root[data-look="v7"] .rbtn .badge { min-width: 20px; height: 20px; padding: 0 5px; font-size: 12px; line-height: 20px; top: 0; right: -2px; }
 
-/* Home hero, one tile row (Home mock 12-05): over 1000px the glass floats and CAC is a tile; under it the glass is
-   the row's first tile and the CAC tile steps out (the glass can show CAC), so no figure shows twice */
-.l7-gtile { display: none; }
-@media (max-width: 1000px) {
-  .l7-home .l7-gchips { display: none; }
-  .l7-home .l7-hstat.dup { display: none; }
-  .l7-home .l7-gtile { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-}
-.l7-gsw2 { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; margin: -6px 0 0 -8px; padding: 0 8px; border: 0; border-radius: var(--pill); background: none; color: var(--muted); font: inherit; font-size: var(--t1); font-weight: 600; cursor: pointer; }
-.l7-gsw2 .ic { width: 14px; height: 14px; }
-.l7-gsw2:active, .l7-gopen:active { transform: scale(.97); }
-@media (hover: hover) { .l7-gsw2:hover { background: var(--sunk); color: var(--ink); } }
-.l7-gopen { border: 0; background: none; padding: 0; color: var(--ink); font: inherit; cursor: pointer; text-align: left; }
-.l7-gtile .l7-ok { font-size: var(--t1); }
 /* a phone keeps the four tiles two across; the breakdown lines move into each tile's pop-up */
 @media (max-width: 767px) { .l7-home .l7-hstats .l7-wn { display: none; } .l7-home .l7-hstats .l7-wn.l7-mernote { display: block; } }
 /* the Store MER label (what its top and bottom hold) is part of the number: it stays on a phone */
@@ -1807,8 +1793,22 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 @media (max-width: 767px) {
   .l7-one .l7-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .l7-home .l7-hstats .l7-wn.l7-keep { display: block; }
-  .l7-one-ch { padding-top: 16px; }
-  .l7-one-ch .l7-btn { width: 100%; }
+  /* phone (Fable 12-10): the chart starts on the first screen. Title and key on one line, the two over time chips on
+     one line, Open under the chart (the Chart / Table switch keeps its 44px halo: Cole 12-06 found it too big) */
+  .l7-one-ch { padding-top: 16px; gap: 8px 12px; }
+  .l7-one-ch .sp { display: none; }
+  .l7-one-ch .l7-trend { flex: 1 1 100%; flex-wrap: nowrap; min-width: 0; padding: 0; }
+  .l7-one-ch .l7-trend .l7-chip { min-width: 0; flex: 0 1 auto; padding-left: 12px; padding-right: 10px; gap: 4px; }
+  .l7-one-ch .l7-trend .l7-chip .ic:not(.cv) { display: none; }
+  .l7-one-ch .l7-trend .l7-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .l7-one-foot { padding: 4px 12px 0; }
+  .l7-one-foot .l7-btn { width: 100%; height: 44px; }
+  /* the pill stays on each number; its "vs $X the period before" words are read out but not shown (they took two
+     lines a tile), the same way the breakdown lines already leave a phone. The tooltip and the table hold them */
+  .l7-one .l7-pick .l7-vs > span:not(.l7-state) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .l7-one .l7-pick { position: relative; }
+  /* the Chart / Table switch: a 44px halo (28px button and 8px each side) */
+  .l7-one .l7-view-sw .l7-segc button::after { content: ''; position: absolute; inset: -8px -2px; }
 }
 /* Where sales came from: the channel table's name cell */
 .l7-chn { display: inline-flex; align-items: center; gap: 10px; }
