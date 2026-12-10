@@ -2239,8 +2239,9 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 @media (hover: hover) { :root[data-look="v7"] .rail-chev:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 8%, transparent); }
   :root[data-look="v7"] .rail-row.on .rail-chev:hover { background: color-mix(in oklab, var(--act-ink) 14%, transparent); } }
 :root[data-look="v7"][data-rail="icons"] .rail-chev { display: none; }
-/* open rail: the tabs drop open in place (rows grow from 0 to their height; each link slides in a beat after the last) */
-:root[data-look="v7"][data-rail="open"] .rail7 .rail-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--d-sheet) var(--ease-slide); }
+/* open rail: the tabs drop open in place (the space opens at once, no height animation, DESIGN.md 6; each link fades
+   and slides in a beat after the last, transform and opacity only) */
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-sub { display: grid; grid-template-rows: 0fr; }
 :root[data-look="v7"][data-rail="open"] .rail7 .rail-item.open > .rail-sub { grid-template-rows: 1fr; }
 :root[data-look="v7"][data-rail="open"] .rail7 .rail-sub-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding-left: 32px; }
 :root[data-look="v7"][data-rail="open"] .rail7 .rail-item.open > .rail-sub > .rail-sub-in { padding-top: 2px; padding-bottom: 4px; }
@@ -2260,9 +2261,10 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 :root[data-look="v7"][data-rail="open"] .rail7 .rail-back .rail-l { color: var(--ink-2); }
 /* folded: the icon rail as before, a hairline between groups instead of their names */
 :root[data-look="v7"][data-rail="icons"] .rail7 { align-items: center; }
-:root[data-look="v7"][data-rail="icons"] .rail7 .rail-list { align-items: center; gap: 8px; overflow: visible; }
-/* a short screen scrolls the icons (their name tips go; the flyouts are fixed, so they still show) */
-@media (max-height: 760px) { :root[data-look="v7"][data-rail="icons"] .rail7 .rail-list { overflow-y: auto; } :root[data-look="v7"][data-rail="icons"] .rail7 .rail-l[data-label]::after { display: none; } }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-list { align-items: center; gap: 8px; }
+/* the icons scroll inside the rail at every height, so the foot never sits on them; the flyouts are fixed and the
+   name tips are the shared tooltip (kit.js), so neither is clipped by the scroll */
+:root[data-look="v7"] .rail7 .rail-l::after { display: none; }
 :root[data-look="v7"][data-rail="icons"] .rail7 .rail-gh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
 :root[data-look="v7"][data-rail="icons"] .rail7 .rail-grp + .rail-grp { padding-top: 8px; border-top: 1px solid var(--line); }
 /* folded: the flyout card, grown from its icon (left middle), --d-fast in and 70% of it out */
@@ -2284,21 +2286,28 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 @media (prefers-reduced-motion: reduce) {
   :root[data-look="v7"] .rail7 .rail-sub, :root[data-look="v7"] .rail-chev .ic { transition-duration: 0s !important; }
   :root[data-look="v7"] .rail7 .rail-s, :root[data-look="v7"][data-rail="icons"] .rail7 .rail-sub { transform: none !important; }
+  /* a press tints instead of shrinking */
+  :root[data-look="v7"] :is(.rail-fold, .rail7 .rail-l, .rail7 .rail-s, .l7-ov-row):active { transform: none; background-color: color-mix(in oklab, var(--ink) 10%, transparent); }
 }
-:root[data-look="v7"][data-motion="reduced"] .rail7 .rail-sub { transition-duration: 0s !important; }
+:root[data-look="v7"][data-motion="reduced"] .rail7 .rail-sub, :root[data-look="v7"][data-motion="reduced"] .rail-chev .ic { transition-duration: 0s !important; }
+:root[data-look="v7"][data-motion="reduced"] .rail7 .rail-s, :root[data-look="v7"][data-motion="reduced"][data-rail="icons"] .rail7 .rail-sub { transform: none !important; }
+:root[data-look="v7"][data-motion="reduced"] :is(.rail-fold, .rail7 .rail-l, .rail7 .rail-s, .l7-ov-row):active { transform: none; background-color: color-mix(in oklab, var(--ink) 10%, transparent); }
 /* short screens, open rail: tighter rows */
 @media (max-height: 820px) { :root[data-look="v7"][data-rail="open"] .rail7 .rail-l { height: 34px; } :root[data-look="v7"][data-rail="open"] .rail7 .rail-s { min-height: 30px; } }
 
 /* the breadcrumb in the top bar: Area > Tab, the area a link */
-:root[data-look="v7"] .v7-crumb { flex: none; min-width: 0; margin-left: 8px; }
+:root[data-look="v7"] .v7-crumb { flex: 0 1 auto; min-width: 0; overflow: hidden; margin-left: 2px; padding: 4px 6px; }
 :root[data-look="v7"] .v7-crumb ol { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--t2); white-space: nowrap; }
 :root[data-look="v7"] .v7-crumb li { display: flex; align-items: center; gap: 6px; min-width: 0; }
 :root[data-look="v7"] .v7-crumb a { color: var(--muted); font-weight: 500; text-decoration: none; border-radius: var(--r3); padding: 4px 6px; margin: -4px -6px; transition: color var(--d-fast) ease; }
 @media (hover: hover) { :root[data-look="v7"] .v7-crumb a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } }
 :root[data-look="v7"] .v7-crumb a:focus-visible { outline: none; box-shadow: var(--focus); }
-:root[data-look="v7"] .v7-crumb [aria-current] { color: var(--ink); font-weight: 600; }
+:root[data-look="v7"] .v7-crumb li:first-child { flex: none; }
+:root[data-look="v7"] .v7-crumb [aria-current] { color: var(--ink); font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 :root[data-look="v7"] .v7-crumb .v7-crumb-sep { width: 14px; height: 14px; color: var(--muted); flex: none; }
 @media (max-width: 1180px) { :root[data-look="v7"] .v7-crumb { display: none; } }
+/* the open rail takes 264px: under 1281px the bar has no room for it beside the controls */
+@media (max-width: 1280px) { :root[data-look="v7"][data-rail="open"] .v7-crumb { display: none; } }
 
 /* Area > Overview where the area has no summary page yet (pages/overview): one tile per tab, a link each */
 .l7-ov { display: flex; flex-direction: column; gap: 16px; }

@@ -160,4 +160,35 @@ await ok('the rail code: arrows with aria-expanded, flyouts on focus, Escape clo
   assert.match(css, /prefers-reduced-motion: reduce\) \{\n  :root\[data-look="v7"\] \.rail7/);
 });
 
+await ok('review fixes: icon list scrolls, tips in the shared tooltip, crumb shrinks, no height animation, flyout aria', () => {
+  const shell = readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../v7-system.css', import.meta.url), 'utf8');
+  const menu2 = css.slice(css.indexOf('Menu v2: the rail'));
+  assert.doesNotMatch(menu2, /\.rail-list \{[^}]*overflow: visible/, 'the folded list scrolls at every height');
+  assert.match(menu2, /\.rail7 \.rail-l::after \{ display: none; \}/, 'no clipped ::after name tips');
+  assert.match(shell, /tooltip\(link, \(\) => \(railOpen\(\) \? null : l\.label\)\)/);
+  assert.doesNotMatch(menu2, /transition: grid-template-rows/, 'the accordion animates transform and opacity only');
+  assert.match(menu2, /\.v7-crumb \{ flex: 0 1 auto; min-width: 0;/);
+  assert.match(menu2, /max-width: 1280px\) \{ :root\[data-look="v7"\]\[data-rail="open"\] \.v7-crumb \{ display: none; \}/);
+  assert.match(menu2, /\[data-motion="reduced"\] \.rail7 \.rail-s/);
+  assert.match(shell, /'aria-haspopup': tabs && folded \? 'true' : null/);
+  assert.match(shell, /setTimeout\(go, 120\)/, 'the accordion switch does not wait on frames alone');
+  assert.match(shell, /!\(e && e\.detail === 0\)/, 'no slide when folded from the keyboard');
+});
+await ok('Ask keeps the old page ids for moved pages', async () => {
+  const { screenOf } = await import('../pages/ask/model.js');
+  v7(() => {
+    assert.equal(screenOf({ route: { view: 'brand', brand: 'x', line: 'tasks', tab: 'index' } }).screen_id, 'my-day/index');
+    assert.equal(screenOf({ route: { view: 'brand', brand: 'x', line: 'board', tab: 'index' } }).screen_id, 'creative/production');
+    assert.equal(screenOf({ route: { view: 'brand', brand: 'x', line: 'files', tab: 'index' } }).screen_id, 'creative/library');
+    assert.equal(screenOf({ route: { view: 'brand', brand: 'x', line: 'calendar', tab: 'index' } }).screen_id, 'plan/calendar');
+    assert.equal(screenOf({ route: { view: 'brand', brand: 'x', line: 'ads', tab: 'meta' } }).screen_id, 'ads/meta');
+  });
+});
+await ok('renamed summary tabs title themselves Overview in the new look', async () => {
+  const pace = (await import('../pages/plan/pace.js')).default, sales = (await import('../pages/store/sales.js')).default, value = (await import('../pages/customers/value.js')).default;
+  v7(() => { for (const p of [pace, sales, value]) assert.equal(p.title(), 'Overview'); });
+  assert.deepEqual([pace.title(), sales.title(), value.title()], ['Pace', 'Sales', 'Customer value']);
+});
+
 done('menu-v2');

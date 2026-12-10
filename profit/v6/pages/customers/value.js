@@ -19,7 +19,8 @@ const COHORT_COST = 'That month’s ad spend over Triple Whale’s new customer 
 const SRC_NAME = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', other_ads: 'Other ads', email: 'Email and SMS', own: 'Organic and direct' };
 
 export default {
-  title: 'Customer value',
+  /* Menu v2: the new look calls this tab Customers > Overview */
+  title: () => (isV7() ? 'Overview' : 'Customer value'),
   controls: ['range'],
   async load(ctx) {
     if (!ctx.brand) return { agency: true };
@@ -32,7 +33,7 @@ export default {
   },
   render(el, ctx, d) {
     customersStyles();
-    ctx.setHead({ title: 'Customer value', asOf: d && d.asOf ? new Date(d.asOf).toISOString() : null,
+    ctx.setHead({ title: isV7() ? 'Overview' : 'Customer value', sub: isV7() ? 'Customer value: what a customer is worth over time' : null, asOf: d && d.asOf ? new Date(d.asOf).toISOString() : null,
       sources: d && d.answer ? [{ id: 'triple_whale', name: 'Triple Whale orders', asOf: d.asOf, state: 'ok' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Customer value is read one brand at a time.' })); return; }
     if (d.noHistory) { el.append(empty({ title: NEEDS_HISTORY.title, text: NEEDS_HISTORY.text, icon: 'clock' })); return; }

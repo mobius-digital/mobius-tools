@@ -321,7 +321,7 @@ function foldRail(e) {
   applyRail(open);
   drawRail7();
   /* the page slides over to its new place (one transform, FLIP) instead of jumping; reduced motion: it just moves */
-  if (main && main.animate && !motionReduced()) {
+  if (main && main.animate && !motionReduced() && !(e && e.detail === 0)) {
     const dx = x0 - main.getBoundingClientRect().left;
     if (Math.abs(dx) > 1) main.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.22,.9,.26,1)' });
   }
@@ -335,8 +335,13 @@ function railItem7(r, l, { open, current }) {
   const on = l.id === r.line || (l.id === 'tasks' && r.line === 'my-day');
   const tabs = l.tabs && l.tabs.length > 1 ? l.tabs : null;
   const first = tabs ? tabs[0].id : '';
+  const folded = !railOpen();
   const link = h('a', { class: 'rail-l' + (on ? ' on' : '') + (l.id === 'sale-day' ? ' rail-sale' : ''), href: lineHref(r, l, first), 'aria-current': on && !tabs ? 'page' : null,
-    dataset: { line: l.id, ...(tabs ? {} : { label: l.label }) } }, ic(l.icon || 'grid'), h('span', { class: 'rail-t' }, l.label));
+    /* folded, an icon with pages opens a flyout: say so (aria-expanded follows the card) */
+    'aria-haspopup': tabs && folded ? 'true' : null, 'aria-expanded': tabs && folded ? 'false' : null,
+    dataset: { line: l.id } }, ic(l.icon || 'grid'), h('span', { class: 'rail-t' }, l.label));
+  /* folded, a line with no pages shows its name in the shared tooltip (body level, so the scrolling list never clips it) */
+  if (!tabs) tooltip(link, () => (railOpen() ? null : l.label));
   const item = h('div', { class: 'rail-item' + (on ? ' on' : ''), dataset: { line: l.id } }, h('div', { class: 'rail-row' + (on ? ' on' : '') }, link));
   if (!tabs) return item;
   const id = 'rail-sub-' + (++SUB_ID);
@@ -387,12 +392,14 @@ function flyout(item, link, sub) {
     sub.style.left = Math.round(S.rail.getBoundingClientRect().right + 8) + 'px';
     item.classList.toggle('fly-instant', !!instant);
     item.classList.add('fly');
+    link.setAttribute('aria-expanded', 'true');
     sub.removeAttribute('inert');
     FLY_OPEN = item;
   };
   const hide = it => {
     const sb = it.querySelector('.rail-sub');
     it.classList.remove('fly');
+    const ln = it.querySelector('.rail-l[aria-haspopup]'); if (ln) ln.setAttribute('aria-expanded', 'false');
     if (!railOpen() && sb) sb.setAttribute('inert', '');
     if (FLY_OPEN === it) { FLY_OPEN = null; FLY_WARM = Date.now(); }
   };
@@ -456,9 +463,13 @@ function drawRail7() {
     const a = cur.offsetTop - list.offsetTop, b = a + cur.offsetHeight;
     if (a < list.scrollTop || b > list.scrollTop + list.clientHeight) list.scrollTop = Math.max(0, a - 48);
   });
-  if (accNow !== target) requestAnimationFrame(() => requestAnimationFrame(() => {
-    for (const it of S.rail.querySelectorAll('.rail-item.has-sub')) setAcc(it, it.dataset.line === target);
-  }));
+  if (accNow !== target) {
+    /* two frames so the old state paints first; a timer too, since a background tab gets no frames */
+    let done = false;
+    const go = () => { if (done) return; done = true; for (const it of S.rail.querySelectorAll('.rail-item.has-sub')) setAcc(it, it.dataset.line === target); };
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    setTimeout(go, 120);
+  }
 }
 
 /* Back to a brand from the agency view: the brand the brand lines point at when there are any, else the brand of
@@ -477,7 +488,9 @@ const doorBrand = ss => areasFor('agency', ss.role, { brands: ss.brands || [], l
 /* The agency lines sit behind ONE labeled rail link in a brand view: it opens All brands as a normal page in the
    main area (a popover there read as a stray side panel). The agency view lists every agency line in the rail. */
 function agencyLink(ag) {
-  return h('a', { class: 'rail-l', href: ag.href, dataset: { line: 'agency' } }, ic('grid'), h('span', null, ag.label));
+  const a = h('a', { class: 'rail-l', href: ag.href, dataset: { line: 'agency' } }, ic('grid'), h('span', null, ag.label));
+  if (isV7()) tooltip(a, () => (railOpen() ? null : ag.label));
+  return a;
 }
 
 /* ---------- theme: a visible sun / moon in the top bar (the profile menu keeps its own) ---------- */
@@ -853,6 +866,10 @@ function drawTabbar() {
   swap(S.tabbar, ...tabs.map(l => { const on = l.id === r.line || (l.id === 'home' && r.line === 'sale-day'); return h('a', { class: 'tb-i' + (on ? ' on' : ''), href: lineHref(r, l), 'aria-current': on ? 'page' : null }, ic(l.icon || 'grid'), h('span', null, l.label)); }),
     (() => { const b = h('button', { type: 'button', class: 'tb-i' + (inMore ? ' on' : ''), 'aria-haspopup': 'dialog' }, ic('more'), h('span', null, 'More')); b.addEventListener('click', moreSheet); return b; })());
 }
+/* the brand lines under their group names (Numbers, Work), as rows of the More sheet */
+function groupedRows(r, ss, keep, row) {
+  return areaGroups(r, ss).flatMap(g => { const ls = g.lines.filter(keep); return ls.length ? [g.group ? h('div', { class: 'grp' }, g.group) : null, ...ls.map(l => row(l))] : []; });
+}
 function moreSheet() {
   const ss = S.session || {};
   const r = parse(S.route);
@@ -866,10 +883,11 @@ function moreSheet() {
     const b = doorBrand(ss);
     const areas = areaLines(r, ss).filter(l => l.id !== 'sale-day');
     list = h('div', { class: 'more-list' }, canNote(ss) ? h('button', { type: 'button', class: 'more-note', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null, ag.filter(l => !PHONE_AGENCY_TABS.includes(l.id)).map(l => row(l)),
-      isV7() ? row({ id: 'tasks', label: 'Tasks', icon: 'day' }, hrefOf('agency', 'all', 'tasks')) : row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf('agency', 'all', 'my-day')),
+      /* the new look: Tasks sits once, in the brand's Work group below */
+      isV7() ? null : row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf('agency', 'all', 'my-day')),
       b ? h('div', { class: 'grp' }, b.name) : null,
-      b ? h('a', { class: 'more-door', href: hrefOf('brand', b.slug, 'home'), onClick: () => sh && sh.close() }, isV7() ? null : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Back to ' + b.name), ic('chevron-right', 'chev')) : null,
-      ...areas.filter(l => l.id !== 'home').map(l => row(l)),
+      b ? h('a', { class: 'more-door', href: hrefOf('brand', b.slug, 'home'), onClick: () => sh && sh.close() }, isV7() ? ic('back') : h('span', { class: 'bm', 'aria-hidden': 'true' }, initials(b.name)), h('span', null, 'Back to ' + b.name), ic('chevron-right', 'chev')) : null,
+      ...(isV7() ? groupedRows(r, ss, l => l.id !== 'home' && l.id !== 'sale-day', row) : areas.filter(l => l.id !== 'home').map(l => row(l))),
       pv.length ? h('div', { class: 'grp' }, 'Preview') : null, ...pv.map(l => row(l, '#/' + l.id + (b ? '/' + b.slug : ''))),
       h('div', { class: 'grp' }, 'Account'),
       row({ id: 'settings', label: 'Brand settings', icon: 'gear' }, hrefOf('brand', b ? b.slug : 'all', 'settings')),
@@ -878,7 +896,7 @@ function moreSheet() {
     const keep = l => !PHONE_TABS.includes(l.id) && l.id !== 'sale-day';
     const areas = areaLines(r, ss).filter(keep);
     /* the new look: the brand lines under their group names (Numbers, Work), Tasks among them */
-    const grouped = isV7() ? areaGroups(r, ss).flatMap(g => { const ls = g.lines.filter(keep); return ls.length ? [g.group ? h('div', { class: 'grp' }, g.group) : null, ...ls.map(l => row(l))] : []; }) : null;
+    const grouped = isV7() ? groupedRows(r, ss, keep, row) : null;
     list = h('div', { class: 'more-list' }, canNote(ss) ? h('button', { type: 'button', class: 'more-note', onClick: () => { sh && sh.close(); openNote(); } }, ic('edit'), h('span', null, 'Send a note about this page'), ic('chevron-right', 'chev')) : null,
       grouped || areas.map(l => row(l)),
       grouped ? null : row({ id: 'my-day', label: 'My day', icon: 'day' }, hrefOf(r.view, r.brand, 'my-day')),
