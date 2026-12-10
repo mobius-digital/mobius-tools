@@ -1,0 +1,337 @@
+<title>Locus Reporting Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap">
+<style>
+/* Layout: one reading column; Slack-shaped mockups sit in a narrower phone-width frame so what the client sees is what Cole sees here. */
+:root{
+  --bg:#f6f7fa; --paper:#ffffff; --ink:#15192b; --ink2:#4b5169; --mute:#8a90a6; --line:#e2e5ee;
+  --accent:#2f58e3; --accent-bg:#e8edfc; --good:#1f8a4c; --good-bg:#e3f4ea; --bad:#c43d3d; --bad-bg:#fbe7e7; --warn:#b86f0c; --warn-bg:#fff1dc;
+  --slack:#ffffff; --slack-line:#dddfe6; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif; --serif:"Instrument Serif",Georgia,serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101320;--paper:#181c2b;--ink:#eef0f7;--ink2:#b9bed0;--mute:#7e859c;--line:#2a3044;--accent:#7f9cff;--accent-bg:#1f2a4d;--good:#5ccf8a;--good-bg:#153a26;--bad:#ff7b7b;--bad-bg:#45201f;--warn:#f0b35a;--warn-bg:#3f2d10;--slack:#1a1d29;--slack-line:#333748;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101320;--paper:#181c2b;--ink:#eef0f7;--ink2:#b9bed0;--mute:#7e859c;--line:#2a3044;--accent:#7f9cff;--accent-bg:#1f2a4d;--good:#5ccf8a;--good-bg:#153a26;--bad:#ff7b7b;--bad-bg:#45201f;--warn:#f0b35a;--warn-bg:#3f2d10;--slack:#1a1d29;--slack-line:#333748;color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15.5px;line-height:1.5;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 60px}
+.wrap{max-width:860px;margin:0 auto}
+h1{font-family:var(--serif);font-weight:400;font-size:40px;line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-family:var(--serif);font-weight:400;font-size:28px;margin:52px 0 10px;text-wrap:balance}
+h3{font-size:15px;font-weight:600;margin:24px 0 6px}
+p{max-width:68ch;margin:0 0 12px}
+.lede{color:var(--ink2);font-size:17px;max-width:66ch}
+.eyebrow{font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);font-weight:600}
+.verdict{display:grid;gap:10px;margin:22px 0 0}
+.verdict .v{background:var(--paper);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:8px;padding:12px 14px}
+.verdict .v b{display:block;margin-bottom:2px}
+.done{border-left-color:var(--good)}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th{text-align:left;font-weight:600;color:var(--ink2);font-size:12.5px;padding:8px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right}
+.tbl{overflow-x:auto;background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:4px 6px;margin:10px 0 6px}
+.pill{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-bad{background:var(--bad-bg);color:var(--bad)}.p-good{background:var(--good-bg);color:var(--good)}.p-warn{background:var(--warn-bg);color:var(--warn)}.p-acc{background:var(--accent-bg);color:var(--accent)}
+.bar{display:flex;align-items:center;gap:8px;min-width:170px}
+.bar i{display:block;height:10px;border-radius:3px;background:var(--mute)}
+.bar i.b{background:var(--accent)}
+.bar small{color:var(--mute);font-size:12px;white-space:nowrap}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:12px 0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.card h3{margin:0 0 6px}
+.card ul{margin:0;padding-left:18px}
+.card li{margin:3px 0}
+/* Slack mockups */
+.slack{background:var(--slack);border:1px solid var(--slack-line);border-radius:10px;padding:12px 14px;max-width:460px;font-size:14px;line-height:1.42;margin:10px 0}
+.slack .m{display:grid;grid-template-columns:34px 1fr;gap:10px;margin:0 0 10px}
+.slack .m:last-child{margin:0}
+.slack .av{width:34px;height:34px;border-radius:7px;background:var(--accent);color:#fff;display:grid;place-items:center;font-weight:700;font-size:13px}
+.slack .av.bot{background:#6b4fbb}.slack .av.md{background:#1d9a6c}
+.slack .who{font-weight:700}
+.slack .who small{font-weight:400;color:var(--mute);margin-left:6px;font-size:12px}
+.slack .t{white-space:pre-wrap;word-break:break-word}
+.slack .t.long{max-height:230px;overflow:hidden;position:relative;color:var(--ink2)}
+.slack .t.long:after{content:"";position:absolute;left:0;right:0;bottom:0;height:70px;background:linear-gradient(transparent,var(--slack))}
+.slack .thread{color:var(--accent);font-size:12.5px;margin-top:4px}
+.slack .app{display:inline-block;background:var(--line);color:var(--ink2);font-size:10px;padding:0 4px;border-radius:3px;margin-left:4px;vertical-align:middle;font-weight:600}
+.slack .btn{display:inline-block;border:1px solid var(--slack-line);border-radius:4px;padding:2px 9px;font-size:12.5px;font-weight:600;margin:4px 4px 0 0}
+.slack .fold{color:var(--accent);font-size:12.5px}
+.ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;align-items:start}
+.ba .lab{font-size:12px;font-weight:600;color:var(--mute);letter-spacing:.06em;text-transform:uppercase;margin:0 0 4px}
+.note{color:var(--ink2);font-size:13.5px;max-width:68ch}
+/* report page mockup */
+.rep{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;max-width:560px}
+.rep .kp{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.rep .k{border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+.rep .k b{font-size:19px;display:block;font-variant-numeric:tabular-nums}
+.rep .k span{font-size:11.5px;color:var(--mute);display:block}
+.rep .k .d{font-size:11.5px;font-weight:600}
+.rep .wk{display:flex;align-items:flex-end;gap:4px;height:54px;margin:14px 0 2px}
+.rep .wk i{flex:1;background:var(--accent);opacity:.85;border-radius:3px 3px 0 0;position:relative}
+.rep .wk i:after{content:attr(data-d);position:absolute;top:100%;left:0;right:0;text-align:center;font-size:10px;color:var(--mute);font-style:normal;margin-top:2px}
+.rep h4{margin:18px 0 4px;font-size:13.5px}
+.rep ul{margin:0;padding-left:18px;font-size:13.5px}
+.rep .ads{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.rep .ad{border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:11.5px}
+.rep .ad .img{height:70px;background:linear-gradient(135deg,var(--accent-bg),var(--line))}
+.rep .ad div{padding:6px 8px}
+.rep .more{margin-top:14px;border-top:1px dashed var(--line);padding-top:8px;color:var(--mute);font-size:12.5px}
+.phase{display:grid;gap:10px}
+.phase .ph{display:grid;grid-template-columns:70px 1fr;gap:12px;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.phase .ph .n{font-family:var(--serif);font-size:26px;line-height:1;color:var(--accent)}
+.phase .ph ul{margin:4px 0 0;padding-left:18px}
+.kill{color:var(--bad);text-decoration:line-through}
+@media (max-width:640px){.rep .kp{grid-template-columns:repeat(2,1fr)}.rep .ads{grid-template-columns:repeat(2,1fr)}h1{font-size:32px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="wrap">
+<div class="eyebrow">Locus · reporting audit · October 19, 2026</div>
+<h1>Who reads what, and what they should get instead</h1>
+<p class="lede">Every Slack post Locus makes was traced to its code and counted against the real channels for the week of October 12 to 18. Below: the verdict, the clutter in numbers, why a bot called Mobius Digital was talking to clients, and a redesign of the daily, the weekly and the internal morning so each one is read in one glance.</p>
+
+<div class="verdict">
+  <div class="v done"><b>Already changed: the Mobius Digital bot no longer posts to client channels.</b>It was the calendar's "This week and next" and "What we need from you" posts (switch <span style="font-family:var(--mono);font-size:13px">calendarClient</span>, turned on at some point after October 9). Switched off today. Everything a client sees should come from you, as you, once a day.</div>
+  <div class="v"><b>Internal channels are mostly Locus talking to nobody.</b>Across the nine brands, Locus made 286 posts in the internal channels that week against 384 from people, and in Dartee's channel from Thursday to Sunday it was 14 bot posts and zero human ones. The morning card helped, but twelve other jobs still post on their own.</div>
+  <div class="v"><b>The client daily and the weekly are built for reading, not glancing.</b>A daily runs 1,800 to 2,050 characters with up to 19 lines of numbers before any sentence. The weekly page is six screens, and its "what we're doing" is written by the model from the change log, because the Monday call happens two hours after the report has already gone out.</div>
+</div>
+
+<h2>Who is reading, and what they actually want</h2>
+<div class="cols">
+  <div class="card"><h3>The client (brand owner, phone, 10 seconds)</h3><ul>
+    <li>Am I making money this week?</li>
+    <li>Is anything wrong, and are you on it?</li>
+    <li>What are you doing next, and do you need anything from me?</li>
+    <li><b>Gets now:</b> a daily with 5 metric lines per day (10 on a catch-up), a "to finish on plan" lecture, four lead-in bullets, three sentences, two more bullets. On Mondays a weekly post, plus a second post from a bot named Mobius Digital, plus a link to a six-screen page.</li>
+  </ul></div>
+  <div class="card"><h3>The strategist (Ahsan, Noma, 5 minutes at 8am)</h3><ul>
+    <li>What do I have to do today, in money order?</li>
+    <li>Did the client's daily go out, and what did we tell them?</li>
+    <li>What did the client say overnight?</li>
+    <li><b>Gets now:</b> the morning card (good), then its thread with the full calls list and a reminder per owner, then through the day: alerts, test-minimum lines, calendar pings, Ideas cards, Strategist answers, scheduled questions, Monday test calls as a raw bot post, Grunk inventory alerts, Viktor's search-term reports.</li>
+  </ul></div>
+  <div class="card"><h3>Cole (everything, before 6am)</h3><ul>
+    <li>Approve nine drafts fast, catch a wrong number, know what is late.</li>
+    <li><b>Gets now:</b> nine full-length draft cards in #daily-briefs every morning (about 18,000 characters to read before approving), the morning DM, every brand's morning card, the Strategist channel's smoke check and call notes, and the Monday weekly drafts.</li>
+  </ul></div>
+</div>
+
+<h2>The clutter, measured</h2>
+<p>Posts in each brand's channels, October 12 to 18, from the Slack index Locus keeps. "Bot" is every post by an app: Locus, Mobius Digital, Mobius Reports, Strategist, Ideas, Viktor, the inventory alerts.</p>
+<div class="tbl"><table>
+<tr><th>Brand</th><th>Channel</th><th class="n">Bot posts</th><th class="n">People</th><th>Share by Locus and co.</th><th>Worst day</th></tr>
+<tr><td>Dartee</td><td>internal</td><td class="n">34</td><td class="n">22</td><td><div class="bar"><i class="b" style="width:61%"></i><small>61%</small></div></td><td>Oct 12: 11 bot, 8,700 characters</td></tr>
+<tr><td>Grunk Dolfer</td><td>internal</td><td class="n">52</td><td class="n">55</td><td><div class="bar"><i class="b" style="width:49%"></i><small>49%</small></div></td><td>Oct 14: 15 bot posts</td></tr>
+<tr><td>Lucky Golf</td><td>internal</td><td class="n">41</td><td class="n">27</td><td><div class="bar"><i class="b" style="width:60%"></i><small>60%</small></div></td><td>Oct 13: 5 bot, 0 people</td></tr>
+<tr><td>Party Patch</td><td>internal</td><td class="n">27</td><td class="n">6</td><td><div class="bar"><i class="b" style="width:82%"></i><small>82%</small></div></td><td>six of seven days: no human post</td></tr>
+<tr><td>Bonk Golf</td><td>internal</td><td class="n">23</td><td class="n">18</td><td><div class="bar"><i class="b" style="width:56%"></i><small>56%</small></div></td><td>Oct 12: 8 bot, 6,400 characters</td></tr>
+<tr><td>Ice &amp; Gold</td><td>internal</td><td class="n">41</td><td class="n">161</td><td><div class="bar"><i class="b" style="width:20%"></i><small>20%</small></div></td><td>the one channel people really use</td></tr>
+<tr><td>VetriPaws</td><td>internal</td><td class="n">16</td><td class="n">38</td><td><div class="bar"><i class="b" style="width:30%"></i><small>30%</small></div></td><td>Oct 18: one 16,000-character bot thread</td></tr>
+<tr><td>SpeedIn, Yak</td><td>internal</td><td class="n">12</td><td class="n">57</td><td><div class="bar"><i class="b" style="width:17%"></i><small>17%</small></div></td><td></td></tr>
+<tr><td colspan="6" style="color:var(--mute);font-size:12.5px">Client channels got 1 to 3 bot posts a day on brief days and 2 to 3 on Monday morning (the weekly, the calendar post, sometimes a "what we need from you"). On October 16 eight client channels also got the connect-link message in one go.</td></tr>
+</table></div>
+
+<h3>Where the internal posts come from</h3>
+<p>The morning card was meant to be the one post a day, and it is, but the code still has 31 scheduled posting jobs and about 45 places that post in total. Twelve of them still land top-level in a brand's internal channel outside the card's thread:</p>
+<div class="tbl"><table>
+<tr><th>Post</th><th>When</th><th>Why it is noise</th></tr>
+<tr><td>Weekly and monthly draft cards (Mobius Reports)</td><td>Monday, the 1st</td><td>Falls back to the brand channel when #daily-briefs refuses the bot. 1,800 characters each.</td></tr>
+<tr><td>"Sent to the client" and "Not sending" cards</td><td>every send</td><td>A full copy of the brief, posted again, after it already went out.</td></tr>
+<tr><td>Monday test calls (Pause / Keep, "Do it")</td><td>Monday 8am</td><td>Raw bot post, no name, no thread, next to the morning card that already carries the calls.</td></tr>
+<tr><td>Monday review (nine posts, 1,800 characters each)</td><td>Oct 12 only</td><td>Already off. Stay off.</td></tr>
+<tr><td>Test minimums due off, action reminders, alerts, calendar pings</td><td>daily</td><td>Each goes in the card's thread only if the card exists; a brand with no card that day gets them top-level.</td></tr>
+<tr><td>Ideas cards, "Make ours", Strategist answers, scheduled questions</td><td>on demand</td><td>Fine when a person asked. Not fine when a schedule or a Social button opens a new top-level thread.</td></tr>
+<tr><td>Viktor's Search Term Mining, Competitor Monitor</td><td>Monday</td><td>Not Locus. Cole asked Viktor to stop on Oct 13; it posted again Oct 14.</td></tr>
+<tr><td>Grunk Inventory Alerts (Supply)</td><td>weekly</td><td>Posts to the CLIENT channel ("Don't Advertise list"), from a third bot name.</td></tr>
+</table></div>
+
+<h2>Why "Mobius Digital" was talking to clients</h2>
+<p>Three different senders can post in a client channel today, and the client cannot tell which is a person:</p>
+<div class="tbl"><table>
+<tr><th>Sender the client sees</th><th>What it posts</th><th>Status</th></tr>
+<tr><td><b>Cole</b> (your Slack user token)</td><td>The daily update, the weekly and monthly report post, the new-client welcome, the voice-interview link.</td><td><span class="pill p-good">keep, this is the only voice</span></td></tr>
+<tr><td><b>Mobius Digital</b> (the bot, renamed)</td><td>Calendar: Monday "This week and next at Grunk Dolfer", daily "Tomorrow: X goes live", "From Mobius Digital: what we need from you". Posted to Bonk, Dartee, Grunk, Party Patch on Oct 12 and 19.</td><td><span class="pill p-good">switched off today</span></td></tr>
+<tr><td><b>Locus</b> (the bot)</td><td>The connect-link ask ("Hi team! A few quick connections...", 8 channels on Oct 16), Export &gt; Send to Slack when "client" is picked, Strategist <span style="font-family:var(--mono);font-size:13px">slack_post_client</span> after you approve a card.</td><td><span class="pill p-warn">should be you, or nothing</span></td></tr>
+<tr><td><b>Grunk Dolfer Inventory Alerts</b> (Supply)</td><td>Weekly "Don't Advertise" list in Grunk's client channel.</td><td><span class="pill p-warn">move internal</span></td></tr>
+</table></div>
+<p>Two more things the code allows that you did not sign off on. The weekly and monthly reports send themselves to the client, with no button, for any brand whose "review first" switch is off. Every brand has it on today, so nothing has auto-sent, but the CLAUDE.md promise that "nothing reaches a client automatically" is not what the code does. And a brand whose internal channel is its client channel (Lucky, if you ever set one) would get the delivery check, action reminders, test-minimum lines, alerts and the Monday test calls in front of the client, because those seven jobs never check.</p>
+
+<h2>The client daily: what they get, what they should get</h2>
+<div class="ba">
+<div><div class="lab">Now (Dartee, real text, October 17)</div>
+<div class="slack"><div class="m"><div class="av">C</div><div><div class="who">Cole <small>6:06 AM</small></div>
+<div class="t long">Hey Team 👋 Here's the Daily Update for October 16 and October 17 →
+<b>Friday only just paid for itself, with no repeat buyers at all</b>
+
+<b>October 16</b>
+Net Sales + Shipping: <b>$1,018</b> (-43% vs $1,800 plan)
+Ad Spend: <b>$566</b> (-15% vs $669 plan)
+MER: <b>1.80x</b> (-33% vs 2.69x plan)
+aMER: <b>1.06x</b> (-46% vs 1.95x plan)
+Contribution Margin: <b>$187</b> (-72% vs $677 plan)
+
+<b>October 17</b>
+Net Sales + Shipping: <b>$719</b> (-60% vs $1,800 plan)
+Ad Spend: <b>$489</b> (-27% vs $669 plan)
+MER: <b>1.47x</b> (-45% vs 2.69x plan)
+aMER: <b>1.47x</b> (-25% vs 1.95x plan)
+Contribution Margin: <b>$46</b> (-93% vs $677 plan)
+
+<b>October so far</b> (day 17 of 31)
+Net Sales: <b>$19,574</b> (-36% vs $30,603 plan)
+Ad Spend: <b>$10,120</b> (-11% vs $11,378 plan)
+Contribution Margin: <b>$4,750</b> (-59% vs $11,517 plan)
+
+<b>To finish on plan:</b> $2,588/day over the last 14 days, which takes about <b>$1,581/day of spend</b>...
+<b>What we saw</b> • Profit: ... • Trend: ... • New vs repeat: ... • Channels: ...
+<b>What it means</b> ...
+<b>What we're doing</b> • We left Thursday's two pauses in place... • No changes to the ads on Friday.</div>
+<div class="fold">Show more (2,046 characters, 38 lines)</div></div></div></div>
+<p class="note">Since October 17 the top post is shorter (opener, headline, three lines, "full update in the thread"), which is the right direction. But it still opens with "Hey Team 👋 Here's the Daily Update for ... →", still stacks two days when one was missed, still leads with the numbers before the point, and the thread is the whole 2,000 characters again.</p>
+</div>
+<div><div class="lab">Proposed (same day, same numbers)</div>
+<div class="slack"><div class="m"><div class="av">C</div><div><div class="who">Cole <small>6:06 AM</small></div>
+<div class="t"><b>Dartee · Saturday, Oct 17</b>
+Sales <b>$719</b> · Ads <b>$489</b> · <b>1.47x</b>   <span class="pill p-bad">under plan</span>
+Quiet Saturday: no repeat buyers at all, so the day only just paid for itself.
+October: $19.6K of $30.6K planned, 17 days in.
+<b>Next:</b> Ahsan steps Meta back up Monday if the cost per new customer holds at $76.</div>
+<div class="thread">1 reply · the numbers in full</div></div></div></div>
+<div class="card" style="margin-top:12px"><h3>The rules behind it</h3><ul>
+<li><b>Six lines, never more.</b> Day, three numbers, one plain sentence, month in one line, Next. aMER and contribution margin live in the thread and on the page.</li>
+<li><b>One day per post.</b> A missed day never stacks into "October 16 and October 17". The missed day gets its own one-line post, or nothing.</li>
+<li><b>One verdict pill</b> (on plan / under plan / best day this month) instead of five percentages in brackets.</li>
+<li><b>"Next" is only ever a human line</b> (see the system below). No note from the team means no Next line. "No changes to the ads yesterday" and "We're watching..." never print.</li>
+<li><b>The opener goes.</b> No "Hey Team 👋 Here's the Daily Update →" on a message that arrives every morning.</li>
+<li><b>Every daily the same shape</b>, so seven of them in a channel read as a column, not a wall.</li>
+</ul></div>
+</div>
+</div>
+
+<h2>The weekly: the Monday post and the page</h2>
+<div class="ba">
+<div><div class="lab">Now (Grunk, real, Monday Oct 19, 6am)</div>
+<div class="slack"><div class="m"><div class="av">C</div><div><div class="who">Cole <small>6:02 AM</small></div>
+<div class="t">Hey Team 👋 Here's your Weekly Report covering October 12 → October 18 →
+• <b>Revenue</b> $5,890  (+6% vs plan, -15% vs prior week)
+• <b>Ad spend</b> $3,105  (+68% vs plan, -1% vs prior week)
+• <b>MER</b> 1.90x  (-37% vs plan, -14% vs prior week)
+• <b>Contribution margin</b> $1,784  (-35% vs plan, -32% vs prior week)
+
+Open the full report</div></div></div>
+<div class="m"><div class="av md">M</div><div><div class="who">Mobius Digital <span class="app">APP</span> <small>8:04 AM</small></div>
+<div class="t"><b>This week and next at Grunk Dolfer</b>
+• Fri Oct 23: Splatter Collection goes live
+• Emails and texts going out: Mon Oct 19 "Splatter Drop Check In"
+
+<b>We need from you</b>
+• What customers get with Splatter Collection: full price or a deal?</div></div></div></div>
+<p class="note">Eight comparisons in four lines, no sentence that says how the week went, and "This week" is empty because the report sent at 6am and the Monday call is at 8am. Then a bot repeats the calendar in a second post.</p>
+</div>
+<div><div class="lab">Proposed (Monday, after the call)</div>
+<div class="slack"><div class="m"><div class="av">C</div><div><div class="who">Cole <small>10:15 AM</small></div>
+<div class="t"><b>Grunk · week of Oct 12</b>
+Sales <b>$5,890</b> ▼15% · Ads <b>$3,105</b> flat · <b>1.90x</b> (was 2.22x) · Profit <b>$1,784</b>
+A slower week: same spend, fewer sales, mostly from the Burgundy drop cooling off.
+<b>This week</b>
+• Splatter Collection goes live Friday; the drop email goes today
+• Cut the TikTok UGC ad set, move its $420 to the collection launch
+• Three Splatter ads into testing by Thursday
+<b>From you:</b> is Splatter full price or a deal? Need it by Wednesday.
+Open the report</div></div></div></div>
+<div class="card" style="margin-top:12px"><h3>What changed</h3><ul>
+<li><b>One comparison per number</b> (vs last week). Plan lives on the page.</li>
+<li><b>One sentence on the week</b>, chosen by the model from the numbers, 20 words or fewer.</li>
+<li><b>"This week" comes from the Monday call</b>, confirmed by a person in Work &gt; Calls, merged with the calendar's confirmed dates. The weekly sends when the call notes are confirmed, with an 11am fallback that sends it without a This week block rather than with an invented one.</li>
+<li><b>"From you"</b> absorbs the calendar's "we need from you" and open Requests. One post, one sender.</li>
+</ul></div>
+</div>
+</div>
+
+<h3>The report page: six screens today, one screen proposed</h3>
+<p>Today the page is: 8 tiles, a 230-word summary, a day chart, a three-paragraph "where October stands" with the daily spend math, new vs returning, a Meta table with a 70-word paragraph about attribution models, six ad cards named by their file names ("RudyConcepcion_VolcanicAsh_20260925_trybe=8a895523"), a reconciliation table of 193 ads, then Google and Amazon tables. All of it is correct. Almost none of it is glanced.</p>
+<div class="ba">
+<div><div class="lab">Proposed page, above the fold</div>
+<div class="rep">
+<div class="eyebrow" style="margin-bottom:6px">Dartee Golf · Oct 12 to 18</div>
+<div class="kp">
+ <div class="k"><span>Sales</span><b>$7,318</b><span class="d" style="color:var(--good)">▲ 7% vs last week</span></div>
+ <div class="k"><span>Ad spend</span><b>$3,650</b><span class="d" style="color:var(--good)">▼ 22%</span></div>
+ <div class="k"><span>Return (MER)</span><b>2.01x</b><span class="d" style="color:var(--good)">▲ from 1.46x</span></div>
+ <div class="k"><span>Profit</span><b>$1,907</b><span class="d" style="color:var(--good)">▲ from $355</span></div>
+</div>
+<div class="wk"><i style="height:38%" data-d="M"></i><i style="height:52%" data-d="T"></i><i style="height:60%" data-d="W"></i><i style="height:100%" data-d="T"></i><i style="height:70%" data-d="F"></i><i style="height:48%" data-d="S"></i><i style="height:34%" data-d="S"></i></div>
+<div style="font-size:11px;color:var(--mute);margin-top:14px">Sales by day · best day Thursday $1,458</div>
+<h4>What happened</h4><ul><li>We cut three ad sets on Oct 13 that were buying sales at several times their worth. Spend fell, profit went up.</li><li>New customers cost $76, down from $100.</li></ul>
+<h4>This week <span style="font-weight:400;color:var(--mute)">(from Monday's call)</span></h4><ul><li>Meta spend back up in steps while cost per new customer holds</li><li>Three new video ads into testing Thursday</li></ul>
+<h4>Ads that carried the week</h4>
+<div class="ads"><div class="ad"><div class="img"></div><div><b>Test 374</b> · $510 · 1.43x</div></div><div class="ad"><div class="img"></div><div><b>Test 375</b> · $187 · 2.85x</div></div><div class="ad"><div class="img"></div><div><b>Creator: Patrick</b> · $170 · 2.02x</div></div></div>
+<div class="more">More detail ▾ &nbsp; month pacing · new vs returning · Meta, Google and Amazon tables · every ad that spent</div>
+</div></div>
+<div><div class="card"><h3>Page rules</h3><ul>
+<li><b>Four numbers, one comparison each, colour says good or bad.</b> Plan and prior week both show, but as the small line under the number, never as two bracketed percentages.</li>
+<li><b>One chart</b>, the week by day. The month pacing paragraphs collapse into "More detail", because a client who wants the daily spend math has a Locus login.</li>
+<li><b>Three short lists:</b> what happened (2 bullets), this week (human, from the call), from you.</li>
+<li><b>Three ads with pictures</b>, named by test number or creator, two numbers each. Never a file name.</li>
+<li><b>Everything else folds</b> under More detail, exactly as it renders today. Nothing is deleted, it is just not the first thing on the screen.</li>
+<li><b>The same layout</b> for the monthly, with four weeks as the chart.</li>
+</ul></div></div>
+</div>
+
+<h2>"What's next" is a thing people say, and Locus formats</h2>
+<p>Today the daily's "What we're doing" and the weekly's "What we're doing" are written by the model from the buyer's note (a box in Locus that almost nobody fills, kept two days) and Meta's change log. That is why it reads as regurgitated: it is a list of things the change log saw. Replace it with one stored line per brand, written by a person, that every outgoing message reuses.</p>
+<div class="tbl"><table>
+<tr><th>Door</th><th>Who</th><th>How</th><th>Lands in</th></tr>
+<tr><td>A reply under the morning card</td><td>strategist, any morning</td><td>Reply in the card's thread: "next: stepping Meta up Monday if CPA holds". Locus reads replies that start with next, plan or client.</td><td>Tomorrow's daily "Next" line, until replaced</td></tr>
+<tr><td>Monday call notes</td><td>whoever confirms in Work &gt; Calls</td><td>The "This week" items already extracted from Fireflies, confirmed by a person, plus one typed line if the call was not recorded.</td><td>The weekly post and page, and the dailies that week</td></tr>
+<tr><td>The brief page in Locus</td><td>anyone reviewing the draft</td><td>The existing "buyer's note" box renamed Next, one line, kept until replaced instead of two days.</td><td>That day's daily</td></tr>
+<tr><td>Nothing said</td><td></td><td></td><td>No Next line. The model never fills the gap.</td></tr>
+</table></div>
+<p>The model's only job on Next is grammar: a strategist's shorthand ("cut tiktok ugc, +$420 to splatter") becomes one plain client sentence, and a line with an ad name or a cost figure in it gets those stripped. If a line is older than seven days it drops off rather than repeating.</p>
+
+<h2>The internal morning, tightened</h2>
+<div class="ba">
+<div><div class="lab">Now (Dartee, real, Oct 15, 806 characters + 3 thread replies)</div>
+<div class="slack"><div class="m"><div class="av bot">L</div><div><div class="who">Locus <span class="app">APP</span> <small>5:12 AM</small></div>
+<div class="t"><b>Dartee Golf · Thu Oct 15</b>
+Yesterday $822 (plan $1,800) · MER 1.99x · client daily sent 6:06
+@Ahsan Today's calls: cut 7 ad sets, scale 1, trim 1 · $1.7K at stake
+@Cole 4 overdue · Build gifting angles and briefs for Tribe creators, aimed at Black Friday and Cyber Monday and at female audiences (was due Oct 13)
+@Ahsan 1 overdue · Finish consolidating the Meta account structure and send the final structure to the chat once done (was due Oct 13)
+@Radhesh 1 due today · Look into the third-party SEO audit...
+<span class="btn">Open Dartee in Locus</span><span class="btn">Make the calls</span></div>
+<div class="thread">3 replies · Today's calls (1,034 chars) · @Cole 4 overdue (706 chars) · @Ahsan 1 overdue</div></div></div></div>
+</div>
+<div><div class="lab">Proposed</div>
+<div class="slack"><div class="m"><div class="av bot">L</div><div><div class="who">Locus <span class="app">APP</span> <small>5:12 AM</small></div>
+<div class="t"><b>Dartee · Thu Oct 15</b>
+$822 of $1,800 · 1.99x · <span class="pill p-good">client daily sent</span>
+@Ahsan 9 calls, $1.7K at stake
+@Cole Tribe gifting briefs, 2 days late
+@Ahsan Meta restructure, 2 days late
+<span class="btn">Make the calls</span><span class="btn">Open Dartee</span></div>
+<div class="thread">everything else today goes here</div></div></div></div>
+</div>
+</div>
+<div class="card" style="margin-top:12px"><h3>Internal channel rules</h3><ul>
+<li><b>One card at 5am, three task lines at most</b>, each a short noun phrase with the person and the lateness. The full wording is one tap away in Locus. The thread keeps the full calls list for the buyer.</li>
+<li><b>Nothing else posts top-level in a brand's internal channel, ever</b>: test minimums, alerts, calendar, reminders, production lines, Requests, scheduled questions and Monday test calls all go in the card's thread. A brand with no card that day gets one short card saying so, so the thread exists.</li>
+<li><b>Drafts and "sent" copies never post in a brand channel.</b> The daily, weekly and monthly draft cards live in #daily-briefs only; when the bot cannot post there, the failure goes to #locus-alerts, not the brand.</li>
+<li><b>The draft card in #daily-briefs is six lines</b> (the proposed daily, as it will post) with Send, Edit, Preview. Nine of those is one screen, not eighteen thousand characters.</li>
+<li><b>The Strategist and Ideas answer where they are asked</b> and nowhere else. "Make ours" from Locus Social opens its thread under the card.</li>
+<li><b>Viktor stays out</b> of brand channels (that is a Slack admin change on Viktor, not Locus).</li>
+</ul></div>
+
+<h2>What to build, in order</h2>
+<div class="phase">
+<div class="ph"><div class="n">1</div><div><b>Client channels: one sender, one post a day</b> (worker.js sendBrief, sendReport, calendar.js, newclient.js; about a day)<ul>
+<li>The six-line daily, one day per post, no opener, verdict pill, Next line from the stored human line; the full brief as its thread reply.</li>
+<li>The weekly post in the new shape, sent on call-notes confirm with an 11am fallback; "This week" and "From you" merged in from the call and the calendar. Monthly the same.</li>
+<li>Delete the calendar's client posts (already off), the connect-link bot post, Send-to-Slack "client" target and the inventory alert's client channel. Auto-send of reports with review_first off removed so the code matches the promise.</li>
+<li>The seven jobs that never check for a one-channel brand get the same guard the morning card has.</li></ul></div></div>
+<div class="ph"><div class="n">2</div><div><b>The Next line, and the one-screen report page</b> (actions.js, meetings.js, profit index.html reportBodyHTML; about a day)<ul>
+<li>One stored line per brand; three doors (thread reply, call confirm, the Locus box); seven-day expiry; the model only tidies it. "What we're doing" prompts removed from both narratives.</li>
+<li>The report page reordered: four numbers, one chart, three lists, three ads by test number, everything else under More detail. Same data, same frozen snapshot.</li></ul></div></div>
+<div class="ph"><div class="n">3</div><div><b>Internal channels: the card and its thread, nothing else</b> (morningcard.js, every teamPost caller, #daily-briefs cards; half a day)<ul>
+<li>Three-line task cap and short phrasing on the card; every other poster threaded under it or sent to #locus-alerts.</li>
+<li>Six-line draft cards in #daily-briefs with Preview; "sent" and "not sending" copies dropped.</li></ul></div></div>
+</div>
+<p class="note" style="margin-top:18px">Not in scope here, and worth a separate look once these land: the monthly report's own shape, the client Locus login's Home page as the place for everything that left the Slack posts, and whether the daily should skip weekends for brands under $1,000 a day.</p>
+</div>
