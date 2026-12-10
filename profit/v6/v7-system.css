@@ -2187,3 +2187,129 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .top-phone .rbtn { overflow: visible; }
   :root[data-look="v7"] .top.tb7 .top-phone .rbtn .badge { top: -5px; right: -5px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10.5px; line-height: 16px; box-shadow: 0 0 0 2px var(--ground-a, var(--bg)); }
 }
+
+/* ======================= Menu v2: the rail with labels, groups, tabs and flyouts (Cole, Dec 9 2026) =======================
+   html[data-rail="open"]: a 240px rail with labels in Numbers / Work / Agency; html[data-rail="icons"]: the 72px icon
+   rail, each icon with tabs showing a flyout card. One DOM for both (shell.js drawRail7). Motion: DESIGN.md 6. */
+@media (min-width: 768px) { :root[data-look="v7"][data-rail="open"] { --rail-w: 264px; } }
+:root[data-look="v7"] .rail7 { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+/* the phone has no rail: the tab bar and More reach every line */
+@media (max-width: 767px) { :root[data-look="v7"] .rail7 { display: none; } }
+:root[data-look="v7"][data-rail="open"] .rail7 { width: 240px; padding: 12px; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-logo { width: 40px; height: 40px; }
+/* the top: logo, name, the fold button */
+:root[data-look="v7"] .rail7 .rail-top { display: flex; align-items: center; gap: 10px; flex: none; }
+:root[data-look="v7"] .rail7 .rail-top .rail-logo { margin: 0; flex: none; }
+:root[data-look="v7"] .rail7 .rail-name { font-family: var(--display); font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+:root[data-look="v7"] .rail-fold { margin-left: auto; width: 40px; height: 40px; flex: none; display: grid; place-items: center; border: 0; border-radius: var(--pill); background: none; color: var(--muted); cursor: pointer;
+  transition: color var(--d-fast) ease, background-color var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
+:root[data-look="v7"] .rail-fold .ic { width: 20px; height: 20px; }
+@media (hover: hover) { :root[data-look="v7"] .rail-fold:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 6%, transparent); } }
+:root[data-look="v7"] .rail-fold:active { transform: scale(.97); }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-top { flex-direction: column; gap: 4px; }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-name { display: none; }
+:root[data-look="v7"][data-rail="icons"] .rail-fold { margin: 0; width: 48px; height: 40px; }
+/* the list scrolls inside the rail; the foot stays */
+:root[data-look="v7"] .rail7 .rail-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; display: flex; flex-direction: column; gap: 8px; margin: 0 -4px; padding: 0 4px; }
+:root[data-look="v7"] .rail7 .rail-list::-webkit-scrollbar { display: none; }
+:root[data-look="v7"] .rail7 .rail-grp { display: flex; flex-direction: column; gap: 2px; }
+:root[data-look="v7"] .rail7 .rail-gh { margin: 0; padding: 4px 12px 4px; font-family: var(--sans); font-size: var(--t1); font-weight: 600; letter-spacing: .06em; font-variant: all-small-caps; color: var(--muted); }
+:root[data-look="v7"] .rail7 .rail-nav { gap: 2px; align-items: stretch; }
+:root[data-look="v7"] .rail7 .rail-item { position: relative; }
+:root[data-look="v7"] .rail7 .rail-row { position: relative; display: flex; align-items: center; border-radius: var(--pill); }
+/* open rail: a row is icon + label, the arrow at its end; the line on screen sits on the ink pill */
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-l { width: auto; flex: 1 1 auto; min-width: 0; height: 38px; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 12px; border-radius: var(--pill);
+  color: var(--ink-2); font-size: var(--t2); font-weight: 500; line-height: 1.2; text-align: left; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-l .ic { width: 20px; height: 20px; flex: none; color: var(--muted); }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-l > span:not(.bm) { position: static; width: auto; height: auto; overflow: hidden; clip: auto; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-l::before, :root[data-look="v7"][data-rail="open"] .rail7 .rail-l::after { display: none; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-row.on { background: var(--act-bg); }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-row.on .rail-l, :root[data-look="v7"][data-rail="open"] .rail7 .rail-row.on .rail-l .ic, :root[data-look="v7"][data-rail="open"] .rail7 .rail-row.on .rail-chev { color: var(--act-ink); }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-row.on .rail-l { font-weight: 600; }
+:root[data-look="v7"] .rail7 .rail-row { transition: background-color var(--d-fast) ease; }
+@media (hover: hover) { :root[data-look="v7"][data-rail="open"] .rail7 .rail-row:not(.on):hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+  :root[data-look="v7"][data-rail="open"] .rail7 .rail-row:not(.on):hover .rail-l { color: var(--ink); } }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-l:active { transform: scale(.985); }
+:root[data-look="v7"] .rail7 .rail-sale.rail-l .ic { color: var(--ember); }
+/* the arrow: turns a quarter when the tabs drop open */
+:root[data-look="v7"] .rail-chev { flex: none; width: 32px; height: 32px; margin-right: 4px; display: grid; place-items: center; border: 0; border-radius: var(--pill); background: none; color: var(--muted); cursor: pointer;
+  transition: color var(--d-fast) ease, background-color var(--d-fast) ease; }
+:root[data-look="v7"] .rail-chev .ic { width: 16px; height: 16px; transition: transform var(--d-fast) var(--ease-out); }
+:root[data-look="v7"] .rail-item.open .rail-chev .ic { transform: rotate(90deg); }
+@media (hover: hover) { :root[data-look="v7"] .rail-chev:hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 8%, transparent); }
+  :root[data-look="v7"] .rail-row.on .rail-chev:hover { background: color-mix(in oklab, var(--act-ink) 14%, transparent); } }
+:root[data-look="v7"][data-rail="icons"] .rail-chev { display: none; }
+/* open rail: the tabs drop open in place (rows grow from 0 to their height; each link slides in a beat after the last) */
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--d-sheet) var(--ease-slide); }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-item.open > .rail-sub { grid-template-rows: 1fr; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-sub-in { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2px; padding-left: 32px; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-item.open > .rail-sub > .rail-sub-in { padding-top: 2px; padding-bottom: 4px; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-fly-h { display: none; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-s { opacity: 0; transform: translateY(-4px);
+  transition: opacity 126ms ease, transform 126ms var(--ease-out), background-color var(--d-fast) ease, color var(--d-fast) ease; }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-item.open .rail-s { opacity: 1; transform: none;
+  transition: opacity var(--d-fast) ease calc(40ms + var(--i, 0) * 30ms), transform var(--d-fast) var(--ease-out) calc(40ms + var(--i, 0) * 30ms), background-color var(--d-fast) ease, color var(--d-fast) ease; }
+:root[data-look="v7"] .rail7 .rail-s { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 12px; border-radius: var(--pill); color: var(--muted); font-size: var(--t2); font-weight: 500; text-decoration: none; }
+:root[data-look="v7"] .rail7 .rail-s .src-logo, :root[data-look="v7"] .rail7 .rail-s svg { width: 14px; height: 14px; flex: none; }
+:root[data-look="v7"] .rail7 .rail-s span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:root[data-look="v7"] .rail7 .rail-s.on { color: var(--ink); font-weight: 600; background: var(--sunk); box-shadow: var(--sh-sunk); }
+@media (hover: hover) { :root[data-look="v7"] .rail7 .rail-s:not(.on):hover { color: var(--ink); background: color-mix(in oklab, var(--ink) 6%, transparent); text-decoration: none; } }
+:root[data-look="v7"] .rail7 .rail-s:active { transform: scale(.985); }
+/* the foot: one row in the open rail */
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-foot { flex-direction: row; justify-content: space-between; align-items: center; padding-top: 8px; border-top: 1px solid var(--line); }
+:root[data-look="v7"][data-rail="open"] .rail7 .rail-back .rail-l { color: var(--ink-2); }
+/* folded: the icon rail as before, a hairline between groups instead of their names */
+:root[data-look="v7"][data-rail="icons"] .rail7 { align-items: center; }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-list { align-items: center; gap: 8px; overflow: visible; }
+/* a short screen scrolls the icons (their name tips go; the flyouts are fixed, so they still show) */
+@media (max-height: 760px) { :root[data-look="v7"][data-rail="icons"] .rail7 .rail-list { overflow-y: auto; } :root[data-look="v7"][data-rail="icons"] .rail7 .rail-l[data-label]::after { display: none; } }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-gh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-grp + .rail-grp { padding-top: 8px; border-top: 1px solid var(--line); }
+/* folded: the flyout card, grown from its icon (left middle), --d-fast in and 70% of it out */
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-sub { position: fixed; z-index: 60; min-width: 200px; max-width: 280px; padding: 8px; border-radius: var(--r2);
+  background: linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card);
+  opacity: 0; visibility: hidden; transform: translateX(-4px) scale(.95); transform-origin: 0 22px; pointer-events: none;
+  transition: opacity 126ms ease, transform 126ms var(--ease-out), visibility 0s linear 126ms; }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-item.fly > .rail-sub { opacity: 1; visibility: visible; transform: none; pointer-events: auto;
+  transition: opacity var(--d-fast) ease, transform var(--d-fast) var(--ease-out), visibility 0s; }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-item.fly-instant > .rail-sub { transition: none; }
+/* a hover bridge across the gap between the icon and its card, so the pointer can cross without closing it */
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-item.fly > .rail-sub::before { content: ''; position: absolute; top: 0; bottom: 0; left: -12px; width: 12px; }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-sub-in { display: flex; flex-direction: column; gap: 2px; }
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-fly-h { display: block; padding: 4px 12px 6px; font-family: var(--sans); font-size: var(--t1); font-weight: 600; letter-spacing: .06em; font-variant: all-small-caps; color: var(--muted); }
+/* folded, a line with a flyout drops its name tip (the card names it) */
+:root[data-look="v7"][data-rail="icons"] .rail7 .rail-item.has-sub .rail-l::after { display: none; }
+/* keyboard: a visible ring on every rail control */
+:root[data-look="v7"] .rail7 .rail-l:focus-visible, :root[data-look="v7"] .rail7 .rail-s:focus-visible, :root[data-look="v7"] .rail-chev:focus-visible, :root[data-look="v7"] .rail-fold:focus-visible { outline: none; box-shadow: var(--focus); }
+@media (prefers-reduced-motion: reduce) {
+  :root[data-look="v7"] .rail7 .rail-sub, :root[data-look="v7"] .rail-chev .ic { transition-duration: 0s !important; }
+  :root[data-look="v7"] .rail7 .rail-s, :root[data-look="v7"][data-rail="icons"] .rail7 .rail-sub { transform: none !important; }
+}
+:root[data-look="v7"][data-motion="reduced"] .rail7 .rail-sub { transition-duration: 0s !important; }
+/* short screens, open rail: tighter rows */
+@media (max-height: 820px) { :root[data-look="v7"][data-rail="open"] .rail7 .rail-l { height: 34px; } :root[data-look="v7"][data-rail="open"] .rail7 .rail-s { min-height: 30px; } }
+
+/* the breadcrumb in the top bar: Area > Tab, the area a link */
+:root[data-look="v7"] .v7-crumb { flex: none; min-width: 0; margin-left: 8px; }
+:root[data-look="v7"] .v7-crumb ol { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: var(--t2); white-space: nowrap; }
+:root[data-look="v7"] .v7-crumb li { display: flex; align-items: center; gap: 6px; min-width: 0; }
+:root[data-look="v7"] .v7-crumb a { color: var(--muted); font-weight: 500; text-decoration: none; border-radius: var(--r3); padding: 4px 6px; margin: -4px -6px; transition: color var(--d-fast) ease; }
+@media (hover: hover) { :root[data-look="v7"] .v7-crumb a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; } }
+:root[data-look="v7"] .v7-crumb a:focus-visible { outline: none; box-shadow: var(--focus); }
+:root[data-look="v7"] .v7-crumb [aria-current] { color: var(--ink); font-weight: 600; }
+:root[data-look="v7"] .v7-crumb .v7-crumb-sep { width: 14px; height: 14px; color: var(--muted); flex: none; }
+@media (max-width: 1180px) { :root[data-look="v7"] .v7-crumb { display: none; } }
+
+/* Area > Overview where the area has no summary page yet (pages/overview): one tile per tab, a link each */
+.l7-ov { display: flex; flex-direction: column; gap: 16px; }
+.l7-ov-ask { margin: 0; color: var(--ink-2); max-width: 72ch; }
+.l7-ov-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.l7-ov-row { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 16px 18px; border-radius: var(--r2); color: var(--ink); text-decoration: none;
+  background: linear-gradient(180deg, var(--tile-a), var(--tile-b)); box-shadow: var(--sh-tile); transition: transform var(--d-press) var(--ease-out), background-color var(--d-fast) ease; }
+.l7-ov-row:active { transform: scale(.985); }
+@media (hover: hover) { .l7-ov-row:hover { text-decoration: none; background: linear-gradient(180deg, var(--surface), var(--tile-a)); } }
+.l7-ov-row:focus-visible { outline: none; box-shadow: var(--sh-tile), var(--focus); }
+.l7-ov-t { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.l7-ov-t b { font-family: var(--display); font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; }
+.l7-ov-t span { color: var(--ink-2); font-size: var(--t2); line-height: 1.45; }
+.l7-ov-row > .ic { width: 18px; height: 18px; color: var(--muted); flex: none; }
