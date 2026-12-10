@@ -202,6 +202,18 @@
         "profit/worker/wrangler.toml"
       ],
       "port": 8873
+    },
+    {
+      "name": "buy-call",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8795",
+        "--directory",
+        "C:/Users/wetzl/AppData/Local/Temp/claude/5019c0c1a8bb7860/6912f678-93ac-422a-ba6b-1e50040747ef/scratchpad/call"
+      ],
+      "port": 8795
     }
   ]
 }
