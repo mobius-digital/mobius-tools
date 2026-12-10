@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: Meta, Live now</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="lk-phone">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<header class="lk-ios-top" style="flex: none; padding-bottom: 2px">
+<a href="AllPlatforms.dc.html" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -8px; padding-right: 8px; font-size: 17px; text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg>Ads</a>
+<span class="lk-sp"></span>
+<span class="lk-plat" role="img" aria-label="Meta" style="--dot: var(--c-meta); width: 18px; height: 18px; border-radius: 5px"></span>
+<span class="lk-pill good live" style="height: 26px; padding: 0 10px"><i></i>Meta status: working</span>
+</header>
+
+<h1 class="lk-ios-title" style="flex: none">Meta live now</h1>
+
+<main class="lk-ios-scroll" style="gap: 12px; padding-top: 2px">
+
+<div class="lk-ios-chips" role="group" aria-label="Show campaigns by status" style="flex: none; margin-right: -14px">
+<a class="lk-pill good" href="#" aria-current="true" style="text-decoration: none; height: 44px; padding: 0 16px; font-size: 15px; flex: none"><i></i>Live <b>5</b></a>
+<a class="lk-pill" href="#" style="text-decoration: none; height: 44px; padding: 0 16px; font-size: 15px; flex: none; background: var(--surface)">Scheduled <b>3</b></a>
+<a class="lk-pill" href="#" style="text-decoration: none; height: 44px; padding: 0 16px; font-size: 15px; flex: none; background: var(--surface)">Ended <b>12</b></a>
+<a class="lk-pill" href="#" style="text-decoration: none; height: 44px; padding: 0 16px; font-size: 15px; flex: none; background: var(--surface)">Turned off <b>7</b></a>
+</div>
+
+<div class="lk-ios-kpi" style="flex: none">
+<a class="lk-ios-card" href="MetaTopAds.dc.html" style="text-decoration: none; color: inherit">
+<span class="l">Ads live</span>
+<span class="v">41 <span class="lk-pill warn" style="vertical-align: 4px">4 at $0</span></span>
+<svg viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true" style="height: 30px"><path class="lk-spk-area" d="{{spkAdsArea}}"></path><path class="lk-spk-line" d="{{spkAds}}"></path></svg>
+</a>
+<a class="lk-ios-card" href="Meta.dc.html" style="text-decoration: none; color: inherit">
+<span class="l">Spend today</span>
+<span class="v">{{spendToday}} <span class="lk-pill" style="vertical-align: 4px">{{budgetSub}}</span></span>
+<svg viewBox="0 0 200 44" preserveAspectRatio="none" aria-hidden="true" style="height: 30px"><path class="lk-spk-area" d="{{spkSpendArea}}"></path><path class="lk-spk-line" d="{{spkSpend}}"></path></svg>
+</a>
+</div>
+
+<section class="lk-ios-card raised" aria-label="Early access, Black Friday 2026, open" style="flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px">
+<div style="display: flex; align-items: center; gap: 8px">
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; flex: none; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M6 9l6 6 6-6"></path></svg>
+<strong style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{open.name}}</strong>
+<span class="lk-sp"></span>
+<span class="lk-pill good live"><i></i>Live</span>
+</div>
+<div style="display: flex; align-items: center; gap: 10px">
+<svg viewBox="0 0 320 5" preserveAspectRatio="none" role="img" aria-label="{{open.aria}}" style="display: block; flex: 1 1 auto; min-width: 0; height: 5px"><rect x="0" y="0" width="320" height="5" rx="2.5" fill="var(--bg-sunk)"></rect><path d="{{open.bar}}" fill="var(--brand)"></path></svg>
+<span style="font-size: 13px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap"><b style="color: var(--ink)">{{open.spent}}</b> today</span>
+<span class="lk-pill" style="margin: -5px 0">{{open.budget}}</span>
+</div>
+<div role="list" aria-label="5 ads in this campaign" style="display: flex; gap: 8px; overflow: hidden; margin-right: -14px">
+<a role="listitem" href="MetaTopAds.dc.html" aria-label="Ad 1, video, spending" class="lk-thumb" style="position: relative; width: 84px; height: 105px; border-radius: 12px; display: grid; place-items: center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: var(--faint); stroke: none"><path d="M8 5v14l11-7z"></path></svg><span style="position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--surface)"></span><span style="position: absolute; left: 6px; bottom: 6px; font-size: 13px; font-weight: 650; color: var(--ink-2)">$71</span></a>
+<a role="listitem" href="MetaTopAds.dc.html" aria-label="Ad 2, video, spending" class="lk-thumb" style="position: relative; width: 84px; height: 105px; border-radius: 12px; display: grid; place-items: center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: var(--faint); stroke: none"><path d="M8 5v14l11-7z"></path></svg><span style="position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--surface)"></span><span style="position: absolute; left: 6px; bottom: 6px; font-size: 13px; font-weight: 650; color: var(--ink-2)">$52</span></a>
+<a role="listitem" href="MetaTopAds.dc.html" aria-label="Ad 3, image, not spending, still learning" class="lk-thumb" style="position: relative; width: 84px; height: 105px; border-radius: 12px; display: grid; place-items: center; border-color: var(--warn)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg><span style="position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--surface)"></span><span style="position: absolute; left: 6px; bottom: 6px; font-size: 13px; font-weight: 650; color: var(--warn)">$0</span></a>
+<a role="listitem" href="MetaTopAds.dc.html" aria-label="Ad 4, image, spending" class="lk-thumb" style="position: relative; width: 84px; height: 105px; border-radius: 12px; display: grid; place-items: center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; fill: none; stroke: var(--faint); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg><span style="position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--surface)"></span><span style="position: absolute; left: 6px; bottom: 6px; font-size: 13px; font-weight: 650; color: var(--ink-2)">$38</span></a>
+<a role="listitem" href="MetaTopAds.dc.html" aria-label="Ad 5, video, spending" class="lk-thumb" style="position: relative; width: 84px; height: 105px; border-radius: 12px; display: grid; place-items: center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: var(--faint); stroke: none"><path d="M8 5v14l11-7z"></path></svg><span style="position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: var(--good); box-shadow: 0 0 0 2px var(--surface)"></span><span style="position: absolute; left: 6px; bottom: 6px; font-size: 13px; font-weight: 650; color: var(--ink-2)">$27</span></a>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; margin: -8px 0">
+<span class="lk-pill warn" style="height: 26px; padding: 0 10px"><i></i>Not spending: still learning</span>
+<span class="lk-sp"></span>
+<a href="AskAI.dc.html" style="font-size: 15px; font-weight: 600; text-decoration: none; min-height: 44px; padding-left: 12px; display: inline-flex; align-items: center">Ask why</a>
+</div>
+</section>
+
+<sc-for list="{{live}}" as="c" hint-placeholder-count="3">
+<a class="lk-ios-card" href="#" style="flex: none; text-decoration: none; color: inherit; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 14px">
+<span style="display: flex; align-items: center; gap: 8px">
+<strong style="font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{{c.name}}</strong>
+<span class="lk-sp"></span>
+<span class="lk-pill good live"><i></i>Live</span>
+</span>
+<span style="display: flex; align-items: center; gap: 10px"><svg viewBox="0 0 320 5" preserveAspectRatio="none" role="img" aria-label="{{c.aria}}" style="display: block; flex: 1 1 auto; min-width: 0; height: 5px"><rect x="0" y="0" width="320" height="5" rx="2.5" fill="var(--bg-sunk)"></rect><path d="{{c.bar}}" fill="var(--brand)"></path></svg><span style="font-size: 13px; line-height: 1; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap"><b style="color: var(--ink)">{{c.spent}}</b> today</span><span class="lk-pill" style="margin: -5px 0">{{c.budget}}</span></span>
+</a>
+</sc-for>
+
+<a href="MetaLiveNow.dc.html" style="flex: none; align-self: center; display: inline-flex; align-items: center; height: 44px; margin: -6px 0; padding: 0 20px; font-size: 15px; font-weight: 600; text-decoration: none">Show 3 more live</a>
+
+<div style="flex: none">
+<div class="lk-ios-list" role="group" aria-label="Scheduled">
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px; flex: none; fill: none; stroke: var(--brand); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="display: grid; line-height: 1.25"><strong style="font-size: 16px">Black Friday</strong><span style="font-size: 13px; color: var(--muted)">Scheduled, Thu 6pm</span></span><span class="lk-sp"></span><span class="lk-pill">$400/day</span><span class="chev" style="margin-left: 0">›</span></a>
+</div>
+</div>
+
+</main>
+
+<nav class="lk-tabbar" aria-label="Main" style="flex: none; position: relative; z-index: 2">
+<a href="PhoneHome.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<a class="on" href="AllPlatforms.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Ads</a>
+<a class="ask" href="AskAI.dc.html" aria-label="Ask Locus AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask</a>
+<a href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Business</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+</nav>
+<div class="lk-home-ind"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+// Campaign names and daily budgets: Dartee's Meta account, read Nov 24. Spend today and ad counts are example.
+const rows = [
+{ name: 'Early access | BF 2026', budget: 300, spent: 188 },
+{ name: 'Creator Campaign', budget: 120, spent: 66 },
+{ name: 'VIP sign-up | BF 2026', budget: 100, spent: 61 },
+{ name: 'CBO #2', budget: 100, spent: 58 },
+{ name: 'Creator Content', budget: 70, spent: 0 }
+];
+const bar = pct => { const w = Math.max(5, 320 * pct); return 'M2.5 0 H' + (w - 2.5).toFixed(1) + ' a2.5 2.5 0 0 1 0 5 H2.5 a2.5 2.5 0 0 1 0 -5Z'; };
+const all = rows.map(r => ({
+name: r.name, budget: '$' + r.budget + '/day', spent: '$' + r.spent,
+bar: bar(r.spent / r.budget),
+aria: '$' + r.spent + ' of $' + r.budget + ' spent today'
+}));
+const budget = rows.reduce((a, r) => a + r.budget, 0);
+const spent = rows.reduce((a, r) => a + r.spent, 0);
+const hourly = [0, 9, 16, 22, 27, 33, 44, 61, 86, 118, 156, 199, 247, 301, spent];
+const ads = [52, 52, 49, 49, 47, 47, 44, 31, 31, 33, 37, 37, 41, 41];
+const spk = a => { const mx = Math.max.apply(null, a), mn = Math.min.apply(null, a); return a.map((v, i) => (i ? 'L' : 'M') + (200 * i / (a.length - 1)).toFixed(1) + ' ' + (38 - 32 * (v - mn) / (mx - mn)).toFixed(1)).join(' '); };
+return {
+open: all[0],
+live: all.slice(1, 2),
+spendToday: '$' + spent,
+budgetSub: 'of $' + budget,
+spkSpend: spk(hourly), spkSpendArea: spk(hourly) + ' V44 H0Z',
+spkAds: spk(ads), spkAdsArea: spk(ads) + ' V44 H0Z'
+};
+}
+}
+</script>
+</body>
+</html>

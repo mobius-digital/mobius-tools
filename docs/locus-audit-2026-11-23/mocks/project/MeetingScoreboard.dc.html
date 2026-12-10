@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Team meeting: Scoreboard</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1430px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<div class="main" style="display: flex; flex-direction: column; min-height: 1430px">
+<header class="lk-top" style="border-bottom-color: var(--line)">
+<a class="lk-btn" href="AgencyToday.dc.html" style="text-decoration: none; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Leave meeting</a>
+<h1 style="margin-left: 6px">Team meeting</h1>
+<span class="crumb">Mon Nov 23, 8:00am</span>
+<span class="lk-sp"></span>
+<div class="lk-seg" role="group" aria-label="Period"><span class="on">Week</span><a href="#">Month</a></div>
+<button type="button" class="lk-btn">Nov 16 to 22<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<span class="lk-pill" style="height: 30px; padding: 0 12px; font-size: 13px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><circle cx="12" cy="13" r="8"></circle><path d="M12 9v4l2.500 2M9 2h6"></path></svg><strong class="lk-num">2:10</strong><span style="color: var(--muted); font-weight: 500">of 3 min</span></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none; min-width: 170px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<nav aria-label="Meeting steps" style="display: flex; align-items: stretch; gap: 0; padding: 0 var(--sp-6); background: var(--surface); border-bottom: 1px solid var(--line)">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="9">
+<a href="{{s.href}}" style="display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 12px; font-size: 13px; font-weight: {{s.w}}; color: {{s.ink}}; text-decoration: none; white-space: nowrap; box-shadow: {{s.bar}}"><span class="lk-num" style="font-size: 11px; color: var(--faint); font-weight: 500">{{s.n}}</span>{{s.name}}<span style="font-size: 11px; color: var(--faint); font-weight: 400">{{s.min}}</span></a>
+</sc-for>
+</nav>
+
+<main class="page" style="flex: 1 1 auto; align-content: start; max-width: none; padding-top: var(--sp-5); padding-bottom: var(--sp-5); gap: var(--sp-4)">
+<div style="display: flex; align-items: flex-end; gap: var(--sp-6)">
+<div style="display: grid; gap: 6px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Scoreboard</h2>
+<div class="row" style="gap: var(--sp-5)">
+<span class="lk-stat bad strong">{{nDec}} need a decision, 7 min each</span>
+<span class="lk-stat good">{{nOk}} on plan, 30 sec each</span>
+<span class="lk-stat good" style="color: var(--muted)">Data checked Sun 6:02pm: Shopify, Triple Whale, Meta, Google</span>
+</div>
+</div>
+<span class="lk-sp"></span>
+<div style="display: grid; justify-items: end; gap: 6px">
+<span class="row" style="gap: var(--sp-4)"><a href="MeetingPreRead.dc.html" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--brand-ink); text-decoration: none; white-space: nowrap">Open the pre-read<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M7 17L17 7M9 7h8v8"></path></svg></a><span class="lk-cap">Sorted by</span></span>
+<button type="button" class="lk-btn" style="height: 30px">Needs a decision, then furthest under goal<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+</div>
+
+<section class="lk-wrows" aria-label="All brands, last week" style="--cols: {{cols}}">
+<div class="lk-wrow head">
+<span>Brand</span><span style="text-align: right">Sales, last week</span><span>MER, whole store, against goal</span><span>Month to date against plan</span><span>ROAS by platform</span><span style="text-align: right">New customers</span><span></span>
+</div>
+
+<div class="lk-sec"><h3>Need a decision</h3><span class="note">Under goal or behind plan. Worst first. The owner opens with the issue.</span></div>
+<sc-for list="{{dec}}" as="b" hint-placeholder-count="4">
+<a class="lk-wrow" href="{{b.href}}" style="row-gap: 10px; padding-top: 18px; padding-bottom: 16px">
+<span class="who"><b><i class="lk-plat" style="--dot: {{b.tone}}; border-radius: 50%; width: 8px; height: 8px"></i>{{b.name}}</b><span class="s">{{b.chan}}</span></span>
+<span class="cell num"><span class="v lk-num">{{b.sales}}</span><span class="lk-delta {{b.chgDir}}">{{b.chg}}<span class="vs">vs prior week</span></span></span>
+<span class="lk-gauge-row" style="gap: 14px">
+<span class="lk-num" style="width: 52px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; color: {{b.merInk}}">{{b.mer}}</span>
+<span class="lk-gauge" role="img" aria-label="MER {{b.mer}} against a goal of {{b.goal}}">
+<span class="lk-gauge-track"><i class="z bad {{b.on1}}" style="--a: 0%; --b: {{b.z1}}"></i><i class="z hold {{b.on2}}" style="--a: {{b.z1}}; --b: {{b.goalPct}}"></i><i class="z good {{b.on3}}" style="--a: {{b.goalPct}}; --b: 100%"></i><i class="mark" style="--v: {{b.merPct}}"></i></span>
+<span class="lk-gauge-ticks"><span class="l">0x</span><span class="on" style="--at: {{b.goalPct}}">goal {{b.goal}}</span><span class="r">4x</span></span>
+</span>
+</span>
+<span class="cell">
+<span class="v lk-num">{{b.mtd}}<small>of {{b.plan}}</small></span>
+<span class="lk-gauge thin" role="img" aria-label="{{b.mtdPct}} of the month plan, pace {{b.pacePct}}"><span class="lk-gauge-track"><i class="fill {{b.paceFill}}" style="--v: {{b.mtdPct}}"></i><i class="goal" style="--v: {{b.pacePct}}"></i></span></span>
+<span class="s"><span class="lk-delta {{b.paceDir}}">{{b.pace}}</span> {{b.paceWord}}</span>
+</span>
+<span class="cell lk-num" style="font-size: 13px; gap: 5px">
+<span style="display: flex; align-items: center; gap: 7px"><i class="lk-plat" style="--dot: var(--c-meta)"></i><strong style="font-weight: 600; width: 44px">{{b.metaRoas}}</strong><span style="color: var(--muted)">Meta</span></span>
+<span style="display: flex; align-items: center; gap: 7px; color: {{b.gInk}}"><i class="lk-plat" style="--dot: {{b.gDot}}"></i><strong style="font-weight: 600; width: 44px">{{b.googleRoas}}</strong><span style="color: var(--muted)">{{b.gName}}</span></span>
+</span>
+<span class="cell num"><span class="v lk-num">{{b.newC}}</span><span class="s"><span style="color: {{b.costInk}}; font-weight: 600">{{b.cost}}</span> each, {{b.costGoal}}</span></span>
+<span style="display: grid; justify-items: end; gap: 2px"><span class="lk-num" style="font-size: 12px; font-weight: 600; color: var(--ink-2)">7 min</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke: var(--faint); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="M9 6l6 6-6 6"></path></svg></span>
+<span style="grid-column: 2 / -1; display: flex; align-items: baseline; gap: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--ink-2); min-width: 0"><span class="lk-cap" style="color: var(--bad); width: 44px">Issue</span><span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{b.note}}</span><span style="font-size: 12px; color: var(--muted); white-space: nowrap">Owner {{b.owner}}</span></span>
+</a>
+</sc-for>
+
+<div class="lk-sec" style="border-top: 1px solid var(--line-strong)"><h3>On plan</h3><span class="note">At or over goal and within 10% of plan. The owner reads the bet; anyone can pull it in.</span></div>
+<sc-for list="{{ok}}" as="b" hint-placeholder-count="3">
+<div class="lk-wrow" style="row-gap: 10px; padding-top: 18px; padding-bottom: 16px">
+<span class="who"><b><i class="lk-plat" style="--dot: {{b.tone}}; border-radius: 50%; width: 8px; height: 8px"></i>{{b.name}}</b><span class="s">{{b.chan}}</span></span>
+<span class="cell num"><span class="v lk-num">{{b.sales}}</span><span class="lk-delta {{b.chgDir}}">{{b.chg}}<span class="vs">vs prior week</span></span></span>
+<span class="lk-gauge-row" style="gap: 14px">
+<span class="lk-num" style="width: 52px; font-size: 18px; font-weight: 600; letter-spacing: -0.02em; color: {{b.merInk}}">{{b.mer}}</span>
+<span class="lk-gauge" role="img" aria-label="MER {{b.mer}} against a goal of {{b.goal}}">
+<span class="lk-gauge-track"><i class="z bad {{b.on1}}" style="--a: 0%; --b: {{b.z1}}"></i><i class="z hold {{b.on2}}" style="--a: {{b.z1}}; --b: {{b.goalPct}}"></i><i class="z good {{b.on3}}" style="--a: {{b.goalPct}}; --b: 100%"></i><i class="mark" style="--v: {{b.merPct}}"></i></span>
+<span class="lk-gauge-ticks"><span class="l">0x</span><span class="on" style="--at: {{b.goalPct}}">goal {{b.goal}}</span><span class="r">4x</span></span>
+</span>
+</span>
+<span class="cell">
+<span class="v lk-num">{{b.mtd}}<small>of {{b.plan}}</small></span>
+<span class="lk-gauge thin" role="img" aria-label="{{b.mtdPct}} of the month plan, pace {{b.pacePct}}"><span class="lk-gauge-track"><i class="fill {{b.paceFill}}" style="--v: {{b.mtdPct}}"></i><i class="goal" style="--v: {{b.pacePct}}"></i></span></span>
+<span class="s"><span class="lk-delta {{b.paceDir}}">{{b.pace}}</span> {{b.paceWord}}</span>
+</span>
+<span class="cell lk-num" style="font-size: 13px; gap: 5px">
+<span style="display: flex; align-items: center; gap: 7px"><i class="lk-plat" style="--dot: var(--c-meta)"></i><strong style="font-weight: 600; width: 44px">{{b.metaRoas}}</strong><span style="color: var(--muted)">Meta</span></span>
+<span style="display: flex; align-items: center; gap: 7px; color: {{b.gInk}}"><i class="lk-plat" style="--dot: {{b.gDot}}"></i><strong style="font-weight: 600; width: 44px">{{b.googleRoas}}</strong><span style="color: var(--muted)">{{b.gName}}</span></span>
+</span>
+<span class="cell num"><span class="v lk-num">{{b.newC}}</span><span class="s"><span style="color: {{b.costInk}}; font-weight: 600">{{b.cost}}</span> each, {{b.costGoal}}</span></span>
+<span style="display: grid; justify-items: end; gap: 2px"><span class="lk-num" style="font-size: 12px; font-weight: 600; color: var(--ink-2)">30 sec</span><a href="#" style="font-size: 12px; font-weight: 500; color: var(--brand-ink); text-decoration: none; white-space: nowrap">Pull in</a></span>
+<span style="grid-column: 2 / -1; display: flex; align-items: baseline; gap: 12px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13px; color: var(--ink-2); min-width: 0"><span class="lk-cap" style="color: var(--good); width: 44px">Bet</span><span style="flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{b.note}}</span><span style="font-size: 12px; color: var(--muted); white-space: nowrap">Owner {{b.owner}}</span></span>
+</div>
+</sc-for>
+
+<div class="lk-wrow" style="min-height: 64px; background: var(--surface-2); border-top: 1px solid var(--line-strong)">
+<span class="who"><b>All brands</b><span class="s">Whole store, all platforms</span></span>
+<span class="cell num"><span class="v lk-num">{{tot.sales}}</span><span class="lk-delta {{tot.chgDir}}">{{tot.chg}}<span class="vs">vs prior week</span></span></span>
+<span class="cell"><span class="v lk-num">{{tot.mer}}<small>MER, all stores, on {{tot.spend}} ad spend</small></span></span>
+<span class="cell"><span class="v lk-num">{{tot.mtd}}<small>of {{tot.plan}}</small></span><span class="s"><span class="lk-delta {{tot.paceDir}}">{{tot.pace}}</span> {{tot.paceWord}}</span></span>
+<span class="cell lk-num" style="font-size: 13px; gap: 5px">
+<span style="display: flex; align-items: center; gap: 7px"><i class="lk-plat" style="--dot: var(--c-meta)"></i><strong style="font-weight: 600; width: 44px">{{tot.meta}}</strong><span style="color: var(--muted)">Meta</span></span>
+<span style="display: flex; align-items: center; gap: 7px"><i class="lk-plat" style="--dot: var(--c-google)"></i><strong style="font-weight: 600; width: 44px">{{tot.google}}</strong><span style="color: var(--muted)">Google</span></span>
+</span>
+<span class="cell num"><span class="v lk-num">{{tot.newC}}</span><span class="s">{{tot.cost}} each</span></span>
+<span></span>
+</div>
+</section>
+
+<p class="lk-foot" style="margin: 0">Mock. Real: brand names, MER goals (2.50x, Grunk 3.00x), cost per new customer goals, Grunk deals page 0.19% against 2.2%, Lucky budget spent by day 12, Bonk $1,500 Thursday. Example: sales, spend, MER, ROAS, new customers, changes, month plans, owners, the other notes and the timer.</p>
+</main>
+
+<footer style="position: sticky; bottom: 0; display: flex; align-items: center; gap: 12px; height: 64px; padding: 0 var(--sp-6); background: var(--surface); border-top: 1px solid var(--line)">
+<button type="button" class="lk-btn" disabled style="height: 40px; padding: 0 14px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Back</button>
+<span class="lk-num" style="font-size: 12px; color: var(--muted)">Step 1 of 9</span>
+<span class="lk-sp"></span>
+<span style="font-size: 12px; color: var(--muted)">Next: last Monday's tasks, all brands</span>
+<a class="lk-btn primary" href="#" style="height: 40px; padding: 0 16px; font-size: 14px; text-decoration: none">Next: Promises<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></a>
+</footer>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1430}}'>
+class Component extends DCLogic {
+renderVals() {
+/* Example week, Nov 16 to 22. Real: MER goals (2.5x, Grunk 3.0x) and cost per new customer goals (cg).
+   ms, gs: Meta and Google spend. mr, gr: Meta and Google ROAS. nc: new customers.
+   plan: month sales plan (example), mtd: sales Nov 1 to 22 (example). Pace = day 22 of 30. */
+const raw = [
+{ name: 'Dartee Golf', chan: 'Meta, Google', sales: 7896, spend: 5640, goal: 2.5, chg: -53, ms: 4480, mr: 1.0, gs: 1160, gr: 2.1, nc: 41, cg: 47, plan: 54000, mtd: 31320, owner: 'Noma', note: 'Sales fell 53% when early Black Friday ended; Meta at 1.00x.', href: 'MeetingTeam.dc.html' },
+{ name: 'Grunk', chan: 'Meta, Google', sales: 8130, spend: 4280, goal: 3.0, chg: -12, ms: 3700, mr: 1.2, gs: 580, gr: 2.6, nc: 96, cg: 24, plan: 40000, mtd: 24400, owner: 'Noma', note: 'Deals page converts 0.19% against 2.2% on the home page.', href: '#' },
+{ name: 'Lucky Golf', chan: 'Meta, Google', sales: 21340, spend: 9700, goal: 2.5, chg: 8, ms: 8200, mr: 1.6, gs: 1500, gr: 3.1, nc: 118, cg: 64, plan: 85000, mtd: 59500, owner: 'Ahsan', note: 'Month ad budget was spent by day 12; what runs to Nov 30?', href: '#' },
+{ name: 'VetriPaws', chan: 'Meta', sales: 4140, spend: 1800, goal: 2.5, chg: -4, ms: 1800, mr: 1.9, gs: 0, gr: 0, nc: 52, cg: 0, plan: 18000, mtd: 11880, owner: 'Ahsan', note: 'Checkout tracking not confirmed and no cost goal set.', href: '#' },
+{ name: 'Bonk', chan: 'Meta, Amazon', sales: 9720, spend: 3600, goal: 2.5, chg: 15, ms: 3100, mr: 2.2, gs: 0, gr: 0, nc: 139, cg: 25, plan: 36000, mtd: 28800, owner: 'Ahsan', note: 'Black Friday budget to $1,500 by hand Thursday 6pm.', href: '#' },
+{ name: 'Yak', chan: 'Meta', sales: 5580, spend: 1800, goal: 2.5, chg: 22, ms: 1800, mr: 2.6, gs: 0, gr: 0, nc: 58, cg: 32, plan: 20000, mtd: 15600, owner: 'Ahsan', note: 'Black Friday ads on Monday at $100 a day.', href: '#' },
+{ name: 'Ice & Gold', chan: 'Meta', sales: 11560, spend: 3400, goal: 2.5, chg: 6, ms: 3400, mr: 2.9, gs: 0, gr: 0, nc: 62, cg: 57, plan: 42000, mtd: 31500, owner: 'Noma', note: 'Read the AI model test on Wednesday; win means 2 sales at $57 or less.', href: '#' }
+];
+const PACE = 22 / 30, MAX = 4;
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const pct = v => (Math.max(0, Math.min(1, v)) * 100).toFixed(1) + '%';
+const sum = k => raw.reduce((t, r) => t + r[k], 0);
+const signed = n => (n > 0 ? '+' : '') + n + '%';
+const all = raw.map(r => {
+const mer = r.sales / r.spend, ratio = mer / r.goal;
+const zone = ratio < 0.8 ? 1 : ratio < 1 ? 2 : 3;
+const lvl = zone === 1 ? 'bad' : zone === 2 ? 'warn' : 'good';
+const cost = r.spend / r.nc;
+const costLvl = !r.cg ? 'ink' : cost <= r.cg ? 'good' : 'bad';
+const pace = Math.round((r.mtd / r.plan / PACE - 1) * 100);
+const decide = ratio < 1 || pace < -10;
+return {
+name: r.name, chan: r.chan, href: r.href, owner: r.owner, note: r.note, ratio: ratio, decide: decide,
+sales: money(r.sales), chg: signed(r.chg), chgDir: r.chg < 0 ? 'down' : 'up',
+mer: mer.toFixed(2) + 'x', goal: r.goal.toFixed(2) + 'x', merInk: zone === 3 ? 'var(--ink)' : 'var(--' + lvl + ')',
+merPct: pct(mer / MAX), goalPct: pct(r.goal / MAX), z1: pct(r.goal * 0.8 / MAX),
+on1: zone === 1 ? 'on' : '', on2: zone === 2 ? 'on' : '', on3: zone === 3 ? 'on' : '',
+mtd: money(r.mtd), plan: money(r.plan), mtdPct: pct(r.mtd / r.plan), pacePct: pct(PACE),
+pace: signed(pace), paceDir: pace < 0 ? 'down' : 'up', paceWord: pace < 0 ? 'behind pace' : 'ahead of pace', paceFill: pace < -10 ? 'bad' : '',
+metaRoas: r.mr.toFixed(2) + 'x',
+googleRoas: r.gs ? r.gr.toFixed(2) + 'x' : 'None', gName: 'Google',
+gInk: r.gs ? 'var(--ink)' : 'var(--faint)', gDot: r.gs ? 'var(--c-google)' : 'var(--line-strong)',
+newC: String(r.nc), cost: money(cost), costInk: 'var(--' + costLvl + ')', costGoal: r.cg ? 'goal ' + money(r.cg) : 'no goal set',
+tone: 'var(--' + lvl + ')'
+};
+}).sort((a, b) => a.ratio - b.ratio);
+const dec = all.filter(b => b.decide), ok = all.filter(b => !b.decide);
+const step = (n, name, min, href, on) => ({ n: n, name: name, min: min, href: href,
+w: on ? 600 : 500, ink: on ? 'var(--ink)' : 'var(--muted)', bar: on ? 'inset 0 -2px 0 var(--brand)' : 'none' });
+const steps = [step(1, 'Scoreboard', '3 min', '#', true), step(2, 'Promises', '5 min', '#', false)]
+.concat(dec.map((b, i) => step(i + 3, b.name, '7 min', b.href, false)))
+.concat([step(dec.length + 3, 'Pipeline', '5 min', '#', false), step(dec.length + 4, 'Learned', '4 min', '#', false), step(dec.length + 5, 'Close', '4 min', '#', false)]);
+const prev = raw.reduce((t, r) => t + r.sales / (1 + r.chg / 100), 0);
+const totChg = Math.round((sum('sales') / prev - 1) * 100);
+const totPace = Math.round((sum('mtd') / sum('plan') / PACE - 1) * 100);
+const tot = {
+sales: money(sum('sales')), spend: money(sum('spend')), mer: (sum('sales') / sum('spend')).toFixed(2) + 'x',
+chg: signed(totChg), chgDir: totChg < 0 ? 'down' : 'up',
+mtd: money(sum('mtd')), plan: money(sum('plan')), pace: signed(totPace), paceDir: totPace < 0 ? 'down' : 'up', paceWord: totPace < 0 ? 'behind pace' : 'ahead of pace',
+meta: (raw.reduce((t, r) => t + r.ms * r.mr, 0) / sum('ms')).toFixed(2) + 'x',
+google: (raw.reduce((t, r) => t + r.gs * r.gr, 0) / sum('gs')).toFixed(2) + 'x',
+newC: String(sum('nc')), cost: money(sum('spend') / sum('nc'))
+};
+return { dec: dec, ok: ok, nDec: dec.length, nOk: ok.length, steps: steps, tot: tot,
+cols: '170px 132px minmax(0, 1.5fr) minmax(0, 1fr) 150px 150px 56px' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand view: Customers, What they buy next (simple)</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1790px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav on" href="Customers.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Money leaks<span class="n">5</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">4</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">2</span></a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">3</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page">
+<div class="row">
+<div>
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Customers</h1>
+<p style="margin: 2px 0 0; color: var(--muted)">After the first order, what do they buy next? Shopify orders.</p>
+</div>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn">First order since Jul 2025<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<nav class="lk-tabs" aria-label="Customers sections">
+<a href="Customers.dc.html">Snapshot</a>
+<a href="#">LTV</a>
+<a href="#">Repeat orders</a>
+<a class="on" href="BuyNext.dc.html" aria-current="page">What they buy next</a>
+</nav>
+
+<div class="lk-kpis">
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l">Ordered a second time</span><span class="v">13.5%</span><span class="s">807 of 5,958 customers</span><span class="lk-gauge thin" style="margin-top: 10px" role="img" aria-label="13.5 percent"><span class="lk-gauge-track" style="display: block"><span class="fill brand" style="--v: 13.5%"></span></span></span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l">Belt, then another belt</span><span class="v">82%</span><span class="s">661 of 807 second orders</span><span class="lk-gauge thin" style="margin-top: 10px" role="img" aria-label="82 percent"><span class="lk-gauge-track" style="display: block"><span class="fill brand" style="--v: 82%"></span></span></span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l">Same colour again</span><span class="v">13%</span><span class="s">48 of 383, top 6 belts</span><span class="lk-gauge thin" style="margin-top: 10px" role="img" aria-label="13 percent"><span class="lk-gauge-track" style="display: block"><span class="fill brand" style="--v: 13%"></span></span></span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l">Top add-on</span><span class="v">Ball marker</span><span class="s">79 belt buyers bought one next</span></a>
+</div>
+
+<section class="lk-panel" style="padding: var(--sp-4) var(--sp-6) var(--sp-4)">
+<div class="lk-sec" style="align-items: center; padding-bottom: var(--sp-3); margin-bottom: var(--sp-4)"><h3>What do customers buy next?</h3><span class="lk-sp"></span><div class="lk-seg" role="group" aria-label="Group blocks by"><a href="BuyNext.dc.html">By product</a><span class="on">By category</span></div></div>
+<div style="position: relative">
+<svg class="lk-flow" viewBox="0 0 1016 766" role="img" aria-label="Flow of customers by category from first order to second and third order, with the belt then belt path highlighted">
+<text class="col" x="0" y="30" style="font-size: 12px">1st order</text>
+<text class="lab" x="0" y="56" style="font-size: 18px; font-weight: 600">5,958 customers</text>
+<text class="col" x="520" y="30" style="font-size: 12px">2nd order</text>
+<text class="lab" x="520" y="56" style="font-size: 18px; font-weight: 600">807 customers</text>
+<text class="col" x="838" y="30" style="font-size: 12px">3rd order</text>
+<text class="lab" x="838" y="56" style="font-size: 18px; font-weight: 600">198 customers</text>
+<path class="rib" d="M178 492.6 C349 492.6, 349 526.4, 520 526.4 L520 573.8 C349 573.8, 349 540, 178 540 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Ball marker: 79</title></path>
+<path class="rib" d="M178 540 C349 540, 349 601.6, 520 601.6 L520 613 C349 613, 349 551.4, 178 551.4 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Hat: 19</title></path>
+<path class="rib" d="M178 551.4 C349 551.4, 349 645, 520 645 L520 655.2 C349 655.2, 349 561.6, 178 561.6 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Glove: 17</title></path>
+<path class="rib" d="M178 561.6 C349 561.6, 349 682.4, 520 682.4 L520 684.2 C349 684.2, 349 563.4, 178 563.4 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Other: 3</title></path>
+<path class="rib" d="M178 589.4 C349 589.4, 349 492.6, 520 492.6 L520 494.4 C349 494.4, 349 591.2, 178 591.2 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Ball marker then Belt: 3</title></path>
+<path class="rib" d="M178 621.4 C349 621.4, 349 613, 520 613 L520 618.4 C349 618.4, 349 626.8, 178 626.8 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Hat then Hat: 9</title></path>
+<path class="rib" d="M178 686 C349 686, 349 494.4, 520 494.4 L520 499.2 C349 499.2, 349 690.8, 178 690.8 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Other then Belt: 8</title></path>
+<path class="rib" d="M538 96 C688 96, 688 96, 838 96 L838 178.8 C688 178.8, 688 178.8, 538 178.8 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Belt: 138</title></path>
+<path class="rib" d="M538 178.8 C688 178.8, 688 214.4, 838 214.4 L838 228.8 C688 228.8, 688 193.2, 538 193.2 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Ball marker: 24</title></path>
+<path class="rib" d="M538 193.2 C688 193.2, 688 257.8, 838 257.8 L838 259.6 C688 259.6, 688 195, 538 195 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Hat: 3</title></path>
+<path class="rib" d="M538 195 C688 195, 688 289.8, 838 289.8 L838 291.6 C688 291.6, 688 196.8, 538 196.8 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Belt then Glove: 3</title></path>
+<path class="rib" d="M538 196.8 C688 196.8, 688 353.8, 838 353.8 L838 656.8 C688 656.8, 688 499.8, 538 499.8 Z" fill="var(--faint)" style="fill-opacity: 0.07"><title>Belt then no further order: 505</title></path>
+<path class="rib" d="M538 526.4 C688 526.4, 688 178.8, 838 178.8 L838 185.4 C688 185.4, 688 533, 538 533 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Ball marker then Belt: 11</title></path>
+<path class="rib" d="M538 533 C688 533, 688 228.8, 838 228.8 L838 231.2 C688 231.2, 688 535.4, 538 535.4 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Ball marker then Ball marker: 4</title></path>
+<path class="rib" d="M538 535.4 C688 535.4, 688 656.8, 838 656.8 L838 697 C688 697, 688 575.6, 538 575.6 Z" fill="var(--faint)" style="fill-opacity: 0.07"><title>Ball marker then no further order: 67</title></path>
+<path class="rib" d="M538 601.6 C688 601.6, 688 259.6, 838 259.6 L838 262.6 C688 262.6, 688 604.6, 538 604.6 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Hat then Hat: 5</title></path>
+<path class="rib" d="M538 604.6 C688 604.6, 688 697, 838 697 L838 710.2 C688 710.2, 688 617.8, 538 617.8 Z" fill="var(--faint)" style="fill-opacity: 0.07"><title>Hat then no further order: 22</title></path>
+<path class="rib" d="M538 645 C688 645, 688 185.4, 838 185.4 L838 187.2 C688 187.2, 688 646.8, 538 646.8 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Glove then Belt: 3</title></path>
+<path class="rib" d="M538 646.8 C688 646.8, 688 291.6, 838 291.6 L838 293.4 C688 293.4, 688 648.6, 538 648.6 Z" fill="var(--ink-2)" style="fill-opacity: 0.1"><title>Glove then Glove: 3</title></path>
+<path class="rib" d="M538 648.6 C688 648.6, 688 710.2, 838 710.2 L838 717.4 C688 717.4, 688 655.8, 538 655.8 Z" fill="var(--faint)" style="fill-opacity: 0.07"><title>Glove then no further order: 12</title></path>
+<path class="rib" d="M538 682.4 C688 682.4, 688 717.4, 838 717.4 L838 719.2 C688 719.2, 688 684.2, 538 684.2 Z" fill="var(--faint)" style="fill-opacity: 0.07"><title>Other then no further order: 3</title></path>
+<path class="rib hot" d="M178 96 C349 96, 349 96, 520 96 L520 492.6 C349 492.6, 349 492.6, 178 492.6 Z" fill="var(--brand)" style="fill-opacity: 0.5"><title>Belt then Belt: 661</title></path>
+<rect class="node" style="rx: 1px; ry: 1px" x="160" y="96" width="18" height="467.4" fill="var(--brand)"></rect>
+<text class="lab" x="148" y="321.7" text-anchor="end" style="font-size: 19px; font-weight: 600">Belt</text>
+<text class="cnt" x="148" y="343.7" text-anchor="end" style="font-size: 13px">779 came back</text>
+<text class="cnt" x="148" y="361.7" text-anchor="end" style="font-size: 13px">of 5,756</text>
+<rect class="node" style="rx: 1px; ry: 1px" x="160" y="589.4" width="18" height="6" fill="var(--muted)"></rect>
+<text class="lab" x="148" y="596.9" text-anchor="end" style="font-size: 13px">Ball marker<tspan class="cnt" dx="7" style="font-size: 12px">5 of 49</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="160" y="621.4" width="18" height="6.6" fill="var(--muted)"></rect>
+<text class="lab" x="148" y="629.2" text-anchor="end" style="font-size: 13px">Hat<tspan class="cnt" dx="7" style="font-size: 12px">11 of 74</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="160" y="654" width="18" height="6" fill="var(--muted)"></rect>
+<text class="lab" x="148" y="661.5" text-anchor="end" style="font-size: 13px">Glove<tspan class="cnt" dx="7" style="font-size: 12px">2 of 9</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="160" y="686" width="18" height="6" fill="var(--faint)"></rect>
+<text class="lab" x="148" y="693.5" text-anchor="end" style="font-size: 13px">Other<tspan class="cnt" dx="7" style="font-size: 12px">10 of 70</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="520" y="96" width="18" height="404.4" fill="var(--brand)"></rect>
+<text class="lab" x="550" y="304.2" style="font-size: 19px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Belt<tspan class="cnt" dx="8" style="font-size: 14px">674</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="520" y="526.4" width="18" height="49.2" fill="var(--muted)"></rect>
+<text class="lab" x="550" y="555.5" style="font-size: 13px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Ball marker<tspan class="cnt" dx="8" style="font-size: 12px">82</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="520" y="601.6" width="18" height="17.4" fill="var(--muted)"></rect>
+<text class="lab" x="550" y="614.8" style="font-size: 13px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Hat<tspan class="cnt" dx="8" style="font-size: 12px">29</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="520" y="645" width="18" height="11.4" fill="var(--muted)"></rect>
+<text class="lab" x="550" y="655.2" style="font-size: 13px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Glove<tspan class="cnt" dx="8" style="font-size: 12px">19</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="520" y="682.4" width="18" height="6" fill="var(--faint)"></rect>
+<text class="lab" x="550" y="689.9" style="font-size: 13px; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Other<tspan class="cnt" dx="8" style="font-size: 12px">3</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="838" y="96" width="18" height="92.4" fill="var(--brand)"></rect>
+<text class="lab" x="868" y="148.2" style="font-size: 16px; font-weight: 600;">Belt<tspan class="cnt" dx="8" style="font-size: 14px">154</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="838" y="214.4" width="18" height="17.4" fill="var(--muted)"></rect>
+<text class="lab" x="868" y="227.6" style="font-size: 13px;">Ball marker<tspan class="cnt" dx="8" style="font-size: 12px">29</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="838" y="257.8" width="18" height="6" fill="var(--muted)"></rect>
+<text class="lab" x="868" y="265.3" style="font-size: 13px;">Hat<tspan class="cnt" dx="8" style="font-size: 12px">8</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="838" y="289.8" width="18" height="6" fill="var(--muted)"></rect>
+<text class="lab" x="868" y="297.3" style="font-size: 13px;">Glove<tspan class="cnt" dx="8" style="font-size: 12px">6</tspan></text>
+<rect class="node" style="rx: 1px; ry: 1px" x="838" y="321.8" width="18" height="6" fill="var(--faint)"></rect>
+<text class="lab" x="868" y="329.3" style="font-size: 13px;">Other<tspan class="cnt" dx="8" style="font-size: 12px">1</tspan></text>
+<rect class="node" x="838" y="353.8" width="18" height="365.4" fill="var(--faint)" style="rx: 1px; ry: 1px; opacity: 0.45"></rect>
+<text class="lab" x="868" y="528.5" style="font-size: 15px; fill: var(--muted)">Did not order again</text>
+<text class="cnt" x="868" y="550.5" style="font-size: 13px">609</text>
+<rect class="node" x="160" y="722" width="18" height="34" fill="var(--faint)" style="rx: 1px; ry: 1px; opacity: 0.45" stroke="var(--faint)" stroke-dasharray="3 3"></rect>
+<text class="lab" x="190" y="736" style="font-size: 13px; fill: var(--muted)">Did not order again</text>
+<text class="cnt" x="190" y="753" style="font-size: 12px">5,151, not to scale</text>
+</svg>
+<div class="lk-tip" style="left: 24.4%; top: 34.3%; min-width: 200px; display: grid; gap: 6px; padding: 12px 14px; font-size: 13px; font-variant-numeric: tabular-nums">
+<div class="row" style="gap: 8px"><span class="lk-plat" style="--dot: var(--brand); width: 8px; height: 8px; border-radius: 1px"></span><strong style="font-size: 14px; font-weight: 600">Belt, then Belt</strong></div>
+<div class="row"><span style="color: var(--muted)">Customers</span><span class="lk-sp"></span><strong style="font-weight: 600">661</strong></div>
+<div class="row"><span style="color: var(--muted)">Of 2nd orders</span><span class="lk-sp"></span><strong style="font-weight: 600">82%</strong></div>
+<div class="row"><span style="color: var(--muted)">Typical gap</span><span class="lk-sp"></span><strong style="font-weight: 600">41 days</strong></div>
+</div>
+</div>
+<div class="row" style="margin-top: var(--sp-4); padding-top: var(--sp-3); border-top: 1px solid var(--line)"><button type="button" class="lk-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Read this for me</button><span class="lk-sp"></span><a href="#" style="font-size: var(--fs-meta); font-weight: 500; color: var(--brand-ink); text-decoration: none">Show as a list</a></div>
+</section>
+
+<section class="lk-panel flush">
+<div class="lk-sec"><h3>Pick a product</h3><span class="act"><a href="#">All 34 colours</a></span></div>
+<div class="lk-kpis" style="grid-template-columns: repeat(6, minmax(0, 1fr)); border: 0; border-radius: 0; border-bottom: 1px solid var(--line)">
+<a class="lk-kpi" href="#" aria-current="true" style="text-decoration: none; color: inherit; background: var(--surface-2); box-shadow: -1px 0 0 var(--line), 0 -1px 0 var(--line), inset 0 -2px 0 var(--brand)"><span class="l" style="color: var(--ink); font-weight: 600">Shadow Storm Black</span><span class="v">8%</span><span class="s">71 of 877 came back</span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l" style="color: var(--ink-2); font-weight: 500">Midnight Black Caiman</span><span class="v">15%</span><span class="s">94 of 638 came back</span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l" style="color: var(--ink-2); font-weight: 500">Storm Trooper White</span><span class="v">10%</span><span class="s">58 of 593 came back</span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l" style="color: var(--ink-2); font-weight: 500">Albino Gator</span><span class="v">18%</span><span class="s">66 of 374 came back</span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l" style="color: var(--ink-2); font-weight: 500">Sahara Sunset</span><span class="v">13%</span><span class="s">43 of 337 came back</span></a>
+<a class="lk-kpi" href="#" style="text-decoration: none; color: inherit"><span class="l" style="color: var(--ink-2); font-weight: 500">Bayou Brown Gator</span><span class="v">16%</span><span class="s">51 of 319 came back</span></a>
+</div>
+<div class="lk-sec" style="padding: var(--sp-4) var(--sp-5) var(--sp-3); border-bottom-color: var(--line)"><h3>After Shadow Storm Black, they bought</h3><span class="act"><span class="lk-stat warn">Small numbers</span></span></div>
+<table class="lk-dt">
+<thead><tr><th style="width: 230px">Next order</th><th></th><th class="num" style="width: 110px">Customers</th><th class="num" style="width: 90px">Share</th></tr></thead>
+<tbody>
+<tr><td class="name">Same belt again</td><td><span class="lk-cellbar brand" style="display: block; width: 100%; margin: 0; height: 6px; --v: 100%"></span></td><td class="num strong">16</td><td class="num dim">23%</td></tr>
+<tr><td class="name">Storm Trooper White</td><td><span class="lk-cellbar" style="display: block; width: 100%; margin: 0; height: 6px; --v: 62.5%"></span></td><td class="num strong">10</td><td class="num dim">14%</td></tr>
+<tr><td class="name">Albino Gator</td><td><span class="lk-cellbar" style="display: block; width: 100%; margin: 0; height: 6px; --v: 31.3%"></span></td><td class="num strong">5</td><td class="num dim">7%</td></tr>
+<tr><td class="name">Ball marker</td><td><span class="lk-cellbar" style="display: block; width: 100%; margin: 0; height: 6px; --v: 31.3%"></span></td><td class="num strong">5</td><td class="num dim">7%</td></tr>
+<tr><td class="name dim" style="font-weight: 400">One of 28 other colours</td><td></td><td class="num dim">27</td><td class="num dim"></td></tr>
+</tbody>
+</table>
+</section>
+
+<p class="lk-foot">Mock. All counts are real: Shopify orders, first order since Jul 2025. Paths of 1 or 2 people and 4th orders (64 people) are not drawn. The 41 day gap is from a wider group since Jan 2024.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1790}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

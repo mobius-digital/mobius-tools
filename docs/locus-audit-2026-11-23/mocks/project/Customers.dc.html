@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand view: Customers</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1760px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav on" href="Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Money leaks<span class="n">5</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">4</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">2</span></a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">3</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page" style="gap: 20px">
+<div class="row">
+<div>
+<div class="row"><h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Customers</h1></div>
+<p style="margin: 2px 0 0; color: var(--muted)">Does a customer pay back what they cost?</p>
+</div>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn">Nov 1 to 22<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+
+</div>
+
+<nav class="lk-tabs" aria-label="Customers sections">
+<a class="on" href="Customers.dc.html" aria-current="page">Snapshot</a>
+<a href="#">LTV</a>
+<a href="#">Repeat orders</a>
+<a href="BuyNext.dc.html">What they buy next</a>
+</nav>
+
+<div class="lk-kpis">
+<a class="lk-kpi" href="#" style="color: inherit; text-decoration: none"><span class="l">New customers</span><span class="v">231</span><span class="s">73% of 315 orders</span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkNew}}"></path></svg></a>
+<a class="lk-kpi" href="AllPlatforms.dc.html" style="color: inherit; text-decoration: none"><span class="l">Cost per new customer</span><span class="v">$111 <span class="lk-stat bad">goal $47</span></span><span class="s">$56 in June</span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkCost}}"></path></svg></a>
+<a class="lk-kpi" href="#" style="color: inherit; text-decoration: none"><span class="l">Came back in 90 days</span><span class="v">8.1%</span><span class="s">21.1% within a year</span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkBack}}"></path></svg></a>
+<a class="lk-kpi" href="#" style="color: inherit; text-decoration: none"><span class="l">Average order</span><span class="v">$142 <span class="lk-delta up">26%</span></span><span class="s">October $112</span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkAov}}"></path></svg></a>
+</div>
+
+<div class="lk-read" style="border-top: 0; padding: 0"><span class="by">Locus AI</span><span>Only just. A new customer costs <b>$111</b> and is worth <b>$119</b> in sales by day 90, before product cost.</span><a href="AskAI.dc.html">Ask why</a></div>
+
+<section class="lk-panel" style="padding: 16px 24px 16px">
+<div class="lk-sec"><h3>What is a customer worth over time?</h3><span class="note">LTV per customer, in sales before product cost</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 16px 0 4px"><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums">$135</span><span style="font-size: 13px; color: var(--muted)">LTV at day 365</span><span class="lk-sp"></span><div class="lk-legend"><span>LTV per customer</span><span class="dash">Cost per new customer</span></div></div>
+<svg class="lk-plot" viewBox="0 0 1016 300" role="img" aria-label="LTV per customer from the first order to day 365, on an axis that starts at 0 dollars, against the cost per new customer of 111 dollars. LTV is level with the cost on the first order and reaches 135 dollars at day 365.">
+<line class="gl" x1="52" x2="964" y1="30" y2="30"></line><line class="gl" x1="52" x2="964" y1="110" y2="110"></line><line class="gl" x1="52" x2="964" y1="190" y2="190"></line>
+<line class="ax" x1="52" x2="964" y1="270" y2="270"></line>
+<text class="tk y" x="42" y="34">$150</text><text class="tk y" x="42" y="114">$100</text><text class="tk y" x="42" y="194">$50</text><text class="tk y" x="42" y="274">$0</text>
+<text class="tk x" x="52" y="290">Day 0</text><text class="tk x" x="127" y="290">30</text><text class="tk x" x="201.900" y="290">60</text><text class="tk x" x="276.900" y="290">90</text><text class="tk x" x="501.800" y="290">Day 180</text><text class="tk" x="964" y="290" text-anchor="end">Day 365</text>
+<line class="ref" x1="52" x2="964" y1="92.400" y2="92.400"></line>
+<path class="s1" d="{{ltvLine}}"></path>
+<circle class="dot" cx="52" cy="92.600" r="3.500"></circle><circle class="dot" cx="127" cy="85.200" r="3.500"></circle><circle class="dot" cx="201.900" cy="81.400" r="3.500"></circle><circle class="dot" cx="276.900" cy="79.900" r="3.500"></circle><circle class="dot" cx="501.800" cy="76.100" r="3.500"></circle><circle class="dot" cx="964" cy="53.800" r="3.500"></circle>
+<text class="dl" x="127" y="73" text-anchor="middle">$116</text><text class="dl" x="201.900" y="69" text-anchor="middle">$118</text><text class="dl" x="276.900" y="68" text-anchor="middle">$119</text><text class="dl" x="501.800" y="64" text-anchor="middle">$121</text><text class="dl" x="964" y="42" text-anchor="end">$135</text>
+<text class="nt" x="964" y="108" text-anchor="end">Cost per new customer $111</text>
+<line class="ev" x1="52" x2="52" y1="98" y2="126"></line>
+<text class="nt" x="60" y="126" style="fill: var(--ink-2)">They cross on the first order: $111</text>
+</svg>
+</section>
+
+<section class="lk-panel" style="padding: 16px 24px 16px">
+<div class="lk-sec"><h3>When do they order again?</h3><span class="note">Second orders by week after the first order</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 16px 0 4px"><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums">Day 55</span><span style="font-size: 13px; color: var(--muted)">half of the 1,573 repeat buyers are back</span><span class="lk-sp"></span><div class="lk-legend"><span class="sq" style="--c: var(--faint)">Second orders that week</span><span style="--c: var(--ink-2)">Running share of repeat buyers</span></div></div>
+<svg class="lk-plot" viewBox="0 0 1016 362" role="img" aria-label="Customers placing a second order in each week after the first order, week 1 to week 13, with the running share of repeat buyers. Week 1 is the busiest with 171. Half of repeat buyers are back by day 55.">
+<line class="gl" x1="44" x2="972" y1="50" y2="50"></line><line class="gl" x1="44" x2="972" y1="120" y2="120"></line><line class="gl" x1="44" x2="972" y1="190" y2="190"></line><line class="gl" x1="44" x2="972" y1="260" y2="260"></line>
+<line class="ax" x1="44" x2="972" y1="330" y2="330"></line>
+<text class="tk y" x="36" y="54">240</text><text class="tk y" x="36" y="124">180</text><text class="tk y" x="36" y="194">120</text><text class="tk y" x="36" y="264">60</text><text class="tk y" x="36" y="334">0</text>
+<text class="tk" x="980" y="54">100%</text><text class="tk" x="980" y="124">75%</text><text class="tk" x="980" y="194">50%</text><text class="tk" x="980" y="264">25%</text>
+<text class="tk x" x="{{cx1}}" y="350">Week 1</text><text class="tk x" x="{{cx2}}" y="350">Week 2</text><text class="tk x" x="{{cx3}}" y="350">Week 3</text><text class="tk x" x="{{cx4}}" y="350">Week 4</text><text class="tk x" x="{{cx5}}" y="350">Week 5</text><text class="tk x" x="{{cx6}}" y="350">Week 6</text><text class="tk x" x="{{cx7}}" y="350">Week 7</text><text class="tk x" x="{{cx8}}" y="350">Week 8</text><text class="tk x" x="{{cx9}}" y="350">Week 9</text><text class="tk x" x="{{cx10}}" y="350">Week 10</text><text class="tk x" x="{{cx11}}" y="350">Week 11</text><text class="tk x" x="{{cx12}}" y="350">Week 12</text><text class="tk x" x="{{cx13}}" y="350">Week 13</text>
+<path class="col dim" d="{{barsPale}}"></path>
+<path class="col" d="{{barPeak}}"></path>
+<text class="dl" x="{{cx1}}" y="{{ly1}}" text-anchor="middle">171</text><text class="dl" x="{{cx2}}" y="{{ly2}}" text-anchor="middle">169</text><text class="dl" x="{{cx3}}" y="{{ly3}}" text-anchor="middle">95</text><text class="dl" x="{{cx4}}" y="{{ly4}}" text-anchor="middle">83</text><text class="dl" x="{{cx5}}" y="{{ly5}}" text-anchor="middle">58</text><text class="dl" x="{{cx6}}" y="{{ly6}}" text-anchor="middle">47</text><text class="dl" x="{{cx7}}" y="{{ly7}}" text-anchor="middle">60</text><text class="dl" x="{{cx8}}" y="{{ly8}}" text-anchor="middle">40</text><text class="dl" x="{{cx9}}" y="{{ly9}}" text-anchor="middle">43</text><text class="dl" x="{{cx10}}" y="{{ly10}}" text-anchor="middle">33</text><text class="dl" x="{{cx11}}" y="{{ly11}}" text-anchor="middle">19</text><text class="dl" x="{{cx12}}" y="{{ly12}}" text-anchor="middle">26</text><text class="dl" x="{{cx13}}" y="{{ly13}}" text-anchor="middle">23</text>
+<path class="s2" d="{{cumLine}}"></path>
+<line class="ref" x1="{{mx}}" x2="{{mx}}" y1="28" y2="330"></line>
+<circle cx="{{mx}}" cy="190" r="3.500" style="fill: var(--ink-2); stroke: var(--surface); stroke-width: 2"></circle>
+<text class="dl" x="{{mlx}}" y="36">Half by day 55</text>
+<text class="nt" x="968" y="150" text-anchor="end" style="fill: var(--ink-2)">59.6% back by day 90</text>
+</svg>
+</section>
+
+<section class="lk-panel" style="padding: 16px 24px 8px">
+<div class="lk-sec"><h3>Same or something new?</h3><span class="note">What the second order was</span><span class="act"><a href="BuyNextSimple.dc.html">See what they buy next</a></span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 16px 0 8px"><span style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; font-variant-numeric: tabular-nums">271 of 383</span><span style="font-size: 13px; color: var(--muted)">second orders were a belt in a different colour</span></div>
+<table class="lk-dt" aria-label="Second orders: 48 the same belt again, 271 a belt in a different colour, 64 an add-on.">
+<thead><tr><th style="width: 260px">Second order</th><th class="num sorted" style="width: 110px">Orders</th><th class="num" style="width: 90px">Share</th><th></th></tr></thead>
+<tbody>
+<tr><td class="name strong">A belt in a different colour</td><td class="num strong">271</td><td class="num">70.8%</td><td><span class="lk-cellbar brand" style="display: block; width: 100%; margin-left: 0; --v: 70.8%"></span></td></tr>
+<tr><td class="name">An add-on</td><td class="num">64</td><td class="num">16.7%</td><td><span class="lk-cellbar" style="display: block; width: 100%; margin-left: 0; --v: 16.7%"></span></td></tr>
+<tr><td class="name">Same belt again</td><td class="num">48</td><td class="num">12.5%</td><td><span class="lk-cellbar" style="display: block; width: 100%; margin-left: 0; --v: 12.5%"></span></td></tr>
+</tbody>
+</table>
+<div class="lk-read" style="margin-top: 4px"><span class="by">Locus AI</span><span>Offer a new colour, not the same belt</span></div>
+</section>
+
+<p class="lk-foot">Sources: Triple Whale and Shopify. Mock: tiles, weekly bars, running share and the same or new split are real. LTV line is carried from the last mock, not re-checked. Sparklines are example.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1760}}'>
+class Component extends DCLogic {
+renderVals() {
+const newc = [14,11,8,8,12,12,21,15,13,9,13,10,13,16,7,15,4,6,9,6,7,2];
+const cost = [56,72,83,57,96,111];
+const back = [0,5.3,7.4,8.1,10.2,21.1];
+const aov = [102,105,122,109,112,142];
+const line = (arr, x0, x1, yTop, yBot, max, min) => arr.map((v, i) => (i ? 'L' : 'M') + (x0 + (x1 - x0) * i / (arr.length - 1)).toFixed(1) + ' ' + (yBot - (yBot - yTop) * (v - min) / (max - min)).toFixed(1)).join(' ');
+const spk = a => line(a, 0, 200, 3, 25, Math.max.apply(null, a), Math.min.apply(null, a));
+const out = {
+spkNew: spk(newc),
+spkCost: spk(cost),
+spkBack: spk(back),
+spkAov: spk(aov)
+};
+/* customers placing a second order, by week after the first (real, flow-study.md) */
+const wk = [171,169,95,83,58,47,60,40,43,33,19,26,23];
+const X0 = 44, slot = 928 / 13, bw = 28, yB = 330, sc = 280 / 240;
+let pale = '';
+const bar = i => { const l = X0 + i * slot + (slot - bw) / 2, r = l + bw, t = yB - wk[i] * sc; return 'M' + l.toFixed(1) + ' ' + yB + ' V' + t.toFixed(1) + ' H' + r.toFixed(1) + ' V' + yB + ' Z'; };
+for (let i = 0; i < 13; i++) {
+out['cx' + (i + 1)] = (X0 + (i + 0.5) * slot).toFixed(1);
+out['ly' + (i + 1)] = (yB - wk[i] * sc - 7).toFixed(1);
+if (i > 0) pale += bar(i) + ' ';
+}
+out.barsPale = pale; out.barPeak = bar(0);
+/* running share of the 1,573 repeat buyers; starts at the 70 same-day reorders */
+let cum = 70, cl = 'M' + X0 + ' ' + (yB - 280 * cum / 1573).toFixed(1);
+for (let i = 0; i < 13; i++) { cum += wk[i]; cl += ' L' + (X0 + (i + 1) * slot).toFixed(1) + ' ' + (yB - 280 * cum / 1573).toFixed(1); }
+out.cumLine = cl;
+const mx = X0 + 55 / 7 * slot;
+out.mx = mx.toFixed(1); out.mlx = (mx + 8).toFixed(1);
+/* LTV line (real), axis from $0 to $150 */
+const days = [0,30,60,90,180,365], ltv = [110.9,115.5,117.9,118.8,121.2,135.1];
+const ltvLine = days.map((dd, i) => (i ? 'L' : 'M') + (52 + 912 * dd / 365).toFixed(1) + ' ' + (270 - 1.6 * ltv[i]).toFixed(1)).join(' ');
+out.ltvLine = ltvLine;
+return out;
+}
+}
+</script>
+</body>
+</html>

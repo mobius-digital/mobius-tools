@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: From a finding to new ads</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.f-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px;align-items:stretch}
+.f-step{display:flex;flex-direction:column;gap:18px;min-width:0}
+.f-head{display:flex;align-items:center;gap:12px;height:34px}
+.f-n{flex:none;width:34px;height:34px;border-radius:50%;background:var(--ink);color:#fff;font-size:16px;font-weight:650;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.f-head h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em;white-space:nowrap}
+.f-go{flex:1;display:flex;align-items:center;margin-right:-36px;min-width:20px}
+.f-go::before{content:"";flex:1;border-top:1.5px dashed var(--line-strong)}
+.f-go svg{flex:none;width:18px;height:18px;fill:none;stroke:var(--ink-2);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-left:-3px}
+.f-body{flex:1;display:flex;flex-direction:column}
+/* 1: the finding, open on the page */
+.f-say{margin:0;font-size:19px;line-height:1.3;letter-spacing:-.02em;font-weight:500;color:var(--ink-2)}
+.f-say b{color:var(--ink);font-weight:650}
+.f-bars{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;align-items:end;height:290px;border-bottom:1px solid var(--line-strong)}
+.f-bar{display:flex;flex-direction:column;align-items:center;gap:8px}
+.f-bar b{font-size:30px;font-weight:600;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.f-bar i{display:block;width:100%;border-radius:12px 12px 0 0;background:linear-gradient(180deg,#2A2520,#16130F)}
+.f-bar.dim b{color:var(--muted)}
+.f-bar.dim i{background:#E1E4EB}
+.f-norm{position:absolute;left:0;right:0;border-top:1.5px dashed var(--ink-2);opacity:.55}
+.f-under{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:12px}
+.f-under>div{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;font-size:12.5px;font-weight:550;color:var(--ink);line-height:1.25}
+.f-under small{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}
+.f-th{position:relative;display:block;width:100%;aspect-ratio:4/5;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px rgba(28,20,10,.06),0 8px 18px -10px rgba(28,20,10,.35)}
+.f-th.a{background:linear-gradient(165deg,#C9CFC2 0%,#8E9A86 55%,#5E6A5A 100%)}
+.f-th.b{background:linear-gradient(165deg,#D9D2C6 0%,#A99F8F 55%,#6F675B 100%)}
+.f-th .pl{position:absolute;left:50%;top:44%;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;background:rgba(255,255,255,.92);display:flex;align-items:center;justify-content:center}
+.f-th .pl svg{width:12px;height:12px;fill:var(--ink);margin-left:2px}
+.f-th .cp{position:absolute;left:6px;right:6px;bottom:8px;font-size:9.5px;font-weight:700;letter-spacing:.02em;color:#fff;text-align:center;line-height:1.15;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.f-th.sm{width:30px;border-radius:7px;box-shadow:0 0 0 1px rgba(28,20,10,.06)}
+.f-th.sm .pl{width:14px;height:14px;margin:-7px 0 0 -7px;top:50%}
+.f-th.sm .pl svg{width:6px;height:6px;margin-left:1px}
+.f-rest{width:100%;aspect-ratio:4/5;border-radius:12px;border:1.5px dashed var(--line-strong);display:flex;align-items:center;justify-content:center;color:var(--faint);font-size:11.5px;font-weight:500;line-height:1.3}
+/* 2: the brief, the one raised sheet */
+.f-sheet{flex:1;display:flex;flex-direction:column;background:#fff;border-radius:22px;box-shadow:var(--sh-2);padding:22px 24px 22px}
+.f-sheet h3{margin:12px 0 8px;font-size:19px;font-weight:600;letter-spacing:-.025em;line-height:1.25}
+.f-row{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:center;min-height:58px;border-top:1px solid var(--line);font-size:14px;font-weight:550;color:var(--ink);line-height:1.3}
+.f-row>span:first-child{font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.f-row .big{font-size:22px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.f-face{flex:none;width:30px;height:30px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px #fff,0 0 0 3px var(--line-strong)}
+.f-face.lg{width:40px;height:40px}
+.f-face svg{display:block;width:100%;height:100%}
+/* 3: the board */
+.f-board{flex:1;display:flex;gap:12px;background:var(--band);border-radius:22px;padding:16px 0 16px 16px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 78%,transparent 100%);mask-image:linear-gradient(90deg,#000 78%,transparent 100%)}
+.f-colm{flex:none;display:flex;flex-direction:column;gap:10px}
+.f-colm>h4{margin:2px 4px 2px;font-size:12.5px;font-weight:600;color:var(--ink-2);display:flex;gap:8px;align-items:center;white-space:nowrap}
+.f-colm>h4 span{color:var(--faint);font-weight:500}
+.f-kc{background:#fff;border-radius:14px;box-shadow:var(--sh-1);padding:12px 14px;font-size:13px;font-weight:550;line-height:1.3}
+.f-kc.new{box-shadow:var(--sh-3);padding:16px 16px 14px}
+.f-kc.ghost{opacity:.62}
+.f-kc .sk{display:block;height:7px;border-radius:4px;background:var(--bg-sunk);margin-top:9px}
+.f-kc small{display:block;font-size:12px;font-weight:400;color:var(--muted)}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1195px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<a class="t-logo" href="LookE_Home.dc.html"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a>
+<a class="lk-nav" href="LookE_Home.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="LookE_Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="LookE_AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav t-plat" href="LookE_Meta.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta<span class="n">4</span></a>
+<a class="lk-nav t-plat" href="LookE_GoogleCreative.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google<span class="n">2</span></a>
+<a class="lk-nav t-plat" href="LookE_TikTok.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4v10.5a3.5 3.5 0 1 1-3.5-3.5M13.5 4c0.4 2.6 2 4.2 4.5 4.5"></path></svg>TikTok</a>
+<a class="lk-nav t-plat" href="LookE_AmazonOverview.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5c5 4.6 12 4.6 17 0M17 9.5l3.5 1-1 3.5"></path></svg>Amazon</a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"></path></svg>Creative review</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c0.7 0.7 1 1.5 1 2.5h6c0-1 0.3-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg>What works</a>
+<a class="lk-nav on" href="LookE_FindingToBrief.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="LookE_PreRead.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; color: var(--ink-2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="LookE_MyDay.dc.html" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">3</span></a>
+<a class="lk-btn" href="LookE_Bell.dc.html" aria-label="Notifications, 2 need you" style="position: relative; width: 34px; padding: 0; color: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg><span class="t-count ink" style="position: absolute; top: -6px; right: -7px; height: 18px; min-width: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px #fff">2</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page">
+<section class="t-hero t-line" style="padding-bottom: 28px">
+<div class="t-hero-h">
+<div>
+<span class="t-eyebrow">Creative</span>
+<h1 style="margin-top: 6px">From a finding to <span class="t-serif t-grad-text">new ads</span></h1>
+<p>Locus spots what works. One button turns it into a brief.</p>
+</div>
+</div>
+</section>
+
+<div class="f-steps">
+
+<section class="f-step" aria-label="Step 1, Locus found this">
+<div class="f-head"><span class="f-n">1</span><h2>Locus found this</h2><span class="f-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></svg></span></div>
+<div class="f-body" style="gap: 18px; padding-top: 6px">
+<p class="f-say">Two video openings stop <b>4 in 10</b> people. Normal is about <b>2 in 10</b>.</p>
+<div>
+<div class="row" style="gap: 10px; flex-wrap: nowrap; margin-bottom: 14px"><span class="t-plat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12c0-3 1.700-5 3.800-5 3.700 0 5.700 10 9.400 10 2.100 0 3.800-2 3.800-5s-1.700-5-3.800-5c-3.700 0-5.700 10-9.400 10-2.100 0-3.800-2-3.800-5z"></path></svg>Meta</span><span style="font-size: 12.500px; color: var(--muted)">people who stopped to watch</span></div>
+<div class="f-bars" role="img" aria-label="People who stopped to watch: 418-43 Video 36%, Branson Huelsing 40%, brand normal 23%">
+<div class="f-bar"><b>36%</b><i style="height: 198px"></i></div>
+<div class="f-bar"><b>40%</b><i style="height: 220px"></i></div>
+<div class="f-bar dim"><b>23%</b><i style="height: 127px"></i></div>
+</div>
+<div class="f-under">
+<div><span class="f-th a"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg></span><span class="cp">NO HOLES.<br>NO PROBLEM.</span></span><span>418-43<small>brand video</small></span></div>
+<div><span class="f-th b"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg></span><span class="cp">WATCH THIS CLICK</span></span><span>Branson<small>creator video</small></span></div>
+<div><span class="f-rest"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.500; stroke-linecap: round; stroke-linejoin: round"><path d="M8 8h12v12H8zM4 16V4h12"></path></svg></span><span>Normal<small>all videos</small></span></div>
+</div>
+</div>
+<span class="lk-sp" style="flex: 1"></span>
+<a class="lk-btn primary t-lg" href="#" style="text-decoration: none; height: 46px; font-size: 15px; align-self: flex-start; padding: 0 22px">Turn into a brief<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+</div>
+</section>
+
+<section class="f-step" aria-label="Step 2, Turn it into a brief">
+<div class="f-head"><span class="f-n">2</span><h2>Turn it into a brief</h2><span class="f-go" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"></path></svg></span></div>
+<div class="f-body">
+<div class="f-sheet">
+<div class="row" style="gap: 8px; flex-wrap: nowrap"><span class="t-gem sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg></span><span style="font-size: 12.500px; color: var(--muted)">Filled in by Locus AI</span></div>
+<h3>Same opening, new ending</h3>
+<div class="f-row"><span>Make</span><span>Recut 418-43 with the offer by second 5</span></div>
+<div class="f-row"><span>Why</span><span class="row" style="gap: 8px; flex-wrap: nowrap"><span class="f-th a sm"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg></span></span><span class="f-th b sm"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg></span></span><span>Stops 4 in 10, sells little</span></span></div>
+<div class="f-row"><span>Hook</span><span>"My belt has no holes."</span></div>
+<div class="f-row"><span>Format</span><span>Video, 9:16 and 4:5</span></div>
+<div class="f-row"><span>How many</span><span class="big">3</span></div>
+<div class="f-row"><span>Due</span><span>Mon Nov 30</span></div>
+<div class="f-row"><span>Made by</span><span class="row" style="gap: 10px; flex-wrap: nowrap"><span class="f-face"><svg viewBox="0 0 40 40" role="img" aria-label="Ravo"><rect width="40" height="40" fill="#D5DAE3"></rect><path d="M4 40c0-8.500 7-13 16-13s16 4.500 16 13z" fill="#3F3A34"></path><rect x="17" y="21" width="6" height="8" rx="3" fill="#B98E73"></rect><circle cx="20" cy="16.500" r="7.500" fill="#C89F84"></circle><path d="M12.300 16c-.6-5.500 2.900-9.500 7.700-9.500s8.300 4 7.700 9.500c-2-.8-3.600-2.600-4.200-4.300-2.200 2.400-6 3.900-11.200 4.300z" fill="#2B2420"></path></svg></span>Ravo, editor</span></div>
+<span class="lk-sp" style="flex: 1; min-height: 14px"></span>
+<div class="row" style="gap: 10px; flex-wrap: nowrap"><a class="lk-btn t-ink t-lg" href="Production.dc.html" style="text-decoration: none; flex: 1">Send to Production</a><button type="button" class="lk-btn t-ghost t-lg">Edit</button></div>
+</div>
+</div>
+</section>
+
+<section class="f-step" aria-label="Step 3, It lands in Production">
+<div class="f-head"><span class="f-n">3</span><h2>It lands in Production</h2></div>
+<div class="f-body">
+<div class="f-board">
+<div class="f-colm" style="width: 236px">
+<h4>To make <span>3</span></h4>
+<div class="f-kc new">
+<div class="row" style="gap: 6px; flex-wrap: nowrap; margin-bottom: 10px"><span class="f-th a sm"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg></span></span><span class="f-th b sm"><span class="pl"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l14 8-14 8z"></path></svg></span></span><span class="lk-sp" style="flex: 1"></span><span class="t-count ink">New</span></div>
+<span style="font-size: 16px; font-weight: 600; letter-spacing: -.02em; display: block">Same opening, new ending</span>
+<small style="margin-top: 3px">3 videos, due Mon Nov 30</small>
+<div class="row" style="gap: 10px; flex-wrap: nowrap; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line)"><span class="f-face lg"><svg viewBox="0 0 40 40" role="img" aria-label="Ravo"><rect width="40" height="40" fill="#D5DAE3"></rect><path d="M4 40c0-8.500 7-13 16-13s16 4.500 16 13z" fill="#3F3A34"></path><rect x="17" y="21" width="6" height="8" rx="3" fill="#B98E73"></rect><circle cx="20" cy="16.500" r="7.500" fill="#C89F84"></circle><path d="M12.300 16c-.6-5.500 2.900-9.500 7.700-9.500s8.300 4 7.700 9.500c-2-.8-3.600-2.600-4.200-4.300-2.200 2.400-6 3.900-11.200 4.300z" fill="#2B2420"></path></svg></span><span><span style="display: block; font-weight: 600">Ravo</span><small>making it</small></span></div>
+<div class="row" style="gap: 7px; flex-wrap: nowrap; margin-top: 12px; font-size: 12px; font-weight: 500; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.800; stroke-linecap: round; stroke-linejoin: round"><path d="M10 14a4 4 0 0 0 5.700 0l3-3a4 4 0 0 0-5.700-5.700l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3a4 4 0 0 0 5.700 5.700l1-1"></path></svg>Proof attached: 36% and 40%</div>
+</div>
+<div class="f-kc ghost">Cyber Monday stills<span class="sk" style="width: 70%"></span></div>
+<div class="f-kc ghost">Holiday gifting video<span class="sk" style="width: 52%"></span></div>
+<div class="f-kc ghost">Gift guide stills<span class="sk" style="width: 64%"></span></div>
+</div>
+<div class="f-colm" style="width: 200px">
+<h4>Making <span>2</span></h4>
+<div class="f-kc ghost">Black Friday belts<span class="sk" style="width: 80%"></span><span class="sk" style="width: 46%"></span></div>
+<div class="f-kc ghost">Creator cut, Trybe<span class="sk" style="width: 60%"></span></div>
+<div class="f-kc ghost">Belt close up<span class="sk" style="width: 72%"></span><span class="sk" style="width: 40%"></span></div>
+</div>
+</div>
+</div>
+</section>
+
+</div>
+
+<div class="t-take"><span class="t-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg></span><span class="by">Locus AI</span><span>When the new ads go live, their result comes back to this card.</span></div>
+
+<p class="lk-foot">Mock. The two ads and their 36% and 40% are Dartee's real Meta numbers, Oct 25 to Nov 23. Normal 23%, the brief, the date and the board are examples.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1195}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

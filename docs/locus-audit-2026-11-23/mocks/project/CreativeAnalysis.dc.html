@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand view: What works, Ad type</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1580px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Money leaks<span class="n">5</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">4</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">2</span></a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<a class="lk-nav on" href="CreativeAnalysis.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.500c.700.700 1 1.500 1 2.500h6c0-1 .300-1.800 1-2.500A6 6 0 0 0 12 3z"></path></svg>What works</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">3</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page">
+<div class="row">
+<div>
+<h1 style="margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em">What works</h1>
+<p style="margin: 2px 0 0; color: var(--muted)">Ad type: what kind of ad sells? Judged on ROAS.</p>
+</div>
+<span class="lk-sp"></span>
+<span class="row" style="gap: 7px; font-size: 13px; color: var(--ink-2)"><span class="lk-plat" style="--dot: var(--c-meta)"></span>Meta sales ads only. Google and TikTok are not in this page.</span>
+<button type="button" class="lk-btn">Oct 25 to Nov 23<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<nav class="lk-tabs" aria-label="What works sections">
+<a href="#">Hooks</a>
+<a class="on" href="CreativeAnalysis.dc.html" aria-current="page">Ad type</a>
+<a href="CopyAnalysis.dc.html">Copy</a>
+<a href="#">Products</a>
+<a href="LandingPages.dc.html">Landing pages</a>
+<a href="#">Tests</a>
+</nav>
+
+<div class="row" style="gap: 12px">
+<span class="row" style="gap: 7px; font-size: 12.5px; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; fill: none; stroke: var(--brand); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Tagged by Locus AI from the image or first frame: format, person, product count, made by.</span>
+<a href="#" style="font-size: 12.5px; font-weight: 500; color: var(--brand-ink); text-decoration: none">Manage tags</a>
+</div>
+
+<div class="row" style="gap: 10px">
+<button type="button" class="lk-btn">Minimum spend $100 an ad<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<span class="lk-seg" role="group" aria-label="Offers compared"><span class="on">Same offer only</span><a href="#">All offers</a></span>
+<span class="lk-sp"></span>
+<span style="font-size: 12px; color: var(--muted)">Measure</span>
+<span class="lk-seg" role="group" aria-label="Measure shown on the bars"><span class="on">ROAS</span><a href="#">Click rate</a><a href="#">Add to cart rate</a></span>
+</div>
+
+<div class="lk-read"><span class="by">Locus AI</span><span>Hands only clips are the weakest group: <b>1.02x</b> ROAS and <b>0.93%</b> click rate across 15 ads. Ads with no person lead at <b>2.32x</b>.</span><a href="AskAI.dc.html">Ask why</a></div>
+
+<div class="lk-sec">
+<h2 style="font-size: 15px">3 questions, biggest gap first</h2>
+<span class="note lk-num">34 ads, $13,922 spend. The line on each bar is the 2.50x ROAS goal.</span>
+<span class="act"><span class="lk-src">ROAS: Triple Whale last platform click</span></span>
+</div>
+
+<!-- question 1: people -->
+<section class="lk-panel" style="padding: 20px 24px" aria-label="People or no people">
+<div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)); gap: 36px; align-items: start">
+<div style="display: grid; gap: 6px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em">People or no people?</h3>
+<span style="font-size: 12px; color: var(--muted)">Tag: person in the image</span>
+<span class="lk-num" style="font-size: 12px; color: var(--ink-2); margin-top: 6px">Gap best to worst <b style="font-weight: 600">1.30x</b></span>
+</div>
+
+<div style="display: grid; gap: 8px; align-content: start">
+<div class="row" style="justify-content: space-between"><strong style="font-size: 14px; font-weight: 600">No person</strong><span class="lk-stat good">Best</span></div>
+<div class="row" style="align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">2.32x</span><span style="font-size: 12px; color: var(--muted)">ROAS</span></div>
+<div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill brand" style="--v: 77.33%"></span><span class="goal" style="--v: 83.33%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 33.33%">1x</span><span class="on" style="--at: 83.33%">goal 2.50x</span></div></div>
+<div class="lk-num" style="font-size: 12.5px; color: var(--ink-2)">12 ads, $5,965 spend</div>
+<div class="lk-num" style="font-size: 12px; color: var(--muted)">92 orders, $65 a sale, click rate 1.32%</div>
+<div style="display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-top: 6px">
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 1</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 2</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 3</span></div>
+</div>
+</div>
+
+<div style="display: grid; gap: 8px; align-content: start">
+<div class="row" style="justify-content: space-between"><strong style="font-size: 14px; font-weight: 600">Face</strong></div>
+<div class="row" style="align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">1.66x</span><span style="font-size: 12px; color: var(--muted)">ROAS</span></div>
+<div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill" style="--v: 55.33%; background: var(--faint)"></span><span class="goal" style="--v: 83.33%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 33.33%">1x</span><span class="on" style="--at: 83.33%">goal 2.50x</span></div></div>
+<div class="lk-num" style="font-size: 12.5px; color: var(--ink-2)">7 ads, $4,428 spend</div>
+<div class="lk-num" style="font-size: 12px; color: var(--muted)">48 orders, $92 a sale, click rate 1.51%</div>
+<div style="display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-top: 6px">
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 1</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 2</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 3</span></div>
+</div>
+</div>
+
+<div style="display: grid; gap: 8px; align-content: start">
+<div class="row" style="justify-content: space-between"><strong style="font-size: 14px; font-weight: 600">Hands only</strong><span class="lk-stat bad">Weakest</span></div>
+<div class="row" style="align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">1.02x</span><span style="font-size: 12px; color: var(--muted)">ROAS</span></div>
+<div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill" style="--v: 34%; background: var(--faint)"></span><span class="goal" style="--v: 83.33%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 33.33%">1x</span><span class="on" style="--at: 83.33%">goal 2.50x</span></div></div>
+<div class="lk-num" style="font-size: 12.5px; color: var(--ink-2)">15 ads, $3,529 spend</div>
+<div class="lk-num" style="font-size: 12px; color: var(--muted)">28 orders, too few to trust, click rate 0.93%</div>
+<div style="display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-top: 6px">
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 1</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 2</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Ad thumbnail"></span><span style="font-size: 11px; color: var(--muted)">Top 3</span></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- question 2: video or still -->
+<section class="lk-panel" style="padding: 20px 24px" aria-label="Video or still">
+<div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)); gap: 36px; align-items: start">
+<div style="display: grid; gap: 6px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em">Video or still?</h3>
+<span style="font-size: 12px; color: var(--muted)">Format, from Meta</span>
+<span class="lk-num" style="font-size: 12px; color: var(--ink-2); margin-top: 6px">Gap best to worst <b style="font-weight: 600">0.82x</b></span>
+</div>
+
+<div style="display: grid; gap: 8px; align-content: start">
+<div class="row" style="justify-content: space-between"><strong style="font-size: 14px; font-weight: 600">Still</strong><span class="lk-stat good">Best</span></div>
+<div class="row" style="align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">2.06x</span><span style="font-size: 12px; color: var(--muted)">ROAS</span></div>
+<div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill brand" style="--v: 68.67%"></span><span class="goal" style="--v: 83.33%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 33.33%">1x</span><span class="on" style="--at: 83.33%">goal 2.50x</span></div></div>
+<div class="lk-num" style="font-size: 12.5px; color: var(--ink-2)">15 ads, $9,134 spend</div>
+<div class="lk-num" style="font-size: 12px; color: var(--muted)">123 orders, $74 a sale, click rate 1.35%</div>
+<div style="display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-top: 6px">
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="418-16 Still"></span><span style="font-size: 11px; color: var(--muted)">418-16</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="E38 Still"></span><span style="font-size: 11px; color: var(--muted)">E38</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="373-15"></span><span style="font-size: 11px; color: var(--muted)">373-15</span></div>
+</div>
+</div>
+
+<div style="display: grid; gap: 8px; align-content: start">
+<div class="row" style="justify-content: space-between"><strong style="font-size: 14px; font-weight: 600">Video</strong></div>
+<div class="row" style="align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">1.24x</span><span style="font-size: 12px; color: var(--muted)">ROAS</span></div>
+<div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill" style="--v: 41.33%; background: var(--faint)"></span><span class="goal" style="--v: 83.33%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 33.33%">1x</span><span class="on" style="--at: 83.33%">goal 2.50x</span></div></div>
+<div class="lk-num" style="font-size: 12.5px; color: var(--ink-2)">19 ads, $4,788 spend</div>
+<div class="lk-num" style="font-size: 12px; color: var(--muted)">45 orders, $106 a sale, click rate 1.16%</div>
+<div style="display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-top: 6px">
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="position: relative; width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="418-43 Video"><svg viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 5px; bottom: 5px; width: 12px; height: 12px; fill: var(--muted); stroke: none"><path d="M8 5.500v13l11-6.500z"></path></svg></span><span style="font-size: 11px; color: var(--muted)">418-43</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="position: relative; width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="291-2 UGC Remake"><svg viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 5px; bottom: 5px; width: 12px; height: 12px; fill: var(--muted); stroke: none"><path d="M8 5.500v13l11-6.500z"></path></svg></span><span style="font-size: 11px; color: var(--muted)">291-2</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="position: relative; width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Andy Wilkerson"><svg viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 5px; bottom: 5px; width: 12px; height: 12px; fill: var(--muted); stroke: none"><path d="M8 5.500v13l11-6.500z"></path></svg></span><span style="font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A. Wilkerson</span></div>
+</div>
+</div>
+
+<div style="display: grid; gap: 6px; align-content: start; border-left: 1px solid var(--line); padding-left: 24px; min-height: 100%">
+<span class="lk-cap">Read with care</span>
+<span style="font-size: 12.5px; color: var(--ink-2); line-height: 1.5">10 of the 15 stills are BOGO ads. Part of this gap is the offer, not the format.</span>
+</div>
+</div>
+</section>
+
+<!-- question 3: creator or brand -->
+<section class="lk-panel" style="padding: 20px 24px" aria-label="Creator or brand made">
+<div style="display: grid; grid-template-columns: 190px repeat(3, minmax(0, 1fr)); gap: 36px; align-items: start">
+<div style="display: grid; gap: 6px">
+<h3 style="margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em">Creator or brand made?</h3>
+<span style="font-size: 12px; color: var(--muted)">Made by</span>
+<span class="lk-num" style="font-size: 12px; color: var(--ink-2); margin-top: 6px">Gap best to worst <b style="font-weight: 600">0.43x</b></span>
+</div>
+
+<div style="display: grid; gap: 8px; align-content: start">
+<div class="row" style="justify-content: space-between"><strong style="font-size: 14px; font-weight: 600">Brand made</strong><span class="lk-stat good">Best</span></div>
+<div class="row" style="align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">1.86x</span><span style="font-size: 12px; color: var(--muted)">ROAS</span></div>
+<div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill brand" style="--v: 62%"></span><span class="goal" style="--v: 83.33%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 33.33%">1x</span><span class="on" style="--at: 83.33%">goal 2.50x</span></div></div>
+<div class="lk-num" style="font-size: 12.5px; color: var(--ink-2)">23 ads, $11,373 spend</div>
+<div class="lk-num" style="font-size: 12px; color: var(--muted)">140 orders, $81 a sale, click rate 1.30%</div>
+<div style="display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-top: 6px">
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="418-16 Still"></span><span style="font-size: 11px; color: var(--muted)">418-16</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="E38 Still"></span><span style="font-size: 11px; color: var(--muted)">E38</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="373-15"></span><span style="font-size: 11px; color: var(--muted)">373-15</span></div>
+</div>
+</div>
+
+<div style="display: grid; gap: 8px; align-content: start">
+<div class="row" style="justify-content: space-between"><strong style="font-size: 14px; font-weight: 600">Creator</strong></div>
+<div class="row" style="align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.2">1.43x</span><span style="font-size: 12px; color: var(--muted)">ROAS</span></div>
+<div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill" style="--v: 47.67%; background: var(--faint)"></span><span class="goal" style="--v: 83.33%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 33.33%">1x</span><span class="on" style="--at: 83.33%">goal 2.50x</span></div></div>
+<div class="lk-num" style="font-size: 12.5px; color: var(--ink-2)">11 ads, $2,549 spend</div>
+<div class="lk-num" style="font-size: 12px; color: var(--muted)">28 orders, too few to trust, click rate 1.25%</div>
+<div style="display: grid; grid-template-columns: repeat(3, 64px); gap: 8px; margin-top: 6px">
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="position: relative; width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Andy Wilkerson"><svg viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 5px; bottom: 5px; width: 12px; height: 12px; fill: var(--muted); stroke: none"><path d="M8 5.500v13l11-6.500z"></path></svg></span><span style="font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A. Wilkerson</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="position: relative; width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Anthony Kaminski"><svg viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 5px; bottom: 5px; width: 12px; height: 12px; fill: var(--muted); stroke: none"><path d="M8 5.500v13l11-6.500z"></path></svg></span><span style="font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A. Kaminski</span></div>
+<div style="display: grid; gap: 4px"><span class="lk-thumb" style="position: relative; width: 64px; height: 80px; border-radius: 4px" role="img" aria-label="Jett Slepak"><svg viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 5px; bottom: 5px; width: 12px; height: 12px; fill: var(--muted); stroke: none"><path d="M8 5.500v13l11-6.500z"></path></svg></span><span style="font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">J. Slepak</span></div>
+</div>
+</div>
+
+<div style="display: grid; gap: 6px; align-content: start; border-left: 1px solid var(--line); padding-left: 24px; min-height: 100%">
+<span class="lk-cap">Read with care</span>
+<span style="font-size: 12.5px; color: var(--ink-2); line-height: 1.5">Made by is read from the ad name for now. It will be set at launch.</span>
+</div>
+</div>
+</section>
+
+<div class="row" style="gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 12.5px; color: var(--muted)">
+<span class="lk-stat off">Not ready yet</span><span>Product count, and which product is in the ad. Locus AI does not read these from the image yet.</span><span class="lk-sp"></span><a href="#" style="font-weight: 500; color: var(--brand-ink); text-decoration: none">Products tab</a>
+</div>
+
+<p class="lk-foot" style="margin: 0">Mock. Every ROAS, click rate, spend, order and ad count is real (Dartee, Meta, Oct 25 to Nov 23, top 34 sales ads, Triple Whale last platform click). They are the all offer numbers: the same offer split, the add to cart switch, thumbnails and the people group ads are example.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1580}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

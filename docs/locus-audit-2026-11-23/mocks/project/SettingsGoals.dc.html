@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand view: Brand settings, Goals</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 2060px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Money leaks<span class="n">5</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">4</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">2</span></a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.500 10.900c.600.500 1 1.200 1 2.100h5c0-.900.400-1.600 1-2.100A6 6 0 0 0 12 3z"></path></svg>What works</a>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav on" href="SettingsGoals.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">3</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+
+<main class="page">
+<div class="row" style="align-items: flex-start">
+<div style="display: grid; gap: 6px">
+<h1 style="margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em">Brand settings</h1>
+<p style="margin: 0; color: var(--muted)">Goals: you give Locus four facts, Locus works out every goal from them.</p>
+</div>
+<span class="lk-sp"></span>
+<span style="font-size: 12px; color: var(--muted); align-self: center">Saved Nov 3 by Cole</span>
+<button type="button" class="lk-btn primary">Save goals</button>
+</div>
+
+<nav class="lk-tabs" aria-label="Brand settings sections">
+<a class="on" href="SettingsGoals.dc.html" aria-current="page">Goals</a>
+<a href="#">Brand</a>
+<a href="#">Integrations</a>
+<a href="#">People and sending</a>
+</nav>
+
+<section class="lk-panel" aria-label="Store MER against break-even and goal" style="display: grid; gap: 14px; padding: 20px 24px 6px">
+<div class="row" style="align-items: baseline; gap: 10px">
+<span class="lk-num" style="font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.1">1.75x</span>
+<span style="color: var(--muted)">MER this month</span>
+<span class="lk-stat warn strong" style="margin-left: 8px">Above break-even, under goal</span>
+<span class="lk-sp"></span>
+<span style="font-size: 12px; color: var(--muted)">MER = store sales / all ad spend. Nov 1 to 22: $44,721 / $25,566</span>
+</div>
+<div class="lk-gauge" style="margin-top: 4px">
+<div class="lk-gauge-track"><span class="z bad" style="--a: 0%; --b: 24.5%"></span><span class="z hold on" style="--a: 24.5%; --b: 75%"></span><span class="z good" style="--a: 75%; --b: 100%"></span><span class="mark" style="--v: 37.5%"></span></div>
+<div class="lk-gauge-ticks"><span class="l">1.00x</span><span style="--at: 24.5%">Break-even 1.49x</span><span class="on" style="--at: 37.5%">Now 1.75x</span><span style="--at: 75%">Goal 2.50x</span><span class="r">3.00x</span></div>
+<div class="lk-gauge-zones"><span style="--a: 0%; --b: 24.5%">Ads lose money</span><span class="on" style="--a: 44%; --b: 75%">Order is covered</span><span style="--a: 75%; --b: 100%">On goal</span></div>
+</div>
+<p class="lk-read" style="margin: 0"><span class="by">Locus AI</span><span>Every dollar of ads brings back <b>$1.75</b>. The order is covered at <b>$1.49</b> and the goal is <b>$2.50</b>.</span><a href="ThisMonth.dc.html">See this month</a></p>
+</section>
+
+<div style="display: grid; grid-template-columns: 348px minmax(0,1fr); gap: 20px; align-items: start">
+
+<div style="display: grid; gap: 20px">
+<section class="lk-panel flush" aria-label="What you tell Locus">
+<div class="lk-sec"><h3>What you tell Locus</h3><span class="note">4 inputs</span></div>
+<div style="display: grid; gap: 8px; padding: 16px 20px">
+<div class="row" style="gap: 8px; align-items: baseline"><span class="lk-cap" style="color: var(--faint)">1</span><b style="font-size: 14px; font-weight: 600">What an order keeps</b></div>
+<div class="row" style="gap: 10px; align-items: baseline"><span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; font-size: 15px">67%</span><span style="font-size: 12px; color: var(--muted)">kept before ads</span></div>
+<span style="font-size: 12px; color: var(--muted); line-height: 1.45">$142 order: $31 product, $9 postage, $7 fees and handling. Keeps <b style="color: var(--ink); font-weight: 600">$95</b>.</span>
+<div class="row" style="gap: 14px; font-size: 12px"><span class="lk-stat good">Read from the store costs</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Type it instead</a></div>
+</div>
+<div style="display: grid; gap: 8px; padding: 16px 20px; border-top: 1px solid var(--line)">
+<div class="row" style="gap: 8px; align-items: baseline"><span class="lk-cap" style="color: var(--faint)">2</span><b style="font-size: 14px; font-weight: 600">Fixed costs a month</b></div>
+<div class="row" style="gap: 10px; align-items: baseline"><span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; font-size: 15px">$4,200</span><span style="font-size: 12px; color: var(--muted)">optional</span></div>
+<div class="row" style="gap: 14px; font-size: 12px"><span style="color: var(--muted)">3 monthly rows in Costs</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Open Costs</a></div>
+</div>
+<div style="display: grid; gap: 8px; padding: 16px 20px; border-top: 1px solid var(--line)">
+<div class="row" style="gap: 8px; align-items: baseline"><span class="lk-cap" style="color: var(--faint)">3</span><b style="font-size: 14px; font-weight: 600">November sales goal</b></div>
+<div class="row" style="gap: 10px; align-items: baseline"><span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; font-size: 15px">$70,000</span><span style="font-size: 12px; color: var(--muted)">agreed with the client</span></div>
+<div style="display: grid; gap: 0; font-size: 12.5px; color: var(--ink-2)">
+<div class="row" style="justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--line)"><span>Same as October</span><span class="lk-num" style="color: var(--muted)">$58,400</span></div>
+<div class="row" style="justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--line)"><span class="lk-stat info strong">Last November + 20%</span><span class="lk-num" style="font-weight: 600">$70,000</span></div>
+<div class="row" style="justify-content: space-between; padding: 5px 0; border-top: 1px solid var(--line)"><span>Hold the last 28 days</span><span class="lk-num" style="color: var(--muted)">$61,000</span></div>
+</div>
+</div>
+<div style="display: grid; gap: 8px; padding: 16px 20px; border-top: 1px solid var(--line)">
+<div class="row" style="gap: 8px; align-items: baseline"><span class="lk-cap" style="color: var(--faint)">4</span><b style="font-size: 14px; font-weight: 600">Stance</b></div>
+<div><span class="lk-seg"><span class="on">Profit now</span><a href="#">Balanced</a><a href="#">Growth</a></span></div>
+<div class="row" style="gap: 10px; align-items: baseline"><span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; font-size: 15px">27&cent;</span><span style="font-size: 12px; color: var(--muted)">of each sales dollar left after ads</span></div>
+<span style="font-size: 12px; color: var(--muted); line-height: 1.45">Every sale must leave money after ads. 8.1% order again in 90 days, so Growth would not pay back.</span>
+</div>
+</section>
+</div>
+
+<section class="lk-wrows" aria-label="What Locus works out">
+<div class="lk-sec"><h3>What Locus works out</h3><span class="note">Each number shows its working. A number set by hand never wins silently.</span></div>
+<div class="lk-wrow head" style="--cols: minmax(0,1fr) 124px 148px; gap: 20px"><span>Number and its working</span><span style="text-align: right">Value</span><span style="text-align: right">Source</span></div>
+<div class="lk-wrow" style="--cols: minmax(0,1fr) 124px 148px; gap: 20px; min-height: 0; padding: 15px 20px; align-items: start">
+<div style="display: grid; gap: 3px"><b style="font-size: 14px; font-weight: 600; letter-spacing: -.005em">Break-even MER</b><span style="font-size: 12.5px; color: var(--muted); line-height: 1.45">An order keeps 67&cent; of each dollar, so ads can take up to 67&cent;. 1 / 0.67.</span></div>
+<div class="num"><div class="v">1.49x</div><div class="s">whole store</div></div>
+<div style="display: grid; gap: 4px; justify-items: end; padding-top: 3px"><span class="lk-stat off">Worked out</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Override</a></div>
+</div>
+<div class="lk-wrow" style="--cols: minmax(0,1fr) 124px 148px; gap: 20px; min-height: 0; padding: 15px 20px; align-items: start">
+<div style="display: grid; gap: 3px"><b style="font-size: 14px; font-weight: 600; letter-spacing: -.005em">Break-even MER with fixed costs</b><span style="font-size: 12.5px; color: var(--muted); line-height: 1.45">Fixed costs are $4,200 a month, 6% of sales at this goal. 1 / (0.67 minus 0.06).</span></div>
+<div class="num"><div class="v">1.64x</div><div class="s">whole store</div></div>
+<div style="display: grid; gap: 4px; justify-items: end; padding-top: 3px"><span class="lk-stat off">Worked out</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Override</a></div>
+</div>
+<div class="lk-wrow" style="--cols: minmax(0,1fr) 124px 148px; gap: 20px; min-height: 0; padding: 15px 20px; align-items: start">
+<div style="display: grid; gap: 3px"><b style="font-size: 14px; font-weight: 600; letter-spacing: -.005em">Goal MER</b><span style="font-size: 12.5px; color: var(--muted); line-height: 1.45">You want 27&cent; left after ads. 1 / (0.67 minus 0.27).</span></div>
+<div class="num"><div class="v">2.50x</div><div class="s">whole store</div></div>
+<div style="display: grid; gap: 4px; justify-items: end; padding-top: 3px"><span class="lk-stat off">Worked out</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Override</a></div>
+</div>
+<div class="lk-wrow" style="--cols: minmax(0,1fr) 124px 148px; gap: 20px; min-height: 0; padding: 15px 20px; align-items: start">
+<div style="display: grid; gap: 3px"><b style="font-size: 14px; font-weight: 600; letter-spacing: -.005em">Goal cost per new customer</b><span style="font-size: 12.5px; color: var(--muted); line-height: 1.45">A first order is $119 and keeps 67%, so break-even is $80. Profit now: $80 minus 27% of $119.</span></div>
+<div class="num"><div class="v">$48</div><div class="s">break-even $80</div></div>
+<div style="display: grid; gap: 4px; justify-items: end; padding-top: 3px"><span class="lk-stat off">Worked out</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Override</a></div>
+</div>
+<div class="lk-wrow" style="--cols: minmax(0,1fr) 124px 148px; gap: 20px; min-height: 0; padding: 15px 20px; align-items: start">
+<div style="display: grid; gap: 3px"><b style="font-size: 14px; font-weight: 600; letter-spacing: -.005em"><span class="row" style="gap: 7px"><span class="lk-plat" style="--dot: var(--c-meta)"></span>Goal ROAS, Meta</span></b><span style="font-size: 12.5px; color: var(--muted); line-height: 1.45">Locus works out <b style="color: var(--ink); font-weight: 600">1.85x</b>. Over 90 days the store ran 2.10x while Triple Whale credited Meta 1.55x. 2.50 x 1.55 / 2.10.</span></div>
+<div class="num"><div class="v">2.00x</div><div class="s">$71 a sale</div></div>
+<div style="display: grid; gap: 4px; justify-items: end; padding-top: 3px"><span class="lk-stat warn strong">Set by hand</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Use 1.85x</a></div>
+</div>
+<div class="lk-wrow" style="--cols: minmax(0,1fr) 124px 148px; gap: 20px; min-height: 0; padding: 15px 20px; align-items: start">
+<div style="display: grid; gap: 3px"><b style="font-size: 14px; font-weight: 600; letter-spacing: -.005em"><span class="row" style="gap: 7px"><span class="lk-plat" style="--dot: var(--c-google)"></span>Goal ROAS, Google</span></b><span style="font-size: 12.5px; color: var(--muted); line-height: 1.45">Over 90 days the store ran 2.10x while Triple Whale credited Google 2.60x. 2.50 x 2.60 / 2.10.</span></div>
+<div class="num"><div class="v">3.10x</div><div class="s">$46 a sale</div></div>
+<div style="display: grid; gap: 4px; justify-items: end; padding-top: 3px"><span class="lk-stat info">Suggested, accepted</span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px">Override</a></div>
+</div>
+</section>
+
+</div>
+
+<section aria-label="What Locus reads on its own" style="display: grid; gap: 10px">
+<div class="lk-sec"><h3>Locus reads these itself</h3><span class="note">Facts from the store and Triple Whale, not settings.</span></div>
+<div class="lk-kpis" style="grid-template-columns: repeat(6, minmax(0,1fr))">
+<div class="lk-kpi"><span class="l">Order size</span><span class="v">$142</span><span class="s">paying orders only</span></div>
+<div class="lk-kpi"><span class="l">First order size</span><span class="v">$119</span><span class="s">new customers</span></div>
+<div class="lk-kpi"><span class="l">Order again</span><span class="v">8.1%</span><span class="s">within 90 days</span></div>
+<div class="lk-kpi"><span class="l">Returning sales</span><span class="v">20%</span><span class="s">of store sales</span></div>
+<div class="lk-kpi"><span class="l">Store MER</span><span class="v">2.10x</span><span class="s">last 90 days</span></div>
+<div class="lk-kpi"><span class="l">Ad spend mix</span><span class="v">79 / 15 / 6</span><span class="s">Meta, Google, other</span></div>
+</div>
+</section>
+
+<section class="lk-panel" aria-label="November plan">
+<div class="lk-sec" style="align-items: center">
+<h3 style="font-size: 15px">November plan: from the sales goal to spend by channel</h3>
+<span class="note">One dollar scale. Even split by day.</span>
+<span class="act"><span class="lk-legend"><span class="sq" style="--c: var(--brand)">New customers</span><span class="sq" style="--c: var(--c-meta)">Meta</span><span class="sq" style="--c: var(--c-google)">Google</span><span class="dash">So far</span></span></span>
+</div>
+<div style="height: 10px"></div>
+<svg class="lk-plot" viewBox="0 0 1024 220" role="img" aria-label="November plan for Dartee: a $70,000 sales goal, of which about $14,000 comes from returning customers and $56,000 must come from new customers, against $28,000 of ad spend split Meta $22,120, Google $4,200 and other $1,680">
+<line class="ax" x1="150" x2="150" y1="22" y2="196"></line><text class="tk x" x="150" y="214">$0</text>
+<line class="gl" x1="271.4" x2="271.4" y1="22" y2="196"></line><text class="tk x" x="271.4" y="214">$10k</text>
+<line class="gl" x1="392.9" x2="392.9" y1="22" y2="196"></line><text class="tk x" x="392.9" y="214">$20k</text>
+<line class="gl" x1="514.3" x2="514.3" y1="22" y2="196"></line><text class="tk x" x="514.3" y="214">$30k</text>
+<line class="gl" x1="635.7" x2="635.7" y1="22" y2="196"></line><text class="tk x" x="635.7" y="214">$40k</text>
+<line class="gl" x1="757.1" x2="757.1" y1="22" y2="196"></line><text class="tk x" x="757.1" y="214">$50k</text>
+<line class="gl" x1="878.6" x2="878.6" y1="22" y2="196"></line><text class="tk x" x="878.6" y="214">$60k</text>
+<line class="gl" x1="1000.0" x2="1000.0" y1="22" y2="196"></line><text class="tk x" x="1000.0" y="214">$70k</text>
+<text x="0" y="62" style="font-size: 13px; font-weight: 600; fill: var(--ink)">Sales goal</text><text x="0" y="79" style="font-size: 12px; fill: var(--muted)">$70,000, $2,333 a day</text>
+<rect x="150.0" y="52" width="169.0" height="12" rx="1" style="fill: color-mix(in srgb, var(--ink) 22%, var(--surface))"></rect>
+<rect class="col" x="320.0" y="52" width="680.0" height="12" rx="1"></rect>
+<text x="154.0" y="82" style="font-size: 12px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Returning customers <tspan style="font-weight: 600; fill: var(--ink)">$14,000</tspan>, no ads needed</text>
+<text x="1000.0" y="82" text-anchor="end" style="font-size: 12px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">New customers must bring <tspan style="font-weight: 600; fill: var(--brand-ink)">$56,000</tspan></text>
+<line class="ref" x1="693.0" x2="693.0" y1="38" y2="68"></line><text x="699.0" y="46" style="font-size: 11px; font-weight: 500; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">So far $44,721, Nov 1 to 22</text>
+<line class="gl" x1="0" x2="1024" y1="100" y2="100"></line>
+<text x="0" y="146" style="font-size: 13px; font-weight: 600; fill: var(--ink)">Ad spend</text><text x="0" y="163" style="font-size: 12px; fill: var(--muted)">$28,000, $933 a day</text>
+<rect x="150.0" y="136" width="850.0" height="12" rx="1" style="fill: var(--bg-sunk)"></rect>
+<rect x="150.0" y="136" width="267.6" height="12" rx="1" style="fill: var(--c-meta)"></rect>
+<rect x="418.6" y="136" width="50.0" height="12" rx="1" style="fill: var(--c-google)"></rect>
+<rect x="469.6" y="136" width="20.4" height="12" rx="1" style="fill: var(--faint)"></rect>
+<text x="154.0" y="166" style="font-size: 12px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Meta <tspan style="font-weight: 600; fill: var(--ink)">$22,120</tspan></text>
+<text x="418.6" y="166" style="font-size: 12px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Google <tspan style="font-weight: 600; fill: var(--ink)">$4,200</tspan></text>
+<text x="516.6" y="166" style="font-size: 12px; fill: var(--ink-2); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Other <tspan style="font-weight: 600; fill: var(--ink)">$1,680</tspan></text>
+<text x="1000.0" y="166" text-anchor="end" style="font-size: 12px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">Cap: $70,000 / 2.50 goal MER</text>
+<line class="ref" x1="460.4" x2="460.4" y1="122" y2="152"></line><text x="466.4" y="130" style="font-size: 11px; font-weight: 500; fill: var(--bad); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round">So far $25,566: 91% of the month spent by day 22</text>
+</svg>
+<p class="lk-read" style="margin: 14px 0 0"><span class="lk-stat warn strong" style="flex: none">A stretch</span><span>New customers must bring back <b>$2.00</b> per ad dollar. The last 28 days ran <b>$1.20</b>, so the plan needs 1.7x that.</span><a href="#">Adjust the assumptions</a></p>
+<table class="lk-dt" style="margin-top: 4px">
+<thead><tr><th>Budget by channel</th><th class="num">Share, last 28 days</th><th class="num">November</th><th class="num">A day</th><th class="num">Judged on</th></tr></thead>
+<tbody>
+<tr><td class="name"><span class="lk-plat" style="--dot: var(--c-meta); margin-right: 8px"></span>Meta</td><td class="num"><span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; height: 26px; padding: 0 8px; font-size: 13px">79%</span></td><td class="num">$22,120</td><td class="num">$737</td><td class="num dim">ROAS 2.00x</td></tr>
+<tr><td class="name"><span class="lk-plat" style="--dot: var(--c-google); margin-right: 8px"></span>Google</td><td class="num"><span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; height: 26px; padding: 0 8px; font-size: 13px">15%</span></td><td class="num">$4,200</td><td class="num">$140</td><td class="num dim">ROAS 3.10x</td></tr>
+<tr><td class="name"><span class="lk-plat" style="--dot: var(--faint); margin-right: 8px"></span>Other</td><td class="num"><span style="display: inline-flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 6px; background: var(--bg-sunk); box-shadow: inset 0 0 0 1px var(--line); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -.01em; height: 26px; padding: 0 8px; font-size: 13px">6%</span></td><td class="num">$1,680</td><td class="num">$56</td><td class="num dim">no goal set</td></tr>
+<tr class="total"><td class="name">Ad spend</td><td class="num">100%</td><td class="num">$28,000</td><td class="num">$933</td><td class="num dim">MER 2.50x</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="lk-panel" aria-label="Where these numbers are used" style="display: grid; gap: 10px; padding: 14px 20px">
+<div class="row" style="gap: 18px; align-items: baseline; font-size: 13px"><span class="lk-cap" style="flex: 0 0 110px">Used by</span><a href="Main.dc.html" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Home</a><a href="ThisMonth.dc.html" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">This month, plan and pace</a><a href="MetaSuggestions.dc.html" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Meta suggestions</a><a href="Google.dc.html" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Google</a><a href="WarRoom.dc.html" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Black Friday War Room</a><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Money leaks</a><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Reports</a><a href="AskAI.dc.html" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Ask Locus AI</a></div>
+<div class="row" style="gap: 18px; align-items: baseline; font-size: 13px; padding-top: 10px; border-top: 1px solid var(--line)"><span class="lk-cap" style="flex: 0 0 110px">Ad call rules</span><span style="color: var(--ink-2)">Mobius standard, the same for every brand</span><span class="lk-sp"></span><a href="#" style="color: var(--brand-ink); text-decoration: none; font-weight: 500; font-size: 12px; font-size: 13px">Make an exception for Dartee</a></div>
+</section>
+
+<p class="lk-foot">Mock. Real: sales $44,721, ad spend $25,566 and its Meta and Google split, 8.1% repeat, $142 order, goal MER 2.50x, Meta goal 2.00x set by hand, break-even 1.49x (the 67% is implied by the War Room table, not read from cost data), break-even cost per new customer $80. Example: the cost split, fixed costs, the $70,000 goal and its options, first order $119, the 90 day store and platform ratios behind 1.85x and 3.10x, returning sales, $1.20, the saved date.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":2060}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

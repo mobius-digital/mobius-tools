@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: Monday agenda</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+
+.ag-line{display:flex;gap:10px;align-items:stretch}
+.ag-seg{flex:1 1 92px;min-width:0;display:grid;gap:2px;align-content:start}
+.ag-seg i{display:block;height:10px;border-radius:999px;background:var(--ink);margin-bottom:14px}
+.ag-seg:nth-child(even) i{background:var(--slate)}
+.ag-seg.lead i{background:var(--grad);box-shadow:0 6px 14px -6px rgba(255,100,30,.7)}
+.ag-seg .at{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.ag-seg .m{font-size:40px;font-weight:600;letter-spacing:-.04em;line-height:1.05;color:var(--ink);font-variant-numeric:tabular-nums}
+.ag-seg .m small{font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:4px}
+.ag-seg b{font-size:14.5px;font-weight:600;letter-spacing:-.01em;margin-top:4px;white-space:nowrap}
+.ag-seg .in{font-size:12.5px;color:var(--muted);line-height:1.35}
+.ag-seg.lead .m{font-size:64px}
+.ag-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 -36px}
+.ag-col{padding:0 36px;border-left:1px solid var(--line);display:grid;gap:22px;align-content:start}
+.ag-col:first-child{border-left:0}
+.ag-db{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:56px}
+.ag-db a{display:grid;gap:4px;color:inherit;text-decoration:none}
+.ag-db .nm{font-size:15px;font-weight:600}
+.ag-db .t-num{font-size:44px;letter-spacing:-.04em;line-height:1.05}
+.ag-db .t-num small{font-size:13px;font-weight:500;letter-spacing:0;color:var(--muted);margin-left:8px}
+.ag-db .lk-gauge{margin-top:8px;max-width:260px}
+.ag-db .ow{font-size:13px;color:var(--muted);margin-top:8px}
+.ag-col h2{margin:6px 0 0;font-size:30px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.ag-step{display:flex;gap:14px;align-items:flex-start}
+.ag-step .n{flex:none;width:28px;height:28px;border-radius:50%;background:var(--bg-sunk);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:650;color:var(--ink)}
+.ag-step b{display:block;font-size:15.5px;font-weight:550;letter-spacing:-.01em;line-height:1.35;padding-top:3px}
+.ag-step small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.ag-ex{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;background:var(--band);font-size:13.5px;margin-top:4px}
+.ag-ex b{font-weight:600}
+.ag-ex small{display:block;color:var(--muted);font-size:12.5px}
+.ag-face{display:inline-flex;flex:none;width:30px;height:30px;border-radius:50%;margin-left:-8px;box-shadow:0 0 0 2px var(--band);background:radial-gradient(circle at 50% 38%,#fff 0 22%,transparent 23%),radial-gradient(circle at 50% 108%,#fff 0 40%,transparent 41%),var(--t,#DAD6CE)}
+.ag-face:first-child{margin-left:0}
+.ag-face.no{background:var(--bg-sunk);box-shadow:0 0 0 2px var(--band),inset 0 0 0 1.5px var(--line-strong)}
+
+</style>
+</helmet>
+<div class="shell" style="min-height: 1173px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Agency menu">
+<a class="t-logo" href="AgencyToday.dc.html"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a>
+<div class="grp">All brands</div>
+<a class="lk-nav" href="AgencyToday.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Today</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav t-plat" href="Meta.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta<span class="n">10</span></a>
+<a class="lk-nav t-plat" href="Google.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google<span class="n">5</span></a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="LookE_WarRoom.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"></path></svg>To send<span class="n">3</span></a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Shared links</a>
+<div class="grp">Clients</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Client list</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">7</span></a>
+<a class="lk-nav on" href="LookE_Agenda.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6M12 16v4"></path></svg>Meetings<span class="n">3</span></a>
+<div class="grp">Mobius</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 6.5v11M14.8 9.3c-0.6-1.2-5-1.5-5 0.9 0 2.4 5 1.2 5 3.7 0 2.2-4.4 2-5 0.6"></path></svg>Money</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Team</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>Platform status</a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Agency settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top">
+<button type="button" class="lk-btn" aria-label="Switch brand, now All brands"><span class="lk-plat" style="--dot: var(--ink); width: 16px; height: 16px; border-radius: 5px"></span>All brands<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="LookE_MyDay.dc.html" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">5</span></a>
+<a class="lk-btn" href="LookE_Bell.dc.html" aria-label="Notifications, 2 need you" style="position: relative; width: 34px; padding: 0; color: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg><span class="t-count ink" style="position: absolute; top: -6px; right: -7px; height: 18px; min-width: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px #fff">2</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page" style="gap: 52px; padding-bottom: 40px">
+
+<section class="t-hero t-line" style="gap: 40px; padding: 34px 40px 38px">
+<div class="t-hero-h">
+<div>
+<span class="t-eyebrow">Meetings, team</span>
+<h1 style="margin-top: 8px; font-size: 34px">Monday agenda, <span class="t-serif t-grad-text">45 minutes</span></h1>
+<p>Mon Nov 23, 8:00am to 8:45am. Same eight blocks every week.</p>
+</div>
+<span class="lk-sp"></span>
+<span class="row" style="gap: 18px; align-self: center; flex-wrap: nowrap"><span class="lk-stat good">Sends Sun 6:00pm</span><a class="lk-btn primary t-lg" href="LookE_PreRead.dc.html" style="text-decoration: none">Preview and send</a></span>
+</div>
+<div class="ag-line" role="img" aria-label="Timeline of the 45 minute meeting: Scoreboard 3, Promises 5, Green brands 3, Decision brands 21, Pipeline 5, Learned 4, Agency 2, Close 2">
+<div class="ag-seg" style="flex-grow: 3"><i></i><span class="at">8:00</span><span class="m">3<small>min</small></span><b>Scoreboard</b><span class="in">9 brands</span></div>
+<div class="ag-seg" style="flex-grow: 5"><i></i><span class="at">8:03</span><span class="m">5<small>min</small></span><b>Promises</b><span class="in">5 due, 2 late</span></div>
+<div class="ag-seg" style="flex-grow: 3"><i></i><span class="at">8:08</span><span class="m">3<small>min</small></span><b>Green brands</b><span class="in">6 brands</span></div>
+<div class="ag-seg lead" style="flex-grow: 21"><i></i><span class="at">8:11</span><span class="m">21<small>min</small></span><b>Decision brands</b><span class="in">3 brands, 7 min each</span></div>
+<div class="ag-seg" style="flex-grow: 5"><i></i><span class="at">8:32</span><span class="m">5<small>min</small></span><b>Pipeline</b><span class="in">2 sales at risk</span></div>
+<div class="ag-seg" style="flex-grow: 4"><i></i><span class="at">8:37</span><span class="m">4<small>min</small></span><b>Learned</b><span class="in">2 added</span></div>
+<div class="ag-seg" style="flex-grow: 2"><i></i><span class="at">8:41</span><span class="m">2<small>min</small></span><b>Agency</b><span class="in">1 added</span></div>
+<div class="ag-seg" style="flex-grow: 2"><i></i><span class="at">8:43</span><span class="m">2<small>min</small></span><b>Close</b><span class="in">Rate it 1 to 10</span></div>
+</div>
+</section>
+
+<section class="ag-cols">
+<div class="ag-col">
+<div><span class="t-eyebrow">Sunday 6:00pm</span><h2>Before</h2></div>
+<div class="ag-step"><span class="n">1</span><span><b>Locus sends every brand pre-read</b><small>one page per brand</small></span></div>
+<div class="ag-step"><span class="n">2</span><span><b>Everyone reads their brands</b></span></div>
+<div class="ag-step"><span class="n">3</span><span><b>Each owner writes their one decision</b></span></div>
+<div class="ag-ex"><span style="display: inline-flex"><span class="ag-face" style="--t: #C9D3E6"></span><span class="ag-face" style="--t: #CFE0D6"></span><span class="ag-face" style="--t: #E6D3C3"></span><span class="ag-face" style="--t: #DCCFE6"></span><span class="ag-face no"></span></span><span><b>4 of 5 have read</b><small>Nudge at 7:00am</small></span></div>
+</div>
+<div class="ag-col">
+<div><span class="t-eyebrow">Monday 8:00am</span><h2>During</h2></div>
+<div class="ag-step"><span class="n">1</span><span><b>The owner speaks first</b></span></div>
+<div class="ag-step"><span class="n">2</span><span><b>Cole speaks last</b></span></div>
+<div class="ag-step"><span class="n">3</span><span><b>Every decision gets a number and an owner</b></span></div>
+<div class="ag-ex"><span class="ag-face" style="--t: #C9D3E6"></span><span><b>Hold Meta at $600 a day</b><small>Dartee Golf, Ahsan, until Thu 6pm</small></span></div>
+</div>
+<div class="ag-col">
+<div><span class="t-eyebrow">Monday 8:45am</span><h2>After</h2></div>
+<div class="ag-step"><span class="n">1</span><span><b>Locus posts the decisions and tasks</b><small>one post, no notes to write up</small></span></div>
+<div class="ag-step"><span class="n">2</span><span><b>They show in each person's My day</b></span></div>
+<div class="ag-ex"><span class="ag-face" style="--t: #CFE0D6"></span><span><b>Noma's My day</b><small>3 new tasks from Monday, first due Tue</small></span></div>
+</div>
+</section>
+
+<section class="t-open" style="gap: 20px">
+<div class="row" style="align-items: baseline; gap: 12px"><h3 style="margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.022em">This Monday's decision brands</h3><span style="color: var(--muted); font-size: 13.5px">MER, whole store, last week. Furthest under goal first.</span></div>
+<div class="ag-db">
+<a href="LookE_PreRead.dc.html"><span class="nm">Dartee Golf</span><span class="t-num">1.14x<small>goal 2.50x</small></span><div class="lk-gauge thin"><div class="lk-gauge-track"><i class="fill bad" style="--v: 38%"></i><i class="goal" style="--v: 83.300%"></i></div></div><span class="ow">Ahsan speaks first</span></a>
+<a href="#"><span class="nm">Lucky</span><span class="t-num">1.27x<small>goal 2.50x</small></span><div class="lk-gauge thin"><div class="lk-gauge-track"><i class="fill bad" style="--v: 42.300%"></i><i class="goal" style="--v: 83.300%"></i></div></div><span class="ow">Ahsan speaks first</span></a>
+<a href="#"><span class="nm">Grunk</span><span class="t-num">1.87x<small>goal 3.00x</small></span><div class="lk-gauge thin"><div class="lk-gauge-track"><i class="fill bad" style="--v: 52%"></i><i class="goal" style="--v: 83.300%"></i></div></div><span class="ow">Noma speaks first</span></a>
+</div>
+</section>
+
+<p class="lk-foot">Mock. The eight blocks and their minutes are the real plan. The three MER figures come from the Nov call notes. Dates, counts, names and the example decision are examples.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1173}}'>
+class Component extends DCLogic {
+renderVals() {
+/* Every chart on this screen is written out as literal markup, so there are no holes to fill. */
+return {};
+}
+}
+</script>
+</body>
+</html>

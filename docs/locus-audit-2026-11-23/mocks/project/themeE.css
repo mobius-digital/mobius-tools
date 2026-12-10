@@ -1,0 +1,340 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Instrument+Serif:ital@0;1&display=swap');
+/* ==========================================================================
+   LOCUS LOOK E: "Paper and Ember" (2026-11-25). Link AFTER look.css:
+     <link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+   A white, open app. Ink text, ink numerals (the numbers are the heroes).
+   ONE brand gradient, ember orange, worn as jewellery and nowhere else.
+
+   WHERE EMBER GOES (and only here):
+     1 the Locus mark            4 the active menu item marker (3px)
+     2 the Locus AI button/gem   5 the lead series of the main chart (line, glow, area)
+     3 the primary button        6 the hero number underline, or one soft wash in ONE hero band
+   WHERE IT NEVER GOES: status, tables, gauges, bars, body text, links, every card.
+   COLOUR RULES:
+     - ember is never a status. Status has its own set: good = green, watch = yellow gold
+       (a neutral chip with a yellow dot), bad = cool crimson.
+     - second and comparison chart series are cool slate or ink, never another orange.
+     - a platform is a small ink glyph plus its name in ink (class t-plat), at most a 6px dot.
+       Amazon is dark ink with a smile, never orange.
+     - under about 10 percent of the pixels on a page carry ember.
+
+   SVG DEFS A PAGE NEEDS (put in the hidden <svg><defs> at the top of the root):
+     <linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"/><stop offset=".5" stop-color="#FF8A1F"/><stop offset="1" stop-color="#FF6A1F"/></linearGradient>
+     <linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity=".24"/><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"/></linearGradient>
+     <linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity=".16"/><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"/></linearGradient>
+     <linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"/><stop offset=".45" stop-color="#FF7A1A"/><stop offset="1" stop-color="#FF5226"/></linearGradient>
+   Without them every mark falls back to a flat colour.
+
+   THE LOCUS MARK (the L and the point: two axes and the one place where things meet):
+     <svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="31.500" cy="17.500" r="5" fill="#16130F"/></svg>
+
+   THE SIX PLATFORM GLYPHS (viewBox 0 0 24 24, stroke = currentColor, used inside .t-plat):
+     Meta       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12c0-3 1.700-5 3.800-5 3.700 0 5.700 10 9.400 10 2.100 0 3.800-2 3.800-5s-1.700-5-3.800-5c-3.700 0-5.700 10-9.400 10-2.100 0-3.800-2-3.800-5z"/></svg>
+     Google     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.600-5.900"/></svg>
+     YouTube    <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4"/><path class="f" d="M10.300 9.400v5.200l4.500-2.600z"/></svg>
+     TikTok     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 4v10.500a3.500 3.500 0 1 1-3.500-3.500M13.500 4c.4 2.600 2 4.200 4.500 4.500"/></svg>
+     Amazon     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 10.500c5 4.600 12 4.600 17 0M17 9.500l3.500 1-1 3.500"/></svg>
+     Email+SMS  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.500L21 7"/></svg>
+   Use:  <span class="t-plat"><svg ...></svg>Meta</span>
+         <span class="t-plat"><svg ...></svg>Amazon<i style="--dot: var(--c-amazon)"></i></span>   (optional dot)
+   No em dashes.
+   ========================================================================== */
+
+/* ---------- E1. tokens ---------- */
+:root,:root[data-theme="light"]{
+  --bg-sunk:#F2F1EE; --bg:#FFFFFF; --surface:#FFFFFF; --surface-2:#F8F7F5; --surface-raised:#FFFFFF;
+  --rail:#FBFAF8; --band:#F7F6F3;
+  --ink:#16130F; --ink-2:#3F3A34; --muted:#6F6A63; --faint:#757068;
+  --line:rgba(28,20,10,.07); --line-strong:rgba(28,20,10,.13);
+  /* the one brand gradient */
+  --e1:#FFA62B; --e2:#FF7A1A; --e3:#FF5226;
+  --grad:linear-gradient(135deg,var(--e1) 0%,var(--e2) 45%,var(--e3) 100%);
+  --grad-btn:linear-gradient(160deg,#F47216 0%,#E8501A 48%,#D63C10 100%);
+  --grad-text:linear-gradient(100deg,#F26A0F 0%,#F2481C 100%);
+  --brand:#FF6A1F; --brand-ink:#B8400A; --brand-soft:#FFF4EB; --brand-line:#FFD9BF; --brand-rgb:255,106,31;
+  /* neutral data colours */
+  --slate:#5B6B8C; --slate-soft:#EEF1F6; --slate-rgb:91,107,140;
+  --btn-a:#FF7A1A; --btn-b:#F2481C; --btn-ink:#FFFFFF; --btn-edge:rgba(196,60,10,.55);
+  /* status: its own set, far from ember */
+  --good:#0B7D55; --good-bg:#E4F5ED;
+  --watch:#E8B500; --warn:#7A5A00; --warn-bg:#FBF3CC;
+  --bad:#C9184A; --bad-bg:#FCE7ED;
+  /* platforms: a 6px dot at most */
+  --c-meta:#2F6FED; --c-google:#0F9D94; --c-youtube:#9A3A78; --c-tiktok:#16130F; --c-amazon:#232F3E; --c-email:#7C5CE0;
+  --sh-1:0 0 0 1px rgba(28,20,10,.045),0 1px 2px rgba(28,20,10,.04),0 10px 28px -12px rgba(28,20,10,.12);
+  --sh-2:0 0 0 1px rgba(28,20,10,.05),0 2px 4px rgba(28,20,10,.04),0 18px 44px -14px rgba(28,20,10,.18);
+  --sh-3:0 0 0 1px rgba(28,20,10,.06),0 4px 8px rgba(28,20,10,.05),0 28px 64px -16px rgba(28,20,10,.26);
+  --sh-ember:0 1px 2px rgba(190,70,10,.20),0 8px 20px -8px rgba(255,100,30,.60);
+  --hl:inset 0 1px 0 rgba(255,255,255,.9);
+  --wash:radial-gradient(70% 130% at 100% 0%,rgba(255,138,31,.13),rgba(255,122,26,.04) 48%,rgba(255,122,26,0) 72%);
+  --grid:rgba(28,20,10,.08);
+  --r-xs:4px; --r-sm:8px; --r-md:10px; --r-lg:18px; --r-xl:26px;
+  --fs-kpi:30px; --fs-hero:44px;
+  --sans:'Geist','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --serif:'Instrument Serif','Iowan Old Style',Georgia,serif;
+  --ctl-h:34px; --top-h:60px;
+}
+
+/* ---------- E2. page ---------- */
+body{background:var(--bg);font-family:var(--sans);font-feature-settings:"tnum" 1;letter-spacing:-.006em}
+.shell,.lk-phone,.lk-tablet{background:var(--bg);font-family:var(--sans)}
+a{color:var(--ink)}
+:focus-visible{outline:2px solid var(--e2);outline-offset:2px}
+.main{background:var(--bg)}
+.page{gap:var(--sp-8);padding-top:var(--sp-3)}
+.two,.wide-narrow{gap:var(--sp-6)}
+
+/* ---------- E3. rail: light, open, a slim ember marker on the active item ---------- */
+.lk-side{background:var(--rail);border-right:1px solid var(--line);padding:var(--sp-4) var(--sp-3)}
+.lk-side .grp{margin-top:16px;color:var(--faint);letter-spacing:.08em;font-size:10.5px}
+.lk-nav{position:relative;min-height:34px;border-radius:var(--r-md);color:var(--ink-2)}
+.lk-nav svg{color:#A8A29A}
+.lk-nav:hover{background:rgba(28,20,10,.045)}
+.lk-nav .n{min-width:20px;text-align:center;padding:1px 6px;border-radius:999px;background:rgba(28,20,10,.06);color:var(--ink-2)}
+.lk-nav.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:var(--sh-1)}
+.lk-nav.on::before{content:"";position:absolute;left:-12px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--e1),var(--e3))}
+.lk-nav.on svg{color:var(--ink)}
+.lk-plat{border-radius:50%}
+.logo b{background:var(--grad);box-shadow:none}
+
+/* ---------- E4. logo ---------- */
+.t-logo{display:flex;align-items:center;gap:9px;padding:4px 10px 16px;color:var(--ink);text-decoration:none}
+.t-logo .t-mark,.t-mark{width:28px;height:28px;flex:none}
+.t-logo .t-word{font-size:21px;font-weight:600;letter-spacing:-.045em;line-height:1;color:var(--ink)}
+
+/* ---------- E5. top bar ---------- */
+.lk-top{background:rgba(255,255,255,.82);-webkit-backdrop-filter:saturate(1.2) blur(14px);backdrop-filter:saturate(1.2) blur(14px);border-bottom:0}
+.lk-top.scrolled{border-bottom:1px solid var(--line);box-shadow:none}
+.lk-avatar{width:34px;height:34px;background:var(--ink);color:#fff}
+/* Ask Locus AI: the one jewel. White pill, ember gem, a soft ember glow. */
+.lk-ask{height:38px;min-width:232px;padding:0 9px 0 6px;gap:10px;border-radius:999px;border:1.5px solid transparent;color:var(--ink-2);font-weight:500;
+  background:linear-gradient(#fff,#fff) padding-box,linear-gradient(120deg,var(--e1),var(--e3) 55%,rgba(255,122,26,.25)) border-box;
+  box-shadow:0 1px 2px rgba(190,70,10,.08),0 8px 22px -10px rgba(255,110,30,.55)}
+.lk-ask:hover{color:var(--ink);box-shadow:0 1px 2px rgba(190,70,10,.10),0 10px 26px -10px rgba(255,110,30,.75)}
+.lk-ask svg{width:26px;height:26px;padding:6px;border-radius:50%;background:var(--grad);stroke:#fff;fill:#fff;stroke-width:1.2;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.lk-ask kbd{box-shadow:none;background:var(--bg-sunk);color:var(--muted);padding:2px 7px;border-radius:999px}
+/* t-gem: the Locus AI sparkle on its own (in the takeaway strip, in a chat bubble) */
+.t-gem{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:50%;background:var(--grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -6px rgba(255,100,30,.75)}
+.t-gem svg,.lk-take .t-gem svg{width:15px;height:15px;fill:#fff;stroke:#fff;stroke-width:1.2;stroke-linejoin:round}
+.t-gem.sm{width:22px;height:22px}
+.t-gem.sm svg,.lk-take .t-gem.sm svg{width:11px;height:11px}
+
+/* ---------- E6. buttons: one ember primary, everything else quiet ---------- */
+.lk-btn{border-radius:11px;padding:0 13px;font-weight:550;color:var(--ink);background:#fff;
+  box-shadow:0 0 0 1px rgba(28,20,10,.10),0 1px 2px rgba(28,20,10,.05)}
+.lk-btn:hover{background:var(--surface-2);box-shadow:0 0 0 1px rgba(28,20,10,.16),0 2px 6px rgba(28,20,10,.07)}
+.lk-btn.primary{background:var(--grad-btn);color:#fff;font-weight:600;letter-spacing:0;text-shadow:0 1px 1px rgba(150,45,0,.35);
+  box-shadow:0 0 0 1px var(--btn-edge),inset 0 1px 0 rgba(255,255,255,.38),var(--sh-ember)}
+.lk-btn.primary:hover{background:var(--grad-btn);filter:brightness(1.05) saturate(1.05)}
+.lk-btn.primary:active{filter:none;box-shadow:0 0 0 1px var(--btn-edge),inset 0 2px 3px rgba(140,40,0,.35)}
+.lk-btn.t-lg{height:42px;padding:0 18px;font-size:14.5px;border-radius:13px}
+.lk-btn.t-ghost{background:transparent;box-shadow:none;color:var(--ink-2)}
+.lk-btn.t-ghost:hover{background:rgba(28,20,10,.05);box-shadow:none}
+.lk-btn.t-ink{background:var(--ink);color:#fff;box-shadow:0 1px 2px rgba(28,20,10,.25)}
+.lk-msg.me{background:var(--ink);color:#fff}
+.lk-tabbar a.on,.lk-tabbar a.ask{color:var(--ink)}
+.lk-tabbar a.ask svg{background:var(--grad);box-shadow:var(--sh-ember)}
+
+/* ---------- E7. cards: white on white, soft depth, almost no hard borders ---------- */
+.lk-card,.lk-panel,.lk-chart,.lk-wrows,.lk-pop,.lk-kcard,.lk-ios-card,.lk-ios-list{border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1)}
+.lk-card.raised,.lk-ios-card.raised{box-shadow:var(--sh-2);background:var(--surface)}
+.lk-card.raised.wash{background:var(--surface)}
+.lk-panel{padding:var(--sp-6) 28px}
+.lk-panel.flush{overflow:hidden}
+.lk-panel.flush>.lk-sec,.lk-wrows>.lk-sec{padding:20px 28px 10px;border-bottom:0}
+.lk-sec{border-bottom:0;padding-bottom:0;align-items:center}
+.lk-sec h2,.lk-sec h3,.lk-card-h h3,.lk-chart-h h3{font-size:16px;font-weight:600;letter-spacing:-.015em}
+.lk-sec .note{font-size:13px}
+.lk-sec .act a,.lk-read a{color:var(--ink);font-weight:550}
+.lk-cap{letter-spacing:.08em;font-weight:600;color:var(--faint);font-size:10.5px}
+.lk-col{border-radius:var(--r-lg)}
+/* t-open: a section with no card at all, just a title and content on the white page */
+.t-open{display:grid;gap:var(--sp-4)}
+/* t-band: a quiet neutral band behind a group */
+.t-band{background:var(--band);border-radius:var(--r-xl);padding:var(--sp-6)}
+/* t-hero: the ONE hero band per page. Neutral paper with a soft ember wash in one corner. */
+.t-hero{position:relative;display:grid;gap:var(--sp-6);padding:28px 32px 26px;border-radius:var(--r-xl);
+  background:var(--wash),linear-gradient(180deg,#FAF9F7 0%,#FFFFFF 100%);box-shadow:inset 0 0 0 1px rgba(28,20,10,.045)}
+.t-hero.t-line::before{content:"";position:absolute;left:32px;top:0;width:72px;height:3px;border-radius:0 0 3px 3px;background:var(--grad)}
+.t-hero-h{display:flex;align-items:flex-end;gap:var(--sp-4)}
+.t-hero h1,.t-title{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em;line-height:1.15;color:var(--ink)}
+.t-hero p{margin:4px 0 0;color:var(--muted);font-size:14px}
+.t-serif{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.2em;letter-spacing:-.015em;line-height:1}
+/* t-grad-text: ember gradient text. Titles and 28px and up only, once per page. */
+.t-grad-text{background:var(--grad-text);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding-right:.08em}
+.t-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- E8. numbers: ink, large, tabular ---------- */
+.lk-num,.t-num{font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.t-num{font-size:var(--fs-kpi);font-weight:600;line-height:1.1;color:var(--ink)}
+.t-num.xl{font-size:var(--fs-hero);letter-spacing:-.04em;line-height:1.02}
+/* t-hero-num: the one number that matters, ink numerals on a short ember underline */
+.t-hero-num{display:inline-block;font-size:var(--fs-hero);font-weight:600;letter-spacing:-.04em;line-height:1.02;font-variant-numeric:tabular-nums;color:var(--ink);padding-bottom:9px;
+  background:var(--grad) left bottom/100% 3px no-repeat;border-radius:0 0 2px 2px}
+/* KPI figures: open on the page, no boxes, no dividers */
+.lk-kpis{background:none;border:0;border-radius:0;overflow:visible;gap:var(--sp-8);grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.lk-kpi{padding:0;box-shadow:none;gap:4px;min-width:0}
+.lk-kpi .l{font-size:13px;color:var(--muted)}
+.lk-kpi .v{font-size:var(--fs-kpi);letter-spacing:-.035em;line-height:1.12;margin-top:2px}
+.lk-kpi.lg .v{font-size:var(--fs-hero);letter-spacing:-.04em;line-height:1.02}
+.lk-kpi .v small{font-size:13px;letter-spacing:-.005em}
+.lk-kpi .s{font-size:12.5px;display:flex;align-items:center;gap:6px;min-height:22px}
+.lk-kpi .lk-spark{height:38px;margin-top:var(--sp-3)}
+/* tile: the same figure as a soft card, for pages that need tiles to be links */
+.lk-tile{border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:18px 20px 0;min-height:160px;gap:3px;align-content:start;grid-template-rows:auto auto auto 1fr}
+a.lk-tile:hover,button.lk-tile:hover{transform:translateY(-2px);box-shadow:var(--sh-2)}
+.lk-tile .l{font-size:13px;color:var(--muted);white-space:nowrap}
+.lk-tile .v{font-size:var(--fs-kpi);letter-spacing:-.035em;line-height:1.15;margin-top:6px;color:var(--ink)}
+.lk-tile .v small{font-size:13px;font-weight:500;letter-spacing:-.005em;color:var(--muted)}
+.lk-tile .sub{font-size:12.5px;margin-top:2px;font-variant-numeric:tabular-nums}
+.lk-tile .spk{width:calc(100% + 40px);margin:10px -20px 0;height:48px}
+.lk-ios-kpi .v,.lk-wrow .v,.lk-funnel .v{letter-spacing:-.03em}
+.lk-src{border-color:var(--line);color:var(--faint)}
+
+/* ---------- E9. sparklines: slate by default. Ember only with .brand on the lead one. ---------- */
+.lk-spk-line{stroke:var(--slate);stroke-width:1.75}
+.lk-spk-area{fill:url(#te-slate) rgba(91,107,140,.07)}
+.lk-spark .ln{stroke:var(--slate);stroke-width:1.6}
+.lk-spark .ln.brand{stroke:url(#te-line) var(--brand);stroke-width:2}
+.lk-spark .t-fill{fill:url(#te-slate) rgba(91,107,140,.07);stroke:none}
+.lk-spark .t-fill.brand{fill:url(#te-area) rgba(255,122,26,.10)}
+.lk-spark .end{fill:var(--slate);stroke:#fff}
+.lk-spark .end.brand{fill:var(--brand)}
+.lk-fade-a{stop-color:var(--e2);stop-opacity:.24}
+.lk-fade-b{stop-color:var(--e2);stop-opacity:0}
+
+/* ---------- E10. pills and status: few, neutral, status in its own colours ---------- */
+.lk-pill{font-weight:550;box-shadow:none;background:var(--bg-sunk);color:var(--ink-2)}
+.lk-pill.good{background:var(--good-bg);color:var(--good);box-shadow:none}
+.lk-pill.bad{background:var(--bad-bg);color:var(--bad);box-shadow:none}
+/* watch is a neutral chip with a yellow dot, so it can never read as the brand */
+.lk-pill.warn{background:var(--bg-sunk);color:var(--ink-2);box-shadow:none}
+.lk-pill.warn::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--watch);flex:none}
+.lk-pill.ai{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line-strong)}
+.lk-pill.ai::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--grad);flex:none}
+.t-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:24px;padding:0 8px;border-radius:999px;background:var(--bg-sunk);color:var(--ink);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.t-count.ink{background:var(--ink);color:#fff}
+.t-count.bad{background:var(--bad-bg);color:var(--bad)}
+.lk-stat{font-weight:550}
+.lk-stat::before{width:7px;height:7px}
+.lk-stat.good{color:var(--good)}
+.lk-stat.warn{color:var(--ink-2)}
+.lk-stat.warn::before{background:var(--watch);box-shadow:0 0 0 3px rgba(232,181,0,.20)}
+.lk-stat.bad{color:var(--bad)}
+.lk-stat.info::before{background:var(--slate)}
+.lk-delta{font-weight:550}
+.lk-call.warn b{color:var(--warn)}
+.lk-swipe .act.yes{background:var(--good)}.lk-swipe .act.no{background:var(--bad)}
+
+/* ---------- E11. tabs and the segmented switch ---------- */
+.lk-tabs{border-bottom:1px solid var(--line);gap:6px}
+.lk-tabs a{padding:10px 12px;font-weight:550}
+.lk-tabs a.on{color:var(--ink);font-weight:600;border-bottom-color:transparent;background:linear-gradient(90deg,var(--e1),var(--e3)) left bottom/100% 2.5px no-repeat}
+.lk-tabs .n{background:var(--bg-sunk);color:var(--ink-2)}
+.lk-seg,.lk-ios-seg{background:var(--bg-sunk);border-radius:12px}
+.lk-seg a,.lk-seg span{border-radius:9px}
+.lk-seg .on{box-shadow:0 0 0 1px rgba(28,20,10,.05),0 1px 3px rgba(28,20,10,.10)}
+
+/* ---------- E12. the takeaway strip: one sentence from Locus AI. White, quiet, the gem is the only ember. ---------- */
+.lk-take,.t-take{display:flex;align-items:center;gap:14px;flex-wrap:nowrap;padding:12px 14px 12px 12px;border-radius:999px;border:0;font-size:15px;color:var(--ink-2);background:#fff;box-shadow:var(--sh-1)}
+.lk-take b,.t-take b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.t-take .by,.lk-read .by{flex:none;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--brand-ink)}
+.t-take .lk-btn,.lk-take .lk-btn{margin-left:auto;flex:none;border-radius:999px}
+.lk-read{border-top-color:var(--line)}
+
+/* ---------- E13. charts: ember lead line with a soft glow and a gradient area. Slate for everything else. ---------- */
+.lk-plot{font-family:var(--sans)}
+.lk-plot .gl,.lk-chart .grid line{stroke:var(--grid);stroke-dasharray:2 5}
+.lk-plot .ax{stroke:var(--line-strong)}
+.lk-plot .tk,.lk-chart .axis text{fill:var(--faint);font-size:11.5px}
+.lk-plot .s1,.lk-chart .line{stroke:url(#te-line) var(--brand);stroke-width:2.6;filter:drop-shadow(0 6px 7px rgba(255,100,30,.32))}
+.lk-plot .t-area,.lk-chart .area{fill:url(#te-area) rgba(255,122,26,.10);stroke:none}
+.lk-plot .s2{stroke:var(--slate);stroke-width:1.75}
+.lk-plot .cmp,.lk-chart .line.cmp{stroke:#A3ABBD;stroke-width:1.5;stroke-dasharray:3 4;filter:none}
+.lk-plot .ref{stroke:var(--ink-2)}
+.lk-plot .ev{stroke:var(--line-strong);stroke-dasharray:3 4}
+.lk-plot .dot,.lk-chart .pt{fill:var(--brand);stroke:#fff;stroke-width:2.5;filter:drop-shadow(0 2px 4px rgba(255,90,30,.55))}
+.lk-plot .dl{font-size:12.5px}
+.lk-plot .dl.s1t{fill:var(--brand-ink)}
+.lk-plot .dl.s2t{fill:var(--slate)}
+.lk-plot .nt{fill:var(--muted);font-size:11.5px}
+/* bars and columns are data marks: ink and slate, never ember */
+.lk-plot .col,.lk-chart .bar{fill:var(--ink);opacity:1}
+.lk-plot .col.dim,.lk-chart .bar.dim{fill:#D9DDE6;opacity:1}
+.lk-plot .col.t-lead{fill:url(#te-bar) var(--brand)}
+.lk-legend{font-size:13px;gap:18px;color:var(--ink-2)}
+.lk-legend span::before{width:14px;border-top-width:3px;border-radius:2px;border-top-color:var(--c,var(--slate))}
+.lk-legend span.t-lead::before{border:0;height:3px;background:linear-gradient(90deg,var(--e1),var(--e3))}
+.lk-legend span.sq::before{background:var(--c,var(--slate))}
+.lk-funnel .bar{background:linear-gradient(180deg,rgba(var(--slate-rgb),.9),rgba(var(--slate-rgb),.55))}
+.lk-prog>i,.lk-rank .track i{background:var(--ink)}
+.lk-flow .rib.hot{fill-opacity:.6}
+/* t-note: a marker label on a chart */
+.t-note{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:var(--bg-sunk);color:var(--ink-2);font-size:12px;font-weight:550;white-space:nowrap}
+
+/* ---------- E14. range gauge: ink measure, status zones, a crisp goal tick. No ember. ---------- */
+.lk-gauge-track{height:8px;border-radius:999px;background:var(--bg-sunk)}
+.lk-gauge.thin .lk-gauge-track{height:6px}
+.lk-gauge .fill,.lk-gauge .fill.brand{background:var(--ink);border-radius:999px}
+.lk-gauge.thin .fill{border-radius:999px}
+.lk-gauge .fill.good{background:var(--good)}
+.lk-gauge .fill.warn{background:var(--watch)}
+.lk-gauge .fill.bad{background:var(--bad)}
+.lk-gauge .z:first-child{border-radius:999px 0 0 999px}
+.lk-gauge .z:last-of-type{border-radius:0 999px 999px 0}
+.lk-gauge .z.bad{background:#F8D5DE}
+.lk-gauge .z.hold{background:#E6E4DF}
+.lk-gauge .z.good{background:#CDEBDD}
+.lk-gauge .z.good2{background:#A6DCC3}
+.lk-gauge .z.on.bad{background:var(--bad)}
+.lk-gauge .z.on.hold{background:#8E8880}
+.lk-gauge .z.on.good,.lk-gauge .z.on.good2{background:var(--good)}
+.lk-gauge .goal{width:2px;margin-left:-1px;top:-4px;bottom:-4px;border-radius:1px;background:var(--ink);box-shadow:0 0 0 1.5px var(--surface)}
+.lk-gauge .mark{width:3px;margin-left:-1.5px;border-radius:2px;box-shadow:0 0 0 2px #fff,0 2px 6px rgba(22,19,15,.3)}
+.lk-cellbar,.lk-tbl .mbar{height:5px;border-radius:999px}
+.lk-cellbar::after{border-radius:999px;background:var(--ink-2)}
+.lk-cellbar.brand::after,.lk-tbl .mbar i{background:var(--ink)}
+.lk-phase i{border-radius:2px}
+
+/* ---------- E15. tables: aligned tabular numerals, hairline rows, neutral hover. No ember. ---------- */
+.lk-dt{font-variant-numeric:tabular-nums}
+.lk-dt th{height:34px;border-bottom:1px solid var(--line);color:var(--faint);font-weight:600;letter-spacing:.08em;font-size:10.5px}
+.lk-dt td{border-bottom:1px solid var(--line);color:var(--ink)}
+.lk-dt .num{letter-spacing:-.01em}
+.lk-dt.roomy td{height:56px}
+.lk-dt .name{font-weight:550}
+.lk-dt .strong{font-weight:650}
+.lk-dt tbody tr:hover td,.lk-tbl tbody tr:hover td{background:var(--surface-2)}
+.lk-dt tr.total td{border-top:0;background:var(--band);font-weight:650}
+.lk-dt tbody tr.total:hover td{background:var(--band)}
+.lk-panel.flush .lk-dt th:first-child,.lk-panel.flush .lk-dt td:first-child{padding-left:28px}
+.lk-panel.flush .lk-dt th:last-child,.lk-panel.flush .lk-dt td:last-child{padding-right:28px}
+.lk-tbl th{border-bottom-color:var(--line);color:var(--faint)}
+.lk-tbl tbody tr.on td{background:var(--surface-2)}
+.lk-tbl tbody tr.on td:first-child{box-shadow:inset 3px 0 0 var(--ink)}
+.lk-wrow{border-top-color:var(--line)}
+.lk-wrow.head{background:var(--band);border-bottom:0}
+.lk-wrow.on{box-shadow:inset 3px 0 0 var(--ink)}
+.lk-rows>div,.lk-rows>a{border-top-color:var(--line);padding:13px 0}
+/* t-date: a soft date block for list rows. .now is ink, not ember. */
+.t-date{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:13px;background:var(--bg-sunk);line-height:1.05;text-align:center;flex:none}
+.t-date small{display:block;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.t-date b{display:block;font-size:17px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.t-date.now{background:var(--ink)}
+.t-date.now small{color:rgba(255,255,255,.7)}
+.t-date.now b{color:#fff}
+.lk-foot{color:var(--faint)}
+
+/* ---------- E16. platform: a small ink glyph plus the name in ink. At most a 6px dot. ---------- */
+.t-plat{display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:550;color:var(--ink);white-space:nowrap;text-decoration:none}
+.t-plat svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.t-plat svg .f{fill:currentColor;stroke-width:1}
+.t-plat i{width:6px;height:6px;border-radius:50%;background:var(--dot,var(--faint));flex:none}
+/* .chip: the same thing on a neutral pill, for filters and legends */
+.t-plat.chip{height:30px;padding:0 12px 0 10px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px var(--line-strong)}
+/* inside the menu rail the glyph takes the icon slot */
+.lk-nav.t-plat{display:flex;gap:10px;font-size:13.5px;font-weight:500;color:var(--ink-2)}
+.lk-nav.t-plat svg{width:18px;height:18px;color:var(--ink-2);stroke-width:1.6}
+.lk-nav.t-plat.on{color:var(--ink);font-weight:600}
+
+@media (prefers-reduced-motion:reduce){.lk-tile{transition:none}}

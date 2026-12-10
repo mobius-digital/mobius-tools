@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look D, Night Signal: Sign in</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+<link rel="stylesheet" href="./themeD.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.si{position:relative;width:1360px;height:860px;overflow:hidden;display:grid;grid-template-columns:536px 1fr;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+.si-left{position:relative;display:flex;flex-direction:column;padding:44px 56px 36px 88px;background:radial-gradient(420px 300px at 0% 0%,rgba(79,216,255,.09),rgba(79,216,255,0) 70%)}
+.si-logo svg{display:block;height:40px;width:auto;overflow:visible}
+.si-form{margin:auto 0;width:360px;padding-bottom:24px}
+.si-form h1{margin:0;font-size:32px;font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.si-form .lead{margin:10px 0 30px;color:var(--ink-2);font-size:15px}
+.si-lab{display:block;font-size:12.5px;font-weight:500;color:var(--ink-2);margin-bottom:8px}
+.si-in{display:flex;align-items:center;gap:10px;width:100%;height:46px;padding:0 14px;border-radius:12px;background:rgba(0,0,0,.32);box-shadow:inset 0 0 0 1px var(--line-strong),inset 0 2px 4px rgba(0,0,0,.35)}
+.si-in svg{flex:none;width:17px;height:17px;fill:none;stroke:var(--muted);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.si-in input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px}
+.si-in input::placeholder{color:var(--faint)}
+.si-btn{width:100%;height:46px;justify-content:center;font-size:15px;border-radius:12px;text-decoration:none}
+.si-or{display:flex;align-items:center;gap:14px;margin:20px 0;font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--faint)}
+.si-or::before,.si-or::after{content:"";flex:1;height:1px;background:var(--line-strong)}
+.si-quiet{margin:26px 0 0;font-size:13.5px;color:var(--muted)}
+.si-foot{display:flex;align-items:center;gap:18px;font-size:12.5px;color:var(--faint)}
+.si-foot a{color:var(--muted);text-decoration:none}
+.si-right{position:relative;margin:16px 16px 16px 0;border-radius:28px;overflow:hidden;box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px rgba(180,196,255,.07)}
+.si-right::before{content:"";position:absolute;inset:0;background:
+  radial-gradient(520px 420px at 18% 8%,rgba(56,189,248,.42),rgba(56,189,248,0) 70%),
+  radial-gradient(560px 460px at 92% 22%,rgba(129,140,248,.50),rgba(129,140,248,0) 70%),
+  radial-gradient(480px 380px at 60% 104%,rgba(94,234,212,.20),rgba(94,234,212,0) 70%),
+  #0A0E1A}
+.si-right::after{content:"";position:absolute;inset:0;background-image:radial-gradient(rgba(180,196,255,.16) 1px,transparent 1.2px);background-size:26px 26px;-webkit-mask-image:radial-gradient(70% 60% at 50% 35%,#000,transparent 75%);mask-image:radial-gradient(70% 60% at 50% 35%,#000,transparent 75%);opacity:.5}
+.si-copy{position:absolute;left:64px;top:64px;z-index:2}
+.si-copy h2{margin:0;font-size:30px;font-weight:600;letter-spacing:-.03em;line-height:1.2;max-width:520px}
+.si-stage{position:absolute;left:64px;top:232px;width:704px;z-index:2}
+.si-glass{border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.015) 140px),rgba(13,18,34,.78);-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);box-shadow:inset 0 1px 0 rgba(255,255,255,.12),0 0 0 1px rgba(180,196,255,.09),0 40px 80px -30px rgba(0,0,0,.85)}
+.si-chart{padding:24px 0 0;overflow:hidden}
+.si-chart .hd{display:flex;align-items:flex-end;gap:14px;padding:0 28px}
+.si-num{font-size:46px;font-weight:600;letter-spacing:-.035em;line-height:1.05;font-variant-numeric:tabular-nums}
+.si-chart svg{display:block;width:100%;height:288px;margin-top:10px;overflow:visible}
+.si-row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px;margin-top:16px}
+.si-mini{padding:18px 20px 20px}
+.si-mini .l{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--ink-2)}
+.si-mini .l i{width:7px;height:7px;border-radius:50%;background:var(--dot);box-shadow:0 0 8px var(--dot)}
+.si-mini .v{margin-top:6px;font-size:26px;font-weight:600;letter-spacing:-.025em;font-variant-numeric:tabular-nums}
+.si-mini .v small{font-size:13px;font-weight:400;letter-spacing:0;color:var(--muted)}
+.si-mini .bar{margin-top:14px;height:4px;border-radius:2px;background:rgba(180,196,255,.10);overflow:hidden}
+.si-mini .bar b{display:block;height:100%;border-radius:2px;background:var(--dot)}
+.si-ai{position:absolute;right:18px;top:206px;z-index:3;display:flex;align-items:center;gap:12px;padding:10px 16px 10px 10px;border-radius:999px;font-size:13.5px;color:var(--ink);border:1px solid transparent;
+  background:linear-gradient(180deg,#141B30,#0E1324) padding-box,linear-gradient(100deg,var(--g1),var(--g2) 45%,var(--g3) 75%,var(--brand-2)) border-box;
+  box-shadow:0 0 26px -6px rgba(79,216,255,.5),0 0 40px -10px rgba(129,140,248,.6),0 20px 40px -18px rgba(0,0,0,.8)}
+.si-ai b{font-weight:600}
+</style>
+</helmet>
+<div class="si">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="si-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FD8FF" stop-opacity=".38"></stop><stop offset=".7" stop-color="#818CF8" stop-opacity=".08"></stop><stop offset="1" stop-color="#818CF8" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="si-line" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="704" y2="0"><stop offset="0" stop-color="#5EEAD4"></stop><stop offset=".55" stop-color="#4FD8FF"></stop><stop offset="1" stop-color="#818CF8"></stop></linearGradient>
+<linearGradient id="si-mg" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="664" y2="0"><stop offset="0" stop-color="#fff"></stop><stop offset=".86" stop-color="#fff"></stop><stop offset="1" stop-color="#000"></stop></linearGradient><mask id="si-m" maskUnits="userSpaceOnUse" x="0" y="0" width="704" height="288"><rect x="0" y="0" width="704" height="288" fill="url(#si-mg)"></rect></mask>
+</defs></svg>
+
+<section class="si-left">
+<a class="si-logo" href="#" aria-label="Locus"><svg viewBox="0 0 142 48" role="img" aria-label="Locus"><defs><linearGradient id="t-logo-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EEAD4"></stop><stop offset=".5" stop-color="#38BDF8"></stop><stop offset="1" stop-color="#818CF8"></stop></linearGradient></defs><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#EEF2FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle class="t-pt" cx="31" cy="19" r="4.5" fill="url(#t-logo-g)"></circle><g font-family="'IBM Plex Sans',Inter,system-ui,sans-serif" font-size="30" font-weight="600" fill="#EEF2FF"><text x="66.600" y="34" text-anchor="end">l</text><text x="75" y="34" text-anchor="middle">o</text><text x="83.400" y="34" letter-spacing="-0.9">cus</text></g></svg></a>
+
+<form class="si-form" action="#">
+<h1>Sign in to Locus</h1>
+<p class="lead">Your sales, ads and customers, in one place.</p>
+<label class="si-lab" for="si-email">Email</label>
+<div class="si-in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg><input id="si-email" type="email" placeholder="you@company.com" autocomplete="email"></div>
+<button type="button" class="lk-btn primary si-btn" style="margin-top: 14px">Continue<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button>
+<div class="si-or">or</div>
+<button type="button" class="lk-btn si-btn"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px; stroke: none"><path fill="#4285F4" d="M22.560 12.250c0-.780-.070-1.530-.200-2.250H12v4.260h5.920a5.060 5.060 0 0 1-2.200 3.320v2.760h3.560c2.080-1.920 3.280-4.740 3.280-8.090z"></path><path fill="#34A853" d="M12 23c2.970 0 5.460-.980 7.280-2.660l-3.560-2.760c-.990.660-2.250 1.050-3.720 1.050-2.860 0-5.290-1.930-6.160-4.530H2.170v2.850A11 11 0 0 0 12 23z"></path><path fill="#FBBC05" d="M5.840 14.100a6.600 6.600 0 0 1 0-4.200V7.050H2.170a11 11 0 0 0 0 9.900z"></path><path fill="#EA4335" d="M12 5.370c1.620 0 3.060.560 4.200 1.650l3.160-3.160C17.450 2.090 14.970 1 12 1A11 11 0 0 0 2.170 7.050L5.840 9.900C6.710 7.300 9.140 5.370 12 5.370z"></path></svg>Continue with Google</button>
+<p class="si-quiet">Clients: use the link in your invite.</p>
+</form>
+
+<div class="si-foot"><span>by Mobius Digital</span><span class="lk-sp"></span><a href="#">Privacy</a><a href="#">Help</a></div>
+</section>
+
+<section class="si-right" aria-hidden="true">
+<div class="si-copy">
+<span class="t-eyebrow"><i></i>Live, updated a minute ago</span>
+<h2>Every sale and every ad dollar, in one clear picture.</h2>
+</div>
+
+<div class="si-ai"><span class="t-ai"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Locus AI</span><span>Sales are <b>$3,797 ahead</b> of plan.</span></div>
+
+<div class="si-stage">
+<div class="si-glass si-chart">
+<div class="hd">
+<div><div class="lk-cap" style="margin-bottom: 8px">Sales this month</div><div class="si-num t-grad t-glowtext">$44,721</div></div>
+<span class="lk-delta up" style="margin-bottom: 9px">9%<span class="vs">vs plan</span></span>
+<span class="lk-sp"></span>
+<div class="lk-legend" style="margin-bottom: 9px"><span>Sales</span><span style="--c: var(--faint)">Plan</span></div>
+</div>
+<svg viewBox="0 0 704 288">
+<line x1="0" x2="704" y1="72" y2="72" stroke="rgba(180,196,255,.07)"></line><line x1="0" x2="704" y1="144" y2="144" stroke="rgba(180,196,255,.07)"></line><line x1="0" x2="704" y1="216" y2="216" stroke="rgba(180,196,255,.07)"></line>
+<path d="{{area}}" fill="url(#si-area)" mask="url(#si-m)"></path>
+<path d="{{plan}}" fill="none" stroke="#7F89A8" stroke-width="1.5" stroke-dasharray="3 5" vector-effect="non-scaling-stroke"></path>
+<path d="{{line}}" fill="none" stroke="url(#si-line)" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(0 0 8px rgba(79,216,255,.6))"></path>
+<circle cx="{{endX}}" cy="{{endY}}" r="5" fill="#E9FBFF" stroke="#4FD8FF" stroke-width="2" style="filter: drop-shadow(0 0 6px rgba(79,216,255,1)) drop-shadow(0 0 14px rgba(79,216,255,.7))"></circle>
+</svg>
+</div>
+<div class="si-row">
+<div class="si-glass si-mini" style="--dot: var(--brand-2)"><div class="l"><i></i>Ad spend</div><div class="v">$25,566</div><div class="bar"><b style="width: 72%"></b></div></div>
+<div class="si-glass si-mini" style="--dot: var(--g1)"><div class="l"><i></i>New customers</div><div class="v">231</div><div class="bar"><b style="width: 54%"></b></div></div>
+<div class="si-glass si-mini" style="--dot: var(--g3)"><div class="l"><i></i>MER</div><div class="v">1.75x <small>goal 2.50x</small></div><div class="bar"><b style="width: 70%"></b></div></div>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+renderVals() {
+const sales = [3854,2703,2006,1134,1919,2207,3936,2387,3320,2010,2025,2426,2294,2946,1654,2961,520,1288,1255,781,650,441];
+let run = 0;
+const cum = sales.map(v => (run += v));
+const W = 704, x1 = 664, top = 18, bot = 288, max = 48000;
+const x = i => (x1 * i / (cum.length - 1)).toFixed(1);
+const y = v => (bot - (bot - top) * v / max).toFixed(1);
+const line = cum.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(v)).join(' ');
+const plan = cum.map((v, i) => (i ? 'L' : 'M') + x(i) + ' ' + y(40924 * (i + 1) / cum.length)).join(' ');
+return {
+line: line,
+area: line + ' L' + x1 + ' ' + bot + ' L0 ' + bot + ' Z',
+plan: plan,
+endX: x1, endY: y(cum[cum.length - 1])
+};
+}
+}
+</script>
+</body>
+</html>

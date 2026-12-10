@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Agency view: Today</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1650px; background: #F5F6F8; color: #111827; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<!-- RAIL: agency view, all brands -->
+<nav aria-label="Agency menu" style="flex: 0 0 232px; box-sizing: border-box; background: #0F172A; color: #CBD5E1; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 8px 14px; color: #FFFFFF; font-weight: 700; font-size: 16px; letter-spacing: -0.01em">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#FFFFFF" stroke-width="2"><circle cx="10" cy="10" r="7"></circle><circle cx="10" cy="10" r="2"></circle></svg>
+Locus
+</div>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 4px 10px 4px">All brands</div>
+<a href="AgencyToday.dc.html" aria-current="page" style="display: block; padding: 7px 10px; border-radius: 8px; background: #1E293B; color: #FFFFFF; font-weight: 600; text-decoration: none">Today</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">This month</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Benchmarks</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Ads</div>
+<a href="Suggestions.dc.html" style="display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Suggestions <span style="background: #1D4ED8; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">23</span></a>
+<a href="LiveNow.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Live now</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">By platform</a>
+<a href="LoadAds.dc.html" style="display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Load ads <span style="background: #334155; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">14</span></a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Changes made</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Creative</div>
+<a href="Production.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Production</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Creators</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Calendar</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">All dates</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Black Friday</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Reports</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">To send</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Shared links</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Clients</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Client list</a>
+<a href="#" style="display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Requests <span style="background: #334155; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">5</span></a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Meetings</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">New clients</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Mobius</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Billing</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Margin</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Team</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">System status</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Playbook</a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #94A3B8; text-decoration: none; border-top: 1px solid #1E293B">Agency settings</a>
+</nav>
+
+<!-- CONTENT -->
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<!-- TOP BAR -->
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 28px; background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+<button type="button" style="display: flex; align-items: center; gap: 8px; font: inherit; font-weight: 600; background: #FFFFFF; color: #111827; border: 1px solid #E3E6EB; border-radius: 8px; padding: 7px 10px; min-height: 44px; cursor: pointer">
+<span style="width: 22px; height: 22px; border-radius: 6px; background: #0F172A; color: #FFFFFF; font-size: 12px; display: inline-flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#FFFFFF" stroke-width="1.6"><rect x="1.5" y="1.5" width="3.5" height="3.5"></rect><rect x="7" y="1.5" width="3.5" height="3.5"></rect><rect x="1.5" y="7" width="3.5" height="3.5"></rect><rect x="7" y="7" width="3.5" height="3.5"></rect></svg></span>
+All brands
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#5B6472" stroke-width="2"><path d="M2 4l4 4 4-4"></path></svg>
+</button>
+<span style="font-size: 13px; color: #5B6472">Agency view, 10 active brands</span>
+<div style="flex-grow: 1"></div>
+<label style="display: flex; align-items: center; gap: 8px; border: 1px solid #E3E6EB; border-radius: 8px; padding: 0 10px; min-height: 40px; color: #5B6472; background: #FFFFFF">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#5B6472" stroke-width="2"><circle cx="6" cy="6" r="4"></circle><path d="M9 9l4 4"></path></svg>
+<input type="search" placeholder="Search" aria-label="Search" style="border: 0; outline: 0; font: inherit; width: 140px; background: transparent; color: #111827">
+</label>
+<a href="#" style="padding: 9px 12px; border-radius: 8px; border: 1px solid #E3E6EB; background: #FFFFFF; color: #111827; text-decoration: none; font-weight: 500">Tasks <span style="background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">3</span></a>
+<a href="#" style="padding: 9px 12px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-weight: 600">Ask Locus</a>
+<span aria-label="Cole" role="img" style="width: 32px; height: 32px; border-radius: 999px; background: #E8EEFC; color: #1D4ED8; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">C</span>
+</header>
+
+<!-- PAGE -->
+<main style="padding: 28px; display: flex; flex-direction: column; gap: 20px; max-width: 1100px; width: 100%; box-sizing: border-box">
+
+<!-- PAGE HEADER -->
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+<div style="flex: 1 1 420px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Today</h1>
+<p style="margin: 4px 0 0; color: #5B6472; font-size: 15px">Which brands need a person today, and what to do first.</p>
+</div>
+<span style="color: #5B6472; font-size: 13px">Monday, Nov 23. Black Friday starts in 3 days.</span>
+</div>
+
+<!-- FILTER ROW -->
+<div role="group" aria-label="Show" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="4">
+<button type="button" onClick="{{f.pick}}" aria-pressed="{{f.pressed}}" style="{{f.style}}">{{f.label}} <span style="{{f.countStyle}}">{{f.count}}</span></button>
+</sc-for>
+<div style="flex-grow: 1"></div>
+<button type="button" style="font: inherit; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; padding: 9px 12px; min-height: 40px; color: #111827; cursor: pointer">Nov 1 to Nov 22 <span style="color: #5B6472">vs plan</span></button>
+</div>
+
+<!-- VERDICT LINE -->
+<div style="background: #FDF1DC; color: #7A3A06; border-radius: 10px; padding: 12px 16px; font-size: 15px"><strong>6 of 10 brands need someone today.</strong> Lucky and Grunk are behind plan, and 14 ads have to be loaded before Thursday.</div>
+
+<!-- TILES -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Suggestions waiting</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Meta</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">23</div>
+<div style="font-size: 13px; color: #5B6472">Across 5 brands. Was 31 on Friday. <a href="Suggestions.dc.html">Answer them</a></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Requests waiting on us</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Locus</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">5</div>
+<div style="font-size: 13px"><span style="background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 1px 8px; font-weight: 600">2 over 2 days</span> <a href="#">Open requests</a></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Ads to load</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Production</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">14</div>
+<div style="font-size: 13px; color: #5B6472">Approved and not in Meta yet. 3 brands. <a href="LoadAds.dc.html">Load ads</a></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Clients behind plan</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Shopify</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">2 <span style="font-size: 15px; font-weight: 500; color: #5B6472">of 10</span></div>
+<div style="font-size: 13px; color: #5B6472">Lucky Golf and Grunk Dolfer. Was 3 last week.</div>
+</div>
+</div>
+
+<!-- BRAND TABLE -->
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Every brand, this month</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #5B6472"><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #15803D"></span> At or ahead of plan</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #B42318"></span> Behind plan</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #9CA3AF"></span> Too early</span></div>
+</div>
+<div style="overflow-x: auto">
+<div role="table" aria-label="Brands this month" style="min-width: 860px; display: flex; flex-direction: column">
+<div role="row" style="display: grid; grid-template-columns: 1.25fr 1.7fr 0.9fr 0.8fr 2.1fr; gap: 14px; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #5B6472; border-bottom: 1px solid #E3E6EB">
+<div role="columnheader">Brand</div>
+<div role="columnheader">Sales this month vs plan to date</div>
+<div role="columnheader">Sales per $1 of ads <span style="font-weight: 400">Meta, last 7 days</span></div>
+<div role="columnheader">Status</div>
+<div role="columnheader">Next thing to do</div>
+</div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="10">
+<div role="row" style="{{r.rowStyle}}">
+<div role="cell" style="display: flex; align-items: center; gap: 8px; min-width: 0"><span aria-hidden="true" style="{{r.logoStyle}}">{{r.initial}}</span><a href="Main.dc.html" style="font-weight: 600; text-decoration: none">{{r.name}}</a></div>
+<div role="cell" style="display: flex; flex-direction: column; gap: 4px">
+<div style="font-size: 13px"><strong>{{r.sales}}</strong> <span style="color: #5B6472">{{r.plan}}</span></div>
+<div style="height: 8px; border-radius: 999px; background: #EEF0F3"><div style="{{r.barStyle}}"></div></div>
+</div>
+<div role="cell" style="{{r.perStyle}}">{{r.per}}</div>
+<div role="cell"><span style="{{r.pillStyle}}">{{r.status}}</span></div>
+<div role="cell" style="font-size: 13px">{{r.next}} <a href="{{r.href}}">{{r.linkLabel}}</a></div>
+</div>
+</sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px"><strong>What this shows:</strong> three brands are at or ahead of plan and two are behind. Five are shaded because they have no plan yet, or Triple Whale has not counted enough sales to judge the ads.</p>
+</section>
+
+<!-- TWO CARDS -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start">
+
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Meetings today</h2><a href="#" style="font-size: 13px">All meetings</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 10px; align-items: center"><span style="flex: 0 0 64px; font-weight: 600">10:00am</span><div style="flex-grow: 1">Team check-in<div style="color: #5B6472; font-size: 13px">Everyone. 30 minutes.</div></div><a href="#" style="font-size: 13px">Run sheet</a></div>
+<div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid #E3E6EB; padding-top: 10px"><span style="flex: 0 0 64px; font-weight: 600">1:00pm</span><div style="flex-grow: 1">Dartee Golf, Black Friday check<div style="color: #5B6472; font-size: 13px">Client meeting. Banner date is still open.</div></div><a href="#" style="font-size: 13px">Run sheet</a></div>
+<div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid #E3E6EB; padding-top: 10px"><span style="flex: 0 0 64px; font-weight: 600">3:30pm</span><div style="flex-grow: 1">Dental Fresh and Veterinary Formula, setup<div style="color: #5B6472; font-size: 13px">New client. Goals and store access.</div></div><a href="#" style="font-size: 13px">Run sheet</a></div>
+<div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid #E3E6EB; padding-top: 10px"><span style="flex: 0 0 64px; font-weight: 600">7:00pm</span><div style="flex-grow: 1">Creator meeting<div style="color: #5B6472; font-size: 13px">Lucky Golf creators. Weekly.</div></div><a href="#" style="font-size: 13px">Run sheet</a></div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Waiting on clients</h2><a href="#" style="font-size: 13px">All requests</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 10px; align-items: center"><div style="flex-grow: 1"><strong>Dartee Golf:</strong> the site banner still says the sale ends Nov 16.<div style="color: #5B6472; font-size: 13px">Asked Nov 17.</div></div><span style="flex: 0 0 auto; background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">6 days</span></div>
+<div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid #E3E6EB; padding-top: 10px"><div style="flex-grow: 1"><strong>Bonk Golf:</strong> a yes on the Black Friday ads.<div style="color: #5B6472; font-size: 13px">Asked Nov 20. Needed by Thursday 6pm.</div></div><span style="flex: 0 0 auto; background: #FDF1DC; color: #7A3A06; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">3 days</span></div>
+<div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid #E3E6EB; padding-top: 10px"><div style="flex-grow: 1"><strong>Yak Sports:</strong> product photos for the holiday ads.<div style="color: #5B6472; font-size: 13px">Asked Nov 12.</div></div><span style="flex: 0 0 auto; background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">11 days</span></div>
+<div style="display: flex; gap: 10px; align-items: center; border-top: 1px solid #E3E6EB; padding-top: 10px"><div style="flex-grow: 1"><strong>VetriPaws:</strong> confirm that checkout sales are being counted.<div style="color: #5B6472; font-size: 13px">Asked Nov 11.</div></div><span style="flex: 0 0 auto; background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">12 days</span></div>
+</div>
+</section>
+
+</div>
+
+<p style="margin: 0; color: #5B6472; font-size: 12px">Mock. Dartee's sales and plan, and each brand's sales per $1 of ads (Meta, last 7 days, Triple Whale), are real. The other brands' sales and plans, the four tiles, next things to do, meetings and requests are example.</p>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1650}}'>
+class Component extends DCLogic {
+renderVals() {
+var self = this;
+var filter = (this.state && this.state.filter) || 'all';
+var GREEN = '#15803D', RED = '#B42318', GREY = '#9CA3AF';
+var pills = {
+'On plan': 'background: #E7F4EC; color: #166534',
+'Behind': 'background: #FCE9E7; color: #B42318',
+'Too early': 'background: #EEF0F3; color: #374151'
+};
+// name, logo colour, sales, plan text, bar %, sales per $1 (null = too early), status, next, link label, href, needs someone
+var raw = [
+['Bonk Golf', '#9A3412', '$31,480', 'plan to date $29,900', 100, '$2.20', 'On plan', 'Black Friday ads wait on a yes from the client.', 'Open request', '#', true],
+['Dartee Golf', '#14532D', '$44,721', 'plan to date $40,924', 100, '$1.04', 'On plan', '4 suggestions to answer.', 'Suggestions', 'Suggestions.dc.html', true],
+['Grunk Dolfer', '#7F1D1D', '$21,940', 'plan to date $30,600', 72, '$1.12', 'Behind', '6 suggestions to answer.', 'Suggestions', 'Suggestions.dc.html', true],
+['Ice & Gold', '#854D0E', '$33,150', 'plan to date $30,700', 100, '$2.32', 'On plan', 'Nothing today. Black Friday is loaded.', 'Live now', 'LiveNow.dc.html', false],
+['Lucky Golf', '#1E3A8A', '$46,310', 'plan to date $58,200', 80, '$1.44', 'Behind', '9 Cyber Monday ads to load.', 'Load ads', 'LoadAds.dc.html', true],
+['VetriPaws', '#0F766E', '$2,180', 'no plan yet', 30, null, 'Too early', 'Sales are not being counted yet. Waiting on the client.', 'Open request', '#', false],
+['Yak Sports', '#374151', '$6,420', 'first month, no plan yet', 45, null, 'Too early', 'Raise the Black Friday budget to $100 a day.', 'Suggestions', 'Suggestions.dc.html', true],
+['Dental Fresh', '#0369A1', '$3,960', 'no plan yet', 35, null, 'Too early', 'Set a goal so Locus can judge the ads.', 'New clients', '#', true],
+['Veterinary Formula', '#6D28D9', '$1,720', 'no plan yet', 25, '$0.15', 'Too early', 'Nothing today. Its goal gets set with Dental Fresh.', 'New clients', '#', false],
+['Party Patch', '#BE185D', '$1,240', 'ads paused, no plan', 20, null, 'Too early', 'Nothing today. Ads are paused.', 'Live now', 'LiveNow.dc.html', false]
+];
+var all = raw.map(function (r) {
+var early = r[6] === 'Too early';
+var colour = early ? GREY : (r[6] === 'Behind' ? RED : GREEN);
+return {
+name: r[0],
+initial: r[0].charAt(0),
+logoStyle: 'flex: 0 0 22px; width: 22px; height: 22px; border-radius: 6px; background: ' + r[1] + '; color: #FFFFFF; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center',
+sales: r[2],
+plan: r[3],
+barStyle: 'width: ' + r[4] + '%; height: 8px; border-radius: 999px; background: ' + colour,
+per: r[5] || 'Too early',
+perStyle: r[5] ? 'font-weight: 600; font-variant-numeric: tabular-nums' : 'color: #5B6472; font-size: 13px',
+status: r[6],
+pillStyle: 'display: inline-block; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; ' + pills[r[6]],
+next: r[7],
+linkLabel: r[8],
+href: r[9],
+needs: r[10],
+rowStyle: 'display: grid; grid-template-columns: 1.25fr 1.7fr 0.9fr 0.8fr 2.1fr; gap: 14px; align-items: center; padding: 11px 10px; border-bottom: 1px solid #EEF0F3; background: ' + (early ? '#F7F8FA' : '#FFFFFF')
+};
+});
+var tests = {
+all: function () { return true; },
+needs: function (r) { return r.needs; },
+behind: function (r) { return r.status === 'Behind'; },
+early: function (r) { return r.status === 'Too early'; }
+};
+var defs = [['all', 'All brands'], ['needs', 'Needs someone today'], ['behind', 'Behind'], ['early', 'Too early']];
+var filters = defs.map(function (d) {
+var on = filter === d[0];
+return {
+label: d[1],
+count: all.filter(tests[d[0]]).length,
+pressed: on ? 'true' : 'false',
+pick: function () { self.setState({ filter: d[0] }); },
+style: 'font: inherit; font-size: 13px; font-weight: ' + (on ? '600' : '500') + '; min-height: 40px; padding: 8px 12px; border-radius: 8px; cursor: pointer; border: 1px solid ' + (on ? '#1D4ED8' : '#E3E6EB') + '; background: ' + (on ? '#E8EEFC' : '#FFFFFF') + '; color: ' + (on ? '#1E3A8A' : '#111827'),
+countStyle: 'color: ' + (on ? '#1E3A8A' : '#5B6472') + '; font-weight: 500'
+};
+});
+return { rows: all.filter(tests[filter]), filters: filters };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client login: Home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1440px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav on" href="ClientHome.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.500 6-11 6-11z"></path></svg>Money leaks<span class="n">5</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta</a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google</a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.500"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<span class="lk-btn" role="img" aria-label="Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf</span>
+<span class="lk-sp"></span>
+<a class="lk-btn primary" href="#" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>New request</a>
+<span class="lk-avatar" role="img" aria-label="Dartee client login">D</span>
+</header>
+
+<main class="page" style="gap: var(--sp-6)">
+<div class="row">
+<div>
+<h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Home</h1>
+<p style="margin: 2px 0 0; color: var(--muted)">How is Dartee doing this month?</p>
+</div>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn">Nov 1 to 22<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<div class="lk-kpis" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+<a class="lk-kpi" href="ThisMonth.dc.html" style="text-decoration: none"><span class="l">Sales</span><span class="v">$44,721</span><span class="s"><span class="lk-delta up">9%</span> against plan $40,924</span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkSales}}"></path></svg></a>
+<a class="lk-kpi" href="AllPlatforms.dc.html" style="text-decoration: none"><span class="l">Ad spend</span><span class="v">$25,566</span><span class="s"><span class="lk-delta up" style="color: var(--bad)">68%</span> against plan $15,216</span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkSpend}}"></path></svg></a>
+<a class="lk-kpi" href="Customers.dc.html" style="text-decoration: none"><span class="l">New customers</span><span class="v">231 <small>$111 each</small></span><span class="s"><span class="lk-stat warn">Goal $47 each</span></span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkNew}}"></path></svg></a>
+<a class="lk-kpi" href="ThisMonth.dc.html" style="text-decoration: none"><span class="l">Profit after ads</span><span class="v">$8,767</span><span class="s">20% of sales</span>
+<svg class="lk-spark" viewBox="0 0 200 28" preserveAspectRatio="none" aria-hidden="true"><path class="ln" d="{{spkProfit}}"></path></svg></a>
+</div>
+
+<div class="lk-read" style="border-top: 0; padding: 0"><span class="by">Locus AI</span><span>Sales are <b>$3,797 ahead</b> of plan, but ads cost <b>$10,350 more</b> than planned.</span></div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-6); align-items: stretch">
+<section class="lk-card raised">
+<div class="lk-sec"><h3>We need from you</h3><span class="note">2 open</span></div>
+<div class="lk-rows">
+<div style="padding: 14px 0"><span class="grow"><strong style="display: block; font-weight: 600">2 Holiday gifting ads</strong><span style="font-size: 13px; color: var(--muted)">Due Thu Dec 3</span></span><a class="lk-btn primary" href="Production.dc.html" style="text-decoration: none">Review</a></div>
+<div style="padding: 14px 0"><span class="grow"><strong style="display: block; font-weight: 600">Cyber Monday offer</strong><span style="font-size: 13px; color: var(--muted)">Due Fri Nov 27</span></span><button type="button" class="lk-btn">Confirm</button></div>
+</div>
+</section>
+
+<section class="lk-panel">
+<div class="lk-sec"><h3>Coming up</h3><span class="act"><a href="#">All dates</a></span></div>
+<div class="lk-rows">
+<div><span class="when">Thu 26</span><span class="grow">Black Friday, 6pm</span><span class="lk-stat good">Ready</span></div>
+<div><span class="when">Mon 30</span><span class="grow">Cyber Monday</span><span class="lk-stat good">Ready</span></div>
+<div><span class="when">Mon 30</span><span class="grow">Meeting with Mobius, 10:00am</span><a href="#" style="font-size: 13px; font-weight: 500; text-decoration: none; color: var(--brand-ink)">Agenda</a></div>
+</div>
+</section>
+</div>
+
+<section class="lk-panel" style="padding: var(--sp-5) var(--sp-6)">
+<div class="lk-sec"><h3>Are sales keeping up with ad spend?</h3><span class="note">By day, Nov 1 to 22</span><span class="act"><span class="lk-legend"><span>Sales</span><span class="dash">Ad spend</span></span></span></div>
+<svg class="lk-plot" viewBox="0 0 1000 352" role="img" aria-label="Sales and ad spend by day, Nov 1 to Nov 22" style="margin-top: var(--sp-4)">
+<line class="gl" x1="56" x2="915" y1="24" y2="24"></line><line class="gl" x1="56" x2="915" y1="98" y2="98"></line><line class="gl" x1="56" x2="915" y1="172" y2="172"></line><line class="gl" x1="56" x2="915" y1="246" y2="246"></line><line class="ax" x1="56" x2="915" y1="320" y2="320"></line>
+<text class="tk y" x="46" y="28">$4,000</text><text class="tk y" x="46" y="102">$3,000</text><text class="tk y" x="46" y="176">$2,000</text><text class="tk y" x="46" y="250">$1,000</text><text class="tk y" x="46" y="324">$0</text>
+<text class="tk" x="56" y="342">Nov 1</text><text class="tk x" x="301.400" y="342">Nov 7</text><text class="tk x" x="587.800" y="342">Nov 14</text><text class="tk" x="915" y="342" text-anchor="end">Nov 22</text>
+<line class="ev" x1="710.500" x2="710.500" y1="24" y2="320"></line>
+<text class="nt" x="718" y="38">Early sale ended</text>
+<path class="cmp" d="{{spendLine}}"></path>
+<path class="s1" d="{{salesLine}}"></path>
+<circle class="dot" cx="301.400" cy="28.700" r="3.500"></circle>
+<text class="dl" x="311" y="20">Best day, $3,936</text>
+<text class="dl s1t" x="923" y="296">Sales $441</text>
+<text class="nt" x="923" y="262">Ad spend $781</text>
+</svg>
+<div class="row" style="margin-top: var(--sp-3)"><button type="button" class="lk-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Read this for me</button></div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-6); align-items: stretch">
+<section class="lk-panel">
+<div class="lk-sec" style="border-bottom: 0"><h3>What Mobius changed this week</h3><span class="act"><a href="AllPlatforms.dc.html">All changes</a></span></div>
+<table class="lk-dt">
+<thead><tr><th>Change</th><th>Platform</th><th class="num">Detail</th></tr></thead>
+<tbody>
+<tr><td class="name">Black Friday ads loaded</td><td><span class="lk-plat" style="--dot: var(--c-meta); width: 10px; height: 10px; margin-right: 6px"></span>Meta</td><td class="num">20 ads</td></tr>
+<tr><td class="name">3 weak ad groups turned off</td><td><span class="lk-plat" style="--dot: var(--c-meta); width: 10px; height: 10px; margin-right: 6px"></span>Meta</td><td class="num">Tue 17</td></tr>
+<tr><td class="name">Shopping budget raised</td><td><span class="lk-plat" style="--dot: var(--c-google); width: 10px; height: 10px; margin-right: 6px"></span>Google</td><td class="num">$120 to $150</td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="lk-panel">
+<div class="lk-sec"><h3>Ads delivered</h3><span class="act"><a href="Production.dc.html">Production</a></span></div>
+<div style="display: flex; align-items: baseline; gap: var(--sp-2); margin: var(--sp-4) 0 var(--sp-3); font-variant-numeric: tabular-nums"><strong style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.25">20</strong><span style="font-size: 13px; color: var(--muted)">of 32, 12 in the works</span></div>
+<div class="lk-gauge thin"><div class="lk-gauge-track"><span class="fill" style="--v: 62.500%"></span></div><div class="lk-gauge-ticks"><span class="l">0</span><span class="r">32</span></div></div>
+</section>
+</div>
+
+<p class="lk-foot">Mock. Tiles, chart and 20 of 32 ads are real. Changes, asks and meeting are example.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1440}}'>
+class Component extends DCLogic {
+renderVals() {
+const sales = [3854,2703,2006,1134,1919,2207,3936,2387,3320,2010,2025,2426,2294,2946,1654,2961,520,1288,1255,781,650,441];
+const spend = [1287,1112,1158,947,1214,1121,1131,1404,1355,1264,1234,1324,1198,1248,1640,1567,1194,995,1001,982,410,781];
+const newc = [14,11,8,8,12,12,21,15,13,9,13,10,13,16,7,15,4,6,9,6,7,2];
+const profit = sales.map((s, i) => s * 0.77 - spend[i]);
+const line = (arr, x0, x1, yTop, yBot, max, min) => arr.map((v, i) => (i ? 'L' : 'M') + (x0 + (x1 - x0) * i / (arr.length - 1)).toFixed(1) + ' ' + (yBot - (yBot - yTop) * (v - min) / (max - min)).toFixed(1)).join(' ');
+const big = a => line(a, 56, 915, 24, 320, 4000, 0);
+const spk = a => line(a, 0, 200, 3, 25, Math.max.apply(null, a), Math.min.apply(null, a));
+return {
+salesLine: big(sales), spendLine: big(spend),
+spkSales: spk(sales), spkSpend: spk(spend), spkNew: spk(newc), spkProfit: spk(profit)
+};
+}
+}
+</script>
+</body>
+</html>

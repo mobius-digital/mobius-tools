@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: how Locus reaches you</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.x-face{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:50%;font-size:14px;font-weight:650;letter-spacing:-.01em;color:#fff;background:var(--f,#5B6B8C);box-shadow:inset 0 -8px 12px -6px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.25)}
+.x-face.locus{background:#fff;box-shadow:0 0 0 1px var(--line-strong)}
+.x-face.locus svg{width:20px;height:20px}
+
+.x-sw{display:inline-block;position:relative;width:40px;height:24px;border-radius:999px;background:#E4E2DC;vertical-align:middle;transition:background .12s}
+.x-sw::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(22,19,15,.28)}
+.x-sw.on{background:var(--ink)}
+.x-sw.on::after,.x-sw.lock::after{left:18px}
+.x-sw.lock{background:#C9C5BD}
+.x-c{text-align:center;width:150px}
+.x-ok{width:20px;height:20px;fill:none;stroke:var(--faint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.x-dim .x-sw{opacity:.55}
+.x-grid th.x-c{text-align:center}
+.x-col{display:inline-flex;flex-direction:column;align-items:center;gap:6px;font-size:13.500px;font-weight:600;letter-spacing:-.005em;text-transform:none;color:var(--ink)}
+.x-col svg{width:20px;height:20px;fill:none;stroke:var(--ink-2);stroke-width:1.600;stroke-linecap:round;stroke-linejoin:round}
+.x-col small{font-size:11.500px;font-weight:500;color:var(--faint);letter-spacing:0}
+.x-grid th{height:92px;vertical-align:bottom;padding-bottom:14px}
+.x-grid td{height:68px}
+.x-grid tbody tr:last-child td{border-bottom:0}
+.x-kind{display:grid;gap:1px;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.x-kind small{font-size:12.500px;font-weight:400;color:var(--muted);letter-spacing:0}
+.x-three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--sp-6);align-items:stretch}
+.x-three .lk-panel{display:flex;flex-direction:column;gap:6px;padding:24px 26px}
+.x-three h3{margin:0;font-size:13px;font-weight:500;color:var(--muted)}
+.x-big{font-size:34px;font-weight:600;letter-spacing:-.04em;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--ink)}
+.x-big small{font-size:15px;font-weight:500;letter-spacing:-.01em;color:var(--muted);margin:0 6px}
+.x-line{display:flex;align-items:center;gap:10px;min-height:44px;border-top:1px solid var(--line);font-size:13.500px;color:var(--ink-2)}
+.x-steps{display:grid;gap:10px;margin:14px 0 0;padding:0;list-style:none;font-size:13.500px;color:var(--ink-2)}
+.x-steps li{display:flex;align-items:center;gap:10px}
+.x-steps b{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;border-radius:50%;background:var(--bg-sunk);font-size:12px;font-weight:650;color:var(--ink)}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1154px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Agency menu">
+<a class="t-logo" href="LookE_Home.dc.html"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a>
+<div class="grp">All brands</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Today</a>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav t-plat" href="Meta.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta<span class="n">4</span></a>
+<a class="lk-nav t-plat" href="Google.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google<span class="n">2</span></a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="LookE_WarRoom.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"></path></svg>To send</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Shared links</a>
+<div class="grp">Clients</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Client list</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<a class="lk-nav" href="LookE_Agenda.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6M12 16v4"></path></svg>Meetings</a>
+<div class="grp">Mobius</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 6.5v11M14.8 9.3c-0.6-1.2-5-1.5-5 0.9 0 2.4 5 1.2 5 3.7 0 2.2-4.4 2-5 0.6"></path></svg>Money</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Team</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>Platform status</a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Agency settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top">
+<button type="button" class="lk-btn" aria-label="Switch brand, now all brands">All brands<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="LookE_MyDay.dc.html" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">4</span></a>
+<a class="lk-btn" href="LookE_Bell.dc.html" aria-label="Notifications, 4 need you" style="position: relative; width: 34px; padding: 0; color: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg><span class="t-count ink" style="position: absolute; top: -6px; right: -7px; height: 18px; min-width: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px #fff">4</span></a>
+<span class="x-face" role="img" aria-label="Ahsan" style="width: 34px; height: 34px; font-size: 13px; --f: #5B6B8C">A</span>
+</header>
+
+<main class="page">
+<section class="t-hero" style="padding-bottom: 0; background: none; box-shadow: none; padding-left: 0; padding-right: 0">
+<div class="t-hero-h">
+<span class="x-face" role="img" aria-label="Ahsan" style="width: 56px; height: 56px; font-size: 21px; --f: #5B6B8C">A</span>
+<div>
+<span class="t-eyebrow">Ahsan, your profile</span>
+<h1 style="margin-top: 4px">How Locus <span class="t-serif t-grad-text">reaches you</span></h1>
+</div>
+</div>
+<nav class="lk-tabs" aria-label="Profile sections"><a href="#">Profile</a><a class="on" href="#">Notifications</a><a href="#">Sign-in</a></nav>
+</section>
+
+<section class="lk-panel flush">
+<table class="lk-dt x-grid">
+<thead><tr><th style="vertical-align: bottom; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--muted)">The bell keeps everything. Pick what else pings you.</th>
+<th class="x-c"><span class="x-col"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg>Locus bell<small>always keeps it</small></span></th>
+<th class="x-c"><span class="x-col"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v16M15 4v16M4 9h16M4 15h16"></path></svg>Slack DM<small>@Ahsan Abidi</small></span></th>
+<th class="x-c"><span class="x-col"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.500L21 7"></path></svg>Email<small>off for now</small></span></th>
+<th class="x-c"><span class="x-col"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.500"></rect><path d="M11 18h2"></path></svg>Phone push<small>not turned on yet</small></span></th></tr></thead>
+<tbody>
+<tr><td class="name"><span class="x-kind">Needs my yes<small>Approve the Lucky brief</small></span></td><td class="x-c"><svg class="x-ok" viewBox="0 0 24 24" role="img" aria-label="Needs my yes, always in the Locus bell"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Needs my yes, Slack DM"></span></td><td class="x-c x-dim"><span class="x-sw" role="switch" aria-checked="false" aria-label="Needs my yes, Email"></span></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Needs my yes, Phone push"></span></td></tr>
+<tr><td class="name"><span class="x-kind">Assigned to me<small>Cole gave you the Jett-2 recut brief</small></span></td><td class="x-c"><svg class="x-ok" viewBox="0 0 24 24" role="img" aria-label="Assigned to me, always in the Locus bell"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Assigned to me, Slack DM"></span></td><td class="x-c x-dim"><span class="x-sw" role="switch" aria-checked="false" aria-label="Assigned to me, Email"></span></td><td class="x-c"><span class="x-sw" role="switch" aria-checked="false" aria-label="Assigned to me, Phone push"></span></td></tr>
+<tr><td class="name"><span class="x-kind">Due today<small>5pm: Lucky ads go live at 6pm</small></span></td><td class="x-c"><svg class="x-ok" viewBox="0 0 24 24" role="img" aria-label="Due today, always in the Locus bell"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Due today, Slack DM"></span></td><td class="x-c x-dim"><span class="x-sw" role="switch" aria-checked="false" aria-label="Due today, Email"></span></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Due today, Phone push"></span></td></tr>
+<tr><td class="name"><span class="x-kind">A client replied<small>Nick replied on the hoodie</small></span></td><td class="x-c"><svg class="x-ok" viewBox="0 0 24 24" role="img" aria-label="A client replied, always in the Locus bell"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="A client replied, Slack DM"></span></td><td class="x-c x-dim"><span class="x-sw" role="switch" aria-checked="false" aria-label="A client replied, Email"></span></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="A client replied, Phone push"></span></td></tr>
+<tr><td class="name"><span class="x-kind">Something is down<small>Meta is down, or a live brand spent $0</small></span></td><td class="x-c"><svg class="x-ok" viewBox="0 0 24 24" role="img" aria-label="Something is down, always in the Locus bell"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Something is down, Slack DM"></span></td><td class="x-c x-dim"><span class="x-sw" role="switch" aria-checked="false" aria-label="Something is down, Email"></span></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Something is down, Phone push"></span></td></tr>
+<tr><td class="name"><span class="x-kind">Daily summary<small>4 things need you today</small></span></td><td class="x-c"><svg class="x-ok" viewBox="0 0 24 24" role="img" aria-label="Daily summary, always in the Locus bell"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></td><td class="x-c"><span class="x-sw on" role="switch" aria-checked="true" aria-label="Daily summary, Slack DM"></span></td><td class="x-c x-dim"><span class="x-sw" role="switch" aria-checked="false" aria-label="Daily summary, Email"></span></td><td class="x-c"><span class="x-sw" role="switch" aria-checked="false" aria-label="Daily summary, Phone push"></span></td></tr>
+</tbody>
+</table>
+</section>
+
+<div class="x-three">
+<section class="lk-panel">
+<h3>Daily summary</h3>
+<div class="x-big">5:00<small>am</small></div>
+<p style="margin: 2px 0 0; font-size: 13.500px; color: var(--muted)">"Ahsan, 4 things need you today."</p>
+<span class="lk-sp" style="min-height: 14px"></span>
+<div class="x-line"><span>Weekdays</span><span class="lk-sp"></span><span class="x-sw on" role="switch" aria-checked="true" aria-label="Daily summary on weekdays"></span></div>
+<div class="x-line"><span>Sent by</span><span class="lk-sp"></span><span class="lk-seg" role="group" aria-label="Sent by"><span class="on">Slack DM</span><span>Email</span><span>Both</span></span></div>
+</section>
+
+<section class="lk-panel">
+<h3>Quiet hours</h3>
+<div class="x-big">7:00<small>pm to</small>5:00<small>am</small></div>
+<p style="margin: 2px 0 0; font-size: 13.500px; color: var(--muted)">Nothing pings you. The bell still keeps it.</p>
+<span class="lk-sp" style="min-height: 14px"></span>
+<div class="x-line"><span>Weekends quiet</span><span class="lk-sp"></span><span class="x-sw on" role="switch" aria-checked="true" aria-label="Weekends quiet"></span></div>
+<div class="x-line"><span>Something down still gets through</span><span class="lk-sp"></span><span class="x-sw on" role="switch" aria-checked="true" aria-label="Outages break quiet hours"></span></div>
+</section>
+
+<section class="lk-panel">
+<h3>Phone notifications</h3>
+<div class="x-big" style="font-size: 22px; letter-spacing: -.025em; line-height: 1.5">Not on yet</div>
+<ol class="x-steps">
+<li><b>1</b>Add Locus to your Home Screen</li>
+<li><b>2</b>Open it there and tap Allow</li>
+</ol>
+<span class="lk-sp" style="min-height: 16px"></span>
+<button type="button" class="lk-btn primary t-lg" style="align-self: flex-start">Turn on phone notifications</button>
+</section>
+</div>
+
+<p class="lk-foot">Mock. The kinds of notification and the defaults are the plan. Times and examples are sample values.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1154}}'>
+class Component extends DCLogic {
+renderVals() {
+const sales = [3854,2703,2006,1134,1919,2207,3936,2387,3320,2010,2025,2426,2294,2946,1654,2961,520,1288,1255,781,650,441];
+const spend = [1287,1112,1158,947,1214,1121,1131,1404,1355,1264,1234,1324,1198,1248,1640,1567,1194,995,1001,982,410,781];
+const newc = [14,11,8,8,12,12,21,15,13,9,13,10,13,16,7,15,4,6,9,6,7,2];
+const profit = sales.map((s, i) => s * 0.77 - spend[i]);
+const line = (arr, x0, x1, yTop, yBot, max, min) => arr.map((v, i) => (i ? 'L' : 'M') + (x0 + (x1 - x0) * i / (arr.length - 1)).toFixed(1) + ' ' + (yBot - (yBot - yTop) * (v - min) / (max - min)).toFixed(1)).join(' ');
+const big = a => line(a, 50, 950, 20, 320, 4000, 0);
+const spk = a => line(a, 0, 226, 4, 30, Math.max.apply(null, a), Math.min.apply(null, a));
+const area = a => spk(a) + ' L226 38 L0 38 Z';
+const yOf = v => 320 - 300 * v / 4000;
+return {
+salesLine: big(sales), spendLine: big(spend), salesArea: big(sales) + ' L950 320 L50 320 Z', salesEndY: yOf(sales[sales.length - 1]).toFixed(1),
+salesLabY: (yOf(sales[sales.length - 1]) + 8).toFixed(1), spendLabY: (yOf(spend[spend.length - 1]) + 1).toFixed(1),
+spkSales: spk(sales), spkSalesArea: area(sales),
+spkSpend: spk(spend), spkSpendArea: area(spend),
+spkNew: spk(newc), spkNewArea: area(newc),
+spkProfit: spk(profit), spkProfitArea: area(profit)
+};
+}
+}
+</script>
+</body>
+</html>

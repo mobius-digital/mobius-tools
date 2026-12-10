@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E: Google, Ads and videos</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.x-head{display:flex;align-items:flex-end;gap:16px}
+.x-head .t-eyebrow svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.x-head .t-eyebrow svg .f{fill:currentColor}
+.lk-tabs a svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lk-tabs a svg .f{fill:currentColor;stroke-width:1}
+.x-here{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted)}
+.x-here svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.x-here svg .f{fill:currentColor;stroke-width:1}
+.x-sech{display:flex;align-items:baseline;gap:12px}
+.x-sech h3{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.x-sech .note{font-size:13px;color:var(--muted)}
+.x-sech .act{margin-left:auto;font-size:13px;font-weight:550}
+.x-sech .act a{text-decoration:none}
+.x-th{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(150deg,#E6E2DB,#F5F3EE);box-shadow:inset 0 0 0 1px rgba(28,20,10,.05)}
+.x-th.cool{background:linear-gradient(150deg,#DDE1E9,#F1F3F7)}
+.x-th.pale{background:linear-gradient(150deg,#ECEAE5,#F8F7F4)}
+.x-th.deep{background:linear-gradient(150deg,#D9D5CD,#EFECE6)}
+.x-th>svg{position:absolute;inset:0;width:100%;height:100%}
+.x-play{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;box-shadow:0 6px 16px -6px rgba(28,20,10,.35)}
+.x-play svg{width:14px;height:14px;fill:var(--ink);margin-left:2px}
+.x-dur{position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:7px;background:rgba(22,19,15,.82);color:#fff;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.x-tag{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.94)}
+.x-tag svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.x-st{display:grid;gap:1px}
+.x-st small{font-size:12px;color:var(--muted)}
+.x-st b{font-size:15px;font-weight:600;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+.x-vids{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 24px}
+.x-vb{padding:14px 2px 0}
+.x-vid h4{margin:0;font-size:15.500px;font-weight:600;letter-spacing:-.015em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x-sub{margin:3px 0 0;font-size:12.500px;line-height:1.45;color:var(--muted)}
+.x-roas{display:flex;align-items:flex-end;gap:10px;margin-top:16px}
+.x-roas .lk-cap{display:block;margin-bottom:2px}
+.x-roas .r{margin-left:auto;text-align:right;display:grid}
+.x-roas .r b{font-size:17px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.x-roas .r small{font-size:12px;color:var(--muted)}
+.x-na{color:var(--faint)}
+.x-says{margin:6px 0 0;font-size:12px;color:var(--faint)}
+.x-3{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.x-watch{display:flex;align-items:flex-end;gap:14px;margin-top:16px}
+.x-q{display:grid;grid-template-columns:repeat(4,24px);gap:5px;align-items:end;height:68px}
+.x-q span{display:grid;justify-items:center;gap:4px;align-content:end}
+.x-q i{display:block;width:24px;border-radius:4px 4px 2px 2px;background:var(--ink)}
+.x-q span:nth-child(2) i{opacity:.78}.x-q span:nth-child(3) i{opacity:.56}.x-q span:nth-child(4) i{opacity:1;background:var(--slate)}
+.x-q em{font-style:normal;font-size:10.500px;color:var(--faint);font-variant-numeric:tabular-nums}
+.x-end{display:grid;gap:1px;padding-bottom:14px}
+.x-end b{font-size:17px;font-weight:600;letter-spacing:-.02em}
+.x-end small{font-size:11.500px;line-height:1.3;color:var(--muted)}
+.x-mix{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:2px;margin-top:18px}
+.x-mix i{display:block;height:100%}
+.x-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px;margin-top:26px}
+.x-cols .lk-cap{display:block;margin-bottom:6px}
+.x-arow{display:flex;align-items:center;gap:12px;height:62px;border-top:1px solid var(--line)}
+.x-cols .lk-cap+.x-arow{border-top:0}
+.x-an{display:grid;min-width:0;flex:1}
+.x-an b{font-size:13.500px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.x-an small{font-size:12px;color:var(--muted)}
+.x-mini{flex:none;width:44px;height:44px;border-radius:11px}
+.x-mini.wide{width:62px}
+.x-play.sm{width:22px;height:22px;margin:-11px 0 0 -11px}
+.x-play.sm svg{width:8px;height:8px;margin-left:1px}
+.x-quote{flex:none;width:44px;height:44px;border-radius:11px;background:var(--bg-sunk);display:grid;place-items:center;font-family:var(--serif);font-size:19px;color:var(--ink-2)}
+</style>
+</helmet>
+<div class="shell" style="min-height: 2099px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<a class="t-logo" href="LookE_Home.dc.html"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a>
+<a class="lk-nav" href="LookE_Home.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="LookE_Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="LookE_AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav t-plat" href="LookE_Meta.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta<span class="n">4</span></a>
+<a class="lk-nav t-plat on" href="LookE_GoogleCreative.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google<span class="n">2</span></a>
+<a class="lk-nav t-plat" href="LookE_TikTok.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4v10.5a3.5 3.5 0 1 1-3.5-3.5M13.5 4c0.4 2.6 2 4.2 4.5 4.5"></path></svg>TikTok</a>
+<a class="lk-nav t-plat" href="LookE_AmazonOverview.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5c5 4.6 12 4.6 17 0M17 9.5l3.5 1-1 3.5"></path></svg>Amazon</a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"></path></svg>Creative review</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c0.7 0.7 1 1.5 1 2.5h6c0-1 0.3-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg>What works</a>
+<a class="lk-nav" href="LookE_FindingToBrief.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="LookE_PreRead.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Lucky Golf"><span class="lk-plat" style="--dot: #16130F; width: 16px; height: 16px; border-radius: 5px"></span>Lucky Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; color: var(--ink-2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="LookE_MyDay.dc.html" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">3</span></a>
+<a class="lk-btn" href="LookE_Bell.dc.html" aria-label="Notifications, 2 need you" style="position: relative; width: 34px; padding: 0; color: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg><span class="t-count ink" style="position: absolute; top: -6px; right: -7px; height: 18px; min-width: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px #fff">2</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page">
+<div class="x-head">
+<div>
+<span class="t-eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.600-5.900"></path></svg>Google, with YouTube</span>
+<h1 class="t-title" style="margin-top: 6px">Which ads and videos <span class="t-serif t-grad-text">hold attention?</span></h1>
+</div>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>Oct 25 to Nov 23<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<div class="lk-tabs" role="navigation" aria-label="Google sections">
+<a href="Google.dc.html">Overview</a>
+<a href="#">Search terms</a>
+<a href="#">Products</a>
+<a class="on" href="LookE_GoogleCreative.dc.html">Ads and videos</a>
+<a href="#">Changes made</a>
+<span class="x-here"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4"></rect><path class="f" d="M10.300 9.400v5.200l4.500-2.600z"></path></svg>YouTube ads are bought in Google, so they live here</span>
+</div>
+
+<section class="t-hero t-line">
+<div class="x-sech"><h3>YouTube videos</h3><span class="note">4 videos, Demand Gen, Video and Performance Max</span></div>
+<div class="lk-kpis" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+<div class="lk-kpi lg"><span class="l">Spend on videos</span><span class="v">$643</span><span class="s">12% of Google spend</span></div>
+<div class="lk-kpi lg"><span class="l">Views</span><span class="v">10,453</span><span class="s">view rate 16.5%</span></div>
+<div class="lk-kpi lg"><span class="l">Cost per view</span><span class="v">$0.06</span><span class="s">from 63,527 times shown</span></div>
+<div class="lk-kpi lg"><span class="l">ROAS, videos</span><span class="t-hero-num" style="justify-self: start; margin-top: 2px">0.24x</span><span class="s"><span class="lk-stat bad">$156 back, goal 2.50x</span></span></div>
+</div>
+</section>
+
+<div class="t-take"><span class="t-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg></span><span class="by">Locus AI</span><span>People watch <b>LG1</b> to the end, but the four videos brought back <b>$156</b> on <b>$643</b>.</span><a class="lk-btn" href="AskAI.dc.html" style="text-decoration: none">Ask why</a></div>
+
+<section class="t-open" style="gap: 22px">
+<div class="x-sech"><h3>Each video</h3><span class="note">sorted by spend</span><span class="act"><a href="#">Compare with Meta videos</a></span></div>
+<div class="x-vids">
+<article class="x-vid">
+<div class="x-th " style="aspect-ratio: 16 / 9"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 60C40 46 84 68 160 52V90H0z" fill="rgba(28,20,10,.06)"></path><path d="M0 72C52 60 100 80 160 66V90H0z" fill="rgba(28,20,10,.07)"></path><path d="M118 57V28l13 5-13 5" fill="none" stroke="rgba(28,20,10,.32)" stroke-width="1.500" stroke-linejoin="round"></path><circle cx="52" cy="72" r="2.500" fill="#fff"></circle></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:22</span></div>
+<div class="x-vb">
+<h4>LG1</h4>
+<p class="x-sub">Demand Gen, new people<br>In-stream, Shorts, Discover</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num">0.27x</span></div><div class="r"><b>$122</b><small>sales, Triple Whale</small></div></div>
+<p class="x-says">Google says 1.21x</p>
+<div class="x-3"><span class="x-st"><small>Views</small><b>6,651</b></span><span class="x-st"><small>View rate</small><b>16.2%</b></span><span class="x-st"><small>Cost per view</small><b>$0.07</b></span></div>
+<div class="x-watch"><div class="x-q"><span><i style="height: 49px"></i><em>25</em></span><span><i style="height: 42px"></i><em>50</em></span><span><i style="height: 38px"></i><em>75</em></span><span><i style="height: 35px"></i><em>100</em></span></div><div class="x-end"><b>70%</b><small>of viewers<br>watch to the end</small></div></div>
+</div>
+</article>
+<article class="x-vid">
+<div class="x-th cool" style="aspect-ratio: 16 / 9"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M0 60C40 46 84 68 160 52V90H0z" fill="rgba(28,20,10,.06)"></path><path d="M0 72C52 60 100 80 160 66V90H0z" fill="rgba(28,20,10,.07)"></path><path d="M118 57V28l13 5-13 5" fill="none" stroke="rgba(28,20,10,.32)" stroke-width="1.500" stroke-linejoin="round"></path><circle cx="52" cy="72" r="2.500" fill="#fff"></circle></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:30</span></div>
+<div class="x-vb">
+<h4>Wedge demo</h4>
+<p class="x-sub">Video, new people<br>In-stream</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num">0.00x</span></div><div class="r"><b>$0</b><small>sales, Triple Whale</small></div></div>
+<p class="x-says">Google says 0.61x</p>
+<div class="x-3"><span class="x-st"><small>Views</small><b>2,478</b></span><span class="x-st"><small>View rate</small><b>35.0%</b></span><span class="x-st"><small>Cost per view</small><b>$0.04</b></span></div>
+<div class="x-watch"><div class="x-q"><span><i style="height: 39px"></i><em>25</em></span><span><i style="height: 29px"></i><em>50</em></span><span><i style="height: 24px"></i><em>75</em></span><span><i style="height: 20px"></i><em>100</em></span></div><div class="x-end"><b>40%</b><small>of viewers<br>watch to the end</small></div></div>
+</div>
+</article>
+<article class="x-vid">
+<div class="x-th deep" style="aspect-ratio: 16 / 9"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="0" y="0" width="55" height="90" fill="rgba(28,20,10,.13)"></rect><rect x="105" y="0" width="55" height="90" fill="rgba(28,20,10,.13)"></rect><path d="M55 66C70 58 90 72 105 62V90H55z" fill="rgba(28,20,10,.08)"></path><circle cx="72" cy="70" r="2.500" fill="#fff"></circle></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:15</span></div>
+<div class="x-vb">
+<h4>Putter roll</h4>
+<p class="x-sub">Demand Gen, past visitors<br>Shorts</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num">0.58x</span></div><div class="r"><b>$34</b><small>sales, Triple Whale</small></div></div>
+<p class="x-says">Google says 1.74x</p>
+<div class="x-3"><span class="x-st"><small>Views</small><b>915</b></span><span class="x-st"><small>View rate</small><b>9.0%</b></span><span class="x-st"><small>Cost per view</small><b>$0.06</b></span></div>
+<div class="x-watch"><div class="x-q"><span><i style="height: 41px"></i><em>25</em></span><span><i style="height: 31px"></i><em>50</em></span><span><i style="height: 26px"></i><em>75</em></span><span><i style="height: 22px"></i><em>100</em></span></div><div class="x-end"><b>44%</b><small>of viewers<br>watch to the end</small></div></div>
+</div>
+</article>
+<article class="x-vid">
+<div class="x-th pale" style="aspect-ratio: 16 / 9"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect x="22" y="20" width="36" height="50" rx="6" fill="rgba(28,20,10,.07)"></rect><rect x="62" y="14" width="36" height="62" rx="6" fill="rgba(28,20,10,.10)"></rect><rect x="102" y="20" width="36" height="50" rx="6" fill="rgba(28,20,10,.07)"></rect></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:10</span><span class="t-note x-tag">Made by Google</span></div>
+<div class="x-vb">
+<h4>Wedges, from product photos</h4>
+<p class="x-sub">Performance Max, wedges<br>YouTube</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num x-na">n/a</span></div><div class="r"><b class="x-na">n/a</b><small>sales, Triple Whale</small></div></div>
+<p class="x-says">Google does not split it out</p>
+<div class="x-3"><span class="x-st"><small>Views</small><b>409</b></span><span class="x-st"><small>View rate</small><b>8.0%</b></span><span class="x-st"><small>Cost per view</small><b>$0.07</b></span></div>
+<div class="x-watch"><div class="x-q"><span><i style="height: 33px"></i><em>25</em></span><span><i style="height: 23px"></i><em>50</em></span><span><i style="height: 18px"></i><em>75</em></span><span><i style="height: 15px"></i><em>100</em></span></div><div class="x-end"><b>30%</b><small>of viewers<br>watch to the end</small></div></div>
+</div>
+</article>
+</div>
+</section>
+
+<section class="lk-panel" style="padding: 26px 28px 20px">
+<div class="x-sech"><h3>Performance Max assets</h3><span class="note">31 assets, rated by Google</span><span class="act"><a class="lk-btn primary" href="#" style="text-decoration: none">Replace the 8 Low<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></span></div>
+<div class="x-mix" role="img" aria-label="6 Best, 17 Good, 8 Low"><i style="flex: 6; background: var(--good)"></i><i style="flex: 17; background: #C9CFDB"></i><i style="flex: 8; background: var(--bad)"></i></div>
+<div class="row" style="gap: 22px; margin-top: 10px; font-size: 13px"><span class="lk-stat good">6 Best</span><span class="lk-stat info">17 Good</span><span class="lk-stat bad">8 Low</span></div>
+<div class="x-cols">
+<div><span class="lk-cap">Images, 12</span>
+<div class="x-arow"><span class="x-th  x-mini"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M0 30C12 24 26 34 44 26V44H0z" fill="rgba(28,20,10,.09)"></path></svg></span><span class="x-an"><b>Wedge on turf, square</b><small>click rate 0.44%</small></span><span class="lk-stat good">Best</span></div>
+<div class="x-arow"><span class="x-th cool x-mini"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M0 30C12 24 26 34 44 26V44H0z" fill="rgba(28,20,10,.09)"></path></svg></span><span class="x-an"><b>Hat flat lay</b><small>click rate 0.85%</small></span><span class="lk-stat info">Good</span></div>
+<div class="x-arow"><span class="x-th deep x-mini"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M0 30C12 24 26 34 44 26V44H0z" fill="rgba(28,20,10,.09)"></path></svg></span><span class="x-an"><b>Putter on the green</b><small>click rate 0.31%</small></span><span class="lk-stat info">Good</span></div>
+<div class="x-arow"><span class="x-th pale x-mini"><svg viewBox="0 0 44 44" aria-hidden="true"><path d="M0 30C12 24 26 34 44 26V44H0z" fill="rgba(28,20,10,.09)"></path></svg></span><span class="x-an"><b>Logo on white</b><small>click rate 0.12%</small></span><span class="lk-stat bad">Low</span></div>
+</div>
+<div><span class="lk-cap">Headlines, 15</span>
+<div class="x-arow"><span class="x-quote">Aa</span><span class="x-an"><b>Wedges Built to Spin</b><small>click rate 1.27%</small></span><span class="lk-stat good">Best</span></div>
+<div class="x-arow"><span class="x-quote">Aa</span><span class="x-an"><b>Lucky Golf Wedges</b><small>click rate 1.02%</small></span><span class="lk-stat info">Good</span></div>
+<div class="x-arow"><span class="x-quote">Aa</span><span class="x-an"><b>Clubs Made to Be Played</b><small>click rate 0.74%</small></span><span class="lk-stat info">Good</span></div>
+<div class="x-arow"><span class="x-quote">Aa</span><span class="x-an"><b>Shop Golf Gear Online</b><small>click rate 0.29%</small></span><span class="lk-stat bad">Low</span></div>
+</div>
+<div><span class="lk-cap">Videos, 4</span>
+<div class="x-arow"><span class="x-th  x-mini wide"><span class="x-play sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span></span><span class="x-an"><b>LG1, landscape</b><small>view rate 14.1%</small></span><span class="lk-stat info">Good</span></div>
+<div class="x-arow"><span class="x-th deep x-mini wide"><span class="x-play sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span></span><span class="x-an"><b>Putter roll, vertical</b><small>view rate 9.4%</small></span><span class="lk-stat info">Good</span></div>
+<div class="x-arow"><span class="x-th pale x-mini wide"><span class="x-play sm"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span></span><span class="x-an"><b>Made by Google from photos</b><small>view rate 8.0%</small></span><span class="lk-stat bad">Low</span></div>
+</div>
+</div>
+</section>
+
+<section class="lk-panel flush">
+<div class="lk-sec"><h3>Search ad headlines</h3><span class="note">ranked by click rate</span></div>
+<table class="lk-dt roomy">
+<thead><tr><th></th><th>Headline</th><th>Where it runs</th><th class="num">Times shown</th><th class="num sorted">Click rate</th><th></th><th class="num">Orders, Google says</th></tr></thead>
+<tbody>
+<tr><td class="num dim" style="width: 44px">1</td><td class="name">Lucky Golf Official Site</td><td class="dim">Brand search, pinned first</td><td class="num">12,900</td><td class="num strong">7.72%</td><td style="width: 200px"><span class="lk-cellbar brand" style="display: block; width: 160px; --v: 100%"></span></td><td class="num">58.0</td></tr>
+<tr><td class="num dim" style="width: 44px">2</td><td class="name">Wedges Built to Spin</td><td class="dim">Wedges search</td><td class="num">8,410</td><td class="num strong">3.10%</td><td style="width: 200px"><span class="lk-cellbar brand" style="display: block; width: 160px; --v: 40%"></span></td><td class="num">6.4</td></tr>
+<tr><td class="num dim" style="width: 44px">3</td><td class="name">Shop Lucky Wedges</td><td class="dim">Brand search</td><td class="num">9,760</td><td class="num strong">2.64%</td><td style="width: 200px"><span class="lk-cellbar brand" style="display: block; width: 160px; --v: 34%"></span></td><td class="num">11.2</td></tr>
+<tr><td class="num dim" style="width: 44px">4</td><td class="name">Putters With a Clean Roll</td><td class="dim">Putters search</td><td class="num">4,120</td><td class="num strong">1.92%</td><td style="width: 200px"><span class="lk-cellbar brand" style="display: block; width: 160px; --v: 25%"></span></td><td class="num">2.0</td></tr>
+<tr><td class="num dim" style="width: 44px">5</td><td class="name">Golf Gifts He Will Use</td><td class="dim">Gifting search</td><td class="num">6,330</td><td class="num strong">1.18%</td><td style="width: 200px"><span class="lk-cellbar brand" style="display: block; width: 160px; --v: 15%"></span></td><td class="num">1.0</td></tr>
+<tr><td class="num dim" style="width: 44px">6</td><td class="name">Golf Clubs Online</td><td class="dim">Wedges search</td><td class="num">5,870</td><td class="num strong">0.61%</td><td style="width: 200px"><span class="lk-cellbar brand" style="display: block; width: 160px; --v: 8%"></span></td><td class="num dim">0.0</td></tr>
+</tbody>
+</table>
+</section>
+
+<p class="lk-foot">Mock. Lucky Golf, Google only. LG1 and the $643 video spend are real. Other videos, assets, ratings and headlines are examples.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":2099}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

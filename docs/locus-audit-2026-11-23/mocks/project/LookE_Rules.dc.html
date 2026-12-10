@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: colour rules</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.rs{width:1360px;height:900px;overflow:hidden;background:#fff;color:var(--ink);font-family:var(--sans);padding:36px 44px 0;display:grid;grid-template-rows:auto 1fr auto;gap:26px;position:relative}
+.rs-top{display:flex;align-items:flex-end;gap:20px}
+.rs-top h1{margin:0;font-size:30px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.rs-cols{display:grid;grid-template-columns:1.08fr 1fr .98fr;gap:44px;min-height:0}
+.rs-col{display:grid;grid-template-rows:auto 1fr;gap:18px;min-height:0}
+.rs-h{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;letter-spacing:-.02em}
+.rs-h i{width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;flex:none}
+.rs-h i svg{width:12px;height:12px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.rs-grid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:1fr;gap:14px}
+.rs-cell{border-radius:18px;background:#fff;box-shadow:var(--sh-1);padding:14px 16px 12px;display:grid;grid-template-rows:1fr auto;gap:8px;min-height:0;overflow:hidden}
+.rs-cell .demo{display:flex;align-items:center;justify-content:center;min-height:0}
+.rs-cell .cap{font-size:12.5px;font-weight:550;color:var(--muted);display:flex;gap:8px;align-items:baseline}
+.rs-cell .cap b{font-size:11px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
+.rs-list{display:grid;grid-auto-rows:1fr;gap:14px}
+.rs-no{border-radius:18px;background:var(--band);padding:14px 18px;display:grid;grid-template-columns:118px 1fr;gap:14px;align-items:center;min-height:0}
+.rs-no .k{font-size:14px;font-weight:600;letter-spacing:-.01em}
+.rs-no .k span{display:block;font-size:12px;font-weight:450;color:var(--muted);margin-top:2px}
+.rs-sw{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.rs-sw div{display:grid;gap:7px;font-size:12.5px;font-weight:600}
+.rs-sw i{display:block;height:186px;border-radius:14px}
+.rs-sw small{display:block;font-size:11px;font-weight:450;color:var(--muted);font-variant-numeric:tabular-nums;letter-spacing:0}
+.rs-foot{display:flex;align-items:center;gap:18px;padding:16px 0 22px;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
+.rs-bud{flex:0 0 320px;height:10px;border-radius:999px;background:var(--bg-sunk);overflow:hidden;position:relative}
+.rs-bud i{position:absolute;left:0;top:0;bottom:0;width:10%;background:var(--grad);border-radius:999px}
+</style>
+</helmet>
+<div class="rs">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<header class="rs-top">
+<div>
+<span class="t-eyebrow">Look E, Paper and Ember</span>
+<h1 style="margin-top: 8px">White page. Ink numbers. <span class="t-serif t-grad-text">One orange.</span></h1>
+</div>
+<span class="lk-sp"></span>
+<span style="font-size: 13.500px; color: var(--muted)">The colour rules, on one screen</span>
+</header>
+
+<div class="rs-cols">
+
+<section class="rs-col">
+<div class="rs-h"><i style="background: var(--grad)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></i>Where ember goes</div>
+<div class="rs-grid">
+<div class="rs-cell"><div class="demo"><span class="t-logo" style="padding: 0"><svg class="t-mark" style="width: 40px; height: 40px" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.500" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word" style="font-size: 30px">locus</span></span></div><div class="cap"><b>1</b>The logo</div></div>
+<div class="rs-cell"><div class="demo"><span class="lk-ask" style="min-width: 0; padding-right: 16px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI</span></div><div class="cap"><b>2</b>Locus AI</div></div>
+<div class="rs-cell"><div class="demo" style="gap: 10px; flex-direction: column"><span class="lk-btn primary">Review all 6</span><span class="lk-btn">Not now</span></div><div class="cap"><b>3</b>The one main button</div></div>
+<div class="rs-cell"><div class="demo"><div style="width: 100%; padding-left: 12px; background: var(--rail); border-radius: 12px; padding-top: 8px; padding-bottom: 8px; padding-right: 8px; display: grid; gap: 2px"><span class="lk-nav on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.500 12 3l9 7.500V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</span><span class="lk-nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</span></div></div><div class="cap"><b>4</b>Where you are</div></div>
+<div class="rs-cell"><div class="demo" style="align-items: stretch"><svg class="lk-plot" viewBox="0 0 240 86" preserveAspectRatio="none" style="height: 100%" aria-hidden="true"><path class="t-area" d="M4 30 L34 46 L62 24 L92 52 L122 18 L152 38 L182 26 L212 44 L236 34 L236 84 L4 84 Z"></path><path class="s2" d="M4 62 L34 60 L62 64 L92 58 L122 60 L152 56 L182 60 L212 54 L236 58"></path><path class="s1" d="M4 30 L34 46 L62 24 L92 52 L122 18 L152 38 L182 26 L212 44 L236 34"></path></svg></div><div class="cap"><b>5</b>The lead chart line</div></div>
+<div class="rs-cell"><div class="demo" style="gap: 12px; align-items: baseline"><span class="lk-cap">MER</span><span class="t-hero-num">1.75x</span></div><div class="cap"><b>6</b>Under the hero number</div></div>
+</div>
+</section>
+
+<section class="rs-col">
+<div class="rs-h"><i style="background: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></i>Where it never goes</div>
+<div class="rs-list">
+<div class="rs-no"><div class="k">Status<span>has its own colours</span></div><div class="row" style="gap: 12px; flex-wrap: nowrap"><span class="lk-stat good">Ready</span><span class="lk-stat warn">Close</span><span class="lk-stat bad">Far under</span></div></div>
+<div class="rs-no"><div class="k">Tables<span>ink and hairlines</span></div><table class="lk-dt" style="background: #fff; border-radius: 10px"><tbody><tr><td style="padding-left: 12px; height: 30px"><span class="t-plat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12c0-3 1.700-5 3.800-5 3.700 0 5.700 10 9.400 10 2.100 0 3.800-2 3.800-5s-1.700-5-3.800-5c-3.700 0-5.700 10-9.400 10-2.100 0-3.800-2-3.800-5z"></path></svg>Meta</span></td><td class="num" style="height: 30px">$20,156</td><td class="num strong" style="padding-right: 12px; height: 30px">1.04x</td></tr><tr><td style="padding-left: 12px; height: 30px"><span class="t-plat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.600-5.900"></path></svg>Google</span></td><td class="num" style="height: 30px">$3,947</td><td class="num strong" style="padding-right: 12px; height: 30px">2.10x</td></tr></tbody></table></div>
+<div class="rs-no"><div class="k">Words<span>ink, never orange</span></div><div style="font-size: 14px; color: var(--ink-2); line-height: 1.45">Sales are <b style="color: var(--ink)">$3,797 ahead</b> of plan. <a href="#" style="font-weight: 550">Ask why</a></div></div>
+<div class="rs-no"><div class="k">Gauges<span>ink and a goal tick</span></div><div class="lk-gauge"><div class="lk-gauge-track" style="background: #E4E2DC"><i class="fill" style="--v: 58%; top: 0; height: 100%; margin-top: 0"></i><i class="goal" style="--v: 83%; box-shadow: 0 0 0 1.500px var(--band)"></i></div></div></div>
+<div class="rs-no"><div class="k">Every card<span>white, soft shadow</span></div><div style="height: 46px; border-radius: 12px; background: #fff; box-shadow: var(--sh-1); display: flex; align-items: center; padding: 0 14px; gap: 10px"><span class="t-num" style="font-size: 22px">$44,721</span><span style="font-size: 12.500px; color: var(--muted)">Sales</span></div></div>
+</div>
+</section>
+
+<section class="rs-col">
+<div class="rs-h"><i style="background: var(--good)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.500" fill="#fff" stroke="none"></circle></svg></i>Status never looks like the brand</div>
+<div style="display: grid; grid-template-rows: auto auto; align-content: space-between; gap: 18px; min-height: 0">
+<div style="display: grid; gap: 20px">
+<div class="rs-sw">
+<div><i style="background: var(--grad)"></i>Ember<small>brand only</small></div>
+<div><i style="background: var(--good)"></i>Good<small>#0B7D55</small></div>
+<div><i style="background: var(--watch)"></i>Watch<small>#E8B500</small></div>
+<div><i style="background: var(--bad)"></i>Bad<small>#C9184A</small></div>
+</div>
+<div class="row" style="gap: 10px"><span class="lk-pill good"><i></i>On goal</span><span class="lk-pill warn">Close to goal</span><span class="lk-pill bad"><i></i>Far under goal</span><span class="lk-sp"></span><span style="font-size: 12.500px; color: var(--muted)">second chart line</span><span style="width: 28px; height: 3px; border-radius: 2px; background: var(--slate)"></span></div>
+</div>
+<div style="border-radius: 18px; background: var(--band); padding: 26px 24px; display: grid; gap: 18px">
+<div style="font-size: 14px; font-weight: 600; letter-spacing: -.01em">Platforms: a small mark and the name, in ink</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px">
+<span class="t-plat chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 12c0-3 1.700-5 3.800-5 3.700 0 5.700 10 9.400 10 2.100 0 3.800-2 3.800-5s-1.700-5-3.800-5c-3.700 0-5.700 10-9.400 10-2.100 0-3.800-2-3.800-5z"></path></svg>Meta</span>
+<span class="t-plat chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.600-5.900"></path></svg>Google</span>
+<span class="t-plat chip"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="4"></rect><path class="f" d="M10.300 9.400v5.200l4.500-2.600z"></path></svg>YouTube</span>
+<span class="t-plat chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 4v10.500a3.500 3.500 0 1 1-3.500-3.500M13.500 4c.4 2.600 2 4.200 4.500 4.500"></path></svg>TikTok</span>
+<span class="t-plat chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 10.500c5 4.600 12 4.600 17 0M17 9.500l3.500 1-1 3.500"></path></svg>Amazon</span>
+<span class="t-plat chip"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.500L21 7"></path></svg>Email &amp; SMS</span>
+</div>
+<div style="font-size: 12.500px; color: var(--muted)">Amazon is dark ink with a smile, so its orange is never mistaken for ours.</div>
+</div>
+</div>
+</section>
+
+</div>
+
+<footer class="rs-foot">
+<span style="font-weight: 600; color: var(--ink)">Ember budget</span>
+<span class="rs-bud"><i></i></span>
+<span>Under 10% of any page. Home uses about {{homePct}}.</span>
+<span class="lk-sp"></span>
+<span>If you blur your eyes you see numbers first, then one orange line and one orange button.</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return { homePct: '5%' };
+}
+}
+</script>
+</body>
+</html>

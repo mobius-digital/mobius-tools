@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: Ask Locus AI</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="lk-phone">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<header class="lk-ios-top" style="display: grid; grid-template-columns: 1fr auto 1fr; padding-left: 8px; padding-right: 8px; padding-bottom: 4px; flex: 0 0 auto; border-bottom: 0.5px solid var(--line-strong)">
+<button type="button" class="lk-btn" aria-label="New chat" style="justify-self: start; width: 44px; height: 44px; padding: 0; background: transparent; box-shadow: none; color: var(--brand-ink)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px"><path d="M12 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6M17.500 3.500l3 3L12 15l-4 1 1-4z"></path></svg></button>
+<div style="text-align: center; line-height: 1.2">
+<div style="font-size: 17px; font-weight: 650; letter-spacing: -0.02em">Locus AI</div>
+<div style="font-size: 12px; color: var(--muted)">Dartee Golf</div>
+</div>
+<button type="button" class="lk-btn" style="justify-self: end; height: 44px; padding: 0 10px; background: transparent; box-shadow: none; color: var(--brand-ink); font-size: 16px; font-weight: 500">Recent</button>
+</header>
+
+<main class="lk-ios-scroll" style="gap: 10px; padding-top: 10px">
+<div class="lk-msg me" style="max-width: 88%; border-radius: 20px 20px 6px 20px; font-size: 16px">What do people click before buying?</div>
+
+<div class="lk-msg ai" style="max-width: 100%; padding: 12px 12px 12px; border-radius: 20px 20px 20px 6px; display: grid; gap: 10px">
+<div style="font-size: 16px; line-height: 1.35">Most orders take one click. <b>Meta</b> is the first click on <b>144 of 430</b>.</div>
+
+<svg class="lk-flow" viewBox="0 0 336 310" role="img" aria-label="Flow of 430 orders from first click, to next click, to bought. Meta 144, Google 94, Organic 67, Other 65, Email 32, Direct 28.">
+<text class="col" style="font-size: 12px" x="0" y="12">First click</text>
+<text class="col" style="font-size: 12px" x="150" y="{{h2y}}">Next click</text>
+<text class="col" style="font-size: 12px" x="336" y="12" text-anchor="end">Bought</text>
+
+<path class="rib" fill="var(--c-meta)" d="{{d_meta}}"></path>
+<path class="rib" fill="var(--c-google)" d="{{d_google}}"></path>
+<path class="rib" fill="var(--muted)" d="{{d_organic}}"></path>
+<path class="rib" fill="var(--faint)" d="{{d_other}}"></path>
+<path class="rib" fill="var(--c-email)" d="{{d_email}}"></path>
+<path class="rib" fill="var(--ink-2)" d="{{d_direct}}"></path>
+
+<path class="rib hot" fill="var(--c-meta)" d="{{l_meta_google}}"></path>
+<path class="rib" fill="var(--c-meta)" d="{{l_meta_email}}"></path>
+<path class="rib" fill="var(--c-meta)" d="{{l_meta_organic}}"></path>
+<path class="rib" fill="var(--c-meta)" d="{{l_meta_other}}"></path>
+<path class="rib" fill="var(--c-google)" d="{{l_google_meta}}"></path>
+<path class="rib" fill="var(--c-google)" d="{{l_google_email}}"></path>
+<path class="rib" fill="var(--c-google)" d="{{l_google_organic}}"></path>
+<path class="rib" fill="var(--c-google)" d="{{l_google_other}}"></path>
+<path class="rib" fill="var(--muted)" d="{{l_organic_meta}}"></path>
+<path class="rib" fill="var(--muted)" d="{{l_organic_google}}"></path>
+<path class="rib" fill="var(--muted)" d="{{l_organic_email}}"></path>
+<path class="rib" fill="var(--muted)" d="{{l_organic_other}}"></path>
+<path class="rib" fill="var(--faint)" d="{{l_other_meta}}"></path>
+<path class="rib" fill="var(--c-email)" d="{{l_email_meta}}"></path>
+<path class="rib" fill="var(--c-email)" d="{{l_email_google}}"></path>
+<path class="rib" fill="var(--c-email)" d="{{l_email_organic}}"></path>
+
+<path class="rib" fill="var(--c-meta)" d="{{b_meta}}"></path>
+<path class="rib" fill="var(--c-google)" d="{{b_google}}"></path>
+<path class="rib" fill="var(--c-email)" d="{{b_email}}"></path>
+<path class="rib" fill="var(--muted)" d="{{b_organic}}"></path>
+<path class="rib" fill="var(--faint)" d="{{b_other}}"></path>
+
+<rect class="node" x="0" width="10" y="{{y1_meta}}" height="{{h1_meta}}" fill="var(--c-meta)"></rect>
+<rect class="node" x="0" width="10" y="{{y1_google}}" height="{{h1_google}}" fill="var(--c-google)"></rect>
+<rect class="node" x="0" width="10" y="{{y1_organic}}" height="{{h1_organic}}" fill="var(--muted)"></rect>
+<rect class="node" x="0" width="10" y="{{y1_other}}" height="{{h1_other}}" fill="var(--faint)"></rect>
+<rect class="node" x="0" width="10" y="{{y1_email}}" height="{{h1_email}}" fill="var(--c-email)"></rect>
+<rect class="node" x="0" width="10" y="{{y1_direct}}" height="{{h1_direct}}" fill="var(--ink-2)"></rect>
+
+<rect class="node" x="150" width="10" y="{{y2_meta}}" height="{{h2_meta}}" fill="var(--c-meta)"></rect>
+<rect class="node" x="150" width="10" y="{{y2_google}}" height="{{h2_google}}" fill="var(--c-google)"></rect>
+<rect class="node" x="150" width="10" y="{{y2_email}}" height="{{h2_email}}" fill="var(--c-email)"></rect>
+<rect class="node" x="150" width="10" y="{{y2_organic}}" height="{{h2_organic}}" fill="var(--muted)"></rect>
+<rect class="node" x="150" width="10" y="{{y2_other}}" height="{{h2_other}}" fill="var(--faint)"></rect>
+
+<rect class="node" x="326" width="10" y="{{yb}}" height="{{hb}}" fill="var(--good)"></rect>
+
+<text class="lab" style="font-size: 13px" x="16" y="{{t1_meta}}">Meta <tspan class="cnt" style="font-size: 12px">144</tspan></text>
+<text class="lab" style="font-size: 13px" x="16" y="{{t1_google}}">Google <tspan class="cnt" style="font-size: 12px">94</tspan></text>
+<text class="lab" style="font-size: 13px" x="16" y="{{t1_organic}}">Organic <tspan class="cnt" style="font-size: 12px">67</tspan></text>
+<text class="lab" style="font-size: 13px" x="16" y="{{t1_other}}">Other <tspan class="cnt" style="font-size: 12px">65</tspan></text>
+<text class="lab" style="font-size: 13px" x="16" y="{{t1_email}}">Email <tspan class="cnt" style="font-size: 12px">32</tspan></text>
+<text class="lab" style="font-size: 13px" x="16" y="{{t1_direct}}">Direct <tspan class="cnt" style="font-size: 12px">28</tspan></text>
+
+<text class="lab" style="font-size: 13px" x="166" y="{{t2_meta}}">Meta <tspan class="cnt" style="font-size: 12px">53</tspan></text>
+<text class="lab" style="font-size: 13px" x="166" y="{{t2_google}}">Google <tspan class="cnt" style="font-size: 12px">31</tspan></text>
+<text class="lab" style="font-size: 13px" x="166" y="{{t2_email}}">Email <tspan class="cnt" style="font-size: 12px">29</tspan></text>
+<text class="lab" style="font-size: 13px" x="166" y="{{t2_organic}}">Organic <tspan class="cnt" style="font-size: 12px">22</tspan></text>
+<text class="lab" style="font-size: 13px" x="166" y="{{t2_other}}">Other <tspan class="cnt" style="font-size: 12px">16</tspan></text>
+
+<text class="lab" style="font-size: 13px" x="320" y="{{tb1}}" text-anchor="end">One click</text>
+<text class="cnt" style="font-size: 12px" x="320" y="{{tb1b}}" text-anchor="end">279 orders</text>
+<text class="lab" style="font-size: 13px" x="320" y="{{tb2}}" text-anchor="end">Two or more</text>
+<text class="cnt" style="font-size: 12px" x="320" y="{{tb2b}}" text-anchor="end">151 orders</text>
+</svg>
+
+<div class="lk-ios-chips" style="gap: 6px">
+<span class="lk-pill" style="height: 30px; padding: 0 11px; font-size: 13px">All channels</span>
+<span class="lk-pill ai" style="height: 30px; padding: 0 11px; font-size: 13px"><i style="color: var(--c-meta)"></i>Meta › Google › Bought <b>13</b></span>
+</div>
+
+<div style="display: flex; gap: 8px">
+<button type="button" class="lk-btn" style="height: 44px; flex: 1; font-size: 15px; border-radius: 12px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"></path></svg>Save chart</button>
+<button type="button" class="lk-btn" style="height: 44px; flex: 1; font-size: 15px; border-radius: 12px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 3 10 14M21 3l-7 18-4-7-7-4z"></path></svg>Send to Slack</button>
+</div>
+</div>
+</main>
+
+<div class="lk-ios-chips" style="flex: 0 0 auto; padding: 8px 0 0 14px">
+<a class="lk-pill" href="#" style="height: 44px; padding: 0 14px; font-size: 14px; text-decoration: none; background: var(--surface)">Which ad starts the most orders?</a>
+<a class="lk-pill" href="BuyNext.dc.html" style="height: 44px; padding: 0 14px; font-size: 14px; text-decoration: none; background: var(--surface)">What do they buy next?</a>
+<a class="lk-pill" href="#" style="height: 44px; padding: 0 14px; font-size: 14px; text-decoration: none; background: var(--surface)">How long from click to order?</a>
+</div>
+
+<form style="flex: 0 0 auto; display: flex; gap: 8px; align-items: center; padding: 8px 14px 10px; margin: 0" aria-label="Ask Locus AI">
+<label style="flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 0 0 16px; border-radius: 22px; background: var(--surface); box-shadow: 0 0 0 1px var(--line-strong), var(--sh-1)">
+<input type="text" placeholder="Ask about Dartee" aria-label="Ask about Dartee" style="flex: 1 1 auto; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 16px; color: var(--ink)">
+<button type="button" class="lk-btn" aria-label="Speak" style="width: 44px; height: 44px; flex: 0 0 auto; padding: 0; border-radius: 999px; background: transparent; box-shadow: none; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></button>
+</label>
+<button type="button" class="lk-btn primary" aria-label="Send" style="width: 44px; height: 44px; padding: 0; border-radius: 999px; flex: 0 0 auto"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; stroke-width: 2"><path d="M12 19V5M6 11l6-6 6 6"></path></svg></button>
+</form>
+
+<nav class="lk-tabbar" aria-label="Main" style="flex: 0 0 auto">
+<a href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<a href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Ads</a>
+<a class="ask on" href="AskAI.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask</a>
+<a href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Business</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>More</a>
+</nav>
+<div class="lk-home-ind"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+// Dartee, pixel-tracked orders Oct 25 to Nov 23 2026 (flow-study.md section 3). 430 orders.
+const NW = 10, X2 = 150, X3 = 326, TOP = 22, GAP = 7, S = 0.54, MIDGAP = 26;
+const c1 = [['meta',144],['google',94],['organic',67],['other',65],['email',32],['direct',28]];
+const direct = {meta:111, google:51, organic:16, other:63, email:10, direct:28};
+const links = {
+meta:{google:16,email:8,organic:5,other:4},
+google:{meta:15,email:11,organic:13,other:4},
+organic:{meta:22,google:11,email:10,other:8},
+other:{meta:2},
+email:{meta:14,google:4,organic:4}
+};
+const c2 = [['meta',53],['google',31],['email',29],['organic',22],['other',16]];
+const f = n => n.toFixed(1);
+const v = {};
+const passH = 279 * S;
+// column 2 blocks sit under the band of orders that bought on the first click
+const y2 = {}, in2 = {};
+let y = TOP + passH + MIDGAP;
+v.h2y = f(y - 8);
+c2.forEach(p => { y2[p[0]] = y; in2[p[0]] = y; v['y2_' + p[0]] = f(y); v['h2_' + p[0]] = f(p[1] * S); v['t2_' + p[0]] = f(y + p[1] * S / 2 + 4.5); y += p[1] * S + GAP; });
+v.yb = f(TOP); v.hb = f(430 * S);
+const curve = (x0, a0, b0, x1, a1, b1) => { const xm = (x0 + x1) / 2; return 'M' + f(x0) + ' ' + f(a0) + ' C' + f(xm) + ' ' + f(a0) + ',' + f(xm) + ' ' + f(a1) + ',' + f(x1) + ' ' + f(a1) + ' L' + f(x1) + ' ' + f(b1) + ' C' + f(xm) + ' ' + f(b1) + ',' + f(xm) + ' ' + f(b0) + ',' + f(x0) + ' ' + f(b0) + ' Z'; };
+let y1 = TOP, pass = TOP;
+c1.forEach(p => {
+const k = p[0], h = p[1] * S;
+v['y1_' + k] = f(y1); v['h1_' + k] = f(h); v['t1_' + k] = f(y1 + h / 2 + 4.5);
+let off = y1;
+const dh = direct[k] * S, xm = (NW + X2) / 2;
+// bought on the first click: curve up to the top band, then run flat into Bought
+v['d_' + k] = 'M' + NW + ' ' + f(off) + ' C' + f(xm) + ' ' + f(off) + ',' + f(xm) + ' ' + f(pass) + ',' + X2 + ' ' + f(pass) + ' L' + X3 + ' ' + f(pass) + ' L' + X3 + ' ' + f(pass + dh) + ' L' + X2 + ' ' + f(pass + dh) + ' C' + f(xm) + ' ' + f(pass + dh) + ',' + f(xm) + ' ' + f(off + dh) + ',' + NW + ' ' + f(off + dh) + ' Z';
+off += dh; pass += dh;
+c2.forEach(q => {
+const n = (links[k] || {})[q[0]];
+if (!n) return;
+v['l_' + k + '_' + q[0]] = curve(NW, off, off + n * S, X2, in2[q[0]], in2[q[0]] + n * S);
+off += n * S; in2[q[0]] += n * S;
+});
+y1 += h + GAP;
+});
+let arr = TOP + passH;
+c2.forEach(p => { const h = p[1] * S; v['b_' + p[0]] = curve(X2 + NW, y2[p[0]], y2[p[0]] + h, X3, arr, arr + h); arr += h; });
+v.tb1 = f(TOP + passH / 2 - 2); v.tb1b = f(TOP + passH / 2 + 13);
+v.tb2 = f(TOP + passH + 151 * S / 2 - 2); v.tb2b = f(TOP + passH + 151 * S / 2 + 13);
+return v;
+}
+}
+</script>
+</body>
+</html>

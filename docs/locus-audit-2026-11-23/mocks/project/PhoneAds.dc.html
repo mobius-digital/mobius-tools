@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: Ads</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="lk-phone">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<header class="lk-ios-top" style="flex: 0 0 auto; padding-bottom: 4px">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf" style="height: 44px; border-radius: 999px"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn" style="height: 44px; border-radius: 999px">Nov 1 to 22<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</header>
+<h1 class="lk-ios-title" style="flex: 0 0 auto">Ads</h1>
+
+<main class="lk-ios-scroll" style="gap: 8px">
+<div class="lk-ios-seg" role="group" aria-label="Platform"><span class="on" style="padding: 13px 4px; line-height: 18px">All channels</span><a href="#" style="padding: 13px 4px; line-height: 18px">Meta</a><a href="#" style="padding: 13px 4px; line-height: 18px">Google</a></div>
+
+<section class="lk-ios-card" style="flex: none; padding: 12px 0 10px; overflow: hidden">
+<div class="row" style="padding: 0 14px; align-items: baseline; flex-wrap: nowrap; gap: 8px">
+<div style="min-width: 0"><div class="lk-cap">Ad spend by day</div><div class="lk-num" style="font-size: 22px; font-weight: 600; letter-spacing: -0.025em; line-height: 1.25">$25,566</div></div>
+<span class="lk-sp"></span>
+<div class="lk-legend" style="gap: 12px"><span class="sq" style="--c: var(--c-meta)">Meta</span><span class="sq" style="--c: var(--c-google)">Google</span></div>
+</div>
+<svg class="lk-plot" viewBox="0 0 362 138" role="img" aria-label="Ad spend by day, Meta and Google stacked, Nov 1 to Nov 22" style="margin-top: 4px; overflow: hidden">
+<line class="gl" x1="10" x2="352" y1="{{gy}}" y2="{{gy}}"></line>
+<path d="{{metaBars}}" style="fill: var(--c-meta)"></path>
+<path d="{{googleBars}}" style="fill: var(--c-google)"></path>
+<line class="ax" x1="10" x2="352" y1="116.5" y2="116.5"></line>
+<text class="tk" x="352" y="{{gty}}" text-anchor="end">$1,000 a day</text>
+<line class="ev" x1="{{markX}}" x2="{{markX}}" y1="8" y2="116"></line>
+<text class="nt" x="{{markTextX}}" y="16" text-anchor="end">Giveaway ended</text>
+<text class="tk" x="10" y="132">Nov 1</text>
+<text class="tk" x="181" y="132" text-anchor="middle">Nov 11</text>
+<text class="tk" x="352" y="132" text-anchor="end">Nov 22</text>
+</svg>
+</section>
+
+<a class="lk-ios-card" href="#" style="display: grid; gap: 8px; color: inherit; text-decoration: none; padding: 12px 14px 14px" aria-label="Meta, open">
+<span class="row" style="flex-wrap: nowrap; gap: 8px; align-items: center"><span class="lk-plat" style="--dot: var(--c-meta); width: 10px; height: 10px; border-radius: 2px"></span><strong style="font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Meta</strong><span class="lk-stat good">111 live</span><span class="lk-sp"></span><span style="font-size: 13px; font-weight: 500; color: var(--brand-ink)">4 suggestions</span><span style="color: var(--faint); font-size: 18px; line-height: 1">›</span></span>
+<span class="row" style="flex-wrap: nowrap; align-items: baseline; gap: 8px"><span class="lk-num" style="font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1">1.04x</span><span style="display: grid; gap: 1px"><span class="lk-cap">ROAS</span><span class="lk-num" style="font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--bad)">42% of 2.50x goal</span></span><span class="lk-sp"></span><span style="display: grid; gap: 1px; justify-items: end"><span class="lk-cap">Spend</span><span class="lk-num" style="font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">$20,156</span></span></span>
+<span class="lk-gauge" role="img" aria-label="ROAS 1.04x against a 2.50x goal, on a scale from 0 to 3.00x"><span class="lk-gauge-track" style="display: block"><span class="fill bad" style="--v: 34.7%"></span><span class="goal" style="--v: 83.3%"></span></span></span>
+</a>
+
+<a class="lk-ios-card" href="#" style="display: grid; gap: 8px; color: inherit; text-decoration: none; padding: 12px 14px 14px" aria-label="Google, open">
+<span class="row" style="flex-wrap: nowrap; gap: 8px; align-items: center"><span class="lk-plat" style="--dot: var(--c-google); width: 10px; height: 10px; border-radius: 2px"></span><strong style="font-size: 17px; font-weight: 600; letter-spacing: -0.01em">Google</strong><span class="lk-stat good">14 live</span><span class="lk-sp"></span><span style="font-size: 13px; font-weight: 500; color: var(--brand-ink)">2 suggestions</span><span style="color: var(--faint); font-size: 18px; line-height: 1">›</span></span>
+<span class="row" style="flex-wrap: nowrap; align-items: baseline; gap: 8px"><span class="lk-num" style="font-size: 28px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.1">2.10x</span><span style="display: grid; gap: 1px"><span class="lk-cap">ROAS</span><span class="lk-num" style="font-size: 13px; font-weight: 500; white-space: nowrap; color: var(--warn)">84% of 2.50x goal</span></span><span class="lk-sp"></span><span style="display: grid; gap: 1px; justify-items: end"><span class="lk-cap">Spend</span><span class="lk-num" style="font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">$3,947</span></span></span>
+<span class="lk-gauge" role="img" aria-label="ROAS 2.10x against a 2.50x goal, on a scale from 0 to 3.00x"><span class="lk-gauge-track" style="display: block"><span class="fill warn" style="--v: 70%"></span><span class="goal" style="--v: 83.3%"></span></span></span>
+</a>
+
+<div class="lk-ios-list">
+<a href="EmailSMS.dc.html"><span class="lk-plat" style="--dot: var(--c-email); width: 10px; height: 10px; border-radius: 2px"></span><span style="font-weight: 600">Email &amp; SMS</span><span class="lk-sp"></span><strong class="lk-num">$8,860</strong><span style="font-size: 13px; color: var(--muted)">sales</span><span class="chev" style="margin-left: 0">›</span></a>
+</div>
+</main>
+
+<nav class="lk-tabbar" aria-label="Main" style="flex: 0 0 auto">
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<a class="on" href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Ads</a>
+<a class="ask" href="AskAI.dc.html" aria-label="Ask Locus AI"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Business</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>More</a>
+</nav>
+<div class="lk-home-ind"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const allSpend = [1287,1112,1158,947,1214,1121,1131,1404,1355,1264,1234,1324,1198,1248,1640,1567,1194,995,1001,982,410,781];
+const total = allSpend.reduce((s, v) => s + v, 0);
+const kMeta = 20156 / total, kGoogle = 3947 / total;
+const X0 = 10, X1 = 352, YB = 116, YT = 22, MAX = 1800, N = allSpend.length;
+const step = (X1 - X0) / N, W = step - 4;
+const y = v => YB - (YB - YT) * v / MAX;
+const f = n => n.toFixed(1);
+let meta = '', google = '';
+allSpend.forEach((v, i) => {
+const l = X0 + step * i + 2, r = l + W;
+const m = v * kMeta, g = v * kGoogle;
+const yM = y(m), yG = y(m + g) - 1;
+meta += 'M' + f(l) + ' ' + YB + ' V' + f(yM) + ' H' + f(r) + ' V' + YB + ' Z ';
+google += 'M' + f(l) + ' ' + f(yM - 1) + ' V' + f(yG) + ' H' + f(r) + ' V' + f(yM - 1) + ' Z ';
+});
+const markX = X0 + step * 16;
+return { gy: Math.round(y(1000)) + 0.5, gty: Math.round(y(1000)) - 4, metaBars: meta, googleBars: google, markX: f(markX), markTextX: f(markX - 6) };
+}
+}
+</script>
+</body>
+</html>

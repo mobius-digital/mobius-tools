@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look D, Night Signal: Black Friday War Room</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+<link rel="stylesheet" href="./themeD.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+/* one-off parts for this screen (w-) */
+.w-week{display:grid;grid-template-columns:270px minmax(0,1fr);gap:36px;align-items:center;padding:24px 28px 24px}
+.w-week .num{display:grid;gap:4px}
+.w-week .big{font-size:40px;font-weight:600;letter-spacing:-.035em;line-height:1.1;font-variant-numeric:tabular-nums}
+.w-phase{gap:6px}
+.w-phase>div{gap:9px}
+.w-phase i{height:6px;border-radius:3px}
+.w-phase .done i{background:linear-gradient(90deg,rgba(94,234,212,.38),rgba(56,189,248,.38))}
+.w-phase .now i::after{border-radius:3px}
+.w-phase .now i::before{top:-5px;bottom:-5px;width:3px;border-radius:2px;box-shadow:0 0 0 2px var(--surface),0 0 12px rgba(255,255,255,.8)}
+.w-phase b{font-size:13.5px;color:var(--ink-2)}
+.w-phase .now b{color:var(--ink)}
+.w-phase span{font-family:var(--mono);font-size:11px}
+.w-live{display:inline-flex;align-items:center;gap:6px;margin-left:8px;padding:1px 8px 1px 7px;border-radius:999px;font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-ink);background:rgba(79,216,255,.12);box-shadow:inset 0 0 0 1px rgba(79,216,255,.28);vertical-align:1px}
+.w-live::before{content:"";width:5px;height:5px;border-radius:50%;background:var(--brand);box-shadow:0 0 8px rgba(79,216,255,.9)}
+.w-list>.lk-sec{padding:20px 24px 12px}
+.w-list .lk-wrow.head{padding:8px 24px 10px;border-bottom:1px solid var(--line)}
+.w-brand{position:relative;border-top:1px solid rgba(180,196,255,.06)}
+.w-brand.first,.w-brand.yes,.w-brand.yes+.w-brand{border-top:0}
+.w-brand .w-hd{display:flex;align-items:center;gap:12px;padding:20px 24px 0;min-height:56px}
+.w-brand .lk-wrow{padding:10px 24px 22px;border-top:0;min-height:0;align-items:start}
+.w-brand.yes{margin:10px 10px 6px;border-radius:14px;
+  background:radial-gradient(520px 220px at 0% 0%,rgba(79,216,255,.15),rgba(79,216,255,0) 70%),radial-gradient(480px 240px at 100% 0%,rgba(129,140,248,.17),rgba(129,140,248,0) 70%),var(--lit),var(--surface-2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),var(--ring),0 24px 48px -28px rgba(0,0,0,.8)}
+.w-brand.yes .w-hd{padding:18px 14px 0}
+.w-brand.yes .lk-wrow{padding:10px 14px 20px}
+.w-av{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:9px;font-size:13px;font-weight:600;color:var(--dot);background:color-mix(in srgb,var(--dot) 18%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 0 1px color-mix(in srgb,var(--dot) 30%,transparent)}
+.w-name{font-size:16px;font-weight:600;letter-spacing:-.015em;white-space:nowrap}
+.w-meta{font-family:var(--mono);font-size:11px;color:var(--muted);white-space:nowrap}
+.w-call{display:inline-flex;align-items:center;height:24px;padding:0 10px;border-radius:999px;font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--ink-2);background:rgba(180,196,255,.08)}
+.w-call.good{color:var(--good);background:var(--good-bg);box-shadow:inset 0 0 0 1px rgba(74,222,128,.28),0 0 16px -4px rgba(74,222,128,.5)}
+.w-call.bad{color:var(--bad);background:var(--bad-bg);box-shadow:inset 0 0 0 1px rgba(251,113,133,.25)}
+.w-call.off{color:var(--muted)}
+.w-brand .lk-wrow .v{font-size:20px}
+.w-brand .lk-plot .s1{stroke:url(#w-line);filter:drop-shadow(0 0 5px rgba(79,216,255,.4))}
+.w-brand.yes .lk-plot .s1{stroke-width:2.25;filter:drop-shadow(0 0 8px rgba(79,216,255,.75))}
+.w-brand .lk-plot .w-ar{fill:url(#w-area);stroke:none}
+.w-brand.yes .lk-plot .w-ar{fill:url(#w-area-hot)}
+.w-brand .lk-plot .dot{filter:drop-shadow(0 0 4px rgba(79,216,255,.9))}
+.w-brand.yes .lk-plot .dot{filter:drop-shadow(0 0 6px rgba(79,216,255,1)) drop-shadow(0 0 14px rgba(79,216,255,.7))}
+.w-brand .lk-plot .now{fill:var(--brand-ink);font-weight:500}
+.w-brand .lk-gauge .z.on.good,.w-brand .lk-gauge .z.on.good2{box-shadow:0 0 12px -1px rgba(74,222,128,.7)}
+.w-brand .lk-gauge .z.on.hold{box-shadow:0 0 12px -2px rgba(251,191,36,.6)}
+.w-brand .lk-gauge .z.on.bad{box-shadow:0 0 12px -1px rgba(251,113,133,.7)}
+.w-brand.yes .lk-gauge .z{box-shadow:inset -2px 0 0 var(--surface-2)}
+.w-brand.yes .lk-gauge .mark{box-shadow:0 0 0 2px var(--surface-2),0 0 10px rgba(255,255,255,.7)}
+.w-brand .lk-gauge-zones span.on.zg{color:var(--good)}
+.w-brand .lk-gauge-zones span.on.zh{color:var(--warn)}
+.w-brand .lk-gauge-zones span.on.zb{color:var(--bad)}
+.w-sp .fill{background:linear-gradient(90deg,#C084FC,var(--brand-2))}
+.w-sp .fill.warn{background:linear-gradient(90deg,rgba(251,191,36,.45),var(--warn));box-shadow:0 0 10px -1px rgba(251,191,36,.6)}
+.w-plat{box-shadow:none}
+</style>
+</helmet>
+<div class="shell" style="min-height: 2440px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="t-line" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="0"><stop offset="0" stop-color="#5EEAD4"></stop><stop offset=".5" stop-color="#4FD8FF"></stop><stop offset="1" stop-color="#6FB8FF"></stop></linearGradient>
+<linearGradient id="w-line" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="200" y2="0"><stop offset="0" stop-color="#5EEAD4"></stop><stop offset=".6" stop-color="#4FD8FF"></stop><stop offset="1" stop-color="#7FB4FF"></stop></linearGradient>
+<linearGradient id="w-area" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="92"><stop offset="0" stop-color="#4FD8FF" stop-opacity=".26"></stop><stop offset="1" stop-color="#4FD8FF" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="w-area-hot" gradientUnits="userSpaceOnUse" x1="0" y1="20" x2="0" y2="92"><stop offset="0" stop-color="#4FD8FF" stop-opacity=".46"></stop><stop offset=".7" stop-color="#818CF8" stop-opacity=".08"></stop><stop offset="1" stop-color="#818CF8" stop-opacity="0"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Agency menu">
+<a class="t-logo" href="AgencyToday.dc.html" aria-label="Locus"><svg viewBox="0 0 142 48" role="img" aria-label="Locus"><defs><linearGradient id="t-logo-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EEAD4"></stop><stop offset=".5" stop-color="#38BDF8"></stop><stop offset="1" stop-color="#818CF8"></stop></linearGradient></defs><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#EEF2FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle class="t-pt" cx="31" cy="19" r="4.5" fill="url(#t-logo-g)"></circle><g font-family="'IBM Plex Sans',Inter,system-ui,sans-serif" font-size="30" font-weight="600" fill="#EEF2FF"><text x="66.600" y="34" text-anchor="end">l</text><text x="75" y="34" text-anchor="middle">o</text><text x="83.400" y="34" letter-spacing="-0.9">cus</text></g></svg></a>
+<div class="grp" style="margin-top: 0">All brands</div>
+<a class="lk-nav" href="AgencyToday.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600l1.400 1.400M17 17l1.400 1.400M5.600 18.400l1.400-1.400M17 7l1.400-1.400"></path></svg>Today</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Benchmarks</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">10 brands</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">5 brands</span></a>
+<a class="lk-nav" href="#"><span class="lk-plat" style="--dot: var(--c-tiktok); margin: 0 4px"></span>TikTok<span class="n">1 brand</span></a>
+<a class="lk-nav" href="Amazon.dc.html"><span class="lk-plat" style="--dot: var(--c-amazon); margin: 0 4px"></span>Amazon<span class="n">1 brand</span></a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav on" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"></path></svg>To send<span class="n">3</span></a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"></path></svg>Shared links</a>
+<div class="grp">Clients</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Client list</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">7</span></a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h12v10H3zM15 11l6-3v8l-6-3z"></path></svg>Meetings<span class="n">3</span></a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="8" r="4"></circle><path d="M3 21a7 7 0 0 1 14 0M19 8v6M16 11h6"></path></svg>New clients</a>
+<div class="grp">Mobius</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18"></path></svg>Billing</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18l5-6 4 3 7-9"></path></svg>Margin</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="3"></circle><circle cx="17" cy="9" r="3"></circle><path d="M2 20a6 6 0 0 1 12 0M14 20a5 5 0 0 1 8 0"></path></svg>Team</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>Platform status</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13v16H5zM9 8h6M9 12h6"></path></svg>Playbook</a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Agency settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now All brands"><span class="lk-plat w-plat" style="--dot: var(--g2); background: linear-gradient(135deg, var(--g1), var(--g3)); width: 16px; height: 16px; border-radius: 5px"></span>All brands<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button type="button" class="lk-btn" style="color: var(--ink-2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</button>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">5</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+
+<main class="page" style="gap: 24px">
+<div class="t-hero">
+<div>
+<span class="t-eyebrow"><i></i>All brands, Sun Nov 29, 2:10pm</span>
+<h1>Black Friday</h1>
+<p>Which brand needs a call right now? Meta sales ads, all brands.</p>
+</div>
+<span class="lk-sp"></span>
+<span class="t-mono" style="color: var(--muted); white-space: nowrap">Checked 12:00pm, next 3:00pm</span>
+<button type="button" class="lk-btn">Check now</button>
+<button type="button" class="lk-btn">TV mode</button>
+</div>
+
+<div class="lk-tabs"><a class="on" href="#">War Room<span class="n">1</span></a><a href="#">The plan</a><a href="#">Offers and dates</a></div>
+
+<section class="lk-panel t-chart w-week" aria-label="Sale phases">
+<div class="num">
+<span class="lk-cap">Weekend so far</span>
+<span class="big"><span class="t-grad t-glowtext">$263,200</span></span>
+<span style="font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums">60% of the $438,500 goal</span>
+<div class="lk-gauge thin" style="margin-top: 8px" role="img" aria-label="60% of the weekend goal"><div class="lk-gauge-track"><span class="fill brand" style="--v: 60%"></span></div></div>
+</div>
+<div style="display: grid; gap: 22px; min-width: 0">
+<div class="lk-sec"><h2>Black Friday weekend</h2><span class="note">four phases, all brands</span><span class="act" style="align-items: center"><span class="lk-stat good">Meta is working</span><a href="#">How to read this</a></span></div>
+<div class="lk-phase w-phase" style="--cols: 3fr 5fr 2.8fr 3fr" role="img" aria-label="Early Black Friday done, Black Friday live and on day 4 of 5, Cyber Monday tonight, Holiday from December 1">
+<div class="done"><i></i><b>Early Black Friday</b><span>Nov 1 to 25, done</span></div>
+<div class="now" style="--v: 72%"><i></i><b>Black Friday<em class="w-live" style="font-style: normal">Live</em></b><span>Nov 26 to 30, day 4 of 5</span></div>
+<div><i></i><b>Cyber Monday</b><span>Mon Nov 30, 12:00am</span></div>
+<div><i></i><b>Holiday</b><span>Dec 1 to 17</span></div>
+</div>
+</div>
+</section>
+
+<section class="lk-wrows w-list" aria-label="Brands">
+<div class="lk-sec"><h2>Brands</h2><span class="note">7 brands. Sales tick = where last year stood by 2pm.</span><span class="act" style="align-items: center"><span style="white-space: nowrap">Sorted by</span><span class="lk-seg" style="font-size: 12px"><span class="on">Needs you first</span><span>A to Z</span><span>Sales today</span></span></span></div>
+<div class="lk-wrow head" style="--cols: 190px minmax(0, 1fr) 224px 76px 156px; gap: 22px"><span>Sales today vs goal</span><span>By hour, today vs last year</span><span>New-customer MER</span><span>Store MER</span><span>Ad spend vs budget</span></div>
+<sc-for list="{{brands}}" as="b" hint-placeholder-count="7">
+<div class="w-brand {{b.rowCls}}" aria-label="{{b.name}}">
+<div class="w-hd">
+<span class="w-av" style="--dot: {{b.dot}}" aria-hidden="true">{{b.ini}}</span>
+<b class="w-name">{{b.name}}</b>
+<span class="{{b.stCls}}">{{b.st}}</span>
+<span class="lk-sp"></span>
+<span style="display: inline-flex; align-items: center; gap: 10px; min-width: 0; overflow: hidden; white-space: nowrap"><span class="w-call {{b.callCls}}">{{b.call}}</span><span style="font-size: 13.5px; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums">{{b.callSub}}</span><span style="font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis">{{b.why}}</span></span>
+<span style="display: {{b.btnD}}; gap: 8px; flex: none; margin-left: 6px"><button type="button" class="lk-btn primary t-lg">Approve<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg></button><button type="button" class="lk-btn t-lg">Not now</button></span>
+<span style="display: {{b.noD}}; flex: none; width: 156px; text-align: right; font-size: 12px; color: var(--faint); white-space: nowrap">{{b.noTxt}}</span>
+</div>
+<div class="lk-wrow" style="--cols: 190px minmax(0, 1fr) 224px 76px 156px; gap: 22px">
+<div class="cell" style="padding-top: 6px; gap: 7px">
+<div class="v">{{b.sales}}<small>{{b.goalTxt}}</small></div>
+<div class="lk-gauge thin" role="img" aria-label="{{b.salesAria}}"><div class="lk-gauge-track"><span class="fill brand" style="--v: {{b.salesPct}}%; display: {{b.salesD}}"></span><span class="goal" style="--v: {{b.pace}}%; display: {{b.paceD}}"></span></div></div>
+<div class="s"><span class="lk-delta {{b.dCls}}">{{b.dTxt}}<span class="vs">{{b.dVs}}</span></span></div>
+<div class="s" style="margin-top: 6px">{{b.orders}} orders, {{b.aov}} average order</div>
+</div>
+<svg class="lk-plot" viewBox="0 0 340 112" role="img" aria-label="Sales by hour today against the same day last year">
+<line class="gl" x1="0" x2="340" y1="6" y2="6"></line>
+<line class="gl" x1="0" x2="340" y1="49" y2="49"></line>
+<line class="ax" x1="0" x2="340" y1="92" y2="92"></line>
+<line class="ev" x1="198.2" x2="198.2" y1="6" y2="92"></line>
+<path class="w-ar" d="{{b.ta}}"></path>
+<path class="cmp" d="{{b.ly}}"></path>
+<path class="s1" d="{{b.td}}"></path>
+<circle class="dot" cx="198.2" cy="{{b.ey}}" r="3.5"></circle>
+<text class="dl s1t" x="190" y="{{b.ly2}}" style="text-anchor: end">{{b.sales}}</text>
+<text class="tk x" x="0" y="107" style="text-anchor: start">12am</text>
+<text class="tk x" x="85" y="107">6am</text>
+<text class="tk x now" x="198.2" y="107">2pm</text>
+<text class="tk x" x="255" y="107">6pm</text>
+<text class="tk x" x="340" y="107" style="text-anchor: end">12am</text>
+</svg>
+<div class="cell" style="padding-top: 6px; gap: 7px; opacity: {{b.gOp}}">
+<div class="v" style="color: {{b.mc}}">{{b.ncm}}<small>{{b.ratioTxt}}</small></div>
+<div class="lk-gauge" role="img" aria-label="{{b.gAria}}">
+<div class="lk-gauge-track"><i class="z bad{{b.z1}}" style="--a: 0%; --b: 25%"></i><i class="z hold{{b.z2}}" style="--a: 25%; --b: 50%"></i><i class="z good{{b.z3}}" style="--a: 50%; --b: 75%"></i><i class="z good2{{b.z4}}" style="--a: 75%; --b: 100%"></i><span class="mark" style="--v: {{b.mk}}%; display: {{b.mkD}}"></span></div>
+<div class="lk-gauge-ticks"><span style="--at: 25%">{{b.t1}}</span><span style="--at: 50%">{{b.t2}}</span><span style="--at: 75%">{{b.t3}}</span></div>
+<div class="lk-gauge-zones"><span class="zb {{b.n1}}" style="--a: 0%; --b: 25%">Cut</span><span class="zh {{b.n2}}" style="--a: 25%; --b: 50%">Hold</span><span class="zg {{b.n3}}" style="--a: 50%; --b: 75%">+25%</span><span class="zg {{b.n4}}" style="--a: 75%; --b: 100%">+50%</span></div>
+</div>
+</div>
+<div class="cell" style="padding-top: 6px; gap: 7px"><div class="v">{{b.store}}</div><div class="s">whole store</div></div>
+<div class="cell" style="padding-top: 6px; gap: 7px">
+<div class="v">{{b.spend}}<small>{{b.budTxt}}</small></div>
+<div class="lk-gauge thin w-sp" role="img" aria-label="{{b.spAria}}"><div class="lk-gauge-track"><span class="fill {{b.spCls}}" style="--v: {{b.spPct}}%"></span></div></div>
+<div class="s"><span class="{{b.limCls}}">{{b.limTxt}}</span></div>
+</div>
+</div>
+</div>
+</sc-for>
+</section>
+
+<section class="lk-panel flush" aria-label="Ads that switch on by themselves">
+<div class="lk-sec"><h2>Ads that switch on by themselves</h2><span class="note">Meta. Loaded and paused, Meta flips them at the time shown.</span><span class="act"><span class="t-mono">First switch in 9h 50m</span><span class="lk-stat warn">1 to check</span></span></div>
+<table class="lk-dt">
+<thead><tr><th style="width: 190px">When</th><th>What happens</th><th style="width: 170px">Brand</th><th>Where</th><th class="num" style="width: 90px">Ads</th><th style="width: 120px">Status</th></tr></thead>
+<tbody>
+<tr><td class="strong t-mono" style="color: var(--ink)">Mon Nov 30, 12:00am</td><td>Cyber Monday ads turn on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #34D399"></span>Dartee Golf</span></td><td class="dim">Black Friday ad sets</td><td class="num">22</td><td><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Cyber Monday ads turn on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #E2E8F5"></span>Lucky Golf</span></td><td class="dim">B sets only</td><td class="num">18</td><td><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Cyber Monday ads turn on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #FB7A5C"></span>Grunk Dolfer</span></td><td class="dim">Black Friday ad sets</td><td class="num">14</td><td><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Cyber Monday ads turn on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #FF9F43"></span>Bonk Golf</span></td><td class="dim">Black Friday ad sets</td><td class="num">9</td><td><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Cyber Monday ads turn on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #A78BFA"></span>VetriPaws</span></td><td class="dim">Black Friday ad sets</td><td class="num">6</td><td><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Cyber Monday ads turn on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #2DD4BF"></span>Yak Sports</span></td><td class="dim">None loaded yet</td><td class="num dim">0</td><td><span class="lk-stat warn strong">Check</span></td></tr>
+<tr><td class="strong t-mono" style="color: var(--ink); border-top: 1px solid var(--line-strong)">Tue Dec 1, 12:00am</td><td style="border-top: 1px solid var(--line-strong)">Black Friday off, Holiday ads on</td><td style="border-top: 1px solid var(--line-strong)"><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #FF9F43"></span>Bonk Golf</span></td><td class="dim" style="border-top: 1px solid var(--line-strong)">Holiday 2026 campaign</td><td class="num dim" style="border-top: 1px solid var(--line-strong)">n/a</td><td style="border-top: 1px solid var(--line-strong)"><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Black Friday off, Holiday ads on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #FB7A5C"></span>Grunk Dolfer</span></td><td class="dim">Holiday 2026 campaign</td><td class="num dim">n/a</td><td><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Black Friday off, Holiday ads on</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #2DD4BF"></span>Yak Sports</span></td><td class="dim">Holiday 2026 campaign</td><td class="num dim">n/a</td><td><span class="lk-stat good">Ready</span></td></tr>
+<tr><td></td><td class="dim">Black Friday runs on to Dec 4</td><td><span class="row" style="flex-wrap: nowrap"><span class="lk-plat" style="--dot: #34D399"></span>Dartee Golf</span></td><td class="dim">Holiday from Dec 5</td><td class="num dim">n/a</td><td><span class="lk-stat off">Later</span></td></tr>
+</tbody>
+</table>
+</section>
+
+<p class="lk-foot">Mock, set on Sun Nov 29. Brands, weekend goals, break-even numbers, the ladder steps (1.0x, 1.2x, 1.4x of break-even), Meta daily limits and the Cyber Monday ad counts are real. Today's sales, ad spend, store MER, orders, average order, hourly lines, last year, budgets and statuses are example.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":2440}}'>
+class Component extends DCLogic {
+renderVals() {
+  var tf = function (s) {
+    if (!s) return '';
+    var nums = s.replace(/[ML]/g, ' ').trim().split(/\s+/).map(Number);
+    var out = [];
+    for (var i = 0; i < nums.length; i += 2) {
+      var x = nums[i] * 340 / 306, y = 6 + (nums[i + 1] - 12) * 0.86;
+      out.push((i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1));
+    }
+    return out.join(' ');
+  };
+  var endY = function (s) { var n = s.trim().split(/\s+/); return 6 + (Number(n[n.length - 1]) - 12) * 0.86; };
+  var money = function (v) { return '$' + Math.round(v).toLocaleString('en-US'); };
+  var raw = [
+    { name: 'Dartee Golf', dot: '#34D399', st: 'Needs your yes', stCls: 'lk-stat info strong', orders: 63, aov: '$142',
+      sales: 8940, goal: 12000, d: 22, ncm: 1.92, be: 1.50, store: '3.39x', spend: 2640, bud: 3200, mUsed: 17, near: false,
+      call: 'Raise 25%', cc: 'var(--good)', callSub: '$3,200 to $4,000 a day', why: '1.28x break-even, past 1.2x', yes: true,
+      ly: 'M0.0 112.0 L12.8 110.8 L25.4 110.0 L38.3 109.4 L51.1 109.0 L63.7 108.6 L76.5 108.0 L89.3 106.4 L101.9 104.1 L114.8 100.7 L127.6 95.9 L140.2 89.8 L153.0 84.7 L165.8 78.3 L178.4 72.4 L191.3 66.1 L204.1 60.9 L216.7 55.4 L229.5 49.6 L242.3 43.5 L254.9 36.4 L267.8 29.4 L280.6 21.6 L293.2 15.8 L306.0 12.0',
+      td: 'M0.0 112.0 L12.8 110.5 L25.4 109.4 L38.3 108.8 L51.1 108.4 L63.7 108.2 L76.5 107.3 L89.3 105.9 L101.9 103.1 L114.8 97.9 L127.6 92.8 L140.2 86.1 L153.0 78.5 L165.8 70.2 L178.4 63.5', lyNow: 72.4 },
+    { name: 'Grunk Dolfer', dot: '#FB7A5C', st: 'Under break-even', stCls: 'lk-stat bad', orders: 57, aov: '$72',
+      sales: 4120, goal: 8000, d: -14, ncm: 1.74, be: 2.00, store: '2.29x', spend: 1800, bud: 1800, mUsed: 65, near: false,
+      call: 'Cut 25%', cc: 'var(--bad)', callSub: 'Done, now $1,800 a day', why: 'Cole already made the cut', no: 'No action, already cut',
+      ly: 'M0.0 112.0 L12.8 110.8 L25.4 110.0 L38.3 109.4 L51.1 109.1 L63.7 108.5 L76.5 107.9 L89.3 106.2 L101.9 103.0 L114.8 98.6 L127.6 93.9 L140.2 89.0 L153.0 82.8 L165.8 75.8 L178.4 70.6 L191.3 65.1 L204.1 59.8 L216.7 54.6 L229.5 48.7 L242.3 43.5 L254.9 36.5 L267.8 28.3 L280.6 21.3 L293.2 15.2 L306.0 12.0',
+      td: 'M0.0 112.0 L12.8 110.8 L25.4 110.3 L38.3 109.7 L51.1 109.4 L63.7 108.8 L76.5 108.5 L89.3 107.0 L101.9 104.4 L114.8 100.9 L127.6 96.3 L140.2 91.0 L153.0 86.6 L165.8 80.8 L178.4 76.4', lyNow: 70.6 },
+    { name: 'Lucky Golf', dot: '#E2E8F5', st: 'On plan', stCls: 'lk-stat good', orders: 109, aov: '$160',
+      sales: 17420, goal: 24000, d: 9, ncm: 1.66, be: 1.55, store: '2.95x', spend: 5900, bud: 6000, mUsed: 78, near: true,
+      call: 'Hold', cc: 'var(--ink)', callSub: 'Stays $6,000 a day', why: '1.07x break-even, a raise needs 1.2x', no: 'No action',
+      ly: 'M0.0 112.0 L12.8 110.8 L25.4 110.0 L38.3 109.4 L51.1 109.1 L63.7 108.5 L76.5 107.9 L89.3 106.5 L101.9 103.8 L114.8 99.5 L127.6 94.2 L140.2 89.3 L153.0 83.1 L165.8 77.0 L178.4 70.9 L191.3 64.5 L204.1 59.5 L216.7 55.1 L229.5 50.5 L242.3 44.9 L254.9 37.1 L267.8 29.5 L280.6 21.6 L293.2 15.8 L306.0 12.0',
+      td: 'M0.0 112.0 L12.8 110.8 L25.4 109.7 L38.3 109.1 L51.1 108.5 L63.7 108.2 L76.5 107.3 L89.3 105.9 L101.9 102.7 L114.8 98.3 L127.6 93.9 L140.2 87.5 L153.0 82.6 L165.8 75.0 L178.4 67.4', lyNow: 70.9 },
+    { name: 'Bonk Golf', dot: '#FF9F43', st: 'On plan', stCls: 'lk-stat good', orders: 257, aov: '$62',
+      sales: 15960, goal: 20000, d: 31, ncm: 2.05, be: 1.80, store: '4.09x', spend: 3900, bud: 4000, mUsed: 70, near: false,
+      call: 'Hold', cc: 'var(--ink)', callSub: 'Stays $4,000 a day', why: '1.14x break-even, a raise needs 1.2x', no: 'No action',
+      ly: 'M0.0 112.0 L12.8 110.8 L25.4 110.0 L38.3 109.4 L51.1 109.1 L63.7 108.5 L76.5 107.9 L89.3 106.8 L101.9 103.8 L114.8 99.5 L127.6 94.2 L140.2 88.7 L153.0 82.8 L165.8 77.6 L178.4 71.8 L191.3 66.8 L204.1 60.7 L216.7 54.9 L229.5 49.9 L242.3 43.8 L254.9 37.4 L267.8 29.2 L280.6 22.2 L293.2 15.8 L306.0 12.0',
+      td: 'M0.0 112.0 L12.8 110.0 L25.4 108.8 L38.3 108.2 L51.1 107.6 L63.7 107.0 L76.5 106.2 L89.3 104.7 L101.9 101.5 L114.8 95.4 L127.6 87.8 L140.2 81.7 L153.0 74.7 L165.8 68.3 L178.4 59.2', lyNow: 71.8 },
+    { name: 'Yak Sports', dot: '#2DD4BF', st: 'Near Meta limit', stCls: 'lk-stat warn', orders: 37, aov: '$81',
+      sales: 2980, goal: 3800, d: null, ncm: 2.41, be: 1.65, store: '4.89x', spend: 610, bud: 750, mUsed: 73, near: true,
+      call: 'Hold', cc: 'var(--ink)', callSub: 'Stays $750 a day', why: 'A raise would pass the $841 Meta limit', no: 'No action',
+      ly: '',
+      td: 'M0.0 112.0 L12.8 110.5 L25.4 109.7 L38.3 109.1 L51.1 108.8 L63.7 108.5 L76.5 107.9 L89.3 106.2 L101.9 103.5 L114.8 98.9 L127.6 94.5 L140.2 89.6 L153.0 83.4 L165.8 78.8 L178.4 72.3', lyNow: null },
+    { name: 'VetriPaws', dot: '#A78BFA', st: 'Too early', stCls: 'lk-stat off', orders: 7, aov: '$44',
+      sales: 310, goal: 700, d: null, ncm: null, be: 1.65, store: '3.37x', spend: 92, bud: 100, mUsed: 3, near: false,
+      call: 'Hold', cc: 'var(--ink)', callSub: 'Stays $100 a day', why: 'Needs $150 of ads before a read', no: 'No action', early: true,
+      ly: '',
+      td: 'M0.0 112.0 L12.8 110.8 L25.4 110.0 L38.3 109.4 L51.1 108.8 L63.7 108.5 L76.5 107.9 L89.3 106.8 L101.9 103.5 L114.8 99.5 L127.6 95.7 L140.2 90.4 L153.0 83.4 L165.8 75.8 L178.4 71.5', lyNow: null },
+    { name: 'Ice & Gold', dot: '#F5D06F', st: 'Watch only', stCls: 'lk-stat off', orders: 44, aov: '$143',
+      sales: 6270, goal: null, d: 12, ncm: null, be: null, store: '5.50x', spend: 1140, bud: null, mUsed: null, near: false,
+      call: 'Watch only', cc: 'var(--muted)', callSub: 'No budget move from Locus', why: 'Fela runs these ads herself', no: 'No action',
+      ly: 'M0.0 112.0 L12.8 110.8 L25.4 110.0 L38.3 109.7 L51.1 109.1 L63.7 108.8 L76.5 107.9 L89.3 106.5 L101.9 103.3 L114.8 99.5 L127.6 93.9 L140.2 87.8 L153.0 82.6 L165.8 76.1 L178.4 70.6 L191.3 65.4 L204.1 59.5 L216.7 54.9 L229.5 49.6 L242.3 44.4 L254.9 37.4 L267.8 28.6 L280.6 21.6 L293.2 15.5 L306.0 12.0',
+      td: 'M0.0 112.0 L12.8 110.5 L25.4 109.7 L38.3 109.1 L51.1 108.5 L63.7 107.9 L76.5 107.3 L89.3 105.6 L101.9 102.1 L114.8 97.1 L127.6 90.4 L140.2 84.9 L153.0 77.6 L165.8 71.8 L178.4 65.6', lyNow: 70.6 }
+  ];
+  var brands = raw.map(function (r, i) {
+    var ratio = r.ncm && r.be ? r.ncm / r.be : null;
+    var zone = ratio == null ? -1 : ratio < 1 ? 0 : ratio < 1.2 ? 1 : ratio < 1.4 ? 2 : 3;
+    var mk = ratio == null ? 0 : Math.max(1, Math.min(99, (ratio - 0.8) / 0.8 * 100));
+    var on = function (k) { return zone === k ? ' on' : ''; };
+    var ey = endY(r.td);
+    var salesPct = r.goal ? Math.min(100, r.sales / r.goal * 100) : 0;
+    var pace = r.lyNow == null ? 0 : (112 - r.lyNow);
+    return {
+      name: r.name, dot: r.dot, st: r.st, stCls: r.stCls, orders: r.orders, aov: r.aov,
+      rowCls: (r.yes ? 'yes' : '') + (i === 0 ? ' first' : ''), ini: r.name.charAt(0),
+      callCls: r.call.indexOf('Raise') === 0 ? 'good' : r.call.indexOf('Cut') === 0 ? 'bad' : r.call === 'Watch only' ? 'off' : '',
+      call: r.call, cc: r.cc, callSub: r.callSub, why: r.why,
+      btnD: r.yes ? 'inline-flex' : 'none', noD: r.yes ? 'none' : 'inline-block', noTxt: r.no || '',
+      sales: money(r.sales), goalTxt: r.goal ? 'of ' + money(r.goal) : 'no goal set',
+      salesPct: salesPct.toFixed(1), salesD: r.goal ? 'block' : 'none',
+      pace: pace.toFixed(1), paceD: r.goal && r.lyNow != null ? 'block' : 'none',
+      salesAria: r.goal ? Math.round(salesPct) + '% of today\'s goal' : 'No goal set',
+      dCls: r.d == null ? '' : r.d >= 0 ? 'up' : 'down', dTxt: r.d == null ? 'no last year' : Math.abs(r.d) + '%', dVs: r.d == null ? '' : 'vs last year',
+      ly: tf(r.ly), td: tf(r.td), ta: tf(r.td) + ' L198.2 92 L0 92 Z', spCls: r.near ? 'warn' : '', ey: ey.toFixed(1), ly2: (ey - 8).toFixed(1),
+      ncm: r.ncm ? r.ncm.toFixed(2) + 'x' : (r.early ? 'Too early' : 'No read'),
+      ratioTxt: ratio ? ratio.toFixed(2) + 'x break-even' : (r.be ? 'break-even ' + r.be.toFixed(2) + 'x' : 'no break-even set'),
+      mc: ratio == null ? 'var(--muted)' : zone === 0 ? 'var(--bad)' : 'var(--ink)',
+      gOp: ratio == null ? '.55' : '1',
+      gAria: ratio == null ? 'Not placed on the ladder' : 'New-customer MER is ' + ratio.toFixed(2) + ' times break-even',
+      z1: on(0), z2: on(1), z3: on(2), z4: on(3),
+      n1: zone === 0 ? 'on' : '', n2: zone === 1 ? 'on' : '', n3: zone === 2 ? 'on' : '', n4: zone === 3 ? 'on' : '',
+      mk: mk.toFixed(1), mkD: ratio == null ? 'none' : 'block',
+      t1: r.be ? r.be.toFixed(2) + 'x' : '', t2: r.be ? (r.be * 1.2).toFixed(2) + 'x' : '', t3: r.be ? (r.be * 1.4).toFixed(2) + 'x' : '',
+      store: r.store,
+      spend: money(r.spend), budTxt: r.bud ? 'of ' + money(r.bud) : 'no budget set',
+      spPct: r.bud ? Math.min(100, r.spend / r.bud * 100).toFixed(1) : '0',
+      spAria: r.bud ? Math.round(r.spend / r.bud * 100) + '% of today\'s budget' : 'No budget set',
+      limCls: r.near ? 'lk-stat warn' : '',
+      limTxt: r.mUsed == null ? 'Meta limit not tracked' : 'Meta limit ' + r.mUsed + '% used'
+    };
+  });
+  return { brands: brands };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: Loading and logo sheet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.ld{position:relative;width:1360px;height:860px;overflow:hidden;display:grid;grid-template-columns:906px 1fr;background:#fff;font-family:var(--sans);color:var(--ink)}
+.ld-left{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(360px 300px at 50% 44%,rgba(255,138,31,.075),rgba(255,122,26,0) 72%),#fff}
+.ld-tag{position:absolute;left:36px;top:32px}
+.ld-mark{width:120px;height:120px;overflow:visible}
+.ld-mark .pt,.ld-mark .ring{transform-box:fill-box;transform-origin:center}
+.ld-mark .pt{animation:ld-pt 2s ease-in-out -.8s infinite}
+.ld-mark .ring{fill:none;stroke:var(--e2);stroke-width:1.5px;vector-effect:non-scaling-stroke;animation:ld-ring 2s ease-in-out -.8s infinite}
+.ld-word{margin-top:22px;font-size:44px;font-weight:600;letter-spacing:-.05em;line-height:1;color:var(--ink)}
+.ld-bar{position:relative;width:184px;height:3px;margin-top:34px;border-radius:999px;background:var(--bg-sunk);overflow:hidden}
+.ld-bar i{position:absolute;left:0;top:0;bottom:0;width:42%;border-radius:999px;background:linear-gradient(90deg,var(--e1),var(--e3));animation:ld-bar 2s ease-in-out -.8s infinite}
+.ld-msg{margin-top:16px;font-size:14px;color:var(--muted)}
+.ld-spec{position:absolute;left:0;right:0;bottom:30px;text-align:center;font-size:12.5px;color:var(--faint)}
+@keyframes ld-pt{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
+@keyframes ld-ring{0%{transform:scale(1);opacity:0}18%{opacity:.6}100%{transform:scale(3.4);opacity:0}}
+@keyframes ld-bar{0%{transform:translateX(-105%)}100%{transform:translateX(245%)}}
+@media (prefers-reduced-motion:reduce){
+  .ld-mark .pt,.ld-mark .ring,.ld-bar i{animation:none}
+  .ld-mark .ring{opacity:0}
+  .ld-bar i{width:100%;opacity:.5}
+}
+
+.ls{position:relative;padding:32px 36px 0;background:var(--rail);border-left:1px solid var(--line);display:flex;flex-direction:column}
+.ls h2{margin:8px 0 18px;font-size:26px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+.ls-row{margin-bottom:14px}
+.ls-cap{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.ls-cap span{font-weight:400;color:var(--faint);font-size:12.5px}
+.ls-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ls-t{height:142px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:#fff;box-shadow:var(--sh-1)}
+.ls-t.ink{background:#16130F;box-shadow:none}
+.ls-lock{display:inline-flex;align-items:center;gap:9px}
+.ls-lock b{font-size:27px;font-weight:600;letter-spacing:-.045em;line-height:1;color:var(--ink)}
+.ls-t.ink .ls-lock b{color:#fff}
+.ls-icon{width:64px;height:64px;border-radius:15px;display:flex;align-items:center;justify-content:center;background:#fff;box-shadow:0 0 0 1px rgba(28,20,10,.07),0 2px 4px rgba(28,20,10,.06),0 14px 26px -10px rgba(28,20,10,.28)}
+.ls-icon.ink{background:#2A2621;box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 0 1px rgba(255,255,255,.07)}
+.ls-tab{display:inline-flex;align-items:center;gap:8px;height:32px;width:132px;box-sizing:border-box;padding:0 10px;border-radius:9px 9px 0 0;background:#fff;font-size:12px;font-weight:500;color:var(--ink);box-shadow:0 0 0 1px rgba(28,20,10,.10)}
+.ls-tab em{margin-left:auto;font-style:normal;color:var(--faint);font-size:12px}
+.ls-t.ink .ls-tab{background:#2A2621;color:#fff;box-shadow:none}
+.ls-t.sunk{background:var(--bg-sunk);box-shadow:none}
+.ls-br{display:flex;flex-direction:column;align-items:flex-start}
+.ls-br u{display:block;width:158px;height:34px;box-sizing:border-box;border-radius:0 10px 10px 10px;background:#fff;box-shadow:0 0 0 1px rgba(28,20,10,.10);position:relative}
+.ls-br u::after{content:"";position:absolute;left:9px;right:9px;top:9px;height:16px;border-radius:999px;background:var(--bg-sunk)}
+.ls-t.ink .ls-br u{background:#2A2621;box-shadow:none}
+.ls-t.ink .ls-br u::after{background:#16130F}
+</style>
+</helmet>
+<div class="ld">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<section class="ld-left">
+<span class="t-eyebrow ld-tag">Loading screen</span>
+<svg class="ld-mark" viewBox="0 0 48 48" role="img" aria-label="Locus is loading"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle class="ring" cx="31.500" cy="17.500" r="5"></circle><circle class="pt" cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg>
+<div class="ld-word">locus</div>
+<div class="ld-bar"><i></i></div>
+<div class="ld-msg">Getting your numbers ready</div>
+<div class="ld-spec">2 second loop, ease in and out, still when motion is off</div>
+</section>
+
+<section class="ls">
+<span class="t-eyebrow">Logo sheet</span>
+<h2>The L and <span class="t-serif t-grad-text">the point</span></h2>
+
+<div class="ls-row">
+<div class="ls-cap">Mark<span>on white and on ink</span></div>
+<div class="ls-pair">
+<div class="ls-t"><svg viewBox="0 0 48 48" role="img" aria-label="Locus mark" style="width: 72px; height: 72px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg></div>
+<div class="ls-t ink"><svg viewBox="0 0 48 48" role="img" aria-label="Locus mark on ink" style="width: 72px; height: 72px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#FFFFFF"></circle></svg></div>
+</div>
+</div>
+
+<div class="ls-row">
+<div class="ls-cap">Mark and wordmark<span>Geist 600</span></div>
+<div class="ls-pair">
+<div class="ls-t"><span class="ls-lock"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 36px; height: 36px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><b>locus</b></span></div>
+<div class="ls-t ink"><span class="ls-lock"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 36px; height: 36px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#FFFFFF"></circle></svg><b>locus</b></span></div>
+</div>
+</div>
+
+<div class="ls-row">
+<div class="ls-cap">App icon<span>64px</span></div>
+<div class="ls-pair">
+<div class="ls-t"><span class="ls-icon"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 46px; height: 46px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg></span></div>
+<div class="ls-t ink"><span class="ls-icon ink"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 46px; height: 46px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#FFFFFF"></circle></svg></span></div>
+</div>
+</div>
+
+<div class="ls-row">
+<div class="ls-cap">Browser tab icon<span>16px</span></div>
+<div class="ls-pair">
+<div class="ls-t sunk"><span class="ls-br"><span class="ls-tab"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 16px; height: 16px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="6" fill="#16130F"></circle></svg>Locus<em>x</em></span><u></u></span></div>
+<div class="ls-t ink"><span class="ls-br"><span class="ls-tab"><svg viewBox="0 0 48 48" aria-hidden="true" style="width: 16px; height: 16px"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="6" fill="#FFFFFF"></circle></svg>Locus<em>x</em></span><u></u></span></div>
+</div>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

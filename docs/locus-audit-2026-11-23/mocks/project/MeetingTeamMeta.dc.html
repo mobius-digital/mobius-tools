@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Team meeting: Dartee Golf, Meta</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1930px; display: block">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<div class="main">
+<header class="lk-top scrolled">
+<a class="lk-btn" href="AgencyToday.dc.html" style="text-decoration: none; box-shadow: none; background: transparent; color: var(--muted); padding-left: 0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Leave meeting</a>
+<h1>Team meeting</h1>
+<span class="crumb">Monday Nov 23, week of Nov 16 to 22</span>
+<span class="lk-sp"></span>
+<span class="lk-num" style="font-size: 13px; color: var(--muted)"><b style="color: var(--ink); font-weight: 600">14:10</b> of 45 min</span>
+<span class="lk-stat bad">Fireflies recording</span>
+<button type="button" class="lk-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v12H3zM9 21h6M12 17v4"></path></svg>Present</button>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none; min-width: 170px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page" style="max-width: none; gap: 24px; padding-top: 16px; padding-bottom: 24px">
+
+<nav aria-label="Meeting steps" class="lk-phase" style="--cols: repeat(10, minmax(0, 1fr)); gap: 6px">
+<sc-for list="{{steps}}" as="s" hint-placeholder-count="10">
+<div class="{{s.cls}}" style="--v: 62%"><b><a href="{{s.href}}" style="color: inherit; text-decoration: none">{{s.name}}</a></b><i></i><span>{{s.sub}}</span></div>
+</sc-for>
+</nav>
+
+<div style="display: grid; gap: 6px">
+<div class="row" style="gap: 12px">
+<span class="lk-plat" style="--dot: #14532D; width: 12px; height: 12px"></span>
+<strong style="font-size: 22px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2">Dartee Golf</strong>
+<span class="lk-stat bad">Decision brand, 1 of 4</span>
+<span class="lk-stat off">Owner: Noma</span>
+<span class="lk-sp"></span>
+<span class="lk-num" style="font-size: 13px; color: var(--muted)"><b style="color: var(--ink); font-weight: 600">2:40</b> of 5 min on Dartee</span>
+<a href="MeetingPreRead.dc.html" style="font-size: 13px; font-weight: 500; text-decoration: none; margin-left: 12px">Dartee pre-read</a>
+</div>
+<div class="row" style="gap: 10px; font-size: 13px; color: var(--muted)">
+<span>Evidence on screen</span>
+<div class="lk-seg" role="group" aria-label="Evidence"><span class="on">Meta campaigns and ads</span><a href="#">Funnel</a><a href="LandingPages.dc.html">Landing page</a></div>
+<span>Facebook and Instagram ads only. Sales counted by Triple Whale, last click.</span>
+</div>
+</div>
+
+<section class="lk-panel" aria-label="The issue" style="padding: 18px 20px; display: grid; gap: 14px">
+<div style="display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 6px 16px; align-items: baseline">
+<span class="lk-cap">The issue</span>
+<span style="font-size: 16px; font-weight: 550; letter-spacing: -0.01em; line-height: 1.4">Meta ROAS fell to <b class="lk-num">0.90x</b> against a <b class="lk-num">2.50x</b> goal, and two campaigns take 41% of spend at under 0.60x.</span>
+<span class="lk-cap">Noma says</span>
+<span style="font-size: 14px; color: var(--ink-2); line-height: 1.45">Turn off Early access, halve CBO #2 and put the money into BFCM 2026 for Thursday. Give the Albino Gator creator ad its own ad set.</span>
+</div>
+<div class="lk-kpis" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+<div class="lk-kpi"><span class="l">Meta spend<span class="src">Meta</span></span><span class="v">$5,640 <span class="lk-delta plain down">22%</span></span><span class="s">$7,230 the week before, $806 a day</span></div>
+<div class="lk-kpi"><span class="l">Meta ROAS<span class="src">Triple Whale</span></span><span class="v" style="color: var(--bad)">0.90x <small>goal 2.50x</small></span><div class="lk-gauge thin" style="margin-top: 6px" role="img" aria-label="0.90x against a 2.50x goal"><div class="lk-gauge-track"><span class="fill bad" style="--v: 30%"></span><span class="goal" style="--v: 83.3%"></span></div></div><span class="s">1.42x the week before</span></div>
+<div class="lk-kpi"><span class="l">Cost per new customer<span class="src">Triple Whale</span></span><span class="v" style="color: var(--bad)">$201 <small>goal $47</small></span><div class="lk-gauge thin" style="margin-top: 6px" role="img" aria-label="$201 against a $47 goal"><div class="lk-gauge-track"><span class="fill bad" style="--v: 100%"></span><span class="goal" style="--v: 23.4%"></span></div></div><span class="s">28 new customers in 35 sales</span></div>
+<div class="lk-kpi"><span class="l">Live ads<span class="src">Meta</span></span><span class="v">111 <small>in 22 ad sets</small></span><span class="s">8 campaigns</span><span class="lk-stat warn" style="margin-top: 4px">1 ad set at the 50 ad limit</span></div>
+</div>
+<div class="lk-read" style="padding-bottom: 0"><span class="by">Flagged</span><span>Checkout to sale fell from <b>31%</b> to <b>26%</b>. The funnel and 6 Dartee rechecks are in the pre-read and on Promises.</span><a href="#">Show funnel</a></div>
+</section>
+
+<section class="lk-panel flush" aria-label="Meta campaigns">
+<div class="lk-sec"><h3>Meta campaigns</h3><span class="note">5 of 8, the rest are off. Sorted by spend. 2 need the room, 1 done this morning.</span><span class="act"><a href="Meta.dc.html">All campaigns on Dartee's Meta page</a></span></div>
+<table class="lk-dt roomy">
+<thead><tr>
+<th>Campaign</th><th class="num">Budget a day</th><th class="num sorted">Spend</th><th class="num">Sales</th><th class="num">Per sale</th><th class="num">CTR</th><th class="num">Freq.</th><th>ROAS against 2.50x goal</th><th>Move</th><th class="num"><span style="visibility: hidden">Do</span></th>
+</tr></thead>
+<tbody>
+<tr>
+<td class="name">{{c0.name}}<span class="sub" style="white-space: nowrap">{{c0.sets}}</span></td>
+<td class="num"><span style="display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--surface)">{{c0.budget}}</span></td>
+<td class="num">{{c0.spend}}<span class="sub">{{c0.share}}</span></td>
+<td class="num">{{c0.orders}}</td><td class="num">{{c0.cps}}</td><td class="num">{{c0.ctr}}</td><td class="num">{{c0.freq}}</td>
+<td><div class="lk-gauge-row"><span class="lk-num {{c0.roasCls}}" style="width: 40px; text-align: right">{{c0.roas}}</span><div class="lk-gauge" style="width: 96px"><div class="lk-gauge-track"><span class="z hold" style="--a: 0%; --b: 83.3%"></span><span class="z good" style="--a: 83.3%; --b: 100%"></span><span class="mark" style="--v: {{c0.roasPct}}"></span><span class="goal dash" style="--v: 83.3%"></span></div></div></div></td>
+<td><div class="lk-call good"><b>{{c0.what}}</b><span>{{c0.why}}</span></div></td>
+<td class="num"><span style="display: inline-flex; gap: 6px"><button type="button" class="lk-btn" style="height: 28px; padding: 0 10px">No</button><button type="button" class="lk-btn primary" style="height: 28px; padding: 0 10px">Yes</button></span></td>
+</tr>
+<tr>
+<td class="name">{{c1.name}}<span class="sub" style="white-space: nowrap">{{c1.sets}}</span></td>
+<td class="num"><span style="display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--surface)">{{c1.budget}}</span></td>
+<td class="num">{{c1.spend}}<span class="sub">{{c1.share}}</span></td>
+<td class="num">{{c1.orders}}</td><td class="num">{{c1.cps}}</td><td class="num">{{c1.ctr}}</td><td class="num">{{c1.freq}}</td>
+<td><div class="lk-gauge-row"><span class="lk-num {{c1.roasCls}}" style="width: 40px; text-align: right">{{c1.roas}}</span><div class="lk-gauge" style="width: 96px"><div class="lk-gauge-track"><span class="z hold" style="--a: 0%; --b: 83.3%"></span><span class="z good" style="--a: 83.3%; --b: 100%"></span><span class="mark" style="--v: {{c1.roasPct}}"></span><span class="goal dash" style="--v: 83.3%"></span></div></div></div></td>
+<td><div class="lk-call bad"><b>{{c1.what}}</b><span>{{c1.why}}</span></div></td>
+<td class="num"><span style="display: inline-flex; gap: 6px"><button type="button" class="lk-btn" style="height: 28px; padding: 0 10px">No</button><button type="button" class="lk-btn primary" style="height: 28px; padding: 0 10px">Yes</button></span></td>
+</tr>
+<tr>
+<td class="name">{{c2.name}}<span class="sub" style="white-space: nowrap">{{c2.sets}}</span></td>
+<td class="num"><span style="display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line); background: var(--surface-2)"><s style="color: var(--faint); margin-right: 6px">$100</s>$50</span></td>
+<td class="num">{{c2.spend}}<span class="sub">{{c2.share}}</span></td>
+<td class="num">{{c2.orders}}</td><td class="num">{{c2.cps}}</td><td class="num">{{c2.ctr}}</td><td class="num">{{c2.freq}}</td>
+<td><div class="lk-gauge-row"><span class="lk-num {{c2.roasCls}}" style="width: 40px; text-align: right">{{c2.roas}}</span><div class="lk-gauge" style="width: 96px"><div class="lk-gauge-track"><span class="z hold" style="--a: 0%; --b: 83.3%"></span><span class="z good" style="--a: 83.3%; --b: 100%"></span><span class="mark" style="--v: {{c2.roasPct}}"></span><span class="goal dash" style="--v: 83.3%"></span></div></div></div></td>
+<td><div class="lk-call"><b>{{c2.what}}</b><span>{{c2.why}}</span></div></td>
+<td class="num"><span class="lk-stat good">Done 5:42am</span> <a href="#" style="font-size: 12px; margin-left: 8px; text-decoration: none">Undo</a></td>
+</tr>
+<tr>
+<td class="name">{{c3.name}}<span class="sub" style="white-space: nowrap">{{c3.sets}}</span></td>
+<td class="num"><span style="display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--surface)">{{c3.budget}}</span></td>
+<td class="num">{{c3.spend}}<span class="sub">{{c3.share}}</span></td>
+<td class="num">{{c3.orders}}</td><td class="num">{{c3.cps}}</td><td class="num">{{c3.ctr}}</td><td class="num">{{c3.freq}}</td>
+<td><div class="lk-gauge-row"><span class="lk-num {{c3.roasCls}}" style="width: 40px; text-align: right">{{c3.roas}}</span><div class="lk-gauge" style="width: 96px"><div class="lk-gauge-track"><span class="z hold" style="--a: 0%; --b: 83.3%"></span><span class="z good" style="--a: 83.3%; --b: 100%"></span><span class="mark" style="--v: {{c3.roasPct}}"></span><span class="goal dash" style="--v: 83.3%"></span></div></div></div></td>
+<td><div class="lk-call"><b>{{c3.what}}</b><span>{{c3.why}}</span></div></td>
+<td class="num"><span class="dim" style="font-size: 12px">Nothing to do</span></td>
+</tr>
+<tr>
+<td class="name"><span style="color: var(--muted)">{{c4.name}}</span><span class="sub" style="white-space: nowrap">{{c4.sets}}</span></td>
+<td class="num"><span style="display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); background: var(--surface)">{{c4.budget}}</span></td>
+<td class="num dim">$0</td>
+<td class="num dim"></td><td class="num dim"></td><td class="num dim"></td><td class="num dim"></td>
+<td class="dim" style="font-size: 12px">No spend yet</td>
+<td><div class="lk-call"><b style="color: var(--muted); font-weight: 500">{{c4.what}}</b><span>{{c4.why}}</span></div></td>
+<td class="num"><span class="lk-stat off">Scheduled</span></td>
+</tr>
+<tr class="total">
+<td>All Meta</td><td class="num">$1,050</td><td class="num">$5,640</td><td class="num">35</td><td class="num">$161</td><td class="num">1.2%</td><td class="num">2.3</td>
+<td><div class="lk-gauge-row"><span class="lk-num neg" style="width: 40px; text-align: right">0.90x</span><div class="lk-gauge" style="width: 96px"><div class="lk-gauge-track"><span class="z hold" style="--a: 0%; --b: 83.3%"></span><span class="z good" style="--a: 83.3%; --b: 100%"></span><span class="mark" style="--v: 30%"></span><span class="goal dash" style="--v: 83.3%"></span></div></div></div></td>
+<td colspan="2" class="dim" style="font-weight: 400; font-size: 12px">Scale 0 to 3.00x, dashed tick is the goal. Red under 1.00x.</td>
+</tr>
+</tbody>
+</table>
+</section>
+
+<section aria-label="Ads to decide" style="display: grid; gap: 12px">
+<div class="lk-sec"><h3>Ads to decide</h3><span class="note">4 ads. Each ad is judged with its ad set. Sorted by spend.</span><span class="act"><div class="lk-seg" role="group" aria-label="Which ads"><span class="on">To decide</span><a href="#">3 best, 3 worst</a><a href="MetaTopAds.dc.html">All 111</a></div></span></div>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px">
+<sc-for list="{{ads}}" as="a" hint-placeholder-count="4">
+<article class="lk-panel" style="padding: 16px; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 18px; align-items: start">
+<div role="img" aria-label="{{a.kind}} thumbnail" style="position: relative; width: 104px; height: 130px; border-radius: var(--r-sm); overflow: hidden; background: {{a.bg}}; box-shadow: inset 0 0 0 1px var(--line-strong)">
+<svg viewBox="0 0 104 130" aria-hidden="true" style="position: absolute; inset: 0; width: 104px; height: 130px"><rect x="14" y="60" width="76" height="13" rx="6" fill="rgba(255,255,255,.85)"></rect><rect x="42" y="55" width="22" height="23" rx="4" fill="{{a.buckle}}" stroke="rgba(255,255,255,.9)" stroke-width="2"></rect><circle cx="53" cy="66.5" r="4" fill="rgba(255,255,255,.9)"></circle><path d="{{a.play}}" fill="rgba(255,255,255,.92)"></path></svg>
+</div>
+<div style="display: grid; gap: 12px; min-width: 0">
+<div style="display: grid; gap: 2px">
+<div style="display: flex; align-items: baseline; gap: 10px"><strong style="flex: 1; min-width: 0; font-size: 14px; font-weight: 600; letter-spacing: -0.01em">{{a.name}}</strong><span class="lk-stat {{a.stat}}">{{a.move}}</span></div>
+<span style="font-size: 12px; color: var(--muted)">{{a.kind}}, made by {{a.by}}</span>
+<span style="font-size: 12px; color: var(--muted)">{{a.set}} <span class="lk-num" style="color: var(--ink-2); font-weight: 500">{{a.setRoas}}</span></span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line)">
+<span style="display: grid; gap: 2px"><span class="lk-cap">Spend</span><span class="lk-num" style="font-size: 18px; font-weight: 600">{{a.spend}}</span></span>
+<span style="display: grid; gap: 2px"><span class="lk-cap">Sales</span><span class="lk-num" style="font-size: 18px; font-weight: 600">{{a.sales}}</span></span>
+<span style="display: grid; gap: 2px"><span class="lk-cap">Per sale</span><span class="lk-num" style="font-size: 18px; font-weight: 600">{{a.cps}}</span></span>
+<span style="display: grid; gap: 2px"><span class="lk-cap">ROAS</span><span class="lk-num" style="font-size: 18px; font-weight: 600; color: {{a.tone}}">{{a.roas}}</span></span>
+</div>
+<div style="display: flex; align-items: center; gap: 12px">
+<div class="lk-call" style="flex: 1; min-width: 0"><b>{{a.what}}</b><span>{{a.why}}</span></div>
+<button type="button" class="lk-btn" style="height: 28px; padding: 0 10px">No</button><button type="button" class="lk-btn primary" style="height: 28px; padding: 0 10px">Yes</button>
+</div>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<section class="lk-panel" aria-label="Strategist bet" style="padding: 16px 20px; display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 16px; align-items: center">
+<span class="lk-cap">Ahsan's bet</span>
+<span style="display: grid; gap: 2px"><span style="font-size: 14px; color: var(--ink); line-height: 1.45">"Three more creator cuts in the Albino Gator style into BFCM New people by Wednesday. A win is 2 of 3 under $80 a sale by Sunday."</span><span style="font-size: 12px; color: var(--muted)">Posted in #dartee-internal, Sunday 7:40pm</span></span>
+<span style="display: inline-flex; gap: 6px"><button type="button" class="lk-btn" style="height: 28px; padding: 0 10px">No</button><button type="button" class="lk-btn primary" style="height: 28px; padding: 0 10px">Back it</button></span>
+</section>
+
+<section style="display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 16px; align-items: stretch" aria-label="Decision">
+<div class="lk-panel" style="display: grid; gap: 12px; padding: 16px 20px">
+<div class="lk-sec" style="padding-bottom: 8px"><h3>Decision</h3><span class="note">Does not save without a number, an owner and a day</span></div>
+<div style="display: grid; grid-template-columns: minmax(0, 2.2fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end">
+<label style="display: grid; gap: 4px"><span class="lk-cap">What</span><span style="display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px; color: var(--ink)">Raise BFCM 2026 for Black Friday</span></label>
+<label style="display: grid; gap: 4px"><span class="lk-cap">Number</span><span class="lk-num" style="display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px">$1,500 a day</span></label>
+<label style="display: grid; gap: 4px"><span class="lk-cap">Owner</span><span style="display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px">Cole</span></label>
+<label style="display: grid; gap: 4px"><span class="lk-cap">By</span><span style="display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: var(--r-sm); box-shadow: inset 0 0 0 1px var(--line-strong); font-size: 13px">Thu 6pm</span></label>
+<button type="button" class="lk-btn primary" style="height: 34px">Save</button>
+</div>
+<span style="font-size: 12px; color: var(--muted)">Yes on a row above fills this in. 0 of 6 answered.</span>
+</div>
+<div class="lk-panel" style="display: grid; gap: 10px; padding: 16px 20px; align-content: start">
+<div class="lk-sec" style="padding-bottom: 8px"><h3>Parking lot</h3><span class="note">After the meeting</span></div>
+<span style="font-size: 13px; color: var(--ink-2)">Banner still says Nov 16</span>
+<span style="display: flex; align-items: center; height: 34px; padding: 0 10px; border-radius: var(--r-sm); background: var(--bg-sunk); font-size: 13px; color: var(--muted)">Add a tangent</span>
+</div>
+</section>
+
+<div class="lk-panel" style="padding: 10px 12px; display: flex; align-items: center; gap: 12px" aria-label="Meeting controls">
+<button type="button" class="lk-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"></path></svg>Back: Green brands</button>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn" style="box-shadow: none; background: transparent; color: var(--muted)">Flag this screen</button>
+<button type="button" class="lk-btn primary">Next: Grunk<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"></path></svg></button>
+</div>
+
+<p class="lk-foot" style="margin: 0">Mock. Campaign and ad names, goals (2.50x, $47), Meta ROAS 0.90x against 1.42x, live ad and ad set counts, the Albino Gator ad and the banner note are real (Locus and call notes, Nov 24). Spend, sales, CTR and frequency per row, cost per sale, cost per new customer, budgets of the two smaller campaigns, the moves, who made each ad, the owner, Noma's and Ahsan's lines and the timers are example.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1930}}'>
+class Component extends DCLogic {
+renderVals() {
+const G = 'var(--good)', B = 'var(--bad)', I = 'var(--ink)';
+const steps = [
+  ['Scoreboard', '3 min, done', 'done', 'MeetingScoreboard.dc.html'],
+  ['Promises', '5 min, done', 'done', '#'],
+  ['Green brands', '3 brands, done', 'done', '#'],
+  ['Dartee', '5 min, now', 'now', 'MeetingTeam.dc.html'],
+  ['Grunk', '5 min', '', '#'],
+  ['Lucky Golf', '5 min', '', '#'],
+  ['Yak', '5 min', '', '#'],
+  ['Pipeline', '5 min', '', '#'],
+  ['Learned', '4 min', '', '#'],
+  ['Close', '2 min', '', '#']
+].map(s => ({ name: s[0], sub: s[1], cls: s[2], href: s[3] }));
+
+/* Meta spend this week 5,640 (example split). Sales = spend x ROAS, sums to 5,076 = 0.90x. */
+const total = 5640;
+const camp = c => {
+  const pct = Math.round(100 * c.sp / total);
+  return Object.assign(c, {
+    spend: c.sp ? '$' + c.sp.toLocaleString('en-US') : '$0',
+    share: c.sp ? pct + '% of Meta' : '',
+    sharePct: pct + '%',
+    orders: c.sp ? String(c.orders) : '',
+    cps: c.sp ? '$' + Math.round(c.sp / c.orders) : '',
+    roas: c.sp ? c.roas.toFixed(2) + 'x' : '',
+    roasPct: Math.min(100, 100 * c.roas / 3).toFixed(1) + '%',
+    roasCls: c.roas < 1 ? 'neg' : '',
+    freq: c.freq || ''
+  });
+};
+const c0 = camp({ name: 'BFCM 2026', sets: 'New people 1.02x, Past buyers 1.56x', budget: '$400', sp: 2960, orders: 23, roas: 1.12, ctr: '1.3%', freq: '2.4',
+  what: 'Raise to $1,500 a day', why: 'Thu 6pm, for Black Friday' });
+const c1 = camp({ name: 'Early access | BF 2026', sets: 'Early access list, 1 ad set', budget: '$300', sp: 1630, orders: 3, roas: 0.30, ctr: '0.7%', freq: '3.1',
+  what: 'Turn it off', why: '$543 a sale, goal $47' });
+const c2 = camp({ name: '[MD] CBO #2', sets: '373 Still takes 71% of spend', budget: '$50', sp: 700, orders: 3, roas: 0.60, ctr: '0.9%', freq: '2.8',
+  what: 'Cut to $50 a day', why: 'Under goal 3 weeks running' });
+const c3 = camp({ name: '[MD] Creator Campaign', sets: 'Best ad: Anthony Kaminski', budget: '$50', sp: 350, orders: 6, roas: 2.43, ctr: '1.9%', freq: '1.4',
+  what: 'Hold at $50 a day', why: 'Close to goal, 6 sales' });
+const c4 = camp({ name: 'Holiday 2026', sets: '3 ad sets, all scheduled', budget: '$200', sp: 0, orders: 0, roas: 0, ctr: '', freq: '',
+  what: 'Starts Dec 5', why: 'Nothing to judge yet' });
+
+const PLAY = 'M78 12 l14 8 -14 8z';
+const ads = [
+  { name: 'Anthony Kaminski, Albino Gator', kind: 'Creator video', by: 'Anthony Kaminski', bg: '#1F4D36', buckle: '#C9A227', play: PLAY,
+    set: 'In [MD] Creator Campaign, set at', setRoas: '2.43x',
+    cps: '$64', spend: '$256', sales: '4', roas: '2.80x', tone: G,
+    move: 'Scale', stat: 'good', what: 'Own ad set at $20 a day', why: 'Over the 2.50x goal on 4 sales' },
+  { name: '373 | Still', kind: 'Still', by: 'in-house design', bg: '#4A3D2A', buckle: '#14532D', play: '',
+    set: 'In [MD] CBO #2, set at', setRoas: '0.60x',
+    cps: '$166', spend: '$497', sales: '3', roas: '0.86x', tone: B,
+    move: 'Refresh', stat: 'warn', what: 'Keep on, brief a new version', why: 'CTR down 24%, seen 2.8 times' },
+  { name: '429 | Still', kind: 'Still', by: 'in-house design', bg: '#27313F', buckle: '#1583C7', play: '',
+    set: 'In BFCM 2026, New people, set at', setRoas: '1.02x',
+    cps: 'None', spend: '$312', sales: '0', roas: '0.00x', tone: B,
+    move: 'Cut', stat: 'bad', what: 'Turn it off', why: '6 times the goal spent, no sale' },
+  { name: 'Trybe 11/10', kind: 'Creator video', by: 'a Trybe creator', bg: '#3E4556', buckle: '#B4362A', play: PLAY,
+    set: 'In BFCM 2026, New people, set at', setRoas: '1.02x',
+    cps: '$188', spend: '$188', sales: '1', roas: '0.76x', tone: B,
+    move: 'Cut', stat: 'bad', what: 'Turn it off', why: '4 times the $47 goal per sale' }
+];
+return { steps, c0, c1, c2, c3, c4, ads };
+}
+}
+</script>
+</body>
+</html>

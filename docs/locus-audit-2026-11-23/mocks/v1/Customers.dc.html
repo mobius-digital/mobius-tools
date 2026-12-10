@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand view: Customers</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 2200px; background: #F5F6F8; color: #111827; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<!-- RAIL: brand view, team -->
+<nav aria-label="Brand menu" style="flex: 0 0 232px; box-sizing: border-box; background: #0F172A; color: #CBD5E1; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 8px 14px; color: #FFFFFF; font-weight: 700; font-size: 16px; letter-spacing: -0.01em">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#FFFFFF" stroke-width="2"><circle cx="10" cy="10" r="7"></circle><circle cx="10" cy="10" r="2"></circle></svg>
+Locus
+</div>
+<a href="Main.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Home</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Results</div>
+<a href="ThisMonth.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">This month</a>
+<a href="Customers.dc.html" aria-current="page" style="display: block; padding: 7px 10px; border-radius: 8px; background: #1E293B; color: #FFFFFF; font-weight: 600; text-decoration: none">Customers</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Sales</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Website</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Money leaks</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Ads</div>
+<a href="LiveNow.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Live now</a>
+<a href="Suggestions.dc.html" style="display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Suggestions <span style="background: #1D4ED8; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">4</span></a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Changes made</a>
+<a href="TopAds.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Top ads</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">By platform</a>
+<a href="LoadAds.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Load ads</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Email &amp; SMS</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Campaigns</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Flows</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Subscribers</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Creative</div>
+<a href="Production.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Production</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Creators</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Library</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Calendar</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">All dates</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Week ahead</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Offers</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Black Friday</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Reports</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Weekly</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Monthly</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Daily</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Documents</a>
+<div style="height: 10px"></div>
+<a href="#" style="display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Requests <span style="background: #334155; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">2</span></a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #94A3B8; text-decoration: none; border-top: 1px solid #1E293B">Brand settings</a>
+</nav>
+
+<!-- CONTENT -->
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<!-- TOP BAR -->
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 28px; background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+<button type="button" style="display: flex; align-items: center; gap: 8px; font: inherit; font-weight: 600; background: #FFFFFF; color: #111827; border: 1px solid #E3E6EB; border-radius: 8px; padding: 7px 10px; min-height: 44px; cursor: pointer">
+<span style="width: 22px; height: 22px; border-radius: 6px; background: #14532D; color: #FFFFFF; font-size: 12px; display: inline-flex; align-items: center; justify-content: center">D</span>
+Dartee Golf
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#5B6472" stroke-width="2"><path d="M2 4l4 4 4-4"></path></svg>
+</button>
+<a href="AgencyToday.dc.html" style="font-size: 13px; text-decoration: none">All brands</a>
+<div role="group" aria-label="View as" style="display: flex; background: #EEF0F3; border-radius: 8px; padding: 3px; margin-left: 8px">
+<span style="padding: 5px 12px; border-radius: 6px; background: #FFFFFF; font-weight: 600; font-size: 13px">Team view</span>
+<a href="ClientHome.dc.html" style="padding: 5px 12px; border-radius: 6px; font-size: 13px; color: #5B6472; text-decoration: none">Client view</a>
+</div>
+<div style="flex-grow: 1"></div>
+<label style="display: flex; align-items: center; gap: 8px; border: 1px solid #E3E6EB; border-radius: 8px; padding: 0 10px; min-height: 40px; color: #5B6472; background: #FFFFFF">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#5B6472" stroke-width="2"><circle cx="6" cy="6" r="4"></circle><path d="M9 9l4 4"></path></svg>
+<input type="search" placeholder="Search" aria-label="Search" style="border: 0; outline: 0; font: inherit; width: 140px; background: transparent; color: #111827">
+</label>
+<a href="#" style="padding: 9px 12px; border-radius: 8px; border: 1px solid #E3E6EB; background: #FFFFFF; color: #111827; text-decoration: none; font-weight: 500">Tasks <span style="background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">3</span></a>
+<a href="#" style="padding: 9px 12px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-weight: 600">Ask Locus</a>
+<span aria-label="Cole" role="img" style="width: 32px; height: 32px; border-radius: 999px; background: #E8EEFC; color: #1D4ED8; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">C</span>
+</header>
+
+<!-- PAGE -->
+<main style="padding: 28px; display: flex; flex-direction: column; gap: 20px; max-width: 1100px; width: 100%; box-sizing: border-box">
+
+<!-- PAGE HEADER: title, purpose -->
+<div>
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Customers</h1>
+<p style="margin: 4px 0 0; color: #5B6472; font-size: 15px">Who buys, who comes back, and which ads bring the ones who come back.</p>
+</div>
+
+<!-- SECTION TABS -->
+<div role="tablist" aria-label="Customers sections" style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #E3E6EB">
+<a href="Customers.dc.html" role="tab" aria-selected="true" style="padding: 9px 14px; font-weight: 600; color: #111827; text-decoration: none; border-bottom: 2px solid #1D4ED8; margin-bottom: -1px">Overview</a>
+<a href="#" role="tab" aria-selected="false" style="padding: 9px 14px; color: #5B6472; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px">Lifetime value</a>
+<a href="#" role="tab" aria-selected="false" style="padding: 9px 14px; color: #5B6472; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px">Repeat orders</a>
+</div>
+
+<!-- FILTER ROW -->
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+<button type="button" style="display: flex; align-items: center; gap: 8px; font: inherit; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; padding: 9px 12px; min-height: 40px; color: #111827; cursor: pointer">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#5B6472" stroke-width="1.6"><rect x="1.5" y="2.5" width="11" height="10" rx="2"></rect><path d="M1.5 5.5h11M4.5 1v3M9.5 1v3"></path></svg>
+Nov 1 to Nov 22
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#5B6472" stroke-width="2"><path d="M2 4l4 4 4-4"></path></svg>
+</button>
+<button type="button" style="display: flex; align-items: center; gap: 8px; font: inherit; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; padding: 9px 12px; min-height: 40px; color: #111827; cursor: pointer">
+<span style="color: #5B6472">Compare to</span> October
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#5B6472" stroke-width="2"><path d="M2 4l4 4 4-4"></path></svg>
+</button>
+<div role="group" aria-label="New or returning customers" style="display: flex; background: #EEF0F3; border-radius: 8px; padding: 3px">
+<button type="button" aria-pressed="true" style="font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border: 0; border-radius: 6px; background: #FFFFFF; color: #111827; cursor: pointer">Everyone</button>
+<button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: #5B6472; cursor: pointer">New</button>
+<button type="button" aria-pressed="false" style="font: inherit; font-size: 13px; padding: 6px 12px; border: 0; border-radius: 6px; background: transparent; color: #5B6472; cursor: pointer">Returning</button>
+</div>
+</div>
+
+<!-- VERDICT LINE -->
+<div style="background: #FDF1DC; color: #7A3A06; border-radius: 10px; padding: 12px 16px; font-size: 15px"><strong>A new customer costs $111 in ads and brings $105 of profit on the first order.</strong> Only 8 in 100 order again within 90 days, so the second order is not covering the gap yet.</div>
+
+<!-- TILES -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">New customers</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Triple Whale</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">231</div>
+<div style="font-size: 13px; color: #5B6472">Was 209 in all of October. 84 more orders came from returning customers.</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Cost per new customer</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Meta + Google</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">$111</div>
+<div style="font-size: 13px"><span style="background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 1px 8px; font-weight: 600">Goal is $47</span> <span style="color: #5B6472">was $96 in October</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Came back within 90 days</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Shopify</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">8.1%</div>
+<div style="font-size: 13px; color: #5B6472">Of 4,558 people who first bought 90 or more days ago. November buyers are too early to count.</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Average order</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Shopify</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">$142</div>
+<div style="font-size: 13px"><span style="background: #E7F4EC; color: #166534; border-radius: 999px; padding: 1px 8px; font-weight: 600">Up from $112</span> <span style="color: #5B6472">new $136, returning $158</span></div>
+</div>
+</div>
+
+<!-- CHART -->
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Days until a customer orders again</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 14px; font-size: 13px; color: #5B6472"><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #1D4ED8"></span> Share of second orders</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #B45309"></span> Half have reordered by here</span></div>
+</div>
+<div role="img" aria-label="Bar chart of how many days pass between a customer's first and second order. The biggest group is 31 to 45 days. Half of second orders have happened by day 38." style="display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; gap: 10px; font-size: 12px; font-weight: 600; color: #7A3A06; height: 18px">
+<sc-for list="{{buckets}}" as="b" hint-placeholder-count="10"><div style="flex: 1 1 0; min-width: 0; display: flex; justify-content: center; white-space: nowrap">{{b.note}}</div></sc-for>
+</div>
+<div style="display: flex; align-items: flex-end; gap: 10px; height: 180px; border-bottom: 1px solid #E3E6EB">
+<sc-for list="{{buckets}}" as="b" hint-placeholder-count="10">
+<div style="flex: 1 1 0; display: flex; flex-direction: column; height: 100%; justify-content: flex-end">
+<div style="display: flex; align-items: flex-end; width: 100%; justify-content: center; flex-grow: 1">
+<div style="{{b.bar}}"></div>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 10px; font-size: 12px; font-weight: 600">
+<sc-for list="{{buckets}}" as="b" hint-placeholder-count="10"><div style="flex: 1 1 0; text-align: center">{{b.pct}}</div></sc-for>
+</div>
+<div style="display: flex; gap: 10px; font-size: 11px; color: #5B6472">
+<sc-for list="{{buckets}}" as="b" hint-placeholder-count="10"><div style="flex: 1 1 0; text-align: center">{{b.label}}</div></sc-for>
+</div>
+<div style="text-align: center; font-size: 11px; color: #5B6472">Days after the first order</div>
+</div>
+<p style="margin: 0; font-size: 14px"><strong>What this shows:</strong> of the customers who order again, half do it within 38 days and about 8 in 10 within 90 days. After day 90 few come back by themselves, so the reminder email belongs around day 30.</p>
+</section>
+
+<!-- ADS THAT BRING REPEAT CUSTOMERS -->
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Which ads bring customers who come back</h2>
+<a href="TopAds.dc.html" style="font-size: 13px">All ads</a>
+</div>
+<p style="margin: 0; color: #5B6472; font-size: 13px">Counts people whose first order came from the ad at least 90 days ago, so they had time to come back. The average customer is worth $119 after 90 days. Above that is Winning.</p>
+<div style="overflow-x: auto">
+<div role="table" aria-label="Ads and the customers they bring" style="min-width: 680px">
+<div role="row" style="display: grid; grid-template-columns: minmax(240px, 2.4fr) 1fr 1fr 1.2fr 100px; gap: 12px; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #5B6472; border-bottom: 1px solid #E3E6EB">
+<div role="columnheader">Ad</div>
+<div role="columnheader" style="text-align: right">New customers</div>
+<div role="columnheader" style="text-align: right">Came back</div>
+<div role="columnheader" style="text-align: right">90-day value per customer</div>
+<div role="columnheader">Verdict</div>
+</div>
+<sc-for list="{{ads}}" as="ad" hint-placeholder-count="6">
+<div role="row" style="{{ad.row}}">
+<div role="cell" style="display: flex; align-items: center; gap: 10px; min-width: 0">
+<span aria-hidden="true" style="{{ad.thumb}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#FFFFFF" stroke-width="1.6"><rect x="1.5" y="2.5" width="13" height="11" rx="2"></rect><path d="M1.5 11l4-4 3 3 2-2 4 4"></path></svg></span>
+<div style="min-width: 0"><div style="font-weight: 600">{{ad.name}}</div><div style="color: #5B6472; font-size: 12px">{{ad.kind}}</div></div>
+</div>
+<div role="cell" style="text-align: right">{{ad.newc}}</div>
+<div role="cell" style="text-align: right">{{ad.back}}</div>
+<div role="cell" style="text-align: right; font-weight: 600">{{ad.value}}</div>
+<div role="cell"><span style="{{ad.pill}}">{{ad.state}}</span></div>
+</div>
+</sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px"><strong>What this shows:</strong> the plain product photo and the creator video bring fewer buyers than the sale banner, but their buyers come back three times as often. The newest ad has not had 90 days yet, so it is shaded and marked Too early.</p>
+</section>
+
+<!-- FIRST PRODUCT -->
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">First product bought and what they are worth after 12 months</h2>
+<span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Shopify</span>
+</div>
+<div style="overflow-x: auto">
+<div role="table" aria-label="First product bought and customer value after 12 months" style="min-width: 680px">
+<div role="row" style="display: grid; grid-template-columns: minmax(180px, 1.6fr) 1fr 1fr minmax(160px, 1.4fr) 1.1fr; gap: 12px; padding: 8px 10px; font-size: 12px; font-weight: 600; color: #5B6472; border-bottom: 1px solid #E3E6EB">
+<div role="columnheader">First product</div>
+<div role="columnheader" style="text-align: right">Customers</div>
+<div role="columnheader" style="text-align: right">Came back</div>
+<div role="columnheader">Usually buy next</div>
+<div role="columnheader" style="text-align: right">Worth after 12 months</div>
+</div>
+<sc-for list="{{products}}" as="p" hint-placeholder-count="6">
+<div role="row" style="display: grid; grid-template-columns: minmax(180px, 1.6fr) 1fr 1fr minmax(160px, 1.4fr) 1.1fr; gap: 12px; padding: 10px; align-items: center; border-bottom: 1px solid #EEF0F3">
+<div role="cell" style="font-weight: 600">{{p.name}}</div>
+<div role="cell" style="text-align: right">{{p.customers}}</div>
+<div role="cell" style="text-align: right">{{p.back}}</div>
+<div role="cell" style="color: #5B6472">{{p.next}}</div>
+<div role="cell" style="text-align: right; font-weight: 600">{{p.value}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+<p style="margin: 0; font-size: 14px"><strong>What this shows:</strong> people who start with a Gator belt or the Mystery Ball Marker come back almost twice as often as people who start with Shadow Storm Black, the most common first buy. The average customer is worth $136 after 12 months.</p>
+</section>
+
+<!-- DEFINITIONS -->
+<div style="color: #5B6472; font-size: 12px; display: flex; flex-direction: column; gap: 3px">
+<div><strong style="color: #374151">New customer:</strong> a person placing a first paid order. Free and sample orders are left out.</div>
+<div><strong style="color: #374151">Cost per new customer:</strong> all ad spend in the period divided by new customers.</div>
+<div><strong style="color: #374151">Came back:</strong> the same person placed a second paid order. Counted as people, not orders.</div>
+<div><strong style="color: #374151">Value per customer:</strong> everything a customer has paid in the 90 days or 12 months after the first order.</div>
+<div><strong style="color: #374151">Too early:</strong> fewer than 90 days of history, so there is no verdict yet.</div>
+</div>
+
+<p style="margin: 0; color: #5B6472; font-size: 12px">Mock. The verdict, the four tiles, the 38 days, and the first product names, customers and came back rates are real Dartee figures from Locus. The bar heights, the six ads and the 12-month value per product are example.</p>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":2200}}'>
+class Component extends DCLogic {
+renderVals() {
+var rawBuckets = [['0 to 7',10],['8 to 14',11],['15 to 21',10],['22 to 30',11],['31 to 45',15],['46 to 60',10],['61 to 90',11],['91 to 120',7],['121 to 180',8],['181 to 365',7]];
+var buckets = rawBuckets.map(function (r, i) {
+var mark = i === 4;
+return {
+label: r[0],
+pct: r[1] + '%',
+note: mark ? 'Half by day 38' : '',
+bar: 'width: 70%; max-width: 56px; border-radius: 4px 4px 0 0; background: ' + (mark ? '#B45309' : '#1D4ED8') + '; height: ' + Math.round(r[1] / 15 * 100) + '%'
+};
+});
+
+var pills = {
+'Winning': 'background: #E7F4EC; color: #166534',
+'Losing': 'background: #FCE9E7; color: #B42318',
+'Too early': 'background: #E3E6EB; color: #374151'
+};
+var rawAds = [
+['373 Still, black belt on green', 'Photo, live since Jul 14', '#14532D', '142', '21 (15%)', '$148', 'Winning'],
+['Trybe creator video, first round', 'Video, live since Aug 3', '#1E3A8A', '96', '13 (14%)', '$139', 'Winning'],
+['418 Mystery ball marker', 'Photo, live since Jun 30', '#7A3A06', '118', '12 (10%)', '$127', 'Winning'],
+['409 Sale banner', 'Photo, live since Jul 21', '#7F1D1D', '205', '9 (4%)', '$112', 'Losing'],
+['371 Bundle offer', 'Photo, live since Jun 9', '#374151', '87', '3 (3%)', '$109', 'Losing'],
+['429 Black Friday teaser', 'Photo, live since Nov 11', '#5B6472', '9', 'Too early', 'Too early', 'Too early']
+];
+var ads = rawAds.map(function (r) {
+var early = r[6] === 'Too early';
+return {
+name: r[0], kind: r[1], newc: r[3], back: r[4], value: r[5], state: r[6],
+thumb: 'flex: 0 0 40px; width: 40px; height: 40px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: ' + r[2],
+pill: 'border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 600; white-space: nowrap; ' + pills[r[6]],
+row: 'display: grid; grid-template-columns: minmax(240px, 2.4fr) 1fr 1fr 1.2fr 100px; gap: 12px; padding: 10px; align-items: center; border-bottom: 1px solid #EEF0F3; ' + (early ? 'background: #F5F6F8; color: #5B6472' : '')
+};
+});
+
+var products = [
+{ name: 'Shadow Storm Black', customers: '974', back: '6.3%', next: 'Midnight Black Caiman', value: '$128' },
+{ name: 'Mystery Ball Marker', customers: '621', back: '10.8%', next: 'Albino Gator', value: '$141' },
+{ name: 'Storm Trooper White', customers: '614', back: '6.5%', next: 'Shadow Storm Black', value: '$129' },
+{ name: 'Midnight Black Caiman', customers: '600', back: '9.0%', next: 'Mystery Ball Marker', value: '$138' },
+{ name: 'Albino Gator', customers: '426', back: '11.7%', next: 'Mystery Ball Marker', value: '$152' },
+{ name: 'Bayou Brown Gator', customers: '418', back: '9.2%', next: 'Midnight Black Caiman', value: '$144' }
+];
+
+return { buckets: buckets, ads: ads, products: products };
+}
+}
+</script>
+</body>
+</html>

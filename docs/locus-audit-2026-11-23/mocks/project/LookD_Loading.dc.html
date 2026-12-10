@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look D, Night Signal: Loading screen and logo sheet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+<link rel="stylesheet" href="./themeD.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.ld-root{position:relative;width:1360px;height:860px;display:grid;grid-template-columns:908px 452px;overflow:hidden;background:var(--bg);color:var(--ink);font-family:var(--sans)}
+
+/* ---- left: the loading screen ---- */
+.ld-stage{position:relative;overflow:hidden;display:grid;place-items:center}
+.ld-stage::before{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(180,196,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(180,196,255,.07) 1px,transparent 1px);
+  background-size:44px 44px;background-position:center center;
+  -webkit-mask-image:radial-gradient(420px 340px at 50% 46%,#000,transparent 75%);mask-image:radial-gradient(420px 340px at 50% 46%,#000,transparent 75%)}
+.ld-note{position:absolute;left:32px;top:28px;margin:0}
+.ld-spec{position:absolute;left:32px;bottom:28px;margin:0;color:var(--faint);font-family:var(--mono);font-size:11px;letter-spacing:.02em}
+.ld-center{position:relative;display:grid;justify-items:center;margin-top:-18px}
+.ld-halo{position:absolute;left:50%;top:66px;width:520px;height:520px;margin:-260px 0 0 -260px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgba(79,216,255,.24),rgba(129,140,248,.14) 42%,rgba(129,140,248,0) 72%);
+  animation:ld-breathe 2.2s ease-in-out infinite}
+.ld-mark{position:relative;display:block;width:132px;height:132px;overflow:visible}
+.ld-l{stroke-dasharray:1 2;stroke-dashoffset:0;animation:ld-draw 2.2s ease-in-out infinite}
+.ld-pt{transform-box:fill-box;transform-origin:center;animation:ld-pt 2.2s ease-in-out infinite}
+.ld-ping{fill:none;stroke:#4FD8FF;stroke-width:1;opacity:0;transform-box:fill-box;transform-origin:center;animation:ld-ping 2.2s ease-out infinite}
+.ld-ping.b{animation-delay:.22s}
+.ld-word{position:relative;display:block;height:46px;width:auto;margin-top:22px;overflow:visible}
+.ld-track{position:relative;width:184px;height:2px;margin-top:34px;border-radius:2px;background:rgba(180,196,255,.10);overflow:hidden}
+.ld-track i{position:absolute;top:0;bottom:0;left:0;width:42%;border-radius:2px;background:var(--grad);animation:ld-slide 2.2s ease-in-out -0.9s infinite}
+.ld-msg{margin:16px 0 0;font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+@keyframes ld-draw{0%,44%{stroke-dashoffset:0}58%{stroke-dashoffset:-1.1}58.01%{stroke-dashoffset:1.1}88%,100%{stroke-dashoffset:0}}
+@keyframes ld-pt{0%{transform:scale(1);opacity:1}18%{transform:scale(1.16);opacity:1}40%{transform:scale(1);opacity:1}52%,86%{transform:scale(.2);opacity:0}94%{transform:scale(1.22);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes ld-ping{0%{transform:scale(1);opacity:.75}42%{transform:scale(4.6);opacity:0}100%{transform:scale(4.6);opacity:0}}
+@keyframes ld-breathe{0%,100%{opacity:.75;transform:scale(1)}22%{opacity:1;transform:scale(1.05)}58%{opacity:.5;transform:scale(.96)}}
+@keyframes ld-slide{0%{transform:translateX(-105%)}100%{transform:translateX(245%)}}
+@media (prefers-reduced-motion:reduce){
+  .ld-l,.ld-pt,.ld-ping,.ld-halo,.ld-track i{animation:none}
+  .ld-ping{opacity:0}
+  .ld-track i{width:100%;opacity:.6}
+}
+
+/* ---- right: the logo sheet ---- */
+.ld-sheet{position:relative;padding:28px 30px 0 30px;display:flex;flex-direction:column;background:linear-gradient(180deg,rgba(15,20,34,.72),rgba(10,14,26,.9))}
+.ld-sheet::before{content:"";position:absolute;top:0;left:0;bottom:0;width:1px;background:linear-gradient(180deg,rgba(79,216,255,.45),rgba(129,140,248,.22) 25%,rgba(180,196,255,.07) 60%,rgba(180,196,255,0))}
+.ld-sheet h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.ld-row{margin-top:25px}
+.ld-row .cap{display:flex;align-items:baseline;gap:8px;margin-bottom:9px}
+.ld-row .cap b{font-size:13px;font-weight:600;color:var(--ink)}
+.ld-row .cap span{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--muted)}
+.ld-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ld-sw{position:relative;display:grid;place-items:center;border-radius:16px;overflow:hidden}
+.ld-sw.dk{background:radial-gradient(180px 120px at 0% 0%,rgba(79,216,255,.14),rgba(79,216,255,0) 70%),radial-gradient(180px 120px at 100% 0%,rgba(129,140,248,.14),rgba(129,140,248,0) 70%),#0B0F1C;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 0 0 1px rgba(180,196,255,.08)}
+.ld-sw.lt{background:linear-gradient(180deg,#FFFFFF,#F1F4FB);box-shadow:inset 0 1px 0 #fff,0 12px 28px -14px rgba(0,0,0,.7)}
+.ld-sw svg{display:block;overflow:visible}
+.ld-icon{border-radius:15px}
+.ld-sw.dk .ld-icon{box-shadow:0 10px 26px -8px rgba(79,216,255,.55),0 4px 10px -2px rgba(0,0,0,.6)}
+.ld-sw.lt .ld-icon{box-shadow:0 10px 22px -8px rgba(56,120,248,.5),0 2px 5px rgba(16,24,40,.18)}
+.ld-tab{align-self:end;display:flex;align-items:center;gap:8px;width:150px;height:32px;padding:0 10px;border-radius:9px 9px 0 0;font-size:12px;font-weight:500;line-height:1}
+.ld-tab svg.fav{width:16px;height:16px;flex:none}
+.ld-tab .x{margin-left:auto;font-size:13px;line-height:1;opacity:.55}
+.ld-sw.dk .ld-tab{background:#1B2238;color:#EEF2FF;box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.ld-sw.lt .ld-tab{background:#FFFFFF;color:#101218;box-shadow:0 -1px 3px rgba(16,24,40,.08)}
+.ld-sw.tabs{place-items:end center}
+.ld-sw.tabs.dk{background:#05070E}
+.ld-sw.tabs.lt{background:#DDE2EC}
+</style>
+</helmet>
+<div class="ld-root">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="t-logo-g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EEAD4"></stop><stop offset=".5" stop-color="#38BDF8"></stop><stop offset="1" stop-color="#818CF8"></stop></linearGradient>
+<linearGradient id="ld-g-lt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#14B8A6"></stop><stop offset=".5" stop-color="#0EA5E9"></stop><stop offset="1" stop-color="#6366F1"></stop></linearGradient>
+<linearGradient id="ld-g-icon" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#5EEAD4"></stop><stop offset=".48" stop-color="#38BDF8"></stop><stop offset="1" stop-color="#818CF8"></stop></linearGradient>
+<linearGradient id="ld-g-shine" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity=".38"></stop><stop offset=".55" stop-color="#FFFFFF" stop-opacity="0"></stop></linearGradient>
+</defs></svg>
+
+<section class="ld-stage t-aurora" aria-label="Loading screen">
+<p class="ld-note t-eyebrow"><i></i>Loading screen</p>
+<div class="ld-center" role="status" aria-label="Locus is loading">
+<div class="ld-halo"></div>
+<svg class="ld-mark" viewBox="3 -2 48 48" role="img" aria-label="Locus">
+<circle class="ld-ping" cx="31" cy="19" r="4.5"></circle>
+<circle class="ld-ping b" cx="31" cy="19" r="4.5"></circle>
+<path class="ld-l" pathLength="1" d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#EEF2FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path>
+<g class="ld-pt"><circle class="t-pt" cx="31" cy="19" r="4.5" fill="url(#t-logo-g)"></circle></g>
+</svg>
+<svg class="ld-word" viewBox="59 8 79 34" role="img" aria-label="locus">
+<g font-family="'IBM Plex Sans',Inter,system-ui,sans-serif" font-size="30" font-weight="600" fill="#EEF2FF"><text x="66.600" y="34" text-anchor="end">l</text><text x="75" y="34" text-anchor="middle">o</text><text x="83.400" y="34" letter-spacing="-0.9">cus</text></g>
+
+</svg>
+<div class="ld-track"><i></i></div>
+<p class="ld-msg">Getting your numbers</p>
+</div>
+<p class="ld-spec">2.2s loop, ease in out. The line draws, the point lands, a signal goes out. Holds still when motion is turned off.</p>
+</section>
+
+<aside class="ld-sheet" aria-label="Logo sheet">
+<span class="t-eyebrow" style="margin-bottom: 8px"><i></i>Logo sheet</span>
+<h2>The L and the point</h2>
+
+<div class="ld-row">
+<div class="cap"><b>Mark</b><span>ON DARK, ON LIGHT</span></div>
+<div class="ld-pair">
+<div class="ld-sw dk" style="height: 150px"><svg viewBox="3 -2 48 48" style="width: 88px; height: 88px" role="img" aria-label="Locus mark on dark"><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#EEF2FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle class="t-pt" cx="31" cy="19" r="4.5" fill="url(#t-logo-g)"></circle></svg></div>
+<div class="ld-sw lt" style="height: 150px"><svg viewBox="3 -2 48 48" style="width: 88px; height: 88px" role="img" aria-label="Locus mark on light"><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#0B1020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.5" fill="url(#ld-g-lt)"></circle></svg></div>
+</div>
+</div>
+
+<div class="ld-row">
+<div class="cap"><b>Mark and wordmark</b><span>MENU, SIGN IN, EMAILS</span></div>
+<div class="ld-pair">
+<div class="ld-sw dk" style="height: 120px"><svg viewBox="0 0 142 48" style="height: 52px; width: auto" role="img" aria-label="Locus on dark"><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#EEF2FF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle class="t-pt" cx="31" cy="19" r="4.5" fill="url(#t-logo-g)"></circle><g font-family="'IBM Plex Sans',Inter,system-ui,sans-serif" font-size="30" font-weight="600" fill="#EEF2FF"><text x="66.600" y="34" text-anchor="end">l</text><text x="75" y="34" text-anchor="middle">o</text><text x="83.400" y="34" letter-spacing="-0.9">cus</text></g></svg></div>
+<div class="ld-sw lt" style="height: 120px"><svg viewBox="0 0 142 48" style="height: 52px; width: auto" role="img" aria-label="Locus on light"><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#0B1020" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.5" fill="url(#ld-g-lt)"></circle><g font-family="'IBM Plex Sans',Inter,system-ui,sans-serif" font-size="30" font-weight="600" fill="#0B1020"><text x="66.600" y="34" text-anchor="end">l</text><text x="75" y="34" text-anchor="middle">o</text><text x="83.400" y="34" letter-spacing="-0.9">cus</text></g></svg></div>
+</div>
+</div>
+
+<div class="ld-row">
+<div class="cap"><b>App icon</b><span>64 PX, HOME SCREEN</span></div>
+<div class="ld-pair">
+<div class="ld-sw dk" style="height: 140px"><svg class="ld-icon" viewBox="0 0 64 64" style="width: 64px; height: 64px" role="img" aria-label="Locus app icon on dark"><rect width="64" height="64" rx="15" fill="url(#ld-g-icon)"></rect><rect width="64" height="64" rx="15" fill="url(#ld-g-shine)"></rect><g transform="translate(32 32) scale(1.16) translate(-27 -22)"><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#06101F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.5" fill="#FFFFFF"></circle></g></svg></div>
+<div class="ld-sw lt" style="height: 140px"><svg class="ld-icon" viewBox="0 0 64 64" style="width: 64px; height: 64px" role="img" aria-label="Locus app icon on light"><rect width="64" height="64" rx="15" fill="url(#ld-g-icon)"></rect><rect width="64" height="64" rx="15" fill="url(#ld-g-shine)"></rect><g transform="translate(32 32) scale(1.16) translate(-27 -22)"><path d="M14 8 V26 A10 10 0 0 0 24 36 H40" fill="none" stroke="#06101F" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.5" fill="#FFFFFF"></circle></g></svg></div>
+</div>
+</div>
+
+<div class="ld-row">
+<div class="cap"><b>Browser tab icon</b><span>16 PX</span></div>
+<div class="ld-pair">
+<div class="ld-sw tabs dk" style="height: 92px"><div class="ld-tab"><svg class="fav" viewBox="0 0 16 16" role="img" aria-label="Locus tab icon on dark"><rect width="16" height="16" rx="4" fill="url(#ld-g-icon)"></rect><path d="M5 3.600 V8.600 A2.600 2.600 0 0 0 7.600 11.200 H11.800" fill="none" stroke="#06101F" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="10.100" cy="5.900" r="1.600" fill="#FFFFFF"></circle></svg>Locus<span class="x">×</span></div></div>
+<div class="ld-sw tabs lt" style="height: 92px"><div class="ld-tab"><svg class="fav" viewBox="0 0 16 16" role="img" aria-label="Locus tab icon on light"><rect width="16" height="16" rx="4" fill="url(#ld-g-icon)"></rect><path d="M5 3.600 V8.600 A2.600 2.600 0 0 0 7.600 11.200 H11.800" fill="none" stroke="#06101F" stroke-width="2.100" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="10.100" cy="5.900" r="1.600" fill="#FFFFFF"></circle></svg>Locus<span class="x">×</span></div></div>
+</div>
+</div>
+</aside>
+</div>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</x-dc>
+</body>
+</html>

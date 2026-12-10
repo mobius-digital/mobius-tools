@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: Profile</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.pf{display:inline-block;width:34px;height:34px;border-radius:50%;overflow:hidden;flex:none;background:var(--pf,#D9D2C7);box-shadow:inset 0 0 0 1px rgba(28,20,10,.08)}
+.pf svg{display:block;width:100%;height:100%;stroke:none}
+.pf.sm{width:22px;height:22px}.pf.lg{width:76px;height:76px}.pf.xl{width:112px;height:112px}
+.pf.ring{box-shadow:0 0 0 3px #fff,0 0 0 4px rgba(28,20,10,.10),0 12px 26px -12px rgba(28,20,10,.35)}
+.pr-cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:48px;align-items:start}
+.pr-f{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:16px;align-items:center;min-height:66px;border-top:1px solid var(--line)}
+.pr-f:first-child{border-top:0}
+.pr-f .l{font-size:13.5px;color:var(--muted)}
+.pr-f .v{font-size:15.5px;font-weight:600;letter-spacing:-.012em;color:var(--ink)}
+.pr-f .n{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--faint)}
+.pr-h h2{margin:0 0 4px;font-size:16px;font-weight:600;letter-spacing:-.015em}
+.pr-ex{display:grid;gap:8px;padding:12px 0}
+.pr-card{background:#fff;border-radius:14px;padding:13px 15px;box-shadow:var(--sh-1);font-size:13.5px}
+.pr-card b{font-weight:600}
+.pr-card .t{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.pr-card .b{display:block;margin-top:2px;color:var(--ink-2)}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1000px; height: 1000px; overflow: hidden">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Agency menu">
+<a class="t-logo" href="LookE_Home.dc.html"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a>
+<div class="grp">All brands</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Today</a>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav t-plat" href="Meta.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta<span class="n">4</span></a>
+<a class="lk-nav t-plat" href="Google.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google<span class="n">2</span></a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="LookE_WarRoom.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"></path></svg>To send</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Shared links</a>
+<div class="grp">Clients</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Client list</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<a class="lk-nav" href="LookE_Agenda.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6M12 16v4"></path></svg>Meetings</a>
+<div class="grp">Mobius</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 6.5v11M14.8 9.3c-0.6-1.2-5-1.5-5 0.9 0 2.4 5 1.2 5 3.7 0 2.2-4.4 2-5 0.6"></path></svg>Money</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Team</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>Platform status</a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Agency settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top">
+<button type="button" class="lk-btn" aria-label="Filter by brand, now all brands">All brands<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="LookE_MyDay.dc.html" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">4</span></a>
+<a class="lk-btn" href="LookE_Bell.dc.html" aria-label="Notifications, 2 need you" style="position: relative; width: 34px; padding: 0; color: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg><span class="t-count ink" style="position: absolute; top: -6px; right: -7px; height: 18px; min-width: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px #fff">2</span></a>
+<a href="LookE_Profile.dc.html" style="display: inline-flex"><span class="pf " role="img" aria-label="Ahsan" style="--pf: #D9D2C7"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2F3A4D" d="M2 25c0-5.600 4.300-8.300 10-8.300s10 2.700 10 8.300z"></path><path fill="#C6946F" d="M10 13.500h4v3.600a2 2 0 0 1-4 0z"></path><circle fill="#C6946F" cx="12" cy="10" r="4.200"></circle><path fill="#231C17" d="M7.600 10.200a4.400 4.700 0 0 1 8.800 0c-1.500-.300-2.800-1.200-3.700-2.500-1.100 1.500-2.900 2.400-5.100 2.500z"></path></svg></span></a>
+</header>
+<main class="page" style="gap: 28px">
+<section class="t-hero t-line" style="padding: 26px 32px">
+<div class="t-hero-h" style="align-items: center; gap: 24px">
+<span class="pf xl ring" role="img" aria-label="Ahsan" style="--pf: #D9D2C7"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2F3A4D" d="M2 25c0-5.600 4.300-8.300 10-8.300s10 2.700 10 8.300z"></path><path fill="#C6946F" d="M10 13.500h4v3.600a2 2 0 0 1-4 0z"></path><circle fill="#C6946F" cx="12" cy="10" r="4.200"></circle><path fill="#231C17" d="M7.600 10.200a4.400 4.700 0 0 1 8.800 0c-1.500-.300-2.800-1.200-3.700-2.500-1.100 1.500-2.900 2.400-5.100 2.500z"></path></svg></span>
+<div>
+<span class="t-eyebrow">Your profile</span>
+<h1 style="margin-top: 6px">Ahsan <span class="t-serif t-grad-text">Abidi</span></h1>
+<p>Creative strategist, 4 brands</p>
+</div>
+<span class="lk-sp"></span>
+<div style="display: grid; gap: 8px; justify-items: end">
+<div class="row" style="gap: 10px"><button type="button" class="lk-btn t-ghost">I'm out today</button><button type="button" class="lk-btn primary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3.500l1.500-2h6l1.500 2H20v11H4z"></path><circle cx="12" cy="13" r="3.500"></circle></svg>Change photo</button></div>
+<span class="lk-stat good" style="font-size: 12.5px">Photo from Slack</span>
+</div>
+</div>
+</section>
+
+<nav class="lk-tabs" aria-label="Profile sections"><a class="on" href="LookE_Profile.dc.html">Profile</a><a href="#">Notifications</a><a href="#">Sign-in</a></nav>
+
+<div class="pr-cols">
+<section>
+<div class="pr-f"><span class="l">Name</span><span class="v">Ahsan</span><span class="n">What the team sees</span></div>
+<div class="pr-f"><span class="l">Role</span><span class="v">Creative strategist</span><span class="n"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg>Set by Cole</span></div>
+<div class="pr-f"><span class="l">Brands</span><span class="v">Grunk Dolfer, Lucky Golf, VetriPaws, SpeedIn</span><span class="n"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg>Set by Cole</span></div>
+<div class="pr-f"><span class="l">Time zone</span><span class="v">Central Time, 9:41am now</span><span class="n">Due times use this</span></div>
+<div class="pr-f"><span class="l">Working hours</span><span class="v">9:00am to 5:00pm, Mon to Fri</span><span class="n">Teammates see when you are off</span></div>
+<div class="pr-f"><span class="l">Slack</span><span class="v"><span class="lk-stat good" style="font-size: 15px; font-weight: 600; color: var(--ink)">Linked as @Ahsan Abidi</span></span><span class="n">Reminders go here</span></div>
+</section>
+<aside class="t-band" style="padding: 22px 24px 8px">
+<div class="pr-h"><h2>Where your photo shows</h2></div>
+<div class="pr-ex"><span class="lk-cap">A comment</span>
+<div class="pr-card"><span style="display: flex; gap: 10px; align-items: flex-start"><span class="pf " role="img" aria-label="Ahsan" style="--pf: #D9D2C7"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2F3A4D" d="M2 25c0-5.600 4.300-8.300 10-8.300s10 2.700 10 8.300z"></path><path fill="#C6946F" d="M10 13.500h4v3.600a2 2 0 0 1-4 0z"></path><circle fill="#C6946F" cx="12" cy="10" r="4.200"></circle><path fill="#231C17" d="M7.600 10.200a4.400 4.700 0 0 1 8.800 0c-1.500-.300-2.800-1.200-3.700-2.500-1.100 1.500-2.900 2.400-5.100 2.500z"></path></svg></span><span><b>Ahsan</b> <span class="t">2h</span><span class="b">Which hook goes first?</span></span></span></div></div>
+<div class="pr-ex"><span class="lk-cap">A task row</span>
+<div class="pr-card"><span style="display: flex; gap: 10px; align-items: center"><span class="pf sm" role="img" aria-label="Ahsan" style="--pf: #D9D2C7"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2F3A4D" d="M2 25c0-5.600 4.300-8.300 10-8.300s10 2.700 10 8.300z"></path><path fill="#C6946F" d="M10 13.500h4v3.600a2 2 0 0 1-4 0z"></path><circle fill="#C6946F" cx="12" cy="10" r="4.200"></circle><path fill="#231C17" d="M7.600 10.200a4.400 4.700 0 0 1 8.800 0c-1.500-.300-2.800-1.200-3.700-2.500-1.100 1.500-2.900 2.400-5.100 2.500z"></path></svg></span><span class="b" style="margin: 0; flex: 1; color: var(--ink); font-weight: 550">Send Ravo the Jett-2 recut brief</span><span class="t">Wed</span></span></div></div>
+<div class="pr-ex"><span class="lk-cap">A meeting promise</span>
+<div class="pr-card"><span style="display: flex; gap: 10px; align-items: center"><span class="pf sm" role="img" aria-label="Ahsan" style="--pf: #D9D2C7"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#2F3A4D" d="M2 25c0-5.600 4.300-8.300 10-8.300s10 2.700 10 8.300z"></path><path fill="#C6946F" d="M10 13.500h4v3.600a2 2 0 0 1-4 0z"></path><circle fill="#C6946F" cx="12" cy="10" r="4.200"></circle><path fill="#231C17" d="M7.600 10.200a4.400 4.700 0 0 1 8.800 0c-1.500-.300-2.800-1.200-3.700-2.500-1.100 1.500-2.900 2.400-5.100 2.500z"></path></svg></span><span class="b" style="margin: 0; flex: 1"><b>Ahsan</b> sends the Jett-2 brief</span><span class="t">by Wed</span></span></div></div>
+</aside>
+</div>
+
+<p class="lk-foot">Mock. Name, role and brands are from Locus. Time zone, hours and the three previews are examples.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1000}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Locus look, round 3 demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="saas-look.css">
+<style>
+  /* demo layout only, not part of the spec */
+  .shell{display:grid;grid-template-columns:var(--side-w) 1fr;min-height:100vh}
+  .main{min-width:0}
+  .page{padding:var(--sp-2) var(--sp-6) var(--sp-12);display:grid;gap:var(--sp-5);max-width:1180px}
+  .two{display:grid;grid-template-columns:2fr 1fr;gap:var(--sp-5)}
+  .logo{display:flex;align-items:center;gap:10px;padding:6px 10px 10px;font-weight:650;letter-spacing:-.01em}
+  .logo b{width:24px;height:24px;border-radius:7px;background:linear-gradient(180deg,var(--btn-a),var(--btn-b));box-shadow:0 0 0 1px var(--btn-edge),inset 0 1px 0 rgba(255,255,255,.2)}
+  .row{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}
+  .ai p{margin:0 0 var(--sp-3);font-size:var(--fs-cell);color:var(--ink-2)}
+  .th{display:inline-block}
+  @media (max-width:900px){.shell{grid-template-columns:1fr}.lk-side{display:none}.two{grid-template-columns:1fr}.lk-ask{min-width:0}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"/><stop class="lk-fade-b" offset="1"/></linearGradient>
+  </defs>
+</svg>
+<div class="shell">
+  <aside class="lk-side">
+    <div class="logo"><b></b>Locus</div>
+    <a class="lk-nav on" href="#"><svg viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Home</a>
+    <a class="lk-nav" href="#"><svg viewBox="0 0 24 24"><path d="M3 4h18l-7 8v6l-4 2v-8z"/></svg>Whole funnel</a>
+    <a class="lk-nav" href="#"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"/></svg>Customers</a>
+    <div class="grp"><span class="dot" style="--dot:var(--c-meta)"></span>Meta</div>
+    <a class="lk-nav" href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Live now<span class="n">42</span></a>
+    <a class="lk-nav" href="#"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Load ads<span class="n">6</span></a>
+    <a class="lk-nav" href="#"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Top ads</a>
+    <div class="grp"><span class="dot" style="--dot:var(--c-google)"></span>Google</div>
+    <a class="lk-nav" href="#"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>Live now</a>
+    <div class="grp"><span class="dot" style="--dot:var(--c-amazon)"></span>Amazon</div>
+    <a class="lk-nav" href="#"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Sales</a>
+  </aside>
+  <div class="main">
+    <header class="lk-top scrolled">
+      <div><div class="crumb">Demo brand</div><h1>Home</h1></div>
+      <span class="lk-sp"></span>
+      <button class="lk-ask"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Ask Locus AI<kbd>Ctrl K</kbd></button>
+      <button class="lk-btn" id="th">Dark</button>
+      <button class="lk-btn primary"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New report</button>
+    </header>
+    <div class="page">
+      <div class="lk-tiles">
+        <a class="lk-tile lk-in" href="#"><span class="l">Sales</span><span class="v">$48,210 <span class="lk-pill good">+12.4%</span></span><span class="sub">vs last 7 days</span>
+          <svg class="spk" viewBox="0 0 200 44" preserveAspectRatio="none"><path class="lk-spk-area" d="M0 34 L25 30 L50 32 L75 22 L100 25 L125 16 L150 18 L175 9 L200 6 V44 H0Z"/><path class="lk-spk-line" d="M0 34 L25 30 L50 32 L75 22 L100 25 L125 16 L150 18 L175 9 L200 6"/></svg></a>
+        <a class="lk-tile lk-in" href="#"><span class="l">Ad spend</span><span class="v">$16,940 <span class="lk-pill">+3.1%</span></span><span class="sub">all platforms</span>
+          <svg class="spk" viewBox="0 0 200 44" preserveAspectRatio="none"><path class="lk-spk-area" d="M0 24 L25 22 L50 25 L75 20 L100 22 L125 19 L150 21 L175 18 L200 17 V44 H0Z"/><path class="lk-spk-line" d="M0 24 L25 22 L50 25 L75 20 L100 22 L125 19 L150 21 L175 18 L200 17"/></svg></a>
+        <a class="lk-tile lk-in" href="#"><span class="l">MER</span><span class="v">2.85x <span class="lk-pill good">+0.2</span></span><span class="sub">goal 2.5x</span>
+          <svg class="spk" viewBox="0 0 200 44" preserveAspectRatio="none"><path class="lk-spk-area" d="M0 30 L25 26 L50 28 L75 24 L100 18 L125 20 L150 14 L175 15 L200 11 V44 H0Z"/><path class="lk-spk-line" d="M0 30 L25 26 L50 28 L75 24 L100 18 L125 20 L150 14 L175 15 L200 11"/></svg></a>
+        <a class="lk-tile lk-in" href="#"><span class="l">New customers</span><span class="v">612 <span class="lk-pill bad">-4.0%</span></span><span class="sub">$27.68 each</span>
+          <svg class="spk" viewBox="0 0 200 44" preserveAspectRatio="none"><path class="lk-spk-area" d="M0 12 L25 15 L50 13 L75 19 L100 17 L125 23 L150 21 L175 26 L200 25 V44 H0Z"/><path class="lk-spk-line" d="M0 12 L25 15 L50 13 L75 19 L100 17 L125 23 L150 21 L175 26 L200 25"/></svg></a>
+      </div>
+      <div class="two">
+        <section class="lk-chart">
+          <div class="lk-chart-h"><div><h3>Sales by day</h3><div class="big">$48,210</div></div><span class="lk-sp"></span><span class="lk-pill live good"><i></i>Live</span><button class="lk-btn">Last 7 days</button></div>
+          <svg viewBox="0 0 640 220" role="img" aria-label="Sales by day, last 7 days against the 7 days before">
+            <g class="grid"><line x1="40" x2="640" y1="20" y2="20"/><line x1="40" x2="640" y1="70" y2="70"/><line x1="40" x2="640" y1="120" y2="120"/><line x1="40" x2="640" y1="170" y2="170"/></g>
+            <g class="axis"><text x="0" y="24">$8k</text><text x="0" y="74">$6k</text><text x="0" y="124">$4k</text><text x="0" y="174">$2k</text>
+              <text x="50" y="205">Mon</text><text x="145" y="205">Tue</text><text x="240" y="205">Wed</text><text x="335" y="205">Thu</text><text x="430" y="205">Fri</text><text x="525" y="205">Sat</text><text x="612" y="205">Sun</text></g>
+            <path class="area" d="M50 132 C100 120 110 126 155 118 S220 92 250 98 S315 70 345 74 S410 60 440 52 S505 62 535 44 S600 34 630 30 V180 H50Z"/>
+            <path class="line cmp" d="M50 140 C100 136 110 138 155 130 S220 122 250 124 S315 108 345 112 S410 100 440 96 S505 98 535 90 S600 86 630 84"/>
+            <path class="line lk-draw" pathLength="1" d="M50 132 C100 120 110 126 155 118 S220 92 250 98 S315 70 345 74 S410 60 440 52 S505 62 535 44 S600 34 630 30"/>
+            <circle class="pt" cx="630" cy="30" r="4"/>
+          </svg>
+          <p class="lk-chart-read">Sales are <b>12.4%</b> up on the week before. <b>Saturday</b> was the best day at <b>$8,120</b>.</p>
+        </section>
+        <section class="lk-card raised wash ai">
+          <div class="lk-card-h"><h3>Suggestions</h3><span class="lk-pill ai">Locus AI</span></div>
+          <p>Raise the Meta sale campaign. It ran <b>3.1x</b> for 3 days against a 2.5x goal.</p>
+          <div class="row"><button class="lk-btn primary">Do it</button><button class="lk-btn">Not now</button></div>
+        </section>
+      </div>
+      <section class="lk-card" style="padding:var(--sp-2) var(--sp-3)">
+        <table class="lk-tbl">
+          <thead><tr><th>Ad</th><th>Platform</th><th>Status</th><th class="num">Spend</th><th class="num">Sales</th><th class="num">ROAS</th></tr></thead>
+          <tbody>
+            <tr class="on"><td><span class="thumb th"></span>Founder story, 15s</td><td><span class="lk-pill"><i style="color:var(--c-meta)"></i>Meta</span></td><td><span class="lk-pill good">Scale</span></td><td class="num">$1,240.00</td><td class="num">41</td><td class="num">3.42x<span class="mbar"><i style="width:86%"></i></span></td></tr>
+            <tr><td><span class="thumb th"></span>Bundle offer, still</td><td><span class="lk-pill"><i style="color:var(--c-meta)"></i>Meta</span></td><td><span class="lk-pill">Keep</span></td><td class="num">$890.50</td><td class="num">22</td><td class="num">2.61x<span class="mbar"><i style="width:65%"></i></span></td></tr>
+            <tr><td><span class="thumb th"></span>Brand search</td><td><span class="lk-pill"><i style="color:var(--c-google)"></i>Google</span></td><td><span class="lk-pill warn">Watch</span></td><td class="num">$412.10</td><td class="num">9</td><td class="num">2.05x<span class="mbar"><i style="width:51%"></i></span></td></tr>
+            <tr><td><span class="thumb th"></span>Unboxing, creator</td><td><span class="lk-pill"><i style="color:var(--c-tiktok)"></i>TikTok</span></td><td><span class="lk-pill bad">Cut</span></td><td class="num">$305.00</td><td class="num">1</td><td class="num">0.31x<span class="mbar"><i style="width:8%"></i></span></td></tr>
+            <tr><td><span class="thumb th lk-skel"></span><span class="lk-skel">Loading the ad name</span></td><td><span class="lk-skel">Platform</span></td><td><span class="lk-skel">Status</span></td><td class="num"><span class="lk-skel">$000.00</span></td><td class="num"><span class="lk-skel">00</span></td><td class="num"><span class="lk-skel">0.00x</span></td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  </div>
+</div>
+<script>
+  var r=document.documentElement,b=document.getElementById('th');
+  function set(t){r.dataset.theme=t;b.textContent=t==='dark'?'Light':'Dark'}
+  if(location.hash.indexOf('dark')>-1)set('dark');
+  if(location.hash.indexOf('cobalt')>-1)r.dataset.accent='cobalt';
+  b.onclick=function(){set(r.dataset.theme==='dark'?'light':'dark')};
+</script>
+</body>
+</html>

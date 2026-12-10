@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: the final menu</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.m-board{width:1360px;box-sizing:border-box;padding:48px 48px 40px;display:grid;gap:36px}
+.m-head{display:flex;align-items:flex-end;gap:24px}
+.m-key{display:flex;gap:22px;font-size:13px;color:var(--muted);align-items:center;padding-bottom:6px}
+.m-key span{display:inline-flex;align-items:center;gap:7px}
+.m-key b{font-weight:600;color:var(--ink)}
+.m-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;align-items:start}
+.m-col{display:grid;gap:16px;align-content:start}
+.m-title{display:flex;align-items:baseline;gap:10px;padding:0 4px;min-height:26px}
+.m-title h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em;color:var(--ink)}
+.m-title span{font-size:13.5px;color:var(--muted)}
+.m-title .m-n{font-size:13px;font-weight:600;color:var(--faint);font-variant-numeric:tabular-nums}
+.m-frame{position:relative;border-radius:22px;background:var(--rail);overflow:hidden;box-shadow:0 0 0 1px rgba(28,20,10,.07),0 1px 2px rgba(28,20,10,.04),0 24px 48px -30px rgba(28,20,10,.22)}
+.m-top{position:relative;z-index:3;background:#fff;padding:18px 16px 16px;display:grid;gap:12px;box-shadow:0 1px 0 rgba(28,20,10,.07)}
+.m-row{display:flex;align-items:center;gap:8px}
+.m-ico{position:relative;width:34px;padding:0}
+.m-dot{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;box-sizing:border-box;border-radius:999px;background:var(--ink);color:#fff;font-size:10.5px;font-weight:600;line-height:17px;text-align:center;box-shadow:0 0 0 2px #fff}
+.m-brand{display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 4px;font-weight:600;font-size:14px;color:var(--ink)}
+.m-acct{position:relative;display:inline-flex}
+.m-acct .lk-avatar{box-shadow:0 0 0 2px #fff,0 0 0 3.5px var(--ink)}
+.m-pop{position:absolute;right:0;top:calc(100% + 12px);width:188px;padding:6px;border-radius:14px;background:#fff;box-shadow:0 0 0 1px rgba(28,20,10,.08),0 16px 36px -10px rgba(28,20,10,.28);display:grid;gap:1px}
+.m-pop-h{display:grid;padding:8px 10px 9px;margin-bottom:5px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--muted);line-height:1.35}
+.m-pop-h b{font-size:13.5px;font-weight:600;color:var(--ink)}
+.m-pop a{display:flex;align-items:center;gap:9px;height:34px;padding:0 10px;border-radius:9px;font-size:13.5px;font-weight:500;color:var(--ink);text-decoration:none}
+.m-pop a:first-of-type{background:var(--bg-sunk);font-weight:600}
+.m-pop a svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.m-pop a span{margin-left:auto;font-size:11.5px;font-weight:500;color:var(--muted)}
+.m-frame .lk-side{width:auto;border-right:0;background:transparent;padding:6px 12px 14px}
+.m-frame .lk-side .grp{margin-top:18px}
+.m-gnote{margin-left:auto;text-transform:none;letter-spacing:0;font-weight:500;font-size:11.5px;color:var(--faint)}
+.m-note{margin-left:2px;font-size:12px;font-weight:400;color:var(--faint)}
+.m-rt{margin-left:auto;display:inline-flex}
+.m-gap{height:10px}
+.m-foot{margin-top:18px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:2px}
+.m-tabs{display:flex;flex-wrap:wrap;gap:0 13px;margin:0 0 7px 19px;padding:1px 6px 2px 19px;border-left:1px solid rgba(28,20,10,.12);font-size:12.5px;line-height:21px;color:var(--muted)}
+.m-tabs span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.lk-nav svg.m-lock,.m-lock{width:11px;height:11px;flex:none;fill:none;stroke:#A8A29A;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.m-who{margin:0;padding:0 4px;font-size:14px;line-height:1.5;color:var(--ink-2)}
+.m-who b{font-weight:600;color:var(--ink)}
+.m-changed{gap:14px;padding:28px 30px 28px}
+.m-count{display:flex;align-items:flex-end;gap:14px}
+.m-count svg{fill:none;stroke:var(--faint);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-bottom:14px}
+.m-old{color:var(--faint);font-weight:500;line-height:1.02;padding-bottom:9px}
+.m-unit{font-size:15px;color:var(--muted);padding-bottom:16px}
+.m-split{margin:-4px 0 0;font-size:13.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.m-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:0}
+.m-list li{display:grid;grid-template-columns:74px 1fr;gap:10px;padding:11px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.45;color:var(--ink-2)}
+.m-list b{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink);padding-top:2px}
+</style>
+</helmet>
+<div class="shell" style="display: block; min-height: 2450px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+<div class="m-board">
+<header class="m-head">
+<div><span class="t-eyebrow">The new Locus</span><h1 class="t-title" style="margin-top: 6px">The final <span class="t-serif t-grad-text">menu</span></h1></div>
+<span class="lk-sp"></span>
+<div class="m-key"><span><b>Bold row</b> a menu item</span><span>Grey line, its tabs</span><span><svg class="m-lock" viewBox="0 0 24 24" role="img" aria-label="team only"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg> team only</span></div>
+</header>
+<div class="m-cols">
+<section class="m-col">
+<div class="m-title"><span class="m-n">1</span><h2>A brand</h2><span>what you see inside Dartee</span></div>
+<div class="m-frame"><div class="m-top">
+<div class="m-row"><a class="t-logo" href="LookE_Home.dc.html" style="padding: 0"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.5" cy="17.5" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a><span class="lk-sp"></span><button type="button" class="lk-btn m-ico" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"></path></svg><span class="m-dot">2</span></button><a class="lk-btn" href="#" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">3</span><svg class="m-lock" viewBox="0 0 24 24" role="img" aria-label="team only"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg></a></div>
+<div class="m-row"><button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><a class="lk-btn t-ghost" href="ClientHome.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a></div>
+<div class="m-row"><a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none; min-width: 0; flex: 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>Ask Locus AI</a><span class="m-acct"><span class="lk-avatar" role="img" aria-label="Cole, account menu open">C</span>
+<div class="m-pop" role="menu" aria-label="Account menu"><div class="m-pop-h"><b>Cole</b><span>Mobius Digital</span></div><a href="#" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-3-3M20 16H6l3 3"></path></svg>Old Locus<span>to Dec 15</span></a><a href="#" role="menuitem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"></path></svg>Sign out</a></div></span></div>
+</div><nav class="lk-side" aria-label="Brand menu">
+<div class="grp">Pinned<span class="m-gnote">up to 5, yours</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg>Suggestions<span class="m-note">Meta</span></a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg>Pace<span class="m-note">This month</span></a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3zM12 14v6"></path></svg>Board<span class="m-note">Production</span></a>
+<div class="m-gap"></div>
+<a class="lk-nav on" href="LookE_Home.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a><div class="m-tabs"><span>Pace</span><span>Week by week</span><span>Profit</span><span>Plan</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a><div class="m-tabs"><span>Whole funnel</span><span>Website steps</span><span>Path to purchase</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a><div class="m-tabs"><span>Snapshot</span><span>LTV</span><span>Repeat orders</span><span>What they buy next</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a><div class="m-tabs"><span>By day</span><span>Products</span><span>Inventory</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a><div class="m-tabs"><span>Pages</span><span>SEO</span></div>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a><div class="m-tabs"><span>Side by side</span><span>Live now</span><span>Changes made</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta</a><div class="m-tabs"><span>Overview</span><span>Live now</span><span>Top ads</span><span>Suggestions<svg class="m-lock" viewBox="0 0 24 24" role="img" aria-label="team only"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg></span><span>Load ads<svg class="m-lock" viewBox="0 0 24 24" role="img" aria-label="team only"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg></span><span>Changes made</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google</a><div class="m-tabs"><span>Overview</span><span>Search terms</span><span>Products and ads</span><span>Suggestions<svg class="m-lock" viewBox="0 0 24 24" role="img" aria-label="team only"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg></span><span>Changes made</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4v10.5a3.5 3.5 0 1 1-3.5-3.5M13.5 4c0.4 2.6 2 4.2 4.5 4.5"></path></svg>TikTok<span class="m-note">totals only</span></a>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5c5 4.6 12 4.6 17 0M17 9.5l3.5 1-1 3.5"></path></svg>Amazon</a><div class="m-tabs"><span>Overview</span><span>Search</span><span>Products</span></div>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"></path></svg>Email &amp; SMS</a><div class="m-tabs"><span>Snapshot</span><span>Campaigns</span><span>Flows</span><span>List Growth</span></div>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"></path></svg>Creative review</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c0.7 0.7 1 1.5 1 2.5h6c0-1 0.3-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg>What works</a><div class="m-tabs"><span>Learned</span><span>Hooks</span><span>Ad type</span><span>Copy</span><span>Angles</span><span>Landing pages</span><span>Competitors</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a><div class="m-tabs"><span>Board</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a><div class="m-tabs"><span>To review</span><span>Videos</span><span>People</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a><div class="m-tabs"><span>Photos</span><span>Footage</span><span>Reference ads</span></div>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday<span class="m-note">in season</span></a><div class="m-tabs"><span>Pace</span><span>Plan</span></div>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div class="m-gap"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="m-foot">
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Brand settings<span class="m-rt"><svg class="m-lock" viewBox="0 0 24 24" role="img" aria-label="team only"><path d="M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3"></path></svg></span></a><div class="m-tabs"><span>Goals</span><span>Brand</span><span>Integrations</span><span>People and sending</span></div>
+</div>
+</nav></div>
+<p class="m-who"><b>Who uses it:</b> the Mobius team, working on one brand.</p>
+</section>
+<div class="m-col" style="gap: 28px">
+<section class="m-col">
+<div class="m-title"><span class="m-n">2</span><h2>The agency</h2><span>all brands</span></div>
+<div class="m-frame"><div class="m-top">
+<div class="m-row"><a class="t-logo" href="LookE_Home.dc.html" style="padding: 0"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.5" cy="17.5" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a><span class="lk-sp"></span><button type="button" class="lk-btn m-ico" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"></path></svg><span class="m-dot">5</span></button><a class="lk-btn" href="#" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">3</span></a></div>
+<div class="m-row"><button type="button" class="lk-btn" aria-label="Switch brand, now all brands"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All brands<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="m-row"><a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none; min-width: 0; flex: 1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"></path></svg>Ask Locus AI</a><span class="lk-avatar" role="img" aria-label="Cole">C</span></div>
+</div><nav class="lk-side" aria-label="Agency menu">
+<div class="grp">All brands</div>
+<a class="lk-nav on" href="AgencyToday.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Today</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a><div class="m-tabs"><span>Pace</span><span>Profit</span></div>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a><div class="m-tabs"><span>Side by side</span><span>Changes made</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta</a><div class="m-tabs"><span>Suggestions</span><span>Overview</span><span>Load ads</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google</a><div class="m-tabs"><span>Suggestions</span><span>Overview</span><span>Search terms</span></div>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a><div class="m-tabs"><span>Pipeline</span><span>Needs someone</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a><div class="m-tabs"><span>To review</span><span>By brand</span></div>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday<span class="m-note">in season</span></a><div class="m-tabs"><span>Pace</span><span>Plan</span></div>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12l16-8-6 16-3-7z"></path></svg>To send</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Shared links</a>
+<div class="grp">Clients</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Client list</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6M12 16v4"></path></svg>Meetings</a><div class="m-tabs"><span>Agenda</span><span>Pre-read</span><span>Run the meeting</span><span>Past meetings</span></div>
+<div class="grp">Mobius</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 6.5v11M14.8 9.3c-0.6-1.2-5-1.5-5 0.9 0 2.4 5 1.2 5 3.7 0 2.2-4.4 2-5 0.6"></path></svg>Money</a><div class="m-tabs"><span>Billing</span><span>Margin</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Team</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg>Platform status</a>
+<div class="m-foot">
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Agency settings</a><div class="m-tabs"><span>Clients</span><span>Team</span><span>Integrations</span><span>Ask Locus</span><span>How we run ads</span><span>Sending and notifications</span></div>
+</div>
+</nav></div>
+<p class="m-who"><b>Who uses it:</b> Cole and the team, across every brand.</p>
+</section>
+<section class="t-hero t-line m-changed">
+<span class="t-eyebrow">What changed from today's Locus</span>
+<div class="m-count"><span class="t-num xl m-old">127</span><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px"><path d="M4 12h16M14 6l6 6-6 6"></path></svg><span class="t-hero-num">93</span><span class="m-unit">screens</span></div>
+<p class="m-split">Brand 83 to 63. Agency 42 to 27. Meetings 3.</p>
+<ul class="m-list">
+<li><b>Removed</b>Money leaks. Its rows moved into Suggestions, Website and Email.</li>
+<li><b>Removed</b>Benchmarks. Agency TikTok and Amazon, until a second brand spends.</li>
+<li><b>Merged</b>Costs into Profit. Week ahead into Calendar.</li>
+<li><b>Merged</b>Billing and Margin into Money. Requests is one list.</li>
+<li><b>Merged</b>Brand settings, 8 tabs down to 4.</li>
+<li><b>New</b>What works, under Creative. Pipeline, for the agency. Pinned.</li>
+</ul>
+</section>
+</div>
+<section class="m-col">
+<div class="m-title"><span class="m-n">3</span><h2>What a client sees</h2></div>
+<div class="m-frame"><div class="m-top">
+<div class="m-row"><a class="t-logo" href="LookE_Home.dc.html" style="padding: 0"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.5" cy="17.5" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a><span class="lk-sp"></span><button type="button" class="lk-btn m-ico" aria-label="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4zM10 21a2 2 0 0 0 4 0"></path></svg><span class="m-dot">1</span></button><span class="lk-avatar" role="img" aria-label="Client account">D</span></div>
+<div class="m-row"><span class="m-brand"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf</span></div>
+</div><nav class="lk-side" aria-label="Client menu">
+<div class="m-gap"></div>
+<a class="lk-nav on" href="ClientHome.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a><div class="m-tabs"><span>Pace</span><span>Week by week</span><span>Profit</span><span>Plan</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a><div class="m-tabs"><span>Whole funnel</span><span>Website steps</span><span>Path to purchase</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a><div class="m-tabs"><span>Snapshot</span><span>LTV</span><span>Repeat orders</span><span>What they buy next</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a><div class="m-tabs"><span>By day</span><span>Products</span><span>Inventory</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a><div class="m-tabs"><span>Pages</span><span>SEO</span></div>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a><div class="m-tabs"><span>Side by side</span><span>Live now</span><span>Changes made</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta</a><div class="m-tabs"><span>Overview</span><span>Live now</span><span>Top ads</span><span>Changes made</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google</a><div class="m-tabs"><span>Overview</span><span>Search terms</span><span>Products and ads</span><span>Changes made</span></div>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4v10.5a3.5 3.5 0 1 1-3.5-3.5M13.5 4c0.4 2.6 2 4.2 4.5 4.5"></path></svg>TikTok<span class="m-note">totals only</span></a>
+<a class="lk-nav t-plat" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5c5 4.6 12 4.6 17 0M17 9.5l3.5 1-1 3.5"></path></svg>Amazon</a><div class="m-tabs"><span>Overview</span><span>Search</span><span>Products</span></div>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"></path></svg>Email &amp; SMS</a><div class="m-tabs"><span>Snapshot</span><span>Campaigns</span><span>Flows</span><span>List Growth</span></div>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"></path></svg>Creative review</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c0.7 0.7 1 1.5 1 2.5h6c0-1 0.3-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg>What works</a><div class="m-tabs"><span>Learned</span><span>Hooks</span><span>Ad type</span><span>Copy</span><span>Angles</span><span>Landing pages</span><span>Competitors</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a><div class="m-tabs"><span>Board</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a><div class="m-tabs"><span>To review</span><span>Videos</span><span>People</span></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a><div class="m-tabs"><span>Photos</span><span>Footage</span><span>Reference ads</span></div>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday<span class="m-note">in season</span></a><div class="m-tabs"><span>Pace</span><span>Plan</span></div>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div class="m-gap"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+</nav></div>
+<p class="m-who"><b>Who uses it:</b> the client, on their own brand only. No Pinned, Suggestions, Load ads, My day, settings or Ask chat.</p>
+</section>
+</div>
+<p class="lk-foot">Mock. Menu names are the game plan of Nov 24. Counts on badges are examples.</p>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":2450}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

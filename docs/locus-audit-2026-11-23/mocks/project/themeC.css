@@ -1,0 +1,255 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&family=Instrument+Serif:ital@0;1&display=swap');
+/* ==========================================================================
+   LOCUS LOOK DIRECTION C: "Warm Paper" (2026-11-24). Link AFTER look.css.
+   Warm paper page, soft white cards, ONE coral-to-amber gradient.
+   The gradient means importance and place: one hero tile, the lead chart
+   series, the primary action, the active menu item, the Locus AI jewel.
+   Data marks stay thin and flat; good / warn / bad stay solid.
+   New classes are prefixed t-. No em dashes.
+   ========================================================================== */
+
+/* ---------- tokens ---------- */
+:root,:root[data-theme="light"]{
+  --bg-sunk:#F1E9DD; --bg:#FBF7F1; --surface:#FFFFFF; --surface-2:#FBF6EF; --surface-raised:#FFFFFF;
+  --band:#F3ECE2; --rail:#F6EFE5;
+  --ink:#1F1A17; --ink-2:#4A413B; --muted:#6E635A; --faint:#7F746A;
+  --line:rgba(80,50,20,.08); --line-strong:rgba(80,50,20,.15);
+  --g1:#FF5A4E; --g2:#FF8A3D; --g3:#FFB02E;
+  --grad:linear-gradient(120deg,var(--g1) 0%,var(--g2) 52%,var(--g3) 100%);
+  --grad-btn:linear-gradient(180deg,#FF9A4D 0%,#FFB02E 100%);
+  --grad-deep:linear-gradient(100deg,#D9382A 0%,#E0561A 55%,#D97400 100%);
+  --brand:#FF6A45; --brand-ink:#C2410C; --brand-soft:#FFF1E6; --brand-line:#FFD3B5; --brand-rgb:255,106,69;
+  --accent:#0F766E; --accent-soft:#E3F1EF;
+  --btn-a:#FF8A3D; --btn-b:#FFB02E; --btn-ink:#1F1A17; --btn-edge:rgba(176,84,8,.38);
+  --good:#177A4F; --good-bg:#E4F3EA; --warn:#8A6100; --warn-bg:#FBF0D2; --bad:#B4233C; --bad-bg:#FBE6EA;
+  --c-meta:#2F6FED; --c-google:#C79A00; --c-tiktok:#0FA3A3; --c-amazon:#8B5E34; --c-email:#8B5CF6;
+  --sh-1:0 1px 2px rgba(80,50,20,.05),0 8px 20px -6px rgba(80,50,20,.10);
+  --sh-2:0 1px 2px rgba(80,50,20,.06),0 10px 24px -6px rgba(80,50,20,.13),0 24px 48px -16px rgba(80,50,20,.12);
+  --sh-3:0 2px 4px rgba(80,50,20,.07),0 16px 32px -8px rgba(80,50,20,.18),0 40px 72px -20px rgba(80,50,20,.22);
+  --sh-glow:0 1px 2px rgba(190,70,20,.18),0 10px 24px -8px rgba(255,110,50,.55);
+  --hl:inset 0 1px 0 rgba(255,255,255,.9);
+  --wash:radial-gradient(120% 110% at 100% 0%,rgba(255,176,46,.16),rgba(255,138,61,.05) 45%,rgba(255,138,61,0) 70%);
+  --grid:rgba(80,50,20,.10);
+  --r-xs:4px; --r-sm:8px; --r-md:10px; --r-lg:18px; --r-xl:24px;
+  --fs-kpi:28px; --fs-hero:40px;
+  --sans:'DM Sans','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --serif:'Instrument Serif','Iowan Old Style',Georgia,serif;
+  --ctl-h:34px; --top-h:60px;
+}
+
+/* ---------- base ---------- */
+body{background:var(--bg);font-family:var(--sans);font-feature-settings:"tnum" 1;letter-spacing:-.006em}
+.shell{background:var(--bg);font-family:var(--sans)}
+a{color:var(--brand-ink)}
+:focus-visible{outline:2px solid var(--g2);outline-offset:2px}
+
+/* the sunrise: a soft mesh behind the top bar and the page header, fading into paper */
+.main{position:relative;background:
+  radial-gradient(520px 300px at 88% -70px,rgba(255,176,46,.46),rgba(255,176,46,0) 70%),
+  radial-gradient(560px 320px at 52% -130px,rgba(255,138,61,.30),rgba(255,138,61,0) 70%),
+  radial-gradient(460px 280px at 14% -110px,rgba(255,90,78,.24),rgba(255,90,78,0) 70%),
+  linear-gradient(180deg,#FFF6EA 0,var(--bg) 380px)}
+.page{gap:var(--sp-6)}
+
+/* ---------- rail ---------- */
+.lk-side{background:var(--rail);border-right:0;padding:var(--sp-4) var(--sp-3);box-shadow:inset -1px 0 0 rgba(80,50,20,.06)}
+.lk-side .grp{margin-top:18px;color:var(--muted);letter-spacing:.07em;font-size:10.5px}
+.lk-nav{position:relative;min-height:36px;border-radius:var(--r-md);color:var(--ink-2)}
+.lk-nav svg{color:#A2978D}
+.lk-nav:hover{background:rgba(80,50,20,.055)}
+.lk-nav .n{min-width:20px;text-align:center;padding:1px 6px;border-radius:999px;background:rgba(80,50,20,.07);color:var(--ink-2)}
+.lk-nav.on{background:var(--surface);box-shadow:var(--sh-1)}
+.lk-nav.on::before{content:"";position:absolute;left:0;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--g1),var(--g3))}
+.lk-nav.on svg{color:var(--brand)}
+.lk-nav.on .n{background:var(--brand-soft);color:var(--brand-ink)}
+.lk-plat{border-radius:50%}
+
+/* ---------- logo ---------- */
+.t-logo{display:flex;align-items:center;gap:9px;padding:4px 10px 14px;color:var(--ink);text-decoration:none}
+.t-logo svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 3px 5px rgba(255,106,69,.35))}
+.t-logo .t-word{font-size:21px;font-weight:600;letter-spacing:-.035em;line-height:1}
+
+/* ---------- top bar: see-through, the sunrise shows behind it ---------- */
+.lk-top{background:rgba(255,250,243,.55);-webkit-backdrop-filter:saturate(1.3) blur(14px);backdrop-filter:saturate(1.3) blur(14px);border-bottom:0}
+.lk-top.scrolled{border-bottom-color:transparent;box-shadow:none}
+.lk-avatar{width:34px;height:34px;background:var(--ink);color:#FFF6EA;box-shadow:0 0 0 2px #fff,var(--sh-1)}
+
+/* Ask Locus AI: the jewel. White pill, gradient rim, gradient gem, warm glow. */
+.lk-ask{height:36px;min-width:230px;padding:0 10px 0 5px;border-radius:999px;border:1.5px solid transparent;color:var(--ink-2);font-weight:500;
+  background:linear-gradient(#fff,#fff) padding-box,var(--grad) border-box;
+  box-shadow:0 1px 2px rgba(190,70,20,.10),0 8px 22px -8px rgba(255,110,50,.50)}
+.lk-ask:hover{color:var(--ink);box-shadow:0 1px 2px rgba(190,70,20,.12),0 10px 26px -8px rgba(255,110,50,.65)}
+.lk-ask svg{width:26px;height:26px;padding:6px;border-radius:50%;background:var(--grad);stroke:#fff;fill:#fff;stroke-width:1.2;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.lk-ask kbd{box-shadow:none;background:var(--band);color:var(--muted);padding:2px 7px;border-radius:999px}
+
+/* ---------- buttons ---------- */
+.lk-btn{border-radius:12px;padding:0 13px;font-weight:600;background:rgba(255,255,255,.86);
+  box-shadow:0 0 0 1px rgba(80,50,20,.10),0 1px 2px rgba(80,50,20,.06),var(--hl)}
+.lk-btn:hover{background:#fff;box-shadow:0 0 0 1px rgba(80,50,20,.16),0 2px 6px rgba(80,50,20,.08),var(--hl)}
+.lk-btn.primary{background:var(--grad-btn);color:var(--btn-ink);font-weight:650;
+  box-shadow:0 0 0 1px var(--btn-edge),inset 0 1px 0 rgba(255,255,255,.55),var(--sh-glow)}
+.lk-btn.primary:hover{background:var(--grad-btn);filter:brightness(1.05) saturate(1.05)}
+.lk-btn.primary:active{filter:none;box-shadow:0 0 0 1px var(--btn-edge),inset 0 2px 3px rgba(140,60,0,.3)}
+.lk-btn.t-lg{height:42px;padding:0 18px;font-size:14.5px;border-radius:14px}
+
+/* ---------- cards, panels: white on paper, shadow instead of a border ---------- */
+.lk-card,.lk-panel,.lk-chart,.lk-wrows,.lk-kpis,.lk-pop{border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1)}
+.lk-card.raised{box-shadow:var(--sh-2)}
+.lk-panel{padding:var(--sp-5) var(--sp-6)}
+.lk-panel.flush{overflow:hidden}
+.lk-panel.flush>.lk-sec{padding:18px var(--sp-6) 10px;border-bottom:0}
+.lk-sec{border-bottom:0;padding-bottom:0;align-items:center}
+.lk-sec h2,.lk-sec h3{font-size:16px;font-weight:600;letter-spacing:-.015em}
+.lk-sec .note{font-size:13px}
+.lk-sec .act a{color:var(--brand-ink);font-weight:600}
+.lk-cap{letter-spacing:.07em;font-weight:600;color:var(--muted)}
+/* the one decision card: gradient hairline on top and a sunrise wash */
+.t-decide{position:relative;background:var(--wash),var(--surface);box-shadow:var(--sh-2)}
+.t-decide::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--grad)}
+/* a tinted band behind a group */
+.t-band{background:var(--band);border-radius:var(--r-xl);padding:var(--sp-5)}
+
+/* ---------- page header on the sunrise ---------- */
+.t-hero{display:flex;align-items:flex-end;gap:var(--sp-4);padding:var(--sp-3) 2px 0}
+.t-hero h1{margin:6px 0 0;font-size:32px;font-weight:600;letter-spacing:-.035em;line-height:1.12;color:var(--ink)}
+.t-hero p{margin:6px 0 0;color:var(--muted);font-size:14px}
+.t-serif{font-family:var(--serif);font-style:italic;font-weight:400;font-size:1.16em;letter-spacing:-.015em;line-height:1}
+.t-grad-text{background:var(--grad-deep);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;padding-right:.08em}
+.t-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-ink)}
+.t-eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--grad);box-shadow:0 0 0 3px rgba(255,138,61,.18)}
+
+/* ---------- tiles: separate again, soft, with filled sparklines ---------- */
+.lk-tiles{gap:var(--sp-4)}
+.t-tiles{display:grid;grid-template-columns:1.32fr 1fr 1fr 1fr;gap:var(--sp-4)}
+.lk-tile{border:0;border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:18px 20px 0;min-height:172px;gap:3px;align-content:start;grid-template-rows:auto auto auto 1fr}
+a.lk-tile:hover,button.lk-tile:hover{transform:translateY(-2px);box-shadow:var(--sh-2)}
+.lk-tile .l{font-size:13.5px;font-weight:500;color:var(--muted);white-space:nowrap}
+.lk-tile .top{min-height:22px}
+.lk-tile .v{font-size:var(--fs-kpi);font-weight:600;letter-spacing:-.02em;line-height:1.15;margin-top:6px;color:var(--ink)}
+.lk-tile .v small{font-size:13px;font-weight:500;letter-spacing:-.005em;color:var(--muted)}
+.lk-tile .sub{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:2px}
+.lk-tile .spk{width:calc(100% + 40px);margin:10px -20px 0;height:52px}
+.lk-spk-line{stroke:var(--brand);stroke-width:2}
+.lk-spk-area{fill:url(#tc-fade)}
+.lk-fade-a{stop-color:var(--g1);stop-opacity:.28}
+.lk-fade-b{stop-color:var(--g3);stop-opacity:0}
+/* the hero tile: the one number that matters, on the full gradient, ink numerals */
+.lk-tile.t-hero-tile{background:
+  radial-gradient(130% 90% at 0% 0%,rgba(255,255,255,.26),rgba(255,255,255,0) 55%),var(--grad);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 4px rgba(190,70,20,.16),0 18px 36px -14px rgba(255,100,50,.62)}
+a.lk-tile.t-hero-tile:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 4px rgba(190,70,20,.18),0 24px 44px -14px rgba(255,100,50,.72)}
+.lk-tile.t-hero-tile .l{color:rgba(31,26,23,.92);font-weight:600}
+.lk-tile.t-hero-tile .v{font-size:var(--fs-hero);letter-spacing:-.025em;line-height:1.08;margin-top:6px}
+.lk-tile.t-hero-tile .sub{color:rgba(31,26,23,.9)}
+.lk-tile.t-hero-tile .lk-spk-line{stroke:#fff;stroke-opacity:.96;stroke-width:2.25}
+.lk-tile.t-hero-tile .lk-spk-area{fill:url(#tc-fade-hero)}
+.t-chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;background:var(--band);color:var(--ink-2)}
+.t-chip.glass{background:rgba(255,255,255,.42);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.t-chip.good{background:var(--good-bg);color:var(--good)}
+.t-chip.warn{background:var(--warn-bg);color:var(--warn)}
+.t-chip.bad{background:var(--bad-bg);color:var(--bad)}
+.t-chip.count{min-width:28px;height:24px;justify-content:center;background:#FFE4CF;color:var(--brand-ink);font-size:12.5px;font-weight:700}
+
+/* ---------- pills and status ---------- */
+.lk-pill{font-weight:600;box-shadow:none;background:var(--band)}
+.lk-pill.good,.lk-pill.warn,.lk-pill.bad{box-shadow:none}
+.lk-pill.bad{background:var(--bad);color:#fff}
+.lk-pill.ai{background:var(--brand-soft);color:var(--brand-ink);box-shadow:none}
+.lk-stat{font-weight:600}
+.lk-stat.good,.lk-stat.warn,.lk-stat.bad,.lk-stat.info{height:24px;padding:0 10px 0 8px;border-radius:999px}
+.lk-stat.good{background:var(--good-bg);color:var(--good)}
+.lk-stat.warn{background:var(--warn-bg);color:var(--warn)}
+.lk-stat.bad{background:var(--bad-bg);color:var(--bad)}
+.lk-stat.info{background:var(--brand-soft);color:var(--brand-ink)}
+.lk-stat.info::before{background:var(--brand)}
+.lk-delta{font-weight:600}
+
+/* ---------- tabs and the segmented switch ---------- */
+.lk-tabs{border-bottom:0;gap:4px}
+.lk-tabs a{padding:8px 14px;border-radius:999px;border-bottom:0;margin-bottom:0;font-weight:600}
+.lk-tabs a:hover{background:rgba(80,50,20,.05)}
+.lk-tabs a.on{background:var(--surface);color:var(--ink);box-shadow:var(--sh-1)}
+.lk-tabs a.on::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--grad)}
+.lk-tabs .n{background:var(--brand-soft);color:var(--brand-ink)}
+.lk-seg{background:var(--band);border-radius:12px}
+.lk-seg a,.lk-seg span{border-radius:9px}
+
+/* ---------- takeaway: one sentence from Locus AI, gradient rim, warm wash ---------- */
+.lk-take,.t-take{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px;border-radius:var(--r-lg);border:1.5px solid transparent;font-size:15px;color:var(--ink-2);
+  background:linear-gradient(100deg,#FFF4E8 0%,#FFFFFF 46%,#FFFFFF 100%) padding-box,
+    linear-gradient(100deg,var(--g1),var(--g3) 38%,rgba(255,176,46,.16) 72%,rgba(255,176,46,.10)) border-box;
+  box-shadow:var(--sh-1)}
+.t-take b{color:var(--ink);font-weight:650;font-variant-numeric:tabular-nums}
+.t-take .t-gem{flex:none}
+.t-take .by{flex:none;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-ink)}
+.t-take .lk-btn{margin-left:auto;flex:none}
+.t-gem{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:11px;background:var(--grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 14px -5px rgba(255,100,50,.7)}
+.t-gem svg{width:16px;height:16px;fill:#fff;stroke:#fff;stroke-width:1.2;stroke-linejoin:round}
+.lk-read .by{color:var(--brand-ink);font-weight:700}
+
+/* ---------- charts: gradient lead line with a soft glow, area fill, teal second series ---------- */
+.lk-plot{font-family:var(--sans)}
+.lk-plot .gl{stroke:var(--grid);stroke-dasharray:2 5}
+.lk-plot .ax{stroke:var(--line-strong)}
+.lk-plot .tk{fill:var(--faint);font-size:11.5px}
+.lk-plot .s1{stroke:url(#tc-line);stroke-width:2.5;filter:drop-shadow(0 5px 6px rgba(255,90,60,.30))}
+.lk-plot .s2{stroke:var(--accent);stroke-width:1.75}
+.lk-plot .t-area{fill:url(#tc-fade);stroke:none}
+.lk-plot .cmp{stroke:var(--faint)}
+.lk-plot .ev{stroke:var(--line-strong);stroke-dasharray:3 4}
+.lk-plot .col{fill:var(--brand)}
+.lk-plot .dot{fill:var(--g3);stroke:#fff;stroke-width:2.5;filter:drop-shadow(0 2px 4px rgba(255,120,40,.6))}
+.lk-plot .dl{font-size:12.5px}
+.lk-plot .dl.s1t{fill:var(--brand-ink)}
+.lk-plot .dl.s2t{fill:var(--accent)}
+.lk-plot .nt{fill:var(--muted);font-size:11.5px}
+.lk-chart .line{stroke:url(#tc-line);stroke-width:2.5}
+.lk-chart .area{fill:url(#tc-fade)}
+.lk-legend{font-size:13px;gap:18px;color:var(--ink-2)}
+.lk-legend span::before{width:14px;border-top-width:3px;border-radius:2px}
+.lk-funnel .bar{background:linear-gradient(180deg,var(--g2),var(--g3))}
+.lk-prog>i,.lk-rank .track i{background:var(--grad)}
+.t-bignum{font-size:var(--fs-hero);font-weight:600;letter-spacing:-.025em;line-height:1.05;font-variant-numeric:tabular-nums;color:var(--ink)}
+
+/* ---------- gauge: round track, flat state colour, the brand fill is the gradient ---------- */
+.lk-gauge-track{height:8px;border-radius:999px;background:var(--bg-sunk)}
+.lk-gauge.thin .lk-gauge-track{height:6px}
+.lk-gauge .fill{background:var(--ink-2);border-radius:999px}
+.lk-gauge.thin .fill{border-radius:999px}
+.lk-gauge .fill.brand{background:var(--grad)}
+.lk-gauge .fill.bad{background:var(--bad)}
+.lk-gauge .fill.good{background:var(--good)}
+.lk-gauge .fill.warn{background:#D99A00}
+.lk-gauge .z:first-child{border-radius:999px 0 0 999px}
+.lk-gauge .z:last-of-type{border-radius:0 999px 999px 0}
+.lk-gauge .goal{width:2px;margin-left:-1px;top:-4px;bottom:-4px;border-radius:1px;background:var(--ink);box-shadow:0 0 0 1.5px var(--surface)}
+.lk-gauge .mark{border-radius:2px}
+.lk-gauge-ticks{color:var(--muted)}
+.lk-cellbar{border-radius:999px}
+.lk-cellbar::after{border-radius:999px}
+.lk-cellbar.brand::after{background:var(--grad)}
+
+/* ---------- tables: soft rows, warm hover, a tinted total band ---------- */
+.lk-dt th{height:34px;border-bottom:1px solid var(--line);color:var(--muted);font-weight:600;letter-spacing:.07em;font-size:10.5px}
+.lk-dt td{border-bottom:1px solid var(--line);color:var(--ink)}
+.lk-dt.roomy td{height:56px}
+.lk-dt .name{font-weight:600}
+.lk-dt .strong{font-weight:650}
+.lk-dt tbody tr:hover td{background:#FFF8F0}
+.lk-dt tr.total td{border-top:0;background:var(--band);font-weight:650}
+.lk-dt tbody tr.total:hover td{background:var(--band)}
+.lk-panel.flush .lk-dt th:first-child,.lk-panel.flush .lk-dt td:first-child{padding-left:var(--sp-6)}
+.lk-panel.flush .lk-dt th:last-child,.lk-panel.flush .lk-dt td:last-child{padding-right:var(--sp-6)}
+.lk-tbl th{border-bottom-color:var(--line)}
+.lk-tbl tbody tr:hover td{background:#FFF8F0}
+.lk-tbl tbody tr.on td{background:var(--brand-soft)}
+.lk-wrow{border-top-color:var(--line)}
+.lk-wrow.head{background:var(--band);border-bottom:0}
+.lk-wrow.on{box-shadow:inset 3px 0 0 var(--brand)}
+/* a soft date block for list rows */
+.t-date{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:13px;background:var(--band);line-height:1.05;text-align:center}
+.t-date small{display:block;font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.t-date b{display:block;font-size:17px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.t-date.now{background:var(--grad);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 6px 14px -6px rgba(255,100,50,.6)}
+.t-date.now small{color:rgba(31,26,23,.75)}
+.lk-foot{color:var(--muted)}

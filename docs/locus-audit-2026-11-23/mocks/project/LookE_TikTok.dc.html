@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E: TikTok</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.x-head{display:flex;align-items:flex-end;gap:16px}
+.x-head .t-eyebrow svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.x-head .t-eyebrow svg .f{fill:currentColor}
+.lk-tabs a svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.lk-tabs a svg .f{fill:currentColor;stroke-width:1}
+.x-here{margin-left:auto;align-self:center;display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted)}
+.x-here svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.x-here svg .f{fill:currentColor;stroke-width:1}
+.x-sech{display:flex;align-items:baseline;gap:12px}
+.x-sech h3{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.x-sech .note{font-size:13px;color:var(--muted)}
+.x-sech .act{margin-left:auto;font-size:13px;font-weight:550}
+.x-sech .act a{text-decoration:none}
+.x-th{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(150deg,#E6E2DB,#F5F3EE);box-shadow:inset 0 0 0 1px rgba(28,20,10,.05)}
+.x-th.cool{background:linear-gradient(150deg,#DDE1E9,#F1F3F7)}
+.x-th.pale{background:linear-gradient(150deg,#ECEAE5,#F8F7F4)}
+.x-th.deep{background:linear-gradient(150deg,#D9D5CD,#EFECE6)}
+.x-th>svg{position:absolute;inset:0;width:100%;height:100%}
+.x-play{position:absolute;left:50%;top:50%;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;background:rgba(255,255,255,.94);display:grid;place-items:center;box-shadow:0 6px 16px -6px rgba(28,20,10,.35)}
+.x-play svg{width:14px;height:14px;fill:var(--ink);margin-left:2px}
+.x-dur{position:absolute;right:8px;bottom:8px;padding:2px 7px;border-radius:7px;background:rgba(22,19,15,.82);color:#fff;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.x-tag{position:absolute;left:8px;top:8px;background:rgba(255,255,255,.94)}
+.x-tag svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.x-st{display:grid;gap:1px}
+.x-st small{font-size:12px;color:var(--muted)}
+.x-st b{font-size:15px;font-weight:600;letter-spacing:-.015em;font-variant-numeric:tabular-nums}
+.x-tvs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 48px}
+.x-tv{display:flex;gap:22px;align-items:stretch}
+.x-tb{flex:1;min-width:0;display:flex;flex-direction:column}
+.x-tt{display:flex;align-items:center;gap:10px}
+.x-tt h4{margin:0;font-size:16px;font-weight:600;letter-spacing:-.015em}
+.x-sub{margin:3px 0 0;font-size:12.500px;color:var(--muted)}
+.x-roas{display:flex;align-items:flex-end;gap:10px;margin-top:14px}
+.x-roas .lk-cap{display:block;margin-bottom:2px}
+.x-roas .r{margin-left:auto;text-align:right;display:grid}
+.x-roas .r b{font-size:17px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.x-roas .r small{font-size:12px;color:var(--muted)}
+.x-hook{display:grid;gap:9px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.x-hr{display:grid;grid-template-columns:128px 1fr 44px;align-items:center;gap:10px;font-size:12.500px;color:var(--ink-2)}
+.x-hr i{display:block;height:6px;border-radius:999px;background:var(--bg-sunk)}
+.x-hr u{display:block;height:100%;border-radius:999px;background:var(--ink)}
+.x-hr b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.x-says{margin:auto 0 0;padding-top:10px;font-size:12px;color:var(--faint)}
+.x-var{display:flex;align-items:center;gap:14px;margin-top:8px;padding-top:26px;border-top:1px dashed var(--line-strong)}
+.x-off{display:flex;align-items:center;gap:16px;padding:16px 18px 16px 20px;border-radius:18px;background:var(--band)}
+.x-off .ic{flex:none;width:40px;height:40px;border-radius:12px;background:#fff;display:grid;place-items:center;box-shadow:0 0 0 1px var(--line)}
+.x-off .ic svg{width:20px;height:20px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.x-off b{display:block;font-size:15px;font-weight:600;letter-spacing:-.01em}
+.x-off small{display:block;font-size:13px;color:var(--muted)}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1851px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<a class="t-logo" href="LookE_Home.dc.html"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a>
+<a class="lk-nav" href="LookE_Home.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="LookE_Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="LookE_AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav t-plat" href="LookE_Meta.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta<span class="n">4</span></a>
+<a class="lk-nav t-plat" href="LookE_GoogleCreative.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google<span class="n">2</span></a>
+<a class="lk-nav t-plat on" href="LookE_TikTok.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4v10.5a3.5 3.5 0 1 1-3.5-3.5M13.5 4c0.4 2.6 2 4.2 4.5 4.5"></path></svg>TikTok</a>
+<a class="lk-nav t-plat" href="LookE_AmazonOverview.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5c5 4.6 12 4.6 17 0M17 9.5l3.5 1-1 3.5"></path></svg>Amazon</a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"></path></svg>Creative review</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c0.7 0.7 1 1.5 1 2.5h6c0-1 0.3-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg>What works</a>
+<a class="lk-nav" href="LookE_FindingToBrief.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="LookE_PreRead.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Grunk"><span class="lk-plat" style="--dot: #6B1F2A; width: 16px; height: 16px; border-radius: 5px"></span>Grunk<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; color: var(--ink-2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="LookE_MyDay.dc.html" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">3</span></a>
+<a class="lk-btn" href="LookE_Bell.dc.html" aria-label="Notifications, 2 need you" style="position: relative; width: 34px; padding: 0; color: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg><span class="t-count ink" style="position: absolute; top: -6px; right: -7px; height: 18px; min-width: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px #fff">2</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page">
+<div class="x-head">
+<div>
+<span class="t-eyebrow"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 4v10.500a3.500 3.500 0 1 1-3.500-3.500M13.500 4c.4 2.600 2 4.200 4.500 4.500"></path></svg>TikTok</span>
+<h1 class="t-title" style="margin-top: 6px">Which videos <span class="t-serif t-grad-text">stop the scroll?</span></h1>
+</div>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>Aug 25 to Nov 23<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<div class="lk-tabs" role="navigation" aria-label="TikTok sections">
+<a class="on" href="LookE_TikTok.dc.html">Overview</a>
+<a href="#">Videos</a>
+</div>
+
+<section class="t-hero t-line">
+<div class="lk-kpis" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+<div class="lk-kpi lg"><span class="l">Spend</span><span class="v">$3,457</span><span class="s">about $38 a day</span></div>
+<div class="lk-kpi lg"><span class="l">Sales from its ads</span><span class="v">$4,297</span><span class="s">83 purchases</span></div>
+<div class="lk-kpi lg"><span class="l">ROAS</span><span class="t-hero-num" style="justify-self: start; margin-top: 2px">1.24x</span><span class="s"><span class="lk-stat bad">goal 3.00x</span></span></div>
+<div class="lk-kpi lg"><span class="l">Cost per purchase</span><span class="v">$42</span><span class="s"><span class="lk-stat bad">goal $24</span></span></div>
+</div>
+</section>
+
+<div class="t-take"><span class="t-gem"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg></span><span class="by">Locus AI</span><span>TikTok brings back <b>$1.24</b> for each <b>$1</b>. Every dollar is in one automatic TikTok Shop campaign.</span><a class="lk-btn" href="AskAI.dc.html" style="text-decoration: none">Ask why</a></div>
+
+<section class="lk-panel" style="padding: 28px 32px 20px">
+<div class="row" style="align-items: flex-start; gap: 24px; margin-bottom: 14px">
+<div>
+<div class="lk-sec"><h3>Are TikTok sales keeping up with spend?</h3></div>
+<p style="margin: 2px 0 0; color: var(--muted); font-size: 13px">by week, TikTok only</p>
+</div>
+<span class="lk-sp"></span>
+<div class="lk-legend" style="padding-top: 4px"><span class="t-lead">Sales</span><span>Spend</span></div>
+</div>
+<svg class="lk-plot" viewBox="0 0 1006 330" role="img" aria-label="TikTok sales and spend by week, Aug 25 to Nov 23">
+<line class="gl" x1="50" x2="950" y1="20" y2="20"></line><line class="gl" x1="50" x2="950" y1="76" y2="76"></line><line class="gl" x1="50" x2="950" y1="132" y2="132"></line><line class="gl" x1="50" x2="950" y1="188" y2="188"></line><line class="gl" x1="50" x2="950" y1="244" y2="244"></line><line class="ax" x1="50" x2="950" y1="300" y2="300"></line>
+<text class="tk y" x="40" y="24">$500</text><text class="tk y" x="40" y="80">$400</text><text class="tk y" x="40" y="136">$300</text><text class="tk y" x="40" y="192">$200</text><text class="tk y" x="40" y="248">$100</text><text class="tk y" x="40" y="304">$0</text>
+<text class="tk" x="50" y="322">Aug 25</text><text class="tk x" x="350" y="322">Sep 22</text><text class="tk x" x="650" y="322">Oct 20</text><text class="tk x" x="950" y="322" text-anchor="end">Nov 17</text>
+<path class="t-area" d="M50.0 216.0 L125.0 170.1 L200.0 113.0 L275.0 132.0 L350.0 62.6 L425.0 87.2 L500.0 134.2 L575.0 97.3 L650.0 126.4 L725.0 73.8 L800.0 46.9 L875.0 91.7 L950.0 142.6 L950 300 L50 300 Z"></path>
+<path class="s2" d="M50.0 199.2 L125.0 182.4 L200.0 165.6 L275.0 153.3 L350.0 137.6 L425.0 125.3 L500.0 132.0 L575.0 142.6 L650.0 148.8 L725.0 136.5 L800.0 129.8 L875.0 148.8 L950.0 162.2"></path>
+<path class="s1" d="M50.0 216.0 L125.0 170.1 L200.0 113.0 L275.0 132.0 L350.0 62.6 L425.0 87.2 L500.0 134.2 L575.0 97.3 L650.0 126.4 L725.0 73.8 L800.0 46.9 L875.0 91.7 L950.0 142.6"></path>
+<circle class="dot" cx="950" cy="142.6" r="4.500"></circle>
+<text class="dl s1t" x="962" y="140.6">$281</text>
+<text class="dl s2t" x="962" y="176.2">$246</text>
+</svg>
+</section>
+
+<section class="t-open" style="gap: 24px">
+<div class="x-sech"><h3>Top videos</h3><span class="t-note">Sample videos</span><span class="act"><a href="#">All videos</a></span></div>
+<div class="x-tvs">
+<article class="x-tv">
+<div class="x-th " style="width: 132px; height: 234px; flex: none"><svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="45" cy="62" r="15" fill="rgba(28,20,10,.12)"></circle><path d="M14 160c0-40 13-58 31-58s31 18 31 58z" fill="rgba(28,20,10,.10)"></path></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:21</span></div>
+<div class="x-tb">
+<div class="x-tt"><h4>Polo try on</h4><span class="t-note"><svg style="width: 12px; height: 12px; fill: currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Spark ad</span></div>
+<p class="x-sub">@tysongolfs, $412 spent</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num">1.59x</span></div><div class="r"><b>$655</b><small>sales, Triple Whale</small></div></div>
+<div class="x-hook">
+<div class="x-hr"><span>2 second views</span><i><u style="width: 77.5%"></u></i><b>31%</b></div>
+<div class="x-hr"><span>6 second views</span><i><u style="width: 30.0%"></u></i><b>12%</b></div>
+<div class="x-hr"><span>Watched to the end</span><i><u style="width: 10.3%"></u></i><b>4.1%</b></div>
+</div>
+<p class="x-says">TikTok says 2.45x. On Meta: hook 27%, ROAS 1.30x.</p>
+</div>
+</article>
+<article class="x-tv">
+<div class="x-th deep" style="width: 132px; height: 234px; flex: none"><svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M27 52l12-7h12l12 7 9 16-10 6-4-6v48H32V68l-4 6-10-6z" fill="rgba(28,20,10,.11)"></path><path d="M0 132c30-8 60 6 90-4v32H0z" fill="rgba(28,20,10,.06)"></path></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:14</span></div>
+<div class="x-tb">
+<div class="x-tt"><h4>Burgundy drop</h4></div>
+<p class="x-sub">Brand video, $288 spent</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num">0.83x</span></div><div class="r"><b>$240</b><small>sales, Triple Whale</small></div></div>
+<div class="x-hook">
+<div class="x-hr"><span>2 second views</span><i><u style="width: 55.0%"></u></i><b>22%</b></div>
+<div class="x-hr"><span>6 second views</span><i><u style="width: 20.0%"></u></i><b>8%</b></div>
+<div class="x-hr"><span>Watched to the end</span><i><u style="width: 15.0%"></u></i><b>6.0%</b></div>
+</div>
+<p class="x-says">TikTok says 1.40x. On Meta: hook 24%, ROAS 2.10x.</p>
+</div>
+</article>
+<article class="x-tv">
+<div class="x-th pale" style="width: 132px; height: 234px; flex: none"><svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path d="M27 52l12-7h12l12 7 9 16-10 6-4-6v48H32V68l-4 6-10-6z" fill="rgba(28,20,10,.11)"></path><path d="M0 132c30-8 60 6 90-4v32H0z" fill="rgba(28,20,10,.06)"></path></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:09</span></div>
+<div class="x-tb">
+<div class="x-tt"><h4>BOGO ends Sunday</h4></div>
+<p class="x-sub">Brand video, $130 spent</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num">0.00x</span></div><div class="r"><b>$0</b><small>sales, Triple Whale</small></div></div>
+<div class="x-hook">
+<div class="x-hr"><span>2 second views</span><i><u style="width: 35.0%"></u></i><b>14%</b></div>
+<div class="x-hr"><span>6 second views</span><i><u style="width: 12.5%"></u></i><b>5%</b></div>
+<div class="x-hr"><span>Watched to the end</span><i><u style="width: 23.8%"></u></i><b>9.5%</b></div>
+</div>
+<p class="x-says">TikTok says 0.45x. Not on Meta.</p>
+</div>
+</article>
+<article class="x-tv">
+<div class="x-th cool" style="width: 132px; height: 234px; flex: none"><svg viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="45" cy="62" r="15" fill="rgba(28,20,10,.12)"></circle><path d="M14 160c0-40 13-58 31-58s31 18 31 58z" fill="rgba(28,20,10,.10)"></path></svg><span class="x-play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.500v15l12-7.500z"></path></svg></span><span class="x-dur">0:34</span></div>
+<div class="x-tb">
+<div class="x-tt"><h4>What is in the bag</h4><span class="t-note"><svg style="width: 12px; height: 12px; fill: currentColor" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Spark ad</span></div>
+<p class="x-sub">@caddie_kev, $95 spent</p>
+<div class="x-roas"><div><span class="lk-cap">ROAS</span><span class="t-num">2.00x</span></div><div class="r"><b>$190</b><small>sales, Triple Whale</small></div></div>
+<div class="x-hook">
+<div class="x-hr"><span>2 second views</span><i><u style="width: 95.0%"></u></i><b>38%</b></div>
+<div class="x-hr"><span>6 second views</span><i><u style="width: 47.5%"></u></i><b>19%</b></div>
+<div class="x-hr"><span>Watched to the end</span><i><u style="width: 5.5%"></u></i><b>2.2%</b></div>
+</div>
+<p class="x-says">TikTok says 2.21x. On Meta: hook 33%, ROAS 1.80x.</p>
+</div>
+</article>
+</div>
+</section>
+
+<div class="x-var"><span class="lk-cap">The same page before TikTok is connected</span></div>
+<div class="x-off">
+<span class="ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.500 4v10.500a3.500 3.500 0 1 1-3.500-3.500M13.500 4c.4 2.600 2 4.200 4.500 4.500"></path></svg></span>
+<span><b>Not connected yet</b><small>Totals come from Triple Whale. Connect TikTok to see each video.</small></span>
+<span class="lk-sp"></span>
+<a class="lk-btn primary t-lg" href="#" style="text-decoration: none">Connect TikTok<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+</div>
+
+<p class="lk-foot">Mock. Grunk, TikTok only. Spend, sales, purchases and ROAS are real and are TikTok's own count. The weekly split and the four videos are examples.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1851}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

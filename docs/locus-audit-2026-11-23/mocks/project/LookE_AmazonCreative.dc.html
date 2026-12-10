@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look E, Paper and Ember: Amazon creative</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeE.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.az-tabrow{display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line)}
+.az-src{font-size:12.5px;color:var(--faint);white-space:nowrap}
+.az-h{display:flex;align-items:flex-end;gap:16px}
+.az-sub{margin:0;color:var(--muted);font-size:13px}
+.az-split{display:flex;gap:3px;height:56px}
+.az-split>i{display:block;border-radius:6px;min-width:4px}
+.az-split>i:first-child{border-radius:14px 6px 6px 14px}
+.az-split>i:last-child{border-radius:6px 14px 14px 6px}
+.az-keys{display:flex;gap:3px;margin-top:14px}
+.az-key{min-width:0}
+.az-key b{display:block;font-size:22px;font-weight:600;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--ink)}
+.az-key span{display:block;font-size:13px;color:var(--muted);white-space:nowrap}
+.az-key em{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+.az-grid{display:grid;gap:24px}
+.az-card{background:#fff;border-radius:var(--r-lg);box-shadow:var(--sh-1);overflow:hidden;display:flex;flex-direction:column}
+.az-ph{position:relative;background:linear-gradient(180deg,#F6F5F2,#EFEEEA);display:grid;place-items:center}
+.az-ph svg{display:block}
+.az-body{padding:16px 20px 18px;display:grid;gap:12px}
+.az-name{font-size:15px;font-weight:600;letter-spacing:-.015em;line-height:1.25}
+.az-name small{display:block;font-size:12.5px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:2px}
+.az-stats{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:10px}
+.az-stats div span{display:block;font-size:12px;color:var(--muted);white-space:nowrap}
+.az-stats div b{display:block;font-size:20px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.2}
+.az-lock{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);padding-top:12px;border-top:1px solid var(--line)}
+.az-tag{position:absolute;left:10px;top:10px;font-size:11px;font-weight:650;letter-spacing:.04em;background:#fff;color:var(--ink);border-radius:999px;padding:2px 8px;box-shadow:0 0 0 1px var(--line)}
+.az-ab{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.az-ab .az-ph.win{box-shadow:inset 0 -4px 0 var(--good)}
+.az-vs{display:grid;grid-template-columns:1fr 1fr;gap:3px}
+.az-vs div{padding:0 2px}
+.az-vs span{display:block;font-size:12px;color:var(--muted)}
+.az-vs b{display:block;font-size:20px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.2}
+.az-vs b.dim{color:var(--faint);font-weight:500}
+.az-chance{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--muted)}
+.az-chance .lk-gauge{flex:1}
+.az-chance b{color:var(--ink);font-variant-numeric:tabular-nums}
+.az-empty{display:grid;place-items:center;text-align:center;gap:6px;padding:26px 20px;border-radius:14px;background:var(--band);color:var(--muted);font-size:13px}
+.az-empty b{color:var(--ink-2);font-weight:600;font-size:13.5px;display:flex;align-items:center;gap:8px}
+.az-ck{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:5px;background:var(--ink);vertical-align:-3px}
+.az-ck svg{width:11px;height:11px;fill:none;stroke:#fff;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.az-sectitle{display:flex;align-items:baseline;gap:12px;margin:8px 0 -8px}
+.az-sectitle h2{margin:0;font-size:18px;font-weight:600;letter-spacing:-.02em}
+.az-sectitle span{font-size:13px;color:var(--muted)}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1836px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient>
+<linearGradient id="te-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.5" stop-color="#FF8A1F"></stop><stop offset="1" stop-color="#FF6A1F"></stop></linearGradient>
+<linearGradient id="te-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FF7A1A" stop-opacity="0.24"></stop><stop offset="1" stop-color="#FF7A1A" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-slate" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5B6B8C" stop-opacity="0.16"></stop><stop offset="1" stop-color="#5B6B8C" stop-opacity="0"></stop></linearGradient>
+<linearGradient id="te-mark" x1="10" y1="6" x2="40" y2="40" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFA62B"></stop><stop offset="0.45" stop-color="#FF7A1A"></stop><stop offset="1" stop-color="#FF5226"></stop></linearGradient>
+</defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<a class="t-logo" href="LookE_Home.dc.html"><svg class="t-mark" viewBox="0 0 48 48" role="img" aria-label="Locus"><path d="M13 7V26A10 10 0 0 0 23 36H41" fill="none" stroke="url(#te-mark)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31.500" cy="17.500" r="5" fill="#16130F"></circle></svg><span class="t-word">locus</span></a>
+<a class="lk-nav" href="LookE_Home.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="LookE_Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="LookE_AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav t-plat" href="LookE_Meta.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12c0-3 1.7-5 3.8-5 3.7 0 5.7 10 9.4 10 2.1 0 3.8-2 3.8-5s-1.7-5-3.8-5c-3.7 0-5.7 10-9.4 10-2.1 0-3.8-2-3.8-5z"></path></svg>Meta<span class="n">3</span></a>
+<a class="lk-nav t-plat" href="LookE_GoogleCreative.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h8a8 8 0 1 1-2.6-5.9"></path></svg>Google<span class="n">1</span></a>
+<a class="lk-nav t-plat" href="LookE_TikTok.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.5 4v10.5a3.5 3.5 0 1 1-3.5-3.5M13.5 4c0.4 2.6 2 4.2 4.5 4.5"></path></svg>TikTok</a>
+<a class="lk-nav t-plat on" href="LookE_AmazonOverview.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.5c5 4.6 12 4.6 17 0M17 9.5l3.5 1-1 3.5"></path></svg>Amazon</a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6.5L21 7"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM10 9v6l5-3z"></path></svg>Creative review</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c0.7 0.7 1 1.5 1 2.5h6c0-1 0.3-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg>What works</a>
+<a class="lk-nav" href="LookE_FindingToBrief.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>Calendar</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.6 5.6 6.1 0.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L3.3 9.3l6.1-0.7z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="LookE_PreRead.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">1</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Bonk Golf"><span class="lk-plat" style="--dot: #1E3A5F; width: 16px; height: 16px; border-radius: 5px"></span>Bonk Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; color: var(--ink-2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="LookE_MyDay.dc.html" style="text-decoration: none; color: var(--ink)">My day <span class="t-count ink" style="height: 20px; min-width: 20px; padding: 0 6px">2</span></a>
+<a class="lk-btn" href="LookE_Bell.dc.html" aria-label="Notifications, 2 need you" style="position: relative; width: 34px; padding: 0; color: var(--ink)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.500 2h-15zM10 20.500a2.200 2.200 0 0 0 4 0"></path></svg><span class="t-count ink" style="position: absolute; top: -6px; right: -7px; height: 18px; min-width: 18px; padding: 0 5px; font-size: 11px; box-shadow: 0 0 0 2px #fff">2</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page">
+<div class="az-h"><div><span class="t-plat" style="font-size: 12.5px; color: var(--ink-2)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 10.500c5 4.600 12 4.600 17 0M17 9.500l3.500 1-1 3.500"></path></svg>Amazon only</span><h1 class="t-title" style="margin-top: 6px">On Amazon, the listing <span class="t-serif t-grad-text">is the ad.</span></h1></div><span class="lk-sp"></span><button type="button" class="lk-btn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>Oct 25 to Nov 23<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>
+<div class="az-tabrow"><nav class="lk-tabs" aria-label="Amazon pages" style="border-bottom: 0">
+<a class="" href="LookE_AmazonOverview.dc.html">Overview</a>
+<a class="" href="LookE_AmazonSearch.dc.html">Search terms</a>
+<a class="" href="#">Products</a>
+<a class="on" href="LookE_AmazonCreative.dc.html">Creative</a>
+</nav><span class="lk-sp"></span><span class="az-src">Numbers from Triple Whale. Tests typed in by Hamza. Data Dive stays in Data Dive.</span></div>
+
+<section class="t-hero t-line" style="gap: 26px; padding-bottom: 28px">
+<div class="row" style="gap: 22px; align-items: center; flex-wrap: nowrap">
+<span class="t-hero-num" style="font-size: 72px; padding-bottom: 10px">93%</span>
+<div><div style="font-size: 24px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2">of ad spend shows the listing itself</div><p style="margin-top: 4px">Main photo, title, price and stars. No separate ad to design.</p></div>
+</div>
+<div>
+<div class="az-split" style="height: 20px" role="img" aria-label="Ad spend by ad type: $1,561 Sponsored Products, $122 Sponsored Brands, $0 Sponsored Display"><i style="flex: 92.70; background: var(--ink); border-radius: 10px 4px 4px 10px"></i><i style="flex: 7.24; background: var(--slate); border-radius: 4px 10px 10px 4px"></i></div>
+<div class="row" style="gap: 28px; margin-top: 12px; font-size: 13px; color: var(--muted)"><span><b style="color: var(--ink); font-weight: 600">$1,561</b> Sponsored Products, the listing</span><span class="lk-sp"></span><span><b style="color: var(--ink); font-weight: 600">$122</b> Sponsored Brands, pictures and video</span></div>
+</div>
+</section>
+
+<div class="az-sectitle"><h2>Listing photos</h2><span>top 4 hats by sales</span></div>
+<div class="az-grid" style="grid-template-columns: repeat(4, minmax(0, 1fr))">
+<article class="az-card">
+<div class="az-ph" style="height: 150px"><svg viewBox="0 0 120 90" width="150" height="112" aria-hidden="true"><ellipse cx="60" cy="74" rx="40" ry="4" fill="rgba(28,20,10,.07)"></ellipse><path d="M26 62C26 36 42 22 60 22C78 22 90 36 90 58V62Z" fill="#1F2937"></path><path d="M86 56C100 56 110 62 112 69C100 66 92 66 84 66Z" fill="#111827"></path><path d="M30 60H88" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".9"></path><circle cx="59" cy="22" r="2.6" fill="#111827"></circle></svg></div>
+<div class="az-body">
+<div class="az-name">Deep Focus<small>Hat on white, front</small></div>
+<div class="az-stats"><div><span>Ad click rate</span><b>1.12%</b></div><div><span>Units</span><b>95</b></div><div><span>Ad spend</span><b>$17</b></div></div>
+<div class="az-lock"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none"><rect x="5" y="11" width="14" height="9" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Visits, conversion: owner&#39;s login</div>
+</div>
+</article>
+<article class="az-card">
+<div class="az-ph" style="height: 150px"><svg viewBox="0 0 120 90" width="150" height="112" aria-hidden="true" style="transform: scaleX(-1)"><ellipse cx="60" cy="74" rx="40" ry="4" fill="rgba(28,20,10,.07)"></ellipse><path d="M26 62C26 36 42 22 60 22C78 22 90 36 90 58V62Z" fill="#8A8F98"></path><path d="M86 56C100 56 110 62 112 69C100 66 92 66 84 66Z" fill="#5F6570"></path><path d="M30 60H88" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".9"></path><circle cx="59" cy="22" r="2.6" fill="#5F6570"></circle></svg></div>
+<div class="az-body">
+<div class="az-name">Smoke Show<small>Hat on white, angle</small></div>
+<div class="az-stats"><div><span>Ad click rate</span><b>0.94%</b></div><div><span>Units</span><b>69</b></div><div><span>Ad spend</span><b>$223</b></div></div>
+<div class="az-lock"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none"><rect x="5" y="11" width="14" height="9" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Visits, conversion: owner&#39;s login</div>
+</div>
+</article>
+<article class="az-card">
+<div class="az-ph" style="height: 150px"><svg viewBox="0 0 120 90" width="150" height="112" aria-hidden="true"><ellipse cx="60" cy="74" rx="40" ry="4" fill="rgba(28,20,10,.07)"></ellipse><path d="M26 62C26 36 42 22 60 22C78 22 90 36 90 58V62Z" fill="#3F4C6B"></path><path d="M86 56C100 56 110 62 112 69C100 66 92 66 84 66Z" fill="#2B3550"></path><path d="M30 60H88" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".9"></path><circle cx="59" cy="22" r="2.6" fill="#2B3550"></circle></svg></div>
+<div class="az-body">
+<div class="az-name">Twilight<small>Hat on white, front</small></div>
+<div class="az-stats"><div><span>Ad click rate</span><b>0.88%</b></div><div><span>Units</span><b>37</b></div><div><span>Ad spend</span><b>$4</b></div></div>
+<div class="az-lock"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none"><rect x="5" y="11" width="14" height="9" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Visits, conversion: owner&#39;s login</div>
+</div>
+</article>
+<article class="az-card">
+<div class="az-ph" style="height: 150px"><svg viewBox="0 0 120 90" width="150" height="112" aria-hidden="true" style="transform: scaleX(-1)"><ellipse cx="60" cy="74" rx="40" ry="4" fill="rgba(28,20,10,.07)"></ellipse><path d="M26 62C26 36 42 22 60 22C78 22 90 36 90 58V62Z" fill="#B9C0CC"></path><path d="M86 56C100 56 110 62 112 69C100 66 92 66 84 66Z" fill="#8C95A6"></path><path d="M30 60H88" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".9"></path><circle cx="59" cy="22" r="2.6" fill="#8C95A6"></circle></svg></div>
+<div class="az-body">
+<div class="az-name">Steel Clutch<small>Hat on white, angle</small></div>
+<div class="az-stats"><div><span>Ad click rate</span><b>0.41%</b></div><div><span>Units</span><b>35</b></div><div><span>Ad spend</span><b>$503</b></div></div>
+<div class="az-lock"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none"><rect x="5" y="11" width="14" height="9" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Visits, conversion: owner&#39;s login</div>
+</div>
+</article>
+</div>
+
+<div class="az-sectitle"><h2>Split tests</h2><span>conversion, A against B</span></div>
+<div class="az-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr))">
+<article class="az-card">
+<div class="az-ab"><div class="az-ph" style="height: 128px"><span class="az-tag">A</span><svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><ellipse cx="60" cy="74" rx="40" ry="4" fill="rgba(28,20,10,.07)"></ellipse><path d="M26 62C26 36 42 22 60 22C78 22 90 36 90 58V62Z" fill="#1F2937"></path><path d="M86 56C100 56 110 62 112 69C100 66 92 66 84 66Z" fill="#111827"></path><path d="M30 60H88" stroke="#fff" stroke-width="2.2" stroke-linecap="round" fill="none" opacity=".9"></path><circle cx="59" cy="22" r="2.6" fill="#111827"></circle></svg></div><div class="az-ph win" style="height: 128px"><span class="az-tag">B</span><svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><path d="M30 90C30 74 44 66 60 66C76 66 90 74 90 90Z" fill="#D8D5CE"></path><circle cx="60" cy="46" r="17" fill="#E4D5C3"></circle><path d="M42 42C42 28 50 20 60 20C70 20 78 28 78 40V42Z" fill="#1F2937"></path><path d="M75 38C84 38 91 42 92 46C84 44.500 79 44.500 74 44.500Z" fill="#111827"></path></svg></div></div>
+<div class="az-body">
+<div class="row" style="flex-wrap: nowrap; align-items: flex-start"><div class="az-name">Deep Focus<small>Main image, Oct 6 to Nov 3</small></div><span class="lk-sp"></span><span class="lk-stat good">B kept</span></div>
+<div class="az-vs"><div><span>Hat on white</span><b class="dim">9.1%</b></div><div><span>Hat on a golfer</span><b>10.6%</b></div></div>
+<div class="az-chance"><span>Chance B is better</span><div class="lk-gauge thin"><div class="lk-gauge-track"><i class="fill" style="--v: 91%"></i></div></div><b>91%</b></div>
+</div>
+</article>
+<article class="az-card">
+<div class="az-ab"><div class="az-ph" style="height: 128px"><span class="az-tag">A</span><span style="font-size: 12.5px; font-weight: 550; color: var(--ink-2); line-height: 1.35; padding: 44px 16px 0; text-align: left; align-self: start">BONK Golf Snapback Hat</span></div><div class="az-ph" style="height: 128px"><span class="az-tag">B</span><span style="font-size: 12.5px; font-weight: 550; color: var(--ink-2); line-height: 1.35; padding: 44px 16px 0; text-align: left; align-self: start">Golf Snapback Hat for Men, Flat Brim</span></div></div>
+<div class="az-body">
+<div class="row" style="flex-wrap: nowrap; align-items: flex-start"><div class="az-name">Smoke Show<small>Title, Nov 4 to now</small></div><span class="lk-sp"></span><span class="lk-stat warn">Running</span></div>
+<div class="az-vs"><div><span>Short title</span><b>10.2%</b></div><div><span>Long title</span><b>10.5%</b></div></div>
+<div class="az-chance"><span>Chance B is better</span><div class="lk-gauge thin"><div class="lk-gauge-track"><i class="fill" style="--v: 58%"></i></div></div><b>58%</b></div>
+</div>
+</article>
+<article class="az-card">
+<div class="az-ab"><div class="az-ph win" style="height: 128px"><span class="az-tag">A</span><svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><rect x="22" y="18" width="76" height="54" rx="5" fill="#fff" stroke="rgba(28,20,10,.14)"></rect><path d="M22 34H98M22 48H98M22 60H98M48 18V72M74 18V72" stroke="rgba(28,20,10,.14)" fill="none"></path></svg></div><div class="az-ph" style="height: 128px"><span class="az-tag">B</span><svg viewBox="0 0 120 90" width="120" height="90" aria-hidden="true"><path d="M30 90C30 74 44 66 60 66C76 66 90 74 90 90Z" fill="#D8D5CE"></path><circle cx="60" cy="46" r="17" fill="#E4D5C3"></circle><path d="M42 42C42 28 50 20 60 20C70 20 78 28 78 40V42Z" fill="#3F4C6B"></path><path d="M75 38C84 38 91 42 92 46C84 44.500 79 44.500 74 44.500Z" fill="#2B3550"></path></svg></div></div>
+<div class="az-body">
+<div class="row" style="flex-wrap: nowrap; align-items: flex-start"><div class="az-name">Twilight<small>A+ content, Sep 8 to Oct 6</small></div><span class="lk-sp"></span><span class="lk-stat good">A kept</span></div>
+<div class="az-vs"><div><span>Size chart first</span><b>8.3%</b></div><div><span>Photos first</span><b class="dim">8.0%</b></div></div>
+<div class="az-chance"><span>Chance B is better</span><div class="lk-gauge thin"><div class="lk-gauge-track"><i class="fill" style="--v: 34%"></i></div></div><b>34%</b></div>
+</div>
+</article>
+</div>
+
+<div class="az-sectitle"><h2>Brand ads and Store pages</h2><span>7% of ad spend</span></div>
+<div class="az-grid" style="grid-template-columns: 1fr 1fr; align-items: stretch">
+<article class="az-card"><div class="az-body" style="padding: 22px 24px 24px; gap: 16px; flex: 1; align-content: start">
+<div class="az-name">Brand video and image ads<small>Sponsored Brands, one campaign live: Snapback, branded</small></div>
+<div class="az-stats" style="justify-content: start; gap: 44px"><div><span>Spend</span><b>$89</b></div><div><span>Ad sales</span><b>$441</b></div><div><span>ROAS</span><b>5.0x</b></div></div>
+<div class="az-empty"><b><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none"><rect x="5" y="11" width="14" height="9" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Needs the owner&#39;s Amazon login</b><span>The pictures, video views and watch time per ad</span></div>
+</div></article>
+<article class="az-card"><div class="az-body" style="padding: 22px 24px 24px; gap: 16px; flex: 1; align-content: start">
+<div class="az-name">Store pages<small>Bonk&#39;s brand store on Amazon</small></div>
+<div class="az-stats" style="justify-content: start; gap: 44px"><div><span>Visits</span><b><i style="display: inline-block; width: 18px; height: 3px; border-radius: 2px; background: var(--line-strong); vertical-align: middle"></i></b></div><div><span>Sales</span><b><i style="display: inline-block; width: 18px; height: 3px; border-radius: 2px; background: var(--line-strong); vertical-align: middle"></i></b></div><div><span>Best page</span><b><i style="display: inline-block; width: 18px; height: 3px; border-radius: 2px; background: var(--line-strong); vertical-align: middle"></i></b></div></div>
+<div class="az-empty"><b><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none"><rect x="5" y="11" width="14" height="9" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Needs the owner&#39;s Amazon login</b><span>Visits and sales for each Store page</span></div>
+</div></article>
+</div>
+
+<div class="t-take" style="border-radius: 22px; padding: 16px 18px 16px 20px"><span style="color: var(--ink-2); display: inline-flex"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none"><rect x="5" y="11" width="14" height="9" rx="2.5"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg></span><span>One login from <b>Floyd</b>, Bonk&#39;s Amazon owner, fills in every locked number here. About 5 minutes.</span><button type="button" class="lk-btn primary t-lg">Ask Floyd<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></button></div>
+
+<p class="lk-foot">Mock. The 93%, $1,561, $122, units and ad spend per hat, and the Snapback branded campaign are Bonk&#39;s real figures. Ad click rates and the three tests are examples. Photos are stand-ins.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1836}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

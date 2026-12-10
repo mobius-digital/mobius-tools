@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand view: What works, Hooks</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 4410px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Money leaks<span class="n">5</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">4</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">2</span></a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<a class="lk-nav" href="CreativeReview.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>Creative review</a>
+<a class="lk-nav on" href="HookBank.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.500c.700.700 1 1.500 1 2.500h6c0-1 .300-1.800 1-2.500A6 6 0 0 0 12 3z"></path></svg>What works</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7-10-7-10-7z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">3</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page">
+<div class="row">
+<div>
+<h1 style="margin: 0; font-size: 22px; font-weight: 650; letter-spacing: -0.02em">What works</h1>
+<p style="margin: 2px 0 0; color: var(--muted)">Hooks: which first 3 seconds make people stop?</p>
+</div>
+<span class="lk-sp"></span>
+<span class="row" style="gap: 7px; font-size: 13px; color: var(--ink-2)"><span class="lk-plat" style="--dot: var(--c-meta)"></span>Meta video ads in sales campaigns. Feed and Reels mixed.</span>
+<button type="button" class="lk-btn">Oct 25 to Nov 23<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<nav class="lk-tabs" aria-label="What works sections">
+<a href="#">Learned</a>
+<a class="on" href="HookBank.dc.html" aria-current="page">Hooks</a>
+<a href="CreativeAnalysis.dc.html">Ad type</a>
+<a href="CopyAnalysis.dc.html">Copy</a>
+<a href="#">Angles</a>
+<a href="LandingPages.dc.html">Landing pages</a>
+<a href="#">Competitors</a>
+</nav>
+
+<section class="lk-wrows" style="--cols: 250px minmax(0, 1fr) 96px 212px" aria-label="Hook rate by hook type">
+<div class="lk-sec" style="align-items: center">
+<h3 style="font-size: 15px">Hook rate by hook type</h3>
+<span class="note">Hook rate = 3 second views / impressions. Sorted by hook rate.</span>
+<span class="act"><span>Tick = normal for these {{nVideos}} videos, {{normal}}</span></span>
+</div>
+<div class="lk-wrow head"><span>What the first 3 seconds show</span><span>Hook rate</span><span style="text-align: right">Click rate</span><span>Best first frames</span></div>
+<sc-for list="{{types}}" as="t" hint-placeholder-count="5">
+<a class="lk-wrow" href="#" style="min-height: 88px">
+<div class="who"><b>{{t.name}}</b><span class="s">{{t.count}}</span></div>
+<div class="cell"><div class="lk-gauge-row" style="grid-template-columns: 56px minmax(0, 1fr)"><span class="v" style="{{t.col}}">{{t.hook}}</span><div class="lk-gauge tall"><div class="lk-gauge-track"><span class="fill" style="{{t.fill}}"></span><span class="goal" style="{{t.tick}}"></span></div></div></div><span class="s" style="padding-left: 68px">{{t.sample}}</span></div>
+<div class="num"><span class="v" style="font-size: 13px; font-weight: 500">{{t.ctr}}</span></div>
+<div class="row" style="gap: 6px; flex-wrap: nowrap">
+<sc-for list="{{t.best}}" as="b" hint-placeholder-count="3"><span style="{{b.style}}"><span style="position: absolute; left: 0; right: 0; bottom: 3px; text-align: center; font-size: 11px; font-weight: 600; color: #fff; font-variant-numeric: tabular-nums">{{b.hook}}</span></span></sc-for>
+</div>
+</a>
+</sc-for>
+<div class="lk-wrow" style="min-height: 0; padding-top: 6px; padding-bottom: 10px">
+<span></span>
+<div style="display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px"><span></span><div class="lk-gauge-ticks"><span class="l">0</span><span style="--at: 20%">10%</span><span style="--at: 40%">20%</span><span style="--at: 60%">30%</span><span style="--at: 80%">40%</span><span class="r">50%</span></div></div>
+<span></span><span></span>
+</div>
+</section>
+
+<section class="lk-panel flush" aria-label="Locus AI noticed">
+<div class="lk-sec"><h3 style="font-size: 15px">Locus AI noticed</h3><span class="note">Suggestions from the videos below, never results. A test is what makes one a fact.</span><span class="act"><a href="#">Open Learned</a></span></div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr))">
+<sc-for list="{{finds}}" as="f" hint-placeholder-count="3">
+<article style="{{f.wrap}}">
+<span class="lk-cap" style="color: var(--brand-ink)">{{f.kind}}</span>
+<p style="margin: 0; font-size: 15px; line-height: 1.45; font-weight: 500; letter-spacing: -0.01em; min-height: 66px">{{f.text}}</p>
+<div style="display: grid; gap: 6px">
+<span class="lk-cap">The proof, tap to play</span>
+<div class="row" style="gap: 8px; flex-wrap: nowrap; align-items: flex-start">
+<sc-for list="{{f.proof}}" as="p" hint-placeholder-count="4"><a href="#" style="display: grid; gap: 4px; width: 56px; text-decoration: none; color: inherit"><span style="{{p.style}}"></span><span class="lk-num" style="font-size: 13px; font-weight: 600; line-height: 1.2">{{p.hook}}</span><span style="font-size: 11px; line-height: 1.25; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{{p.name}}</span></a></sc-for>
+</div>
+</div>
+<span style="font-size: 12px; color: var(--muted)">{{f.basis}}</span>
+<div class="row" style="gap: 10px; flex-wrap: nowrap"><button type="button" class="{{f.btn}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Make a brief from this</button><span class="{{f.statCls}}">{{f.stat}}</span></div>
+</article>
+</sc-for>
+</div>
+</section>
+
+<div class="row" style="gap: 12px; margin-top: 8px">
+<h2 style="margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em">The hook bank</h2>
+<span style="font-size: 12px; color: var(--muted)">{{nVideos}} videos, one card per opening.</span>
+<span class="lk-sp"></span>
+<div class="lk-seg" role="tablist" aria-label="Ready shelves"><span class="on">By hook type</span><a href="#">Best openers</a><a href="#">Great hook, weak sales</a><a href="#">Sells but nobody stops</a><a href="#">Saved from others</a></div>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="5">
+<section style="display: grid; gap: 14px" aria-label="{{g.name}}">
+<div class="lk-sec"><h3>{{g.name}}</h3><span class="note">{{g.note}}</span><span class="act"><a href="#">Brief this hook type</a></span></div>
+<div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; align-items: start">
+<sc-for list="{{g.cards}}" as="c" hint-placeholder-count="4">
+<article class="lk-panel flush" style="overflow: hidden; display: grid">
+<a href="#" aria-label="Play the first 3 seconds" style="{{c.frame}}">
+<span style="position: absolute; left: 10px; top: 9px; right: 44px; font-size: 11px; line-height: 1.3; color: rgba(255,255,255,.72)">{{c.shot}}</span>
+<span class="lk-num" style="position: absolute; right: 8px; top: 8px; font-size: 11px; font-weight: 500; color: #fff; background: rgba(0,0,0,.35); border-radius: 3px; padding: 0 5px; line-height: 18px">{{c.len}}</span>
+<svg viewBox="0 0 24 24" aria-hidden="true" style="position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; fill: rgba(255,255,255,.85); stroke: none"><path d="M8 5v14l11-7z"></path></svg>
+<span style="{{c.osStyle}}">{{c.onscreen}}</span>
+</a>
+<div style="padding: 12px 12px 12px; display: grid; gap: 10px">
+<div style="display: grid; gap: 3px">
+<p style="{{c.saidStyle}}">{{c.said}}</p>
+<span style="font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.name}}</span>
+<span style="font-size: 12px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{c.by}}</span>
+</div>
+<div style="display: grid; gap: 4px; padding-top: 10px; border-top: 1px solid var(--line)">
+<div style="display: flex; align-items: baseline; gap: 6px"><span class="lk-num" style="font-size: 18px; font-weight: 600; line-height: 1.2">{{c.hook}}</span><span style="font-size: 12px; color: var(--muted)">hook rate</span><span class="lk-sp"></span><span class="{{c.dCls}}">{{c.delta}}</span></div>
+<div class="lk-gauge thin"><div class="lk-gauge-track"><span class="fill" style="{{c.fill}}"></span><span class="goal" style="{{c.tick}}"></span></div></div>
+<span class="lk-num" style="font-size: 12px; color: var(--muted); white-space: nowrap">{{c.views}} views</span><span class="lk-num" style="font-size: 12px; color: var(--muted); white-space: nowrap">{{c.leave}}</span>
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px">
+<div style="display: grid; gap: 1px"><span class="lk-cap">Click rate</span><span class="lk-num" style="font-size: 13px; font-weight: 600">{{c.ctr}}</span></div>
+<div style="display: grid; gap: 1px"><span class="lk-cap">ROAS</span><span class="lk-num" style="font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap">{{c.roas}} <span style="font-weight: 400; font-size: 12px">{{c.orders}}</span></span></div>
+</div>
+<div class="row" style="gap: 6px; flex-wrap: nowrap"><button type="button" class="lk-btn" style="flex: 1; padding: 0 8px">Use this hook</button><button type="button" class="lk-btn" style="padding: 0 10px">Recut</button></div>
+</div>
+</article>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<p style="margin: 0; font-size: 12px; color: var(--muted)">Judged on hook rate. ROAS is grey on every card: no video here has 10 orders yet (Triple Whale last click, goal 2.50x), so it is too early to say. Feed and Reels are mixed.</p>
+
+<p class="lk-foot">Mock. Ad names, impressions, hook rate, click rate, orders and ROAS are real (Dartee, Meta sales campaigns, Oct 25 to Nov 23, Triple Whale last click; audit round 7 table 3). The normal line and the hook type rates are arithmetic on those 17 videos. Example: the first frames, spoken lines, on-screen text, shot notes, video lengths, "half gone by" times, which video sits in which hook type, the wording of the three findings and the brief in production. Locus cannot read a video's first 3 seconds yet.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":4410}}'>
+class Component extends DCLogic {
+renderVals() {
+const TYPES = ['Buckle snaps shut, close up', 'Question to camera', 'On the course, mid swing', 'Unboxing at home', 'Greeting, product not shown'];
+const TONES = [
+'color-mix(in srgb, var(--warn) 34%, var(--ink))',
+'color-mix(in srgb, var(--brand) 26%, var(--ink))',
+'color-mix(in srgb, var(--good) 46%, var(--ink))',
+'color-mix(in srgb, var(--ink) 62%, var(--surface))',
+'color-mix(in srgb, var(--ink) 80%, var(--surface))'
+];
+/* name, made by, type, impressions, click rate, hook rate, last click orders, ROAS, said, on screen, shot, length, half gone by, role */
+const V = [
+['418-43 Video', 'Brand made', 0, 12519, 3.26, 36, 5, 1.36, '', 'BOGO 50% OFF BELTS', 'Thumb snaps the buckle shut', '0:14', '0:06', 'Closes journeys'],
+['Branson Huelsing, Bayou Brown Gator', 'Creator', 0, 5267, 1.56, 40, 1, 0.49, 'Watch this buckle.', 'wait for the click', 'Buckle held up to the lens', '0:31', '0:07', ''],
+['3005-3 Hozzle and Hack', 'Creator', 0, 3833, 1.33, 38, 1, 0.86, 'Okay, this belt has a secret.', 'magnetic ball marker', 'Marker pops off the buckle', '0:42', '0:08', ''],
+['Jett Slepak 08/25', 'Creator', 0, 5442, 1.05, 32, 3, 2.60, 'Hear that click?', '', 'Belt ratchets tight, close up', '0:24', '0:05', ''],
+['Anthony Kaminski, Albino Gator', 'Creator', 1, 11863, 1.84, 31, 6, 2.28, 'Why is nobody talking about golf belts?', 'golf belts are broken', 'Face to camera in the car park', '0:38', '0:06', 'Opens and closes'],
+['371-1 UGC Muni', 'Brand made', 1, 2536, 2.72, 29, 0, 0, 'Do you still wear a belt with holes?', '', 'Face to camera at the range', '0:27', '0:05', ''],
+['Jett Slepak 08/15', 'Creator', 1, 3979, 1.76, 23, 1, 1.47, 'What is actually in my bag this year?', 'in my bag 2026', 'Face to camera, bag behind', '0:52', '0:04', ''],
+['291-2 UGC Remake', 'Brand made', 2, 35089, 0.59, 23, 0, 0, '', 'POV: Saturday at the muni', 'Tee shot from behind', '0:19', '0:04', ''],
+['409-2 Video', 'Brand made', 2, 12250, 0.69, 23, 0, 0, '', 'Built for 18 holes', 'Slow motion iron swing', '0:15', '0:04', ''],
+['371-2 UGC Muni', 'Brand made', 2, 10063, 1.04, 22, 2, 0.76, 'First tee, 7am, here we go.', '', 'Walking to the first tee', '0:29', '0:04', 'Opens journeys'],
+['418-42 Video', 'Brand made', 2, 5094, 1.26, 22, 1, 1.10, '', 'Second belt 50% off', 'Putt drops, wide shot', '0:12', '0:03', ''],
+['Jett Slepak 09/04', 'Creator', 2, 10761, 1.00, 21, 3, 0.85, 'So I have been playing a lot lately.', '', 'Driver swing, down the line', '0:47', '0:03', ''],
+['291-3 UGC Remake', 'Brand made', 3, 25149, 0.65, 20, 2, 1.13, 'Look what just showed up.', '', 'Box on a kitchen counter', '0:22', '0:03', ''],
+['Evan Olbricht, Desert Storm Tan', 'Creator', 3, 3592, 1.50, 20, 3, 1.79, 'Dartee sent me this, let us open it.', 'unboxing', 'Hands cutting the tape', '0:44', '0:04', ''],
+['Caleb Schroeder, Sahara Sunset', 'Creator', 3, 6171, 1.17, 18, 2, 0.90, 'Got a package today.', '', 'Box held up to camera', '0:36', '0:03', ''],
+['Andy Wilkerson, Midnight Black Caiman', 'Creator', 4, 13909, 0.88, 18, 3, 1.01, 'Hey guys, quick one today.', '', 'Sitting in a golf cart', '0:49', '0:03', ''],
+['Anna Bell, Bayou Brown Gator', 'Creator', 4, 3314, 0.94, 17, 2, 1.35, 'So I wanted to tell you about a brand I found.', '', 'Standing in a living room', '0:41', '0:03', '']
+];
+const SCALE = 50;
+const n = v => v.toLocaleString('en-US');
+const at = v => '--v: ' + Math.min(100, 100 * v / SCALE).toFixed(1) + '%';
+const sumI = V.reduce((s, r) => s + r[3], 0);
+const normal = V.reduce((s, r) => s + r[3] * r[5], 0) / sumI;
+const frame = (ti, w, h, r) => 'position: relative; display: block; flex: none; width: ' + w + '; height: ' + h + 'px; border-radius: ' + r + '; background: ' + TONES[ti];
+const short = s => s.split(',')[0];
+const card = r => {
+const d = Math.round(r[5] - normal);
+return {
+name: r[0], by: r[1] + (r[13] ? '. ' + r[13] : ''), len: r[11],
+shot: r[10], onscreen: r[9],
+osStyle: 'position: absolute; left: 10px; right: 10px; bottom: 12px; text-align: center; font-size: 14px; font-weight: 700; line-height: 1.2; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.5)' + (r[9] ? '' : '; display: none'),
+frame: frame(r[2], '100%', 232, '0'),
+said: r[8] ? '"' + r[8] + '"' : 'No speech',
+saidStyle: 'margin: 0; font-size: 14px; line-height: 1.35; font-weight: 550; letter-spacing: -0.01em; min-height: 38px; color: ' + (r[8] ? 'var(--ink)' : 'var(--muted)'),
+hook: r[5] + '%', fill: at(r[5]) + (r[5] >= normal ? '; background: var(--brand)' : ''), tick: at(normal),
+delta: (d >= 0 ? '+' : '') + d + ' pts', dCls: 'lk-delta ' + (d >= 2 ? 'up' : d <= -2 ? 'down' : 'plain'),
+views: n(r[3]), leave: 'Half gone by ' + r[12],
+ctr: r[4].toFixed(2) + '%',
+roas: r[6] ? r[7].toFixed(2) + 'x' : 'No sale', orders: r[6] ? r[6] + (r[6] === 1 ? ' order' : ' orders') : ''
+};
+};
+const groups = TYPES.map((name, ti) => {
+const rows = V.filter(r => r[2] === ti).sort((a, b) => b[5] - a[5]);
+const imp = rows.reduce((s, r) => s + r[3], 0);
+const hook = rows.reduce((s, r) => s + r[3] * r[5], 0) / imp;
+const ctr = rows.reduce((s, r) => s + r[3] * r[4], 0) / imp;
+const few = rows.length < 3 || imp < 10000;
+return { name: name, ti: ti, rows: rows, imp: imp, hook: hook, ctr: ctr, few: few,
+note: Math.round(hook) + '% hook rate. ' + rows.length + ' videos, ' + n(imp) + ' views.' + (few ? ' Too few videos to call.' : ''),
+cards: rows.map(card) };
+}).sort((a, b) => b.hook - a.hook);
+const types = groups.map(g => ({
+name: g.name, count: g.rows.length + ' videos, ' + n(g.imp) + ' views',
+hook: Math.round(g.hook) + '%', ctr: g.ctr.toFixed(2) + '%',
+col: g.few ? 'color: var(--muted)' : '',
+fill: at(g.hook) + '; background: ' + (g.few ? 'var(--faint)' : g.hook >= normal ? 'var(--brand)' : 'var(--ink-2)'),
+tick: at(normal),
+sample: g.few ? 'Only ' + g.rows.length + ' videos. Too early to say.' : (g.hook >= normal ? Math.round(g.hook - normal) + ' points over normal' : Math.round(normal - g.hook) + ' points under normal'),
+best: g.rows.slice(0, 3).map(r => ({ hook: r[5] + '%', style: frame(g.ti, '52px', 66, '4px') }))
+}));
+const pick = names => names.map(nm => { const r = V.find(x => x[0].indexOf(nm) === 0); return { hook: r[5] + '%', name: short(r[0]), style: frame(r[2], '56px', 70, '4px') }; });
+const wrap = i => 'padding: 18px 20px 20px; display: grid; gap: 14px; align-content: start' + (i ? '; border-left: 1px solid var(--line)' : '');
+const finds = [
+{ kind: 'Pattern', text: 'Videos that open on the buckle snapping shut stop the most people: 36% against a normal of ' + Math.round(normal) + '%.',
+proof: pick(['Branson', '3005-3', '418-43', 'Jett Slepak 08/25']), basis: 'A pattern across 4 videos and 27,061 views, not a test.',
+btn: 'lk-btn primary', stat: 'Not briefed yet', statCls: 'lk-stat off' },
+{ kind: 'Recut list', text: 'The three best hooks have weak sales. The opening works and the rest does not, so keep the opening and recut the body.',
+proof: pick(['Branson', '3005-3', '418-43']), basis: 'Hook rate 36 to 40%. ROAS under the 2.50x goal on 7 orders in all.',
+btn: 'lk-btn', stat: '1 brief in production', statCls: 'lk-stat info' },
+{ kind: 'Pattern', text: 'Openers that start with a greeting or a box before the product sit under normal: 17 to 21%.',
+proof: pick(['Jett Slepak 09/04', 'Evan', 'Caleb', 'Andy', 'Anna']), basis: 'A pattern across 5 creator videos and 37,747 views, not a test.',
+btn: 'lk-btn', stat: 'Not briefed yet', statCls: 'lk-stat off' }
+].map((f, i) => Object.assign(f, { wrap: wrap(i) }));
+return { types: types, groups: groups, finds: finds, nVideos: V.length, normal: Math.round(normal) + '%' };
+}
+}
+</script>
+</body>
+</html>

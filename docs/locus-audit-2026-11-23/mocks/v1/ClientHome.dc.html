@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Client login: Home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="display: flex; flex-wrap: wrap; min-height: 1600px; background: #F5F6F8; color: #111827; font-family: Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+
+<!-- RAIL: brand view, client login (no Suggestions, no Load ads) -->
+<nav aria-label="Brand menu" style="flex: 0 0 232px; box-sizing: border-box; background: #0F172A; color: #CBD5E1; padding: 16px 12px; display: flex; flex-direction: column; gap: 2px">
+<div style="display: flex; align-items: center; gap: 8px; padding: 4px 8px 14px; color: #FFFFFF; font-weight: 700; font-size: 16px; letter-spacing: -0.01em">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#FFFFFF" stroke-width="2"><circle cx="10" cy="10" r="7"></circle><circle cx="10" cy="10" r="2"></circle></svg>
+Locus
+</div>
+<a href="ClientHome.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; background: #1E293B; color: #FFFFFF; font-weight: 600; text-decoration: none">Home</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Results</div>
+<a href="ThisMonth.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">This month</a>
+<a href="Customers.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Customers</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Sales</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Website</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Money leaks</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Ads</div>
+<a href="LiveNow.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Live now</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Changes made</a>
+<a href="TopAds.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Top ads</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">By platform</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Email &amp; SMS</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Campaigns</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Flows</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Subscribers</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Creative</div>
+<a href="Production.dc.html" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Production</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Creators</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Library</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Calendar</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">All dates</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Week ahead</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Offers</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Black Friday</a>
+<div style="font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #94A3B8; padding: 14px 10px 4px">Reports</div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Weekly</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Monthly</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Daily</a>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Documents</a>
+<div style="height: 10px"></div>
+<a href="#" style="display: flex; justify-content: space-between; padding: 7px 10px; border-radius: 8px; color: #CBD5E1; text-decoration: none">Requests <span style="background: #334155; color: #FFFFFF; border-radius: 999px; padding: 0 7px; font-size: 12px; font-weight: 600">2</span></a>
+<div style="flex-grow: 1; min-height: 16px"></div>
+<a href="#" style="display: block; padding: 7px 10px; border-radius: 8px; color: #94A3B8; text-decoration: none; border-top: 1px solid #1E293B">Brand settings</a>
+</nav>
+
+<!-- CONTENT -->
+<div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column">
+
+<!-- TOP BAR: client login -->
+<header style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 10px 28px; background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+<div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: #111827; padding: 7px 0; min-height: 44px; box-sizing: border-box">
+<span style="width: 22px; height: 22px; border-radius: 6px; background: #14532D; color: #FFFFFF; font-size: 12px; display: inline-flex; align-items: center; justify-content: center">D</span>
+Dartee Golf
+</div>
+<div style="flex-grow: 1"></div>
+<label style="display: flex; align-items: center; gap: 8px; border: 1px solid #E3E6EB; border-radius: 8px; padding: 0 10px; min-height: 40px; color: #5B6472; background: #FFFFFF">
+<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#5B6472" stroke-width="2"><circle cx="6" cy="6" r="4"></circle><path d="M9 9l4 4"></path></svg>
+<input type="search" placeholder="Search" aria-label="Search" style="border: 0; outline: 0; font: inherit; width: 140px; background: transparent; color: #111827">
+</label>
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; text-decoration: none; font-weight: 600">
+<svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="#FFFFFF" stroke-width="2"><path d="M6 1v10M1 6h10"></path></svg>
+New request</a>
+<span aria-label="Dartee owner" role="img" style="width: 32px; height: 32px; border-radius: 999px; background: #E7F4EC; color: #166534; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">D</span>
+</header>
+
+<!-- PAGE -->
+<main style="padding: 28px; display: flex; flex-direction: column; gap: 20px; max-width: 1100px; width: 100%; box-sizing: border-box">
+
+<!-- PAGE HEADER -->
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px">
+<div style="flex: 1 1 420px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.02em">Home</h1>
+<p style="margin: 4px 0 0; color: #5B6472; font-size: 15px">How your store is doing this month, what we changed for you, and what is coming up.</p>
+</div>
+<button type="button" style="font: inherit; background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 8px; padding: 9px 12px; min-height: 40px; color: #111827; cursor: pointer">Nov 1 to Nov 22 <span style="color: #5B6472">vs plan</span></button>
+</div>
+
+<!-- VERDICT LINE -->
+<div style="background: #FDF1DC; color: #7A3A06; border-radius: 10px; padding: 12px 16px; font-size: 15px"><strong>Your sales are $3,797 ahead of plan. Ad spend is $10,350 over plan.</strong> We are holding spend down until Black Friday starts on Thursday.</div>
+
+<!-- TILES -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Sales this month</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Shopify</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">$44,721</div>
+<div style="font-size: 13px"><span style="background: #E7F4EC; color: #166534; border-radius: 999px; padding: 1px 8px; font-weight: 600">9% ahead</span> <span style="color: #5B6472">plan to date $40,924</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Ad spend</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Meta + Google</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">$25,566</div>
+<div style="font-size: 13px"><span style="background: #FCE9E7; color: #B42318; border-radius: 999px; padding: 1px 8px; font-weight: 600">68% over</span> <span style="color: #5B6472">plan to date $15,216</span></div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">New customers</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Triple Whale</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">231</div>
+<div style="font-size: 13px; color: #5B6472">Each one cost $111 in ads. Goal is $47.</div>
+</div>
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px"><span style="color: #5B6472; font-size: 13px">Profit after ads</span><span style="font-size: 11px; color: #5B6472; border: 1px solid #E3E6EB; border-radius: 999px; padding: 1px 8px">Shopify + ads</span></div>
+<div style="font-size: 28px; font-weight: 700; letter-spacing: -0.02em">$8,767</div>
+<div style="font-size: 13px; color: #5B6472">Sales minus product cost, shipping, fees and ads.</div>
+</div>
+</div>
+
+<!-- CHART -->
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: baseline">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Sales and ad spend, last 14 days</h2>
+<div style="display: flex; gap: 14px; font-size: 13px; color: #5B6472"><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #1D4ED8"></span> Sales</span><span><span style="display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: #F59E0B"></span> Ad spend</span></div>
+</div>
+<div role="img" aria-label="Bar chart of daily sales and ad spend, Nov 9 to Nov 22" style="display: flex; align-items: flex-end; gap: 8px; height: 180px; border-bottom: 1px solid #E3E6EB; padding-top: 8px">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14">
+<div style="flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end">
+<div style="display: flex; align-items: flex-end; gap: 2px; width: 100%; justify-content: center; flex-grow: 1">
+<div style="{{d.sales}}"></div>
+<div style="{{d.spend}}"></div>
+</div>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; gap: 8px; font-size: 11px; color: #5B6472">
+<sc-for list="{{days}}" as="d" hint-placeholder-count="14"><div style="flex: 1 1 0; text-align: center">{{d.label}}</div></sc-for>
+</div>
+<p style="margin: 0; font-size: 14px"><strong>What this shows:</strong> your sales beat ad spend on 11 of the last 14 days. Sales have been lower since Nov 17 because the early sale ended and Black Friday has not started yet.</p>
+</section>
+
+<!-- TWO COLUMNS -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start">
+
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">What we changed this week</h2><a href="#" style="font-size: 13px">All changes</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 10px"><span style="flex: 0 0 52px; color: #5B6472; font-size: 13px">Nov 20</span><div><strong>We set your Black Friday ads to start Thursday at 6pm.</strong><div style="color: #5B6472; font-size: 13px">That matches the time the sale goes live on your site, so nobody sees the deal early.</div></div></div>
+<div style="display: flex; gap: 10px"><span style="flex: 0 0 52px; color: #5B6472; font-size: 13px">Nov 17</span><div><strong>We turned off 3 groups of ads that were not selling.</strong><div style="color: #5B6472; font-size: 13px">They spent $412 and made 1 sale between them. That money now goes to the ads that work.</div></div></div>
+<div style="display: flex; gap: 10px"><span style="flex: 0 0 52px; color: #5B6472; font-size: 13px">Nov 17</span><div><strong>We lowered daily ad spend on the sale campaign.</strong><div style="color: #5B6472; font-size: 13px">The early sale ended, so we spend less until Black Friday starts.</div></div></div>
+<div style="display: flex; gap: 10px"><span style="flex: 0 0 52px; color: #5B6472; font-size: 13px">Nov 17</span><div><strong>We loaded 20 new Black Friday ads.</strong><div style="color: #5B6472; font-size: 13px">They are Scheduled and switch on by themselves on Thursday.</div></div></div>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Coming up</h2><a href="#" style="font-size: 13px">All dates</a></div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; gap: 10px; align-items: center"><span style="flex: 0 0 52px; font-weight: 600">Thu 26</span><div style="flex-grow: 1">Black Friday starts, 6pm</div><span style="background: #E7F4EC; color: #166534; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">Scheduled</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="flex: 0 0 52px; font-weight: 600">Mon 30</span><div style="flex-grow: 1">Cyber Monday ads switch on</div><span style="background: #E7F4EC; color: #166534; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">Scheduled</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="flex: 0 0 52px; font-weight: 600">Dec 4</span><div style="flex-grow: 1">Sale ends</div><span style="background: #E7F4EC; color: #166534; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">Scheduled</span></div>
+<div style="display: flex; gap: 10px; align-items: center"><span style="flex: 0 0 52px; font-weight: 600">Dec 5</span><div style="flex-grow: 1">Holiday gifting ads start</div><span style="background: #FDF1DC; color: #7A3A06; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">2 ads to approve</span></div>
+</div>
+<div style="border-top: 1px solid #E3E6EB; padding-top: 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between"><span>Ads delivered this month</span><strong>20 of 32</strong></div>
+<div role="img" aria-label="20 of 32 ads delivered" style="height: 8px; border-radius: 999px; background: #EEF0F3"><div style="width: 62%; height: 8px; border-radius: 999px; background: #1D4ED8"></div></div>
+<div style="color: #5B6472; font-size: 13px">The other 12 are being remade with real people. <a href="Production.dc.html">See them in Production</a></div>
+</div>
+</section>
+
+</div>
+
+<!-- NEED FROM CLIENT -->
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><h2 style="margin: 0; font-size: 16px; font-weight: 600">We need from you</h2><span style="background: #FDF1DC; color: #7A3A06; border-radius: 999px; padding: 1px 8px; font-size: 12px; font-weight: 600">2 open</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid #E3E6EB; padding-top: 10px">
+<div style="flex: 1 1 320px"><strong>Your site banner still says the sale ends Nov 16.</strong><div style="color: #5B6472; font-size: 13px">Please change it before Thursday so the site and the ads say the same thing. We asked on Nov 17.</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="font: inherit; font-weight: 600; padding: 9px 12px; min-height: 40px; border-radius: 8px; border: 1px solid #1D4ED8; background: #1D4ED8; color: #FFFFFF; cursor: pointer">Mark as done</button>
+<a href="#" style="padding: 9px 12px; border-radius: 8px; border: 1px solid #E3E6EB; background: #FFFFFF; color: #111827; text-decoration: none; font-weight: 500">Reply</a>
+</div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; border-top: 1px solid #E3E6EB; padding-top: 10px">
+<div style="flex: 1 1 320px"><strong>Approve 2 holiday gifting ads.</strong><div style="color: #5B6472; font-size: 13px">We need your yes by Dec 3 so they can start on Dec 5.</div></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="font: inherit; font-weight: 600; padding: 9px 12px; min-height: 40px; border-radius: 8px; border: 1px solid #1D4ED8; background: #1D4ED8; color: #FFFFFF; cursor: pointer">Approve both</button>
+<a href="Production.dc.html" style="padding: 9px 12px; border-radius: 8px; border: 1px solid #E3E6EB; background: #FFFFFF; color: #111827; text-decoration: none; font-weight: 500">See the ads</a>
+</div>
+</div>
+</section>
+
+<!-- MEETING + DOCUMENTS -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start">
+
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 16px; font-weight: 600">Your next meeting</h2>
+<div style="display: flex; gap: 12px; align-items: center">
+<span aria-hidden="true" style="flex: 0 0 40px; height: 40px; border-radius: 10px; background: #E8EEFC; display: inline-flex; align-items: center; justify-content: center">
+<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="#1D4ED8" stroke-width="2"><rect x="2" y="3" width="14" height="13" rx="2"></rect><path d="M2 7h14M6 1v4M12 1v4"></path></svg>
+</span>
+<div><div style="font-size: 18px; font-weight: 700; letter-spacing: -0.01em">Mon Nov 30, 10:00am</div><div style="color: #5B6472; font-size: 13px">With Cole. We will go through the Black Friday weekend numbers.</div></div>
+</div>
+<div style="border-top: 1px solid #E3E6EB; padding-top: 10px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px">
+<a href="#">Notes from the last meeting, Nov 16</a>
+<a href="#">Add to my calendar</a>
+</div>
+</section>
+
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><h2 style="margin: 0; font-size: 16px; font-weight: 600">Documents</h2><a href="#" style="font-size: 13px">All documents</a></div>
+<div style="display: flex; flex-direction: column">
+<a href="#" style="display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #E3E6EB; text-decoration: none; color: #111827">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#5B6472" stroke-width="1.6"><path d="M4 1h5l3 3v11H4z"></path><path d="M9 1v3h3"></path></svg>
+<span style="flex-grow: 1; font-weight: 500">Black Friday plan 2026</span><span style="color: #5B6472; font-size: 13px">Nov 18</span></a>
+<a href="#" style="display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #E3E6EB; text-decoration: none; color: #111827">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#5B6472" stroke-width="1.6"><path d="M4 1h5l3 3v11H4z"></path><path d="M9 1v3h3"></path></svg>
+<span style="flex-grow: 1; font-weight: 500">Weekly report, Nov 16 to 22</span><span style="color: #5B6472; font-size: 13px">Nov 23</span></a>
+<a href="#" style="display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #E3E6EB; text-decoration: none; color: #111827">
+<svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#5B6472" stroke-width="1.6"><path d="M4 1h5l3 3v11H4z"></path><path d="M9 1v3h3"></path></svg>
+<span style="flex-grow: 1; font-weight: 500">October monthly report</span><span style="color: #5B6472; font-size: 13px">Nov 3</span></a>
+</div>
+</section>
+
+</div>
+
+<p style="margin: 0; color: #5B6472; font-size: 12px">Mock. The four tile numbers, the chart and the Black Friday dates for Nov 1 to 22 are real. The changes, requests, meeting and documents are example.</p>
+
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1600}}'>
+class Component extends DCLogic {
+renderVals() {
+const raw = [['9',3320,1355],['10',2010,1264],['11',2025,1234],['12',2426,1324],['13',2294,1198],['14',2946,1248],['15',1654,1640],['16',2961,1567],['17',520,1194],['18',1288,995],['19',1255,1001],['20',781,982],['21',650,410],['22',441,781]];
+const bar = (v, c) => 'width: 40%; max-width: 18px; border-radius: 3px 3px 0 0; background: ' + c + '; height: ' + Math.round(v / 3320 * 100) + '%';
+return { days: raw.map(r => ({ label: r[0], sales: bar(r[1], '#1D4ED8'), spend: bar(r[2], '#F59E0B') })) };
+}
+}
+</script>
+</body>
+</html>

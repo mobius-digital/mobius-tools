@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Brand view: Ads, Amazon, Products</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1600px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Money leaks<span class="n">3</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav" href="Meta.dc.html"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">3</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">1</span></a>
+<a class="lk-nav on" href="Amazon.dc.html"><span class="lk-plat" style="--dot: var(--c-amazon); margin: 0 4px"></span>Amazon</a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">1</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Bonk Golf"><span class="lk-plat" style="--dot: #1E3A5F; width: 16px; height: 16px; border-radius: 5px"></span>Bonk Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none; box-shadow: none; background: transparent; color: var(--muted)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">2</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page" style="padding-top: 20px; padding-bottom: 24px">
+<div class="row">
+<div>
+<div class="row" style="align-items: baseline"><span class="lk-plat" style="--dot: var(--c-amazon); width: 12px; height: 12px; border-radius: 3px; align-self: center"></span><h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Amazon</h1><span style="font-size: 12px; color: var(--muted)">Covers Amazon only</span></div>
+<p style="margin: 2px 0 0; color: var(--muted)">Which hats sell on Amazon, and which cost too much to sell?</p>
+</div>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn">Oct 25 to Nov 23<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+
+<div class="lk-tabs" role="tablist" aria-label="Amazon sections">
+<a href="Amazon.dc.html">Overview</a>
+<a href="#">Search</a>
+<a class="on" href="#" aria-current="page">Products</a>
+</div>
+
+<div class="lk-kpis">
+<div class="lk-kpi"><span class="l">Amazon sales</span><span class="v">$18,413</span><span class="s">32 products, 477 units</span></div>
+<div class="lk-kpi"><span class="l">Top 5 hats</span><span class="v">56%<small>of Amazon sales</small></span><span class="s">$10,402 of $18,413</span></div>
+<div class="lk-kpi"><span class="l">Amazon ad spend<span class="src">Amazon's count</span></span><span class="v">$1,684</span><span class="s">ACoS 24%, TACoS 9%</span></div>
+<div class="lk-kpi"><span class="l">Biggest ad spender</span><span class="v">$503<small>Steel Clutch</small></span><span class="s">30% of ad spend, 8% of sales</span></div>
+</div>
+
+<section class="lk-panel flush">
+<div class="lk-sec" style="align-items: center"><h3>Products</h3><span class="note">Top 12 of 32. ACoS: ad cost of ad sales. TACoS: ad cost of all its sales.</span><span class="act" style="align-items: center; gap: 10px"><span>Sorted by</span><span class="lk-seg"><span class="on">Sales</span><a href="#">Ad spend</a><a href="#">TACoS</a><a href="#">Units</a></span></span></div>
+<table class="lk-dt roomy" style="table-layout: fixed">
+<colgroup><col style="width: 200px"><col style="width: 150px"><col style="width: 76px"><col style="width: 56px"><col style="width: 130px"><col style="width: 84px"><col style="width: 68px"><col><col><col><col><col></colgroup>
+<thead><tr><th>Product</th><th class="num sorted">Sales</th><th class="num">vs prior</th><th class="num">Units</th><th class="num">Ad spend</th><th class="num">ACoS</th><th class="num">TACoS</th><th class="num" style="color: var(--faint); border-left: 1px solid var(--line); padding: 0 6px">Visits</th><th class="num" style="color: var(--faint); padding: 0 6px">Conv.</th><th class="num" style="color: var(--faint); padding: 0 6px">Rank</th><th class="num" style="color: var(--faint); padding: 0 6px">Stock</th><th class="num" style="color: var(--faint); padding: 0 16px 0 6px">Rating</th></tr></thead>
+<tbody>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Deep Focus<span class="sub">50 in one bulk order</span></span></span></td><td class="num strong">$3,874<span class="lk-cellbar brand" style="--v: 100%"></span></td><td class="num"><span class="lk-delta up">11x</span></td><td class="num">95</td><td class="num">$17<span class="lk-cellbar" style="--v: 3%; width: 48px"></span></td><td class="num">11%</td><td class="num" style="padding-right: 12px">0.4%</td><td colspan="5" rowspan="12" style="white-space: normal; vertical-align: top; background: var(--surface-2); border-left: 1px solid var(--line); border-bottom: 0; padding: 18px 20px">
+<div style="display: grid; gap: 14px">
+<span class="lk-stat off strong">Needs connection</span>
+<div style="display: grid; gap: 2px"><span class="lk-cap">Visits and conversion</span><span style="font-size: 13px; color: var(--ink-2)">Seller Central connected inside Triple Whale. One click by Floyd, 5 minutes.</span></div>
+<div style="display: grid; gap: 2px"><span class="lk-cap">Rank, main search</span><span style="font-size: 13px; color: var(--ink-2)">Hamza's weekly rank file from Data Dive, 10 searches at most.</span></div>
+<div style="display: grid; gap: 2px"><span class="lk-cap">Days of stock</span><span style="font-size: 13px; color: var(--ink-2)">Bonk ships its own hats, so Amazon holds no stock. Out of stock alert only, later.</span></div>
+<div style="display: grid; gap: 2px"><span class="lk-cap">Rating</span><span style="font-size: 13px; color: var(--ink-2)">No feed found yet.</span></div>
+<a href="#" style="font-size: 12px; font-weight: 500; text-decoration: none">Open connections</a>
+</div></td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Smoke Show<span class="sub">SB-SmokeShow</span></span></span></td><td class="num strong">$2,706<span class="lk-cellbar brand" style="--v: 70%"></span></td><td class="num"><span class="lk-delta up">97%</span></td><td class="num">69</td><td class="num">$223<span class="lk-cellbar" style="--v: 44%; width: 48px"></span></td><td class="num">30%</td><td class="num" style="padding-right: 12px">8.2%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Twilight<span class="sub">SB-Twilight</span></span></span></td><td class="num strong">$1,417<span class="lk-cellbar brand" style="--v: 37%"></span></td><td class="num"><span class="lk-delta up">38%</span></td><td class="num">37</td><td class="num">$4<span class="lk-cellbar" style="--v: 1%; width: 48px"></span></td><td class="num"><span class="dim">no ad sale</span></td><td class="num" style="padding-right: 12px">0.3%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Steel Clutch<span class="sub">SB-SteelClutch</span></span></span></td><td class="num strong">$1,400<span class="lk-cellbar brand" style="--v: 36%"></span></td><td class="num"><span class="lk-delta up">21%</span></td><td class="num">35</td><td class="num"><b style="font-weight: 600">$503</b><span class="lk-cellbar" style="--v: 100%; width: 48px"></span></td><td class="num">18%</td><td class="num" style="padding-right: 12px"><b style="font-weight: 600">35.9%</b></td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Pin Raider<span class="sub">SB-PinRaider</span></span></span></td><td class="num strong">$1,005<span class="lk-cellbar brand" style="--v: 26%"></span></td><td class="num"><span class="lk-delta up">38%</span></td><td class="num">26</td><td class="num">$151<span class="lk-cellbar" style="--v: 30%; width: 48px"></span></td><td class="num">28%</td><td class="num" style="padding-right: 12px">15.0%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Blue Clutch<span class="sub">SB-BlueClutch</span></span></span></td><td class="num strong">$962<span class="lk-cellbar brand" style="--v: 25%"></span></td><td class="num"><span class="lk-delta up">273%</span></td><td class="num">25</td><td class="num">$13<span class="lk-cellbar" style="--v: 3%; width: 48px"></span></td><td class="num">4%</td><td class="num" style="padding-right: 12px">1.3%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Fairway Finder<span class="sub">SB-FairwayFinder</span></span></span></td><td class="num strong">$859<span class="lk-cellbar brand" style="--v: 22%"></span></td><td class="num"><span class="lk-delta up">54%</span></td><td class="num">22</td><td class="num">$11<span class="lk-cellbar" style="--v: 2%; width: 48px"></span></td><td class="num">11%</td><td class="num" style="padding-right: 12px">1.3%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Youth Smoke Show<span class="sub">SB-YouthSmokeShow</span></span></span></td><td class="num strong">$802<span class="lk-cellbar brand" style="--v: 21%"></span></td><td class="num"><span class="lk-delta up">106%</span></td><td class="num">22</td><td class="num">$3<span class="lk-cellbar" style="--v: 1%; width: 48px"></span></td><td class="num"><span class="dim">no ad sale</span></td><td class="num" style="padding-right: 12px">0.3%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Youth Twilight<span class="sub">SB-YouthTwilight</span></span></span></td><td class="num strong">$654<span class="lk-cellbar brand" style="--v: 17%"></span></td><td class="num"><span class="lk-delta up">140%</span></td><td class="num">18</td><td class="num">$102<span class="lk-cellbar" style="--v: 20%; width: 48px"></span></td><td class="num">27%</td><td class="num" style="padding-right: 12px">15.5%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Youth Deep Focus<span class="sub">SB-YouthDeepFocus</span></span></span></td><td class="num strong">$499<span class="lk-cellbar brand" style="--v: 13%"></span></td><td class="num"><span class="lk-delta down">15%</span></td><td class="num">14</td><td class="num">$0<span class="lk-cellbar" style="--v: 0%; width: 48px"></span></td><td class="num"><span class="dim">no ads</span></td><td class="num" style="padding-right: 12px">0.1%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Youth Clean<span class="sub">SB-YouthClean</span></span></span></td><td class="num strong">$444<span class="lk-cellbar brand" style="--v: 11%"></span></td><td class="num"><span class="lk-delta down">19%</span></td><td class="num">12</td><td class="num">$104<span class="lk-cellbar" style="--v: 21%; width: 48px"></span></td><td class="num">27%</td><td class="num" style="padding-right: 12px">23.4%</td></tr>
+<tr><td class="name" style="white-space: nowrap"><span style="display: flex; align-items: center; gap: 10px"><span class="lk-thumb" style="width: 32px; height: 32px; border-radius: 4px" role="img" aria-label="Product photo placeholder"></span><span>Dunes Day<span class="sub">SB-DunesDay</span></span></span></td><td class="num strong">$395<span class="lk-cellbar brand" style="--v: 10%"></span></td><td class="num"><span class="lk-delta down">8%</span></td><td class="num">10</td><td class="num">$15<span class="lk-cellbar" style="--v: 3%; width: 48px"></span></td><td class="num"><span class="dim">no ad sale</span></td><td class="num" style="padding-right: 12px">3.7%</td></tr>
+</tbody>
+</table>
+<div class="lk-read" style="padding: 12px 20px"><span class="by">Locus AI</span><span>Steel Clutch ads took <b>$503</b> of <b>$1,684</b>. Amazon credits them with <b>$2,731</b> in sales, but the hat sold <b>$1,400</b>: shoppers click it, then buy other hats.</span><a href="AskAI.dc.html">Read this for me</a></div>
+</section>
+
+<section class="lk-panel flush">
+<div class="lk-sec"><h3>Ad spend that did not pay back</h3><span class="note">Over $10 of ad spend, ACoS above 50% or no ad sale. $275 of $1,684.</span><span class="act"><span>No ACoS goal set</span><a href="#">Set a goal</a></span></div>
+<table class="lk-dt roomy">
+<thead><tr><th>Product</th><th class="num sorted">Ad spend</th><th class="num">Clicks</th><th class="num">Ad sales</th><th class="num">ACoS</th><th class="num">Sold on Amazon</th></tr></thead>
+<tbody>
+<tr><td class="name">BONK Visor, White<span class="sub">Visor-White</span></td><td class="num strong">$116</td><td class="num">214</td><td class="num">$206</td><td class="num"><span class="neg">56%</span></td><td class="num">$309 <span class="dim">8 units</span></td></tr>
+<tr><td class="name">Redline<span class="sub">SB-Redline</span></td><td class="num strong">$66</td><td class="num">106</td><td class="num">$123</td><td class="num"><span class="neg">53%</span></td><td class="num">$344 <span class="dim">9 units</span></td></tr>
+<tr><td class="name">Golf Kit gift set<span class="sub">BONK-SS-GIFT-AMZ</span></td><td class="num strong">$62</td><td class="num">19</td><td class="num">$0</td><td class="num"><span class="neg">no ad sale</span></td><td class="num">$0 <span class="dim">0 units</span></td></tr>
+<tr><td class="name">BONK Visor, Black<span class="sub">Visor-Black</span></td><td class="num strong">$16</td><td class="num">29</td><td class="num">$0</td><td class="num"><span class="neg">no ad sale</span></td><td class="num">$344 <span class="dim">9 units</span></td></tr>
+<tr><td class="name">Dunes Day<span class="sub">SB-DunesDay</span></td><td class="num strong">$15</td><td class="num">70</td><td class="num">$0</td><td class="num"><span class="neg">no ad sale</span></td><td class="num">$395 <span class="dim">10 units</span></td></tr>
+</tbody>
+</table>
+</section>
+
+<p class="lk-foot">Mock. Sales, units, change against Sep 25 to Oct 24, ad spend, clicks, ad sales, ACoS and TACoS are Bonk's real Oct 25 to Nov 23 figures from Triple Whale (ad sales are Amazon's own count). The Nov 2 bulk order being Deep Focus is inferred. Menu counts and photo placeholders are example. Visits, conversion, rank, stock and rating are not connected.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1600}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,266 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..700&display=swap');
+/* ==========================================================================
+   LOCUS LOOK DIRECTION A: "Ink and Sky, turned up" (2026-11-24)
+   A theme file. Link it AFTER look.css. It only overrides tokens and restyles
+   look.css components; new classes are prefixed t-.
+   Idea: colour and gradient mean importance and place, not decoration.
+   One number, one chart series, one action and one region per screen carry
+   the sky-to-indigo gradient. Bars, ticks and table cells stay thin and flat.
+   The page needs these gradients in its hidden <svg><defs>:
+     #t-line (lead line stroke), #t-area (chart fill), #t-spark (tile fill),
+     #t-spark-w (white fill on the lead tile). No em dashes.
+   ========================================================================== */
+
+/* ---------- A1. tokens ---------- */
+:root,:root[data-theme="light"]{
+  --bg-sunk:#EAF0FA; --bg:#F4F6FB; --surface:#FFFFFF; --surface-2:#F5F8FE; --surface-raised:#FFFFFF;
+  --ink:#0E1424; --ink-2:#3A4358; --muted:#5E6980; --faint:#6B768E;
+  --line:rgba(30,60,140,.08); --line-strong:rgba(30,60,140,.14);
+  --brand:#2F7BF6; --brand-ink:#1D5FD1; --brand-soft:#EAF2FF; --brand-line:#C9DCFB; --brand-rgb:47,123,246;
+  --btn-a:#2A6CF0; --btn-b:#4F46E5; --btn-ink:#FFFFFF; --btn-edge:#3552DA;
+  --good:#12855A; --good-bg:#E2F5EC; --warn:#9A5B00; --warn-bg:#FCF0D9; --bad:#C4321F; --bad-bg:#FCE9E5;
+  --c-meta:#2D6BFF; --c-google:#E8A100; --c-tiktok:#12B5A6; --c-amazon:#F0652F; --c-email:#9B6BF2;
+  --sh-1:0 1px 2px rgba(30,60,140,.05),0 6px 16px -4px rgba(30,60,140,.10);
+  --sh-2:0 1px 2px rgba(30,60,140,.06),0 10px 24px -6px rgba(30,60,140,.14),0 24px 48px -18px rgba(30,60,140,.14);
+  --sh-3:0 2px 4px rgba(30,60,140,.07),0 14px 32px -6px rgba(30,60,140,.18),0 36px 72px -18px rgba(30,60,140,.22);
+  --hl:inset 0 1px 0 rgba(255,255,255,.9);
+  --wash:radial-gradient(120% 110% at 100% 0%,rgba(56,189,248,.16),rgba(79,70,229,.06) 42%,rgba(255,255,255,0) 68%);
+  --grid:rgba(30,60,140,.08);
+  /* new in this direction */
+  --t-sky:#38BDF8; --t-blue:#2F7BF6; --t-indigo:#4F46E5;
+  --t-grad:linear-gradient(135deg,#38BDF8 0%,#2F7BF6 48%,#4F46E5 100%);
+  --t-grad-deep:linear-gradient(135deg,#2A6CF0 0%,#4F46E5 100%);     /* safe under white text */
+  --t-hair:linear-gradient(135deg,rgba(56,189,248,.75),rgba(47,123,246,.40) 50%,rgba(79,70,229,.60));
+  --t-rail:#EEF2F9;
+  --t-display:'Inter Tight','Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --t-sh-blue:0 1px 2px rgba(30,60,140,.10),0 8px 20px -6px rgba(47,90,235,.45);
+}
+:root{
+  --r-md:10px; --r-lg:16px; --r-xl:20px; --ctl-h:34px;
+  --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+}
+
+/* ---------- A2. page, mesh behind the header, rail, top bar ---------- */
+body,.shell{background:var(--bg)}
+.main{position:relative;background:
+  radial-gradient(560px 320px at 8% -70px,rgba(56,189,248,.38),rgba(56,189,248,0) 70%),
+  radial-gradient(640px 360px at 55% -140px,rgba(47,123,246,.24),rgba(47,123,246,0) 70%),
+  radial-gradient(520px 380px at 100% -20px,rgba(99,90,240,.30),rgba(79,70,229,0) 70%),
+  linear-gradient(180deg,#EAF2FF 0,rgba(244,246,251,0) 440px)}
+.page{gap:var(--sp-6);padding-top:var(--sp-2)}
+h1,h2,h3,h4{font-family:var(--t-display);word-spacing:.06em}
+
+.lk-side{background:var(--t-rail);border-right:0;box-shadow:inset -1px 0 0 rgba(30,60,140,.07);padding:var(--sp-4) var(--sp-3)}
+.lk-side .grp{color:var(--muted);letter-spacing:.06em;margin-top:18px}
+.lk-nav{border-radius:10px;min-height:36px}
+.lk-nav:hover{background:rgba(47,123,246,.07)}
+.lk-nav .n{min-width:20px;text-align:center;padding:1px 6px;border-radius:999px;background:rgba(47,123,246,.10);color:var(--brand-ink)}
+.lk-nav.on{position:relative;background:#fff;color:var(--ink);box-shadow:var(--sh-1)}
+.lk-nav.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,#38BDF8,#2F7BF6 50%,#4F46E5)}
+.lk-nav.on svg{color:var(--brand)}
+.lk-plat{border-radius:50%}
+
+.lk-top{background:rgba(244,247,253,.55);-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px)}
+.lk-top.scrolled{border-bottom-color:rgba(30,60,140,.06);box-shadow:none}
+.lk-top h1{font-size:16px}
+.lk-avatar{width:34px;height:34px;background:var(--t-grad);color:#fff;box-shadow:0 0 0 2px #fff,var(--sh-1)}
+
+/* ---------- A3. Ask Locus AI: the jewel ---------- */
+.lk-ask{height:38px;min-width:236px;padding:0 8px 0 5px;gap:10px;border-radius:999px;border:1.5px solid transparent;color:var(--ink-2);font-weight:500;
+  background:linear-gradient(#fff,#fff) padding-box,var(--t-grad) border-box;
+  box-shadow:0 1px 2px rgba(30,60,140,.06),0 8px 22px -6px rgba(47,110,246,.40)}
+.lk-ask:hover{color:var(--ink);box-shadow:0 1px 2px rgba(30,60,140,.06),0 10px 28px -6px rgba(47,110,246,.55)}
+.lk-ask svg{width:26px;height:26px;padding:5px;border-radius:50%;background:var(--t-grad);stroke:#fff;fill:#fff;stroke-width:1.2;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 6px rgba(47,110,246,.45)}
+.lk-ask kbd{padding:2px 7px;border-radius:999px;background:var(--bg-sunk);box-shadow:none;color:var(--muted)}
+
+/* ---------- A4. cards: white, borderless, lifted by a blue-tinted shadow ---------- */
+.lk-card,.lk-chart,.lk-tile,.lk-panel,.lk-wrows,.lk-kcard,.lk-ios-card,.lk-ios-list{border:1px solid transparent;border-radius:var(--r-lg);box-shadow:var(--sh-1);background-clip:padding-box}
+.lk-panel{padding:var(--sp-5) var(--sp-6)}
+.lk-panel.flush{overflow:hidden}
+.lk-card.raised{box-shadow:var(--sh-2)}
+/* the decision card: a gradient hairline and a sky wash */
+.lk-card.raised.wash,.t-decide{border:1px solid transparent;border-radius:var(--r-lg);
+  background:var(--wash) padding-box,linear-gradient(#fff,#fff) padding-box,var(--t-hair) border-box;box-shadow:var(--sh-2)}
+.lk-pop{border-color:transparent;border-radius:var(--r-lg)}
+.lk-col{background:var(--bg-sunk);border-radius:var(--r-xl)}
+
+.lk-sec{border-bottom-color:transparent;padding-bottom:0}
+.lk-sec h2,.lk-sec h3{font-size:15px;font-weight:600;letter-spacing:0}
+.lk-panel.flush>.lk-sec,.lk-wrows>.lk-sec{padding:var(--sp-4) var(--sp-6) var(--sp-3);border-bottom-color:transparent}
+.lk-card-h h3,.lk-chart-h h3{letter-spacing:0}
+
+/* ---------- A5. tiles: separate again; the first one can carry the gradient ---------- */
+.lk-kpis{background:none;border:0;border-radius:0;overflow:visible;gap:var(--sp-4)}
+.lk-kpi{position:relative;overflow:hidden;grid-template-rows:auto auto auto 1fr;gap:5px;min-height:168px;padding:18px var(--sp-5) 0;
+  background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--sh-1);
+  transition:transform var(--t) var(--ease),box-shadow var(--t) var(--ease)}
+a.lk-kpi:hover{transform:translateY(-2px);box-shadow:var(--sh-2)}
+.lk-kpi .l{font-size:13px}
+.lk-kpi .v{font-family:var(--t-display);font-size:28px;line-height:1.15;letter-spacing:-.03em}
+.lk-kpi .v small{font-family:var(--sans);font-size:13px}
+.lk-kpi.lg .v{font-size:40px;line-height:1.1;letter-spacing:-.035em}
+.lk-kpi .s{font-size:13px;margin-top:2px}
+.lk-kpi .lk-spark{width:calc(100% + 2*var(--sp-5));margin:var(--sp-3) calc(-1*var(--sp-5)) 0;height:54px;align-self:end}
+.lk-tile .v,.lk-chart-h .big{font-family:var(--t-display)}
+/* t-lead: the one tile per screen that is a full sky-to-indigo gradient with white text */
+.t-lead{background:radial-gradient(130% 120% at 100% 0%,rgba(56,189,248,.95) 0%,rgba(56,189,248,0) 52%),var(--t-grad-deep);color:#fff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 2px rgba(30,60,140,.12),0 14px 30px -10px rgba(47,90,235,.55)}
+a.t-lead:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 2px rgba(30,60,140,.12),0 20px 40px -12px rgba(47,90,235,.65)}
+.t-lead .l,.t-lead .s,.t-lead .v small{color:rgba(255,255,255,.86)}
+.t-lead .v{color:#fff;text-shadow:0 1px 12px rgba(20,40,140,.25)}
+.t-lead .lk-delta,.t-lead .lk-delta .vs{color:#fff}
+.t-lead .lk-delta.t-chip,.t-lead .lk-delta.t-chip.up,.t-lead .lk-delta.t-chip.down{background:rgba(255,255,255,.20);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.t-lead .lk-spark .ln{stroke:#fff;stroke-width:2.25}
+.t-lead .lk-spark .t-fill{fill:url(#t-spark-w)}
+
+/* ---------- A6. sparkline: sky line with a filled fade ---------- */
+.lk-spark .ln,.lk-spark .ln.brand{stroke:var(--brand);stroke-width:2}
+.lk-spark .t-fill{fill:url(#t-spark);stroke:none}
+.lk-spark .end,.lk-spark .end.brand{fill:var(--t-indigo);stroke:#fff}
+.lk-spk-line{stroke-width:2}
+.lk-fade-a{stop-color:#2F7BF6;stop-opacity:.26}
+.lk-fade-b{stop-color:#38BDF8;stop-opacity:0}
+
+/* ---------- A7. buttons ---------- */
+.lk-btn{border-radius:10px;padding:0 14px;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(30,60,140,.06),0 3px 8px -3px rgba(30,60,140,.10)}
+.lk-btn:hover{background:#fff;box-shadow:0 0 0 1px var(--brand-line),0 1px 2px rgba(30,60,140,.06),0 6px 14px -4px rgba(30,60,140,.16)}
+.lk-btn.primary{background:var(--t-grad-deep);box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(20,30,120,.25),var(--t-sh-blue)}
+.lk-btn.primary:hover{background:var(--t-grad-deep);filter:brightness(1.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.30),inset 0 -1px 0 rgba(20,30,120,.25),0 1px 2px rgba(30,60,140,.10),0 12px 26px -6px rgba(47,90,235,.55)}
+.lk-btn.primary:active{box-shadow:inset 0 2px 4px rgba(20,30,120,.4)}
+.lk-btn.t-lg{height:42px;padding:0 18px;font-size:14px;border-radius:12px}
+
+/* ---------- A8. pills, status dots, deltas ---------- */
+.lk-pill{height:22px;background:var(--bg-sunk);box-shadow:none}
+.lk-pill.good,.lk-pill.warn,.lk-pill.bad,.lk-pill.ai{box-shadow:none}
+.lk-pill.ai{background:linear-gradient(135deg,#E4F4FF,#ECEBFF);color:var(--brand-ink)}
+.lk-stat::before{width:7px;height:7px}
+.lk-stat.good::before{box-shadow:0 0 0 3px color-mix(in srgb,var(--good) 16%,transparent)}
+.lk-stat.warn::before{background:#E8A100;box-shadow:0 0 0 3px rgba(232,161,0,.20)}
+.lk-stat.bad::before{box-shadow:0 0 0 3px color-mix(in srgb,var(--bad) 16%,transparent)}
+.lk-stat.info::before{box-shadow:0 0 0 3px rgba(47,123,246,.18)}
+/* t-chip: a delta or status on a soft tinted lozenge */
+.lk-delta.t-chip{padding:3px 9px;border-radius:999px;background:var(--bg-sunk);font-weight:550}
+.lk-delta.t-chip.up{background:var(--good-bg)}
+.lk-delta.t-chip.down,.lk-delta.t-chip.t-bad{background:var(--bad-bg)}
+.lk-delta.t-bad,.lk-delta.t-bad::before{color:var(--bad)}
+.lk-delta.t-chip .vs{color:inherit;opacity:.78}
+
+/* ---------- A9. tabs and the segmented switch ---------- */
+.lk-tabs{border-bottom-color:var(--line)}
+.lk-tabs a{padding:10px 14px}
+.lk-tabs a.on{border-bottom-color:transparent;background:linear-gradient(90deg,#38BDF8,#2F7BF6 50%,#4F46E5) left bottom/100% 2.5px no-repeat}
+.lk-tabs .n{background:rgba(47,123,246,.10);color:var(--brand-ink)}
+.lk-seg{background:rgba(30,60,140,.07);border-radius:12px}
+.lk-seg a,.lk-seg span{border-radius:9px}
+.lk-seg .on{box-shadow:var(--sh-1)}
+
+/* ---------- A10. the takeaway strip: gradient hairline, sky wash ---------- */
+.lk-take{gap:12px;padding:11px 12px;border-radius:var(--r-lg);border:1px solid transparent;font-size:15px;
+  background:linear-gradient(100deg,#EEF8FF 0%,#FFFFFF 46%,#F3F2FF 100%) padding-box,var(--t-hair) border-box;
+  box-shadow:0 1px 2px rgba(30,60,140,.05),0 10px 24px -10px rgba(47,110,246,.28)}
+.lk-take b{font-weight:650}
+.lk-read .by{letter-spacing:.06em}
+/* t-jewel: the Locus AI sparkle in a gradient orb */
+.t-jewel{flex:none;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--t-grad);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 4px 10px -2px rgba(47,110,246,.55)}
+.t-jewel svg,.lk-take .t-jewel svg{width:16px;height:16px;fill:#fff;stroke:#fff;stroke-width:1.2;stroke-linejoin:round}
+/* t-gt: gradient text, for the one label or number that leads */
+.t-gt{background:linear-gradient(90deg,#1F8FE8,#2F6BF2 45%,#4F46E5);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+.t-glow{filter:drop-shadow(0 5px 6px rgba(47,123,246,.30))}
+
+/* ---------- A11. chart helpers: gradient lead line with a soft glow, gradient area fill ---------- */
+.lk-plot .gl{stroke:rgba(30,60,140,.07)}
+.lk-plot .ax{stroke:rgba(30,60,140,.16)}
+.lk-plot .tk{fill:var(--muted)}
+.lk-plot .s1{stroke:url(#t-line);stroke-width:2.5;filter:drop-shadow(0 5px 6px rgba(47,123,246,.30))}
+.lk-plot .t-area{fill:url(#t-area);stroke:none}
+.lk-plot .s2{stroke:#7C879E;stroke-width:1.75}
+.lk-plot .cmp{stroke:var(--faint)}
+.lk-plot .ev{stroke:rgba(79,70,229,.40);stroke-dasharray:3 4}
+.lk-plot .dot{fill:var(--t-indigo);stroke:#fff;stroke-width:2.5;filter:drop-shadow(0 0 5px rgba(79,70,229,.55))}
+.lk-plot .dl.s1t{fill:#3B4FE0}
+.lk-plot .col{fill:var(--brand)}
+.lk-plot .col.dim{fill:#DCE5F5}
+.lk-chart .line{stroke:url(#t-line);stroke-width:2.5;filter:drop-shadow(0 5px 6px rgba(47,123,246,.30))}
+.lk-chart .line.cmp{stroke:var(--faint);stroke-width:1.5;filter:none}
+.lk-chart .grid line{stroke-dasharray:none}
+.lk-chart .pt{stroke:var(--t-indigo)}
+.lk-legend span::before{width:14px;border-top-width:3px;border-radius:2px}
+/* t-note: a marker label on a chart, as a soft chip (html) */
+.t-note{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:999px;background:#EEF0FF;color:#3B3FC4;font-size:12px;font-weight:550;white-space:nowrap}
+
+/* ---------- A12. range gauge, in colour. Marks stay thin and flat. ---------- */
+.lk-gauge-track{background:var(--bg-sunk);border-radius:3px}
+.lk-gauge.thin .lk-gauge-track{height:6px;border-radius:3px}
+.lk-gauge.thin .fill{border-radius:3px}
+.lk-gauge .fill{background:var(--brand)}
+.lk-gauge .fill.brand{background:var(--brand)}
+.lk-gauge .fill.warn{background:#E8A100}
+.lk-gauge .fill.bad{background:#E0503C}
+.lk-gauge .fill.good{background:#18A871}
+.lk-gauge .z.bad{background:#FBDAD4}
+.lk-gauge .z.hold{background:#DDE5F3}
+.lk-gauge .z.good{background:#CDEEDD}
+.lk-gauge .z.good2{background:#A5DFC3}
+.lk-gauge .z.on.bad{background:#E0503C}
+.lk-gauge .z.on.hold{background:#8A96AE}
+.lk-gauge .z.on.good,.lk-gauge .z.on.good2{background:#18A871}
+.lk-gauge .mark{width:3px;margin-left:-1.5px;background:var(--ink);box-shadow:0 0 0 2px #fff,0 2px 6px rgba(14,20,36,.35)}
+.lk-gauge .goal{top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:1px;background:var(--ink);box-shadow:0 0 0 1.5px #fff}
+.lk-gauge-ticks span.on,.lk-gauge-zones span.on{color:var(--brand-ink)}
+.lk-cellbar{height:5px;border-radius:3px}
+.lk-cellbar::after{border-radius:3px;background:var(--brand)}
+.lk-tbl .mbar{height:5px;border-radius:3px}
+.lk-prog>i{background:linear-gradient(90deg,#38BDF8,#2F7BF6 55%,#4F46E5)}
+.lk-rank .track i{background:linear-gradient(90deg,#38BDF8,#2F7BF6)}
+.lk-funnel .bar{border-radius:10px 10px 4px 4px;background:linear-gradient(180deg,#38BDF8,#2F7BF6 55%,#4F46E5)}
+.lk-phase .now i::after,.lk-phase .now i::before{background:var(--brand)}
+.lk-phase i{border-radius:2px}
+
+/* ---------- A13. tables: hairline rows, a soft tinted hover, a tinted total band ---------- */
+.lk-dt th{border-bottom-color:var(--line);color:var(--muted)}
+.lk-dt td{border-bottom-color:rgba(30,60,140,.06)}
+.lk-dt.roomy td{height:54px}
+.lk-dt tbody tr:hover td,.lk-tbl tbody tr:hover td{background:rgba(47,123,246,.045)}
+.lk-dt tr.total td{border-top:0;background:linear-gradient(90deg,#EEF4FE,#F1F0FF)}
+.lk-dt th.sorted{color:var(--brand-ink)}
+.lk-dt .name{font-weight:550}
+.lk-panel.flush .lk-dt th:first-child,.lk-panel.flush .lk-dt td:first-child{padding-left:var(--sp-6)}
+.lk-panel.flush .lk-dt th:last-child,.lk-panel.flush .lk-dt td:last-child{padding-right:var(--sp-6)}
+.lk-tbl th{border-bottom-color:var(--line)}
+.lk-tbl tbody tr.on td{background:linear-gradient(90deg,#EAF4FF,#F1F0FF)}
+.lk-tbl tbody tr.on td:first-child{box-shadow:inset 3px 0 0 var(--brand)}
+.lk-wrow{border-top-color:rgba(30,60,140,.06)}
+.lk-wrow.head{background:var(--surface-2);border-bottom-color:transparent}
+.lk-wrow.on{box-shadow:inset 3px 0 0 var(--brand);background:linear-gradient(90deg,#F1F7FF,#fff 40%)}
+.lk-rows>div,.lk-rows>a{border-top-color:rgba(30,60,140,.07);padding:13px 0}
+.lk-foot{color:var(--muted)}
+
+/* ---------- A14. new parts ---------- */
+/* t-hero: the page header that sits on the mesh. Title in Inter Tight. */
+.t-hero{display:flex;align-items:flex-end;gap:var(--sp-4);flex-wrap:wrap;padding:var(--sp-3) 0 2px}
+.t-hero h1{margin:0;font-family:var(--t-display);font-size:30px;font-weight:650;letter-spacing:-.024em;line-height:1.15;color:var(--ink)}
+.t-hero p{margin:4px 0 0;font-size:15px;color:var(--ink-2)}
+.t-eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--brand-ink)}
+/* t-band: a tinted band behind a group of things, instead of a box around each */
+.t-band{background:var(--bg-sunk);border-radius:var(--r-xl);padding:var(--sp-5)}
+/* t-num: a number set in the display face (40 with .xl, 28 default) */
+.t-num{font-family:var(--t-display);font-size:28px;font-weight:600;letter-spacing:-.03em;line-height:1.15;font-variant-numeric:tabular-nums}
+.t-num.xl{font-size:40px;letter-spacing:-.035em;line-height:1.1}
+/* t-count: a count in a soft platform-neutral lozenge, right aligned in a row */
+.t-count{min-width:30px;height:26px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;background:#fff;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(30,60,140,.06);font-weight:650;font-size:13px;font-variant-numeric:tabular-nums}
+/* t-day: a small calendar tile for a date in a list */
+.t-day{display:inline-grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--bg-sunk);line-height:1;font-variant-numeric:tabular-nums}
+.t-day small{font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--brand-ink);margin-bottom:-6px}
+.t-day b{font-family:var(--t-display);font-size:17px;font-weight:650;letter-spacing:-.02em;margin-top:-6px}
+.t-day.on{background:var(--t-grad-deep);box-shadow:var(--t-sh-blue)}
+.t-day.on small,.t-day.on b{color:#fff}
+/* t-logo: the Locus mark and wordmark */
+.t-logo{display:flex;align-items:center;gap:9px;padding:4px 10px 14px;text-decoration:none;color:var(--ink)}
+.t-logo .t-mark{width:30px;height:30px;flex:none;filter:drop-shadow(0 3px 5px rgba(47,110,246,.30))}
+.t-logo .t-word{height:26px;width:auto;flex:none}
+.t-logo .t-word text{font-family:var(--t-display);font-weight:600;letter-spacing:-.03em;fill:var(--ink)}
+.t-logo .t-word .ring{fill:none;stroke:var(--ink)}
+
+@media (prefers-reduced-motion:reduce){.lk-kpi{transition:none}}

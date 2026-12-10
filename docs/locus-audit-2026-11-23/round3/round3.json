@@ -1,0 +1,798 @@
+{
+  "decision": "Workspaces wins (two of three judges, 8/10 each). The buyer judge preferred the platform rail for click count; that gap is closed with a jump row between platforms, the platform and tab in every link, the agency view opening on the person's own platform, and suggestion counts on Home and agency Today. Nothing is built. No screen was opened in a browser, so tab counts on a phone are untested.",
+  "answers": [
+    {
+      "q": "Some brands have no Triple Whale. Can we report on them from Shopify alone?",
+      "a": "Not today, yes after one build. Triple Whale is both the pixel and Locus's only door into the store, and the Mobius Shopify app is installed on 0 of 12 brands, so VetriPaws, Dental Fresh and SpeedIn show nothing about the store. First a small fix (stop showing '0 sales' where there is no source), then sync Shopify orders so sales, MER, LTV and last-click sales per ad work without Triple Whale; only first-click and cross-device paths still need it.",
+      "proof": "round3/tw-dependency.md:13-16, :90-91, :161-183; profit/worker/src/hub.js:177 ('Store money is Shopify through Triple Whale'). Shopify last click per ad is from Shopify's docs, not tested on a store."
+    },
+    {
+      "q": "Is 'Live now' Meta, or everything?",
+      "a": "In the first mocks it was Meta only and never said so. Now Live now is a tab inside each platform (Ads > Meta > Live now), and Ads > All platforms > Live now shows every platform in its own block plus an 'Also live' strip for emails and the site offer. The platform is in the page title and in the link.",
+      "proof": "round3/platform-coverage.md:23, :52-56; round2/round2.json:12"
+    },
+    {
+      "q": "Load ads: for Meta or Google?",
+      "a": "Meta only, because loading is built for Meta only. It is a team-only tab at Ads > Meta > Load ads and does not appear on Google, TikTok or Amazon until loading exists there.",
+      "proof": "round3/platform-coverage.md:82-84"
+    },
+    {
+      "q": "Top ads: what are you looking at?",
+      "a": "Each platform has its own Top ads tab: Meta by ad or by angle on Triple Whale sales, Google by campaign type or by ad from Google's top 20. All platforms > Top ads shows one row per platform, never one mixed ranking, because Meta and Google ads are counted two different ways today. Amazon says Products, not Top ads.",
+      "proof": "round3/platform-coverage.md:59-61"
+    },
+    {
+      "q": "Do we get a section per platform, and a view of the whole business working together?",
+      "a": "Yes to both. Ads holds All platforms, then Meta, Google, TikTok and Amazon, each a workspace with the same tabs in the same order, its status chip and its owner's weekly plan. Business holds the pages that are never one platform: This month, Full funnel, Customers, Sales, Website.",
+      "proof": "round3/proposal-workspaces.md:5-9; account-health/worker/src/checkin.js:42-46 (Radhesh Google, Hamza Amazon)"
+    },
+    {
+      "q": "Touch points like Triple Whale: this ad, then this ad, then purchase?",
+      "a": "Yes, buildable now for Triple Whale brands: Business > Full funnel > Path to purchase shows the top channel paths as chips with order counts, and you open a path to see the ads inside it. Proven on Dartee: 430 orders in 30 days, 36% had two or more touches, top mixed path Meta > Google at 13 orders. Locus stores only part of this today, so it needs a nightly pull, not new access.",
+      "proof": "round3/journeys.md:10, :34-62, :136"
+    },
+    {
+      "q": "What people buy next, how quickly, what category?",
+      "a": "Yes: Business > Customers > What they buy next, as ranked rows by category or product, with days between orders on the Repeat orders tab. Proven on Dartee: belt then belt is 663 customers at a median 41 days, belt then ball marker is 64 at 34 days. Limit: product names are blank on about 90% of Dartee orders before July 2025, cause not checked.",
+      "proof": "round3/journeys.md:100-122"
+    },
+    {
+      "q": "Amazon, and the 'Data Drive' subscription?",
+      "a": "The tool is Data Dive (datadive.tools), $39 a month Starter plan: keyword rank tracking with no API and one Amazon account, so it cannot feed Locus and cannot hold Lucky as a second account. The first Amazon page does not need it: Bonk's Amazon sales and ad spend are already in Triple Whale ($18,413 sales, $1,684 ad spend, last 30 days) and Locus does not read the ads yet. That Hamza is the one using Data Dive is a guess; ask him.",
+      "proof": "round3/amazon-datadive.md:7-12, :22-27, :91-99; https://datadive.tools/pricing"
+    },
+    {
+      "q": "What does 'Protected ads' mean?",
+      "a": "It is the setting that turns a sale's Meta ads off when the sale ends and keeps them off. The name was backwards, so it becomes 'Turn off ads when a sale ends', in Brand settings > Goals beside the ad rules. An ad Locus AI will not cut gets a 'Leave on' chip with the reason.",
+      "proof": "round3/small-facts.md:73-97; account-health/worker/src/drops.js:1-12"
+    },
+    {
+      "q": "'System status': shouldn't it be 'Meta status'?",
+      "a": "The page is not Meta only: it checks Meta, Google Ads, Shopify, Pinterest, OpenAI and Claude, so it goes back to its real name, Platform status. Your 'Meta status' becomes a chip on the Meta page ('Meta status: working'), with the same on Google. TikTok and Amazon can only show a link today.",
+      "proof": "round3/small-facts.md:19-42, :65; account-health/worker/src/pulse.js:15-29"
+    },
+    {
+      "q": "An AI question button like Well/AI, and what is our AI called?",
+      "a": "Yes: 'Ask Locus AI' sits in the top bar of every page and opens knowing the page and platform, and each chart gets a 'Read this for me' button. The chat already exists as Ask Locus and can already reach journeys and next purchases; it has about nine names and no home. 'Locus AI' is a placeholder until you name it.",
+      "proof": "round3/small-facts.md:117-121, :144-157, :177; quality last tested 2026-10-09, not today"
+    },
+    {
+      "q": "Suggestions should say they are from our AI",
+      "a": "The page title is 'Suggestions from Locus AI' and the menu word carries a small AI mark. Each row has a chip, 'Locus AI' or 'Your ad rules', because rows start from your fixed rules and the AI then keeps, changes or adds to them.",
+      "proof": "round3/small-facts.md:187-196; account-health/worker/src/buyerlist.js:6-8; buyerai.js:14-20"
+    },
+    {
+      "q": "'LTV', not 'Lifetime value'",
+      "a": "LTV everywhere. It was in two mock places, the round 2 word list and three lines of live help text; all are on the change list.",
+      "proof": "round3/small-facts.md:204-234"
+    },
+    {
+      "q": "Email & SMS should look like what Max is doing",
+      "a": "Email & SMS becomes one menu item with Max's four tabs: Snapshot, Campaigns, Flows, List Growth. His 31 pages fold to these 4 plus 4 Customers tabs, because we run email for 7 brands, not 118. Each tab opens on four tiles and one lead chart.",
+      "proof": "round3/email-like-max.md:13-21, :116-125. Only 6 of Max's 31 pages were seen in screenshots; the rest were judged by name."
+    },
+    {
+      "q": "Too much text",
+      "a": "Agreed, and the cause is words per chart: the Customers mock had about 332 words of sentences and one chart. New rule: 60 words of sentences per screen, none inside tiles or chart cards, one takeaway strip of 16 words, and the paragraph appears only when you press 'Read this for me'. The budgets are a judgment set from WelLTV's best screens, not a measured standard.",
+      "proof": "round3/welltv-visual.md:170-181, :223-245, :303"
+    },
+    {
+      "q": "The look is flat",
+      "a": "All 14 mock files had zero shadows. The new look uses three surface levels, soft layered shadows, a lit top edge, one accent as a faint wash, and chart fills that fade out. WelLTV is flat too, so this goes past it; the demo page and four screenshots are in round3/ (rendered in Edge only).",
+      "proof": "round3/saas-look.md:16-18, :48; round3/welltv-visual.md:10; round3/saas-look-demo.html"
+    }
+  ],
+  "brand_menu": [
+    {
+      "group": "Home",
+      "note": "One page. Shows a suggestion count per platform for the team and a 'What Mobius changed' link that opens Ads > All platforms > Changes made.",
+      "items": [
+        {
+          "label": "Home",
+          "covers": "Whole business: store sales, every ad platform, email, in one screen",
+          "tabs": [],
+          "lead_chart": "Whole funnel as one strip, over four sparkline tiles",
+          "client": true,
+          "built_today": "partly"
+        }
+      ]
+    },
+    {
+      "group": "Business",
+      "note": "Whole business, never one platform. Was 'Results'; renamed because each platform now has its own results. This month is first because it is the owner's first click.",
+      "items": [
+        {
+          "label": "This month",
+          "covers": "Whole business: store sales and all ad spend against the plan",
+          "tabs": [
+            "Pace",
+            "Plan",
+            "Profit",
+            "Costs"
+          ],
+          "lead_chart": "Sales so far against the month's plan, one line with the plan as a dashed line",
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Full funnel",
+          "covers": "Whole business: every ad platform, website, checkout, orders, repeat orders, email",
+          "tabs": [
+            "Whole funnel",
+            "Website steps",
+            "Path to purchase"
+          ],
+          "lead_chart": "One horizontal funnel: ad click, site visit, cart, checkout, order, second order, with the drop between steps",
+          "client": true,
+          "built_today": "no"
+        },
+        {
+          "label": "Customers",
+          "covers": "Whole business: every store customer, from order history (Triple Whale today, Shopify later). Amazon buyers are counted apart.",
+          "tabs": [
+            "Snapshot",
+            "LTV",
+            "Repeat orders",
+            "What they buy next"
+          ],
+          "lead_chart": "LTV curve at day 30, 60, 90, 180, 365 against the CAC line",
+          "client": true,
+          "built_today": "partly"
+        },
+        {
+          "label": "Sales",
+          "covers": "Whole store: sales by day, by product, and stock",
+          "tabs": [
+            "By day",
+            "Products",
+            "Inventory"
+          ],
+          "lead_chart": "Sales by day, stacked new against returning customers",
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Website",
+          "covers": "The website only, from GA4 and Search Console. The step by step funnel moved to Full funnel > Website steps.",
+          "tabs": [
+            "Pages",
+            "SEO"
+          ],
+          "lead_chart": "Landing pages ranked by visits with a thin conversion bar",
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Money leaks",
+          "covers": "Fixes found across ads, Google search terms, website and email. The Google rows also show in Ads > Google > Suggestions for the team.",
+          "tabs": [
+            "Ads",
+            "Search terms",
+            "Website",
+            "Email"
+          ],
+          "lead_chart": "Ranked rows, dollars a week at stake as a bar",
+          "client": true,
+          "built_today": "yes"
+        }
+      ]
+    },
+    {
+      "group": "Ads",
+      "note": "A platform shows only if Locus is connected to it or it spent in the last 90 days. With one platform, All platforms is hidden. Every platform page has the same tabs in the same order, a status chip, the owner's weekly plan, and a chip row that jumps to the same tab on another platform. The platform and tab are in the title and the link ('Live now · Meta').",
+      "items": [
+        {
+          "label": "All platforms",
+          "covers": "Every ad platform the brand runs, side by side. Not email, not the website, except the 'Also live' strip on Live now.",
+          "tabs": [
+            "Side by side",
+            "Live now",
+            "Top ads",
+            "Changes made"
+          ],
+          "lead_chart": "Spend by day as stacked columns, one fixed colour per platform, over a table with one row per platform (spend, sales, pace, live count)",
+          "client": true,
+          "built_today": "partly"
+        },
+        {
+          "label": "Meta",
+          "covers": "Meta only (Facebook and Instagram ads). Sales are Triple Whale's count.",
+          "tabs": [
+            "Overview",
+            "Live now",
+            "Top ads",
+            "Suggestions (team)",
+            "Load ads (team)",
+            "Changes made"
+          ],
+          "lead_chart": "Meta spend and sales by day with the goal line; Meta checks block under it for the team",
+          "client": true,
+          "built_today": "partly"
+        },
+        {
+          "label": "Google",
+          "covers": "Google Ads only (Search, Shopping, Performance Max). No Load ads: loading is not built for Google.",
+          "tabs": [
+            "Overview",
+            "Live now",
+            "Top ads",
+            "Suggestions (team)",
+            "Search terms (team)",
+            "Changes made"
+          ],
+          "lead_chart": "Google spend by day stacked by campaign type",
+          "client": true,
+          "built_today": "partly"
+        },
+        {
+          "label": "TikTok",
+          "covers": "TikTok ads only, totals from Triple Whale. One page, no tabs, tagged 'totals only' with the line 'Connect TikTok for more'.",
+          "tabs": [],
+          "lead_chart": "TikTok spend and sales by day",
+          "client": true,
+          "built_today": "partly"
+        },
+        {
+          "label": "Amazon",
+          "covers": "Amazon only: Amazon sales, and Amazon ads on Amazon's own count (labelled). Not website sales.",
+          "tabs": [
+            "Overview",
+            "Products",
+            "Campaigns"
+          ],
+          "lead_chart": "Amazon sales by day split 'from ads' and 'not from ads', with the website as a second line",
+          "client": true,
+          "built_today": "no"
+        }
+      ]
+    },
+    {
+      "group": "Email & SMS",
+      "note": "One menu item, Max's four tab names. A brand with no Klaviyo sees Snapshot only, marked 'not connected', never 0%.",
+      "items": [
+        {
+          "label": "Email & SMS",
+          "covers": "Email and SMS only (Klaviyo). Sales number is Triple Whale's; flows against campaigns comes from Klaviyo.",
+          "tabs": [
+            "Snapshot",
+            "Campaigns",
+            "Flows",
+            "List Growth"
+          ],
+          "lead_chart": "Email & SMS sales by day, stacked flows against campaigns, with share of store as a line",
+          "client": true,
+          "built_today": "partly"
+        }
+      ]
+    },
+    {
+      "group": "Creative",
+      "note": "Unchanged from round 2.",
+      "items": [
+        {
+          "label": "Production",
+          "covers": "Ads being made, for every platform",
+          "tabs": [
+            "Board",
+            "List",
+            "Live"
+          ],
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Creators",
+          "covers": "Creator videos and people, for every platform",
+          "tabs": [
+            "To review",
+            "Videos",
+            "People",
+            "Discord (team)",
+            "Brief"
+          ],
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Library",
+          "covers": "The brand's photos, footage and finished ads",
+          "tabs": [
+            "Photos",
+            "Footage",
+            "Finished ads",
+            "Reference ads"
+          ],
+          "client": true,
+          "built_today": "yes"
+        }
+      ]
+    },
+    {
+      "group": "Calendar",
+      "note": "Unchanged from round 2.",
+      "items": [
+        {
+          "label": "All dates",
+          "covers": "Everything dated: ads, emails, offers, launches",
+          "tabs": [],
+          "lead_chart": "Timeline strip",
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Week ahead",
+          "covers": "The next 7 days across ads, email and the site",
+          "tabs": [],
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Offers",
+          "covers": "Sales and offers on the site",
+          "tabs": [],
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "[The sale's name] (in season)",
+          "covers": "The whole business during that sale",
+          "tabs": [
+            "Pace",
+            "Plan"
+          ],
+          "client": true,
+          "built_today": "yes"
+        }
+      ]
+    },
+    {
+      "group": "Reports",
+      "note": "Unchanged from round 2.",
+      "items": [
+        {
+          "label": "Reports",
+          "covers": "Whole business reports",
+          "tabs": [
+            "Weekly",
+            "Monthly",
+            "Daily"
+          ],
+          "client": true,
+          "built_today": "yes"
+        },
+        {
+          "label": "Documents",
+          "covers": "Plans and files shared with the client",
+          "tabs": [],
+          "client": true,
+          "built_today": "yes"
+        }
+      ]
+    },
+    {
+      "group": "Requests",
+      "items": [
+        {
+          "label": "Requests",
+          "covers": "Asks between the client and Mobius, any topic",
+          "tabs": [
+            "Waiting on Mobius",
+            "Waiting on you",
+            "Done"
+          ],
+          "client": true,
+          "built_today": "yes"
+        }
+      ]
+    },
+    {
+      "group": "Top bar and foot",
+      "note": "Not counted as pages.",
+      "items": [
+        {
+          "label": "Ask Locus AI",
+          "covers": "Everything Locus can read; opens knowing the page and platform you are on ('Ask about Google')",
+          "tabs": [
+            "Ask",
+            "Recent",
+            "Saved charts"
+          ],
+          "client": false,
+          "built_today": "partly"
+        },
+        {
+          "label": "Tasks",
+          "covers": "Team to-dos for this brand",
+          "tabs": [],
+          "client": false,
+          "built_today": "yes"
+        },
+        {
+          "label": "Brand settings",
+          "covers": "The brand's setup. Goals holds the ad rules and 'Turn off ads when a sale ends'. Integrations lists all four ad platforms with a switch to show one early.",
+          "tabs": [
+            "About",
+            "Brand profile",
+            "Goals",
+            "Integrations",
+            "Data check",
+            "Contacts",
+            "Notifications",
+            "Logins"
+          ],
+          "client": false,
+          "built_today": "yes"
+        }
+      ]
+    }
+  ],
+  "page_count": "Rail items, top bar and foot not counted (my count): Meta-only brand 18, 19 in sale season. Brand on all four platforms 22, 23 in season. Round 2 had about 25.",
+  "agency_menu": [
+    {
+      "group": "All brands",
+      "items": [
+        "Today (suggestion counts per platform and per brand)",
+        "This month: Pace, Profit, Customers, Sales, Email & SMS",
+        "Benchmarks: Right now, Last 30 days"
+      ]
+    },
+    {
+      "group": "Ads (the rail opens on the person's own platform; each platform shows a brand count; clicking a brand lands on the same tab inside that brand)",
+      "items": [
+        "All platforms: Side by side (a row per brand, a column per platform), Live now, Top ads, Changes made",
+        "Meta: Suggestions, Overview (with Meta checks, a row per brand), Live now, Load ads, Changes made",
+        "Google: Suggestions, Overview, Live now, Search terms, Changes made",
+        "TikTok: one page, totals only",
+        "Amazon: Overview, Products, Campaigns"
+      ]
+    },
+    {
+      "group": "Creative",
+      "items": [
+        "Production: Needs someone, All cards",
+        "Creators: By brand, To review"
+      ]
+    },
+    {
+      "group": "Calendar",
+      "items": [
+        "All dates",
+        "[The sale's name] (in season): Pace, Plan"
+      ]
+    },
+    {
+      "group": "Reports",
+      "items": [
+        "To send: Due, Sent, Skipped",
+        "Shared links"
+      ]
+    },
+    {
+      "group": "Clients",
+      "items": [
+        "Client list",
+        "Requests",
+        "Meetings",
+        "New clients"
+      ]
+    },
+    {
+      "group": "Mobius",
+      "items": [
+        "Billing",
+        "Margin",
+        "Team",
+        "Platform status: Outages, Integrations",
+        "Playbook"
+      ]
+    },
+    {
+      "group": "Top bar and foot",
+      "items": [
+        "Tasks",
+        "Ask Locus AI",
+        "Agency settings"
+      ]
+    }
+  ],
+  "client_hides": [
+    "Suggestions on every platform (kept for the Lucky HQ login and a client who runs their own ads, gameplan.md:207)",
+    "Load ads",
+    "Google > Search terms tab (the client sees the same fixes in Business > Money leaks)",
+    "The Meta checks block on Meta > Overview",
+    "The Tests view inside Top ads",
+    "Changes made by anyone other than Mobius",
+    "Meta's own sales count (team only, labelled, round3/tw-dependency.md:199)",
+    "Any 'connect to unlock' tile and any 'not built yet' tab",
+    "Creators > Discord tab",
+    "Brand settings and Tasks",
+    "Ask Locus AI chat, until Cole decides; 'Read this for me' on charts stays",
+    "A platform the brand does not use: never shown empty",
+    "For a client, platform pages start folded and All platforms opens first (Meta for a one-platform brand)"
+  ],
+  "page_rules": [
+    "Chart first: tiles, then one takeaway strip, then the lead chart. No paragraph above the first chart.",
+    "Per screen height: 60 words of sentences at most. Whole page: 150 at most.",
+    "Page subtitle: 12 words, one line, the question the page answers.",
+    "Tile: 0 sentences. Label, big number, change pill, sparkline, source chip. One caption of 5 words at most, only if the number is unclear.",
+    "Chart card: a title of 8 words or fewer that is the question. 0 sentences by default. No 'how to read' line; if it needs one, change the chart.",
+    "Table card: 0 sentences, headers of 3 words at most, thin bars under numbers.",
+    "Suggestion card: 14 words. The action as the title, numbers as chips, the ad set as a goal bar and one pill, the reason behind the 'Why' button.",
+    "Definitions: none on the page. Behind an (i) on the label.",
+    "The verdict banner becomes one takeaway strip per page: one sentence, 16 words or fewer, numbers bold, marked with the AI's icon and name.",
+    "List pages (Live now) get no strip: status chips with counts that filter the list.",
+    "'What this shows' under a chart becomes, in this order: a marker on the chart ('Half by day 38'), a one or two word shape chip, then a 'Read this for me' button that writes 2 or 3 sentences only when pressed, with 'Ask a follow-up' and 'Send to client Slack'.",
+    "Resolved conflict: saas-look.md asks for one sentence under every chart, welltv-visual.md asks for none. None wins, because Cole said he will not read it. The .lk-chart-read style is used only for the 'Read this for me' answer.",
+    "One fixed colour per platform everywhere (Meta, Google, TikTok, Amazon, Email), as a dot or logo tile only, never a button or wash.",
+    "Chart per question: trend = line or area with soft fill; platform split = stacked columns; repeat timing = day bars with a dark peak bar and a 'half by day N' marker; what they buy next = ranked rows with bars, not a flow diagram; whole funnel = one horizontal funnel; touch points = platform chips in order, top 5 paths; dates = a timeline strip.",
+    "Every tile carries a source chip. A number with no source says 'not connected' or 'no sales source', never 0.",
+    "A tab that is not built is marked 'not built yet' in the mock (Meta learning and 50-ad count, placements at ad set level, Google brand vs non-brand, Shopping).",
+    "The word budgets are a judgment from WelLTV's best screens (round3/welltv-visual.md:303), not a measured standard."
+  ],
+  "look": {
+    "accent": "Direction B, 'Ink and Sky': near-black bevelled buttons (#2B2E37 to #16181D) and one blue for data, focus and selection (#1583C7, text #0B5E94, wash #E9F4FB; dark #5CC0F2). Chosen over cobalt because cobalt #2F62D9 sits too close to the Meta blue #5B8DEF when platforms must read apart. This is taste; cobalt stays in the CSS as data-accent='cobalt' and both are in the screenshots.",
+    "summary": "Depth from five things together: three surface levels (page #F3F4F7, card #FFFFFF, at most one raised card per page); three shadow levels, each two or three soft ink-tinted layers; a see-through hairline plus a lit top edge; one accent used as a faint corner wash on the raised card, selected rows and the AI box; charts with an area fill fading from 22% to 0, dashed horizontal grid and a dashed grey comparison line. Inter stays, with tabular numbers. The menu rail shares the page grey with Lucide icons and a coloured square per platform. Mocks are light with a dark toggle (the live app opens dark today, profit/index.html:6368). Rendered in Edge only; Safari, Firefox and phones not tested.",
+    "avoid": [
+      "Purple or indigo gradients and gradient text",
+      "Blur anywhere except the sticky top bar",
+      "Neon glows on lines, bars or numbers (drop --v5-glow, profit/lx.css:709 and :714)",
+      "One hard shadow or pure black shadows",
+      "More than three depth levels",
+      "A different colour per tile, or red and green bars",
+      "A thick coloured stripe down the side of a card",
+      "Pure black page or pure white text in the dark theme",
+      "Platform colours on buttons or washes",
+      "Bounce or spring animation, anything that loops except the skeleton and the Live dot",
+      "All caps beyond the 11px menu group label",
+      "Emoji as icons",
+      "--faint for body text or table headers (contrast 2.6 light, 3.0 dark); use --muted",
+      "Paragraphs on a page"
+    ],
+    "tokens": "/* ==========================================================================\n   LOCUS LOOK, round 3 (2026-11-24). Spec: saas-look.md, demo: saas-look-demo.html.\n   Plain CSS, no build step. Token names match profit/v2.css where a token already exists.\n   New tokens: --bg-sunk, --surface-raised, --sh-1/2/3, --hl, --btn-*, --sp-*, --wash.\n   Light is the default here; dark is [data-theme=\"dark\"]. No em dashes.\n   ========================================================================== */\n\n/* ---------- 1. tokens: light ---------- */\n:root,:root[data-theme=\"light\"]{\n  color-scheme:light;\n  /* surfaces, back to front: sunk < page < card < raised */\n  --bg-sunk:#ECEEF2;          /* wells: table head, chart track, input */\n  --bg:#F3F4F7;               /* the page and the menu rail */\n  --surface:#FFFFFF;          /* card */\n  --surface-2:#F6F7F9;        /* hover fill, inner panel */\n  --surface-raised:#FFFFFF;   /* raised card, menu, tooltip (the shadow does the lifting) */\n  /* text */\n  --ink:#101218; --ink-2:#3D4350; --muted:#667085; --faint:#98A0AE;\n  /* hairlines: see-through, so they sit right on any surface */\n  --line:rgba(16,24,40,.08); --line-strong:rgba(16,24,40,.14);\n  /* accent, direction B \"Ink and Sky\" (the pick). Direction A values are in section 1c. */\n  --brand:#1583C7;            /* chart line, focus ring, active icon */\n  --brand-ink:#0B5E94;        /* accent text and links */\n  --brand-soft:#E9F4FB;       /* tinted wash behind a selected thing */\n  --brand-line:#B6DCF2;       /* border on a washed thing */\n  --brand-rgb:21,131,199;\n  /* primary button: ink, not accent */\n  --btn-a:#2B2E37; --btn-b:#16181D; --btn-ink:#FFFFFF; --btn-edge:#0C0D10;\n  /* judgement */\n  --good:#16794A; --good-bg:#E7F4EC; --warn:#946200; --warn-bg:#FBF1DC; --bad:#B4362A; --bad-bg:#FBEAE7;\n  /* platforms: a dot or a logo tile only, never a wash or a button */\n  --c-meta:#5B8DEF; --c-google:#B5761A; --c-tiktok:#27A392; --c-amazon:#E3653D; --c-email:#8F72E8;\n  /* depth: 3 levels, each 2 or 3 soft layers tinted with the ink hue, never pure black */\n  --sh-1:0 1px 1px rgba(16,24,40,.04),0 2px 4px -1px rgba(16,24,40,.06);\n  --sh-2:0 1px 2px rgba(16,24,40,.05),0 4px 10px -2px rgba(16,24,40,.08),0 12px 24px -8px rgba(16,24,40,.08);\n  --sh-3:0 2px 4px rgba(16,24,40,.06),0 12px 28px -6px rgba(16,24,40,.14),0 32px 64px -16px rgba(16,24,40,.18);\n  --hl:inset 0 1px 0 rgba(255,255,255,.9);          /* the top edge that catches light */\n  --wash:radial-gradient(120% 90% at 100% 0%,rgba(var(--brand-rgb),.07),rgba(var(--brand-rgb),0) 60%);\n  --grid:rgba(16,24,40,.09);\n}\n\n/* ---------- 1b. tokens: dark ---------- */\n:root[data-theme=\"dark\"]{\n  color-scheme:dark;\n  --bg-sunk:#0A0B0D; --bg:#0E0F12; --surface:#16171B; --surface-2:#1F2026; --surface-raised:#1C1D22;\n  --ink:#F3F4F6; --ink-2:#B6BAC4; --muted:#8B909C; --faint:#5F6470;\n  --line:rgba(255,255,255,.08); --line-strong:rgba(255,255,255,.14);\n  --brand:#5CC0F2; --brand-ink:#8AD3F7; --brand-soft:rgba(92,192,242,.14); --brand-line:rgba(92,192,242,.32); --brand-rgb:92,192,242;\n  --btn-a:#FFFFFF; --btn-b:#D5D8DF; --btn-ink:#101218; --btn-edge:rgba(255,255,255,.2);\n  --good:#5FD292; --good-bg:rgba(95,210,146,.14); --warn:#EBBF63; --warn-bg:rgba(235,191,99,.14); --bad:#F09182; --bad-bg:rgba(240,145,130,.14);\n  /* in the dark, a lighter surface and a lit top edge do the lifting; the drop shadow only grounds it */\n  --sh-1:inset 0 1px 0 rgba(255,255,255,.05),0 1px 2px rgba(0,0,0,.4);\n  --sh-2:inset 0 1px 0 rgba(255,255,255,.07),0 2px 4px rgba(0,0,0,.4),0 12px 24px -8px rgba(0,0,0,.55);\n  --sh-3:inset 0 1px 0 rgba(255,255,255,.08),0 4px 8px rgba(0,0,0,.45),0 24px 56px -12px rgba(0,0,0,.7);\n  --hl:inset 0 1px 0 rgba(255,255,255,.06);\n  --wash:radial-gradient(120% 90% at 100% 0%,rgba(var(--brand-rgb),.10),rgba(var(--brand-rgb),0) 60%);\n  --grid:rgba(255,255,255,.08);\n}\n\n/* ---------- 1c. direction A \"Cobalt\" (not the pick): swap these in to compare ---------- */\n:root[data-accent=\"cobalt\"]{\n  --brand:#2F62D9; --brand-ink:#2552BF; --brand-soft:#EEF3FD; --brand-line:#C9D7F7; --brand-rgb:47,98,217;\n  --btn-a:#3D6FE3; --btn-b:#2A59CB; --btn-ink:#FFFFFF; --btn-edge:#1F47A8;\n}\n:root[data-accent=\"cobalt\"][data-theme=\"dark\"]{\n  --brand:#8FB3FF; --brand-ink:#A9C4FF; --brand-soft:rgba(143,179,255,.14); --brand-line:rgba(143,179,255,.32); --brand-rgb:143,179,255;\n  --btn-a:#9DBDFF; --btn-b:#7AA2F5; --btn-ink:#0E1420; --btn-edge:rgba(143,179,255,.4);\n}\n\n/* ---------- 1d. tokens: shape, space, type, motion (same in both themes) ---------- */\n:root{\n  --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px; --r-xl:16px; --r-pill:999px;\n  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px; --sp-10:40px; --sp-12:48px;\n  --fs-micro:11px; --fs-meta:12px; --fs-cell:13px; --fs-body:14px; --fs-h3:15px; --fs-title:22px; --fs-kpi:28px; --fs-hero:40px;\n  --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;\n  --ctl-h:32px; --row-h:44px; --side-w:248px; --top-h:56px;\n  --t-fast:120ms; --t:160ms; --t-slow:240ms; --ease:cubic-bezier(.2,.7,.2,1);\n}\n\n/* ---------- 2. base ---------- */\n*,*::before,*::after{box-sizing:border-box}\nbody{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:var(--fs-body);line-height:1.5;\n  font-feature-settings:\"tnum\" 1,\"cv11\" 1,\"ss01\" 1;letter-spacing:-.003em;-webkit-font-smoothing:antialiased}\n.lk-num{font-variant-numeric:tabular-nums;letter-spacing:-.02em}\n:focus-visible{outline:2px solid var(--brand);outline-offset:2px}\n\n/* ---------- 3. card: sits on the page ---------- */\n.lk-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:var(--sp-5) var(--sp-6)}\n:root[data-theme=\"dark\"] .lk-card{background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0) 120px),var(--surface)}\n.lk-card-h{display:flex;align-items:center;gap:var(--sp-2);margin-bottom:var(--sp-4)}\n.lk-card-h h3{margin:0;font-size:var(--fs-h3);font-weight:600;letter-spacing:-.01em}\n.lk-card-h .lk-sp{flex:1}\n\n/* ---------- 4. raised card: floats above the page (the one thing to look at, menus, the AI box) ---------- */\n.lk-card.raised{background:var(--surface-raised);border-color:var(--line);box-shadow:var(--sh-2)}\n.lk-card.raised.wash{background-image:var(--wash)}\n:root[data-theme=\"dark\"] .lk-card.raised{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 140px),var(--surface-raised)}\n:root[data-theme=\"dark\"] .lk-card.raised.wash{background:var(--wash),linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 140px),var(--surface-raised)}\n.lk-pop{background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-3)}\n\n/* ---------- 5. tile with a sparkline ---------- */\n.lk-tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:var(--sp-4)}\n.lk-tile{position:relative;overflow:hidden;display:grid;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);\n  box-shadow:var(--sh-1);padding:var(--sp-4) var(--sp-5) 0;min-height:132px;\n  transition:box-shadow var(--t) var(--ease),transform var(--t) var(--ease),border-color var(--t) var(--ease)}\n:root[data-theme=\"dark\"] .lk-tile{background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0) 100px),var(--surface)}\na.lk-tile,button.lk-tile{cursor:pointer;text-align:left;font:inherit;color:inherit;text-decoration:none}\na.lk-tile:hover,button.lk-tile:hover{transform:translateY(-1px);box-shadow:var(--sh-2);border-color:var(--line-strong)}\na.lk-tile:active,button.lk-tile:active{transform:none;box-shadow:var(--sh-1)}\n.lk-tile .l{display:flex;align-items:center;gap:6px;font-size:var(--fs-meta);font-weight:500;color:var(--muted)}\n.lk-tile .l .dot{width:8px;height:8px;border-radius:50%;background:var(--dot,var(--faint))}\n.lk-tile .v{display:flex;align-items:baseline;gap:var(--sp-2);font-size:var(--fs-kpi);font-weight:600;line-height:1.2;letter-spacing:-.03em;font-variant-numeric:tabular-nums}\n.lk-tile .sub{font-size:var(--fs-meta);color:var(--muted)}\n.lk-tile .spk{display:block;width:calc(100% + 2*var(--sp-5));margin:var(--sp-2) calc(-1*var(--sp-5)) 0;height:44px;align-self:end}\n.lk-spk-line{fill:none;stroke:var(--brand);stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}\n.lk-spk-area{fill:url(#lk-fade);stroke:none}\n.lk-fade-a{stop-color:var(--brand);stop-opacity:.22}\n.lk-fade-b{stop-color:var(--brand);stop-opacity:0}\n\n/* ---------- 6. primary button (ink, with a bevel) and the quiet button ---------- */\n.lk-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:var(--ctl-h);padding:0 12px;border-radius:var(--r-md);\n  font:inherit;font-size:13px;font-weight:550;line-height:1;white-space:nowrap;cursor:pointer;border:0;\n  background:var(--surface);color:var(--ink);\n  box-shadow:0 0 0 1px var(--line-strong),0 1px 1px rgba(16,24,40,.05),var(--hl);\n  transition:background var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease),transform var(--t-fast) var(--ease),filter var(--t-fast) var(--ease)}\n.lk-btn:hover{background:var(--surface-2)}\n.lk-btn:active{transform:translateY(1px);box-shadow:0 0 0 1px var(--line-strong)}\n.lk-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}\n.lk-btn.primary{background:linear-gradient(180deg,var(--btn-a),var(--btn-b));color:var(--btn-ink);\n  box-shadow:0 0 0 1px var(--btn-edge),inset 0 1px 0 rgba(255,255,255,.18),0 1px 2px rgba(16,24,40,.24),0 2px 6px -1px rgba(16,24,40,.18)}\n.lk-btn.primary:hover{filter:brightness(1.12);background:linear-gradient(180deg,var(--btn-a),var(--btn-b))}\n.lk-btn.primary:active{filter:none;transform:translateY(1px);box-shadow:0 0 0 1px var(--btn-edge),inset 0 2px 3px rgba(0,0,0,.35)}\n:root[data-theme=\"dark\"] .lk-btn.primary{box-shadow:0 0 0 1px var(--btn-edge),inset 0 1px 0 rgba(255,255,255,.6),0 1px 2px rgba(0,0,0,.5)}\n:root[data-theme=\"dark\"] .lk-btn.primary:hover{filter:brightness(.94)}\n.lk-btn:disabled{opacity:.5;cursor:default;transform:none;filter:none}\n\n/* ---------- 7. pill ---------- */\n.lk-pill{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:var(--r-pill);\n  font-size:var(--fs-meta);font-weight:550;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums;\n  background:var(--surface-2);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}\n.lk-pill i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}\n.lk-pill.good{background:var(--good-bg);color:var(--good);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--good) 18%,transparent)}\n.lk-pill.warn{background:var(--warn-bg);color:var(--warn);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--warn) 18%,transparent)}\n.lk-pill.bad{background:var(--bad-bg);color:var(--bad);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--bad) 18%,transparent)}\n.lk-pill.ai{background:var(--brand-soft);color:var(--brand-ink);box-shadow:inset 0 0 0 1px var(--brand-line)}\n.lk-pill.live i{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 22%,transparent);animation:lk-pulse 2s var(--ease) infinite}\n@keyframes lk-pulse{50%{box-shadow:0 0 0 5px color-mix(in srgb,currentColor 0%,transparent)}}\n\n/* ---------- 8. menu rail and its items ---------- */\n.lk-side{width:var(--side-w);background:var(--bg);padding:var(--sp-3);display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line)}\n.lk-side .grp{display:flex;align-items:center;gap:6px;margin:var(--sp-4) 0 var(--sp-1);padding:0 10px;font-size:var(--fs-micro);font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--faint)}\n.lk-side .grp .dot{width:7px;height:7px;border-radius:2px;background:var(--dot,var(--faint))}\n.lk-nav{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border:0;border-radius:var(--r-md);\n  background:transparent;color:var(--ink-2);font:inherit;font-size:13.5px;font-weight:500;text-align:left;text-decoration:none;cursor:pointer;\n  transition:background var(--t-fast) var(--ease),color var(--t-fast) var(--ease),box-shadow var(--t-fast) var(--ease)}\n.lk-nav svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;color:var(--muted);transition:color var(--t-fast) var(--ease)}\n.lk-nav .n{margin-left:auto;font-size:var(--fs-micro);font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}\n.lk-nav:hover{background:color-mix(in srgb,var(--ink) 5%,transparent);color:var(--ink)}\n.lk-nav:hover svg{color:var(--ink-2)}\n.lk-nav.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line),var(--sh-1)}\n.lk-nav.on svg{color:var(--brand)}\n:root[data-theme=\"dark\"] .lk-nav.on{background:var(--surface-2);box-shadow:0 0 0 1px var(--line),var(--hl)}\n\n/* ---------- 9. top bar ---------- */\n.lk-top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:var(--sp-3);height:var(--top-h);padding:0 var(--sp-6);\n  background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(12px);backdrop-filter:saturate(1.4) blur(12px);\n  border-bottom:1px solid transparent;transition:border-color var(--t) var(--ease),box-shadow var(--t) var(--ease)}\n.lk-top.scrolled{border-bottom-color:var(--line);box-shadow:0 1px 0 rgba(16,24,40,.02),0 4px 12px -6px rgba(16,24,40,.08)}\n.lk-top h1{margin:0;font-size:var(--fs-h3);font-weight:600;letter-spacing:-.01em}\n.lk-top .crumb{font-size:var(--fs-meta);color:var(--muted)}\n.lk-top .lk-sp{flex:1}\n.lk-ask{display:inline-flex;align-items:center;gap:8px;height:var(--ctl-h);min-width:220px;padding:0 10px;border-radius:var(--r-md);border:0;cursor:pointer;\n  font:inherit;font-size:13px;color:var(--muted);background:var(--surface);box-shadow:0 0 0 1px var(--line-strong),var(--sh-1)}\n.lk-ask:hover{color:var(--ink-2);box-shadow:0 0 0 1px var(--brand-line),0 0 0 4px var(--brand-soft)}\n.lk-ask svg{width:16px;height:16px;fill:none;stroke:var(--brand);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}\n.lk-ask kbd{margin-left:auto;font:inherit;font-size:var(--fs-micro);color:var(--faint);padding:1px 5px;border-radius:var(--r-xs);box-shadow:inset 0 0 0 1px var(--line)}\n\n/* ---------- 10. chart container ---------- */\n.lk-chart{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--sh-1);padding:var(--sp-5) var(--sp-6) var(--sp-4)}\n:root[data-theme=\"dark\"] .lk-chart{background:linear-gradient(180deg,rgba(255,255,255,.025),rgba(255,255,255,0) 120px),var(--surface)}\n.lk-chart-h{display:flex;align-items:flex-start;gap:var(--sp-3);margin-bottom:var(--sp-3)}\n.lk-chart-h h3{margin:0;font-size:var(--fs-h3);font-weight:600;letter-spacing:-.01em}\n.lk-chart-h .big{font-size:var(--fs-kpi);font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.2}\n.lk-chart-h .lk-sp{flex:1}\n.lk-chart svg{display:block;width:100%;height:auto;overflow:visible}\n.lk-chart .grid line{stroke:var(--grid);stroke-width:1;stroke-dasharray:2 4;shape-rendering:crispEdges}\n.lk-chart .axis text{fill:var(--faint);font-size:11px;font-variant-numeric:tabular-nums}\n.lk-chart .line{fill:none;stroke:var(--brand);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}\n.lk-chart .line.cmp{stroke:var(--faint);stroke-width:1.5;stroke-dasharray:3 4}\n.lk-chart .area{fill:url(#lk-fade);stroke:none}\n.lk-chart .bar{fill:var(--brand);opacity:.9}\n.lk-chart .bar.dim{fill:var(--faint);opacity:.35}\n.lk-chart .pt{fill:var(--surface);stroke:var(--brand);stroke-width:2}\n.lk-chart-read{margin:var(--sp-3) 0 0;padding-top:var(--sp-3);border-top:1px solid var(--line);font-size:var(--fs-cell);color:var(--ink-2)}\n.lk-chart-read b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}\n.lk-tip{position:absolute;pointer-events:none;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--r-md);box-shadow:var(--sh-3);padding:8px 10px;font-size:var(--fs-meta);font-variant-numeric:tabular-nums}\n\n/* ---------- 11. table ---------- */\n.lk-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:var(--fs-cell)}\n.lk-tbl th{position:sticky;top:var(--top-h);z-index:1;height:36px;padding:0 var(--sp-3);text-align:left;font-size:var(--fs-meta);font-weight:500;color:var(--muted);\n  background:var(--surface);border-bottom:1px solid var(--line-strong);white-space:nowrap}\n.lk-tbl td{height:var(--row-h);padding:0 var(--sp-3);border-bottom:1px solid var(--line);vertical-align:middle;transition:background var(--t-fast) var(--ease)}\n.lk-tbl tr:last-child td{border-bottom:0}\n.lk-tbl .num{text-align:right;font-variant-numeric:tabular-nums;letter-spacing:-.01em}\n.lk-tbl tbody tr:hover td{background:color-mix(in srgb,var(--brand) 5%,transparent)}\n.lk-tbl tbody tr.on td{background:var(--brand-soft)}\n.lk-tbl tbody tr.on td:first-child{box-shadow:inset 2px 0 0 var(--brand)}\n.lk-tbl .thumb{width:32px;height:32px;border-radius:var(--r-sm);object-fit:cover;background:var(--bg-sunk);box-shadow:0 0 0 1px var(--line);vertical-align:middle;margin-right:10px}\n.lk-tbl .mbar{display:inline-block;width:56px;height:4px;border-radius:2px;background:var(--bg-sunk);vertical-align:middle;margin-left:8px;overflow:hidden}\n.lk-tbl .mbar i{display:block;height:100%;border-radius:2px;background:var(--brand)}\n\n/* ---------- 12. motion ---------- */\n.lk-in{animation:lk-in var(--t-slow) var(--ease) backwards}\n.lk-in:nth-child(2){animation-delay:40ms}.lk-in:nth-child(3){animation-delay:80ms}.lk-in:nth-child(4){animation-delay:120ms}\n@keyframes lk-in{from{opacity:0;transform:translateY(6px)}}\n/* .lk-draw needs pathLength=\"1\" on the path. Do not put it on a sparkline: non-scaling-stroke breaks the dash maths. */\n.lk-draw{stroke-dasharray:1;stroke-dashoffset:1;animation:lk-draw 700ms var(--ease) 120ms forwards}\n@keyframes lk-draw{to{stroke-dashoffset:0}}\n.lk-skel{border-radius:var(--r-sm);color:transparent!important;background:linear-gradient(90deg,color-mix(in srgb,var(--ink) 7%,var(--surface)) 25%,color-mix(in srgb,var(--ink) 3%,var(--surface)) 50%,color-mix(in srgb,var(--ink) 7%,var(--surface)) 75%) 0 0/200% 100%;animation:lk-shim 1.4s linear infinite}\n@keyframes lk-shim{to{background-position:-200% 0}}\n@media (prefers-reduced-motion:reduce){.lk-in,.lk-draw,.lk-skel,.lk-pill.live i{animation:none}.lk-draw{stroke-dashoffset:0}.lk-tile,.lk-btn{transition:none}}\n"
+  },
+  "word_changes": [
+    {
+      "from": "Lifetime value",
+      "to": "LTV",
+      "why": "Cole's word. Mocks Customers.dc.html:100 and Words.dc.html:91, round2/round2.json:56, live help text profit/index.html:5209-5210 and profit/callscreen.js:1163."
+    },
+    {
+      "from": "Results (menu group)",
+      "to": "Business",
+      "why": "Each platform now has its own results; one word for the whole company. Not tested on a reader."
+    },
+    {
+      "from": "By platform",
+      "to": "All platforms > Side by side",
+      "why": "The platforms are now their own pages; this is the one place they sit together."
+    },
+    {
+      "from": "Live now, Top ads, Suggestions, Load ads, Changes made (menu items)",
+      "to": "Tabs inside Meta, Google and All platforms, titled 'Live now · Meta'",
+      "why": "The path and title always say which platform."
+    },
+    {
+      "from": "Top ads (Amazon)",
+      "to": "Products",
+      "why": "Amazon is judged per product; ad sales there are Amazon's own count."
+    },
+    {
+      "from": "By angle, Tests (Google Top ads)",
+      "to": "By campaign type, By ad",
+      "why": "Angle and Tests are Meta creative ideas; Google has campaign types and its top 20 ads."
+    },
+    {
+      "from": "Website > Funnel",
+      "to": "Full funnel > Website steps",
+      "why": "One funnel, not two. 'Drop-off' is the fallback word if this tests badly."
+    },
+    {
+      "from": "Customer Journey (Max's word)",
+      "to": "What they buy next",
+      "why": "Cole uses 'journey' for ad touch points."
+    },
+    {
+      "from": "Customer journey (ad touch points)",
+      "to": "Path to purchase",
+      "why": "Says what the chart is; keeps it apart from next purchases."
+    },
+    {
+      "from": "Customers: Overview, Lifetime value, Repeat orders",
+      "to": "Customers: Snapshot, LTV, Repeat orders, What they buy next",
+      "why": "Four plain tabs; Max's six jargon tabs fold in."
+    },
+    {
+      "from": "Email & SMS: Campaigns, Flows, Subscribers",
+      "to": "Email & SMS: Snapshot, Campaigns, Flows, List Growth",
+      "why": "Max's page names, as Cole asked."
+    },
+    {
+      "from": "Protected ads",
+      "to": "Turn off ads when a sale ends",
+      "why": "It keeps ads off; it does not protect them. Helper line: 'Locus AI will never suggest turning these back on.'"
+    },
+    {
+      "from": "(an ad the AI will not cut)",
+      "to": "'Leave on' chip with the reason",
+      "why": "The second thing 'Protected' was read as."
+    },
+    {
+      "from": "System status",
+      "to": "Platform status (agency page) and a 'Meta status' chip on the Meta page",
+      "why": "The page watches six platforms, not Meta alone."
+    },
+    {
+      "from": "Suggestions",
+      "to": "Suggestions, with an AI mark; page title 'Suggestions from Locus AI'; row chip 'Locus AI' or 'Your ad rules'",
+      "why": "Cole asked that it say it is from our AI; rows are part rules, part AI."
+    },
+    {
+      "from": "Why this suggestion",
+      "to": "Why Locus AI suggests this",
+      "why": "Same."
+    },
+    {
+      "from": "Ask Locus, the Strategist, Morning read, Locus read, AI read, Claude, AI drafts",
+      "to": "Locus AI (placeholder name); button 'Ask Locus AI'",
+      "why": "One AI had about nine names; 'Strategist' is also a job title on screen."
+    },
+    {
+      "from": "What this shows (paragraph under charts)",
+      "to": "'Read this for me' button",
+      "why": "Words only when asked."
+    },
+    {
+      "from": "0 sales (brand with no Triple Whale)",
+      "to": "'no sales source', with Meta's count labelled 'Meta's count' for the team",
+      "why": "0 was a missing source, not a count."
+    },
+    {
+      "from": "(platform seen only through Triple Whale)",
+      "to": "'totals only' tag; 'Locus AI does not suggest here yet'",
+      "why": "Honest about thin data; never a zero."
+    },
+    {
+      "from": "Too early, and the Meta rule settings (on Google Suggestions)",
+      "to": "Removed there; the Google goal is shown",
+      "why": "Google has no wait rules yet; only leak finder rows."
+    }
+  ],
+  "new_work": [
+    {
+      "what": "Stop the false zero: for a brand with no Triple Whale show Meta spend on Home, and 'Meta's count' not '0 sales' in Suggestions",
+      "size": "S",
+      "needs": "No new connection. profit/worker/src/worker.js:457-458 and the buyer list. Do this before any menu work: VetriPaws' top suggestion today says pause on a false zero."
+    },
+    {
+      "what": "Get stores connected to Shopify: own store address field per brand, add read_all_orders, read_inventory, read_discounts, read_returns once",
+      "size": "S to M",
+      "needs": "Shopify's answer on the Nov 15 review (not checked), or a custom app per store that needs no review."
+    },
+    {
+      "what": "Sync Shopify orders into the four tables Locus already reads, with a source column, plus the source chip and fallback order on every tile",
+      "size": "M to L",
+      "needs": "Stores connected. Existing pages then work for no-Triple-Whale brands without page changes."
+    },
+    {
+      "what": "Total spend from platform reads (store Google spend by day)",
+      "size": "S to M",
+      "needs": "Read exists at account-health/worker/src/google.js:224."
+    },
+    {
+      "what": "Sales per ad from Shopify last click, run beside Triple Whale on Lucky for two weeks",
+      "size": "M",
+      "needs": "Shopify connected. Not tested on a store."
+    },
+    {
+      "what": "Email revenue from Klaviyo and cost rates from Brand settings when there is no Triple Whale",
+      "size": "S",
+      "needs": "Klaviyo key."
+    },
+    {
+      "what": "Journeys: nightly warehouse pull for paths and next purchases",
+      "size": "S to M",
+      "needs": "No new access (account-health/worker/src/stratdata.js:58). Triple Whale brands only."
+    },
+    {
+      "what": "Full funnel page: Whole funnel, Website steps, Path to purchase, plus a 'Works with other channels' card on each platform Overview",
+      "size": "M",
+      "needs": "The nightly pull; GA4 for website steps."
+    },
+    {
+      "what": "Customers as four tabs, with What they buy next (ranked rows) and days between orders",
+      "size": "M",
+      "needs": "The nightly pull. Order gaps are already computed (profit/worker/src/worker.js:1358)."
+    },
+    {
+      "what": "One customer timeline from an order row",
+      "size": "M",
+      "needs": "customer_journey_table; the query is not proven yet."
+    },
+    {
+      "what": "Amazon page for Bonk from Triple Whale: Overview, Products, Campaigns, Hamza's weekly plan, an Amazon goal field",
+      "size": "M",
+      "needs": "Read Triple Whale's ads_table. Check first whether Amazon ad spend is already inside Bonk's MER. Whether Triple Whale holds Amazon data per campaign for other brands is not checked."
+    },
+    {
+      "what": "Platform workspaces for Meta and Google: re-home the existing pages as tabs, platform and tab in the link and title, jump row, status chip, weekly plan line",
+      "size": "M",
+      "needs": "Mostly a re-home (gameplan.md:183-185)."
+    },
+    {
+      "what": "All platforms: Side by side, Live now with 'Also live' strip, Top ads as a row per platform, Changes made, with All / Meta / Google filter chips",
+      "size": "M",
+      "needs": "New merged lists. Amazon is not in the data door yet (profit/worker/src/hub.js:76)."
+    },
+    {
+      "what": "TikTok one-page 'totals only' view, the 90-day show rule, the show-early switch in Integrations",
+      "size": "S",
+      "needs": "Triple Whale totals."
+    },
+    {
+      "what": "Suggestion counts per platform on Home and agency Today; agency rail opens on the person's own platform",
+      "size": "S",
+      "needs": "Team roles from checkin.js:42-45."
+    },
+    {
+      "what": "Meta learning status and the 50-ad count; Google impression share; Google goal shown on Google Suggestions",
+      "size": "S each",
+      "needs": "Access already held. Vendor docs not opened in this round."
+    },
+    {
+      "what": "Google Top ads on Triple Whale sales per ad, so All platforms can rank ads together later",
+      "size": "S to M",
+      "needs": "Data is in tw_ad_attr, unused (round3/platform-coverage.md:60)."
+    },
+    {
+      "what": "Decide the Google write path before drawing an Approve button on search-term fixes",
+      "size": "S",
+      "needs": "Today only campaign on/off and budget work from a screen (round3/platform-coverage.md:73)."
+    },
+    {
+      "what": "Email & SMS as four tabs, flows against campaigns taken from Klaviyo",
+      "size": "S to M",
+      "needs": "Klaviyo. First-time against returning per send, Forms and segment growth are later reads."
+    },
+    {
+      "what": "Ask page (Ask, Recent, Saved charts), page-aware 'Ask Locus AI' button, 'Read this for me' per chart, one AI name everywhere",
+      "size": "M",
+      "needs": "The name from Cole. Plan item S15 already merges the pieces (gameplan.md:604)."
+    },
+    {
+      "what": "The look: tokens, then buttons, menu and top bar, then charts; redo the mocks on saas-look.css and cut the text per the page rules",
+      "size": "S, M, M, then S per mock",
+      "needs": "Live button and top bar classes were not traced. Check Safari and a phone."
+    },
+    {
+      "what": "Word changes across mocks, plan files and live help text",
+      "size": "S",
+      "needs": "The list above."
+    }
+  ],
+  "open_for_cole": [
+    "What is the AI called? 'Locus AI' is a placeholder on the button, the pill and Suggestions.",
+    "Does a client login get the Ask Locus AI chat, or only 'Read this for me' on charts? A client mode exists in code; the plan kept it team only.",
+    "TikTok: finish the developer app, or keep Triple Whale totals only? Only Grunk spent last week ($317).",
+    "Is Amazon becoming a service for more brands (Lucky, and Veterinary Formula at $21,601 a week if Synergy becomes ours)? That decides the Data Dive upgrade to $149 and Amazon's own approvals.",
+    "Has Shopify answered the Nov 15 app review? It comes to your email, and it gates everything for brands without Triple Whale.",
+    "For Hamza, not Cole: does he use Data Dive and whose Amazon account is linked; who runs Amazon ads for Dartee and Veterinary Formula; can Seller Central join Triple Whale without double counting."
+  ],
+  "resolved_here": [
+    "Structure: workspaces, not the rail. Two judges of three, and the rail reaches 35 to 46 rows.",
+    "Meta tabs: 6 for the team, 4 for a client. Meta checks is a block on Overview, not a seventh tab.",
+    "Depth: Suggestions uses one status filter, not sub-tabs; its settings live in Brand settings > Goals. Top ads uses a By ad / By angle toggle. Nothing is three levels down (gameplan.md:129).",
+    "Money leaks stays as a client page under Business. The tone of the name was flagged in round 2 and is not retested here.",
+    "Show a platform on 90 days of spend, not 30: Veterinary Formula's TikTok was $0 one week and $252 the week before, so 30 days would make pages flicker.",
+    "Accent B and light mocks with a dark toggle. Both are taste; cobalt and dark are one attribute away.",
+    "'Business' over 'Results'.",
+    "No sentence under charts by default (welltv-visual over saas-look).",
+    "The rail shares the page grey per the rendered demo, not the dark rail welltv-visual floated."
+  ],
+  "not_checked": [
+    "No mock or live screen was opened; six tabs on a phone is untested.",
+    "Whether Triple Whale holds Amazon or TikTok data per campaign beyond Bonk's Amazon.",
+    "Shopify last click per ad and visit paths: from Shopify's docs only.",
+    "Ask Locus answer quality today, and on a brand without Triple Whale.",
+    "Code line numbers are carried from the round 3 reports; I did not re-open the code."
+  ]
+}

@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: Meta, Suggestions</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="lk-phone">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<header class="lk-ios-top" style="padding-bottom: 2px">
+<a href="AllPlatforms.dc.html" aria-label="Back to Ads" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -8px; padding-right: 10px; font-size: 17px; text-decoration: none; color: var(--brand-ink)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg>Ads</a>
+<span class="lk-sp"></span>
+<a href="Meta.dc.html" style="display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: none; color: var(--ink)"><span class="lk-plat" style="--dot: var(--c-meta); width: 22px; height: 22px; border-radius: 7px"></span>Meta</a>
+</header>
+
+<h1 class="lk-ios-title">Suggestions</h1>
+
+<main class="lk-ios-scroll" style="gap: 10px">
+<div class="lk-ios-chips" role="group" aria-label="Filter suggestions" style="margin: -4px -14px -4px 0; flex: 0 0 auto">
+<a href="#" aria-current="true" style="display: inline-flex; align-items: center; min-height: 44px; flex: none; text-decoration: none"><span class="lk-pill ai" style="height: 36px; padding: 0 14px; font-size: 14px">To decide <b>4</b></span></a>
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; flex: none; text-decoration: none"><span class="lk-pill" style="height: 36px; padding: 0 14px; font-size: 14px; background: var(--surface)">Too early <b>3</b></span></a>
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; flex: none; text-decoration: none"><span class="lk-pill" style="height: 36px; padding: 0 14px; font-size: 14px; background: var(--surface)">Done <b>12</b></span></a>
+<a href="#" style="display: inline-flex; align-items: center; min-height: 44px; flex: none; text-decoration: none"><span class="lk-pill" style="height: 36px; padding: 0 14px; font-size: 14px; background: var(--surface)">Said no <b>2</b></span></a>
+</div>
+
+<section class="lk-ios-card raised" aria-label="Suggestion: turn off the Anna Bell ad" style="display: grid; gap: 10px; flex: 0 0 auto">
+<div class="row" style="gap: 12px; flex-wrap: nowrap; align-items: flex-start">
+<span class="lk-thumb" role="img" aria-label="Anna Bell video ad" style="width: 64px; height: 80px; border-radius: 12px; box-shadow: var(--sh-1); background: url(https://mobius-account-health.mobius-digital.workers.dev/cover/120247660725060741.741301d152fa5d8f.webp) center / cover, linear-gradient(160deg, var(--bg-sunk), var(--surface-2))"></span>
+<div style="display: grid; gap: 4px; min-width: 0; flex: 1 1 auto">
+<div class="lk-chips"><span class="lk-pill ai">Locus AI</span><span class="lk-pill">11 days live</span></div>
+<h2 style="margin: 2px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15">Turn off this ad</h2>
+<div style="font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Anna Bell | Bayou Brown Gator</div>
+</div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 0.7fr 1.5fr; gap: 8px; white-space: nowrap">
+<div style="display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--bg-sunk)"><span style="font-size: 12px; color: var(--muted)">Spend</span><span style="font-size: 20px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">$107</span></div>
+<div style="display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--bg-sunk)"><span style="font-size: 12px; color: var(--muted)">Sales</span><span style="font-size: 20px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">1</span></div>
+<div style="display: grid; gap: 1px; padding: 8px 10px; border-radius: 12px; background: var(--bad-bg); color: var(--bad)"><span style="font-size: 12px">Cost per sale</span><span style="font-size: 20px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums">$107 <span style="font-size: 12px; font-weight: 550; letter-spacing: 0">goal $47</span></span></div>
+</div>
+
+<div class="row" style="gap: 10px; flex-wrap: nowrap">
+<span style="font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums"><b style="color: var(--ink); font-weight: 650">{{setCost}}</b> of {{goalTxt}} goal</span>
+<div class="lk-prog" style="flex: 1 1 auto; height: 6px" role="img" aria-label="{{setLabel}}"><i style="width: {{setW}}"></i></div>
+<span class="lk-pill good">Ad set on goal</span>
+</div>
+
+<div class="row" style="gap: 10px; flex-wrap: nowrap">
+<button type="button" class="lk-btn big" style="border-radius: 14px">No</button>
+<button type="button" class="lk-btn big primary" style="border-radius: 14px">Yes</button>
+</div>
+
+<a href="AskAI.dc.html" style="justify-self: center; font-size: 13px; font-weight: 550; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: -8px 0 -12px; padding: 0 12px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Why Locus AI suggests this</a>
+</section>
+
+<section class="lk-swipe" aria-label="Suggestion: turn off ad set 373 Still, swiped open" style="flex: 0 0 auto; box-shadow: var(--sh-1)">
+<div style="background: var(--surface); margin-left: -44px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; min-width: 0; border-radius: 0 16px 16px 0; box-shadow: 4px 0 12px -6px rgba(16,24,40,0.25)">
+<span class="lk-thumb" role="img" aria-label="Ad 373 - 15" style="width: 44px; height: 55px; border-radius: 9px; background: url(https://mobius-account-health.mobius-digital.workers.dev/cover/120246951689220741.868479f66a563809.webp) center / cover, linear-gradient(160deg, var(--bg-sunk), var(--surface-2))"></span>
+<div style="display: grid; gap: 3px; min-width: 0; flex: 1 1 auto">
+<strong style="font-size: 15px; letter-spacing: -0.01em; white-space: nowrap">Turn off this ad set</strong>
+<div class="row" style="gap: 6px; flex-wrap: nowrap"><span style="font-size: 13px; color: var(--muted); white-space: nowrap">373 | Still</span><span class="lk-pill bad">$103 per sale</span></div>
+</div>
+</div>
+<button type="button" class="act yes" style="border: 0; font-family: inherit; cursor: pointer; flex-direction: column; gap: 3px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M5 12.500l4.500 4.500L19 7.500"></path></svg>Yes</button>
+<button type="button" class="act no" style="border: 0; font-family: inherit; cursor: pointer; flex-direction: column; gap: 3px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round"><path d="M6 6l12 12M18 6L6 18"></path></svg>No</button>
+</section>
+
+<div class="lk-ios-list" style="flex: 0 0 auto">
+<a href="MetaSuggestions.dc.html" aria-label="Suggestion: raise budget 25 percent on Trybe 11/17" style="padding: 8px 12px">
+<span class="lk-thumb" role="img" aria-label="Creator video ad set" style="width: 36px; height: 45px; border-radius: 9px; display: inline-grid; place-items: center"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 18px; height: 18px; fill: var(--faint); stroke: none"><path d="M8 5.500v13l11-6.500z"></path></svg></span>
+<div style="display: grid; gap: 3px; min-width: 0; flex: 1 1 auto">
+<strong style="font-size: 15px; letter-spacing: -0.01em">Raise budget 25%</strong>
+<div class="row" style="gap: 6px; flex-wrap: nowrap"><span style="font-size: 13px; color: var(--muted); white-space: nowrap">Trybe | 11/17</span><span class="lk-pill good">$37 per sale</span></div>
+</div>
+<span class="chev" aria-hidden="true">›</span>
+</a>
+
+<a href="MetaSuggestions.dc.html" aria-label="Suggestion: keep the ad set and replace the opener 418-16" style="padding: 8px 12px">
+<span class="lk-thumb" role="img" aria-label="Ad 418-16 Still" style="width: 36px; height: 45px; border-radius: 9px; background: url(https://mobius-account-health.mobius-digital.workers.dev/cover/120247517868830741.586692bf676345e3.webp) center / cover, linear-gradient(160deg, var(--bg-sunk), var(--surface-2))"></span>
+<div style="display: grid; gap: 3px; min-width: 0; flex: 1 1 auto">
+<strong style="font-size: 15px; letter-spacing: -0.01em">Keep, replace the opener</strong>
+<div class="row" style="gap: 6px; flex-wrap: nowrap"><span style="font-size: 13px; color: var(--muted); white-space: nowrap">418-16 | Still</span><span class="lk-pill warn">$705, 0 sales</span></div>
+</div>
+<span class="chev" aria-hidden="true">›</span>
+</a>
+</div>
+
+<p class="lk-foot" style="margin: 0; text-align: center; font-size: 11px">Mock. Ad numbers are real. Raise budget, bar and counts are example.</p>
+</main>
+
+<nav class="lk-tabbar" aria-label="Main" style="flex: 0 0 auto">
+<a href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<a class="on" href="AllPlatforms.dc.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Ads</a>
+<a class="ask" href="AskAI.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask</a>
+<a href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Business</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg>More</a>
+</nav>
+<div class="lk-home-ind"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const goal = 47;
+const setCost = 41;
+const pct = Math.min(100, Math.round(setCost / goal * 100));
+return {
+setW: pct + '%',
+setCost: '$' + setCost,
+goalTxt: '$' + goal,
+setLabel: 'Ad set sells at $' + setCost + ' per sale against a $' + goal + ' goal'
+};
+}
+}
+</script>
+</body>
+</html>

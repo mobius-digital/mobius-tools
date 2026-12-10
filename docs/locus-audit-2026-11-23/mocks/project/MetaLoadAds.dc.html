@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Meta: Load ads</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="shell" style="min-height: 1440px">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<nav class="lk-side" aria-label="Brand menu">
+<div class="logo"><b></b>Locus</div>
+<a class="lk-nav" href="Main.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<div class="grp">Business</div>
+<a class="lk-nav" href="ThisMonth.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"></path></svg>This month</a>
+<a class="lk-nav" href="FullFunnel.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18l-7 8v6l-4 2v-8z"></path></svg>Full funnel</a>
+<a class="lk-nav" href="Customers.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="4"></circle><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6"></path></svg>Customers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Sales</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Website</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"></path></svg>Money leaks<span class="n">5</span></a>
+<div class="grp">Ads</div>
+<a class="lk-nav" href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>All platforms</a>
+<a class="lk-nav on" href="Meta.dc.html" aria-current="page"><span class="lk-plat" style="--dot: var(--c-meta); margin: 0 4px"></span>Meta<span class="n">4</span></a>
+<a class="lk-nav" href="Google.dc.html"><span class="lk-plat" style="--dot: var(--c-google); margin: 0 4px"></span>Google<span class="n">2</span></a>
+<div class="grp">Email &amp; SMS</div>
+<a class="lk-nav" href="EmailSMS.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 7l9 6 9-6"></path></svg>Email &amp; SMS</a>
+<div class="grp">Creative</div>
+<a class="lk-nav" href="Production.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v12h-4z"></path></svg>Production</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h11v12H4zM15 10l5-3v10l-5-3z"></path></svg>Creators</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 15l5-5 4 4 3-3 4 4"></path></svg>Library</a>
+<div class="grp">Calendar</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16"></path></svg>All dates</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M14 6l6 6-6 6"></path></svg>Week ahead</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12l9-9h8v8l-9 9z"></path><circle cx="16" cy="8" r="1.5"></circle></svg>Offers</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z"></path></svg>Black Friday</a>
+<div class="grp">Reports</div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"></path></svg>Reports</a>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h7l2 2h9v11H3z"></path></svg>Documents</a>
+<div style="height: 10px"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"></path></svg>Requests<span class="n">2</span></a>
+<div class="lk-sp"></div>
+<a class="lk-nav" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M5.600 18.400l2.100-2.100M16.300 7.700l2.100-2.100"></path></svg>Brand settings</a>
+</nav>
+
+<div class="main">
+<header class="lk-top scrolled">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf"><span class="lk-plat" style="--dot: #14532D; width: 16px; height: 16px; border-radius: 5px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<a class="lk-btn" href="ClientHome.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.600-7 10-7 10 7 10 7-3.600 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>See as client</a>
+<span class="lk-sp"></span>
+<a class="lk-ask" href="AskAI.dc.html" style="text-decoration: none"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask Locus AI<kbd>Ctrl K</kbd></a>
+<a class="lk-btn" href="#" style="text-decoration: none">Tasks <span class="lk-pill bad">3</span></a>
+<span class="lk-avatar" role="img" aria-label="Cole">C</span>
+</header>
+
+<main class="page" style="gap: 24px">
+<div class="row">
+<div>
+<div class="row" style="gap: 10px; align-items: center"><span class="lk-plat" style="--dot: var(--c-meta)"></span><h1 style="margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.02em">Meta</h1><span class="lk-stat good" style="margin-left: 6px">Meta status: working</span></div>
+<p style="margin: 2px 0 0; color: var(--muted)">Which finished ads are safe to load into Meta?</p>
+</div>
+<span class="lk-sp"></span>
+<a class="lk-btn" href="Production.dc.html" style="text-decoration: none">Open Production</a>
+</div>
+
+<nav class="lk-tabs" aria-label="Meta sections">
+<a href="Meta.dc.html">Overview</a>
+<a href="MetaLiveNow.dc.html">Live now</a>
+<a href="MetaTopAds.dc.html">Top ads</a>
+<a href="MetaSuggestions.dc.html">Suggestions<span class="n">4</span></a>
+<a class="on" href="MetaLoadAds.dc.html" aria-current="page">Load ads<span class="n">6</span></a>
+<a href="#">Changes made</a>
+</nav>
+
+<section class="lk-wrows" aria-label="Ad check">
+<div class="lk-sec"><h3>Ad check</h3><div class="act"><span class="lk-stat good">5 pass</span><span class="lk-stat bad strong">1 to fix</span></div></div>
+
+<div class="lk-wrow head" aria-hidden="true" style="--cols: 40px minmax(0, 1fr) auto 176px; gap: 12px">
+<span></span><span></span>
+<div style="display: grid; grid-template-columns: repeat(7, 71px); justify-items: center; text-align: center"><span>Size</span><span>Text</span><span>Link</span><span>Tag</span><span>In stock</span><span>Real people</span><span>Offer</span></div>
+<span></span>
+</div>
+
+<sc-for list="{{rows}}" as="row" hint-placeholder-count="6">
+<div class="lk-wrow" style="--cols: 40px minmax(0, 1fr) auto 176px; gap: 12px; min-height: 64px; padding-top: 10px; padding-bottom: 10px">
+<span class="lk-thumb" role="img" aria-label="Ad thumbnail" style="width: 40px; height: 40px; border-radius: 4px"></span>
+<div style="display: grid; gap: 2px; min-width: 0">
+<strong style="font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{row.name}}</strong>
+<span style="font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{row.dest}}</span>
+</div>
+<div role="group" aria-label="{{row.summary}}" style="display: grid; grid-template-columns: repeat(7, 71px); justify-items: center; align-items: center">
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{row.size.d}}" stroke="{{row.size.col}}"></path></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{row.text.d}}" stroke="{{row.text.col}}"></path></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{row.link.d}}" stroke="{{row.link.col}}"></path></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{row.tag.d}}" stroke="{{row.tag.col}}"></path></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{row.stock.d}}" stroke="{{row.stock.col}}"></path></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{row.people.d}}" stroke="{{row.people.col}}"></path></svg>
+<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round"><path d="{{row.offer.d}}" stroke="{{row.offer.col}}"></path></svg>
+</div>
+<div class="do"><span style="{{row.fixStyle}}"><span class="lk-stat bad strong">Site says Nov 20</span><button type="button" class="lk-btn">Fix</button></span></div>
+</div>
+</sc-for>
+
+<div style="display: flex; align-items: center; gap: 16px; padding: 14px 20px; border-top: 1px solid var(--line)">
+<button type="button" class="lk-btn primary"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"></path></svg>Load 5, switched off</button>
+</div>
+</section>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch">
+<section class="lk-panel flush">
+<div class="lk-sec"><h3>Room in each ad set</h3><div class="act"><span>BFCM 2026, Black Friday</span></div></div>
+<table class="lk-dt">
+<thead><tr><th>Ad set</th><th style="width: 46%">Used</th><th class="num">Ads</th></tr></thead>
+<tbody>
+<tr style="height: 48px"><td class="name">New people</td><td><div class="lk-gauge thin" role="img" aria-label="44 of 50 ads used"><div class="lk-gauge-track"><i class="fill" style="--v: 88%"></i></div></div></td><td class="num"><span class="strong">44</span> <span class="dim">of 50</span></td></tr>
+<tr style="height: 48px"><td class="name">New people B</td><td><div class="lk-gauge thin" role="img" aria-label="31 of 50 ads used"><div class="lk-gauge-track"><i class="fill" style="--v: 62%"></i></div></div></td><td class="num"><span class="strong">31</span> <span class="dim">of 50</span></td></tr>
+<tr style="height: 48px"><td class="name"><span style="display: inline-flex; align-items: center; gap: 12px">Past buyers<span class="lk-stat bad">Full</span></span></td><td><div class="lk-gauge thin" role="img" aria-label="50 of 50 ads used, full"><div class="lk-gauge-track"><i class="fill bad" style="--v: 100%"></i></div></div></td><td class="num"><span class="strong neg">50</span> <span class="dim">of 50</span></td></tr>
+</tbody>
+</table>
+</section>
+
+<section class="lk-panel flush">
+<div class="lk-sec"><h3>Due later</h3></div>
+<table class="lk-dt">
+<thead><tr><th class="sorted" style="width: 84px">Loads</th><th>Batch</th><th class="num">Ads</th></tr></thead>
+<tbody>
+<tr><td class="strong">Nov 30</td><td>396 Cyber Monday</td><td class="num">16</td></tr>
+<tr><td class="strong">Dec 5</td><td>397 Gifting</td><td class="num">20</td></tr>
+<tr><td class="strong">Dec 5</td><td>427 Christmas</td><td class="num">3</td></tr>
+<tr><td class="strong">Dec 5</td><td>428 Gifting</td><td class="num">2</td></tr>
+</tbody>
+</table>
+</section>
+</div>
+
+<section class="lk-panel">
+<div class="lk-sec"><h3>In Meta, switched off</h3><span class="note">420 Black Friday statics</span><div class="act"><span class="lk-stat good">Scheduled Thu Nov 26, 6pm</span></div></div>
+<div style="display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 12px; margin-top: 16px">
+<sc-for list="{{loaded}}" as="ad" hint-placeholder-count="20">
+<span class="lk-thumb" role="img" aria-label="{{ad.label}}" style="width: 100%; height: 104px; border-radius: 4px"></span>
+</sc-for>
+</div>
+<div class="lk-gauge-row" style="margin-top: 18px; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px">
+<span class="lk-cap">Loaded</span>
+<div class="lk-gauge thin" role="img" aria-label="20 of 32 loaded"><div class="lk-gauge-track"><i class="fill" style="--v: 62.5%"></i></div></div>
+<span class="lk-num" style="font-size: 13px; white-space: nowrap"><strong style="font-weight: 600">20</strong> <span style="color: var(--muted)">of 32</span></span>
+</div>
+</section>
+
+<p class="lk-foot">Mock. Card numbers, ad set names, dates and the 20 of 32 loaded are real. Check results, ad names and ad set counts are example.</p>
+</main>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":1440}}'>
+class Component extends DCLogic {
+renderVals() {
+var ok = { d: 'M5 12.5l4.5 4.5L19 7.5', col: 'var(--good)' };
+var no = { d: 'M6 6l12 12M18 6L6 18', col: 'var(--bad)' };
+var keys = ['size', 'text', 'link', 'tag', 'stock', 'people', 'offer'];
+var ads = [
+['395-07 Black Friday, belt wall', 'BFCM 2026 > Black Friday | New people B', ''],
+['395-21 Black Friday, gator colors', 'BFCM 2026 > Black Friday | New people B', ''],
+['433-14 Offer video, creator', 'BFCM 2026 > Black Friday | Creator videos', ''],
+['433-31 Offer video, brand', 'BFCM 2026 > Black Friday | Brand videos', ''],
+['424-03 Cyber Monday, blackout', 'BFCM 2026 > Black Friday | New people B', ''],
+['407-12 Black Friday, sale dates', 'BFCM 2026 > Black Friday | New people B', 'offer']
+];
+var rows = ads.map(function (a) {
+var r = { name: a[0], dest: a[1] };
+keys.forEach(function (k) { r[k] = a[2] === k ? no : ok; });
+var failed = a[2] !== '';
+r.fixStyle = failed ? 'display: inline-flex; gap: 12px; align-items: center' : 'display: none';
+r.summary = failed ? 'Checks: 6 pass, Offer fails' : 'Checks: all 7 pass';
+return r;
+});
+var loaded = [];
+for (var i = 1; i <= 20; i++) { loaded.push({ label: 'Ad 420-' + i + ', switched off' }); }
+return { rows: rows, loaded: loaded };
+}
+}
+</script>
+</body>
+</html>

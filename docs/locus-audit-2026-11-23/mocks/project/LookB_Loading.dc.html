@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Look B, Deep Field: Loading and logo</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css"><link rel="stylesheet" href="./themeB.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+/* ---------- one-off styles for this sheet only (prefix ld-) ---------- */
+.ld-root{width:1360px;height:860px;display:grid;grid-template-columns:906px 454px;overflow:hidden;
+  font-family:var(--sans);color:var(--ink);background:linear-gradient(180deg,var(--t-rail-a),var(--t-rail-b))}
+
+/* the loading screen */
+.ld-screen{position:relative;overflow:hidden;display:grid;place-items:center;
+  background:
+    radial-gradient(520px 420px at 50% 44%,rgba(59,130,246,.30),rgba(59,130,246,0) 70%),
+    radial-gradient(560px 460px at -4% 104%,rgba(34,211,197,.26),rgba(34,211,197,0) 70%),
+    radial-gradient(640px 520px at 106% 100%,rgba(124,58,237,.42),rgba(124,58,237,0) 70%),
+    radial-gradient(420px 300px at 92% -8%,rgba(59,130,246,.18),rgba(59,130,246,0) 70%)}
+.ld-tag{position:absolute;left:36px;top:32px;display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.1em;text-transform:uppercase;color:var(--t-rail-muted)}
+.ld-tag i{width:6px;height:6px;border-radius:50%;background:var(--t-grad);box-shadow:0 0 0 3px rgba(59,130,246,.22)}
+.ld-spec{position:absolute;left:36px;right:36px;bottom:30px;display:flex;justify-content:space-between;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--t-rail-muted)}
+.ld-stack{position:relative;display:grid;justify-items:center;margin-top:-18px}
+.ld-stage{position:relative;width:300px;height:300px;display:grid;place-items:center}
+.ld-ring{position:absolute;border-radius:50%;border:1px solid rgba(201,210,242,.09)}
+.ld-ring.a{inset:36px}
+.ld-ring.b{inset:0;border-color:rgba(201,210,242,.055)}
+.ld-orbit{position:absolute;inset:36px;border-radius:50%;animation:ld-spin 4.4s linear infinite}
+.ld-orbit i{position:absolute;left:50%;top:-3px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:#5EEAD4;box-shadow:0 0 10px 2px rgba(94,234,212,.7)}
+.ld-aura{position:absolute;inset:70px;border-radius:50%;background:radial-gradient(closest-side,rgba(76,141,255,.55),rgba(124,58,237,.22) 55%,rgba(124,58,237,0));filter:blur(14px);animation:ld-breathe 2.2s ease-in-out -1.5s infinite}
+.ld-mark{position:relative;width:116px;height:116px;overflow:visible}
+.ld-mark .ghost{fill:none;stroke:rgba(255,255,255,.14);stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.ld-mark .draw{fill:none;stroke:#FFFFFF;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:100 112;stroke-dashoffset:101;
+  filter:drop-shadow(0 0 6px rgba(140,180,255,.55));animation:ld-draw 2.2s ease-in-out -1.5s infinite}
+.ld-mark .pt{transform-box:fill-box;transform-origin:center;animation:ld-point 2.2s ease-in-out -1.5s infinite}
+.ld-mark .halo{fill:none;stroke:#8AB4FF;stroke-width:1.5;vector-effect:non-scaling-stroke;transform-box:fill-box;transform-origin:center;opacity:0;animation:ld-halo 2.2s ease-out -1.5s infinite}
+.ld-word{height:34px;width:auto;margin-top:6px}
+.ld-bar{position:relative;width:176px;height:3px;margin-top:34px;border-radius:999px;background:rgba(255,255,255,.10);overflow:hidden}
+.ld-bar i{position:absolute;top:0;bottom:0;left:0;width:46%;border-radius:999px;background:var(--t-grad);box-shadow:0 0 10px rgba(59,130,246,.8);animation:ld-slide 2.2s ease-in-out -1.15s infinite}
+.ld-msg{margin:16px 0 0;font-size:13.5px;color:var(--t-rail-ink);opacity:.85}
+
+@keyframes ld-draw{0%{stroke-dashoffset:101;opacity:1}48%{stroke-dashoffset:0;opacity:1}84%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+@keyframes ld-point{0%,44%{transform:scale(0);opacity:0}58%{transform:scale(1.18);opacity:1}66%,84%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
+@keyframes ld-halo{0%,54%{transform:scale(1);opacity:0}58%{opacity:.7}90%,100%{transform:scale(3);opacity:0}}
+@keyframes ld-breathe{0%,100%{transform:scale(.9);opacity:.55}55%{transform:scale(1.08);opacity:1}}
+@keyframes ld-slide{0%{transform:translateX(-105%)}100%{transform:translateX(225%)}}
+@keyframes ld-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){
+  .ld-mark .draw,.ld-mark .pt,.ld-mark .halo,.ld-aura,.ld-orbit,.ld-bar i{animation:none}
+  .ld-mark .draw{stroke-dashoffset:0}
+  .ld-bar i{width:100%;opacity:.55}
+}
+
+/* the logo sheet */
+.ld-sheet{position:relative;border-radius:24px 0 0 24px;padding:30px 30px 0;display:flex;flex-direction:column;gap:22px;
+  background:
+    radial-gradient(360px 220px at 100% 0,rgba(124,58,237,.16),rgba(124,58,237,0) 70%),
+    radial-gradient(300px 200px at 0 0,rgba(34,211,197,.16),rgba(34,211,197,0) 70%),
+    linear-gradient(180deg,#FBFCFF,var(--bg) 300px);
+  box-shadow:-12px 0 40px -12px rgba(3,6,24,.55)}
+.ld-sheet .t-title{font-size:24px}
+.ld-row{display:grid;gap:8px}
+.ld-row .lk-cap{display:flex;justify-content:space-between;color:var(--muted)}
+.ld-row .lk-cap span{color:var(--faint)}
+.ld-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ld-sw{height:136px;border-radius:16px;display:grid;place-items:center}
+.ld-sw.light{background:#FFFFFF;box-shadow:var(--sh-1)}
+.ld-sw.dark{background:
+    radial-gradient(150px 110px at 105% 105%,rgba(124,58,237,.55),rgba(124,58,237,0) 70%),
+    radial-gradient(130px 100px at -5% 105%,rgba(34,211,197,.26),rgba(34,211,197,0) 70%),
+    linear-gradient(165deg,#0B1437,#131F58);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 10px 22px -10px rgba(28,40,130,.6)}
+.ld-lock{display:flex;align-items:center;gap:11px}
+.ld-icon{width:64px;height:64px;border-radius:15px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#22D3C5,#3B82F6 52%,#7C3AED);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -8px 16px -8px rgba(40,20,140,.45),0 8px 18px -6px rgba(79,90,255,.6)}
+.ld-sw.dark .ld-icon{box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -8px 16px -8px rgba(40,20,140,.45),0 0 0 1px rgba(255,255,255,.10),0 8px 22px -4px rgba(34,211,197,.35)}
+.ld-tab{display:flex;align-items:center;gap:8px;width:154px;height:34px;padding:0 10px;border-radius:10px 10px 0 0;font-size:12px;font-weight:500;align-self:end}
+.ld-tab svg{width:16px;height:16px;flex:none}
+.ld-tab b{font-weight:500;flex:1;white-space:nowrap;overflow:hidden}
+.ld-tab u{text-decoration:none;font-size:13px;opacity:.5}
+.ld-sw.tabs{height:104px;place-items:end center;overflow:hidden}
+.ld-sw.tabs.light{background:#E4E8F5;box-shadow:none}
+.ld-sw.tabs.light .ld-tab{background:#FFFFFF;color:var(--ink)}
+.ld-sw.tabs.dark{background:#070C24;box-shadow:none}
+.ld-sw.tabs.dark .ld-tab{background:#1A2452;color:#E8ECFD}
+.ld-note{margin:auto 0 0;padding:0 0 22px;font-size:11.5px;color:var(--faint)}
+</style>
+</helmet>
+<div class="ld-root">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs>
+<linearGradient id="t-pt" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#22D3C5"></stop><stop offset=".5" stop-color="#4C8DFF"></stop><stop offset="1" stop-color="#A78BFA"></stop></linearGradient>
+<linearGradient id="t-pt-light" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#0FB5AE"></stop><stop offset=".5" stop-color="#3B82F6"></stop><stop offset="1" stop-color="#7C3AED"></stop></linearGradient>
+</defs></svg>
+
+<!-- LEFT: the loading screen as the user sees it -->
+<section class="ld-screen" aria-label="Loading screen">
+<div class="ld-tag"><i></i>Loading screen</div>
+<div class="ld-stack" role="status" aria-live="polite">
+<div class="ld-stage">
+<div class="ld-ring b"></div>
+<div class="ld-ring a"></div>
+<div class="ld-orbit"><i></i></div>
+<div class="ld-aura"></div>
+<svg class="ld-mark" viewBox="0 0 48 48" aria-hidden="true">
+<path class="ghost" d="M14 8V26A10 10 0 0 0 24 36H40"></path>
+<path class="draw" pathLength="100" d="M14 8V26A10 10 0 0 0 24 36H40"></path>
+<circle class="halo" cx="31" cy="19" r="4.8"></circle>
+<circle class="pt" cx="31" cy="19" r="4.8" fill="url(#t-pt)"></circle>
+</svg>
+</div>
+<svg class="ld-word" viewBox="0 0 74 32" role="img" aria-label="Locus"><g fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.8V26.2"></path><circle cx="15.2" cy="20" r="6.2"></circle><path d="M38.75 16.01A6.2 6.2 0 1 0 38.75 23.99"></path><path d="M45.4 13.8V21A5.2 5.2 0 0 0 55.8 21M55.8 13.8V26.2"></path><path d="M70.6 16.3C69.8 14.6 68.3 13.8 66.6 13.8C64.3 13.8 62.7 15 62.7 16.8C62.7 21.3 71 18.7 71 23.2C71 25 69.3 26.2 66.9 26.2C64.9 26.2 63.3 25.3 62.4 23.7"></path></g><circle cx="15.2" cy="20" r="2.3" fill="url(#t-pt)"></circle></svg>
+<div class="ld-bar"><i></i></div>
+<p class="ld-msg">Getting your numbers ready</p>
+</div>
+<div class="ld-spec"><span>2.2s loop, ease in and out</span><span>Holds still when motion is turned off</span></div>
+</section>
+
+<!-- RIGHT: the logo sheet -->
+<aside class="ld-sheet" aria-label="Logo sheet">
+<div>
+<div class="t-eyebrow"><i></i>Logo sheet</div>
+<h1 class="t-title">The L and the point</h1>
+</div>
+
+<div class="ld-row">
+<div class="lk-cap">Mark <span>on light, on dark</span></div>
+<div class="ld-pair">
+<div class="ld-sw light"><svg width="64" height="64" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8V26A10 10 0 0 0 24 36H40" fill="none" stroke="#0B1230" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.8" fill="url(#t-pt-light)"></circle></svg></div>
+<div class="ld-sw dark"><svg width="64" height="64" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8V26A10 10 0 0 0 24 36H40" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.8" fill="url(#t-pt)"></circle></svg></div>
+</div>
+</div>
+
+<div class="ld-row">
+<div class="lk-cap">Mark and wordmark</div>
+<div class="ld-pair">
+<div class="ld-sw light"><div class="ld-lock">
+<svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8V26A10 10 0 0 0 24 36H40" fill="none" stroke="#0B1230" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.8" fill="url(#t-pt-light)"></circle></svg>
+<svg width="65" height="28" viewBox="0 0 74 32" aria-hidden="true"><g fill="none" stroke="#0B1230" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.8V26.2"></path><circle cx="15.2" cy="20" r="6.2"></circle><path d="M38.75 16.01A6.2 6.2 0 1 0 38.75 23.99"></path><path d="M45.4 13.8V21A5.2 5.2 0 0 0 55.8 21M55.8 13.8V26.2"></path><path d="M70.6 16.3C69.8 14.6 68.3 13.8 66.6 13.8C64.3 13.8 62.7 15 62.7 16.8C62.7 21.3 71 18.7 71 23.2C71 25 69.3 26.2 66.9 26.2C64.9 26.2 63.3 25.3 62.4 23.7"></path></g><circle cx="15.2" cy="20" r="2.3" fill="url(#t-pt-light)"></circle></svg>
+</div></div>
+<div class="ld-sw dark"><div class="ld-lock">
+<svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8V26A10 10 0 0 0 24 36H40" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.8" fill="url(#t-pt)"></circle></svg>
+<svg width="65" height="28" viewBox="0 0 74 32" aria-hidden="true"><g fill="none" stroke="#FFFFFF" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.8V26.2"></path><circle cx="15.2" cy="20" r="6.2"></circle><path d="M38.75 16.01A6.2 6.2 0 1 0 38.75 23.99"></path><path d="M45.4 13.8V21A5.2 5.2 0 0 0 55.8 21M55.8 13.8V26.2"></path><path d="M70.6 16.3C69.8 14.6 68.3 13.8 66.6 13.8C64.3 13.8 62.7 15 62.7 16.8C62.7 21.3 71 18.7 71 23.2C71 25 69.3 26.2 66.9 26.2C64.9 26.2 63.3 25.3 62.4 23.7"></path></g><circle cx="15.2" cy="20" r="2.3" fill="url(#t-pt)"></circle></svg>
+</div></div>
+</div>
+</div>
+
+<div class="ld-row">
+<div class="lk-cap">App icon <span>64px</span></div>
+<div class="ld-pair">
+<div class="ld-sw light"><div class="ld-icon"><svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8V26A10 10 0 0 0 24 36H40" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.8" fill="#FFFFFF"></circle></svg></div></div>
+<div class="ld-sw dark"><div class="ld-icon"><svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 8V26A10 10 0 0 0 24 36H40" fill="none" stroke="#FFFFFF" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="31" cy="19" r="4.8" fill="#FFFFFF"></circle></svg></div></div>
+</div>
+</div>
+
+<div class="ld-row">
+<div class="lk-cap">Browser tab <span>16px</span></div>
+<div class="ld-pair">
+<div class="ld-sw tabs light"><div class="ld-tab"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 7V25A11 11 0 0 0 24 36H41" fill="none" stroke="#0B1230" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="32" cy="17" r="6.5" fill="url(#t-pt-light)"></circle></svg><b>Locus</b><u>×</u></div></div>
+<div class="ld-sw tabs dark"><div class="ld-tab"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M13 7V25A11 11 0 0 0 24 36H41" fill="none" stroke="#FFFFFF" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="32" cy="17" r="6.5" fill="url(#t-pt)"></circle></svg><b>Locus</b><u>×</u></div></div>
+</div>
+</div>
+
+<p class="ld-note">Mock. The logo and the motion are proposals.</p>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1360,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

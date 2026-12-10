@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone: Customers</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="lk-phone">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<header class="lk-ios-top" style="flex: 0 0 auto; padding-left: 10px; padding-bottom: 0">
+<a href="ThisMonth.dc.html" style="display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 10px 0 0; font-size: 17px; font-weight: 500; text-decoration: none; color: var(--brand-ink)"><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round"><path d="M15 5l-7 7 7 7"></path></svg>Business</a>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf" style="border-radius: 999px; height: 44px; padding: 0 14px"><span class="lk-plat" style="--dot: #14532D; width: 10px; height: 10px; border-radius: 3px"></span>Dartee Golf</button>
+</header>
+
+<h1 class="lk-ios-title" style="flex: 0 0 auto">Customers</h1>
+
+<main class="lk-ios-scroll" style="gap: 10px; padding-bottom: 8px">
+<nav class="lk-ios-seg" aria-label="Customers sections" style="flex: 0 0 auto">
+<a href="Customers.dc.html" style="padding: 12px 4px">Snapshot</a>
+<a href="Customers.dc.html" style="padding: 12px 4px">LTV</a>
+<span class="on" aria-current="page" style="padding: 12px 4px">Repeat</span>
+<a href="BuyNext.dc.html" style="padding: 12px 4px">Buy next</a>
+</nav>
+
+<section class="lk-panel" style="flex: 0 0 auto; padding: 12px 14px 10px">
+<div class="lk-sec"><h3>When do they order again?</h3><span class="note">2nd orders by day</span></div>
+<div style="display: flex; align-items: baseline; gap: 8px; margin: 10px 0 8px"><span style="font-size: 28px; font-weight: 600; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums">Day 55</span><span style="font-size: 13px; color: var(--muted)">half of repeat buyers are back</span></div>
+<svg class="lk-plot" viewBox="0 0 338 212" role="img" aria-label="Second orders by day after the first order, day 0 to day 90. Half of repeat buyers are back by day 55. The busiest day after the first is day 7.">
+<line class="gl" x1="0" x2="338" y1="{{g60}}" y2="{{g60}}"></line><line class="gl" x1="0" x2="338" y1="{{g40}}" y2="{{g40}}"></line><line class="gl" x1="0" x2="338" y1="{{g20}}" y2="{{g20}}"></line>
+<text class="tk" x="338" y="{{t60}}" text-anchor="end">60 orders</text><text class="tk" x="338" y="{{t40}}" text-anchor="end">40</text><text class="tk" x="338" y="{{t20}}" text-anchor="end">20</text>
+<path class="col" d="{{barsAll}}"></path>
+<path d="{{barsPeak}}" style="fill: var(--ink)"></path>
+<line class="ax" x1="0" x2="338" y1="184" y2="184"></line>
+<text class="dl" x="{{peakTx}}" y="{{peakTy}}">Day 7</text>
+<text class="nt" x="8" y="18">Same day</text>
+<line class="ref" x1="{{halfX}}" x2="{{halfX}}" y1="62" y2="184"></line>
+<text class="dl" x="{{halfX}}" y="55" text-anchor="middle">Half by day 55</text>
+<text class="tk" x="0" y="202">Day 0</text><text class="tk x" x="{{ax30}}" y="202">30</text><text class="tk x" x="{{ax60}}" y="202">60</text><text class="tk" x="338" y="202" text-anchor="end">90 days</text>
+</svg>
+</section>
+
+<div class="lk-kpis" style="flex: 0 0 auto; grid-template-columns: 1fr 1fr">
+<a class="lk-kpi" href="Customers.dc.html" style="text-decoration: none; color: inherit; padding: 12px 14px"><span class="l">Came back in 90 days</span><span class="v">8.1%</span>
+<svg class="lk-spark" viewBox="0 0 150 28" aria-hidden="true"><path class="ln" d="{{spkBack}}"></path><circle class="end" cx="{{spkBackX}}" cy="{{spkBackY}}" r="2.5"></circle></svg></a>
+<a class="lk-kpi" href="Customers.dc.html" style="text-decoration: none; color: inherit; padding: 12px 14px"><span class="l">Busiest week</span><span class="v">Week 1</span>
+<svg class="lk-spark" viewBox="0 0 150 28" aria-hidden="true"><path class="ln" d="{{spkDays}}"></path><circle class="end" cx="{{spkDaysX}}" cy="{{spkDaysY}}" r="2.5"></circle></svg></a>
+</div>
+
+<nav class="lk-ios-list" aria-label="More on repeat orders" style="flex: 0 0 auto">
+<a href="BuyNext.dc.html" style="min-height: 60px"><span style="display: grid; gap: 1px"><b style="font-weight: 600">What they buy next</b><span style="font-size: 13px; color: var(--muted)">38 of 289 bought the same belt again</span></span><span class="chev">›</span></a>
+</nav>
+
+<button type="button" class="lk-btn big" style="flex: 0 0 auto; width: 100%; justify-content: center; height: 48px; border-radius: 14px"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Read this for me</button>
+</main>
+
+<nav class="lk-tabbar" aria-label="Main" style="flex: 0 0 auto">
+<a href="PhoneHome.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<a href="AllPlatforms.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Ads</a>
+<a class="ask" href="AskAI.dc.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask</a>
+<a class="on" href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Business</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>More</a>
+</nav>
+<div class="lk-home-ind"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+var out = {};
+var f = function (n) { return n.toFixed(1); };
+
+/* bars: customers placing a 2nd order N days after the 1st, day 0 to 90 (real, Triple Whale warehouse) */
+var days = [70,17,22,16,22,24,29,41,36,29,24,23,25,18,14,17,16,15,8,13,19,7,11,7,11,16,12,13,13,10,5,11,3,14,5,10,6,7,10,9,5,4,6,8,10,7,10,8,8,9,10,6,3,2,7,6,6,5,9,9,8,1,3,8,7,4,4,6,2,5,5,1,4,3,4,4,1,2,6,3,5,3,1,4,4,1,3,2,8,4,5];
+var W = 338, step = W / days.length, bw = 2.8, base = 184, top = 14, max = 70;
+var all = '', peak = '';
+days.forEach(function (v, d) {
+  var h = (base - top) * v / max, x = d * step;
+  var p = 'M' + f(x) + ' ' + f(base - h) + 'h' + bw + 'v' + f(h) + 'h-' + bw + 'z';
+  if (d === 7) peak += p; else all += p;
+});
+out.barsAll = all; out.barsPeak = peak;
+out.peakTx = f(7 * step + bw + 4); out.peakTy = f(base - (base - top) * 41 / max + 4);
+var gy = function (v) { return Math.round(base - (base - top) * v / max) + 0.5; };
+out.g20 = gy(20); out.g40 = gy(40); out.g60 = gy(60);
+out.t20 = gy(20) - 4; out.t40 = gy(40) - 4; out.t60 = gy(60) - 4;
+/* half of repeat buyers are back by day 55 (all customers, same figure as Customers.dc.html) */
+out.halfX = f(55 * step + bw / 2);
+out.ax30 = f(30 * step + 1); out.ax60 = f(60 * step + 1);
+
+/* sparklines: thin line, dot on the last point */
+var spk = function (arr) { var mx = Math.max.apply(null, arr), mn = Math.min.apply(null, arr); return arr.map(function (v, j) { return { x: 146 * j / (arr.length - 1), y: 25 - 22 * (v - mn) / (mx - mn) }; }); };
+var pathOf = function (pts) { return pts.map(function (p, j) { return (j ? 'L' : 'M') + f(p.x) + ' ' + f(p.y); }).join(' '); };
+var back = spk([7.2,7.6,7.4,7.9,8.4,8.0,7.7,8.3,8.6,8.2,7.9,8.1]);
+out.spkBack = pathOf(back); out.spkBackX = f(back[back.length - 1].x); out.spkBackY = f(back[back.length - 1].y);
+var wk = spk([171,169,95,83,58,47,60,40,43,33,19,26,23]);
+out.spkDays = pathOf(wk); out.spkDaysX = f(wk[wk.length - 1].x); out.spkDaysY = f(wk[wk.length - 1].y);
+return out;
+}
+}
+</script>
+</body>
+</html>

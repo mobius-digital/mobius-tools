@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>iPhone: Home</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./look.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;550;600;700&display=swap">
+<style>
+body{margin:0}
+a{color:#0B5E94}a:hover{color:#101218}
+</style>
+</helmet>
+<div class="lk-phone">
+<svg width="0" height="0" style="position: absolute" aria-hidden="true"><defs><linearGradient id="lk-fade" x1="0" y1="0" x2="0" y2="1"><stop class="lk-fade-a" offset="0"></stop><stop class="lk-fade-b" offset="1"></stop></linearGradient></defs></svg>
+
+<header class="lk-ios-top">
+<button type="button" class="lk-btn" aria-label="Switch brand, now Dartee Golf" style="height: 44px; padding: 0 14px 0 10px; border-radius: 999px; font-size: 15px; font-weight: 600; gap: 8px"><span class="lk-plat" style="--dot: #14532D; width: 22px; height: 22px; border-radius: 7px"></span>Dartee Golf<svg viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px; color: var(--muted)"><path d="M6 9l6 6 6-6"></path></svg></button>
+<span class="lk-sp"></span>
+<button type="button" class="lk-btn" aria-label="Dates, Nov 1 to 22" style="height: 44px; padding: 0 14px; border-radius: 999px; font-size: 14px">Nov 1 to 22</button>
+<span class="lk-avatar" role="img" aria-label="Cole" style="width: 44px; height: 44px; font-size: 16px; flex: none">C</span>
+</header>
+
+<h1 class="lk-ios-title">Home</h1>
+
+<main class="lk-ios-scroll">
+
+<a class="lk-ios-card" href="#" style="display: flex; align-items: center; gap: 10px; padding: 9px 14px; color: inherit; text-decoration: none; flex: none; box-shadow: none; border: 1px solid var(--line)">
+<span class="lk-read" style="flex: 1; min-width: 0; padding: 0; border-top: 0; font-size: 14px; line-height: 1.35"><span class="by">Locus AI</span><span>Sales are <b>$3,797 ahead</b> of plan; ads cost <b>$10,350 more</b>.</span></span>
+<span aria-hidden="true" style="color: var(--faint); font-size: 18px; flex: none">›</span>
+</a>
+
+<div class="lk-kpis" style="grid-template-columns: 1fr 1fr; border-radius: 16px; flex: none">
+<a class="lk-kpi" href="#" style="padding: 9px 14px 8px; color: inherit; text-decoration: none"><span class="l">Sales</span><span class="v" style="justify-content: space-between">$44,721<span class="lk-delta up">9%</span></span>
+<svg class="lk-spark" viewBox="0 0 150 16" preserveAspectRatio="none" aria-hidden="true" style="height: 16px; margin-top: 3px"><path class="ln" d="{{spkSales}}"></path></svg></a>
+<a class="lk-kpi" href="#" style="padding: 9px 14px 8px; color: inherit; text-decoration: none"><span class="l">Ad spend</span><span class="v" style="justify-content: space-between">$25,566<span class="lk-delta plain up">68%</span></span>
+<svg class="lk-spark" viewBox="0 0 150 16" preserveAspectRatio="none" aria-hidden="true" style="height: 16px; margin-top: 3px"><path class="ln" d="{{spkSpend}}"></path></svg></a>
+<a class="lk-kpi" href="#" style="padding: 9px 14px 8px; color: inherit; text-decoration: none"><span class="l">New customers</span><span class="v" style="justify-content: space-between">231<span class="lk-stat warn">$111 each</span></span>
+<svg class="lk-spark" viewBox="0 0 150 16" preserveAspectRatio="none" aria-hidden="true" style="height: 16px; margin-top: 3px"><path class="ln" d="{{spkNew}}"></path></svg></a>
+<a class="lk-kpi" href="#" style="padding: 9px 14px 8px; color: inherit; text-decoration: none"><span class="l">Profit</span><span class="v" style="justify-content: space-between">$8,767<small style="white-space: nowrap">20% of sales</small></span>
+<svg class="lk-spark" viewBox="0 0 150 16" preserveAspectRatio="none" aria-hidden="true" style="height: 16px; margin-top: 3px"><path class="ln" d="{{spkProfit}}"></path></svg></a>
+</div>
+
+<section class="lk-ios-card" style="padding: 12px 14px 0; overflow: hidden; flex: none; box-shadow: none; border: 1px solid var(--line)">
+<div class="row" style="flex-wrap: nowrap; gap: 6px; margin-bottom: 6px; align-items: baseline"><span style="font-size: 15px; font-weight: 600; letter-spacing: -0.01em">Sales against ad spend</span><span class="lk-sp"></span><span class="lk-legend" style="flex-wrap: nowrap; gap: 12px"><span>Sales</span><span class="dash">Ads</span></span></div>
+<svg class="lk-plot" viewBox="0 0 362 184" role="img" aria-label="Sales and ad spend by day, Nov 1 to Nov 22" style="width: calc(100% + 28px); margin: 0 -14px; height: 184px; overflow: hidden">
+<line class="gl" x1="0" x2="362" y1="{{g3}}" y2="{{g3}}"></line>
+<line class="gl" x1="0" x2="362" y1="{{g2}}" y2="{{g2}}"></line>
+<line class="gl" x1="0" x2="362" y1="{{g1}}" y2="{{g1}}"></line>
+<line class="ax" x1="0" x2="362" y1="{{yb}}" y2="{{yb}}"></line>
+<line class="ev" x1="{{markX}}" x2="{{markX}}" y1="6" y2="{{yb}}"></line>
+<text class="nt" x="{{markTx}}" y="14" text-anchor="end">Early sale ended</text>
+<path class="cmp" d="{{spendLine}}"></path>
+<path class="s1" d="{{salesLine}}"></path>
+<circle class="dot" cx="{{lastX}}" cy="{{lastY}}" r="3"></circle>
+<text class="tk" x="14" y="178">Nov 1</text>
+<text class="tk" x="348" y="178" text-anchor="end">Nov 22</text>
+<text class="tk" x="348" text-anchor="end" y="{{t3}}">$3k</text>
+<text class="tk" x="348" text-anchor="end" y="{{t2}}">$2k</text>
+<text class="tk" x="348" text-anchor="end" y="{{t1}}">$1k</text>
+</svg>
+</section>
+
+<section aria-label="Coming up" style="flex: none">
+<div class="lk-cap" style="padding: 0 4px 6px">Coming up</div>
+<div class="lk-ios-list" style="box-shadow: none; border: 1px solid var(--line)">
+<a href="#" style="min-height: 44px"><span style="flex: none; width: 54px; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums">Thu 26</span><span style="flex: 1; min-width: 0">Black Friday starts</span><span class="lk-stat good">Ready</span><span class="chev" aria-hidden="true" style="margin-left: 0">›</span></a>
+<a href="#" style="min-height: 44px"><span style="flex: none; width: 54px; white-space: nowrap; font-weight: 600; font-variant-numeric: tabular-nums">Mon 30</span><span style="flex: 1; min-width: 0">Cyber Monday</span><span class="lk-stat good">Ready</span><span class="chev" aria-hidden="true" style="margin-left: 0">›</span></a>
+</div>
+</section>
+
+</main>
+
+<nav class="lk-tabbar" aria-label="Main">
+<a class="on" href="#" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"></path></svg>Home</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"></path></svg>Ads</a>
+<a class="ask" href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.800 5.200L19 10l-5.200 1.800L12 17l-1.800-5.200L5 10l5.200-1.800z"></path></svg>Ask</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"></path></svg>Business</a>
+<a href="#"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.5"></circle><circle cx="12" cy="12" r="1.5"></circle><circle cx="19" cy="12" r="1.5"></circle></svg>More</a>
+</nav>
+<div class="lk-home-ind"></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+const sales = [3854,2703,2006,1134,1919,2207,3936,2387,3320,2010,2025,2426,2294,2946,1654,2961,520,1288,1255,781,650,441];
+const spend = [1287,1112,1158,947,1214,1121,1131,1404,1355,1264,1234,1324,1198,1248,1640,1567,1194,995,1001,982,410,781];
+const newc = [14,11,8,8,12,12,21,15,13,9,13,10,13,16,7,15,4,6,9,6,7,2];
+const profit = sales.map((s, i) => s * 0.77 - spend[i]);
+const line = (arr, x0, x1, yTop, yBot, max, min) => arr.map((v, i) => (i ? 'L' : 'M') + (x0 + (x1 - x0) * i / (arr.length - 1)).toFixed(1) + ' ' + (yBot - (yBot - yTop) * (v - min) / (max - min)).toFixed(1)).join(' ');
+const X0 = 0, X1 = 352, YT = 22, YB = 160, MAX = 4000;
+const big = a => line(a, X0, X1, YT, YB, MAX, 0);
+const spk = a => line(a, 1, 149, 2, 14, Math.max.apply(null, a), Math.min.apply(null, a));
+const xi = i => X0 + (X1 - X0) * i / (sales.length - 1);
+const gy = v => Math.round(YB - (YB - YT) * v / MAX) + 0.5;
+const last = sales.length - 1;
+const markX = Math.round(xi(16)) + 0.5;
+return {
+salesLine: big(sales), spendLine: big(spend),
+yb: YB + 0.5, g1: gy(1000), g2: gy(2000), g3: gy(3000), t1: gy(1000) - 4.5, t2: gy(2000) - 4.5, t3: gy(3000) - 4.5,
+markX: markX, markTx: (markX - 6).toFixed(1),
+lastX: xi(last).toFixed(1), lastY: (YB - (YB - YT) * sales[last] / MAX).toFixed(1),
+spkSales: spk(sales), spkSpend: spk(spend), spkNew: spk(newc), spkProfit: spk(profit)
+};
+}
+}
+</script>
+</body>
+</html>
