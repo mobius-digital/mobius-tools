@@ -185,9 +185,9 @@ export function renderMoney7(el, ctx) {
   const today = isSample() ? localToday() : localDate('America/Chicago');
 
   const askEl = h('div'), pickEl = h('div', { class: 'l7-mn-pick' }), trustEl = h('div', { class: 'l7-mn-trust' }), tilesEl = h('div', { class: 'l7-krow l7-mn-tiles' });
-  const cliCard = card({ title: 'Margin per client', cls: 'l7-mn-cli', id: 'mn-clients' });
+  const cliCard = card({ title: 'Margin per client', cls: 'l7-mn-cli', id: 'mn-clients', sub: 'Money in from each client, less the team time and AI they took. Team cost is an estimate.' });
   const cliBody = h('div', { class: 'l7-mn-body' }); cliCard.append(cliBody);
-  const inCard = card({ title: 'Money in', cls: 'l7-mn-in', id: 'mn-in' });
+  const inCard = card({ title: 'Money in', cls: 'l7-mn-in', id: 'mn-in', sub: 'What each brand is billed, and what is due in the next 30 days.' });
   const inBody = h('div', { class: 'l7-mn-body' }); inCard.append(inBody);
   el.replaceChildren(h('div', { class: 'l7 l7-mn' }, h('div', { class: 'l7-mn-top' }, askEl, pickEl), tilesEl, trustEl, cliCard, inCard));
 

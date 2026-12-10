@@ -184,7 +184,7 @@ function page(host, ctx, r, { alive, reread }) {
 
   /* 5. the run log */
   const rows = logRows(runs, autos);
-  const log = card({ title: 'What ran', win: rows.length ? 'Last ' + rows.length + ' runs' : null, cls: 'au7-log' });
+  const log = card({ title: 'What ran', sub: 'Each time an automation ran, and whether it worked.', win: rows.length ? 'Last ' + rows.length + ' runs' : null, cls: 'au7-log' });
   log.append(rows.length ? table7({ density: 'compact', caption: 'The last 50 runs, newest first', cols: [
     /* on a phone the row stacks to When and Result; the automation's name rides under When there (l7-ph) */
     { key: 'at', label: 'When', fmt: (v, r) => h('span', null, h('span', { title: fmtWhen(v) }, relTime(v)), h('span', { class: 'l7-ph au7-phn' }, r.name)), sort: false },

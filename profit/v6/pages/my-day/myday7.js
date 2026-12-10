@@ -94,7 +94,7 @@ export function renderMyDay7(el, ctx, d, o) {
   if (agencyCard && failed && agency.length) agencyCard.append(h('p', { class: 'rw7-none' }, failed));
   const week = team ? listCard('Later this week', weekRows(bell), 'Nothing else is due this week.', 'md7-week') : null;
 
-  const doneCard = card({ title: 'Done today', cls: 'md7-done', head: h('span', { class: 'rw7-count' }, String(done.length)) });
+  const doneCard = card({ title: 'Done today', sub: 'What you ticked off today.', cls: 'md7-done', head: h('span', { class: 'rw7-count' }, String(done.length)) });
   doneCard.append(done.length ? h('ul', { class: 'md7-dl' }, done.map(x => h('li', null, ic('check'), h('span', null, x.text, x.sub ? h('small', null, x.sub) : null))))
     : h('p', { class: 'rw7-none' }, 'Nothing ticked off yet.'));
 

@@ -156,7 +156,7 @@ export function spendCard({ name, rows, win, cur, model, prevSpend = null }) {
   const prev = prevSpend ? bucket(prevSpend, g, ['spend']) : [];
   const word = grainWord(g);
   const best = b.reduce((x, r) => (okN(r.spend) && (!x || r.spend > x.spend) ? r : x), null);
-  const c = card({ title: name + ' spend by ' + word, win: winText(win), answer: best ? 'Most spend went out ' + (g === 'day' ? 'on ' + dow(best.from) + ', ' + md(best.from) : 'in the ' + bucketLabel(best, g).toLowerCase().replace(/^week/, 'week')) + ': ' + money(best.spend) + '.' : 'No ' + name + ' spend in these dates.' });
+  const c = card({ title: name + ' spend by ' + word, win: winText(win), sub: 'What ' + name + ' spent in each ' + word + ', and the sales credited to it.', answer: best ? 'Most spend went out ' + (g === 'day' ? 'on ' + dow(best.from) + ', ' + md(best.from) : 'in the ' + bucketLabel(best, g).toLowerCase().replace(/^week/, 'week')) + ': ' + money(best.spend) + '.' : 'No ' + name + ' spend in these dates.' });
   if (!b.length) { c.append(stateBox({ kind: 'empty', title: 'No ' + name + ' spend from ' + win.dates })); return c; }
   const points = b.map((r, i) => ({ label: g === 'day' ? md(r.from) : bucketLabel(r, g).replace('Week of ', ''), value: r.spend, prev: prev[i] ? prev[i].spend : null,
     tip: { t: bucketLabel(r, g), v: money(r.spend) + ' spent', s: 'Sales ' + money(r.sales) + ', ROAS ' + ratio(div(r.sales, r.spend)) } }));

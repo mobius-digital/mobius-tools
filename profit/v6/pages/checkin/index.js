@@ -413,14 +413,14 @@ function funnelCard(d) {
 function rulesTab() {
   const ul = items => h('ul', { class: 'ci7-list' }, items.map(([b, t]) => h('li', null, b ? h('b', null, b + ' ') : null, t)));
   const tbl = (cols, rows) => table7({ cols: cols.map((label, i) => ({ key: 'c' + i, label, sort: false })), rows: rows.map(r => Object.fromEntries(r.map((v, i) => ['c' + i, v]))), density: 'compact' });
-  const checkins = card({ title: 'The 2 check-ins' });
+  const checkins = card({ title: 'The 2 check-ins', sub: 'What each check-in reads, and when.' });
   checkins.append(ul([['Morning (decide):', 'read 3 and 7 days. All budget moves happen here, once per campaign a day.'],
     ['Afternoon (safety):', 'today only. Catch what broke: a set spending with 0 sales, the site or checkout down, a rejected ad. No raises on half a day.'],
     ['Mid-day budget cut:', 'never below what it already spent today.'],
     ['Ads on / off:', 'an ad or test comes off only at its line, any day.']]),
   h('h3', { class: 'ci7-h3' }, 'Read in this order'),
   h('ol', { class: 'ci7-list' }, ['Store MER against the floor. Site, offer and stock working.', 'Campaigns: budget, cost per sale and ROAS against goal, and the trend.', 'Ad sets, biggest first: the funnel.', 'Ads, only inside a set you are deciding on.'].map(t => h('li', null, t))));
-  const budget = card({ title: 'Budget rules' });
+  const budget = card({ title: 'Budget rules', sub: 'When a budget goes up, holds or comes down.' });
   budget.append(ul([['Raise 25%', 'when 3 and 7 day cost per sale are at or under goal with 3+ sales and store MER is over the floor.'],
     ['Cut 25%', 'when 7 day cost per sale is over 1.3x goal, or nothing sold after 3x goal spent.'],
     ['No raise anywhere', 'in a brand under its MER floor.'],
@@ -428,7 +428,7 @@ function rulesTab() {
     ['Over 50% in one step', 'asks again first: Meta may restart learning.']]));
   const lines = card({ title: 'Test cut-off lines', answer: 'G = the goal cost per sale.' });
   lines.append(tbl(['Spent', 'Shows', 'Call'], [['2x G', 'No sales after 3 days', 'Off'], ['3x G', 'Sales, but over 1.5x G each', 'Off'], ['Any', 'ROAS beats the goal', 'Keep'], ['Any', 'A New people set with weak ROAS', 'Keep, add new ads'], ['3x G+', '3+ sales at or under G', 'Graduate to the main set']]));
-  const broke = card({ title: 'What broke, what to do' });
+  const broke = card({ title: 'What broke, what to do', sub: 'Common problems and the fix for each.' });
   broke.append(tbl(['Broke', 'Do'], [['Cost per 1,000 views up and the same people seeing it more', 'New creative, do not raise'], ['Click-through low', 'New angle or offer'], ['Clicks fine, few carts', 'Page, price or offer does not match the ad'], ['Carts fine, few orders', 'Test the checkout today'], ['Ad ROAS fine, store MER falling', 'Trust MER for budget']]));
   const qs = card({ title: '4 changes the research suggests', answer: 'Your call. Nothing changes by itself.' });
   qs.append(h('div', { class: 'l7-moves' }, M.QUESTIONS.map(question)));

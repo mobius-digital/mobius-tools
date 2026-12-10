@@ -107,7 +107,7 @@ export function setsOf(campaigns = []) {
 export function renderMeta7(el, ctx, d) {
   const brand = ctx.brand;
   if (d.notConnected) {
-    const c = card({ title: 'Meta is not connected for ' + brand.name });
+    const c = card({ title: 'Meta is not connected for ' + brand.name, sub: 'Meta spend, sales, ROAS and every ad show here once the ad account is connected.' });
     c.append(stateBox({ kind: 'noaccess', title: 'Meta is not connected', text: 'Connect the ad account in Settings to see spend, sales, ROAS and every ad here.' }));
     el.append(h('div', { class: 'l7 l7-meta' }, c));
     return;
@@ -288,7 +288,7 @@ class Meta7 {
   callOf(r) { return (r && this.calls && !this.callsOff && this.calls.get(String(r.id))) || null; }
 
   treeCard() {
-    const el = card({ title: 'Campaigns, ad sets and ads', win: this.yest ? 'Yesterday' : winText(this.rowsWin), cls: 'l7-tree-c' });
+    const el = card({ title: 'Campaigns, ad sets and ads', win: this.yest ? 'Yesterday' : winText(this.rowsWin), cls: 'l7-tree-c', sub: 'Every campaign with its ad sets and ads under it. Open a row to see the ones inside it.' });
     if (this.yest) el.append(h('p', { class: 'l7-note' }, 'Ads sync each night, so today shows yesterday’s campaigns. The tiles above are today.'));
     const bar = h('div', { class: 'l7-tbar', role: 'search', 'aria-label': 'Filter campaigns, ad sets and ads' });
     this.find = search7({ value: this.f.q, label: 'Search campaigns, ad sets and ads by name', placeholder: 'Search by name, like BFCM', onInput: v => { this.f.q = v; writeQuery(this.f); this.redrawTree(true); } });
@@ -522,7 +522,8 @@ class Meta7 {
   chartCard() {
     const { spend, sales, ro } = this.d, w = this.win;
     const salesOk = sales.state !== 'error' && okN(sales.value);
-    const el = card({ title: 'Spend and sales by day', win: winText(w), cls: 'l7-spsl' });
+    const el = card({ title: 'Spend and sales by day', win: winText(w), cls: 'l7-spsl', sub: 'What Meta spent each day against the sales it was credited with.',
+      how: { text: 'Spend is Meta’s own. Sales are ' + this.credit + ' for Meta ads, on the day of the order. A long range is drawn by week.', limits: 'Sales credit for the last day or two can still grow as late orders are matched to clicks.' } });
     const { grain, rows, leadSpend } = this.days();
     if (rows.length < 2) { el.append(h('p', { class: 'l7-note' }, w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.')); return el; }
     const labels = rows.map(r => (grain === 'day' ? md(r.from) : 'Week of ' + md(r.from)));

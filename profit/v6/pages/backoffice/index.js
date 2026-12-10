@@ -167,7 +167,7 @@ export default {
         })
         : stateBox({ kind: 'empty', title: 'Nothing is breaking', text: 'No open errors from the app screens or the engine.' }));
 
-      const upCard = card({ title: 'Uptime', win: 'Last 7 days' });
+      const upCard = card({ title: 'Uptime', win: 'Last 7 days', sub: 'How often the app answered when it was checked.' });
       if (!up.set_up) {
         upCard.append(stateBox({ kind: 'stale', title: 'The uptime check is not switched on yet', text: 'It needs one key added to GitHub and the engine. Once it is on, ' + APP_NAME + ' is checked every 10 minutes and you get a message the moment it goes down.' }));
       } else {

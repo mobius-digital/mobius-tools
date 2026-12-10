@@ -196,14 +196,14 @@ function drawVideos(body, ctx, st) {
       { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true }, { key: 'orders', label: 'Sales', num: true, fmt: count, keep: true },
       { key: 'cpa', label: 'CPA', num: true, fmt: v => (okN(v) ? money2(v) : 'No sales') }, { key: 'roas', label: 'ROAS', num: true, fmt: v => (okN(v) ? (+v).toFixed(2) + 'x' : 'No sales') }],
       rows, sortKey: 'spend' };
-    const c = card({ title: 'Live as ads', win: 'last ' + days + ' days · ranked by spend', cls: waiting.length ? 'cr7-w8' : 'cr7-w12',
+    const c = card({ title: 'Live as ads', sub: 'Creator videos running as ads, with what each spent and sold.', win: 'last ' + days + ' days · ranked by spend', cls: waiting.length ? 'cr7-w8' : 'cr7-w12',
       answer: 'Spend is Meta. Sales and CPA are Triple Whale, last platform click.' + (g ? ' A video is too early to judge until it spends twice the ' + money(g) + ' goal.' : '') });
     c.append(withTable(gal, tbl, { chartLabel: 'Cards' }));
     c.append(h('p', { class: 'cr7-foot' }, (rows.length > 24 ? 'Showing 24 of ' + count(rows.length) + ' (the table has all). All ' : 'All ') + count(rows.length) + ': ' + money(t.spend) + ' spent, ' + plural(t.orders, 'sale', 'sales') + (t.cpa != null ? ', ' + money2(t.cpa) + ' a sale.' : '.')));
     grid.append(c);
   }
   if (waiting.length) {
-    const c = card({ title: 'Approved, not live', win: plural(waiting.length, 'video', 'videos'), cls: rows.length ? 'cr7-w4' : 'cr7-w12',
+    const c = card({ title: 'Approved, not live', sub: 'Videos with a yes that are not running as ads yet.', win: plural(waiting.length, 'video', 'videos'), cls: rows.length ? 'cr7-w4' : 'cr7-w12',
       answer: 'The rule is in Meta within 3 days of a yes.' });
     c.append(h('ul', { class: 'cr7-wait' }, waiting.map(v => h('li', null, pic(v.creator, v.thumb, { size: 's', art: v.art }),
       h('span', null, h('b', null, v.creator), h('small', null, v.product || v.angle || '')),
@@ -225,7 +225,7 @@ function drawReview(body, ctx, st) {
   const oldest = Math.max(0, ...groups.flatMap(g => g.items.map(i => i.days || 0)));
   const say = items.length ? plural(items.length, 'video waits', 'videos wait') + ' from ' + plural(groups.length, 'creator', 'creators') + (oldest ? '. The oldest has waited ' + plural(oldest, 'day', 'days') + '.' : '.') : 'Nothing is waiting for a review.';
   const grid = h('div', { class: 'cr7-grid' });
-  const main = card({ title: 'Waiting for a yes', win: 'oldest first', cls: 'cr7-w8' });
+  const main = card({ title: 'Waiting for a yes', win: 'oldest first', cls: 'cr7-w8', sub: 'Creator videos sent in that still need an approve or a send back.' });
   if (!items.length) main.append(stateBox({ kind: 'empty', title: 'All caught up', text: 'New creator videos show here as they come in from Trybe.' }));
   else main.append(h('div', { class: 'cr7-rcards' }, groups.flatMap(g => g.items).map(it => {
       const b = h('button', { type: 'button', class: 'cr7-rc', 'aria-label': `Video by ${it.creator}, ${it.product || 'no product'}, ${waitWords(it.days)}` },

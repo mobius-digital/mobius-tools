@@ -71,7 +71,7 @@ function page(el, ctx, d, boardAns, ment) {
   const openPerson = (p, show) => { SHEET = personSheet(p, m, j, show); setParam('person', p.key); setParam('show', show || null); };
 
   /* 2. each person's week */
-  const loadCard = card({ title: "Workload this week", win: span, cls: 't7-loadc' });
+  const loadCard = card({ title: "Workload this week", win: span, cls: 't7-loadc', sub: 'Open tasks and production cards per person this week, against a full week.' });
   if (!j.people.length) loadCard.append(stateBox({ kind: 'empty', title: 'Nothing due this week', text: 'No one has open Asana tasks or production cards this week.' }));
   else {
     loadCard.append(h('div', { class: 't7-key', 'aria-hidden': 'true' },
@@ -85,7 +85,7 @@ function page(el, ctx, d, boardAns, ment) {
 
   /* 3. comments for you */
   const meName = (ctx.session && ctx.session.me && ctx.session.me.name) || '';
-  const mentCard = card({ title: 'Comments for you', win: ment && ment.unread ? ment.unread + ' new' : null });
+  const mentCard = card({ title: 'Comments for you', sub: 'Comments where someone named you.', win: ment && ment.unread ? ment.unread + ' new' : null });
   const mlist = (ment && ment.mentions) || [];
   if (ment == null) mentCard.append(stateBox({ kind: 'error', title: 'Your comments did not load', text: 'Production did not answer. They show here on the next refresh.' }));
   else if (!mlist.length) mentCard.append(stateBox({ kind: 'empty', title: 'No comments for you', text: 'When someone writes @' + (ment.person || firstName(meName) || 'your name') + ' on a card, it shows here.' }));
@@ -94,7 +94,7 @@ function page(el, ctx, d, boardAns, ment) {
   /* 4. no owner (Asana tasks, and production cards with open comments nobody owns) + today's check-in */
   const loose = j.cardsOk ? ((waitingGroups(j, board).find(g => g.key === 'none') || {}).cards || []) : [];
   const noWin = [m.noOwner.length ? plural(m.noOwner.length, 'task') : '', loose.length ? plural(loose.length, 'card') : ''].filter(Boolean).join(', ');
-  const noCard = card({ title: 'No owner', win: noWin || null });
+  const noCard = card({ title: 'No owner', win: noWin || null, sub: 'Tasks nobody owns yet.' });
   if (!m.noOwner.length && !loose.length) noCard.append(stateBox({ kind: 'empty', title: 'Every task has an owner', text: 'Open Asana tasks due this week or late all have someone on them.' }));
   if (m.noOwner.length) noCard.append(h('ul', { class: 't7-list', 'aria-label': 'Tasks with no owner' }, m.noOwner.map(t => h('li', null, taskRow(t)))));
   /* review of #546: work given to someone off the team (a client's Asana user, a client name on a card) is listed
@@ -104,7 +104,7 @@ function page(el, ctx, d, boardAns, ment) {
     ct.length ? h('ul', { class: 't7-list', 'aria-label': 'Tasks given to the client' }, ct.map(t => h('li', null, taskRow(t)))) : null);
   if (loose.length) noCard.append(h('h3', { class: 't7-sub' }, 'Open comments, no owner'), h('ul', { class: 't7-list', 'aria-label': 'Cards with open comments and no owner' }, loose.map(c => h('li', null, cardRow(c)))));
   const ci = m.checkin;
-  const ciCard = card({ title: "Today's check-in", win: ci && !ci.weekend ? `${ci.counts.plan || 0} in, ${ci.counts.out || 0} out, ${ci.counts.none || 0} not yet` : null, cls: 't7-ci' });
+  const ciCard = card({ title: "Today's check-in", sub: 'Who sent their plan for today, who is out, and who has not yet.', win: ci && !ci.weekend ? `${ci.counts.plan || 0} in, ${ci.counts.out || 0} out, ${ci.counts.none || 0} not yet` : null, cls: 't7-ci' });
   if (!ci) ciCard.append(stateBox({ kind: 'error', title: "Today's check-in did not load", text: 'Plans posted from My day or Slack show here on the next refresh.' }));
   else if (ci.weekend) ciCard.append(stateBox({ kind: 'empty', title: 'Weekend, no check-in', text: 'The daily check-in runs Monday to Friday.' }));
   else if (!ci.rows.length) ciCard.append(stateBox({ kind: 'empty', title: 'No one is on the check-in list yet', text: 'People are added to the daily check-in in Agency settings.' }));

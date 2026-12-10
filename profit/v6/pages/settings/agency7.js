@@ -320,7 +320,7 @@ async function sending({ fresh, redraw }) {
       : swRow(x.label, x.note, s[x.key] !== false, x.key)),
     h('div', { class: 'ag8-row' }, h('div', null, h('b', null, 'Morning hour'), h('small', null, 'When the morning posts go out.')),
       own ? select7({ label: 'Morning hour', value: String(s.morningHour ?? 8), options: hours.map(x => ({ value: String(x), label: hourWord(x) })), onChange: v => set('morningHour', +v) }).button : h('span', { class: 'ag8-pill' }, hourWord(s.morningHour)))));
-  const clientCard = card({ title: 'Messages to clients' });
+  const clientCard = card({ title: 'Messages to clients', sub: 'Who may send client messages, and how they go out.' });
   clientCard.append(h('div', { class: 'ag8-rows' },
     h('div', { class: 'ag8-row' }, h('div', null, h('b', null, 'Who may press Send'), h('small', null, 'A client message goes out under the owner\'s name.')),
       own ? seg({ items: [{ id: 'owner', label: 'Only the owner' }, { id: 'anyone', label: 'Anyone on the team' }], value: s.slackSendWho === 'anyone' ? 'anyone' : 'owner', label: 'Who may press Send', onChange: v => set('slackSendWho', v) })

@@ -79,7 +79,7 @@ export function renderAllBrandsV7(el, ctx, d) {
   /* the other half of "who needs me": what waits on a yes, by brand, beside the chart */
   const wsum = rows.reduce((t, r) => t + (r.waiting || 0), 0);
   const across = d.waitingTotal != null && d.waitingTotal > wsum ? d.waitingTotal - wsum : 0;
-  const wc = card({ title: 'Waiting on a yes', win: d.waitingTotal == null ? 'Not read' : many(d.waitingTotal, 'row'), cls: 'ag7-w5', head: h('a', { class: 'l7-btn ag7-headbtn', href: approvalsHref('') }, h('span', null, 'Approvals'), ic('arrow')) });
+  const wc = card({ title: 'Waiting on a yes', sub: 'Calls and changes that wait for someone to say yes, by brand.', win: d.waitingTotal == null ? 'Not read' : many(d.waitingTotal, 'row'), cls: 'ag7-w5', head: h('a', { class: 'l7-btn ag7-headbtn', href: approvalsHref('') }, h('span', null, 'Approvals'), ic('arrow')) });
   const wl = waiting.map(r => h('a', { class: 'ag7-wl', href: r.waitingHref }, h('span', null, r.name), h('b', null, String(r.waiting))));
   if (across) wl.push(h('a', { class: 'ag7-wl', href: approvalsHref('') }, h('span', null, 'Across brands'), h('b', null, String(across))));
   wc.append(wl.length ? h('div', { class: 'ag7-wls' }, wl) : stateBox({ kind: 'empty', title: 'Nothing waits', text: 'No row waits on a yes.' }));

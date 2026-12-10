@@ -4,6 +4,14 @@
 
 import { settingNow, saveSetting } from './data.js';
 import { datesLabel } from './fmt.js';
+import { trendStore, trendWindow as trendSpan } from './kit/habits.js';
+
+/* The over time window (DESIGN 5o): its own choice, apart from the dates above, saved on this device (saveSetting 'trend').
+   The math lives in kit/habits.js; this file hands it the settings store. */
+trendStore({ get: settingNow, set: saveSetting });
+export { trendChoice, setTrend, compareWords, TREND_SPANS, TREND_GRAINS } from './kit/habits.js';
+/** The over time window for a Window, labeled by its dates when it does not end today or yesterday. */
+export const trendWindow = (win, choice) => trendSpan(win, choice, { today: win ? localDate(win.tz || DEFAULT_TZ) : null });
 
 export const PRESETS = [
   { id: 'today', label: 'Today' },

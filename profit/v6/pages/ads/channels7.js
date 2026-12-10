@@ -48,7 +48,7 @@ export function renderChannels7(el, ctx, d) {
     const sum = tt.reduce((a, x) => a + x.v, 0);
     return tt[0].s.label + ' ' + (k === 'sales' ? 'brought the most sales' : 'took the most spend') + ', ' + money(tt[0].v) + ' of ' + money(sum) + ' (' + Math.round((tt[0].v / sum) * 100) + '%).'; };
   const pick = seg({ label: 'Show', value: 'sales', items: [{ id: 'sales', label: 'Sales' }, { id: 'spend', label: 'Spend' }], onChange: v => { metric = v; draw(); } });
-  const cc = card({ title: 'Ad sales by channel, by ' + grainWord(cs.g), win: winText(win), answer: answerFor('sales'), head: cs.series.length ? pick : null });
+  const cc = card({ title: 'Ad sales by channel, by ' + grainWord(cs.g), win: winText(win), sub: 'Each paid channel’s credited sales, or its spend, over the dates at the top. One line per channel.', answer: answerFor('sales'), head: cs.series.length ? pick : null });
   const title = cc.querySelector('.l7-card-h h2'), answer = cc.querySelector('.l7-ans');
   const slot = h('div');
   const draw = () => {
@@ -73,7 +73,8 @@ export function renderChannels7(el, ctx, d) {
   const says = (r) => (r.platformPurchases == null ? dash(r, 'platformPurchases') : count(r.platformPurchases));
   const best = rows.filter(r => r.kind === 'paid' && okN(r.roas)).sort((a, b) => b.roas - a.roas)[0];
   const top = rows.slice().sort((a, b) => (b.twSales || 0) - (a.twSales || 0))[0];
-  const tc = card({ title: 'Every source', win: winText(win),
+  const tc = card({ title: 'Every source', win: winText(win), sub: 'Every place an order came from, paid or not, with its spend, credited sales and what each sale cost.',
+    how: { text: 'Sales, orders, ROAS, CPA and AOV are the credit from ' + credit + ': each order counts once, for the touch the model picks. Spend, cost per 1,000 views (CPM) and cost per click (CPC) are each platform’s own. Orders, platform says is the platform’s own count, shown beside the credit so the gap is easy to see.', limits: ['Unpaid sources (email, organic, direct) need the Last click model, and Triple Whale keeps their order touches for 92 days at most.', 'A platform usually claims more orders than it gets credit for, since it counts people who saw an ad and bought later.'] },
     answer: (top && top.twSales ? top.label + ' got credit for the most sales, ' + money(top.twSales) + '.' : '') + (best ? ' ' + (best.id === (top && top.id) ? 'It also' : best.label) + ' had the best ROAS, ' + ratio(best.roas) + '.' : '') });
   const tot = t.total ? { ...t.total, name: 'Total', platformPurchases: t.total.platformPurchases } : null;
   tc.append(table7({ rows, total: tot, sortKey: 'twSales',
@@ -81,10 +82,10 @@ export function renderChannels7(el, ctx, d) {
     cols: [
       { key: 'name', label: 'Source', fmt: (v, r) => (r.name === 'Total' ? 'Total' : nameCell({ mark: r.logo ? mark(r.logo) : null, color: r.logo ? null : COLOR[r.id] || 'var(--muted)', label: r.label, sub: r.kind === 'paid' ? 'Paid ads' : 'No paid click' })), title: r => r.label },
       { key: 'spend', label: 'Spend', num: true, fmt: m('spend', money) },
-      { key: 'twSales', label: 'Sales', num: true, fmt: m('twSales', money), keep: true },
+      { key: 'twSales', label: 'Sales', num: true, fmt: m('twSales', money), keep: true, shade: 'high' },
       { key: 'twPurchases', label: 'Orders', num: true, fmt: m('twPurchases', count) },
-      { key: 'roas', label: 'ROAS', num: true, fmt: m('roas', v => (best && v === best.roas ? h('span', { class: 'l7-hotn', title: 'The best ROAS' }, ratio(v)) : ratio(v))), keep: true },
-      { key: 'cpa', label: 'CPA', num: true, fmt: m('cpa', money) },
+      { key: 'roas', label: 'ROAS', num: true, fmt: m('roas', v => (best && v === best.roas ? h('span', { class: 'l7-hotn', title: 'The best ROAS' }, ratio(v)) : ratio(v))), keep: true, shade: 'high' },
+      { key: 'cpa', label: 'CPA', num: true, fmt: m('cpa', money), shade: 'low' },
       { key: 'aov', label: 'AOV', num: true, fmt: m('aov', money) },
       { key: 'platformPurchases', label: 'Orders, platform says', num: true, fmt: (v, r) => says(r) },
       { key: 'cpm', label: 'CPM', num: true, fmt: m('cpm', money) },

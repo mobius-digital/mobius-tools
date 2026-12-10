@@ -66,7 +66,8 @@ function whereCard(d) {
   const S = d.now.statement, T = S.totals || {};
   const ct = d.now.client && d.now.client.data && d.now.client.data.totals;
   const label = r => (r.id === 'ship_cost' ? deliveryLabel(ct) : r.label);
-  const c = card({ title: 'Profit breakdown', win: d.win.dates + (okN(T.orders) ? ' · ' + Math.round(T.orders).toLocaleString('en-US') + ' orders' : '') });
+  const c = card({ title: 'Profit breakdown', win: d.win.dates + (okN(T.orders) ? ' · ' + Math.round(T.orders).toLocaleString('en-US') + ' orders' : ''), sub: 'Store sales, then every cost taken off in turn, down to what is left.',
+    how: { text: 'Store sales less product cost, delivery and fees (Triple Whale’s cost settings and the brand’s cost rules), then ad spend on every platform, then fixed costs. What is left is profit for the dates.', limits: 'Costs are held back until they pass their check, so a brand with missing or failed costs shows no profit rather than a wrong one.' } });
   if (S.state !== 'ok') { c.append(stateBox({ kind: 'error', title: 'Held back until the costs pass their check', text: S.stateNote || '' })); return c; }
   const costs = S.rows.filter(r => r.kind === 'cost' && okN(r.value) && r.value > 0).sort((a, b) => b.value - a.value);
   if (costs.length) c.append(h('p', { class: 'l7-ans' }, `${label(costs[0])} is the biggest cost at ${money(costs[0].value)}, ${okN(T.sales) && T.sales ? Math.round(costs[0].value / T.sales * 100) : 0}% of store sales.`));
@@ -102,7 +103,8 @@ function breakEvenCard(d) {
   const m = d.mer || {}, R = d.rangeBreakEven || {}, held = d.now.statement.state !== 'ok';
   const goal = m.goal && okN(m.goal.value) ? +m.goal.value : null;
   const room = !held && okN(m.value) && okN(R.value) && R.value > 0 ? Math.round((m.value / R.value - 1) * 100) : null;
-  const c = card({ title: 'MER vs break-even', win: d.win.dates, answer: room == null ? null : room >= 0 ? `${W} is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `${W} is ${-room}% under break-even. Every ad dollar loses money here.` });
+  const c = card({ title: 'MER vs break-even', win: d.win.dates, sub: 'Store MER on one line with the MER that leaves $0 after ads, and the goal.',
+    how: { text: 'Store MER is online store sales over all ad spend. Break-even is the MER at which sales, after product cost, shipping and fees, just pay for the ads.', limits: 'Break-even moves with the product mix and costs in the dates.' }, answer: room == null ? null : room >= 0 ? `${W} is ${room}% above the ${ratio(R.value)} that leaves $0 after ads.` : `${W} is ${-room}% under break-even. Every ad dollar loses money here.` });
   if (held || !okN(R.value)) { c.append(stateBox({ kind: held ? 'error' : 'empty', title: held ? 'Held back until the costs pass their check' : 'No break-even for these dates', text: R.note || '' })); return c; }
   /* one bar on one scale: today's store MER as the fill, break-even and the goal as marks (audit 12-06: no tiles in a card) */
   const marks = [{ k: 'be', v: +R.value, t: 'Break-even ' + ratio(R.value) }];
@@ -126,7 +128,7 @@ function breakEvenCard(d) {
 function firstOrderCard(d) {
   const F = d.firstOrder || {};
   const days = F.window && +F.window.days > 0 ? +F.window.days : 90;
-  const c = card({ title: 'First order payback', win: 'Last ' + days + ' days, one average first order',
+  const c = card({ title: 'First order payback', win: 'Last ' + days + ' days, one average first order', sub: 'Whether one average first order pays for what it cost to win the customer.',
     answer: F.state === 'ok' ? (F.left >= 0 ? `Yes: ${money(F.left)} is left on an average first order after what it cost to win the customer.` : `No: an average first order is ${money(-F.left)} short. The repeat order pays it back.`) : null });
   if (F.state !== 'ok') { c.append(stateBox({ kind: F.state === 'held' ? 'error' : 'empty', title: F.state === 'held' ? 'Held back until the costs pass their check' : 'Needs order history', text: F.stateNote || '' })); return c; }
   const rows = (F.rows || []).filter(r => okN(r.value));
@@ -140,7 +142,7 @@ function fixedCard(d, client) {
   const S = d.now.statement, T = S.totals || {};
   /* Edit sits in the card's head row, so the card ends at its Total (no dead gap) */
   const link = client ? null : btn('Edit', { kind: 'quiet', aria: 'Edit fixed costs', onClick: () => { location.hash = costsHref(d.brand).replace(/^#/, ''); } });
-  const c = card({ title: 'Fixed costs', win: d.win.dates, head: link ? h('span', { class: 'pl7-head-act' }, link) : null, answer: T.fixed > 0 ? `${money(T.fixed)} of rent, software and salaries in these dates.` : null });
+  const c = card({ title: 'Fixed costs', win: d.win.dates, sub: 'Rent, software, salaries and other costs that do not move with sales.', head: link ? h('span', { class: 'pl7-head-act' }, link) : null, answer: T.fixed > 0 ? `${money(T.fixed)} of rent, software and salaries in these dates.` : null });
   if (S.state !== 'ok') { c.append(stateBox({ kind: 'error', title: 'Held back until the costs pass their check' })); return c; }
   if (!(T.fixed > 0)) { c.append(stateBox({ kind: 'empty', title: 'No fixed costs set', text: 'Add rent, software or salaries and net profit shows.' })); return c; }
   const items = (T.fixedItems || []).slice().sort((a, b) => (b.amount || 0) - (a.amount || 0));

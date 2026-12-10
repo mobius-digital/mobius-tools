@@ -12,18 +12,21 @@ import { AI_NAME } from '../../config.js';
 import { numText } from '../../kit/number.js';
 import { settingNow, saveSetting } from '../../data.js';
 import { modelLabel, modelOf } from '../../sources.js';
-import { windowFor } from '../../window.js';
+import { windowFor, trendChoice, setTrend, trendWindow, compareWords } from '../../window.js';
 import { goalFor, breakEvenFor } from '../../goals.js';
 import { CATALOG } from '../../defs.js';
 import * as M from '../../metrics.js';
 import * as HD from './homedata.js';
 import { callsFor } from '../../calls.js';
 import { customersFor, costFor } from '../customers/reads.js';
-import { fig, card, tile, well, stateChip, btn, heroPanel, heroLine, glass, aiCard, barChart, menu, metricPop, cardLibrary, rise, sheet7, withTable, table7 } from '../../kit/v7.js';
+import { fig, card, tile, well, stateChip, btn, heroPanel, heroLine, glass, aiCard, barChart, menu, metricPop, cardLibrary, rise, sheet7, withTable, table7, trendControl } from '../../kit/v7.js';
 
 /* ---------- formats (the one number rule: $1,000 and up without cents, ratios 2 decimals) ---------- */
 const money = v => (v == null ? 'No data' : numText(v, 'money').replace(/\.00$/, '')); // whole dollars drop the .00
 /** Who gave the credit, in words: 'Triple Whale last click' for a Triple Whale model, the platform's name for its own count. */
+/* the Sales by day fold: the store's own sales formula (scopeOf) and the compare window's own words */
+const SALES_HOW = (scope, cw) => (scope && scope.formula ? scope.formula + '.' : 'Store sales: Shopify total sales less tax, for the channels counted in Brand settings.') +
+  ' Each bar adds up the days in it, and the best bar is the highest.' + (cw ? ' The dashed outline is ' + compareWords(cw) + ' (' + (cw.dates || '') + '), shown when there are 14 bars or fewer.' : ' With a compare picked at the top, the dashed outline shows it when there are 14 bars or fewer.');
 const creditBy = id => { const m = modelOf(id); if (m && m.lc) return m.label; return m && m.tw ? 'Triple Whale ' + String(m.label).toLowerCase() : modelLabel(id, 'meta'); };
 const ratio = v => (v == null ? 'No data' : numText(v, 'ratio'));
 const count = v => (v == null ? 'No data' : Math.round(v).toLocaleString('en-US'));
@@ -380,11 +383,35 @@ export class Home7 {
 
   /* ---------- Sales by day ---------- */
   salesCard() {
-    const w = this.win, n = daysIn(w), grain = bucketFor(n);
-    const word = grain === 'day' ? 'day' : grain === 'week' ? 'week' : 'month';
-    const el = card({ title: 'Sales by ' + word, win: winText(w), cls: 'l7-sales' });
-    el.append(this.slot(async () => {
-      const m = await this.metric('store_sales', w, { series: true, compare: this.opts.compare });
+    /* the over time window (DESIGN 5o): its own choice, apart from the dates at the top; Match the dates by default */
+    let tc = trendChoice();
+    const at = () => {
+      const span = trendWindow(this.win, tc);
+      const w = !span || span.matched ? this.win : windowFor(this.b, { preset: 'custom', from: span.from, to: span.to });
+      return { w, span, grain: span ? span.grain : bucketFor(daysIn(this.win)) };
+    };
+    const wordOf = g => (g === 'day' ? 'day' : g === 'week' ? 'week' : 'month');
+    const first = at();
+    const el = card({ title: 'Sales by ' + wordOf(first.grain), win: first.span && !first.span.matched ? first.span.label : winText(this.win), cls: 'l7-sales',
+      sub: 'Online store sales over time, one bar per day, week or month. The chart can reach further back than the dates at the top.',
+      how: { text: SALES_HOW(null, null),
+        limits: ['Today is still filling in, so its bar is short until the day ends.', 'A week or month cut by the start of the window reads low.'] } });
+    /* the control is made once (focus stays on it after a pick); each paint takes a ticket so a slow read for an old
+       pick never writes the answer line over a newer one */
+    const slotBox = h('div');
+    const body = h('div', { class: 'l7-twrap' }, trendControl({ value: tc, onChange: v => { tc = setTrend(v); paint(); } }), slotBox);
+    let ticket = 0;
+    const paint = () => {
+      const my = ++ticket;
+      const { w, span, grain } = at();
+      const word = wordOf(grain);
+      const h2 = el.querySelector('h2'); if (h2) h2.textContent = 'Sales by ' + word;
+      const pill = el.querySelector('.l7-win'); if (pill) pill.textContent = span && !span.matched ? span.label : winText(this.win);
+      el.querySelector('.l7-ans')?.remove();
+      slotBox.replaceChildren(this.slot(async () => {
+      const m = await this.metric('store_sales', w, { series: true, compare: span && !span.matched ? 'none' : this.opts.compare });
+      if (my !== ticket) return null;
+      const howP = el.querySelector('.l7-how-b p'); if (howP) howP.textContent = SALES_HOW(M.scopeOf(m), m.compare && m.compare.window);
       const s = m.series || [];
       if (!s.length) return h('p', { class: 'l7-empty' }, HD.heroEmptyText(m));
       const cur = bucketSeries(s, grain), prev = bucketSeries(m.compareSeries || [], grain);
@@ -400,7 +427,7 @@ export class Home7 {
       }));
       el.querySelector('.l7-ans')?.remove();
       /* a best and an average need more than one bar (audit 12-06, Today read "Best day: Sun, Dec 6") */
-      if (cur.length > 1) el.insertBefore(h('p', { class: 'l7-ans' }, 'Best ' + word + ': ', h('b', null, pts[bi].tip.t + ', ' + money(cur[bi].value)), '. Average ' + money(avg) + ' a ' + word + '.'), el.lastChild);
+      if (cur.length > 1) el.insertBefore(h('p', { class: 'l7-ans' }, 'Best ' + word + ': ', h('b', null, pts[bi].tip.t + ', ' + money(cur[bi].value)), '. Average ' + money(avg) + ' a ' + word + '.'), body);
       const W = word[0].toUpperCase() + word.slice(1);
       return withTable(barChart({
         points: pts, axis: v => (v === 0 ? '$0' : short(v)), bestLabel: cur.length > 1 ? 'Best ' + word : null, best: cur.length > 1,
@@ -411,12 +438,16 @@ export class Home7 {
       }), { caption: 'Store sales by ' + word, cols: [{ key: 'name', label: W, sort: false }, { key: 'value', label: 'Store sales', num: true, fmt: money, keep: true }, ...(showPrev ? [{ key: 'prev', label: 'The period before', num: true, fmt: money, keep: true }] : []), { key: 'share', label: 'Share', num: true, fmt: pctTxt }],
         rows: pts.map(p => ({ name: p.tip.t, value: p.value, prev: p.prev, share: total > 0 ? p.value / total : null })) });
     }, 340));
+    };
+    el.append(body);
+    paint();
     return el;
   }
 
   /* ---------- Today so far ---------- */
   todayCard() {
-    const el = card({ title: 'Today so far', win: 'Today, ' + md(this.today), cls: 'l7-today' });
+    const el = card({ title: 'Today so far', win: 'Today, ' + md(this.today), cls: 'l7-today', sub: 'Store sales hour by hour today, with MER, sales, ad spend and orders so far.',
+      how: { text: 'Each bar is one hour of store sales in the store’s own time zone. MER so far is today’s store sales over today’s ad spend on every platform.', limits: 'Ad spend lands through the day, so MER early in the day can read high or low. Hours still to come are dashed.' } });
     el.append(this.slot(async () => {
       const tw = windowFor(this.b, { preset: 'today' });
       const [hrs, orders, mer, sales, spend, goal] = await Promise.all([
@@ -457,7 +488,8 @@ export class Home7 {
   /* ---------- Where sales came from ---------- */
   sourcesCard() {
     const w = this.win;
-    const el = card({ title: 'Sales by channel', win: winText(w), cls: 'l7-sources' });
+    const el = card({ title: 'Sales by channel', win: winText(w), cls: 'l7-sources', sub: 'How much of the store’s sales each channel was credited with, next to what was spent on it.',
+      how: { text: 'Sales per channel are the sales each channel gets credit for, counted the way picked at the top (Triple Whale by default). Spend is each platform’s own. ROAS is credited sales over spend. Direct is what is left of store sales after the credited channels.', limits: 'Platforms can claim more than the store sold. When they do, Direct reads $0 and the shares are of the credited sales.' } });
     el.append(this.slot(async () => {
       const [store, spend, nc, credit] = await Promise.all([this.metric('store_sales', w, { compare: 'none' }), this.metric('ad_spend', w, { breakdown: true, compare: 'none' }), this.metric('new_customers', w, { compare: 'none' }), HD.creditBySource(this.b, w, this.model.send).catch(() => ({ rows: [] }))]);
       const spendRows = spend.breakdown ? spend.breakdown.rows.filter(r => !r.negative).map(r => ({ id: r.id, label: r.label, value: r.value })) : [];
@@ -494,7 +526,8 @@ export class Home7 {
 
   /* ---------- What a new customer is worth ---------- */
   customersCard() {
-    const el = card({ title: 'New customer value', win: 'Customers from the last 12 months', cls: 'l7-cust' });
+    const el = card({ title: 'New customer value', win: 'Customers from the last 12 months', cls: 'l7-cust', sub: 'What a new customer spends in their first 90 days, and how fast that pays back what they cost to get.',
+      how: { text: 'Every customer whose first order was in the last 12 months is followed for 90 days after it. Spent in first 90 days is their average total, paying orders only. Cost to get one is ad spend over new customers. Pays back is the day what they spent, after product cost, passes that cost.', limits: 'Customers newer than 90 days are left out of the 90 day numbers. Payback needs product costs set in Brand settings.' } });
     el.append(this.slot(async () => {
       const w90 = windowFor(this.b, { preset: '90d' });
       let [c, cost] = await Promise.all([customersFor(this.b, w90), costFor(this.b).catch(() => null)]);
@@ -538,13 +571,13 @@ export class Home7 {
   /* ---------- an added metric card ---------- */
   metricCard(key) {
     const d = CATALOG[key] || {};
-    const el = card({ title: d.label || key, win: winText(this.win), cls: 'l7-mcard' });
+    const el = card({ title: d.label || key, win: winText(this.win), cls: 'l7-mcard', sub: d.text || d.definition || 'This number by day for the dates at the top.' });
     el.append(this.slot(async () => {
       const m = await this.metric(key, this.win, { series: true });
       const f = asFmt(m.format);
       const c = m.compare;
       return h('div', { class: 'l7-mrow' },
-        tile({ label: m.label, value: m.value, fmt: f, sub: c && c.deltaPct != null ? stateChip(c.better === false ? 'bad' : c.better ? 'good' : null, (c.deltaPct >= 0 ? 'Up ' : 'Down ') + Math.abs(Math.round(c.deltaPct * 100)) + '%') : m.state !== 'ok' && m.stateNote ? h('div', { class: 'l7-wn' }, m.stateNote) : null, onClick: () => this.openMetric(key) }),
+        tile({ label: m.label, value: m.value, fmt: f, vs: c && c.value != null ? { before: c.value, change: c.deltaPct ?? null, better: c.better ?? null, pts: m.format === 'pct', word: compareWords(c.window) } : null, sub: !(c && c.value != null) && m.state !== 'ok' && m.stateNote ? h('div', { class: 'l7-wn' }, m.stateNote) : null, onClick: () => this.openMetric(key) }),
         (m.series || []).length > 1 ? barChart({ points: m.series.map(p => ({ label: md(p.date), value: p.value || 0, tip: { t: dow(p.date) + ', ' + md(p.date), v: f(p.value) } })), axis: v => (m.format === 'money' ? short(v) : m.format === 'ratio' ? v.toFixed(1) + 'x' : String(Math.round(v))), height: 140, bestLabel: null, best: false }) : null);
     }, 160));
     return el;

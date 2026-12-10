@@ -38,7 +38,7 @@ export function renderTiktok7(el, ctx, d) {
   const money = moneyOf(cur), page = root('l7-t7');
   el.append(page);
   if (d.notConnected) {
-    const nc = card({ title: 'TikTok Ads is not connected', answer: 'Then spend, sales credited by Triple Whale, ROAS and campaigns show here.' });
+    const nc = card({ title: 'TikTok Ads is not connected', sub: 'TikTok spend and sales show here once the account is connected.', answer: 'Then spend, sales credited by Triple Whale, ROAS and campaigns show here.' });
     nc.append(stateBox({ kind: 'empty', title: 'Connect TikTok Ads for ' + brand.name, text: 'Connect it in Brand settings.', action: 'Open Brand settings', onAction: () => { location.hash = '#/brand/' + encodeURIComponent(brand.slug || brand.id) + '/settings/index'; } }));
     page.append(nc);
     return;
@@ -59,7 +59,8 @@ export function renderTiktok7(el, ctx, d) {
   page.append(platformTiles({ name: T, platform: 'tiktok', spend, sales, roasV: ro.value, goal, orders, cpaV: cp ? cp.value : null, goalCpa, cur, model, days, onOpen: k => popFor(k, hv) }));
   const best = rows.filter(r => okN(r.roas) && r.spend > 0).sort((a, b) => b.roas - a.roas)[0];
   const top = rows.slice().sort((a, b) => (b.spend || 0) - (a.spend || 0))[0];
-  const c = card({ title: 'ROAS by campaign', win: winText(win),
+  const c = card({ title: 'ROAS by campaign', win: winText(win), sub: 'Each TikTok campaign, what it spent and the sales it was credited with.',
+    how: { text: 'Spend, impressions, clicks, CTR and CPM are TikTok’s own. Sales, orders, ROAS and CPA are ' + creditBy(model) + '. Orders, TikTok says is TikTok’s own count, shown for the gap.', limits: 'Credited sales count only orders the credit could tie to a TikTok ad, so someone who watched an ad and bought later by another way is not counted here.' },
     answer: !rows.length ? (camps.state === 'ok' ? 'No TikTok campaign spent in these dates.' : 'Campaigns did not load.') : top.name + ' took the most, ' + money(top.spend) + '.' + (best ? ' ' + (best.id === top.id ? 'It also' : best.name) + ' had the best ROAS, ' + ratio(best.roas) + '.' : '') });
   if (camps.state !== 'ok') c.append(stateBox({ kind: 'error', title: 'TikTok campaigns did not load', text: String(camps.stateNote || '') }));
   else if (!rows.length) c.append(stateBox({ kind: 'empty', title: 'No TikTok campaigns spent from ' + win.dates }));
@@ -72,10 +73,10 @@ export function renderTiktok7(el, ctx, d) {
       cols: [
         { key: 'name', label: 'Campaign', title: r => r.name, fmt: (v, r) => (r.name === 'Total' ? 'Total' : h('span', { class: 'l7-nm-t' }, h('span', { class: 'l7-nm-l' }, r.name), h('small', null, onWord(r.status)))) },
         { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
-        { key: 'sales', label: 'Sales', num: true, fmt: money },
+        { key: 'sales', label: 'Sales', num: true, fmt: money, shade: 'high' },
         { key: 'orders', label: 'Orders', num: true, fmt: count },
-        { key: 'roas', label: 'ROAS', num: true, fmt: roasCell, keep: true },
-        { key: 'cpa', label: 'CPA', num: true, fmt: money },
+        { key: 'roas', label: 'ROAS', num: true, fmt: roasCell, keep: true, shade: 'high' },
+        { key: 'cpa', label: 'CPA', num: true, fmt: money, shade: 'low' },
         { key: 'tOrders', label: 'Orders, TikTok says', num: true, fmt: count },
         { key: 'ctr', label: 'CTR', num: true, fmt: pct },
         { key: 'cpm', label: 'CPM', num: true, fmt: money }] }),

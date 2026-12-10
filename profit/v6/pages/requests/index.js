@@ -136,7 +136,7 @@ export function draw(root, ctx, d, reread = () => {}) {
   const count = { open: m.us.length + m.them.length, done: m.done.length, all: m.items.length };
   const filterBar = seg({ items: FILTERS.map(f => ({ id: f.id, label: f.label + ' ' + count[f.id] })), value: view.filter, label: 'Show', onChange: id => { view.filter = id; paint(); } });
   const bar = h('div', { class: 'rq7-bar' }, filterBar, h('span', { class: 'sp' }), askBtn);
-  const listCard = card({ title: 'Requests', cls: 'rq7-lc' });
+  const listCard = card({ title: 'Requests', cls: 'rq7-lc', sub: 'Everything between the team and this client, and who owes an answer.' });
   const listBox = h('div', { class: 'rq7-list', role: 'list' });
   listCard.append(listBox);
   const pane = card({ cls: 'rq7-pane' });

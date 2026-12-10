@@ -17,7 +17,9 @@
    beyond shares of a whole and sums over sums per bucket. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, fig, heroPanel, barChart, splitRows, table7, withTable, stateBox, tile, rise } from '../../kit/v7.js';
+import { card, fig, heroPanel, barChart, splitRows, table7, withTable, stateBox, tile, rise, trendControl, skeleton7 } from '../../kit/v7.js';
+import { trendChoice, setTrend, trendWindow, windowFor } from '../../window.js';
+import { storeSales, salesByDay } from '../../metrics.js';
 import { addsUp } from '../../kit/layout.js';
 import { scopeOf } from '../../metrics.js';
 import { salesSentence, splitParts } from './model.js';
@@ -46,16 +48,42 @@ function hero(ctx, d) {
   return heroPanel({ label: 'Store sales, ' + win.dates, kids: [head, big, sayEl, stats, h('p', { class: 'st7-scope' }, 'Store sales: ' + scopeOf(s).label)] });
 }
 
-/* ---------- Store sales by day (week, month): bars against the period before, the table view is the day table ---------- */
+/* ---------- Store sales by day (week, month): bars against the period before, the table view is the day table ----------
+   The over time window (DESIGN 5o) is its own choice: Match the dates reads the page's own answer (d); a longer span reads
+   store sales and the day table again for those dates (the same reads, no new route), with no period before. */
+const BYDAY_HOW = scope => ({ text: (scope && scope.formula ? scope.formula + '.' : 'Store sales: Shopify total sales less tax.') + ' Each bar adds up the days in it, and the table under the chart is the same days with orders, AOV, new customers, ad spend and MER. On Match the dates the total row equals the tiles above; on a longer window it is the total for those dates.',
+  limits: ['Today is still filling in, so its bar is short until the day ends.', 'A week or month cut by the start of the dates reads low; its name says how many days it holds.', 'On a longer over time window there is no period before to compare with.'] });
 function byDayCard(ctx, d) {
-  const win = ctx.win, s = d.sales;
-  const g = grainOf(win.days);
+  let tc = trendChoice();
+  const first = trendWindow(ctx.win, tc);
+  const c = card({ title: 'Store sales by ' + grainWord(first ? first.grain : grainOf(ctx.win.days)), cls: 'st7-main',
+    sub: 'Store sales over time, one bar per day, week or month. The chart can reach further back than the dates at the top.', how: BYDAY_HOW(scopeOf(d.sales)) });
+  const ans = h('p', { class: 'l7-ans' });
+  /* the control is made once, so focus stays on its chip after a pick; the chart under it is redrawn */
+  const out = h('div');
+  const body = h('div', { class: 'st7-twrap' }, trendControl({ value: tc, onChange: v => { tc = setTrend(v); paint(); } }), out);
+  c.append(ans, body);
+  let ticket = 0;
+  const paint = () => {
+    const my = ++ticket;
+    const tspan = trendWindow(ctx.win, tc);
+    const g = tspan ? tspan.grain : grainOf(ctx.win.days);
+    c.querySelector('h2').textContent = 'Store sales by ' + grainWord(g);
+    const draw = (dd, win, longer) => { if (my !== ticket) return; const o = byDayBody(ctx, dd, win, g, longer); ans.replaceChildren(...(o.answer ? [o.answer] : [])); ans.hidden = !o.answer; out.replaceChildren(o.node); };
+    if (!tspan || tspan.matched) { draw(d, ctx.win, false); return; }
+    const win = windowFor(ctx.brand, { preset: 'custom', from: tspan.from, to: tspan.to });
+    ans.replaceChildren(); ans.hidden = true;
+    out.replaceChildren(h('p', { class: 'st7-note', 'aria-live': 'polite' }, 'Reading store sales for ' + win.dates + '.'), skeleton7('bars'));
+    Promise.all([storeSales(ctx.brand, win, { compare: 'none', breakdown: false, goal: false }), salesByDay(ctx.brand, win)])
+      .then(([sales, days]) => draw({ ...d, sales, days }, win, true), e => { if (my === ticket) out.replaceChildren(stateBox({ kind: 'error', title: 'Store sales did not load', text: (e && e.message) || 'Try again in a moment.', action: 'Try again', onAction: paint })); });
+  };
+  paint();
+  return c;
+}
+function byDayBody(ctx, d, win, g, longer) {
+  const s = d.sales;
   const S = seriesAt(s, g, win);
-  if (!S.bk.length) {
-    const c = card({ title: 'Store sales by ' + grainWord(g) });
-    c.append(stateBox({ kind: s.state === 'error' ? 'error' : 'empty', title: s.state === 'error' ? 'Store sales did not load' : 'No days in yet', text: s.stateNote || 'Nothing came in for these dates.' }));
-    return c;
-  }
+  if (!S.bk.length) return { answer: null, node: stateBox({ kind: s.state === 'error' ? 'error' : 'empty', title: s.state === 'error' ? 'Store sales did not load' : 'No days in yet', text: s.stateNote || 'Nothing came in for these dates.' }) };
   const cwName = S.cw ? S.cw.dates : null;
   const points = S.bk.map((b, i) => {
     const pv = S.cb && S.cb[i] ? S.cb[i].value : null;
@@ -66,14 +94,14 @@ function byDayCard(ctx, d) {
   const answer = bi >= 0 ? `${g === 'day' ? 'Best day' : g === 'week' ? 'Best week' : 'Best month'}: ${bucketName(S.bk[bi], g)}, ${money(points[bi].value)}.` : null;
   const legend = [h('span', null, h('i', { class: 'sw' }), win.dates), S.cb && S.bk.length <= 14 ? h('span', null, h('i', { class: 'ds' }), cwName) : null, h('span', null, h('i', { class: 'sb' }), g === 'day' ? 'Best day' : 'Best ' + g)];
   const chart = barChart({ points, axis: short, legend, bestLabel: g === 'day' ? 'Best day' : 'Best ' + g, height: isPhone() ? 220 : 280 });
-  const c = card({ title: 'Store sales by ' + grainWord(g), answer, cls: 'st7-main' });
-  c.append(withTable(chart, daysTable(ctx, d, g, S)));
-  if (s.seriesNote) c.append(h('p', { class: 'st7-note' }, s.seriesNote + '.'));
-  return c;
+  const node = h('div', null, withTable(chart, daysTable({ ...ctx, win }, d, g, S, longer)), s.seriesNote ? h('p', { class: 'st7-note' }, s.seriesNote + '.') : null,
+    longer ? h('p', { class: 'st7-note' }, 'Showing ' + win.dates + '. The tiles above still read the dates at the top.') : null);
+  return { answer, node };
 }
 
-/** The day table behind the chart: a row per bucket, sums over sums, the total row = the tiles. */
-function daysTable(ctx, d, g, S) {
+/** The day table behind the chart: a row per bucket, sums over sums, the total row = the tiles (on a longer window, the
+    total for those dates). */
+function daysTable(ctx, d, g, S, longer = false) {
   const t = d.days;
   const sumBy = (rows, k) => rows.reduce((a, r) => a + (okN(r[k]) ? +r[k] : 0), 0);
   const dayRows = t && t.rows ? t.rows : [];
@@ -93,7 +121,7 @@ function daysTable(ctx, d, g, S) {
     { key: 'nc', label: 'New customers', num: true, fmt: count },
     { key: 'spend', label: 'Ad spend', num: true, fmt: money },
     { key: 'mer', label: 'MER', num: true, fmt: ratio },
-  ], rows, total, caption: check.ok ? 'The total row equals the tiles.' : 'The rows do not add up to the total for ' + check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key])).join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + '.' };
+  ], rows, total, caption: check.ok ? (longer ? 'The total row is the total for ' + ctx.win.dates + ', not the tiles above.' : 'The total row equals the tiles.') : 'The rows do not add up to the total for ' + check.off.map(o => ({ sales: 'store sales', orders: 'orders', newCustomers: 'new customers', spend: 'ad spend' }[o.key])).join(' and ') + (t.spendNote ? ': ' + t.spendNote : '') + '.' };
 }
 
 /* ---------- who bought and where: one card, the splits as rows (DESIGN 5i: a card never holds just two numbers) ---------- */
@@ -107,14 +135,15 @@ function whoCard(win, nrParts, chParts, channels = null) {
   const unread = channels && channels.unread ? channels.unread : null;
   if (!NR.length && !CH.length) {
     if (!unread) return null;
-    const c0 = card({ title: 'Where it sold' });
+    const c0 = card({ title: 'Where it sold', sub: 'Which sales channels the orders came through.' });
     c0.append(h('p', { class: 'st7-note' }, unread + '.'));
     return c0;
   }
   const newP = NR.find(p => p.id === 'new'), top = CH.length ? [...CH].sort((a, b) => b.value - a.value)[0] : null;
   const says = [newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null,
     top && CH.length > 1 ? top.label + ' took ' + Math.round(top.share * 100) + '% of sales.' : null].filter(Boolean).join(' ');
-  const c = card({ title: CH.length > 1 ? 'Buyers and channels' : 'New vs returning', answer: says || null, cls: 'st7-who' });
+  const c = card({ title: CH.length > 1 ? 'Buyers and channels' : 'New vs returning', sub: CH.length > 1 ? 'Orders from new and returning customers, and sales by the channel they came through.' : 'Orders from new customers against orders from people who bought before.', answer: says || null, cls: 'st7-who',
+    how: { text: 'A new customer is someone whose first paying order is in these dates. Returning is everyone else who ordered. Channels are Shopify’s own sales channel on each order, before tax.', limits: 'A guest checkout with a new email counts as a new customer.' } });
   const tip = (p, fmt, label) => ({ label: p.label, value: p.value, color: p.color, tip: { t: p.label, v: fmt(p.value), s: Math.round(p.share * 100) + '% of ' + label } });
   const rows = [NR.length ? { title: 'New or returning, by orders', parts: NR.map(p => tip(p, count, 'orders')), fmt: count, label: 'Orders by new or returning' } : null,
     CH.length > 1 ? { title: 'Where it sold, by sales', parts: CH.map(p => tip(p, money, 'sales')), fmt: money, label: 'Sales by channel' } : null].filter(Boolean);
@@ -132,7 +161,7 @@ function hoursCard(ctx, d) {
   const date = day && day.date;
   const title = 'Sales by hour';
   if (!day || !Array.isArray(day.sales) || !day.sales.some(v => okN(v) && v > 0)) {
-    const c = card({ title, win: date ? dow(date) + ', ' + md(date) : ctx.win.dates });
+    const c = card({ title, win: date ? dow(date) + ', ' + md(date) : ctx.win.dates, sub: 'Store sales in each hour of the day, store time.' });
     c.append(stateBox({ kind: 'empty', title: 'No sales by hour for ' + (date ? md(date) : 'this day'), text: (day && day.stateNote) || 'Hourly sales are kept for each day once it has synced.' }));
     return c;
   }
@@ -145,7 +174,7 @@ function hoursCard(ctx, d) {
   const am = points.slice(0, 12).reduce((a, p) => a + (okN(p.value) && !p.next ? p.value : 0), 0);
   const answer = bi >= 0 ? `Busiest hour: ${hourName(bi)} to ${hourName((bi + 1) % 24)}, ${money(points[bi].value)}. ${Math.round((1 - am / (total || 1)) * 100)}% of the day's sales came after noon.` : null;
   const winText = (day.today ? 'Today so far, ' : dow(date) + ', ') + md(date) + (one ? '' : ' (the last day of the range)') + ', store time';
-  const c = card({ title, win: winText, answer });
+  const c = card({ title, win: winText, sub: 'Store sales in each hour of the day, store time, with the busiest hour marked.', answer });
   const legend = [h('span', null, h('i', { class: 'sw' }), 'Sales in the hour'), h('span', null, h('i', { class: 'sb' }), 'Busiest hour')];
   const chart = barChart({ points, axis: short, legend, bestLabel: '', height: isPhone() ? 200 : 240, labelEvery: isPhone() ? 4 : 3 });
   c.append(withTable(chart, { cols: [{ key: 'h', label: 'Hour', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: money, keep: true }, { key: 's', label: 'Ad spend', num: true, fmt: money, keep: true }],
@@ -157,7 +186,7 @@ function hoursCard(ctx, d) {
 /* ---------- the sales breakdown ---------- */
 function walkCard(ctx, d) {
   const w = d.walk, s = d.sales;
-  const c = card({ title: 'Gross to store sales' });
+  const c = card({ title: 'Gross to store sales', sub: 'How gross sales become store sales, line by line: what was taken off and what was added.' });
   if (!w || w.state !== 'ok' || !w.rows.length) { c.append(stateBox({ kind: w && w.state === 'error' ? 'error' : 'empty', title: 'No breakdown for these dates', text: (w && w.stateNote) || 'The store sent no gross sales.' })); return c; }
   const ruleOk = w.equalsStoreSales && okN(s.value) && Math.abs(w.total - s.value) < 0.01;
   const hasPrev = w.rows.some(r => okN(r.prev));

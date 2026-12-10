@@ -113,7 +113,7 @@ function wholeBox(d, month, total, { line = true } = {}) {
 /* ---------- the goal box: set it where it is read ---------- */
 function goalCard(d, client, onSaved) {
   const months = goalMonths(d.today);
-  const c = card({ title: 'Set the goal', cls: 'pl7-goal' });
+  const c = card({ title: 'Set the goal', cls: 'pl7-goal', sub: 'The store sales goal for a month. Every pace on this page is read against it.' });
   const body = h('div');
   let month = months.includes(d.month) ? d.month : months[0];
   const answers = new Map([[d.month, d.planAnswer]]);
@@ -231,7 +231,8 @@ function byDayCard(d, P) {
   const answer = d.current && P.state !== 'no_goal' && P.left > 0
     ? (P.need === 0 ? `The goal is met. Every day left is extra.` : `Each of the ${P.left} days left needs ${money(P.need)}.` + (okN(P.runRate) ? ` The last 7 days averaged ${money(P.runRate)}.` : ''))
     : (okN(perDay) ? `The goal works out to ${money(perDay)} a day, split evenly.` : null);
-  const c = card({ title: 'Store sales by day', win: monthName(d.month) + ' ' + d.month.slice(0, 4), answer });
+  const c = card({ title: 'Store sales by day', win: monthName(d.month) + ' ' + d.month.slice(0, 4), sub: 'Each day of the month so far, against what the goal needs a day.', answer,
+    how: { text: 'The goal split evenly is the month’s goal over its days. What each day left needs is the goal minus sales so far, over the days left. The last 7 days average is the run rate.', limits: 'Today is still filling in. A day that has not synced yet reads blank, never $0.' } });
   const legend = [h('span', null, h('i', { class: 'sw' }), 'Store sales'), h('span', null, h('i', { class: 'sb' }), 'Best day')];
   const chart = barChart({ points, axis: short, legend, bestLabel: 'Best day', height: isPhone() ? 200 : 260, labelEvery: isPhone() ? 5 : 3 });
   c.append(withTable(chart, { cols: [{ key: 'd', label: 'Day', sort: false }, { key: 'v', label: 'Store sales', num: true, fmt: v => (okN(v) ? money(v) : ''), keep: true }, { key: 's', label: 'On', sort: false }],
@@ -244,7 +245,7 @@ function byDayCard(d, P) {
 /* ---------- past months and ad spend by platform ---------- */
 function pastCard(d) {
   const H = d.history;
-  const c = card({ title: 'Past months', win: H.rows.length ? 'Last ' + H.rows.length + ' months' : null, answer: H.rows.length ? 'Open a month to see how it paced.' : null });
+  const c = card({ title: 'Past months', win: H.rows.length ? 'Last ' + H.rows.length + ' months' : null, sub: 'Store sales, ad spend and MER for each month before this one.', answer: H.rows.length ? 'Open a month to see how it paced.' : null });
   if (!H.rows.length) { c.append(stateBox({ kind: 'empty', title: 'No past months read yet', text: H.stateNote || '' })); return c; }
   const lo = shiftMonth(d.today.slice(0, 7), -8);
   c.append(table7({ cols: [{ key: 'name', label: 'Month', sort: false }, { key: 'sales', label: 'Store sales', num: true, fmt: money, keep: true }, { key: 'spend', label: 'Ad spend', num: true, fmt: money }, { key: 'mer', label: 'Store MER', num: true, fmt: ratio, keep: true }],
@@ -255,7 +256,7 @@ function pastCard(d) {
 function platformCard(d) {
   const rows = ((d.spend.breakdown && d.spend.breakdown.rows) || []).filter(r => okN(r.value) && !r.negative && r.value > 0).sort((a, b) => b.value - a.value);
   const tot = rows.reduce((a, r) => a + r.value, 0);
-  const c = card({ title: 'Ad spend by platform', win: monthName(d.month) + ' so far', answer: rows.length ? `${rows[0].label} took ${Math.round(rows[0].value / tot * 100)}% of ${money(tot)}.` : null });
+  const c = card({ title: 'Ad spend by platform', win: monthName(d.month) + ' so far', sub: 'Where this month’s ad money went, platform by platform.', answer: rows.length ? `${rows[0].label} took ${Math.round(rows[0].value / tot * 100)}% of ${money(tot)}.` : null });
   if (!rows.length) { c.append(stateBox({ kind: 'empty', title: 'No ad spend this month yet' })); return c; }
   c.append(rankBars({ rows: rows.map(r => ({ label: r.label, value: r.value, valueText: money(r.value), sub: Math.round(r.value / tot * 100) + '% of ad spend' })), label: 'Ad spend by platform' }));
   c.append(h('p', { class: 'pl7-note' }, 'No budget set per platform, so each shows its spend and share.'));

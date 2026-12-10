@@ -185,13 +185,13 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
     const gain = up.reduce((t, r) => t + ((r.sales || 0) - (r.prevSales || 0)), 0), loss = down.reduce((t, r) => t + ((r.prevSales || 0) - (r.sales || 0)), 0);
   if (cmp) {
     const head = up.length ? up[0].title + (up[0].moved === 'new' ? ' sold this period and not in ' + prevName + '.' : ' leads, up ' + Math.round(up[0].change * 100) + '% against ' + prevName + '.') : down.length ? (down[0].moved === 'gone' ? down[0].title + ' sold in ' + prevName + ' and not this period.' : down[0].title + ' fell most, down ' + Math.abs(Math.round(down[0].change * 100)) + '%.') : null;
-    const x = card({ title: 'Top movers', answer: head, cls: 'st7-w' + (feed ? 8 : 12) });
+    const x = card({ title: 'Top movers', sub: 'The products that sold the most more, and the most less, than ' + prevName + '.', answer: head, cls: 'st7-w' + (feed ? 8 : 12) });
     const half = (t, list, empty) => h('div', { class: 'st7-mvh' }, h('h3', null, t), list.length ? moverList(list, open) : h('p', { class: 'st7-note' }, empty));
     x.append(h('div', { class: 'st7-mv2' }, half('Selling more', up, 'Nothing sold 5% more than ' + prevName + '.'), half('Selling less', down.map(r => (r.moved === 'gone' ? { ...r, sales: null } : r)), 'Nothing sold 5% less than ' + prevName + '.')));
     if (up.length || down.length) x.append(h('p', { class: 'st7-note' }, 'Against ' + prevName + ': ' + money(gain) + ' more from the risers, ' + money(loss) + ' less from the fallers.'));
     grid.append(x);
   } else {
-    const x = card({ title: 'Top movers', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
+    const x = card({ title: 'Top movers', sub: 'The products that sold the most more, and the most less, than the period before.', answer: null }); x.className += ' ' + ('st7-w' + (feed ? 8 : 12));
     x.append(h('p', { class: 'st7-note' }, cartOnly ? 'Risers and fallers show once Shopify product sales for these dates are read.'
       : d.prevProducts ? 'Product sales for ' + prevName + ' are not read from Shopify yet, so risers and fallers can’t be named.'
       : 'The products for ' + prevName + ' did not load, so risers and fallers can’t be named.'));
@@ -199,7 +199,7 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
   }
   if (feed) {
     const low = lowStockRows(rows, { adsOk });
-    const lc = card({ title: 'Low stock', answer: low.length ? `${low.length} ${low.length === 1 ? 'product is' : 'products are'} low or out` + (okN(stock.spendOnLow) && stock.spendOnLow > 0 ? `, with ${money(stock.spendOnLow)} of Meta spend on them in the last 30 days.` : '.') : 'Nothing is low on stock.' });
+    const lc = card({ title: 'Low stock', sub: 'Products about to run out at the pace they sell, and the ad money still on them.', answer: low.length ? `${low.length} ${low.length === 1 ? 'product is' : 'products are'} low or out` + (okN(stock.spendOnLow) && stock.spendOnLow > 0 ? `, with ${money(stock.spendOnLow)} of Meta spend on them in the last 30 days.` : '.') : 'Nothing is low on stock.' });
     lc.className += ' ' + ('st7-w4');
     /* audit B-22 (review): the button is on every OUT of stock row whose ads still spend, on no low row (they warn),
        and on none in Data only */
@@ -222,13 +222,16 @@ export function renderProductsV7(el, ctx, d, { rows: base }) {
   page.append(rise(grid, 0));
 
   /* every product */
-  const c = card({ title: 'Every product', win: cmp ? 'Change against ' + prevName : null, cls: 'st7-main' });
+  const c = card({ title: 'Every product', win: cmp ? 'Change against ' + prevName : null, cls: 'st7-main',
+    sub: 'Each product’s sales, orders and share for the dates at the top. Click a product for its days and its ads.',
+    how: { text: 'Sales come from Shopify order lines: price times quantity, less discounts (the note under the table says which orders count). Share is the product’s part of all product sales. Change compares the same product with ' + (prevName || 'the period before') + '. Days left is the stock on hand at the pace the product sells.',
+      limits: ['One order with three products counts once for each product, so product orders add up to more than store orders.', 'Meta spend is always the last 30 days, whatever dates are picked.', 'While Shopify lines are still being read, the table shows orders per product from the cart with no sales.'] } });
   const tableCols = [
     { key: 'title', label: 'Product' },
-    { key: 'sales', label: 'Sales', num: true, fmt: v => (okN(v) ? money(v) : noSales), keep: true },
+    { key: 'sales', label: 'Sales', num: true, fmt: v => (okN(v) ? money(v) : noSales), keep: true, shade: 'high' },
     cmp ? { key: 'change', label: 'Change', num: true, fmt: (v, r) => (r.moved === 'new' ? 'New' : okN(v) ? (v >= 0 ? '↑ ' : '↓ ') + Math.abs(Math.round(v * 100)) + '%' : ''), keep: true } : null,
-    rows.some(r => okN(r.qty)) ? { key: 'qty', label: 'Units', num: true, fmt: v => (okN(v) ? count(v) : '') } : null,
-    { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : noSales === 'No sales' ? 'No orders' : noSales) },
+    rows.some(r => okN(r.qty)) ? { key: 'qty', label: 'Units', num: true, fmt: v => (okN(v) ? count(v) : ''), shade: 'high' } : null,
+    { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : noSales === 'No sales' ? 'No orders' : noSales), shade: 'high' },
     cartOnly ? null : { key: 'share', label: 'Share of product sales', num: true, fmt: v => (okN(v) ? pct(v) : '') },
     feed ? { key: 'statusWord', label: 'Stock', fmt: (v, r) => (r.stock ? statusOf(r.status).word : 'Not in the feed') } : null,
     feed ? { key: 'daysLeft', label: 'Days left', num: true, fmt: (v, r) => daysText(r) } : null,
