@@ -170,7 +170,15 @@ export function movedRoute(line, tab, v7 = isV7()) {
    opens only when that flag is exactly true; v6 never writes a flag. */
 let FEATURES = {};
 export function setFeatures(f) { FEATURES = f && typeof f === 'object' ? f : {}; }
-const featOn = l => (!l.feature || FEATURES[l.feature] === true) && (!l.v7 || isV7());
+/* Labs (Back office step 6): a line with { lab: '<id>' } is unfinished work. The owner sees every lab (not while
+   seeing as a client); a teammate sees it only when /api/me lists the lab for them (Back office > Labs). */
+export function labOn(lab, s = session()) {
+  if (!lab) return true;
+  if (!s || s.asClient || s.preview || s.role === 'client') return false;
+  if (s.role === 'owner') return true;
+  return Array.isArray(s.me && s.me.labs) && s.me.labs.includes(lab);
+}
+const featOn = l => (!l.feature || FEATURES[l.feature] === true) && (!l.v7 || isV7()) && labOn(l.lab);
 /* Creators: the team and owner only, behind the creatorProgram switch, after Creative */
 const CREATORS = L('creators', 'Creators', 'video', 'team', 'Creator videos waiting for a yes, the approved videos running as ads with their results, and where each creator sits on the ladder.',
   [t('review', 'To review'), t('videos', 'Videos'), t('people', 'People')], { feature: 'creatorProgram' });
@@ -349,6 +357,8 @@ export function lineOf(id, brand) {
   for (const l of [SALE_DAY, ...AREAS, ...WORK, ...AGENCY, ...PREVIEW.lines, ...HIDDEN]) if (l.id === id) return shape(l, brand);
   return null;
 }
+/** Every menu line marked as a lab: [{ id (the lab), line, label }] (Back office > Labs lists them). */
+export const labLines = () => [...AREAS, ...HIDDEN].filter(l => l && l.lab).map(l => ({ id: l.lab, line: l.id, label: l.label }));
 export const canOpen = (line, role) => !!line && canSee(line.who, role, line.id) && featOn(line);
 /** Lines that open by address even when they are not in the menu: the top bar and account menu lines, and Sale day
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */

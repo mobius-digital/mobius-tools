@@ -1,5 +1,7 @@
 import { readJobs, heartbeat, dbSettings } from './jobs.js';
 import { recordSeen, usageView } from './usage.js';
+import { readAudit } from './audit.js';
+import { readLabs, saveLab } from './labs.js';
 /* Back office (2026-12-10, Cole: "go in this order"). Step 1: errors and uptime. Step 2: releases and roll back.
  *
  * ERRORS. Every failure anyone hits lands in p_error, one row per kind of failure (its fingerprint), with how often,
@@ -300,6 +302,17 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
     return json({ ok: true, started: true, target: r.target, version_id: r.version_id });
   }
 
+  if (path === '/api/backoffice/labs' && m === 'PUT') {
+    const b = await parseJson(request, 8000) || {};
+    const r = await saveLab(env, b);
+    return json(r, r.error ? 400 : 200);
+  }
+
+  if (path === '/api/backoffice/audit' && m === 'GET') {
+    const q = k => url.searchParams.get(k) || undefined;
+    return json(await readAudit(env, { who: q('who'), act: q('act'), q: q('q'), before: q('before'), limit: Math.min(200, +q('limit') || 100) }));
+  }
+
   if (path === '/api/backoffice' && m === 'GET') {
     const now = Date.now();
     const dayAgo = new Date(now - 864e5).toISOString(), weekAgo = new Date(now - 7 * 864e5).toISOString();
@@ -334,6 +347,8 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
       test_copy: testCopy,
       jobs: await readJobs(env, now).catch(e => ({ error: e.message })),
       usage: await usageView(env, now).catch(e => ({ error: e.message })),
+      labs: await readLabs(env).catch(() => ({})),
+      audit: await readAudit(env, { limit: 100 }).catch(e => ({ error: e.message, rows: [] })),
       summary: {
         open: errors.filter(e => e.open).length,
         kinds_24h: errors.filter(e => e.last_at >= dayAgo).length,

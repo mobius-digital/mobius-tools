@@ -122,4 +122,39 @@ await ok('usage: the cards say the most used page, quiet clients and the Claude 
   for (const o of [{ sample: true }, { local: true }, { previewing: true }, { signedIn: false }]) assert.equal(shouldSend('#/x', 1, new Map(), o), false);
 });
 
+await ok('labs: a lab line shows to the owner and to the people picked, never to a client or See as client', async () => {
+  const { labOn, labLines } = await import('../menu.js');
+  const { setSession } = await import('../session.js');
+  assert.equal(labOn(null), true, 'a line with no lab is not held back');
+  setSession({ me: { role: 'owner', email: 'pat@example.com' }, asClient: false, preview: null });
+  assert.equal(labOn('new-reports'), true);
+  setSession({ asClient: true });
+  assert.equal(labOn('new-reports'), false, 'See as client hides labs');
+  setSession({ me: { role: 'team', email: 'sam@example.com', labs: ['new-reports'] }, asClient: false });
+  assert.equal(labOn('new-reports'), true); assert.equal(labOn('studio-v2'), false);
+  setSession({ me: { role: 'team', email: 'lee@example.com' } });
+  assert.equal(labOn('new-reports'), false);
+  setSession({ me: { role: 'client', email: 'jo@example.com', labs: ['new-reports'] } });
+  assert.equal(labOn('new-reports'), false, 'a client never sees a lab');
+  setSession({ me: { role: 'owner', email: 'pat@example.com' } });
+  assert.ok(Array.isArray(labLines()));
+  const rows = M.labRows({ 'new-reports': ['sam@example.com'], old: [] }, [{ id: 'new-reports', line: 'reports', label: 'Reports' }]);
+  assert.deepEqual(rows.map(r => r.id), ['new-reports', 'old'], 'marked labs first');
+  assert.match(M.labsAnswer(rows), /^1 unfinished screen is behind a lab, open to 1 person besides you\.$/);
+  assert.match(M.labsAnswer([]), /No screen is behind a lab/);
+  assert.deepEqual(M.emailsFrom('Al@example.com, al@example.com; nope bo@example.com'), ['al@example.com', 'bo@example.com']);
+});
+
+await ok('who changed what: places and bodies read plainly', () => {
+  const d = sampleBackoffice('');
+  assert.equal(M.changePlace('/api/meta/write'), 'Meta ad change');
+  assert.equal(M.changePlace('/api/accounts/brand_x'), 'Brand settings');
+  assert.equal(M.changePlace('/api/something/new'), 'something/new');
+  assert.equal(M.bodyWords('{"act":"x","budget":50}'), 'act: x, budget: 50');
+  assert.equal(M.bodyWords('"a file"'), 'a file');
+  assert.ok(M.bodyWords(JSON.stringify({ note: 'a'.repeat(300) })).length <= 140);
+  assert.match(M.auditAnswer(d.audit), /^3 people changed things in the last 30 days, most of all pat@example\.com \(14\)\.$/);
+  assert.match(M.auditAnswer(sampleBackoffice('empty').audit), /^Nothing changed yet/);
+});
+
 done('backoffice-v7');

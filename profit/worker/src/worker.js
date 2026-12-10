@@ -1,5 +1,6 @@
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
 import { testCopyGuard } from './testcopy.js';
+import { copyFor, auditNote } from './audit.js';
 import { memo, bumpMemo } from './memo.js';
 import { metaOf, isBrandId, resolveBrandId } from './brandids.js';
 /**
@@ -2125,8 +2126,12 @@ export default {
         body: JSON.stringify({ source: 'profit', place: request.method + ' ' + apiPath, status, message: msg, stack, who: await sessionEmail(env, request).catch(() => null) }) })))().catch(() => {});
       try { ctx.waitUntil(p); } catch { /* no ctx in a test */ }
     };
+    /* Back office audit log (audit.js, the same file as account-health's; one shared D1): every change, one row. */
+    const auditCopy = copyFor(req);
+    const auditWho = () => (env.ADMIN_TOKEN && req.headers.get('Authorization') === 'Bearer ' + env.ADMIN_TOKEN) ? 'admin key' : sessionEmail(env, req);
     try {
       const res = await guardBrands(req, env, sessionEmail, r => this.handle(r || req, env, ctx), CORS);
+      if (auditCopy) { try { ctx.waitUntil(auditNote(env, req, auditCopy, res, { source: 'profit', who: auditWho })); } catch { /* no ctx in a test */ } }
       if (res && res.status >= 500) {
         let msg = null;
         try { const t = await res.clone().text(); msg = (JSON.parse(t).error) || t.slice(0, 300); } catch { /* not JSON */ }
