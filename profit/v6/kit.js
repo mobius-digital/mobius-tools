@@ -2,6 +2,7 @@
    (a value is printed as the Metric gives it; fmt.js formats). Every part reads tokens.css through app.css.
    kit.js holds the primitives and re-exports every part in kit/. */
 
+import { edgeFade } from './kit/edgefade.js';
 import { icon, sourceLogo, sourceName } from './icons.js';
 import { modelLabel, sourceTip } from './sources.js';
 import { HOVER } from './motion.js';
@@ -260,7 +261,7 @@ export function tabs(items, active, onPick, { label = 'Sections', controls } = {
   });
   draw();
   box.set = id => { cur = id; draw(); };
-  return box;
+  return edgeFade(box);
 }
 
 /** field({ label, hint, error, ...input attrs }): a labeled text input. The hint and error sit under it. */

@@ -10,6 +10,7 @@
      #/brand/<slug>/home?panel=store_mer&sview=comparison&scmp=year                    (a shared link)
    Importing this module once (app.js) is what makes the event and the address open it on every page. */
 
+import { edgeFade } from '../../kit/edgefade.js';
 import { srcIcon, h, ic, svgNode, addStyles, toast, tooltip, select, lineArea, grainChart, dayTag, bigNumber, grainToggle, grainLabel, bucketLabel, bucketTick, breakdownPicker, attributionPicker, shareButton, openPanel, panelOpen, queryNow } from '../../kit.js';
 import * as M from '../../metrics.js';
 import { callsFor } from '../../calls.js';
@@ -295,7 +296,7 @@ function controls(m) {
 
 function tabsRow() {
   const tabs = tabsFor(S.info);
-  const row = h('div', { class: 'mx-tabs', role: 'tablist', 'aria-label': 'Views' });
+  const row = edgeFade(h('div', { class: 'mx-tabs', role: 'tablist', 'aria-label': 'Views' }));
   tabs.forEach(t => {
     const b = h('button', { type: 'button', role: 'tab', id: 'mx-tab-' + t.id, 'aria-controls': 'mx-view', 'aria-selected': String(t.id === S.view), tabindex: t.id === S.view ? '0' : '-1' }, t.label);
     b.addEventListener('click', () => setView(t.id));
