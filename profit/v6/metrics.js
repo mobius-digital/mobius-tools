@@ -2460,6 +2460,75 @@ export function paceFrom(i = {}, ctx = {}) {
   };
 }
 
+/* ======================= agency pacing (All brands > Pacing) =======================
+   Is each brand ahead of last year (or last month) this month? Store sales month to date against the same days of the
+   benchmark month. Pure: the page's reads hand in Metrics, this works the numbers out. */
+const PACE_BAND = 0.10;   // within 10% behind counts as Within 10%; exactly 10% behind is Within
+/** The month a pacing row compares with: vs 'year' = the same month a year back, vs 'month' = the month before
+    (January compares with December of the year before). ym: 'YYYY-MM'. */
+export function pacingBenchMonth(ym, vs = 'year') {
+  const y = +String(ym).slice(0, 4), m = +String(ym).slice(5, 7);
+  if (vs === 'month') return m === 1 ? (y - 1) + '-12' : y + '-' + String(m - 1).padStart(2, '0');
+  return (y - 1) + '-' + String(m).padStart(2, '0');
+}
+/** The day of the benchmark month that matches day N of this one (day 31 against a 30 day month is day 30; Feb 29
+    against a 28 day February is the 28th). */
+export function pacingBenchDay(ymB, dayN) {
+  return ymB + '-' + String(Math.max(1, Math.min(+dayN, monthLen(ymB)))).padStart(2, '0');
+}
+/** Where a % against the benchmark lands: 'behind' (more than 10% behind), 'within' (behind by 10% or less),
+    'ahead' (level or ahead), 'none' (no benchmark). pct: soFar / benchmark to date - 1. */
+export function pacingStatus(pct) {
+  if (!okNum(pct)) return 'none';
+  const p = Math.round(+pct * 1e6) / 1e6;   // 0.9 / 1 - 1 reads -0.0999999: exactly 10% behind is Within
+  return p < -PACE_BAND ? 'behind' : p < 0 ? 'within' : 'ahead';
+}
+/** pacingFrom({ cur, bench, last7, day, vs }): one brand's row.
+    cur: Store sales for the 1st of the month through today so far (a Metric with its series by day), the window Plan >
+    Pace reads; bench: Store sales for the whole benchmark month (a Metric with its series); last7: Store sales for the
+    last 7 closed days (the run rate Pace projects with), or null; day: the brand's own today 'YYYY-MM-DD'.
+    -> { month, dim, dayN, vs, benchMonth, benchDay, soFar, benchToDate, benchTotal, gap, pct, status, beat, projection,
+         reason, scopeNote, source, asOf } (a number that cannot be read is null, never 0) */
+export function pacingFrom({ cur = null, bench = null, last7 = null, day, vs = 'year' } = {}) {
+  const month = String(day).slice(0, 7), dim = monthLen(month), dayN = +String(day).slice(8, 10);
+  const benchMonth = pacingBenchMonth(month, vs), benchDay = pacingBenchDay(benchMonth, dayN), bDim = monthLen(benchMonth);
+  const out = { month, dim, dayN, vs, benchMonth, benchDay, soFar: null, benchToDate: null, benchTotal: null, gap: null, pct: null,
+    status: 'none', beat: false, projection: null, reason: null, scopeNote: null,
+    source: (cur && cur.source) || src('shopify'), asOf: (cur && cur.asOf) || null };
+  let soFar = mval(cur);
+  if (soFar == null && cur && Array.isArray(cur.series) && cur.series.some(p => p && okNum(p.value)) && cur.state !== 'error' && cur.state !== 'not_connected')
+    soFar = r2(cur.series.reduce((t, p) => t + (p && okNum(p.value) ? +p.value : 0), 0));
+  if (soFar == null) { out.reason = cur && cur.state === 'not_connected' ? 'The store is not connected' : 'This month is not read yet' + (cur && cur.stateNote ? ' (' + cur.stateNote + ')' : ''); return out; }
+  out.soFar = r2(soFar);
+  const mp = monthPace({ mtd: soFar, day, last7: mval(last7) });
+  out.projection = mp && mp.projected != null ? mp.projected : null;
+  /* the benchmark: every day through the matching day must be read, or there is no benchmark (never a short sum) */
+  const by = new Map(((bench && bench.series) || []).filter(p => p && p.date && okNum(p.value)).map(p => [p.date, +p.value]));
+  const dates = Array.from({ length: bDim }, (_, k) => benchMonth + '-' + String(k + 1).padStart(2, '0'));
+  const need = dates.filter(d => d <= benchDay), missing = need.filter(d => !by.has(d));
+  if (!bench || bench.state === 'error' || bench.state === 'not_connected') { out.reason = bench && bench.stateNote ? 'Could not read it (' + bench.stateNote + ')' : 'Could not read it'; return out; }
+  if (!by.size) { out.reason = 'No store sales read for it'; return out; }
+  if (missing.length) { out.reason = 'Only ' + (need.length - missing.length) + ' of its first ' + need.length + ' days are synced'; return out; }
+  const toDate = r2(need.reduce((t, d) => t + by.get(d), 0));
+  if (!(toDate > 0)) { out.reason = 'It had no store sales by this day'; return out; }
+  out.benchToDate = toDate;
+  out.benchTotal = dates.every(d => by.has(d)) ? r2(dates.reduce((t, d) => t + by.get(d), 0)) : null;
+  out.gap = r2(soFar - toDate);
+  out.pct = soFar / toDate - 1;
+  out.status = pacingStatus(out.pct);
+  out.beat = out.benchTotal != null && out.benchTotal > 0 && soFar >= out.benchTotal;
+  /* the online store split may not have been read back then: say so when the two scopes differ */
+  if (cur && bench && cur.scope && bench.scope && cur.scope !== bench.scope) out.scopeNote = 'The benchmark counts every Shopify channel (the online store split was not read then)';
+  return out;
+}
+/** Counts per status, and the rows sorted most behind first (no benchmark last, then by name). */
+export function pacingRows(rows = []) {
+  const counts = { behind: 0, within: 0, ahead: 0, none: 0, beat: 0 };
+  for (const r of rows) { counts[r.pace.status] = (counts[r.pace.status] || 0) + 1; if (r.pace.beat) counts.beat++; }
+  const sorted = [...rows].sort((a, b) => (a.pace.pct == null) - (b.pace.pct == null) || (a.pace.pct ?? 0) - (b.pace.pct ?? 0) || String(a.name).localeCompare(String(b.name)));
+  return { rows: sorted, counts };
+}
+
 /** dayFiguresFrom({ sales, spend, mer }, onScreen): one day's figures for the calendar day sheet (pure). When the day's
     store sales are already on screen (the month read's cell), that figure wins and Store MER is worked from it and the
     day's ad spend, so the sheet and the cell agree. -> { sales, spend, mer } (the metric objects, values replaced) */
