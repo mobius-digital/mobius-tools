@@ -97,6 +97,7 @@ export const BUILT = new Set([
   'notifications/settings',
   'profile/index',
   'creative/library',
+  'reports/daily',
   'reports/weekly',
   'reports/monthly',
   'reports/recaps',

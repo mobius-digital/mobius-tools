@@ -90,6 +90,13 @@ export async function dailyViewRoute(token, asked, deps) {
   const id = await deps.resolveBrandId(row.act_id).catch(() => null);
   const acct = id ? await deps.acctOf(id).catch(() => null) : null;
   if (!acct) return { status: 404, body: { error: BAD_LINK } };
+  return dailyViewFor(acct, asked, deps);
+}
+
+/** The same answer for a brand already known: the signed-in route GET /api/daily-view?act=<brand>&date= (Reports >
+ *  Daily inside the Locus app, 2026-12-09). brandguard decides who may name the brand (a client its own only). */
+export async function dailyViewFor(acct, asked, deps) {
+  if (!acct) return { status: 404, body: { error: 'Unknown brand.' } };
   const today = deps.localDate(acct.tz);
   const want = checkDailyDate(asked, today);
   if (want.error) return { status: want.status, body: { error: want.error, brand: words(acct.name, 80), latest: dailyWindow(today).latest } };
