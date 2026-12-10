@@ -97,6 +97,8 @@ const HIDDEN = [
   /* one brand's approvals, asks and requests with the conversation under each (pages/requests, 2026-12-07). Opened
      from Agency > Clients "Answer", the bell and Slack; a client login reads and answers only its own brand */
   L('requests', 'Requests', 'mail', 'all', 'Everything between the team and the client: approvals, asks and requests, with the conversation under each.'),
+  /* What's new (2026-12-10): the dated list of changes (whatsnew.js), from the profile menu; no brand data, so client safe */
+  L('whats-new', 'What’s new', 'bolt', 'all', 'What changed in the app, newest first, with a link to each page.'),
 ];
 const REQUESTS = HIDDEN.find(l => l.id === 'requests');
 
@@ -173,7 +175,7 @@ export const CLIENT_LINES = Object.freeze(['sale-day', 'home', 'ads', 'creative'
   /* Menu v2's Work lines (Dec 9 2026): each opens a page a client already had, with the same exposure. Tasks is My
      day; Production is Creative > Production, which shows a client the review page (pages/creative/production.js),
      never the team board; Calendar is Plan > Calendar; Files is Creative > Library. */
-  'tasks', 'board', 'calendar', 'files']);
+  'tasks', 'board', 'calendar', 'files', 'whats-new']);
 const canSee = (who, role, id) => (role === 'client' ? who === 'all' && (!id || CLIENT_LINES.includes(id))
   : who === 'owner' ? role === 'owner' : true);
 
@@ -339,7 +341,7 @@ export const canOpen = (line, role) => !!line && canSee(line.who, role, line.id)
     (a link to it still opens on a day it is not pinned, and shows the sale's last numbers). */
 export const HIDDEN_IDS = [...HIDDEN.map(l => l.id), SALE_DAY.id, 'changes', 'tasks'];
 /** The top routes, with no view or brand: #/design, #/data and #/gallery. */
-export const TOP = ['design', 'data', 'gallery', 'kit'];
+export const TOP = ['design', 'data', 'gallery', 'kit', 'whats-new'];
 
 /* ---------- ad accounts ---------- */
 /** The ad accounts a brand has on a platform: brand.accounts[platform] = [{ id, name }]. The Ads head shows a

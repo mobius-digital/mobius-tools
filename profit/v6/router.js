@@ -134,6 +134,7 @@ export const BUILT = new Set([
   'plan/pace',
   'plan/profit',
   'plan/calendar',
+  'whats-new/index',
 ]);
 
 let importer = key => import(`./pages/${key}.js`);

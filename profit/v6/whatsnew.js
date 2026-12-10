@@ -1,0 +1,255 @@
+/* What's new: the dated list of app changes a brand or a teammate would notice (Hiro's "What's new", Dec 2026).
+   Plain data, newest first, read by pages/whats-new (the page) and shell.js (the dot on the profile menu line).
+
+   A release: { date: 'YYYY-MM-DD', title, items: [item] }
+   An item:   { id, tag: 'New' | 'Improved' | 'Fixed', where: 'Ads > Meta', title, text, bullets: [[lead, rest]],
+                link: { line, tab }, who: 'all' | 'team' | 'owner', small: true }
+     who    'all' (default) = brands and the team; 'team' = the team and owner only (agency lines, things a client login
+            cannot do); 'owner' = the owner only. A client login and See as client never see team or owner items.
+     small  a short item: drawn in the two-across grid under the release's main items.
+     link   a line id from menu.js and one of its tabs; tests/whatsnew.mjs fails on a line that does not exist.
+   Words: short, plain, American English, no em dashes, no exclamation marks, no Title Case (tests/whatsnew.mjs).
+   Write only what shipped (git log on main). Add a new release on top. */
+
+import { APP_NAME } from './config.js';
+import { lineOf, canOpen } from './menu.js';
+
+export const RELEASES = [
+  {
+    date: '2026-12-10',
+    title: 'A new menu',
+    items: [
+      /* MENU-V2: these words follow the menu PR (feat/menu-v2). If that PR changes the groups, names or the rail,
+         edit this item and the one under it to match before both ship. */
+      { id: 'menu-v2', menu: true, tag: 'New', where: 'The menu', title: 'Every page in two groups: Numbers and Work',
+        text: 'The menu now splits what you read from what you do. Numbers holds the pages with results, Work holds the pages where things get made and changed.',
+        bullets: [
+          ['Labels on the rail.', 'The rail shows each page by name, not only an icon.'],
+          ['Flyouts.', 'Point at an area to see all of its pages and jump straight to one.'],
+          ['Breadcrumb.', 'The top of every page says where you are, like Ads > Meta.'],
+        ] },
+      { id: 'whats-new', menu: true, tag: 'New', where: 'Profile menu > What’s new', title: 'This page',
+        text: 'Every change worth knowing about, by date, with a link to the page it lives on. A dot on the profile menu means something new landed since your last visit.',
+        link: { line: 'whats-new', tab: 'index' } },
+    ],
+  },
+  {
+    date: '2026-12-09',
+    title: 'Reports in the app, and the buying check-in',
+    items: [
+      { id: 'daily-in-app', tag: 'New', where: 'Reports > Daily', title: 'The daily report opens inside ' + APP_NAME,
+        text: 'The daily report now lives in the app, next to weekly and monthly. The button on the daily Slack post opens it here.',
+        bullets: [
+          ['What it holds.', 'Sales, spend and MER against goal, with a row per platform.'],
+          ['Fits a phone.', 'Money in the table is in whole dollars so a column never wraps.'],
+        ],
+        link: { line: 'reports', tab: 'daily' } },
+      { id: 'checkin', tag: 'New', who: 'owner', where: 'Agency > Buying check-in', title: 'One page for ad calls',
+        text: 'One brand at a time: store MER against the floor, the funnel and its weakest step, and the budget moves and ads to turn off, each with Yes and No.',
+        bullets: [
+          ['Morning and afternoon.', 'The morning reads yesterday, the afternoon reads today.'],
+          ['Creative tab.', 'The ads to look at sit on their own tab.'],
+        ],
+        link: { line: 'checkin', tab: 'index' } },
+      { id: 'morning', tag: 'New', who: 'owner', where: 'Agency > Morning report', title: 'The 5am and 4pm read of every brand',
+        text: 'Yesterday, this week and this month against goal for every brand, and the red flags to take on or hand off.',
+        bullets: [
+          ['Send the daily.', 'Each brand card can send its client daily from the same screen.'],
+          ['Open anything.', 'A brand opens its real Ads > Meta page, and charts show the numbers when you hover.'],
+        ],
+        link: { line: 'morning', tab: 'index' } },
+    ],
+  },
+  {
+    date: '2026-12-07',
+    title: 'A calmer top bar and Requests',
+    items: [
+      { id: 'topbar', tag: 'Improved', where: 'Top bar', title: 'One thin row of controls',
+        text: 'The top bar is one row: the brand, the dates, a Compare switch, Refresh and a menu for the rest.',
+        bullets: [
+          ['A short date menu.', 'One click picks a range. Pick dates opens the calendar.'],
+          ['Compare in one tap.', 'The switch compares with whatever you picked last.'],
+        ] },
+      { id: 'requests', tag: 'New', where: 'Requests', title: 'Every ask between the team and the brand in one place',
+        text: 'Approvals, questions and requests for one brand, each with the conversation under it. Brands read and answer their own here.',
+        link: { line: 'requests', tab: 'index' } },
+      { id: 'client-new-app', tag: 'New', where: 'Sign in', title: 'Brand logins open the new app',
+        text: 'Every brand login now lands in the new look, with only that brand and the pages that are safe to share.' },
+      { id: 'tour', tag: 'New', where: 'Profile menu', title: 'A short welcome tour',
+        text: 'Your first visit in the new look shows you around. Show the tour again, in the profile menu, plays it again.',
+        small: true },
+      { id: 'whole-goal', tag: 'New', who: 'team', where: 'Plan > Pace', title: 'A whole business goal',
+        text: 'Pace can hold a goal for the whole business. Only the team can set it.',
+        small: true, link: { line: 'plan', tab: 'pace' } },
+      { id: 'mer-defs', tag: 'Improved', where: 'Brand settings', title: 'Clear MER definitions',
+        text: 'One Store MER break-even per brand, the channels that count in MER, plus POAS, fully loaded MER and new customer MER.',
+        small: true, link: { line: 'settings', tab: 'index' } },
+      { id: 'never-blank', tag: 'Fixed', where: 'Every page', title: 'Pages never go blank between loads',
+        text: 'A page stays on screen while the next one loads, then swaps in one step.',
+        small: true },
+      { id: 'bell-off', tag: 'Fixed', where: 'Bell', title: 'Every bell row has a way off',
+        text: 'Mark a row done or hide it for today. On a phone the count sits on the bell’s corner.',
+        small: true, link: { line: 'notifications', tab: 'index' } },
+      { id: 'store-fast', tag: 'Improved', where: 'Store', title: 'Store numbers load faster',
+        text: 'One brand’s store numbers now take about 4 rounds of reads instead of 17 to 20, with the same answer.',
+        small: true, link: { line: 'store', tab: 'sales' } },
+      { id: 'production-board', tag: 'New', who: 'team', where: 'Agency > Production', title: 'Production replaces Asana and Frame',
+        text: 'Cards, briefs, files and review all live in ' + APP_NAME + '. Drag a card and it follows the pointer; alerts land in the bell.',
+        small: true, link: { line: 'production', tab: 'index' } },
+    ],
+  },
+  {
+    date: '2026-12-06',
+    title: 'The new look for everyone',
+    items: [
+      { id: 'new-look', tag: 'New', where: 'Every page', title: 'The new look is the default',
+        text: 'Every page now opens in the new look, in light or dark. Each page answers one question first, then shows the numbers behind it.',
+        bullets: [
+          ['Plain names.', 'More than a hundred card titles were renamed to plain words.'],
+          ['Your theme.', 'Pick light, dark or system in the profile menu.'],
+        ],
+        link: { line: 'home', tab: 'index' } },
+      { id: 'meta-tree', tag: 'Improved', where: 'Ads > Meta', title: 'Meta opens on your campaigns',
+        text: 'Ads > Meta starts on the campaigns, ad sets and ads tree, so the work is the first thing you see.',
+        bullets: [
+          ['Google too.', 'Google ad groups and ads now sit in the same kind of tree.'],
+          ['Credit per campaign.', 'Google campaigns show Triple Whale’s credit, with ROAS by campaign type as a chart.'],
+        ],
+        link: { line: 'ads', tab: 'meta' } },
+      { id: 'automations', tag: 'New', who: 'team', where: 'Agency > Automations', title: 'Automations',
+        text: 'Ready-made automations to switch on, your own written as one sentence, and a builder that drafts one from plain words.',
+        link: { line: 'automations', tab: 'index' } },
+      { id: 'made-by-us', tag: 'New', where: 'Creative > Library', title: 'A Made by us tab',
+        text: 'Every file uploaded to the brand’s production cards, in one place.',
+        small: true, link: { line: 'creative', tab: 'library' } },
+      { id: 'categories', tag: 'New', where: 'Store > Products', title: 'Your own product categories',
+        text: 'Each brand can group its products into its own categories.',
+        small: true, link: { line: 'store', tab: 'products' } },
+      { id: 'sign-in', tag: 'Improved', where: 'Sign in', title: 'A new sign in page',
+        text: 'The sign in page shows what the app does before you are in.',
+        small: true },
+      { id: 'notify-areas', tag: 'New', who: 'team', where: 'Notifications > Settings', title: 'Choose what reaches you',
+        text: 'Pick by area (Production, Tasks, Calendar) what shows in the app and what goes to Slack.',
+        small: true, link: { line: 'notifications', tab: 'settings' } },
+    ],
+  },
+  {
+    date: '2026-12-02',
+    title: 'Your own store numbers',
+    items: [
+      { id: 'online-store', tag: 'Improved', where: 'Home', title: 'Online store sales, read from Shopify',
+        text: 'Store sales, orders, new customers and Store MER now come from the online store itself. Triple Whale still decides which ad gets credit.',
+        bullets: [
+          ['Store MER.', 'Online store sales over all ad spend, the same number on every page.'],
+          ['Net profit.', 'Home has a net profit tile, and says why when it cannot be worked out.'],
+        ],
+        link: { line: 'home', tab: 'index' } },
+      { id: 'orders', tag: 'New', where: 'Ads > Orders', title: 'See the clicks behind every order',
+        text: 'Each order shows which ad or channel got the credit and the clicks that came before it.',
+        bullets: [
+          ['All channels.', 'One table of every source, paid and unpaid, on Ads > All channels.'],
+          ['More platforms.', 'Snapchat and Pinterest show up as paid rows.'],
+        ],
+        link: { line: 'ads', tab: 'orders' } },
+      { id: 'overlap', tag: 'New', where: 'Customers > Channel overlap', title: 'Which channels the same buyers touched',
+        text: 'A picture of how many buyers came through more than one channel, with the most common paths ranked under it.',
+        link: { line: 'customers', tab: 'overlap' } },
+      { id: 'fatigue', tag: 'New', where: 'Creative > What works', title: 'Ads wearing out',
+        text: 'Every ad with $50 or more of spend is watched, and the ones wearing out are listed to refresh.',
+        small: true, link: { line: 'creative', tab: 'what-works' } },
+      { id: 'video-play', tag: 'Improved', where: 'Reports and Home', title: 'Video ads play in place',
+        text: 'Press a video ad and it plays where it sits.',
+        small: true, link: { line: 'reports', tab: 'weekly' } },
+      { id: 'meta-by-hand', tag: 'New', who: 'team', where: 'Ads > Meta', title: 'Turn a row on or off and set its budget',
+        text: 'Any Meta campaign or ad set can be switched or budgeted from its row. Every change lands in Changes with Undo.',
+        small: true, link: { line: 'ads', tab: 'meta' } },
+      { id: 'domain', tag: 'Improved', where: 'Sign in', title: APP_NAME + ' has its own address',
+        text: 'The app now lives at mobiuslocus.com. Old links send you to the new address.',
+        small: true },
+    ],
+  },
+  {
+    date: '2026-11-26',
+    title: 'Costs, goals and reports',
+    items: [
+      { id: 'costs', tag: 'New', where: 'Brand settings', title: 'Your real costs',
+        text: 'A brand can set its own shipping and product cost rules and its fixed costs, so profit is after costs.',
+        bullets: [
+          ['Fixed costs.', 'Daily, weekly, quarterly, yearly or custom line items, one total on every page.'],
+          ['Profit after costs.', 'Plan > Profit uses the same numbers.'],
+        ],
+        link: { line: 'settings', tab: 'index' } },
+      { id: 'no-goal', tag: 'Fixed', where: 'Plan > Pace', title: 'No goal set says so',
+        text: 'A month with no goal reads No goal set, instead of borrowing last month’s goal.',
+        small: true, link: { line: 'plan', tab: 'pace' } },
+      { id: 'summary', tag: 'Improved', where: 'Reports', title: 'A summary written after the call',
+        text: 'Brand reports carry a short summary, written after the call and approved before it is sent.',
+        small: true, link: { line: 'reports', tab: 'weekly' } },
+      { id: 'reach-you', tag: 'New', where: 'Profile', title: 'How things reach you',
+        text: 'The first sign in asks once how you want to hear about things. Change it any time in your profile.',
+        small: true, link: { line: 'profile', tab: 'index' } },
+    ],
+  },
+];
+
+/* ---------- who sees what ---------- */
+/** A client login, or the owner seeing the app as a client. */
+export const isClientView = v => !!v && (v.role === 'client' || !!v.asClient);
+/** Can this viewer see this item? */
+export function canSeeItem(item, viewer) {
+  const who = (item && item.who) || 'all';
+  if (who === 'all') return true;
+  if (isClientView(viewer)) return false;
+  return who === 'team' || (viewer && viewer.role === 'owner');
+}
+/** The releases this viewer sees: hidden items left out, releases with nothing left dropped. Newest first. */
+export function releasesFor(viewer, list = RELEASES) {
+  return list.map(r => ({ ...r, items: r.items.filter(i => canSeeItem(i, viewer)) })).filter(r => r.items.length);
+}
+
+/* ---------- links ---------- */
+/** Where an item's link goes for this person, or null when they cannot open that page (or it is this page). */
+export function linkFor(item, { route, s } = {}) {
+  s = s || {};
+  const l = item && item.link;
+  if (!l || l.line === 'whats-new') return null;
+  const line = lineOf(l.line, s.brand || null);
+  if (!line || !canOpen(line, s.role)) return null;
+  const tab = l.tab && l.tab !== 'index' ? l.tab : (line.tabs && line.tabs.length > 1 ? line.tabs[0].id : '');
+  if (line.view === 'agency') return '#/agency/all/' + line.id + (tab ? '/' + tab : '');
+  const slug = (route && route.brand && route.brand !== 'all' ? route.brand : null) || (s.brand && s.brand.slug) || ((s.brands || [])[0] || {}).slug || 'all';
+  return '#/brand/' + encodeURIComponent(slug) + '/' + line.id + (tab ? '/' + tab : '');
+}
+
+/** The words on an item's link: the page's own name ('Ads > Meta', 'Home'), from the menu. */
+export function linkLabel(item, brand = null) {
+  const l = item && item.link;
+  const line = l ? lineOf(l.line, brand) : null;
+  if (!line) return '';
+  const tab = (line.tabs || []).find(t => t.id === l.tab);
+  return line.label + (tab && line.tabs.length > 1 && tab.label !== line.label ? ' > ' + tab.label : '');
+}
+
+/* ---------- the unread dot ---------- */
+export const SEEN_KEY = 'lx6_whatsnew_seen';
+/** The newest release date this viewer can see, or null. */
+export const latestFor = (viewer, list = RELEASES) => { const r = releasesFor(viewer, list); return r.length ? r[0].date : null; };
+/** Something newer than the last visit? Never visited counts as unread. */
+export const isUnread = (latest, seen) => !!latest && (!seen || latest > seen);
+const store = s => { try { return s || globalThis.localStorage || null; } catch { return null; } };
+export function readSeen(s) { try { return store(s) ? store(s).getItem(SEEN_KEY) : null; } catch { return null; } }
+export function markSeen(date, s) { try { if (date && store(s) && !(readSeen(s) >= date)) store(s).setItem(SEEN_KEY, date); } catch {} }
+/** The dot on the profile menu line: unread for this viewer, read from localStorage (missing storage = no dot). */
+export function hasNew(viewer, s, list = RELEASES) {
+  try { if (!store(s)) return false; } catch { return false; }
+  return isUnread(latestFor(viewer, list), readSeen(s));
+}
+
+/* ---------- words ---------- */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** '2026-12-10' -> 'Dec 10' (the year only when it is not this release's year: 'Dec 10, 2026' with { year: true }). */
+export function dateWords(ymd, { year = false } = {}) {
+  const [y, m, d] = String(ymd || '').split('-').map(Number);
+  if (!y || !m || !d) return '';
+  return MONTHS[m - 1] + ' ' + d + (year ? ', ' + y : '');
+}
