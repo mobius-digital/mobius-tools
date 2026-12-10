@@ -7,7 +7,9 @@ import { h, ic, svgNode } from '../../kit.js';
 import { numText } from '../../kit/number.js';
 import { sourceLogo } from '../../icons.js';
 import { modelOf, modelLabel } from '../../sources.js';
-import { card, tile, fig, stateChip, heroPanel, heroLine, glass, barChart, withTable, metricPop, stateBox } from '../../kit/v7.js';
+import { card, tile, fig, stateChip, heroPanel, heroLine, glass, barChart, withTable, metricPop, stateBox, trendControl } from '../../kit/v7.js';
+import { windowFor, trendChoice, setTrend, trendWindow } from '../../window.js';
+import { platformSpend, creditedSales } from '../../metrics.js';
 
 /* ---------- numbers (one rule: $1,000 and up without cents, ratios two decimals) ---------- */
 export const okN = v => v != null && v !== '' && isFinite(+v);
@@ -148,27 +150,58 @@ export function popFor(key, { name, win, cur, spend, sales, orders, cpaV, roasV,
 }
 
 /** "Spend by day" with its table: neutral bars, ember on the best, the bucket from the range, the period before dashed
-    (14 bars or fewer). rows: [{ date, spend, sales }]. */
-export function spendCard({ name, rows, win, cur, model, prevSpend = null }) {
+    (14 bars or fewer). rows: [{ date, spend, sales }]. With brand + platform it carries the over time window (DESIGN 5o):
+    a longer span reads that platform's spend and credited sales again for its own dates. */
+export function spendCard({ name, rows, win, cur, model, prevSpend = null, brand = null, platform = null }) {
   const money = moneyOf(cur);
-  const g = grainFor(win.days || rows.length);
-  const b = bucket(rows, g, ['spend', 'sales']);
-  const prev = prevSpend ? bucket(prevSpend, g, ['spend']) : [];
-  const word = grainWord(g);
-  const best = b.reduce((x, r) => (okN(r.spend) && (!x || r.spend > x.spend) ? r : x), null);
-  const c = card({ title: name + ' spend by ' + word, win: winText(win), sub: 'What ' + name + ' spent in each ' + word + ', and the sales credited to it.', answer: best ? 'Most spend went out ' + (g === 'day' ? 'on ' + dow(best.from) + ', ' + md(best.from) : 'in the ' + bucketLabel(best, g).toLowerCase().replace(/^week/, 'week')) + ': ' + money(best.spend) + '.' : 'No ' + name + ' spend in these dates.' });
-  if (!b.length) { c.append(stateBox({ kind: 'empty', title: 'No ' + name + ' spend from ' + win.dates })); return c; }
-  const points = b.map((r, i) => ({ label: g === 'day' ? md(r.from) : bucketLabel(r, g).replace('Week of ', ''), value: r.spend, prev: prev[i] ? prev[i].spend : null,
-    tip: { t: bucketLabel(r, g), v: money(r.spend) + ' spent', s: 'Sales ' + money(r.sales) + ', ROAS ' + ratio(div(r.sales, r.spend)) } }));
-  const tbl = { cols: [
-    { key: 'label', label: g === 'day' ? 'Day' : g === 'week' ? 'Week' : 'Month' },
-    { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
-    { key: 'sales', label: 'Sales', num: true, fmt: money, keep: true },
-    { key: 'roas', label: 'ROAS', num: true, fmt: ratio }],
-    rows: b.map(r => ({ label: bucketLabel(r, g), spend: r.spend, sales: r.sales, roas: div(r.sales, r.spend) })) };
-  c.append(withTable(barChart({ points, axis: short, bestLabel: 'Most', height: 220,
-    legend: [h('span', null, h('i', { class: 'sw' }), 'Spend, ' + name), h('span', null, h('i', { class: 'sb' }), 'Most'), points.length <= 14 && prev.length ? h('span', null, h('i', { class: 'ds' }), 'The period before') : null].filter(Boolean) }), tbl),
-  h('p', { class: 'l7-note' }, 'Spend is ' + name + '’s own. Sales in the table: ' + creditBy(model) + '.'));
+  const c = card({ title: name + ' spend by day', win: winText(win), sub: 'What ' + name + ' spent over time, and the sales credited to it.' + (platform ? ' The chart can reach further back than the dates at the top.' : ''), answer: ' ' });
+  const title = c.querySelector('h2'), answer = c.querySelector('.l7-ans'), pill = c.querySelector('.l7-win');
+  const out = h('div');
+  const bars = (rr, w, g, prevRows, label) => {
+    const b = bucket(rr, g, ['spend', 'sales']);
+    const prev = prevRows ? bucket(prevRows, g, ['spend']) : [];
+    const word = grainWord(g);
+    if (title) title.textContent = name + ' spend by ' + word;
+    if (pill) pill.textContent = label;
+    const best = b.reduce((x, r) => (okN(r.spend) && (!x || r.spend > x.spend) ? r : x), null);
+    if (answer) { answer.textContent = best ? 'Most spend went out ' + (g === 'day' ? 'on ' + dow(best.from) + ', ' + md(best.from) : 'in the ' + bucketLabel(best, g).replace(/^Week/, 'week')) + ': ' + money(best.spend) + '.' : 'No ' + name + ' spend in these dates.'; answer.hidden = false; }
+    if (!b.length) return out.replaceChildren(stateBox({ kind: 'empty', title: 'No ' + name + ' spend in ' + label }));
+    const points = b.map((r, i) => ({ label: g === 'day' ? md(r.from) : bucketLabel(r, g).replace('Week of ', ''), value: r.spend, prev: prev[i] ? prev[i].spend : null,
+      tip: { t: bucketLabel(r, g), v: money(r.spend) + ' spent', s: 'Sales ' + money(r.sales) + ', ROAS ' + ratio(div(r.sales, r.spend)) } }));
+    const tbl = { cols: [
+      { key: 'label', label: g === 'day' ? 'Day' : g === 'week' ? 'Week' : 'Month' },
+      { key: 'spend', label: 'Spend', num: true, fmt: money, keep: true },
+      { key: 'sales', label: 'Sales', num: true, fmt: money, keep: true },
+      { key: 'roas', label: 'ROAS', num: true, fmt: ratio }],
+      rows: b.map(r => ({ label: bucketLabel(r, g), spend: r.spend, sales: r.sales, roas: div(r.sales, r.spend) })) };
+    out.replaceChildren(withTable(barChart({ points, axis: short, bestLabel: 'Most', height: 220,
+    legend: [h('span', null, h('i', { class: 'sw' }), 'Spend, ' + name), h('span', null, h('i', { class: 'sb' }), 'Most'), points.length <= 14 && prev.length ? h('span', null, h('i', { class: 'ds' }), 'The period before') : null].filter(Boolean) }), tbl));
+  };
+  if (!brand || !platform) { bars(rows, win, grainFor(win.days || rows.length), prevSpend, winText(win)); c.append(out, h('p', { class: 'l7-note' }, 'Spend is ' + name + '’s own. Sales in the table: ' + creditBy(model) + '.')); return c; }
+  let pick = trendChoice(), ticket = 0;
+  const kept = new Map();
+  const paint = () => {
+    const my = ++ticket;
+    const span = trendWindow(win, pick);
+    if (!span || span.matched) return bars(rows, win, span ? span.grain : grainFor(win.days || rows.length), prevSpend, winText(win));
+    const key = span.from + '/' + span.to;
+    if (!kept.has(key)) {
+      const w = windowFor(brand, { preset: 'custom', from: span.from, to: span.to });
+      const opts = { compare: 'none', model };
+      const p = Promise.all([platformSpend(brand, platform, w, opts), creditedSales(brand, platform, w, opts)]).then(([sp, sl]) => {
+        if (sp.state === 'error') throw new Error(sp.stateNote || name + ' spend did not load.');
+        if (sl.state === 'error') throw new Error((sl.stateNote || name + ' sales credit did not load') + ' for this window. Try a shorter one.');
+        return { w, rows: dayRows(sp.series, sl.series) };
+      });
+      p.catch(() => kept.delete(key)); kept.set(key, p);
+    }
+    if (answer) answer.hidden = true;
+    out.replaceChildren(h('p', { class: 'l7-note', 'aria-live': 'polite' }, 'Reading ' + name + ' spend for ' + span.label + '.'));
+    kept.get(key).then(r => { if (my === ticket) bars(r.rows, r.w, span.grain, null, span.label); },
+      e => { if (my === ticket) out.replaceChildren(stateBox({ kind: 'error', title: 'The longer window did not load', text: (e && e.message) || 'Try again in a moment.', action: 'Try again', onAction: paint })); });
+  };
+  c.append(h('div', { class: 'l7-twrap' }, trendControl({ value: pick, onChange: v => { pick = setTrend(v); paint(); } }), out), h('p', { class: 'l7-note' }, 'Spend is ' + name + '’s own. Sales in the table: ' + creditBy(model) + '.'));
+  paint();
   return c;
 }
 

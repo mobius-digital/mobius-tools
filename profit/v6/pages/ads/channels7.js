@@ -5,7 +5,9 @@
    opens Email, any other unpaid row opens a sheet of its newest orders. Read only. */
 
 import { h } from '../../kit.js';
-import { card, table7, withTable, channelLines, seg, stateBox, nameCell, sheet7, skeleton7, byState } from '../../kit/v7.js';
+import { card, table7, withTable, channelLines, seg, stateBox, nameCell, sheet7, skeleton7, byState, trendControl } from '../../kit/v7.js';
+import { windowFor, trendChoice, setTrend, trendWindow } from '../../window.js';
+import { channelSeries, paidOf } from './channels.js';
 import { channelOrders } from '../../metrics.js';
 import { pointName } from '../../kit.js';
 import { root, mark, moneyOf, ratio, count, short, okN, div, creditBy, winText, grainFor, bucket, bucketLabel, grainWord, md } from './ads7.js';
@@ -14,8 +16,8 @@ const COLOR = { meta: 'var(--meta)', google: 'var(--google)', tiktok: 'var(--tik
 const plain = v => (v == null ? null : +v);
 
 /** Paid platforms as chart series: [{ id, label, color, rows: [{ date, sales, spend }] }] -> buckets on one set of labels. Pure. */
-export function chartSeries(plats = [], days = 30) {
-  const g = grainFor(days);
+export function chartSeries(plats = [], days = 30, grain = null) {
+  const g = grain || grainFor(days);
   const dates = [...new Set(plats.flatMap(p => p.rows.map(r => r.date)))].sort();
   const base = dates.map(date => ({ date }));
   const labels = bucket(base, g, []).map(b => (g === 'day' ? md(b.from) : bucketLabel(b, g).replace('Week of ', '')));
@@ -39,20 +41,48 @@ export function renderChannels7(el, ctx, d) {
   if (!t.rows.length) { page.append(stateBox({ kind: 'empty', title: 'No channel had spend or sales from ' + win.dates })); return; }
 
   /* ---- the chart ---- */
+  /* the over time window (DESIGN 5o): Match the dates draws the page's own read; a longer span reads the same
+     platforms again for its own dates (channelSeries), kept per span */
+  let trendPick = trendChoice();
+  const longer = new Map();
+  const readLonger = span => {
+    const key = span.from + '/' + span.to;
+    if (!longer.has(key)) {
+      const w = windowFor(brand, { preset: 'custom', from: span.from, to: span.to });
+      /* every platform failing is an error (Try again), never an empty chart; the page's own load keeps swallowing */
+      const p = channelSeries(brand, w, model, paidOf(t)).then(all => {
+        if (all.length && all.every(x => x.failed)) throw new Error(all[0].note || 'The ad platforms did not answer.');
+        return all.filter(x => !x.failed);
+      });
+      p.catch(() => longer.delete(key)); longer.set(key, p);
+    }
+    return longer.get(key);
+  };
   const plats = (d.series || []).filter(p => p.rows.length);
-  const cs = chartSeries(plats, win.days || 30);
+  const span0 = trendWindow(win, trendPick);
+  let cs = chartSeries(plats, win.days || 30, span0 ? span0.grain : null), shown = span0 && !span0.matched ? null : 'match';
   let metric = 'sales';
-  /* the answer reads the same numbers as the table under it (allChannels), so the two never disagree */
+  /* the answer reads the same numbers as the table under it (allChannels), so the two never disagree; on a longer
+     span it reads the chart's own sums */
   const paidRows = t.rows.filter(r => r.kind === 'paid');
-  const answerFor = k => { const key = k === 'sales' ? 'twSales' : 'spend'; const tt = paidRows.map(r => ({ s: { label: r.label }, v: +r[key] || 0 })).sort((a, b) => b.v - a.v); if (!tt.length || !tt[0].v) return 'No paid channel ' + (k === 'sales' ? 'got credit for sales' : 'spent') + ' in these dates.';
+  const answerFor = k => {
+    const tt = shown === 'match' ? paidRows.map(r => ({ s: { label: r.label }, v: +r[k === 'sales' ? 'twSales' : 'spend'] || 0 }))
+      : cs.series.map(s => ({ s: { label: s.label }, v: s[k].reduce((a, x) => a + (+x || 0), 0) }));
+    tt.sort((a, b) => b.v - a.v);
+    if (!tt.length || !tt[0].v) return 'No paid channel ' + (k === 'sales' ? 'was credited with sales.' : 'spent.');
     const sum = tt.reduce((a, x) => a + x.v, 0);
-    return tt[0].s.label + ' ' + (k === 'sales' ? 'brought the most sales' : 'took the most spend') + ', ' + money(tt[0].v) + ' of ' + money(sum) + ' (' + Math.round((tt[0].v / sum) * 100) + '%).'; };
-  const pick = seg({ label: 'Show', value: 'sales', items: [{ id: 'sales', label: 'Sales' }, { id: 'spend', label: 'Spend' }], onChange: v => { metric = v; draw(); } });
-  const cc = card({ title: 'Ad sales by channel, by ' + grainWord(cs.g), win: winText(win), sub: 'Each paid channel’s credited sales, or its spend, over the dates at the top. One line per channel.', answer: answerFor('sales'), head: cs.series.length ? pick : null });
-  const title = cc.querySelector('.l7-card-h h2'), answer = cc.querySelector('.l7-ans');
+    return tt[0].s.label + ' ' + (k === 'sales' ? 'brought the most sales' : 'took the most spend') + ', ' + money(tt[0].v) + ' of ' + money(sum) + (shown === 'match' ? '' : ' across the channels charted') + ' (' + Math.round((tt[0].v / sum) * 100) + '%).'; };
+  const pick = seg({ label: 'Show', value: 'sales', items: [{ id: 'sales', label: 'Sales' }, { id: 'spend', label: 'Spend' }], onChange: v => { metric = v; if (!pending) draw(); } });
+  let pending = false;
+  const cc = card({ title: 'Ad sales by channel, by ' + grainWord(cs.g), win: span0 && !span0.matched ? span0.label : winText(win), sub: 'Each paid channel’s credited sales, or its spend, over time. One line per channel. The chart can reach further back than the dates at the top.', answer: answerFor('sales'), head: pick });
+  const title = cc.querySelector('.l7-card-h h2'), answer = cc.querySelector('.l7-ans'), pill = cc.querySelector('.l7-win');
   const slot = h('div');
+  let label = span0 && !span0.matched ? span0.label : winText(win);
   const draw = () => {
-    if (!cs.series.length) { slot.replaceChildren(stateBox({ kind: 'empty', title: 'No paid channel ran from ' + win.dates })); return; }
+    if (pill) pill.textContent = label;
+    pick.hidden = !cs.series.length;
+    if (answer) answer.hidden = false;
+    if (!cs.series.length) { slot.replaceChildren(stateBox({ kind: 'empty', title: 'No paid channel ran in ' + label })); return; }
     const k = metric;
     const series = cs.series.map(s => ({ label: s.label, color: s.color, values: s[k] }));
     const tbl = { cols: [{ key: 'k', label: cs.g === 'day' ? 'Day' : cs.g === 'week' ? 'Week' : 'Month', sort: false }, ...cs.series.map((s, j) => ({ key: 's' + j, label: s.label, num: true, fmt: money }))],
@@ -61,7 +91,21 @@ export function renderChannels7(el, ctx, d) {
     if (title) title.textContent = (k === 'sales' ? 'Ad sales' : 'Ad spend') + ' by channel, by ' + grainWord(cs.g);
     if (answer) answer.textContent = answerFor(k);
   };
-  cc.append(byState(() => { draw(); return slot; }, { loading: () => skeleton7('bars') }),
+  let ticket = 0;
+  const repaint = () => {
+    const my = ++ticket;
+    const span = trendWindow(win, trendPick);
+    pending = false;
+    if (!span || span.matched) { cs = chartSeries(plats, win.days || 30, span ? span.grain : null); shown = 'match'; label = winText(win); draw(); return; }
+    pending = true;
+    if (answer) answer.hidden = true;
+    if (pill) pill.textContent = span.label;
+    slot.replaceChildren(h('p', { class: 'l7-note', 'aria-live': 'polite' }, 'Reading channel sales and spend for ' + span.label + '.'), skeleton7('line'));
+    readLonger(span).then(all => { if (my !== ticket) return; pending = false; cs = chartSeries(all.filter(p => p.rows.length), span.days, span.grain); shown = span.span; label = span.label; draw(); },
+      e => { if (my === ticket) { pick.hidden = true; slot.replaceChildren(stateBox({ kind: 'error', title: 'The longer window did not load', text: (e && e.message) || 'Try again in a moment.', action: 'Try again', onAction: repaint })); } });
+  };
+  const ctl = trendControl({ value: trendPick, onChange: v => { trendPick = setTrend(v); repaint(); } });
+  cc.append(h('div', { class: 'l7-twrap' }, ctl, byState(() => { if (shown === 'match') draw(); else { cs = { g: 'day', labels: [], full: [], series: [] }; repaint(); } return slot; }, { loading: () => skeleton7('bars') })),
     h('p', { class: 'l7-note' }, 'Sales: ' + credit + '. Spend: each platform’s own.' + (d.seriesNote ? ' ' + d.seriesNote : '')));
   page.append(cc);
 

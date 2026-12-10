@@ -12,6 +12,7 @@
    only), lands behind the campaigns, which paint first. Below a campaign every number is Google's own count; ad groups
    and ads have a status dot, not a switch: the write route moves campaigns only. */
 
+import { trendChoice } from '../../window.js';
 import { h, ic } from '../../kit.js';
 import { card, table7, treeTable7, tabs7, seg, field, stateBox, stateChip, metricPop, skeleton7, byState, rankBars, withTable } from '../../kit/v7.js';
 import { isSample } from '../../data.js';
@@ -142,7 +143,8 @@ export function renderGoogle7(el, ctx, d) {
   draw();
 
   /* spend by day: a card only past 14 bars; a short range draws its days inside the Ad spend tile */
-  if (wantsSpendCard(win, days)) page.append(spendCard({ name: G, rows: days, win, cur, model }));
+  /* or whenever the person keeps a longer over time window (it reaches past the dates at the top) */
+  if (wantsSpendCard(win, days) || trendChoice().span !== 'match') page.append(spendCard({ name: G, rows: days, win, cur, model, brand, platform: 'google' }));
 
   /* Google by campaign type: only when a type holds more than one campaign (else it repeats the campaigns row for row) */
   const types = typeRows(rows);
