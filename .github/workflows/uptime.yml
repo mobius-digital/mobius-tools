@@ -1,0 +1,80 @@
+# Uptime check (back office step 1, 2026-12-10). Every 10 minutes, from outside Cloudflare:
+#   1. the app shell at https://mobiuslocus.com/profit/v6/ answers 200,
+#   2. the account-health worker's /health answers 200,
+#   3. the result is recorded through POST /api/backoffice/uptime (which writes to the database, so a database that
+#      does not answer counts as down too). The Back office page (Agency > Back office) reads those records.
+# When the state changes (up -> down or down -> up) a message goes to Slack through SLACK_UPTIME_WEBHOOK, if set.
+# A down run also fails the job, so GitHub emails the owner as a backup.
+#
+# Secrets: BACKOFFICE_TOKEN (the same value as the account-health worker's BACKOFFICE_TOKEN secret) and, optional,
+# SLACK_UPTIME_WEBHOOK (a Slack incoming webhook to Cole's DM or an alerts channel).
+name: Uptime check
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: ${{ github.repository == 'mobius-digital/mobius-tools' }}
+    timeout-minutes: 5
+    env:
+      SITE: https://mobiuslocus.com/profit/v6/
+      API: https://mobius-account-health.mobius-digital.workers.dev
+      BACKOFFICE_TOKEN: ${{ secrets.BACKOFFICE_TOKEN }}
+      SLACK_UPTIME_WEBHOOK: ${{ secrets.SLACK_UPTIME_WEBHOOK }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check and record
+        run: |
+          set -u
+          probe() {  # url -> "code ms", two tries 20 seconds apart so one dropped request is not an outage
+            for i in 1 2; do
+              out=$(curl -s -o /dev/null -m 20 -w '%{http_code} %{time_total}' "$1" || echo "000 0")
+              code=${out%% *}; secs=${out##* }
+              ms=$(awk -v s="$secs" 'BEGIN{printf "%d", s*1000}')
+              [ "$code" = "200" ] && { echo "$code $ms"; return; }
+              [ $i = 1 ] && sleep 20
+            done
+            echo "$code $ms"
+          }
+          read site_code site_ms < <(probe "$SITE")
+          read api_code api_ms < <(probe "$API/health")
+          ok=true; note=""
+          [ "$site_code" = "200" ] || { ok=false; note="Site answered $site_code"; }
+          [ "$api_code" = "200" ] || { ok=false; note="${note:+$note, }Engine answered $api_code"; }
+
+          if [ -n "${BACKOFFICE_TOKEN:-}" ]; then
+            body=$(printf '{"ok":%s,"site_ms":%s,"api_ms":%s,"note":"%s"}' "$ok" "$site_ms" "$api_ms" "$note")
+            rec=$(curl -s -o /dev/null -m 20 -w '%{http_code}' -X POST "$API/api/backoffice/uptime" \
+              -H "Authorization: Bearer $BACKOFFICE_TOKEN" -H 'Content-Type: application/json' --data "$body" || echo 000)
+            if [ "$rec" != "200" ] && [ "$ok" = "true" ]; then ok=false; note="Engine database did not answer ($rec)"; fi
+          else
+            echo "::warning::BACKOFFICE_TOKEN is not set: the check runs but nothing is recorded on the Back office page."
+          fi
+          echo "site $site_code ${site_ms}ms, engine $api_code ${api_ms}ms, ok=$ok ${note}"
+
+          # The last finished run of this workflow, to message only when the state changes.
+          prev=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow uptime.yml --status completed --limit 1 --json conclusion -q '.[0].conclusion' 2>/dev/null || echo "")
+          say() {
+            [ -n "${SLACK_UPTIME_WEBHOOK:-}" ] || return 0
+            curl -s -m 15 -X POST "$SLACK_UPTIME_WEBHOOK" -H 'Content-Type: application/json' \
+              --data "$(printf '{"text":"%s"}' "$1")" > /dev/null || true
+          }
+          if [ "$ok" = "false" ]; then
+            [ "$prev" = "failure" ] || say ":red_circle: Locus is down: ${note}. Checked $(date -u +%H:%M) UTC. Back office: https://mobiuslocus.com/profit/v6/#/agency/all/backoffice/index"
+            echo "::error::Locus is down: $note"
+            exit 1
+          fi
+          [ "$prev" = "failure" ] && say ":large_green_circle: Locus is back up. Site ${site_ms} ms, engine ${api_ms} ms."
+          exit 0

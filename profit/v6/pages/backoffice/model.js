@@ -36,7 +36,9 @@ export function answerLine(d, now = Date.now(), app = APP_NAME) {
   const open = (d.summary && d.summary.open) || 0;
   const first = st === 'up' ? app + ' is up' : st === 'down' ? app + ' is down right now' : st === 'quiet' ? 'No uptime check has come in for over 30 minutes' : 'The uptime check is not switched on yet';
   const second = open === 0 ? 'nothing is breaking' : open === 1 ? '1 error is open' : open + ' errors are open';
-  return first + ', and ' + second + '.';
+  const drift = (d.releases && d.releases.drift) || [];
+  const third = drift.length ? ' ' + (drift.length === 1 ? targetWords(drift[0].target) + ' is' : drift.length + ' parts are') + ' running code that did not ship from main.' : '';
+  return first + ', and ' + second + '.' + third;
 }
 
 /** The error rows for a filter, open first then newest. */
@@ -64,4 +66,46 @@ export function placeWords(place) {
 export function outageWords(o, fmt) {
   const when = fmt ? fmt(o.from) : o.from;
   return o.to ? `${when}, ${minutes(o.minutes)}: ${o.why}` : `Down now for ${minutes(o.minutes)} (since ${when}): ${o.why}`;
+}
+
+/** Plain names for the parts of the app the deploys ship. Anything else shows its worker name. */
+/* two workers carry the product name in theirs; built from parts so the name stays typed in config.js only */
+const W = APP_NAME.toLowerCase();
+export const TARGET_WORDS = {
+  'mobiuslocus-site': 'The app screens',
+  'mobius-account-health': 'The engine (account health)',
+  'mobius-profit': 'The engine (profit)',
+  [W + '-engine']: 'The engine (reads)',
+  [W + '-track']: 'Visit tracking',
+  'mobius-supply': 'Stock (Supply)',
+  'mobius-slack': 'Slack router',
+  'mobius-ledger': 'Ledger',
+};
+export function targetWords(t) { return TARGET_WORDS[t] || t; }
+
+/** Releases grouped by part, the app parts first, newest first inside each, at most `per` each. */
+export function releaseGroups(list, per = 6) {
+  const by = new Map();
+  for (const r of list || []) { if (!by.has(r.target)) by.set(r.target, []); by.get(r.target).push(r); }
+  const order = Object.keys(TARGET_WORDS);
+  const rank = t => { const i = order.indexOf(t); return i < 0 ? order.length : i; };
+  return [...by.entries()]
+    .sort((a, b) => rank(a[0]) - rank(b[0]) || a[0].localeCompare(b[0]))
+    .map(([target, rows]) => ({ target, name: targetWords(target), rows: rows.slice().sort((a, b) => String(b.at).localeCompare(String(a.at))).slice(0, per) }));
+}
+
+/** What a release row says about where it came from. */
+export function kindWords(r) {
+  if (r.kind === 'hand') return 'Deployed by hand';
+  if (r.kind === 'rollback') return 'Rolled back' + (r.by_who ? ' by ' + r.by_who : '');
+  return 'From main' + (r.by_who ? ', merged by ' + r.by_who : '');
+}
+
+/** The releases card's answer line. */
+export function releasesAnswer(rel) {
+  if (!rel || !rel.set_up) return 'Releases are not being recorded yet.';
+  const drift = rel.drift || [];
+  if (drift.length) return drift.map(x => targetWords(x.target)).join(', ') + (drift.length === 1 ? ' is' : ' are') + ' running code that did not ship from main. Roll back to the last main release, or merge the change and let it ship.';
+  if (!(rel.list || []).length) return 'No release recorded yet. The next merge to main shows up here.';
+  return 'Everything live shipped from main. Roll back puts an earlier release back in about a minute.';
 }

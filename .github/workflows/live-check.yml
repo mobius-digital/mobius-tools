@@ -1,0 +1,62 @@
+# Is what is live what main shipped? (Back office step 2, 2026-12-10.)
+#
+# Every hour this reads, for each worker the repo deploys, the version Cloudflare is serving, and posts the list to
+# the Back office. A version no workflow recorded (someone ran `wrangler deploy` from a laptop, which overwrites main's
+# code until the next merge) is filed as "deployed by hand" and the page says live is not main. Slack hears about it
+# the first time it is seen, through SLACK_UPTIME_WEBHOOK.
+#
+# Secrets: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, BACKOFFICE_TOKEN; optional SLACK_UPTIME_WEBHOOK.
+name: Live is main
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    if: ${{ github.repository == 'mobius-digital/mobius-tools' }}
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      BACKOFFICE_TOKEN: ${{ secrets.BACKOFFICE_TOKEN }}
+      SLACK_UPTIME_WEBHOOK: ${{ secrets.SLACK_UPTIME_WEBHOOK }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Read what each worker is running
+        run: |
+          set -uo pipefail
+          [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$BACKOFFICE_TOKEN" ] || { echo "::warning::secrets missing, nothing checked"; exit 0; }
+          echo '[]' > live.json
+          for f in */worker/wrangler.toml locus-site/wrangler.toml; do
+            name=$(grep -m1 -E '^name = ' "$f" | sed -E 's/name = "(.*)"/\1/')
+            grep -q 'TODO-CREATE' "$f" && continue
+            st=$(npx --yes wrangler@4 deployments status --name "$name" --json 2>/dev/null) || { echo "skip $name (no deployment)"; continue; }
+            row=$(echo "$st" | jq -c --arg t "$name" '{target:$t, version_id:(.versions | max_by(.percentage) | .version_id), at:.created_on, by:.author_email}') || continue
+            jq -c --argjson r "$row" '. + [$r]' live.json > live.tmp && mv live.tmp live.json
+            echo "$row"
+          done
+      - name: Post to the Back office
+        run: |
+          set -uo pipefail
+          [ -f live.json ] || exit 0
+          res=$(curl -fsS -m 20 -X POST -H "Authorization: Bearer $BACKOFFICE_TOKEN" -H 'Content-Type: application/json' \
+            --data "$(jq -c '{targets:.}' live.json)" https://mobius-account-health.mobius-digital.workers.dev/api/backoffice/live) || { echo "::warning::post failed"; exit 0; }
+          echo "$res"
+          hand=$(echo "$res" | jq -r '.hand // 0')
+          if [ "$hand" != "0" ] && [ -n "${SLACK_UPTIME_WEBHOOK:-}" ]; then
+            text="Something is live that did not ship from main ($hand worker(s) deployed by hand). See Locus > Agency > Back office: https://mobiuslocus.com/profit/v6/#/agency/all/backoffice/index"
+            curl -s -m 15 -X POST "$SLACK_UPTIME_WEBHOOK" -H 'Content-Type: application/json' --data "$(jq -n --arg t "$text" '{text:$t}')" >/dev/null || true
+          fi

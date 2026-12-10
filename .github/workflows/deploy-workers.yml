@@ -25,7 +25,12 @@ on:
         default: ''
 
 jobs:
+  # The release gate (Back office step 2, 2026-12-10): a failing test means nothing ships. test.yml says which.
+  tests:
+    uses: ./.github/workflows/test.yml
+
   deploy:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -69,11 +74,17 @@ jobs:
         if: steps.changed.outputs.dirs != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          BACKOFFICE_TOKEN: ${{ secrets.BACKOFFICE_TOKEN }}
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "::warning::CLOUDFLARE_API_TOKEN is not set — skipping deploy."
             exit 0
           fi
+          # every deploy is tagged with its commit and recorded on Agency > Back office (record-release.sh), which is what
+          # its Roll back button uses
+          set -o pipefail
+          tag=$(git rev-parse --short=12 HEAD)
+          msg=$(git log -1 --pretty=%s | cut -c1-100)
           for d in ${{ steps.changed.outputs.dirs }}; do
             [ -f "$d/wrangler.toml" ] || { echo "skip $d (no wrangler.toml)"; continue; }
             # A worker whose Cloudflare resources are not made yet (a TODO-CREATE id in its wrangler.toml, like
@@ -83,9 +94,11 @@ jobs:
             if [ "$d" = "ledger/worker" ]; then
               node ledger/worker/test-regressions.cjs
               (cd "$d" && npx --yes wrangler@4.123.0 d1 migrations apply mobius-ledger --remote)
-              (cd "$d" && npx --yes wrangler@4.123.0 deploy)
+              (cd "$d" && npx --yes wrangler@4.123.0 deploy --tag "$tag" --message "$msg") | tee deploy.out
             else
-              (cd "$d" && npx --yes wrangler@4 deploy)
+              (cd "$d" && npx --yes wrangler@4 deploy --tag "$tag" --message "$msg") | tee deploy.out
             fi
+            name=$(grep -m1 -E '^name = ' "$d/wrangler.toml" | sed -E 's/name = "(.*)"/\1/')
+            bash .github/scripts/record-release.sh "$name" deploy.out
             echo "::endgroup::"
           done

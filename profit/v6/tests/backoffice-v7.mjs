@@ -65,4 +65,18 @@ await ok('no em dashes', async () => {
     assert.ok(!/\u2014/.test(readFileSync(new URL(f, import.meta.url), 'utf8')), f + ' has an em dash');
   }
 });
+await ok('releases: grouped app parts first, words for where each came from, drift in the answer line', () => {
+  const d = sampleBackoffice('');
+  const g = M.releaseGroups(d.releases.list);
+  assert.equal(g[0].target, 'mobiuslocus-site');
+  assert.equal(g[0].rows[0].message, 'Back office step 1: errors and uptime');
+  assert.equal(M.kindWords({ kind: 'hand' }), 'Deployed by hand');
+  assert.match(M.kindWords({ kind: 'rollback', by_who: 'a@b.c' }), /Rolled back by a@b\.c/);
+  assert.match(M.releasesAnswer(d.releases), /did not ship from main/);
+  assert.match(M.answerLine(d), /engine \(account health\) is running code that did not ship from main/);
+  assert.match(M.releasesAnswer({ set_up: true, list: [{ target: 'x' }], drift: [] }), /Everything live shipped from main/);
+  assert.equal(M.releasesAnswer({ set_up: false }), 'Releases are not being recorded yet.');
+  assert.equal(M.targetWords('ledger-worker'), 'ledger-worker');
+});
+
 done('backoffice-v7');

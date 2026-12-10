@@ -5,8 +5,9 @@
    The page's question: is the app up, and is anything breaking for anyone?
    Top to bottom: the answer line, four tiles (up in the last 24 hours, last check, open errors, people hit today),
    the errors list (Open / Fixed / All; a row opens its sheet with the full message, where, who and the stack; Mark
-   fixed), then uptime (the week, how fast it answers, every outage).
-   Read: GET /api/backoffice (account-health backoffice.js), owner only. Write: backoffice.fixed (write.js). */
+   fixed), then uptime (the week, how fast it answers, every outage), then releases (per part of the app: what shipped
+   from main, what is live, Roll back on an earlier main release; a version deployed by hand is flagged).
+   Read: GET /api/backoffice (account-health backoffice.js), owner only. Writes: backoffice.fixed, backoffice.rollback. */
 
 import { h } from '../../kit/v7-dom.js';
 import { card, tile, btn, sheet7, stateBox, skeleton7, pageAsk, table7, relTime, toast7, stateParam } from '../../kit/v7.js';
@@ -33,6 +34,13 @@ const CSS = `
 .bo .bo-out li.now{color:var(--bad);font-weight:600}
 .bo-sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;background:var(--well, rgba(127,127,127,.08));padding:12px;border-radius:8px;max-height:280px;overflow:auto}
 .bo-sheet dl{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0 0 16px}
+.bo .bo-rel h3{font-size:14px;margin:16px 0 4px}
+.bo .bo-rel ul{list-style:none;margin:0;padding:0}
+.bo .bo-rel li{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.bo .bo-rel li>div{flex:1;min-width:0}
+.bo .bo-rel .bo-tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--well, rgba(127,127,127,.12));white-space:nowrap}
+.bo .bo-rel .bo-tag.live{color:var(--good)}.bo .bo-rel .bo-tag.hand{color:var(--bad)}
+.bo .bo-warn{color:var(--bad);font-weight:600}
 .bo-sheet dt{color:var(--muted)}.bo-sheet dd{margin:0;overflow-wrap:anywhere}
 @media(max-width:720px){.bo .bo-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
@@ -65,6 +73,22 @@ function errorSheet(e, onFixed) {
   sheet7({ title: e.open ? 'Open error' : 'Fixed error', body, wide: true });
 }
 
+function rollSheet(r, onGo) {
+  const body = h('div', { class: 'bo-sheet' },
+    h('p', null, `${M.targetWords(r.target)} goes back to this release:`),
+    h('dl', null,
+      h('dt', null, 'Change'), h('dd', null, r.message || 'No message'),
+      h('dt', null, 'Shipped'), h('dd', null, fmtWhen(r.at)),
+      r.commit_sha ? h('dt', null, 'Commit') : null, r.commit_sha ? h('dd', null, String(r.commit_sha).slice(0, 7)) : null,
+      h('dt', null, 'Version'), h('dd', null, r.version_id)),
+    h('p', { class: 'bo-where' }, 'It takes about a minute. Database changes made since then stay as they are, and the next merge to main ships over it. Main itself is not changed: revert the change there too, or it ships again.'),
+    btn('Roll back', { kind: 'yes', icon: 'undo', onClick: () => {
+      const x = document.querySelector('.l7-sheet .l7-x'); if (x) x.click();
+      onGo(r);
+    } }));
+  sheet7({ title: 'Roll back ' + M.targetWords(r.target).toLowerCase() + '?', body });
+}
+
 export default {
   title: 'Back office',
   controls: [],
@@ -73,7 +97,7 @@ export default {
     const alive = () => my === TICKET && el.isConnected;
     addStyles('backoffice', CSS);
     if (isSample()) setWriter(sampleWrite);
-    ctx.setHead && ctx.setHead({ title: 'Back office', sub: 'Errors and uptime' });
+    ctx.setHead && ctx.setHead({ title: 'Back office', sub: 'Errors, uptime and releases' });
     const root = h('div', { class: 'l7 bo' }, pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), skeleton7('tiles'));
     el.replaceChildren(root);
     let DATA = null;
@@ -86,6 +110,13 @@ export default {
         if (DATA) DATA.summary.open = DATA.errors.filter(x => x.open).length;
         draw();
         toast7({ text: undo ? 'Opened again.' : 'Marked fixed. It opens again if it happens again.' });
+      } catch (err) { toast7({ text: errText(err) }); }
+    };
+
+    const rollBack = async r => {
+      try {
+        await write('backoffice.rollback', { id: r.id });
+        toast7({ text: `Roll back started. ${M.targetWords(r.target)} is back on that release in about a minute.` });
       } catch (err) { toast7({ text: errText(err) }); }
     };
 
@@ -132,7 +163,22 @@ export default {
           : h('p', { class: 'bo-where' }, 'No outages in the last 14 days.'));
       }
 
-      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard);
+      const rel = d.releases || {};
+      const relCard = card({ title: 'Releases', win: 'Only main ships', answer: M.releasesAnswer(rel) });
+      if (!rel.set_up) {
+        relCard.append(stateBox({ kind: 'stale', title: 'Releases are not recorded yet', text: 'They start the first time main ships after the GitHub key is added. Every release then shows here with a Roll back button.' }));
+      } else {
+        if (!rel.roll_back_ready) relCard.append(h('p', { class: 'bo-where' }, 'Roll back needs one more GitHub key before the button works.'));
+        for (const g of M.releaseGroups(rel.list)) {
+          relCard.append(h('div', { class: 'bo-rel' }, h('h3', null, g.name), h('ul', null, g.rows.map(r => h('li', null,
+            h('div', null, h('span', { class: 'bo-msg' }, r.message || (r.commit_sha ? 'Commit ' + String(r.commit_sha).slice(0, 7) : 'Release')),
+              h('span', { class: 'bo-where' }, fmtWhen(r.at) + ' · ' + M.kindWords(r))),
+            r.kind === 'hand' ? h('span', { class: 'bo-tag hand' }, r.live ? 'Live, not from main' : 'Not from main') : r.live ? h('span', { class: 'bo-tag live' }, 'Live') : null,
+            r.can_roll_back && rel.roll_back_ready ? btn('Roll back', { kind: 'quiet', onClick: () => rollSheet(r, rollBack) }) : null)))));
+        }
+      }
+
+      root.replaceChildren(pageAsk({ q: `Is ${APP_NAME} up, and is anything breaking for anyone?` }), h('p', { class: 'l7-ans' }, M.answerLine(d)), tiles, errCard, upCard, relCard);
     };
 
     readAll().then(r => {
