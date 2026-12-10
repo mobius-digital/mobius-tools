@@ -31,6 +31,14 @@ export const RELEASES = [
           ['Old links work.', 'A saved link to an old page still opens the right place.'],
         ],
         link: { line: 'ads', tab: 'channels' } },
+      { id: 'home-one-card', tag: 'Improved', where: 'Home', title: 'Sales, spend, MER and cost per new customer in one card',
+        text: 'The top of Home is one card: store sales, ad spend, MER and cost per new customer side by side, with one chart under them for the dates you picked.',
+        bullets: [
+          ['Point at a day.', 'The chart shows all four numbers for that day in one box.'],
+          ['Tap a number.', 'The chart switches to it. Store sales is the default, and your pick is remembered.'],
+          ['Today by the hour.', 'Pick Today and the chart goes hour by hour, so the separate Today so far card is gone. Sales by day is gone too: the main chart does its job.'],
+        ],
+        link: { line: 'home', tab: 'index' } },
       { id: 'backoffice', tag: 'New', who: 'owner', where: 'Agency > Back office', title: `See what breaks, and whether ${APP_NAME} is up`,
         text: 'Every error anyone hits on a screen or in the engine is listed once, with how often, who and where. Mark one fixed and it opens again if it comes back.',
         bullets: [

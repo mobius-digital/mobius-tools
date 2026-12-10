@@ -282,3 +282,87 @@ export function heroEmptyText(m) {
   if (m && m.state === 'error') return 'No store sales: the store read did not answer. ' + (note || '');
   return 'No store sales for these dates yet' + (note ? ': ' + note.replace(/^./, c => c.toLowerCase()).replace(/\.$/, '') : '') + '.';
 }
+
+/* ======================= the main card (Cole 12-10: one card, four numbers, one chart) ======================= */
+
+/** The four numbers by day from the three day series Home already reads (Store sales, Ad spend, New customers; each
+    [{ date, value }], value null when that day was not read). -> [{ date, sales, spend, nc, mer, cac }], dates the
+    union, oldest first. MER = store sales over ad spend that day; cost per new customer = ad spend over new customers
+    that day. A part that is missing, or a bottom of 0, leaves a gap (null), never a fake zero. */
+export function dayRows({ sales = [], spend = [], nc = [] } = {}) {
+  const val = s => new Map((s || []).filter(p => p && p.date).map(p => [p.date, okNum(p.value) ? +p.value : null]));
+  const S = val(sales), P = val(spend), N = val(nc);
+  const dates = [...new Set([...S.keys(), ...P.keys(), ...N.keys()])].sort();
+  return dates.map(date => {
+    const s = S.has(date) ? S.get(date) : null, p = P.has(date) ? P.get(date) : null, n = N.has(date) ? N.get(date) : null;
+    return { date, sales: s, spend: p, nc: n, mer: s != null && p > 0 ? s / p : null, cac: p != null && n > 0 ? p / n : null };
+  });
+}
+
+/** Day rows grouped by 'day', 'week' (Monday first) or 'month': sums per bucket. A ratio counts only the days that
+    have both of its parts (a week with one day of spend missing is that week's other days), so a gap never pulls a
+    ratio up or down. -> [{ from, to, days, sales, spend, nc, mer, cac }] */
+export function bucketRows(rows = [], grain = 'day') {
+  const keyOf = d => {
+    if (grain === 'day') return d;
+    if (grain === 'month') return d.slice(0, 7) + '-01';
+    const t = new Date(d + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - ((t.getUTCDay() + 6) % 7)); return t.toISOString().slice(0, 10);
+  };
+  const out = [];
+  for (const r of rows) {
+    const k = keyOf(r.date);
+    let b = out[out.length - 1];
+    if (!b || b.key !== k) out.push(b = { key: k, from: r.date, to: r.date, days: 0, s: [], p: [], n: [], ms: 0, mp: 0, mOk: false, cp: 0, cn: 0, cOk: false });
+    b.to = r.date; b.days++;
+    if (r.sales != null) b.s.push(r.sales);
+    if (r.spend != null) b.p.push(r.spend);
+    if (r.nc != null) b.n.push(r.nc);
+    if (r.sales != null && r.spend != null) { b.ms += r.sales; b.mp += r.spend; b.mOk = true; }
+    if (r.spend != null && r.nc != null) { b.cp += r.spend; b.cn += r.nc; b.cOk = true; }
+  }
+  const tot = a => (a.length ? r2(a.reduce((t, v) => t + v, 0)) : null);
+  return out.map(b => ({ from: b.from, to: b.to, days: b.days, sales: tot(b.s), spend: tot(b.p), nc: tot(b.n),
+    mer: b.mOk && b.mp > 0 ? b.ms / b.mp : null, cac: b.cOk && b.cn > 0 ? b.cp / b.cn : null }));
+}
+
+/** Today hour by hour for the main card, from metrics.todayByHour's hours ({ hour, sales, spend, running }). Hours
+    after nowHour (the last hour read, or the brand's clock) are still to come: no numbers. An hour before that with
+    no row is a gap. MER is the hour's own; running is MER so far (null while spend is too small to mean anything).
+    New customers are not read by the hour, so cost per new customer is always a gap here. -> 24 rows. */
+export function hourRows(hours = [], nowHour = null) {
+  const by = new Map((hours || []).filter(x => x && Number.isFinite(+x.hour)).map(x => [+x.hour, x]));
+  const last = by.size ? Math.max(...by.keys()) : -1;
+  const now = Number.isFinite(+nowHour) && nowHour != null ? Math.max(+nowHour, last) : last;
+  return Array.from({ length: 24 }, (_, hour) => {
+    const x = by.get(hour), next = hour > now;
+    const s = x && okNum(x.sales) ? +x.sales : null, p = x && okNum(x.spend) ? +x.spend : null;
+    return { hour, next, sales: next ? null : s, spend: next ? null : p, nc: null, mer: !next && s != null && p > 0 ? s / p : null,
+      running: !next && x && okNum(x.running) ? +x.running : null, cac: null };
+  });
+}
+
+/** The main card's answer line parts: store sales, ad spend, MER and cost per new customer, or null when there is no
+    store sales number (the card says why instead). */
+export function mainAnswer({ sales, spend, mer, cac } = {}) {
+  if (!okNum(sales)) return null;
+  return { sales: +sales, spend: okNum(spend) ? +spend : null, mer: okNum(mer) ? +mer : null, cac: okNum(cac) ? +cac : null };
+}
+
+/** The main card's tooltip for one day, week, month or hour: all four numbers, the charted one marked (cls 'cur'),
+    the period before for that bar when there is one, and the new customers count as a note. r: a bucketRows or
+    hourRows row; fmt: { money, ratio, count }. -> { title, lines: [{ cls, label, value }], note } (metric/v7 hoverLayer).
+    A missing number is null (the box says No data), never $0. */
+export function mainTip(r, { pick = 'sales', grain = 'day', name = '', merWord = 'MER', prev = null, prevName = 'The period before', fmt } = {}) {
+  const f = (v, k) => (v == null ? null : fmt[k](v));
+  if (!r || r.next) return { title: name, lines: [], note: 'Still to come' };
+  const hour = grain === 'hour';
+  const lines = [
+    { cls: pick === 'sales' ? 'cur' : 'none', label: 'Store sales', value: f(r.sales, 'money') },
+    { cls: pick === 'spend' ? 'cur' : 'none', label: 'Ad spend', value: f(r.spend, 'money') },
+    { cls: pick === 'mer' ? 'cur' : 'none', label: hour ? merWord + ' so far' : merWord, value: f(hour ? r.running : r.mer, 'ratio') },
+    { cls: pick === 'cac' ? 'cur' : 'none', label: 'Cost per new customer', value: hour ? 'Not by the hour' : f(r.cac, 'money') },
+  ];
+  if (prev != null) lines.push({ cls: 'cmp', label: prevName, value: f(prev, 'money') });
+  const note = hour ? 'New customers are not read by the hour' : r.nc != null ? fmt.count(r.nc) + ' new customers' : 'New customers not read';
+  return { title: name, lines, note };
+}

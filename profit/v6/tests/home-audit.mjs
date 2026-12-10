@@ -41,7 +41,8 @@ await ok('13: today with no store read is "No store read yet today", a real $0 h
   assert.equal(HD.merNote({ value: null, scope: 'all', includes: 'x' }), null);
   assert.match(read('pages/home/v7.js'), /HD\.merNote\(mer\)/);
   /* phones hide the tile sub lines (767px and under) but never the MER label (Fable 12-06) */
-  assert.equal((read('pages/home/v7.js').match(/l7-mernote/g) || []).length, 4, 'every MER label carries l7-mernote');
+  /* the main card (12-10) has one MER number left (the glass and Today so far are gone): its label carries l7-mernote */
+  assert.equal((read('pages/home/v7.js').match(/l7-mernote/g) || []).length, 1, 'every MER label carries l7-mernote');
   assert.match(read('v7-system.css'), /\.l7-home \.l7-hstats \.l7-wn\.l7-mernote \{ display: block; \}/);
   assert.match(read('pages/home/v7.js'), /No store read yet today/);
 });
@@ -78,17 +79,20 @@ await ok('21: shares add up to exactly 100%, and every brand gets Meta, Google, 
 
 await ok('28 and 42: one bar has no Best or Average line; the period-before line is in the legend', () => {
   const v7 = read('pages/home/v7.js');
-  assert.match(v7, /if \(cur\.length > 1\) el\.insertBefore\(h\('p', \{ class: 'l7-ans' \}, 'Best '/);
-  assert.match(v7, /The period before \(dashed, or a line in a taller bar\)/);
-  assert.match(v7, /this\.win\.preset === 'today' \? null : h\('div', \{ class: 'l7-quad' \}/, 'Today so far does not repeat the hero on the Today window');
+  /* 12-10: Sales by day and Today so far are folded into the main card; the period before is in its legend */
+  assert.doesNotMatch(v7, /salesCard\(|todayCard\(/, 'no separate Sales by day or Today so far card');
+  assert.match(v7, /const prevName = cmp === 'year' \? 'Last year'/);
+  assert.match(v7, /prev \? h\('span', null, h\('i', \{ class: 'sw '/, 'the period before has its own legend key');
 });
 
 await ok('19, 29, 41: the shared panel opens from Home, the glass pick is one for every brand, Data only drops the AI card', async () => {
   const v7 = read('pages/home/v7.js');
   assert.match(v7, /import\('\.\.\/metric\/index\.js'\)/);
-  assert.match(v7, /'aria-label': 'Open Store sales'/);
-  assert.match(v7, /const GLASS_KEY = 'home7:glass'/);
-  assert.match(v7, /const fourth = L\.glass === 'cac' \? 'store_mer' : 'cac'/);
+  /* 12-10: the glass is gone (all four numbers show at once); the Open button opens the charted number's panel, and
+     which number the chart draws is one pick for every brand */
+  assert.match(v7, /'Open ' \+ label\(pick\)/);
+  assert.match(v7, /this\.openMetric\(MAIN\.find\(m => m\.id === pick\)\.key\)/);
+  assert.match(v7, /export const CHART_KEY = 'home7:chart'/);
   assert.doesNotMatch(v7, /Suggestions are off for this brand/);
   const { saveSetting, settingNow } = await import('../data.js');
   saveSetting('home7:glass', 'cac');

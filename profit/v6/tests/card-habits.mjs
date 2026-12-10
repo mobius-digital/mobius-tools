@@ -225,27 +225,54 @@ await ok('Home metric tile: tone and arrow from the read (spend has no green, a 
   assert.match(text(rate), /Up 2 pts/); assert.match(text(rate), /a week back/);
   assert.match(fs.readFileSync(path.join(ROOT, 'pages/home/v7.js'), 'utf8'), /change: c\.deltaPct \?\? null, better: c\.better \?\? null, pts: m\.format === 'pct', word: compareWords\(c\.window\)/);
 });
-await ok('Home Sales by day: a slow read for an old pick never writes over a newer one, and no stale answer is left', async () => {
-  const series = (from, n, v) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); return { date: d.toISOString().slice(0, 10), value: v + i }; });
+/* 12-10: Sales by day and Today so far became the main card; its over time window keeps the same habit */
+const series = (from, n, v) => Array.from({ length: n }, (_, i) => { const d = new Date(from + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + i); return { date: d.toISOString().slice(0, 10), value: v + i }; });
+const fake = (key, w, note) => ({ key, value: 100, format: key === 'store_mer' ? 'ratio' : 'money', state: 'ok', label: key, series: series(w.from, 7, 10), seriesNote: note || null, compare: null });
+const chartTitle = el => text(find(el, 'l7-one-ch')[0].children[0]);
+await ok('Home main card: a slow read for an old pick never draws over a newer one', async () => {
   const waits = [];
-  const x = home((key, w) => new Promise(r => waits.push({ w, r })));
+  const x = home((key, w) => (w.from === WIN.from ? Promise.resolve(fake(key, w)) : new Promise(r => waits.push({ key, w, r }))));
   const H2 = await import('../kit/habits.js');
   H2.trendStore({ get: () => null, set: () => {} });
-  const el = x.salesCard();
+  const el = x.hero();
+  await tick(); await tick();
+  assert.equal(chartTitle(el), 'Store sales by day');
   const chips = find(el, 'l7-trend')[0].children.filter(c => c && c.nodeType === 1);
   await chips[0].fire('click');
   await document.body.all(b => b.tagName === 'BUTTON' && /Last 90 days/.test(text(b)))[0].fire('click');
   await chips[0].fire('click');
   await document.body.all(b => b.tagName === 'BUTTON' && /Match the dates/.test(text(b)))[0].fire('click');
-  assert.equal(waits.length, 3, 'three reads: first paint, 90 days, back to the dates');
-  waits[2].r({ value: 1, state: 'ok', series: series('2026-12-03', 7, 100) });
   await tick();
-  waits[1].r({ value: 1, state: 'ok', series: series('2026-09-11', 90, 500) });
-  waits[0].r({ value: 1, state: 'ok', series: [] });
+  assert.ok(waits.length >= 3, 'the 90 day reads went out');
+  waits.forEach(wt => wt.r(fake(wt.key, wt.w, 'NINETY DAY READ')));
   await tick(); await tick();
-  const ans = find(el, 'l7-ans');
-  assert.equal(ans.length, 1, 'one answer line');
-  assert.match(text(ans[0]), /Best day/, 'the answer is the newest pick (days), not the 90 day read (weeks)');
-  assert.equal(text(el.querySelector('h2')), 'Sales by day');
+  assert.equal(chartTitle(el), 'Store sales by day', 'the newest pick (the dates) names the chart');
+  assert.equal(find(el, 'l7-one-note').length, 0, 'the old 90 day read drew nothing');
+});
+await ok('Home main card: pressing a number switches the chart, and the pick is saved', async () => {
+  const { saveSetting, settingNow } = await import('../data.js');
+  saveSetting('home7:chart', null);
+  const x = home(async (key, w) => fake(key, w));
+  const el = x.hero();
+  await tick(); await tick();
+  const tiles = find(el, 'l7-pick');
+  assert.deepEqual(tiles.map(t => t.dataset.pick), ['sales', 'spend', 'mer', 'cac'], 'four numbers, sales first');
+  assert.equal(tiles[0].getAttribute('aria-pressed'), 'true');
+  await tiles[2].fire('click'); await tick();
+  assert.equal(chartTitle(el), 'MER by day');
+  assert.equal(tiles[2].getAttribute('aria-pressed'), 'true'); assert.equal(tiles[0].getAttribute('aria-pressed'), 'false');
+  assert.equal(settingNow('home7:chart'), 'mer');
+  await tiles[3].fire('click'); await tick();
+  assert.equal(chartTitle(el), 'Cost per new customer by day');
+  saveSetting('home7:chart', null);
+});
+await ok('Home main card: the Today window charts hour by hour, with no over time control', async () => {
+  const today = { ...WIN, from: '2026-12-10', to: '2026-12-10', days: 1, preset: 'today', partial: true, label: 'Today' };
+  const x = new Home7(new El('div'), { win: today, compare: 'none' }, { brand: { id: 'b1', slug: 'b1', name: 'B1', tz: 'America/Chicago' }, today: '2026-12-10' });
+  x.metric = async (key, w) => fake(key, w);
+  const el = x.hero();
+  await tick(); await tick(); await tick();
+  assert.equal(find(el, 'l7-trend').length, 0, 'no over time chips on Today');
+  assert.match(chartTitle(el), /by hour$/);
 });
 done('card-habits');

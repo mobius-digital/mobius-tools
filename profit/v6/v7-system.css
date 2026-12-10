@@ -1775,6 +1775,41 @@ button.l7-ad:focus-visible, button.l7-sr-score:focus-visible { outline: 2px soli
 /* a phone keeps the four tiles two across; the breakdown lines move into each tile's pop-up */
 @media (max-width: 767px) { .l7-home .l7-hstats .l7-wn { display: none; } .l7-home .l7-hstats .l7-wn.l7-mernote { display: block; } }
 /* the Store MER label (what its top and bottom hold) is part of the number: it stays on a phone */
+/* Home's main card (Cole 12-10): four numbers that pick the chart, the chart, the fold. The glass is gone, so the
+   head needs no room for it; a phone keeps the four numbers 2 x 2 and the new customers line (l7-keep) */
+.l7-hero.l7-one { min-height: 0; }
+.l7-hero.l7-one .l7-card-h { padding-right: 12px; }
+.l7-one .l7-hero-ans { margin: 0; padding: 0 12px 16px; color: var(--hero-ink-2); max-width: 72ch; text-wrap: pretty; }
+.l7-one .l7-hero-ans b { color: var(--hero-ink); font-weight: 700; }
+.l7-one .l7-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 44px; min-width: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: transform var(--d-press, .12s) var(--ease-out); }
+.l7-one .l7-pick:active { transform: scale(.98); }
+.l7-one .l7-pick.on { box-shadow: inset 0 0 0 2px var(--ink); }
+.l7-one .l7-pick:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.l7-one .l7-pick .l7-vs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; font-size: var(--t1); color: var(--ink-2); }
+.l7-one .l7-pick .l7-vs .l7-state { margin-top: 0; }
+.l7-one-ch { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; padding: 20px 12px 8px; }
+.l7-one-ch h3 { margin: 0; font-size: var(--t2); font-weight: 650; color: var(--hero-ink); }
+.l7-one-ch .sp { flex: 1; }
+.l7-one-ch .l7-btn { height: 44px; }
+.l7-one-lg { display: inline-flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--t1); color: var(--hero-ink-2); }
+.l7-one-lg span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.l7-one-lg .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.l7-one-lg .sw.bar { background: var(--data); }
+.l7-one-lg .sw.cmpb { background: var(--v7-cmp); }
+.l7-one-lg .sw.ln { height: 0; width: 14px; border-radius: 0; border-top: 2.25px solid var(--data); }
+.l7-one-lg .sw.dsh { height: 0; width: 14px; border-radius: 0; border-top: 2px dashed var(--v7-cmp); }
+.l7-one-lg .sw.gl { height: 0; width: 14px; border-radius: 0; border-top: 1.25px dashed var(--ink-2); }
+.l7-one-chart { padding: 0 12px 4px; min-height: 240px; min-width: 0; }
+.l7-one-chart .l7-hero-one { margin: 48px 0; }
+.l7-one-chart .l7-tbl { background: color-mix(in oklab, var(--surface) 86%, transparent); border-radius: var(--r2); }
+.l7-one-note { margin: 8px 0 0; }
+.l7-one .l7-how { margin: 8px 12px 0; }
+@media (max-width: 767px) {
+  .l7-one .l7-four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .l7-home .l7-hstats .l7-wn.l7-keep { display: block; }
+  .l7-one-ch { padding-top: 16px; }
+  .l7-one-ch .l7-btn { width: 100%; }
+}
 /* Where sales came from: the channel table's name cell */
 .l7-chn { display: inline-flex; align-items: center; gap: 10px; }
 .l7-chn .mk { width: 10px; height: 10px; border-radius: 50%; flex: none; }
