@@ -219,31 +219,19 @@
       "autoPort": false
     },
     {
-      "name": "locus-email",
+      "name": "locus-v7-channels",
       "runtimeExecutable": "python",
       "runtimeArgs": [
         "-m",
         "http.server",
-        "8774",
+        "8776",
         "--bind",
         "127.0.0.1",
         "--directory",
         "profit"
       ],
-      "port": 8774,
+      "port": 8776,
       "autoPort": false
-    },
-    {
-      "name": "creative-sample",
-      "runtimeExecutable": "python",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8777",
-        "--directory",
-        "profit"
-      ],
-      "port": 8777
     }
   ]
 }
