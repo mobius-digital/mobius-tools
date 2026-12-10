@@ -529,7 +529,11 @@ class Meta7 {
     if (!this.trendReads.has(key)) {
       const w = windowFor(this.b, { preset: 'custom', from: span.from, to: span.to });
       const opts = { compare: 'none', model: this.d.model };
-      const p = Promise.all([platformSpend(this.b, 'meta', w, opts), creditedSales(this.b, 'meta', w, opts)]).then(([spend, sales]) => ({ spend, sales, w }));
+      const p = Promise.all([platformSpend(this.b, 'meta', w, opts), creditedSales(this.b, 'meta', w, opts)]).then(([spend, sales]) => {
+        if (spend.state === 'error') throw new Error(spend.stateNote || 'Meta spend did not load.');
+        if (sales.state === 'error') throw new Error((sales.stateNote || 'Meta sales credit did not load') + ' for this window. Try a shorter one.');
+        return { spend, sales, w };
+      });
       p.catch(() => this.trendReads.delete(key));
       this.trendReads.set(key, p);
     }
@@ -552,7 +556,7 @@ class Meta7 {
       const { grain, rows, leadSpend } = this.days(d, span ? span.grain : null);
       const h2 = el.querySelector('h2'); if (h2) h2.textContent = 'Spend and sales by ' + word(grain);
       const pill = el.querySelector('.l7-win'); if (pill) pill.textContent = longer ? span.label : winText(w);
-      if (rows.length < 2) return out.replaceChildren(h('p', { class: 'l7-note' }, w.partial && !longer ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.'));
+      if (rows.length < 2) return out.replaceChildren(h('p', { class: 'l7-note' }, longer ? 'Meta had no spend or sales in ' + span.label + '.' : w.partial ? 'Today so far. The day by day line needs two days or more.' : 'One day: pick a longer range for the day by day line.'));
       const { spend, sales } = d, ro = longer ? null : this.d.ro;
       const salesOk = sales.state !== 'error' && okN(sales.value);
       const labels = rows.map(r => (grain === 'day' ? md(r.from) : grain === 'week' ? 'Week of ' + md(r.from) : MON[+r.from.slice(5, 7) - 1] + ' ' + r.from.slice(0, 4)));
@@ -561,7 +565,7 @@ class Meta7 {
       const spendTotal = okN(spend.value) ? +spend.value : rows.reduce((a, r) => a + (+r.spend || 0), 0);
       const roTotal = longer ? (leadSpend || !salesOk ? null : div(+sales.value, spendTotal)) : salesOk && okN(ro && ro.value) ? +ro.value : null;
       out.replaceChildren(withTable(chart, {
-        cols: [{ key: 'd', label: grain === 'day' ? 'Day' : 'Week', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
+        cols: [{ key: 'd', label: grain === 'day' ? 'Day' : grain === 'week' ? 'Week' : 'Month', keep: true, sort: false }, { key: 'spend', label: 'Spend', num: true, keep: true, fmt: money }, { key: 'sales', label: 'Sales', num: true, keep: true, fmt: money }, { key: 'roas', label: leadSpend ? 'ROAS, sales campaigns' : 'ROAS', num: true, fmt: ratio }],
         rows: rows.map((r, i) => ({ d: labels[i], spend: r.spend, sales: r.sales, roas: div(r.sales, r.base) })),
         total: { d: 'Total', spend: spendTotal, sales: salesOk ? +sales.value : null, roas: roTotal },
       }, { label: 'Show spend and sales as' }));
@@ -572,6 +576,7 @@ class Meta7 {
     };
     const paint = () => {
       const my = ++ticket;
+      el.querySelectorAll('.l7-card-h > .l7-view-sw').forEach(x => x.remove());
       const span = trendWindow(w, tc);
       if (!span || span.matched) return draw(this.d, span, false);
       out.replaceChildren(h('p', { class: 'l7-note', 'aria-live': 'polite' }, 'Reading Meta spend and sales for ' + span.label + '.'), skeleton7('line'));

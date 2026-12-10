@@ -49,7 +49,12 @@ export function renderChannels7(el, ctx, d) {
     const key = span.from + '/' + span.to;
     if (!longer.has(key)) {
       const w = windowFor(brand, { preset: 'custom', from: span.from, to: span.to });
-      const p = channelSeries(brand, w, model, paidOf(t)); p.catch(() => longer.delete(key)); longer.set(key, p);
+      /* every platform failing is an error (Try again), never an empty chart; the page's own load keeps swallowing */
+      const p = channelSeries(brand, w, model, paidOf(t)).then(all => {
+        if (all.length && all.every(x => x.failed)) throw new Error(all[0].note || 'The ad platforms did not answer.');
+        return all.filter(x => !x.failed);
+      });
+      p.catch(() => longer.delete(key)); longer.set(key, p);
     }
     return longer.get(key);
   };
@@ -66,14 +71,17 @@ export function renderChannels7(el, ctx, d) {
     tt.sort((a, b) => b.v - a.v);
     if (!tt.length || !tt[0].v) return 'No paid channel ' + (k === 'sales' ? 'was credited with sales.' : 'spent.');
     const sum = tt.reduce((a, x) => a + x.v, 0);
-    return tt[0].s.label + ' ' + (k === 'sales' ? 'brought the most sales' : 'took the most spend') + ', ' + money(tt[0].v) + ' of ' + money(sum) + ' (' + Math.round((tt[0].v / sum) * 100) + '%).'; };
-  const pick = seg({ label: 'Show', value: 'sales', items: [{ id: 'sales', label: 'Sales' }, { id: 'spend', label: 'Spend' }], onChange: v => { metric = v; draw(); } });
-  const cc = card({ title: 'Ad sales by channel, by ' + grainWord(cs.g), win: span0 && !span0.matched ? span0.label : winText(win), sub: 'Each paid channel’s credited sales, or its spend, over time. One line per channel. The chart can reach further back than the dates at the top.', answer: answerFor('sales'), head: cs.series.length ? pick : null });
+    return tt[0].s.label + ' ' + (k === 'sales' ? 'brought the most sales' : 'took the most spend') + ', ' + money(tt[0].v) + ' of ' + money(sum) + (shown === 'match' ? '' : ' across the channels charted') + ' (' + Math.round((tt[0].v / sum) * 100) + '%).'; };
+  const pick = seg({ label: 'Show', value: 'sales', items: [{ id: 'sales', label: 'Sales' }, { id: 'spend', label: 'Spend' }], onChange: v => { metric = v; if (!pending) draw(); } });
+  let pending = false;
+  const cc = card({ title: 'Ad sales by channel, by ' + grainWord(cs.g), win: span0 && !span0.matched ? span0.label : winText(win), sub: 'Each paid channel’s credited sales, or its spend, over time. One line per channel. The chart can reach further back than the dates at the top.', answer: answerFor('sales'), head: pick });
   const title = cc.querySelector('.l7-card-h h2'), answer = cc.querySelector('.l7-ans'), pill = cc.querySelector('.l7-win');
   const slot = h('div');
   let label = span0 && !span0.matched ? span0.label : winText(win);
   const draw = () => {
     if (pill) pill.textContent = label;
+    pick.hidden = !cs.series.length;
+    if (answer) answer.hidden = false;
     if (!cs.series.length) { slot.replaceChildren(stateBox({ kind: 'empty', title: 'No paid channel ran in ' + label })); return; }
     const k = metric;
     const series = cs.series.map(s => ({ label: s.label, color: s.color, values: s[k] }));
@@ -87,10 +95,14 @@ export function renderChannels7(el, ctx, d) {
   const repaint = () => {
     const my = ++ticket;
     const span = trendWindow(win, trendPick);
+    pending = false;
     if (!span || span.matched) { cs = chartSeries(plats, win.days || 30, span ? span.grain : null); shown = 'match'; label = winText(win); draw(); return; }
+    pending = true;
+    if (answer) answer.hidden = true;
+    if (pill) pill.textContent = span.label;
     slot.replaceChildren(h('p', { class: 'l7-note', 'aria-live': 'polite' }, 'Reading channel sales and spend for ' + span.label + '.'), skeleton7('line'));
-    readLonger(span).then(all => { if (my !== ticket) return; cs = chartSeries(all.filter(p => p.rows.length), span.days, span.grain); shown = span.span; label = span.label; draw(); },
-      e => { if (my === ticket) slot.replaceChildren(stateBox({ kind: 'error', title: 'The longer window did not load', text: (e && e.message) || 'Try again in a moment.', action: 'Try again', onAction: repaint })); });
+    readLonger(span).then(all => { if (my !== ticket) return; pending = false; cs = chartSeries(all.filter(p => p.rows.length), span.days, span.grain); shown = span.span; label = span.label; draw(); },
+      e => { if (my === ticket) { pick.hidden = true; slot.replaceChildren(stateBox({ kind: 'error', title: 'The longer window did not load', text: (e && e.message) || 'Try again in a moment.', action: 'Try again', onAction: repaint })); } });
   };
   const ctl = trendControl({ value: trendPick, onChange: v => { trendPick = setTrend(v); repaint(); } });
   cc.append(h('div', { class: 'l7-twrap' }, ctl, byState(() => { if (shown === 'match') draw(); else { cs = { g: 'day', labels: [], full: [], series: [] }; repaint(); } return slot; }, { loading: () => skeleton7('bars') })),

@@ -67,10 +67,11 @@ export async function channelSeries(brand, win, model, paid) {
   return Promise.all(paid.map(async r => {
     const p = r.id;
     const [sl, sp] = await Promise.all([creditedSales(brand, p, win, opts).catch(() => null), platformSpend(brand, p, win, opts).catch(() => null)]);
+    const bad = x => !x || x.state === 'error';
     const by = new Map();
     ((sp && sp.series) || []).forEach(x => by.set(x.date, { date: x.date, spend: x.value, sales: null }));
     ((sl && sl.series) || []).forEach(x => { const o = by.get(x.date) || { date: x.date, spend: null }; o.sales = x.value; by.set(x.date, o); });
-    return { id: p, label: r.label, rows: [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1)) };
+    return { id: p, label: r.label, failed: bad(sl) && bad(sp), note: (sp && sp.stateNote) || (sl && sl.stateNote) || '', rows: [...by.values()].sort((a, b) => (a.date < b.date ? -1 : 1)) };
   }));
 }
 

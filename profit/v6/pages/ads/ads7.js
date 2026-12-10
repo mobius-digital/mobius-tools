@@ -188,7 +188,11 @@ export function spendCard({ name, rows, win, cur, model, prevSpend = null, brand
     if (!kept.has(key)) {
       const w = windowFor(brand, { preset: 'custom', from: span.from, to: span.to });
       const opts = { compare: 'none', model };
-      const p = Promise.all([platformSpend(brand, platform, w, opts), creditedSales(brand, platform, w, opts)]).then(([sp, sl]) => ({ w, rows: dayRows(sp.series, sl.series) }));
+      const p = Promise.all([platformSpend(brand, platform, w, opts), creditedSales(brand, platform, w, opts)]).then(([sp, sl]) => {
+        if (sp.state === 'error') throw new Error(sp.stateNote || name + ' spend did not load.');
+        if (sl.state === 'error') throw new Error((sl.stateNote || name + ' sales credit did not load') + ' for this window. Try a shorter one.');
+        return { w, rows: dayRows(sp.series, sl.series) };
+      });
       p.catch(() => kept.delete(key)); kept.set(key, p);
     }
     if (answer) answer.hidden = true;
