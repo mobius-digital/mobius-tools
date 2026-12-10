@@ -30,6 +30,7 @@ export function sampleBackoffice(state) {
     },
     releases: sampleReleases(state),
     test_copy: sampleTestCopy(state),
+    jobs: sampleJobs(state),
   };
 }
 
@@ -61,4 +62,14 @@ function sampleTestCopy(state) {
   ] };
   return { here: false, url: 'https://dev.example.com/', last: { target: 'mobiuslocus-site-staging', at: ago(34), message: 'Back office step 2' },
     targets: [], previews: [{ pr: 602, at: ago(12), message: 'Back office step 3: test copy and previews', url: 'https://pr-602.example.com/', targets: ['a', 'b', 'c', 'd'] }] };
+}
+
+function sampleJobs(state) {
+  if (state === 'off') return { recorded: false, timers: [], jobs: [], late: [], failing: [] };
+  const t = (tick, label, m, late = false) => ({ tick, label, last_at: ago(m), mins: m, late, ok: true, error: null });
+  const j = (name, m, streak = 0, err = null) => ({ name, tick: 'hourly', last_at: ago(m), last_ok: streak ? 0 : 1, last_error: err, fail_streak: streak, ok_at: streak ? ago(m + 60 * streak) : ago(m), failing: streak >= 3 });
+  const jobs = state === 'empty' ? [j('briefs', 14), j('sync', 14), j('reports', 14)]
+    : [j('shopDaily', 14, 4, 'Shopify answered 429'), j('trybe', 14, 1, 'Discord answered 500'), j('briefs', 14), j('sync', 14), j('reports', 14)];
+  const failing = jobs.filter(x => x.failing).map(x => x.name);
+  return { recorded: true, timers: [t('five', 'Every 5 minutes', 2), t('hourly', 'Every hour', 14), t('nightly', 'Nightly (03:30 UTC)', 60 * 9)], jobs, late: [], failing };
 }

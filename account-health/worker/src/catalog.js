@@ -302,6 +302,12 @@ export const CATALOG = [
     why: 'A broken page gets fixed before a client opens it.',
     where: ['smoke.js:finish'],
     example: () => hm({ title: 'Fix the 2 failed Locus checks', summary: '2 of 140 checks failed this morning.', lines: [`${B1} · Website: no answer`, `${B2} · Email: timed out`], status: 'bad', buttons: [OPEN('Open Status')] }) }),
+  E('job_alarm', ALERTS, 'Scheduled job alarm', {
+    channel: 'Slack DM', who: 'The owner', kind: 'internal_alert', status: 'keep', onRenderer: false,
+    when: 'When a timer is late or a scheduled job failed 3 runs in a row, once when it starts and once when it works again (Back office step 4).',
+    why: 'A brief, sync or report that quietly stops running is found the same hour, not days later.',
+    where: ['worker.js:jobAlarmDeps'],
+    example: () => hm({ title: 'The shopDaily job failed its last 3 runs', summary: 'Shopify answered 429.', status: 'bad', buttons: [OPEN('Open Back office')] }) }),
   E('alarm_bridge_dm', ALERTS, 'Urgent alarm DM (until Dec 5)', {
     channel: 'Slack DM', who: "The brand's buyer and the owner", kind: 'internal_alert', status: 'keep', onRenderer: false,
     when: 'When an ad account is blocked or unpaid, a live campaign stopped spending, or ads spend with no store order for hours; once per thing per day, only until per person delivery copies go live on Dec 5.',

@@ -1,5 +1,6 @@
 import { syncAdStatus, adStatusAfterWrite, AD_STATUS_FIELDS, AD_STATUS_PAGE, AD_LIVEISH } from './adstatus.js';
 import { testCopyGuard, isTestCopy, heldCalls } from '../../../profit/worker/src/testcopy.js';
+import { recordTick, jobAlarmTick } from './jobs.js';
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
@@ -6506,6 +6507,14 @@ async function putSetting(env, key, value) {
  - `asUser` NEVER falls back to the bot. Sending as "Mobius Reports" when he
      asked for it to come from him is the wrong sender on a client message, and
      he would never know it happened. It fails loudly instead. */
+/* Job alarms go to the owner's Slack DM (jobs.js). A refused post throws, so the alarm is tried again next tick. */
+function jobAlarmDeps() {
+  return { getSetting, putSetting, say: async (env, text) => {
+    const r = await slackPost(env, OWNER_SLACK, text, null, { asUser: false, username: 'Locus back office' });
+    if (r && r.ok === false) throw new Error(r.error || 'Slack refused');
+  } };
+}
+
 async function slackPost(env, channel, text, blocks, opts = {}) {
   /* The body lives in sender.js (slackPostWith) so it can be tested offline; opts.kind picks the sender from the
      senders setting (Agency settings > Sending and notifications), opts.asUser alone works as before. */
@@ -8789,6 +8798,8 @@ const AH_APP = {
        tick below also runs it as a catch-up and pulls the results once a day. */
     if (event.cron === '*/5 * * * *') {
       env = meterEnv(env); subReset(env);
+      /* Job alarms (jobs.js, Back office step 4): this timer ran; say once when a timer is late or a job keeps failing. */
+      ctx.waitUntil(recordTick(env, 'five').then(() => jobAlarmTick(env, jobAlarmDeps())).catch(e => console.log('job alarms: ' + e.message)));
       /* Platform status (pulse.js, 2026-11-06): the outage monitor that was the separate Pulse worker. */
       ctx.waitUntil(pulseTick(env, { F: xfetch, slackApi, urgent: { raise: o => alertRaise(env, o), clear: (type, thing) => alertClear(env, type, thing) } }).then(r => { if (r.changes) return recordRun(env, 'lastPulse', r); }).catch(e => console.log('pulse: ' + e.message)));
       /* Social posting (settings feature:socialPosting): missing = on, today's behavior; 'off' parks it. */
@@ -8802,6 +8813,7 @@ const AH_APP = {
     if (event.cron === '0 * * * *') {
       env = meterEnv(env); subReset(env);
       ctx.waitUntil((async () => {
+        const tickStart = Date.now();
         // AT OR AFTER the configured hour, never an exact match. An exact match has
         // no way to recover from a single miss, and the misses are real: changing the
         // send time from 9 to 7 between 7am and 8am lost a whole day silently,
@@ -9000,10 +9012,13 @@ const AH_APP = {
         /* Last, on purpose: the photo library's untagged backlog gets whatever budget the hour left (assets.js tagBacklog). */
         ran.assetBacklog = await tagBacklog(env, () => subCanAfford(120)).catch(e => ({ error: e.message }));
         await recordRun(env, 'lastHourly', ran);
+        await recordTick(env, 'hourly', ran, Date.now() - tickStart);   // one p_job row per job (jobs.js)
       })());
     } else {
       env = meterEnv(env); subReset(env);
-      ctx.waitUntil(nightly(env));
+      const nightStart = Date.now();
+      ctx.waitUntil(nightly(env).then(() => recordTick(env, 'nightly', null, Date.now() - nightStart),
+        e => recordTick(env, 'nightly', null, Date.now() - nightStart, e && e.message || 'failed')));
     }
   },
 

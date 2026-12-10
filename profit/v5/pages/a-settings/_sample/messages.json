@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 107,
-  "notOnRenderer": 74,
-  "keep": 61,
+  "total": 108,
+  "notOnRenderer": 75,
+  "keep": 62,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -41,45 +41,144 @@
     "worker.js:sendBrief",
     "worker.js:editClientPost"
    ],
-   "from": "cole",
-   "fromLabel": "Pat",
+   "from": "locus",
+   "fromLabel": "Locus",
    "kindLabel": "Client daily",
    "example": {
-    "text": "Northlake Golf · Wed, Nov 25. Ahead of goal: $3,240 in sales against $3,000. Next: Black Friday ads go live tonight at 6pm.",
+    "text": "Northlake Golf · Wednesday, Nov 25. Sales $3,240, MER 2.70x.",
     "blocks": [
      {
       "type": "header",
       "text": {
        "type": "plain_text",
-       "text": "Northlake Golf · Wed, Nov 25"
+       "text": "Northlake Golf · Wednesday, Nov 25"
       }
-     },
-     {
-      "type": "section",
-      "text": {
-       "type": "mrkdwn",
-       "text": "Ahead of goal: $3,240 in sales against $3,000. Next: Black Friday ads go live tonight at 6pm."
-      }
-     },
-     {
-      "type": "section",
-      "fields": [
-       {
-        "type": "mrkdwn",
-        "text": "*Yesterday*\nSales: *$3,240*\nGoal: *$3,000*\nAd spend: *$1,200*\nMER: *2.70x*\naMER: *1.35x*"
-       },
-       {
-        "type": "mrkdwn",
-        "text": "*November so far*\nSales: *$61.2K*\nGoal: *$75K*\nAd spend: *$24K*\nMER: *2.55x*\naMER: *1.25x*"
-       }
-      ]
      },
      {
       "type": "context",
       "elements": [
        {
         "type": "mrkdwn",
-        "text": "Triple Whale · 2:10pm CT · aMER = new customer MER · ad spend by channel in the thread"
+        "text": "Sales = whole store · goal 2.50x MER, break-even 1.80x"
+       }
+      ]
+     },
+     {
+      "type": "divider"
+     }
+    ],
+    "attachments": [
+     {
+      "color": "#2EB67D",
+      "blocks": [
+       {
+        "type": "section",
+        "text": {
+         "type": "mrkdwn",
+         "text": "*Yesterday*"
+        }
+       },
+       {
+        "type": "context",
+        "elements": [
+         {
+          "type": "mrkdwn",
+          "text": "Wed, Nov 25"
+         }
+        ]
+       },
+       {
+        "type": "section",
+        "fields": [
+         {
+          "type": "mrkdwn",
+          "text": "Sales\n*$3,240*   _plan $3,000_"
+         },
+         {
+          "type": "mrkdwn",
+          "text": "Ad spend\n*$1,200*"
+         },
+         {
+          "type": "mrkdwn",
+          "text": "MER\n*2.70x*   _goal 2.50x_"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "color": "#ECB22E",
+      "blocks": [
+       {
+        "type": "section",
+        "text": {
+         "type": "mrkdwn",
+         "text": "*Week to date*"
+        }
+       },
+       {
+        "type": "context",
+        "elements": [
+         {
+          "type": "mrkdwn",
+          "text": "Nov 23 – 25"
+         }
+        ]
+       },
+       {
+        "type": "section",
+        "fields": [
+         {
+          "type": "mrkdwn",
+          "text": "Sales\n*$8,100*"
+         },
+         {
+          "type": "mrkdwn",
+          "text": "Ad spend\n*$3,600*"
+         },
+         {
+          "type": "mrkdwn",
+          "text": "MER\n*2.25x*"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "color": "#2EB67D",
+      "blocks": [
+       {
+        "type": "section",
+        "text": {
+         "type": "mrkdwn",
+         "text": "*November so far*"
+        }
+       },
+       {
+        "type": "context",
+        "elements": [
+         {
+          "type": "mrkdwn",
+          "text": "Nov 1 – 25"
+         }
+        ]
+       },
+       {
+        "type": "section",
+        "fields": [
+         {
+          "type": "mrkdwn",
+          "text": "Sales\n*$61,200*   _plan $75,000_"
+         },
+         {
+          "type": "mrkdwn",
+          "text": "Ad spend\n*$24,000*"
+         },
+         {
+          "type": "mrkdwn",
+          "text": "MER\n*2.55x*"
+         }
+        ]
        }
       ]
      }
@@ -2274,6 +2373,73 @@
           "text": {
            "type": "plain_text",
            "text": "Open Status"
+          },
+          "url": "https://example.test/locus"
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "job_alarm",
+   "group": "Alerts when something breaks",
+   "name": "Scheduled job alarm",
+   "channel": "Slack DM",
+   "who": "The owner",
+   "kind": "internal_alert",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "When a timer is late or a scheduled job failed 3 runs in a row, once when it starts and once when it works again (Back office step 4).",
+   "why": "A brief, sync or report that quietly stops running is found the same hour, not days later.",
+   "where": [
+    "worker.js:jobAlarmDeps"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Alerts to the team",
+   "example": {
+    "text": "The shopDaily job failed its last 3 runs. Shopify answered 429.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "The shopDaily job failed its last 3 runs"
+      }
+     }
+    ],
+    "attachments": [
+     {
+      "color": "#E01E5A",
+      "blocks": [
+       {
+        "type": "section",
+        "text": {
+         "type": "mrkdwn",
+         "text": "Shopify answered 429."
+        }
+       },
+       {
+        "type": "context",
+        "elements": [
+         {
+          "type": "mrkdwn",
+          "text": "2:10pm CT"
+         }
+        ]
+       },
+       {
+        "type": "actions",
+        "elements": [
+         {
+          "type": "button",
+          "action_id": "noop_open",
+          "text": {
+           "type": "plain_text",
+           "text": "Open Back office"
           },
           "url": "https://example.test/locus"
          }

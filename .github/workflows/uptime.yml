@@ -77,4 +77,15 @@ jobs:
             exit 1
           fi
           [ "$prev" = "failure" ] && say ":large_green_circle: Locus is back up. Site ${site_ms} ms, engine ${api_ms} ms."
+
+          # Job alarms from outside (Back office step 4): if the worker's own timers stopped, its 5-minute alarm cannot
+          # say so. The worker answers `say` only when the state changed, so this posts once per stop and once per start.
+          if [ -n "${BACKOFFICE_TOKEN:-}" ]; then
+            hb=$(curl -s -m 20 "$API/api/backoffice/heartbeat" -H "Authorization: Bearer $BACKOFFICE_TOKEN" || echo '{}')
+            echo "jobs: $hb"
+            msg=$(printf '%s' "$hb" | python3 -c 'import sys,json
+          try: print(json.load(sys.stdin).get("say") or "")
+          except Exception: print("")')
+            [ -n "$msg" ] && say "$msg"
+          fi
           exit 0
