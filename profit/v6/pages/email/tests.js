@@ -71,7 +71,8 @@ function draw(ctx, d) {
 
 /* the team's naming and reading lines in the fold (clients see them too: they say what the status means) */
 const TEST_HOW_NAMED = [
-  'Running means Klaviyo may still be testing (sent today) or the read day has not come. Ready to read means the results are in. Read means the team wrote down what it showed.',
+  'Running means Klaviyo may still be testing (sent today) or the read day has not come. Ready to read means the team asked for a read and the results are in. Over means the send is done and nobody asked for a read, or it was too small to call. Read means the team wrote down what it showed.',
+  'Sales per recipient wins only when it is at least 10% ahead, and the order rate passes the test or every version has 30 orders. The call compares the top two versions.',
   'A question, read day and takeaway are kept in ' + APP_NAME + ' only. They change nothing in Klaviyo.',
 ];
 
@@ -84,7 +85,9 @@ function campaignCard(ctx, d, S, st, paint, named) {
   const recs = byKey(named.tests);
   const calls = tests.map(t => {
     const call = callTest(t, st.by), rec = recs.get('klaviyo:' + t.id) || null;
-    return { t, call, rec, status: statusOf({ named: rec, today: d.today, call, done: !!t.sent && t.sent < d.today }) };
+    /* an email test that sent is over: Over (quiet) when nobody named it or it was too small to call, never the ember
+       Ready to read beside Too early to call */
+    return { t, call, rec, status: statusOf({ named: rec, today: d.today, call, early: call.state === 'early' ? call.why : null, done: !!t.sent && t.sent < d.today }) };
   });
   const won = calls.filter(x => x.call.state === 'winner').length, lead = calls.filter(x => x.call.state === 'leading').length;
   c.append(h('p', { class: 'l7-ans' }, plural(tests.length, 'test') + ' in ' + KL90 + ': ' + won + ' with a winner on ' + m.label.toLowerCase() + ', ' + lead + ' leading but not sure yet, ' + (tests.length - won - lead) + ' too early to call.'));
@@ -101,14 +104,14 @@ function campaignCard(ctx, d, S, st, paint, named) {
 
 function testBlock(ctx, d, { t, call, rec, status }, m, team, paint, named) {
   const act = ctx.brand.id, key = 'klaviyo:' + t.id;
-  const refresh = async fk => { named.tests = (await loadNamed(act)).tests; paint(); refocus(document.querySelector('.em8'), fk); };
+  const refresh = async fk => { const r = await loadNamed(act); named.tests = r.tests; named.error = r.error; paint(); refocus(document.querySelector('.em8'), fk); };
   const title = t.subject || t.name;
   const actions = !team ? [] : [
     teamBtn(rec ? 'Edit question or read day' : 'Name this test', 'edit', 'edit:' + key, () => nameSheet({ title: rec ? 'Edit the test' : 'Name this test', fixed: { key, label: 'Email campaign: ' + t.name }, question: rec && rec.question, readOn: rec ? rec.read_on : null, today: d.today,
       onSave: v => saveNamed({ act, test_key: key, platform: 'klaviyo', level: 'campaign', object_name: t.name, question: v.question, read_on: v.read_on }),
       onRemove: rec ? () => removeNamed({ act, id: rec.id }) : null, onDone: () => refresh('edit:' + key) })),
     rec ? teamBtn(rec.read_at ? 'Edit what we learned' : 'Mark read', 'check', 'read:' + key, () => readSheet({ title: 'Mark read: ' + title, takeaway: rec.takeaway,
-      onSave: tk => markRead({ act, id: rec.id, takeaway: tk }), onUnread: rec.read_at ? () => markRead({ act, id: rec.id, unread: true }) : null, onDone: () => refresh('edit:' + key) })) : null,
+      onSave: tk => markRead({ act, id: rec.id, takeaway: tk }), onUnread: rec.read_at ? () => markRead({ act, id: rec.id, unread: true }) : null, onDone: () => refresh('read:' + key) })) : null,
   ].filter(Boolean);
   return testCard({
     key, title, unit: 'version', where: [t.subject && t.subject !== t.name ? t.name : null, t.channel === 'sms' ? 'Text' : 'Email', plural(t.variants.length, 'version')].filter(Boolean).join(', '),

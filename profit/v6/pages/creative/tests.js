@@ -23,8 +23,8 @@ import { everythingFor, connected } from './all/reads.js';
 import { findTests, testTargets, noTestsWhy, platformOf, HOW, BEST_MIN_SALES, CX_TEST_METRICS, CX_TEST_RULES, cxTestMetricOf, testVersions } from './all/model.js';
 import { cxStyles, holdFocus, note, howFold, ask, pageFrame, platformChips, adName, money, cents, ratio, pct, count, plural, winText, mark } from './all/view.js';
 import { goCreative } from './overview.js';
-import { testCard, winnerBy, statusChips, shadeKey, nameSheet, readSheet, STATUS_CHIPS, tcStyles, refocus, teamBtn } from '../testcard/card.js';
-import { callVersions, statusOf, statusCounts, waitOf, md, WAIT } from '../testcard/verdict.js';
+import { testCard, winnerBy, statusChips, shadeKey, nameSheet, readSheet, removeSheet, STATUS_CHIPS, tcStyles, refocus, teamBtn } from '../testcard/card.js';
+import { callVersions, statusOf, statusCounts, waitOf, waitDays, md, WAIT, MIN_LEAD } from '../testcard/verdict.js';
 import { loadNamed, byKey, saveNamed, markRead, removeNamed } from '../testcard/named.js';
 
 let FRAME = null;
@@ -46,8 +46,27 @@ export default {
   cleanup() { if (FRAME) FRAME.stop(); FRAME = null; },
 };
 
-/** Every test on the page with its call and status. Exported for tests/tests-card.mjs. */
-export function testsWithCalls({ rows = [], tiktokRows = [], named = [], by = 'roas', goalCpa = null, today }) {
+/** The goal cost per sale the wait window uses: the brand's goal cost per sale, else its goal ROAS turned into a cost
+    per sale with this test's own average order (sales / orders). null: no goal, the wait is by days only. */
+export function waitGoal({ goalCpa = null, goalRoas = null, t = null } = {}) {
+  if (+goalCpa > 0) return { cpa: +goalCpa, from: 'cpa' };
+  const aov = t && +t.purchases > 0 && +t.sales > 0 ? +t.sales / +t.purchases : null;
+  if (+goalRoas > 0 && aov) return { cpa: aov / +goalRoas, from: 'roas' };
+  return { cpa: null, from: null };
+}
+
+/** The ads the wait window judges: the two the call compares (the leader and the next), else the two that spent most.
+    In a campaign budget set Meta starves some ads on purpose, so a starved ad never holds the test back. */
+export function waitAds(t, call) {
+  const byKey = new Map(t.rows.map(r => [r.key, r]));
+  if (call && call.leader && call.runner && byKey.has(call.leader) && byKey.has(call.runner)) return [byKey.get(call.leader), byKey.get(call.runner)];
+  return t.rows.slice().sort((a, b) => (+b.spend || 0) - (+a.spend || 0)).slice(0, 2);
+}
+
+/** Every test on the page with its call and status. Exported for tests/tests-card.mjs.
+    early: why the verdict is too early (spend in these dates and days). The status chip only uses the days part, so
+    the chips do not move when the dates at the top change. */
+export function testsWithCalls({ rows = [], tiktokRows = [], named = [], by = 'roas', goalCpa = null, goalRoas = null, today, from = null }) {
   const recs = byKey(named);
   const tests = findTests(rows, tiktokRows, { keys: new Set(recs.keys()) });
   return tests.map(t => {
@@ -56,8 +75,11 @@ export function testsWithCalls({ rows = [], tiktokRows = [], named = [], by = 'r
     /* a platform with no sales split is read on CTR, whatever the pick (never a platform's own purchases) */
     const m = !t.credited && want.sales ? cxTestMetricOf('ctr') : want;
     const call = callVersions(testVersions(t), m, CX_TEST_RULES);
-    const early = waitOf({ ads: t.rows, goalCpa, started: rec && rec.started, today });
-    return { t, rec, m, call, early, status: statusOf({ named: rec, today, call, early }) };
+    const ads = waitAds(t, call), goal = waitGoal({ goalCpa, goalRoas, t });
+    const base = { ads, started: rec && rec.started, from, today };
+    const early = waitOf({ ...base, goalCpa: goal.cpa, spendWords: ' in these dates' });
+    const earlyDays = waitOf({ ...base, goalCpa: null });
+    return { t, rec, m, call, early, goal, days: waitDays(base), status: statusOf({ named: rec, today, call, early: earlyDays }) };
   });
 }
 
@@ -69,17 +91,18 @@ function draw(ctx, d) {
   const today = sampleToday((ctx.brand && ctx.brand.tz) || 'America/Chicago');
   const named = d.named || { tests: [], error: null };
   const goalCpa = ctx.brand && +ctx.brand.target_cpa > 0 ? +ctx.brand.target_cpa : null;
+  const goalRoas = ctx.brand && +ctx.brand.target_roas > 0 ? +ctx.brand.target_roas : null;
   const ids = ['meta', 'google', 'tiktok'].filter(id => d.platforms.some(p => p.id === id) || (connected(ctx.brand, id) && Array.isArray(ctx.brand.connections)));
   const want = param('platform');
   const st = { platform: ids.includes(want) ? want : 'all', by: CX_TEST_METRICS.some(m => m.id === param('test_by')) ? param('test_by') : 'roas',
     status: STATUS_CHIPS.some(x => x.id === param('status')) ? param('status') : 'all' };
   const team = can(session());
   const tools = h('div', { class: 'cx' }), holder = h('div', { class: 'cx' });
-  const refresh = async fk => { named.tests = (await loadNamed(ctx.brand.id)).tests; paint(); refocus(fk && fk !== 'name-test' ? holder : tools, fk); };
+  const refresh = async fk => { const r = await loadNamed(ctx.brand.id); named.tests = r.tests; named.error = r.error; paint(); refocus(fk && fk !== 'name-test' ? holder : tools, fk); };
   const paint = () => {
     const back = holdFocus(tools);
     const backH = holdFocus(holder);
-    const all = testsWithCalls({ rows: d.rows, tiktokRows: d.tiktokRows, named: named.tests, by: st.by, goalCpa, today });
+    const all = testsWithCalls({ rows: d.rows, tiktokRows: d.tiktokRows, named: named.tests, by: st.by, goalCpa, goalRoas, today, from: d.win && d.win.from });
     const onPlat = st.platform === 'all' ? all : all.filter(x => x.t.platform === st.platform);
     const shown = st.status === 'all' ? onPlat : onPlat.filter(x => x.status.id === st.status);
     tools.replaceChildren(
@@ -94,7 +117,7 @@ function draw(ctx, d) {
     const idle = named.tests.filter(r => !found.has(r.test_key) && r.platform !== 'klaviyo' && (st.platform === 'all' || r.platform === st.platform));
     holder.replaceChildren(
       ...(named.error ? [note('The team’s named tests did not load (' + named.error + '), so only tests found by their name show.')] : []),
-      ...shown.map(x => creativeCard(ctx, x, W, today, team, refresh, goalCpa)),
+      ...shown.map(x => creativeCard(ctx, x, W, today, team, refresh)),
       ...(shown.length ? [] : [card({ title: 'No tests here', win: W, answer: !onPlat.length ? (st.platform === 'all' ? 'No ad set, ad group or campaign is named as a test in ' + W + '.' : 'No ' + platformOf(st.platform).label + ' test in ' + W + '.') : 'No test is ' + STATUS_CHIPS.find(x => x.id === st.status).label.toLowerCase() + ' right now.' })]),
       ...(idle.length ? [idleCard(ctx, idle, W, today, team, refresh)] : []),
       ...empty.map(id => note(platformOf(id).label + ': ' + noTestsWhy(id, { connected: connected(ctx.brand, id) }))),
@@ -107,8 +130,11 @@ function draw(ctx, d) {
     ...d.notes.map(n => note(n.text)),
     howFold(['A test is anything named as one (an ad set, ad group or campaign with Test, Testing or A/B in its name), or anything the team named as a test in this app, with the question it answers and a day to read it. Naming a test changes nothing in the ad account.',
       'Meta’s own A/B experiments and Google’s experiments are not read here.',
-      'Too early: every ad needs ' + WAIT.spendX + 'x the goal cost per sale spent' + (goalCpa ? ' (' + money(WAIT.spendX * goalCpa) + ')' : '') + ' and the test needs ' + WAIT.days + ' days, the same wait the ad calls use.' + (goalCpa ? '' : ' This brand has no goal cost per sale, so only the days are checked.'),
-      'An ad leads once it has ' + BEST_MIN_SALES + ' or more sales and the best ROAS (or the lowest cost per sale). It wins when its sales per click beat the next ad by a gap a two-proportion test says is very unlikely to be chance (about 90%), or when every ad has ' + CX_TEST_RULES.minCount + ' sales. On CTR, every ad needs 1,000 impressions and the clicks pass the same test.',
+      'Too early: the two ads the call compares (the leader and the next) each need ' + WAIT.spendX + 'x the goal cost per sale spent' + (goalCpa ? ' (' + money(WAIT.spendX * goalCpa) + ')' : '') + ' in these dates, and the test needs ' + WAIT.days + ' days, the same wait the ad calls use. Not every ad: in a campaign budget set Meta starves some ads on purpose.'
+        + (goalCpa ? '' : goalRoas ? ' This brand has a goal ROAS but no goal cost per sale, so the spend line is the test’s own average order divided by the goal ROAS.' : ' This brand has no goal, so the wait is by days only, and an ad still needs ' + BEST_MIN_SALES + ' sales to lead.'),
+      'Days count from the oldest ad’s first day, or the start day the team set, whichever is longer. When the platform gives no first day (Google, TikTok), they count from the first day of the dates at the top.',
+      'The spend part reads the dates at the top, so a short range can say too early. The status chips only use the days, so they do not move with the dates.',
+      'The call compares the top two ads on the measure you pick. An ad leads once it has ' + BEST_MIN_SALES + ' or more sales and the best ROAS (or the lowest cost per sale). It wins when it is at least ' + Math.round(MIN_LEAD * 100) + '% ahead and its sales per click beat the next ad by a gap a two-proportion test says is very unlikely to be chance (about 90%), or every ad has ' + CX_TEST_RULES.minCount + ' sales. On CTR, every ad needs 1,000 impressions and the clicks pass the same test.',
       'Running means it is too early or the read day has not come. Ready to read means the read day came (or there is a winner) and the wait is over. Read means the team wrote down what it showed.',
       'Shading compares the ads of one test: the darker cell is the better one. Cost per sale: the lowest is darkest.',
       ...HOW.common,
@@ -137,11 +163,11 @@ function teamActions(ctx, { key, platform, level, name, rec }, today, refresh) {
       onSave: v => saveNamed({ act, test_key: key, platform, level, object_name: name, question: v.question, read_on: v.read_on }),
       onRemove: rec ? () => removeNamed({ act, id: rec.id }) : null, onDone: () => refresh('edit:' + key) })),
     rec ? teamBtn(rec.read_at ? 'Edit what we learned' : 'Mark read', 'check', 'read:' + key, () => readSheet({ title: 'Mark read: ' + name, takeaway: rec.takeaway,
-      onSave: tk => markRead({ act, id: rec.id, takeaway: tk }), onUnread: rec.read_at ? () => markRead({ act, id: rec.id, unread: true }) : null, onDone: () => refresh('edit:' + key) })) : null,
+      onSave: tk => markRead({ act, id: rec.id, takeaway: tk }), onUnread: rec.read_at ? () => markRead({ act, id: rec.id, unread: true }) : null, onDone: () => refresh('read:' + key) })) : null,
   ].filter(Boolean);
 }
 
-function creativeCard(ctx, { t, rec, m, call, early, status }, W, today, team, refresh, goalCpa) {
+function creativeCard(ctx, { t, rec, m, call, early, goal, days, status }, W, today, team, refresh) {
   const where = levelWords(t) + (t.campaign && t.campaign !== t.name ? ', in ' + t.campaign : '');
   const lw = W ? W.charAt(0).toLowerCase() + W.slice(1) : '';
   const dates = (rec && rec.started ? 'started ' + md(rec.started) + ', ' : '') + 'numbers for ' + (/^[a-z]/.test(lw) ? lw : W);
@@ -168,7 +194,7 @@ function creativeCard(ctx, { t, rec, m, call, early, status }, W, today, team, r
       rec ? 'Named by ' + ((team && rec.created_by) || 'our team') + (rec.started ? ', started ' + md(rec.started) : '') + '.' : 'Found by its name. ' + (team ? 'Name it to write the question it answers and when to read it.' : ''),
       rec && rec.read_on ? 'Read day: ' + md(rec.read_on) + '.' : null,
       rec && rec.read_at ? 'Marked read on ' + md(String(rec.read_at).slice(0, 10)) + (team && rec.read_by ? ' by ' + rec.read_by : '') + '.' : null,
-      early ? 'Wait: ' + early : goalCpa ? 'Past the wait: every ad has ' + money(WAIT.spendX * goalCpa) + ' spent and the test has ' + WAIT.days + ' days.' : null,
+      early ? 'Wait: ' + early : goal.cpa ? 'Past the wait: the two ads the call compares each have ' + money(WAIT.spendX * goal.cpa) + ' spent in these dates' + (goal.from === 'roas' ? ' (2x the average order over the goal ROAS)' : '') + ', and the test has ' + WAIT.days + ' days.' : 'Past the wait by days' + (days != null ? ' (' + plural(days, 'day') + ')' : '') + '. This brand has no goal, so there is no spend line.',
       m.id !== cxTestMetricOf(param('test_by')).id && m.id === 'ctr' ? 'Called on CTR: this platform has no sales split.' : null,
     ],
     actions: team ? teamActions(ctx, { key: t.key, platform: t.platform, level: t.level, name: t.name, rec }, today, refresh) : [],
@@ -177,7 +203,7 @@ function creativeCard(ctx, { t, rec, m, call, early, status }, W, today, team, r
 
 /* named tests with no ad that spent in these dates: what they asked and, once read, what they showed */
 function idleCard(ctx, list, W, today, team, refresh) {
-  const c = card({ title: 'Named tests with no spend in these dates', win: W, answer: plural(list.length, 'named test') + ' had no ad spend in ' + W + '. Pick other dates at the top to see their ads.' });
+  const c = card({ title: 'Named tests not found in these dates', win: W, answer: plural(list.length, 'named test') + ' had no ad spend in ' + W + '. Pick other dates at the top to see their ads.' });
   const ul = h('ul', { class: 'cx-list' });
   for (const r of list) {
     const status = statusOf({ named: r, today });
@@ -185,7 +211,9 @@ function idleCard(ctx, list, W, today, team, refresh) {
       h('span', { class: 'cx-ad' }, h('span', { class: 'cx-ad-m', 'aria-hidden': 'true' }, mark(r.platform)), h('span', { class: 'cx-ad-t' }, h('span', { class: 'cx-ad-n' }, r.object_name || r.test_key), h('small', null, platformOf(r.platform).label + ' ' + (r.level || 'test')))),
       h('span', { class: 'tc-st ' + status.id }, status.words),
       h('p', null, (r.question || '') + (r.takeaway ? ' What we learned: ' + r.takeaway : status.line ? ' ' + status.line : '')),
-      team ? h('div', { class: 'tc-acts' }, ...teamActions(ctx, { key: r.test_key, platform: r.platform, level: r.level || 'campaign', name: r.object_name || r.test_key, rec: r }, today, refresh)) : null));
+      h('p', { class: 'cx-q' }, 'Not found in these dates. It may have been renamed or removed.'),
+      team ? h('div', { class: 'tc-acts' }, ...teamActions(ctx, { key: r.test_key, platform: r.platform, level: r.level || 'campaign', name: r.object_name || r.test_key, rec: r }, today, refresh),
+        teamBtn('Stop tracking', 'close', 'stop:' + r.test_key, () => removeSheet({ title: 'Stop tracking: ' + (r.object_name || 'this test'), onRemove: () => removeNamed({ act: ctx.brand.id, id: r.id }), onDone: () => refresh('name-test') }))) : null));
   }
   c.append(ul);
   return c;

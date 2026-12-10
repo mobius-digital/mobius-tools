@@ -6,7 +6,7 @@
    'tiktok:<campaign id>', 'klaviyo:<campaign id>'.
      question    the one question the test answers ("Does a question hook beat a claim hook?")
      read_on     the day to read it (YYYY-MM-DD); the card says "Read on Dec 14" and turns Ready to read that day
-     started     the day it started (YYYY-MM-DD), for the 3 day wait; the day it was named when not given
+     started     the day it started (YYYY-MM-DD), only when the team gives one (naming never resets the ads' own age)
      takeaway    one line, set when the team marks it read (read_at, read_by)
 
    Routes (worker.js, next to /api/notes):
@@ -14,7 +14,7 @@
                                   a client's rows carry no team email
      POST   /api/abtests          name or edit a test (upsert on act + test_key). Team only.
      POST   /api/abtests/read     mark read with a one line takeaway, or { unread: true } to take it back. Team only.
-     DELETE /api/abtests          stop tracking a named test (the ads are untouched). Team only.
+     DELETE /api/abtests?act=&id= stop tracking a named test (the ads are untouched; a JSON body also works). Team only.
    Team only = not on brandguard CLIENT_RULES (a client gets 403 before this file) and refused here again. A teammate
    held to some brands (settings.userBrands) reaches only those. The table is made on first use (ensureTests), and
    is also in schema.sql and profit/worker/migrations/tests-001.sql. */
@@ -37,6 +37,10 @@ export function forgetTestsEnsured() { ensured = false; }
 
 export const PLATFORMS = ['meta', 'google', 'tiktok', 'klaviyo'];
 export const LEVELS = ['ad set', 'ad group', 'campaign'];
+/* the levels each platform has */
+export const LEVELS_OF = { meta: ['ad set', 'campaign'], google: ['ad group', 'campaign'], tiktok: ['campaign'], klaviyo: ['campaign'] };
+/* a read day sits within a year of today, either way */
+export const READ_ON_DAYS = 366;
 export const MAX = { key: 300, name: 300, question: 240, takeaway: 240 };
 
 const lower = s => String(s || '').trim().toLowerCase();
@@ -58,20 +62,23 @@ export const clientShape = r => ({
 export const teamShape = r => ({ ...clientShape(r), created_by: r.created_by || null, read_by: r.read_by || null, updated_at: r.updated_at || null, updated_by: r.updated_by || null });
 
 /** The body of a name or edit, checked. -> the clean fields, or throws a 400 with plain words. */
-export function cleanTest(b = {}) {
+export function cleanTest(b = {}, today = centralDay()) {
   const key = String(b.test_key || '').trim();
   const platform = String(b.platform || key.split(':')[0] || '').toLowerCase();
   if (!key || !PLATFORMS.includes(platform)) throw bad('Pick the ad set, ad group, campaign or send this test runs in.');
   if (!key.startsWith(platform + ':') || key.length <= platform.length + 1 || key.length > MAX.key || /[\r\n]/.test(key)) throw bad('That test key is not one the Tests page uses.');
   const level = b.level == null || b.level === '' ? null : String(b.level).toLowerCase();
   if (level && !LEVELS.includes(level)) throw bad('Level must be ad set, ad group or campaign.');
+  if (level && !LEVELS_OF[platform].includes(level)) throw bad('A ' + platform.charAt(0).toUpperCase() + platform.slice(1) + ' test runs in ' + LEVELS_OF[platform].map(x => 'a' + (x === 'ad set' || x === 'ad group' ? 'n ' : ' ') + x).join(' or ') + '.');
   const question = line(b.question);
   if (!question) throw bad('Write the question this test answers.');
   if (question.length > MAX.question) throw bad('Keep the question under ' + MAX.question + ' characters.');
   const read_on = b.read_on == null || b.read_on === '' ? null : String(b.read_on);
   if (read_on && !isDay(read_on)) throw bad('Pick a read day.');
+  if (read_on && Math.abs(Date.parse(read_on + 'T12:00:00Z') - Date.parse(today + 'T12:00:00Z')) > READ_ON_DAYS * 864e5) throw bad('Pick a read day within a year of today.');
   const started = b.started == null || b.started === '' ? null : String(b.started);
   if (started && !isDay(started)) throw bad('The start day is not a date.');
+  if (started && started > today) throw bad('The start day is in the future.');
   if (read_on && started && read_on < started) throw bad('The read day comes before the test starts.');
   const object_name = line(b.object_name).slice(0, MAX.name) || null;
   return { test_key: key, platform, level, object_name, question, read_on, started };
@@ -107,18 +114,15 @@ export async function saveTest(env, act, b, by) {
   const t = cleanTest(b);
   await ensureTests(env);
   const now = new Date().toISOString();
-  const cur = await env.DB.prepare(`SELECT * FROM p_test WHERE act_id = ?1 AND test_key = ?2`).bind(act, t.test_key).first();
-  if (cur) {
-    await env.DB.prepare(`UPDATE p_test SET platform = ?1, level = ?2, object_name = COALESCE(?3, object_name), question = ?4, read_on = ?5,
-      started = COALESCE(?6, started), updated_at = ?7, updated_by = ?8 WHERE id = ?9`)
-      .bind(t.platform, t.level, t.object_name, t.question, t.read_on, t.started, now, by, cur.id).run();
-    return env.DB.prepare(`SELECT * FROM p_test WHERE id = ?1`).bind(cur.id).first();
-  }
-  const id = rid();
+  /* one statement: a new name inserts, a second save of the same test updates it (never a raw UNIQUE error).
+     started is kept unless the team gives a new one; it is never filled in for them. */
   await env.DB.prepare(`INSERT INTO p_test (id, act_id, test_key, platform, level, object_name, question, read_on, started, created_at, created_by)
-    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)`)
-    .bind(id, act, t.test_key, t.platform, t.level, t.object_name, t.question, t.read_on, t.started || centralDay(), now, by).run();
-  return env.DB.prepare(`SELECT * FROM p_test WHERE id = ?1`).bind(id).first();
+    VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+    ON CONFLICT (act_id, test_key) DO UPDATE SET platform = excluded.platform, level = excluded.level,
+      object_name = COALESCE(excluded.object_name, p_test.object_name), question = excluded.question, read_on = excluded.read_on,
+      started = COALESCE(excluded.started, p_test.started), updated_at = ?10, updated_by = ?11`)
+    .bind(rid(), act, t.test_key, t.platform, t.level, t.object_name, t.question, t.read_on, t.started, now, by).run();
+  return env.DB.prepare(`SELECT * FROM p_test WHERE act_id = ?1 AND test_key = ?2`).bind(act, t.test_key).first();
 }
 
 export async function readTest(env, act, b, by) {
@@ -154,7 +158,7 @@ export async function handleTests(request, env, path, url, d) {
     const who = await whoOf(env, request, d);
     const client = who.role === 'client';
     const body = m === 'GET' ? null : await request.json().catch(() => ({}));
-    const act = await brandOf(env, d, m === 'GET' ? url.searchParams.get('act') : body && body.act);
+    const act = await brandOf(env, d, m === 'GET' ? url.searchParams.get('act') : (body && body.act) || url.searchParams.get('act'));
     if (client && !ownsBrand(who, act)) return json({ error: 'forbidden' }, 403);
     /* a teammate held to some brands reaches only those (the admin key and the owner are never held) */
     if (who.role === 'team' && d.brandsFor) {
@@ -170,9 +174,12 @@ export async function handleTests(request, env, path, url, d) {
     const by = who.name || 'Someone';
     if (path === '/api/abtests' && m === 'POST') return json({ ok: true, test: teamShape(await saveTest(env, act, body, by)) });
     if (path === '/api/abtests/read' && m === 'POST') return json({ ok: true, test: teamShape(await readTest(env, act, body, by)) });
-    if (path === '/api/abtests' && m === 'DELETE') { await removeTest(env, act, body.id); return json({ ok: true }); }
+    if (path === '/api/abtests' && m === 'DELETE') { await removeTest(env, act, url.searchParams.get('id') || (body && body.id)); return json({ ok: true }); }
   } catch (e) {
-    return json({ error: e.message }, e.status || 400);
+    /* our own checks carry plain words and a status; anything else is logged and the caller gets a generic line */
+    if (e && e.status) return json({ error: e.message }, e.status);
+    console.error('abtests', path, m, e && e.stack ? e.stack : e);
+    return json({ error: 'That did not work. Try again in a minute.' }, 500);
   }
   return json({ error: 'not found' }, 404);
 }

@@ -65,6 +65,9 @@ function seed() {
   ];
 }
 const store = () => (STORE || (STORE = seed()));
+/* one plain line, like the server: no line breaks, a long dash becomes a comma */
+const DASHES = new RegExp('\\s*[' + String.fromCharCode(0x2014, 0x2013) + ']\\s*', 'g');
+export const oneLine = s => String(s == null ? '' : s).replace(/[\r\n\t]+/g, ' ').replace(DASHES, ', ').replace(/\s{2,}/g, ' ').trim();
 /** Tests only: start the sample store over. */
 export function resetSampleNamed() { STORE = null; SEQ = 0; }
 export function sampleList(act) { return store().filter(t => t.act_id === act).map(t => ({ ...t })); }
@@ -72,9 +75,9 @@ function sampleSave(b) {
   const list = store();
   const cur = list.find(t => t.act_id === b.act && t.test_key === b.test_key);
   const now = new Date().toISOString();
-  if (cur) { Object.assign(cur, { question: b.question, read_on: b.read_on || null, level: b.level || cur.level, object_name: b.object_name || cur.object_name, updated_at: now }); return { ...cur }; }
+  if (cur) { Object.assign(cur, { question: oneLine(b.question), started: b.started || cur.started, read_on: b.read_on || null, level: b.level || cur.level, object_name: b.object_name || cur.object_name, updated_at: now }); return { ...cur }; }
   const t = { id: 't_new' + ++SEQ, act_id: b.act, test_key: b.test_key, platform: b.platform, level: b.level || null, object_name: b.object_name || null,
-    question: b.question, read_on: b.read_on || null, started: b.started || sampleToday(), takeaway: null, read_at: null, created_at: now, created_by: 'You' };
+    question: oneLine(b.question), read_on: b.read_on || null, started: b.started || null, takeaway: null, read_at: null, created_at: now, created_by: 'You' };
   list.unshift(t);
   return { ...t };
 }
@@ -82,7 +85,7 @@ function sampleRead(b) {
   const t = store().find(x => x.id === b.id && x.act_id === b.act);
   if (!t) return null;
   if (b.unread) Object.assign(t, { takeaway: null, read_at: null, read_by: null });
-  else Object.assign(t, { takeaway: b.takeaway, read_at: new Date().toISOString(), read_by: 'You' });
+  else Object.assign(t, { takeaway: oneLine(b.takeaway), read_at: new Date().toISOString(), read_by: 'You' });
   return { ...t };
 }
 function sampleRemove(b) { if (STORE) STORE = STORE.filter(t => !(t.id === b.id && t.act_id === b.act)); }

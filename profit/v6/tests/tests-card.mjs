@@ -68,16 +68,54 @@ await ok('Email tests keep their calls and words through the shared engine', () 
   assert.equal(won.state, 'winner'); assert.equal(won.why, 'A won on open rate, 13% ahead.');
 });
 
-await ok('the wait window: 2x the goal cost per sale on every ad and 3 days, said in plain words', () => {
-  assert.equal(V.waitOf({ ads: [{ spend: 80 }, { spend: 90 }], goalCpa: 35, started: '2026-12-01', today: '2026-12-05' }), null);
-  assert.match(V.waitOf({ ads: [{ spend: 80 }, { spend: 41 }], goalCpa: 35, started: '2026-12-01', today: '2026-12-05' }), /^Each ad needs \$70 spent \(2x the \$35 goal cost per sale\) and 3 days\. The lowest has \$41\.$/);
-  assert.match(V.waitOf({ ads: [{ spend: 80 }, { spend: 41 }], goalCpa: 35, started: '2026-12-04', today: '2026-12-05' }), /The lowest has \$41, after 1 day\./);
-  assert.match(V.waitOf({ ads: [{ spend: 500 }], goalCpa: 35, started: '2026-12-04', today: '2026-12-05' }), /needs 3 days .* has run 1 day/);
-  assert.equal(V.waitOf({ ads: [{ spend: 5 }], goalCpa: null, started: '2026-11-01', today: '2026-12-05' }), null, 'no goal: only the days are checked');
-  assert.match(V.waitOf({ ads: [{ spend: 500, age: 2 }, { spend: 500, age: 1 }], goalCpa: 35 }), /has run 2 days/, 'no start day: the oldest ad');
+await ok('the wait window: the two ads the call compares each spend 2x the goal cost per sale, and 3 days, said in plain words', () => {
+  const T = '2026-12-05';
+  assert.equal(V.waitOf({ ads: [{ spend: 80 }, { spend: 90 }], goalCpa: 35, started: '2026-12-01', today: T }), null);
+  assert.equal(V.waitOf({ ads: [{ spend: 41 }, { spend: 80 }], goalCpa: 35, started: '2026-12-01', today: T, spendWords: ' in these dates' }),
+    'The two ads the call compares each need $70 spent in these dates (2x the $35 goal cost per sale) and 3 days. The lower has $41.');
+  assert.match(V.waitOf({ ads: [{ spend: 80 }, { spend: 41 }], goalCpa: 35, started: '2026-12-04', today: T }), /The lower has \$41, after 1 day\.$/);
+  assert.match(V.waitOf({ ads: [{ spend: 500 }], goalCpa: 35, started: '2026-12-04', today: T }), /needs 3 days before it is read\. This one has run 1 day\.$/);
+  assert.equal(V.waitOf({ ads: [{ spend: 5 }], goalCpa: null, started: '2026-11-01', today: T }), null, 'no goal: only the days are checked');
 });
 
-await ok('status: Read beats everything; a read day says Read on, then Ready to read once the wait is over; an email that sent is over', () => {
+await ok('days: the longer of the oldest ad and the day the team set, never below 0; no age: the first day, else the dates read', () => {
+  const T = '2026-12-10';
+  assert.equal(V.waitDays({ ads: [{ age: 40 }], started: '2026-12-10', today: T }), 40, 'naming a running test never resets its clock');
+  assert.equal(V.waitDays({ ads: [{ age: 1 }], started: '2026-12-01', today: T }), 9);
+  assert.equal(V.waitDays({ ads: [{ age: null, firstSpend: '2026-12-08' }], today: T }), 2);
+  assert.equal(V.waitDays({ ads: [{ age: null }], from: '2026-12-04', today: T }), 7, 'Google and TikTok: from the first day read');
+  assert.equal(V.waitDays({ ads: [], started: '2026-12-11', today: T }), 0, 'a start day after today (another time zone) is 0, never -1');
+  assert.equal(V.waitDays({ ads: [{ age: null }], today: T }), null);
+  assert.equal(V.waitOf({ ads: [{ spend: 24868, age: 60 }], goalCpa: 35, started: T, today: T }), null, 'a big running set named today is past the wait');
+});
+
+await ok('the wait judges the leader and the next, else the two that spent most; with no cost goal a ROAS goal and the test\'s own order sets the line', async () => {
+  const { waitAds, waitGoal } = await import('../pages/creative/tests.js');
+  const t = { rows: [{ key: 'a', spend: 900 }, { key: 'b', spend: 5 }, { key: 'c', spend: 300 }], sales: 1000, purchases: 10 };
+  assert.deepEqual(waitAds(t, { leader: 'b', runner: 'c' }).map(r => r.key), ['b', 'c']);
+  assert.deepEqual(waitAds(t, { leader: null }).map(r => r.key), ['a', 'c'], 'a starved ad never holds the test back');
+  assert.deepEqual(waitGoal({ goalCpa: 35 }), { cpa: 35, from: 'cpa' });
+  assert.deepEqual(waitGoal({ goalRoas: 2.5, t }), { cpa: 40, from: 'roas' });
+  assert.deepEqual(waitGoal({ goalRoas: 2.5, t: { purchases: 0 } }), { cpa: null, from: null });
+});
+
+await ok('a winner on money per needs a 10% lead; how many more only when the leader\'s gate rate is ahead; one more is singular', () => {
+  const roas = CM.cxTestMetricOf('roas');
+  const ad = (k, spend, clicks, sales, rev) => ({ key: k, name: 'Ad ' + k, spend, clicks, purchases: sales, revenue: rev, roas: rev / spend, cpa: sales ? spend / sales : Infinity, cvr: sales / clicks });
+  const tie = V.callVersions([ad('a', 1000, 2000, 40, 2050), ad('b', 1000, 2000, 40, 2000)], roas, CM.CX_TEST_RULES);
+  assert.equal(tie.state, 'leading', '2.5% ahead with 40 sales each is not a winner'); assert.match(tie.why, /a lead of 10% or more/);
+  const lower = V.callVersions([ad('a', 1000, 2000, 5, 900), ad('b', 1000, 2000, 8, 500)], roas, CM.CX_TEST_RULES);
+  assert.equal(lower.state, 'leading'); assert.equal(lower.more, null, 'its sales per click is behind: more of the same never settles it');
+  assert.doesNotMatch(lower.why, /more sales per ad/);
+  const em = EM.callTest({ variants: [{ key: 'A', name: 'A', recipients: 100000, orders: 300, sales: 30000, spr: 0.3, order: 0.003 }, { key: 'B', name: 'B', recipients: 100000, orders: 292, sales: 29000, spr: 0.29, order: 0.00292 }] });
+  assert.equal(em.state, 'leading', 'email: 3% ahead with 300 orders is not a winner either');
+  const near = V.moreNeeded(0.30, 1000, 0.25, 1000);
+  assert.ok(near == null || near >= 1);
+  const one = V.callVersions([{ key: 'a', name: 'A', ctr: 0.0101, impressions: 2e6 }, { key: 'b', name: 'B', ctr: 0.0099, impressions: 2e6 }], CM.cxTestMetricOf('ctr'), CM.CX_TEST_RULES);
+  if (one.more && one.more.n === 1) assert.match(one.why, /About 1 more click per/);
+});
+
+await ok('status: Read beats everything; a read day says Read on, then Ready to read once the wait is over; a sent email is Over unless named', () => {
   const T = '2026-12-10';
   assert.equal(V.statusOf({ named: { read_at: '2026-12-08T10:00:00Z', read_on: '2026-12-20' }, today: T }).id, 'read');
   const soon = V.statusOf({ named: { read_on: '2026-12-14' }, today: T });
@@ -85,10 +123,14 @@ await ok('status: Read beats everything; a read day says Read on, then Ready to 
   const due = V.statusOf({ named: { read_on: '2026-12-09' }, today: T });
   assert.deepEqual([due.id, due.words], ['ready', 'Ready to read']);
   assert.equal(V.statusOf({ named: { read_on: '2026-12-09' }, today: T, early: 'Each ad needs' }).id, 'running', 'the read day came, but it is too early');
+  assert.equal(V.statusOf({ named: { read_on: '2026-12-09' } }).id, 'running', 'no today: never Ready');
+  assert.equal(V.statusOf({ call: { state: 'winner' } }).id, 'running', 'no today: never Ready');
   assert.equal(V.statusOf({ today: T, call: { state: 'winner' } }).id, 'ready');
   assert.equal(V.statusOf({ today: T, call: { state: 'leading' } }).id, 'running');
-  assert.equal(V.statusOf({ today: T, call: { state: 'early' }, done: true }).id, 'ready');
-  assert.deepEqual(V.statusCounts([{ status: { id: 'ready' } }, { status: { id: 'read' } }, { status: { id: 'ready' } }]), { all: 3, running: 0, ready: 2, read: 1 });
+  assert.deepEqual([V.statusOf({ today: T, done: true }).id, V.statusOf({ today: T, done: true }).words], ['over', 'Over'], 'an unnamed sent email is quietly over');
+  assert.equal(V.statusOf({ named: { question: 'q' }, today: T, done: true }).id, 'ready', 'a named one asks for a read');
+  assert.equal(V.statusOf({ named: { read_on: '2026-12-01' }, today: T, done: true, early: 'Each version needs 1,000 recipients.' }).id, 'over', 'never Ready beside Too early to call');
+  assert.deepEqual(V.statusCounts([{ status: { id: 'ready' } }, { status: { id: 'read' } }, { status: { id: 'ready' } }, { status: { id: 'over' } }]), { all: 4, running: 0, ready: 2, over: 1, read: 1 });
 });
 
 await ok('named tests in the sample world: one Ready to read, one Read with its takeaway, one Running, all on real Northlake ads', async () => {
@@ -142,6 +184,16 @@ await ok('test targets: every Meta ad set and campaign and Google ad group, bigg
   const keys = new Set(CM.findTests(d.rows, d.tiktokRows).map(x => x.key));
   assert.ok(keys.has('meta:as_nl_test'));
   assert.equal(CM.findTests(d.rows, d.tiktokRows, { keys: new Set(['meta:as_nl_cr']) }).filter(x => x.key === 'meta:as_nl_cr').length, 1, 'a named set becomes a test');
+});
+
+await ok('test keys use the platform ids when the read has them, so a renamed set or campaign keeps its test', () => {
+  assert.equal(CM.metaCampKey({ campaign: 'BFCM 2026', campaignId: '120' }), 'meta:c120');
+  assert.equal(CM.metaCampKey({ campaign: 'BFCM 2026' }), 'meta:BFCM 2026');
+  assert.equal(CM.googleSetKey({ campaign: 'Search', set: 'Wedges', setId: '77' }), 'google:g77');
+  assert.equal(CM.googleCampKey({ campaign: 'Search', campaignId: '9' }), 'google:c9');
+  const rows = [{ platform: 'meta', key: 'meta:1', setId: 's1', set: 'Test | A', campaign: 'Evergreen', campaignId: '5', spend: 10 }];
+  assert.equal(CM.findTests(rows, [])[0].key, 'meta:s1');
+  assert.equal(CM.findTests([{ ...rows[0], set: 'Broad', campaign: 'Test | New' }], [])[0].key, 'meta:c5', 'found by name uses the same key');
 });
 
 await ok('the pages: one card for both, team controls only for the team, plain words, no dashes, no spread into Math.min or max', () => {

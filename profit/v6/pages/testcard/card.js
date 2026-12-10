@@ -19,7 +19,9 @@ import { APP_NAME } from '../../config.js';
 import { rankShade } from '../creative/all/model.js';
 import { addDay, md, daysFrom } from './verdict.js';
 
-const ST_ICON = { running: 'clock', ready: 'flame', read: 'check' };
+const ST_ICON = { running: 'clock', ready: 'flame', over: 'check', read: 'check' };
+let UID = 0;
+const uid = p => 'tc-' + p + '-' + ++UID;
 export const shade = (text, level) => h('span', { class: 'cx-sh s' + (level || 0) }, text);
 
 /** One test card.
@@ -81,8 +83,11 @@ function versionsTable(o, call) {
 /** After a save redraws the page, put the keyboard back on the button that opened the sheet (its details opened). */
 export function refocus(box, fk) {
   if (!box || !fk) return;
-  const n = [...box.querySelectorAll('[data-fk]')].find(x => x.dataset.fk === fk);
+  /* the test may be gone (stopped tracking): then the page's Name a test button, else the heading */
+  const n = [...box.querySelectorAll('[data-fk]')].find(x => x.dataset.fk === fk)
+    || document.querySelector('[data-fk="name-test"]') || document.querySelector('main h1');
   if (!n) return;
+  if (n.tagName === 'H1' && !n.hasAttribute('tabindex')) n.setAttribute('tabindex', '-1');
   const d = n.closest('details'); if (d) d.open = true;
   n.focus({ preventScroll: false });
 }
@@ -97,11 +102,12 @@ export function winnerBy({ metrics = [], value, onChange }) {
   return el;
 }
 
-export const STATUS_CHIPS = [{ id: 'all', label: 'All' }, { id: 'running', label: 'Running' }, { id: 'ready', label: 'Ready to read' }, { id: 'read', label: 'Read' }];
-/** All / Running / Ready to read / Read with counts; one pick at a time (aria-pressed on the one that is on). */
+export const STATUS_CHIPS = [{ id: 'all', label: 'All' }, { id: 'running', label: 'Running' }, { id: 'ready', label: 'Ready to read' }, { id: 'over', label: 'Over', only: true }, { id: 'read', label: 'Read' }];
+/** All / Running / Ready to read / (Over, only when a test is over) / Read with counts; one pick at a time (aria-pressed
+    on the one that is on). */
 export function statusChips({ counts = {}, value = 'all', onPick }) {
   tcStyles();
-  return h('div', { class: 'cx-chips tc-chips', role: 'group', 'aria-label': 'Status' }, STATUS_CHIPS.map(s => {
+  return h('div', { class: 'cx-chips tc-chips', role: 'group', 'aria-label': 'Status' }, STATUS_CHIPS.filter(s => !s.only || counts[s.id] || s.id === value).map(s => {
     const b = chip(s.label, { on: s.id === value, count: counts[s.id] || 0, onClick: () => onPick(s.id), aria: s.label + ', ' + (counts[s.id] || 0) });
     b.dataset.fk = 'st:' + s.id;
     b.setAttribute('aria-pressed', String(s.id === value));
@@ -113,9 +119,18 @@ export function statusChips({ counts = {}, value = 'all', onPick }) {
 export const shadeKey = unit => h('div', { class: 'cx-key tc-key', 'aria-hidden': 'true' }, 'Shade:', h('i', { class: 's1' }), 'worse', h('i', { class: 's4' }), 'better, within each test', h('span', { class: 'tc-key-t' }, ic('trophy'), 'the winner once the gap is not chance'));
 
 /* ---------- the team's sheets ---------- */
-const field = (label, control, hint) => h('div', { class: 'l7-field' }, h('label', null, label), control, hint ? h('small', { class: 'l7-hint' }, hint) : null);
+/* a labeled field: the label names the control (for/id on an input, aria-labelledby on a pick list button) */
+const field = (label, control, hint) => {
+  const lid = uid('l'), target = control && control.matches && control.matches('input, textarea, select, button, [role=combobox]') ? control : control && control.querySelector ? control.querySelector('input, textarea, select, button') : null;
+  const lab = h('label', { id: lid }, label);
+  if (target) {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) { if (!target.id) target.id = uid('f'); lab.setAttribute('for', target.id); }
+    else target.setAttribute('aria-labelledby', lid + (target.id ? ' ' + target.id : ''));
+  }
+  return h('div', { class: 'l7-field' }, lab, control, hint ? h('small', { class: 'l7-hint' }, hint) : null);
+};
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const dayLabel = (d, today) => { const n = daysFrom(today, d); return DOW[new Date(d + 'T12:00:00Z').getUTCDay()] + ', ' + md(d) + (n === 0 ? ' (today)' : n === 1 ? ' (tomorrow)' : n > 1 ? ' (in ' + n + ' days)' : ' (' + -n + ' days ago)'); };
+const dayLabel = (d, today) => { const n = daysFrom(today, d); return DOW[new Date(d + 'T12:00:00Z').getUTCDay()] + ', ' + md(d) + (n === 0 ? ' (today)' : n === 1 ? ' (tomorrow)' : n > 1 ? ' (in ' + n + ' days)' : n === -1 ? ' (yesterday)' : ' (' + -n + ' days ago)'); };
 /** The read day choices: no day, then the next 30 days (and the test's own day when it has passed). */
 export function readDayOptions(today, current = null) {
   const out = [{ value: '', label: 'No read day yet' }];
@@ -125,15 +140,17 @@ export function readDayOptions(today, current = null) {
 }
 
 /* a sheet's save: the button says Saving, an error stays on the sheet in words (role alert), success closes it */
-function saver(button, err, run, done, words) {
+function saver(button, err, run, done, words, busy = 'Saving') {
   return async () => {
+    if (button.disabled || button.getAttribute('aria-busy') === 'true') return;
     err.textContent = '';
+    button.setAttribute('aria-busy', 'true');
     const label = button.querySelector('span');
     const was = label ? label.textContent : '';
-    button.disabled = true; if (label) label.textContent = 'Saving';
+    button.disabled = true; if (label) label.textContent = busy;
     try { const r = await run(); done(r); if (words) toast7({ text: words }); }
     catch (e) { err.textContent = (e && e.message) || 'That did not save. Try again.'; }
-    finally { button.disabled = false; if (label) label.textContent = was; }
+    finally { button.disabled = false; button.removeAttribute('aria-busy'); if (label) label.textContent = was; }
   };
 }
 
@@ -147,16 +164,31 @@ export function nameSheet(o) {
   let key = o.fixed ? o.fixed.key : (o.targets[0] || {}).key, readOn = o.readOn || (o.readOn === null ? '' : addDay(o.today, 7));
   const where = o.fixed ? h('p', { class: 'tc-fixed' }, o.fixed.label)
     : (() => { const s = select7({ value: key, label: 'Where the test runs', options: o.targets.map(t => ({ value: t.key, label: t.label, note: t.note })), onChange: v => { key = v; } }); return s.el || s; })();
-  const q = h('input', { class: 'l7-in', type: 'text', maxlength: '240', value: o.question || '', placeholder: 'Does a question hook sell more than a claim hook?', 'aria-describedby': 'tc-q-hint' });
+  const hintId = uid('h');
+  const q = h('input', { class: 'l7-in', type: 'text', maxlength: '240', value: o.question || '', placeholder: 'Does a question hook sell more than a claim hook?', 'aria-describedby': hintId });
   const day = select7({ value: readOn, label: 'Read day', options: readDayOptions(o.today, o.readOn), onChange: v => { readOn = v; } });
   const save = btn(o.fixed && o.question ? 'Save' : 'Name this test', { kind: 'yes' });
   const body = h('div', { class: 'tc-form' },
     h('p', { class: 'tc-form-l' }, 'This is saved in ' + APP_NAME + ' only. Nothing changes in the ad account or in Klaviyo.'),
     field('Where it runs', where),
-    field('The question it answers', q, h('span', { id: 'tc-q-hint' }, 'One plain question. Clients see it on the card.')),
+    field('The question it answers', q, h('span', { id: hintId }, 'One plain question. Clients see it on the card.')),
     field('Read day', day.el || day, 'The card says Ready to read on this day, once the test is past its wait.'),
-    err, h('div', { class: 'tc-form-a' }, save, o.onRemove ? btn('Stop tracking', { kind: 'quiet', onClick: saver(h('button'), err, () => o.onRemove(), () => { sh.close(); o.onDone && o.onDone(); }, 'Stopped tracking the test') }) : null));
+    err, h('div', { class: 'tc-form-a' }, save, o.onRemove ? stopBtn() : null));
+  /* Stop tracking asks once (the button turns into Yes, stop tracking / Keep it), then shows Removing on the real button */
+  function stopBtn() {
+    const box = h('div', { class: 'tc-stop' });
+    const ask = btn('Stop tracking', { kind: 'quiet', onClick: () => {
+      const yes = btn('Yes, stop tracking', { kind: 'quiet' });
+      const keep = btn('Keep it', { kind: 'quiet', onClick: () => { box.replaceChildren(ask); ask.focus(); } });
+      yes.addEventListener('click', saver(yes, err, () => o.onRemove(), () => { sh.close(); o.onDone && o.onDone(); }, 'Stopped tracking the test', 'Removing'));
+      box.replaceChildren(h('p', { class: 'tc-form-l' }, 'Stop tracking this test? Its question and what we learned are removed. Nothing changes in the ad account.'), h('div', { class: 'tc-form-a' }, yes, keep));
+      yes.focus();
+    } });
+    box.append(ask);
+    return box;
+  }
   q.addEventListener('blur', () => { if (!q.value.trim()) err.textContent = 'Write the question this test answers.'; });
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
   q.addEventListener('input', () => { if (q.value.trim() && /question/.test(err.textContent)) err.textContent = ''; });
   save.addEventListener('click', () => {
     if (!key) { err.textContent = 'Pick where the test runs.'; return; }
@@ -165,6 +197,21 @@ export function nameSheet(o) {
   });
   const sh = sheet7({ title: o.title || 'Name a test', body });
   setTimeout(() => (o.fixed ? q : where).focus && (o.fixed ? q : where).focus({ preventScroll: true }), 60);
+  return sh;
+}
+
+/** Stop tracking a named test, from a card where the test is not found: one question, then Removing on the button.
+    o: { title, onRemove() -> promise, onDone() } */
+export function removeSheet(o) {
+  tcStyles();
+  const err = h('p', { class: 'tc-err', role: 'alert' });
+  const yes = btn('Yes, stop tracking', { kind: 'yes' });
+  const keep = btn('Keep it', { kind: 'quiet', onClick: () => sh.close() });
+  const body = h('div', { class: 'tc-form' },
+    h('p', { class: 'tc-form-l' }, 'Its question and what we learned are removed. Nothing changes in the ad account.'), err, h('div', { class: 'tc-form-a' }, yes, keep));
+  yes.addEventListener('click', saver(yes, err, () => o.onRemove(), () => { sh.close(); o.onDone && o.onDone(); }, 'Stopped tracking the test', 'Removing'));
+  const sh = sheet7({ title: o.title || 'Stop tracking', body });
+  setTimeout(() => yes.focus({ preventScroll: true }), 60);
   return sh;
 }
 
@@ -178,9 +225,10 @@ export function readSheet(o) {
   const body = h('div', { class: 'tc-form' },
     h('p', { class: 'tc-form-l' }, 'One line on what the test showed and what we do next. Clients see it on the card.'),
     field('What we learned', t), err,
-    h('div', { class: 'tc-form-a' }, save, o.onUnread ? btn('Not read yet', { kind: 'quiet', onClick: saver(h('button'), err, () => o.onUnread(), () => { sh.close(); o.onDone && o.onDone(); }, 'Marked not read') }) : null));
+    h('div', { class: 'tc-form-a' }, save, o.onUnread ? unreadBtn() : null));
+  function unreadBtn() { const b = btn('Not read yet', { kind: 'quiet' }); b.addEventListener('click', saver(b, err, () => o.onUnread(), () => { sh.close(); o.onDone && o.onDone(); }, 'Marked not read')); return b; }
   t.addEventListener('blur', () => { if (!t.value.trim()) err.textContent = 'Write one line on what the test showed.'; });
-  t.addEventListener('keydown', e => { if (e.key === 'Enter') save.click(); });
+  t.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
   save.addEventListener('click', () => {
     if (!t.value.trim()) { err.textContent = 'Write one line on what the test showed.'; t.focus(); return; }
     saver(save, err, () => o.onSave(t.value.trim()), () => { sh.close(); o.onDone && o.onDone(); }, 'Marked read')();
@@ -203,6 +251,8 @@ export const TC_CSS = `
 .tc-st svg { width: 14px; height: 14px; }
 .tc-st.ready { color: var(--on-ember, #1A0D04); background: var(--grad, linear-gradient(180deg, var(--ember-hi), var(--ember) 60%, var(--ember-lo))); }
 .tc-st.read { color: var(--ink); background: color-mix(in oklab, var(--ink) 10%, transparent); }
+.tc-st.over { color: var(--muted); }
+.tc-stop { display: grid; gap: 8px; }
 .tc-q { margin: 0; padding: 0 16px; font-size: var(--t2); color: var(--ink); max-width: 72ch; text-wrap: pretty; }
 .tc-line { margin: -6px 0 0; padding: 0 16px; font-size: var(--t1); color: var(--muted); }
 .tc-v { display: flex; gap: 10px; align-items: flex-start; margin: 0 16px; padding: 12px 14px; border-radius: var(--r3, 12px); font-size: var(--t2); line-height: 1.5; color: var(--ink);
@@ -214,11 +264,21 @@ export const TC_CSS = `
 .tc-take b { font-size: var(--t1); color: var(--muted); font-weight: 600; }
 .tc-take p { margin: 0; font-size: var(--t2); color: var(--ink); text-wrap: pretty; }
 .tc .l7-tbl { margin: 0 4px; }
-.tc-n { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.tc-win, .tc-lead { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; font-size: var(--t1); font-weight: 600; color: var(--ink); white-space: nowrap; }
+.tc-n { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; min-width: 0; max-width: 100%; }
+.tc-n b { min-width: 0; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.tc .l7-tbl tbody th > span, .tc .l7-tbl tbody th .cx-ad-n { white-space: normal; overflow-wrap: anywhere; }
+.tc-win, .tc-lead { display: inline-flex; align-items: center; gap: 4px; font-size: var(--t1); font-weight: 600; color: var(--ink); white-space: nowrap; }
 .tc-win svg { width: 14px; height: 14px; color: var(--ember); }
 .tc-lead { color: var(--muted); font-weight: 500; }
-.l7-tbl tbody th span.tc-win, .l7-tbl tbody th span.tc-lead, .l7-tbl tbody th span.tc-n { display: inline-flex; }
+.l7-tbl tbody th span.tc-win, .l7-tbl tbody th span.tc-lead { display: inline-flex; }
+.l7-tbl tbody th span.tc-n { display: flex; }
+.tc .l7-tbl tbody th { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+/* on a phone the version's name gets its own line (a long subject line never prints over the numbers), the kept
+   numbers sit under it, two across */
+@media (max-width: 767px) {
+  .tc .l7-tbl tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tc .l7-tbl tbody th { grid-column: 1 / -1; max-width: none; margin-bottom: 4px; }
+}
 .tc .l7-tbl td.tc-hi .cx-sh { outline: 1px solid color-mix(in oklab, var(--ink) 14%, transparent); }
 .tc-more { margin: 0 16px; font-size: var(--t2); color: var(--ink-2); }
 .tc-more summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--ink); list-style: none; }

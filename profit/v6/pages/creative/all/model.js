@@ -77,7 +77,7 @@ export function metaRow(a, model = 'tw') {
   /* Creative counts Triple Whale only: with no Triple Whale (model 'platform') a row has spend and clicks, never Meta's purchases */
   const none = a.obj === 'leads' || model === 'platform';
   return { key: 'meta:' + a.id, platform: 'meta', id: String(a.id), name: a.name || String(a.id), kind: a.mediaType === 'video' ? 'Video' : a.mediaType === 'carousel' ? 'Carousel' : 'Image',
-    thumb: a.thumb || null, campaign: a.campaign || null, set: (a.adset && a.adset.name) || a.adsetName || null, setId: a.adsetId || null,
+    thumb: a.thumb || null, campaign: a.campaign || null, campaignId: a.campaignId || null, set: (a.adset && a.adset.name) || a.adsetName || null, setId: a.adsetId || null, firstSpend: a.firstSpend || null,
     spend: num(a.spend), impressions: num(a.impressions), clicks: num(a.clicks), ctr: num(a.ctr), cpm: num(a.cpm), frequency: num(a.frequency),
     purchases: none ? null : num(a.purchases), revenue: none ? null : num(a.revenue), roas: none ? null : num(a.roas), cpa: none ? null : num(a.cpa),
     credit: none ? 'none' : 'tw', why: a.obj === 'leads' ? 'A lead ad buys leads, not sales' : model === 'platform' ? WHY.noTwRow : null,
@@ -102,7 +102,8 @@ export function googleRows(ads = [], groups = [], byAd = null, model = 'tw') {
     const revenue = c && !own ? r2(+c.revenue || 0) : null, purchases = c && !own ? r2(+c.purchases || 0) : null;
     const heads = (x.headlines || []).map(h => (typeof h === 'string' ? h : h && h.text)).filter(Boolean);
     return { key: 'google:' + id, platform: 'google', id, name: x.name || heads[0] || (asset ? 'Asset group' : googleKind(x.type) + ' ad'), headline: heads[0] || null, headlines: heads,
-      kind: asset ? 'Performance Max' : googleKind(x.type), thumb: null, campaign: x.campaign || null, set: asset ? null : x.ad_group || null, setId: null,
+      kind: asset ? 'Performance Max' : googleKind(x.type), thumb: null, campaign: x.campaign || null, campaignId: x.campaign_id != null ? String(x.campaign_id) : null,
+      set: asset ? null : x.ad_group || null, setId: !asset && x.ad_group_id != null ? String(x.ad_group_id) : null,
       spend, impressions, clicks, ctr: div(clicks, impressions), cpm: div(ok(spend) ? spend * 1000 : null, impressions), frequency: null,
       purchases, revenue, roas: revenue != null && spend > 0 ? revenue / spend : null, cpa: purchases > 0 && spend > 0 ? spend / purchases : null,
       credit: revenue != null ? 'tw' : 'none', why, angle: null, format: asset ? 'Performance Max' : googleKind(x.type), hook: null, age: null, status: x.status || null,
@@ -283,10 +284,10 @@ export function findTests(rows = [], tiktok = [], { keys = null } = {}) {
       put(bySet ? googleSetKey(r) : googleCampKey(r), { platform: 'google', name: bySet ? r.set : r.campaign, campaign: r.campaign, level: bySet ? 'ad group' : 'campaign' }, r);
     } else if (r.platform === 'meta' && (isTestName(r.set) || isTestName(r.campaign))) {
       const bySet = isTestName(r.set);
-      put('meta:' + (bySet ? r.setId || r.set : r.campaign), { platform: 'meta', name: bySet ? r.set || r.campaign : r.campaign, campaign: r.campaign, level: bySet ? 'ad set' : 'campaign' }, r);
+      put(bySet ? metaSetKey(r) : metaCampKey(r), { platform: 'meta', name: bySet ? r.set || r.campaign : r.campaign, campaign: r.campaign, level: bySet ? 'ad set' : 'campaign' }, r);
     } else if (r.platform === 'google' && (isTestName(r.set) || isTestName(r.campaign))) {
       const bySet = isTestName(r.set) && r.set;
-      put('google:' + (bySet ? r.campaign + '|' + r.set : r.campaign), { platform: 'google', name: bySet ? r.set : r.campaign, campaign: r.campaign, level: bySet ? 'ad group' : 'campaign' }, r);
+      put(bySet ? googleSetKey(r) : googleCampKey(r), { platform: 'google', name: bySet ? r.set : r.campaign, campaign: r.campaign, level: bySet ? 'ad group' : 'campaign' }, r);
     }
   }
   for (const r of tiktok) if (isTestName(r.name) || named('tiktok:' + r.id)) put('tiktok:' + r.id, { platform: 'tiktok', name: r.name, campaign: r.name, level: 'campaign' }, r);
@@ -303,11 +304,14 @@ export function findTests(rows = [], tiktok = [], { keys = null } = {}) {
     return { ...g, spend: r2(spend), sales: sales == null ? null : r2(sales), purchases, roas: div(sales, cSpend), cpa: purchases > 0 ? cSpend / purchases : null, winner, verdict, credited: credited.length > 0 };
   }).sort((a, b) => b.spend - a.spend);
 }
-/* the test key of a row's ad set or campaign, the same key findTests gives the group (named tests are stored by it) */
+/* the test key of a row's ad set or campaign, the same key findTests gives the group (named tests are stored by it).
+   The platform's id when the read carries one (a rename keeps the test), else the name: 'meta:<ad set id>',
+   'meta:c<campaign id>' or 'meta:<campaign name>', 'google:g<ad group id>' or 'google:<campaign>|<ad group>',
+   'google:c<campaign id>' or 'google:<campaign>'. */
 export const metaSetKey = r => (r.setId || r.set ? 'meta:' + (r.setId || r.set) : null);
-export const metaCampKey = r => (r.campaign ? 'meta:' + r.campaign : null);
-export const googleSetKey = r => (r.set ? 'google:' + r.campaign + '|' + r.set : null);
-export const googleCampKey = r => (r.campaign ? 'google:' + r.campaign : null);
+export const metaCampKey = r => (r.campaignId ? 'meta:c' + r.campaignId : r.campaign ? 'meta:' + r.campaign : null);
+export const googleSetKey = r => (r.setId ? 'google:g' + r.setId : r.set ? 'google:' + r.campaign + '|' + r.set : null);
+export const googleCampKey = r => (r.campaignId ? 'google:c' + r.campaignId : r.campaign ? 'google:' + r.campaign : null);
 /** Everything the team can name as a test: each Meta ad set and campaign, each Google ad group and campaign, each TikTok
     campaign that spent in these dates, biggest spend first. -> [{ key, platform, level, name, campaign, ads, spend }] */
 export function testTargets(rows = [], tiktok = []) {

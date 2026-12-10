@@ -55,23 +55,25 @@ const call = async (method, p, body, auth = 'tok') => {
   const j = await r.json().catch(() => ({}));
   return { status: r.status, j };
 };
-const t = (act, o = {}) => ({ act, test_key: 'meta:as_1', platform: 'meta', level: 'ad set', object_name: 'Test | Hook A vs B', question: 'Does a question hook beat a claim hook?', read_on: '2026-12-20', ...o });
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const D = n => { const x = new Date(TODAY + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const t = (act, o = {}) => ({ act, test_key: 'meta:as_1', platform: 'meta', level: 'ad set', object_name: 'Test | Hook A vs B', question: 'Does a question hook beat a claim hook?', read_on: D(10), ...o });
 const ids = {};
 
-await check('the team names a test: stored on the brand, started today, who named it', async () => {
-  const r = await call('POST', '/api/abtests', t('brand_alpha', { started: '2026-12-08' }), TEAM);
+await check('the team names a test: stored on the brand, who named it; a second save updates it in place; started only when given', async () => {
+  const r = await call('POST', '/api/abtests', t('brand_alpha', { started: D(-2) }), TEAM);
   assert.equal(r.status, 200, JSON.stringify(r.j));
   ids.a = r.j.test.id;
   const row = db.prepare(`SELECT * FROM p_test WHERE id = ?`).get(ids.a);
   assert.equal(row.act_id, 'brand_alpha'); assert.equal(row.test_key, 'meta:as_1'); assert.equal(row.question, 'Does a question hook beat a claim hook?');
-  assert.equal(row.read_on, '2026-12-20'); assert.equal(row.started, '2026-12-08'); assert.equal(row.created_by, 'Jo');
-  const again = await call('POST', '/api/abtests', t('brand_alpha', { question: 'Question hook vs claim hook?', read_on: '2026-12-22' }), OWNER);
+  assert.equal(row.read_on, D(10)); assert.equal(row.started, D(-2)); assert.equal(row.created_by, 'Jo');
+  const again = await call('POST', '/api/abtests', t('brand_alpha', { question: 'Question hook vs claim hook?', read_on: D(12) }), OWNER);
   assert.equal(again.status, 200); assert.equal(again.j.test.id, ids.a, 'the same key edits the same test');
   const n = db.prepare(`SELECT COUNT(*) AS n, MAX(question) AS q, MAX(started) AS s, MAX(updated_by) AS u FROM p_test`).get();
-  assert.deepEqual({ ...n }, { n: 1, q: 'Question hook vs claim hook?', s: '2026-12-08', u: 'Cole' });
+  assert.deepEqual({ ...n }, { n: 1, q: 'Question hook vs claim hook?', s: D(-2), u: 'Cole' }, 'an edit without a start day keeps the one given');
   const admin = await call('POST', '/api/abtests', t('brand_beta', { test_key: 'klaviyo:01ABC', platform: 'klaviyo', level: 'campaign', read_on: null }));
   assert.equal(admin.status, 200, JSON.stringify(admin.j)); ids.b = admin.j.test.id;
-  assert.match(db.prepare(`SELECT started FROM p_test WHERE id = ?`).get(ids.b).started, /^\d{4}-\d{2}-\d{2}$/, 'started defaults to today');
+  assert.equal(db.prepare(`SELECT started FROM p_test WHERE id = ?`).get(ids.b).started, null, 'naming never fills in a start day (it would reset the wait)');
 });
 
 await check('validation: brand, key, platform, level, question, dates and lengths, each with plain words', async () => {
@@ -80,7 +82,9 @@ await check('validation: brand, key, platform, level, question, dates and length
     [{ test_key: '' }, /Pick the ad set/], [{ test_key: 'meta:' }, /not one/], [{ test_key: 'google:x', platform: 'meta' }, /not one/],
     [{ platform: 'snap', test_key: 'snap:1' }, /Pick the ad set/], [{ level: 'ad' }, /Level/], [{ question: '   ' }, /question/],
     [{ question: 'x'.repeat(241) }, /under 240/], [{ read_on: '2026-02-30' }, /read day/], [{ read_on: 'soon' }, /read day/],
-    [{ started: '2026-12-21', read_on: '2026-12-20' }, /before the test starts/],
+    [{ started: D(-1), read_on: D(-2) }, /before the test starts/], [{ started: D(2) }, /future/],
+    [{ read_on: D(400) }, /within a year/], [{ read_on: D(-400) }, /within a year/],
+    [{ level: 'ad group' }, /Meta test runs in an ad set or a campaign/], [{ test_key: 'klaviyo:c9', platform: 'klaviyo', level: 'ad set' }, /Klaviyo test runs in a campaign/],
   ];
   for (const [o, re] of cases) {
     const body = t('brand_alpha', o); if ('act' in o) body.act = o.act;
@@ -132,10 +136,24 @@ await check('the team reads with names; a teammate held to one brand reaches onl
   assert.ok(none.status === 401 || none.status === 403, 'no sign-in answered ' + none.status);
 });
 
-await check('stop tracking removes the record only on its brand', async () => {
+await check('stop tracking removes the record only on its brand, by ?id= or a body', async () => {
+  assert.equal((await call('DELETE', '/api/abtests?act=brand_beta&id=' + ids.a, null, TEAM)).status, 404);
   assert.equal((await call('DELETE', '/api/abtests', { act: 'brand_beta', id: ids.a }, TEAM)).status, 404);
-  assert.equal((await call('DELETE', '/api/abtests', { act: 'brand_alpha', id: ids.a }, TEAM)).status, 200);
+  assert.equal((await call('DELETE', '/api/abtests?act=brand_alpha&id=' + ids.a, null, TEAM)).status, 200);
   assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM p_test WHERE id = ?`).get(ids.a).n, 0);
+  const again = await call('POST', '/api/abtests', t('brand_alpha', { test_key: 'meta:as_9' }), TEAM);
+  assert.equal((await call('DELETE', '/api/abtests', { act: 'brand_alpha', id: again.j.test.id }, TEAM)).status, 200, 'a JSON body still works');
+});
+
+await check('an unexpected failure is logged, and the caller gets a plain line, never the raw error', async () => {
+  const keep = DB.prepare, logged = [], keepLog = console.error;
+  DB.prepare = sql => (/p_test/.test(sql) ? { bind() { return this; }, async first() { throw new Error('D1_ERROR: secret table detail'); }, async all() { throw new Error('D1_ERROR: secret table detail'); }, async run() { throw new Error('D1_ERROR: secret table detail'); } } : keep(sql));
+  console.error = (...a) => logged.push(a.join(' '));
+  try {
+    const r = await call('GET', '/api/abtests?act=brand_alpha', null, TEAM);
+    assert.equal(r.status, 500); assert.equal(r.j.error, 'That did not work. Try again in a minute.');
+    assert.ok(logged.some(l => /secret table detail/.test(l)), 'the detail is logged');
+  } finally { DB.prepare = keep; console.error = keepLog; }
 });
 
 await check('the migration file and schema.sql make the same table the worker makes', async () => {

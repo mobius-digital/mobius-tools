@@ -42,8 +42,8 @@ export const RELEASES = [
         text: 'Ad tests and email A/B tests now share one card: what the test asks, where it runs, whether it is Running, Ready to read or Read, each version side by side with a trophy on the winner, and the call in plain words.',
         bullets: [
           ['Highlight winners by.', 'Pick the measure every test is called on: ROAS, cost per sale or CTR for ads, sales per recipient or a rate for email.'],
-          ['Honest calls.', 'A winner needs a gap that is very unlikely to be chance. Until then the card says Leading, not sure yet, and about how many more orders would settle it.'],
-          ['Too early is said.', 'An ad test is not read before every ad has spent twice the goal cost per sale and the test has run 3 days.'],
+          ['Honest calls.', 'A winner needs a gap that is very unlikely to be chance and, on money, a lead of 10% or more. Until then the card says Leading, not sure yet, and about how many more orders would settle it.'],
+          ['Too early is said.', 'An ad test is not read before the two ads it compares have each spent twice the goal cost per sale and the test has run 3 days.'],
           ['Named tests.', 'Our team can name any ad set, ad group or campaign as a test, write the question it answers and the day to read it, and write down what it showed.'],
         ],
         link: { line: 'creative', tab: 'tests' } },
