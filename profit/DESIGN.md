@@ -303,6 +303,19 @@ Where the numbers come from: `/api/store/offers` and `/api/store/together` (acco
 
 One time live check after deploy (the SQL has never run against Triple Whale): open Offers and Bought together for one brand with Triple Whale, 7 days and 90 days. A failed read shows a note; the worker log line "store offers" holds the reason.
 
+## 5m. Email / SMS: themes, health and tests (Hiro game plan step 7, 2026-12-10)
+
+Email / SMS's new look tabs are Overview, Calendar, Campaigns, Flows, Themes, Health, Tests (menu.js `EMAIL_V7`; the old look keeps its three tabs). Everyone sees them, clients too: plain words, read only, nothing sends or edits. Code: `pages/email/themes.js`, `health.js`, `tests.js`, with the shared parts in `pages/email/more/` (label.js the labels, model.js the math, reads.js the reads, view.js the drawing parts).
+
+- **Themes**: which offers and angles sell? Sends grouped by offer (Free gift, Buy one get one, Bundle, % off, $ off, Free shipping, Early access, No offer) or by angle (Last chance, Limited time, Holiday, Back in stock, Launch, Social proof, Education, Product highlight, Not labeled), `?by=`. A table with campaigns, recipients, open rate, click rate, sales per recipient, sales per campaign and sales, rank shaded, each with its change on the period before (rates in points). "Over time" (`?view=time`) draws one line per group, the four that sold the most, on their own 12 weeks (ember first, the rest neutral ink told apart by dash and legend, never by color alone). A row opens its campaigns (`?group=`). Then subject lines by open rate (sends to 500 or more) and send timing by day or hour (`?timing=`) on the last 90 days with each figure's pill against the average send.
+- **Labels**: deterministic keyword rules in `more/label.js` (no AI), read from each send's subject, preview text and name, first rule wins. When the words name no offer, the calendar's sale or drop on the send day gives it, and the table says how many came from the calendar. Klaviyo campaign tags are not read yet; the labeler takes them when they come.
+- **Health**: one score out of 100, the average of a grade per metric (Excellent 100, Good 80, Fair 55, Poor 25), with the line for each grade written under its row. Email: open, click, bounce, unsubscribe, spam complaint rate. Texts (`?ch=sms`, only when the brand sends texts): click and unsubscribe rate (Klaviyo gives no bounce or spam count for texts). From Klaviyo's counts by day (campaigns and flows); if those fail, from each campaign's own results, said in a blue note. Score by week on its own 12 weeks. Campaigns and flows with a Fair or Poor result on any metric (250 recipients or more), the cell shaded with its grade in words.
+- **Tests**: campaign A/B tests from one Klaviyo campaign values report grouped by version (`what=campaign_tests`, worker `klaviyo.js`), last 90 days, newest first. Versions side by side, shaded within the test, the winner by the chosen measure (`?by=`, sales per recipient first). "Too early to call" when a version had under 1,000 recipients, the test under 10 orders, or the lead under 10%. Flow A/B splits are not read (Klaviyo's flow report has no version mark): a blue note says so.
+
+Sales are Klaviyo's attributed sales, labeled as such. A brand on Attentive (I&G) gets a note naming Attentive and pointing at Overview; a brand with no Klaviyo gets a note naming the fix. A count Klaviyo did not return is a blue note, never a 0.
+
+One time live check after deploy (never run against Klaviyo): open Tests for one Klaviyo brand that ran an A/B test. If Klaviyo refuses the version grouping, the page says the test versions were not returned and the worker keeps that answer 6 hours.
+
 ## 6. Motion
 
 | Token | Value | Job | Source |

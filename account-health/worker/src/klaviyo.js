@@ -148,7 +148,7 @@ export async function stampRead(env, accountId, at = new Date().toISOString(), a
     .bind(String(accountId || ''), at, act ? `klaviyo_${act}` : '').run().catch(() => {});
 }
 /** `bg` (optional) is the request's waitUntil: with it an expired copy is answered at once and refreshed behind. */
-const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'templates', 'audiences']);
+const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'templates', 'audiences', 'campaign_tests']);
 /* campaigns and flows_report changed shape on 2026-10-09 (SMS, upcoming, per-message results): new keys, so a copy
    cached before the deploy is never served as the new shape. */
 const ckey = (act, what) => `klv:${act}:${what}${what === 'campaigns' || what === 'flows_report' ? ':2' : ''}`;
@@ -314,6 +314,40 @@ async function klaviyoViewRaw(env, act, what = 'overview', opts = {}) {
       audiences: x.c.attributes?.audiences || null });
     return { ...base, timezone: doc.timezone || null, campaigns: sent.map(x => ({ ...shape(x), ...(results[x.c.id] || {}) })), upcoming: upcoming.map(shape),
       results_note: err ? `Results could not be read: ${err}` : `open_rate, click_rate, conversion_rate are fractions (0.42 = 42%); conversion_value is revenue attributed to the campaign by Klaviyo (Placed Order), not Triple Whale.${notes.length ? ' ' + notes.join(' ') : ''}` };
+  }
+  /* A/B TESTS (Email / SMS > Tests, 2026-12-10): one campaign-values-report over the last 90 days for the email sends
+     the campaigns read lists, grouped by campaign and test version (Klaviyo's group_by "variation" and
+     "variation_name"). Only campaigns with two or more versions are kept. Texts are not read here. Never run live
+     before this build: if Klaviyo refuses the grouping, the answer carries tests_error (kept like any good answer, so a
+     refusal costs one report call every 6 hours, not one per open) and the page says what is missing. */
+  if (what === 'campaign_tests') {
+    const camps = await klaviyoView(env, act, 'campaigns');
+    if (camps?.error) return { ...base, error: camps.error };
+    const ids = (camps?.campaigns || []).filter(c => c.channel === 'email').map(c => c.id);
+    if (!ids.length) return { ...base, tests: [], results_note: 'No email sends in the last 90 days.' };
+    let metric = null; try { metric = await placedOrderMetric(k); } catch (e) { return { ...base, tests: [], tests_error: `Placed Order could not be found: ${e.message}` }; }
+    const statistics = ['recipients', 'delivered', 'open_rate', 'click_rate', 'conversion_rate', 'conversions', 'conversion_value', 'unsubscribe_rate'];
+    const filter = 'contains-any(campaign_id,[' + ids.map(x => JSON.stringify(x)).join(',') + '])';
+    let rows = null, lastErr = null;
+    for (const group_by of [['campaign_id', 'variation', 'variation_name'], ['campaign_id', 'variation']]) {
+      try {
+        const r = await klaviyo(k, '/api/campaign-values-reports/', { method: 'POST', body: { data: { type: 'campaign-values-report', attributes: { statistics, timeframe: { key: 'last_90_days' }, conversion_metric_id: metric, filter, group_by } } } });
+        rows = r.data?.attributes?.results || []; break;
+      } catch (e) { lastErr = e; if (e.status && e.status !== 400) break; }
+    }
+    /* a refusal of the grouping (400) is kept; a busy or failed Klaviyo (429, 5xx) is not, so the next open tries again */
+    if (!rows) return lastErr?.status === 400 ? { ...base, tests: [], tests_error: `Klaviyo did not return test versions: ${lastErr.message}` }
+      : { ...base, tests: [], results_note: `Test results could not be read: ${lastErr?.message || 'no answer'}` };
+    const by = {};
+    for (const row of rows) {
+      const g = row.groupings || {}, id = g.campaign_id, v = g.variation ?? g.variation_name;
+      if (!id || v == null || v === '') continue;
+      const st = row.statistics || {};
+      (by[id] ||= []).push({ id: String(v), name: g.variation_name || null, recipients: st.recipients || 0, delivered: st.delivered || 0, open_rate: st.open_rate ?? null, click_rate: st.click_rate ?? null,
+        conversion_rate: st.conversion_rate ?? null, conversions: st.conversions || 0, conversion_value: st.conversion_value || 0, unsubscribe_rate: st.unsubscribe_rate ?? null });
+    }
+    const tests = Object.entries(by).filter(([, vs]) => new Set(vs.map(v => v.id)).size >= 2).map(([campaign_id, variants]) => ({ campaign_id, variants: variants.sort((a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id))) }));
+    return { ...base, tests, results_note: 'A/B test results per version, Klaviyo placed order credit, last 90 days. Rates are fractions (0.42 = 42%).' };
   }
   /* Flow results (Locus v2): one flow-values-report over the last 90 days, grouped by flow,
      with the flow names joined in. 2026-10-09: every flow that is not archived is listed (a flow switched off

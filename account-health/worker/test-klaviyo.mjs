@@ -34,11 +34,22 @@ const mock = async (url, init = {}) => {
   if (u.pathname === '/api/campaigns/' && /sms/.test(decodeURIComponent(u.search))) return J([]);
   if (u.pathname === '/api/campaigns/') return J([{ id: 'C1', attributes: { name: 'Oct drop', status: 'Sent', send_time: '2026-10-01T14:00:00Z' } }]);
   if (u.pathname === '/api/metrics/') return J([{ id: 'M1', attributes: { name: 'Placed Order', integration: { name: 'Shopify' } } }]);
+  if (u.pathname === '/api/campaign-values-reports/' && JSON.parse(init.body).data.attributes.group_by) {
+    const a = JSON.parse(init.body).data.attributes; TEST_CALLS.push(a.group_by);
+    if (TESTS_MODE === 'refuse') return new Response(JSON.stringify({ errors: [{ detail: "'variation_name' is not a valid choice." }] }), { status: 400 });
+    if (TESTS_MODE === 'busy') return new Response(JSON.stringify({ errors: [{ detail: 'Server error' }] }), { status: 503 });
+    assert.match(a.filter, /any\(campaign_id,\["C1"\]\)/); assert.deepEqual(a.timeframe, { key: 'last_90_days' });
+    return J({ attributes: { results: [
+      { groupings: { campaign_id: 'C1', variation: 'V1', variation_name: 'Subject A' }, statistics: { recipients: 4500, delivered: 4480, open_rate: 0.43, click_rate: 0.012, conversions: 30, conversion_value: 2100 } },
+      { groupings: { campaign_id: 'C1', variation: 'V2', variation_name: 'Subject B' }, statistics: { recipients: 4500, delivered: 4470, open_rate: 0.39, click_rate: 0.009, conversions: 18, conversion_value: 1300 } },
+      { groupings: { campaign_id: 'C9', variation: 'V1', variation_name: 'Only one' }, statistics: { recipients: 100 } }] } });
+  }
   if (u.pathname === '/api/campaign-values-reports/') { const body = JSON.parse(init.body); assert.match(body.data.attributes.filter, /any\(campaign_id,\["C1"\]\)/); assert.equal(body.data.attributes.conversion_metric_id, 'M1'); return J({ attributes: { results: [{ groupings: { campaign_id: 'C1' }, statistics: { recipients: 9000, open_rate: 0.41, click_rate: 0.03, conversion_rate: 0.012, conversion_value: 4100 } }] } }); }
   if (u.pathname === '/api/flow-values-reports/') { const body = JSON.parse(init.body); FLOW_TF.push(body.data.attributes.timeframe); return J({ attributes: { results: [{ groupings: { flow_id: 'F1', send_channel: 'email', flow_message_id: 'FM1' }, statistics: { recipients: 100, delivered: 99, conversion_value: 250, conversions: 3 } }] } }); }
   return new Response('{}', { status: 404 });
 };
 const FLOW_TF = [];
+const TEST_CALLS = []; let TESTS_MODE = 'ok';
 const kv = await import('./src/klaviyo.js');
 kv.useFetch(mock);
 
@@ -111,6 +122,33 @@ await check('flows follow the date bar: a from/to read asks Klaviyo for those da
   FLOW_TF.length = 0;
   await kv.klaviyoView(env, 'act_1', 'flows_report', null, { from: '2026-11-29', to: '2026-12-05' });
   assert.equal(FLOW_TF.length, 1, 'read again from Klaviyo after the bust, not from memory');
+});
+await check('A/B tests: one report grouped by version, only campaigns with 2+ versions; a refused grouping is kept and said, a busy Klaviyo is not kept', async () => {
+  if (!(await kv.keyFor(env, 'act_1'))) await kv.storeKey(env, 'act_1', 'pk_goodkeygoodkeygoodkey123');
+  await kv.bust(env, 'act_1', ['campaigns', 'campaign_tests']);
+  TESTS_MODE = 'ok'; TEST_CALLS.length = 0;
+  const r = await kv.klaviyoView(env, 'act_1', 'campaign_tests');
+  assert.equal(r.tests.length, 1, 'C9 has one version only');
+  assert.equal(r.tests[0].campaign_id, 'C1');
+  assert.deepEqual(r.tests[0].variants.map(v => v.name), ['Subject A', 'Subject B']);
+  assert.equal(r.tests[0].variants[0].conversion_value, 2100);
+  assert.deepEqual(TEST_CALLS[0], ['campaign_id', 'variation', 'variation_name']);
+  assert.ok(!r.tests_error && !/could not be read/.test(r.results_note));
+  /* refused: the narrower grouping is tried, then the refusal is kept as tests_error */
+  await kv.bust(env, 'act_1', ['campaign_tests']);
+  TESTS_MODE = 'refuse'; TEST_CALLS.length = 0;
+  const no = await kv.klaviyoView(env, 'act_1', 'campaign_tests');
+  assert.equal(TEST_CALLS.length, 2); assert.deepEqual(TEST_CALLS[1], ['campaign_id', 'variation']);
+  assert.match(no.tests_error, /did not return test versions/); assert.deepEqual(no.tests, []);
+  const kept = db.prepare(`SELECT key FROM settings WHERE key = 'klv:act_1:campaign_tests'`).get();
+  assert.ok(kept, 'a refusal is kept, so it costs one report call every 6 hours');
+  /* busy: not kept */
+  await kv.bust(env, 'act_1', ['campaign_tests']);
+  TESTS_MODE = 'busy';
+  const busy = await kv.klaviyoView(env, 'act_1', 'campaign_tests');
+  assert.match(busy.results_note, /could not be read/);
+  assert.equal(db.prepare(`SELECT key FROM settings WHERE key = 'klv:act_1:campaign_tests'`).get(), undefined);
+  TESTS_MODE = 'ok';
 });
 const failed = checks.filter(c => !c.pass);
 console.log(`\n${checks.length - failed.length}/${checks.length} passed`);

@@ -53,6 +53,8 @@ function daily(act) {
     return { date, rev_email: r2((c + fl) * k * (1 - sms)), rev_sms: r2((c + fl) * k * sms), rev_campaign: r2(c * k), rev_flow: r2(fl * k),
       orders_email: Math.round((c + fl) * k * (1 - sms) / 71), orders_sms: Math.round((c + fl) * k * sms / 64),
       received: Math.round((CAMP[i] > 300 ? 21600 : 900) * f), clicked: Math.round((CAMP[i] > 300 ? 190 : 40) * f),
+      opened: Math.round((CAMP[i] > 300 ? 8640 : 410) * f * (0.92 + ((i * 5) % 7) / 50)), bounced: Math.round((CAMP[i] > 300 ? 21600 : 900) * f * (0.0024 + ((i * 3) % 5) / 1000)),
+      spam: Math.round((CAMP[i] > 300 ? 21600 : 900) * f * (i % 6 === 2 ? 0.00031 : 0.00008)), unsub: Math.round((CAMP[i] > 300 ? 21600 : 900) * f * (0.0019 + ((i * 7) % 5) / 2500)),
       sms_received: Math.round((CAMP[i] > 1000 ? 4100 : 120) * f), sms_clicked: Math.round((CAMP[i] > 1000 ? 230 : 9) * f),
       gained: Math.round(JOIN[i] * f), lost: Math.round(LEFT[i] * f), sms_gained: Math.round(SJOIN[i] * f), sms_lost: Math.round(SLEFT[i] * f) };
   }) };
@@ -71,7 +73,38 @@ const SENT = [
   ['c11', 'The gift sale opens Thursday', '2026-11-21', 'email', 21840, 0.468, 0.0102, 702, 10, 0.0027, 'Doors open Thursday at 6pm. Here is the deal, and how to be first in.'],
   ['c12', 'Thursday reminder (text)', '2026-11-21', 'sms', 4124, null, 0.048, 188, 3, 0.0015, 'Northlake: the gift sale opens Thursday 6pm. Reply STOP to opt out.'],
 ];
-/* Every Northlake send goes out at 5pm Central, so "Best times to send" has too few day and time cells for a grid and
+/* Older sends (Hiro game plan step 7: Themes, Health and Tests need a fuller 90 days): the same Northlake store from late
+   summer into fall, a mix of offers and angles. They go out at different times of day, so send timing has more than one
+   hour to compare. [id, subject, day, channel, recipients, open, click, sales, orders, unsub, preview, store time] */
+const OLDER = [
+  ['o1', 'Labor Day: 20% off every belt', '2026-08-29', 'email', 20210, 0.402, 0.0088, 1302, 18, 0.0024, 'Three days only. Every belt and ball marker, 20% off.', '09:00'],
+  ['o2', 'Last day: 20% off ends tonight', '2026-08-31', 'email', 20240, 0.428, 0.0101, 1180, 16, 0.0021, 'The Labor Day sale ends at midnight.', '17:00'],
+  ['o3', 'How to measure a belt without a tape', '2026-09-03', 'email', 20300, 0.381, 0.0049, 212, 3, 0.0019, 'A two minute trick with a belt you already own.', '12:00'],
+  ['o4', 'Meet the Ridgeline in Slate', '2026-09-06', 'email', 20330, 0.359, 0.0061, 488, 7, 0.0022, 'A new gray for fall, cut from the same leather.', '10:00'],
+  ['o5', 'What 2,000 golfers say about our belts', '2026-09-10', 'email', 20390, 0.372, 0.0067, 534, 8, 0.0018, 'Real reviews, the good and the picky.', '19:00'],
+  ['o6', 'Free ball marker with any belt', '2026-09-13', 'email', 20420, 0.415, 0.0094, 1012, 14, 0.0025, 'This weekend only, a brass marker comes in the box.', '09:00'],
+  ['o7', 'Free marker with any belt (text)', '2026-09-13', 'sms', 3720, null, 0.052, 266, 4, 0.0019, 'Northlake: free brass ball marker with any belt this weekend.', '12:00'],
+  ['o8', 'The belt and marker bundle', '2026-09-17', 'email', 20480, 0.364, 0.0071, 702, 10, 0.0023, 'One belt, one marker, one price. Save on the pair.', '17:00'],
+  ['o9', 'Back in stock: Ridgeline Tan', '2026-09-20', 'email', 20510, 0.447, 0.0112, 846, 12, 0.0017, 'The tan sold out in August. It is back in every size.', '10:00'],
+  ['o10', 'Why our buckles do not scratch', '2026-09-24', 'email', 20540, 0.331, 0.0042, 164, 2, 0.0026, 'Brushed brass, rounded edges, and a reason for both.', '19:00'],
+  ['o11', 'Save $10 on two belts', '2026-09-27', 'email', 20580, 0.396, 0.0083, 864, 12, 0.0022, 'Pick any two and take $10 off at checkout.', '09:00'],
+  ['o12', 'Fall colors are here', '2026-10-01', 'email', 20610, 0.352, 0.0058, 462, 6, 0.0021, 'Three new colors for cooler rounds.', '12:00'],
+  ['o13', 'Buy one belt, get a second half off', '2026-10-04', 'email', 20640, 0.421, 0.0091, 1124, 16, 0.0024, 'Our first pair deal of the fall.', '17:00'],
+  ['o14', 'Pair deal ends tonight (text)', '2026-10-05', 'sms', 3790, null, 0.061, 318, 5, 0.0021, 'Northlake: second belt half off ends at midnight.', '18:00'],
+  ['o15', 'Our best sellers this month', '2026-10-08', 'email', 20700, 0.367, 0.0066, 512, 7, 0.0019, 'The four belts most golfers bought in September.', '10:00'],
+  ['o16', 'Early access: holiday colors', '2026-10-11', 'email', 20730, 0.458, 0.0109, 690, 10, 0.0016, 'Subscribers see the winter colors two days before anyone else.', '09:00'],
+  ['o17', 'Free shipping on every order this week', '2026-10-15', 'email', 20760, 0.374, 0.0069, 588, 8, 0.0023, 'No minimum. Ends Sunday.', '12:00'],
+  ['o18', 'The fit guide: belt sizes explained', '2026-10-18', 'email', 20790, 0.341, 0.0047, 198, 3, 0.0024, 'Pant size, belt size, and why they are not the same.', '19:00'],
+  ['o19', '15% off for the first cold weekend', '2026-10-22', 'email', 20820, 0.389, 0.0078, 794, 11, 0.0022, 'Fifteen percent off belts and markers through Sunday.', '17:00'],
+  ['o20', 'Gift sets for golfers who have everything', '2026-10-25', 'email', 20860, 0.401, 0.0086, 742, 10, 0.0025, 'Belt, marker and a gift box, ready to wrap.', '10:00'],
+  ['o21', 'New: the waxed canvas belt', '2026-10-28', 'email', 20890, 0.433, 0.0097, 902, 13, 0.0018, 'Lighter, tougher, made for wet rounds.', '12:00'],
+  ['o22', 'Free gift with every order this weekend', '2026-10-30', 'email', 20920, 0.411, 0.0089, 958, 13, 0.0026, 'A Northlake tee pouch with any order, while they last.', '17:00'],
+];
+/* Bounces and spam complaints per send, the same each time: most sends are clean, a few are not (Health's tables) */
+const hashOf = id => [...String(id)].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 9973, 7);
+const bounceOf = id => [0.0021, 0.0034, 0.0048, 0.0062, 0.0089, 0.0131][hashOf(id) % 6];
+const spamOf = id => [0.00006, 0.00009, 0.00012, 0.00018, 0.00031, 0.00064][hashOf(id + 's') % 6];
+/* The newest Northlake sends all go out at 5pm Central, so "Best times to send" has too few day and time cells for a grid and
    ranks them instead. ?sends=spread in the address spreads the same sends over the day so the weekday by time grid
    can be reviewed in the sample world too. The times are store time (Central, UTC-6) on the SAME day as the normal
    sample, so the dates match; a late evening send is the next day in UTC. The send names never name a date, because
@@ -81,12 +114,12 @@ const utcOf = (d, local) => { const [hh, mm] = local.split(':').map(Number), u =
 const spread = () => { try { return new URLSearchParams(globalThis.location ? globalThis.location.search : '').get('sends') === 'spread'; } catch { return false; } };
 function campaigns(act) {
   const f = factor(act), k = shift(), wide = spread();
-  return { timezone: 'America/Chicago', campaigns: SENT.map(([id, name, sent, channel, rec, open, click, sales, orders, unsub, preview]) => {
+  return { timezone: 'America/Chicago', campaigns: [...OLDER, ...SENT].map(([id, name, sent, channel, rec, open, click, sales, orders, unsub, preview, at]) => {
     const d = moved(sent, k), rcp = Math.round(rec * f);
-    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: (wide ? utcOf(d, SPREAD[SENT.findIndex(x => x[0] === id)]) : d + 'T' + (channel === 'sms' ? '23:05' : '23:00')) + ':00+00:00',
+    return { id, message_id: id + 'm', channel, name, subject: name, preview, status: 'Sent', sent: d, /* Klaviyo answers in UTC: 5pm Central is 23:00 UTC */ send_time: (at ? utcOf(d, at) : wide ? utcOf(d, SPREAD[SENT.findIndex(x => x[0] === id)]) : d + 'T' + (channel === 'sms' ? '23:05' : '23:00')) + ':00+00:00',
       audiences: { included: channel === 'sms' ? ['list_text'] : ['list_news', 'seg_engaged'], excluded: ['seg_unengaged'] },
       recipients: rcp, delivered: Math.round(rcp * 0.991), open_rate: open, click_rate: click, conversions: Math.round(orders * SCALE * f), conversion_value: r2(sales * SCALE * f),
-      conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub };
+      conversion_rate: rcp ? Math.round(orders * SCALE * f) / rcp : null, unsubscribe_rate: unsub, ...(channel === 'sms' ? {} : { bounce_rate: bounceOf(id), spam_complaint_rate: spamOf(id) }) };
   }).reverse(),
   upcoming: [
     { id: 'u1', channel: 'email', name: 'Holiday gift guide', subject: 'Holiday gift guide', status: 'Scheduled', send_at: addDays(today(), 1) + 'T23:00:00+00:00' },
@@ -115,8 +148,11 @@ const msgsOf = (f, k) => {
 function flowsReport(act) {
   const k = factor(act);
   return { flows: FLOWS.map(f => { const [id, name, status, trigger, channels, rec, open, click, sales, orders] = f; const r = Math.round(rec * 4 * k);
+    const unsub = rec ? [0.0031, 0.0042, 0.0058, 0.0024, 0.0019][FLOWS.indexOf(f) % 5] : null, bounce = rec ? [0.0038, 0.0121, 0.0044, 0.0029, 0.0035][FLOWS.indexOf(f) % 5] : null;
     return { id, name, status, trigger, channels: rec ? channels : [], recipients: r, delivered: Math.round(r * 0.99), open_rate: open, click_rate: click, conversions: Math.round(orders * SCALE * k),
-      revenue: r2(sales * SCALE * k), revenue_per_recipient: r ? r2(sales * SCALE * k / r) : null, conversion_rate: r ? Math.round(orders * SCALE * k) / r : null }; }),
+      revenue: r2(sales * SCALE * k), revenue_per_recipient: r ? r2(sales * SCALE * k / r) : null, conversion_rate: r ? Math.round(orders * SCALE * k) / r : null,
+      unsubscribe_rate: unsub, bounce_rate: bounce, spam_rate: rec ? (id === 'f3' ? 0.00072 : 0.00011) : null,
+      messages: msgsOf(f, k).map(m => ({ ...m, delivered: Math.round(m.recipients * 0.99), unsubscribe_rate: m.channel === 'sms' ? 0.0088 : unsub, bounce_rate: m.channel === 'sms' ? null : bounce })) }; }),
   results_note: 'Klaviyo placed-order attribution, last 90 days. Rates are fractions.' };
 }
 function flow(act, id) {
@@ -153,6 +189,27 @@ function message(id) {
   return o;
 }
 
+/* what=campaign_tests (Email / SMS > Tests, the worker's shape in account-health klaviyo.js): four Northlake tests, two
+   clear winners, one too small to call, one too close to call. Each version's numbers follow its campaign's own sample
+   results, scaled to the brand's size. */
+/* [campaign id, [[name, share of the send, open, click, orders, sales]]] */
+const TESTS = [
+  ['c1', [['Subject A: Second belt half off', 0.5, 0.428, 0.0092, 64, 4620], ['Subject B: Early sale is here', 0.5, 0.396, 0.0070, 44, 3084]]],
+  ['o13', [['Photo of the pair', 0.5, 0.418, 0.0101, 41, 3018], ['Photo of one belt', 0.5, 0.424, 0.0081, 31, 2040]]],
+  ['o5', [['Version A: Reviews up top', 0.5, 0.375, 0.0069, 19, 1236], ['Version B: Quote in the subject', 0.5, 0.369, 0.0065, 17, 1167]]],
+  ['c11', [['Send at 6pm', 0.04, 0.471, 0.0110, 2, 138], ['Send at 9am', 0.04, 0.455, 0.0094, 1, 61]]],
+];
+const SIZE = { c1: 21480, o13: 20640, o5: 20390, c11: 21840 };
+
+function sampleTests(act, f = 1) {
+  return { tests: TESTS.map(([id, vs]) => ({ campaign_id: id, variants: vs.map(([name, share, open, click, orders, sales], i) => {
+    const rec = Math.round(SIZE[id] * share * f);
+    return { id: id + '_v' + (i + 1), name, recipients: rec, delivered: Math.round(rec * 0.991), open_rate: open, click_rate: click,
+      conversions: Math.max(0, Math.round(orders * f)), conversion_value: r2(sales * f), conversion_rate: rec ? Math.round(orders * f) / rec : null, unsubscribe_rate: 0.0021 };
+  }) })),
+  results_note: 'A/B test results per version, Klaviyo placed order credit, last 90 days. Rates are fractions.' };
+}
+
 /** The answer for one path, as the worker would give it (a Klaviyo "no key" is HTTP 200 with { error }). */
 export function sampleGet(path) {
   const [p, qs] = String(path).split('?');
@@ -171,6 +228,7 @@ export function sampleGet(path) {
     if (what === 'audiences') return { lists: [{ id: 'list_news', name: 'Newsletter' }, { id: 'list_text', name: 'Text subscribers' }], segments: [{ id: 'seg_engaged', name: 'Engaged 90 days' }, { id: 'seg_unengaged', name: 'Unengaged' }] };
     if (what === 'flow') return flow(act, q.get('id'));
     if (what === 'message') return message(q.get('id'));
+    if (what === 'campaign_tests') return sampleTests(act, factor(act));
     return overview(act);
   }
   throw new Error('No sample answer for ' + p);
