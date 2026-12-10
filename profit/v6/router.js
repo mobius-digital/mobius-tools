@@ -140,6 +140,7 @@ export const BUILT = new Set([
   'meetings/client',
   'all-brands/index',
   'all-brands/pacing',
+  'all-brands/best',
   'approvals/index',
   'clients/index',
   'team/index',
