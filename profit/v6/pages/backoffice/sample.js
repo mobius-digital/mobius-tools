@@ -31,6 +31,7 @@ export function sampleBackoffice(state) {
     releases: sampleReleases(state),
     test_copy: sampleTestCopy(state),
     jobs: sampleJobs(state),
+    usage: sampleUsage(state),
   };
 }
 
@@ -72,4 +73,25 @@ function sampleJobs(state) {
     : [j('shopDaily', 14, 4, 'Shopify answered 429'), j('trybe', 14, 1, 'Discord answered 500'), j('briefs', 14), j('sync', 14), j('reports', 14)];
   const failing = jobs.filter(x => x.failing).map(x => x.name);
   return { recorded: true, timers: [t('five', 'Every 5 minutes', 2), t('hourly', 'Every hour', 14), t('nightly', 'Nightly (03:30 UTC)', 60 * 9)], jobs, late: [], failing };
+}
+
+function sampleUsage(state) {
+  if (state === 'off') return { recorded: false, days: 30, pages: [], people: [], spend: { total: 0, total7: 0, today: 0, features: [], daily: [], since: null }, since: null };
+  const pages = [
+    { page: 'home', opens: 412, people: 9, opens7: 96, client_opens: 120 },
+    { page: 'ads/meta', opens: 230, people: 5, opens7: 61, client_opens: 12 },
+    { page: 'creative/index', opens: 118, people: 6, opens7: 30, client_opens: 40 },
+    { page: 'calendar', opens: 41, people: 4, opens7: 3, client_opens: 9 },
+  ];
+  const people = [
+    { email: 'pat@example.com', role: 'owner', opens: 380, days: 28, last_at: ago(4), opens7: 90, top_page: 'ads/meta' },
+    { email: 'sam@example.com', role: 'team', opens: 210, days: 21, last_at: ago(60), opens7: 44, top_page: 'creative/index' },
+    { email: 'jo@example.com', role: 'client', opens: 64, days: 11, last_at: ago(60 * 26), opens7: 12, top_page: 'home' },
+    { email: 'lee@example.com', role: 'client', opens: 7, days: 2, last_at: ago(60 * 24 * 12), opens7: 0, top_page: 'home' },
+  ];
+  const f = (feature, usd, calls, usd7, model) => ({ feature, usd, calls, usd7, usd_today: usd7 / 7, models: [{ model, usd, calls, guessed: false }] });
+  const features = [f('Strategist', 41.2, 212, 11.4, 'claude-opus-5-5'), f('Ideas bot', 9.8, 61, 2.1, 'claude-opus-5-5'),
+    f('Creative tagging', 1.9, 1200, 0.4, 'claude-haiku-4-5'), f('Free lookups', 0.12, 340, 0.03, 'claude-haiku-5-5')];
+  return { recorded: true, days: 30, from: '', today: '', pages, people, since: '2026-11-11',
+    spend: { total: 53.02, total7: 13.93, today: 1.99, features, daily: [], since: '2026-11-11' } };
 }

@@ -189,9 +189,9 @@ await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.ok(Object.isFrozen(WRITES));
   for (const k of Object.keys(WRITES)) assert.ok(Object.isFrozen(WRITES[k]), k + ' is frozen');
 });
-await ok('write.js exports write, WRITES, setWriter and reportError only', async () => {
+await ok('write.js exports write, WRITES, setWriter, reportError and reportSeen only', async () => {
   const mod = await import('../write.js');
-  assert.deepEqual(Object.keys(mod).sort(), ['WRITES', 'reportError', 'setWriter', 'write']);
+  assert.deepEqual(Object.keys(mod).sort(), ['WRITES', 'reportError', 'reportSeen', 'setWriter', 'write']);
 });
 await ok('a name off the list is refused before any request', async () => {
   setWriter(null);

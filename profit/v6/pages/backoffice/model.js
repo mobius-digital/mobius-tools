@@ -152,3 +152,49 @@ export function jobWords(j, fmt = x => x) {
   if (j.fail_streak > 0) return `${j.name}: failed its last ${j.fail_streak} run${j.fail_streak === 1 ? '' : 's'}${j.last_error ? ': ' + j.last_error : ''}` + (j.ok_at ? ` (last worked ${fmt(j.ok_at)})` : '');
   return `${j.name}: worked ${fmt(j.last_at)}`;
 }
+
+/* ---------------- usage and AI spend (step 5) ---------------- */
+
+/** Dollars the way the cards show them: "$0.42", "$12.30", "$1,204". */
+export function usd(n) {
+  const v = +n || 0;
+  if (v >= 1000) return '$' + Math.round(v).toLocaleString('en-US');
+  return '$' + v.toFixed(2);
+}
+
+/** A page key in words: "ads/meta" -> "Ads > Meta", "home" -> "Home". */
+export function pageWords(key) {
+  return String(key || 'home').split('/').filter(x => x && x !== 'index').map(p => p.replace(/[-_]/g, ' ').replace(/^./, c => c.toUpperCase())).join(' > ') || 'Home';
+}
+
+/** The Usage card's answer line. */
+export function usageAnswer(u, app = APP_NAME) {
+  if (!u || u.error || !u.recorded || !(u.pages || []).length) return 'Page use is not recorded yet. It starts counting as people open pages after this ships.';
+  const top = u.pages[0], people = u.people.length, clients = u.people.filter(p => p.role === 'client').length;
+  const quiet = u.people.filter(p => p.role === 'client' && !p.opens7).length;
+  return `${pageWords(top.page)} is the most used page (${top.opens} opens by ${top.people} ${top.people === 1 ? 'person' : 'people'} in ${u.days} days). `
+    + `${people} ${people === 1 ? 'person has' : 'people have'} used ${app}` + (clients ? `, ${clients} of them client logins` : '') + '.'
+    + (quiet ? ` ${quiet} client login${quiet === 1 ? ' has' : 's have'} not opened anything this week.` : '');
+}
+
+/** One person in words: "jo@example.com (client): 42 opens on 9 days, mostly Home, last 2 h ago". */
+export function personWords(p, fmt = x => x) {
+  return `${p.email} (${p.role}): ${p.opens} open${p.opens === 1 ? '' : 's'} on ${p.days} day${p.days === 1 ? '' : 's'}`
+    + (p.top_page ? `, mostly ${pageWords(p.top_page)}` : '') + (p.last_at ? `, last ${fmt(p.last_at)}` : '');
+}
+
+/** The AI spend card's answer line. */
+export function spendAnswer(s) {
+  if (!s || s.error || !s.since) return 'The Claude bill is not recorded yet. Every call is counted from the moment this ships.';
+  const f = s.features || [];
+  const top = f[0];
+  return `Claude cost ${usd(s.total7)} in the last 7 days and ${usd(s.today)} today.`
+    + (top && s.total > 0 ? ` ${top.feature} is the biggest part: ${usd(top.usd)} of ${usd(s.total)} since ${s.since}.` : '');
+}
+
+/** One feature in words: "Strategist: $41.20 in 30 days, 212 calls, mostly Opus 5.5 ($38.10)". */
+export function featureWords(f) {
+  const m = (f.models || [])[0];
+  return `${f.feature}: ${usd(f.usd)}, ${f.calls} call${f.calls === 1 ? '' : 's'}` + (f.usd7 ? ` (${usd(f.usd7)} this week)` : '')
+    + (m ? `, mostly ${m.model}${m.guessed ? ' (priced as Opus 5.5)' : ''}` : '');
+}

@@ -226,6 +226,15 @@ export function reportError(body) {
   } catch { /* never let the reporter throw */ }
 }
 
+/** Back office (usage.js): one page open to the account-health worker, with the person's sign-in so the count says
+    who. No hold for See as client (usage.js never calls it then), no cache reset, keepalive. Never throws. */
+export function reportSeen(page, tok) {
+  if (isSample() || !tok) return;
+  try {
+    fetch(workers().ah + '/api/backoffice/seen', { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'text/plain' }, body: JSON.stringify({ page: String(page).slice(0, 200) }), keepalive: true }).catch(() => {});
+  } catch { /* never let the counter throw */ }
+}
+
 /** Send one named write. -> the worker's JSON answer. */
 export async function write(name, body = {}) {
   const spec = own(WRITES, name) ? WRITES[name] : null;

@@ -1,6 +1,9 @@
 import { syncAdStatus, adStatusAfterWrite, AD_STATUS_FIELDS, AD_STATUS_PAGE, AD_LIVEISH } from './adstatus.js';
 import { testCopyGuard, isTestCopy, heldCalls } from '../../../profit/worker/src/testcopy.js';
 import { recordTick, jobAlarmTick } from './jobs.js';
+import { installAiMeter, meterAiEnv, flushAiMeter, pruneUsage } from './usage.js';
+/* Back office step 5: every Claude call this isolate makes is metered where it leaves (usage.js). */
+installAiMeter();
 import { useFetch as tiktokFetch, tiktokStatus, tiktokStart, tiktokCallback, tiktokReport, setTiktokLink } from './tiktok.js';
 import { useFetch as assetsFetch, syncAssets, tagAssets, listAssets, assetsTick, assetFile, removeLook, tagBacklog } from './assets.js';
 import { guardBrands, brandsFor, openIdsFor, clientScope, isClientEmail, isPreviewToken } from './brandguard.js';
@@ -7965,6 +7968,7 @@ async function googleLogin(env, credential, invite) {
 /* The only writes a viewer's sign-in may make (the door check in handle): its own prefs and bell,
    reading and summing up, and signing in. Everything else that is not a GET is refused. */
 const VIEWER_MAY = new Set([
+  '/api/backoffice/seen',
   '/api/me/prefs', '/api/me/morning', '/api/me/delivery', '/api/me/notify-areas', '/api/notices/done',
   '/api/read', '/api/daycheck', '/api/summarise',
   '/api/google-login', '/api/hq-signin', '/api/clients/signin', '/api/clients/login-link', '/api/clients/code', '/api/clients/code/verify',
@@ -8772,9 +8776,9 @@ const AH_APP = {
   /* The ideas bot's slow work (watch the video, write the draft) runs here: a queue consumer
      gets minutes, where waitUntil after a Slack ack gets about thirty seconds. max_retries is
      0 so a failure is said in the thread once, never posted twice. */
-  async queue(batch, env) {
+  async queue(batch, env, ctx) {
     testCopyGuard(env);
-    env = meterEnv(env); subReset(env);
+    env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
     for (const m of batch.messages) {
       if (m.body?.kind === 'welcome') await welcomeOnJoinByChannel(env, m.body.channel).catch(e => console.log('welcome job: ' + e.message));
       else if (m.body?.kind === 'strategist') await strategistSlackAnswer(env, m.body.ev, m.body.screen).catch(e => console.log('strategist job: ' + e.message));
@@ -8785,6 +8789,7 @@ const AH_APP = {
       else if (env.IDEAS_BOT !== 'off') await runIdeaJob(env, m.body).catch(e => console.log('idea job: ' + e.message));
       m.ack();
     }
+    await flushAiMeter();
   },
   async scheduled(event, env, ctx) {
     testCopyGuard(env);
@@ -8797,7 +8802,7 @@ const AH_APP = {
     /* Locus Social posting (socialpost.js, 2026-10-19): every 5 minutes, posts whose time has come go out; the hourly
        tick below also runs it as a catch-up and pulls the results once a day. */
     if (event.cron === '*/5 * * * *') {
-      env = meterEnv(env); subReset(env);
+      env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
       /* Job alarms (jobs.js, Back office step 4): this timer ran; say once when a timer is late or a job keeps failing. */
       ctx.waitUntil(recordTick(env, 'five').then(() => jobAlarmTick(env, jobAlarmDeps())).catch(e => console.log('job alarms: ' + e.message)));
       /* Platform status (pulse.js, 2026-11-06): the outage monitor that was the separate Pulse worker. */
@@ -8811,7 +8816,7 @@ const AH_APP = {
       return;
     }
     if (event.cron === '0 * * * *') {
-      env = meterEnv(env); subReset(env);
+      env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
       ctx.waitUntil((async () => {
         const tickStart = Date.now();
         // AT OR AFTER the configured hour, never an exact match. An exact match has
@@ -9015,8 +9020,9 @@ const AH_APP = {
         await recordTick(env, 'hourly', ran, Date.now() - tickStart);   // one p_job row per job (jobs.js)
       })());
     } else {
-      env = meterEnv(env); subReset(env);
+      env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
       const nightStart = Date.now();
+      ctx.waitUntil(pruneUsage(env).catch(() => {}));
       ctx.waitUntil(nightly(env).then(() => recordTick(env, 'nightly', null, Date.now() - nightStart),
         e => recordTick(env, 'nightly', null, Date.now() - nightStart, e && e.message || 'failed')));
     }
@@ -9081,7 +9087,7 @@ const AH_APP = {
        count is what makes an endpoint's real cost visible in /api/health
        instead of being discovered when a page starts failing for one client
        and not another. */
-    env = meterEnv(env); subReset(env);
+    env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     if (request.method === 'OPTIONS') return new Response(null, { headers: CORS });

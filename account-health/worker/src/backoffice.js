@@ -1,4 +1,5 @@
 import { readJobs, heartbeat, dbSettings } from './jobs.js';
+import { recordSeen, usageView } from './usage.js';
 /* Back office (2026-12-10, Cole: "go in this order"). Step 1: errors and uptime. Step 2: releases and roll back.
  *
  * ERRORS. Every failure anyone hits lands in p_error, one row per kind of failure (its fingerprint), with how often,
@@ -10,6 +11,9 @@ import { readJobs, heartbeat, dbSettings } from './jobs.js';
  *
  * JOBS (step 4). Every timer run and every hourly job's result, late timers and failing jobs: jobs.js.
  *   GET  /api/backoffice/heartbeat       Bearer BACKOFFICE_TOKEN: have the timers stopped? (uptime.yml says it from outside)
+ *
+ * USAGE (step 5). Which pages people open and the Claude bill per feature: usage.js.
+ *   POST /api/backoffice/seen            any signed-in person: {page}
  *
  * UPTIME. The GitHub workflow .github/workflows/uptime.yml checks mobiuslocus.com and this worker every 10 minutes and
  * posts each result here with BACKOFFICE_TOKEN. A gap in the checks longer than GAP_MIN is counted as down too (when this
@@ -199,6 +203,13 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
     return json({ ok: !!fp });
   }
 
+  if (path === '/api/backoffice/seen' && m === 'POST') {
+    if (!deps.who) return json({ error: 'unauthorized' }, 401);
+    const b = await parseJson(request, 1000) || {};
+    const ok = await recordSeen(env, { email: deps.who, page: b.page, owner: env.OWNER_EMAIL || 'cole@go-mobius-digital.com' }).catch(() => false);
+    return json({ ok: !!ok });
+  }
+
   if (path === '/api/backoffice/uptime' && m === 'POST') {
     if (!ciOk(request, env)) return json({ error: 'unauthorized' }, 401);
     const b = await parseJson(request, 2000) || {};
@@ -322,6 +333,7 @@ export async function handleBackoffice(request, env, url, path, isOwner, json, d
       },
       test_copy: testCopy,
       jobs: await readJobs(env, now).catch(e => ({ error: e.message })),
+      usage: await usageView(env, now).catch(e => ({ error: e.message })),
       summary: {
         open: errors.filter(e => e.open).length,
         kinds_24h: errors.filter(e => e.last_at >= dayAgo).length,

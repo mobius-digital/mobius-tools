@@ -103,4 +103,23 @@ await ok('jobs: a failing job is named, the answer line says it, a quiet day say
   assert.match(M.jobsAnswer(late), /^Every hour has not run on time/);
 });
 
+await ok('usage: the cards say the most used page, quiet clients and the Claude bill per feature', async () => {
+  const d = sampleBackoffice('');
+  assert.match(M.usageAnswer(d.usage, 'the app'), /^Home is the most used page \(412 opens by 9 people in 30 days\)\. 4 people have used the app, 2 of them client logins\. 1 client login has not opened anything this week\.$/);
+  assert.equal(M.pageWords('ads/meta'), 'Ads > Meta'); assert.equal(M.pageWords('creative/index'), 'Creative'); assert.equal(M.pageWords(''), 'Home');
+  assert.match(M.personWords(d.usage.people[2], () => 'then'), /^jo@example\.com \(client\): 64 opens on 11 days, mostly Home, last then$/);
+  assert.match(M.spendAnswer(d.usage.spend), /^Claude cost \$13\.93 in the last 7 days and \$1\.99 today\. Strategist is the biggest part: \$41\.20 of \$53\.02 since 2026-11-11\.$/);
+  assert.match(M.featureWords(d.usage.spend.features[0]), /^Strategist: \$41\.20, 212 calls \(\$11\.40 this week\), mostly claude-opus-5-5$/);
+  assert.equal(M.usd(1204.4), '$1,204');
+  const off = sampleBackoffice('off').usage;
+  assert.match(M.usageAnswer(off), /not recorded yet/); assert.match(M.spendAnswer(off.spend), /not recorded yet/);
+  const { shouldSend } = await import('../usage.js');
+  const seen = new Map();
+  assert.equal(shouldSend('#/home', 1000, seen), true);
+  seen.set('#/home', 1000);
+  assert.equal(shouldSend('#/home', 30000, seen), false, 'once a minute per page');
+  assert.equal(shouldSend('#/home', 70000, seen), true);
+  for (const o of [{ sample: true }, { local: true }, { previewing: true }, { signedIn: false }]) assert.equal(shouldSend('#/x', 1, new Map(), o), false);
+});
+
 done('backoffice-v7');
