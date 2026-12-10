@@ -1,0 +1,1353 @@
+{
+ "generated": "2026-11-09",
+ "source": "Locus (read only)",
+ "creator": {
+  "brand_grunk_dolfer": {
+   "name": "Grunk Dolfer",
+   "when": "Mondays at 4:30 pm Central, starting Nov 16",
+   "week": "Week of Nov 9",
+   "offer": {
+    "head": "Early Black Friday: buy one, get one 50% off.",
+    "line": "Every polo, hat, hoodie and Den Caddy. Mix and match. No code. Ends Nov 16."
+   },
+   "daily": [
+    {
+     "day": "Mon",
+     "title": "Inner dialogue on every tee box (skit)",
+     "opener": "Don't slice it. Don't slice it. Do NOT slice it."
+    },
+    {
+     "day": "Tue",
+     "title": "How long until he notices the Chunkman (gift prank)",
+     "opener": "I just bought my husband a golf polo and I'm not telling him what's on it."
+    },
+    {
+     "day": "Wed",
+     "title": "Unbox it, then take it to the range",
+     "opener": "Fall drop came in. We're going straight to the range."
+    },
+    {
+     "day": "Thu",
+     "title": "My buddies roast my blow-up hole (with the crew)",
+     "opener": "Oh, he's cooked."
+    },
+    {
+     "day": "Fri",
+     "title": "Everything your game needs except talent (rant to camera)",
+     "opener": "People ask if our polos make you better at golf. No."
+    }
+   ],
+   "selling": [
+    "Tyson H. made 27 sales in the last 30 days from 5 videos.",
+    "The 3 best selling videos open on the print or the hat up close, not on a face.",
+    "Chunkman and Gamo polos are in 4 of the 6 best selling videos. The other 2 are hats."
+   ],
+   "same": {
+    "line": "Golf is a drinking sport. This is Chunkman, not Jumpman.",
+    "who": "Matt Davenport"
+   },
+   "winners": [
+    {
+     "creator": "Tyson Heller",
+     "product": "Blue ChunkMan Polo, Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+     "sales": 3,
+     "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/24604c85-f870-43f0-b621-5010e363d8b4/thumbnail_24604c85-f870-43f0-b621-5010e363d8b4.jpg",
+     "thumb_file": "cr_1.webp"
+    },
+    {
+     "creator": "Rudy Concepcion",
+     "product": "Grunk Navy Open Hat, Blue ChunkMan Polo",
+     "sales": 1,
+     "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/a807c160-c024-4d2e-8acf-fa1d07cc11df/thumbnail_a807c160-c024-4d2e-8acf-fa1d07cc11df.jpg",
+     "thumb_file": "cr_2.webp"
+    },
+    {
+     "creator": "Tyson Heller",
+     "product": "Blue ChunkMan Polo, Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+     "sales": 1,
+     "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/69373013-13ce-496f-8706-490055801337/thumbnail_69373013-13ce-496f-8706-490055801337.jpg",
+     "thumb_file": "cr_3.webp"
+    },
+    {
+     "creator": "Rudy Concepcion",
+     "product": "Grunk Navy Open Hat",
+     "sales": 1,
+     "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/c292fa70-a987-4dca-bca6-1bcfb198ac88/thumbnail_c292fa70-a987-4dca-bca6-1bcfb198ac88.jpg",
+     "thumb_file": "cr_4.webp"
+    }
+   ]
+  },
+  "brand_dartee_golf": {
+   "name": "Dartee Golf",
+   "when": "Mondays at 5:00 pm Central, starting Nov 16",
+   "week": "Week of Nov 9",
+   "offer": {
+    "head": "Early Black Friday: buy one belt, get a second belt 50% off.",
+    "line": "On darteegolf.com through Nov 16."
+   },
+   "daily": [
+    {
+     "day": "Mon",
+     "title": "The only golf gift he'll actually use",
+     "opener": "If your guy golfs, stop scrolling."
+    },
+    {
+     "day": "Tue",
+     "title": "Didn't need his size (gift reaction)",
+     "opener": "Open it. I didn't have to guess your size."
+    },
+    {
+     "day": "Wed",
+     "title": "First round with it (on the course)",
+     "opener": "First round with this. Let's see."
+    },
+    {
+     "day": "Thu",
+     "title": "Belt companies think we're idiots",
+     "opener": "Belt companies think we're idiots. Here's a few holes, good luck."
+    },
+    {
+     "day": "Fri",
+     "title": "18 holes. Not touching my pockets once.",
+     "opener": "18 holes. I'm not touching my pockets once."
+    }
+   ],
+   "selling": [
+    "Patrick B.'s Desert Storm Tan video made 10 sales in the last 30 days. It opens with a question about the belt.",
+    "Rudy C.'s Volcanic Ash video made 7 sales. He says who the belt is for in his first line.",
+    "Each of the best selling videos shows one belt and says its name. Not a pile of belts."
+   ],
+   "same": {
+    "line": "Golfers, look no further. This is the only golf belt you'll need.",
+    "who": "Rudy C."
+   },
+   "winners": [
+    {
+     "creator": "Jett Slepak",
+     "product": "",
+     "sales": 2,
+     "thumb": "https://cdn.jointrybe.com/tmp/thumbnail_ea1966e4-1eb4-4a98-8ca0-91eda4cac66a.jpg",
+     "thumb_file": "cr_5.webp"
+    },
+    {
+     "creator": "Gavin Murray-Berg",
+     "product": "Midnight Black Caiman",
+     "sales": 1,
+     "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/0eaf2c6e-390c-4c9d-9444-6055492b6064/thumbnail_0eaf2c6e-390c-4c9d-9444-6055492b6064.jpg",
+     "thumb_file": "cr_6.webp"
+    },
+    {
+     "creator": "Jett Slepak",
+     "product": "",
+     "sales": 1,
+     "thumb": "https://cdn.jointrybe.com/tmp/thumbnail_25790c70-adf2-4b55-afd6-ba2f5d7071bb.jpg",
+     "thumb_file": "cr_7.webp"
+    },
+    {
+     "creator": "Jett Slepak",
+     "product": "",
+     "sales": 1,
+     "thumb": "https://cdn.jointrybe.com/tmp/thumbnail_1798819a-ea39-44e8-98c6-84a9cc500ce5.jpg",
+     "thumb_file": "cr_8.webp"
+    }
+   ]
+  },
+  "brand_ice_and_gold": {
+   "name": "Ice & Gold",
+   "when": "Mondays at 5:30 pm Central, starting Nov 16",
+   "week": "Week of Nov 9",
+   "offer": {
+    "head": "Free US shipping on every order.",
+    "line": "Read the price of your piece off iceandgold.com the day you post."
+   },
+   "daily": [
+    {
+     "day": "Mon",
+     "title": "My cheap earrings did this",
+     "opener": "This is what cheap earrings do to your ears."
+    },
+    {
+     "day": "Tue",
+     "title": "Day one of not taking this necklace off",
+     "opener": "Day one of not taking this necklace off."
+    },
+    {
+     "day": "Wed",
+     "title": "This is what a $15 necklace did to my neck",
+     "opener": "Has a necklace ever turned your neck green? Mine did this."
+    },
+    {
+     "day": "Thu",
+     "title": "The three things I never take off",
+     "opener": "The three things I never take off."
+    },
+    {
+     "day": "Fri",
+     "title": "He opened it, went quiet, and put it on (gift)",
+     "opener": "It's his birthday and he has no say in what he's getting."
+    }
+   ],
+   "selling": [
+    "Gold Link Earrings are the piece creators sell most right now.",
+    "12 creators have made sales with their videos.",
+    "Videos that name one piece do better than a haul of many pieces."
+   ],
+   "same": null,
+   "winners": [
+    {
+     "creator": "Savanah Maitlen",
+     "product": "Gold Link Earrings",
+     "sales": 1,
+     "thumb": "https://cdn.jointrybe.com/tmp/thumbnail_ed36afed-13c2-4e39-af59-376ddf57fa99.jpg",
+     "thumb_file": "cr_9.webp"
+    }
+   ]
+  }
+ },
+ "review": [
+  {
+   "brand": "Party Patch",
+   "creator": "Damian Arabasz",
+   "product": "TRYBE Party Patches",
+   "program": "Party Patch",
+   "angle": "",
+   "submitted": "2026-11-09",
+   "thumb": "https://cdn.jointrybe.com/brands/61f30dbd-0caf-43a9-9369-1343a6c76df7/submissions/7eebb1cf-a421-4dd8-83ca-c08f97e7502b/thumbnail_7eebb1cf-a421-4dd8-83ca-c08f97e7502b.jpg",
+   "thumb_file": "rv_1.webp",
+   "caption": "Bros, we are officially in drinking season. Football games, tailgates, beers with the boys, wedding, bachelor parties."
+  },
+  {
+   "brand": "Ice & Gold",
+   "creator": "Jordan Reid",
+   "product": "Men's Gold Rope Bracelet- 6mm, Men's Gold Rope Chain- 6mm",
+   "program": "Ice & Gold - Men's Jewelry",
+   "angle": "",
+   "submitted": "2026-11-09",
+   "thumb": "https://cdn.jointrybe.com/tmp/thumbnail_ebafa27a-eadc-447d-ba0c-7a90567d3ecf.jpg",
+   "thumb_file": "rv_2.webp",
+   "caption": "Are you trying to up your style, you just don't know how? I recommend Ice & Gold. Ice & Gold makes jewelry that can up your style in an instant."
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Caleb Schroeder",
+   "product": "Sahara Sunset",
+   "program": "Dartee Golf Creators",
+   "angle": "Early Black Friday",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/89245e16-35d1-4721-9719-f00d902eee18/thumbnail_89245e16-35d1-4721-9719-f00d902eee18.jpg",
+   "thumb_file": "rv_3.webp",
+   "caption": "Buy one golf belt and get a second golf belt. Yeah, Dartee is seriously running that deal right now and these are not just your average golf belts."
+  },
+  {
+   "brand": "Ice & Gold",
+   "creator": "Trevor Cruz",
+   "product": "Men's White Gold Cuban Link Chain - 6mm, Men's White Gold Lion Coin Pendant with Chain",
+   "program": "Ice & Gold - Men's Jewelry",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/tmp/thumbnail_0dbbd3d5-20f2-4a53-aea4-0779af5a8b4d.jpg",
+   "thumb_file": "rv_4.webp",
+   "caption": "Well, gym fit check. The accessories had to match the energy. I'm wearing the White Gold Lion Coin Pendant."
+  },
+  {
+   "brand": "Ice & Gold",
+   "creator": "Sandra Watkins",
+   "product": "Classic 50mm Gold Hoops, Mixed Metal Twisted Herringbone Necklace",
+   "program": "Creators",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/3cadc295-51b5-41fe-8dfa-dee6787a6f93/submissions/7eb18973-f2d5-4e82-bc93-186c7e3ca7a2/thumbnail_7eb18973-f2d5-4e82-bc93-186c7e3ca7a2.jpg",
+   "thumb_file": "rv_5.webp",
+   "caption": ""
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Andy Wilkerson",
+   "product": "Midnight Black Caiman",
+   "program": "Dartee Golf Creators",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/70441119-59db-4d67-a3af-4aa68a596e4c/thumbnail_70441119-59db-4d67-a3af-4aa68a596e4c.jpg",
+   "thumb_file": "rv_6.webp",
+   "caption": "I just knew this about to be top-of-the-line. Look at this. Gator belt, super nice belt buckle, and it has a magnetic spot for your ball marker."
+  },
+  {
+   "brand": "Ice & Gold",
+   "creator": "Jodie Obande",
+   "product": "Gold Solitaire Drop Huggies",
+   "program": "Creators",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/3cadc295-51b5-41fe-8dfa-dee6787a6f93/submissions/f83aec99-60b5-4a4f-816b-9ccc7f886dd3/thumbnail_f83aec99-60b5-4a4f-816b-9ccc7f886dd3.jpg",
+   "thumb_file": "rv_7.webp",
+   "caption": ""
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "creator": "Tyson Heller",
+   "product": "Fairway Palms, Desert Gamo, Patriot Chunkman, The Black Drinko",
+   "program": "Grunk Dolfer VIP",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/0250a4a8-c18d-453b-9311-5a8663c271a6/thumbnail_0250a4a8-c18d-453b-9311-5a8663c271a6.jpg",
+   "thumb_file": "rv_8.webp",
+   "caption": ""
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "creator": "Tyson Heller",
+   "product": "Fairway Palms, Desert Gamo, Patriot Chunkman, The Black Drinko",
+   "program": "Grunk Dolfer VIP",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/9e28e840-227b-4f0c-b9e1-58cf8ed45985/thumbnail_9e28e840-227b-4f0c-b9e1-58cf8ed45985.jpg",
+   "thumb_file": "rv_9.webp",
+   "caption": ""
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "creator": "Tyson Heller",
+   "product": "Fairway Palms, Desert Gamo, Patriot Chunkman, The Black Drinko",
+   "program": "Grunk Dolfer VIP",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/2f84a648-41d8-43ff-9cdd-67355246cd5e/thumbnail_2f84a648-41d8-43ff-9cdd-67355246cd5e.jpg",
+   "thumb_file": "rv_10.webp",
+   "caption": ""
+  },
+  {
+   "brand": "Grunk Dolfer",
+   "creator": "Tyson Heller",
+   "product": "Fairway Palms, Desert Gamo, Patriot Chunkman, The Black Drinko",
+   "program": "Grunk Dolfer VIP",
+   "angle": "",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/c7ebaef0-d336-43b7-8be9-a17abaff8922/submissions/fe3b20cb-0189-4d8f-a15f-8cda826cd814/thumbnail_fe3b20cb-0189-4d8f-a15f-8cda826cd814.jpg",
+   "thumb_file": "rv_11.webp",
+   "caption": ""
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Caleb Schroeder",
+   "product": "Sahara Sunset, Storm Trooper White, Midnight Black Caiman",
+   "program": "Dartee Golf Creators",
+   "angle": "Early Black Friday",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/cdfa1468-401f-4559-b09d-eb7b62f2d1de/thumbnail_cdfa1468-401f-4559-b09d-eb7b62f2d1de.jpg",
+   "thumb_file": "rv_12.webp",
+   "caption": "Okay, I might have gone a little overboard with the belts here, but Dartee Golf is running a buy one, get one 50% off sale right now."
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Caleb Schroeder",
+   "product": "Sahara Sunset, Storm Trooper White, Midnight Black Caiman",
+   "program": "Dartee Golf Creators",
+   "angle": "Early Black Friday",
+   "submitted": "2026-11-08",
+   "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/3dd5385b-19c3-4f66-821b-24828e87f46e/thumbnail_3dd5385b-19c3-4f66-821b-24828e87f46e.jpg",
+   "thumb_file": "rv_13.webp",
+   "caption": "Not one, not two, not three, but four Dartee belts for that price. Dartee Golf is giving you 50% off of two belts when you buy four."
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Caleb Schroeder",
+   "product": "Midnight Black Caiman",
+   "program": "Dartee Golf Creators",
+   "angle": "Early Black Friday",
+   "submitted": "2026-11-07",
+   "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/ff7a9488-4593-44f2-8b4f-59a8b0f65b46/thumbnail_ff7a9488-4593-44f2-8b4f-59a8b0f65b46.jpg",
+   "thumb_file": "rv_14.webp",
+   "caption": "I just got my golf belt in from Dartee and this thing is super sweet. I didn't know they even made belts like this. It has a magnetic ball marker right here on the belt."
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Caleb Schroeder",
+   "product": "Sahara Sunset, Storm Trooper White",
+   "program": "Dartee Golf Creators",
+   "angle": "Early Black Friday",
+   "submitted": "2026-11-07",
+   "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/8a9a0eed-0c32-46ab-addd-56faf951409c/thumbnail_8a9a0eed-0c32-46ab-addd-56faf951409c.jpg",
+   "thumb_file": "rv_15.webp",
+   "caption": "If you're buying for a golfer, odds are he already has enough polos. Get him something he can wear every round. Pick him up a Dartee belt and get him a real gift."
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Steve Green",
+   "product": "Midnight Black Caiman",
+   "program": "Dartee Golf Creators",
+   "angle": "",
+   "submitted": "2026-11-07",
+   "thumb": "https://cdn.jointrybe.com/tmp/thumbnail_302dfa44-5fab-4976-abb6-901fa4631063.jpg",
+   "thumb_file": "rv_16.webp",
+   "caption": "This isn't just a belt, this is a tool for the golf course. Your golf belt do this, this, or this, or even this? Probably not. This is the Dartee Golf Golf Belt."
+  },
+  {
+   "brand": "Dartee Golf",
+   "creator": "Caleb Schroeder",
+   "product": "Sahara Sunset, Storm Trooper White, Volcanic Ash, Back Nine Black",
+   "program": "Dartee Golf Creators",
+   "angle": "Early Black Friday",
+   "submitted": "2026-11-07",
+   "thumb": "https://cdn.jointrybe.com/brands/f0afb846-3df4-44ac-b53e-80158e90b793/submissions/2a6c4acf-36e8-416e-b1cd-8df8d3074f65/thumbnail_2a6c4acf-36e8-416e-b1cd-8df8d3074f65.jpg",
+   "thumb_file": "rv_17.webp",
+   "caption": "Dartee Golf is doing buy one get your second belt 50% off and this might be one of the easiest Christmas gifts for golfers this year. Because seriously, how many more polos do you think your dad really needs?"
+  },
+  {
+   "brand": "Ice & Gold",
+   "creator": "Marija Petrovic",
+   "product": "Gold Solitaire Drop Huggies",
+   "program": "Creators",
+   "angle": "",
+   "submitted": "2026-11-07",
+   "thumb": "https://cdn.jointrybe.com/brands/3cadc295-51b5-41fe-8dfa-dee6787a6f93/submissions/589d5677-f88c-495e-ad04-e5bd6fd914e3/thumbnail_589d5677-f88c-495e-ad04-e5bd6fd914e3.jpg",
+   "thumb_file": "rv_18.webp",
+   "caption": "Hold on, these are actually two looks in one pair. Wow, I'm really impressed. The gold solitaire drop huggies from Ice & Gold."
+  },
+  {
+   "brand": "Party Patch",
+   "creator": "Kati Halterman",
+   "product": "TRYBE Party Patches",
+   "program": "Party Patch",
+   "angle": "",
+   "submitted": "2026-11-07",
+   "thumb": "https://cdn.jointrybe.com/brands/61f30dbd-0caf-43a9-9369-1343a6c76df7/submissions/1c27e38d-cb92-46fa-9ea2-3a26be5cd355/thumbnail_1c27e38d-cb92-46fa-9ea2-3a26be5cd355.jpg",
+   "thumb_file": "rv_19.webp",
+   "caption": ""
+  },
+  {
+   "brand": "Party Patch",
+   "creator": "Kati Halterman",
+   "product": "TRYBE Party Patches",
+   "program": "Party Patch",
+   "angle": "",
+   "submitted": "2026-11-07",
+   "thumb": "https://cdn.jointrybe.com/brands/61f30dbd-0caf-43a9-9369-1343a6c76df7/submissions/3cfbd788-98ee-4bea-9b1d-a786a7d8524f/thumbnail_3cfbd788-98ee-4bea-9b1d-a786a7d8524f.jpg",
+   "thumb_file": "rv_20.webp",
+   "caption": ""
+  }
+ ],
+ "trybe_live": {
+  "brand_dartee_golf": {
+   "name": "Dartee Golf",
+   "live": ">=33",
+   "live_note": "approved videos with Meta spend in last 30d; Locus response cut at 60k chars so this is a floor",
+   "waiting_to_launch": 12,
+   "in_review": 9,
+   "account_30d": {
+    "spend": 18561.24,
+    "orders": 188,
+    "cpa": 98.73,
+    "days": 30,
+    "trybe_spend": 4388.81,
+    "trybe_orders": 38,
+    "share": 0.24,
+    "trybe_cpa": 115.5
+   },
+   "top5_by_sales": [
+    {
+     "creator": "Rudy Concepcion",
+     "product": "Volcanic Ash",
+     "sales": 7,
+     "revenue": 722.7,
+     "spend": 853.59,
+     "campaign": "[MD] Creator Content"
+    },
+    {
+     "creator": "Jett Slepak",
+     "product": "",
+     "sales": 7,
+     "revenue": 741.45,
+     "spend": 405.05,
+     "campaign": "[MD] Creator Content"
+    },
+    {
+     "creator": "Patrick Bottinelli",
+     "product": "Desert Storm Tan",
+     "sales": 4,
+     "revenue": 344.25,
+     "spend": 336.83,
+     "campaign": "[MD] Creator Content"
+    },
+    {
+     "creator": "Jesse Stinnett",
+     "product": "Volcanic Ash",
+     "sales": 3,
+     "revenue": 378.2,
+     "spend": 448.44,
+     "campaign": "[MD] Creator Content"
+    },
+    {
+     "creator": "Caleb Schroeder",
+     "product": "Sahara Sunset",
+     "sales": 2,
+     "revenue": 274.55,
+     "spend": 307.63,
+     "campaign": "[MD] Creator Content"
+    }
+   ]
+  },
+  "brand_party_patch": {
+   "name": "Party Patch",
+   "live": ">=11",
+   "live_note": "approved videos with Meta spend in last 30d; Locus response cut at 60k chars so this is a floor",
+   "waiting_to_launch": 8,
+   "in_review": 17,
+   "account_30d": {
+    "spend": 2016.22,
+    "orders": 70,
+    "cpa": 28.8,
+    "days": 30,
+    "trybe_spend": 1442.96,
+    "trybe_orders": 19,
+    "share": 0.72,
+    "trybe_cpa": 75.95
+   },
+   "top5_by_sales": [
+    {
+     "creator": "Randi Carter",
+     "product": "TRYBE Party Patches",
+     "sales": 12,
+     "revenue": 404.01,
+     "spend": 789.07,
+     "campaign": "[MD] Partnership Ads"
+    },
+    {
+     "creator": "Kari Stratton",
+     "product": "TRYBE Party Patches",
+     "sales": 7,
+     "revenue": 225.96,
+     "spend": 495.2,
+     "campaign": "[MD] Partnership Ads"
+    }
+   ]
+  },
+  "brand_grunk_dolfer": {
+   "name": "Grunk Dolfer",
+   "live": ">=45",
+   "live_note": "approved videos with Meta spend in last 30d; Locus response cut at 60k chars so this is a floor",
+   "waiting_to_launch": 2,
+   "in_review": 4,
+   "account_30d": {
+    "spend": 9871.69,
+    "orders": 189,
+    "cpa": 52.23,
+    "days": 30,
+    "trybe_spend": 2151.38,
+    "trybe_orders": 29,
+    "share": 0.22,
+    "trybe_cpa": 74.19
+   },
+   "top5_by_sales": [
+    {
+     "creator": "Tyson Heller",
+     "product": "Blue ChunkMan Polo, Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+     "sales": 9,
+     "revenue": 492.94,
+     "spend": 367.75,
+     "campaign": "[MD] CBO | Creator Campaign"
+    },
+    {
+     "creator": "Tyson Heller",
+     "product": "Grunk Masters Hat",
+     "sales": 5,
+     "revenue": 511.08,
+     "spend": 256.59,
+     "campaign": "[MD] CBO | Creator Campaign"
+    },
+    {
+     "creator": "Tyson Heller",
+     "product": "Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+     "sales": 3,
+     "revenue": 121.08,
+     "spend": 257.78,
+     "campaign": "[MD] CBO | Creator Campaign"
+    },
+    {
+     "creator": "Tyson Heller",
+     "product": "Desert Gamo, Red ChunkMan Polo, The Black Drinko",
+     "sales": 2,
+     "revenue": 318.72,
+     "spend": 133.31,
+     "campaign": "[MD] CBO | Creator Campaign"
+    },
+    {
+     "creator": "Rudy Concepcion",
+     "product": "Grunk Navy Open Hat",
+     "sales": 2,
+     "revenue": 401.04,
+     "spend": 46.56,
+     "campaign": "[MD] CBO | Creator Campaign"
+    }
+   ]
+  },
+  "brand_ice_and_gold": {
+   "name": "Ice & Gold",
+   "live": ">=53",
+   "live_note": "approved videos with Meta spend in last 30d; Locus response cut at 60k chars so this is a floor",
+   "waiting_to_launch": 2,
+   "in_review": 9,
+   "account_30d": {
+    "spend": 4803.19,
+    "orders": 55,
+    "cpa": 87.33,
+    "days": 30,
+    "trybe_spend": 1918.78,
+    "trybe_orders": 7,
+    "share": 0.4,
+    "trybe_cpa": 274.11
+   },
+   "top5_by_sales": [
+    {
+     "creator": "Savanah Maitlen",
+     "product": "Gold Link Earrings",
+     "sales": 3,
+     "revenue": 427.5,
+     "spend": 10.6,
+     "campaign": "Advantage+ 9/9 (winning creatives)"
+    },
+    {
+     "creator": "kelly starling",
+     "product": "Men's Gold Lion Coin Pendant with Chain",
+     "sales": 1,
+     "revenue": 127.5,
+     "spend": 155.61,
+     "campaign": "Mix & Match Trybe (8/27) ABO"
+    },
+    {
+     "creator": "Alexandra Griffiths",
+     "product": "Women's Gold Letter Pendant Necklace",
+     "sales": 1,
+     "revenue": 118.15,
+     "spend": 82.21,
+     "campaign": "[MD] Creator Content"
+    },
+    {
+     "creator": "Terrica Thomas",
+     "product": "Mixed Metal Link Earrings",
+     "sales": 1,
+     "revenue": 127.5,
+     "spend": 39.61,
+     "campaign": "Mix & Match Trybe (8/27) ABO"
+    },
+    {
+     "creator": "Gabrielle Calderon",
+     "product": "Mixed Metal Link Earrings",
+     "sales": 1,
+     "revenue": 127.5,
+     "spend": 6.27,
+     "campaign": "Mix & Match Trybe (8/27) ABO"
+    }
+   ]
+  },
+  "brand_vetripaws": {
+   "name": "VetriPaws",
+   "live": 0,
+   "live_note": "",
+   "waiting_to_launch": 0,
+   "in_review": 0,
+   "account_30d": null,
+   "top5_by_sales": []
+  }
+ },
+ "calendar": [
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-11-09",
+   "start": "2026-10-09",
+   "end": "2026-11-16",
+   "kind": "giveaway",
+   "title": "October giveaway",
+   "offer": "Win 50 Dartee belts: 25 for you, 25 for your buddy ($4,500 total). Enter free.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-09",
+   "start": "2026-10-14",
+   "end": "2026-11-16",
+   "kind": "giveaway",
+   "title": "Fit Your Foursome giveaway",
+   "offer": "One winner plus the 3 buddies they pick get 3 Carver 02 Gold wedges, an Eclipse putter, the Stryker hybrid, 2 polos and 2 hats. Enter free by Nov 16.",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-11-09",
+   "start": "2026-10-15",
+   "end": "2026-11-16",
+   "kind": "giveaway",
+   "title": "Den Caddy giveaway",
+   "offer": "Win 1 of 20 Den Caddy packages, about $500 each, $10,000 total. No purchase needed.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_bonk_golf",
+   "brand": "Bonk Golf",
+   "date": "2026-11-09",
+   "start": "2026-11-01",
+   "end": "2026-11-26",
+   "kind": "sale",
+   "title": "Early Black Friday",
+   "offer": "Every hat $34.95 except PF 2.0 fitted ($42.95). Accessories and apparel 25% off. Free shipping over $80. No code.",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-11-09",
+   "start": "2026-11-01",
+   "end": "2026-11-16",
+   "kind": "sale",
+   "title": "Early Bird",
+   "offer": "Buy one belt, get a second 50% off. Any belt on the site.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-09",
+   "start": "2026-11-01",
+   "end": "2026-11-16",
+   "kind": "sale",
+   "title": "Early Bird: $20 off 2 clubs, $50 off 3+",
+   "offer": "Buy 2 clubs take $20 off, 3 or more take $50 off. Steps up to $50 / $100 on Black Friday.",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_party_patch",
+   "brand": "Party Patch",
+   "date": "2026-11-09",
+   "start": "2026-11-01",
+   "end": "2026-11-25",
+   "kind": "sale",
+   "title": "Early Black Friday",
+   "offer": "",
+   "status": "miss",
+   "owner": "Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_ice_and_gold",
+   "brand": "Ice & Gold",
+   "date": "2026-11-09",
+   "start": "2026-11-02",
+   "end": "2026-11-25",
+   "kind": "sale",
+   "title": "Early Bird",
+   "offer": "Free pair of studs on any order over $125. Everything else full price.",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_yak_sports",
+   "brand": "Yak Sports",
+   "date": "2026-11-09",
+   "start": "2026-11-05",
+   "end": "2026-11-25",
+   "kind": "sale",
+   "title": "Early Black Friday",
+   "offer": "Free $30 Player Beanie with any hoodie. Nov 5 to 25.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-09",
+   "start": "2026-11-09",
+   "end": "2026-11-25",
+   "kind": "drop",
+   "title": "Eclipse Black: announced, Black Friday only",
+   "offer": "The Eclipse Blade and Mallet in black. Shown in November, sold from Black Friday. List gets them a day early.",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-09",
+   "start": "2026-11-09",
+   "end": "2026-11-09",
+   "kind": "email",
+   "title": "REM - Email - Monday 11/09/2026 - Black Eclipse Teaser",
+   "offer": "",
+   "status": "sent",
+   "owner": "Nick",
+   "late_steps": []
+  },
+  {
+   "act": "brand_yak_sports",
+   "brand": "Yak Sports",
+   "date": "2026-11-10",
+   "start": "2026-11-10",
+   "end": "2026-11-10",
+   "kind": "email",
+   "title": "111026 - Any Hoodie for $79 + Free Beanie [Engaged 180 Days]",
+   "offer": "",
+   "status": "scheduled",
+   "owner": "J",
+   "late_steps": []
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-11-11",
+   "start": "2026-11-11",
+   "end": "2026-11-11",
+   "kind": "drop",
+   "title": "Grunk Racing Collection Live",
+   "offer": "Launching live to the website",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-10-30)",
+    "Ads built (Ahsan, due 2026-11-06)",
+    "Email and text scheduled (Nick, due 2026-11-08)"
+   ]
+  },
+  {
+   "act": "brand_yak_sports",
+   "brand": "Yak Sports",
+   "date": "2026-11-11",
+   "start": "2026-11-11",
+   "end": "2026-11-11",
+   "kind": "email",
+   "title": "111126 - Any Hoodie for $79 + Free Beanie [Hoodie Past Purchasers]",
+   "offer": "",
+   "status": "scheduled",
+   "owner": "J",
+   "late_steps": []
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-16",
+   "start": "2026-11-16",
+   "end": "2026-11-16",
+   "kind": "email",
+   "title": "Cole's E6, Nov 16",
+   "offer": "",
+   "status": "scheduled",
+   "owner": "Nick",
+   "late_steps": []
+  },
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-11-17",
+   "start": "2026-11-17",
+   "end": "2026-11-22",
+   "kind": "other",
+   "title": "Early access list build",
+   "offer": "Sign up for 48 hours of early access to Black Friday.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-10-25)",
+    "Ads built (Ahsan, due 2026-11-08)"
+   ]
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-11-23",
+   "start": "2026-11-23",
+   "end": "2026-11-23",
+   "kind": "drop",
+   "title": "19th Hole Drop",
+   "offer": "",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-11-24",
+   "start": "2026-11-24",
+   "end": "2026-11-25",
+   "kind": "sale",
+   "title": "Early access (48 hours)",
+   "offer": "Black Friday two days early: free Raincheck belt with every order, up to 50% off sitewide.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-11-01)"
+   ]
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-11-24",
+   "start": "2026-11-24",
+   "end": "2026-11-25",
+   "kind": "giveaway",
+   "title": "Early access (giveaway entrants)",
+   "offer": "Early access to the sitewide BOGO plus the 19th Hole drop as the exclusive.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-11-01)"
+   ]
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-24",
+   "start": "2026-11-24",
+   "end": "2026-11-25",
+   "kind": "other",
+   "title": "Early access, 48 hours (list only)",
+   "offer": "Black Friday two days early, first pick of the Eclipse Black putters.",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": [
+    "Ads briefed (Ahsan + Noma, due 2026-11-01)"
+   ]
+  },
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-11-26",
+   "start": "2026-11-26",
+   "end": "2026-11-29",
+   "kind": "sale",
+   "title": "Black Friday",
+   "offer": "Free Raincheck belt with every order. Up to 50% off sitewide.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-11-03)"
+   ]
+  },
+  {
+   "act": "brand_ice_and_gold",
+   "brand": "Ice & Gold",
+   "date": "2026-11-26",
+   "start": "2026-11-26",
+   "end": "2026-11-26",
+   "kind": "sale",
+   "title": "Early access (Thursday)",
+   "offer": "The list gets the Black Friday deal 24 hours early.",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": [
+    "Ads briefed (Noma, due 2026-11-03)"
+   ]
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-26",
+   "start": "2026-11-26",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Black Friday to Cyber Monday",
+   "offer": "Every club comes with a towel and divot tool. 2 clubs $50 off, 3+ $100 off and free shipping. Black Eclipse putters first time on sale.",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": [
+    "Ads briefed (Ahsan + Noma, due 2026-11-03)"
+   ]
+  },
+  {
+   "act": "brand_bonk_golf",
+   "brand": "Bonk Golf",
+   "date": "2026-11-27",
+   "start": "2026-11-27",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Black Friday",
+   "offer": "Free gift with every hat (tee pack or divot tool; 2 hats a magnetic towel; 3+ the BONK Vault). Hats $34.95, accessories 25% off.",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": [
+    "Ads briefed (Noma, due 2026-11-04)"
+   ]
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-11-27",
+   "start": "2026-11-27",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Black Friday",
+   "offer": "Sitewide BOGO: buy one, get one of equal or lesser value free. Free shipping from $99.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-11-04)"
+   ]
+  },
+  {
+   "act": "brand_ice_and_gold",
+   "brand": "Ice & Gold",
+   "date": "2026-11-27",
+   "start": "2026-11-27",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Black Friday weekend",
+   "offer": "Spend $100 save $25. $200 save $60 + free studs. $300 save $100 + free studs.",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": [
+    "Ads briefed (Noma, due 2026-11-04)"
+   ]
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-11-27",
+   "start": "2026-11-27",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Plan B (only if Friday 2pm is under $9k)",
+   "offer": "Two clubs get a free Carver instead of $50 off. One extra email.",
+   "status": "pen",
+   "owner": "Ahsan + Noma",
+   "late_steps": [
+    "Offer locked (Cole, due 2026-10-28)",
+    "Ads briefed (Ahsan + Noma, due 2026-11-04)"
+   ]
+  },
+  {
+   "act": "brand_party_patch",
+   "brand": "Party Patch",
+   "date": "2026-11-27",
+   "start": "2026-11-27",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Black Friday weekend",
+   "offer": "",
+   "status": "miss",
+   "owner": "Noma",
+   "late_steps": [
+    "Offer locked (Cole, due 2026-10-28)",
+    "Ads briefed (Noma, due 2026-11-04)"
+   ]
+  },
+  {
+   "act": "brand_yak_sports",
+   "brand": "Yak Sports",
+   "date": "2026-11-27",
+   "start": "2026-11-27",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Black Friday weekend",
+   "offer": "Any 2 hoodies or joggers $129, any 3 for $179. Plus the Locker Room Clean-Out, outlet up to 80% off.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-11-04)"
+   ]
+  },
+  {
+   "act": "brand_bonk_golf",
+   "brand": "Bonk Golf",
+   "date": "2026-11-30",
+   "start": "2026-11-30",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Cyber Monday",
+   "offer": "Last day of the free gift with every hat and $34.95 hats.",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": [
+    "Ads briefed (Noma, due 2026-11-07)"
+   ]
+  },
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-11-30",
+   "start": "2026-11-30",
+   "end": "2026-12-04",
+   "kind": "sale",
+   "title": "Cyber Monday",
+   "offer": "The Black Friday offer keeps running.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-11-07)"
+   ]
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-11-30",
+   "start": "2026-11-30",
+   "end": "2026-11-30",
+   "kind": "sale",
+   "title": "Cyber Monday",
+   "offer": "Last day of the sitewide BOGO. Free shipping from $99.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Ads briefed (Ahsan, due 2026-11-07)"
+   ]
+  },
+  {
+   "act": "brand_bonk_golf",
+   "brand": "Bonk Golf",
+   "date": "2026-12-01",
+   "start": "2026-12-01",
+   "end": "2026-12-18",
+   "kind": "sale",
+   "title": "Gifting",
+   "offer": "No December discount: gift framing. Order by Dec 16 (date waiting on Floyd).",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": [
+    "Ads briefed (Noma, due 2026-11-08)"
+   ]
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-12-04",
+   "start": "2026-12-04",
+   "end": "2026-12-06",
+   "kind": "drop",
+   "title": "Drops",
+   "offer": "New product drops, led by the 19th Hole relaunch.",
+   "status": "miss",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Offer locked (Cole, due 2026-11-04)"
+   ]
+  },
+  {
+   "act": "brand_ice_and_gold",
+   "brand": "Ice & Gold",
+   "date": "2026-12-04",
+   "start": "2026-12-04",
+   "end": "2026-12-18",
+   "kind": "drop",
+   "title": "Gifting",
+   "offer": "Gift sets at full price, free gift wrap with a name, \"order by Dec 18\" in every ad.",
+   "status": "conf",
+   "owner": "Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-12-04",
+   "start": "2026-12-04",
+   "end": "2026-12-16",
+   "kind": "drop",
+   "title": "Apparel drop",
+   "offer": "New apparel at full price. Members Dec 3, everyone Dec 4.",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-12-05",
+   "start": "2026-12-05",
+   "end": "2026-12-18",
+   "kind": "sale",
+   "title": "Gifting + shipping cutoffs",
+   "offer": "Bundle builder, shipping-cutoff tiers, order-by dates in every message.",
+   "status": "pen",
+   "owner": "Ahsan",
+   "late_steps": [
+    "Offer locked (Cole, due 2026-11-05)"
+   ]
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-12-07",
+   "start": "2026-12-07",
+   "end": "2026-12-16",
+   "kind": "sale",
+   "title": "Order by Christmas",
+   "offer": "Full price. Order by Dec 13 standard, Dec 16 expedited.",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": []
+  },
+  {
+   "act": "brand_yak_sports",
+   "brand": "Yak Sports",
+   "date": "2026-12-07",
+   "start": "2026-12-07",
+   "end": "2026-12-17",
+   "kind": "sale",
+   "title": "Order by Christmas",
+   "offer": "Order by Dec 17. Hoodies $79, joggers $99, full price.",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_grunk_dolfer",
+   "brand": "Grunk Dolfer",
+   "date": "2026-12-12",
+   "start": "2026-12-12",
+   "end": "2026-12-12",
+   "kind": "cutoff",
+   "title": "Order-by cutoff (Holiday 2026 ads end)",
+   "offer": "",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_dartee_golf",
+   "brand": "Dartee Golf",
+   "date": "2026-12-13",
+   "start": "2026-12-13",
+   "end": "2026-12-13",
+   "kind": "cutoff",
+   "title": "Order-by cutoff (Holiday 2026 ads end)",
+   "offer": "",
+   "status": "conf",
+   "owner": "Ahsan",
+   "late_steps": []
+  },
+  {
+   "act": "brand_lucky_golf",
+   "brand": "Lucky Golf",
+   "date": "2026-12-13",
+   "start": "2026-12-13",
+   "end": "2026-12-13",
+   "kind": "cutoff",
+   "title": "Order by Christmas, standard shipping",
+   "offer": "",
+   "status": "conf",
+   "owner": "Ahsan + Noma",
+   "late_steps": []
+  }
+ ],
+ "tasks": [
+  {
+   "name": "Build team work and quality scorecard",
+   "owner": null,
+   "due": "2026-11-11",
+   "brand": null,
+   "area": "ops",
+   "detail": "In the Locus agency view: what each person works on, how much, how good, to audit and judge the team"
+  },
+  {
+   "name": "Make standard skills for recurring jobs",
+   "owner": null,
+   "due": "2026-11-11",
+   "brand": null,
+   "area": "ops",
+   "detail": "Examples: Whatnot customer service, Trybe weekly review, and more. Each skill should produce the same review page with Yes/No and replies, like /buy."
+  },
+  {
+   "name": "Get from someone on the team: Waiting for confirmed availability.",
+   "owner": "Noma",
+   "due": null,
+   "brand": null,
+   "area": "ops",
+   "detail": "Noma is blocked on someone on the team (daily check-in, Tue Nov 3)."
+  },
+  {
+   "name": "New products - Give new products for after BFCM to create",
+   "owner": "client (waiting on)",
+   "due": null,
+   "brand": "Ice & Gold",
+   "area": "client ask",
+   "detail": ""
+  },
+  {
+   "name": "New B-Roll based on Jett's winning video with more out there colors",
+   "owner": "client (waiting on)",
+   "due": "2026-11-03",
+   "brand": "Dartee Golf",
+   "area": "client ask",
+   "detail": ""
+  },
+  {
+   "name": "Lizard collection shots",
+   "owner": "client (waiting on)",
+   "due": "2026-11-09",
+   "brand": "Dartee Golf",
+   "area": "client ask",
+   "detail": ""
+  }
+ ],
+ "strategists": {
+  "Bonk Golf": "Noma",
+  "Dartee Golf": "Ahsan",
+  "Grunk Dolfer": "Ahsan",
+  "Ice & Gold": "Noma",
+  "Lucky Golf": "Ahsan + Noma",
+  "Party Patch": "Noma",
+  "SpeedIn": "the strategist",
+  "VetriPaws": "the strategist",
+  "Yak Sports": "Ahsan"
+ },
+ "team_by_brand": {
+  "Bonk Golf": {
+   "strat": "Noma",
+   "buyer": "Cole",
+   "email": "Nick"
+  },
+  "Dartee Golf": {
+   "strat": "Ahsan",
+   "buyer": "Cole",
+   "email": "Nick Yates"
+  },
+  "Grunk Dolfer": {
+   "strat": "Ahsan",
+   "buyer": "Cole",
+   "email": "Nick"
+  },
+  "Ice & Gold": {
+   "strat": "Noma",
+   "buyer": "Cole",
+   "email": "Dahaus sends emails"
+  },
+  "Lucky Golf": {
+   "strat": "Ahsan + Noma",
+   "buyer": "Cole",
+   "email": "Nick"
+  },
+  "Party Patch": {
+   "strat": "Noma",
+   "buyer": "Cole",
+   "email": "the email owner"
+  },
+  "SpeedIn": {
+   "strat": "the strategist",
+   "buyer": "Cole",
+   "email": "the email owner"
+  },
+  "VetriPaws": {
+   "strat": "the strategist",
+   "buyer": "Cole",
+   "email": "the email owner"
+  },
+  "Yak Sports": {
+   "strat": "Ahsan",
+   "buyer": "Cole",
+   "email": "J"
+  }
+ }
+}

@@ -202,6 +202,18 @@
         "profit/worker/wrangler.toml"
       ],
       "port": 8873
+    },
+    {
+      "name": "cs-harness",
+      "runtimeExecutable": "python",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8797",
+        "--directory",
+        "C:/Users/wetzl/OneDrive/Apps/Desktop/Mobius Digital/Mobius Digital Tools/.claude/worktrees/silly-bartik-2a5fd4"
+      ],
+      "port": 8797
     }
   ]
 }

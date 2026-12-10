@@ -1,0 +1,58 @@
+{
+  "id": "ahsan",
+  "name": "Ahsan",
+  "full": "Ahsan Abidi",
+  "role": "Strategist",
+  "slack_id": "U06K732S4BD",
+  "brands": ["Grunk", "Lucky", "VetriPaws", "SpeedIn"],
+  "today": "2026-11-10",
+  "pulled": "2026-11-10, read only: Locus /api/actions, /api/meetings/monday, production_cards, slack_search (Nov 3 to 10), slack_read_thread, Fireflies 01M6V9MKNH7YST86ACW6KZ5NHC",
+  "asked": {
+    "quote": "I just give it a prompt that, okay, what's my task list? And then I have created an automation. It sends me every morning. This is the stuff I need to do.",
+    "more": [
+      "I kind of connect Claude with Slack. So each time Cole send me something... it tracks my personal chats as well.",
+      "Black Friday, Cyber Monday stuff like what's the cutoff date for that? That kind of stuff needs to be on a calendar.",
+      "I think this can be used for company wide as well."
+    ],
+    "at": "1:05:43 to 1:06:53"
+  },
+  "items": [
+    { "id": "a-grunk-racing", "bucket": "today", "source": "slack", "brand": "Grunk", "text": "Grunk Racing Collection ads: the drop goes live tomorrow", "detail": "Locus one-week-out check: ads briefed (was due Oct 30) and ads built (was due Nov 6) were still open. Cole on the call: \"ads ideally ready by launch day\", AI ads if not.", "from": "Locus + Monday call", "where": "#grunk-internal", "when": "Nov 4", "due": "2026-11-11", "link": "https://mobiusdigitalhq.slack.com/archives/C06K78VC82F/p1793800961746819" },
+    { "id": "a-lucky-455", "bucket": "today", "source": "slack", "brand": "Lucky", "text": "Answer Cole: is #455 close enough, or is a 4W remake faster?", "detail": "Cole: \"Every live ad says Nov 1 to 16 and the sale runs to Nov 20. Could we get about 6 in the 4W style... Is #455 with William close enough to cover this, or is a 4W remake faster?\"", "from": "Cole", "where": "#lucky-ads", "when": "Nov 9", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C06JSQY5G87/p1794237798230049" },
+    { "id": "a-grunk-ready", "bucket": "today", "source": "call", "brand": "Grunk", "text": "Check with William which Grunk BF and CM ads are ready to launch", "detail": "Cole on the call: done means ready to launch, not briefed. 381 to 385 are with William and past due.", "from": "Monday call", "when": "Nov 9", "due": "" },
+    { "id": "a-ig-1016", "bucket": "today", "source": "slack", "brand": "Ice & Gold", "text": "Reply to Fela on the Trybe 10/16 ad", "detail": "Fela: \"The 10/16 ad isn't looking good either; can we turn that off?\"", "from": "Fela (client)", "where": "#ice-gold", "when": "Nov 5", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C0C6JN6HA2G/p1793893936040059" },
+    { "id": "a-ig-catalog", "bucket": "today", "source": "slack", "brand": "Ice & Gold", "text": "Reply to Fela about a catalog campaign", "detail": "Fela: \"Catalog ads have always performed well for Ice & Gold, can you consider having a campaign for catalog?\"", "from": "Fela (client)", "where": "#ice-gold", "when": "Nov 5", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C0C6JN6HA2G/p1793894022167639" },
+    { "id": "a-vp-clarity", "bucket": "today", "source": "slack", "brand": "VetriPaws", "text": "Tell VetriPaws yes to Microsoft Clarity and how to set it up", "detail": "Client: \"we don't have access to any heatmap tools right now... I've heard Microsoft Clarity is free, would that work for what you need?\"", "from": "VetriPaws (client)", "where": "#vetripaws", "when": "Nov 4", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C0BDM87N8QJ/p1793831380170799" },
+
+    { "id": "a-c-v112", "bucket": "late", "source": "card", "brand": "VetriPaws", "num": "112", "column": "making", "text": "A01 Real-tin mix, all products", "detail": "Static, in Making. Locus has flagged it every morning since Nov 4.", "due": "2026-10-26" },
+    { "id": "a-c-v111", "bucket": "late", "source": "card", "brand": "VetriPaws", "num": "111", "column": "making", "text": "BJ2 Hiding pills in food, Bone & Joint", "detail": "Static, in Making. Locus has flagged it every morning since Nov 4.", "due": "2026-10-26" },
+
+    { "id": "a-lucky-recuts", "bucket": "week", "source": "slack", "brand": "Lucky", "text": "3 re-cuts of James Graham and Jett - 2", "detail": "Open on price vs the big brands, Early Black Friday deal bar, $119 for Black. Cole: \"Is Fri Nov 13 doable?\"", "from": "Cole", "where": "#lucky-ads", "when": "Nov 9", "due": "2026-11-13", "link": "https://mobiusdigitalhq.slack.com/archives/C06JSQY5G87/p1794237798230049" },
+    { "id": "a-lucky-ebf", "bucket": "week", "source": "slack", "brand": "Lucky", "text": "About 6 Early Black Friday stills for New people", "detail": "4W style: $50 off 3 clubs, $20 off 2, Gold and Shadow Black Carver ($99 and $119), ends Nov 20 or no date. Live by Mon Nov 16.", "from": "Cole", "where": "#lucky-ads", "when": "Nov 9", "due": "2026-11-16", "link": "https://mobiusdigitalhq.slack.com/archives/C06JSQY5G87/p1794237798230049" },
+    { "id": "a-lucky-452", "bucket": "week", "source": "slack", "brand": "Lucky", "text": "Jett's 452 video with $119, if we want it back", "detail": "Third ask in Cole's Nov 9 list. No date.", "from": "Cole", "where": "#lucky-ads", "when": "Nov 9", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C06JSQY5G87/p1794237798230049" },
+    { "id": "a-perf", "bucket": "week", "source": "call", "brand": "Grunk", "text": "Find why ads with good CTR are not selling", "detail": "Creative, funnel or site? Locus also put Grunk's phone add-to-cart leak on you: 2.0% vs a 5.4% benchmark (about $24K a month, est.).", "from": "Monday call + Locus", "when": "Nov 10", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C06K78VC82F/p1794308682660159" },
+    { "id": "a-vp-xpost", "bucket": "week", "source": "slack", "brand": "VetriPaws", "text": "Brief the clean designs from Cole's X post and assign to William", "detail": "Cole: \"Love the ideas here. Let's add it to the docket please.\" You: \"I can create a brief and assign them to William today.\"", "from": "Cole", "where": "#vetripaws-internal", "when": "Nov 5", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C0BDHQZGL1K/p1793879798532739" },
+    { "id": "a-c-b330", "bucket": "week", "source": "card", "brand": "Bonk", "num": "330", "column": "brief", "text": "New versions of 235 B", "detail": "Video, in Brief, no date. Best seller: 26 sales at $43 the week it was briefed.", "due": "" },
+    { "id": "a-c-v144", "bucket": "week", "source": "card", "brand": "VetriPaws", "num": "144", "column": "making", "text": "Stop Wrapping His Supplements In Cheese", "detail": "Static, in Making, no date", "due": "" },
+    { "id": "a-c-v143", "bucket": "week", "source": "card", "brand": "VetriPaws", "num": "143", "column": "review", "text": "Before you buy him a Stair Lift", "detail": "Static, in Review, no date", "due": "" }
+  ],
+  "quiet": ["SpeedIn"],
+  "saved": {
+    "ads": [
+      { "brand": "Lucky", "name": "LG-EBF9-4W Still", "thumb": "thumbs/120256368943190221.webp", "stat": "4 sales on $279, 3.1x", "note": "The 4W style Cole wants 6 more of" },
+      { "brand": "Lucky", "name": "Black Wedges - 7", "thumb": "thumbs/120256158701360221.webp", "stat": "1 sale on $85, 3.7x", "note": "Black Wedges stills: 4.6x over 14 days" },
+      { "brand": "Grunk", "name": "Tyson Heller, Trybe", "thumb": "thumbs/120250708408010115.webp", "stat": "4 sales on $49, 5.0x", "note": "Creator video, recut on card 388" },
+      { "brand": "Grunk", "name": "364 - 3", "thumb": "thumbs/120250672206630115.webp", "stat": "10 sales on $271, 1.8x", "note": "Most sales in the account" }
+    ],
+    "ideas": [
+      { "text": "A B-roll library by brand, product and action, so an angle can be rebuilt with new copy or voiceover. After BFCM.", "from": "You, Monday call" },
+      { "text": "@golfnewsnet1 video is breaking out: 285k views (usually 2k, 146x).", "from": "Locus, #lucky-ads, Nov 10" },
+      { "text": "Ask Nick for the story behind each collection (design meaning, not just features).", "from": "You, Monday call" }
+    ],
+    "rules": [
+      { "text": "Hold off on more creator batches like 444 to 453 ($2,719 for 6 sales) until one of 451 to 453 sells.", "from": "Cole, #lucky-ads, Nov 9" },
+      { "text": "Ice & Gold: always \"18k gold PVD\", never just \"18k gold\".", "from": "Fela, #ice-gold, Nov 7" },
+      { "text": "Christmas cutoffs on Lucky: order by Dec 13 standard, Dec 16 expedited.", "from": "Cole, #lucky-ads, Nov 3" }
+    ]
+  }
+}

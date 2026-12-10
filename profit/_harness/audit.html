@@ -1,0 +1,125 @@
+<!doctype html><html data-ui="v2" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Meeting screen audit</title>
+<link rel="stylesheet" href="../v2.css">
+<style>
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;font-size:14px}
+  main{max-width:1120px;margin:0 auto;padding:28px 20px 80px;display:flex;flex-direction:column;gap:20px}
+  h1{font-size:22px;font-weight:650;margin:0}
+  .lead{color:var(--muted);margin:4px 0 0;font-size:13px;max-width:80ch}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;box-shadow:0 1px 2px rgba(21,21,24,.04)}
+  .card>h2{font-size:16px;font-weight:650;margin:0 0 4px}
+  .card>.cap{color:var(--muted);font-size:12.5px;margin:0 0 16px}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .opt{border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px;background:var(--surface)}
+  .opt.rec{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+  .opt h3{margin:0;font-size:14px;font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .badge{font-size:11px;font-weight:700;color:#fff;background:var(--brand);border-radius:999px;padding:2px 8px}
+  .note{font-size:12px;color:var(--muted);margin:0}
+  .num{font-variant-numeric:tabular-nums}
+  .up{color:var(--good)}.down{color:var(--bad)}
+  .hl{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .hl b{font-size:28px;font-weight:700;letter-spacing:-.02em}
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 8px}
+  .chip.up{background:var(--good-bg)}.chip.down{background:var(--bad-bg)}
+  /* option 1: paired bars */
+  .pr{display:flex;flex-direction:column;gap:14px}
+  .pr .row .t{display:flex;justify-content:space-between;font-size:12.5px;font-weight:600;margin-bottom:6px}
+  .pr .bar{height:12px;border-radius:999px;background:var(--surface-2);position:relative;overflow:hidden;margin-bottom:4px}
+  .pr .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:999px}
+  .pr .lab{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+  /* option 2: horizontal funnel */
+  .hf{display:flex;flex-direction:column;gap:6px;align-items:center}
+  .hf .band{height:40px;border-radius:8px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;color:#fff;font-size:13px;font-weight:600;min-width:150px}
+  .hf .step{font-size:11.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  /* option 3: step tiles */
+  .st{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .st .t{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center;display:flex;flex-direction:column;gap:4px}
+  .st .t .k{font-size:11px;color:var(--muted);font-weight:600}
+  .st .t b{font-size:20px}
+  .st .t.good{border-color:color-mix(in srgb,var(--good) 40%,var(--line));background:color-mix(in srgb,var(--good-bg) 60%,var(--surface))}
+  .st .t.bad{border-color:color-mix(in srgb,var(--bad) 40%,var(--line));background:color-mix(in srgb,var(--bad-bg) 60%,var(--surface))}
+  /* audit list */
+  .au{display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1fr);gap:0;border-top:1px solid var(--line)}
+  .au>div{padding:10px 8px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.45}
+  .au .h{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .au .s{font-weight:650}
+  /* campaigns */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);text-align:right;padding:0 8px 8px}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:9px 8px;border-top:1px solid var(--line);text-align:right}
+  td.g{background:var(--good-bg);color:var(--good);font-weight:650}td.r{background:var(--bad-bg);color:var(--bad);font-weight:650}
+  .sb{display:inline-block;height:6px;border-radius:3px;background:var(--brand);vertical-align:middle;margin-left:6px;opacity:.8}
+</style></head><body><main>
+<div><h1>Meeting screen audit</h1><p class="lead">Read top to bottom as the team would on a Monday: one brand, about 10 minutes, screen shared. The question for every block is "can I tell in two seconds if this is good or bad?" Dartee's real numbers, Nov 2 to 8.</p></div>
+
+<section class="card"><h2>What's wrong now, and the fix</h2><p class="cap">Every block of the brand page, in order.</p>
+<div class="au">
+  <div class="h">Block</div><div class="h">Problem</div><div class="h">Fix</div>
+  <div class="s">Last week tiles</div><div>Fine to read, but nothing says good or bad except small pills.</div><div>Keep. Color only the pill (green good, red bad, grey for spend).</div>
+  <div class="s">Store funnel</div><div>A table you have to read; "pts" is jargon; four columns to cross-reference.</div><div>A picture: this week vs last week bars per step, "was 7.7%" in words. Options below.</div>
+  <div class="s">Customers</div><div>Blue bars with no reference, so you can't tell if a number is good.</div><div>One line chart: what a customer has spent over time vs what they cost (CAC). Where the lines cross = paid back.</div>
+  <div class="s">Last week's changes</div><div>Readable. Long when many.</div><div>Keep, top 8, tap to open.</div>
+  <div class="s">Meta campaigns</div><div>All numbers look the same; you hunt for the bad campaign.</div><div>Color ROAS and cost per sale against the brand's goal (green / red cell), plus a small spend bar.</div>
+  <div class="s">Meta ads</div><div>Good: the Ads page cards with their Scale / Cut tags.</div><div>Keep.</div>
+  <div class="s">Meta funnel</div><div>Same issue as the store funnel.</div><div>Same picture as the store funnel, starting at the click.</div>
+  <div class="s">Google, Email</div><div>Tiles fine; details now folded.</div><div>Keep; color pills only.</div>
+  <div class="s">Trybe, Production, Dates</div><div>Visual already (videos, board, calendar).</div><div>Keep.</div>
+</div></section>
+
+<section class="card"><h2>1. Store funnel: three visual options</h2><p class="cap">Same Dartee numbers in each. Checkout is not tracked by Dartee's GA4; purchases are Triple Whale orders.</p>
+<div class="grid3">
+  <div class="opt rec"><h3>A. This week vs last week bars <span class="badge">My pick</span></h3>
+    <div class="hl"><b class="num">1.66%</b><span class="chip up">▲ was 0.98%</span><span class="note">of sessions bought</span></div>
+    <div class="pr" id="A"></div>
+    <p class="note">Each step: dark bar = this week, light bar = last week, same scale. Longer dark bar = better. No math.</p></div>
+  <div class="opt"><h3>B. Horizontal funnel</h3>
+    <div class="hl"><b class="num">1.66%</b><span class="chip up">▲ was 0.98%</span></div>
+    <div class="hf" id="B"></div>
+    <p class="note">Classic funnel shape, widths eased so every step shows. Change vs last week sits between steps.</p></div>
+  <div class="opt"><h3>C. Step scorecards</h3>
+    <div class="hl"><b class="num">1.66%</b><span class="chip up">▲ was 0.98%</span></div>
+    <div class="st" id="C"></div>
+    <p class="note">One tile per step rate, green if better than last week, red if worse. Fastest to scan, least detail.</p></div>
+</div></section>
+
+<section class="card"><h2>2. Customers: does a customer pay for themselves?</h2><p class="cap">Dartee, every customer Locus has followed. LTV = what a customer has spent since their first order. CAC = $76 (last 90 days).</p>
+<div class="grid2"><div id="L"></div><div style="display:flex;flex-direction:column;gap:10px;justify-content:center">
+  <div class="hl"><b class="num">1.5x</b><span class="note">LTV:CAC at 90 days ($118 spent vs $76 to get them)</span></div>
+  <p class="note">Already above CAC on the first order: Dartee customers pay for themselves on day one (revenue, before product cost). Repeat buying adds little until a year in.</p>
+  <p class="note">The 365-day point is only 76 customers (Locus has 13 months of history), so it is shown lighter.</p></div></div></section>
+
+<section class="card"><h2>3. Meta campaigns: see the bad one in one look</h2><p class="cap">Dartee, cells colored against Dartee's goals (cost per sale $47, cost per lead $0.75). Spend bar = share of spend.</p>
+<table><thead><tr><th>Campaign</th><th>Spend</th><th>Sales</th><th>ROAS</th><th>Cost per sale</th><th>Cost per lead</th></tr></thead><tbody id="M"></tbody></table></section>
+
+<section class="card"><h2>What I build once you pick</h2><p class="cap">Same picture used on the Monday meeting and the client meeting.</p>
+<p class="note" style="font-size:13px;color:var(--ink-2)">Your funnel pick on the store, Meta, Google and email funnels · the LTV vs CAC chart in Customers (the three tables stay under "More") · colored campaign cells on Meta · nothing else added.</p></section>
+</main>
+<script>
+const f = n => n.toLocaleString('en-US'), p = (x, d = 1) => (x * 100).toFixed(d) + '%';
+// Dartee real: sessions 7064 / 7747, ATC 1913 / 598, purchases (TW) 117 / 76
+const now = { s: 7064, a: 1913, o: 117 }, was = { s: 7747, a: 598, o: 76 };
+const steps = [['Sessions → added to cart', now.a / now.s, was.a / was.s], ['Added to cart → purchased', now.o / now.a, was.o / was.a], ['Sessions → purchased', now.o / now.s, was.o / was.s]];
+const max = 0.3;
+document.getElementById('A').innerHTML = steps.map(([l, a, b]) => `<div class="row"><div class="t"><span>${l}</span><span class="${a >= b ? 'up' : 'down'}">${p(a, a < 0.1 ? 2 : 1)} <span style="color:var(--muted);font-weight:500">was ${p(b, b < 0.1 ? 2 : 1)}</span></span></div><div class="bar"><i style="width:${Math.min(100, a / max * 100)}%;background:var(--brand)"></i></div><div class="bar" style="height:8px"><i style="width:${Math.min(100, b / max * 100)}%;background:var(--brand-line)"></i></div></div>`).join('');
+const W = [100, 72, 44], L = ['Sessions', 'Added to cart', 'Purchased'], V = [now.s, now.a, now.o], C = ['#2F62D9', '#4C7AE6', '#7FA0EF'];
+document.getElementById('B').innerHTML = L.map((l, i) => `${i ? `<div class="step">${p(steps[i - 1][1], 1)} moved on <span class="chip ${steps[i - 1][1] >= steps[i - 1][2] ? 'up' : 'down'}">was ${p(steps[i - 1][2], 1)}</span></div>` : ''}<div class="band" style="width:${W[i]}%;background:${C[i]}"><span>${l}</span><span class="num">${f(V[i])}</span></div>`).join('');
+document.getElementById('C').innerHTML = [['Add to cart rate', steps[0][1], steps[0][2]], ['Cart to purchase', steps[1][1], steps[1][2]], ['Conversion rate', steps[2][1], steps[2][2]]].map(([k, a, b]) => `<div class="t ${a >= b ? 'good' : 'bad'}"><span class="k">${k}</span><b class="num">${p(a, a < 0.1 ? 2 : 1)}</b><span class="note">was ${p(b, b < 0.1 ? 2 : 1)}</span></div>`).join('');
+// LTV vs CAC line chart (SVG)
+const pts = [[0, 0], [30, 115.4], [60, 117.5], [90, 117.7], [180, 121.0], [365, 149.2]], cac = 76.3;
+const Wd = 460, Ht = 220, pad = 36, X = d => pad + d / 365 * (Wd - pad - 10), Y = v => Ht - pad + 10 - v / 160 * (Ht - pad - 10);
+const path = pts.map(([d, v], i) => `${i ? 'L' : 'M'}${X(d).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+document.getElementById('L').innerHTML = `<svg viewBox="0 0 ${Wd} ${Ht}" width="100%" style="max-width:520px;font-family:inherit">
+  ${[0, 50, 100, 150].map(v => `<line x1="${pad}" x2="${Wd - 10}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${pad - 6}" y="${Y(v) + 4}" font-size="10" text-anchor="end" fill="var(--muted)">$${v}</text>`).join('')}
+  ${[0, 30, 90, 180, 365].map(d => `<text x="${X(d)}" y="${Ht - 8}" font-size="10" text-anchor="middle" fill="var(--muted)">${d}d</text>`).join('')}
+  <line x1="${pad}" x2="${Wd - 10}" y1="${Y(cac)}" y2="${Y(cac)}" stroke="var(--bad)" stroke-dasharray="5 4" stroke-width="1.5"/><text x="${Wd - 12}" y="${Y(cac) - 6}" font-size="11" font-weight="600" text-anchor="end" fill="var(--bad)">CAC $76</text>
+  <path d="${path} L${X(365)},${Y(0)} L${X(0)},${Y(0)} Z" fill="var(--brand)" opacity=".08"/>
+  <path d="${pts.slice(0, 5).map(([d, v], i) => `${i ? 'L' : 'M'}${X(d)},${Y(v)}`).join(' ')}" fill="none" stroke="var(--brand)" stroke-width="2.5"/>
+  <path d="M${X(180)},${Y(121)} L${X(365)},${Y(149.2)}" fill="none" stroke="var(--brand)" stroke-width="2.5" stroke-dasharray="4 4" opacity=".55"/>
+  ${pts.slice(1).map(([d, v]) => `<circle cx="${X(d)}" cy="${Y(v)}" r="3.5" fill="var(--brand)"${d === 365 ? ' opacity=".55"' : ''}/><text x="${X(d)}" y="${Y(v) - 9}" font-size="10.5" font-weight="600" text-anchor="${d === 365 ? 'end' : 'middle'}" fill="var(--ink)">$${Math.round(v)}</text>`).join('')}
+  <text x="${X(250)}" y="${Y(108)}" font-size="11" fill="var(--brand-ink)" font-weight="600">LTV (what a customer has spent)</text></svg>`;
+// campaigns (Dartee, Nov 2 to 8)
+const camps = [['[MD] Dartee Giveaway | Leads', 1903, null, null, null, 0.66], ['BFCM 2026', 1866, 48, 3.77, 39, null], ['[MD] CBO # 2', 1058, 11, 1.61, 96, null], ['[MD] Creator Content', 490, 3, 0.74, 163, null]];
+const tot = camps.reduce((n, c) => n + c[1], 0);
+document.getElementById('M').innerHTML = camps.map(([n, s, o, r, c, l]) => `<tr><td><b>${n}</b></td><td class="num">$${f(s)}<span class="sb" style="width:${Math.round(s / tot * 60)}px"></span></td><td class="num">${o ?? '–'}</td><td class="num ${r == null ? '' : r >= 2 ? 'g' : 'r'}">${r == null ? '–' : r.toFixed(2) + 'x'}</td><td class="num ${c == null ? '' : c <= 47 ? 'g' : 'r'}">${c == null ? '–' : '$' + c}</td><td class="num ${l == null ? '' : l <= 0.75 ? 'g' : 'r'}">${l == null ? '–' : '$' + l.toFixed(2)}</td></tr>`).join('');
+</script></body></html>

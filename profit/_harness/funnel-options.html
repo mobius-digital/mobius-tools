@@ -1,0 +1,75 @@
+<!doctype html><html data-ui="v2" data-theme="light"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Funnel options</title>
+<link rel="stylesheet" href="../v2.css">
+<style>
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Instrument Sans',system-ui,sans-serif;font-size:14px}
+  main{max-width:1100px;margin:0 auto;padding:28px 20px 60px;display:flex;flex-direction:column;gap:22px}
+  h1{font-size:22px;font-weight:650;margin:0;letter-spacing:-.01em}
+  .lead{color:var(--muted);margin:4px 0 0;font-size:13px}
+  .opt{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:20px 22px;box-shadow:0 1px 2px rgba(21,21,24,.04)}
+  .opt>header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:4px}
+  .opt h2{font-size:16px;font-weight:650;margin:0}
+  .tag{font-size:12px;font-weight:600;color:var(--brand-ink);background:var(--brand-soft);border:1px solid var(--brand-line);border-radius:999px;padding:2px 9px}
+  .why{color:var(--muted);font-size:12.5px;margin:0 0 18px}
+  .num{font-variant-numeric:tabular-nums}
+  .up{color:var(--good)}.down{color:var(--bad)}
+  .pill{display:inline-block;font-size:11.5px;font-weight:600;border-radius:999px;padding:1px 7px}
+  .pill.up{background:var(--good-bg)}.pill.down{background:var(--bad-bg)}
+
+  /* A: Shopify-style conversion breakdown (a list) */
+  .a{display:grid;grid-template-columns:1fr 130px 130px 240px;border-top:1px solid var(--line)}
+  .a .c>span.w{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+  .a>div{padding:14px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+  .a .h{font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding:10px}
+  .a .c{justify-content:flex-end;text-align:right}
+  .a .st{gap:12px}.a .st b{font-weight:600}
+  .a .dot{width:28px;height:28px;border-radius:8px;background:var(--brand-soft);color:var(--brand-ink);display:grid;place-items:center;font-size:12px;font-weight:700}
+  .a .big{font-size:18px;font-weight:650}
+
+  /* B: vertical bars (GA4 / Mixpanel funnel style), drop-off shaded */
+  .b{display:grid;grid-template-columns:repeat(4,1fr);gap:0;align-items:end}
+  .b .col{display:flex;flex-direction:column;align-items:center;gap:8px;position:relative}
+  .b .lab{font-size:12.5px;font-weight:600;color:var(--ink-2);text-align:center}
+  .b .val{font-size:22px;font-weight:650;text-align:center}
+  .b .rate{font-size:12px;color:var(--muted);text-align:center;min-height:16px}
+  .b .track{width:62%;height:220px;display:flex;flex-direction:column;justify-content:flex-end;border-radius:8px 8px 0 0;overflow:hidden;background:repeating-linear-gradient(135deg,var(--surface-2) 0 6px,var(--line) 6px 8px)}
+  .b .fill{background:var(--brand);border-radius:6px 6px 0 0}
+  .b .base{grid-column:1/-1;height:1px;background:var(--line-strong);margin-top:-1px}
+  .b .chip{position:absolute;right:-28px;top:150px;z-index:1;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px 8px;font-size:12px;font-weight:700;box-shadow:0 2px 6px -2px rgba(21,21,24,.18)}
+
+  /* C: classic funnel shape, centred bands, labels inside */
+  .cwrap{display:grid;grid-template-columns:1fr 380px;gap:24px;align-items:center}
+  .c{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .band{height:58px;display:flex;align-items:center;justify-content:center;gap:10px;color:#fff;clip-path:polygon(0 0,100% 0,calc(100% - 22px) 100%,22px 100%);font-weight:600}
+  .band .n{font-size:20px;font-weight:700}
+  .band .t{font-size:12.5px;opacity:.92}
+  .cside{display:flex;flex-direction:column;gap:6px}
+  .cside .r{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;height:58px;border-bottom:1px solid var(--line);font-size:13px}
+  .cside .r:last-child{border:0}
+  .cside .r b{font-size:16px}
+  .note{font-size:11.5px;color:var(--muted);margin:10px 0 0;text-align:center}
+</style></head><body><main>
+<div><h1>Store funnel: three ways to show it</h1><p class="lead">Grunk Dolfer, Nov 2 to 8, real GA4 numbers. Week before and the brand's usual (4 weeks before) included. Pick one and it goes on every funnel (store, Meta, Google, email, client meeting).</p></div>
+<section class="opt" id="optA"><header><h2>A. Conversion breakdown (a list)</h2><span class="tag">How Shopify Analytics shows it</span></header><p class="why">Every step as a row: share of sessions that got there, against last week and the usual. Easiest to read on a call; no chart to explain.</p><div class="a" id="A"></div></section>
+<section class="opt" id="optB"><header><h2>B. Bar funnel</h2><span class="tag">How GA4 and Mixpanel show it</span></header><p class="why">One bar per step, height = share of sessions, the striped part is who dropped off. The share moving on sits between bars. Honest scale, so later steps are short bars.</p><div class="b" id="B"></div></section>
+<section class="opt" id="optC"><header><h2>C. Funnel shape</h2><span class="tag">The classic marketing funnel</span></header><p class="why">Centered bands narrowing step by step, numbers inside, conversion and change on the right. Looks like a funnel at a glance; band widths are eased so every step is visible.</p><div class="cwrap"><div class="c" id="C"></div><div class="cside" id="Cs"></div></div><p class="note">Band widths are eased so small steps stay visible. The numbers are exact.</p></section>
+</main>
+<script>
+const cur = [26457, 1349, 501, 87], prev = [6565, 1035, 329, 79], usual = [25303, 4364, 1700, 332];
+const L = ['Sessions', 'Added to cart', 'Reached checkout', 'Purchased'];
+const f = n => n.toLocaleString('en-US'), p = (x, d = 1) => (x * 100).toFixed(d) + '%';
+const pts = (a, b) => { const v = (a - b) * 100; return `<span class="pill ${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '▲' : '▼'} ${Math.abs(v).toFixed(2)} pts</span>`; };
+const chg = (a, b) => { const v = Math.round((a / b - 1) * 100); return `<span class="pill ${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : ''}${v}%</span>`; };
+// A
+let a = `<div class="h">Step</div><div class="h c">People</div><div class="h c">Of sessions</div><div class="h c">Vs last week · usual</div>`;
+L.forEach((l, i) => { const r = cur[i] / cur[0], rp = prev[i] / prev[0], ru = usual[i] / usual[0];
+  a += `<div class="st"><span class="dot">${i + 1}</span><b>${l}</b></div><div class="c num"><span class="big">${f(cur[i])}</span></div><div class="c num"><span class="big">${i ? p(r, 2) : '100%'}</span></div><div class="c num"><span class="w">${i ? `${pts(r, rp)}<span style="color:var(--muted);font-size:12px">usual ${p(ru, 2)}</span>` : chg(cur[0], prev[0])}</span></div>`; });
+document.getElementById('A').innerHTML = a;
+// B
+let b = ''; L.forEach((l, i) => { const r = cur[i] / cur[0], next = i < 3 ? cur[i + 1] / cur[i] : null;
+  b += `<div class="col"><div class="lab">${l}</div><div class="val num">${f(cur[i])}</div><div class="rate">${i ? p(r, 2) + ' of sessions' : '&nbsp;'}</div><div class="track"><div class="fill" style="height:${Math.max(0.8, r * 100)}%"></div></div>${next != null ? `<span class="chip num">${p(next, next < 0.1 ? 1 : 0)} →</span>` : ''}</div>`; });
+document.getElementById('B').innerHTML = b + '<div class="base"></div>';
+// C
+const W = [100, 74, 56, 40], col = ['#2F62D9', '#4C7AE6', '#6E95EE', '#93B1F4'];
+document.getElementById('C').innerHTML = L.map((l, i) => `<div class="band" style="width:${W[i]}%;background:${col[i]}"><span class="n num">${f(cur[i])}</span><span class="t">${l}</span></div>`).join('');
+document.getElementById('Cs').innerHTML = L.map((l, i) => { if (!i) return `<div class="r"><span>${l}</span><span></span><span>${chg(cur[0], prev[0])}</span></div>`; const r = cur[i] / cur[i - 1], rp = prev[i] / prev[i - 1], ru = usual[i] / usual[i - 1]; return `<div class="r"><span>${L[i - 1]} → ${l.toLowerCase()}</span><b class="num ${r >= ru ? 'up' : 'down'}">${p(r, 1)}</b><span style="color:var(--muted);font-size:12px">usual ${p(ru, 0)} · was ${p(rp, 0)}</span></div>`; }).join('');
+</script></body></html>

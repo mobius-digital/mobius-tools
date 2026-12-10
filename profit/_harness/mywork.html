@@ -1,0 +1,341 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>My work</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/mobius.css"><link rel="stylesheet" href="../v2.css"><link rel="stylesheet" href="../lx.css">
+<style id="mw-css">
+:root{--mw-bg:var(--bg,#EFF4F7);--mw-card:var(--surface,#fff);--mw-ink:var(--ink,#13202B);--mw-ink2:var(--ink-2,#3A4B58);--mw-mut:var(--muted,#647684);--mw-line:var(--line,#DFE7EC);--mw-line2:var(--line-strong,#C4D2DB);--mw-brand:var(--brand,#62BDEA);--mw-brand-ink:var(--brand-ink,#14608C);--mw-brand-soft:var(--brand-soft,#E7F3FA);--mw-bad:var(--bad,#9C3A2E);--mw-bad-bg:var(--bad-bg,#F7E7E4);--mw-warn:var(--warn,#8F6412);--mw-warn-bg:var(--warn-bg,#F8EED6);--mw-good:var(--good,#1C7A46);--mw-good-bg:var(--good-bg,#E4F2E9);--mw-hd:var(--hd,#0C161D)}
+html,body{margin:0;background:var(--mw-bg);color:var(--mw-ink)}
+body.mw{font-family:'Instrument Sans',system-ui,sans-serif;font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.mw *{box-sizing:border-box}
+.mw-wrap{max-width:1240px;margin:0 auto;padding:28px 32px 64px}
+.mw-pv{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--mw-mut);margin-bottom:18px}
+.mw-pv b{background:var(--mw-warn-bg);color:var(--mw-warn);font-weight:600;padding:2px 8px;border-radius:99px;font-size:11px;letter-spacing:.02em}
+.mw-top{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:20px}
+.mw-h1{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:0;line-height:1.1}
+.mw-sub{color:var(--mw-mut);margin-top:6px;font-size:14px}
+.mw-seg{display:inline-flex;background:var(--mw-card);border:1px solid var(--mw-line);border-radius:12px;padding:4px;gap:4px}
+.mw-seg button{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:7px 14px 7px 8px;border-radius:9px;font-weight:600;font-size:14px;color:var(--mw-ink2)}
+.mw-seg button:hover{background:var(--mw-bg)}
+.mw-seg button[aria-pressed=true]{background:var(--mw-hd);color:#fff}
+.mw-av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--mw-brand-soft);color:var(--mw-brand-ink)}
+.mw-seg button[aria-pressed=true] .mw-av{background:var(--mw-brand);color:var(--mw-hd)}
+.mw-ask{display:flex;gap:14px;align-items:flex-start;background:var(--mw-card);border:1px solid var(--mw-line);border-radius:14px;padding:14px 18px;margin-bottom:20px}
+.mw-ask q{font-size:15px;color:var(--mw-ink);quotes:"\201C" "\201D"}
+.mw-ask small{display:block;color:var(--mw-mut);margin-top:4px;font-size:12px}
+.mw-ask .mw-more{all:unset;cursor:pointer;color:var(--mw-brand-ink);font-size:12px;font-weight:600;margin-top:6px;display:inline-block}
+.mw-ask ul{margin:8px 0 0;padding-left:18px;color:var(--mw-ink2);font-size:13px}
+.mw-stats{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.mw-stat{background:var(--mw-card);border:1px solid var(--mw-line);border-radius:12px;padding:10px 16px;min-width:110px}
+.mw-stat b{display:block;font-size:22px;font-weight:700;letter-spacing:-.01em}
+.mw-stat span{font-size:12px;color:var(--mw-mut)}
+.mw-stat.bad b{color:var(--mw-bad)}
+.mw-grid{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;align-items:start}
+.mw-col{display:flex;flex-direction:column;gap:20px;min-width:0}
+.mw-card{background:var(--mw-card);border:1px solid var(--mw-line);border-radius:14px;overflow:hidden}
+.mw-ch{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:16px 18px 10px}
+.mw h1,.mw h2{font-family:'Instrument Sans',system-ui,sans-serif}
+.mw-ch h2{font-size:16px;font-weight:700;margin:0;letter-spacing:-.005em}
+.mw-ch h2 .n{color:var(--mw-mut);font-weight:500;margin-left:6px}
+.mw-ch .mw-hint{font-size:12px;color:var(--mw-mut)}
+.mw-chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.mw-chip{all:unset;cursor:pointer;font-size:13px;font-weight:500;padding:5px 12px;border-radius:99px;border:1px solid var(--mw-line);background:var(--mw-card);color:var(--mw-ink2)}
+.mw-chip:hover{border-color:var(--mw-line2)}
+.mw-chip[aria-pressed=true]{background:var(--mw-ink);border-color:var(--mw-ink);color:#fff}
+.mw-chip .c{opacity:.6;margin-left:4px}
+.mw-list{list-style:none;margin:0;padding:0 8px 8px}
+.mw-it{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px;align-items:start;padding:10px 10px;border-radius:10px;cursor:pointer}
+.mw-it:hover{background:var(--mw-bg)}
+.mw-it+.mw-it{border-top:1px solid var(--mw-line)}
+.mw-it:hover+.mw-it,.mw-it:hover{border-top-color:transparent}
+.mw-tick{all:unset;cursor:pointer;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--mw-line2);margin-top:1px;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.mw-tick:hover{border-color:var(--mw-brand-ink)}
+.mw-tick:focus-visible,.mw-chip:focus-visible,.mw-seg button:focus-visible,.mw-btn:focus-visible{outline:2px solid var(--mw-brand);outline-offset:2px}
+.mw-tick svg{width:12px;height:12px;opacity:0}
+.mw-it.done .mw-tick{background:var(--mw-good);border-color:var(--mw-good)}
+.mw-it.done .mw-tick svg{opacity:1}
+.mw-it.done .mw-t{text-decoration:line-through;color:var(--mw-mut)}
+.mw-t{font-weight:500;color:var(--mw-ink);overflow-wrap:anywhere}
+.mw-meta{grid-column:2;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mw-mut)}
+.mw-src{display:inline-flex;align-items:center;gap:5px;font-weight:600;color:var(--mw-ink2)}
+.mw-src i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.s-slack i{background:#7C5CC4}.s-card i{background:var(--mw-brand)}.s-call i{background:#D9822B}.s-task i{background:var(--mw-good)}.s-mine i{background:var(--mw-ink2)}
+.mw-brand{padding:1px 8px;border-radius:99px;background:var(--mw-bg);color:var(--mw-ink2);font-weight:500}
+.mw-due{grid-column:3;grid-row:1;font-size:12px;font-weight:600;white-space:nowrap;padding:2px 8px;border-radius:99px;color:var(--mw-ink2);background:var(--mw-bg)}
+.mw-due.today{background:var(--mw-brand-soft);color:var(--mw-brand-ink)}
+.mw-due.late{background:var(--mw-bad-bg);color:var(--mw-bad)}
+.mw-due.blocked{background:var(--mw-warn-bg);color:var(--mw-warn)}
+.mw-det{grid-column:2/4;display:none;font-size:13px;color:var(--mw-ink2);padding-top:4px}
+.mw-it.open .mw-det{display:block}
+.mw-det a{color:var(--mw-brand-ink);font-weight:600;text-decoration:none}
+.mw-det a:hover{text-decoration:underline}
+.mw-det .row{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
+.mw-add{display:flex;gap:8px;padding:0 18px 12px}
+.mw-add input{flex:1;min-width:0;font:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--mw-line);border-radius:10px;background:var(--mw-bg);color:var(--mw-ink)}
+.mw-add input:focus{outline:none;border-color:var(--mw-brand);background:var(--mw-card)}
+.mw-btn{all:unset;cursor:pointer;font-weight:600;font-size:13px;padding:8px 14px;border-radius:10px;background:var(--mw-ink);color:#fff;white-space:nowrap}
+.mw-btn:hover{opacity:.9}
+.mw-btn.ghost{background:transparent;color:var(--mw-ink2);border:1px solid var(--mw-line)}
+.mw-btn[disabled]{opacity:.4;pointer-events:none}
+.mw-empty{padding:4px 18px 18px;color:var(--mw-mut);font-size:13px}
+.mw-grp{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mw-mut);padding:12px 18px 2px}
+.mw-donebar{all:unset;cursor:pointer;display:block;padding:8px 18px 14px;font-size:12px;font-weight:600;color:var(--mw-mut)}
+.mw-quiet{padding:0 18px 16px;font-size:12px;color:var(--mw-mut)}
+/* 5am DM */
+.mw-dm{padding:4px 18px 18px}
+.mw-sl{border:1px solid var(--mw-line);border-radius:10px;padding:12px 14px;background:#fff;font-family:'Lato','Instrument Sans',system-ui,sans-serif;color:#1d1c1d;font-size:14px}
+.mw-sl-h{display:flex;gap:9px;align-items:center;margin-bottom:6px}
+.mw-sl-av{width:34px;height:34px;border-radius:7px;background:var(--mw-hd);color:var(--mw-brand);display:grid;place-items:center;font-weight:700}
+.mw-sl-h b{font-weight:800}
+.mw-sl-app{font-size:10px;font-weight:700;background:#E8E8E8;color:#616061;padding:1px 4px;border-radius:3px;margin-left:4px}
+.mw-sl-h time{color:#616061;font-size:12px;margin-left:6px}
+.mw-sl p{margin:4px 0}
+.mw-sl ul{margin:4px 0 6px;padding-left:20px}
+.mw-sl li{margin:2px 0}
+.mw-sl .lbl{color:#616061;font-size:12px}
+.mw-sl .lk{color:#1264A3}
+.mw-sl .bt{display:inline-block;margin-top:8px;border:1px solid #BBBABB;border-radius:6px;padding:4px 12px;font-weight:700;font-size:13px}
+/* brainstorm */
+.mw-bs{padding:0 18px 18px}
+.mw-bs textarea{width:100%;min-height:150px;resize:vertical;font:inherit;font-size:14px;line-height:1.55;padding:12px;border:1px solid var(--mw-line);border-radius:10px;background:#FFFDF6;color:var(--mw-ink)}
+.mw-bs textarea:focus{outline:none;border-color:var(--mw-brand)}
+.mw-bs .row{display:flex;justify-content:space-between;align-items:center;margin-top:8px;gap:8px}
+.mw-bs .st{font-size:12px;color:var(--mw-mut)}
+/* saved */
+.mw-tabs{display:flex;gap:4px;padding:0 18px 12px}
+.mw-ads{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 18px 18px}
+.mw-ad{border:1px solid var(--mw-line);border-radius:10px;overflow:hidden;background:var(--mw-card)}
+.mw-ad img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;background:var(--mw-bg)}
+.mw-ad div{padding:8px 10px}
+.mw-ad b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mw-ad span{display:block;font-size:12px;color:var(--mw-ink2)}
+.mw-ad small{display:block;font-size:11px;color:var(--mw-mut);margin-top:2px}
+.mw-notes{list-style:none;margin:0;padding:0 18px 16px}
+.mw-notes li{padding:10px 0;border-top:1px solid var(--mw-line);font-size:13px;display:flex;gap:10px;justify-content:space-between}
+.mw-notes li:first-child{border-top:0}
+.mw-notes small{display:block;color:var(--mw-mut);font-size:12px;margin-top:2px}
+.mw-x{all:unset;cursor:pointer;color:var(--mw-mut);font-size:16px;line-height:1;padding:0 4px}
+.mw-x:hover{color:var(--mw-bad)}
+.mw-foot{margin-top:28px;font-size:12px;color:var(--mw-mut)}
+@media (max-width:980px){.mw-grid{grid-template-columns:1fr}}
+@media (max-width:600px){
+  .mw-wrap{padding:16px 16px 48px}
+  .mw-h1{font-size:24px}
+  .mw-top{align-items:stretch}
+  .mw-seg{width:100%}.mw-seg button{flex:1;justify-content:center}
+  .mw-stat{flex:1;min-width:0;padding:8px 12px}.mw-stat b{font-size:18px}
+  .mw-chips{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px 14px;padding:0 16px;scrollbar-width:none}
+  .mw-chip{flex:none}
+  .mw-it{grid-template-columns:26px minmax(0,1fr)}
+  .mw-due{grid-column:2;grid-row:3;justify-self:start;margin-top:2px}
+  .mw-det{grid-row:4}
+  .mw-det{grid-column:2}
+  .mw-ads{grid-template-columns:1fr 1fr}
+}
+</style></head>
+<body class="mw"><div class="mw-wrap" id="app"></div>
+<script>
+(async () => {
+  /* Locus's own theme first (tokens), same trick as the harness index; our own rules stay last. */
+  try { const html = await (await fetch('../index.html')).text(); const m = html.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []; document.head.insertAdjacentHTML('afterbegin', m.join('')); } catch {}
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('mw_' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem('mw_' + k, JSON.stringify(v)); } catch {} }
+  };
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const P = {};
+  for (const id of ['noma', 'ahsan']) { try { P[id] = await (await fetch(`data/mywork/${id}.json`)).json(); } catch { P[id] = null; } }
+  const app = document.getElementById('app');
+  if (!P.noma || !P.ahsan) { app.innerHTML = '<p>Could not load data/mywork/*.json.</p>'; return; }
+
+  const S = { who: store.get('who', 'noma'), brand: 'All', open: null, tab: 'ads', showDone: false, askOpen: false };
+  if (!P[S.who]) S.who = 'noma';
+  const D = () => P[S.who];
+  const TODAY = new Date(D().today + 'T12:00:00');
+  const DAY = 864e5;
+  const dd = s => s ? Math.round((new Date(s + 'T12:00:00') - TODAY) / DAY) : null;
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const fmtDate = s => { const d = new Date(s + 'T12:00:00'); return `${WD[d.getDay()]}, ${MO[d.getMonth()]} ${d.getDate()}`; };
+  function dueTag(it) {
+    if (it.blocked) return { cls: 'blocked', txt: 'Blocked' };
+    const n = dd(it.due);
+    if (n == null) return it.bucket === 'today' ? { cls: 'today', txt: 'Today' } : { cls: '', txt: 'No date' };
+    if (n < 0) return { cls: 'late', txt: `${-n} day${n === -1 ? '' : 's'} late` };
+    if (n === 0) return { cls: 'today', txt: 'Due today' };
+    if (n === 1) return { cls: 'today', txt: 'Tomorrow' };
+    if (n < 7) { const d = new Date(it.due + 'T12:00:00'); return { cls: '', txt: WD[d.getDay()] + ' ' + (d.getMonth() + 1) + '/' + d.getDate() }; }
+    return { cls: '', txt: fmtDate(it.due) };
+  }
+  const SRC = { slack: 'Slack', card: 'Card', call: 'Monday call', task: 'Task', mine: 'Mine' };
+  function srcLine(it) {
+    if (it.source === 'card') return `<span class="mw-src s-card"><i></i>Card ${esc(it.num)}</span><span>${esc(cap(it.column))}</span>`;
+    if (it.source === 'slack') return `<span class="mw-src s-slack"><i></i>Slack</span><span>${esc(it.where || '')}${it.from ? ' · ' + esc(it.from) : ''}${it.when ? ' · ' + esc(it.when) : ''}</span>`;
+    if (it.source === 'call') return `<span class="mw-src s-call"><i></i>Monday call</span>${it.from && it.from !== 'Monday call' && it.from !== 'Monday call plan' ? `<span>${esc(it.from)}</span>` : it.from === 'Monday call plan' ? '<span>your plan, Nov 9</span>' : ''}`;
+    if (it.source === 'task') return `<span class="mw-src s-task"><i></i>Task</span><span>${esc(it.from || '')}${it.when ? ' · ' + esc(it.when) : ''}</span>`;
+    return `<span class="mw-src s-mine"><i></i>Added by you</span>`;
+  }
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+  const doneKey = () => 'done_' + S.who;
+  const isDone = id => !!store.get(doneKey(), {})[id];
+  function setDone(id, v) { const m = store.get(doneKey(), {}); if (v) m[id] = 1; else delete m[id]; store.set(doneKey(), m); }
+  const mine = () => store.get('mine_' + S.who, []);
+  function allItems() { return D().items.concat(mine().map(m => ({ ...m, source: 'mine', bucket: 'today' }))); }
+  const brandOk = it => S.brand === 'All' || it.brand === S.brand;
+
+  const CHECK = '<svg viewBox="0 0 12 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 6.2l2.2 2.2 4.8-4.9"/></svg>';
+  function row(it) {
+    const t = dueTag(it), done = isDone(it.id), open = S.open === it.id;
+    const link = it.link ? `<a href="${esc(it.link)}" target="_blank" rel="noopener">Open in Slack</a>` : '';
+    const card = it.source === 'card' ? `<span>Opens card ${esc(it.num)} on the Production board in Locus.</span>` : '';
+    const del = it.source === 'mine' ? `<a href="#" data-del="${esc(it.id)}">Remove</a>` : '';
+    return `<li class="mw-it${done ? ' done' : ''}${open ? ' open' : ''}" data-id="${esc(it.id)}">
+      <button class="mw-tick" data-tick="${esc(it.id)}" aria-label="${done ? 'Mark not done' : 'Mark done'}" aria-pressed="${done}">${CHECK}</button>
+      <div class="mw-t">${esc(it.text)}</div>
+      <span class="mw-due ${t.cls}">${esc(t.txt)}</span>
+      <div class="mw-meta">${srcLine(it)}<span class="mw-brand">${esc(it.brand)}</span></div>
+      <div class="mw-det">${it.detail ? esc(it.detail) : ''}${link || card || del ? `<div class="row">${link}${card}${del}</div>` : ''}</div>
+    </li>`;
+  }
+  function listBlock(items, emptyTxt) {
+    const open = items.filter(i => !isDone(i.id)), done = items.filter(i => isDone(i.id));
+    if (!items.length) return `<div class="mw-empty">${emptyTxt}</div>`;
+    let h = `<ul class="mw-list">${open.map(row).join('')}</ul>`;
+    if (!open.length) h = `<div class="mw-empty">All done here.</div>`;
+    if (done.length) h += S.showDone ? `<ul class="mw-list">${done.map(row).join('')}</ul><button class="mw-donebar" data-done>Hide done</button>` : `<button class="mw-donebar" data-done>Show ${done.length} done</button>`;
+    return h;
+  }
+  /* Dated work first (soonest first), then asks with no date, then blocked, then what you added. */
+  const rank = i => i.source === 'mine' ? 300 : i.blocked ? 200 : i.due ? dd(i.due) : 100;
+  const sortToday = (a, b) => rank(a) - rank(b);
+
+  function dm() {
+    const d = D(), items = allItems().filter(i => !isDone(i.id));
+    const today = items.filter(i => i.bucket === 'today'), late = items.filter(i => i.bucket === 'late'), week = items.filter(i => i.bucket === 'week' && i.due);
+    const slackAsks = today.filter(i => i.source === 'slack').length;
+    const line = it => `<li>${esc(it.text)} <span class="lbl">(${esc(it.brand)}, ${esc(it.source === 'card' ? 'card ' + it.num : SRC[it.source])}${it.due && dd(it.due) <= 1 && dd(it.due) >= 0 ? ', ' + (dd(it.due) === 0 ? 'due today' : 'due tomorrow') : ''})</span></li>`;
+    const top = today.slice().sort(sortToday).slice(0, 5);
+    const lateByBrand = {}; for (const l of late) lateByBrand[l.brand] = (lateByBrand[l.brand] || 0) + 1;
+    return `<div class="mw-sl">
+      <div class="mw-sl-h"><div class="mw-sl-av">L</div><div><b>Locus</b><span class="mw-sl-app">APP</span><time>5:00 AM</time></div></div>
+      <p>Morning ${esc(d.name)}. ${today.length} for today${late.length ? `, ${late.length} late` : ''}${slackAsks ? `, ${slackAsks} from Slack` : ''}.</p>
+      ${top.length ? `<p class="lbl">Today</p><ul>${top.map(line).join('')}</ul>` : '<p>Nothing due today.</p>'}
+      ${today.length > 5 ? `<p class="lbl">and ${today.length - 5} more in My work</p>` : ''}
+      ${late.length ? `<p class="lbl">Late</p><ul>${Object.entries(lateByBrand).map(([b, n]) => `<li>${n} ${b} card${n > 1 ? 's' : ''}, oldest due ${esc(fmtDate(late.filter(x => x.brand === b).map(x => x.due).sort()[0]))}</li>`).join('')}</ul>` : ''}
+      ${week.length ? `<p class="lbl">Coming up</p><ul>${week.sort((a, b) => dd(a.due) - dd(b.due)).slice(0, 2).map(w => `<li>${esc(w.text)} <span class="lbl">(${esc(dueTag(w).txt)})</span></li>`).join('')}</ul>` : ''}
+      <span class="bt">Open My work</span>
+    </div>`;
+  }
+
+  function render() {
+    const d = D(), items = allItems();
+    const brands = ['All'].concat(d.brands.concat(items.map(x => x.brand)).filter((b, i, a) => a.indexOf(b) === i && items.some(x => x.brand === b)));
+    if (!brands.includes(S.brand)) S.brand = 'All';
+    const f = items.filter(brandOk);
+    const today = f.filter(i => i.bucket === 'today').sort(sortToday);
+    const late = f.filter(i => i.bucket === 'late').sort((a, b) => dd(a.due) - dd(b.due));
+    const week = f.filter(i => i.bucket === 'week');
+    const openN = arr => arr.filter(i => !isDone(i.id)).length;
+    const cnt = b => items.filter(i => (b === 'All' || i.brand === b) && !isDone(i.id)).length;
+    const groups = {}; for (const w of week) (groups[w.brand] = groups[w.brand] || []).push(w);
+    for (const g of Object.values(groups)) g.sort((a, b) => (dd(a.due) ?? 99) - (dd(b.due) ?? 99));
+    const notes = store.get('notes_' + S.who, '');
+    const myIdeas = store.get('ideas_' + S.who, []);
+    const sv = d.saved;
+    const quiet = (d.quiet || []).length ? `<div class="mw-quiet">Nothing open on ${d.quiet.map(esc).join(' or ')} from the call, Slack or cards.</div>` : '';
+
+    app.innerHTML = `
+      <div class="mw-pv"><b>PREVIEW</b><span>Real data pulled ${esc(fmtDate(d.today))}. Ticks, notes and new tasks stay in this browser. Nothing is sent.</span></div>
+      <div class="mw-top">
+        <div><h1 class="mw-h1">My work</h1><div class="mw-sub">${esc(fmtDate(d.today))} · ${esc(d.full)}, ${esc(d.role.toLowerCase())} for ${d.brands.map(esc).join(', ')}</div></div>
+        <div class="mw-seg" role="group" aria-label="Whose work">${['noma', 'ahsan'].map(id => `<button data-who="${id}" aria-pressed="${S.who === id}"><span class="mw-av">${P[id].name[0]}</span>${esc(P[id].name)}</button>`).join('')}</div>
+      </div>
+      <div class="mw-ask"><span class="mw-av" style="flex:none;width:30px;height:30px">${esc(d.name[0])}</span><div>
+        <q>${esc(d.asked.quote)}</q><small>${esc(d.name)} on the Monday team call, Nov 9 (${esc(d.asked.at)})</small>
+        ${S.askOpen ? `<ul>${d.asked.more.map(m => `<li>${esc(m)}</li>`).join('')}</ul>` : ''}
+        <button class="mw-more" data-ask>${S.askOpen ? 'Less' : 'More of what ' + esc(d.name) + ' said'}</button></div></div>
+      <div class="mw-stats">
+        <div class="mw-stat"><b>${openN(items.filter(i => i.bucket === 'today'))}</b><span>For today</span></div>
+        <div class="mw-stat bad"><b>${openN(items.filter(i => i.bucket === 'late'))}</b><span>Late</span></div>
+        <div class="mw-stat"><b>${openN(items.filter(i => i.bucket === 'week'))}</b><span>This week</span></div>
+        <div class="mw-stat"><b>${items.filter(i => i.source === 'slack' && !isDone(i.id)).length}</b><span>From Slack</span></div>
+      </div>
+      <div class="mw-chips" role="group" aria-label="Brand">${brands.map(b => `<button class="mw-chip" data-brand="${esc(b)}" aria-pressed="${S.brand === b}">${esc(b)}<span class="c">${cnt(b)}</span></button>`).join('')}</div>
+      <div class="mw-grid">
+        <div class="mw-col">
+          <section class="mw-card" aria-labelledby="h-today">
+            <div class="mw-ch"><h2 id="h-today">Today<span class="n">${openN(today)}</span></h2><span class="mw-hint">Slack asks, tasks and cards due, in one list</span></div>
+            <form class="mw-add" id="addForm"><input id="addIn" placeholder="Add something for today" aria-label="Add a task" maxlength="200"><button class="mw-btn" type="submit">Add</button></form>
+            ${listBlock(today, 'Nothing for today.')}
+          </section>
+          <section class="mw-card" aria-labelledby="h-late">
+            <div class="mw-ch"><h2 id="h-late">Late<span class="n">${openN(late)}</span></h2><span class="mw-hint">Past the due date on the Production board</span></div>
+            ${listBlock(late, 'Nothing late.')}
+          </section>
+          <section class="mw-card" aria-labelledby="h-week">
+            <div class="mw-ch"><h2 id="h-week">This week<span class="n">${openN(week)}</span></h2><span class="mw-hint">From Monday's plan, Slack and open cards</span></div>
+            ${week.length ? Object.entries(groups).map(([b, arr]) => `<div class="mw-grp">${esc(b)}</div>${listBlock(arr, '')}`).join('') : '<div class="mw-empty">Nothing else this week.</div>'}
+            ${S.brand === 'All' ? quiet : ''}
+          </section>
+        </div>
+        <div class="mw-col">
+          <section class="mw-card" aria-labelledby="h-dm">
+            <div class="mw-ch"><h2 id="h-dm">5am DM</h2><span class="mw-hint">What lands in Slack each morning</span></div>
+            <div class="mw-dm">${dm()}</div>
+          </section>
+          <section class="mw-card" aria-labelledby="h-bs">
+            <div class="mw-ch"><h2 id="h-bs">Brainstorm</h2><span class="mw-hint">Only you see this</span></div>
+            <div class="mw-bs"><textarea id="bs" placeholder="Angles, hooks, half ideas. It saves as you type.">${esc(notes)}</textarea>
+              <div class="row"><span class="st" id="bsSt">${notes ? 'Saved' : ''}</span><button class="mw-btn ghost" id="bsKeep" ${notes.trim() ? '' : 'disabled'}>Save to ideas</button></div></div>
+          </section>
+          <section class="mw-card" aria-labelledby="h-sv">
+            <div class="mw-ch"><h2 id="h-sv">Saved</h2><span class="mw-hint">Ads and ideas to come back to</span></div>
+            <div class="mw-tabs" role="group" aria-label="Saved">${[['ads', 'Ads', sv.ads.length], ['ideas', 'Ideas', sv.ideas.length + myIdeas.length], ['rules', 'Rules', sv.rules.length]].map(([k, l, n]) => `<button class="mw-chip" data-tab="${k}" aria-pressed="${S.tab === k}">${l}<span class="c">${n}</span></button>`).join('')}</div>
+            ${S.tab === 'ads' ? `<div class="mw-ads">${sv.ads.map(a => `<figure class="mw-ad" style="margin:0"><img src="${esc(a.thumb)}" alt="${esc(a.brand + ' ' + a.name)}" loading="lazy"><div><b>${esc(a.name)}</b><span>${esc(a.stat)}</span><small>${esc(a.brand)} · ${esc(a.note)}</small></div></figure>`).join('')}</div>`
+            : S.tab === 'ideas' ? `<ul class="mw-notes">${myIdeas.map((m, i) => `<li><div>${esc(m.text)}<small>You, ${esc(m.at)}</small></div><button class="mw-x" data-rmidea="${i}" aria-label="Remove">×</button></li>`).join('')}${sv.ideas.map(m => `<li><div>${esc(m.text)}<small>${esc(m.from)}</small></div></li>`).join('')}</ul>`
+            : `<ul class="mw-notes">${sv.rules.map(m => `<li><div>${esc(m.text)}<small>${esc(m.from)}</small></div></li>`).join('')}</ul>`}
+          </section>
+        </div>
+      </div>
+      <div class="mw-foot">Sources: Locus Production board and Tasks, Slack (Nov 3 to 10, mentions and asks), the Monday call plan and Fireflies notes (Nov 9). Ad results are Triple Whale, last 7 days.</div>`;
+  }
+
+  let bsT;
+  app.addEventListener('click', e => {
+    const t = e.target.closest('[data-tick],[data-who],[data-brand],[data-tab],[data-done],[data-ask],[data-rmidea],[data-del],#bsKeep,.mw-it');
+    if (!t) return;
+    if (t.matches('a[href^="http"]') || e.target.closest('a[href^="http"]')) return;
+    if (t.dataset.tick) { e.stopPropagation(); setDone(t.dataset.tick, !isDone(t.dataset.tick)); render(); return; }
+    if (t.dataset.who) { S.who = t.dataset.who; store.set('who', S.who); S.brand = 'All'; S.open = null; render(); return; }
+    if (t.dataset.brand) { S.brand = t.dataset.brand; render(); return; }
+    if (t.dataset.tab) { S.tab = t.dataset.tab; render(); return; }
+    if (t.hasAttribute('data-done')) { S.showDone = !S.showDone; render(); return; }
+    if (t.hasAttribute('data-ask')) { S.askOpen = !S.askOpen; render(); return; }
+    if (t.dataset.rmidea != null) { const a = store.get('ideas_' + S.who, []); a.splice(+t.dataset.rmidea, 1); store.set('ideas_' + S.who, a); render(); return; }
+    if (t.dataset.del) { e.preventDefault(); store.set('mine_' + S.who, mine().filter(m => m.id !== t.dataset.del)); render(); return; }
+    if (t.id === 'bsKeep') {
+      const v = document.getElementById('bs').value.trim(); if (!v) return;
+      const a = store.get('ideas_' + S.who, []); a.unshift({ text: v, at: fmtDate(new Date().toISOString().slice(0, 10)) });
+      store.set('ideas_' + S.who, a); store.set('notes_' + S.who, ''); S.tab = 'ideas'; render(); return;
+    }
+    if (t.classList.contains('mw-it')) { S.open = S.open === t.dataset.id ? null : t.dataset.id; render(); }
+  });
+  app.addEventListener('submit', e => {
+    if (e.target.id !== 'addForm') return; e.preventDefault();
+    const v = document.getElementById('addIn').value.trim(); if (!v) return;
+    const m = mine(); m.push({ id: 'm' + Date.now().toString(36), text: v, brand: S.brand === 'All' ? 'Mine' : S.brand, due: D().today });
+    store.set('mine_' + S.who, m); render(); document.getElementById('addIn').focus();
+  });
+  app.addEventListener('input', e => {
+    if (e.target.id !== 'bs') return;
+    const st = document.getElementById('bsSt'), kp = document.getElementById('bsKeep');
+    st.textContent = 'Saving'; kp.disabled = !e.target.value.trim();
+    clearTimeout(bsT); bsT = setTimeout(() => { store.set('notes_' + S.who, e.target.value); st.textContent = 'Saved'; }, 400);
+  });
+  app.addEventListener('keydown', e => {
+    const it = e.target.closest && e.target.closest('.mw-it');
+    if (it && e.target === it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); it.click(); }
+  });
+  render();
+})();
+</script>
+</body></html>

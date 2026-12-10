@@ -1,0 +1,69 @@
+{
+  "id": "noma",
+  "name": "Noma",
+  "full": "Nomaqhawe Molife",
+  "role": "Strategist",
+  "slack_id": "U09PZ3ZV5HD",
+  "brands": ["Dartee", "Bonk", "Ice & Gold", "Yak", "Party Patch"],
+  "today": "2026-11-10",
+  "pulled": "2026-11-10, read only: Locus /api/actions, /api/meetings/monday, /api/calls/screen?kind=monday, production_cards, slack_search (Nov 3 to 10), Fireflies 01M6V9MKNH7YST86ACW6KZ5NHC",
+  "asked": {
+    "quote": "Can I have like a little digital office where it's brainstorming? I can archive and store.",
+    "more": [
+      "Should we get like an internalize, like a personal to do list? Because it really is overwhelming right now, honestly.",
+      "Anything I'm tagged on or some sort of conversation or note, just DM it to myself. And then I organize it.",
+      "There's days where a calendar works for me. There's days where checklists."
+    ],
+    "at": "1:00:24 to 1:05:42"
+  },
+  "items": [
+    { "id": "n-s-fela-naming", "bucket": "today", "source": "slack", "brand": "Ice & Gold", "text": "Confirm Fela's file naming so she can upload the rest", "detail": "Fela: \"Does this work? The naming, once you confirm I'll upload more and try to shoot even more content and conclude on everything by Tuesday\"", "from": "Fela (client)", "where": "#ice-gold", "when": "Nov 7", "due": "2026-11-10", "link": "https://mobiusdigitalhq.slack.com/archives/C0C6JN6HA2G/p1794080682912509" },
+    { "id": "n-s-pulse", "bucket": "today", "source": "slack", "brand": "All brands", "text": "Send Cole your BFCM count: made vs left to make", "detail": "Cole asked you and Ahsan for a pulse check (Giveaway, Early Black Friday, Black Friday, Cyber Monday). Ahsan replied; no reply from you in the thread yet.", "from": "Cole", "where": "#bfcm-2026", "when": "Nov 4", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C0BJPBBKP0W/p1793829366161809" },
+    { "id": "n-s-carousel", "bucket": "today", "source": "slack", "brand": "Dartee", "text": "Make the simple carousel Cole mentioned in the client chat", "detail": "Cole: \"let's make a simple carousel like one I mentioned in the client chat\"", "from": "Cole", "where": "#dartee-internal", "when": "Nov 5", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C06NR0MRN86/p1793901361321909" },
+    { "id": "n-c-d425", "bucket": "today", "source": "card", "brand": "Dartee", "num": "425", "column": "making", "text": "Christmas gifting", "detail": "Static, in Making", "due": "2026-11-10" },
+    { "id": "n-c-d422", "bucket": "today", "source": "card", "brand": "Dartee", "num": "422", "column": "making", "text": "Early Bird UGC / video template", "detail": "UGC, in Making", "due": "2026-11-10" },
+    { "id": "n-c-d410", "bucket": "today", "source": "card", "brand": "Dartee", "num": "410", "column": "ready", "text": "Early Bird static ad template", "detail": "Static, in Ready. Check it is loaded.", "due": "2026-11-10" },
+    { "id": "n-c-i54", "bucket": "today", "source": "card", "brand": "Ice & Gold", "num": "54", "column": "brief", "text": "Black Friday static brief", "detail": "Static, in Brief", "due": "2026-11-10" },
+    { "id": "n-c-i51", "bucket": "today", "source": "card", "brand": "Ice & Gold", "num": "51", "column": "brief", "text": "Early access \"On the list\" video brief", "detail": "UGC, in Brief", "due": "2026-11-10" },
+    { "id": "n-t-avail", "bucket": "today", "source": "task", "brand": "Agency", "text": "Waiting for confirmed availability", "detail": "You flagged this as blocked on someone on the team in the daily check-in (Tue Nov 3). Still open.", "from": "Daily check-in", "when": "Nov 3", "due": "", "blocked": true },
+
+    { "id": "n-c-i419", "bucket": "late", "source": "card", "brand": "Ice & Gold", "num": "419", "column": "brief", "text": "EB 5 pieces for $150 (video brief)", "detail": "UGC, still in Brief", "due": "2026-11-03" },
+    { "id": "n-c-i418", "bucket": "late", "source": "card", "brand": "Ice & Gold", "num": "418", "column": "brief", "text": "EB 5 pieces for $150 (static brief)", "detail": "Static, still in Brief", "due": "2026-11-03" },
+    { "id": "n-c-i417", "bucket": "late", "source": "card", "brand": "Ice & Gold", "num": "417", "column": "brief", "text": "EB Free studs on orders over $125 (videos)", "detail": "UGC, still in Brief", "due": "2026-11-03" },
+    { "id": "n-c-d414", "bucket": "late", "source": "card", "brand": "Dartee", "num": "414", "column": "making", "text": "EB 5 pieces for $150", "detail": "An Ice & Gold offer filed on Dartee's board. Move it or archive it.", "due": "2026-11-03" },
+    { "id": "n-c-d413", "bucket": "late", "source": "card", "brand": "Dartee", "num": "413", "column": "making", "text": "EB 5 pieces for $150", "detail": "An Ice & Gold offer filed on Dartee's board. Move it or archive it.", "due": "2026-11-03" },
+    { "id": "n-c-d412", "bucket": "late", "source": "card", "brand": "Dartee", "num": "412", "column": "making", "text": "EB Free studs on orders over $125 (videos)", "detail": "An Ice & Gold offer filed on Dartee's board. Move it or archive it.", "due": "2026-11-03" },
+
+    { "id": "n-m-dcm", "bucket": "week", "source": "call", "brand": "Dartee", "text": "Cyber Monday: 3 briefs", "detail": "1 headline test (DOES MORE. COSTS A HELL OF A LOT LESS. / GET MORE FOR YOUR MONEY. / BIG BELT ENERGY.), 2 concept tests (belt as golf equipment, the foursome's boring black belts)", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-m-dxm", "bucket": "week", "source": "call", "brand": "Dartee", "text": "Christmas: 3 briefs", "detail": "The Christmas Gift Audit, The Christmas Gift Rankings, The Gift Guide", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-m-dgift", "bucket": "week", "source": "call", "brand": "Dartee", "text": "Gifting: 3 briefs", "detail": "Easiest upgrade to any outfit, no size question, assign personalities to the belts", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-m-bgift", "bucket": "week", "source": "call", "brand": "Bonk", "text": "Gifting: 3 variations of 235 Retire his old cap", "detail": "B-roll with \"His golf buddies might want one too\", women's gift reviews, gift box with speech bubbles. Cole: \"What I need from you this month is gifting and lean into that and personalities.\"", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-m-bpers", "bucket": "week", "source": "call", "brand": "Bonk", "text": "Personality: 5 hat characters", "detail": "Smoke show, Deep Focus, Viper, Twilight, the stylish wildcard", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-m-icm", "bucket": "week", "source": "call", "brand": "Ice & Gold", "text": "Cyber Monday: 5 concepts, up to $100 off", "detail": "Macro best sellers, reviews, get ready with me, the considered gift, catalog ad", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-m-ixm", "bucket": "week", "source": "call", "brand": "Ice & Gold", "text": "Christmas: 5 concepts", "detail": "Letter pendant, the Christmas stack, For Her / For Mom / For Your Best Friend, split screen, gift guide", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-m-igift", "bucket": "week", "source": "call", "brand": "Ice & Gold", "text": "Gifting: 5 occasions", "detail": "Birthday, anniversary, milestone, matching set, bridesmaid proposal", "from": "Monday call plan", "when": "Nov 9", "due": "" },
+    { "id": "n-s-dartee-bf", "bucket": "week", "source": "slack", "brand": "Dartee", "text": "Look at the client's new Black Friday concept", "detail": "Dartee posted a Drive folder: \"new concept for bf here\"", "from": "Dartee (client)", "where": "#dartee", "when": "Nov 4", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C06NH2R4J6B/p1793804914174039" },
+    { "id": "n-l-bonk", "bucket": "week", "source": "slack", "brand": "Bonk", "text": "Phone checkout leak: 23.3% reach checkout, benchmark 45%", "detail": "Locus 5am brief put this on you. About $18.6K a month, est.", "from": "Locus", "where": "#bonk-internal", "when": "Nov 9", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C09LEBJQK60/p1794222455195799" },
+    { "id": "n-l-ig", "bucket": "week", "source": "slack", "brand": "Ice & Gold", "text": "Phone checkout leak: 29.4% reach checkout, benchmark 45%", "detail": "Locus 5am brief put this on you. About $7.4K a month, est.", "from": "Locus", "where": "#ice-gold-internal", "when": "Nov 9", "due": "", "link": "https://mobiusdigitalhq.slack.com/archives/C0C6D3FJ5K8/p1794222553865359" },
+    { "id": "n-c-i415", "bucket": "week", "source": "card", "brand": "Ice & Gold", "num": "415", "column": "brief", "text": "EB UGC / video template", "detail": "UGC, in Brief, no date", "due": "" },
+    { "id": "n-c-d415", "bucket": "week", "source": "card", "brand": "Dartee", "num": "415", "column": "making", "text": "EB UGC / video template", "detail": "UGC, in Making, no date", "due": "" }
+  ],
+  "quiet": ["Yak", "Party Patch"],
+  "saved": {
+    "ads": [
+      { "brand": "Dartee", "name": "E38 Still", "thumb": "thumbs/120247438984180741.webp", "stat": "19 sales on $585, 5.1x", "note": "Biggest seller last week" },
+      { "brand": "Dartee", "name": "418-34 Still", "thumb": "thumbs/120247517941260741.webp", "stat": "5 sales on $115, 5.2x", "note": "Justin's Early Black Friday folder" },
+      { "brand": "Bonk", "name": "237 C UGC", "thumb": "thumbs/52540667495813.webp", "stat": "3 sales on $35, 5.5x", "note": "Small spend, keep an eye on it" },
+      { "brand": "Ice & Gold", "name": "eb-08 Still", "thumb": "thumbs/120247796995310658.webp", "stat": "1 sale on $27, 5.5x", "note": "Early Bird still" }
+    ],
+    "ideas": [
+      { "text": "Lean into the belt personalities: Stormtrooper White, Rain Check, Twister Gray as a tornado", "from": "Cole, Monday call" },
+      { "text": "235 Retire his old cap is the best gifting ad on Bonk (561 orders, 1.69x). Make variations, not new angles.", "from": "Your Monday plan" },
+      { "text": "Catalog ads have always worked for Ice & Gold. Fela asked for a catalog campaign.", "from": "Fela, #ice-gold, Nov 5" }
+    ],
+    "rules": [
+      { "text": "Ice & Gold: always say \"18k gold PVD\", never just \"18k gold\".", "from": "Fela, Nov 7 (Cole CC'd you)" },
+      { "text": "Christmas cutoffs on Lucky: order by Dec 13 standard, Dec 16 expedited.", "from": "Cole, #lucky-ads, Nov 3" }
+    ]
+  }
+}
