@@ -304,8 +304,8 @@ await ok('tests state: ok, not connected, refused (kept), busy (not kept)', () =
 
 await ok('menu, router, Ask and What\'s new: Themes and tests, then Health after Flows, built, the old look keeps its three', () => {
   /* the tab cuts (Dec 10 2026): Tests lives inside Themes and tests */
-  assert.deepEqual(menu.EMAIL_V7.tabs.map(t => t.id), ['overview', 'campaigns', 'flows', 'themes', 'health']);
-  assert.deepEqual(menu.EMAIL_V7.tabs.slice(3).map(t => t.label), ['Themes and tests', 'Health']);
+  assert.deepEqual(menu.EMAIL_V7.tabs.map(t => t.id), ['overview', 'campaigns', 'flows', 'growth', 'themes', 'health']);
+  assert.deepEqual(menu.EMAIL_V7.tabs.slice(4).map(t => t.label), ['Themes and tests', 'Health']);
   for (const k of ['themes', 'health', 'tests']) assert.ok(BUILT.has('email/' + k), k + ' is built');
   for (const k of ['themes', 'health', 'tests']) assert.match(src('pages/ask/model.js'), new RegExp(`'email/${k}': 'email/${k}'`));
   for (const k of ['themes', 'health', 'tests']) assert.match(src('pages/email/' + k + '.js'), new RegExp(`if \\(!isV7\\(\\)\\) \\{ try \\{ location\\.replace\\(String\\(location\\.hash\\)\\.replace\\('/email/${k}', '/email/overview'\\)\\)`), k + ' sends the old look to Overview');

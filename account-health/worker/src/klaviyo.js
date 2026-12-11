@@ -156,7 +156,7 @@ export async function stampRead(env, accountId, at = new Date().toISOString(), a
     .bind(String(accountId || ''), at, act ? `klaviyo_${act}` : '').run().catch(() => {});
 }
 /** `bg` (optional) is the request's waitUntil: with it an expired copy is answered at once and refreshed behind. */
-const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'templates', 'audiences', 'campaign_tests']);
+const CACHED = new Set(['campaigns', 'flows_report', 'overview', 'daily', 'list_growth', 'templates', 'audiences', 'campaign_tests']);
 /* campaigns and flows_report changed shape on 2026-10-09 (SMS, upcoming, per-message results): new keys, so a copy
    cached before the deploy is never served as the new shape. */
 const ckey = (act, what) => `klv:${act}:${what}${what === 'campaigns' || what === 'flows_report' || what === 'campaign_tests' ? ':2' : ''}`;
@@ -412,6 +412,7 @@ async function klaviyoViewRaw(env, act, what = 'overview', opts = {}) {
     return { ...base, flows: results, ...(r ? { from: r.from, to: r.to } : {}), results_note: note || `Klaviyo placed-order attribution, ${r ? r.from + ' to ' + r.to : 'last 90 days'}. Rates are fractions.` };
   }
   if (what === 'daily') return { ...base, ...(await dailyRead(k, doc.timezone || opts.tz || 'America/Chicago')) };
+  if (what === 'list_growth') return { ...base, ...(await listGrowthRead(k, doc.timezone || opts.tz || 'America/Chicago')) };
   if (what === 'flow') {
     /* One flow's messages, named (2026-10-09): the expand row on the Flows table. Stats come from the cached
        flows_report; names, subjects and channels from each flow-message (a few calls, cached 6 hours). */
@@ -544,6 +545,73 @@ async function dailyRead(k, tz) {
   return { timezone: tz, from, to, days: rows, attr_from: attrDates[0] || afrom, attr_dates: attrDates.length, by_flow: byFlow, by_message: byMsg, metrics_used: used, metrics_missing: missing,
     ...(errors.length ? { results_note: `Some lines could not be read: ${errors.join('; ')}` } : {}),
     how_to_read: 'Day by day in the account time zone, by EVENT time (an order lands on the day it happened, not the send day). rev_* and orders_* are Klaviyo-attributed Placed Order value and count; received/opened/clicked/bounced/spam/unsub are email events (opened and clicked are unique people a day); gained/lost are subscribes and unsubscribes. by_flow and by_message are revenue per day from attr_from.' };
+}
+
+/* ---------------- list growth (2026-12-11, the Hiro leftovers) ----------------
+   Where new subscribers came from and how each sign-up form does. Two reads, kept 6 hours like the daily read:
+     1. Subscribed to Email Marketing and Subscribed to SMS Marketing (names from MET) by Klaviyo's "Method"
+        dimension, a count a day for 90 days (metric-aggregates, 60 calls a minute). Method is how the person joined:
+        a Klaviyo form, Shopify checkout, the API, an import, by hand.
+     2. Sign-up forms (GET /api/forms/, needs forms:read) and their views and submits a day from
+        form-series-reports. Klaviyo allows daily rows for 60 days at most and 2 report calls a minute, so forms
+        cover the last 60 days only and are read in ONE call (grouped by form_id, Klaviyo's default).
+   A key without forms:read gets `forms_error` with the fix; the sources still come back. Nothing is guessed. */
+export const GROWTH_DAYS = 90, FORM_DAYS = 60;
+export async function listGrowthRead(k, tz, now = Date.now()) {
+  const to = ymdIn(now, tz), from = addDay(to, -(GROWTH_DAYS - 1)), ffrom = addDay(to, -(FORM_DAYS - 1));
+  const dates = []; for (let d = from; d <= to; d = addDay(d, 1)) dates.push(d);
+  const idx = Object.fromEntries(dates.map((d, i) => [d, i]));
+  const mrows = await all(k, '/api/metrics/?fields[metric]=name,integration', 4);
+  const find = names => { for (const n of names) { const m = mrows.find(x => x.attributes?.name === n && /klaviyo/i.test(x.attributes?.integration?.name || '')) || mrows.find(x => x.attributes?.name === n); if (m) return { id: m.id, name: n }; } return null; };
+  const errors = [], missing = [], used = {};
+  const sources = {};
+  for (const [chan, key] of [['email', 'gained'], ['sms', 'sms_gained']]) {
+    const m = find(MET[key]); if (!m) { missing.push(key); continue; }
+    used[key] = m.name;
+    try {
+      const res = await agg(k, m.id, ['count'], from, to, tz, ['Method']);
+      const by = {};
+      for (const g of res.data) {
+        const name = String(g.dimensions?.[0] || '').trim() || 'Not named';
+        const line = by[name] ||= dates.map(() => 0);
+        (g.measurements?.count || []).forEach((v, i) => { const j = idx[res.dates[i]]; if (j != null && v) line[j] += v; });
+      }
+      sources[chan] = Object.entries(by).map(([how, days]) => ({ how, days })).filter(x => x.days.some(v => v));
+    } catch (e) { errors.push(`${m.name}: ${e.message}`); }
+  }
+  /* the forms */
+  let forms = [], form_dates = [], forms_error = null;
+  try {
+    const rows = [];
+    let next = '/api/forms/?fields[form]=name,status,ab_test,created_at,updated_at&page[size]=100';
+    for (let i = 0; i < 3 && next; i++) { const r = await klaviyo(k, next, { revision: TESTS_REVISION }); rows.push(...(r.data || [])); next = r.links?.next ? r.links.next.replace(API, '') : null; }
+    const rep = await klaviyo(k, '/api/form-series-reports/', { method: 'POST', revision: TESTS_REVISION, body: { data: { type: 'form-series-report', attributes: {
+      statistics: ['viewed_form', 'submits'], interval: 'daily', timeframe: { start: `${ffrom}T00:00:00`, end: `${addDay(to, 1)}T00:00:00` } } } } });
+    const at = rep.data?.attributes || {};
+    form_dates = (at.date_times || []).map(d => String(d).slice(0, 10));
+    const stats = {};
+    for (const r of at.results || []) {
+      const id = r.groupings?.form_id; if (!id) continue;
+      const s = stats[id] ||= { views: form_dates.map(() => 0), submits: form_dates.map(() => 0) };
+      (r.statistics?.viewed_form || []).forEach((v, i) => { if (i < s.views.length) s.views[i] += +v || 0; });
+      (r.statistics?.submits || []).forEach((v, i) => { if (i < s.submits.length) s.submits[i] += +v || 0; });
+    }
+    const named = new Set();
+    forms = rows.map(f => { named.add(f.id); const s = stats[f.id]; return { id: f.id, name: f.attributes?.name || 'Form ' + f.id, status: f.attributes?.status || null, ab_test: !!f.attributes?.ab_test,
+      created: String(f.attributes?.created_at || '').slice(0, 10) || null, views: s ? s.views : null, submits: s ? s.submits : null }; });
+    /* a form with numbers that the list did not return (deleted since) still counts, by its id */
+    for (const [id, s] of Object.entries(stats)) if (!named.has(id)) forms.push({ id, name: 'A removed form', status: 'removed', ab_test: false, created: null, views: s.views, submits: s.submits });
+  } catch (e) {
+    forms_error = e.status === 401 || e.status === 403
+      ? 'This Klaviyo key cannot read sign-up forms. In Klaviyo > Settings > API keys, make a private key with Forms: Read access (and the read scopes it has now), then paste it in Brand settings > Integrations > Klaviyo.'
+      : e.status === 429 ? 'Klaviyo is limiting form reports right now (2 a minute). They will be read on the next visit.' : `Forms could not be read: ${e.message}`;
+  }
+  const limited = /limiting form reports/.test(forms_error || '');
+  return { timezone: tz, from, to, dates, sources, metrics_used: used, metrics_missing: missing, form_from: ffrom, form_dates, forms, forms_error,
+    /* a rate limit is kept 10 minutes, not 6 hours */
+    ...(limited ? { keep_until: new Date(now + 10 * 60e3).toISOString() } : {}),
+    ...(errors.length ? { results_note: `Some lines could not be read: ${errors.join('; ')}` } : {}),
+    how_to_read: 'sources.email / sources.sms: [{ how (the Klaviyo Method), days }], new subscribers a day by how they joined, aligned with dates. forms: each sign-up form with views and submits a day, aligned with form_dates (the last 60 days, Klaviyo\'s daily limit). A null views means Klaviyo returned no numbers for that form.' };
 }
 
 /* Attentive brands (Ice & Gold): there is no direct Attentive connection, so the Email screen shows what Triple Whale

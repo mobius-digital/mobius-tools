@@ -120,6 +120,7 @@ export const BUILT = new Set([
   'email/flows',
   'email/themes',
   'email/health',
+  'email/growth',
   'email/tests',
   'customers/value',
   'customers/lifecycle',

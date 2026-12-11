@@ -494,7 +494,7 @@ await ok('menu: the new look reads "Email / SMS" with Overview, Campaigns, Flows
   assert.ok(isV7());
   const l = lineOf('email');
   assert.equal(l.label, 'Email / SMS');
-  assert.deepEqual(l.tabs.map(t => t.id), ['overview', 'campaigns', 'flows', 'themes', 'health']);
+  assert.deepEqual(l.tabs.map(t => t.id), ['overview', 'campaigns', 'flows', 'growth', 'themes', 'health']);
   unlook();
 });
 await ok('the old look is unchanged: "Email and SMS", three tabs, its own titles and draw path', async () => {

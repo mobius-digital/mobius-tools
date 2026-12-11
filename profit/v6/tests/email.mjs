@@ -248,7 +248,7 @@ await ok('menu: Email and SMS right after Store with three tabs; a client gets t
 });
 await ok('the folder is read only: no write import, no load(), no innerHTML, no fetch, sample only in reads.js', () => {
   const files = fs.readdirSync(DIR).filter(f => f.endsWith('.js'));
-  assert.deepEqual(files.sort(), ['calendar.js', 'campaigns-all.js', 'campaigns.js', 'flows.js', 'health.js', 'model.js', 'overview.js', 'reads.js', 'sample.js', 'sheet.js', 'styles.js', 'tests.js', 'themes-tests.js', 'themes.js', 'v7-model.js', 'v7-style.js', 'v7.js']);
+  assert.deepEqual(files.sort(), ['calendar.js', 'campaigns-all.js', 'campaigns.js', 'flows.js', 'growth-model.js', 'growth.js', 'health.js', 'model.js', 'overview.js', 'reads.js', 'sample.js', 'sheet.js', 'styles.js', 'tests.js', 'themes-tests.js', 'themes.js', 'v7-model.js', 'v7-style.js', 'v7.js']);
   const strip = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   for (const f of files) {
     const s = strip(src(f));

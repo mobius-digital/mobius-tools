@@ -26,7 +26,7 @@ await ok('the new look: the tab lists, one tab per question', () => v7(() => {
   assert.deepEqual(tabs('creative'), ['Overview', 'All ads', 'Tests']);
   assert.deepEqual(tabs('store'), ['Overview', 'Products', 'Offers', 'Website', 'Funnel']);
   assert.deepEqual(tabs('customers'), ['Overview', 'Repeat buyers', 'What they buy next', 'Groups']);
-  assert.deepEqual(tabs('email'), ['Overview', 'Campaigns', 'Flows', 'Themes and tests', 'Health']);
+  assert.deepEqual(tabs('email'), ['Overview', 'Campaigns', 'Flows', 'List growth', 'Themes and tests', 'Health']);
   assert.equal(tabs('ads').at(-1), 'Who got credit');
 }));
 

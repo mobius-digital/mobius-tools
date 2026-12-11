@@ -79,6 +79,9 @@ export const RELEASES = [
       { id: 'best-sends-ads', tag: 'New', who: 'team', where: 'All brands > Best sends and ads', title: 'The best ads and emails across every brand, as pictures',
         text: 'The 12 Meta ads and the 8 email or text sends that sold the most across every brand, last 7 or 30 days, each shown as it looked. Press one to open it in its brand.',
         link: { line: 'all-brands', tab: 'best' } },
+      { id: 'list-growth', tag: 'New', where: 'Email / SMS > List growth', title: 'See where new subscribers come from, and how each sign-up form does',
+        text: 'Who joined email or texts each day, split by how they joined: sign-up forms, checkout, imports or another app. Under it, every Klaviyo sign-up form with its views, sign-ups and sign-up rate.',
+        link: { line: 'email', tab: 'growth' } },
       { id: 'card-habits', tag: 'Improved', where: 'Every page', title: 'Every card says what it shows, and how it is worked out',
         text: 'Cards now carry a short sentence under the title, and the ones with worked out numbers have a How it’s calculated fold at the foot that also says the limits.',
         bullets: [

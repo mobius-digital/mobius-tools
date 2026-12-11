@@ -212,6 +212,19 @@ function sampleTests(act, f = 1) {
   results_note: 'A/B test results per version, Klaviyo placed order credit, last 90 days. Rates are fractions.' };
 }
 
+/* what=list_growth (Email / SMS > List growth, account-health klaviyo.js listGrowthRead): the daily joins above, split by
+   how people joined, and four sign-up forms over the last 60 days */
+function listGrowth(act) {
+  const f = factor(act), to = today(), from = addDays(to, -89), ffrom = addDays(to, -59);
+  const ds = dates(from, to), fds = dates(ffrom, to);
+  const split = (arr, parts) => parts.map(([how, w]) => ({ how, days: ds.map(d => Math.round(arr[idx(d)] * f * w)) }));
+  const form = (i, d) => { const n = JOIN[idx(d)] * f; return [Math.round(n * [9, 14, 30, 0][i]), Math.round(n * [0.52, 0.31, 0.08, 0][i])]; };
+  const forms = [['f_pop', 'Welcome popup, 10% off', 'live', true], ['f_spin', 'Holiday spin to win', 'live', false], ['f_foot', 'Footer sign-up', 'live', false], ['f_old', 'Summer giveaway', 'draft', false]]
+    .map(([id, name, status, ab], i) => ({ id, name, status, ab_test: ab, created: '2026-03-02', views: i === 3 ? null : fds.map(d => form(i, d)[0]), submits: i === 3 ? null : fds.map(d => form(i, d)[1]) }));
+  return { timezone: 'America/Chicago', from, to, dates: ds, form_from: ffrom, form_dates: fds, forms, forms_error: null,
+    metrics_used: { gained: 'Subscribed to Email Marketing', sms_gained: 'Subscribed to SMS Marketing' }, metrics_missing: [],
+    sources: { email: split(JOIN, [['Klaviyo Form', 0.62], ['Shopify Checkout', 0.24], ['API', 0.09], ['Import', 0.05]]), sms: split(SJOIN, [['Klaviyo Form', 0.7], ['Text keyword', 0.3]]) } };
+}
 /** The answer for one path, as the worker would give it (a Klaviyo "no key" is HTTP 200 with { error }). */
 export function sampleGet(path) {
   const [p, qs] = String(path).split('?');
@@ -225,6 +238,7 @@ export function sampleGet(path) {
     if (act === NO_KEY) return { ...NOT_CONNECTED };
     const what = q.get('what') || 'overview';
     if (what === 'daily') return daily(act);
+    if (what === 'list_growth') return listGrowth(act);
     if (what === 'campaigns') return campaigns(act);
     if (what === 'flows_report') { const r = flowsReport(act); return q.get('from') && q.get('to') ? { ...r, from: q.get('from'), to: q.get('to'), results_note: 'Klaviyo placed-order attribution, ' + q.get('from') + ' to ' + q.get('to') + '. Rates are fractions.' } : r; }
     if (what === 'audiences') return { lists: [{ id: 'list_news', name: 'Newsletter' }, { id: 'list_text', name: 'Text subscribers' }], segments: [{ id: 'seg_engaged', name: 'Engaged 90 days' }, { id: 'seg_unengaged', name: 'Unengaged' }] };

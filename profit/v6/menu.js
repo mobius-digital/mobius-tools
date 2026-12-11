@@ -308,8 +308,9 @@ const tabsFor = (line, brand) => {
    Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
 /* Themes, Health and Tests (Dec 10 2026; pages/email/themes.js, health.js, tests.js): sends by
    offer and angle, list health graded, and A/B tests. The new look only. */
+/* List growth (Dec 11 2026, pages/email/growth.js): where new subscribers came from and how each sign-up form does. */
 /* Tab cuts (Dec 10 2026): Calendar folds into Campaigns (the Work Calendar has the sends too), Tests into Themes. */
-export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), tp('campaigns', 'Campaigns', 'email/campaigns-all'), t('flows', 'Flows'),
+export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), tp('campaigns', 'Campaigns', 'email/campaigns-all'), t('flows', 'Flows'), t('growth', 'List growth'),
   tp('themes', 'Themes and tests', 'email/themes-tests'), t('health', 'Health')] };
 /* The new look only (Cole, Dec 4: "funnel should be its own page"): Store gains Funnel after Website. The old look keeps
    Sales, Products and Website, its funnel inside Website, unchanged. */
