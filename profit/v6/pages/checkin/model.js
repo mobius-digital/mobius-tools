@@ -347,6 +347,6 @@ export const RULES = [
 export const QUESTIONS = [
   { key: 'cbo_testing', q: 'Test inside the CBO on brands under $1K a day', why: 'Ben Radack: no ABO tests under $1K a day. One CBO, and the test is a second ad set in it. ABO tests stay for the bigger brands.' },
   { key: 'test_minimum', q: 'Let a NEW test set have a minimum for its first 3 to 4 days', why: 'Ben and Barry Hott do this. It comes off by itself after 4 days. Everything else stays "let it fight".' },
-  { key: 'atc_in_cut', q: 'Add "add to cart rate vs the best ads" to the cut rule', why: 'Ben: weak carts and weak ROAS = off; strong carts and weak ROAS = keep. Needs the per ad funnel build.' },
+  { key: 'atc_in_cut', q: 'Add "ATC rate vs the best ads" to the cut rule', why: 'Ben: weak carts and weak ROAS = off; strong carts and weak ROAS = keep. Needs the per ad funnel build.' },
   { key: 'mon_thu', q: 'Batch ad on / off calls to Monday and Thursday', why: 'Phil Kiel’s rhythm. Check-ins move budgets; clear test cut-offs still happen any day.' },
 ];

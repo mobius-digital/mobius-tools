@@ -32,7 +32,7 @@ import { sampleWrite } from './sample.js';
 import { css } from './style.js';
 import * as M from './model.js';
 
-const errText = e => (e && (e.message || e.error)) || 'That did not go through. Try again.';
+const errText = e => (typeof e === 'string' && e) || (e && (e.message || e.error)) || 'That did not go through. Try again.';
 /* the Meta routes answer a refusal as 200 { error }: that is a failure here, never a change */
 const sure = r => { if (r && r.error) throw new Error(r.error); return r; };
 const flagText = f => (f && typeof f === 'object' ? f.text : f) || '';
@@ -74,7 +74,7 @@ function brandTiles() {
   return h('div', { class: 'ci7-brands' }, list.map(b => {
     const need = b.need || 0;
     const t = tile({ label: b.name, text: M.xx(b.mer), aria: `${b.name}: MER ${M.xx(b.mer)}, ${M.countLine({ need, campaigns: [1] })}`,
-      sub: h('div', { class: 'ci7-bsub' }, need ? stateChip('bad', need === 1 ? '1 needs a call' : `${need} need a call`) : b.nodata ? stateChip(null, `${b.nodata} not read`) : stateChip('good', 'Nothing to do')),
+      sub: h('div', { class: 'ci7-bsub' }, need ? stateChip('bad', need === 1 ? '1 needs a call' : `${need} need a call`) : b.nodata ? null : stateChip('good', 'Nothing to do'), b.nodata ? stateChip(null, `${b.nodata} not read`) : null),
       onClick: () => { if (b.act_id !== ACT) openBrand(b.act_id); } });
     t.setAttribute('aria-pressed', String(b.act_id === ACT));
     return t;
@@ -132,9 +132,8 @@ function accountCard() {
   const acc = DATA && DATA.account;
   if (!acc) return h('div', { class: 'l7-card' }, stateBox({ kind: 'empty', title: 'No campaigns read', text: 'The live sales campaigns for this brand are not in yet.' }));
   const list = acc.campaigns || [];
-  const needN = list.filter(c => c.need || M.isNoData(c)).length;
   const c = h('section', { class: 'l7-card ci7-acct', 'aria-label': 'Campaigns' }, acctHead());
-  const tools = h('div', { class: 'ci7-tools' }, seg({ items: [{ id: 'all', label: `Everything ${list.length}` }, { id: 'need', label: `Needs a call ${needN}` }], value: UI.filter, label: 'Show', onChange: k => { UI.filter = k; paintRows(); } }));
+  const tools = h('div', { class: 'ci7-tools' }, seg({ items: [{ id: 'all', label: `Everything ${list.length}` }, { id: 'need', label: 'Needs a call or not read' }], value: UI.filter, label: 'Show', onChange: k => { UI.filter = k; paintRows(); } }));
   if (list.length >= M.SEARCH_AT) {
     const s = search7({ value: UI.q, label: 'Search campaigns', placeholder: 'Search campaigns', onInput: v => { UI.q = v; paintRows(); } });
     tools.append(s.el, select7({ value: UI.sort, label: 'Sort', options: [{ value: 'need', label: 'Needs a call first' }, { value: 'spend', label: 'Spend' }, { value: 'cpa', label: 'CPA' }], onChange: v => { UI.sort = v; paintRows(); } }).el);
@@ -228,7 +227,7 @@ function why(c) {
   if ((c.sets || []).length) box.append(setsTable(c));
   const x = CAMP.get(keyOf(ACT, c.id));
   if (!x || x.loading) box.append(skeleton7('bars'));
-  else if (x.error) box.append(stateBox({ kind: 'error', title: 'This campaign did not load', text: errText(x.error), action: 'Try again', onAction: () => loadCamp(c, true) }));
+  else if (x.error) box.append(stateBox({ kind: 'error', title: M.isNoData(c) ? 'No numbers to show' : 'This campaign did not load', text: errText(x.error), action: 'Try again', onAction: () => loadCamp(c, true) }));
   else box.append(...campBody(c, x.data));
   const url = M.adsManagerUrl(c.meta_act, c.id);
   if (url) box.append(h('p', { class: 'ci7-am' }, h('a', { href: url, target: '_blank', rel: 'noopener noreferrer' }, ic('external'), 'Open in Ads Manager')));
@@ -255,7 +254,7 @@ function callBlock(c, call) {
   }));
   b.append(lines);
   const all = saidNo ? [] : (st.writes || []).filter(w => !applied(d[M.moveId(w)]));
-  if (all.length > 1) b.append(h('p', { class: 'l7-wn' }, `${M.yesAllLabel(all.length)} makes these ${all.length} changes in Meta.`));
+  if (all.length > 1) b.append(h('p', { class: 'l7-wn' }, `The Yes above makes these ${all.length} changes in Meta. Or tap Yes on one line.`));
   if (M.isBigPct(pct) && !anyMade) b.append(h('p', { class: 'l7-wn' }, 'Over 50% in one step. You confirm it twice.'));
   if (call.risk) b.append(h('p', { class: 'ci7-risk' }, h('b', null, 'Risk: '), M.clean(call.risk)));
   return b;
@@ -324,7 +323,7 @@ function adsBlock(c, d) {
   } else {
     const key = UI.adSort.get(c.id) || 'spend';
     box.append(table7({ density: 'compact', rows: M.sortAds(all, key), sortKey: key, onRow: a => openAd(c, a, d), cols: [
-      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn' }, v, h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} sales, CPA ${r.cpa != null ? M.usd(r.cpa) : M.DASH}`), h('span', { class: 'ci7-ph' }, adActs(c, r))) },
+      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn' }, v, h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA ${r.cpa != null ? M.usd(r.cpa) : M.DASH}`), h('span', { class: 'ci7-ph' }, adActs(c, r))) },
       { key: 'adset', label: 'Ad set' },
       { key: 'spend', label: 'Spend', num: true, fmt: v => M.usd(v) }, { key: 'sales', label: 'Sales', num: true, fmt: v => M.int(v) },
       { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => cpaCell({ cpa: v, thin: (r.sales || 0) < 3 }) },
@@ -336,7 +335,7 @@ function adsBlock(c, d) {
 function adCardSmall(c, a, max) {
   return h('button', { type: 'button', class: 'l7-tile ci7-adc', onclick: () => openAd(c, a) },
     h('b', null, a.name), flagText(a.flag) ? stateChip(flagBad(a.flag) ? 'bad' : null, M.clean(flagText(a.flag))) : null,
-    h('span', { class: 'l7-wn' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} sales, CPA ${a.cpa != null ? M.usd(a.cpa) : M.DASH}`),
+    h('span', { class: 'l7-wn' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} ${+a.sales === 1 ? 'sale' : 'sales'}, CPA ${a.cpa != null ? M.usd(a.cpa) : M.DASH}`),
     h('div', { class: 'ci7-bars' }, M.adBars(a, max).map(b => h('div', { class: 'ci7-barrow' }, h('span', { class: 'l7-wn' }, b.label), h('span', { class: 'ci7-bar' }, h('i', { style: { width: Math.round(b.share * 100) + '%' } })), h('b', null, M.int(b.value))))));
 }
 /* the "Do" cell on an All row: turn the ad off (same Yes path as a budget) and Ads Manager */
@@ -351,7 +350,7 @@ function adActs(c, a) {
 }
 function askAdOff(c, a) {
   const w = { kind: 'pause', level: 'ad', object: a.id, name: a.name, from: null, to: null, note: 'Turned off from the check-in', suggest: false };
-  const s = sheet7({ title: 'Turn off ' + a.name, body: h('div', { class: 'l7' }, h('p', { class: 'l7-ans' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} sales. Yes turns this ad off in Meta. Undo puts it back.`),
+  const s = sheet7({ title: 'Turn off ' + a.name, body: h('div', { class: 'l7' }, h('p', { class: 'l7-ans' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} ${+a.sales === 1 ? 'sale' : 'sales'}. Yes turns this ad off in Meta. Undo puts it back.`),
     h('div', { class: 'l7-sh-acts' }, btn('Cancel', { onClick: () => s.close() }), btn('Yes, turn it off', { kind: 'yes', onClick: async e => { e.currentTarget.disabled = true; s.close(); await yesMany({ ...c, call: { ...(c.call || {}), id: 'ad:' + a.id, kind: 'off' } }, [w], null); } }))) });
 }
 /* an ad opens the same ad card as Ads > Creative (pages/ads/detail.js openAdPanel) */

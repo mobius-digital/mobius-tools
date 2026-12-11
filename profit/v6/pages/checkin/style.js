@@ -110,7 +110,9 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7 .l7-tbl tbody th .ci7-ph span{display:inline;white-space:normal;overflow:visible}
 .ci7 .l7-tbl tbody th .ci7-ph .l7-state{display:inline-flex;white-space:nowrap;align-self:flex-start}
 .ci7 .l7-tbl tbody th .ci7-ph .l7-btn{display:inline-flex}
+.ci7 .ci7-camp .l7-tbl{max-height:none}
 @media (max-width:767px){
+  .ci7 .l7-acts .l7-btn{min-height:44px;min-width:44px}
   .ci7-asof{margin-left:0;width:100%}
   .ci7-brands{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ci7-mer{grid-template-columns:minmax(0,1fr)}

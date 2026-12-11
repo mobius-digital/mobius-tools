@@ -176,7 +176,7 @@ await ok('the sample answers every read for 3 brands, Dartee carries Dec 11', ()
   for (const act of S.SAMPLE_ACTS) {
     const c = S.sampleCalls(act, '2026-12-11:am');
     assert.ok(c.store && c.goal && c.account && Array.isArray(c.account.campaigns));
-    for (const k of c.account.campaigns) { const d = S.sampleCamp(act, k.id); assert.ok(Array.isArray(d.days) && Array.isArray(d.steps) && d.ads, act + ' ' + k.id); }
+    for (const k of c.account.campaigns) { const d = S.sampleCamp(act, k.id); if (M.isNoData(k)) { assert.ok(d.error, 'a campaign that was not read has no See why numbers'); continue; } assert.ok(Array.isArray(d.days) && Array.isArray(d.steps) && d.ads, act + ' ' + k.id); }
     const l = S.sampleLaunch(act); assert.ok(Array.isArray(l.rows) && Array.isArray(l.days) && l.creative);
     assert.ok(S.sampleChannels(act).channels.length);
     assert.ok(Array.isArray(S.sampleChanges(act).rows));
@@ -188,7 +188,7 @@ await ok('the sample answers every read for 3 brands, Dartee carries Dec 11', ()
   assert.equal(da.store.y.mer, 3.71); assert.equal(da.store.online.y.mer, 3.06); assert.equal(da.store.online.d3.mer, 2.49); assert.equal(da.store.online.d7.mer, 2.36); assert.equal(da.store.floor, 2.5);
   assert.equal(da.goal.goal, 2.0); assert.equal(da.goal.cpa_line, 44);
   assert.deepEqual(HOL().call.writes.map(w => [w.from, w.to]), [[935, 1120], [430, 515], [125, 150]]);
-  assert.equal(HOL().call.your_call, true);
+  assert.equal(HOL().call.your_call, false, 'above the floor is not a Your call');
   const s2 = S.sampleCalls('brand_summit_sticks').account.campaigns;
   assert.ok(s2.some(M.isNoData)); assert.ok(s2.some(c => c.call && c.call.kind === 'cut'));
   const l = S.sampleLaunch('brand_dartee');
