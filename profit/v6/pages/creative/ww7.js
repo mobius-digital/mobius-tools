@@ -82,7 +82,10 @@ const toneOf = (v, goal, low) => (!okN(v) || !okN(goal) ? null : low ? (+v <= +g
 
 /* ---------- the page ---------- */
 export function renderWhatWorks7(el, ctx) { run(el, ctx, false); }
-export function cleanupWhatWorks7() { ALIVE = false; TICKET++; if (isSample()) setWriter(null); }
+/* Open an ad by id on the page already on screen (All ads' By theme part links here; same address, so no re-render) */
+let OPEN_AD = null;
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('lx:open-ad', e => { if (OPEN_AD) OPEN_AD(String(e.detail)); });
+export function cleanupWhatWorks7() { OPEN_AD = null; ALIVE = false; TICKET++; if (isSample()) setWriter(null); }
 
 function run(el, ctx, fresh) {
   addStyles('ww7-css', WW7_CSS);
@@ -142,6 +145,7 @@ class Page {
     const want = new URLSearchParams(location.search).get('ad');
     const hit = want && this.ads.find(a => String(a.id) === want);
     if (hit) this.openAd(hit);
+    OPEN_AD = id => { if (!this.alive()) return; const a = this.ads.find(x => String(x.id) === id); if (a) this.openAd(a); };
   }
 
   ask() {
@@ -501,7 +505,8 @@ class Page {
   watch() {
     this.watchBody = h('div', null, skeleton7('rows', { n: 4 }));
     this.watchAns = h('p', { class: 'l7-ans' }, 'Checking every ad with $50 or more spent.');
-    const c = card({ title: 'Fatigued ads', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch', sub: 'Ads people are tiring of: fewer click while the same people see them more often.',
+    /* id: the old Wearing out tab lands here (tab cuts, Dec 10 2026: menu.js movedRoute, pages/stack.js) */
+    const c = card({ title: 'Fatigued ads', id: 'part-wearing', win: 'Last 7 days vs the 7 before', cls: 'l7-ww-watch', sub: 'Ads people are tiring of: fewer click while the same people see them more often.',
       how: { text: 'Each Meta ad with $50 or more spent is checked on its last 7 days against the 7 before. Refresh means the share of people who click fell 20% or more while the same people saw it more times. Watch means clicks are slipping, not yet far enough to change anything.', limits: 'Google and TikTok do not say how many times the same person saw an ad, so only Meta ads are checked.' } });
     c.append(this.watchAns, this.watchBody);
     return c;

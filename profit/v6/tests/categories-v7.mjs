@@ -148,7 +148,9 @@ await ok('Customers: the category line names whose categories they are; the team
   setSession({ me: { ...was.me, role: 'client' }, asClient: true });
   assert.deepEqual(categorySource(ctx, ans('brand')), ['Categories: the ones set in Brand settings.'], 'a client gets the words, no link');
   setSession({ me: was.me, asClient: false });
+  /* the tab cuts (Dec 10 2026): the category view lives on What they buy next (paths.js), with its line */
   assert.match(src('pages/customers/value7.js'), /c\.append\(pickBox, say, catSrc, body,/);
+  assert.match(src('pages/customers/paths.js'), /categoryCard\(ctx, d\.answer, histWin\)/);
 });
 await ok('house rules: no em or en dashes, no fetch, the product name only through config', () => {
   for (const f of ['pages/settings/categories7.js', 'pages/settings/categories-model.js']) {

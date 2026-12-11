@@ -202,6 +202,8 @@ BUILT.add('checkin/index');
 BUILT.add('backoffice/index');
 /* Menu v2: the Overview that links an area's tabs (Creators, Reports) */
 BUILT.add('overview/index');
+/* The tab cuts (Dec 10 2026): the merged tabs, each its old tabs one under the other (pages/stack.js) */
+for (const k of ['customers/repeat', 'store/products-all', 'email/campaigns-all', 'email/themes-tests', 'creative/all-ads', 'ads/credit']) BUILT.add(k);
 
 BUILT.add('creative/production');
 BUILT.add('production/index');
@@ -454,8 +456,10 @@ function onHash() {
   const raw = parse(location.hash);
   const route = normalise(raw);
   sayRefused(raw, route);
-  /* a page's own state rides after '?' in the hash (breakdown, compare, an open panel): kept on a valid route */
-  const q = String(location.hash).split('?')[1];
+  /* a page's own state rides after '?' in the hash (breakdown, compare, an open panel): kept on a valid route. An old
+     tab that now lives inside another (the tab cuts) adds the part it lands on (pages/stack.js). */
+  const mv = movedRoute(raw.line, raw.tab);
+  const q = withPart(String(location.hash).split('?')[1], mv && mv.part);
   const want = href(route), full = want + (q ? '?' + q : '');
   lastQ = q || '';
   if (location.hash !== full) history.replaceState(null, '', full);
@@ -463,6 +467,13 @@ function onHash() {
   current = route;
   show(route, { soft: same });
   if (!same && !route.missing) noteSeen(want);   // Back office page use (usage.js)
+}
+/** The query after '?' with part=<id> set (an old tab's place in a merged tab). Pure. */
+export function withPart(q, part) {
+  if (!part) return q;
+  const p = new URLSearchParams(q || '');
+  p.set('part', part);
+  return p.toString();
 }
 /* a control the page lists changed: load and render again, in place */
 const rerun = what => () => { if (current && mod && (mod.controls || []).includes(what)) show(current, { soft: true }); };
@@ -488,7 +499,9 @@ export function start(shell) {
   SHELL = shell || null;
   window.addEventListener('hashchange', () => {
     const raw = parse(location.hash);
-    if (current && href(normalise(raw)) === href(current)) {
+    /* an old tab inside the merged tab already open (Themes > Tests from Themes and tests) is a new visit, so it lands */
+    const moved = movedRoute(raw.line, raw.tab);
+    if (current && href(normalise(raw)) === href(current) && !(moved && moved.part)) {
       /* a refused address that lands on the page already open (2026-12-01 audit, ISO-8): the bar must not keep it */
       const typed = String(location.hash).split('?')[0], q = String(location.hash).split('?')[1];
       if (typed !== href(current)) { history.replaceState(null, '', href(current) + (q ? '?' + q : '')); sayRefused(raw, current); }

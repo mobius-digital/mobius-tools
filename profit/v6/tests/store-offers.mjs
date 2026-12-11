@@ -126,10 +126,11 @@ await ok('Bought together words: combos, the pick, its sentence', () => {
   assert.ok(figs[1].now > figs[2].now, 'orders with more products are bigger');
 });
 
-await ok('menu, router, Ask and What\'s new: two new Store tabs, built, old look falls back', () => {
-  assert.deepEqual(menu.TABS_V7.store.map(t => t.id), ['sales', 'products', 'together', 'offers', 'website', 'funnel']);
+await ok('menu, router, Ask and What\'s new: Offers its own tab, Bought together inside Products (the tab cuts), built, old look falls back', () => {
+  assert.deepEqual(menu.TABS_V7.store.map(t => t.id), ['sales', 'products', 'offers', 'website', 'funnel']);
   assert.equal(menu.TABS_V7.store.find(t => t.id === 'offers').label, 'Offers');
-  assert.equal(menu.TABS_V7.store.find(t => t.id === 'together').label, 'Bought together');
+  assert.equal(menu.TABS_V7.store.find(t => t.id === 'products').page, 'store/products-all');
+  assert.match(src('pages/store/products-all.js'), /key: 'store\/together'/);
   for (const k of ['offers', 'together']) assert.ok(BUILT.has('store/' + k), k + ' is built');
   assert.match(src('router.js'), /'store\/together': 'store', 'store\/offers': 'store'/);
   assert.match(src('pages/ask/model.js'), /'store\/offers': 'store\/offers'/);

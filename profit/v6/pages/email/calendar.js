@@ -49,7 +49,8 @@ export default {
       if (my !== TICKET || !ALIVE) return;
       draw(d);
       const want = query().get('send');
-      if (want && d.camps && !d.camps.error) {
+      /* inside Campaigns (the tab cuts) the Campaigns part above opens a linked send, so it never opens twice */
+      if (want && !ctx.inStack && d.camps && !d.camps.error) {
         const tz = (ctx.brand && ctx.brand.tz) || 'America/Chicago';
         const all = calendarModel({ camps: d.camps, tz, month: month, today: d.today }).weeks.flat().flatMap(c => c.sends);
         const r = all.find(x => x.id === want);

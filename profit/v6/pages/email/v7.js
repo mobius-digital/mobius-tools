@@ -150,13 +150,13 @@ export function overviewV7(root, ctx, d) {
     root.replaceChildren(page(has ? topRow(ctx, dd, say, cmpWord) : null, has ? storeCard(ctx, dd, rows) : null, noKlaviyoCard(ctx, d, has)));
     return;
   }
-  const sends90 = camps && !camps.error ? camps.all || camps.sent : null;
   const ai = showsAi(ctx) ? nextCard(ctx, dd, camps, flows) : null;
   root.replaceChildren(page(
     topRow(ctx, dd, say, cmpWord),
     storeCard(ctx, dd, rows),
     ai ? grid(w(6, ai), w(6, scheduledCard(dd, camps, flows))) : grid(w(12, scheduledCard(dd, camps, flows))),
-    grid(w(5, splitCard(ctx, dd, camps)), w(7, sends90 ? whenCard(sends90, { win: d.camps.all ? 'Last 90 days of sends' : null }) : null)),
+    /* Best times to send lives on Themes and tests only (tab cuts, Dec 10 2026: it was on Overview and Themes) */
+    grid(w(12, splitCard(ctx, dd, camps))),
     grid(w(6, bestSends(ctx, camps)), w(6, earningFlows(flows, ctx))),
   ));
 }
@@ -420,12 +420,13 @@ function scheduledCard(d, camps, flows) {
   const up = U.future;
   const c = card({ title: 'Coming up', answer: camps && !camps.error ? (up.length ? up.length + (up.length === 1 ? ' send is' : ' sends are') + ' scheduled.' : 'Nothing is scheduled.') : null });
   if (camps && camps.error) c.append(notConnected(camps, 'scheduled sends'));
-  else if (camps) { c.append(up.length ? upRows(up.slice(0, 4)) : h('p', { class: 'em7-quiet' }, 'The calendar shows what went out and when.')); put(c, stuckNote(U.stuck)); }
+  /* the list itself lives on Campaigns only (tab cuts, Dec 10 2026: Coming up showed twice): here the count and a link */
+  else if (camps) put(c, stuckNote(U.stuck));
   if (flows && !flows.error) {
     const live = flows.core.filter(x => x.flow && x.flow.status === 'live').length;
     c.append(h('h3', { class: 'em7-h3' }, 'Core flows: ' + live + ' of ' + flows.core.length + ' live'), coreList(flows.core));
   } else if (flows && flows.error) c.append(notConnected(flows, 'flows'));
-  c.append(h('div', { class: 'em7-foot' }, btn('Send calendar', { onClick: () => goTab('calendar'), icon: 'calendar' })));
+  c.append(h('div', { class: 'em7-foot' }, btn(up.length ? 'See what is coming up' : 'Campaigns', { onClick: () => goTab('campaigns'), icon: 'arrow' })));
   return c;
 }
 

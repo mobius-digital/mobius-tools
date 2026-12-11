@@ -2345,6 +2345,12 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 
 /* Area > Overview where the area has no summary page yet (pages/overview): one tile per tab, a link each */
 .l7-ov { display: flex; flex-direction: column; gap: 16px; }
+
+/* Tabs merged into one page (pages/stack.js): the old pages one under another, each in its own part */
+.l7-merge { display: flex; flex-direction: column; gap: 36px; }
+.l7-merge-part { display: flex; flex-direction: column; gap: 8px; }
+[id^="part-"] { scroll-margin-top: 96px; }
+.l7-merge-note { margin: 0; color: var(--muted); font-size: var(--t1); line-height: 1.45; max-width: 72ch; }
 .l7-ov-ask { margin: 0; color: var(--ink-2); max-width: 72ch; }
 .l7-ov-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
 .l7-ov-row { display: flex; align-items: center; gap: 12px; min-height: 76px; padding: 16px 18px; border-radius: var(--r2); color: var(--ink); text-decoration: none;

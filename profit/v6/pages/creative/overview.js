@@ -21,14 +21,22 @@ import { cxStyles, isClient, whyCell, watchDates, note, vsPill, pillCell, howFol
 
 let FRAME = null;
 
-export function goCreative(ctx, tab, params = {}) {
+export function goCreative(ctx, tab, params = {}, part = null) {
   try {
     const u = new URL(location.href);
     for (const k of ['platform', 'show', 'ad', 'by', 'group']) u.searchParams.delete(k);
     for (const [k, v] of Object.entries(params)) if (v != null) u.searchParams.set(k, v);
     history.replaceState(history.state, '', u.pathname + u.search + u.hash);
     const r = ctx.route || {};
-    location.hash = '#/' + [r.view || 'brand', r.brand || 'all', 'creative', tab].map(encodeURIComponent).join('/');
+    /* already on All ads (a part of it links to an ad): open it in place, the address would not change */
+    if (ctx.inStack && tab === 'what-works' && r.tab === 'what-works' && params.ad) {
+      const top = document.getElementById('part-ads');
+      if (top) top.scrollIntoView({ block: 'start' });
+      window.dispatchEvent(new CustomEvent('lx:open-ad', { detail: String(params.ad) }));
+      return;
+    }
+    /* part: a section of a merged tab (pages/stack.js), e.g. All ads' Fatigued ads */
+    location.hash = '#/' + [r.view || 'brand', r.brand || 'all', 'creative', tab].map(encodeURIComponent).join('/') + (part ? '?part=' + encodeURIComponent(part) : '');
   } catch {}
 }
 
@@ -137,7 +145,7 @@ function wearCard(ctx, d, live) {
     const spend = fading.reduce((t, r) => t + (+r.ad.spend || 0), 0), all = metaAds.reduce((t, a) => t + (+a.spend || 0), 0);
     ans.textContent = fading.length ? plural(fading.length, 'ad is', 'ads are') + ' wearing out, holding ' + pct(all ? spend / all : null) + ' of Meta spend. Each needs a new version.' : 'No Meta ad is wearing out: none has CTR down 20% with frequency up.';
     body.replaceChildren(...[fading.length ? h('ul', { class: 'cx-list' }, fading.slice(0, 3).map(r => h('li', { class: 'cx-li' }, adName({ ...r.ad, platform: 'meta', thumb: r.ad.thumb || thumbs.get(String(r.ad.id)) || null, set: r.ad.adset ? r.ad.adset.name : r.ad.adsetName }), h('span', { class: 'cx-li-n' }, money(r.ad.spend)), h('p', null, wearSentence(r))))) : null,
-      h('div', { class: 'cx-tools' }, btn('Open Wearing out', { icon: 'arrow', onClick: () => goCreative(ctx, 'wearing') })),
+      h('div', { class: 'cx-tools' }, btn('See them on All ads', { icon: 'arrow', onClick: () => goCreative(ctx, 'what-works', {}, 'wearing') })),
       d.google.rows.length ? note('Google is not checked: it sends no frequency, and no days per ad.') : null].filter(Boolean));
   }, () => { if (live()) { ans.textContent = 'Could not read the days, so no ad is called worn out.'; } });
   return c;

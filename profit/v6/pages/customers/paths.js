@@ -7,7 +7,9 @@
         what was new in their third order. Picks live in the address (?first=, ?then=).
      2. The path table: started with, next bought, people, share of who started there, rank shaded; 1st to 2nd or
         2nd to 3rd (?step=).
-     3. How it's calculated.
+     3. By category (when the brand's products have categories): what a first order's category led to next
+        (value7.js categoryCard; it lived on Customers > Overview until the tab cuts, Dec 10 2026).
+     4. How it's calculated.
    No change pill here: paths read the whole order history, so there is no honest period before to set beside them.
    Reads all order history: no date picker (the dates at the top would change nothing).
    Reads: /api/customers (journey.lifecycle.paths). Read only. */
@@ -17,6 +19,7 @@ import { card, rankBars, stateChip, table7, seg } from '../../kit/v7.js';
 import { note, howFold, holdFocus, shade } from '../creative/all/view.js';
 import { rankShade } from '../creative/all/model.js';
 import { lifeFrame, lifeAsk, param, setParam, allHistoryLine } from './life/view.js';
+import { categoryCard } from './value7.js';
 import { pathColumns, pathSentence, pathRows, MIN_PATH, count, pct, spanText, histWinOf, howCommon, HOW_CARTS, HOW_EARLY } from './life/model.js';
 
 let FRAME = null;
@@ -27,12 +30,12 @@ export default {
   controls: [],
   render(el, ctx) {
     if (FRAME) FRAME.stop();
-    FRAME = lifeFrame(el, ctx, { words: 'Following what each customer bought next', failTitle: 'Product paths did not load', allHistory: true, draw: life => draw(ctx, life) });
+    FRAME = lifeFrame(el, ctx, { words: 'Following what each customer bought next', failTitle: 'Product paths did not load', allHistory: true, draw: (life, d) => draw(ctx, life, d) });
   },
   cleanup() { if (FRAME) FRAME.stop(); FRAME = null; },
 };
 
-function draw(ctx, { L, hist }) {
+function draw(ctx, { L, hist }, d) {
   const P = L.paths;
   const histWin = histWinOf(hist);
   const page = h('div', { class: 'l7 cx lc' }, lifeAsk('What do customers buy first, second and third?'));
@@ -90,6 +93,10 @@ function draw(ctx, { L, hist }) {
   drawTable();
   c2.append(tools, holder);
   page.append(c2);
+
+  /* 3. by category */
+  const byCat = d && d.answer ? categoryCard(ctx, d.answer, histWin) : null;
+  if (byCat) page.append(allHistoryLine(byCat));
 
   page.append(howFold([
     ...howCommon(L, hist),

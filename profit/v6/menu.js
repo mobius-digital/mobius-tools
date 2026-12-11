@@ -126,20 +126,23 @@ const WORK = [
 ];
 /* the Overview page that links an area's tabs (pages/overview/index.js), for areas with no summary page yet */
 const OVERVIEW = (text) => tp('overview', 'Overview', 'overview/index', text);
-/** The new look's tabs per area: Overview first. Ads is shaped per brand in tabsFor (its platforms vary). */
+/** The new look's tabs per area. Ads is shaped per brand in tabsFor (its platforms vary).
+    TAB CUTS (Dec 10 2026, Cole: "too many tabs"): 47 tabs to 35, one tab per question, nothing lost. A merged tab
+    draws its old tabs one under the other (pages/stack.js); tab.page names that module, so the old look keeps its own
+    pages. Old addresses land on their part (TAB_MOVES below).
+      Creative   Overview, All ads (What works + Themes; Wearing out is All ads' Fatigued ads card), Tests
+      Store      Overview, Products (+ Bought together), Offers, Website, Funnel (its own page, Cole Dec 4)
+      Customers  Overview, Repeat buyers (Lifecycle + Retention), What they buy next (Product paths), Groups;
+                 Channel overlap moved to Ads > Who got credit
+      Creators and Reports keep their Overview (Menu v2: every area opens on one) */
 export const TABS_V7 = {
-  /* Creative reads like Email / SMS (Hiro game plan step 4, Dec 10 2026): Overview, every ad, grouped, health, tests,
-     on every ad platform the app reads (pages/creative/overview.js, what-works.js, themes.js, wearing.js, tests.js) */
-  creative: [t('overview', 'Overview'), t('what-works', 'What works'), t('themes', 'Themes'), t('wearing', 'Wearing out'), t('tests', 'Tests')],
+  creative: [t('overview', 'Overview'), tp('what-works', 'All ads', 'creative/all-ads'), t('tests', 'Tests')],
   creators: [OVERVIEW('Where the creator program stands: videos to review, videos running as ads, and each creator.'),
     tp('review', 'To review', null, 'Creator videos waiting for a yes or a send back.'),
     tp('videos', 'Videos', null, 'The approved videos running as ads, with their results.'),
     tp('people', 'People', null, 'Every creator and where each one sits on the ladder.')],
-  /* Store adds Bought together and Offers (Hiro game plan step 6, Dec 10 2026; pages/store/together.js, offers.js) */
-  store: [t('sales', 'Overview'), t('products', 'Products'), t('together', 'Bought together'), t('offers', 'Offers'), t('website', 'Website'), t('funnel', 'Funnel')],
-  /* Customers reads like the other areas (Hiro game plan step 5, Dec 10 2026): Overview (Value), then Lifecycle,
-     Retention, Product paths and Groups (pages/customers/lifecycle.js, retention.js, paths.js, groups.js), Channel overlap */
-  customers: [t('value', 'Overview'), t('lifecycle', 'Lifecycle'), t('retention', 'Retention'), t('paths', 'Product paths'), t('groups', 'Groups'), t('overlap', 'Channel overlap')],
+  store: [t('sales', 'Overview'), tp('products', 'Products', 'store/products-all'), t('offers', 'Offers'), t('website', 'Website'), t('funnel', 'Funnel')],
+  customers: [t('value', 'Overview'), t('repeat', 'Repeat buyers'), t('paths', 'What they buy next'), t('groups', 'Groups')],
   plan: [t('pace', 'Overview'), t('profit', 'Profit')],
   reports: [OVERVIEW('Every report the brand gets, and what each one covers.'),
     tp('daily', 'Daily', null, 'Yesterday against goal: sales, spend and MER, a row per platform.'),
@@ -147,9 +150,9 @@ export const TABS_V7 = {
     tp('monthly', 'Monthly', null, 'The month against goal, profit after costs and the month ahead.'),
     tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.')],
 };
-const TEXT_V7 = { store: 'Store sales, orders, AOV and new customers, products, what sells together, offers and discounts, the website and its funnel.',
-  creative: 'The ads themselves on every platform: what sold, every ad, themes by angle, format and hook, what is wearing out and the tests.',
-  customers: 'Who buys and who comes back: customer value, first and repeat orders, how fast people return, what they buy next, customer groups and channel overlap.' };
+const TEXT_V7 = { store: 'Store sales, orders, AOV and new customers, products and what sells together, offers and discounts, the website and its funnel.',
+  creative: 'The ads themselves on every platform: what sold, every ad with what is wearing out, themes by angle, format and hook, and the tests.',
+  customers: 'Who buys and who comes back: customer value, repeat buyers and how fast they return, what they buy next and customer groups.' };
 /* Numbers, in the new look's order (Email / SMS before Store) */
 const NUMBERS_ORDER = ['home', 'ads', 'creative', 'creators', 'email', 'store', 'customers', 'plan', 'reports'];
 const NUMBERS = () => NUMBERS_ORDER.map(id => AREAS.find(l => l.id === id)).filter(Boolean);
@@ -158,11 +161,22 @@ const WORK_LINES = () => [...WORK, AREAS.find(l => l.id === 'changes')];
 /* Old addresses, both ways: the new look moves an old line to its new place, the old look moves a new line back.
    -> { line, tab } or null when the address did not move. Pure. */
 const MOVES = [['creative', 'production', 'board', 'index'], ['creative', 'library', 'files', 'index'], ['my-day', '*', 'tasks', 'index'], ['plan', 'calendar', 'calendar', 'index']];
+/* The tab cuts (Dec 10 2026): an old tab that now lives inside another, with the part it lands on (pages/stack.js
+   reads ?part=). New look only, one way: the old look never had these tabs except Channel overlap, which goes back. */
+export const TAB_MOVES = [
+  ['customers', 'lifecycle', 'customers', 'repeat', 'lifecycle'], ['customers', 'retention', 'customers', 'repeat', 'retention'],
+  ['customers', 'overlap', 'ads', 'orders', 'overlap'], ['store', 'together', 'store', 'products', 'together'],
+  ['email', 'tests', 'email', 'themes', 'tests'], ['email', 'calendar', 'email', 'campaigns', 'calendar'],
+  ['creative', 'themes', 'creative', 'what-works', 'themes'], ['creative', 'wearing', 'creative', 'what-works', 'wearing']];
+/* the old look's way back for a new-look address that has no tab there */
+const OLD_LOOK_BACK = [['ads', 'orders', 'customers', 'overlap'], ['customers', 'repeat', 'customers', 'value'], ['customers', 'paths', 'customers', 'value']];
 export function movedRoute(line, tab, v7 = isV7()) {
   for (const [ol, ot, nl, nt] of MOVES) {
     if (v7 && line === ol && (ot === '*' || tab === ot)) return { line: nl, tab: nt };
     if (!v7 && line === nl) return { line: ol, tab: ot === '*' ? 'index' : ot };
   }
+  if (v7) { for (const [ol, ot, nl, nt, part] of TAB_MOVES) if (line === ol && tab === ot) return { line: nl, tab: nt, part }; }
+  else { for (const [nl, nt, ol, ot] of OLD_LOOK_BACK) if (line === nl && tab === nt) return { line: ol, tab: ot }; }
   return null;
 }
 
@@ -224,8 +238,6 @@ export function setPeak(brandId, on, day) { PEAK.set(brandId, { on: !!on, day })
 /* The new look only (look.js): "All channels" leads Ads, one table of every source (pages/ads/channels.js). The old look
    keeps its four platform tabs, unchanged. */
 export const ALL_CHANNELS_TAB = t('channels', 'All channels');
-/* The new look only (2026-12-02): "Orders", each order with its click path (pages/ads/orders.js), beside All channels. */
-export const ORDERS_TAB = t('orders', 'Orders');
 /* ---------- which ad platforms a brand runs (audit 2026-12-06, findings 14 and 24) ----------
    Ads opens on the brand's main platform (Meta when it spent, else the one that spent most), with All channels and
    Orders after the platforms. A platform shows when the brand has it connected OR it spent or sold in the last 30
@@ -284,19 +296,21 @@ export function platformTabs(tabs, brand) {
   return main && on.some(x => x.id === main) ? [on.find(x => x.id === main), ...on.filter(x => x.id !== main)] : on;
 }
 /* Menu v2: in the new look Ads opens on its Overview (All channels, every source in one table), then the platforms,
-   main one first, then Orders */
+   main one first, then Who got credit (the orders and their clicks, and Channel overlap: tab cuts, Dec 10 2026) */
+export const CREDIT_TAB = tp('orders', 'Who got credit', 'ads/credit');
 export const ADS_OVERVIEW_TAB = t('channels', 'Overview');
 const tabsFor = (line, brand) => {
   if (line.id !== 'ads') return isV7() && TABS_V7[line.id] ? TABS_V7[line.id] : line.tabs;
   const plat = platformTabs(line.tabs, brand);
-  return isV7() ? [ADS_OVERVIEW_TAB, ...plat, ORDERS_TAB] : plat;
+  return isV7() ? [ADS_OVERVIEW_TAB, ...plat, CREDIT_TAB] : plat;
 };
 /* The new look only (Cole, Dec 1: "One menu line 'Email / SMS'"): the line reads Email / SMS and gains the send
    Calendar after Overview. The old look keeps "Email and SMS" and its three tabs, unchanged. */
 /* Themes, Health and Tests (Dec 10 2026; pages/email/themes.js, health.js, tests.js): sends by
    offer and angle, list health graded, and A/B tests. The new look only. */
-export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), t('calendar', 'Calendar'), t('campaigns', 'Campaigns'), t('flows', 'Flows'),
-  t('themes', 'Themes'), t('health', 'Health'), t('tests', 'Tests')] };
+/* Tab cuts (Dec 10 2026): Calendar folds into Campaigns (the Work Calendar has the sends too), Tests into Themes. */
+export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview'), tp('campaigns', 'Campaigns', 'email/campaigns-all'), t('flows', 'Flows'),
+  tp('themes', 'Themes and tests', 'email/themes-tests'), t('health', 'Health')] };
 /* The new look only (Cole, Dec 4: "funnel should be its own page"): Store gains Funnel after Website. The old look keeps
    Sales, Products and Website, its funnel inside Website, unchanged. */
 export const STORE_V7 = { tabs: TABS_V7.store };

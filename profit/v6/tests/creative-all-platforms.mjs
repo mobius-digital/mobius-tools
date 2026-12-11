@@ -178,18 +178,18 @@ await ok('a failed read of the period before leaves no before (no "New" on every
     assert.match(src(f), /controls: \['range'\]/, f + ' has no attribution picker or compare switch');
 });
 
-await ok('menu: the new look opens Creative on Overview, then What works, Themes, Wearing out, Tests; every page is built', () => {
+await ok('menu: the new look opens Creative on Overview, then All ads, Tests; every page is built (the tab cuts, Dec 10 2026)', () => {
   menu.setFeatures({ menuV2: true });
   try {
     const line = menu.lineOf('creative');
-    if (line.tabs.length === 5) {
-      assert.deepEqual(line.tabs.map(t => t.label), ['Overview', 'What works', 'Themes', 'Wearing out', 'Tests']);
+    if (line.tabs[0].id === 'overview') {
+      assert.deepEqual(line.tabs.map(t => t.label), ['Overview', 'All ads', 'Tests']);
       for (const t of line.tabs) assert.ok(BUILT.has(pageKey(line, t)), pageKey(line, t) + ' is built');
       assert.equal(pageKey(line, line.tabs[0]), 'creative/overview');
     }
   } finally { menu.setFeatures({}); }
   const m = src('menu.js');
-  assert.match(m, /creative: \[t\('overview', 'Overview'\), t\('what-works', 'What works'\), t\('themes', 'Themes'\), t\('wearing', 'Wearing out'\), t\('tests', 'Tests'\)\]/);
+  assert.match(m, /creative: \[t\('overview', 'Overview'\), tp\('what-works', 'All ads', 'creative\/all-ads'\), t\('tests', 'Tests'\)\]/);
 });
 
 await ok('the pages read only, never a platform’s own purchases, and every one has the fold, a loading line and notes', () => {

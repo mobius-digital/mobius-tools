@@ -10,14 +10,14 @@
                 sales from returning customers (orders, never a returning-customer rate). Each opens the metric pop-up
      timing     when they come back: the 2nd, 3rd and 4th order side by side (kit groupBars) by days since the order
                 before, each as a share of its own people (metrics.js repeatGroupsFrom), Wellcopy style, no switch
-     next       pick a first product: what the ones who came back bought new in their 2nd order (rankBars), beside
-                What to offer next (nextOfferIdeasFrom), which copies text for the email team and sends nothing
+     ideas      What to offer next (nextOfferIdeasFrom), which copies text for the email team and sends nothing. What
+                first-time buyers buy next is its own tab (What they buy next, pages/customers/paths.js)
      cohorts    the cohort triangle: first order month rows (oldest first) by months since, kit cohortTable, ember
      counted    How this is counted, a fold
    Every card names its window. Every number comes from metrics.js shapers; nothing here works one out beyond shares. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, tile, fig, stateChip, barChart, groupBars, withTable, seg, select7, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
+import { card, tile, fig, stateChip, barChart, groupBars, withTable, select7, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
@@ -155,28 +155,25 @@ function timingCard(ctx, d, histWin) {
   return c;
 }
 
-/* ---------- what first-time buyers buy next ---------- */
-function nextCard(ctx, d, histWin) {
+/* ---------- what first-time buyers buy next, by category ----------
+   Lived on Overview as "Second order products" (products or categories). The tab cuts (Dec 10 2026): the products
+   view was a smaller copy of What they buy next, so it went; the categories view moved there as this card
+   (pages/customers/paths.js), shown when the brand's products have categories. answer: the /api/customers answer. */
+export function categoryCard(ctx, answer, histWin) {
+  addCu7Css();
   const mctx = { win: ctx.win };
-  const pj0 = M.productJourneyFrom(d.answer, mctx, { by: 'product' });
-  if (pj0.state !== 'ok') return null;
-  const st = { by: 'product', key: firstPick(pj0.rows).key };
-  const c = card({ title: 'Second order products', win: histWin, sub: 'Pick what someone bought first to see what they bought next.' });
+  const pj0 = M.productJourneyFrom(answer, mctx, { by: 'category' });
+  if (pj0.state !== 'ok' || !pj0.hasCategories || !pj0.rows.length) return null;
+  const st = { key: firstPick(pj0.rows).key };
+  const c = card({ title: 'By category', win: histWin, sub: 'Pick what a first order had to see what those buyers bought next.', cls: 'cu7-bycat' });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
-  /* where the categories come from (2026-12-06): the brand's own (Brand settings > Categories) or the store's product type */
-  const catSrc = h('p', { class: 'cu7-note', hidden: '' });
+  const catSrc = h('p', { class: 'cu7-note' }, ...categorySource(ctx, answer));
   const draw = () => {
-    const pj = M.productJourneyFrom(d.answer, mctx, { by: st.by });
-    const row = pj.rows.find(r => r.key === st.key) || firstPick(pj.rows);
+    const row = pj0.rows.find(r => r.key === st.key) || firstPick(pj0.rows);
     st.key = row.key;
-    const label = st.by === 'category' ? 'First order had' : 'First product';
-    pickBox.replaceChildren(
-      pj0.hasCategories ? seg({ items: [{ id: 'product', label: 'Products' }, { id: 'category', label: 'Categories' }], value: st.by, label: 'Group by', onChange: v => { st.by = v; st.key = null; draw(); } }) : null,
-      h('div', { class: 'cu7-field' }, h('label', { for: 'cu7-first' }, label),
-      select7({ id: 'cu7-first', value: row.key, label, options: pj.rows.map(r => ({ value: r.key, label: r.name, note: count(r.customers) + ' first-time buyers' + (r.cameBack != null ? ', ' + count(r.cameBack) + ' came back' : '') })), onChange: v => { st.key = v; draw(); } }).el));
-    say.textContent = journeySentence(row, st.by);
-    catSrc.replaceChildren(...categorySource(ctx, d.answer));
-    catSrc.hidden = st.by !== 'category';
+    pickBox.replaceChildren(h('div', { class: 'cu7-field' }, h('label', { for: 'cu7-first' }, 'First order had'),
+      select7({ id: 'cu7-first', value: row.key, label: 'First order had', options: pj0.rows.map(r => ({ value: r.key, label: r.name, note: count(r.customers) + ' first-time buyers' + (r.cameBack != null ? ', ' + count(r.cameBack) + ' came back' : '') })), onChange: v => { st.key = v; draw(); } }).el));
+    say.textContent = journeySentence(row, 'category');
     const next = row.next.slice(0, 5);
     body.replaceChildren(next.length && !(row.cameBack != null && row.cameBack < MIN_BACK)
       ? rankBars({ label: 'What they bought next', rows: next.map(x => ({ label: x.name, value: x.customers, valueText: x.share != null ? pct(x.share) : count(x.customers),
@@ -185,7 +182,7 @@ function nextCard(ctx, d, histWin) {
       : stateBox({ title: 'Too few came back to say', text: row.cameBack != null ? count(row.cameBack) + ' of ' + count(row.customers) + ' came back. It needs ' + MIN_BACK + '.' : 'Needs more repeat buyers.' }));
   };
   c.append(pickBox, say, catSrc, body,
-    h('p', { class: 'cu7-note' }, 'Only products new in the 2nd order count. Triple Whale carts can’t show a repeat of the same product (that needs Shopify order lines). Gifts and add-ons under $5 are left out. Shares are of people who came back, so they can add past 100%.'));
+    h('p', { class: 'cu7-note' }, 'Only categories new in the 2nd order count. Gifts and add-ons under $5 are left out. Shares are of people who came back, so they can add past 100%.'));
   draw();
   return c;
 }
@@ -267,9 +264,10 @@ export function renderV7(el, ctx, d) {
   range.append(rangeTiles(ctx, d));
   put(range, 12);
   put(timingCard(ctx, d, histWin), 12);
-  /* Data only: no suggestion cards (2026-12-06 audit) */
-  const next = nextCard(ctx, d, histWin), ideas = showIdeas(ctx) ? ideasCard(ctx, d, histWin) : null;
-  put(next, next ? 7 : 12); put(ideas, next ? 5 : 12);
+  /* Data only: no suggestion cards (2026-12-06 audit). What first-time buyers buy next lives on its own tab only
+     (tab cuts, Dec 10 2026: "Second order products" here was a smaller copy of What they buy next) */
+  const ideas = showIdeas(ctx) ? ideasCard(ctx, d, histWin) : null;
+  put(ideas, 12);
   put(cohortCard(ctx, d, histWin), 12);
   page.append(grid);
   const lines = [...countedLines(d.answer),
