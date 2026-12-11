@@ -1,6 +1,6 @@
 import { syncAdStatus, adStatusAfterWrite, AD_STATUS_FIELDS, AD_STATUS_PAGE, AD_LIVEISH } from './adstatus.js';
 import { testCopyGuard, isTestCopy, heldCalls } from '../../../profit/worker/src/testcopy.js';
-import { recordTick, jobAlarmTick } from './jobs.js';
+import { recordTick } from './jobs.js';
 import { installAiMeter, meterAiEnv, flushAiMeter, pruneUsage } from './usage.js';
 /* Back office step 5: every Claude call this isolate makes is metered where it leaves (usage.js). */
 installAiMeter();
@@ -8810,7 +8810,8 @@ const AH_APP = {
     if (event.cron === '*/5 * * * *') {
       env = meterEnv(env); subReset(env); meterAiEnv(env, ctx);
       /* Job alarms (jobs.js, Back office step 4): this timer ran; say once when a timer is late or a job keeps failing. */
-      ctx.waitUntil(recordTick(env, 'five').then(() => jobAlarmTick(env, jobAlarmDeps())).catch(e => console.log('job alarms: ' + e.message)));
+      // Cole 12-11: no Slack alarms. Ticks are recorded for the Back office page only.
+      ctx.waitUntil(recordTick(env, 'five').catch(e => console.log('job ticks: ' + e.message)));
       /* Back office: start GitHub's uptime and live-is-main checks (GitHub's own schedule never fires; backoffice.js). */
       if (!isTestCopy(env)) ctx.waitUntil(kickChecks(env, { fetch: xfetch }).then(r => { if (r.failed && r.failed.length) console.log('check kick: ' + r.failed.join(', ')); }).catch(e => console.log('check kick: ' + e.message)));
       /* Platform status (pulse.js, 2026-11-06): the outage monitor that was the separate Pulse worker. */
