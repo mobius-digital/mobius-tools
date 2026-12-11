@@ -32,7 +32,7 @@ import { shopToken, exchangeCode, ensureTokenColumns } from './shoptoken.js';
 import { linesStep, ensureLines } from './shoplines.js';
 import { syncShopDaily, syncShopOrders, noteSyncError, ensureShopDaily, backfillShopOrders, holdsAllOrders, shopGql } from './shopsync.js';
 import { ORDER_TOPICS, handleOrderWebhook, redactCustomer, dataRequest, redactShopOrders, ensureShopOrders, shopifyId } from './shoporders.js';
-import { pixelStatus, pixelOn, pixelOff, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
+import { pixelStatus, pixelOn, pixelOff, pixelAuto, pixelUninstalled, embedLink, queueRedact, ensureLcShop } from './shoppixel.js';
 import { journeyBackfill } from './shopjourney.js';
 import { attrOrder, attrCoverage, pixelList } from './attr.js';
 import { storeSwitch, markSource, sourceOf, storeTag, storeDaily, storeMode, storeSettingKey, STORE_MODES,
@@ -2452,7 +2452,13 @@ export default {
       } else if (topic === 'app/scopes_update') {
         // The store granted or removed optional access. Keep what Locus believes in step with what Shopify holds.
         if (Array.isArray(body.current) && body.current.length && shop) {
-          await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(shop, body.current.map(String).join(',')).run().catch(() => {});
+          const cur = body.current.map(String).join(',');
+          const was = await env.DB.prepare(`SELECT scopes, act_id FROM p_shopify WHERE shop = ?1 AND uninstalled_at IS NULL`).bind(shop).first().catch(() => null);
+          await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(shop, cur).run().catch(() => {});
+          /* The store just allowed visit tracking: switch the web pixel on now, no button (shoppixel.js pixelAuto,
+             2026-12-11). `previous` is Shopify's own list from before the change; the stored list is the fallback. A few
+             Shopify calls, inside the 5 seconds; it never throws, and a retried webhook only finds the pixel there. */
+          if (was) await pixelAuto(env, shop, { had: Array.isArray(body.previous) ? body.previous.map(String).join(',') : was.scopes, scopes: cur, actId: was.act_id, token: await shopToken(env, shop).catch(() => null) });
         }
       } else if (ORDER_TOPICS.includes(topic)) {
         // Order and refund webhooks (shoporders.js): one small row per order, no personal fields. A handful of D1

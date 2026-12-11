@@ -19,7 +19,7 @@
  * sentence about an agency, no button that contacts one. Support contact lives in the App Store listing.
  */
 import { shopToken, exchangeSessionToken } from './shoptoken.js';
-import { pixelStatus, pixelOn, pixelOff, embedLink } from './shoppixel.js';
+import { pixelStatus, pixelOn, pixelOff, pixelAuto, embedLink } from './shoppixel.js';
 /** The REQUIRED scopes, asked at install. ONE list: worker.js SHOPIFY_SCOPES is this joined, and `scopes` in
  *  profit/shopify.app.toml must be the same (test-shopifyapp.mjs checks it), or the next `shopify app deploy` undoes
  *  a scope change made in the Dev Dashboard. A store installed before a change is asked for the new ones by Shopify
@@ -263,10 +263,12 @@ export async function handleShopifyApp(request, env, url, { F = fetch, saveToken
         const scopes = (d.currentAppInstallation?.accessScopes || []).map(x => x.handle).filter(Boolean).join(',');
         /* The store just accepted a REQUIRED scope it did not hold before (Shopify asked when the app opened after a
            scope change): buy a fresh token once, so nothing keeps reading with one issued under the old grant. */
-        const was = await env.DB.prepare(`SELECT scopes FROM p_shopify WHERE shop = ?1`).bind(v.shop).first().catch(() => null);
+        const was = await env.DB.prepare(`SELECT scopes, act_id FROM p_shopify WHERE shop = ?1`).bind(v.shop).first().catch(() => null);
         const had = String(was?.scopes || '');
         if (!fresh && was && REQUIRED_SCOPES.some(s => holdsScope(scopes, s) && !holdsScope(had, s))) await connect().catch(() => {});
         if (scopes) await env.DB.prepare(`UPDATE p_shopify SET scopes = ?2 WHERE shop = ?1`).bind(v.shop, scopes).run().catch(() => {});
+        /* The store has just allowed visit tracking: the pixel goes on here, no second button (shoppixel.js pixelAuto). */
+        if (scopes && was) await pixelAuto(env, v.shop, { had, scopes, actId: was.act_id, token: access, F });
         return json({ ok: true, scopes: scopes ? scopes.split(',') : [], missing: scopes ? missingScopes(scopes) : [] });
       }
       if (url.pathname === '/shopify/app/api/pixel') return json(await appPixel(request, env, v.shop, access, F));

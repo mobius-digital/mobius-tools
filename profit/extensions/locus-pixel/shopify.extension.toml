@@ -4,6 +4,7 @@
 name = "locus-pixel"
 type = "web_pixel_extension"
 runtime_context = "strict"
+uid = "c3f1d2ee-51c9-43dc-239f-1d0127a8fa23880c6edf"
 
 # The pixel runs only when the shopper allowed analytics AND marketing, and it counts as a sale of data (no run after
 # an opt-out). All four purposes must be declared to override Shopify's defaults.

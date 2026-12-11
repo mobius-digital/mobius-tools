@@ -109,3 +109,11 @@ use_legacy_install_flow = false
 
 [auth]
 redirect_urls = [ "https://mobius-profit.mobius-digital.workers.dev/shopify/callback" ]
+
+# Required for public apps with a theme app extension since 2026-12-08 (Shopify rejects the deploy without it):
+# shopify.dev/docs/apps/build/security/storefront/declare-network-access
+# The theme embed (extensions/locus-embed) only calls the store's own /cart/update.js, so the list is empty. The web
+# pixel posts to locus-track, but a pixel in the strict sandbox is outside this rule. If the embed ever loads from or
+# posts to another server, list that origin here BEFORE deploying, or Shopify flags the request.
+[network_access]
+allowed_sources = []

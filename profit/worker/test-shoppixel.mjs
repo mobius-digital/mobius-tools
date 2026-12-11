@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 import { makeDb } from './test-d1.mjs';
-import { readPixel, pixelOn, pixelOff, pixelStatus, pixelUninstalled, embedOn, embedLink, pixelScopesOk, lcRow } from './src/shoppixel.js';
+import { readPixel, pixelOn, pixelOff, pixelAuto, pixelStatus, pixelUninstalled, embedOn, embedLink, pixelScopesOk, lcRow } from './src/shoppixel.js';
 import { handleShopifyApp, _test } from './src/shopifyapp.js';
 
 const SHOP = 'test-store.myshopify.com', OTHER = 'other-store.myshopify.com', KEY = 'a204d4974bccc5aacf66c3f723fb5652', SECRET = 'shh';
@@ -173,5 +173,73 @@ await ok('review 14: the theme embed counts as on only when seen in the last 24 
   assert.equal(s.embed_on, false); assert.ok(s.embed_seen_at);
   assert.match(_test.page(KEY), /d\.embed_on\?'\. Theme embed: on\.'/);
 });
-console.log(`\n${n}/11 passed`);
-if (n !== 11) process.exit(1);
+
+/* ---- no button (2026-12-11): the pixel goes on by itself when the store allows the two scopes ---- */
+const creates = () => calls.filter(c => /webPixelCreate/.test(c.query)).length;
+await ok('pixelAuto: on only when the scopes CHANGE to granted; held before, no brand, no token or not granted = nothing; never throws', async () => {
+  await pixelOff(env, SHOP, { token: 't', F }); delete pixels[SHOP];
+  const before = creates();
+  for (const o of [
+    { had: GOOD, scopes: GOOD, actId: 'brand_a', token: 't' },                 // already held: someone may have switched it off
+    { had: 'read_orders', scopes: 'read_orders,write_pixels', actId: 'brand_a', token: 't' },   // only one of the two
+    { had: 'read_orders', scopes: GOOD, actId: null, token: 't' },             // store not matched to a brand
+    { had: 'read_orders', scopes: GOOD, actId: 'brand_a', token: null },       // no working token
+  ]) assert.equal((await pixelAuto(env, SHOP, { ...o, F })).skipped, true);
+  assert.equal(creates(), before); assert.equal((await lcRow(env, SHOP)).enabled, 0);
+  const r = await pixelAuto(env, SHOP, { had: 'read_orders', scopes: GOOD, actId: 'brand_a', token: 't', F });
+  assert.equal(r.on, true); assert.equal(creates(), before + 1);
+  const row = await lcRow(env, SHOP); assert.equal(row.enabled, 1); assert.equal(row.pixel_id, r.pixel_id);
+  down = true;
+  const bad = await pixelAuto(env, SHOP, { had: '', scopes: GOOD, actId: 'brand_a', token: 't', F });
+  assert.equal(bad.on, false); assert.ok(bad.error, 'a Shopify failure is returned, not thrown');
+  down = false;
+});
+await ok('pixelOn: a second turn-on racing the first (Shopify says the app already has a pixel) reads it back and updates it', async () => {
+  await pixelOff(env, SHOP, { token: 't', F });
+  /* The race: this caller saw "no pixel", the other caller made one, then this caller's create is refused. */
+  pixels[SHOP] = { id: 'gid://shopify/WebPixel/900', settings: '{}' };
+  let first = true;
+  const R = async (url, init) => {
+    const { query } = JSON.parse(init.body || '{}');
+    if (first && /webPixel \{/.test(query)) { first = false; return Response.json({ errors: [{ message: 'No web pixel was found for this app.' }] }); }
+    if (/webPixelCreate/.test(query)) return Response.json({ data: { webPixelCreate: { userErrors: [{ code: 'TAKEN', field: null, message: 'Web pixel is taken' }], webPixel: null } } });
+    return F(url, init);
+  };
+  const r = await pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F: R });
+  assert.equal(r.pixel_id, 'gid://shopify/WebPixel/900');
+  const row = await lcRow(env, SHOP);
+  assert.equal(JSON.parse(pixels[SHOP].settings).accountID, row.ingest_key, 'the pixel found carries this store\'s key');
+  /* A create refused with no pixel there is still an error. */
+  await pixelOff(env, SHOP, { token: 't', F });
+  const Bad = async (url, init) => /webPixelCreate/.test(JSON.parse(init.body || '{}').query) ? Response.json({ data: { webPixelCreate: { userErrors: [{ code: 'X', message: 'Settings are not valid' }], webPixel: null } } }) : F(url, init);
+  await assert.rejects(pixelOn(env, SHOP, { token: 't', scopes: GOOD, actId: 'brand_a', F: Bad }), /Settings are not valid/);
+});
+await ok('app/scopes_update webhook: granting the two scopes switches the pixel on with no button; a second delivery and a removal do nothing more', async () => {
+  const { default: worker } = await import('./src/worker.js');
+  await pixelOff(env, SHOP, { token: 't', F }); delete pixels[SHOP];
+  db.exec(`UPDATE p_shopify SET scopes = 'read_orders', act_id = 'brand_a' WHERE shop = '${SHOP}'`);
+  const hook = body => {
+    const raw = JSON.stringify(body);
+    return worker.fetch(new Request('https://w.dev/shopify/webhooks/app/scopes_update', { method: 'POST', body: raw, headers: {
+      'X-Shopify-Topic': 'app/scopes_update', 'X-Shopify-Shop-Domain': SHOP, 'X-Shopify-Hmac-Sha256': crypto.createHmac('sha256', SECRET).update(raw).digest('base64') } }), env, { waitUntil() {} });
+  };
+  const real = globalThis.fetch; globalThis.fetch = F;
+  try {
+    const before = creates();
+    assert.equal((await hook({ previous: ['read_orders'], current: GOOD.split(',') })).status, 200);
+    const row = await lcRow(env, SHOP);
+    assert.equal(row.enabled, 1); assert.ok(row.pixel_id, 'the pixel is on'); assert.equal(creates(), before + 1);
+    assert.equal(db.prepare(`SELECT scopes FROM p_shopify WHERE shop = ?`).get(SHOP).scopes, GOOD);
+    assert.equal((await hook({ previous: ['read_orders'], current: GOOD.split(',') })).status, 200);   // Shopify retried it
+    assert.equal(creates(), before + 1, 'the retry updates the same pixel');
+    /* Switched off by a person, then an unrelated scope change: stays off. */
+    await pixelOff(env, SHOP, { token: 't', F });
+    assert.equal((await hook({ previous: GOOD.split(','), current: [...GOOD.split(','), 'write_products'] })).status, 200);
+    assert.equal((await lcRow(env, SHOP)).enabled, 0);
+    /* A bad signature is still 401 and changes nothing. */
+    const bad = await worker.fetch(new Request('https://w.dev/shopify/webhooks/app/scopes_update', { method: 'POST', body: '{}', headers: { 'X-Shopify-Topic': 'app/scopes_update', 'X-Shopify-Hmac-Sha256': 'nope' } }), env, { waitUntil() {} });
+    assert.equal(bad.status, 401);
+  } finally { globalThis.fetch = real; }
+});
+console.log(`\n${n}/14 passed`);
+if (n !== 14) process.exit(1);
