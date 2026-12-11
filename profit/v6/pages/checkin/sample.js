@@ -1,108 +1,290 @@
-/* Buying check-in: the sample world (?sample=1). The same shapes as GET /api/buying-checkin and
-   GET /api/buying-checkin?act= (account-health buyingcheckin.js). Made up brands and numbers only. sampleWrite answers
-   the page's writes in memory: nothing is sent anywhere. */
+/* Buying check-in: the sample world (?sample=1). The same shapes as GET /api/buying-checkin (the brand tiles),
+   ?act=&slot= (store, goal, account), and the parts camp, launch, channels, changes, score and now
+   (docs/handoffs/buying-page-contract.md). Brand 1 carries Dartee's Dec 11 numbers so the page can be judged on a
+   real morning; the other two are made up. sampleWrite answers every write in memory: nothing is sent anywhere. */
+import { APP_NAME } from '../../config.js';
 
-const TODAY = '2026-12-09';
-const WIN = { from: '2026-12-02', to: '2026-12-08' }, PREV = { from: '2026-11-25', to: '2026-12-01' };
-const STEP = (key, label, value, src, rate = null, rateLabel = null) => ({ key, label, value, src, rate, rateLabel });
-const funnel = m => [
-  STEP('cpm', 'CPM', m.spend && m.impressions ? m.spend / m.impressions * 1000 : null, 'meta'),
-  STEP('freq', 'Frequency', m.impressions && m.reach ? m.impressions / m.reach : null, 'meta'),
-  STEP('ctr', 'Click-through', m.clicks && m.impressions ? m.clicks / m.impressions : null, 'meta'),
-  STEP('clicks', 'Clicks', m.clicks ?? null, 'meta'),
-  STEP('visits', 'Site visits', m.visits ?? null, 'tw'),
-  STEP('atc', 'Add to cart', m.atc ?? null, 'tw', m.atc != null && m.visits ? m.atc / m.visits : null, 'of visits'),
-  STEP('checkouts', 'Checkouts started', null, null),
-  STEP('purchases', 'Purchases', m.purchases ?? null, 'tw', m.purchases != null && m.visits ? m.purchases / m.visits : null, 'of visits'),
-  STEP('cpp', 'Cost per purchase', m.sales ? m.spend / m.sales : null, 'tw'),
-  STEP('roas', 'ROAS', m.revenue != null && m.spend ? m.revenue / m.spend : null, 'tw'),
-];
+const TODAY = '2026-12-11';
+const IN_APP = APP_NAME;
+const DAYS6 = ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10'];
+const lastDays = (k, end = '2026-12-10') => { const out = [], t = Date.parse(end + 'T12:00:00Z'); for (let i = k - 1; i >= 0; i--) out.push(new Date(t - i * 864e5).toISOString().slice(0, 10)); return out; };
+const W = (spend, sales, cpa, thin = false) => ({ spend, sales, cpa, thin });
+const pill = (tone, text) => ({ tone, text });
+const set = (id, name, budget, y, d3, d7, p, changed = null) => ({ id, name, budget, y, d3, d7, pill: p, changed });
 
-const BRANDS = {
-  brand_northlake_golf: {
-    name: 'Northlake Golf', slug: 'northlake-golf',
-    hero: { mer: 2.21, floor: 2.5, scope: 'web', store_sales: 30940, all_spend: 14000, meta_spend: 12600, sales: 236, cpa: 53.39, goal_cpa: 47, goal_roas: 2.5, new_pct: 0.79 },
-    cur: { spend: 12600, impressions: 450000, reach: 160000, clicks: 7900, visits: 15600, atc: 324, purchases: 101, sales: 236, revenue: 22900 },
-    prev: { spend: 11800, impressions: 430000, reach: 158000, clicks: 7500, visits: 14900, atc: 760, purchases: 210, sales: 260, revenue: 26100 },
-    weak: { key: 'atc', worse: 1.27 },
-    read: '2.1% of visits add to cart, down from 5.1% last week, while click-through held, so it is the site or offer, not the ads. Check the page and the price before adding money.',
-    attr: { last: { orders: 236, revenue: 22900 }, first: { orders: 248, revenue: 23600 }, meta: { orders: 321, revenue: 30400 }, spend: 12600, read: 'Meta claims 36% more sales than Triple Whale. Trust Triple Whale.' },
-    moves: [
-      { id: 'budget:campaign:cmp_nl_cat', level: 'campaign', object: 'cmp_nl_cat', name: 'Catalog test', campaign: 'Catalog test', type: 'CBO', kind: 'cut', from: 200, to: 150, pct: 0.25, yes: true, spentToday: 42.5, spend7: 1390, sales7: 12, why: '$1,390 for 12 sales in 7 days, $116 a sale against the $47 goal (over 1.3x).' },
-      { id: 'budget:adset:as_nl_412', level: 'adset', object: 'as_nl_412', name: 'Test 412 | Wedge stills', campaign: 'Testing | ABO', type: 'ABO', kind: 'cut', from: 60, to: 45, pct: 0.25, yes: true, spentToday: 18, spend7: 410, sales7: 4, why: '$410 for 4 sales in 7 days, $103 a sale against the $47 goal (over 1.3x).' },
-      { id: 'budget:campaign:cmp_nl_hol', level: 'campaign', object: 'cmp_nl_hol', name: 'Holiday | CBO', campaign: 'Holiday | CBO', type: 'CBO', kind: 'hold', from: 620, to: 620, pct: 0, yes: false, spentToday: 210, spend7: 4300, sales7: 101, why: '$43 a sale over 3 and 7 days, under the $47 goal, but store MER is 2.21x, under the 2.50x floor. No raise until it holds.' },
-    ],
-    missing: [],
-  },
-  brand_summit_sticks: {
-    name: 'Summit Sticks', slug: 'summit-sticks',
-    hero: { mer: 3.16, floor: 2.5, scope: 'web', store_sales: 47400, all_spend: 15000, meta_spend: 15000, sales: 739, cpa: 20.3, goal_cpa: 25, goal_roas: 2.5, new_pct: 0.96 },
-    cur: { spend: 15000, impressions: 750000, reach: 300000, clicks: 14300, visits: 15400, atc: 2110, purchases: 885, sales: 739, revenue: 41200 },
-    prev: { spend: 14100, impressions: 720000, reach: 296000, clicks: 13600, visits: 14800, atc: 2050, purchases: 850, sales: 700, revenue: 38900 },
-    weak: null,
-    read: 'Nothing got worse than last week by 10% or more. 5.7% of visits buy.',
-    attr: { last: { orders: 739, revenue: 41200 }, first: { orders: 1010, revenue: 52800 }, meta: { orders: 718, revenue: 40400 }, spend: 15000, read: 'First click credits 37% more sales than last click: these ads open sales other channels close. Keep them running.' },
-    moves: [
-      { id: 'budget:campaign:cmp_ss_cbo2', level: 'campaign', object: 'cmp_ss_cbo2', name: 'CBO #2 | Gifting', campaign: 'CBO #2 | Gifting', type: 'CBO', kind: 'raise', from: 2100, to: 2625, pct: 0.25, yes: true, spentToday: 640, spend7: 13400, sales7: 650, why: '$21 a sale over 3 days and $21 over 7 days, under the $25 goal, 650 sales. Store MER 3.16x holds the 2.50x floor.' },
-      { id: 'budget:adset:as_ss_np', level: 'adset', object: 'as_ss_np', name: 'Holiday | New people', campaign: 'Holiday ABO', type: 'ABO', kind: 'hold', from: 150, to: 150, pct: 0, yes: false, spentToday: 60, spend7: 1050, sales7: 20, why: '$1,050 for 20 sales, $53 a sale against the $25 goal. A New people budget is never cut for weak ROAS: it needs new ads.' },
-    ],
-    missing: [],
-  },
-  brand_copper_kettle_pets: {
-    name: 'Copper Kettle Pets', slug: 'copper-kettle-pets',
-    hero: { mer: null, floor: 2.5, scope: null, store_sales: null, all_spend: null, meta_spend: 1240, sales: null, cpa: null, goal_cpa: 50, goal_roas: 2.5, new_pct: null },
-    cur: { spend: 1240, impressions: 20600, reach: 9800, clicks: 240 },
-    prev: { spend: 1180, impressions: 17000, reach: 8800, clicks: 220 },
-    weak: { key: 'cpm', worse: 0.13 },
-    read: 'Cost per 1,000 views is $60.19, up from $69.41 last week, so new creative, not more money.',
-    attr: { last: null, first: null, meta: { orders: 17, revenue: 1100 }, spend: 1240, read: 'Only Meta’s own count today. Triple Whale has no sales for these ads yet.' },
-    moves: [],
-    missing: ['Triple Whale is not connected for this brand, so store MER, sales, cost per sale and the site funnel are missing. Meta’s numbers are shown.'],
-  },
+/* ---------- Dartee (brand 1): Dec 11 morning ---------- */
+const DARTEE = {
+  act: 'brand_dartee', name: 'Dartee', slug: 'dartee', meta_act: 'act_1001',
+  store: { day: '2026-12-10', label: 'MER online store only, yesterday', channels: ['Online store'], floor: 2.5,
+    y: { mer: 3.06, spend: 2204, revenue: 6745, orders: 96, new_customers: 64, cac: 34 }, d3: { mer: 2.49 }, d7: { mer: 2.36 }, online: null },
+  goal: { measure: 'roas', goal: 2.0, says: 'Goal ROAS 2.00x on Meta, about $44 a sale', cpa_line: 44 },
+  campaigns: [
+    { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO', meta: 'ABO, 3 ad sets, 6 days old', age_days: 6, is_new: true, budget: 1490,
+      y: W(1299, 36, 36), d3: W(3246, 74, 44), d7: W(5961, 119, 50), pill: pill('good', 'Raise 20%'), need: true,
+      changed: { who: 'Cole', via: IN_APP, at: '2026-12-10T19:07:00Z', hours_ago: 18, text: 'Video $650 to $780, Stills $300 to $360' }, changes_2d: 2,
+      sets: [set('as_da_vid', 'Holiday | Video', 935, W(774, 22, 35), W(1950, 44, 44), W(3600, 72, 50), pill('good', 'Raise')),
+        set('as_da_sti', 'Holiday | Stills', 430, W(404, 11, 37), W(1010, 22, 45), W(1880, 36, 52), pill('good', 'Raise')),
+        set('as_da_cut', 'Holiday | Cutoff Dec 16', 125, W(121, 3, 40, true), W(286, 7, 43, true), W(481, 11, 44, true), pill('good', 'Raise'))],
+      call: { id: 'call:cmp_da_hol', kind: 'raise', campaign: { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO' },
+        line: 'Raise 3 ad sets 20%: $1,490 to $1,785', why: 'CPA $36 yesterday and $44 over 3 days, at the $44 goal. It took a 20% raise yesterday and got better.',
+        risk: 'One ad, 291 B, takes over 90% of the Video spend. If it tires, the set falls with it.',
+        writes: [
+          { kind: 'budget', level: 'adset', object: 'as_da_vid', name: 'Holiday | Video', from: 935, to: 1120, big: false, spent_today: 140, note: 'CPA $35 yesterday, $44 over 3 days', suggest: false },
+          { kind: 'budget', level: 'adset', object: 'as_da_sti', name: 'Holiday | Stills', from: 430, to: 515, big: false, spent_today: 72, note: 'CPA $37 yesterday, $45 over 3 days', suggest: false },
+          { kind: 'budget', level: 'adset', object: 'as_da_cut', name: 'Holiday | Cutoff Dec 16', from: 125, to: 150, big: false, spent_today: 22, note: 'Thin: 7 sales in 3 days. Ends Dec 16', suggest: false }],
+        yes: true, yes_label: 'Yes, all 3', your_call: true, basis: 'd3', mer: { y: 3.06, floor: 2.5 }, reads: [], cards: [], link: null, held: null, wait: null, nodata: false, thin: false } },
+    { id: 'cmp_da_liz', name: 'Links Lizard Collection | Drop', type: 'CBO', meta: 'CBO, 1 ad set, new drop', age_days: 9, is_new: true, budget: 100,
+      y: W(105, 2, 53, true), d3: W(357, 3, 119, true), d7: W(830, 10, 83), pill: pill('look', 'Change the ads'), need: true,
+      changed: { who: 'Justin', via: 'Ads Manager', at: '2026-12-10T22:10:00Z', hours_ago: 15, text: '$75 to $100' }, changes_2d: 3,
+      sets: [set('as_da_liz', 'Links Lizard | Broad US', null, W(105, 2, 53, true), W(357, 3, 119, true), W(830, 10, 83), pill('look', 'New ads'))],
+      call: { id: 'call:cmp_da_liz', kind: 'fix', campaign: { id: 'cmp_da_liz', name: 'Links Lizard Collection | Drop', type: 'CBO' },
+        line: 'Keep $100. Change the ads: 2 new batches being made.', why: 'A new drop keeps its budget. CPA $119 over 3 days against the $44 goal is the ads, not the money.',
+        risk: null, writes: [], yes: false, yes_label: null, your_call: false, basis: 'd3', mer: null, reads: [], cards: [456, 457],
+        link: { text: 'Open the 2 briefs', cards: [456, 457] }, held: null, wait: null, nodata: false, thin: true } },
+    { id: 'cmp_da_cre', name: 'Creators', type: 'ABO', meta: 'ABO, 6 ad sets', age_days: 40, is_new: false, budget: 108,
+      y: W(103, 4, 26), d3: W(301, 6, 50), d7: W(698, 11, 63), pill: pill('look', 'Reset to floors'), need: true, changed: null, changes_2d: 0,
+      sets: [set('as_da_evan', 'Evan', 45, W(49, 0, null), W(178, 1, 178, true), W(320, 4, 80)), set('as_da_jesse', 'Jesse', 10, W(11, 3, 4), W(33, 3, 11, true), W(90, 3, 30)),
+        set('as_da_caleb', 'Caleb', 11, W(13, 1, 13, true), W(41, 1, 41, true), W(78, 3, 26)), set('as_da_pool', 'Pool', 15, W(15, 0, null), W(45, 0, null), W(174, 1, 174, true)),
+        set('as_da_jett', 'Jett', 12, W(15, 0, null), W(36, 0, null), W(118, 1, 118, true)), set('as_da_ant', 'Anthony', 15, W(0, 0, null), W(0, 0, null), W(0, 0, null))].map(s => ({ ...s, pill: pill('quiet', 'Reset') })),
+      call: { id: 'call:cmp_da_cre', kind: 'restructure', campaign: { id: 'cmp_da_cre', name: 'Creators', type: 'ABO' },
+        line: 'Reset 6 small ad sets: $108 to $125 a day', why: 'Creators run at the floors: the pool $50 a day, a creator $25. Sets under the floor never get enough to read.',
+        risk: null,
+        writes: [
+          { kind: 'budget', level: 'adset', object: 'as_da_pool', name: 'Pool', from: 15, to: 50, big: true, spent_today: 4, note: 'Takes the ads from Jett and Anthony', suggest: false },
+          { kind: 'budget', level: 'adset', object: 'as_da_caleb', name: 'Caleb', from: 11, to: 25, big: true, spent_today: 3, note: 'CPA $26, 7 days', suggest: false },
+          { kind: 'budget', level: 'adset', object: 'as_da_jesse', name: 'Jesse', from: 10, to: 25, big: true, spent_today: 2, note: 'CPA $30, 7 days', suggest: false },
+          { kind: 'budget', level: 'adset', object: 'as_da_evan', name: 'Evan', from: 45, to: 25, big: false, spent_today: 12, note: 'CPA $80, 7 days. This one is a cut', suggest: false },
+          { kind: 'pause', level: 'adset', object: 'as_da_jett', name: 'Jett', from: 12, to: null, big: false, spent_today: 3, note: 'CPA $118, 7 days. Its ads move to the pool', suggest: false },
+          { kind: 'pause', level: 'adset', object: 'as_da_ant', name: 'Anthony', from: 15, to: null, big: false, spent_today: 0, note: '0 sales in 14 days. Its ads move to the pool', suggest: false }],
+        yes: true, yes_label: 'Yes, all 6', your_call: false, basis: 'd7', mer: null, reads: [], cards: [], link: null, held: null, wait: null, nodata: false, thin: false } },
+    { id: 'cmp_da_cbo2', name: '[MD] CBO # 2', type: 'CBO', meta: 'CBO, 4 ad sets', age_days: 120, is_new: false, budget: 150,
+      y: W(158, 3, 89), d3: W(452, 5, 90), d7: W(1046, 11, 95), pill: pill('quiet', 'Nothing to do'), need: false,
+      changed: { who: 'Cole', via: IN_APP, at: '2026-12-09T06:00:00Z', hours_ago: 55, text: '$188 to $150' }, changes_2d: 1,
+      sets: [], call: { id: 'call:cmp_da_cbo2', kind: 'none', writes: [] }, none: 'Nothing to do. ROAS 1.77x yesterday, 1.80x over 3 days, 1.60x over 7 days.' },
+  ],
 };
-BRANDS.brand_copper_kettle_pets.read = 'Cost per 1,000 views is $60.19, up 13% on last week, so the ads are costing more to show: new creative, not more money.';
 
-let DEC = {}, RULES = {};
-const decided = act => Object.values(DEC[act] || {}).length;
+/* ---------- Summit Sticks (brand 2): No data, a cut, a suggestion ---------- */
+const SUMMIT = {
+  act: 'brand_summit_sticks', name: 'Summit Sticks', slug: 'summit-sticks', meta_act: 'act_1002',
+  store: { day: '2026-12-10', label: 'MER with Amazon, yesterday', channels: ['Online store', 'Amazon'], floor: 2.5,
+    y: { mer: 2.31, spend: 1840, revenue: 4250, orders: 141, new_customers: 102, cac: 18 }, d3: { mer: 2.44 }, d7: { mer: 2.6 },
+    online: { y: 1.98, d3: 2.1, d7: 2.2 } },
+  goal: { measure: 'cpa', goal: 25, says: 'CPA goal $25', cpa_line: 25 },
+  campaigns: [
+    { id: 'cmp_ss_broad', name: 'Broad | Stills', type: 'CBO', meta: 'CBO, 2 ad sets', age_days: 60, is_new: false, budget: 600,
+      y: W(null, null, null), d3: W(null, null, null), d7: W(null, null, null), pill: pill('bad', 'No data'), need: false, changed: null, changes_2d: 0, sets: [],
+      call: { id: 'call:cmp_ss_broad', kind: 'none', writes: [], nodata: true }, none: 'No data. This campaign could not be read today, so there is no call. Check it in Ads Manager.' },
+    { id: 'cmp_ss_test', name: 'Testing | ABO', type: 'ABO', meta: 'ABO, 3 ad sets', age_days: 30, is_new: false, budget: 180,
+      y: W(171, 2, 86), d3: W(520, 9, 58), d7: W(1210, 25, 48), pill: pill('bad', 'Cut'), need: true,
+      changed: { who: 'Sam', via: 'Ads Manager', at: '2026-12-09T15:00:00Z', hours_ago: 42, text: 'Test 409 $40 to $60' }, changes_2d: 3,
+      sets: [set('as_ss_412', 'Test 412 | Wedge stills', 60, W(58, 0, null), W(176, 2, 88, true), W(410, 4, 103), pill('bad', 'Cut')),
+        set('as_ss_409', 'Test 409 | Putter video', 60, W(62, 0, null), W(190, 1, 190, true), W(380, 3, 127), pill('look', 'Off?')),
+        set('as_ss_415', 'Test 415 | Reviews', 60, W(51, 2, 26), W(154, 6, 26), W(420, 18, 23), pill('good', 'Fine'))],
+      call: { id: 'call:cmp_ss_test', kind: 'cut', campaign: { id: 'cmp_ss_test', name: 'Testing | ABO', type: 'ABO' },
+        line: 'Cut Test 412 20%: $60 to $45', why: 'Test 412: $410 for 4 sales in 7 days, $103 a sale against the $25 goal. First click weak too: 1 opener in 7 days.',
+        risk: 'Test 409 is close to its line. It is a suggestion only, not in Yes, all.',
+        writes: [
+          { kind: 'budget', level: 'adset', object: 'as_ss_412', name: 'Test 412 | Wedge stills', from: 60, to: 45, big: false, spent_today: 18, note: 'CPA $103, 7 days', suggest: false },
+          { kind: 'pause', level: 'adset', object: 'as_ss_409', name: 'Test 409 | Putter video', from: 60, to: null, big: false, spent_today: 20, note: 'CPA $127, 7 days. A suggestion: first click is mixed', suggest: true }],
+        yes: true, yes_label: 'Yes', your_call: false, basis: 'd7', mer: null, reads: [], cards: [], link: null, held: null, wait: null, nodata: false, thin: false } },
+    { id: 'cmp_ss_np', name: 'New people | Broad', type: 'CBO', meta: 'CBO, 1 ad set, New people', age_days: 90, is_new: false, budget: 900,
+      y: W(880, 34, 26), d3: W(2610, 98, 27), d7: W(6100, 230, 27), pill: pill('quiet', 'Nothing to do'), need: false, changed: null, changes_2d: 0, sets: [],
+      call: { id: 'call:cmp_ss_np', kind: 'none', writes: [] }, none: 'Nothing to do. CPA $27 over 7 days, a hair over the $25 goal. A New people budget is never cut.' },
+  ],
+};
 
+/* ---------- Copper Kettle Pets (brand 3): 12 campaigns, almost all fine ---------- */
+const CK_NAMES = ['Evergreen | Treats', 'Evergreen | Chews', 'Holiday | Gift box', 'Retargeting | 30d', 'Video | UGC', 'Stills | Reviews', 'Creators | Pool',
+  'Bundle | 3 for 2', 'Puppy line', 'Senior line', 'Catalog | All', 'Search like | Broad'];
+const KETTLE = {
+  act: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', slug: 'copper-kettle-pets', meta_act: 'act_1003',
+  store: { day: '2026-12-10', label: 'MER online store only, yesterday', channels: ['Online store'], floor: 2.0,
+    y: { mer: 2.72, spend: 3120, revenue: 8490, orders: 205, new_customers: 120, cac: 26 }, d3: { mer: 2.65 }, d7: { mer: 2.58 }, online: null },
+  goal: { measure: 'cpa', goal: 30, says: 'CPA goal $30', cpa_line: 30 },
+  campaigns: CK_NAMES.map((name, i) => {
+    const budget = [400, 320, 300, 150, 280, 220, 50, 260, 180, 160, 500, 300][i];
+    const spend = Math.round(budget * 0.95), cpa = [24, 27, 22, 19, 29, 31, 28, 26, 33, 30, 27, 25][i], sales = Math.round(spend / cpa);
+    const base = { id: 'cmp_ck_' + i, name, type: i % 3 ? 'CBO' : 'ABO', meta: (i % 3 ? 'CBO' : 'ABO') + ', ' + (1 + (i % 3)) + ' ad sets', age_days: 30 + i * 5, is_new: false, budget,
+      y: W(spend, sales, cpa, sales < 3), d3: W(spend * 3, sales * 3, cpa), d7: W(spend * 7, sales * 7, cpa), changed: null, changes_2d: 0, sets: [] };
+    if (i === 2) return { ...base, need: true, pill: pill('good', 'Raise 20%'), sets: [set('as_ck_gift', 'Gift box | Broad', 300, base.y, base.d3, base.d7, pill('good', 'Raise'))],
+      call: { id: 'call:cmp_ck_2', kind: 'raise', campaign: { id: base.id, name, type: 'ABO' }, line: 'Raise Gift box | Broad 20%: $300 to $360',
+        why: 'CPA $22 over 3 and 7 days, under the $30 goal, store MER over the floor.', risk: null,
+        writes: [{ kind: 'budget', level: 'adset', object: 'as_ck_gift', name: 'Gift box | Broad', from: 300, to: 360, big: false, spent_today: 90, note: 'CPA $22, 3 days', suggest: false }],
+        yes: true, yes_label: 'Yes', your_call: false, basis: 'd3', mer: null, reads: [], cards: [], link: null, held: null, wait: null, nodata: false, thin: false } };
+    return { ...base, need: false, pill: pill('quiet', 'Nothing to do'), call: { id: 'call:' + base.id, kind: 'none', writes: [] }, none: `Nothing to do. CPA $${cpa} over 7 days against the $30 goal.` };
+  }),
+};
+
+const WORLD = [DARTEE, SUMMIT, KETTLE];
+const byAct = act => WORLD.find(b => b.act === act) || DARTEE;
+const BUDGET = {};
+for (const b of WORLD) for (const c of b.campaigns) { for (const s of c.sets || []) if (s.budget != null) BUDGET[s.id] = s.budget; for (const w of (c.call && c.call.writes) || []) if (w.kind === 'budget') BUDGET[w.object] = w.from; }
+const DEC = {}, RULE = {}, LAUNCH = {}, BRIEF = {};
+let N = 0;
+
+export function _resetSample() {
+  for (const k of Object.keys(DEC)) delete DEC[k];
+  for (const k of Object.keys(RULE)) delete RULE[k];
+  for (const k of Object.keys(LAUNCH)) delete LAUNCH[k];
+  for (const k of Object.keys(BRIEF)) delete BRIEF[k];
+  for (const b of WORLD) for (const c of b.campaigns) for (const w of (c.call && c.call.writes) || []) if (w.kind === 'budget') BUDGET[w.object] = w.from;
+}
+export const SAMPLE_ACTS = WORLD.map(b => b.act);
+
+/* ---------- reads ---------- */
 export function sampleChips() {
-  return { asOf: new Date().toISOString(), today: TODAY, slot: TODAY + ':am', window: WIN,
-    brands: Object.entries(BRANDS).map(([act_id, b]) => ({ act_id, name: b.name, slug: b.slug, mer: b.hero.mer, floor: b.hero.floor, goal_cpa: b.hero.goal_cpa,
-      budget_open: b.moves.filter(m => m.yes).length, decided: decided(act_id), decided_budget: Object.keys(DEC[act_id] || {}).filter(k => k.startsWith('budget:')).length, tw: !b.missing.length })),
+  return { asOf: TODAY + 'T13:05:00Z', today: TODAY, slot: TODAY + ':am', window: { from: '2026-12-10', to: '2026-12-10' },
+    brands: WORLD.map(b => ({ act_id: b.act, name: b.name, slug: b.slug, mer: b.store.y.mer, floor: b.store.floor, mer_label: b.store.label,
+      need: b.campaigns.filter(c => c.need).length, goal_cpa: b.goal.cpa_line })) };
+}
+export function sampleCalls(act, slot) {
+  const b = byAct(act);
+  const campaigns = b.campaigns.map(c => ({ ...c, meta_act: b.meta_act }));
+  const need = campaigns.filter(c => c.need).length;
+  const adds = campaigns.reduce((t, c) => t + ((c.call && c.call.writes) || []).filter(w => !w.suggest).reduce((s, w) => s + (w.kind === 'pause' ? -(w.from || 0) : (w.to || 0) - (w.from || 0)), 0), 0);
+  const lines = { brand_dartee: 'Raise Holiday, fix the Lizard ads, reset creator budgets.', brand_summit_sticks: 'Cut one test. One campaign could not be read.', brand_copper_kettle_pets: 'Raise the gift box. Everything else holds.' };
+  return { act_id: b.act, name: b.name, slot: slot || TODAY + ':am', today: TODAY, store: b.store, goal: b.goal,
+    account: { need, total: campaigns.length, line: lines[b.act] || '', adds: Math.round(adds), campaigns },
+    decisions: { ...(DEC[b.act] || {}) }, rules: { ...RULE } };
+}
+
+const HOL_STEPS = [
+  ['spend', 'Spend a day', 'money', 1299, 1082, 993, 'Raised twice', 'quiet', [749, 1091, 870, 1025, 923, 1299]],
+  ['cpm', 'CPM', 'money2', 32.76, 31.4, 31.31, 'Flat', 'quiet', [42.15, 28.86, 27.8, 30.86, 30.21, 32.76]],
+  ['freq', 'Frequency', 'num2', 1.2, 1.18, 1.17, 'Flat', 'quiet', [1.13, 1.16, 1.19, 1.18, 1.15, 1.2]],
+  ['ctr', 'CTR (link)', 'pct2', 0.0124, 0.0129, 0.0124, 'Flat', 'quiet', [0.0121, 0.0126, 0.0109, 0.0138, 0.0125, 0.0124]],
+  ['atc', 'ATC rate', 'pct', 0.237, 0.19, 0.217, 'Holding', 'quiet', [0.2, 0.22, 0.21, 0.18, 0.19, 0.237]],
+  ['co', 'Checkout rate', 'pct', 0.68, 0.64, 0.54, 'Climbing', 'good', [0.45, 0.5, 0.55, 0.6, 0.64, 0.68]],
+  ['cvr', 'CVR', 'pct', 0.073, 0.055, 0.05, 'Best day yet', 'good', [0.019, 0.046, 0.059, 0.037, 0.052, 0.073]],
+  ['cpa', 'CPA', 'money', 36, 44, 50, 'Under goal', 'good', [187, 50, 43, 60, 46, 36]],
+];
+function holidayCamp() {
+  const days = DAYS6.map((date, i) => { const o = { date }; for (const s of HOL_STEPS) o[{ atc: 'atc_rate', co: 'co_rate' }[s[0]] || s[0]] = s[8][i]; o.sales = Math.round(o.spend / o.cpa); o.revenue = Math.round(o.sales * 88); return o; });
+  return { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO', first_day: DAYS6[0], age_days: 6, goal_cpa: 44, scope: 'Whole campaign', days,
+    marks: [{ date: '2026-12-09', who: 'Justin', via: 'Ads Manager', text: 'Video $465 to $650, Stills $200 to $300. Cutoff set added at $100' },
+      { date: '2026-12-10', who: 'Cole', via: IN_APP, text: 'Video $650 to $780, Stills $300 to $360' }],
+    steps: HOL_STEPS.map(s => ({ key: s[0], label: s[1], unit: s[2], y: s[3], recent: s[4], all: s[5], recent_label: 'Last 3 days', all_label: 'All 6 days', status: { tone: s[7], text: s[6] }, used: s[0] === 'cpa' })),
+    proof: [{ text: 'Took a 20% raise yesterday and CPA got better', value: '$46 to $36' }, { text: 'MER online store only, 3 days', value: '2.49x' }, { text: 'Frequency on the main video', value: '1.1' }],
+    risk: 'One ad, 291 B, takes over 90% of the Video spend.',
+    ads: { total: 68, days: 6, line: '6 ads hold 83% of the spend or carry a flag.', rest: '62 more ads share 17% of the spend. 40 of them got under $30 in 6 days.',
+      top: [
+        { id: 'ad_da_291b', name: '291 B UGC', adset: 'Holiday | Video', adset_id: 'as_da_vid', flag: 'Most of the spend', spend: 3628, spend_y: 702, sales: 73, cpa: 50, first: 77, last: 73, meta: 90 },
+        { id: 'ad_da_453r105', name: '453 | R1-05', adset: 'Holiday | Video', adset_id: 'as_da_vid', flag: 'Mostly last click', spend: 682, spend_y: 60, sales: 15, cpa: 45, first: 4, last: 15, meta: 19 },
+        { id: 'ad_da_j01', name: 'j01 lizard flatlay', adset: 'Holiday | Stills', adset_id: 'as_da_sti', flag: 'Spend jumped yesterday', spend: 278, spend_y: 224, sales: 8, cpa: 35, first: 4, last: 8, meta: 9 },
+        { id: 'ad_da_v606', name: 'v6_06 checklist caiman', adset: 'Holiday | Stills', adset_id: 'as_da_sti', flag: 'Mostly last click', spend: 201, spend_y: 30, sales: 5, cpa: 40, first: 3, last: 5, meta: 5 },
+        { id: 'ad_da_453r210', name: '453 | R2-10', adset: 'Holiday | Video', adset_id: 'as_da_vid', flag: 'No sales yet', spend: 90, spend_y: 20, sales: 0, cpa: null, first: 0, last: 0, meta: 2 },
+        { id: 'ad_da_cutred', name: 'Cutoff | Red Dec 16', adset: 'Holiday | Cutoff Dec 16', adset_id: 'as_da_cut', flag: 'Too early', spend: 90, spend_y: 40, sales: 2, cpa: 45, first: 1, last: 2, meta: 3 }],
+      all: [['291 B UGC', 'Holiday | Video', 3628, 73], ['453 | R1-05', 'Holiday | Video', 682, 15], ['j01 lizard flatlay', 'Holiday | Stills', 278, 8], ['v6_06 checklist caiman', 'Holiday | Stills', 201, 5],
+        ['453 | R2-10', 'Holiday | Video', 90, 0], ['Cutoff | Red Dec 16', 'Holiday | Cutoff Dec 16', 90, 2], ['B21 gator gift', 'Holiday | Stills', 64, 2], ['B30 belt close', 'Holiday | Stills', 41, 1],
+        ['Cutoff | Black Dec 16', 'Holiday | Cutoff Dec 16', 31, 1], ['453 | R1-02', 'Holiday | Video', 22, 0], ['B08 holiday trio', 'Holiday | Stills', 18, 0], ['Cutoff | Green Dec 16', 'Holiday | Cutoff Dec 16', 12, 0]]
+        .map(([name, adset, spend, sales], i) => ({ id: 'ad_da_all' + i, name, adset, status: 'ACTIVE', spend, sales, cpa: sales ? Math.round(spend / sales) : null })) },
+    notes: [], errors: [] };
+}
+function genericCamp(b, c) {
+  const days = lastDays(7).map((date, i) => { const sp = Math.round((c.budget || 100) * (0.8 + (i % 3) * 0.1)), cpa = c.d7 && c.d7.cpa ? Math.round(c.d7.cpa * (0.85 + (i % 4) * 0.1)) : null;
+    return { date, spend: sp, sales: cpa ? Math.round(sp / cpa) : 0, revenue: cpa ? Math.round(sp / cpa) * 60 : 0, cpa, cpm: 20 + i, freq: 1.2 + i * 0.03, ctr: 0.011 + i * 0.0003, atc_rate: 0.08, co_rate: 0.5, cvr: 0.03 }; });
+  const last = days[days.length - 1];
+  const steps = [['spend', 'Spend a day', 'money'], ['cpm', 'CPM', 'money2'], ['freq', 'Frequency', 'num2'], ['ctr', 'CTR (link)', 'pct2'], ['atc', 'ATC rate', 'pct'], ['co', 'Checkout rate', 'pct'], ['cvr', 'CVR', 'pct'], ['cpa', 'CPA', 'money']]
+    .map(([key, label, unit]) => { const k = { atc: 'atc_rate', co: 'co_rate' }[key] || key; return { key, label, unit, y: last[k], recent: last[k], all: days[0][k], recent_label: 'Last 3 days', all_label: 'Last 7 days', status: { tone: 'quiet', text: 'Flat' }, used: key === 'cpa' }; });
+  const sets = c.sets && c.sets.length ? c.sets : [{ id: c.id + '_s', name: c.name + ' | Broad' }];
+  const top = sets.slice(0, 3).map((s, i) => ({ id: 'ad_' + s.id + '_' + i, name: s.name + ' ad ' + (i + 1), adset: s.name, adset_id: s.id, flag: i ? null : 'Most of the spend', spend: 300 - i * 80, spend_y: 40, sales: 6 - i * 2, cpa: Math.round((300 - i * 80) / Math.max(1, 6 - i * 2)), first: 5 - i, last: 6 - i * 2, meta: 8 - i }));
+  return { id: c.id, name: c.name, type: c.type, first_day: days[0].date, age_days: c.age_days, goal_cpa: b.goal.cpa_line, scope: 'Whole campaign', days, marks: [], steps,
+    proof: [{ text: 'CPA over 7 days', value: c.d7 && c.d7.cpa ? '$' + c.d7.cpa : '-' }], risk: null,
+    ads: { total: top.length, days: 7, line: 'The ads with the most spend.', rest: null, top, all: top.map(a => ({ id: a.id, name: a.name, adset: a.adset, status: 'ACTIVE', spend: a.spend, sales: a.sales, cpa: a.cpa })) },
+    notes: [], errors: [] };
+}
+export function sampleCamp(act, id) {
+  const b = byAct(act), c = b.campaigns.find(x => x.id === id);
+  if (!c) return { id, errors: ['No such campaign'] };
+  if (c.id === 'cmp_da_hol') return holidayCamp();
+  return genericCamp(b, c);
+}
+
+const DARTEE_LAUNCH = {
+  today: TODAY, line: 'Nothing is ready to launch today. 2 batches are late. 5 have no launch date.',
+  days: [['2026-12-11', 'Fri 11', ['454, 455, 456, 458 due from the makers']], ['2026-12-12', 'Sat 12', ['457 due']], ['2026-12-13', 'Sun 13', []], ['2026-12-14', 'Mon 14', []],
+    ['2026-12-15', 'Tue 15', []], ['2026-12-16', 'Wed 16', ['Cutoff ads end']], ['2026-12-17', 'Thu 17', ['Launch Close Out 454 and 455', 'Order-by ads off (459)']]]
+    .map(([date, label, items]) => ({ date, label, today: date === TODAY, items })),
+  rows: [
+    { id: 'card_448', n: 448, name: 'Christmas videos', sub: '6 ads, William', stage: 'Making', due: '2026-12-08', late: true, launch_on: null, goes: { campaign_id: 'cmp_da_hol', adset_id: 'as_da_vid', text: 'Holiday 2026 › Holiday | Video' }, can_launch: false },
+    { id: 'card_446', n: 446, name: 'Best dressed stills', sub: '8 ads, Justin', stage: 'Making', due: '2026-12-08', late: true, launch_on: null, goes: { campaign_id: 'cmp_da_hol', adset_id: 'as_da_sti', text: 'Holiday 2026 › Holiday | Stills' }, can_launch: false },
+    { id: 'card_456', n: 456, name: 'Links Lizard stills', sub: 'William', stage: 'Brief', due: TODAY, late: false, launch_on: null, goes: { campaign_id: 'cmp_da_liz', adset_id: 'as_da_liz', text: 'Links Lizard › Broad US' }, can_launch: false },
+    { id: 'card_457', n: 457, name: 'Links Lizard videos', sub: 'Nomaqhawe', stage: 'Brief', due: '2026-12-12', late: false, launch_on: null, goes: null, can_launch: false },
+    { id: 'card_454', n: 454, name: 'Close Out 20% stills', sub: 'Justin', stage: 'Brief', due: TODAY, late: false, launch_on: '2026-12-17', goes: null, can_launch: false },
+    { id: 'card_455', n: 455, name: 'Close Out 20% videos', sub: 'Ravo', stage: 'Brief', due: TODAY, late: false, launch_on: '2026-12-17', goes: null, can_launch: false },
+    { id: 'card_458', n: 458, name: 'Up & Down Collection', sub: 'William', stage: 'Review', due: TODAY, late: false, launch_on: null, goes: null, can_launch: false },
+    { id: 'card_459', n: 459, name: 'Order-by ads off', sub: 'Cole', stage: 'Ready', due: '2026-12-17', late: false, launch_on: '2026-12-17', goes: { campaign_id: 'cmp_da_hol', adset_id: null, text: 'Holiday 2026, all 3 ad sets' }, can_launch: true }],
+  targets: [{ campaign_id: 'cmp_da_hol', campaign: 'Holiday 2026', adset_id: 'as_da_vid', adset: 'Holiday | Video', text: 'Holiday 2026 › Holiday | Video' },
+    { campaign_id: 'cmp_da_hol', campaign: 'Holiday 2026', adset_id: 'as_da_sti', adset: 'Holiday | Stills', text: 'Holiday 2026 › Holiday | Stills' },
+    { campaign_id: 'cmp_da_liz', campaign: 'Links Lizard Collection | Drop', adset_id: 'as_da_liz', adset: 'Links Lizard | Broad US', text: 'Links Lizard › Broad US' },
+    { campaign_id: 'cmp_da_cre', campaign: 'Creators', adset_id: 'as_da_pool', adset: 'Pool', text: 'Creators › Pool' }],
+  creative: {
+    winners: [{ key: 'w:ad_da_j01', ad_id: 'ad_da_j01', name: 'j01 lizard flatlay', where: 'Holiday | Stills', line: 'Spend jumped to $224 yesterday. 8 sales in 6 days, CPA $35.', state: null, card: null },
+      { key: 'w:ad_da_291b', ad_id: 'ad_da_291b', name: '291 B UGC', where: 'Holiday | Video', line: '73 sales in 6 days. It takes over 90% of the Video spend.', state: null, card: null }],
+    fresh: [{ key: 'f:cmp_da_liz', level: 'campaign', id: 'cmp_da_liz', name: 'Links Lizard Collection | Drop', line: 'CPA $119 over 3 days against a $44 goal.', state: '456 and 457 are in brief, due today and Dec 12', cards: [456, 457] },
+      { key: 'f:as_da_vid', level: 'adset', id: 'as_da_vid', name: 'Holiday | Video', line: 'One ad takes over 90% of the spend.', state: '448 Christmas videos is late, due Dec 8', cards: [448] },
+      { key: 'f:as_da_sti', level: 'adset', id: 'as_da_sti', name: 'Holiday | Stills', line: 'Frequency 1.4 on the top 2 stills, CTR down 18% in 3 days.', state: null, cards: [] }] },
+};
+export function sampleLaunch(act) {
+  const b = byAct(act);
+  const base = b.act === 'brand_dartee' ? DARTEE_LAUNCH : { today: TODAY, line: 'Nothing is waiting to launch.', days: DARTEE_LAUNCH.days.map(d => ({ ...d, items: [] })), rows: [], targets: [], creative: { winners: [], fresh: [] } };
+  const rows = base.rows.map(r => ({ ...r, ...(LAUNCH[b.act + ':' + r.id] || {}) }));
+  const mark = x => (BRIEF[b.act + ':' + x.key] === 'make' ? { ...x, state: 'Brief started' } : x);
+  const keep = x => BRIEF[b.act + ':' + x.key] !== 'no';
+  return { ...base, rows, creative: { winners: base.creative.winners.filter(keep).map(mark), fresh: base.creative.fresh.filter(keep).map(mark) } };
+}
+export function sampleChannels(act) {
+  const b = byAct(act);
+  const m = c => ({ label: c[0], value: c[1], unit: c[2] });
+  const meta = b.act === 'brand_dartee' ? [['Spend', 1720, 'money'], ['Sales', 48, 'count'], ['Revenue', 3858, 'money'], ['CPA', 36, 'money']] : [['Spend', Math.round(b.store.y.spend * 0.8), 'money'], ['Sales', Math.round(b.store.y.orders * 0.4), 'count'], ['Revenue', Math.round(b.store.y.revenue * 0.4), 'money'], ['CPA', 28, 'money']];
+  return { day: '2026-12-10', channels: [
+    { key: 'meta', name: 'Meta', source: 'Triple Whale last click. Calls and changes happen here.', can: 'write', on: true, cells: meta.map(m) },
+    { key: 'google', name: 'Google', source: 'Pause and budget from here.', can: 'write', on: true, cells: [['Spend', 342, 'money'], ['Sales', 26, 'count'], ['Revenue', 2440, 'money'], ['CPA', 13, 'money']].map(m) },
+    { key: 'amazon', name: 'Amazon ads', source: 'Amazon’s own count. Read only.', can: 'read', on: b.store.channels.includes('Amazon') || b.act === 'brand_dartee', cells: [['Spend', 138, 'money'], ['Sales', 8, 'count'], ['Revenue', 448, 'money'], ['CPA', 17, 'money']].map(m) },
+    { key: 'email', name: 'Email', source: 'Klaviyo’s count so far. A campaign went to 13.8K people.', can: 'read', on: true, cells: [['Sales', 10, 'count'], ['Revenue', 877, 'money'], ['Campaigns', 662, 'money'], ['Flows', 216, 'money']].map(m) }] };
+}
+export function sampleChanges(act) {
+  const b = byAct(act);
+  if (b.act !== 'brand_dartee') return { from: '2026-12-08', rows: [{ at: '2026-12-09T15:00:00Z', who: 'Sam', via: 'Ads Manager', object: 'Test 409 | Putter video', level: 'adset', campaign: 'Testing | ABO', what: 'budget', from: 40, to: 60, money: true, after: 'Yesterday: $62 spent, 0 sales', flag: '3 changes in 2 days' }], more: null, errors: [] };
+  return { from: '2026-12-08', rows: [
+    { at: '2026-12-10T19:07:00Z', who: 'Cole', via: IN_APP, object: 'Holiday | Video', level: 'adset', campaign: 'Holiday 2026', what: 'budget', from: 650, to: 780, money: true, after: 'Yesterday: $774 spent, 22 sales, CPA $35', flag: null },
+    { at: '2026-12-10T19:07:00Z', who: 'Cole', via: IN_APP, object: 'Holiday | Stills', level: 'adset', campaign: 'Holiday 2026', what: 'budget', from: 300, to: 360, money: true, after: 'Yesterday: $404 spent, 11 sales, CPA $37', flag: null },
+    { at: '2026-12-10T22:10:00Z', who: 'Justin', via: 'Ads Manager', object: 'Links Lizard Collection | Drop', level: 'campaign', campaign: 'Links Lizard Collection | Drop', what: 'budget', from: 75, to: 100, money: true, after: 'Yesterday: $105 spent, 2 sales', flag: '3 changes in 2 days' },
+    { at: '2026-12-09T20:02:00Z', who: 'Justin', via: 'Ads Manager', object: 'Holiday | Video', level: 'adset', campaign: 'Holiday 2026', what: 'budget', from: 465, to: 650, money: true, after: null, flag: null },
+    { at: '2026-12-09T06:00:00Z', who: 'Cole', via: IN_APP, object: '[MD] CBO # 2', level: 'campaign', campaign: '[MD] CBO # 2', what: 'budget', from: 188, to: 150, money: true, after: 'Yesterday: $158 spent, 3 sales', flag: null }],
+    more: '13 smaller changes: 4 Cutoff ads and 2 creator ads launched.', errors: [] };
+}
+export function sampleScore(act) {
+  const b = byAct(act);
+  if (b.act !== 'brand_dartee') return { line: 'No past calls to read yet.', items: [] };
+  return { line: '1 of 2 calls that can be read worked.', items: [
+    { at: '2026-12-08', result: 'worked', text: 'Dec 8: raised Caleb Griffin $9 to $11', proof: 'CPA $26 over 7 days, goal $44' },
+    { at: '2026-12-09', result: 'did_not', text: 'Dec 9: raised Jett Slepak $10 to $12', proof: '$118 spent, 1 sale in 7 days' },
+    { at: '2026-12-10', result: 'too_early', text: 'Dec 10: raised Holiday Video and Stills 20%', proof: 'First full day is today' },
+    { at: '2026-12-10', result: 'undone', text: 'Dec 10: cut Links Lizard $100 to $75', proof: 'Raised back 4 hours later, nothing to read' }] };
+}
+export function sampleNow(act) {
+  const b = byAct(act);
+  return { part: 'now', act_id: b.act, name: b.name, today: TODAY, hour: 14,
+    now: { today_so_far: { revenue: 2410, orders: 31, spend: 1120, mer: 2.15 }, normal_by_now: { revenue: 3020, orders: 40, spend: 1150, mer: 2.63 }, normal_day: { revenue: 5200, orders: 70, spend: 2000, mer: 2.6 },
+      vs: { revenue: 0.8, orders: 0.78, spend: 0.97, mer: 0.82 }, share_of_day: 0.58, curve: 'the hourly curve of the last 5 days', last3h: { orders: 6, normal: 7 }, notes: [] },
+    signs: [{ level: 'med', metric: 'revenue', text: 'Revenue is at 80% of a normal day by this hour ($2,410 vs about $3,020).' }],
+    budgets: b.campaigns.slice(0, 4).filter(c => c.budget).map(c => ({ id: c.id, level: 'campaign', name: c.name, campaign: c.name, type: c.type, budget: c.budget, spend: Math.round(c.budget * 0.6), pace: 0.6, ctr: 0.012, cpm: 22, atc: 12, normal: c.budget, flag: null })),
     errors: [] };
 }
-/** GET /api/buying-checkin?act= : the calls half (store MER and goals, budget moves, this check-in's decisions). */
-export function sampleCalls(act, slot) {
-  const b = BRANDS[act] || BRANDS.brand_northlake_golf;
-  const x = b.hero;
-  return { part: 'calls', asOf: new Date().toISOString(), today: TODAY, slot: slot || TODAY + ':am', act_id: act, name: b.name, window: WIN,
-    hero: { mer: x.mer, floor: x.floor, scope: x.scope, goal_cpa: x.goal_cpa, goal_roas: x.goal_roas },
-    moves: b.moves, decisions: { ...((DEC[act] || {})) }, rules: { ...RULES }, errors: [] };
-}
-/** GET /api/buying-checkin?act=&part=why : the why half (store hero, funnel, credit). */
-export function sampleWhy(act) {
-  const b = BRANDS[act] || BRANDS.brand_northlake_golf;
-  return { part: 'why', asOf: new Date().toISOString(), act_id: act, name: b.name, window: WIN, prev: PREV, hero: b.hero,
-    funnel: { cur: funnel(b.cur), prev: funnel(b.prev), weak: b.weak, read: b.read, not_wired: ['checkouts'] }, attr: b.attr,
-    missing: b.missing, errors: [] };
-}
-/** Both halves in one (?part=all). */
-export function sampleBrand(act, slot) { return { ...sampleCalls(act, slot), ...sampleWhy(act), part: 'all', slot: slot || TODAY + ':am', decisions: { ...((DEC[act] || {})) }, rules: { ...RULES } }; }
 
-/* the writes, in memory */
-const BUDGET = {};
-for (const b of Object.values(BRANDS)) for (const m of b.moves) BUDGET[m.object] = m.from;
-let N = 0;
+/* ---------- writes, in memory ---------- */
 export function sampleWrite(name, body = {}) {
   const ok = x => Promise.resolve({ ok: true, ...x });
   if (name === 'meta.check') {
     const from = BUDGET[body.object];
-    const step = body.kind === 'budget' && from != null ? [{ field: 'daily_budget', from: from * 100, to: Math.round(body.amount * 100) }] : [];
+    const step = body.kind === 'budget' && from != null ? [{ field: 'daily_budget', from: from * 100, to: Math.round(body.amount * 100) }] : [{ field: 'status', from: 'ACTIVE', to: 'PAUSED' }];
     return ok({ before: body.kind === 'budget' ? { daily_budget: from != null ? from * 100 : null } : { status: 'ACTIVE' }, step, summary: 'Sample check.' });
   }
   if (name === 'meta.write') {
     if (body.kind === 'budget') BUDGET[body.object] = body.amount;
-    return ok({ write: 'mw_sample' + (++N), summary: body.kind === 'budget' ? `Sample: budget set to $${body.amount}/day.` : 'Sample: turned off.' });
+    return ok({ write: 'mw_sample' + (++N), summary: body.kind === 'budget' ? `Sample: budget set to $${body.amount} a day.` : 'Sample: turned off.' });
   }
   if (name === 'meta.undo') return ok({ summary: 'Sample: put back.' });
   if (name === 'checkin.decide') {
@@ -111,46 +293,15 @@ export function sampleWrite(name, body = {}) {
     else d[body.move_id] = { kind: body.kind || null, decision: body.decision, note: body.note || null, write_id: body.write_id || null, by: 'sam@example.com', at: new Date().toISOString() };
     return ok({ decision: d[body.move_id] || null });
   }
-  if (name === 'checkin.rule') {
-    if (body.answer === 'clear') delete RULES[body.key]; else RULES[body.key] = { decision: body.answer, by: 'sam@example.com', at: new Date().toISOString() };
-    return ok({ rule: RULES[body.key] || null });
+  if (name === 'checkin.rule') { if (body.answer === 'clear') delete RULE[body.key]; else RULE[body.key] = { decision: body.answer }; return ok({}); }
+  if (name === 'checkin.launch') {
+    const k = body.act + ':' + (String(body.card).startsWith('card_') ? body.card : 'card_' + body.card);
+    const cur = LAUNCH[k] || {};
+    if ('launch_on' in body) cur.launch_on = body.launch_on || null;
+    if (body.campaign_id) { const t = DARTEE_LAUNCH.targets.find(x => x.campaign_id === body.campaign_id && x.adset_id === (body.adset_id || null)) || DARTEE_LAUNCH.targets.find(x => x.campaign_id === body.campaign_id); cur.goes = t ? { campaign_id: t.campaign_id, adset_id: t.adset_id, text: t.text } : null; }
+    LAUNCH[k] = cur;
+    return ok({ card: body.card, ...cur });
   }
-  return ok({});
-}
-export const _resetSample = () => { DEC = {}; RULES = {}; };
-
-/* ---------- the morning read and the afternoon read (part=day, part=now) ---------- */
-const W = (spend, sales, rev, o = {}) => ({ spend, sales, revenue: rev, cpa: sales > 0 ? Math.round(spend / sales * 100) / 100 : null, roas: spend > 0 ? Math.round(rev / spend * 100) / 100 : null,
-  first: Math.round(sales * 1.15), first_roas: null, meta_sales: Math.round(sales * 1.35), meta_roas: null, ctr: 0.013, cpm: 18.4, freq: 1.6, hook: null, hold: null, atc: Math.round(sales * 4.2), checkouts: Math.round(sales * 1.9), ...o });
-const AD = (id, name, y, d3, d7, o = {}) => ({ level: 'ad', id, name, status: 'ACTIVE', y, d3, d7, video: false, tired: null, wait: null, ...o });
-export function sampleDay(act) {
-  const b = BRANDS[act] || BRANDS.brand_northlake_golf;
-  const k = b.hero.goal_cpa || 40;
-  const v1 = AD('ad_s1', '412 B | Wedge video', W(310, 7, 820, { hook: 0.31, hold: 0.22, ctr: 0.011, freq: 2.6 }), W(930, 17, 2300), W(2150, 44, 5600), { video: true, tired: { ctr_from: 0.016, ctr_to: 0.011, freq_from: 1.7, freq_to: 2.6, drop: 0.31 } });
-  const s1 = AD('ad_s2', '415 A | Gift still', W(140, 4, 520), W(390, 9, 1200), W(880, 21, 2700));
-  const n1 = AD('ad_s3', '420 C | New hook', W(38, 0, 0), W(52, 0, 0), W(52, 0, 0), { wait: { days: 2, left: Math.round(2 * k - 52) } });
-  const set = (id, name, ads, o = {}) => ({ level: 'adset', id, name, status: 'ACTIVE', budget: null, ads, y: sum(ads, 'y'), d3: sum(ads, 'd3'), d7: sum(ads, 'd7'), ...o });
-  const sum = (rows, w) => { const t = rows.reduce((a, r) => { a.s += r[w].spend; a.o += r[w].sales; a.r += r[w].revenue; return a; }, { s: 0, o: 0, r: 0 }); return W(t.s, t.o, t.r); };
-  const sets = [set('as_1', 'Holiday | Everyone', [v1, s1]), set('as_2', 'Test 420 | Hooks', [n1], { budget: 40 })];
-  const camp = { level: 'campaign', id: 'cmp_1', name: 'Holiday | CBO', status: 'ACTIVE', budget: 620, sets, y: sum(sets, 'y'), d3: sum(sets, 'd3'), d7: sum(sets, 'd7') };
-  const all = { y: camp.y, d3: camp.d3, d7: camp.d7 };
-  const slim = (x, share) => ({ id: x.id, name: x.name, adset: 'Holiday | Everyone', campaign: 'Holiday | CBO', video: x.video, y: x.y, d3: x.d3, d7: x.d7, tired: x.tired, wait: x.wait, share });
-  return { part: 'day', act_id: act, name: b.name, day: '2026-12-08', windows: { y: ['2026-12-08', '2026-12-08'], d3: ['2026-12-06', '2026-12-08'], d7: [WIN.from, WIN.to] },
-    goal_cpa: b.hero.goal_cpa, goal_roas: b.hero.goal_roas, floor: b.hero.floor,
-    store: { y: { mer: b.hero.mer != null ? b.hero.mer + 0.12 : null, sales: 4410, spend: 1900, orders: 61, new_pct: 0.74 }, d3: { mer: b.hero.mer, sales: 12900, spend: 5800, orders: 180, new_pct: 0.76 }, d7: { mer: b.hero.mer, sales: b.hero.store_sales, spend: b.hero.all_spend, orders: 420, new_pct: b.hero.new_pct } },
-    ads: all, campaigns: [camp],
-    creative: { spend7: camp.d7.spend, carriers: [slim(v1, 0.7), slim(s1, 0.29), slim(n1, 0.02)], concepts: [{ test: '412', ads: 1, spend: 2150, sales: 44, cpa: 48.86, roas: 2.6, share: 0.7, top: { id: v1.id, name: v1.name } }, { test: '415', ads: 1, spend: 880, sales: 21, cpa: 41.9, roas: 3.07, share: 0.29, top: { id: s1.id, name: s1.name } }],
-      tired: [slim(v1, 0.7)], waiting: [slim(n1, 0.02)], winners: [slim(s1, 0.29)] },
-    missing: [], errors: [] };
-}
-export function sampleNow(act) {
-  const b = BRANDS[act] || BRANDS.brand_northlake_golf;
-  return { part: 'now', act_id: act, name: b.name, today: TODAY, hour: 14,
-    now: { today_so_far: { revenue: 1120, orders: 16, spend: 640, mer: 1.75 }, normal_by_now: { revenue: 1810, orders: 25, spend: 690, mer: 2.62 }, normal_day: { revenue: 3100, orders: 43, spend: 1200, mer: 2.6 },
-      vs: { revenue: 0.62, orders: 0.64, spend: 0.93, mer: 0.67 }, share_of_day: 0.58, curve: 'Triple Whale hourly curve, last 5 days', last3h: { orders: 0, normal: 4.2 }, notes: [] },
-    signs: [{ level: 'high', metric: 'orders', text: 'No orders in the last 3 hours, when a normal day has about 4 in those hours. Check the checkout and the site.' },
-      { level: 'med', metric: 'revenue', text: 'Revenue is behind: 62% of a normal day by this hour ($1,120 vs about $1,810).' }],
-    budgets: [{ id: 'budget:campaign:cmp_nl_hol', level: 'campaign', name: 'Holiday | CBO', campaign: 'Holiday | CBO', type: 'CBO', budget: 620, spend: 402, pace: 0.65, ctr: 0.012, cpm: 19.1, atc: 31, normal: 614, flag: null },
-      { id: 'budget:campaign:cmp_nl_cat', level: 'campaign', name: 'Catalog test', campaign: 'Catalog test', type: 'CBO', budget: 200, spend: 196, pace: 0.98, ctr: 0.008, cpm: 24.2, atc: 6, normal: 199, flag: { level: 'med', text: 'Spent 98% of its $200 budget by 2pm: it will sit out the evening.' } }],
-    errors: [] };
+  if (name === 'checkin.brief') { BRIEF[body.act + ':' + body.key] = body.answer; return ok({ key: body.key, answer: body.answer, card: body.answer === 'make' ? { id: 'card_sample', n: 999 } : null }); }
+  return ok({ sample: true });
 }
