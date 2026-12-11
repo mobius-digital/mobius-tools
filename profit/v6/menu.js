@@ -314,6 +314,35 @@ export const EMAIL_V7 = { label: 'Email / SMS', tabs: [t('overview', 'Overview')
 /* The new look only (Cole, Dec 4: "funnel should be its own page"): Store gains Funnel after Website. The old look keeps
    Sales, Products and Website, its funnel inside Website, unchanged. */
 export const STORE_V7 = { tabs: TABS_V7.store };
+/* Plain titles (Dec 11 2026, Cole: "anyone opens a tab and knows what it answers"). The new look only: the page title
+   is the tab's own plain name, not the area's name repeated on every tab ("Ads" on all six Ads tabs). The question the
+   page answers stays in the line under the tabs (kit pageAsk). A tab not listed keeps the title its page sets.
+   Keyed 'line/tab'. router.js passes it to the frame, which keeps it over the page's own setHead title. */
+export const TITLES_V7 = {
+  'sale-day/index': 'Today against the sale plan',
+  'ads/channels': 'All ad platforms', 'ads/meta': 'Meta ads', 'ads/google': 'Google ads', 'ads/tiktok': 'TikTok ads',
+  'ads/amazon': 'Amazon ads', 'ads/orders': 'Who got credit for each order',
+  'creative/overview': 'Ads at a glance', 'creative/what-works': 'Every ad and how it sells', 'creative/tests': 'Ad tests and winners',
+  'creators/overview': 'Creator program', 'creators/review': 'Creator videos to review',
+  'creators/videos': 'Creator videos running as ads', 'creators/people': 'Every creator',
+  'email/overview': 'What email and texts sell', 'email/campaigns': 'Every email and text we sent',
+  'email/flows': 'Automatic emails (flows)', 'email/themes': 'Offers, subject lines and tests', 'email/health': 'Email list health',
+  'store/sales': 'Store sales', 'store/products': 'Products and what sells together', 'store/offers': 'Discounts and offers',
+  'store/website': 'Website visits and sales', 'store/funnel': 'Where shoppers drop off',
+  'customers/value': 'What a customer is worth', 'customers/repeat': 'Who comes back to buy again',
+  'customers/paths': 'What customers buy next', 'customers/groups': 'Customer groups',
+  'plan/pace': 'This month against the plan', 'plan/profit': 'Profit after ad spend and costs',
+  'reports/overview': 'Every report this brand gets', 'reports/daily': 'Daily report', 'reports/weekly': 'Weekly report',
+  'reports/monthly': 'Monthly report', 'reports/recaps': 'Sale recaps',
+  'board/index': 'Ads being made', 'calendar/index': 'Sales, launches and sends', 'files/index': 'Photos and ad files',
+  'changes/index': 'What we changed and what happened',
+  'all-brands/index': 'Every brand today', 'all-brands/pacing': 'Each brand’s pace this month',
+  'production/index': 'Ads being made, every brand',
+  'tracking/index': 'Ad link tags', 'tracking/pixel': 'Our visit pixel', 'tracking/coverage': 'Where each order came from',
+  'tracking/compare': 'Our tracking next to Triple Whale',
+};
+/** The plain title for a tab in the new look, or null (the page's own title stands). */
+export const plainTitle = (line, tab, v7 = isV7()) => (v7 && TITLES_V7[line + '/' + tab]) || null;
 const shape = (l, brand) => (l.id === 'email' && isV7() ? { ...l, ...EMAIL_V7, count: null }
   : { ...l, ...(isV7() && TEXT_V7[l.id] ? { text: TEXT_V7[l.id] } : {}), tabs: tabsFor(l, brand), count: null });
 

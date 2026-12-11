@@ -99,9 +99,14 @@ export function unitize(s) {
 /** A card. sub: the plain sentence under the title, what the card shows (DESIGN 5o: every card has one, or an answer).
     answer: the one-line read of the numbers. how: the "How it's calculated" fold at the foot of the card (a string, a
     list of strings, or { text, limits }); it always sits last, whatever the page appends after. */
-export function card({ title, win, answer, sub, how, cls = '', ai = false, head = null, id } = {}) {
+/** own: the card keeps its own dates whatever the date picker says (all order history, Klaviyo's last 90 days...). Its
+    window pill then carries a lock and says so on hover, the way the top bar's locked pill does for a whole page. */
+export function card({ title, win, answer, sub, how, cls = '', ai = false, head = null, id, own = false } = {}) {
   const el = h('section', { class: 'l7-card' + (ai ? ' l7-ai' : '') + (cls ? ' ' + cls : ''), 'aria-label': typeof title === 'string' ? title : null, id: id || null });
-  if (title || win || head) el.append(h('div', { class: 'l7-card-h' }, typeof title === 'string' ? h('h2', null, title) : title, head, win ? h('span', { class: 'l7-win' }, win) : null));
+  const winEl = !win ? null : own
+    ? h('span', { class: 'l7-win l7-own', title: 'Not the dates at the top: this card always reads ' + (typeof win === 'string' ? win.charAt(0).toLowerCase() + win.slice(1) : 'its own dates') + '.' }, ic('lock'), h('span', null, win))
+    : h('span', { class: 'l7-win' }, win);
+  if (title || win || head) el.append(h('div', { class: 'l7-card-h' }, typeof title === 'string' ? h('h2', null, title) : title, head, winEl));
   if (sub) el.append(h('p', { class: 'l7-csub' }, sub));
   if (answer) el.append(h('p', { class: 'l7-ans' }, answer));
   if (how) {

@@ -157,7 +157,7 @@ export default {
     storeStyles();
     if (d.agency) { ctx.setHead({ title: SALES_T() }); el.append(empty({ title: 'Pick a brand', text: 'Store pages read one brand at a time. Pick one at the top.' })); return; }
     const s = d.sales;
-    ctx.setHead({ title: SALES_T(), sub: isV7() ? 'Store sales and Store MER' : null, asOf: s.asOf, sources: [{ id: s.source ? s.source.id : 'shopify', name: s.source ? s.source.name : 'Shopify', asOf: s.asOf ? Date.parse(s.asOf) : null, state: s.state === 'error' ? 'error' : 'ok' }] });
+    ctx.setHead({ title: SALES_T(), asOf: s.asOf, sources: [{ id: s.source ? s.source.id : 'shopify', name: s.source ? s.source.name : 'Shopify', asOf: s.asOf ? Date.parse(s.asOf) : null, state: s.state === 'error' ? 'error' : 'ok' }] });
     if (s.state === 'not_connected') { el.append(empty({ title: 'The store is not connected', text: 'Connect Shopify or Triple Whale in Brand settings to see store sales.', icon: 'plug' })); return; }
     /* the new look: its own page on the v7 kit (sales7.js) */
     if (isV7()) {

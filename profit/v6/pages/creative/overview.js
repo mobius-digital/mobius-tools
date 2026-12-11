@@ -168,7 +168,7 @@ function weeksCard(d) {
   const wk = weekColumns(d.meta.data ? d.meta.data.weeks : []);
   const total = wk.reduce((t, x) => t + (x.launched || 0), 0);
   const last = wk[wk.length - 1];
-  const c = card({ title: 'New Meta ads by week', win: 'Last 12 weeks', answer: wk.length ? plural(total, 'new ad') + ' in 12 weeks' + (last ? ', ' + last.launched + ' in the week of ' + md(last.date) + '.' : '.') : 'No weekly read for Meta yet.' });
+  const c = card({ title: 'New Meta ads by week', win: 'Last 12 weeks', own: true, answer: wk.length ? plural(total, 'new ad') + ' in 12 weeks' + (last ? ', ' + last.launched + ' in the week of ' + md(last.date) + '.' : '.') : 'No weekly read for Meta yet.' });
   if (!wk.length) { c.append(note('This chart needs Meta ad rows by week. It fills after the nightly Meta read.')); return c; }
   const points = wk.map(x => ({ label: md(x.date), value: x.launched || 0, tip: { t: 'Week of ' + md(x.date), v: plural(x.launched || 0, 'new ad'), s: x.fresh != null ? pct(x.fresh) + ' of spend on new ads' : null } }));
   c.append(withTable(barChart({ points, axis: v => String(Math.round(v)), height: 200, bestLabel: 'Most new ads' }),

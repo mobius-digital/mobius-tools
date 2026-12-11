@@ -63,7 +63,7 @@ function draw(ctx, d) {
   const named = d.named || { tests: [], error: null };
   const paint = () => { const back = holdFocus(holder); holder.replaceChildren(campaignCard(ctx, d, S, st, paint, named)); back(); };
   paint();
-  const flows = card({ title: 'Flow tests', win: KL90, sub: 'Flows that send two versions to see which works better, like a welcome series with two openings.' });
+  const flows = card({ title: 'Flow tests', win: KL90, own: true, sub: 'Flows that send two versions to see which works better, like a welcome series with two openings.' });
   flows.append(note('Flow splits are not read yet. Each flow\u2019s messages and their results are on the Flows tab.'));
   page.append(holder, flows, note('Landing page tests come later. For now, a page test shows here only when it runs as a Klaviyo A/B test.'), howFold([...HOW.tests, ...TEST_HOW_NAMED, HOW.common[0]]));
   return page;
@@ -77,7 +77,7 @@ const TEST_HOW_NAMED = [
 ];
 
 function campaignCard(ctx, d, S, st, paint, named) {
-  const c = card({ title: 'Campaign tests', win: KL90, sub: 'Campaigns sent as an A/B test, each version side by side and the winner called when it is clear.' });
+  const c = card({ title: 'Campaign tests', win: KL90, own: true, sub: 'Campaigns sent as an A/B test, each version side by side and the winner called when it is clear.' });
   if (S.state !== 'ok') { c.append(note(S.state === 'refused' || S.state === 'busy' ? unreadWords(S) : 'The test read did not load: ' + S.why + '. Try again in about a minute.')); return c; }
   const tests = testsOf(d.tests.data, d.rows);
   if (!tests.length) { c.append(note('No campaign in ' + KL90 + ' ran an A/B test. Set one up in Klaviyo when you build a campaign, and it shows here once it sends.')); return c; }

@@ -70,7 +70,7 @@ function groupCards(d, st, now, was, W, win, before, paint) {
   const t = themeOf(st.by);
   const groups = groupsOf(now, st.by, was);
   const BW = before ? spanText(before.from, before.to) : 'the period before';
-  const c = card({ title: 'Sends by ' + t.label.toLowerCase(), win: st.view === 'time' ? 'Last 12 weeks' : W, answer: st.view === 'time' ? 'Each point is one week of sends. The dates at the top do not change these lines.' : themeSentence(groups, st.by) });
+  const c = card({ title: 'Sends by ' + t.label.toLowerCase(), win: st.view === 'time' ? 'Last 12 weeks' : W, own: st.view === 'time', answer: st.view === 'time' ? 'Each point is one week of sends. The dates at the top do not change these lines.' : themeSentence(groups, st.by) });
   const by = seg({ label: 'Group by', value: st.by, items: THEME_BY.map(x => ({ id: x.id, label: x.label })), onChange: v => { st.by = v; st.group = null; setParam('by', v === 'offer' ? null : v); setParam('group', null); paint(); } });
   const view = seg({ label: 'Show', value: st.view, items: [{ id: 'table', label: 'Table' }, { id: 'time', label: 'Over time' }], onChange: v => { st.view = v; setParam('view', v === 'time' ? 'time' : null); paint(); } });
   [...by.querySelectorAll('button')].forEach(b => (b.dataset.fk = 'by:' + b.dataset.id));
@@ -156,7 +156,7 @@ function timingCard(d, st, paint) {
   const rows = d.rows.filter(r => r.sent >= from);
   const T = timingOf(rows, st.timing);
   const best = T.rows.filter(r => r.enough && r.spr != null).sort((a, b) => b.spr - a.spr)[0];
-  const c = card({ title: 'When sends do best', win: 'Last 90 days', answer: best ? best.label + ' sends earned the most per recipient: ' + cents(best.spr) + ', against ' + cents(T.avg.spr) + ' for the average send.' : null });
+  const c = card({ title: 'When sends do best', win: 'Last 90 days', own: true, answer: best ? best.label + ' sends earned the most per recipient: ' + cents(best.spr) + ', against ' + cents(T.avg.spr) + ' for the average send.' : null });
   const pick = seg({ label: 'Group sends by', value: st.timing, items: TIMING_BY.map(x => ({ id: x.id, label: x.label })), onChange: v => { st.timing = v; setParam('timing', v === 'hour' ? 'hour' : null); paint(); } });
   [...pick.querySelectorAll('button')].forEach(b => (b.dataset.fk = 'timing:' + b.dataset.id));
   c.append(h('div', { class: 'cx-tools' }, pick));
