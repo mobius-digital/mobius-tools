@@ -32,7 +32,7 @@ jobs:
       SITE: https://mobiuslocus.com/profit/v6/
       API: https://mobius-account-health.mobius-digital.workers.dev
       BACKOFFICE_TOKEN: ${{ secrets.BACKOFFICE_TOKEN }}
-      SLACK_UPTIME_WEBHOOK: ${{ secrets.SLACK_UPTIME_WEBHOOK }}
+      SLACK_UPTIME_WEBHOOK: ''   # Cole 12-11: no Slack messages; results show on the Back office page
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Check and record
