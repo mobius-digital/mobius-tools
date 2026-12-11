@@ -50,9 +50,9 @@ export const ribbon = (x0, x1, y0, y1, t) => {
 };
 
 /** sankey({ left, right, links, pick, onPick, onPickRight, tip, label, height, quiet })
-    left / right: [{ id, label, value, sub, short (the sub on a phone) }]; links: [{ from, to, value }]; pick: the left id in ember; quiet: right ids
-    drawn as a neutral stripe (Other products). tip(link) -> { t, v, s }; nodeTip(node, side) -> { t, v, s }. */
-export function sankey({ left = [], right = [], links = [], pick = null, onPick, onPickRight, tip, nodeTip, label = 'Flow', height = 320, quiet = [], narrow = false } = {}) {
+    left / right: [{ id, label, value, sub, short (the sub on a phone) }]; links: [{ from, to, value }]; pick: the left id in ember;
+    then: the picked right id (its label pressed); quiet: right ids drawn neutral and never pickable (Other products). tip(link) -> { t, v, s }; nodeTip(node, side) -> { t, v, s }. */
+export function sankey({ left = [], right = [], links = [], pick = null, then = null, onPick, onPickRight, tip, nodeTip, label = 'Flow', height = 320, quiet = [], narrow = false } = {}) {
   const lay = sankeyLayout({ left, right, links, height, slot: narrow ? 46 : SLOT });
   const W = 1000, XL = narrow ? 400 : 300, XR = narrow ? 600 : 700, NW = narrow ? 14 : 10;
   const box = h('div', { class: 'l7-sk' + (narrow ? ' narrow' : ''), role: 'group', 'aria-label': label, style: `height:${lay.H}px` });
@@ -63,17 +63,18 @@ export function sankey({ left = [], right = [], links = [], pick = null, onPick,
   const svgBox = h('div', { class: 'l7-sk-svg', 'aria-hidden': 'true' });
   svgBox.innerHTML = `<svg viewBox="0 0 ${W} ${lay.H}" preserveAspectRatio="none">${paths}${rects}</svg>`;
   const lbl = (n, side) => {
-    const mid = n.y + n.h / 2;
+    /* a node thinner than its label: centre the label in the node's slot, so the first label never pokes above the chart */
+    const mid = n.h < (narrow ? 46 : SLOT) ? n.y + (narrow ? 46 : SLOT) / 2 : n.y + n.h / 2;
     const style = side === 'l' ? `right:${100 - XL / 10}%;top:${mid}px` : `left:${(XR + NW) / 10}%;top:${mid}px`;
-    const on = side === 'l' ? n.id === pick : reach.has(n.id);
-    const act = side === 'l' ? onPick : onPickRight && reach.has(n.id) ? onPickRight : null;
+    const on = side === 'l' ? n.id === pick : n.id === then && reach.has(n.id);
+    const act = side === 'l' ? onPick : onPickRight && reach.has(n.id) && !quiet.includes(n.id) ? onPickRight : null;
     const sub = narrow && n.short ? n.short : n.sub;
     const body = [h('b', null, n.label), sub ? h('small', null, sub) : null];
-    const el = act ? h('button', { type: 'button', class: 'l7-sk-t ' + side + (on ? ' on' : ''), style, 'aria-pressed': String(on), 'data-fk': 'sk:' + side + ':' + n.id, onclick: () => act(n) }, ...body)
+    const el = act ? h('button', { type: 'button', class: 'l7-sk-t ' + side + (on ? ' on' : ''), style, 'aria-pressed': String(on), 'data-fk': 'sk:' + side + ':' + n.id, onclick: () => { hideTip(); act(n); } }, ...body)
       : h('span', { class: 'l7-sk-t ' + side + (on ? ' on' : ''), style, tabindex: nodeTip ? '0' : null }, ...body);
     if (nodeTip) {
       const show = () => { const r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, nodeTip(n, side)); };
-      el.addEventListener('pointerenter', show); el.addEventListener('focus', show);
+      el.addEventListener('pointerenter', show); el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(); });
       el.addEventListener('pointerleave', hideTip); el.addEventListener('blur', hideTip);
     }
     return el;

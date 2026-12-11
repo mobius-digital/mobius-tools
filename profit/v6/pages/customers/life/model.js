@@ -246,10 +246,14 @@ export function pathFlows(P, { top = 5, next = 6 } = {}) {
     if (l) l.value += r.people; else links.push({ from: r.from, to, value: r.people });
   }
   const other = links.filter(l => l.to === OTHER_NEXT).reduce((t, l) => t + l.value, 0);
-  const left = firsts.map(x => ({ id: x.id, label: name(x.id), value: starting(x.id), first: x.people, sub: count(starting(x.id)) + ' of ' + count(x.people) + ' came back', short: count(starting(x.id)) + ' back' }))
+  const gone = id => !!(P.retired && P.retired[id]);
+  const not = id => (gone(id) ? 'Not sold now, ' : '');
+  const left = firsts.map(x => ({ id: x.id, label: name(x.id), retired: gone(x.id), value: starting(x.id), first: x.people, sub: not(x.id) + count(starting(x.id)) + ' of ' + count(x.people) + ' came back', short: count(starting(x.id)) + ' back' }))
     .filter(n => links.some(l => l.from === n.id));
-  const right = [...named.map(id => ({ id, label: name(id), value: 0, sub: count(inflow[id]) + ' people' })),
-    ...(other ? [{ id: OTHER_NEXT, label: 'Other products', value: 0, sub: count(other) + ' people' }] : [])];
+  /* a right node's count adds the bands into it: one person who started with two products counts in both, so it says
+     "next buys", not people */
+  const right = [...named.map(id => ({ id, label: name(id), retired: gone(id), value: 0, sub: not(id) + count(inflow[id]) + ' next buys' })),
+    ...(other ? [{ id: OTHER_NEXT, label: 'Other products', value: 0, sub: count(other) + ' next buys' }] : [])];
   return { left, right, links: links.filter(l => left.some(n => n.id === l.from)), quiet: [OTHER_NEXT] };
 }
 /** The path table: started with, next bought, people, share of who started there (5 or more people). */

@@ -18,7 +18,7 @@
    Reads: /api/customers (journey.lifecycle.paths). Read only. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, rankBars, stateChip, table7, seg } from '../../kit/v7.js';
+import { card, rankBars, stateChip, table7, seg, startDock } from '../../kit/v7.js';
 import { sankey } from '../../kit/sankey.js';
 import { note, howFold, holdFocus, shade } from '../creative/all/view.js';
 import { rankShade } from '../creative/all/model.js';
@@ -43,6 +43,7 @@ function draw(ctx, { L, hist }, d) {
   const P = L.paths;
   const histWin = histWinOf(hist);
   const page = h('div', { class: 'l7 cx lc' }, lifeAsk('What do customers buy first, second and third?'));
+  if (RO) { RO.disconnect(); RO = null; }
   if (!P.first_buyers) {
     page.append(allHistoryLine(card({ title: 'Product paths', win: histWin, sub: 'What people buy first, second and third.' })), note('No first order has products to follow yet. Products come from Triple Whale carts; once carts carry product ids for this brand, paths show here the next morning.'));
     page.append(howFold([...howCommon(L, hist), HOW_CARTS, HOW_EARLY]));
@@ -79,23 +80,23 @@ function draw(ctx, { L, hist }, d) {
 
   /* 0. the flow chart, with the path table as its Table view */
   const F = pathFlows(P);
-  const c2 = allHistoryLine(card({ title: 'Where first-time buyers went next', win: histWin, sub: 'Each band is people: the product in their first order on the left, what they bought in their second order on the right. The thicker the band, the more people. Pick a first product to follow it.' }));
+  const c2 = allHistoryLine(card({ title: 'Where first-time buyers went next', win: histWin, sub: 'The product in their first order, then what they bought in their second order. Pick a first product to follow it.' }));
   const tools = h('div', { class: 'lc-tools' }), holder = h('div'), stepBox = h('span');
   const flowBox = h('div', { class: 'lc-flow' });
   const hasFlow = F.links.length >= 2;
   const vw = { view: hasFlow && param('view') !== 'table' ? 'chart' : 'table' };
-  let narrow = null;
+  let narrow = null, painted = false;
   paintFlow = () => {
     if (vw.view !== 'chart' || !hasFlow) return;
-    const w = flowBox.clientWidth || holder.clientWidth || 800;
+    const w = flowBox.clientWidth || Math.min(innerWidth - 64, 800);
     narrow = w < 560;
     const back = holdFocus(flowBox);
     const firstOf = id => F.left.find(n => n.id === id);
-    flowBox.replaceChildren(sankey({ ...F, pick: st.first, narrow, height: narrow ? 260 : 340, label: 'First order products and what those buyers bought next',
+    flowBox.replaceChildren(sankey({ ...F, pick: st.first, then: st.then, narrow, height: narrow ? 260 : 340, label: 'First order products and what those buyers bought next',
       onPick: n => pickFirst(n.id),
       onPickRight: n => { st.then = n.id; setParam('then', n.id); paint(); },
-      tip: l => { const a = firstOf(l.from), b = F.right.find(n => n.id === l.to); return { t: a.label + ', then ' + b.label, v: count(l.value) + (l.value === 1 ? ' person' : ' people'), s: pct(a.value ? l.value / a.value : null) + ' of the ' + count(a.value) + ' ' + a.label + ' buyers who came back' }; },
-      nodeTip: (n, side) => side === 'l' ? { t: n.label + ' in a first order', v: count(n.first) + ' people', s: count(n.value) + ' came back for a second order (' + pct(n.first ? n.value / n.first : null) + ')' } : { t: n.label + ' in a second order', v: n.sub, s: 'From the first products on the left' } }));
+      tip: l => { const a = firstOf(l.from), b = F.right.find(n => n.id === l.to); return { t: a.label + ', then ' + b.label, v: count(l.value) + (l.value === 1 ? ' person' : ' people'), s: l.to === '__other' ? 'Several products under ' + MIN_PATH + ' people each, added up' : pct(a.value ? l.value / a.value : null) + ' of the ' + count(a.value) + ' ' + a.label + ' buyers who came back' }; },
+      nodeTip: (n, side) => side === 'l' ? { t: n.label + ' in a first order', v: count(n.first) + ' people', s: count(n.value) + ' came back for a second order (' + pct(n.first ? n.value / n.first : null) + ')' } : { t: n.label + ' in a second order', v: n.sub, s: 'Added up across the first products on the left; one person can count in two bands' } }));
     back();
   };
   if (RO) RO.disconnect();
@@ -117,13 +118,18 @@ function draw(ctx, { L, hist }, d) {
   stepBox.append(seg({ items: [{ id: '1', label: '1st to 2nd' }, { id: '2', label: '2nd to 3rd' }], value: String(sk.step), label: 'Step', onChange: v => { sk.step = +v; setParam('step', v === '2' ? '2' : null); drawTable(); } }));
   const showView = () => {
     stepBox.hidden = vw.view === 'chart';
-    if (vw.view === 'chart') { holder.replaceChildren(flowBox); paintFlow(); } else drawTable();
+    if (vw.view === 'chart') { holder.replaceChildren(flowBox); if (painted) paintFlow(); } else drawTable();
   };
-  if (hasFlow) tools.append(seg({ items: [{ id: 'chart', label: 'Chart' }, { id: 'table', label: 'Table' }], value: vw.view, label: 'Show as', onChange: v => { vw.view = v; setParam('view', v === 'table' ? 'table' : null); showView(); } }));
+  /* the Chart / Table switch docks into the card head like every withTable chart (kit/v7.js dockPass); withTable itself
+     cannot carry the step switch, ?view= or the empty note, so the shape is built here */
   tools.append(stepBox);
-  c2.append(tools, holder);
+  if (hasFlow) {
+    startDock();
+    c2.append(h('div', { class: 'l7-withtbl' }, h('div', { class: 'l7-view-sw' }, seg({ items: [{ id: 'chart', label: 'Chart' }, { id: 'table', label: 'Table' }], value: vw.view, label: 'Show as', onChange: v => { vw.view = v; setParam('view', v === 'table' ? 'table' : null); showView(); } })), tools, holder));
+  } else c2.append(tools, holder);
   page.append(c2);
   showView();
+  painted = true;
   paint();
   c1.append(say, h('div', { class: 'lc-body' }, cols, facts));
   page.append(c1);
@@ -138,7 +144,8 @@ function draw(ctx, { L, hist }, d) {
     'Share of who started there: of the people whose order had that product and who made another order, how many bought the next product. One order can hold more than one product, so shares can add past 100%.',
     'A path needs ' + MIN_PATH + ' or more people to show, so one person never reads as a pattern.',
     'Products the store no longer sells are marked Not sold now, on the product it belongs to.',
-    'The columns, the table and the chains use one cut: the 8 most bought first products, each with its 6 most bought next products.',
+    'The columns, the table and the chains use one cut: the 8 most bought first products, each with its 6 most bought next products. The flow chart shows the 5 most bought first products and the 6 biggest next products by name; the rest are Other products.',
+    'In the flow chart a band is people. A next product adds its bands up, so a person who started with two products counts in both: it says next buys, not people.',
     HOW_EARLY,
   ]));
   return page;
