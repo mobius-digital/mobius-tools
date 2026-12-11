@@ -49,6 +49,7 @@ import { eligible } from './colemorning.js';
 import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesource.js';
 import { goalFor, callsFor, movesFrom } from './buyingcalls.js';
 import { shopChannelDays, sumDays } from './dailychannels.js';
+import { buildLaunch, handleLaunchPost } from './buyinglaunch.js';
 
 const TW_IDS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds', 'fb_ads_spend', 'ga_adCost', 'pixelCostPerSession'];
 const TW_FUNNEL = { visits: 'pixelVisitSessions', atc: 'pixelUniqueSessionsAtc', purchases: 'pixelPurchases' };
@@ -698,7 +699,7 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
         return { ...r, brands: r.brands.map(b => { const set = [...(done[b.act_id] || new Set())]; return { ...b, decided: set.length, decided_budget: set.filter(x => String(x).startsWith('budget:')).length }; }) };
       }));
       const part = url.searchParams.get('part');
-      const r = part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'day' ? await buildDay(env, d, act, { fresh }) : part === 'now' ? await buildNow(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
+      const r = part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'day' ? await buildDay(env, d, act, { fresh }) : part === 'now' ? await buildNow(env, d, act, { fresh }) : part === 'launch' ? await buildLaunch(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
       return r ? json(r) : json({ error: 'That brand is not on the check-in.' }, 404);
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
@@ -717,6 +718,10 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
         ON CONFLICT(act, slot, move_id) DO UPDATE SET kind = excluded.kind, decision = excluded.decision, note = excluded.note, write_id = excluded.write_id, by_email = excluded.by_email, at = excluded.at`)
         .bind(act, slot, id, clip(b.kind, 20) || null, dec, clip(b.note, 400) || null, wid, who || null, at).run();
       return json({ ok: true, decision: { decision: dec, write_id: wid, at } });
+    }
+    if (path === '/api/buying-checkin/launch' || path === '/api/buying-checkin/brief') {
+      const r = await handleLaunchPost(env, d, path, b, { who, at });
+      return json(r.body, r.status || 200);
     }
     if (path === '/api/buying-checkin/rule') {
       const key = String(b.key || ''), ans = String(b.answer || '');
