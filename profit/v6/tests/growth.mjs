@@ -21,10 +21,12 @@ const DATA = { from: '2026-12-01', to: '2026-12-04', dates: ['2026-12-01', '2026
 await ok('methods: same-meaning Klaviyo methods are one plain line, an unknown keeps its name, a blank says so', () => {
   assert.equal(methodName('Klaviyo Form'), 'Sign-up forms'); assert.equal(methodName('Shopify Checkout'), 'Checkout');
   assert.equal(methodName('API'), 'Other apps (API)'); assert.equal(methodName('Not named'), 'Not named by Klaviyo'); assert.equal(methodName('Zebra'), 'Zebra');
+  assert.equal(methodName('Platform'), 'Platform'); assert.equal(methodName('WhatsApp'), 'WhatsApp'); assert.equal(methodName('Double Opt-In'), 'Double Opt-In');
+  assert.equal(clip({ from: '2026-12-02', to: '2026-12-09' }, '2026-12-01', '2026-12-04').early, false);
 });
 await ok('clip: the top dates cut to what Klaviyo returned, and it says so', () => {
-  assert.deepEqual(clip({ from: '2026-11-01', to: '2026-12-02' }, '2026-12-01', '2026-12-04'), { from: '2026-12-01', to: '2026-12-02', cut: true });
-  assert.deepEqual(clip({ from: '2026-12-02', to: '2026-12-03' }, '2026-12-01', '2026-12-04'), { from: '2026-12-02', to: '2026-12-03', cut: false });
+  assert.deepEqual(clip({ from: '2026-11-01', to: '2026-12-02' }, '2026-12-01', '2026-12-04'), { from: '2026-12-01', to: '2026-12-02', cut: true, early: true });
+  assert.deepEqual(clip({ from: '2026-12-02', to: '2026-12-03' }, '2026-12-01', '2026-12-04'), { from: '2026-12-02', to: '2026-12-03', cut: false, early: false });
   assert.equal(clip({ from: '2026-10-01', to: '2026-10-05' }, '2026-12-01', '2026-12-04'), null);
 });
 await ok('sources: forms grouped, biggest first, shares add to one, days only inside the window', () => {

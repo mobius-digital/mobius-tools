@@ -60,7 +60,9 @@ function draw(ctx, d) {
   return h('div', { class: 'l7 cx em8' }, ask('Where do new subscribers come from, and do our sign-up forms work?', ['klaviyo']), holder, howFold(HOW));
 }
 
-const cutNote = (r, what, days) => (r && r.cut ? note('Klaviyo returns ' + days + ' days of ' + what + ', so this card reads ' + spanText(r.from, r.to) + ', not all of the dates at the top.') : null);
+/* the dates at the top reach before what Klaviyo keeps (its limit), or past the last read (the copy is from earlier) */
+const cutNote = (r, what, days) => (!r || !r.cut ? null : r.early ? note('Klaviyo returns ' + days + ' days of ' + what + ', so this card reads ' + spanText(r.from, r.to) + ', not all of the dates at the top.')
+  : note('These numbers were last read through ' + spanText(r.to, r.to) + '. Press Refresh at the top for the newest.'));
 
 function body(ctx, data, st, hasSms, paint) {
   const ch = st.ch, out = [];
@@ -70,7 +72,8 @@ function body(ctx, data, st, hasSms, paint) {
     out.push(h('div', { class: 'cx-tools', style: 'padding:0' }, pick));
   }
   const S = sourcesIn(data, ch, ctx.win);
-  out.push(byDayCard(S, ch, data), joinedCard(S, ch));
+  out.push(byDayCard(S, ch, data));
+  const j = joinedCard(S, ch); if (j) out.push(j);
   if (ch === 'email') out.push(formsCard(data, ctx.win));
   return out;
 }
@@ -81,7 +84,7 @@ function byDayCard(S, ch, data) {
   const lead = S.rows[0];
   const c = card({ title: 'New ' + who + ' subscribers by day', win: W,
     answer: S.total ? plural(S.total, 'person', 'people') + ' joined ' + (ch === 'sms' ? 'texts' : 'email') + '. ' + lead.label + ' brought ' + (S.rows.length === 1 ? 'all of them.' : pct(lead.share) + '.') : null });
-  if (!S.read) { c.append(note(data.metrics_missing && data.metrics_missing.length ? 'This Klaviyo account has no ' + (ch === 'sms' ? 'SMS' : 'email') + ' subscribe event, so there is nothing to count.' : 'Klaviyo did not return subscriber counts' + (data.results_note ? ': ' + data.results_note : '') + '. Try again in a minute.')); return c; }
+  if (!S.read) { c.append(note(data.metrics_missing && data.metrics_missing.includes(ch === 'sms' ? 'sms_gained' : 'gained') ? 'This Klaviyo account has no ' + (ch === 'sms' ? 'SMS' : 'email') + ' subscribe event, so there is nothing to count.' : 'Klaviyo did not return subscriber counts' + (data.results_note ? ': ' + data.results_note : '') + '. Try again in a minute.')); return c; }
   if (!S.range) { c.append(note('Klaviyo’s subscriber counts reach back 90 days (' + spanText(data.from, data.to) + '). Pick dates inside them at the top.')); return c; }
   if (!S.total) { c.append(note('Nobody joined ' + who + ' in ' + W + '.')); return c; }
   const { top, rest } = chartSeries(S.rows);
@@ -103,7 +106,8 @@ function byDayCard(S, ch, data) {
 function joinedCard(S, ch) {
   const W = S.range ? spanText(S.range.from, S.range.to) : '';
   const c = card({ title: 'How they joined', win: W, sub: 'Every way onto the ' + (ch === 'sms' ? 'text' : 'email') + ' list, biggest first.' });
-  if (!S.total) { c.append(note('Nobody to split yet.')); return c; }
+  if (!S.read || !S.range) return null;
+  if (!S.total) { c.append(note('Nobody joined in these dates.')); return c; }
   c.append(rankBars({ label: 'Ways people joined', rows: S.rows.map(r => ({ label: r.label, value: r.count, valueText: count(r.count),
     sub: pct(r.share) + ' of new subscribers' + (r.methods.length > 1 || r.methods[0] !== r.label ? '. In Klaviyo: ' + r.methods.filter(Boolean).join(', ') : ''),
     tip: { t: r.label, v: plural(r.count, 'person', 'people'), s: pct(r.share) + ' of everyone who joined' } })) }));

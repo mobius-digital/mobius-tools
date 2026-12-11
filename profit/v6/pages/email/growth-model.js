@@ -9,13 +9,13 @@ export const ok = v => v != null && isFinite(+v);
 /* Klaviyo's Method is how a person joined. Its own words are terse ("Klaviyo Form", "API"), so each is said plainly and
    same-meaning methods are one line. Anything not matched keeps Klaviyo's name. */
 const NAMES = [
-  [/form|popup|signup|sign-up|flyout|embed/i, 'Sign-up forms'],
-  [/checkout|shopify|order/i, 'Checkout'],
-  [/import|upload|csv|bulk/i, 'Imported lists'],
-  [/manual|admin|by hand|added/i, 'Added by hand'],
-  [/api|integration|zapier|app/i, 'Other apps (API)'],
-  [/back in stock|bis/i, 'Back in stock'],
-  [/text|sms|keyword|double opt/i, 'Text keyword'],
+  [/\b(form|forms|popup|signup|sign-up|flyout|embed)\b/i, 'Sign-up forms'],
+  [/\b(checkout|shopify)\b/i, 'Checkout'],
+  [/\b(import|imported|upload|csv|bulk)\b/i, 'Imported lists'],
+  [/\b(manual|admin|by hand)\b/i, 'Added by hand'],
+  [/\b(api|integration|zapier)\b/i, 'Other apps (API)'],
+  [/\bback in stock\b/i, 'Back in stock'],
+  [/\b(text keyword|sms keyword|keyword)\b/i, 'Text keyword'],
 ];
 export function methodName(m) {
   const s = String(m || '').trim();
@@ -29,7 +29,8 @@ export function clip(win, from, to) {
   if (!from || !to) return null;
   const a = win && win.from && win.from > from ? win.from : from, b = win && win.to && win.to < to ? win.to : to;
   if (a > b) return null;
-  return { from: a, to: b, cut: !!(win && ((win.from && win.from < from) || (win.to && win.to > to))) };
+  const early = !!(win && win.from && win.from < from), late = !!(win && win.to && win.to > to);
+  return { from: a, to: b, cut: early || late, early };
 }
 
 /** New subscribers on a channel, by how they joined, inside the window.

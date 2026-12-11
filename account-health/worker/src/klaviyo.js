@@ -586,9 +586,10 @@ export async function listGrowthRead(k, tz, now = Date.now()) {
     let next = '/api/forms/?fields[form]=name,status,ab_test,created_at,updated_at&page[size]=100';
     for (let i = 0; i < 3 && next; i++) { const r = await klaviyo(k, next, { revision: TESTS_REVISION }); rows.push(...(r.data || [])); next = r.links?.next ? r.links.next.replace(API, '') : null; }
     const rep = await klaviyo(k, '/api/form-series-reports/', { method: 'POST', revision: TESTS_REVISION, body: { data: { type: 'form-series-report', attributes: {
-      statistics: ['viewed_form', 'submits'], interval: 'daily', timeframe: { start: `${ffrom}T00:00:00`, end: `${addDay(to, 1)}T00:00:00` } } } } });
+      statistics: ['viewed_form', 'submits'], interval: 'daily', timeframe: { start: dayStartIso(ffrom, tz), end: dayStartIso(addDay(to, 1), tz) } } } } });
     const at = rep.data?.attributes || {};
-    form_dates = (at.date_times || []).map(d => String(d).slice(0, 10));
+    /* an instant with an offset is turned into the account's day; a bare date-time already is one */
+    form_dates = (at.date_times || []).map(d => (/[zZ]|[+-]\d\d:?\d\d$/.test(String(d)) ? ymdIn(Date.parse(d), tz) : String(d).slice(0, 10)));
     const stats = {};
     for (const r of at.results || []) {
       const id = r.groupings?.form_id; if (!id) continue;
@@ -606,9 +607,10 @@ export async function listGrowthRead(k, tz, now = Date.now()) {
       ? 'This Klaviyo key cannot read sign-up forms. In Klaviyo > Settings > API keys, make a private key with Forms: Read access (and the read scopes it has now), then paste it in Brand settings > Integrations > Klaviyo.'
       : e.status === 429 ? 'Klaviyo is limiting form reports right now (2 a minute). They will be read on the next visit.' : `Forms could not be read: ${e.message}`;
   }
-  const limited = /limiting form reports/.test(forms_error || '');
+  /* any forms failure but a refused key is kept 10 minutes, not 6 hours, so a passing error is read again soon */
+  const limited = !!forms_error && !/cannot read sign-up forms/.test(forms_error);
   return { timezone: tz, from, to, dates, sources, metrics_used: used, metrics_missing: missing, form_from: ffrom, form_dates, forms, forms_error,
-    /* a rate limit is kept 10 minutes, not 6 hours */
+    /* a failed forms read is kept 10 minutes, not 6 hours */
     ...(limited ? { keep_until: new Date(now + 10 * 60e3).toISOString() } : {}),
     ...(errors.length ? { results_note: `Some lines could not be read: ${errors.join('; ')}` } : {}),
     how_to_read: 'sources.email / sources.sms: [{ how (the Klaviyo Method), days }], new subscribers a day by how they joined, aligned with dates. forms: each sign-up form with views and submits a day, aligned with form_dates (the last 60 days, Klaviyo\'s daily limit). A null views means Klaviyo returned no numbers for that form.' };

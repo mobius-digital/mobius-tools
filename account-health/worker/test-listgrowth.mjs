@@ -53,7 +53,7 @@ await ok('a key without forms:read: the fix is said, sources still come back', a
   assert.match(r.forms_error, /Forms: Read/); assert.deepEqual(r.forms, []); assert.ok(r.sources.email.length);
   assert.equal(r.keep_until, undefined);
 });
-await ok('a rate limit on the form report is kept 10 minutes, not 6 hours', async () => {
+await ok('a rate limit (any forms failure but the key) is kept 10 minutes, not 6 hours', async () => {
   FORMS = 'limit'; const r = await listGrowthRead('pk', 'America/Chicago', NOW); FORMS = 'ok';
   assert.match(r.forms_error, /limiting/); assert.equal(Date.parse(r.keep_until) - NOW, 10 * 60e3);
 });
