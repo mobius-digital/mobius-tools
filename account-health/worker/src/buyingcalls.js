@@ -161,6 +161,8 @@ const dropOf = (c, age, G) => c.drop === true || ((G && G.dropCampaigns) || []).
 export const ageDays = ageOf;
 /** New = first spend under YOUNG_DAYS ago, or a named drop. A new campaign is never a cut call. Pure. */
 export function isNewCampaign(c, age, G) { return dropOf(c, age, G) || (age != null && age < YOUNG_DAYS); }
+/** A drop: flagged, listed in the brand's drop campaigns, or named one and under DROP_DAYS old. Pure. */
+export const isDrop = dropOf;
 
 /** Every call for one brand. Pure.
  *  input = { goal (goalFor), store, today, half ('am'|'pm'),

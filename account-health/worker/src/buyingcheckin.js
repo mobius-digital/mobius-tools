@@ -47,7 +47,7 @@
 import { brandSeries, colOf, noDash } from './morningreport.js';
 import { eligible } from './colemorning.js';
 import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesource.js';
-import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign, DROP_DAYS } from './buyingcalls.js';
+import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign, isDrop, DROP_DAYS } from './buyingcalls.js';
 import { shopChannelDays, sumDays, channelLabel } from './dailychannels.js';
 import { buildLaunch, handleLaunchPost } from './buyinglaunch.js';
 
@@ -433,7 +433,7 @@ async function coreOf(env, d, a, fresh) {
     /* budgets that already moved today (anyone, Locus or Ads Manager): no second raise or cut on them today */
     const moved = tree ? movedToday(await changesSince(env, a, `${y}T00:00:00Z`, tree.index || { camps: {}, sets: {} }, errors).catch(() => null), today) : {};
     const engine = callsFor({ goal: G, store, today, campaigns, moved, blind: tree ? blindOf(a, campaigns, G) : null });
-    return { st, stY, st3, store, extra, goal: G, engine, campaigns, index: (tree && tree.index) || { camps: {}, sets: {} }, moves: movesFrom(engine.calls), holders: (tree && tree.holders) || [], errors };
+    return { st, stY, st3, store, extra, goal: G, engine, moved, campaigns, index: (tree && tree.index) || { camps: {}, sets: {} }, moves: movesFrom(engine.calls), holders: (tree && tree.holders) || [], errors };
   }, CORE_MS);
 }
 /** The engine's answer for one brand (the buyer list reads it so the two lists cannot disagree). null = not on the page. */
@@ -809,12 +809,13 @@ const busyOf = list => {
 /* ---------- section 1: the account list ---------- */
 export const PILL = {
   raise: { tone: 'good', text: 'Raise' }, fix: { tone: 'look', text: 'Fix the ads' }, your: { tone: 'look', text: 'Your call' }, cut: { tone: 'bad', text: 'Cut' },
-  nodata: { tone: 'bad', text: 'No data' }, thin: { tone: 'quiet', text: 'Too little spend' }, none: { tone: 'quiet', text: 'Nothing to do' },
+  nodata: { tone: 'bad', text: 'No data' }, moved: { tone: 'quiet', text: 'Changed today' }, thin: { tone: 'quiet', text: 'Too little spend' }, none: { tone: 'quiet', text: 'Nothing to do' },
 };
 /** The pill a call shows. Pure. */
 export function pillOf(call) {
   if (!call) return PILL.none;
   if (call.nodata) return PILL.nodata;
+  if (call.moved) return PILL.moved;
   if (call.kind === 'raise' || call.kind === 'move') return PILL.raise;
   if (call.kind === 'fix') return PILL.fix;
   if (call.kind === 'restructure' || call.your_call) return PILL.your;
@@ -855,12 +856,14 @@ const changedOf = (list, now) => {
 /** The account list (contract section 1). core = coreOf's answer, changes = the last 48 hours of the Change Log. Pure. */
 export function accountOf(core, changes, { now, today } = {}) {
   const G = core.goal, calls = core.engine.calls || [], byId = new Map(calls.map(c => [c.campaign.id, c]));
+  const mv = core.moved || {};      // budgets that already moved today: their rows say so, never "Raise"
   const moves = (changes || []).filter(c => c.what === 'budget' || c.what === 'status');
   const rows = (core.campaigns || []).map(c => {
     const call = byId.get(String(c.id)) || null, sets = c.sets || [];
     const type = c.budget > 0 ? 'CBO' : 'ABO';
     const setBudget = sets.reduce((t, s) => t + (num(s.budget) || 0), 0);
     const age = c.first_day && today ? daysBetween(c.first_day, today) : null;
+    const drop = isDrop(c, age, G);
     const pill = pillOf(call);
     const need = !!call && (call.kind !== 'none' || !!call.your_call) && !(G.handsOff && call.held);
     const mine = moves.filter(x => x.campaign_id === String(c.id));
@@ -869,6 +872,8 @@ export function accountOf(core, changes, { now, today } = {}) {
       const w = writeOn(s.id);
       if (call && call.nodata) return PILL.nodata;
       if (w) return w.kind === 'budget' && w.to > w.from ? PILL.raise : PILL.cut;
+      /* the pill follows the call: a budget that already moved today is left alone today */
+      if (mv[`adset:${s.id}`] || (call && call.moved && type === 'CBO')) return PILL.moved;
       if (!(s.d7 && s.d7.spend > 0)) return PILL.thin;
       const j = judge(s, G);
       return j.v === 'thin' ? PILL.thin : j.v === 'miss' ? PILL.fix : j.v === 'raise' ? PILL.raise : PILL.none;
@@ -876,8 +881,8 @@ export function accountOf(core, changes, { now, today } = {}) {
     const win = k => cellOf(sets.length ? sumWin(sets, k) : null, G);
     return {
       id: String(c.id), name: c.name, meta_act: actLink(c.meta_act), type,
-      meta: noDash(`${type}, ${plural(sets.length, 'ad set')}${age != null ? `, ${plural(age, 'day')} old` : ''}`),
-      age_days: age, is_new: isNewCampaign(c, age, G),
+      meta: noDash(`${type}, ${plural(sets.length, 'ad set')}${drop ? ', new drop' : age != null ? `, ${plural(age, 'day')} old` : ''}`),
+      age_days: age, is_new: isNewCampaign(c, age, G), is_drop: drop,
       budget: type === 'CBO' ? r0(c.budget) : setBudget > 0 ? r0(setBudget) : null,
       y: win('y'), d3: win('d3'), d7: win('d7'), pill, need, call,
       none: need ? null : noDash(call ? call.line : (core.engine.notes[0] || 'Nothing to do.')),

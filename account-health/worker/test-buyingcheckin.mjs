@@ -560,6 +560,34 @@ await ok2('part=channels: yesterday per paid channel with the source named, emai
 await ok2('the pure helpers: pills, the account line, adds skip suggestions, the score rule', async () => {
   const { pillOf, accountLine, addsOf, scoreOf, adFlag, changeOf } = await import('./src/buyingcheckin.js');
   assert.equal(pillOf({ kind: 'restructure', writes: [] }).text, 'Your call');
+  /* a budget that already moved today: the campaign and its ad sets say "Changed today", never a green Raise */
+  {
+    const { accountOf, BRAND_HOLDS, seedDrops } = await import('./src/buyingcheckin.js');
+    const { goalFor, callsFor } = await import('./src/buyingcalls.js');
+    assert.deepEqual(pillOf({ kind: 'none', moved: true, writes: [] }), { tone: 'quiet', text: 'Changed today' });
+    const Wn = (spend, sales) => ({ spend, sales, revenue: sales * 90 });
+    const good = { y: Wn(100, 4), d3: Wn(300, 12), d7: Wn(700, 28) }, bad = { y: Wn(300, 2), d3: Wn(900, 6), d7: Wn(2100, 14) };
+    const G = goalFor({ target_cpa: 30, target_roas: 2.5 }, { drop_campaigns: seedDrops(BRAND_HOLDS.brand_grunk_dolfer, '2026-12-11') });
+    const campaigns = [
+      { id: 'C1', name: '[MD] CBO #2', status: 'ACTIVE', budget: 4700, first_day: '2026-06-01', sets: [{ id: 'A1', name: '321 | Still - Hats', status: 'ACTIVE', budget: null, ...good }] },
+      { id: 'C2', name: 'DATOS Test', status: 'ACTIVE', budget: null, first_day: '2026-06-01', sets: [
+        { id: 'S1', name: 'A', status: 'ACTIVE', budget: 150, ...good }, { id: 'S2', name: 'B', status: 'ACTIVE', budget: 115, ...good }, { id: 'S3', name: 'C', status: 'ACTIVE', budget: 56, ...good }] },
+      { id: '120251274010350115', name: 'Mystery Box | 3 Polos $99 + 3 Hats $59.95', status: 'ACTIVE', budget: 105, first_day: '2026-11-13', sets: [{ id: 'M1', name: 'Mystery Box | Broad US', status: 'ACTIVE', budget: null, ...bad }] },
+      { id: 'C4', name: 'Evergreen', status: 'ACTIVE', budget: 300, first_day: '2026-06-01', sets: [{ id: 'E1', name: 'Everyone', status: 'ACTIVE', budget: null, ...good }] },
+    ];
+    const moved = { 'campaign:C1': { from: 3906, to: 4700 }, 'adset:S1': { from: 94, to: 150 }, 'adset:S2': { from: 94, to: 115 } };
+    const store = { y: { mer: 3 }, d3: { mer: 3 }, d7: { mer: 3 } };
+    const engine = callsFor({ goal: G, store, today: '2026-12-11', half: 'am', campaigns, moved });
+    const rows = accountOf({ goal: G, engine, moved, campaigns }, [], { now: Date.parse('2026-12-11T17:00:00Z'), today: '2026-12-11' }).campaigns;
+    const by = id => rows.find(r => r.id === id);
+    assert.equal(by('C1').pill.text, 'Changed today'); assert.equal(by('C1').sets[0].pill.text, 'Changed today', 'the CBO ad set follows its campaign');
+    /* ABO: the two that moved say so; the one that did not still raises, and the call is that one raise */
+    assert.deepEqual(by('C2').sets.map(x => x.pill.text), ['Changed today', 'Changed today', 'Raise']); assert.equal(by('C2').pill.text, 'Raise');
+    assert.equal(by('C4').sets[0].pill.text, 'Raise', 'a budget nobody touched today is unchanged');
+    const mb = by('120251274010350115');
+    assert.equal(mb.is_drop, true); assert.equal(mb.meta, 'CBO, 1 ad set, new drop', 'a drop says so, never "28 days old"'); assert.equal(mb.pill.text, 'Fix the ads');
+    assert.equal(by('C1').is_drop, false); assert.match(by('C1').meta, /days old$/);
+  }
   assert.equal(pillOf({ kind: 'none', thin: true, writes: [] }).text, 'Too little spend');
   assert.equal(pillOf({ kind: 'cut', writes: [] }).tone, 'bad');
   assert.equal(accountLine([{ kind: 'raise', campaign: { name: 'Holiday 2026 | Video' } }, { kind: 'fix', campaign: { name: 'Links Lizard Collection | Drop' } }, { kind: 'restructure', campaign: { name: '[MD] ABO | Creator Campaign' } }]),
