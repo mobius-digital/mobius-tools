@@ -2416,11 +2416,10 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .top-desk .ask-btn { width: 32px; padding: 0; justify-content: center; }
 }
 /* phone: the head gives the page back its first screen (it took about half of it). A smaller title (the plain
-   titles run longer), no sub line under it (the title says it now), the tabs closer, the dates row 32px,
+   titles run longer), the tabs closer, the dates row 32px,
    and the question line one size down. */
 @media (max-width: 767px) {
   :root[data-look="v7"] .phead-title { font-size: 24px; line-height: 1.15; letter-spacing: -.02em; }
-  :root[data-look="v7"] .phead-t > p.muted { display: none; }
   :root[data-look="v7"] .ptabs { margin-top: 4px; }
   :root[data-look="v7"] .ptabs .ptab { height: 36px; }
   :root[data-look="v7"] .page { gap: 10px; }
@@ -2430,4 +2429,5 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 }
 /* a card that keeps its own dates (kit card({ own })): the window pill carries a lock, like the top bar's locked pill */
 .l7-win.l7-own { display: inline-flex; align-items: center; gap: 5px; }
+.l7-win.l7-own.l7-same { display: none; }
 .l7-win.l7-own .ic { width: 12px; height: 12px; flex: none; color: var(--muted); }

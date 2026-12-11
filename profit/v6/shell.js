@@ -994,11 +994,12 @@ function place(body) {
 export function frame(route, { line, tab, controls = [], attr = null, fixedTitle = null } = {}) {
   /* the page leaving: keep its height for its skeleton next time */
   if (S.routeKey && S.body && S.body.isConnected) { const hh = Math.round(S.body.offsetHeight || 0); if (hh > 40) HEIGHTS.set(S.routeKey, hh); }
+  const prevKey = S.routeKey;
   S.route = route;
-  /* a new page starts with the bar shown (.tucked only changes on scroll, so it stayed up after a page change) */
-  if (S.top) S.top.classList.remove('tucked');
   S.routeKey = route ? JSON.stringify([route.view, route.brand, route.line, route.tab, route.top || '']) : '';
   S.ctlIds = controls;
+  /* a new page (not a soft redraw of the same one) starts with the phone bar shown: .tucked only changes on scroll */
+  if (S.top && S.routeKey !== prevKey) S.top.classList.remove('tucked');
   S.attrCfg = attr;
   S.line = line || null; S.tab = tab || null;
   S.head = {};
@@ -1049,7 +1050,7 @@ export function frame(route, { line, tab, controls = [], attr = null, fixedTitle
     Object.assign(S.head, { checking: checking != null ? checking : S.head.checking, asOf: asOf != null ? asOf : S.head.asOf, sources: sources || S.head.sources, ownPeriod: ownPeriod || S.head.ownPeriod, ownModel: ownModel != null ? ownModel : S.head.ownModel, actions: actions !== undefined ? actions : S.head.actions, phoneAction: phoneAction !== undefined ? phoneAction : S.head.phoneAction });
     /* a tab with a plain title (menu.js TITLES_V7) keeps it over the page's own */
     if (title != null) { S.title = fixedTitle || title; document.title = S.title + ' · ' + APP_NAME; }
-    const t = title != null ? title : S.title;
+    const t = fixedTitle || (title != null ? title : S.title);
     const tabsNode = pageTabs || lineTabs;
     swap(head, hideTitle && !tabsNode && !sub ? null : h('div', { class: 'phead-r' },
       h('div', { class: 'phead-t' }, area ? h('span', { class: 'phead-area' }, area) : null, hideTitle ? h('h1', { class: 'sr' }, t) : h('h1', { class: 'phead-title' }, t), sub ? h('p', { class: 'muted' }, sub) : null)), tabsNode || null);

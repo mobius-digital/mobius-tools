@@ -10,13 +10,15 @@ const M = await import('../menu.js');
 const src = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 
 await ok('every number tab of the new look has a plain title', () => {
-  const tabs = { ...M.TABS_V7, email: M.EMAIL_V7.tabs, ads: [M.ADS_OVERVIEW_TAB, ...M.AD_PLATFORMS, M.CREDIT_TAB] };
+  const agency = Object.fromEntries(M.menuFor('agency', 'owner').flatMap(g => g.lines).filter(l => ['all-brands', 'tracking'].includes(l.id)).map(l => [l.id, l.tabs]));
+  const tabs = { ...M.TABS_V7, ...agency, email: M.EMAIL_V7.tabs, ads: [M.ADS_OVERVIEW_TAB, ...M.AD_PLATFORMS, M.CREDIT_TAB] };
+  assert.ok(agency['all-brands'] && agency.tracking, 'agency lines read');
   for (const [line, list] of Object.entries(tabs)) for (const t of list) assert.ok(M.TITLES_V7[line + '/' + t.id], 'no plain title for ' + line + '/' + t.id);
 });
 await ok('no two tabs share a title, none repeats its area name alone, no em dash', () => {
   const all = Object.values(M.TITLES_V7);
   assert.equal(new Set(all).size, all.length);
-  for (const t of all) { assert.ok(!/—/.test(t), t); assert.ok(!['Ads', 'Email / SMS', 'Overview', 'Creators', 'Reports', 'Tracking'].includes(t), t); }
+  for (const t of all) { assert.ok(!t.includes(String.fromCharCode(0x2014)), t); assert.ok(!['Ads', 'Email / SMS', 'Overview', 'Creators', 'Reports', 'Tracking'].includes(t), t); }
 });
 await ok('plainTitle is new look only', () => {
   assert.equal(M.plainTitle('ads', 'meta', true), 'Meta ads');
@@ -26,5 +28,6 @@ await ok('plainTitle is new look only', () => {
 await ok('the frame keeps the plain title over the page’s own', () => {
   assert.match(src('router.js'), /fixedTitle: plainTitle\(line\.id, tabDef\.id\)/);
   assert.match(src('shell.js'), /S\.title = fixedTitle \|\| title/);
+  assert.match(src('shell.js'), /const t = fixedTitle \|\| \(title != null/);
 });
 done('plain-titles.mjs');

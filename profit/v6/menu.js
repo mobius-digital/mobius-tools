@@ -337,6 +337,7 @@ export const TITLES_V7 = {
   'board/index': 'Ads being made', 'calendar/index': 'Sales, launches and sends', 'files/index': 'Photos and ad files',
   'changes/index': 'What we changed and what happened',
   'all-brands/index': 'Every brand today', 'all-brands/pacing': 'Each brand’s pace this month',
+  'all-brands/best': 'Best sends and ads, every brand',
   'production/index': 'Ads being made, every brand',
   'tracking/index': 'Ad link tags', 'tracking/pixel': 'Our visit pixel', 'tracking/coverage': 'Where each order came from',
   'tracking/compare': 'Our tracking next to Triple Whale',
