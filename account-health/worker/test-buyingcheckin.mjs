@@ -5,7 +5,7 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { funnelSteps, weakestStep, funnelRead, attrRead, cutTo, offLine, slotOf, handleBuyingCheckin, buildBrand, _resetCheckin } from './src/buyingcheckin.js';
+import { funnelSteps, weakestStep, funnelRead, attrRead, cutTo, offLine, slotOf, handleBuyingCheckin, buildBrand, _resetCheckin, attrOf, blindOf, TW_ATTR } from './src/buyingcheckin.js';
 
 let n = 0;
 async function ok(name, fn) { try { await fn(); n++; console.log('PASS ', name); } catch (e) { process.exitCode = 1; console.error('FAIL', name, '\n ', e.stack || e.message); } }
@@ -250,6 +250,70 @@ await ok('a brand with no Triple Whale says what is missing and still shows Meta
   assert.equal(f.visits.value, null); assert.ok(f.cpm.value > 0);
   assert.ok(b.missing.some(m => /Triple Whale is not connected/.test(m)));
   assert.match(b.attr.read, /Only Meta's own count/);
+});
+
+/* A brand with no Triple Whale reads its ad sales from the Locus pixel's own rows (lc: models in tw_ad_attr) once the
+   order join has 14 days behind it. Copper Kettle: one campaign, one ad, $170 a day, 4 sales a day ($42.50, goal $50). */
+function withLocusRows(firstJoinDay) {
+  fresh();
+  db.exec(`CREATE TABLE lc_order (shop TEXT, order_id TEXT, act_id TEXT, day TEXT, join_via TEXT)`);
+  db.exec(`INSERT INTO meta_campaigns VALUES ('act_200', 'K1', 'Evergreen | CBO', 'OUTCOME_SALES', 'ACTIVE', 170)`);
+  db.exec(`INSERT INTO meta_adsets VALUES ('act_200', 'KS1', 'K1', 'Everyone', 'ACTIVE', NULL)`);
+  db.exec(`INSERT INTO ads VALUES ('act_200', 'K_A1', '112 - 8 | Still', 'KS1', 'K1', 'ACTIVE', NULL)`);
+  for (let i = 0; i <= 20; i++) {
+    const dt = addDays(TODAY, -i);
+    db.prepare(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, reach, link_clicks) VALUES ('act_200', 'K_A1', ?, 170, 3000, 2000, 20)`).run(dt);
+    if (dt === TODAY || dt < firstJoinDay) continue;
+    db.prepare(`INSERT INTO lc_order VALUES ('ck.example', ?, 'brand_copper_kettle', ?, 'shopify_journey')`).run(`o${i}`, dt);
+    db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_copper_kettle', ?, 'K_A1', 'lc:lastPlatformClick', 240, 4, 'facebook-ads')`).run(dt);
+    db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_copper_kettle', ?, 'K_A1', 'lc:fullFirstClick', 180, 3, 'facebook-ads')`).run(dt);
+  }
+}
+await ok('no Triple Whale: ad sales come from the Locus pixel rows, so the brand gets real calls', async () => {
+  withLocusRows(addDays(TODAY, -20));
+  const b = (await call('GET', '/api/buying-checkin?act=brand_copper_kettle&part=all')).body;
+  assert.equal(b.hero.sales, 28, '7 days x 4 Locus pixel sales');
+  assert.equal(b.hero.cpa, 170 * 7 / 28);
+  assert.equal(b.attr.source, 'Locus pixel'); assert.equal(b.attr.last.orders, 28); assert.equal(b.attr.first.orders, 21);
+  assert.ok(!/Triple Whale/.test(b.attr.read), b.attr.read);
+  assert.ok(b.missing.some(m => /Ad sales are read by the Locus pixel/.test(m)));
+  assert.ok(b.calls.length > 0);
+  assert.ok(!b.calls.some(c => c.nodata), 'no "No data" call');
+  const chip = (await call('GET', '/api/buying-checkin')).body.brands.find(x => x.act_id === 'brand_copper_kettle');
+  assert.equal(chip.nodata, 0); assert.equal(chip.sales_source, 'Locus pixel');
+  const day = (await call('GET', '/api/buying-checkin?act=brand_copper_kettle&part=day')).body;
+  assert.equal(day.sales_source, 'Locus pixel');
+  assert.ok(day.missing.some(m => /come from the Locus pixel/.test(m)));
+  assert.ok(!day.missing.some(m => /has not sent/.test(m)), 'no Triple Whale sync warning on a Locus pixel brand');
+  const camp = (await call('GET', '/api/buying-checkin?act=brand_copper_kettle&part=camp&id=K1')).body;
+  assert.ok(camp.notes[0].startsWith('Sales are Locus pixel last click'));
+  assert.ok(!DASH.test(JSON.stringify([b, day, camp])));
+  /* Triple Whale brands are untouched by the Locus rows */
+  const nl = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=all')).body;
+  assert.equal(nl.hero.sales, 87); assert.equal(nl.attr.source, 'Triple Whale');
+});
+await ok('no Triple Whale and under 14 days of Locus pixel reads: still no call, and it says since when', async () => {
+  withLocusRows(addDays(TODAY, -5));
+  const b = (await call('GET', '/api/buying-checkin?act=brand_copper_kettle')).body;
+  const nd = b.calls.filter(c => c.nodata);
+  assert.equal(nd.length, 1);
+  assert.match(nd[0].why, /only read this brand's sales since 2026-12-04 \(5 of the 14 days/);
+});
+await ok('the per-brand switch attrSource = locus moves a Triple Whale brand onto the Locus pixel rows', async () => {
+  fresh();
+  db.exec(`CREATE TABLE lc_order (shop TEXT, order_id TEXT, act_id TEXT, day TEXT, join_via TEXT)`);
+  db.exec(`INSERT INTO lc_order VALUES ('nl.example', 'o1', 'brand_northlake_golf', '2026-11-01', 'pixel'), ('nl.example', 'o0', 'brand_northlake_golf', '2026-10-01', 'none')`);
+  db.exec(`INSERT INTO settings VALUES ('attrSource:brand_northlake_golf', 'locus')`);
+  for (let i = 1; i <= 7; i++) db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'A1', 'lc:lastPlatformClick', 1000, 10, 'facebook-ads')`).run(addDays(TODAY, -i));
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=why')).body;
+  assert.equal(b.hero.sales, 70); assert.equal(b.attr.source, 'Locus pixel');
+  assert.equal(attrOf({ tw_shop: 'x' }, 'tw', '2026-11-01'), TW_ATTR);
+  assert.equal(attrOf({ tw_shop: null }, undefined, '2026-11-01T00:00').from, '2026-11-01');
+  const G = { cpaLine: 30 }, sets = [{ sets: [{ d7: { spend: 900, sales: 0 } }] }];
+  assert.match(blindOf({ tw_shop: null, attr: attrOf({}, '', null) }, sets, G, TODAY), /Triple Whale is not connected for this brand, and the Locus pixel has not matched/);
+  assert.match(blindOf({ tw_shop: 'x', attr: attrOf({}, 'locus', '2026-10-01') }, sets, G, TODAY), /^The Locus pixel credits no sales to Meta in 7 days on \$900/);
+  assert.match(blindOf({ tw_shop: 'x' }, sets, G, TODAY), /^Triple Whale credits no sales/);
+  assert.equal(blindOf({ tw_shop: null, attr: attrOf({}, '', '2026-10-01') }, [{ sets: [{ d7: { spend: 900, sales: 9 } }] }], G, TODAY), null);
 });
 
 await ok('speed: the calls half never reads Triple Whale live, the why half does, and both reuse what the chips read', async () => {

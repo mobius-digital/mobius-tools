@@ -3136,3 +3136,21 @@ ATC and checkouts are Meta's (`ad_daily`); Meta's purchase count rides along onl
   email has no sales count stored, said in `errors`).
 - Tests: `node test-buyingcalls.mjs` (21), `node test-buyingcheckin.mjs` (30 + 6). `replay-calls.mjs` prints each
   write's note in brackets and "(suggestion)".
+
+## 2026-12-11: the Buying check-in's sales source (Triple Whale, else the Locus pixel)
+
+A brand with no Triple Whale shop used to read "No data. No call." (VetriPaws). buyingcheckin.js now picks the sales
+source per brand in `brandsOf` (`attrOf`, `a.attr`): Triple Whale's models by default; the Locus pixel's own rows
+(`tw_ad_attr` models `lc:lastPlatformClick` / `lc:fullFirstClick`, written by the locus-track worker's order join) when
+`settings.attrSource:<brand>` = 'locus' or the brand has no `tw_shop`. One rule for every brand, no brand names.
+- Every attributed read goes through `AT(a).last` / `AT(a).first` (twCredit, buyTree, dayRead, dayGrid, buildCamp,
+  buildChannels). Never write a bare `'lastPlatformClick'` in a new query there.
+- `blindOf` (exported): a Locus pixel brand is still blind when the join has matched no order yet
+  (`MIN(day)` of `lc_order` where `join_via <> 'none'`), or for fewer than `LC_COVER_DAYS` (14) days; then calls run
+  as for any brand. The 7-days-no-sales tracking-gap rule applies to both sources.
+- Payloads carry `sales_source` ("Triple Whale" | "Locus pixel") on the chips, the why half, the day part; the
+  why half's `attr.source`; the wording (missing lines, the credit read, campaign notes, channel source) names it.
+- The Triple Whale "has not sent yesterday" warning is not shown for a Locus pixel brand, and the synced check now
+  counts only the brand's own last-click model (lc: rows never make a Triple Whale day look synced).
+- The site funnel (visits, carts) is still Triple Whale's pixel only: a no-Triple-Whale brand shows those as missing.
+- Tests: `node test-buyingcheckin.mjs` (33 + 6).

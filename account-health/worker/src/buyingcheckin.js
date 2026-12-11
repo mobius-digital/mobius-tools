@@ -158,16 +158,16 @@ export function funnelRead(cur, prev, weak) {
 
 /* ---------- three views of the credit ---------- */
 /** { last: {orders, revenue}, first: {...}, meta: {...} } -> one plain line. Pure. */
-export function attrRead({ last, first, meta } = {}) {
+export function attrRead({ last, first, meta, name = 'Triple Whale' } = {}) {
   const o = x => (x && x.orders != null ? +x.orders : null);
   const L = o(last), F = o(first), M = o(meta);
-  if (L == null && F == null) return M == null ? 'No credit numbers yet.' : 'Only Meta\'s own count is here: Triple Whale has nothing for this brand. Fix that before trusting it.';
+  if (L == null && F == null) return M == null ? 'No credit numbers yet.' : `Only Meta's own count is here: ${name} has nothing for this brand. Fix that before trusting it.`;
   const tw = Math.max(L ?? 0, F ?? 0);
-  if (M != null && tw > 0 && M > tw * 1.3) return `Meta claims ${Math.round((M / tw - 1) * 100)}% more sales than Triple Whale. Trust Triple Whale.`;
+  if (M != null && tw > 0 && M > tw * 1.3) return `Meta claims ${Math.round((M / tw - 1) * 100)}% more sales than ${name}. Trust ${name}.`;
   if (F != null && L != null && F >= Math.max(L, 1) * 1.3) return 'More first click credit than last click: these ads open sales other channels close. Keep them running.';
-  if (M != null && L > 0 && Math.abs(M / L - 1) <= 0.15) return `Meta and Triple Whale agree within ${Math.max(1, Math.round(Math.abs(M / L - 1) * 100))}%, so the numbers are real.`;
-  if (M != null && L > 0 && M < L) return 'Meta counts fewer sales than Triple Whale. Judge on Triple Whale.';
-  return 'Judge on Triple Whale last click; the other two are context.';
+  if (M != null && L > 0 && Math.abs(M / L - 1) <= 0.15) return `Meta and ${name} agree within ${Math.max(1, Math.round(Math.abs(M / L - 1) * 100))}%, so the numbers are real.`;
+  if (M != null && L > 0 && M < L) return `Meta counts fewer sales than ${name}. Judge on ${name}.`;
+  return `Judge on ${name} last click; the other two are context.`;
 }
 
 /* ---------- budget moves ---------- */
@@ -198,6 +198,19 @@ async function q(env, errors, label, sql, ...b) {
   try { return (await env.DB.prepare(sql).bind(...b).all()).results || []; }
   catch (e) { errors.push(`${label}: ${e.message}`); return null; }
 }
+/* ---------- where a brand's attributed sales come from (2026-12-11) ----------
+   Triple Whale by default. The Locus pixel's own rows (tw_ad_attr under the lc: model names, written by the locus-track
+   worker from the order join: pixel visits, Shopify's order journey, landing tags) when the brand's switch
+   `attrSource:<brand>` says 'locus', or when the brand has no Triple Whale shop at all (a brand with no Triple Whale
+   used to read "No data"). One rule for every brand. `from` = the first day the join tied an order to a visit. */
+export const TW_ATTR = { src: 'tw', last: 'lastPlatformClick', first: 'fullFirstClick', name: 'Triple Whale', from: null };
+export function attrOf(a, mode, lcFrom) {
+  if (mode !== 'locus' && a && a.tw_shop) return TW_ATTR;
+  return { src: 'lc', last: 'lc:lastPlatformClick', first: 'lc:fullFirstClick', name: 'Locus pixel', from: lcFrom ? String(lcFrom).slice(0, 10) : null };
+}
+const AT = a => (a && a.attr) || TW_ATTR;
+/** Days of ad credit a brand on the Locus pixel needs behind it before a call is made (slow ad sets are judged on 14). */
+export const LC_COVER_DAYS = 14;
 async function metaActsOf(env, errors, ids) {
   const rows = await q(env, errors, 'connections', `SELECT brand_id, external_id FROM connections WHERE kind = 'meta' AND brand_id IN (${inl(ids.length)})`, ...ids);
   const out = {};
@@ -209,7 +222,15 @@ async function metaActsOf(env, errors, ids) {
 async function brandsOf(env, d, errors) {
   const all = eligible(await d.listAccounts(env, true));
   const metas = all.length ? await metaActsOf(env, errors, all.map(a => a.act_id)) : {};
-  return all.filter(a => (metas[a.act_id] || []).length).map(a => ({ ...a, meta_acts: metas[a.act_id] }));
+  const on = all.filter(a => (metas[a.act_id] || []).length);
+  if (!on.length) return [];
+  const modes = Object.fromEntries(((await q(env, [], 'settings', `SELECT key, value FROM settings WHERE key LIKE 'attrSource:%'`)) || []).map(r => [String(r.key).slice('attrSource:'.length), r.value]));
+  return Promise.all(on.map(async a => {
+    const lc = modes[a.act_id] === 'locus' || !a.tw_shop;
+    /* one index seek on lc_order (act_id, day), only for a brand read on the Locus pixel; no table yet reads as none */
+    const first = lc ? await q(env, [], 'lc_order', `SELECT MIN(day) d FROM lc_order WHERE act_id = ?1 AND join_via <> 'none'`, a.act_id) : null;
+    return { ...a, meta_acts: metas[a.act_id], attr: attrOf(a, modes[a.act_id], first && first[0] && first[0].d) };
+  }));
 }
 /** Store MER over a window for one brand, the Morning report's own read. -> { mer, sales, spend, orders, newc } */
 async function storeRead(env, d, a, from, to, errors) {
@@ -245,11 +266,11 @@ async function metaWindow(env, a, from, to, errors) {
 /** Triple Whale's credit on Meta ads for a window, per model. -> { lastPlatformClick: {orders, revenue}, fullFirstClick } */
 async function twCredit(env, a, from, to, errors) {
   const rows = await q(env, errors, 'tw_ad_attr', `SELECT t.model, SUM(t.orders) orders, SUM(t.revenue) revenue, COUNT(*) n FROM tw_ad_attr t
-      WHERE t.act_id = ?1 AND t.date BETWEEN ?2 AND ?3 AND t.model IN ('lastPlatformClick', 'fullFirstClick')
+      WHERE t.act_id = ?1 AND t.date BETWEEN ?2 AND ?3 AND t.model IN ('${AT(a).last}', '${AT(a).first}')
         AND t.ad_id IN (SELECT ad_id FROM ads WHERE act_id IN (${inl(a.meta_acts.length, 4)})) GROUP BY t.model`, a.act_id, from, to, ...a.meta_acts);
   if (!rows) return null;
   const out = { lastPlatformClick: null, fullFirstClick: null };
-  for (const r of rows) out[r.model] = { orders: Math.round((+r.orders || 0) * 100) / 100, revenue: +r.revenue || 0 };
+  for (const r of rows) out[r.model === AT(a).first ? 'fullFirstClick' : 'lastPlatformClick'] = { orders: Math.round((+r.orders || 0) * 100) / 100, revenue: +r.revenue || 0 };
   return out;
 }
 /** The live sales campaigns with their ad sets: budgets, and spend (Meta) and sales, revenue and first click (Triple
@@ -275,7 +296,7 @@ async function buyTree(env, a, d, errors) {
       SUM(CASE WHEN d.date = ?4 THEN d.spend ELSE 0 END) st, MIN(CASE WHEN d.spend > 0 THEN d.date END) first_day
       FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE d.act_id IN (${inl(n, 7)}) AND d.date BETWEEN ?6 AND ?4 GROUP BY a.campaign_id, a.adset_id`, f7, y, f3, today, f14, f30, ...A),
     q(env, errors, 'tw_ad_attr', `SELECT a.campaign_id c, a.adset_id s, t.model m, ${sum('t', 'orders')}, ${sum('t', 'revenue')}
-      FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id WHERE t.act_id = ?4 AND t.model IN ('lastPlatformClick', 'fullFirstClick') AND t.date BETWEEN ?5 AND ?2 AND a.act_id IN (${inl(n, 6)})
+      FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id WHERE t.act_id = ?4 AND t.model IN ('${AT(a).last}', '${AT(a).first}') AND t.date BETWEEN ?5 AND ?2 AND a.act_id IN (${inl(n, 6)})
       GROUP BY a.campaign_id, a.adset_id, t.model`, f7, y, f3, a.act_id, f14, ...A),
     /* the campaign's real first spend day (its age): an old campaign with one new ad set is not a new campaign */
     q(env, [], 'ads', `SELECT campaign_id c, MIN(first_spend_date) f FROM ads WHERE act_id IN (${inl(n)}) AND first_spend_date IS NOT NULL GROUP BY campaign_id`, ...A)]);
@@ -286,7 +307,7 @@ async function buyTree(env, a, d, errors) {
   const at = id => { const k = String(id); if (!S.has(k)) S.set(k, win()); return S.get(k); };
   const KEYS = [['y', 'y'], ['d3', '3'], ['d7', '7'], ['d14', '14']];
   for (const r of spendRows) { const x = at(r.s); for (const [w, k] of KEYS) x[w].spend += +r['s' + k] || 0; x.spentToday += +r.st || 0; if (r.first_day && (!x.first_day || r.first_day < x.first_day)) x.first_day = r.first_day; }
-  for (const r of saleRows) { const x = at(r.s); for (const [w, k] of KEYS) { if (r.m === 'lastPlatformClick') { x[w].sales += +r['o' + k] || 0; x[w].revenue += +r['r' + k] || 0; } else x[w].first += +r['o' + k] || 0; } }
+  for (const r of saleRows) { const x = at(r.s); for (const [w, k] of KEYS) { if (r.m === AT(a).last) { x[w].sales += +r['o' + k] || 0; x[w].revenue += +r['r' + k] || 0; } else x[w].first += +r['o' + k] || 0; } }
   const r2 = v => Math.round(v * 100) / 100;
   const tidy = x => { for (const [w] of KEYS) for (const k of Object.keys(x[w])) x[w][k] = r2(x[w][k]); return x; };
   const campaigns = [], holders = [];
@@ -392,11 +413,18 @@ export function movedToday(changes, today) {
   }
   return out;
 }
-/** A blind brand: Triple Whale credits Meta nothing on real spend, so a call from it would be a guess. */
-function blindOf(a, campaigns, G) {
+/** A blind brand: its sales source (Triple Whale, or the Locus pixel for a brand with no Triple Whale) credits Meta
+ *  nothing on real spend, or has not read long enough, so a call from it would be a guess. Exported for the tests. */
+export function blindOf(a, campaigns, G, today) {
   const t = campaigns.reduce((s, c) => { for (const x of c.sets) { s.spend += x.d7.spend; s.sales += x.d7.sales; } return s; }, { spend: 0, sales: 0 });
-  if (!a.tw_shop) return 'Triple Whale is not connected for this brand, so there are no sales to judge on. No call.';
-  if (!(t.sales > 0) && G.cpaLine > 0 && t.spend >= 10 * G.cpaLine) return `Triple Whale credits no sales to Meta in 7 days on $${Math.round(t.spend).toLocaleString('en-US')} spent. That is a tracking gap, not a read, so no call is made from it.`;
+  const A = AT(a);
+  if (A.src === 'lc') {
+    const lead = a.tw_shop ? 'The' : 'Triple Whale is not connected for this brand, and the';
+    if (!A.from) return `${lead} Locus pixel has not matched an order to a visit yet, so there are no sales to judge on. No call.`;
+    const days = today ? Math.round((Date.parse(`${today}T12:00:00Z`) - Date.parse(`${A.from}T12:00:00Z`)) / 864e5) : LC_COVER_DAYS;
+    if (days < LC_COVER_DAYS) return `The Locus pixel has only read this brand's sales since ${A.from} (${days} of the ${LC_COVER_DAYS} days a call needs). No call until then.`;
+  } else if (!a.tw_shop) return 'Triple Whale is not connected for this brand, so there are no sales to judge on. No call.';
+  if (!(t.sales > 0) && G.cpaLine > 0 && t.spend >= 10 * G.cpaLine) return `${A.src === 'lc' ? 'The Locus pixel' : 'Triple Whale'} credits no sales to Meta in 7 days on $${Math.round(t.spend).toLocaleString('en-US')} spent. That is a tracking gap, not a read, so no call is made from it.`;
   return null;
 }
 /** One brand's core: store MER (yesterday, 3 and 7 days), the live budgets, the brand's one goal and the engine's
@@ -432,7 +460,7 @@ async function coreOf(env, d, a, fresh) {
     const store = { y: merOf(stY, 'y'), d3: merOf(st3, 'd3'), d7: merOf(st, 'd7'), channels: chan ? G.merChannels : [] };
     /* budgets that already moved today (anyone, Locus or Ads Manager): no second raise or cut on them today */
     const moved = tree ? movedToday(await changesSince(env, a, `${y}T00:00:00Z`, tree.index || { camps: {}, sets: {} }, errors).catch(() => null), today) : {};
-    const engine = callsFor({ goal: G, store, today, campaigns, moved, blind: tree ? blindOf(a, campaigns, G) : null });
+    const engine = callsFor({ goal: G, store, today, campaigns, moved, blind: tree ? blindOf(a, campaigns, G, today) : null });
     return { st, stY, st3, store, extra, goal: G, engine, moved, campaigns, index: (tree && tree.index) || { camps: {}, sets: {} }, moves: movesFrom(engine.calls), holders: (tree && tree.holders) || [], errors };
   }, CORE_MS);
 }
@@ -462,7 +490,7 @@ export async function buildChips(env, d, { slot, fresh = false } = {}) {
     try { core = await coreOf(env, d, a, fresh); errors.push(...core.errors.map(e => `${a.name}: ${e}`)); } catch (e) { errors.push(`${a.name}: ${e.message}`); }
     const taken = done[a.act_id] || new Set(), st = core && core.st, moves = (core && core.moves) || [];
     return { act_id: a.act_id, name: a.name, slug: a.slug || null, mer: st ? st.mer : null, floor: core ? core.goal.floor : num(a.target_roas), goal_cpa: core ? core.goal.cpaLine : num(a.target_cpa),
-      budget_open: moves.filter(m => m.yes && !taken.has(m.id)).length, need: core ? needOf(needList(core), taken) : null, need_calls: core ? needList(core) : null, nodata: core ? (core.engine.calls || []).filter(c => c.nodata).length : null, tw: !!a.tw_shop };
+      budget_open: moves.filter(m => m.yes && !taken.has(m.id)).length, need: core ? needOf(needList(core), taken) : null, need_calls: core ? needList(core) : null, nodata: core ? (core.engine.calls || []).filter(c => c.nodata).length : null, tw: !!a.tw_shop, sales_source: AT(a).name };
   }));
   return { asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, window: { from, to: y }, brands: out, errors: errors.map(noDash) };
 }
@@ -513,9 +541,9 @@ export async function buildWhy(env, d, act, { fresh = false } = {}) {
     const cur = funnelSteps(win(mCur, fCur, last)), prev = funnelSteps(win(mPrev, fPrev, lastP));
     const weak = weakestStep(cur, prev);
     const missing = [];
-    if (!a.tw_shop) missing.push('Triple Whale is not connected for this brand, so site visits, carts and Triple Whale credit are missing.');
+    if (!a.tw_shop) missing.push(AT(a).src === 'lc' && AT(a).from ? 'Triple Whale is not connected for this brand, so site visits and carts are missing. Ad sales are read by the Locus pixel.' : 'Triple Whale is not connected for this brand, so site visits, carts and Triple Whale credit are missing.');
     else if (!fCur) missing.push('Triple Whale did not send the site funnel (visits, carts) for this week.');
-    if (!last) missing.push('No Triple Whale credit on Meta ads this week.');
+    if (!last) missing.push(`No ${AT(a).name} credit on Meta ads this week.`);
     if (!mCur) missing.push('No Meta numbers this week.');
     const spend = mCur ? mCur.spend : null;
     const hero = { ...heroLite(a, st, core && core.goal), store_sales: st ? st.sales : null, all_spend: st ? st.spend : null,
@@ -524,7 +552,7 @@ export async function buildWhy(env, d, act, { fresh = false } = {}) {
     const attr = { last: last || null, first: (cCur && cCur.fullFirstClick) || null, meta: mCur ? { orders: mCur.purchases, revenue: mCur.revenue } : null, spend };
     return {
       part: 'why', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), act_id: a.act_id, name: a.name, window: { from, to: y }, prev: { from: pFrom, to: pTo },
-      hero, funnel: { cur, prev, weak, read: funnelRead(cur, prev, weak), not_wired: ['checkouts'] }, attr: { ...attr, read: attrRead(attr) },
+      hero, funnel: { cur, prev, weak, read: funnelRead(cur, prev, weak), not_wired: ['checkouts'] }, attr: { ...attr, source: AT(a).name, read: attrRead({ ...attr, name: AT(a).name }) }, sales_source: AT(a).name,
       missing, errors: errors.map(noDash),
     };
   });
@@ -588,19 +616,19 @@ async function dayRead(env, d, a, errors) {
   const A = a.meta_acts, n = A.length;
   const W = { y: [y, y], d3: [d3, y], d7: [d7, y], f: [fFrom, fTo] };
   const sumCols = AD_COLS.map(c => Object.entries(W).map(([w, [lo, hi]]) => `SUM(CASE WHEN d.date BETWEEN '${lo}' AND '${hi}' THEN d.${c} ELSE 0 END) ${w}_${c}`).join(', ')).join(', ');
-  const twCols = Object.entries(W).map(([w, [lo, hi]]) => `SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'lastPlatformClick' THEN t.orders ELSE 0 END) ${w}_tw,
-    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'lastPlatformClick' THEN t.revenue ELSE 0 END) ${w}_tw_rev,
-    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'fullFirstClick' THEN t.orders ELSE 0 END) ${w}_tw1,
-    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = 'fullFirstClick' THEN t.revenue ELSE 0 END) ${w}_tw1_rev`).join(', ');
+  const twCols = Object.entries(W).map(([w, [lo, hi]]) => `SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = '${AT(a).last}' THEN t.orders ELSE 0 END) ${w}_tw,
+    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = '${AT(a).last}' THEN t.revenue ELSE 0 END) ${w}_tw_rev,
+    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = '${AT(a).first}' THEN t.orders ELSE 0 END) ${w}_tw1,
+    SUM(CASE WHEN t.date BETWEEN '${lo}' AND '${hi}' AND t.model = '${AT(a).first}' THEN t.revenue ELSE 0 END) ${w}_tw1_rev`).join(', ');
   const [adRows, twRows, adMeta, camps, sets, synced] = await Promise.all([
     q(env, errors, 'ad_daily', `SELECT d.ad_id, ${sumCols}, SUM(d.spend) s30, MIN(CASE WHEN d.spend > 0 THEN d.date END) first_day
       FROM ad_daily d WHERE d.act_id IN (${inl(n, 3)}) AND d.date BETWEEN ?1 AND ?2 GROUP BY d.ad_id HAVING SUM(d.spend) > 0`, d30, y, ...A),
-    q(env, errors, 'tw_ad_attr', `SELECT t.ad_id, ${twCols}, SUM(CASE WHEN t.model = 'lastPlatformClick' THEN t.orders ELSE 0 END) o30
-      FROM tw_ad_attr t WHERE t.act_id = ?1 AND t.date BETWEEN ?2 AND ?3 AND t.model IN ('lastPlatformClick', 'fullFirstClick') GROUP BY t.ad_id`, a.act_id, d30, y),
+    q(env, errors, 'tw_ad_attr', `SELECT t.ad_id, ${twCols}, SUM(CASE WHEN t.model = '${AT(a).last}' THEN t.orders ELSE 0 END) o30
+      FROM tw_ad_attr t WHERE t.act_id = ?1 AND t.date BETWEEN ?2 AND ?3 AND t.model IN ('${AT(a).last}', '${AT(a).first}') GROUP BY t.ad_id`, a.act_id, d30, y),
     q(env, errors, 'ads', `SELECT ad_id, name, adset_id, campaign_id, status, first_spend_date FROM ads WHERE act_id IN (${inl(n)})`, ...A),
     q(env, errors, 'meta_campaigns', `SELECT campaign_id, name, objective, status, daily_budget FROM meta_campaigns WHERE act_id IN (${inl(n)})`, ...A),
     q(env, errors, 'meta_adsets', `SELECT adset_id, campaign_id, name, status, daily_budget FROM meta_adsets WHERE act_id IN (${inl(n)})`, ...A),
-    q(env, errors, 'tw_ad_attr', `SELECT COUNT(*) n FROM tw_ad_attr WHERE act_id = ?1 AND date = ?2`, a.act_id, y),
+    q(env, errors, 'tw_ad_attr', `SELECT COUNT(*) n FROM tw_ad_attr WHERE act_id = ?1 AND date = ?2 AND model = '${AT(a).last}'`, a.act_id, y),
   ]);
   if (!adRows) return null;
   const tw = new Map((twRows || []).map(r => [String(r.ad_id), r]));
@@ -690,9 +718,11 @@ export async function buildDay(env, d, act, { fresh = false } = {}) {
     const st7 = core && core.st;
     const store = w => (w ? { mer: w.mer, sales: w.sales, spend: w.spend, orders: w.orders, new_pct: w.orders > 0 && w.newc != null ? w.newc / w.orders : null } : null);
     const missing = [];
-    if (rd0 && !rd0.tw_synced) missing.push(`Triple Whale has not sent ${y}'s ad credit yet, so yesterday's sales read 0 until it lands (it usually does by 8am).`);
-    if (!a.tw_shop) missing.push('Triple Whale is not connected for this brand, so sales and ROAS are missing. Meta numbers still show.');
-    return { part: 'day', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), act_id: a.act_id, name: a.name, day: y, windows: { y: [y, y], d3: [d3, y], d7: [d.addDays(y, -6), y] },
+    const lcA = AT(a).src === 'lc';
+    if (rd0 && !rd0.tw_synced && !lcA) missing.push(`Triple Whale has not sent ${y}'s ad credit yet, so yesterday's sales read 0 until it lands (it usually does by 8am).`);
+    if (lcA && !AT(a).from) missing.push(`${a.tw_shop ? 'The' : 'Triple Whale is not connected for this brand, and the'} Locus pixel has not matched an order to a visit yet, so sales and ROAS are missing. Meta numbers still show.`);
+    else if (lcA && !a.tw_shop) missing.push(`Triple Whale is not connected for this brand, so sales and ROAS come from the Locus pixel (reading since ${AT(a).from}).`);
+    return { part: 'day', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), act_id: a.act_id, name: a.name, sales_source: AT(a).name, day: y, windows: { y: [y, y], d3: [d3, y], d7: [d.addDays(y, -6), y] },
       goal_cpa: G ? G.cpaLine : num(a.target_cpa), goal_roas: G && G.goalRoas ? G.goalRoas : num(a.target_roas), floor: G ? G.floor : num(a.target_roas), goal: G ? { measure: G.measure, goal: G.goal, says: G.says } : null,
       store: { y: store(sY), d3: store(s3), d7: store(st7) }, ads: t.brand, campaigns: t.campaigns, creative: t.creative, missing, errors: errors.map(noDash) };
   }, DAY_MS);
@@ -921,7 +951,7 @@ async function dayGrid(env, a, from, to, errors) {
     q(env, errors, 'ad_daily', `SELECT d.date, a.campaign_id c, a.adset_id s, SUM(d.spend) spend FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id
       WHERE d.act_id IN (${inl(n, 3)}) AND d.date BETWEEN ?1 AND ?2 GROUP BY d.date, a.campaign_id, a.adset_id`, from, to, ...a.meta_acts),
     q(env, errors, 'tw_ad_attr', `SELECT t.date, a.campaign_id c, a.adset_id s, SUM(t.orders) o FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id
-      WHERE t.act_id = ?1 AND t.model = 'lastPlatformClick' AND t.date BETWEEN ?2 AND ?3 AND a.act_id IN (${inl(n, 4)}) GROUP BY t.date, a.campaign_id, a.adset_id`, a.act_id, from, to, ...a.meta_acts),
+      WHERE t.act_id = ?1 AND t.model = '${AT(a).last}' AND t.date BETWEEN ?2 AND ?3 AND a.act_id IN (${inl(n, 4)}) GROUP BY t.date, a.campaign_id, a.adset_id`, a.act_id, from, to, ...a.meta_acts),
   ]);
   if (!sp) return null;
   const g = { campaign: {}, adset: {} };
@@ -985,7 +1015,7 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
       q(env, errors, 'ad_daily', `SELECT d.date, SUM(d.spend) spend, SUM(d.impressions) imp, SUM(d.reach) reach, SUM(d.link_clicks) clicks, SUM(d.add_to_cart) atc, SUM(d.initiate_checkout) co
         FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE a.campaign_id = ?1 AND d.act_id IN (${inl(n, 4)}) AND d.date BETWEEN ?2 AND ?3 GROUP BY d.date`, String(id), lo60, y, ...A),
       q(env, errors, 'tw_ad_attr', `SELECT t.date, SUM(t.orders) o, SUM(t.revenue) r FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id
-        WHERE t.act_id = ?1 AND a.campaign_id = ?2 AND t.model = 'lastPlatformClick' AND t.date BETWEEN ?3 AND ?4 AND a.act_id IN (${inl(n, 5)}) GROUP BY t.date`, a.act_id, String(id), lo60, y, ...A),
+        WHERE t.act_id = ?1 AND a.campaign_id = ?2 AND t.model = '${AT(a).last}' AND t.date BETWEEN ?3 AND ?4 AND a.act_id IN (${inl(n, 5)}) GROUP BY t.date`, a.act_id, String(id), lo60, y, ...A),
       q(env, errors, 'activities', `SELECT event_time at, actor, manual, event_type, category, summary, extra_json, object_type, object_id, object_name FROM activities
         WHERE act_id IN (${inl(n, 3)}) AND event_time >= ?2 AND category IN (${CHANGE_CATS.map(c => `'${c}'`).join(',')})
           AND (object_id = ?1 OR object_id IN (SELECT adset_id FROM meta_adsets WHERE campaign_id = ?1)) ORDER BY event_time LIMIT 200`, String(id), lo60, ...A),
@@ -1029,12 +1059,12 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
       q(env, errors, 'ad_daily', `SELECT d.ad_id, SUM(d.spend) spend, SUM(CASE WHEN d.date = ?3 THEN d.spend ELSE 0 END) sy, SUM(d.purchases) mp FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id
         WHERE a.campaign_id = ?1 AND d.act_id IN (${inl(n, 4)}) AND d.date BETWEEN ?2 AND ?3 GROUP BY d.ad_id`, String(id), wLo, y, ...A),
       q(env, errors, 'tw_ad_attr', `SELECT t.ad_id, t.model m, SUM(t.orders) o FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id
-        WHERE t.act_id = ?1 AND a.campaign_id = ?2 AND t.model IN ('lastPlatformClick', 'fullFirstClick') AND t.date BETWEEN ?3 AND ?4 AND a.act_id IN (${inl(n, 5)}) GROUP BY t.ad_id, t.model`, a.act_id, String(id), wLo, y, ...A),
+        WHERE t.act_id = ?1 AND a.campaign_id = ?2 AND t.model IN ('${AT(a).last}', '${AT(a).first}') AND t.date BETWEEN ?3 AND ?4 AND a.act_id IN (${inl(n, 5)}) GROUP BY t.ad_id, t.model`, a.act_id, String(id), wLo, y, ...A),
     ]);
     const setName = new Map((sets || []).map(s => [String(s.adset_id), s.name]));
     const sp = new Map((adSpend || []).map(r => [String(r.ad_id), r]));
     const cr = new Map();
-    for (const r of adTw || []) { const x = cr.get(String(r.ad_id)) || { last: 0, first: 0 }; if (r.m === 'lastPlatformClick') x.last += +r.o || 0; else x.first += +r.o || 0; cr.set(String(r.ad_id), x); }
+    for (const r of adTw || []) { const x = cr.get(String(r.ad_id)) || { last: 0, first: 0 }; if (r.m === AT(a).last) x.last += +r.o || 0; else x.first += +r.o || 0; cr.set(String(r.ad_id), x); }
     const rowsAll = (ads || []).map(x => {
       const s = sp.get(String(x.ad_id)) || {}, c = cr.get(String(x.ad_id)) || { last: 0, first: 0 };
       return { id: String(x.ad_id), name: clip(x.name || x.ad_id, 140), adset_id: String(x.adset_id || ''), adset: clip(setName.get(String(x.adset_id)) || '', 140), status: x.status || null,
@@ -1063,7 +1093,7 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
     const L = rowsAll.reduce((t, x) => t + x.last, 0), F = rowsAll.reduce((t, x) => t + x.first, 0), M = rowsAll.reduce((t, x) => t + x.meta, 0);
     if (L > 0 && F >= 1.3 * L) proof.push({ text: 'More first click credit than last click: it opens sales other channels close', value: `${(F / L).toFixed(1)}x` });
     else if (L >= 3 && F <= 0.7 * L) proof.push({ text: 'Mostly last click: it closes sales others opened', value: `${(F / L).toFixed(1)}x first click` });
-    if (L > 0 && M > 1.3 * L) proof.push({ text: "Meta's own count runs above Triple Whale. Judge on Triple Whale", value: `+${Math.round((M / L - 1) * 100)}%` });
+    if (L > 0 && M > 1.3 * L) proof.push({ text: `Meta's own count runs above ${AT(a).name}. Judge on ${AT(a).name}`, value: `+${Math.round((M / L - 1) * 100)}%` });
     for (const s of steps.filter(x => x.status.text === 'Fading')) proof.push({ text: `${s.label} is fading against its own life`, value: `${Math.round((R.recent[s.key] / R.all[s.key] - 1) * 100)}%` });
     const big = rowsAll[0] && total > 0 ? rowsAll[0].spend / total : 0;
     const risk = big >= 0.8 && rowsAll.length > 1 ? `One ad, ${rowsAll[0].name}, takes over ${Math.floor(big * 10) * 10}% of the spend` : call && call.risk ? call.risk : core && core.engine.mer.under && call && call.kind === 'raise' ? 'Store MER sits under the floor on 3 or 7 days' : null;
@@ -1079,7 +1109,7 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
         rest: rest > 0 ? `${plural(rest, 'more ad')} share ${100 - share}% of the spend.` : null,
         top: top.map(x => ({ id: x.id, name: x.name, adset: x.adset, adset_id: x.adset_id, flag: x.flag, spend: r0(x.spend), spend_y: r0(x.spend_y), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null, first: r2(x.first), last: r2(x.last), meta: r2(x.meta) })),
         all: rowsAll.slice(0, 300).map(x => ({ id: x.id, name: x.name, adset: x.adset, adset_id: x.adset_id || null, status: x.status, spend: r0(x.spend), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null })) },
-      notes: ['Sales are Triple Whale last click. Spend, CPM, frequency, CTR, ATC and checkout rate come from Meta.', 'Spend a day in the recent and whole life columns is the average day.', "Meta's own count on an ad is a second opinion only."],
+      notes: [`Sales are ${AT(a).name} last click. Spend, CPM, frequency, CTR, ATC and checkout rate come from Meta.`, 'Spend a day in the recent and whole life columns is the average day.', "Meta's own count on an ad is a second opinion only."],
       errors: errors.map(noDash),
     };
   }, CORE_MS);
@@ -1193,13 +1223,13 @@ export async function buildChannels(env, d, act, { fresh = false } = {}) {
       q(env, errors, 'tw_daily', `SELECT metric, value FROM tw_daily WHERE act_id = ?1 AND date = ?2 AND metric IN (${inl(CH_TW.length, 3)})`, a.act_id, y, ...CH_TW),
       q(env, errors, 'daily_insights', `SELECT COUNT(*) k, SUM(spend) spend FROM daily_insights WHERE act_id IN (${inl(n, 2)}) AND date = ?1`, y, ...A),
       q(env, errors, 'tw_ad_attr', `SELECT CASE WHEN t.ad_id IN (SELECT ad_id FROM ads WHERE act_id IN (${inl(n, 3)})) THEN 'meta' ELSE COALESCE(t.platform, '') END p, SUM(t.orders) o, SUM(t.revenue) r
-        FROM tw_ad_attr t WHERE t.act_id = ?1 AND t.date = ?2 AND t.model = 'lastPlatformClick' GROUP BY p`, a.act_id, y, ...A),
+        FROM tw_ad_attr t WHERE t.act_id = ?1 AND t.date = ?2 AND t.model = '${AT(a).last}' GROUP BY p`, a.act_id, y, ...A),
     ]);
     const M = Object.fromEntries((tw || []).map(r => [r.metric, num(r.value)]));
     const first = ids => { for (const id of ids) if (M[id] != null) return M[id]; return null; };
     const credit = {};
     for (const r of attr || []) { const p = platOf(String(r.p || '')) || (r.p === 'meta' ? 'meta' : null); if (!p) continue; const c = (credit[p] ??= { sales: 0, revenue: 0 }); c.sales += +r.o || 0; c.revenue += +r.r || 0; }
-    const TWL = 'Triple Whale last click';
+    const TWL = `${AT(a).name} last click`;
     const paid = (key, name, spend, can, on) => {
       const c = credit[key] || (attr ? { sales: 0, revenue: 0 } : null);
       if (!((spend || 0) > 0) && !(c && c.sales > 0)) return null;
