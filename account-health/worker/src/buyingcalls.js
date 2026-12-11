@@ -204,7 +204,7 @@ export function callsFor(input) {
     const isNew = isNewCampaign(c, age, G);
     const newWord = isDrop ? 'A new drop' : `A new campaign (${plural(age, 'day')} old)`;
     const keepNew = why => push({ kind: 'fix', line: `Keep ${usd(budget)}. Change the ads${(c.cards || []).length ? `: ${plural(c.cards.length, 'new batch').replace('batchs', 'batches')} being made` : ''}.`,
-      why, link: (c.cards || []).length ? { label: `Open the ${plural(c.cards.length, 'brief')}`, cards: c.cards } : null });
+      why, link: (c.cards || []).length ? { label: `Open the ${plural(c.cards.length, 'brief')}`, text: `Open the ${plural(c.cards.length, 'brief')}`, cards: c.cards } : null });
     const isCreator = type === 'ABO' && (CREATOR_NAME.test(c.name || '') || (sets.length > 0 && sets.filter(s => CREATOR_NAME.test(s.name || '') || POOL_NAME.test(s.name || '')).length >= sets.length / 2));
 
     /* a new drop that is not on goal: keep the budget, change the ads */
@@ -318,17 +318,29 @@ function finish(call, G, input) {
   else if (G.noCuts && hasCut && c.kind !== 'move' && (c.kind !== 'restructure' || c.writes.reduce((t, w) => t + (w.to - (w.from || 0)), 0) < 0)) { c.held = G.noCuts; c.writes = []; c.kind = 'fix'; c.why = `Held call: ${c.line}. ${c.why}`; c.line = `Keep ${usd(c.campaign.budget)}. It needs better ads, not a cut.`; }
   const raises = c.writes.some(w => w.kind === 'budget' && w.to > w.from);
   c.writes = c.writes.map(w => ({ ...w, spent_today: (input._spent && input._spent.get(`${w.level}:${w.object}`)) || 0 }));
-  const late = c.writes.find(w => w.kind === 'budget' && w.to < w.from && w.spent_today > w.to);
+  /* a cut under what it already spent today stops it for the night: that line waits for midnight (late), the rest can go */
+  c.writes = c.writes.map(w => (w.kind === 'budget' && w.to < w.from && w.spent_today > w.to ? { ...w, late: true } : w));
+  const late = c.writes.find(w => w.late);
   if (raises && c.kind === 'restructure') { /* floors, not a scale call: the MER note does not apply */ }
   else if (raises && c.mer && c.mer.under) { c.your_call = true; c.why = `${c.why} ${c.mer.text} Under the floor is your call, not a block.`.trim(); }
   else if (raises && c.mer) c.why = `${c.why} ${c.mer.text}`.trim();
   if (c.writes.length && !c.writes.some(w => w.kind === 'pause') && c.writes.every(w => Math.abs(w.to - w.from) < (G.minStep || MIN_STEP))) { c.writes = []; c.kind = 'none'; c.your_call = false; c.line = 'Nothing to do. The move would be too small to matter.'; }
   c.yes = c.writes.length > 0;
-  if (late) { c.yes = false; c.wait = `${late.name} already spent ${usd(late.spent_today)} today, more than the new ${usd(late.to)}. Make this cut at midnight so it does not stop for the night.`; }
+  if (late) { c.yes = c.writes.some(w => !w.late && !w.suggest); c.wait = `${late.name} already spent ${usd(late.spent_today)} today, more than the new ${usd(late.to)}. Make this cut at midnight so it does not stop for the night.`; }
   c.yes_label = c.yes ? (c.yes_label || (c.writes.length === 1 ? 'Yes' : `Yes, ${plural(c.writes.length, 'change')}`)) : (c.link ? c.link.label : c.kind === 'none' && !c.your_call ? null : 'Got it');
   if (c.yes && input.half === 'pm' && raises && c.kind !== 'restructure') { c.wait = 'Raises happen at the morning check-in.'; }
   c.line = noDash(c.line); c.why = noDash(c.why); if (c.risk) c.risk = noDash(c.risk);
   return c;
+}
+
+/** The afternoon visit: raises wait for the morning (each raise line is marked wait), cuts, offs and resets can still go.
+ *  Pure: returns new calls. */
+export function afternoon(calls) {
+  return (calls || []).map(c => {
+    if (!c.writes.length || c.kind === 'restructure' || !c.writes.some(w => w.kind === 'budget' && w.to > w.from)) return c;
+    const writes = c.writes.map(w => (w.kind === 'budget' && w.to > w.from ? { ...w, wait: true } : w));
+    return { ...c, writes, yes: writes.some(w => !w.wait && !w.late && !w.suggest), wait: c.wait && !/morning/.test(c.wait) ? `${c.wait} Raises happen at the morning check-in.` : 'Raises happen at the morning check-in.' };
+  });
 }
 
 /* ---------- the old shapes, fed by the engine ---------- */

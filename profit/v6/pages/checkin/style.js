@@ -21,7 +21,7 @@ const CSS = `
 .ci7-acct{padding-bottom:8px}
 .ci7-tools{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;padding:0 12px 8px}
 .ci7-chead,.ci7-crow{display:grid;grid-template-columns:${COLS};gap:8px;align-items:center;padding:8px 12px}
-.ci7-chead{position:sticky;top:var(--top-h,0px);z-index:2;background:var(--surface);font-size:var(--t1);color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
+.ci7-chead{font-size:var(--t1);color:var(--muted);font-weight:600;border-bottom:1px solid var(--line)}
 .ci7-chead span:not(:first-child){text-align:right}
 .ci7-camp{border-bottom:1px solid var(--line)}
 .ci7-crow{width:100%;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:56px}
@@ -105,6 +105,11 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
   .ci7-steps{grid-template-columns:repeat(4,minmax(0,1fr))}
   .ci7-lrow{grid-template-columns:minmax(0,1fr) auto auto}
 }
+.ci7 .l7-tbl tbody th .ci7-tn{display:flex;flex-direction:column;gap:4px;min-width:0;white-space:normal;overflow:visible}
+.ci7 .l7-tbl tbody th .ci7-ph{display:none}
+.ci7 .l7-tbl tbody th .ci7-ph span{display:inline;white-space:normal;overflow:visible}
+.ci7 .l7-tbl tbody th .ci7-ph .l7-state{display:inline-flex;white-space:nowrap;align-self:flex-start}
+.ci7 .l7-tbl tbody th .ci7-ph .l7-btn{display:inline-flex}
 @media (max-width:767px){
   .ci7-asof{margin-left:0;width:100%}
   .ci7-brands{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -122,6 +127,12 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
   .ci7-lrow{grid-template-columns:minmax(0,1fr) auto}
   .ci7-lrow .ci7-field{grid-column:1/-1}
   .ci7-acts .l7-btn{min-height:44px}
+  .ci7 .l7-tbl tbody th .ci7-ph{display:block;white-space:normal;overflow:visible;font-weight:500}
+  .ci7 .l7-tbl tbody th:has(.ci7-tn){grid-column:1/-1;max-width:none}
+  .ci7 .l7-tbl.compact tbody th,.ci7 .l7-tbl.compact tbody td{height:auto}
+  .ci7 .l7-tbl tbody th span.ci7-ph:has(.l7-state),.ci7 .l7-tbl tbody th span.ci7-ph:has(.l7-btn){display:flex;gap:8px;flex-wrap:wrap}
+  .ci7 .l7-tbl tbody th .ci7-tn .l7-btn{min-height:44px}
 }
+.ci7-nd{margin-left:10px;font-weight:500}
 `;
 export const css = () => addStyles('ci7-css', CSS);

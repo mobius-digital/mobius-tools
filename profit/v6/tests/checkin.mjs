@@ -70,7 +70,8 @@ await ok('No data is never fine: red pill, no Yes, a red line', () => {
   assert.equal(s.mode, 'nodata'); assert.equal(s.yes, false);
   assert.equal(M.isFine({ pill: { tone: 'good', text: 'No data' } }), false, 'a good tone on No data is still not fine');
   assert.deepEqual(M.pillOf({ pill: { tone: 'good', text: 'No data' } }), { tone: 'bad', text: 'No data' });
-  assert.equal(M.isFine(camp('brand_dartee', 'cmp_da_cbo2')), true);
+  assert.equal(M.isFine(camp('brand_summit_sticks', 'cmp_ss_np')), true);
+  assert.equal(M.isFine(camp('brand_dartee', 'cmp_da_cbo2')), false, 'the campaign that could not be read is not fine');
   assert.equal(M.filterCampaigns(S.sampleCalls('brand_summit_sticks').account.campaigns, { need: true }).some(c => c.id === 'cmp_ss_broad'), true, 'No data shows under Needs a call');
 });
 await ok('the afternoon: a raise waits, a cut does not, and a cut never goes under today\'s spend', () => {
@@ -79,8 +80,17 @@ await ok('the afternoon: a raise waits, a cut does not, and a cut never goes und
   assert.equal(pm.yes, false); assert.ok(pm.wait);
   assert.equal(M.stripOf(camp('brand_summit_sticks', 'cmp_ss_test'), 'pm').yes, true);
   const cre = M.stripOf(CRE(), 'pm');
-  assert.ok(cre.wait, 'the creator raises wait');
-  assert.deepEqual(cre.writes.map(w => w.name), ['Evan', 'Jett', 'Anthony'], 'the cut and the offs can still be tapped');
+  assert.equal(cre.wait, null, 'a reset to the floors is not a scale call: it can go in the afternoon');
+  assert.equal(cre.writes.length, 6, 'every line of the reset can be tapped, so the headline is what Yes does');
+  /* the worker marks the lines itself: a late cut waits for midnight, a marked raise for the morning */
+  const mixed = { id: 'x', need: true, call: { id: 'call:x', kind: 'cut', yes: true, line: 'Cut 2', wait: 'B already spent more than the new budget. Make this cut at midnight.', writes: [
+    { kind: 'budget', level: 'adset', object: 'a', name: 'A', from: 100, to: 80, spent_today: 20 }, { kind: 'budget', level: 'adset', object: 'b', name: 'B', from: 100, to: 80, spent_today: 90, late: true }] } };
+  const mx = M.stripOf(mixed, 'pm');
+  assert.deepEqual(mx.writes.map(w => w.name), ['A']); assert.equal(mx.yes, true); assert.ok(/midnight/.test(mx.wait));
+  assert.equal(M.lineWaits(mixed.call.writes[1], mixed.call, 'pm'), 'At midnight');
+  assert.equal(M.lineWaits({ kind: 'budget', from: 10, to: 12, wait: true }, { kind: 'raise' }, 'am'), 'Waits');
+  assert.equal(M.addsOf([{ writes: [{ kind: 'budget', from: 100, to: 120 }, { kind: 'pause', from: 10 }] }]), 10);
+  assert.deepEqual(M.cardOf({ id: 'card_456', n: 456, name: 'Lizard stills' }), { id: 'card_456', label: '456 Lizard stills' });
   assert.equal(M.stripOf(CRE(), 'am').writes.length, 6);
   assert.equal(M.safeCut({ kind: 'budget', from: 60, to: 45, spent_today: 50 }), 51);
   assert.equal(M.safeCut({ kind: 'budget', from: 60, to: 45, spent_today: 10 }), 45);
@@ -89,10 +99,11 @@ await ok('the afternoon: a raise waits, a cut does not, and a cut never goes und
 });
 await ok('the strip: orange Yes only for a real write, a plain link, Got it, a grey none line', () => {
   const liz = M.stripOf(camp('brand_dartee', 'cmp_da_liz'), 'am');
-  assert.equal(liz.yes, false); assert.equal(liz.link.text, 'Open the 2 briefs'); assert.deepEqual(liz.link.cards, [456, 457]);
+  assert.equal(liz.yes, false); assert.equal(liz.link.text, 'Open the 2 briefs'); assert.deepEqual(liz.link.cards.map(k => M.cardOf(k).id), ['card_456', 'card_457']);
   assert.equal(liz.line, 'Keep $100. Change the ads: 2 new batches being made.');
-  const none = M.stripOf(camp('brand_dartee', 'cmp_da_cbo2'), 'am');
-  assert.equal(none.mode, 'none'); assert.match(none.line, /1\.77x/);
+  const none = M.stripOf(camp('brand_summit_sticks', 'cmp_ss_np'), 'am');
+  assert.equal(none.mode, 'none'); assert.equal(none.yes, false);
+  assert.equal(M.stripOf(camp('brand_dartee', 'cmp_da_cbo2'), 'am').mode, 'nodata');
   assert.equal(M.stripOf({ call: { id: 'x', kind: 'fix', line: 'Check the page', writes: [] } }, 'am').gotit, true);
   const cre = M.stripOf(CRE(), 'am');
   assert.equal(cre.yesLabel, 'Yes, all 6'); assert.equal(cre.line, 'Reset 6 small ad sets: $108 to $125 a day');
@@ -120,7 +131,7 @@ await ok('what a Yes sends: meta.check / meta.write body and the move id', () =>
 });
 await ok('the pill, the phone line, the header words, callOn, Ads Manager', () => {
   assert.deepEqual(M.pillOf(HOL()), { tone: 'good', text: 'Raise 20%' });
-  assert.equal(M.phoneLine(HOL()), '$1,490 a day. Spent $1,299, 36 sales, CPA $36');
+  assert.equal(M.phoneLine(HOL()), '$1,490 a day. Spent $1,299, 36 sales, CPA $36. CPA 3 days $44, 7 days $50.');
   const acc = S.sampleCalls('brand_dartee').account;
   assert.equal(M.countLine(acc), '3 campaigns need a call');
   assert.equal(M.goalWords(S.sampleCalls('brand_dartee').goal), 'CPA goal $44.');
@@ -173,7 +184,8 @@ await ok('the sample answers every read for 3 brands, Dartee carries Dec 11', ()
     assert.ok(S.sampleNow(act).now);
   }
   const da = S.sampleCalls('brand_dartee');
-  assert.equal(da.store.y.mer, 3.06); assert.equal(da.store.d3.mer, 2.49); assert.equal(da.store.d7.mer, 2.36); assert.equal(da.store.floor, 2.5);
+  /* Dartee is judged on MER with Amazon (3.71x); the online store only read sits under it, in the worker's shape */
+  assert.equal(da.store.y.mer, 3.71); assert.equal(da.store.online.y.mer, 3.06); assert.equal(da.store.online.d3.mer, 2.49); assert.equal(da.store.online.d7.mer, 2.36); assert.equal(da.store.floor, 2.5);
   assert.equal(da.goal.goal, 2.0); assert.equal(da.goal.cpa_line, 44);
   assert.deepEqual(HOL().call.writes.map(w => [w.from, w.to]), [[935, 1120], [430, 515], [125, 150]]);
   assert.equal(HOL().call.your_call, true);
@@ -210,7 +222,7 @@ await ok('a creative row with a state is in the works; launch words', () => {
   assert.equal(M.creativeState({ state: '456 and 457 are in brief' }), '456 and 457 are in brief');
   assert.equal(M.creativeState({}), null);
   assert.equal(M.dueText({ due: '2026-12-08', late: true }, '2026-12-11'), 'Dec 8, late');
-  assert.equal(M.dueText({ due: '2026-12-11' }, '2026-12-11'), 'Today');
+  assert.equal(M.dueText({ due: '2026-12-11' }, '2026-12-11'), 'today');
   assert.equal(M.whenWho('2026-12-10T19:07:00Z', 'Cole', 'Ads Manager'), 'Dec 10, 1:07pm, Cole in Ads Manager');
   assert.deepEqual(M.scoreOf('did_not'), ['bad', 'Did not']);
   assert.equal(M.cardHref('dartee', 456), '#/brand/dartee/creative/production?card=456');

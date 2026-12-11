@@ -15,19 +15,19 @@ const set = (id, name, budget, y, d3, d7, p, changed = null) => ({ id, name, bud
 /* ---------- Dartee (brand 1): Dec 11 morning ---------- */
 const DARTEE = {
   act: 'brand_dartee', name: 'Dartee', slug: 'dartee', meta_act: 'act_1001',
-  store: { day: '2026-12-10', label: 'MER online store only, yesterday', channels: ['Online store'], floor: 2.5,
-    y: { mer: 3.06, spend: 2204, revenue: 6745, orders: 96, new_customers: 64, cac: 34 }, d3: { mer: 2.49 }, d7: { mer: 2.36 }, online: null },
+  store: { day: '2026-12-10', label: 'MER with Amazon, yesterday', channels: ['Online store', 'Amazon'], floor: 2.5,
+    y: { mer: 3.71, spend: 2204, revenue: 8185, orders: 118, new_customers: 64, cac: 34 }, d3: { mer: 3.07 }, d7: { mer: 2.94 }, online: { y: { mer: 3.06 }, d3: { mer: 2.49 }, d7: { mer: 2.36 } } },
   goal: { measure: 'roas', goal: 2.0, says: 'Goal ROAS 2.00x on Meta, about $44 a sale', cpa_line: 44 },
   campaigns: [
     { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO', meta: 'ABO, 3 ad sets, 6 days old', age_days: 6, is_new: true, budget: 1490,
       y: W(1299, 36, 36), d3: W(3246, 74, 44), d7: W(5961, 119, 50), pill: pill('good', 'Raise 20%'), need: true,
-      changed: { who: 'Cole', via: IN_APP, at: '2026-12-10T19:07:00Z', hours_ago: 18, text: 'Video $650 to $780, Stills $300 to $360' }, changes_2d: 2,
+      changed: { who: 'Cole', via: IN_APP, at: '2026-12-10T19:07:00Z', hours_ago: 18, text: 'Video $780 to $935, Stills $360 to $430' }, changes_2d: 2,
       sets: [set('as_da_vid', 'Holiday | Video', 935, W(774, 22, 35), W(1950, 44, 44), W(3600, 72, 50), pill('good', 'Raise')),
         set('as_da_sti', 'Holiday | Stills', 430, W(404, 11, 37), W(1010, 22, 45), W(1880, 36, 52), pill('good', 'Raise')),
         set('as_da_cut', 'Holiday | Cutoff Dec 16', 125, W(121, 3, 40, true), W(286, 7, 43, true), W(481, 11, 44, true), pill('good', 'Raise'))],
       call: { id: 'call:cmp_da_hol', kind: 'raise', campaign: { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO' },
         line: 'Raise 3 ad sets 20%: $1,490 to $1,785', why: 'CPA $36 yesterday and $44 over 3 days, at the $44 goal. It took a 20% raise yesterday and got better.',
-        risk: 'One ad, 291 B, takes over 90% of the Video spend. If it tires, the set falls with it.',
+        risk: 'One ad, 291 B, takes over 80% of the Video spend. If it tires, the set falls with it.',
         writes: [
           { kind: 'budget', level: 'adset', object: 'as_da_vid', name: 'Holiday | Video', from: 935, to: 1120, big: false, spent_today: 140, note: 'CPA $35 yesterday, $44 over 3 days', suggest: false },
           { kind: 'budget', level: 'adset', object: 'as_da_sti', name: 'Holiday | Stills', from: 430, to: 515, big: false, spent_today: 72, note: 'CPA $37 yesterday, $45 over 3 days', suggest: false },
@@ -40,7 +40,7 @@ const DARTEE = {
       call: { id: 'call:cmp_da_liz', kind: 'fix', campaign: { id: 'cmp_da_liz', name: 'Links Lizard Collection | Drop', type: 'CBO' },
         line: 'Keep $100. Change the ads: 2 new batches being made.', why: 'A new drop keeps its budget. CPA $119 over 3 days against the $44 goal is the ads, not the money.',
         risk: null, writes: [], yes: false, yes_label: null, your_call: false, basis: 'd3', mer: null, reads: [], cards: [456, 457],
-        link: { text: 'Open the 2 briefs', cards: [456, 457] }, held: null, wait: null, nodata: false, thin: true } },
+        link: { text: 'Open the 2 briefs', cards: [{ id: 'card_456', n: 456, name: 'Lizard stills' }, { id: 'card_457', n: 457, name: 'Lizard creator videos' }] }, held: null, wait: null, nodata: false, thin: true } },
     { id: 'cmp_da_cre', name: 'Creators', type: 'ABO', meta: 'ABO, 6 ad sets', age_days: 40, is_new: false, budget: 108,
       y: W(103, 4, 26), d3: W(301, 6, 50), d7: W(698, 11, 63), pill: pill('look', 'Reset to floors'), need: true, changed: null, changes_2d: 0,
       sets: [set('as_da_evan', 'Evan', 45, W(49, 0, null), W(178, 1, 178, true), W(320, 4, 80)), set('as_da_jesse', 'Jesse', 10, W(11, 3, 4), W(33, 3, 11, true), W(90, 3, 30)),
@@ -58,9 +58,9 @@ const DARTEE = {
           { kind: 'pause', level: 'adset', object: 'as_da_ant', name: 'Anthony', from: 15, to: null, big: false, spent_today: 0, note: '0 sales in 14 days. Its ads move to the pool', suggest: false }],
         yes: true, yes_label: 'Yes, all 6', your_call: false, basis: 'd7', mer: null, reads: [], cards: [], link: null, held: null, wait: null, nodata: false, thin: false } },
     { id: 'cmp_da_cbo2', name: '[MD] CBO # 2', type: 'CBO', meta: 'CBO, 4 ad sets', age_days: 120, is_new: false, budget: 150,
-      y: W(158, 3, 89), d3: W(452, 5, 90), d7: W(1046, 11, 95), pill: pill('quiet', 'Nothing to do'), need: false,
+      y: W(null, null, null), d3: W(null, null, null), d7: W(null, null, null), pill: pill('bad', 'No data'), need: false,
       changed: { who: 'Cole', via: IN_APP, at: '2026-12-09T06:00:00Z', hours_ago: 55, text: '$188 to $150' }, changes_2d: 1,
-      sets: [], call: { id: 'call:cmp_da_cbo2', kind: 'none', writes: [] }, none: 'Nothing to do. ROAS 1.77x yesterday, 1.80x over 3 days, 1.60x over 7 days.' },
+      sets: [], call: { id: 'call:cmp_da_cbo2', kind: 'none', writes: [], nodata: true }, none: 'No data. This campaign could not be read today, so there is no call. Check it in Ads Manager.' },
   ],
 };
 
@@ -69,7 +69,7 @@ const SUMMIT = {
   act: 'brand_summit_sticks', name: 'Summit Sticks', slug: 'summit-sticks', meta_act: 'act_1002',
   store: { day: '2026-12-10', label: 'MER with Amazon, yesterday', channels: ['Online store', 'Amazon'], floor: 2.5,
     y: { mer: 2.31, spend: 1840, revenue: 4250, orders: 141, new_customers: 102, cac: 18 }, d3: { mer: 2.44 }, d7: { mer: 2.6 },
-    online: { y: 1.98, d3: 2.1, d7: 2.2 } },
+    online: { y: { mer: 1.98 }, d3: { mer: 2.1 }, d7: { mer: 2.2 } } },
   goal: { measure: 'cpa', goal: 25, says: 'CPA goal $25', cpa_line: 25 },
   campaigns: [
     { id: 'cmp_ss_broad', name: 'Broad | Stills', type: 'CBO', meta: 'CBO, 2 ad sets', age_days: 60, is_new: false, budget: 600,
@@ -82,7 +82,7 @@ const SUMMIT = {
         set('as_ss_409', 'Test 409 | Putter video', 60, W(62, 0, null), W(190, 1, 190, true), W(380, 3, 127), pill('look', 'Off?')),
         set('as_ss_415', 'Test 415 | Reviews', 60, W(51, 2, 26), W(154, 6, 26), W(420, 18, 23), pill('good', 'Fine'))],
       call: { id: 'call:cmp_ss_test', kind: 'cut', campaign: { id: 'cmp_ss_test', name: 'Testing | ABO', type: 'ABO' },
-        line: 'Cut Test 412 20%: $60 to $45', why: 'Test 412: $410 for 4 sales in 7 days, $103 a sale against the $25 goal. First click weak too: 1 opener in 7 days.',
+        line: 'Cut Test 412 25%: $60 to $45', why: 'Test 412: $410 for 4 sales in 7 days, $103 a sale against the $25 goal. First click weak too: 1 opener in 7 days.',
         risk: 'Test 409 is close to its line. It is a suggestion only, not in Yes, all.',
         writes: [
           { kind: 'budget', level: 'adset', object: 'as_ss_412', name: 'Test 412 | Wedge stills', from: 60, to: 45, big: false, spent_today: 18, note: 'CPA $103, 7 days', suggest: false },
@@ -163,11 +163,11 @@ function holidayCamp() {
   const days = DAYS6.map((date, i) => { const o = { date }; for (const s of HOL_STEPS) o[{ atc: 'atc_rate', co: 'co_rate' }[s[0]] || s[0]] = s[8][i]; o.sales = Math.round(o.spend / o.cpa); o.revenue = Math.round(o.sales * 88); return o; });
   return { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO', first_day: DAYS6[0], age_days: 6, goal_cpa: 44, scope: 'Whole campaign', days,
     marks: [{ date: '2026-12-09', who: 'Justin', via: 'Ads Manager', text: 'Video $465 to $650, Stills $200 to $300. Cutoff set added at $100' },
-      { date: '2026-12-10', who: 'Cole', via: IN_APP, text: 'Video $650 to $780, Stills $300 to $360' }],
+      { date: '2026-12-10', who: 'Cole', via: IN_APP, text: 'Video $780 to $935, Stills $360 to $430' }],
     steps: HOL_STEPS.map(s => ({ key: s[0], label: s[1], unit: s[2], y: s[3], recent: s[4], all: s[5], recent_label: 'Last 3 days', all_label: 'All 6 days', status: { tone: s[7], text: s[6] }, used: s[0] === 'cpa' })),
-    proof: [{ text: 'Took a 20% raise yesterday and CPA got better', value: '$46 to $36' }, { text: 'MER online store only, 3 days', value: '2.49x' }, { text: 'Frequency on the main video', value: '1.1' }],
-    risk: 'One ad, 291 B, takes over 90% of the Video spend.',
-    ads: { total: 68, days: 6, line: '6 ads hold 83% of the spend or carry a flag.', rest: '62 more ads share 17% of the spend. 40 of them got under $30 in 6 days.',
+    proof: [{ text: 'Took a 20% raise yesterday and CPA got better', value: '$46 to $36' }, { text: 'MER with Amazon, 3 days', value: '3.07x' }, { text: 'Frequency on the main video', value: '1.1' }],
+    risk: 'One ad, 291 B, takes over 80% of the Video spend.',
+    ads: { total: 12, days: 6, line: '6 ads hold 83% of the spend or carry a flag.', rest: '6 more ads share 17% of the spend. 4 of them got under $30 in 6 days.',
       top: [
         { id: 'ad_da_291b', name: '291 B UGC', adset: 'Holiday | Video', adset_id: 'as_da_vid', flag: 'Most of the spend', spend: 3628, spend_y: 702, sales: 73, cpa: 50, first: 77, last: 73, meta: 90 },
         { id: 'ad_da_453r105', name: '453 | R1-05', adset: 'Holiday | Video', adset_id: 'as_da_vid', flag: 'Mostly last click', spend: 682, spend_y: 60, sales: 15, cpa: 45, first: 4, last: 15, meta: 19 },
@@ -202,7 +202,7 @@ export function sampleCamp(act, id) {
 }
 
 const DARTEE_LAUNCH = {
-  today: TODAY, line: 'Nothing is ready to launch today. 2 batches are late. 5 have no launch date.',
+  today: TODAY, line: '1 batch is ready with no launch date. 2 batches are late. 5 have no launch date.',
   days: [['2026-12-11', 'Fri 11', ['454, 455, 456, 458 due from the makers']], ['2026-12-12', 'Sat 12', ['457 due']], ['2026-12-13', 'Sun 13', []], ['2026-12-14', 'Mon 14', []],
     ['2026-12-15', 'Tue 15', []], ['2026-12-16', 'Wed 16', ['Cutoff ads end']], ['2026-12-17', 'Thu 17', ['Launch Close Out 454 and 455', 'Order-by ads off (459)']]]
     .map(([date, label, items]) => ({ date, label, today: date === TODAY, items })),

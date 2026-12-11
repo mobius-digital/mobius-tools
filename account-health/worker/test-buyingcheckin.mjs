@@ -291,8 +291,12 @@ await ok('decide records yes and no per brand per check-in, and clear takes it b
   assert.equal(b.decisions['call:bl_1'].by, 'cole@example.com');
   const chips = (await call('GET', '/api/buying-checkin')).body;
   assert.equal(chips.brands[0].decided, 2); assert.equal(chips.brands[0].decided_budget, 1);
-  /* the afternoon check-in starts clean */
-  assert.deepEqual((await call('GET', '/api/buying-checkin?act=brand_northlake_golf&slot=2026-12-09:pm')).body.decisions, {});
+  /* the afternoon still shows what was answered this morning (marked earlier), so one line is never tapped twice */
+  const pm = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&slot=2026-12-09:pm')).body.decisions;
+  assert.equal(pm['budget:campaign:C1'].earlier, true); assert.equal(pm['call:bl_1'].decision, 'no');
+  /* a clear in the afternoon takes the morning answer back too */
+  await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:pm', move_id: 'call:bl_1', decision: 'clear' });
+  assert.equal((await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body.decisions['call:bl_1'], undefined);
   await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:am', move_id: 'budget:campaign:C1', decision: 'clear' });
   assert.equal((await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body.decisions['budget:campaign:C1'], undefined);
 });

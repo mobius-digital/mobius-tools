@@ -65,6 +65,15 @@ export function countLine(acc) {
   if (!acc || !(acc.campaigns || []).length) return 'No live sales campaigns';
   return k ? `${plural(k, 'campaign')} ${k === 1 ? 'needs' : 'need'} a call` : 'Nothing needs a call';
 }
+/** What Yes to everything still open would move, in dollars a day (budget lines to minus from, an off takes its
+    budget out). rows = [{ writes }] of lines that can still be tapped. null when nothing can. */
+export function addsOf(rows) {
+  let t = 0, any = false;
+  for (const r of rows || []) for (const w of r.writes || []) { any = true; t += w.kind === 'budget' ? (n(w.to) || 0) - (n(w.from) || 0) : -(n(w.from) || 0); }
+  return any ? Math.round(t) : null;
+}
+/** A card on a call's link: the worker sends { id, n, name }, older answers a bare number. */
+export const cardOf = x => (x && typeof x === 'object' ? { id: x.id, label: [x.n, x.name].filter(v => v != null && v !== '').join(' ') || 'Card' } : { id: x, label: 'Card ' + x });
 export function addsLine(adds) {
   adds = n(adds);
   if (adds == null || adds === 0) return null;
@@ -85,7 +94,8 @@ export function phoneLine(r) {
   if (n(y.spend) != null) bits.push('Spent ' + usd(y.spend));
   if (n(y.sales) != null) bits.push(plural(Math.round(y.sales), 'sale'));
   if (n(y.cpa) != null) bits.push('CPA ' + usd(y.cpa));
-  return [budget, bits.join(', ')].filter(Boolean).join(' ');
+  const more = [['3 days', r.d3], ['7 days', r.d7]].filter(([, w]) => w && n(w.cpa) != null).map(([l, w]) => `${l} ${usd(w.cpa)}`).join(', ');
+  return [budget, bits.join(', ') + (bits.length ? '.' : ''), more ? 'CPA ' + more + '.' : null].filter(Boolean).join(' ');
 }
 /** "Justin changed this 18 hours ago" next to a Yes, and the flag at 3+ changes in 2 days. */
 export function changedLine(changed, count2d) {
@@ -99,6 +109,9 @@ export function changedLine(changed, count2d) {
 export const round5 = x => Math.round(x / 5) * 5;
 /** The new budget for a raise at pct percent: rounded to $5. */
 export const raiseTo = (from, p) => round5(from * (1 + p / 100));
+/** Why one line cannot be tapped now: a cut under today's spend waits for midnight, a raise waits for the morning
+    (resets to the floors can go any time). -> 'At midnight' | 'Waits' | null */
+export const lineWaits = (w, call, half) => (!w ? null : w.late ? 'At midnight' : (w.wait || (half === 'pm' && isRaiseWrite(w) && !(call && call.kind === 'restructure'))) ? 'Waits' : null);
 export const isRaiseWrite = w => !!w && w.kind === 'budget' && n(w.to) != null && n(w.from) != null && w.to > w.from;
 /** A call carries the How much picker when it is a raise and has budget lines that go up. */
 export const hasPicker = call => !!call && call.kind === 'raise' && (call.writes || []).some(isRaiseWrite);
@@ -184,9 +197,9 @@ export function stripOf(camp, half, p) {
   if (!call || call.kind === 'none') return { mode: 'none', line: clean(camp.none || 'Nothing to do.'), yes: false };
   const all = yesAll(scaled(call, p));
   /* in the afternoon a raise waits for the morning; the cuts and offs in the same call can still be tapped */
-  const raises = half === 'pm' ? all.filter(isRaiseWrite) : [];
+  const raises = all.filter(w => lineWaits(w, call, half));
   const real = all.filter(w => !raises.includes(w));
-  const wait = raises.length || (half === 'pm' && call.kind === 'raise') ? clean(call.wait || 'Raises wait for the morning check-in.') : call.wait ? clean(call.wait) : null;
+  const wait = call.wait ? clean(call.wait) : raises.some(w => !w.late) ? 'Raises wait for the morning check-in.' : null;
   const held = call.held ? clean(call.held) : null;
   const yes = !!(real.length && call.yes !== false && !held);
   return { mode: 'call', line: headline(call, p), yes, wait, held, link: call.link || null, writes: real,
@@ -278,7 +291,7 @@ export function shortDay(ymd) {
 }
 export function dueText(row, today) {
   if (!row || !row.due) return null;
-  if (today && row.due === today) return 'Today' + (row.late ? ', late' : '');
+  if (today && row.due === today) return 'today' + (row.late ? ', late' : '');
   return shortDay(row.due) + (row.late ? ', late' : '');
 }
 export const launchBody = (act, card, patch) => ({ act, card: String(card), ...patch });

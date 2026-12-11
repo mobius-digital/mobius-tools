@@ -47,7 +47,7 @@
 import { brandSeries, colOf, noDash } from './morningreport.js';
 import { eligible } from './colemorning.js';
 import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesource.js';
-import { goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign } from './buyingcalls.js';
+import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign } from './buyingcalls.js';
 import { shopChannelDays, sumDays, channelLabel } from './dailychannels.js';
 import { buildLaunch, handleLaunchPost } from './buyinglaunch.js';
 
@@ -330,7 +330,8 @@ async function decisionsOf(env, act, slot) {
 }
 async function decisionCounts(env, slot) {
   try {
-    const rows = (await env.DB.prepare(`SELECT act, move_id FROM p_checkin_decision WHERE slot = ?1`).bind(slot).all()).results || [];
+    /* the afternoon also counts what was answered this morning */
+    const rows = (await env.DB.prepare(`SELECT act, move_id FROM p_checkin_decision WHERE slot IN (?1, ?2)`).bind(slot, String(slot).replace(/:pm$/, ':am')).all()).results || [];
     const out = {};
     for (const r of rows) (out[r.act] ??= new Set()).add(r.move_id);
     return out;
@@ -391,6 +392,13 @@ async function coreOf(env, d, a, fresh) {
     const [st, stY, st3, tree, doc] = await Promise.all([sr(from, y), sr(y, y), sr(f3, y),
       buyTree(env, a, d, errors).catch(e => { errors.push(`budgets: ${e.message}`); return null; }), rulesDoc(env, a.act_id)]);
     const campaigns = (tree && tree.campaigns) || [];
+    /* the batches being made for a campaign (a card's "Goes to", set on the check-in's Launching rows): a fix call names
+       them and links them. The column is added on first use by buyinglaunch.js, so a missing column reads as none. */
+    if (campaigns.length) {
+      const cardRows = await q(env, [], 'cards', `SELECT id, num, title, goes_campaign_id FROM p_br_batch WHERE act_id = ?1 AND goes_campaign_id IS NOT NULL AND goes_campaign_id != ''
+        AND (board_stage IS NULL OR board_stage NOT IN ('done', 'off', 'live')) AND stage != 'done' ORDER BY CAST(num AS INTEGER) LIMIT 100`, a.act_id);
+      for (const r of cardRows || []) { const c = campaigns.find(x => String(x.id) === String(r.goes_campaign_id)); if (c) (c.cards ??= []).push({ id: r.id, n: num(r.num), name: clip(r.title, 80) }); }
+    }
     /* Meta credited revenue per sale over 7 days: turns a ROAS goal into dollars a sale */
     const t7 = campaigns.reduce((s, c) => { for (const x of c.sets) { s.rev += x.d7.revenue; s.sales += x.d7.sales; } return s; }, { rev: 0, sales: 0 });
     const seed = BRAND_HOLDS[a.act_id] || {};
@@ -418,6 +426,10 @@ export async function callsCore(env, d, act, { fresh = false } = {}) {
 const heroLite = (a, st, G) => ({ mer: st ? st.mer : null, floor: G ? G.floor : num(a.target_roas), scope: st ? st.scope : null, goal_cpa: G ? G.cpaLine : num(a.target_cpa), goal_roas: G && G.goalRoas ? G.goalRoas : num(a.target_roas),
   goal: G ? { measure: G.measure, goal: G.goal, says: G.says } : null });
 
+/** How many campaigns still need a call: a call that is not "nothing to do", not held by a hands-off brand, and not
+ *  answered yet in this check-in (its own id, or every one of its writes). */
+const needList = core => (core.engine.calls || []).filter(c => (c.kind !== 'none' || c.your_call) && !(core.goal.handsOff && c.held)).map(c => [c.id, c.writes.map(w => `w:${w.kind}:${w.object}`)]);
+const needOf = (list, taken) => (list || []).filter(([id, ws]) => !taken.has(id) && !(ws.length && ws.every(w => taken.has(w)))).length;
 /** The chips: every brand's store MER (7 days), its floor and goal, and how many budget moves wait for a tap. Every
  *  brand is read at the same time. */
 export async function buildChips(env, d, { slot, fresh = false } = {}) {
@@ -430,7 +442,7 @@ export async function buildChips(env, d, { slot, fresh = false } = {}) {
     try { core = await coreOf(env, d, a, fresh); errors.push(...core.errors.map(e => `${a.name}: ${e}`)); } catch (e) { errors.push(`${a.name}: ${e.message}`); }
     const taken = done[a.act_id] || new Set(), st = core && core.st, moves = (core && core.moves) || [];
     return { act_id: a.act_id, name: a.name, slug: a.slug || null, mer: st ? st.mer : null, floor: core ? core.goal.floor : num(a.target_roas), goal_cpa: core ? core.goal.cpaLine : num(a.target_cpa),
-      budget_open: moves.filter(m => m.yes && !taken.has(m.id)).length, tw: !!a.tw_shop };
+      budget_open: moves.filter(m => m.yes && !taken.has(m.id)).length, need: core ? needOf(needList(core), taken) : null, need_calls: core ? needList(core) : null, nodata: core ? (core.engine.calls || []).filter(c => c.nodata).length : null, tw: !!a.tw_shop };
   }));
   return { asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, window: { from, to: y }, brands: out, errors: errors.map(noDash) };
 }
@@ -442,14 +454,18 @@ export async function buildCalls(env, d, act, { slot, fresh = false } = {}) {
   slot = slotOk(slot) ? slot : slotOf(today, d.centralHour());
   const a = (await brandsKept(env, d, errors, fresh)).find(x => x.act_id === act);
   if (!a) return null;
-  const [core, decisions, rules] = await Promise.all([coreOf(env, d, a, fresh), decisionsOf(env, a.act_id, slot), decisionsOf(env, '_rules', 'rules')]);
+  const pm = slot.endsWith(':pm');
+  const [core0, mine, early, rules] = await Promise.all([coreOf(env, d, a, fresh), decisionsOf(env, a.act_id, slot), pm ? decisionsOf(env, a.act_id, slot.replace(/:pm$/, ':am')) : {}, decisionsOf(env, '_rules', 'rules')]);
+  /* the afternoon: raises wait for the morning, and what was decided this morning still shows as decided */
+  const core = pm ? { ...core0, engine: { ...core0.engine, calls: afternoon(core0.engine.calls) } } : core0;
+  const decisions = { ...Object.fromEntries(Object.entries(early).map(([k, v]) => [k, { ...v, earlier: true }])), ...mine };
   errors.push(...core.errors);
   /* who changed what in the last 48 hours (fresh each open: two people must not change the same budget in one day) */
   const nowMs = d.now ? +d.now() : Date.now();
   const changes = await changesSince(env, a, new Date(nowMs - 48 * 3600e3).toISOString(), core.index || { camps: {}, sets: {} }, errors).catch(e => { errors.push(`changes: ${e.message}`); return null; });
   return {
     part: 'calls', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, act_id: a.act_id, name: a.name, window: { from, to: y },
-    hero: heroLite(a, core.st, core.goal), moves: movesFrom(core.engine.calls, { half: slot.endsWith(':pm') ? 'pm' : 'am' }), calls: core.engine.calls, mer: core.engine.mer, notes: core.engine.notes.map(noDash),
+    hero: heroLite(a, core.st, core.goal), moves: movesFrom(core0.engine.calls, { half: pm ? 'pm' : 'am' }), calls: core.engine.calls, mer: core.engine.mer, notes: core.engine.notes.map(noDash),
     hold: core.goal.handsOff ? { handsOff: core.goal.handsOff } : core.goal.noCuts ? { noCut: core.goal.noCuts } : null, decisions, rules,
     store: storeOf(core, y), goal: goalOut(core.goal), account: accountOf(core, changes || [], { now: nowMs, today }), errors: errors.map(noDash),
   };
@@ -1036,7 +1052,7 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
         line: top.length ? `${plural(top.length, 'ad')} ${top.length === 1 ? 'holds' : 'hold'} ${share}% of the spend or carry a flag.` : 'No ad spent in this window.',
         rest: rest > 0 ? `${plural(rest, 'more ad')} share ${100 - share}% of the spend.` : null,
         top: top.map(x => ({ id: x.id, name: x.name, adset: x.adset, adset_id: x.adset_id, flag: x.flag, spend: r0(x.spend), spend_y: r0(x.spend_y), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null, first: r2(x.first), last: r2(x.last), meta: r2(x.meta) })),
-        all: rowsAll.slice(0, 300).map(x => ({ id: x.id, name: x.name, adset: x.adset, status: x.status, spend: r0(x.spend), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null })) },
+        all: rowsAll.slice(0, 300).map(x => ({ id: x.id, name: x.name, adset: x.adset, adset_id: x.adset_id || null, status: x.status, spend: r0(x.spend), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null })) },
       notes: ['Sales are Triple Whale last click. Spend, CPM, frequency, CTR, ATC and checkout rate come from Meta.', 'Spend a day in the recent and whole life columns is the average day.', "Meta's own count on an ad is a second opinion only."],
       errors: errors.map(noDash),
     };
@@ -1193,7 +1209,7 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
       if (!act) return json(await kept(env, d, `chips:${d.centralDate()}:${slot || ''}`, fresh, () => buildChips(env, d, { slot, fresh }), CORE_MS).then(async r => {
         /* the open counts move with every tap, so they are read again even from a kept answer */
         const done = await decisionCounts(env, r.slot);
-        return { ...r, brands: r.brands.map(b => { const set = [...(done[b.act_id] || new Set())]; return { ...b, decided: set.length, decided_budget: set.filter(x => String(x).startsWith('budget:')).length }; }) };
+        return { ...r, brands: r.brands.map(b => { const set = [...(done[b.act_id] || new Set())]; const { need_calls, ...rest } = b; return { ...rest, need: need_calls ? needOf(need_calls, new Set(set)) : b.need, decided: set.length, decided_budget: set.filter(x => /^(w:)?budget:/.test(String(x))).length }; }) };
       }));
       const part = url.searchParams.get('part');
       const r = part === 'camp' ? await buildCamp(env, d, act, url.searchParams.get('id'), { fresh }) : part === 'changes' ? await buildChanges(env, d, act, { days: url.searchParams.get('days'), fresh })
@@ -1212,7 +1228,8 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
       if (!['yes', 'no', 'clear'].includes(dec)) return json({ error: 'Say yes, no or clear.' }, 400);
       const wid = b.write_id && /^mw_[A-Za-z0-9_-]+$/.test(String(b.write_id)) ? String(b.write_id) : null;
       await ensureTable(env);
-      if (dec === 'clear') { await env.DB.prepare(`DELETE FROM p_checkin_decision WHERE act = ?1 AND slot = ?2 AND move_id = ?3`).bind(act, slot, id).run(); return json({ ok: true, decision: null }); }
+      /* a clear (an Undo) in the afternoon also clears this morning's answer on the same line, which the afternoon shows */
+      if (dec === 'clear') { await env.DB.prepare(`DELETE FROM p_checkin_decision WHERE act = ?1 AND slot IN (?2, ?4) AND move_id = ?3`).bind(act, slot, id, slot.replace(/:pm$/, ':am')).run(); return json({ ok: true, decision: null }); }
       await env.DB.prepare(`INSERT INTO p_checkin_decision (act, slot, move_id, kind, decision, note, write_id, by_email, at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)
         ON CONFLICT(act, slot, move_id) DO UPDATE SET kind = excluded.kind, decision = excluded.decision, note = excluded.note, write_id = excluded.write_id, by_email = excluded.by_email, at = excluded.at`)
         .bind(act, slot, id, clip(b.kind, 20) || null, dec, clip(b.note, 400) || null, wid, who || null, at).run();
