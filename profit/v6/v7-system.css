@@ -2195,7 +2195,7 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   :root[data-look="v7"] .top.tb7 .top-phone :is(.v7-refresh, .rbtn, .me-btn, .tb-ic) { width: 36px; padding: 0; border-radius: var(--pill); flex: none; display: inline-grid; place-items: center; }
   :root[data-look="v7"] .top.tb7 .top-phone .v7-refresh .v7-dot { display: block; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 { display: flex; align-items: center; gap: 6px; width: 100%; }
-  :root[data-look="v7"] .top.tb7 .tb7-row2[hidden], :root[data-look="v7"] .top.tb7.tucked .tb7-row2 { display: none; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2[hidden] { display: none; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db { flex: 1 1 auto; min-width: 0; height: 36px; justify-content: flex-start; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-face { flex: 1; overflow: hidden; }
   :root[data-look="v7"] .top.tb7 .tb7-row2 .db .db-dates { overflow: hidden; text-overflow: ellipsis; }
@@ -2403,3 +2403,31 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
   .l7-shkey.wide { display: none; }
   .l7-trend .l7-chip { min-height: 44px; }
 }
+
+/* ======================= plain titles + phone fixes (Dec 11 2026) =======================
+   The bar row never masks: the old chip-bar fade (above, .top-desk mask) clipped the bell's count and faded ⋯. */
+:root[data-look="v7"] .top.tb7 .top-desk { -webkit-mask: none; mask: none; }
+/* 768 to 1000: Data only / Suggestions move into ⋯ (shell.js openMore), so Ask and ⋯ stay on screen with the rail open */
+@media (min-width: 768px) and (max-width: 1000px) {
+  :root[data-look="v7"] .top.tb7 .top-desk > .tseg { display: none; }
+  :root[data-look="v7"] .top.tb7 .top-desk { min-width: 0; }
+  :root[data-look="v7"] .top.tb7 .top-desk .brand-sw { flex: 0 1 auto; min-width: 64px; }
+  :root[data-look="v7"] .top.tb7 .top-desk .ask-btn .ask-x { display: none; }
+  :root[data-look="v7"] .top.tb7 .top-desk .ask-btn { width: 32px; padding: 0; justify-content: center; }
+}
+/* phone: the head gives the page back its first screen (it took about half of it). A smaller title (the plain
+   titles run longer), the tabs closer, the dates row 32px,
+   and the question line one size down. */
+@media (max-width: 767px) {
+  :root[data-look="v7"] .phead-title { font-size: 24px; line-height: 1.15; letter-spacing: -.02em; }
+  :root[data-look="v7"] .ptabs { margin-top: 4px; }
+  :root[data-look="v7"] .ptabs .ptab { height: 36px; }
+  :root[data-look="v7"] .page { gap: 10px; }
+  :root[data-look="v7"] .top.tb7 { gap: 6px; padding-bottom: 6px; }
+  :root[data-look="v7"] .top.tb7 .tb7-row2 .db, :root[data-look="v7"] .top.tb7 .tb7-row2 .tb-sw { height: 32px; min-height: 32px; }
+  .l7-ask > b { font-size: var(--t2); }
+}
+/* a card that keeps its own dates (kit card({ own })): the window pill carries a lock, like the top bar's locked pill */
+.l7-win.l7-own { display: inline-flex; align-items: center; gap: 5px; }
+.l7-win.l7-own.l7-same { display: none; }
+.l7-win.l7-own .ic { width: 12px; height: 12px; flex: none; color: var(--muted); }

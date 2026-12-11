@@ -93,7 +93,13 @@ export function mount(el, opts = {}) {
   drawAll();
   /* phone row 2 hides on scroll down and comes back on scroll up */
   let lastY = 0;
-  addEventListener('scroll', () => { const y = scrollY; if (innerWidth < 768) S.top.classList.toggle('tucked', y > 80 && y > lastY); lastY = y; }, { passive: true });
+  /* a small jitter (iOS bounce, a page growing under the reader) must not flip it: only 8px of travel counts */
+  addEventListener('scroll', () => {
+    const y = scrollY;
+    if (innerWidth >= 768 || y <= 80) { S.top.classList.remove('tucked'); lastY = y; return; }
+    if (Math.abs(y - lastY) < 8) return;
+    S.top.classList.toggle('tucked', y > lastY); lastY = y;
+  }, { passive: true });
   /* keys: D date, A attribution, B brand (never while typing) */
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || typing()) return;
@@ -761,7 +767,8 @@ async function openMore(b, phone) {
   const ss = S.session || {};
   const Src = await import('./sources.js');
   S.morePop = moreMenu(b, { Src, platform: platformOf(S.route), brand: ss.brand || null, ownModel: !!S.head.ownModel, client: ss.role === 'client',
-    phoneParts: phone ? await phoneMoreParts() : [],
+    /* a narrow desk (768 to 1000) has no room for Data only / Suggestions in the bar: ⋯ carries them, as on a phone */
+    phoneParts: phone || matchMedia('(max-width: 1000px)').matches ? await phoneMoreParts() : [],
     onTour: () => import('./tour.js').then(m => m.startTour()).catch(() => {}), onOldLook: () => setLook('v6'), onClose: () => { S.morePop = null; } });
 }
 async function phoneMoreParts() {
@@ -984,12 +991,15 @@ function place(body) {
   if (S.body && S.body !== body && S.body.parentNode) S.body.replaceWith(body);
   S.body = body;
 }
-export function frame(route, { line, tab, controls = [], attr = null } = {}) {
+export function frame(route, { line, tab, controls = [], attr = null, fixedTitle = null } = {}) {
   /* the page leaving: keep its height for its skeleton next time */
   if (S.routeKey && S.body && S.body.isConnected) { const hh = Math.round(S.body.offsetHeight || 0); if (hh > 40) HEIGHTS.set(S.routeKey, hh); }
+  const prevKey = S.routeKey;
   S.route = route;
   S.routeKey = route ? JSON.stringify([route.view, route.brand, route.line, route.tab, route.top || '']) : '';
   S.ctlIds = controls;
+  /* a new page (not a soft redraw of the same one) starts with the phone bar shown: .tucked only changes on scroll */
+  if (S.top && S.routeKey !== prevKey) S.top.classList.remove('tucked');
   S.attrCfg = attr;
   S.line = line || null; S.tab = tab || null;
   S.head = {};
@@ -1038,8 +1048,9 @@ export function frame(route, { line, tab, controls = [], attr = null } = {}) {
     const { title, sub, area, actions, asOf, sources, ownPeriod, ownModel, tabs: pageTabs, hideTitle, phoneAction, checking } = opts;
     if (fid !== FID) return;
     Object.assign(S.head, { checking: checking != null ? checking : S.head.checking, asOf: asOf != null ? asOf : S.head.asOf, sources: sources || S.head.sources, ownPeriod: ownPeriod || S.head.ownPeriod, ownModel: ownModel != null ? ownModel : S.head.ownModel, actions: actions !== undefined ? actions : S.head.actions, phoneAction: phoneAction !== undefined ? phoneAction : S.head.phoneAction });
-    if (title != null) { S.title = title; document.title = title + ' · ' + APP_NAME; }
-    const t = title != null ? title : S.title;
+    /* a tab with a plain title (menu.js TITLES_V7) keeps it over the page's own */
+    if (title != null) { S.title = fixedTitle || title; document.title = S.title + ' · ' + APP_NAME; }
+    const t = fixedTitle || (title != null ? title : S.title);
     const tabsNode = pageTabs || lineTabs;
     swap(head, hideTitle && !tabsNode && !sub ? null : h('div', { class: 'phead-r' },
       h('div', { class: 'phead-t' }, area ? h('span', { class: 'phead-area' }, area) : null, hideTitle ? h('h1', { class: 'sr' }, t) : h('h1', { class: 'phead-title' }, t), sub ? h('p', { class: 'muted' }, sub) : null)), tabsNode || null);

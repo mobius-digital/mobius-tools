@@ -40,7 +40,7 @@ function worthCard(ctx, d, t, curve, histWin, costWin) {
   /* payback is Plan > Profit's first order answer, word for word in its numbers (review 12-06): never sales over ad
      cost, never a second payback worked out here */
   const pc = paybackChip(d.first);
-  const c = card({ title: 'Customer value vs cost', win: histWin, answer: worthLine(curve, pc),
+  const c = card({ title: 'Customer value vs cost', win: histWin, own: true, answer: worthLine(curve, pc),
     how: { text: 'Sales per customer over cost to win is what the average new customer spent with the brand in their first 90 days, divided by what one cost to win: ad spend over new customers. Above 1x means their sales have covered what they cost to get.', limits: 'This is sales, not profit: product cost is not taken off here. The payback after costs is on Plan > Profit.' } });
   const r = t.ratio.value;
   const state = !okN(r) ? h('p', { class: 'cu7-note' }, t.ratio.stateNote || 'Waiting on the cost to win.')
@@ -141,7 +141,7 @@ export function timingLine(tm) {
 function timingCard(ctx, d, histWin) {
   const tm = M.repeatGroupsFrom(d.answer, { win: ctx.win });
   if (tm.state !== 'ok') return null;
-  const c = card({ title: 'Time between orders', win: histWin, answer: timingLine(tm) });
+  const c = card({ title: 'Time between orders', win: histWin, own: true, answer: timingLine(tm) });
   const series = tm.orders.map((o, i) => ({ id: String(o.order), label: nth(o.order) + ' order', color: ORDER_TONE[Math.min(i, 2) + (tm.orders.length < 3 ? 1 : 0)] || ORDER_TONE[2] }));
   const before = o => (+o === 2 ? 'the first order' : 'the ' + nth(+o - 1) + ' order');
   const span = b => (b.to == null ? b.from + '+' : b.from + ' to ' + b.to);
@@ -165,7 +165,7 @@ export function categoryCard(ctx, answer, histWin) {
   const pj0 = M.productJourneyFrom(answer, mctx, { by: 'category' });
   if (pj0.state !== 'ok' || !pj0.hasCategories || !pj0.rows.length) return null;
   const st = { key: firstPick(pj0.rows).key };
-  const c = card({ title: 'By category', win: histWin, sub: 'Pick what a first order had to see what those buyers bought next.', cls: 'cu7-bycat' });
+  const c = card({ title: 'By category', win: histWin, own: true, sub: 'Pick what a first order had to see what those buyers bought next.', cls: 'cu7-bycat' });
   const pickBox = h('div', { class: 'cu7-pick' }), say = h('p', { class: 'cu7-say' }), body = h('div');
   const catSrc = h('p', { class: 'cu7-note' }, ...categorySource(ctx, answer));
   const draw = () => {
@@ -210,7 +210,7 @@ export function categorySource(ctx, answer) {
 /* ---------- what to offer next ---------- */
 function ideasCard(ctx, d, histWin) {
   const ideas = M.nextOfferIdeasFrom(d.answer, { win: ctx.win });
-  const c = card({ title: 'Email ideas', win: histWin, answer: 'Suggestions built only from the numbers on this page. Nothing is sent or scheduled.' });
+  const c = card({ title: 'Email ideas', win: histWin, own: true, answer: 'Suggestions built only from the numbers on this page. Nothing is sent or scheduled.' });
   if (!ideas.ideas.length) { c.append(stateBox({ title: 'Nothing stands out yet', text: 'A suggestion needs at least ' + MIN_BACK + ' repeat buyers behind it.' })); return c; }
   const items = ideas.ideas.map(ideaText);
   c.append(h('ol', { class: 'cu7-ideas' }, items.map(i => h('li', null, i.kind ? h('em', null, i.kind) : null, h('b', null, i.title), h('small', null, i.why)))));
@@ -229,7 +229,7 @@ function cohortCard(ctx, d, histWin) {
   const j = d.answer.journey;
   const list = (j.cohorts || []).filter(c => Array.isArray(c.ltv_by_month)).slice(-12);
   if (!list.length) return null;
-  const c = card({ title: "Value by first order month", win: histWin,
+  const c = card({ title: "Value by first order month", win: histWin, own: true,
     answer: 'Each row is the customers whose first order fell in that month. Read across for what each had spent in total 0, 1, 2 and more months later. Newer months have had less time, so their rows are shorter.' });
   const n = Math.max(0, ...list.map(x => x.ltv_by_month.reduce((m, v, i) => (okN(v) ? i + 1 : m), 0)));
   if (!n) return null;

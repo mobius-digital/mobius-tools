@@ -471,7 +471,7 @@ export class Home7 {
 
   /* ---------- What a new customer is worth ---------- */
   customersCard() {
-    const el = card({ title: 'New customer value', win: 'Customers from the last 12 months', cls: 'l7-cust', sub: 'What a new customer spends in their first 90 days, and how fast that pays back what they cost to get.',
+    const el = card({ title: 'New customer value', win: 'Customers from the last 12 months', own: true, cls: 'l7-cust', sub: 'What a new customer spends in their first 90 days, and how fast that pays back what they cost to get.',
       how: { text: 'Every customer whose first order was in the last 12 months is followed for 90 days after it. Spent in first 90 days is their average total, paying orders only. Cost to get one is ad spend over new customers. Pays back is the day what they spent, after product cost, passes that cost.', limits: 'Customers newer than 90 days are left out of the 90 day numbers. Payback needs product costs set in Brand settings.' } });
     el.append(this.slot(async () => {
       const w90 = windowFor(this.b, { preset: '90d' });

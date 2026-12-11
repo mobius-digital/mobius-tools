@@ -14,7 +14,7 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand, rememberedBrand, movedRoute } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand, rememberedBrand, movedRoute, plainTitle } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
@@ -270,7 +270,7 @@ async function showPage(route, { soft = false } = {}) {
   try { m = await importPage(line, tabDef); } catch (e) { m = null; failed = e; }
   if (my !== ticket) return;
   const controls = (m && m.controls) || [];
-  const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode'), attr: m && m.attrLine !== undefined ? m.attrLine : null }) : plainFrame(document.getElementById('app'));
+  const frame = SHELL ? SHELL.frame(route, { line, tab: tabDef, controls: controls.filter(c => c !== 'mode'), attr: m && m.attrLine !== undefined ? m.attrLine : null, fixedTitle: plainTitle(line.id, tabDef.id) }) : plainFrame(document.getElementById('app'));
   const ctx = ctxFor(route, frame);
   currentCtx = ctx; currentFrame = frame;
   const title = (m && (typeof m.title === 'function' ? m.title(ctx) : m.title)) || line.label;

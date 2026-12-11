@@ -124,7 +124,7 @@ function weeksCard(d, daily, ch, word) {
   const weeks = daily ? scoreWeeks(daily, d.today, ch) : [];
   const have = weeks.filter(w => w.score != null);
   const last = have[have.length - 1];
-  const c = card({ title: 'Score by week', win: 'Last 12 weeks', answer: have.length >= 2 ? 'This week reads ' + last.score + ' (' + last.grade.label + '). The best week was ' + have.reduce((a, b) => (b.score > a.score ? b : a)).score + ', the lowest ' + have.reduce((a, b) => (b.score < a.score ? b : a)).score + '. The dates at the top do not change this chart.' : null });
+  const c = card({ title: 'Score by week', win: 'Last 12 weeks', own: true, answer: have.length >= 2 ? 'This week reads ' + last.score + ' (' + last.grade.label + '). The best week was ' + have.reduce((a, b) => (b.score > a.score ? b : a)).score + ', the lowest ' + have.reduce((a, b) => (b.score < a.score ? b : a)).score + '. The dates at the top do not change this chart.' : null });
   if (have.length < 2) { c.append(note(daily ? 'Not enough weeks with ' + (ch === 'sms' ? 'texts' : 'emails') + ' to draw the score over time.' : 'Klaviyo’s counts by day did not load, so the score by week cannot be drawn. Try again in a minute.')); return c; }
   c.append(h('div', { class: 'em8-body' }, barChart({ best: false, axis: v => String(Math.round(v)), height: 200, labelEvery: 2,
     points: weeks.map(w => ({ label: md(w.week), value: w.score, tip: { t: 'Week of ' + md(w.week), v: w.score == null ? 'No ' + word.toLowerCase() + 's' : w.score + ', ' + w.grade.label, s: w.sent ? count(w.sent) + ' received' : null } })) })));

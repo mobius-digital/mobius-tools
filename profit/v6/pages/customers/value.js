@@ -33,7 +33,7 @@ export default {
   },
   render(el, ctx, d) {
     customersStyles();
-    ctx.setHead({ title: isV7() ? 'Overview' : 'Customer value', sub: isV7() ? 'Customer value: what a customer is worth over time' : null, asOf: d && d.asOf ? new Date(d.asOf).toISOString() : null,
+    ctx.setHead({ title: isV7() ? 'Overview' : 'Customer value', asOf: d && d.asOf ? new Date(d.asOf).toISOString() : null,
       sources: d && d.answer ? [{ id: 'triple_whale', name: 'Triple Whale orders', asOf: d.asOf, state: 'ok' }] : [] });
     if (d.agency) { el.append(empty({ title: 'Pick a brand', text: 'Customer value is read one brand at a time.' })); return; }
     if (d.noHistory) { el.append(empty({ title: NEEDS_HISTORY.title, text: NEEDS_HISTORY.text, icon: 'clock' })); return; }

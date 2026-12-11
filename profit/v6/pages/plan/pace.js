@@ -137,7 +137,7 @@ function render(el, ctx, d) {
   const P = d.pace, name = monthName(d.month);
   const client = isClientView({ session: ctx.session, query: hashQuery(), sample: isSample() }) || clientView();
   /* Menu v2: the new look calls this tab Plan > Overview */
-  ctx.setHead({ title: isV7() ? 'Overview' : 'Pace', sub: isV7() ? 'Store sales against the month plan' : null, ownPeriod: { label: name, reason: 'The plan goes by month' }, asOf: d.sales.asOf });
+  ctx.setHead({ title: isV7() ? 'Overview' : 'Pace', ownPeriod: { label: name, reason: 'The plan goes by month' }, asOf: d.sales.asOf });
   /* the new look: its own page on the v7 kit (pace7.js), the goal set where it is read */
   if (isV7()) { el.replaceChildren(); renderPaceV7(el, d, { client, mode: ctx.mode }); return; }
   const head = h('p', { class: 'pl-head' }, stepper(d.month, d.today),

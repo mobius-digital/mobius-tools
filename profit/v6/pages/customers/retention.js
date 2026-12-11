@@ -13,7 +13,7 @@
 import { h } from '../../kit/v7-dom.js';
 import { card, withTable, cohortTable, tile, metricPop } from '../../kit/v7.js';
 import { note, howFold } from '../creative/all/view.js';
-import { lifeFrame, lifeAsk, curveChart, tabHref, hoverable, ptsPill, allHistoryLine } from './life/view.js';
+import { lifeFrame, lifeAsk, curveChart, tabHref, hoverable, ptsPill } from './life/view.js';
 import { curvePoints, retentionSentence, monthRows, monthSentence, MONTH_LABELS, MARK_WORDS, MIN_TREND, threeMonth, count, pct, daysText, spanText, histWinOf, howCommon, HOW_EARLY, HOW_SAMEDAY } from './life/model.js';
 
 let FRAME = null;
@@ -35,7 +35,7 @@ function draw(ctx, { L, hist }) {
   const page = h('div', { class: 'l7 cx lc' }, lifeAsk('How fast do first-time buyers order again, and are newer customers coming back more?'));
 
   /* 1. the come-back curve */
-  const c1 = allHistoryLine(card({ title: 'Come-back curve', win: histWin, answer: retentionSentence(R) }));
+  const c1 = card({ title: 'Come-back curve', win: histWin, own: true, answer: retentionSentence(R) });
   const pts = curvePoints(R);
   const body = h('div', { class: 'lc-body' });
   const T = R.trend || {};
@@ -71,7 +71,7 @@ function draw(ctx, { L, hist }) {
 
   /* 2. the shaded month table */
   const rows = monthRows(R);
-  const c2 = allHistoryLine(card({ title: 'Coming back by first order month', win: histWin, answer: monthSentence(R) }));
+  const c2 = card({ title: 'Coming back by first order month', win: histWin, own: true, answer: monthSentence(R) });
   if (rows.length) {
     const tbl = cohortTable({ cohorts: rows, cols: MONTH_LABELS, shadeFirst: true, fmtSize: count, label: 'Share of each month’s first-time buyers who ordered again within 1, 2, 3, 6 and 12 months',
       tip: (row, i, v) => ({ t: row.label + ', within ' + MONTH_LABELS[i], v: pct(v) + ' ordered again', s: count(row.size) + ' first-time buyers that month' }) });
