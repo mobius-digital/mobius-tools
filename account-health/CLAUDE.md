@@ -3075,3 +3075,33 @@ model trapped, an empty v6 Finish, the old Finish unchanged).
 - `POST /api/calls/finish {id, v6: true}` reads only Tasks, the client asks and Tell the client (Monday) or the asks
   and promised lines (client call); no Sonnet This week fallback, no Daily Brief note, no recap, and an empty call
   finishes. It calls `confirm` with `quiet: true`: no report card sync, no roundup line, no How we read it draft.
+
+## 2026-12-11: ONE calls engine (`src/buyingcalls.js`). Read before touching a budget or on / off call.
+
+Cole's Dec 11 Dartee call: the Buying check-in lowered what the Buyer list raised, on two different goals. Now one
+pure module makes every budget and ad set on / off call; the two routes are views of it. No page changed in this step.
+- **One goal:** `goalFor(account, rules doc, {aov})` = Brand settings (`rulesFor` + `goalOf(R, measure, 'meta')`, the
+  same read hub.js rule rows use). A ROAS brand also gets a dollar line (Meta credited order value / goal ROAS) for
+  "too little spend" and coloring. `target_roas` on the account is the STORE MER floor, never an ad goal. Root cause
+  of the mismatch: the check-in judged on `accounts.target_cpa` ($47) with `target_roas` as a block, hub.js rule rows
+  on Brand settings (ROAS 2.0x), and the AI morning read on both bare numbers. All three now read `goalFor`.
+- **One attribution:** Triple Whale lastPlatformClick sales and revenue (first click for the cut side), Meta spend.
+- **`callsFor(input)`** -> one call per live campaign: raise | move | fix | restructure | cut | off | none, a line, a
+  why, and `writes` = the exact Meta changes its Yes makes (budget at the level the budget lives: CBO campaign, ABO
+  ad set; pause for on / off). Order: raises, fixes, cuts. Rules: raise side always judged (steady = on goal 3 and 7
+  days; recent = yesterday on goal and improving, or a budget under 14 days old); store MER under the floor is a note
+  and `your_call`, never a block; a step is 20% and at least $20, and a cut too small to matter becomes "needs new
+  ads"; a drop (name says Drop / New collection / Launch and under 45 days, or `drop_campaigns` in the rules doc) is never
+  cut; a New people budget is never cut; a cut needs first click weak too; creator ABO = ONE reset call at the floors
+  (pool $50, creator set $25; a set that cannot hold $25 comes off, thin sets are left alone); a cut never goes under
+  what the budget already spent today; afternoon raises wait for the morning. `no_cuts` / `hands_off` in the rules doc
+  hold calls (seeded from `BRAND_HOLDS` in buyingcheckin.js until Brand settings saves them).
+- **Views:** buyingcheckin.js `coreOf` builds the tree (`buyTree`) and returns `calls` (new) plus `moves`
+  (`movesFrom`, the old page shape); buyerlist.js asks `callsCore` and `reconcileRows` drops any budget or on / off
+  row on a campaign or ad set the engine judged (shown in the quiet list as `hidden.why = 'engine'`); buyerai.js is
+  told the goal sentence and not to make budget or ad set calls.
+- **Known limits:** ncpa brands have no per ad set new-customer split, so sales are read against the ncpa goal; store
+  MER is online store only until a brand saves `mer_channels`; a drop is found by name unless listed; production cards
+  reach a call only when the input carries `cards` (page step).
+- **Proof:** `node replay-calls.mjs [--numbers] [brand]` replays the saved morning in `fixtures/calls-2026-12-11/`
+  (before = what both routes answered that morning; after = the engine). Tests: `node test-buyingcalls.mjs` (17).

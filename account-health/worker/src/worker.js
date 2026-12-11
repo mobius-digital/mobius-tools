@@ -8333,7 +8333,7 @@ async function checkinEnv(env) {
 function buyerDeps() {
   /* buyerlist.js (protected) posts its "what we did" with asUser: that post becomes the client_update sender kind. */
   const base = { getSetting, putSetting, centralHour, centralDate, slackPost: buyerSlackPost(slackPost), slackApi };
-  return { ...base, listAccounts, mintSession, xfetch, canAfford: n => subCanAfford(n), tagOf: (env, name) => tagOf(env, base, name),
+  return { ...base, checkin: buyingCheckinDeps(), listAccounts, mintSession, xfetch, canAfford: n => subCanAfford(n), tagOf: (env, name) => tagOf(env, base, name),
     listBrands: async env => (await listAccounts(env, true)).map(a => ({ act_id: a.act_id, name: a.name, slack_channel: a.slack_channel || null })),
     listBoard: (env, o) => listBoard(env, { centralDate, listBrands: async e => (await listAccounts(e, true)).map(a => ({ act_id: a.act_id, name: a.name })) }, o),
     dueOff: (env, act) => testMinimumsDue(env, act),

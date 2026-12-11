@@ -1,0 +1,241 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_vetripaws",
+ "name": "VetriPaws",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 15.5,
+  "target_roas": 2.5
+ },
+ "rules_doc": {
+  "goal_metric": "cpa",
+  "goal_meta": 0,
+  "goal_ncpa": 0,
+  "target_cpa": 15.5,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 0.26,
+   "sales": 38.94,
+   "spend": 151.06
+  },
+  "d3": {
+   "mer": 0.43,
+   "sales": 194.7,
+   "spend": 448.6
+  },
+  "d7": {
+   "mer": 0.37,
+   "sales": 389.4,
+   "spend": 1064.88
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 15.5,
+   "floor": 2.5
+  },
+  "rule_rows": null
+ },
+ "coverage": null,
+ "campaigns": [
+  {
+   "id": "52603404585449",
+   "name": "[MD] CBO",
+   "status": "ACTIVE",
+   "budget": 75,
+   "sets": [
+    {
+     "id": "52608014221849",
+     "name": "112 | Still",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-10-26",
+     "y": {
+      "spend": 77.33,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 230.76,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 593.36,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 847.52,
+      "sales": 0,
+      "revenue": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "52615718228049",
+   "name": "[MD] ABO | Creator Campaign",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "52615718235249",
+     "name": "Creator Pool",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": "2026-12-02",
+     "y": {
+      "spend": 55.67,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 154.18,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 367.55,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 453.9,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "52619830041449",
+     "name": "Creator | Patricia Guevara",
+     "status": "ACTIVE",
+     "budget": 15,
+     "first_day": "2026-12-08",
+     "y": {
+      "spend": 17.43,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 62.91,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 62.91,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 62.91,
+      "sales": 0,
+      "revenue": 0
+     }
+    }
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [
+   {
+    "kind": "hold",
+    "level": "campaign",
+    "name": "[MD] CBO",
+    "from": 75,
+    "to": 75,
+    "why": "$594 for 0 sales in 7 days, goal $16. Cole: VetriPaws spend stays where it is for now. Fix it with better ads and a better offer, not a cut."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "Creator Pool",
+    "from": 50,
+    "to": 50,
+    "why": "$368 for 0 sales in 7 days, goal $16. Cole: VetriPaws spend stays where it is for now. Fix it with better ads and a better offer, not a cut."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "Creator | Patricia Guevara",
+    "from": 15,
+    "to": 15,
+    "why": "$63 for 0 sales in 7 days, goal $16. Cole: VetriPaws spend stays where it is for now. Fix it with better ads and a better offer, not a cut."
+   }
+  ],
+  "buyer_rows": [
+   {
+    "kind": "ai",
+    "ai_type": "cut",
+    "level": "adset",
+    "object": "52608014221849",
+    "adset_id": "52608014221849",
+    "ad_id": null,
+    "campaign_id": "52603404585449",
+    "do": "pause",
+    "name": "112 | Still",
+    "action": "Turn off 112 | Still",
+    "why": "$848 in 14 days, no sales, and Meta's own count is still far off goal",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "ai",
+    "ai_type": "budget",
+    "level": "adset",
+    "object": "52615718235249",
+    "adset_id": "52615718235249",
+    "ad_id": null,
+    "campaign_id": "52615718228049",
+    "do": "budget",
+    "name": "Creator Pool",
+    "action": "Lower budget $50 to $25/day",
+    "why": "$368 in 7 days, 0 sales, and reach costs $152 per thousand",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "ai",
+    "ai_type": "cut",
+    "level": "ad",
+    "object": "52619830377449",
+    "adset_id": "52615718235249",
+    "ad_id": "52619830377449",
+    "campaign_id": "52615718228049",
+    "do": "pause",
+    "name": "KaceyCleary_FreshBreath_20261208_trybe=1a1176ff",
+    "action": "Turn off the Kacey Cleary Fresh Breath ad",
+    "why": "$91 since Dec 8, 0 sales, nearly 6 times the goal cost per sale",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "ai",
+    "ai_type": "other",
+    "level": "account",
+    "object": "ai:167-christmas-batch",
+    "adset_id": null,
+    "ad_id": null,
+    "campaign_id": null,
+    "do": null,
+    "name": "167 Christmas batch",
+    "action": "Launch Christmas batch 167 today",
+    "why": "23 gifting and Christmas ads ready, account has 0 sales this week",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   }
+  ],
+  "buyer_rows_cut": false
+ }
+}

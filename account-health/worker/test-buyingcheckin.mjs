@@ -5,7 +5,7 @@
  */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { funnelSteps, weakestStep, funnelRead, attrRead, budgetMove, cutTo, offLine, slotOf, handleBuyingCheckin, buildBrand, _resetCheckin } from './src/buyingcheckin.js';
+import { funnelSteps, weakestStep, funnelRead, attrRead, cutTo, offLine, slotOf, handleBuyingCheckin, buildBrand, _resetCheckin } from './src/buyingcheckin.js';
 
 let n = 0;
 async function ok(name, fn) { try { await fn(); n++; console.log('PASS ', name); } catch (e) { process.exitCode = 1; console.error('FAIL', name, '\n ', e.stack || e.message); } }
@@ -78,58 +78,11 @@ await ok('the credit read: Meta far above Triple Whale, an opener, agreement, Me
   assert.equal(attrRead({}), 'No credit numbers yet.');
 });
 
-/* ---------- budget moves ---------- */
-const H = (o = {}) => ({ budget: 100, spend3: 150, sales3: 6, spend7: 350, sales7: 14, spentToday: 20, prospecting: false, ...o });
-const CTX = { goalCpa: 30, storeMer: 3.1, floor: 2.5 };
-
-await ok('raise 25% when 3 and 7 day cost per sale are under goal with 3+ sales and store MER holds the floor', () => {
-  const m = budgetMove(H(), CTX);
-  assert.equal(m.kind, 'raise'); assert.equal(m.from, 100); assert.equal(m.to, 125); assert.equal(m.yes, true);
-  assert.ok(m.pct >= 0.2 && m.pct <= 0.3);
-});
-
-await ok('never a raise when store MER is under the floor, or not read', () => {
-  const m = budgetMove(H(), { ...CTX, storeMer: 2.1 });
-  assert.equal(m.kind, 'hold'); assert.equal(m.yes, false); assert.match(m.why, /under the 2\.50x floor/);
-  assert.equal(budgetMove(H(), { ...CTX, storeMer: null }).kind, 'hold');
-});
-
-await ok('no raise when only one window is under goal, or under 3 sales', () => {
-  assert.equal(budgetMove(H({ spend3: 150, sales3: 3 }), CTX), null);        // 3 day $50 over goal
-  assert.equal(budgetMove(H({ sales7: 2, spend7: 50, sales3: 2, spend3: 50 }), CTX), null);
-});
-
-await ok('cut 25% when 7 day cost per sale is over 1.3x goal', () => {
-  const m = budgetMove(H({ spend7: 600, sales7: 10, spend3: 300, sales3: 4, spentToday: 10 }), CTX);   // $60 vs $30
-  assert.equal(m.kind, 'cut'); assert.equal(m.to, 75); assert.equal(m.yes, true);
-  assert.ok(m.pct >= 0.2 && m.pct <= 0.3);
-  /* $38 a sale is 1.27x: no cut */
-  assert.equal(budgetMove(H({ spend7: 380, sales7: 10, spend3: 160, sales3: 4 }), CTX), null);
-});
-
-await ok('cut on no sales only after 3x goal spent', () => {
-  assert.equal(budgetMove(H({ spend7: 80, sales7: 0, sales3: 0 }), CTX), null);
-  assert.equal(budgetMove(H({ spend7: 95, sales7: 0, sales3: 0, spentToday: 0 }), CTX).kind, 'cut');
-});
-
+/* ---------- budget moves: the rules live in buyingcalls.js now (test-buyingcalls.mjs) ---------- */
 await ok('a mid-day cut never goes under what it already spent today', () => {
   assert.equal(cutTo(100, 0.25, 0), 75);
   assert.equal(cutTo(100, 0.25, 80.2), 82);
   assert.equal(cutTo(100, 0.25, 120), 100);
-  const m = budgetMove(H({ spend7: 600, sales7: 10, spentToday: 80.2 }), CTX);
-  assert.equal(m.kind, 'cut'); assert.equal(m.to, 82); assert.match(m.why, /Not under the \$80 already spent today/);
-  const h = budgetMove(H({ spend7: 600, sales7: 10, spentToday: 140 }), CTX);
-  assert.equal(h.kind, 'hold'); assert.equal(h.yes, false); assert.match(h.why, /cut it at midnight/);
-});
-
-await ok('a New people budget is never cut', () => {
-  const m = budgetMove(H({ spend7: 600, sales7: 10, prospecting: true }), CTX);
-  assert.equal(m.kind, 'hold'); assert.equal(m.yes, false); assert.match(m.why, /never cut/);
-});
-
-await ok('no goal cost per sale or no budget: nothing to say', () => {
-  assert.equal(budgetMove(H(), { ...CTX, goalCpa: null }), null);
-  assert.equal(budgetMove(H({ budget: 0 }), CTX), null);
 });
 
 /* ---------- the off line ---------- */
@@ -242,7 +195,7 @@ await ok('the chips: every brand with a Meta account, store MER over 7 days, bud
   const nl = r.body.brands[0];
   assert.equal(nl.mer, 3);
   assert.equal(nl.floor, 2.5);
-  assert.equal(nl.budget_open, 2, 'the CBO raise and the ABO test cut');
+  assert.equal(nl.budget_open, 1, 'the CBO raise; the small ABO test is a fix-the-ads call, not a tiny cut');
   assert.equal(r.body.slot, '2026-12-09:am');
   assert.deepEqual(r.body.window, { from: '2026-12-02', to: '2026-12-08' });
 });
@@ -270,11 +223,18 @@ await ok('one brand: hero, funnel with Triple Whale pixel steps, credit views, b
   assert.ok(ids.includes('budget:campaign:C1'));
   assert.ok(!ids.some(x => /C3|C4/.test(x)), 'no lead campaign, no paused campaign');
   const raise = b.moves.find(m => m.id === 'budget:campaign:C1');
-  assert.equal(raise.kind, 'raise'); assert.equal(raise.from, 300); assert.equal(raise.to, 375); assert.equal(raise.spentToday, 90);
-  /* the ABO test: $420 for 3 sales ($140 vs $30 goal), $50 already spent today: the cut stops at $51, not $45 */
-  const test = b.moves.find(m => m.id === 'budget:adset:S2');
-  assert.equal(test.kind, 'cut'); assert.equal(test.from, 60); assert.equal(test.to, 51); assert.equal(test.type, 'ABO');
-  assert.equal(b.moves[0].kind, 'cut', 'cuts first');
+  assert.equal(raise.kind, 'raise'); assert.equal(raise.from, 300); assert.equal(raise.to, 360); assert.equal(raise.spentToday, 90);
+  /* the ABO test: $420 for 3 sales ($140 vs $30 goal) on a $60 budget. A 20% cut is $12: too small to matter, so it
+     is one "needs new ads" call on the campaign, never a tiny cut */
+  assert.ok(!ids.includes('budget:adset:S2'));
+  const test = b.moves.find(m => m.id === 'budget:campaign:C2');
+  assert.equal(test.kind, 'hold'); assert.equal(test.yes, false); assert.match(test.why, /needs new ads/); assert.equal(test.type, 'ABO');
+  assert.equal(b.moves[0].kind, 'raise', 'raises first');
+  /* the calls themselves: one per campaign, each with the exact Meta writes its Yes makes */
+  assert.deepEqual(b.calls.map(c => c.kind), ['raise', 'fix']);
+  assert.deepEqual(b.calls[0].writes.map(w => [w.kind, w.level, w.object, w.from, w.to]), [['budget', 'campaign', 'C1', 300, 360]]);
+  assert.equal(b.calls[0].yes, true); assert.equal(b.calls[1].yes, false); assert.deepEqual(b.calls[1].writes, []);
+  assert.equal(b.hero.goal.measure, 'cpa'); assert.equal(b.mer.under, false);
   assert.ok(!DASH.test(JSON.stringify(b)));
 });
 
@@ -449,14 +409,23 @@ await ok('a failed Triple Whale read leaves the site steps null and says so, nev
 
 console.log(`\n${n} passed${process.exitCode ? ', some FAILED' : ''}`);
 
-/* standing brand holds (Cole: VetriPaws no cuts; Fela runs Ice & Gold) */
+await ok('the buyer list reads the same engine: its rows on a judged campaign or ad set leave, on the same goal', async () => {
+  fresh(); _resetCheckin();
+  const { callsCore } = await import('./src/buyingcheckin.js');
+  const { reconcileRows } = await import('./src/buyingcalls.js');
+  const eng = await callsCore(env, deps(), 'brand_northlake_golf');
+  assert.equal(eng.goal.says, 'Goal $30 a sale on Meta');
+  assert.deepEqual(eng.covered.campaigns.sort(), ['C1', 'C2']); assert.deepEqual(eng.covered.adsets.sort(), ['S1', 'S2']);
+  const rows = [{ key: 'a', kind: 'cut', level: 'adset', object: 'S2', adset_id: 'S2', campaign_id: 'C2', action: 'Pause this ad set', name: 'Test 412' },
+    { key: 'b', kind: 'trim', level: 'ad', object: 'T1', ad_id: 'T1', adset_id: 'S2', campaign_id: 'C2', action: 'Pause this ad', name: 'Test still' }];
+  const r = reconcileRows(rows, eng);
+  assert.deepEqual(r.rows.map(x => x.key), ['b']); assert.deepEqual(r.dropped.map(x => x.key), ['a']);
+  assert.equal(await callsCore(env, deps(), 'brand_not_here'), null);
+});
+
+/* standing brand holds (Cole: VetriPaws no cuts; Fela runs Ice & Gold) are settings the engine reads (test-buyingcalls.mjs) */
 {
-  const { applyHold, BRAND_HOLDS } = await import('./src/buyingcheckin.js');
-  const mv = [{ kind: 'cut', from: 75, to: 56, pct: 0.25, yes: true, why: 'x.' }, { kind: 'raise', from: 50, to: 63, pct: 0.25, yes: true, why: 'y.' }];
-  const vp = applyHold(mv, BRAND_HOLDS.brand_vetripaws);
-  if (vp[0].kind !== 'hold' || vp[0].yes || vp[1].kind !== 'raise') throw new Error('VetriPaws hold wrong');
-  const ig = applyHold(mv, BRAND_HOLDS.brand_ice_and_gold);
-  if (ig.some(m => m.yes || m.kind !== 'hold')) throw new Error('Ice & Gold hands off wrong');
-  if (applyHold(mv, undefined) !== mv) throw new Error('no hold should pass through');
+  const { BRAND_HOLDS } = await import('./src/buyingcheckin.js');
+  if (!BRAND_HOLDS.brand_vetripaws.noCut || !BRAND_HOLDS.brand_ice_and_gold.handsOff) throw new Error('the two standing holds are gone');
   console.log('ok  brand holds: VetriPaws cuts held, Ice & Gold read only');
 }

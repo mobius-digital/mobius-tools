@@ -1,0 +1,722 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_lucky_golf",
+ "name": "Lucky Golf",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 64,
+  "target_roas": 2.5
+ },
+ "rules_doc": {
+  "goal_metric": "roas",
+  "goal_meta": 2.2,
+  "goal_ncpa": 0,
+  "target_cpa": 64,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 1.74,
+   "sales": 4182,
+   "spend": 2403.68
+  },
+  "d3": {
+   "mer": 2.26,
+   "sales": 13763.36,
+   "spend": 6092.18
+  },
+  "d7": {
+   "mer": 2.39,
+   "sales": 40185.98,
+   "spend": 16822.72
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 64,
+   "floor": 2.5
+  },
+  "rule_rows": {
+   "metric": "roas",
+   "goal": 80.73,
+   "goal_roas": 2.2
+  }
+ },
+ "coverage": {
+  "y": {
+   "brand_spend": 1766.35,
+   "ad_sets_read": 1725.59,
+   "share": 0.977
+  },
+  "d3": {
+   "brand_spend": 4561.99,
+   "ad_sets_read": 4507.36,
+   "share": 0.988
+  },
+  "d7": {
+   "brand_spend": 13729.07,
+   "ad_sets_read": 13674.44,
+   "share": 0.996
+  },
+  "d14": {
+   "brand_spend": 38968.76,
+   "ad_sets_read": 32613.5,
+   "share": 0.837
+  }
+ },
+ "campaigns": [
+  {
+   "id": "120256369757100221",
+   "name": "Holiday 2026",
+   "status": "ACTIVE",
+   "budget": 1000,
+   "sets": [
+    {
+     "id": "120256369832260221",
+     "name": "Holiday | Everyone",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-12-01",
+     "y": {
+      "spend": 923,
+      "sales": 4,
+      "revenue": 809.28
+     },
+     "d3": {
+      "spend": 3018.85,
+      "sales": 25,
+      "revenue": 4660.39
+     },
+     "d7": {
+      "spend": 5731.39,
+      "sales": 51,
+      "revenue": 9147.69,
+      "first": 43
+     },
+     "d14": {
+      "spend": 7311.05,
+      "sales": 63,
+      "revenue": 10987.24
+     }
+    }
+   ]
+  },
+  {
+   "id": "120257119917590221",
+   "name": "Testing | ABO | Dec 2026",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120257119917600221",
+     "name": "Carver | Fair price",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 58.75,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 70.24,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 70.24,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 70.24,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120257119944810221",
+     "name": "Cold States | Everyone",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 58.29,
+      "sales": 1,
+      "revenue": 249
+     },
+     "d3": {
+      "spend": 68.14,
+      "sales": 1,
+      "revenue": 249
+     },
+     "d7": {
+      "spend": 68.14,
+      "sales": 1,
+      "revenue": 249,
+      "first": 0
+     },
+     "d14": {
+      "spend": 68.14,
+      "sales": 1,
+      "revenue": 249
+     }
+    },
+    {
+     "id": "120257119944870221",
+     "name": "Stryker | Fair price",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 57.81,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 57.81,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 57.81,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 57.81,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120257119944820221",
+     "name": "Carver | Gift",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 55.1,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 66.34,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 66.34,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 66.34,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120257119944840221",
+     "name": "Eclipse | Fair price",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 54.98,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 54.98,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 54.98,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 54.98,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120257119944830221",
+     "name": "Carver | Gold look",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 54.68,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 66.11,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 66.11,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 66.11,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120257119944800221",
+     "name": "Warm States | Everyone",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 52.15,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 64.99,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 64.99,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 64.99,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120257119944880221",
+     "name": "Stryker | Gift",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 51.63,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 61.2,
+      "sales": 1,
+      "revenue": 204
+     },
+     "d7": {
+      "spend": 61.2,
+      "sales": 1,
+      "revenue": 204,
+      "first": 0
+     },
+     "d14": {
+      "spend": 61.2,
+      "sales": 1,
+      "revenue": 204
+     }
+    },
+    {
+     "id": "120257119944850221",
+     "name": "Eclipse | Gift",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 50.86,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 63.06,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 63.06,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 63.06,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120257119944860221",
+     "name": "Eclipse | Gold look",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": null,
+     "y": {
+      "spend": 50.45,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 61.69,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 61.69,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 61.69,
+      "sales": 0,
+      "revenue": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "120244398434110221",
+   "name": "[MD] ABO | Creator Campaign",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120256778309420221",
+     "name": "Creator | Patrick Bottinelli",
+     "status": "ACTIVE",
+     "budget": 150,
+     "first_day": "2026-11-21",
+     "y": {
+      "spend": 162.43,
+      "sales": 1,
+      "revenue": 318
+     },
+     "d3": {
+      "spend": 480.38,
+      "sales": 2,
+      "revenue": 510.88
+     },
+     "d7": {
+      "spend": 1030.03,
+      "sales": 10,
+      "revenue": 1646.2,
+      "first": 2
+     },
+     "d14": {
+      "spend": 1332.34,
+      "sales": 14,
+      "revenue": 2364.2
+     }
+    },
+    {
+     "id": "120256631035360221",
+     "name": "999 | Ambassadors | Launcher test - 111326",
+     "status": "ACTIVE",
+     "budget": 30,
+     "first_day": "2026-11-13",
+     "y": {
+      "spend": 34.09,
+      "sales": 2,
+      "revenue": 406.29
+     },
+     "d3": {
+      "spend": 90.41,
+      "sales": 2,
+      "revenue": 406.29
+     },
+     "d7": {
+      "spend": 204.36,
+      "sales": 3,
+      "revenue": 523.29,
+      "first": 1
+     },
+     "d14": {
+      "spend": 289.83,
+      "sales": 3,
+      "revenue": 523.29
+     }
+    },
+    {
+     "id": "120256778309240221",
+     "name": "Ace | Josh Rutherford",
+     "status": "ACTIVE",
+     "budget": 20,
+     "first_day": "2026-11-21",
+     "y": {
+      "spend": 31.62,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 84.01,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 93.14,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 149.42,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120256778308770221",
+     "name": "Ace | Jett Slepak",
+     "status": "ACTIVE",
+     "budget": 20,
+     "first_day": "2026-11-21",
+     "y": {
+      "spend": 29.75,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 85.8,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 95.38,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 150.97,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120254837344460221",
+     "name": "Ace | Michael Kerr",
+     "status": "ACTIVE",
+     "budget": 20,
+     "first_day": "2026-08-10",
+     "y": {
+      "spend": 0,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 36.18,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 89.61,
+      "sales": 1,
+      "revenue": 149,
+      "first": 0
+     },
+     "d14": {
+      "spend": 424.48,
+      "sales": 2,
+      "revenue": 345.92
+     }
+    },
+    {
+     "id": "120256778309330221",
+     "name": "Ace | Rick Mackey",
+     "status": "ACTIVE",
+     "budget": 20,
+     "first_day": "2026-11-21",
+     "y": {
+      "spend": 0,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 35.93,
+      "sales": 1,
+      "revenue": 158.4
+     },
+     "d7": {
+      "spend": 73.47,
+      "sales": 1,
+      "revenue": 158.4,
+      "first": 0
+     },
+     "d14": {
+      "spend": 296.43,
+      "sales": 2,
+      "revenue": 259.76
+     }
+    }
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [
+   {
+    "kind": "cut",
+    "level": "campaign",
+    "name": "Holiday 2026",
+    "from": 1000,
+    "to": 750,
+    "why": "$5,731 for 51 sales in 7 days ($112 each), $121 each in 3 days, goal $64."
+   },
+   {
+    "kind": "cut",
+    "level": "adset",
+    "name": "Creator | Patrick Bottinelli",
+    "from": 150,
+    "to": 113,
+    "why": "$1,030 for 10 sales in 7 days ($103 each), $240 each in 3 days, goal $64."
+   }
+  ],
+  "buyer_rows": [
+   {
+    "kind": "ai",
+    "ai_type": "budget",
+    "level": "adset",
+    "object": "120256369832260221",
+    "adset_id": "120256369832260221",
+    "ad_id": null,
+    "campaign_id": "120256369757100221",
+    "do": "budget",
+    "name": "Holiday 2026",
+    "action": "Lower budget $1,000 to $750/day",
+    "why": "$5,731 in 7 days at 1.45x against 2.5x goal",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120254837344460221",
+    "adset_id": "120254837344460221",
+    "ad_id": null,
+    "campaign_id": "120244398434110221",
+    "do": "pause",
+    "name": "Ace | Michael Kerr",
+    "action": "Pause this ad set",
+    "why": "$1,115 in 14 days, ROAS 1x, goal ROAS 2.2x",
+    "goal": 80.73,
+    "goal_roas": 2.2,
+    "metric": "roas"
+   },
+   {
+    "kind": "ai",
+    "ai_type": "budget",
+    "level": "adset",
+    "object": "120256778309420221",
+    "adset_id": "120256778309420221",
+    "ad_id": null,
+    "campaign_id": "120244398434110221",
+    "do": "budget",
+    "name": "Creator | Patrick Bottinelli",
+    "action": "Lower budget $150 to $75/day",
+    "why": "$1,030 in 7 days, 9 sales, 1.29x against 2.5x goal",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120256778309330221",
+    "adset_id": "120256778309330221",
+    "ad_id": null,
+    "campaign_id": "120244398434110221",
+    "do": "pause",
+    "name": "Ace | Rick Mackey",
+    "action": "Pause this ad set",
+    "why": "$693 in 14 days, ROAS 0.7x, goal ROAS 2.2x",
+    "goal": 80.73,
+    "goal_roas": 2.2,
+    "metric": "roas"
+   },
+   {
+    "kind": "trim",
+    "ai_type": null,
+    "level": "ad",
+    "object": "120257064425990221",
+    "adset_id": "120256369832260221",
+    "ad_id": "120257064425990221",
+    "campaign_id": "120256369757100221",
+    "do": "pause",
+    "name": "DEC7 | S1 | Stryker hybrid",
+    "action": "Pause this ad",
+    "why": "$597 in 7 days, ROAS 1.1x, goal ROAS 2.2x",
+    "goal": 80.73,
+    "goal_roas": 2.2,
+    "metric": "roas"
+   },
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120256631035360221",
+    "adset_id": "120256631035360221",
+    "ad_id": null,
+    "campaign_id": "120244398434110221",
+    "do": "pause",
+    "name": "999 | Ambassadors | Launcher test - 111326",
+    "action": "Pause this ad set",
+    "why": "$882 in 14 days, ROAS 1.4x, goal ROAS 2.2x",
+    "goal": 80.73,
+    "goal_roas": 2.2,
+    "metric": "roas"
+   },
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120256778308770221",
+    "adset_id": "120256778308770221",
+    "ad_id": null,
+    "campaign_id": "120244398434110221",
+    "do": "pause",
+    "name": "Ace | Jett Slepak",
+    "action": "Pause this ad set",
+    "why": "$257 in 14 days, ROAS 1.4x, goal ROAS 2.2x",
+    "goal": 80.73,
+    "goal_roas": 2.2,
+    "metric": "roas"
+   },
+   {
+    "kind": "ai",
+    "ai_type": "other",
+    "level": "adset",
+    "object": "120256369832260221",
+    "adset_id": "120256369832260221",
+    "ad_id": null,
+    "campaign_id": "120256369757100221",
+    "do": null,
+    "name": "Holiday | Everyone",
+    "action": "Launch Christmas gifting ads into Holiday now",
+    "why": "Holiday at 1.45x on stale ads; standard shipping cutoff is Dec 13",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   }
+  ],
+  "buyer_rows_cut": true
+ }
+}

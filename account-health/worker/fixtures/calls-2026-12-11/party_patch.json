@@ -1,0 +1,87 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_party_patch",
+ "name": "Party Patch",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 30,
+  "target_roas": 2.5
+ },
+ "rules_doc": {
+  "goal_metric": "ncpa",
+  "goal_meta": 34,
+  "goal_ncpa": 30,
+  "target_cpa": 30,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 9.85,
+   "sales": 525.89,
+   "spend": 53.4
+  },
+  "d3": {
+   "mer": 4.19,
+   "sales": 920.85,
+   "spend": 219.56
+  },
+  "d7": {
+   "mer": 3.02,
+   "sales": 1978.37,
+   "spend": 655.6
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 30,
+   "floor": 2.5
+  },
+  "rule_rows": null
+ },
+ "coverage": null,
+ "campaigns": [
+  {
+   "id": "120249392296570266",
+   "name": "[MD] Partnership Ads",
+   "status": "ACTIVE",
+   "budget": 3.33,
+   "sets": [
+    {
+     "id": "120250586542110266",
+     "name": "Trybe | 11/04 A",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-11-04",
+     "y": {
+      "spend": 3.76,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 10.47,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 21.07,
+      "sales": 1,
+      "revenue": 39.99,
+      "first": 1
+     },
+     "d14": {
+      "spend": 33.47,
+      "sales": 1,
+      "revenue": 39.99
+     }
+    }
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [],
+  "buyer_rows": [],
+  "buyer_rows_cut": false
+ }
+}

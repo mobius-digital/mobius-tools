@@ -1,0 +1,129 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_yak_sports",
+ "name": "Yak Sports",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 32,
+  "target_roas": 2.5
+ },
+ "rules_doc": {
+  "goal_metric": "roas",
+  "goal_meta": 0,
+  "goal_ncpa": 0,
+  "target_cpa": 32,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 5.87,
+   "sales": 251,
+   "spend": 42.73
+  },
+  "d3": {
+   "mer": 7.93,
+   "sales": 2012.25,
+   "spend": 253.6
+  },
+  "d7": {
+   "mer": 4.16,
+   "sales": 3991.85,
+   "spend": 959.89
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 32,
+   "floor": 2.5
+  },
+  "rule_rows": null
+ },
+ "coverage": null,
+ "campaigns": [
+  {
+   "id": "120253124838590530",
+   "name": "Yak Evergreen 2026",
+   "status": "ACTIVE",
+   "budget": 50,
+   "sets": [
+    {
+     "id": "120253124838730530",
+     "name": "Evergreen | Everyone",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-11-05",
+     "y": {
+      "spend": 42.5,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 152.88,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 354.26,
+      "sales": 3,
+      "revenue": 332,
+      "first": 3
+     },
+     "d14": {
+      "spend": 693.83,
+      "sales": 11,
+      "revenue": 1117.58
+     }
+    }
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [
+   {
+    "kind": "cut",
+    "level": "campaign",
+    "name": "Yak Evergreen 2026",
+    "from": 50,
+    "to": 38,
+    "why": "$354 for 3 sales in 7 days ($118 each), goal $32."
+   }
+  ],
+  "buyer_rows": [
+   {
+    "kind": "ai",
+    "ai_type": "other",
+    "level": "adset",
+    "object": "120253124838730530",
+    "adset_id": "120253124838730530",
+    "ad_id": null,
+    "campaign_id": "120253124838590530",
+    "do": null,
+    "name": "Evergreen | Everyone",
+    "action": "Add the new evergreen ads to this set",
+    "why": "Only live set, 0.94x on $354 this week against 2.5x goal",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "ai",
+    "ai_type": "cut",
+    "level": "ad",
+    "object": "120253124866310530",
+    "adset_id": "120253124838730530",
+    "ad_id": "120253124866310530",
+    "campaign_id": "120253124838590530",
+    "do": "pause",
+    "name": "4-16 R43 | Still",
+    "action": "Turn off 4-16 R43",
+    "why": "$43 in 14 days, 0 sales, goal ROAS 2.5x",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   }
+  ],
+  "buyer_rows_cut": false
+ }
+}
