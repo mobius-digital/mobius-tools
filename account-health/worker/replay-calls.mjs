@@ -11,8 +11,9 @@ import { dirname, join } from 'node:path';
 import { goalFor, callsFor, reconcileRows, movesFrom } from './src/buyingcalls.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-/* the two standing answers the check-in seeds until Brand settings saves them (buyingcheckin.js BRAND_HOLDS) */
+/* the standing answers the check-in seeds until Brand settings saves them (buyingcheckin.js BRAND_HOLDS) */
 const HOLDS = {
+  brand_lucky_golf: { creator_offs: 'suggest' },
   brand_vetripaws: { no_cuts: 'Cole: VetriPaws spend stays where it is for now. Fix it with better ads and a better offer, not a cut.' },
   brand_ice_and_gold: { hands_off: 'Fela runs Ice & Gold buying herself. Read only here.' },
 };
@@ -52,7 +53,7 @@ export function print(fx, { numbers = false } = {}) {
     if (c.risk) say(`      risk: ${c.risk}`);
     if (c.held) say(`      held: ${c.held}`);
     if (c.wait) say(`      wait: ${c.wait}`);
-    for (const x of c.writes) say(`      write: ${x.kind === 'pause' ? `turn off ${x.level} ${x.name}` : `${x.level} ${x.name} ${usd(x.from)} to ${usd(x.to)}${x.big ? ' (over 50%)' : ''}`}`);
+    for (const x of c.writes) say(`      write: ${x.kind === 'pause' ? `turn off ${x.level} ${x.name}` : `${x.level} ${x.name} ${usd(x.from)} to ${usd(x.to)}${x.big ? ' (over 50%)' : ''}`}${x.note ? ` [${x.note}]` : ''}${x.suggest ? ' (suggestion)' : ''}`);
     say(`      button: ${c.yes ? c.yes_label : c.yes_label || 'none'}`);
   }
   if (rows_gone.length) say(`Buyer list rows that leave (the check-in makes the call): ${rows_gone.map(r => `${r.action} | ${r.name}`).join('; ')}`);

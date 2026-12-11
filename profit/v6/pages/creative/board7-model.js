@@ -43,22 +43,37 @@ export function moveChoices(card) {
 
 /** The optimistic move. cards: the board's array (changed in place); redraw(): draws the board; send(name, body): the
     page's write door. -> { ok: true, answer } or { ok: false, error, from } after the card was put back. */
-export async function moveWithRollback({ cards, id, to, send, redraw = () => {} }) {
+/** The launch date a card gets when it moves to Ready (2026-12-11, same rule as the worker's prodwork.js readyLaunch):
+ *  the date it already has, else today if nothing else on this board launches where it goes today, else the next day
+ *  with nothing set. Where it goes = goes_adset_id, else goes_campaign_id, else the whole brand. */
+export function readyDay(card, cards, today) {
+  if (card && /^\d{4}-\d{2}-\d{2}$/.test(card.launch_on || '')) return card.launch_on;
+  const same = x => (card && card.goes_adset_id ? x.goes_adset_id === card.goes_adset_id : card && card.goes_campaign_id ? x.goes_campaign_id === card.goes_campaign_id : true);
+  const taken = new Set((cards || []).filter(x => x && (!card || x.id !== card.id) && x.board !== 'live' && x.board !== 'off' && /^\d{4}-\d{2}-\d{2}$/.test(x.launch_on || '') && x.launch_on >= today && same(x)).map(x => x.launch_on));
+  let day = today;
+  for (let i = 0; i < 366 && taken.has(day); i++) { const t = new Date(day + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() + 1); day = t.toISOString().slice(0, 10); }
+  return day;
+}
+
+/** launch_on: the date picked for a move to Ready, sent with the move (the worker keeps it, else sets its own default). */
+export async function moveWithRollback({ cards, id, to, send, redraw = () => {}, launch_on = null }) {
   const c = (cards || []).find(x => x.id === id);
   if (!c) return { ok: false, error: 'That card is not on this board any more.' };
   if (!canDrop(c, to)) return { ok: false, error: to === 'live' || to === 'scheduled' ? 'Live and Scheduled follow Meta by themselves.' : 'It is already there.' };
-  const from = c.board, wasNeeds = c.needs_client;
+  const from = c.board, wasNeeds = c.needs_client, wasLaunch = c.launch_on;
   c.board = to;
+  if (to === 'ready' && launch_on) c.launch_on = launch_on;
   c._moving = true;
   redraw();
   try {
-    const answer = await send('prod.move', { id, to });
+    const answer = await send('prod.move', to === 'ready' && launch_on ? { id, to, launch_on } : { id, to });
     c._moving = false;
     if (answer && answer.to) c.board = answer.to;
+    if (answer && answer.launch_on) c.launch_on = answer.launch_on;
     redraw();
     return { ok: true, answer, from };
   } catch (e) {
-    c.board = from; c.needs_client = wasNeeds; c._moving = false;
+    c.board = from; c.needs_client = wasNeeds; c.launch_on = wasLaunch; c._moving = false;
     redraw();
     return { ok: false, error: String((e && e.message) || 'The move did not save.'), from };
   }

@@ -3105,3 +3105,34 @@ pure module makes every budget and ad set on / off call; the two routes are view
   reach a call only when the input carries `cards` (page step).
 - **Proof:** `node replay-calls.mjs [--numbers] [brand]` replays the saved morning in `fixtures/calls-2026-12-11/`
   (before = what both routes answered that morning; after = the engine). Tests: `node test-buyingcalls.mjs` (17).
+
+## 2026-12-11: the buying page's data, step 2 (`buyingcheckin.js` parts, engine notes and suggestions)
+
+Contract: `docs/handoffs/buying-page-contract.md` sections 1 to 5. Every part is D1 only, a few GROUP BY reads, kept 10
+minutes (`kept`). Sales and revenue are Triple Whale lastPlatformClick (first click = fullFirstClick); spend, delivery,
+ATC and checkouts are Meta's (`ad_daily`); Meta's purchase count rides along only as a labeled second opinion.
+- **Engine (`buyingcalls.js`):** a NEW campaign (first spend under `YOUNG_DAYS` = 14 days ago, from `MIN(ads.first_spend_date)`
+  read in `buyTree`, or a named drop; `isNewCampaign`) is never cut: a miss is `fix` "Keep $X. Change the ads." (cards
+  and link when the input has them), ABO downs are dropped, raises stay. Every write carries `note` (one reason:
+  "CPA $25, 7 days", "0 sales in 14 days", "Takes the pool to its floor", "This one is a cut: ..."). Rules doc
+  `creator_offs: 'suggest'` (seeded for Lucky in `BRAND_HOLDS`) marks each pause in a creator reset `suggest: true`,
+  makes the call `your_call`, and `yes_label` counts only the non-suggest writes ("Your call" when none).
+- **`?act=` (calls) gains** `store` (MER strip; `MER with <channels>` when the brand counts Amazon etc., `online` =
+  store only), `goal`, `account` (rows from the core tree: pill from the call, `need`, `meta_act`, `age_days`,
+  `is_new`, windows, sets with pills, `changed` + `changes_2d` from the last 48 hours of `activities`; `adds` = net
+  dollars a day of the Yes writes, suggestions left out). The calls half still never reads meta_campaigns, ad_daily or
+  tw_daily (the speed test).
+- **Who changed it:** `activities` manual rows with event_type `locus_write` / `strategist_write` = Locus (actor with
+  " in Locus" / "the Strategist, approved by" stripped, first name); anything else = Ads Manager. Meta's own copy of a
+  Locus write (same object within 15 minutes, actor "Mobius Tools") is dropped. 3+ budget or status changes on one
+  object in 48 hours = flagged.
+- **`part=camp&id=`** (life days up to 60, eight steps with a status word against the campaign's own life, ads holding
+  ~80% of 14 days' spend plus flagged ads, at least one per ad set, `all` compact, proof + one risk, marks).
+  **`part=changes&days=`** (budget / status rows at least the brand's min step, biggest first, `after` = the next
+  finished day, smaller ones fold into `more`). **`part=score`** (Yes rows with a write id, 30 days, joined to
+  `p_meta_write`: undone, too early under 3 full days or 2x goal spent, else CPA after vs before / goal; an off is read
+  on its campaign). **`part=channels`** (yesterday: Meta from daily_insights + TW last click on the brand's Meta ads,
+  Google / TikTok / Pinterest spend from tw_daily + TW credit by platform, Amazon and email revenue from tw_daily;
+  email has no sales count stored, said in `errors`).
+- Tests: `node test-buyingcalls.mjs` (21), `node test-buyingcheckin.mjs` (30 + 6). `replay-calls.mjs` prints each
+  write's note in brackets and "(suggestion)".

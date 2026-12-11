@@ -291,8 +291,12 @@ await ok('decide records yes and no per brand per check-in, and clear takes it b
   assert.equal(b.decisions['call:bl_1'].by, 'cole@example.com');
   const chips = (await call('GET', '/api/buying-checkin')).body;
   assert.equal(chips.brands[0].decided, 2); assert.equal(chips.brands[0].decided_budget, 1);
-  /* the afternoon check-in starts clean */
-  assert.deepEqual((await call('GET', '/api/buying-checkin?act=brand_northlake_golf&slot=2026-12-09:pm')).body.decisions, {});
+  /* the afternoon still shows what was answered this morning (marked earlier), so one line is never tapped twice */
+  const pm = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&slot=2026-12-09:pm')).body.decisions;
+  assert.equal(pm['budget:campaign:C1'].earlier, true); assert.equal(pm['call:bl_1'].decision, 'no');
+  /* a clear in the afternoon takes the morning answer back too */
+  await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:pm', move_id: 'call:bl_1', decision: 'clear' });
+  assert.equal((await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body.decisions['call:bl_1'], undefined);
   await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-09:am', move_id: 'budget:campaign:C1', decision: 'clear' });
   assert.equal((await call('GET', '/api/buying-checkin?act=brand_northlake_golf')).body.decisions['budget:campaign:C1'], undefined);
 });
@@ -429,3 +433,125 @@ await ok('the buyer list reads the same engine: its rows on a judged campaign or
   if (!BRAND_HOLDS.brand_vetripaws.noCut || !BRAND_HOLDS.brand_ice_and_gold.handsOff) throw new Error('the two standing holds are gone');
   console.log('ok  brand holds: VetriPaws cuts held, Ice & Gold read only');
 }
+
+/* ---------- step 2 (2026-12-11): the account list, one campaign, what changed, the score, channels ---------- */
+let m = 0;
+async function ok2(name, fn) { try { await fn(); m++; console.log('PASS ', name); } catch (e) { process.exitCode = 1; console.error('FAIL', name, '\n ', e.stack || e.message); } }
+const changeTables = () => {
+  db.exec(`CREATE TABLE activities (id TEXT, act_id TEXT, event_time TEXT, event_type TEXT, translated TEXT, actor TEXT, object_type TEXT, object_id TEXT, object_name TEXT,
+    extra_json TEXT, category TEXT, summary TEXT, reason TEXT, note TEXT, confirmed INTEGER, manual INTEGER, created_at TEXT, client_why TEXT)`);
+  db.exec(`CREATE TABLE p_meta_write (id TEXT, act TEXT, brand TEXT, level TEXT, object TEXT, name TEXT, action TEXT, field TEXT, before TEXT, after TEXT, summary TEXT, by TEXT, at TEXT, undone INTEGER)`);
+  const a = db.prepare(`INSERT INTO activities (id, act_id, event_time, event_type, actor, object_type, object_id, object_name, category, summary, manual) VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+  a.run('x1', 'act_100', '2026-12-08T15:00:00Z', 'locus_write', 'cole@example.com in Locus', 'CAMPAIGN', 'C1', 'Holiday | CBO', 'budget', 'Budget: $250/day → $300/day', 1);
+  a.run('x2', 'act_100', '2026-12-08T15:05:00Z', 'update_campaign_budget', 'Mobius Tools', 'CAMPAIGN', 'C1', 'Holiday | CBO', 'budget', 'Budget: $250/day → $300/day', 0);
+  a.run('x3', 'act_100', '2026-12-08T18:00:00Z', 'update_ad_set_budget', 'Justin Smith', 'ADSET', 'S2', 'Test 412', 'budget', 'Budget: $40/day → $60/day', 0);
+  a.run('x4', 'act_100', '2026-12-08T20:00:00Z', 'update_ad_set_budget', 'Justin Smith', 'ADSET', 'S2', 'Test 412', 'budget', 'Budget: $60/day → $50/day', 0);
+  a.run('x5', 'act_100', '2026-12-09T09:00:00Z', 'update_ad_set_budget', 'Justin Smith', 'ADSET', 'S2', 'Test 412', 'budget', 'Budget: $50/day → $60/day', 0);
+  a.run('x6', 'act_100', '2026-12-07T12:00:00Z', 'create_ad', 'Justin Smith', 'AD', 'N1', '415 A | New still', 'new_creative', 'New ad', 0);
+};
+const d11 = () => deps({ now: () => Date.parse('2026-12-09T14:00:00Z') });
+
+await ok2('calls carry store, goal and the account list: pill, line, adds, who changed it', async () => {
+  fresh(); changeTables();
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf', null, { d: d11() })).body;
+  assert.equal(b.store.label, 'Store MER'); assert.deepEqual(b.store.channels, ['Online store']);
+  assert.equal(b.store.y.mer, 3); assert.equal(b.store.y.spend, 1000); assert.equal(b.store.y.orders, 30); assert.equal(b.store.online, null);
+  assert.equal(b.goal.measure, 'cpa'); assert.equal(b.goal.cpa_line, 30);
+  const A = b.account;
+  assert.equal(A.total, 2); assert.equal(A.campaigns[0].id, 'C1');
+  const c1 = A.campaigns.find(c => c.id === 'C1'), c2 = A.campaigns.find(c => c.id === 'C2');
+  assert.deepEqual(c1.pill, { tone: 'good', text: 'Raise' }); assert.equal(c1.need, true);
+  assert.equal(c1.meta_act, 'act_act_100'.replace('act_act_', 'act_')); assert.equal(c1.type, 'CBO'); assert.equal(c1.budget, 300);
+  assert.equal(c1.is_new, false); assert.ok(c1.age_days >= 14);
+  assert.match(c1.meta, /^CBO, 1 ad set, \d+ days old$/);
+  assert.equal(c1.changed.who, 'Cole'); assert.equal(c1.changed.via, 'Locus'); assert.equal(c1.changes_2d, 1, "Meta's echo of a Locus write is dropped");
+  assert.deepEqual(c2.pill, { tone: 'look', text: 'Fix the ads' }); assert.equal(c2.budget, 60);
+  assert.equal(c2.changed.who, 'Justin'); assert.equal(c2.changed.via, 'Ads Manager'); assert.equal(c2.changes_2d, 3);
+  assert.equal(A.adds, 60); assert.match(A.line, /^Raise Holiday/); assert.ok(!DASH.test(JSON.stringify(b)));
+  assert.equal(c1.sets[0].pill.text, 'Raise');
+});
+
+await ok2('part=camp: life days, steps with a status word, the ads holding the spend with first, last and Meta counts', async () => {
+  fresh(); changeTables();
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=camp&id=C1', null, { d: d11() })).body;
+  assert.equal(b.part, 'camp'); assert.equal(b.type, 'CBO'); assert.equal(b.days.length, 20); assert.equal(b.days.at(-1).date, Y);
+  assert.deepEqual(b.steps.map(s => s.key), ['spend', 'cpm', 'freq', 'ctr', 'atc', 'co', 'cvr', 'cpa']);
+  const cpa = b.steps.find(s => s.key === 'cpa'); assert.equal(cpa.status.text, 'Under goal'); assert.equal(cpa.used, true);
+  const ctr = b.steps.find(s => s.key === 'ctr'); assert.ok(ctr.y < ctr.all, 'yesterday CTR under its life'); assert.equal(ctr.status.text, 'Flat', '7 days only 12% under its life: not fading yet'); assert.equal(ctr.all_label, 'All 20 days');
+  assert.equal(b.ads.top[0].id, 'A1'); assert.equal(b.ads.top[0].last, 168); assert.equal(b.ads.top[0].first, 182); assert.ok(b.ads.top[0].meta > 0);
+  assert.equal(b.ads.top[0].flag.text, 'Most of the spend');
+  assert.ok(b.ads.all.length >= 2); assert.ok(b.proof.length >= 1);
+  assert.ok(b.marks.some(x => x.who === 'Cole' && x.via === 'Locus'));
+  assert.equal((await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=camp&id=999', null, { d: d11() })).body.error, 'That campaign is not on this brand.');
+});
+
+await ok2('part=changes: biggest money first, who made each, the next day after it, 3 in 2 days flagged', async () => {
+  fresh(); changeTables();
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=changes&days=3', null, { d: d11() })).body;
+  assert.equal(b.part, 'changes');
+  assert.equal(b.rows[0].object, 'Holiday | CBO'); assert.equal(b.rows[0].from, '$250'); assert.equal(b.rows[0].to, '$300'); assert.equal(b.rows[0].via, 'Locus');
+  assert.equal(b.rows[0].after, null, 'changed yesterday: the next day is today, not finished yet');
+  const s2 = b.rows.filter(r => r.object === 'Test 412');
+  assert.ok(s2.length >= 1 && s2.every(r => r.flag && r.flag.text === '3 changes in 2 days'));
+  assert.match(b.more || '', /1 ad launched/);
+});
+
+await ok2('part=score: a past Yes is worked, did not, too early or undone, and the line counts only what can be read', async () => {
+  fresh(); changeTables();
+  assert.equal((await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=score', null, { d: d11() })).body.line, 'No past calls to read yet.');
+  await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-11-30:am', move_id: 'w:budget:C1', kind: 'raise', decision: 'yes', write_id: 'mw_1' });
+  await call('POST', '/api/buying-checkin/decide', { act: 'brand_northlake_golf', slot: '2026-12-08:am', move_id: 'w:budget:S2', kind: 'raise', decision: 'yes', write_id: 'mw_2' });
+  db.exec(`UPDATE p_checkin_decision SET at = '2026-11-30T15:00:00Z' WHERE write_id = 'mw_1'`);
+  db.exec(`UPDATE p_checkin_decision SET at = '2026-12-08T15:00:00Z' WHERE write_id = 'mw_2'`);
+  const w = db.prepare(`INSERT INTO p_meta_write VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+  w.run('mw_1', 'act_100', 'brand_northlake_golf', 'campaign', 'C1', 'Holiday | CBO', 'budget', 'daily_budget', '{"daily_budget":25000}', '{"daily_budget":30000}', '', 'cole', '2026-11-30T15:00:00Z', 0);
+  w.run('mw_2', 'act_100', 'brand_northlake_golf', 'adset', 'S2', 'Test 412', 'budget', 'daily_budget', '{"daily_budget":5000}', '{"daily_budget":6000}', '', 'cole', '2026-12-08T15:00:00Z', 0);
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=score', null, { d: deps({ now: () => Date.parse('2026-12-09T15:00:00Z') }), fresh: true })).body;
+  _resetCheckin();
+  const r = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=score&fresh=1', null, { d: d11() })).body;
+  const by = Object.fromEntries(r.items.map(x => [x.text.replace(/^\w+ \d+: /, ''), x.result]));
+  assert.equal(by['raised Holiday | CBO $250 to $300'], 'worked');
+  assert.equal(by['raised Test 412 $50 to $60'], 'too_early');
+  assert.equal(r.line, 'Right on 1 of the last 1 that can be read.');
+  db.exec(`UPDATE p_meta_write SET undone = 1 WHERE id = 'mw_1'`); _resetCheckin();
+  const u = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=score', null, { d: d11() })).body;
+  assert.ok(u.items.some(x => x.result === 'undone')); assert.equal(u.line, 'No past calls to read yet.');
+  void b;
+});
+
+await ok2('part=channels: yesterday per paid channel with the source named, email only when it sold', async () => {
+  fresh();
+  db.prepare(`INSERT INTO tw_daily VALUES ('brand_northlake_golf', ?, 'ga_adCost', 120)`).run(Y);
+  db.prepare(`INSERT INTO tw_daily VALUES ('brand_northlake_golf', ?, 'klaviyoPlacedOrderSales', 900)`).run(Y);
+  db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'google:G1', 'lastPlatformClick', 300, 3, 'google')`).run(Y);
+  const b = (await call('GET', '/api/buying-checkin?act=brand_northlake_golf&part=channels', null, { d: d11() })).body;
+  const by = Object.fromEntries(b.channels.map(c => [c.key, c]));
+  const cell = (c, l) => c.cells.find(x => x.label === l).value;
+  assert.equal(cell(by.meta, 'Spend'), 800); assert.equal(cell(by.meta, 'Sales'), 12); assert.equal(by.meta.source, 'Triple Whale last click');
+  assert.equal(cell(by.google, 'Spend'), 120); assert.equal(cell(by.google, 'Sales'), 3); assert.equal(cell(by.google, 'CPA'), 40);
+  assert.equal(cell(by.email, 'Revenue'), 900); assert.equal(cell(by.email, 'Sales'), null);
+  assert.ok(b.errors.some(e => /Email sales as a count/.test(e)));
+  assert.ok(!by.tiktok);
+});
+
+await ok2('the pure helpers: pills, the account line, adds skip suggestions, the score rule', async () => {
+  const { pillOf, accountLine, addsOf, scoreOf, adFlag, changeOf } = await import('./src/buyingcheckin.js');
+  assert.equal(pillOf({ kind: 'restructure', writes: [] }).text, 'Your call');
+  assert.equal(pillOf({ kind: 'none', thin: true, writes: [] }).text, 'Too little spend');
+  assert.equal(pillOf({ kind: 'cut', writes: [] }).tone, 'bad');
+  assert.equal(accountLine([{ kind: 'raise', campaign: { name: 'Holiday 2026 | Video' } }, { kind: 'fix', campaign: { name: 'Links Lizard Collection | Drop' } }, { kind: 'restructure', campaign: { name: '[MD] ABO | Creator Campaign' } }]),
+    'Raise Holiday, fix the Links Lizard ads, reset creator budgets.');
+  assert.equal(addsOf([{ yes: true, writes: [{ kind: 'budget', from: 30, to: 50 }, { kind: 'pause', from: 25, to: 0, suggest: true }] }]), 20);
+  assert.equal(addsOf([{ yes: false, writes: [{ kind: 'budget', from: 30, to: 50 }] }]), null);
+  assert.equal(scoreOf({ kind: 'raise' }, { spend: 300, sales: 10 }, { spend: 300, sales: 12, days: 4 }, 30), 'worked');
+  assert.equal(scoreOf({ kind: 'raise' }, { spend: 300, sales: 10 }, { spend: 500, sales: 5, days: 4 }, 30), 'did_not');
+  assert.equal(scoreOf({ kind: 'cut' }, null, { spend: 40, sales: 0, days: 5 }, 30), 'too_early');
+  assert.equal(scoreOf({ kind: 'off', undone: true }, null, null, 30), 'undone');
+  assert.equal(adFlag({ spend: 90, spend_y: 10, last: 0, first: 0, set_ads: 3, set_share: 0.2 }, { cpaLine: 30 }).text, 'No sales yet');
+  assert.equal(adFlag({ spend: 20, spend_y: 10, last: 0, first: 0, first_day: '2026-12-07', set_ads: 3, set_share: 0.2 }, { cpaLine: 30, y: Y }).text, 'Too early');
+  assert.equal(adFlag({ spend: 200, spend_y: 100, last: 4, first: 4, set_ads: 3, set_share: 0.3 }, { cpaLine: 30, winDays: 7 }).text, 'Spend jumped yesterday');
+  assert.equal(adFlag({ spend: 200, spend_y: 28, last: 6, first: 2, set_ads: 3, set_share: 0.3 }, { cpaLine: 30, winDays: 7 }).text, 'Mostly last click');
+  const c = changeOf({ at: '2026-12-08T15:00:00Z', actor: 'the Strategist, approved by cole', manual: 1, event_type: 'strategist_write', category: 'campaign_paused', object_type: 'CAMPAIGN', object_id: 'C9', object_name: 'X' });
+  assert.equal(c.via, 'Locus'); assert.equal(c.who, 'Cole'); assert.equal(c.what, 'status'); assert.equal(c.text, 'turned off');
+});
+console.log(`\n${m} more passed (step 2)${process.exitCode ? ', some FAILED' : ''}`);

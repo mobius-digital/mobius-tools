@@ -231,7 +231,7 @@ export async function sampleWrite(name, body = {}) {
   if (name.startsWith('prod.')) {
     const c = cardRow(body.id), s = w.sheets[body.id];
     if (!c) throw fail('No such card.', 404);
-    if (name === 'prod.move') { c.board = String(body.to || c.board); if (c.board !== 'review') c.needs_client = ''; return { ok: true, to: c.board, sample: true }; }
+    if (name === 'prod.move') { c.board = String(body.to || c.board); if (c.board !== 'review') c.needs_client = ''; if (c.board === 'ready' && body.launch_on) c.launch_on = String(body.launch_on); return { ok: true, to: c.board, ...(c.board === 'ready' && c.launch_on ? { launch_on: c.launch_on } : {}), sample: true }; }
     if (name === 'prod.field') {
       if ('owner' in body) c.assignee = String(body.owner || '');
       if ('due' in body) c.due = String(body.due || '');

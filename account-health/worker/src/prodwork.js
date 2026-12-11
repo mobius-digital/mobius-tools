@@ -967,6 +967,52 @@ export async function sendToClient(env, d, body, who) {
   else await clearClientHandoff(env, r.act_id, r.id, who);
   return { ok: true, needs_client: what || '', client_due: dueBy };
 }
+/* ---------- THE LAUNCH DATE AT READY (2026-12-11, the buying check-in's 7 day strip) ----------
+ * Found Dec 11: launch_on existed and was empty on every open card, so nothing showed when it would go live. Moving a
+ * card to Ready now sets it: the date the person picked (the new look asks for it, prefilled), else the date it
+ * already had, else the next free launch day for where it goes (today when nothing else launches there today, else
+ * the next day with nothing set). "Where it goes" is the card's ad set, else its campaign (goes_adset_id /
+ * goes_campaign_id, kept by buyinglaunch.js), else the brand. A card with no destination yet counts every card of the
+ * brand. Never throws: a move to Ready never fails on its date. */
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+const dayAfter = ymd => { const t = new Date(`${ymd}T12:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
+/** The first day from today that is not taken. Pure. */
+export function nextFreeDay(today, taken) {
+  const set = taken instanceof Set ? taken : new Set(taken || []);
+  let d = today;
+  for (let i = 0; i < 366 && set.has(d); i++) d = dayAfter(d);
+  return d;
+}
+/** The days already taken where this card goes (cards still on the board, from today on). Pure on the rows. */
+export function takenDays(card, rows, today) {
+  const where = card.goes_adset_id ? ['goes_adset_id', card.goes_adset_id] : card.goes_campaign_id ? ['goes_campaign_id', card.goes_campaign_id] : null;
+  return new Set((rows || []).filter(x => x.id !== card.id && YMD.test(x.launch_on || '') && x.launch_on >= today && (!where || x[where[0]] === where[1])).map(x => x.launch_on));
+}
+/** Sets the card's launch date at Ready (see above). -> { launch_on, set: 'picked' | 'kept' | 'default' } or null. */
+export async function readyLaunch(env, d, id, { picked = null, today = null, who = null } = {}) {
+  try {
+    today = today || (d && d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10));
+    let r = await env.DB.prepare(`SELECT id, act_id, launch_on, goes_campaign_id, goes_adset_id FROM p_br_batch WHERE id = ?1`).bind(String(id || '')).first().catch(() => undefined);
+    const dest = r !== undefined;   // the destination columns exist (buyinglaunch.js adds them on first use)
+    if (r === undefined) r = await env.DB.prepare(`SELECT id, act_id, launch_on FROM p_br_batch WHERE id = ?1`).bind(String(id || '')).first();
+    if (!r) return null;
+    let day, how;
+    if (YMD.test(picked || '')) { day = picked; how = 'picked'; }
+    else if (YMD.test(r.launch_on || '')) return { launch_on: r.launch_on, set: 'kept' };
+    else {
+      const rows = (await env.DB.prepare(`SELECT id, launch_on${dest ? ', goes_campaign_id, goes_adset_id' : ''} FROM p_br_batch WHERE act_id = ?1 AND launch_on >= ?2
+        AND (board_stage IS NULL OR board_stage NOT IN ('done', 'off')) AND stage != 'done' LIMIT 400`).bind(r.act_id, today).all().catch(() => ({ results: [] }))).results || [];
+      day = nextFreeDay(today, takenDays(r, rows, today)); how = 'default';
+    }
+    if (day === r.launch_on) return { launch_on: day, set: 'kept' };
+    await env.DB.prepare(`UPDATE p_br_batch SET launch_on = ?2, updated_at = datetime('now') WHERE id = ?1`).bind(r.id, day).run();
+    /* the card's own history says it (quiet: nobody is told) */
+    const said = how === 'picked' ? `Launch date set to ${day} when it moved to Ready.` : `Launch date set to ${day} when it moved to Ready (the next free launch day${r.goes_adset_id || r.goes_campaign_id ? ' where it goes' : ''}).`;
+    await addComment(env, d, { id: r.id, body: said, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
+    return { launch_on: day, set: how };
+  } catch (e) { console.log('launch date at Ready: ' + e.message); return null; }
+}
+
 function addBusinessDays(ymd, n) {
   const t = new Date(`${ymd}T12:00:00Z`);
   while (n > 0) { t.setUTCDate(t.getUTCDate() + 1); const w = t.getUTCDay(); if (w !== 0 && w !== 6) n--; }
@@ -1278,6 +1324,9 @@ export async function decide(env, d, body, who, scope, opts = {}) {
       await env.DB.prepare(`UPDATE p_br_batch SET approved_by = ?2, approved_at = ?3, needs_client = NULL, updated_at = datetime('now') WHERE id = ?1`).bind(r.id, who && /@/.test(who) ? String(who).toLowerCase() : name, new Date().toISOString()).run();
       if (!idea) {
         moved = await move('ready');
+        /* 2026-12-11: the last approval sends it to Ready, so it gets its launch date now (readyLaunch above) */
+        const ld = moved ? await readyLaunch(env, d, r.id, { who }) : null;
+        if (ld) moved.launch_on = ld.launch_on;
         /* Hand off: the last approval tells the buyer the card is ready to load. */
         tell.push(tellHandoff(env, { brand_id: r.act_id, to: 'buyer', card_id: r.id, title: `Card ${r.num} "${clean(r.title, 60)}" is approved and ready to load`, body: `Last approval by ${name}.` }));
       }
@@ -1299,7 +1348,7 @@ export async function decide(env, d, body, who, scope, opts = {}) {
   }
   const after = later(Promise.all(tell));
   if (after) await after;
-  return { ok: true, approved: ok, reopened: reset, all_approved: all, ads, moved: moved && !moved.error ? moved.to : null, later: !!(d.waitUntil && !opts.wait) };
+  return { ok: true, approved: ok, reopened: reset, all_approved: all, ads, moved: moved && !moved.error ? moved.to : null, ...(moved && moved.launch_on ? { launch_on: moved.launch_on } : {}), later: !!(d.waitUntil && !opts.wait) };
 }
 
 /** Approve all: one call per ad still waiting (or the ids given), the last answer carries the card's state. */

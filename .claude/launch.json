@@ -244,6 +244,20 @@
         "profit"
       ],
       "port": 8777
+    },
+    {
+      "name": "locus-mac",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8768",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "profit"
+      ],
+      "port": 8768
     }
   ]
 }

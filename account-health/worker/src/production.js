@@ -28,7 +28,7 @@
 import { boardOf, ensureBoard, readDoc, moveTaskTo, sectionFits } from './asana-brand.js';
 import { makeBrief, asanaUserFor } from './meetings.js';
 import { ROSTER } from './actions.js';
-import { ensureWork, mirrorOn, workRoutes, clientBoard, fileUrl, templateHtml, saveCard, normBrief, markEdit } from './prodwork.js';
+import { ensureWork, mirrorOn, workRoutes, clientBoard, fileUrl, templateHtml, saveCard, normBrief, markEdit, readyLaunch } from './prodwork.js';
 import { assignedAlert, moveAlert } from './prodalerts.js';
 import { asanaImport } from './asanaimport.js';
 import { frameCopyMap, setFrameCopy } from './framesync.js';
@@ -133,7 +133,7 @@ export async function listBoard(env, d, { act = 'all' } = {}) {
  *  Creative Studio, so a card that jumps from Brief straight to Review (a version upload, a send to the client) moves
  *  its task to Creative Studio; one already there is left alone. A move Asana refused is pushed again by the hourly sync
  *  (asana-brand.js pushBoard), because the stored Asana section then still disagrees with the column. */
-export async function moveCard(env, d, { id, to, alert_from = null, told = false }, who) {
+export async function moveCard(env, d, { id, to, alert_from = null, told = false, launch_on = null }, who) {
   if (!COLUMNS.includes(to)) throw Object.assign(new Error('Pick a column.'), { status: 400 });
   await ensureBoard(env);
   const r = await env.DB.prepare(`SELECT id, act_id, num, title, stage, board_stage, asana_section, asana_gid, asana_url FROM p_br_batch WHERE id = ?1`).bind(String(id || '')).first();
@@ -172,7 +172,10 @@ export async function moveCard(env, d, { id, to, alert_from = null, told = false
     const p = moveAlert(env, d, { id: r.id, act_id: r.act_id, num: r.num, title: r.title }, to, { by: who, from: before, told: !!told });
     if (d.waitUntil) d.waitUntil(p); else await p;
   }
-  return { id: r.id, from, to, asana, slack: false };
+  /* 2026-12-11: a card that reaches Ready gets its launch date (the one picked with the move, else the one it has, else
+     the next free launch day where it goes), so the buying check-in's 7 day strip is never empty. Never fails a move. */
+  const ld = to === 'ready' ? await readyLaunch(env, d, r.id, { picked: launch_on, who }).catch(() => null) : null;
+  return { id: r.id, from, to, asana, slack: false, ...(ld ? { launch_on: ld.launch_on, launch_set: ld.set } : {}) };
 }
 
 export async function handleProduction(request, env, url, path, json, d) {

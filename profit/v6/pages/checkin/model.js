@@ -1,209 +1,352 @@
-/* Buying check-in: the pure half (no DOM, runs in node). The worker (account-health buyingcheckin.js) does the reads
-   and the budget math; this file words it, decides what may be tapped, and holds the one guard the page adds on top
-   of the Buyer list: an ad or set only comes off once it is at its line. Every number comes from the worker; a number
-   it could not read is null and prints as a dash. */
+/* Buying check-in: the pure half (no DOM, runs in node). The worker (account-health buyingcalls.js, buyingcheckin.js)
+   makes every call and every number; this file words them, works out the amounts when the person picks another
+   percent, decides what a Yes sends and what "Yes, all" covers, colors a CPA against the goal line (a thin CPA is
+   never colored), and keeps a campaign the worker could not read from ever looking fine. A number the worker could
+   not read is null and prints as a dash. */
 
 export const DASH = '-';
 const n = v => (v == null || v === '' || !isFinite(+v) ? null : +v);
 export const money = v => { v = n(v); if (v == null) return DASH; const a = Math.abs(v); const s = a >= 10000 ? (a / 1000).toFixed(1) + 'K' : Math.round(a).toLocaleString('en-US'); return (v < 0 ? '-$' : '$') + s; };
+export const usd = v => { v = n(v); return v == null ? DASH : (v < 0 ? '-$' : '$') + Math.round(Math.abs(v)).toLocaleString('en-US'); };
 export const cents = v => (n(v) == null ? DASH : '$' + n(v).toFixed(2));
 export const xx = v => (n(v) == null ? DASH : n(v).toFixed(2) + 'x');
 export const pct = (v, d = 1) => (n(v) == null ? DASH : (n(v) * 100).toFixed(d) + '%');
 export const int = v => (n(v) == null ? DASH : Math.round(n(v)).toLocaleString('en-US'));
-const usd = v => '$' + Math.round(v).toLocaleString('en-US');
+export const pctShort = v => (n(v) == null ? DASH : Math.round(n(v) * 100) + '%');
+const plural = (k, one, many) => k + ' ' + (k === 1 ? one : many || one + 's');
+
+const DASHES = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g');
+export const clean = s => String(s == null ? '' : s).replace(DASHES, ',');
 
 /** am before noon Central, pm after. */
 export const slotHalf = (now = Date.now()) => (+new Date(now).toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }) < 12 ? 'am' : 'pm');
 export const slotFor = (today, half) => `${today}:${half === 'pm' ? 'pm' : 'am'}`;
 
-/** One funnel tile's value as words. */
-export function stepValue(s) {
-  if (!s || s.value == null) return DASH;
-  switch (s.key) {
-    case 'cpm': case 'cpp': return cents(s.value).replace(/\.\d\d$/, m => (s.value >= 100 ? '' : m));
-    case 'freq': return n(s.value).toFixed(2);
-    case 'ctr': return pct(s.value, 2);
-    case 'roas': return xx(s.value);
-    default: return int(s.value);
-  }
+/* ---------- tones and pills ---------- */
+/** The four pill tones the worker sends, as the page draws them: good, bad, look (needs a look, no color), quiet. */
+export const TONES = ['good', 'look', 'bad', 'quiet'];
+export const toneOf = t => (TONES.includes(t) ? t : 'quiet');
+
+/** A campaign the worker could not read. It is never "fine": its pill is red and it has no Yes. */
+export function isNoData(c) {
+  if (!c) return true;
+  if (c.pill && /^no data$/i.test(String(c.pill.text || ''))) return true;
+  return !!(c.call && c.call.nodata);
 }
-/** The small line under a tile: the step's rate, or why there is no number. */
-export function stepNote(s, notWired = []) {
-  if (!s) return '';
-  if (notWired.includes(s.key)) return 'Not wired';
-  if (s.value == null) return s.src === 'tw' ? 'No Triple Whale' : 'Not read';
-  if (s.rate != null) return pct(s.rate) + ' ' + (s.rateLabel || '');
-  if (s.key === 'freq') return 'a day, average';
-  return '';
+/** The pill on a campaign or ad set row. No data is always bad, whatever tone came with it. */
+export function pillOf(row) {
+  if (!row) return { tone: 'bad', text: 'No data' };
+  if (isNoData(row) && !row.sets) return { tone: 'bad', text: 'No data' };
+  if (row.pill && /^no data$/i.test(String(row.pill.text || ''))) return { tone: 'bad', text: 'No data' };
+  if (row.call && row.call.nodata) return { tone: 'bad', text: 'No data' };
+  const p = row.pill || {};
+  return { tone: toneOf(p.tone), text: clean(p.text || 'Nothing to do') };
+}
+/** fine = nothing to do and read. A No data campaign is never fine. */
+export const isFine = c => !isNoData(c) && !(c && c.need);
+
+/** A CPA cell against the goal line: good at or under it, bad over it, null (no color) when thin or not read. */
+export function cpaTone(w, line) {
+  const v = n(w && w.cpa), g = n(line);
+  if (v == null || g == null || (w && w.thin)) return null;
+  return v <= g ? 'good' : 'bad';
+}
+/** The MER strip's pill against the floor. */
+export function merPill(mer, floor) {
+  mer = n(mer); floor = n(floor);
+  if (floor == null) return { tone: 'quiet', text: 'No floor set' };
+  if (mer == null) return { tone: 'bad', text: 'Not read' };
+  return mer >= floor ? { tone: 'good', text: `Above the ${xx(floor)} floor` } : { tone: 'bad', text: `Under the ${xx(floor)} floor` };
 }
 
-/** The hero's one line: where the store stands and what that allows today. */
-export function heroSay(hero, moves = []) {
-  const mer = n(hero && hero.mer), floor = n(hero && hero.floor);
-  const cuts = moves.filter(m => m.kind === 'cut' && m.yes).length, raises = moves.filter(m => m.kind === 'raise' && m.yes).length;
-  const tail = [cuts ? `${cuts} ${cuts === 1 ? 'budget is' : 'budgets are'} over 1.3x the goal cost` : null, raises ? `${raises} can take more money` : null].filter(Boolean).join(', ');
-  if (mer == null) return 'Store MER is not read for this brand, so no raises until it is.' + (tail ? ' ' + cap(tail) + '.' : '');
-  if (floor == null) return `Store MER ${xx(mer)} with no floor set. Set the goal ROAS in Brand settings.`;
-  if (mer < floor) return `Under the ${xx(floor)} floor. No raises today.` + (cuts ? ` Cut what is over goal: ${cuts} to look at.` : ' Clean up what is not working.');
-  return `Over the ${xx(floor)} floor.` + (tail ? ' ' + cap(tail) + '.' : ' Nothing needs a budget move.');
+/* ---------- the header of the account list ---------- */
+export function countLine(acc) {
+  const k = n(acc && acc.need) || 0;
+  if (!acc || !(acc.campaigns || []).length) return 'No live sales campaigns';
+  return k ? `${plural(k, 'campaign')} ${k === 1 ? 'needs' : 'need'} a call` : 'Nothing needs a call';
 }
-const cap = s => (s ? s[0].toUpperCase() + s.slice(1) : s);
-
-/** The afternoon check-in is for safety: raises wait for the morning; cuts and holds stay as the worker made them. */
-export function slotView(moves, half) {
-  return (moves || []).map(m => (half === 'pm' && m.kind === 'raise' && m.yes ? { ...m, yes: false, wait: 'Raises happen at the morning check-in.' } : m));
+/** What Yes to everything still open would move, in dollars a day (budget lines to minus from, an off takes its
+    budget out). rows = [{ writes }] of lines that can still be tapped. null when nothing can. */
+export function addsOf(rows) {
+  let t = 0, any = false;
+  for (const r of rows || []) for (const w of r.writes || []) { any = true; t += w.kind === 'budget' ? (n(w.to) || 0) - (n(w.from) || 0) : -(n(w.from) || 0); }
+  return any ? Math.round(t) : null;
+}
+/** A card on a call's link: the worker sends { id, n, name }, older answers a bare number. */
+export const cardOf = x => (x && typeof x === 'object' ? { id: x.id, label: [x.n, x.name].filter(v => v != null && v !== '').join(' ') || 'Card' } : { id: x, label: 'Card ' + x });
+export function addsLine(adds) {
+  adds = n(adds);
+  if (adds == null || adds === 0) return null;
+  return adds > 0 ? `Yes to all adds ${usd(adds)} a day.` : `Yes to all takes ${usd(-adds)} a day out.`;
+}
+export function goalWords(goal) {
+  if (!goal) return null;
+  if (n(goal.cpa_line) != null) return `CPA goal ${usd(goal.cpa_line)}.`;
+  return goal.says ? clean(goal.says) + '.' : null;
 }
 
-/** The one line of what to do on a budget move: "Raise Holiday | CBO $300 to $375". */
-export function moveTitle(m) {
-  const verb = m.kind === 'raise' ? 'Raise' : m.kind === 'cut' ? 'Cut' : 'Hold';
-  const name = m.name || 'this budget';
-  if (m.kind === 'hold') return `${verb} ${name} at ${usd(m.from)}`;
-  return `${verb} ${name} ${usd(m.from)} to ${usd(m.to)}`;
+/* ---------- a row's numbers ---------- */
+/** The phone line under the name: "$1,490 a day. Spent $1,299, 36 sales, CPA $36". */
+export function phoneLine(r) {
+  if (!r) return '';
+  const y = r.y || {}, bits = [];
+  const budget = n(r.budget) != null ? usd(r.budget) + ' a day.' : null;
+  if (n(y.spend) != null) bits.push('Spent ' + usd(y.spend));
+  if (n(y.sales) != null) bits.push(plural(Math.round(y.sales), 'sale'));
+  if (n(y.cpa) != null) bits.push('CPA ' + usd(y.cpa));
+  const more = [['3 days', r.d3], ['7 days', r.d7]].filter(([, w]) => w && n(w.cpa) != null).map(([l, w]) => `${l} ${usd(w.cpa)}`).join(', ');
+  return [budget, bits.join(', ') + (bits.length ? '.' : ''), more ? 'CPA ' + more + '.' : null].filter(Boolean).join(' ');
+}
+/** "Justin changed this 18 hours ago" next to a Yes, and the flag at 3+ changes in 2 days. */
+export function changedLine(changed, count2d) {
+  if (!changed || !changed.who) return null;
+  const hrs = n(changed.hours_ago);
+  const when = hrs == null ? 'recently' : hrs < 1 ? 'less than an hour ago' : hrs < 48 ? plural(Math.round(hrs), 'hour') + ' ago' : plural(Math.round(hrs / 24), 'day') + ' ago';
+  return { text: clean(`${changed.who} changed this ${when}${changed.via ? ' in ' + changed.via : ''}${changed.text ? ': ' + changed.text : ''}`), flag: (n(count2d) || 0) >= 3 ? `${count2d} changes in 2 days` : null };
 }
 
-/** The new amount after Meta's live budget turns out to differ from the one the worker read: same share, same floor. */
+/* ---------- the call: amounts, lines, what a Yes sends ---------- */
+export const round5 = x => Math.round(x / 5) * 5;
+/** The new budget for a raise at pct percent: rounded to $5. */
+export const raiseTo = (from, p) => round5(from * (1 + p / 100));
+/** Why one line cannot be tapped now: a cut under today's spend waits for midnight, a raise waits for the morning
+    (resets to the floors can go any time). -> 'At midnight' | 'Waits' | null */
+export const lineWaits = (w, call, half) => (!w ? null : w.late ? 'At midnight' : (w.wait || (half === 'pm' && isRaiseWrite(w) && !(call && call.kind === 'restructure'))) ? 'Waits' : null);
+export const isRaiseWrite = w => !!w && w.kind === 'budget' && n(w.to) != null && n(w.from) != null && w.to > w.from;
+/** A call carries the How much picker when it is a raise and has budget lines that go up. */
+export const hasPicker = call => !!call && call.kind === 'raise' && (call.writes || []).some(isRaiseWrite);
+/** The percent the worker picked (Holiday $935 to $1,120 = 20). */
+export function basePct(call) {
+  const w = (call && call.writes || []).find(isRaiseWrite);
+  return w ? Math.round((w.to / w.from - 1) * 100) : 20;
+}
+/** Every line at the picked percent: raises move, cuts and offs stay as the worker made them. */
+export function scaled(call, p) {
+  const ws = (call && call.writes) || [];
+  if (!hasPicker(call) || p == null || !(p > 0)) return ws.map(w => ({ ...w }));
+  return ws.map(w => (isRaiseWrite(w) ? { ...w, to: raiseTo(w.from, p), big: p > 50 } : { ...w }));
+}
+/** Over 50% in one step asks twice. */
+export const isBigPct = p => n(p) != null && p > 50;
+/** "Yes, all" covers every write that is not a suggestion. */
+export const yesAll = writes => (writes || []).filter(w => !w.suggest);
+export const yesAllLabel = k => (k > 1 ? `Yes, all ${k}` : 'Yes');
+const LEVEL_PL = { adset: ['ad set', 'ad sets'], ad: ['ad', 'ads'], campaign: ['campaign', 'campaigns'] };
+/** The strip's headline. A raise is rebuilt from the lines at the picked percent; anything else is the worker's line. */
+export function headline(call, p) {
+  if (!call) return '';
+  if (!hasPicker(call) || p == null) return clean(call.line || '');
+  const ws = scaled(call, p).filter(w => isRaiseWrite(w));
+  const from = ws.reduce((t, w) => t + w.from, 0), to = ws.reduce((t, w) => t + w.to, 0);
+  const lv = LEVEL_PL[ws[0].level] || LEVEL_PL.adset;
+  const what = ws.length === 1 ? (ws[0].level === 'campaign' ? 'the campaign' : ws[0].name || lv[0]) : `${ws.length} ${lv[1]}`;
+  return `Raise ${what} ${Math.round(p)}%: ${usd(from)} to ${usd(to)}`;
+}
+/** What changes on one line: name, old to new, the note, and whether it is a cut. */
+export function writeLine(w) {
+  const off = w.kind === 'pause';
+  const cut = off || (w.kind === 'budget' && n(w.to) != null && n(w.from) != null && w.to < w.from);
+  return { name: clean(w.name || 'This one'), from: off ? null : usd(w.from), to: off ? 'Off' : usd(w.to), note: clean(w.note || ''), cut, off, suggest: !!w.suggest };
+}
+/** The move id a Yes is filed under (checkin.decide). */
+export const moveId = w => (w.kind === 'pause' ? 'w:pause:' : 'w:budget:') + w.object;
+/** The body meta.check and meta.write carry for one line at its amount. */
+export function bodyFor(act, w, amount, reason) {
+  const b = { act, kind: w.kind === 'pause' ? 'pause' : 'budget', level: w.level || 'adset', object: String(w.object), reason: clean(reason || w.note || '').slice(0, 280) };
+  if (b.kind === 'budget') b.amount = amount != null ? amount : w.to;
+  return b;
+}
+/** The plain sentence the client reads on their Updates page. No names, no internal words. */
+export function clientWhy(w, amount) {
+  const lv = w.level === 'campaign' ? 'a campaign' : w.level === 'ad' ? 'an ad' : 'an ad set';
+  if (w.kind === 'pause') return `We turned off ${lv} that was spending without enough sales, so the money goes to the ads that sell.`;
+  const to = amount != null ? amount : w.to;
+  return to < w.from ? `We lowered the budget on ${lv} that cost more per sale than the goal.` : `We raised the budget on ${lv} that is selling under the goal cost.`;
+}
+/** After the check: Meta holds another budget than the worker read. Same share again; a cut never under today's spend. */
 export function nextAmount(m, liveFrom) {
   const from = n(liveFrom);
   if (!(from > 0) || from === m.from) return m.to;
-  const share = Math.abs(m.to - m.from) / m.from || 0.25;
-  if (m.kind === 'raise') return Math.round(from * (1 + share));
-  const floor = Math.ceil(n(m.spentToday) || 0) + 1;
-  return Math.min(from, Math.max(Math.round(from * (1 - share)), floor));
+  const share = Math.abs(m.to - m.from) / m.from || 0.2;
+  if (m.to > m.from) return round5(from * (1 + share));
+  return Math.min(from, Math.max(Math.round(from * (1 - share)), cutFloor(m.spent_today ?? m.spentToday)));
+}
+/** A budget cut never goes under what the campaign already spent today (it would stop for the night). */
+export const cutFloor = spent => Math.ceil(n(spent) || 0) + 1;
+export function safeCut(w) {
+  if (w.kind !== 'budget' || !(w.to < w.from)) return w.to;
+  return Math.min(w.from, Math.max(w.to, cutFloor(w.spent_today)));
 }
 
-/** The row the shared Meta helpers (pages/ads/act-model.js bodyOf / clientLine) read, for one budget move. */
-export function budgetRow(act, m) {
-  return { act_id: act, do: 'budget', dir: m.kind === 'raise' ? 'up' : 'down', level: m.level, name: m.name,
-    ...(m.level === 'adset' ? { adset_id: m.object } : { campaign_id: m.object }), why: m.why, kind: m.kind, object: m.object };
+/** "This call is on:" in words. */
+export function callOn(call, camp) {
+  const ws = (call && call.writes) || [];
+  const type = (camp && camp.type) || (call && call.campaign && call.campaign.type);
+  if (ws.length && ws.every(w => w.level === 'ad')) return ws.length === 1 ? `1 ad${ws[0].adset ? ' in ' + clean(ws[0].adset) : ''}` : `${ws.length} ads`;
+  if (ws.length && ws.every(w => w.level === 'campaign')) return 'the whole campaign. One budget for all its ad sets';
+  if (type === 'CBO') return 'the whole campaign. One budget for all its ad sets';
+  const k = ws.filter(w => w.level === 'adset').length || ((camp && camp.sets) || []).length;
+  return `${plural(k, 'ad set')}. Each ad set has its own budget`;
 }
 
-/* ---------- the off line, on the page side (the worker's offLine, the same rule) ---------- */
-const PROSPECTING = /new people|prospect/i;
-/** Off only once at the line: 2x goal cost spent and 3 days with no sale, or 3x goal spent at over 1.5x goal a sale.
-    Never while its ROAS beats goal; never a New people / prospecting set for weak ROAS alone. */
-export function offLine(x, g) {
-  const G = n(g && g.goalCpa), R = n(g && g.goalRoas), spend = n(x && x.spend) || 0, sales = n(x && x.sales) || 0;
-  if (!(G > 0)) return { ok: false, why: 'No goal cost per sale set.' };
-  if (R > 0 && n(x.roas) != null && x.roas > R) return { ok: false, why: 'Its ROAS beats the goal.' };
-  if (x.level !== 'ad' && (x.prospecting || PROSPECTING.test(x.name || ''))) return { ok: false, why: 'A New people set is never turned off for weak ROAS. It needs new ads.' };
-  if (sales === 0 && spend >= 2 * G && (x.days == null || x.days >= 3)) return { ok: true, why: `${usd(spend)} with no sale (line: ${usd(2 * G)} and 3 days).` };
-  if (sales > 0 && spend >= 3 * G && spend / sales > 1.5 * G) return { ok: true, why: `${usd(spend)} at ${usd(spend / sales)} a sale (line: ${usd(3 * G)} spent over ${usd(1.5 * G)} a sale).` };
-  const left = sales === 0 ? 2 * G - spend : 3 * G - spend;
-  return { ok: false, why: left > 0 ? `Not at its line yet: ${usd(left)} more spend before it is judged.` : 'Not at its line yet.' };
+/** The strip under a campaign row: what it shows and which buttons. half = 'am' | 'pm'.
+    -> { mode: 'nodata'|'none'|'call', line, yes (a real Meta write can be tapped), wait, held, link, gotit } */
+export function stripOf(camp, half, p) {
+  if (isNoData(camp)) return { mode: 'nodata', line: clean(camp && camp.none) || 'No data. This campaign could not be read, so there is no call. Check it in Ads Manager.', yes: false };
+  const call = camp.call;
+  if (!call || call.kind === 'none') return { mode: 'none', line: clean(camp.none || 'Nothing to do.'), yes: false };
+  const all = yesAll(scaled(call, p));
+  /* in the afternoon a raise waits for the morning; the cuts and offs in the same call can still be tapped */
+  const raises = all.filter(w => lineWaits(w, call, half));
+  const real = all.filter(w => !raises.includes(w));
+  const wait = call.wait ? clean(call.wait) : raises.some(w => !w.late) ? 'Raises wait for the morning check-in.' : null;
+  const held = call.held ? clean(call.held) : null;
+  const yes = !!(real.length && call.yes !== false && !held);
+  return { mode: 'call', line: headline(call, p), yes, wait, held, link: call.link || null, writes: real,
+    gotit: !all.length && !(call.writes || []).length && !call.link, yesLabel: yesAllLabel(real.length), count: real.length };
 }
 
-/** The Buyer list's calls this page shows under Ads on / off: turn off (guarded by the line) and turn back on. Budget
-    calls are left out: the budget moves card covers budgets. -> [{ call, tag, title, why, yes }] */
-export function onOffRows(calls, hero) {
-  const g = { goalCpa: hero && hero.goal_cpa, goalRoas: hero && hero.goal_roas };
+/* ---------- the account list: search, sort, filter ---------- */
+export function sortCampaigns(list, by = 'need') {
+  const s = v => n(v) == null ? -1 : +v;
+  const out = [...(list || [])];
+  if (by === 'spend') return out.sort((a, b) => s(b.y && b.y.spend) - s(a.y && a.y.spend));
+  if (by === 'cpa') return out.sort((a, b) => s(b.d7 && b.d7.cpa) - s(a.d7 && a.d7.cpa));
+  return out.sort((a, b) => (b.need ? 1 : 0) - (a.need ? 1 : 0) || (isNoData(b) ? 1 : 0) - (isNoData(a) ? 1 : 0) || s(b.y && b.y.spend) - s(a.y && a.y.spend));
+}
+export function filterCampaigns(list, { q = '', need = false } = {}) {
+  const t = String(q || '').trim().toLowerCase();
+  return (list || []).filter(c => (!need || c.need || isNoData(c)) && (!t || String(c.name || '').toLowerCase().includes(t)));
+}
+export const SEARCH_AT = 10;
+
+/** Ads Manager with this campaign picked: act= takes the digits of the ad account. */
+export function adsManagerUrl(metaAct, id) {
+  const digits = String(metaAct || '').replace(/\D/g, '');
+  if (!digits || !id) return null;
+  return `https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=${digits}&selected_campaign_ids=${encodeURIComponent(id)}`;
+}
+
+/** Ads Manager with one ad picked. */
+export function adsManagerAdUrl(metaAct, adId) {
+  const digits = String(metaAct || '').replace(/\D/g, '');
+  if (!digits || !adId) return null;
+  return `https://adsmanager.facebook.com/adsmanager/manage/ads?act=${digits}&selected_ad_ids=${encodeURIComponent(adId)}`;
+}
+/** The production card a launch row or a brief link opens (Creative > Production with that card open). */
+export const cardHref = (slug, id) => `#/brand/${encodeURIComponent(slug || 'all')}/creative/production?card=${encodeURIComponent(id)}`;
+/** What a Yes made reads afterward on its line. */
+export const appliedLine = d => (d && d.decision === 'yes' ? 'Applied' + (d.note ? ': ' + clean(d.note) : '') : null);
+
+/* ---------- See why: the funnel steps, the chart, the ads ---------- */
+/** Values in rates are shares (0.0124 is 1.24%). */
+export function stepValue(unit, v) {
+  v = n(v);
+  if (v == null) return DASH;
+  switch (unit) {
+    case 'money': return usd(v);
+    case 'money2': return cents(v);
+    case 'x': return v.toFixed(2) + 'x';
+    case 'pct': return pct(v, 1);
+    case 'pct2': return pct(v, 2);
+    case 'num2': return v.toFixed(2);
+    default: return int(v);
+  }
+}
+/** The day key each step reads in part=camp days. */
+export const DAY_KEY = { spend: 'spend', cpm: 'cpm', freq: 'freq', ctr: 'ctr', atc: 'atc_rate', co: 'co_rate', cvr: 'cvr', cpa: 'cpa' };
+export const STEP_ORDER = ['spend', 'cpm', 'freq', 'ctr', 'atc', 'co', 'cvr', 'cpa'];
+export const CHART_FORMAT = { money: 'money', money2: 'money_precise', x: 'ratio', pct: 'pct', pct2: 'pct', num2: 'num' };
+/** The chart's points for one step, its whole life. A day with no value stays a gap. */
+export function series(days, key) {
+  const k = DAY_KEY[key] || key;
+  return (days || []).map(d => ({ date: d.date, value: n(d[k]) }));
+}
+/** Steps in the funnel order, whatever order they came in. */
+export const orderSteps = steps => STEP_ORDER.map(k => (steps || []).find(s => s.key === k)).filter(Boolean);
+/** The ads list: sort by spend, sales or CPA (high first; no CPA last). */
+export function sortAds(all, key = 'spend') {
+  const s = v => n(v) == null ? -Infinity : +v;
+  return [...(all || [])].sort((a, b) => s(b[key]) - s(a[key]));
+}
+/** The three bars on an ad card: first click, last click, Meta's own count, against the biggest in the list. */
+export function adBars(ad, max) {
+  const m = Math.max(1, n(max) || 1);
+  return [['First click', ad.first], ['Last click', ad.last], ['Meta count', ad.meta]].map(([label, v]) => ({ label, value: n(v), share: n(v) == null ? 0 : Math.min(1, n(v) / m) }));
+}
+export const adsMax = top => Math.max(1, ...(top || []).flatMap(a => [a.first, a.last, a.meta].map(n).filter(v => v != null)));
+/** Top ads grouped by their ad set, in the order the sets first show up. */
+export function byAdSet(top) {
   const out = [];
-  for (const c of calls || []) {
-    const r = c.raw || {};
-    if (c.expired || c.handsOff) continue;
-    if (r.do === 'pause') {
-      const line = offLine({ level: r.level || c.level, name: r.level === 'ad' ? r.adset : r.name, spend: r.spend, sales: r.results, roas: r.roas }, g);
-      const set = r.level !== 'ad' && PROSPECTING.test(r.name || '');
-      out.push({ call: c, tag: line.ok ? 'off' : 'hold', title: (line.ok ? 'Turn off ' : 'Keep ') + (r.name || c.objectName || 'this'), why: line.ok ? (r.why || line.why) : line.why + (set ? '' : ''), yes: line.ok, ad: r.level === 'ad' ? r.ad_id : null });
-    } else if (r.do === 'resume') {
-      out.push({ call: c, tag: 'on', title: 'Turn on ' + (r.name || c.objectName || 'this'), why: r.why || '', yes: true, ad: r.level === 'ad' ? r.ad_id : null });
-    }
+  for (const a of top || []) { let g = out.find(x => x.name === a.adset); if (!g) out.push(g = { name: a.adset || 'Ad set', ads: [] }); g.ads.push(a); }
+  return out;
+}
+
+/* ---------- launching, creative, channels, changes, score ---------- */
+export const STAGE_TONE = { Ready: 'good', Scheduled: 'good', Review: 'look', Making: 'quiet', Brief: 'quiet' };
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+export function shortDay(ymd) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
+  return m ? MON[+m[2] - 1] + ' ' + +m[3] : '';
+}
+export function dueText(row, today) {
+  if (!row || !row.due) return null;
+  if (today && row.due === today) return 'today' + (row.late ? ', late' : '');
+  return shortDay(row.due) + (row.late ? ', late' : '');
+}
+export const launchBody = (act, card, patch) => ({ act, card: String(card), ...patch });
+export const briefBody = (act, key, answer) => ({ act, key, answer: answer === 'make' ? 'make' : 'no' });
+/** A creative row: a state means it is in the works (no button). */
+export const creativeState = x => (x && x.state ? clean(x.state) : null);
+export function cellText(c) {
+  if (!c) return DASH;
+  return c.unit === 'money' ? usd(c.value) : int(c.value);
+}
+/** "Dec 10, 1:07pm, Cole in Ads Manager" in Central time. */
+export function whenWho(at, who, via) {
+  const t = Date.parse(at || '');
+  let when = '';
+  if (isFinite(t)) {
+    const d = new Date(t);
+    const md = d.toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+    const tm = d.toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', minute: '2-digit' }).replace(/\s/g, '').toLowerCase();
+    when = md + ', ' + tm;
   }
-  const rank = { off: 0, on: 1, hold: 2 };
-  return out.sort((a, b) => rank[a.tag] - rank[b.tag]);
+  return clean([when, who ? who + (via ? ' in ' + via : '') : null].filter(Boolean).join(', '));
 }
+export const SCORE = { worked: ['good', 'Worked'], did_not: ['bad', 'Did not'], too_early: ['quiet', 'Too early'], undone: ['quiet', 'Undone'] };
+export const scoreOf = r => SCORE[r] || ['quiet', 'Too early'];
 
-/** Every call for one brand in one list, the order Cole taps them: cuts and ads off first, then raises and ads on.
-    Budget moves (the worker's) and the Buyer list's on / off calls together, so the page shows one list, not two
-    cards. Anything that cannot be tapped (a hold, an ad not at its line, a raise in the afternoon) goes to `held`.
-    -> { tap: [item], held: [item] }, item = { id, src: 'budget'|'call', kind, title, why, ad, move?, row? } */
-export function callList(moves, rows, half) {
-  const tap = [], held = [];
-  for (const m of slotView(moves, half)) {
-    const it = { id: m.id, src: 'budget', kind: m.kind, title: moveTitle(m), why: clean(m.wait ? m.wait + ' ' + (m.why || '') : m.why), ad: null, move: m };
-    (m.yes ? tap : held).push(it);
-  }
-  for (const r of rows || []) {
-    const c = r.call || {};
-    const id = 'call:' + ((c.raw && c.raw.key) || c.id);
-    const it = { id, src: 'call', kind: r.tag, title: r.title, why: clean(r.why), ad: r.ad || null, row: r };
-    (r.yes ? tap : held).push(it);
-  }
-  const rank = { cut: 0, off: 1, raise: 2, on: 3, hold: 4 };
-  tap.sort((a, b) => (rank[a.kind] ?? 5) - (rank[b.kind] ?? 5));
-  return { tap, held };
-}
-/** The word over a call: what kind of change it is. */
-export const kindWord = k => ({ cut: 'Budget cut', raise: 'Budget raise', off: 'Turn off', on: 'Turn on', hold: 'Not yet' })[k] || '';
-
-/** "N to tap" on a brand chip: budget moves with a Yes still open, plus open on / off calls at their line. */
-export function toTap(chip, rows) {
-  const budget = Math.max(0, (n(chip && chip.budget_open) || 0) - (n(chip && chip.decided_budget) || 0));
-  const calls = (rows || []).filter(r => r.yes && !(r.call && r.call.decided)).length;
-  return budget + calls;
-}
-
-/** The four questions the research raised (Rules tab). Cole answers each Yes or No; nothing changes by itself. */
-export const QUESTIONS = [
-  { key: 'cbo_testing', q: 'Test inside the CBO on brands under $1K a day', why: 'Ben Radack: no ABO tests under $1K a day. One CBO, and the test is a second ad set in it. ABO tests stay for the bigger brands.' },
-  { key: 'test_minimum', q: 'Let a NEW test set have a minimum for its first 3 to 4 days', why: 'Ben and Barry Hott do this. It comes off by itself after 4 days. Everything else stays "let it fight".' },
-  { key: 'atc_in_cut', q: 'Add "add to cart rate vs the best ads" to the cut rule', why: 'Ben: weak carts and weak ROAS = off; strong carts and weak ROAS = keep. Needs the per ad funnel build.' },
-  { key: 'mon_thu', q: 'Batch ad on / off calls to Monday and Thursday', why: 'Phil Kiel’s rhythm. Check-ins move budgets; clear test cut-offs still happen any day.' },
-];
-
-const DASHES = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']', 'g');
-export const clean = s => String(s == null ? '' : s).replace(DASHES, ',');
-
-/* ---------- the morning read (yesterday) and the afternoon read (today), 2026-12-09 rework ---------- */
-/** "3d $62 · 7d $66": a number over the trend windows, for the line under a tile or cell. */
-export function trend(d3, d7, key, fmt) {
-  const v = w => (w && w[key] != null ? fmt(w[key]) : DASH);
-  return `3d ${v(d3)} · 7d ${v(d7)}`;
-}
-/** good | bad | null against a goal. low = lower is better (cost per sale). */
-export function goalTone(v, goal, low) {
-  v = n(v); goal = n(goal);
-  if (v == null || goal == null) return null;
-  return low ? (v <= goal ? 'good' : 'bad') : (v >= goal ? 'good' : 'bad');
-}
-/** The morning's one line for a brand: yesterday against goal, with the week as the trend. */
-export function daySay(day) {
-  if (!day) return '';
-  const y = day.ads && day.ads.y, w = day.ads && day.ads.d7, s = day.store && day.store.y, floor = n(day.floor), G = n(day.goal_cpa);
-  if (!y) return 'No Meta spend yesterday.';
-  const bits = [];
-  if (s && s.mer != null && floor != null) bits.push(`Store MER ${xx(s.mer)} yesterday, ${s.mer >= floor ? 'over' : 'under'} the ${xx(floor)} floor`);
-  if (y.cpa != null && G != null) bits.push(`Meta ${money(y.cpa)} a sale against the ${money(G)} goal`);
-  else if (y.spend > 0 && !(y.sales > 0)) bits.push(`${money(y.spend)} on Meta with no Triple Whale sale yet`);
-  if (w && w.cpa != null) bits.push(`${money(w.cpa)} over 7 days`);
-  return bits.length ? bits.join('. ') + '.' : `${money(y.spend)} spent yesterday.`;
-}
-/** A row of the campaign tree: one window's numbers flattened onto the row, so the table sorts on them. */
-const flat = r => {
-  const y = r.y || {}, d3 = r.d3 || {}, d7 = r.d7 || {};
-  return { id: r.level + ':' + r.id, oid: r.id, level: r.level, name: r.name, budget: r.budget ?? null, video: !!r.video,
-    spend: y.spend ?? null, sales: y.sales ?? null, cpa: y.cpa ?? null, roas: y.roas ?? null, first: y.first ?? null, meta: y.meta_sales ?? null,
-    ctr: y.ctr ?? null, cpm: y.cpm ?? null, freq: y.freq ?? null, hook: y.hook ?? null, hold: y.hold ?? null, atc: y.atc ?? null, checkouts: y.checkouts ?? null,
-    cpa3: d3.cpa ?? null, cpa7: d7.cpa ?? null, spend7: d7.spend ?? null, roas7: d7.roas ?? null, tired: r.tired || null, wait: r.wait || null };
-};
-/** campaigns > ad sets > ads as treeTable7 rows. Pure. */
-export function treeRows(campaigns) {
-  return (campaigns || []).map(c => ({ ...flat(c), children: (c.sets || []).map(s => ({ ...flat(s), children: (s.ads || []).map(a => flat(a)) })) }));
-}
-/** Today so far against normal by this hour: [{ key, label, now, normal, vs }] for the four tiles. Pure. */
+/* ---------- today so far (the afternoon) ---------- */
 export function nowTiles(now) {
   if (!now) return [];
   const t = now.today_so_far || {}, b = now.normal_by_now || {}, v = now.vs || {};
-  return [['revenue', 'Store revenue', money], ['orders', 'Orders', int], ['spend', 'Ad spend', money], ['mer', 'MER', xx]]
+  return [['revenue', 'Revenue', money], ['orders', 'Orders', int], ['spend', 'Ad spend', money], ['mer', 'MER', xx]]
     .map(([key, label, f]) => ({ key, label, now: t[key] == null ? DASH : f(t[key]), normal: b[key] == null ? DASH : f(b[key]), vs: n(v[key]), raw: n(t[key]) }));
 }
-/** The afternoon's one line. */
 export function nowSay(nw) {
   if (!nw || !nw.now) return 'Today is not read yet for this brand.';
   const bad = (nw.signs || []).filter(s => s.level === 'high' || s.level === 'med');
-  const v = nw.now.vs || {}, share = n(nw.now.share_of_day);
-  if (bad.length) return bad[0].text;
-  if (v.revenue != null) return `Revenue is at ${Math.round(v.revenue * 100)}% of a normal day by this hour${share != null ? ` (${Math.round(share * 100)}% of a normal day's sales are usually in by now)` : ''}. Nothing looks broken.`;
+  const v = nw.now.vs || {};
+  if (bad.length) return clean(bad[0].text);
+  if (v.revenue != null) return `Revenue is at ${Math.round(v.revenue * 100)}% of a normal day by this hour. Nothing looks broken.`;
   return 'Nothing looks broken so far today.';
 }
-export const pctShort = v => (n(v) == null ? DASH : Math.round(n(v) * 100) + '%');
+
+/* ---------- the rules tab: what the engine does, short ---------- */
+export const RULES = [
+  ['Order', 'Raise first, then fix, then cut. What can take more money comes first.'],
+  ['A step', 'A raise or a cut is 20% and at least $20. No tiny moves.'],
+  ['MER floor', 'Under the floor a raise still shows, marked Your call. The floor is a note, not a block.'],
+  ['New campaigns', 'Under 14 days old, or a drop: the budget stays and the call is new ads.'],
+  ['New people', 'A New people budget is never cut. It gets new ads.'],
+  ['Creators', 'Small creator sets reset to the floors: the pool $50 a day, a creator $25.'],
+  ['A cut', 'Needs first click weak too. An ad that opens sales for others keeps its money.'],
+  ['Afternoon', 'Raises wait for the morning. A cut never goes under what it already spent today.'],
+];
+export const QUESTIONS = [
+  { key: 'cbo_testing', q: 'Test inside the CBO on brands under $1K a day', why: 'Ben Radack: no ABO tests under $1K a day. One CBO, and the test is a second ad set in it. ABO tests stay for the bigger brands.' },
+  { key: 'test_minimum', q: 'Let a NEW test set have a minimum for its first 3 to 4 days', why: 'Ben and Barry Hott do this. It comes off by itself after 4 days. Everything else stays "let it fight".' },
+  { key: 'atc_in_cut', q: 'Add "ATC rate vs the best ads" to the cut rule', why: 'Ben: weak carts and weak ROAS = off; strong carts and weak ROAS = keep. Needs the per ad funnel build.' },
+  { key: 'mon_thu', q: 'Batch ad on / off calls to Monday and Thursday', why: 'Phil Kiel’s rhythm. Check-ins move budgets; clear test cut-offs still happen any day.' },
+];

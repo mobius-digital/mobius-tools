@@ -65,7 +65,8 @@ export function goalFor(acct, doc, { aov = null } = {}) {
     floor: num(d.mer_floor) > 0 ? +d.mer_floor : num(R.target_roas), merChannels: R.mer_channels || [],
     floors: { pool: num(d.creator_pool_floor) > 0 ? +d.creator_pool_floor : FLOORS.pool, creator: num(d.creator_set_floor) > 0 ? +d.creator_set_floor : FLOORS.creator },
     minStep: num(d.min_step) > 0 ? +d.min_step : MIN_STEP, dropCampaigns: Array.isArray(d.drop_campaigns) ? d.drop_campaigns.map(String) : [],
-    noCuts: d.no_cuts ? String(d.no_cuts) : null, handsOff: d.hands_off ? String(d.hands_off) : null, says };
+    noCuts: d.no_cuts ? String(d.no_cuts) : null, handsOff: d.hands_off ? String(d.hands_off) : null,
+    creatorOffs: d.creator_offs === 'suggest' ? 'suggest' : null, says };
 }
 
 /* ---------- reading one window ---------- */
@@ -134,8 +135,16 @@ const stepTo = (b, dir, minStep) => {
   const to = r5(b * (1 - STEP));
   return b - to >= minStep ? to : b;
 };
-const W = (level, id, name, from, to) => ({ kind: 'budget', level, object: String(id), name, from, to, ...(from > 0 && Math.abs(to - from) / from > BIG ? { big: true } : {}) });
-const OFF = (level, id, name, budget) => ({ kind: 'pause', level, object: String(id), name, from: budget ?? null, to: 0 });
+const W = (level, id, name, from, to, note = null) => ({ kind: 'budget', level, object: String(id), name, from, to, ...(from > 0 && Math.abs(to - from) / from > BIG ? { big: true } : {}), note: note ? noDash(note) : null });
+const OFF = (level, id, name, budget, note = null) => ({ kind: 'pause', level, object: String(id), name, from: budget ?? null, to: 0, note: note ? noDash(note) : null });
+/* the one short reason on a write line: "CPA $26, 7 days", "0 sales in 14 days", "CPA $36, ROAS 2.40x, 3 days" */
+const cpaSay = (w, G, label) => {
+  if (!w || !(w.spend > 0)) return `No spend in ${label}`;
+  if (!(w.sales > 0)) return `0 sales in ${label}`;
+  return `CPA ${usd(w.spend / w.sales)}${G && G.measure === 'roas' && w.revenue != null ? `, ROAS ${xx(w.revenue / w.spend)}` : ''}, ${label}`;
+};
+/* the window a verdict leaned on: recent = 3 days, a slow set = 14 days, else 7 */
+const noteOf = (j, x, G) => (j && j.basis === 'recent' ? cpaSay(x.d3, G, '3 days') : j && j.slow ? cpaSay(x.d14, G, '14 days') : cpaSay(x.d7, G, '7 days'));
 const ageOf = (first, today) => (first && today ? Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(first + 'T12:00:00Z')) / 864e5) : null);
 const isOn = s => s == null || String(s).toUpperCase() === 'ACTIVE';
 const sumW = (list, k) => list.reduce((t, w) => {
@@ -146,6 +155,12 @@ const sumW = (list, k) => list.reduce((t, w) => {
   return t;
 }, null);
 const fin = w => { if (!w) return null; const { _rev, ...o } = w; if (!_rev) o.revenue = null; return o; };
+
+/* a named drop: the drop flag, the brand's drop list, or "drop / new collection / launch" in a young enough name */
+const dropOf = (c, age, G) => c.drop === true || ((G && G.dropCampaigns) || []).includes(String(c.id)) || (DROP_NAME.test(c.name || '') && (age == null || age <= DROP_DAYS));
+export const ageDays = ageOf;
+/** New = first spend under YOUNG_DAYS ago, or a named drop. A new campaign is never a cut call. Pure. */
+export function isNewCampaign(c, age, G) { return dropOf(c, age, G) || (age != null && age < YOUNG_DAYS); }
 
 /** Every call for one brand. Pure.
  *  input = { goal (goalFor), store, today, half ('am'|'pm'),
@@ -183,30 +198,37 @@ export function callsFor(input) {
     if (!spent) { push({ kind: 'none', line: 'No data. No spend read in 7 days, so no call.', why: '', nodata: true }); continue; }
     if (input.blind) { push({ kind: 'none', line: 'No data. No call.', why: input.blind, nodata: true }); continue; }
     const cj = judge(cw, G, { ageDays: age });
-    const isDrop = c.drop === true || (G.dropCampaigns || []).includes(String(c.id)) || (DROP_NAME.test(c.name || '') && (age == null || age <= DROP_DAYS));
+    const isDrop = dropOf(c, age, G);
+    /* a NEW campaign (first spend under YOUNG_DAYS ago, or a named drop) is never a cut call: keep the budget, change
+       the ads. Raises stay allowed. */
+    const isNew = isNewCampaign(c, age, G);
+    const newWord = isDrop ? 'A new drop' : `A new campaign (${plural(age, 'day')} old)`;
+    const keepNew = why => push({ kind: 'fix', line: `Keep ${usd(budget)}. Change the ads${(c.cards || []).length ? `: ${plural(c.cards.length, 'new batch').replace('batchs', 'batches')} being made` : ''}.`,
+      why, link: (c.cards || []).length ? { label: `Open the ${plural(c.cards.length, 'brief')}`, text: `Open the ${plural(c.cards.length, 'brief')}`, cards: c.cards } : null });
     const isCreator = type === 'ABO' && (CREATOR_NAME.test(c.name || '') || (sets.length > 0 && sets.filter(s => CREATOR_NAME.test(s.name || '') || POOL_NAME.test(s.name || '')).length >= sets.length / 2));
 
     /* a new drop that is not on goal: keep the budget, change the ads */
     if (isDrop && cj.v !== 'raise') {
       const on = cj.r.d7 != null && cj.r.d7 >= AT;
-      if (!on) { push({ kind: 'fix', line: `Keep ${usd(budget)}. Change the ads${(c.cards || []).length ? `: ${plural(c.cards.length, 'new batch').replace('batchs', 'batches')} being made` : ''}.`,
-        why: `A new drop is never cut. It reads ${trend(cw, G)}. ${G.says}.`, link: (c.cards || []).length ? { label: `Open the ${plural(c.cards.length, 'brief')}`, cards: c.cards } : null }); continue; }
+      if (!on) { keepNew(`A new drop is never cut. It reads ${trend(cw, G)}. ${G.says}.`); continue; }
     }
     if (isCreator) { const r = creatorCall(c, sets, G, base); if (r) { calls.push(finish(r, G, input)); continue; } }
 
     if (type === 'CBO') {
-      if (cj.v === 'raise') { const to = stepTo(budget, 1, G.minStep); push(raiseOf([W('campaign', c.id, c.name, budget, to)], cj, cw, G, `Raise ${usd(budget)} to ${usd(to)} a day`)); continue; }
+      if (cj.v === 'raise') { const to = stepTo(budget, 1, G.minStep); push(raiseOf([W('campaign', c.id, c.name, budget, to, noteOf(cj, cw, G))], cj, cw, G, `Raise ${usd(budget)} to ${usd(to)} a day`)); continue; }
+      if (cj.v === 'miss' && isNew) { keepNew(`${newWord} is never cut. It reads ${trend(cw, G)}. ${G.says}.`); continue; }
       if (cj.v === 'miss') {
         const judged = sets.map(s => ({ s, j: judge(s, G) })).filter(x => x.j.v !== 'thin');
         const missing = judged.filter(x => x.j.v === 'miss'), carrying = judged.filter(x => x.j.v !== 'miss');
         if (PROSPECTING.test(c.name || '') || (sets.length > 0 && sets.every(s => PROSPECTING.test(s.name || '')))) { push({ kind: 'fix', line: `Keep ${usd(budget)}. It needs new ads.`, why: `A New people budget is never cut for a weak read: ${trend(cw, G)}. ${G.says}.` }); continue; }
         if (missing.length && carrying.length) {
           const worst = missing.sort((a, b) => (b.s.d7.spend || 0) - (a.s.d7.spend || 0))[0].s;
-          push({ kind: 'off', line: `Turn off ${worst.name}. The other ${plural(carrying.length, 'ad set')} carry it.`, why: `${worst.name}: ${trend(worst, G)}. ${G.says}.`, writes: [OFF('adset', worst.id, worst.name, null)] }); continue;
+          const wj = missing.find(x => x.s === worst).j;
+          push({ kind: 'off', line: `Turn off ${worst.name}. The other ${plural(carrying.length, 'ad set')} carry it.`, why: `${worst.name}: ${trend(worst, G)}. ${G.says}.`, writes: [OFF('adset', worst.id, worst.name, null, noteOf(wj, worst, G))] }); continue;
         }
         const to = stepTo(budget, -1, G.minStep);
         if (first1(cw) && !(to < budget)) { push({ kind: 'fix', line: `Keep ${usd(budget)}. It needs new ads.`, why: `It misses on 3 and 7 days, and a 20% cut on ${usd(budget)} is too small to matter: ${trend(cw, G)}. ${G.says}.` }); continue; }
-        if (first1(cw) && to < budget) { push({ kind: 'cut', line: `Cut ${usd(budget)} to ${usd(to)} a day`, why: `Over 1.5x the goal cost on 3 and 7 days, and first click is weak too: ${trend(cw, G)}. ${G.says}.`, writes: [W('campaign', c.id, c.name, budget, to)] }); continue; }
+        if (first1(cw) && to < budget) { push({ kind: 'cut', line: `Cut ${usd(budget)} to ${usd(to)} a day`, why: `Over 1.5x the goal cost on 3 and 7 days, and first click is weak too: ${trend(cw, G)}. ${G.says}.`, writes: [W('campaign', c.id, c.name, budget, to, noteOf(cj, cw, G))] }); continue; }
         push({ kind: 'none', your_call: true, line: 'Your call. It misses on last click, but first click credit is holding.', why: `${trend(cw, G)}. First click sales in 7 days: ${Math.round((cw.d7.first || 0) * 10) / 10}. ${G.says}.` }); continue;
       }
       push(quiet(cj, cw, G, sets.length)); continue;
@@ -215,8 +237,8 @@ export function callsFor(input) {
     /* ABO: each ad set holds its own budget; one call for the campaign */
     const J = sets.filter(s => num(s.budget) > 0).map(s => ({ s, j: judge(s, G, { ageDays: ageOf(s.first_day || first, today) }) }));
     const ups = J.filter(x => x.j.v === 'raise').map(x => ({ ...x, to: stepTo(+x.s.budget, 1, G.minStep) }));
-    const downs = J.filter(x => !isDrop && x.j.v === 'miss' && !PROSPECTING.test(x.s.name || '') && first1(x.s)).map(x => ({ ...x, to: stepTo(+x.s.budget, -1, G.minStep) })).filter(x => x.to < +x.s.budget && x.to > 0);
-    const wUp = ups.map(x => W('adset', x.s.id, x.s.name, +x.s.budget, x.to)), wDown = downs.map(x => W('adset', x.s.id, x.s.name, +x.s.budget, x.to));
+    const downs = J.filter(x => !isNew && x.j.v === 'miss' && !PROSPECTING.test(x.s.name || '') && first1(x.s)).map(x => ({ ...x, to: stepTo(+x.s.budget, -1, G.minStep) })).filter(x => x.to < +x.s.budget && x.to > 0);
+    const wUp = ups.map(x => W('adset', x.s.id, x.s.name, +x.s.budget, x.to, noteOf(x.j, x.s, G))), wDown = downs.map(x => W('adset', x.s.id, x.s.name, +x.s.budget, x.to, noteOf(x.j, x.s, G)));
     const tot = (ws, k) => ws.reduce((t, w) => t + w[k], 0);
     if (wUp.length && wDown.length) {
       const moved = tot(wDown, 'from') - tot(wDown, 'to');
@@ -232,6 +254,7 @@ export function callsFor(input) {
     if (wDown.length) { push({ kind: 'cut', line: wDown.length === 1 ? `Cut ${downs[0].s.name} ${usd(wDown[0].from)} to ${usd(wDown[0].to)} a day` : `Cut ${plural(wDown.length, 'ad set')}: ${usd(tot(wDown, 'from'))} to ${usd(tot(wDown, 'to'))} a day`,
       why: `Over 1.5x the goal cost on 3 and 7 days, first click weak too. ${downs.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.`, writes: wDown }); continue; }
     const needAds = J.filter(x => x.j.v === 'miss');
+    if (needAds.length && isNew) { keepNew(`${newWord} is never cut. ${needAds.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.`); continue; }
     if (needAds.length) { push({ kind: 'fix', line: `Keep the budgets. ${needAds.map(x => x.s.name).join(', ')} ${needAds.length === 1 ? 'needs' : 'need'} new ads.`, why: `${needAds.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.` }); continue; }
     push(quiet(J.length && J.every(x => x.j.v === 'thin') ? { ...cj, v: 'thin' } : cj, cw, G, sets.length));
   }
@@ -259,7 +282,7 @@ function creatorCall(c, sets, G, base) {
   if (!withBudget.some(s => +s.budget < (POOL_NAME.test(s.name || '') ? F.pool : F.creator))) return null;
   for (const s of withBudget) {
     const b = +s.budget, pool = POOL_NAME.test(s.name || '');
-    if (pool) { if (b < F.pool) { writes.push(W('adset', s.id, s.name, b, F.pool)); notes.push(`${s.name} ${usd(b)} to ${usd(F.pool)}`); } continue; }
+    if (pool) { if (b < F.pool) { writes.push(W('adset', s.id, s.name, b, F.pool, 'Takes the pool to its floor')); notes.push(`${s.name} ${usd(b)} to ${usd(F.pool)}`); } continue; }
     const is14 = !!(s.d14 && s.d14.spend > 0), long = is14 ? s.d14 : s.d7, rl = ratioOf(long, G), r7 = ratioOf(s.d7, G);
     const sales = (long && long.sales) || 0, days = is14 ? '14 days' : '7 days';
     /* too little spend to say anything yet: leave it where it is */
@@ -267,21 +290,25 @@ function creatorCall(c, sets, G, base) {
     /* it holds its floor when the long read is on goal with 2+ sales and the last 7 days are not a clear miss */
     const miss7 = r7 != null && r7 < MISS && !thinOf(s.d7, G);
     const holds = sales >= 2 && rl != null && rl >= AT && !miss7;
-    if (holds) { if (b < F.creator) { writes.push(W('adset', s.id, s.name, b, F.creator)); notes.push(`${s.name} ${usd(b)} to ${usd(F.creator)}`); } continue; }
+    if (holds) { if (b < F.creator) { writes.push(W('adset', s.id, s.name, b, F.creator, `Holds its floor: ${cpaSay(long, G, days)}`)); notes.push(`${s.name} ${usd(b)} to ${usd(F.creator)}`); } continue; }
     const failed = rl != null && rl < AT ? `${say(long, G)} in ${days} on ${usd(Math.round(long.spend))}` : `${say(s.d7, G)} in 7 days on ${usd(Math.round((s.d7 && s.d7.spend) || 0))}`;
     if (b > F.creator && sales > 0) {
       /* over its floor: back to the floor only on a clear miss; a near miss keeps its budget */
       const clear = (rl != null && rl < MISS) || miss7;
-      if (clear) { writes.push(W('adset', s.id, s.name, b, F.creator)); notes.push(`${s.name} ${usd(b)} to ${usd(F.creator)} (this one is a cut: ${failed})`); }
+      if (clear) { writes.push(W('adset', s.id, s.name, b, F.creator, `This one is a cut: ${cpaSay(rl != null && rl < MISS ? long : s.d7, G, rl != null && rl < MISS ? days : '7 days')}`)); notes.push(`${s.name} ${usd(b)} to ${usd(F.creator)} (this one is a cut: ${failed})`); }
       continue;
     }
-    writes.push(OFF('adset', s.id, s.name, b)); notes.push(`${s.name} off (${sales > 0 ? failed : `${usd(Math.round((long && long.spend) || 0))} with no sale`}); its ads go back into the pool`);
+    writes.push({ ...OFF('adset', s.id, s.name, b, `${cpaSay(long, G, days)}. Its ads go back into the pool`), ...(G.creatorOffs === 'suggest' ? { suggest: true } : {}) }); notes.push(`${s.name} off (${sales > 0 ? failed : `${usd(Math.round((long && long.spend) || 0))} with no sale`}); its ads go back into the pool`);
   }
   if (!writes.length) return null;
   const from = withBudget.reduce((t, s) => t + +s.budget, 0);
-  const to = withBudget.reduce((t, s) => { const w = writes.find(x => x.object === String(s.id)); return t + (w ? w.to : +s.budget); }, 0);
-  return { ...base, kind: 'restructure', line: `Reset ${plural(writes.length, 'small ad set')}: ${usd(from)} to ${usd(to)} a day`,
-    why: `The pool holds ${usd(F.pool)} a day and a creator's own ad set ${usd(F.creator)}. ${notes.join('. ')}.${left.length ? ` Left alone, too little spend to judge: ${left.join(', ')}.` : ''} ${G.says}.`, writes, yes_label: `Yes, ${plural(writes.length, 'change')}` };
+  /* the headline dollars are what the Yes does: a suggested off is not in them */
+  const to = withBudget.reduce((t, s) => { const w = writes.find(x => x.object === String(s.id) && !x.suggest); return t + (w ? w.to : +s.budget); }, 0);
+  /* a brand whose creator offs wait on the creator review: each off is a suggestion with its own Yes, never in "Yes, all" */
+  const sug = writes.filter(w => w.suggest).length, real = writes.length - sug;
+  return { ...base, kind: 'restructure', line: `${real ? `Reset ${plural(real, 'small ad set')}: ${usd(from)} to ${usd(to)} a day` : `Creator ad sets stay at ${usd(from)} a day`}${sug ? `. ${sug === 1 ? 'The off is a suggestion' : `The ${sug} offs are suggestions`} waiting on the creator review` : ''}`,
+    why: `The pool holds ${usd(F.pool)} a day and a creator's own ad set ${usd(F.creator)}. ${notes.join('. ')}.${left.length ? ` Left alone, too little spend to judge: ${left.join(', ')}.` : ''}${sug ? ' Turning a creator off waits on the creator review, so each off is its own Yes.' : ''} ${G.says}.`, writes,
+    ...(sug ? { your_call: true } : {}), yes_label: real === 0 ? 'Your call' : real === 1 ? 'Yes' : `Yes, ${plural(real, 'change')}` };
 }
 /** The last pass on a call: holds, the floor note, the Yes, the afternoon. */
 function finish(call, G, input) {
@@ -291,17 +318,29 @@ function finish(call, G, input) {
   else if (G.noCuts && hasCut && c.kind !== 'move' && (c.kind !== 'restructure' || c.writes.reduce((t, w) => t + (w.to - (w.from || 0)), 0) < 0)) { c.held = G.noCuts; c.writes = []; c.kind = 'fix'; c.why = `Held call: ${c.line}. ${c.why}`; c.line = `Keep ${usd(c.campaign.budget)}. It needs better ads, not a cut.`; }
   const raises = c.writes.some(w => w.kind === 'budget' && w.to > w.from);
   c.writes = c.writes.map(w => ({ ...w, spent_today: (input._spent && input._spent.get(`${w.level}:${w.object}`)) || 0 }));
-  const late = c.writes.find(w => w.kind === 'budget' && w.to < w.from && w.spent_today > w.to);
+  /* a cut under what it already spent today stops it for the night: that line waits for midnight (late), the rest can go */
+  c.writes = c.writes.map(w => (w.kind === 'budget' && w.to < w.from && w.spent_today > w.to ? { ...w, late: true } : w));
+  const late = c.writes.find(w => w.late);
   if (raises && c.kind === 'restructure') { /* floors, not a scale call: the MER note does not apply */ }
   else if (raises && c.mer && c.mer.under) { c.your_call = true; c.why = `${c.why} ${c.mer.text} Under the floor is your call, not a block.`.trim(); }
   else if (raises && c.mer) c.why = `${c.why} ${c.mer.text}`.trim();
   if (c.writes.length && !c.writes.some(w => w.kind === 'pause') && c.writes.every(w => Math.abs(w.to - w.from) < (G.minStep || MIN_STEP))) { c.writes = []; c.kind = 'none'; c.your_call = false; c.line = 'Nothing to do. The move would be too small to matter.'; }
   c.yes = c.writes.length > 0;
-  if (late) { c.yes = false; c.wait = `${late.name} already spent ${usd(late.spent_today)} today, more than the new ${usd(late.to)}. Make this cut at midnight so it does not stop for the night.`; }
+  if (late) { c.yes = c.writes.some(w => !w.late && !w.suggest); c.wait = `${late.name} already spent ${usd(late.spent_today)} today, more than the new ${usd(late.to)}. Make this cut at midnight so it does not stop for the night.`; }
   c.yes_label = c.yes ? (c.yes_label || (c.writes.length === 1 ? 'Yes' : `Yes, ${plural(c.writes.length, 'change')}`)) : (c.link ? c.link.label : c.kind === 'none' && !c.your_call ? null : 'Got it');
   if (c.yes && input.half === 'pm' && raises && c.kind !== 'restructure') { c.wait = 'Raises happen at the morning check-in.'; }
   c.line = noDash(c.line); c.why = noDash(c.why); if (c.risk) c.risk = noDash(c.risk);
   return c;
+}
+
+/** The afternoon visit: raises wait for the morning (each raise line is marked wait), cuts, offs and resets can still go.
+ *  Pure: returns new calls. */
+export function afternoon(calls) {
+  return (calls || []).map(c => {
+    if (!c.writes.length || c.kind === 'restructure' || !c.writes.some(w => w.kind === 'budget' && w.to > w.from)) return c;
+    const writes = c.writes.map(w => (w.kind === 'budget' && w.to > w.from ? { ...w, wait: true } : w));
+    return { ...c, writes, yes: writes.some(w => !w.wait && !w.late && !w.suggest), wait: c.wait && !/morning/.test(c.wait) ? `${c.wait} Raises happen at the morning check-in.` : 'Raises happen at the morning check-in.' };
+  });
 }
 
 /* ---------- the old shapes, fed by the engine ---------- */
