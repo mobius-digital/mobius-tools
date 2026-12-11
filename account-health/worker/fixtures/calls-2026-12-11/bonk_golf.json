@@ -1,0 +1,258 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_bonk_golf",
+ "name": "Bonk Golf",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 25,
+  "target_roas": 2.5
+ },
+ "rules_doc": {
+  "goal_metric": "roas",
+  "goal_meta": 2,
+  "goal_ncpa": 0,
+  "target_cpa": 25,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 2.38,
+   "sales": 11367.84,
+   "spend": 4783.53
+  },
+  "d3": {
+   "mer": 2.64,
+   "sales": 27128.8,
+   "spend": 10295.01
+  },
+  "d7": {
+   "mer": 2.88,
+   "sales": 56677.93,
+   "spend": 19705.97
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 25,
+   "floor": 2.5
+  },
+  "rule_rows": null
+ },
+ "coverage": {
+  "y": {
+   "brand_spend": 4517.54,
+   "ad_sets_read": 4517.54,
+   "share": 1
+  },
+  "d3": {
+   "brand_spend": 9557.56,
+   "ad_sets_read": 9557.56,
+   "share": 1
+  },
+  "d7": {
+   "brand_spend": 18186.4,
+   "ad_sets_read": 18186.4,
+   "share": 1
+  },
+  "d14": {
+   "brand_spend": 42363.63,
+   "ad_sets_read": 42363.63,
+   "share": 1
+  }
+ },
+ "campaigns": [
+  {
+   "id": "52637445220813",
+   "name": "[MD] CBO #2",
+   "status": "ACTIVE",
+   "budget": 3906,
+   "sets": [
+    {
+     "id": "52681913338213",
+     "name": "321 | Still - Hats",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-10-09",
+     "y": {
+      "spend": 4270.47,
+      "sales": 174,
+      "revenue": 8834.16
+     },
+     "d3": {
+      "spend": 8968.17,
+      "sales": 385,
+      "revenue": 20035.29
+     },
+     "d7": {
+      "spend": 15826.55,
+      "sales": 707,
+      "revenue": 37834.05,
+      "first": 700
+     },
+     "d14": {
+      "spend": 21630.26,
+      "sales": 942,
+      "revenue": 49972.24
+     }
+    }
+   ]
+  },
+  {
+   "id": "52688150415413",
+   "name": "[MD] DATOS Test | Hats",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "52688153989413",
+     "name": "B | DATOS Hats 1% Lookalike",
+     "status": "ACTIVE",
+     "budget": 94,
+     "first_day": "2026-11-04",
+     "y": {
+      "spend": 96.69,
+      "sales": 4,
+      "revenue": 191.31
+     },
+     "d3": {
+      "spend": 223.94,
+      "sales": 10,
+      "revenue": 549.86
+     },
+     "d7": {
+      "spend": 420.25,
+      "sales": 25,
+      "revenue": 1398.4,
+      "first": 19
+     },
+     "d14": {
+      "spend": 783.73,
+      "sales": 38,
+      "revenue": 2138.62
+     }
+    },
+    {
+     "id": "52688153978213",
+     "name": "A | DATOS Hats List - Direct",
+     "status": "ACTIVE",
+     "budget": 94,
+     "first_day": "2026-11-04",
+     "y": {
+      "spend": 94.47,
+      "sales": 7,
+      "revenue": 410.91
+     },
+     "d3": {
+      "spend": 225.81,
+      "sales": 17,
+      "revenue": 925.03
+     },
+     "d7": {
+      "spend": 424.61,
+      "sales": 32,
+      "revenue": 1812.36,
+      "first": 28
+     },
+     "d14": {
+      "spend": 781.03,
+      "sales": 46,
+      "revenue": 2623.11
+     }
+    },
+    {
+     "id": "52688153993413",
+     "name": "C | Advantage+ w/ DATOS Hats Suggestion",
+     "status": "ACTIVE",
+     "budget": 56,
+     "first_day": "2026-11-04",
+     "y": {
+      "spend": 55.91,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 139.64,
+      "sales": 5,
+      "revenue": 245.09
+     },
+     "d7": {
+      "spend": 260.86,
+      "sales": 13,
+      "revenue": 617.68,
+      "first": 7
+     },
+     "d14": {
+      "spend": 488.22,
+      "sales": 25,
+      "revenue": 1282.08
+     }
+    }
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [
+   {
+    "kind": "raise",
+    "level": "campaign",
+    "name": "[MD] CBO #2",
+    "from": 3906,
+    "to": 4883,
+    "why": "$15,827 for 707 sales in 7 days ($22 each), $23 each in 3 days, goal $25. Store MER 2.88x."
+   },
+   {
+    "kind": "raise",
+    "level": "adset",
+    "name": "A | DATOS Hats List - Direct",
+    "from": 94,
+    "to": 118,
+    "why": "$425 for 32 sales in 7 days ($13 each), $13 each in 3 days, goal $25. Store MER 2.88x."
+   },
+   {
+    "kind": "raise",
+    "level": "adset",
+    "name": "B | DATOS Hats 1% Lookalike",
+    "from": 94,
+    "to": 118,
+    "why": "$420 for 26 sales in 7 days ($16 each), $22 each in 3 days, goal $25. Store MER 2.88x."
+   }
+  ],
+  "buyer_rows": [
+   {
+    "kind": "ai",
+    "ai_type": "relaunch",
+    "level": "ad",
+    "object": "52688271395413",
+    "adset_id": "52688153989413",
+    "ad_id": "52688271395413",
+    "campaign_id": "52688150415413",
+    "do": "resume",
+    "name": "321-3 Gift $34.95 | DATOS",
+    "action": "Turn back on 321-3 Gift $34.95",
+    "why": "5 sales at $18.80 each over 14 days, and the $34.95 hat push is this week's plan",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "ai",
+    "ai_type": "relaunch",
+    "level": "ad",
+    "object": "52688282534413",
+    "adset_id": "52687314152013",
+    "ad_id": "52688282534413",
+    "campaign_id": "52687311085413",
+    "do": null,
+    "name": "cm-01 | Still",
+    "action": "Relaunch cm-01 in [MD] CBO #2",
+    "why": "91 sales at $22.78 each over 14 days, 2.97x ROAS",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   }
+  ],
+  "buyer_rows_cut": false
+ }
+}

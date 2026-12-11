@@ -1186,11 +1186,19 @@ Behind the v7 switch only (`?v7=1`, look.js). v6 is unchanged for anyone who has
   order, payback). Edit home: drag or arrows, Remove, Hide the AI card (`AI_NAME`), Start over, Add a card (the library; added
   metrics show as their own card with the number and its bars). Saved per person and brand in setting
   `home7:<brand id>`.
-- **Buying check-in** (`pages/checkin`, Agency, owner, the new look only, 2026-12-09): one brand at a time. Chips with store
-  MER and "N to tap"; Check-in / The rules; Morning (decide) / Afternoon (safety, raises wait). Left: store MER hero
-  against the floor (goal ROAS), the funnel (CPM, frequency, click-through, clicks, site visits, add to cart, checkouts
-  not wired, purchases, cost per purchase, ROAS) with its weakest step against the 7 days before and one read line,
-  who gets credit (Triple Whale last and first click, Meta as the third opinion). Right: Budget moves (raise or cut
-  25%, never a raise under the floor, a mid-day cut never under today's spend; Yes = meta.check then meta.write, then
-  checkin.decide, Undo in the toast) and Ads on / off (the Buyer list's own calls, off only at its line). Reads
-  account-health `GET /api/buying-checkin` (buyingcheckin.js); decisions in `p_checkin_decision` per brand per check-in.
+- **Buying check-in** (`pages/checkin`, Agency, owner, the new look only; step 2 page 2026-12-11): one brand at a time.
+  Brand tiles (store MER, campaigns that need a call); Morning / Afternoon; Check-in / The rules (the rules + the four
+  questions, `checkin.rule`). 1 MER strip: the MER the brand is judged on vs the floor, 3 and 7 days, ad spend, revenue,
+  CAC, the online-store-only line; afternoon adds Today so far and Budgets today (`?part=now`). 2 "N campaigns need a
+  call": one closed row per campaign (budget, spend, sales, CPA y/3d/7d against the goal line, a thin CPA grey, the
+  call pill; sticky header, one line on a phone), the call strip (Yes orange only for a real Meta write, a plain link
+  to briefs, Got it, the none line grey, No data red, who changed it and 3+ changes in 2 days), See why (`?part=camp`):
+  ad sets, what the call is on (ABO / CBO), every write on its own line with its own Yes, the How much picker
+  (+20/+30/+50/Your %; over 50% asks twice), "Yes, all N" never takes a suggestion, proof, risk, the day chart (a
+  funnel tile charts its step), 8 funnel tiles, the ads (Top N by ad set, All N rows with Turn off + Ads Manager; an
+  ad opens the Ads > Creative ad card). Search and sort at 10+ campaigns. Afternoon raises wait; a cut never goes
+  under today's spend. 3 Launching + Creative (`?part=launch`): date and "goes to" write `checkin.launch`, Launch today
+  links the Ready card (nothing launches here); Make more / Start a brief / Not this one write `checkin.brief`.
+  4 Channels, 5 What changed, 6 How past calls turned out, each loading after the list with its own Try again.
+  Writes: meta.check (dry) then meta.write then checkin.decide (move_id `w:budget|w:pause:<object>`), Undo = meta.undo.
+  Reads account-health `GET /api/buying-checkin` (buyingcheckin.js); decisions in `p_checkin_decision`.

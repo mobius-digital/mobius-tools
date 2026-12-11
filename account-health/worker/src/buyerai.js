@@ -30,6 +30,7 @@ import { buildBuyerList, setState, postBuyerList } from './buyerlist.js';
 import { eligible, morningHour } from './morningcard.js';
 import { handsOff } from '../../../profit/worker/src/handsoff.js';
 import { locksFor, lockedBy } from './drops.js';
+import { goalFor } from './buyingcalls.js';
 
 export const PASS_MODEL = 'claude-opus-5-5', TALK_MODEL = 'claude-sonnet-5-5';
 /* Dollars per million tokens: [input, output, cache read] (stratmake.js PRICE). */
@@ -475,12 +476,15 @@ export async function passInput(env, d, a, list, { today = centralToday() } = {}
     lessonsFor(env, a.act_id, 30),
     env.DB.prepare(`SELECT target_cpa, target_roas, currency FROM brand_accounts WHERE act_id = ?1`).bind(a.act_id).first().catch(() => null),
   ]);
+  /* the brand's ONE goal (buyingcalls.js goalFor: the measure and Meta goal saved in Brand settings), the same one the
+     rule rows and the Buying check-in judge on. The read used to get the account row's two bare numbers. */
+  if (acct) { try { const dr = await env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE act_id = ?1 AND line_id = '' AND key = 'rules'`).bind(a.act_id).first(); acct.goal = goalFor(acct, dr && dr.data_json ? JSON.parse(dr.data_json) : null); } catch { /* no rules doc: the account row's goal */ } }
   const plan = facts.filter(f => f.scope !== 'agency' && /account|structure|plan|campaign/i.test(`${f.topic} ${f.text}`));
   const locks = (await locksFor(env, new Set([a.act_id])).catch(() => new Map())).get(a.act_id) || null;
   return { metaActs, to, ruleRows, sets, camps, brain, facts, plan, lessons, acct, locks, banners: (list.banners || []).filter(b => b.act_id === a.act_id && b.kind !== 'trybe') };
 }
 export function passUser(a, inp) {
-  return [`BRAND: ${a.name} (${a.currency || 'USD'}). Data through ${inp.to || 'unknown'}. Goal: ${inp.acct ? JSON.stringify({ target_cpa: inp.acct.target_cpa, target_roas: inp.acct.target_roas }) : 'not set'}`,
+  return [`BRAND: ${a.name} (${a.currency || 'USD'}). Data through ${inp.to || 'unknown'}. Goal: ${inp.acct ? (inp.acct.goal && inp.acct.goal.goal ? `${inp.acct.goal.says}. This is the only goal: every row is judged on it, and the rule rows carry the same one. Store MER floor ${inp.acct.goal.floor || 'not set'}x is for the whole store, never an ad or ad set goal. Budget moves and ad set on / off calls are made by the Buying check-in on this goal, so do not add them as extra calls` : JSON.stringify({ target_cpa: inp.acct.target_cpa, target_roas: inp.acct.target_roas })) : 'not set'}`,
     `THE ACCOUNT PLAN (follow it):\n${inp.plan.length ? inp.plan.map(f => `- ${f.topic}: ${f.text}`).join('\n') : '(none saved)'}`,
     `RULE ROWS (today's calls from the rules; quiet = already done, skipped or changed in Meta in the last 3 days):\n${JSON.stringify(inp.ruleRows)}`,
     `TRACKING BANNERS:\n${inp.banners.map(b => b.text).join('\n') || '(none)'}`,

@@ -20,7 +20,7 @@ import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate, isStale, sta
 import { send, why, mentionsFor } from './reads.js';
 import { query, setParam, said } from './sheet.js';
 import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGroups, monthGrid, shiftMonth, monthLabel, dueChip,
-  FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith, keyStep, undoOf } from './board7-model.js';
+  FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith, keyStep, undoOf, readyDay } from './board7-model.js';
 import { attachDrag } from './drag7.js';
 import { openPanel, thumb, moveMenu } from './panel7.js';
 import { aiBadge } from './aipics7.js';
@@ -86,13 +86,43 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   async function move(id, to, { undo = true } = {}) {
     const label = statusOf({ board: to }).label;
     const c0 = (board.cards || []).find(x => x.id === id);
-    const r = await moveWithRollback({ cards: board.cards || [], id, to, send, redraw: () => alive() && draw() });
+    /* Ready carries a launch date (2026-12-11): a card with none asks for it first, prefilled with the next free day */
+    let launch_on = null;
+    if (to === 'ready' && c0 && !c0.launch_on && c0.board !== 'ready' && write) {
+      launch_on = await askLaunch(c0, readyDay(c0, board.cards || [], today));
+      if (!launch_on) { st.landing = null; draw(); return { ok: false, cancelled: true }; }
+    }
+    const r = await moveWithRollback({ cards: board.cards || [], id, to, send, launch_on, redraw: () => alive() && draw() });
+    /* a worker that did not keep the date with the move (it answers launch_on when it did): save it as the card's field */
+    if (r.ok && launch_on && !(r.answer && r.answer.launch_on)) {
+      try { await send('prod.field', { id, launch_on }); } catch (e) { toast('Moved, but the launch date did not save: ' + why(e), { tone: 'bad' }); }
+    }
     if (r.ok) {
       const back = undo ? undoOf(id, r.from) : null;
       toast(said('Moved #' + ((c0 && c0.num) || '') + ' to ' + label + '.'), { tone: 'good', undo: back ? () => move(back.id, back.to, { undo: false }) : null });
       again();
     } else { st.landing = null; toast(r.error, { tone: 'bad' }); }
     return r;
+  }
+  /* the launch date for a move to Ready: a small dialog, the default prefilled and editable; Cancel (or Escape) = no move */
+  function askLaunch(c, day) {
+    return new Promise(resolve => {
+      const from = document.activeElement;
+      const input = h('input', { type: 'date', value: day, min: today, 'aria-label': 'Launch date' });
+      const done = v => { document.removeEventListener('keydown', key, true); host.remove(); if (from && from.focus) from.focus({ preventScroll: true }); resolve(v); };
+      const yes = button('Move to Ready', { kind: 'primary', onClick: () => { const v = input.value; if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v >= today) done(v); else input.focus(); } });
+      const no = button('Cancel', { kind: 'ghost', onClick: () => done(null) });
+      const dlg = h('div', { class: 'confirm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Launch date' },
+        h('h2', null, 'When does #' + (c.num || '') + ' launch?'),
+        h('p', null, 'Ready cards carry a launch date. This is the next free day; change it if it goes another day.'),
+        h('label', { class: 'b7-launch' }, input),
+        h('div', { class: 'confirm-a' }, no, yes));
+      const host = h('div', { class: 'confirm-host' }, h('div', { class: 'scrim', onClick: () => done(null) }), dlg);
+      const key = e => { if (e.key === 'Escape') { e.stopPropagation(); done(null); } else if (e.key === 'Enter' && e.target === input) { e.preventDefault(); yes.click(); } };
+      document.body.append(host);
+      document.addEventListener('keydown', key, true);
+      input.focus();
+    });
   }
   /* at: a comment to scroll to and mark (a mention). A card of another brand (a mention) opens with its own brand. */
   function open(c, { at = null } = {}) {

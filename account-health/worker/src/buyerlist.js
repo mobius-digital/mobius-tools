@@ -46,6 +46,8 @@ import { trybeBanners } from './trybe.js';
 import { readAI, applyAI, aiPassDone, buyerAIOn, adNumbers, withCovers, metaActsOf, disagree, decide, lessonsFor, buyerAITick, spentToday, trackingCheck, DAY_CAP, POST_WAIT_HOURS, noDash, CARD_KINDS } from './buyerai.js';
 import { laneBlocks } from './lane.js';
 import { handsOff, HANDS_OFF_WHY } from '../../../profit/worker/src/handsoff.js';
+import { reconcileRows } from './buyingcalls.js';
+import { callsCore } from './buyingcheckin.js';
 
 export const DEFAULT_BUYER_CHANNEL = 'C0C8UA53U3W';   // #daily-briefs
 export const DEFAULT_OWNER = 'Cole';
@@ -611,6 +613,23 @@ export async function buildBuyerList(env, d, { act = 'all', only = null, live = 
      Whale on that set, the tags when they disagree) and says what it found instead of "fix tracking". */
   if (!noAI && d.checkTracking !== false) all = await Promise.all(all.map(r => (r.kept_by === 'tracking_gap' && !r.changed ? gapChecked(env, d, r).catch(() => r) : r)));
   const rows = [], quiet = [];
+  /* ONE CALLS ENGINE (2026-12-11, buyingcalls.js): the Buying check-in makes every budget and ad set call, on the
+     brand's one goal. A rule row or a morning-read row on a campaign or ad set the engine judged leaves this list
+     (quiet, with the reason), and one thing keeps one row, so the two lists cannot disagree. Ad rows, launches,
+     minimums and not-spending rows stay. A brand the engine could not read keeps its rows and says so. */
+  if (d.checkin && d.engine !== false) {
+    const byBrandId = new Map();
+    for (const r of all) if (['scale', 'cut', 'trim', 'mixed', 'ai'].includes(r.kind)) (byBrandId.get(r.act_id) || byBrandId.set(r.act_id, []).get(r.act_id)).push(r);
+    const gone = new Map();
+    for (const [id, mine] of byBrandId) {
+      if (d.canAfford && !d.canAfford(40)) { notes.push('Check-in calls: out of room this run, so some rows were not checked against the check-in.'); break; }
+      try {
+        const eng = await callsCore(env, d.checkin, id);
+        if (eng) for (const x of reconcileRows(mine, eng).dropped) gone.set(x.row, x.why);
+      } catch (e) { notes.push(`Check-in calls: ${e.message}`); }
+    }
+    if (gone.size) { for (const [r, why] of gone) quiet.push({ ...r, hidden: { why: 'engine', by: 'Locus', summary: why } }); all = all.filter(r => !gone.has(r)); }
+  }
   /* Drops and sales (2026-10-31, drops.js): a sale that ended or a product that sold out locks its ads; a row that would
      turn one back on leaves the list (quiet, with the reason), whoever suggested it. */
   const locks = await locksFor(env, ids).catch(() => new Map());
@@ -645,7 +664,7 @@ export async function buildBuyerList(env, d, { act = 'all', only = null, live = 
     counts: Object.fromEntries(KINDS.map(k => [k, rows.filter(r => r.kind === k).length])),
     hidden: { done: quiet.filter(r => r.hidden.why === 'done').length, skipped: quiet.filter(r => r.hidden.why === 'skipped').length, watched: quiet.filter(r => r.hidden.why === 'watched').length,
       dropped: quiet.filter(r => r.hidden.why === 'dropped').length, locked: quiet.filter(r => r.hidden.why === 'locked').length,
-      hands_off: quiet.filter(r => r.hidden.why === 'hands_off').length },
+      hands_off: quiet.filter(r => r.hidden.why === 'hands_off').length, engine: quiet.filter(r => r.hidden.why === 'engine').length },
     rows: sorted, quiet, notes, banners, ...launchView(today, set.launchDays, launch.scheduled, launched),
     ai: { on: set.buyerAI, n_read: [...ai.values()].filter(x => x.status === 'done').length, n_brands: accts.length,
       brands: [...ai.entries()].filter(([, x]) => x.status === 'done' && (x.summary || x.headline)).map(([k, x]) => ({ act_id: k, brand: (accts.find(a => a.act_id === k) || {}).name || k, summary: x.summary, headline: x.headline || x.summary || '', week: x.week || [], at: x.at })) } };
