@@ -434,6 +434,29 @@ await ok('the buyer list reads the same engine: its rows on a judged campaign or
   console.log('ok  brand holds: VetriPaws cuts held, Ice & Gold read only');
 }
 
+/* the follow-up (2026-12-11): the Mystery Box drop seed, and budgets that already moved today */
+{
+  const { BRAND_HOLDS, seedDrops, movedToday } = await import('./src/buyingcheckin.js');
+  const g = BRAND_HOLDS.brand_grunk_dolfer;
+  assert.deepEqual(seedDrops(g, '2026-12-11'), ['120251274010350115'], 'Grunk Mystery Box is a protected drop today');
+  assert.deepEqual(seedDrops(g, '2027-01-22'), ['120251274010350115'], 'day 45 still counts');
+  assert.deepEqual(seedDrops(g, '2027-01-23'), [], 'the protection ends 45 days after the offer went live');
+  assert.deepEqual(seedDrops({}, '2026-12-11'), []);
+  const ch = [
+    { at: '2026-12-11T16:27:12Z', what: 'budget', level: 'campaign', object_id: 'C1', from: 3906, to: 4700 },
+    { at: '2026-12-11T13:00:00Z', what: 'budget', level: 'campaign', object_id: 'C1', from: 3500, to: 3906 },
+    { at: '2026-12-11T16:20:28Z', what: 'budget', level: 'adset', object_id: 'S2', from: 94, to: 115 },
+    { at: '2026-12-11T15:00:00Z', what: 'status', level: 'adset', object_id: 'S3', from: null, to: null },
+    { at: '2026-12-11T04:30:00Z', what: 'budget', level: 'adset', object_id: 'S4', from: 50, to: 60 },   // 10:30pm Central on Dec 10
+    { at: '2026-12-11T15:00:00Z', what: 'budget', level: 'adset', object_id: 'S5', from: null, to: null },
+  ];
+  const m = movedToday(ch, '2026-12-11');
+  assert.deepEqual(Object.keys(m).sort(), ['adset:S2', 'campaign:C1']);
+  assert.deepEqual([m['campaign:C1'].from, m['campaign:C1'].to], [3906, 4700], 'the newest move of the day is the one named');
+  assert.deepEqual(movedToday(null, '2026-12-11'), {});
+  console.log('ok  follow-up: Mystery Box drop seed ends on its own, budgets moved today are read from the Change Log');
+}
+
 /* ---------- step 2 (2026-12-11): the account list, one campaign, what changed, the score, channels ---------- */
 let m = 0;
 async function ok2(name, fn) { try { await fn(); m++; console.log('PASS ', name); } catch (e) { process.exitCode = 1; console.error('FAIL', name, '\n ', e.stack || e.message); } }

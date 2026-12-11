@@ -270,4 +270,37 @@ ok('Dec 11 replay: Grunk Mystery Box keeps $105 and fixes the ads; Lucky creator
   for (const fx of FX) for (const c of replay(fx).engine.calls) for (const w of c.writes) assert.ok(w.note, `${fx.name}: ${w.name} has no note`);
 });
 
+ok('one budget move a day: a budget that already changed today gets no second raise or cut', () => {
+  const good = { y: W(100, 4), d3: W(300, 12), d7: W(700, 28) }, bad = { y: W(300, 2), d3: W(900, 6), d7: W(2100, 14) };
+  const camps = [
+    { id: 'C1', name: 'Scaling CBO', status: 'ACTIVE', budget: 4700, first_day: '2026-06-01', sets: [{ id: 'A1', name: 'Broad', status: 'ACTIVE', budget: null, ...good }], ...good },
+    { id: 'C2', name: 'Testing ABO', status: 'ACTIVE', budget: null, first_day: '2026-06-01', sets: [
+      { id: 'S1', name: 'A', status: 'ACTIVE', budget: 150, ...good }, { id: 'S2', name: 'B', status: 'ACTIVE', budget: 115, ...good }] },
+    { id: 'C3', name: 'Old CBO', status: 'ACTIVE', budget: 500, first_day: '2026-06-01', sets: [{ id: 'A3', name: 'Everyone', status: 'ACTIVE', budget: null, ...bad }], ...bad },
+  ];
+  const free = run(camps).calls;
+  assert.deepEqual(free.map(c => c.kind).sort(), ['cut', 'raise', 'raise'], 'with nothing moved today all three are calls');
+  const r = run(camps, { moved: { 'campaign:C1': { from: 3906, to: 4700 }, 'adset:S2': { from: 94, to: 115 }, 'campaign:C3': { from: 600, to: 500 } } }).calls;
+  const c1 = r.find(c => c.campaign.id === 'C1'), c2 = r.find(c => c.campaign.id === 'C2'), c3 = r.find(c => c.campaign.id === 'C3');
+  assert.equal(c1.kind, 'none'); assert.equal(c1.yes, false); assert.deepEqual(c1.writes, []);
+  assert.equal(c1.line, 'Nothing to do today. The budget already changed today: $3,906 to $4,700.');
+  assert.equal(c3.kind, 'none'); assert.deepEqual(c3.writes, [], 'no second cut the same day either');
+  /* the ad set that did not move still raises; the one that moved is named and left alone */
+  assert.equal(c2.kind, 'raise'); assert.deepEqual(c2.writes.map(w => w.object), ['S1']);
+  assert.match(c2.why, /Left alone, already changed today: B \$94 to \$115\./);
+  const both = run(camps, { moved: { 'adset:S1': { from: 94, to: 150 }, 'adset:S2': { from: 94, to: 115 } } }).calls.find(c => c.campaign.id === 'C2');
+  assert.equal(both.kind, 'none'); assert.equal(both.line, 'Nothing to do today. 2 budgets already changed today.'); assert.deepEqual(both.writes, []);
+});
+
+ok('a creator off cites the read that failed, never the one that held', () => {
+  const sets = [
+    { id: 'p', name: 'Creator Pool', budget: 15, y: W(15, 0), d3: W(45, 0), d7: W(170, 1), d14: W(260, 3) },
+    /* on goal over 14 days, a clear miss on the last 7 */
+    { id: 'j', name: 'Creator | Fading', budget: 12, y: W(15, 0), d3: W(41, 0), d7: W(118, 1), d14: W(230, 9) },
+  ];
+  const c = run([{ id: 'CR', name: '[MD] ABO | Creator Campaign', budget: null, sets }]).calls[0];
+  const off = c.writes.find(w => w.object === 'j');
+  assert.equal(off.kind, 'pause'); assert.match(off.note, /^CPA \$118, 7 days\. Its ads go back into the pool$/);
+});
+
 console.log(`\n${pass} passed`);

@@ -180,6 +180,10 @@ export function callsFor(input) {
   const spentOf = new Map();
   for (const c of input.campaigns || []) { spentOf.set(`campaign:${c.id}`, +c.spentToday || 0); for (const s of c.sets || []) spentOf.set(`adset:${s.id}`, +s.spentToday || 0); }
   input = { ...input, _spent: spentOf };
+  /* a budget that already moved today (input.moved: 'campaign:<id>' | 'adset:<id>' -> { from, to }) gets no second
+     raise or cut the same day: one budget move a day, then read it again tomorrow */
+  const movedOf = (level, id) => (input.moved && input.moved[`${level}:${id}`]) || null;
+  const movedSay = m => `${usd(m.from)} to ${usd(m.to)}`;
   if (!(G.goal > 0)) notes.push('No goal is set for this brand, so there are no calls. Set it in Brand settings, Goals and ad rules.');
   if (input.blind) notes.push(input.blind);
   for (const c of input.campaigns || []) {
@@ -215,6 +219,9 @@ export function callsFor(input) {
     if (isCreator) { const r = creatorCall(c, sets, G, base); if (r) { calls.push(finish(r, G, input)); continue; } }
 
     if (type === 'CBO') {
+      const cm = movedOf('campaign', c.id);
+      const movedCall = () => push({ kind: 'none', moved: true, line: `Nothing to do today. The budget already changed today: ${movedSay(cm)}.`, why: `One budget move a day. Read it again tomorrow. ${trend(cw, G)}. ${G.says}.` });
+      if (cm && cj.v === 'raise') { movedCall(); continue; }
       if (cj.v === 'raise') { const to = stepTo(budget, 1, G.minStep); push(raiseOf([W('campaign', c.id, c.name, budget, to, noteOf(cj, cw, G))], cj, cw, G, `Raise ${usd(budget)} to ${usd(to)} a day`)); continue; }
       if (cj.v === 'miss' && isNew) { keepNew(`${newWord} is never cut. It reads ${trend(cw, G)}. ${G.says}.`); continue; }
       if (cj.v === 'miss') {
@@ -228,6 +235,7 @@ export function callsFor(input) {
         }
         const to = stepTo(budget, -1, G.minStep);
         if (first1(cw) && !(to < budget)) { push({ kind: 'fix', line: `Keep ${usd(budget)}. It needs new ads.`, why: `It misses on 3 and 7 days, and a 20% cut on ${usd(budget)} is too small to matter: ${trend(cw, G)}. ${G.says}.` }); continue; }
+        if (first1(cw) && to < budget && cm) { movedCall(); continue; }
         if (first1(cw) && to < budget) { push({ kind: 'cut', line: `Cut ${usd(budget)} to ${usd(to)} a day`, why: `Over 1.5x the goal cost on 3 and 7 days, and first click is weak too: ${trend(cw, G)}. ${G.says}.`, writes: [W('campaign', c.id, c.name, budget, to, noteOf(cj, cw, G))] }); continue; }
         push({ kind: 'none', your_call: true, line: 'Your call. It misses on last click, but first click credit is holding.', why: `${trend(cw, G)}. First click sales in 7 days: ${Math.round((cw.d7.first || 0) * 10) / 10}. ${G.says}.` }); continue;
       }
@@ -236,23 +244,29 @@ export function callsFor(input) {
 
     /* ABO: each ad set holds its own budget; one call for the campaign */
     const J = sets.filter(s => num(s.budget) > 0).map(s => ({ s, j: judge(s, G, { ageDays: ageOf(s.first_day || first, today) }) }));
-    const ups = J.filter(x => x.j.v === 'raise').map(x => ({ ...x, to: stepTo(+x.s.budget, 1, G.minStep) }));
-    const downs = J.filter(x => !isNew && x.j.v === 'miss' && !PROSPECTING.test(x.s.name || '') && first1(x.s)).map(x => ({ ...x, to: stepTo(+x.s.budget, -1, G.minStep) })).filter(x => x.to < +x.s.budget && x.to > 0);
+    const upsAll = J.filter(x => x.j.v === 'raise').map(x => ({ ...x, to: stepTo(+x.s.budget, 1, G.minStep) }));
+    const downsAll = J.filter(x => !isNew && x.j.v === 'miss' && !PROSPECTING.test(x.s.name || '') && first1(x.s)).map(x => ({ ...x, to: stepTo(+x.s.budget, -1, G.minStep) })).filter(x => x.to < +x.s.budget && x.to > 0);
+    /* ad sets whose budget already moved today sit this one out */
+    const heldToday = [...upsAll, ...downsAll].filter(x => movedOf('adset', x.s.id));
+    const ups = upsAll.filter(x => !heldToday.includes(x)), downs = downsAll.filter(x => !heldToday.includes(x));
+    const heldSay = heldToday.length ? ` Left alone, already changed today: ${heldToday.map(x => `${x.s.name} ${movedSay(movedOf('adset', x.s.id))}`).join(', ')}.` : '';
     const wUp = ups.map(x => W('adset', x.s.id, x.s.name, +x.s.budget, x.to, noteOf(x.j, x.s, G))), wDown = downs.map(x => W('adset', x.s.id, x.s.name, +x.s.budget, x.to, noteOf(x.j, x.s, G)));
     const tot = (ws, k) => ws.reduce((t, w) => t + w[k], 0);
     if (wUp.length && wDown.length) {
       const moved = tot(wDown, 'from') - tot(wDown, 'to');
       push({ kind: 'move', basis: ups.some(x => x.j.basis === 'recent') ? 'recent' : 'steady', line: `Move ${usd(moved)} a day from ${downs.map(x => x.s.name).join(', ')} to ${ups.map(x => x.s.name).join(', ')}`,
-        why: `${ups.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${downs.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.`, writes: [...wUp, ...wDown] }); continue;
+        why: `${ups.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${downs.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.${heldSay}`, writes: [...wUp, ...wDown] }); continue;
     }
     if (wUp.length) {
       const basis = ups.every(x => x.j.basis === 'steady') ? 'steady' : 'recent';
       const one = wUp.length === 1, top = ups.map(x => x.s).filter(s => s.top_share >= 0.8)[0];
       push({ ...raiseOf(wUp, { basis }, null, G, one ? `Raise ${ups[0].s.name} ${usd(wUp[0].from)} to ${usd(wUp[0].to)} a day` : `Raise ${plural(wUp.length, 'ad set')} 20%: ${usd(tot(wUp, 'from'))} to ${usd(tot(wUp, 'to'))} a day`),
-        why: `${ups.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.`, risk: top ? `One ad takes ${Math.round(top.top_share * 100)}% of ${top.name}'s spend.` : null, yes_label: one ? 'Yes' : wUp.length === 2 ? 'Yes, both' : `Yes, all ${wUp.length}` }); continue;
+        why: `${ups.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.${heldSay}`, risk: top ? `One ad takes ${Math.round(top.top_share * 100)}% of ${top.name}'s spend.` : null, yes_label: one ? 'Yes' : wUp.length === 2 ? 'Yes, both' : `Yes, all ${wUp.length}` }); continue;
     }
     if (wDown.length) { push({ kind: 'cut', line: wDown.length === 1 ? `Cut ${downs[0].s.name} ${usd(wDown[0].from)} to ${usd(wDown[0].to)} a day` : `Cut ${plural(wDown.length, 'ad set')}: ${usd(tot(wDown, 'from'))} to ${usd(tot(wDown, 'to'))} a day`,
-      why: `Over 1.5x the goal cost on 3 and 7 days, first click weak too. ${downs.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.`, writes: wDown }); continue; }
+      why: `Over 1.5x the goal cost on 3 and 7 days, first click weak too. ${downs.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.${heldSay}`, writes: wDown }); continue; }
+    if (heldToday.length) { push({ kind: 'none', moved: true, line: `Nothing to do today. ${heldToday.length === 1 ? `${heldToday[0].s.name} already changed today: ${movedSay(movedOf('adset', heldToday[0].s.id))}` : `${plural(heldToday.length, 'budget')} already changed today`}.`,
+      why: `One budget move a day. Read ${heldToday.length === 1 ? 'it' : 'them'} again tomorrow. ${heldToday.map(x => `${x.s.name} ${movedSay(movedOf('adset', x.s.id))}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.` }); continue; }
     const needAds = J.filter(x => x.j.v === 'miss');
     if (needAds.length && isNew) { keepNew(`${newWord} is never cut. ${needAds.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.`); continue; }
     if (needAds.length) { push({ kind: 'fix', line: `Keep the budgets. ${needAds.map(x => x.s.name).join(', ')} ${needAds.length === 1 ? 'needs' : 'need'} new ads.`, why: `${needAds.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.` }); continue; }
@@ -298,7 +312,8 @@ function creatorCall(c, sets, G, base) {
       if (clear) { writes.push(W('adset', s.id, s.name, b, F.creator, `This one is a cut: ${cpaSay(rl != null && rl < MISS ? long : s.d7, G, rl != null && rl < MISS ? days : '7 days')}`)); notes.push(`${s.name} ${usd(b)} to ${usd(F.creator)} (this one is a cut: ${failed})`); }
       continue;
     }
-    writes.push({ ...OFF('adset', s.id, s.name, b, `${cpaSay(long, G, days)}. Its ads go back into the pool`), ...(G.creatorOffs === 'suggest' ? { suggest: true } : {}) }); notes.push(`${s.name} off (${sales > 0 ? failed : `${usd(Math.round((long && long.spend) || 0))} with no sale`}); its ads go back into the pool`);
+    const offOn = sales > 0 && !(rl != null && rl < AT) ? [s.d7, '7 days'] : [long, days];   // the read that failed, never the one that held
+    writes.push({ ...OFF('adset', s.id, s.name, b, `${cpaSay(offOn[0], G, offOn[1])}. Its ads go back into the pool`), ...(G.creatorOffs === 'suggest' ? { suggest: true } : {}) }); notes.push(`${s.name} off (${sales > 0 ? failed : `${usd(Math.round((long && long.spend) || 0))} with no sale`}); its ads go back into the pool`);
   }
   if (!writes.length) return null;
   const from = withBudget.reduce((t, s) => t + +s.budget, 0);
