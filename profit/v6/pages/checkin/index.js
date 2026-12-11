@@ -133,7 +133,7 @@ function accountCard() {
   const tools = h('div', { class: 'ci7-tools' }, seg({ items: [{ id: 'all', label: `Everything ${list.length}` }, { id: 'need', label: `Needs a call ${needN}` }], value: UI.filter, label: 'Show', onChange: k => { UI.filter = k; paintRows(); } }));
   if (list.length >= M.SEARCH_AT) {
     const s = search7({ value: UI.q, label: 'Search campaigns', placeholder: 'Search campaigns', onInput: v => { UI.q = v; paintRows(); } });
-    tools.append(s.el, select7({ value: UI.sort, label: 'Sort', options: [{ value: 'need', label: 'Needs a call first' }, { value: 'spend', label: 'Spend' }, { value: 'cpa', label: 'CPA' }], onChange: v => { UI.sort = v; paintRows(); } }));
+    tools.append(s.el, select7({ value: UI.sort, label: 'Sort', options: [{ value: 'need', label: 'Needs a call first' }, { value: 'spend', label: 'Spend' }, { value: 'cpa', label: 'CPA' }], onChange: v => { UI.sort = v; paintRows(); } }).el);
   }
   c.append(tools, h('div', { class: 'ci7-chead', 'aria-hidden': 'true' }, h('span', null, 'Campaign'), h('span', null, 'Budget a day'), h('span', null, 'Spend yesterday'), h('span', null, 'Sales yesterday'),
     h('span', null, 'CPA yesterday'), h('span', null, 'CPA 3 days'), h('span', null, 'CPA 7 days'), h('span', null, 'Call')), h('div', { class: 'ci7-rows', id: 'ci7-rows' }, rowsOf()));
@@ -496,7 +496,7 @@ function launchCard(d) {
       h('span', null, stateChip(M.STAGE_TONE[r.stage] === 'good' ? 'good' : null, r.stage || 'Brief')),
       h('span', null, due ? (r.late ? stateChip('bad', 'Due ' + due) : h('span', { class: 'l7-wn' }, 'Due ' + due)) : null),
       h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Launch'), date),
-      h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Goes to'), goes),
+      h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Goes to'), goes.el),
       h('span', null, r.stage === 'Ready' ? h('a', { class: 'l7-btn', href: M.cardHref(slug, r.id) }, 'Launch today') : null));
   });
   c.append(rows.length ? h('ul', { class: 'ci7-launch' }, rows) : h('p', { class: 'l7-note' }, 'Nothing is being made for this brand.'));
