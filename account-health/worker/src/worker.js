@@ -5949,6 +5949,18 @@ const MIN_RANK_PURCHASES = 3;
    worth ranking. The team's own rule, and now the page's default; the control
    in the Creative toolbar can loosen or tighten it for one look. */
 const DEFAULT_CPA_MULTIPLE = 3;
+/* BEST ADS (Cole, 2026-12-11). The list a client asks for when they say "give me
+   our best ads to remake and hand to creators". Ranked by SALES, because that is
+   what a winner is, with two guards so sales cannot be bought: at least
+   BEST_MIN_SALES of them, and a cost per sale no more than BEST_CPA_MULT x the
+   brand's goal. 1.25x, not the 1.5x first floated, because 1.5x goes over
+   break-even on Bonk ($38 vs $35) and Party Patch ($32 vs $30); 1.25x stays
+   profitable on every brand. Copies of one creative (relaunches, the same file
+   in three ad sets) are ONE row, or a winner shows up four times and buries the
+   rest. Same rule at every window length: in 30 days fewer ads clear it, and
+   that is the honest answer. */
+const BEST_MIN_SALES = 10;
+const BEST_CPA_MULT = 1.25;
 
 async function adRows(env, acct, from, to, opts = {}) {
   /* ATTRIBUTION SOURCE. `opts.attr` is a Triple Whale model name, or 'meta' /
@@ -5976,7 +5988,7 @@ async function adRows(env, acct, from, to, opts = {}) {
     else attrBy = Object.fromEntries(ar.map(r => [r.ad_id, r]));
   }
   const { results } = await env.DB.prepare(
-    `SELECT d.ad_id, a.name, a.created_time, a.first_spend_date, a.status, a.media_type,
+    `SELECT d.ad_id, a.name, a.created_time, a.first_spend_date, a.status, a.media_type, a.asset_key,
             SUM(d.spend) AS spend, SUM(d.revenue) AS revenue, SUM(d.purchases) AS purchases,
             SUM(d.impressions) AS impressions, SUM(d.reach) AS reach,
             SUM(d.link_clicks) AS link_clicks, SUM(d.clicks_all) AS clicks_all,
@@ -5990,7 +6002,7 @@ async function adRows(env, acct, from, to, opts = {}) {
      FROM ad_daily d JOIN ads a ON a.act_id = d.act_id AND a.ad_id = d.ad_id
      WHERE d.act_id IN ${metaOf(1)} AND d.date >= ?2 AND d.date <= ?3
      GROUP BY d.ad_id HAVING SUM(d.spend) > 0
-     ORDER BY spend DESC LIMIT 500`,
+     ORDER BY spend DESC LIMIT ${opts.sort === 'best' ? 3000 : 500}`,
   ).bind(acct.act_id, from, to).all();
   if (!results.length) return { ads: [], types: [], matched: 0, total_spend: 0, shown_spend: 0,
     floor: 0, acct_cpa: null, attr: 'meta', attr_requested: null, attr_missing: false };
@@ -6061,7 +6073,7 @@ async function adRows(env, acct, from, to, opts = {}) {
     const isVideo = (r.v3 || 0) > 0 || (r.vplays || 0) > 0;
     const media = r.media_type || (isVideo ? 'video' : 'image');
     return {
-      ad_id: r.ad_id, name: r.name || r.ad_id, status: r.status || null,
+      ad_id: r.ad_id, name: r.name || r.ad_id, status: r.status || null, asset_key: r.asset_key || null,
       spend: r.spend, revenue, purchases,
       roas: r.spend ? revenue / r.spend : null,
       cpa: purchases ? r.spend / purchases : null,
@@ -6139,11 +6151,45 @@ async function adRows(env, acct, from, to, opts = {}) {
      and recency have no such problem and rank everything. */
   const RATIO = new Set(['roas', 'cpa', 'ctr', 'cpm', 'hook', 'hold', 'completion', 'frequency']);
   const sort = opts.sort || 'spend';
+  let best = null;
+  if (sort === 'best') {
+    /* One row per creative. The ad with the most sales stands for the group
+       (its name, thumbnail and copy); money is summed; the delivery rates are
+       re-weighted by impressions so a copy with 200 impressions cannot set the
+       hook rate of a creative that had 600,000. */
+    const groups = new Map();
+    for (const r of list) {
+      const k = r.asset_key || 'ad:' + r.ad_id;
+      const g = groups.get(k);
+      if (!g) { groups.set(k, { lead: r, all: [r] }); continue; }
+      g.all.push(r);
+      if ((r.purchases || 0) > (g.lead.purchases || 0)) g.lead = r;
+    }
+    const line = cpaBasis ? cpaBasis * BEST_CPA_MULT : null;
+    const merged = [...groups.values()].map(({ lead, all }) => {
+      if (all.length === 1) return { ...lead, copies: 1, ad_ids: [lead.ad_id] };
+      const sum = k => all.reduce((n, r) => n + (r[k] || 0), 0);
+      const wavg = k => { let w = 0, v = 0; for (const r of all) if (r[k] != null) { w += r.impressions || 0; v += r[k] * (r.impressions || 0); } return w ? v / w : lead[k]; };
+      const spend = sum('spend'), revenue = sum('revenue'), purchases = sum('purchases'), impressions = sum('impressions');
+      return { ...lead, spend, revenue, purchases, impressions,
+        roas: spend ? revenue / spend : null, cpa: purchases ? spend / purchases : null,
+        aov: purchases ? revenue / purchases : null,
+        hook: lead.is_video ? wavg('hook') : null, ctr: wavg('ctr'), cpm: impressions ? spend / impressions * 1000 : null,
+        share: totalSpend ? spend / totalSpend : 0,
+        created: all.map(r => r.created).filter(Boolean).sort()[0] || lead.created,
+        copies: all.length, ad_ids: all.sort((a, b) => (b.purchases || 0) - (a.purchases || 0)).map(r => r.ad_id) };
+    });
+    const just = merged.filter(r => (r.purchases || 0) >= BEST_MIN_SALES && (line == null || (r.cpa != null && r.cpa <= line)));
+    best = { min_sales: BEST_MIN_SALES, cpa_mult: BEST_CPA_MULT, cpa_line: line,
+      basis: targetCpa ? 'target_cpa' : acctCpa ? 'actual_cpa' : null,
+      creatives: merged.length, missed_on_cost: merged.filter(r => (r.purchases || 0) >= BEST_MIN_SALES && !just.includes(r)).length };
+    list = just;
+  }
   if (RATIO.has(sort)) list = list.filter(r => r.material);
   if (sort === 'hook' || sort === 'hold' || sort === 'completion') list = list.filter(r => r.is_video);
 
   const dir = sort === 'cpa' || sort === 'cpm' || sort === 'frequency' ? 1 : -1;  // lower is better
-  const key = sort === 'newest' ? (r => -(r.age ?? 1e9)) : (r => r[sort]);
+  const key = sort === 'newest' ? (r => -(r.age ?? 1e9)) : sort === 'best' ? (r => (r.purchases || 0) - (r.cpa || 0) / 1e6) : (r => r[sort]);
   list = list.slice().sort((a, b) => {
     const av = key(a), bv = key(b);
     if (av == null && bv == null) return 0;
@@ -6164,7 +6210,7 @@ async function adRows(env, acct, from, to, opts = {}) {
     total_spend: totalSpend,
     shown_spend: top.reduce((n, r) => n + r.spend, 0),
     floor, floor_basis: floorBasis, floor_mult: floorMult,
-    min_purchases: MIN_RANK_PURCHASES, acct_cpa: acctCpa, target_cpa: targetCpa, sort,
+    min_purchases: MIN_RANK_PURCHASES, acct_cpa: acctCpa, target_cpa: targetCpa, sort, best,
     // false under a custom threshold: sales are not a second way in there.
     sales_route: salesRoute,
     // How much of the account this ranking actually saw. "Showing 8 of 12" is
