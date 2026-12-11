@@ -60,3 +60,15 @@ ok('welcome sends a levels server to #get-set-up', () => {
   assert.ok(!welcomeText(['<@1>'], 's', ch, false).includes('<#5>'));
 });
 console.log(`dclevels: ${n} passed`);
+
+/* GoAffPro top sellers cadence (2026-12-11): every second Monday from Dec 14. */
+{
+  const { gapTopDue } = await import('./src/trybe.js');
+  const assert = (await import('node:assert')).default;
+  assert.equal(gapTopDue('2026-12-14'), true);
+  assert.equal(gapTopDue('2026-12-21'), false);
+  assert.equal(gapTopDue('2026-12-28'), true);
+  assert.equal(gapTopDue('2027-01-11'), true);
+  assert.equal(gapTopDue('2026-12-07'), false);
+  console.log('gapTopDue ok');
+}

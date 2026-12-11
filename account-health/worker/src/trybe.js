@@ -1600,7 +1600,79 @@ export async function discordLevelsTick(env, d) {
     await putSetting(env, stamp, today);
     try { const r = await discordLevels(env, d, act, { dry: false, today }); out.ran.push({ act, up: (r.up || []).length, down: (r.down || []).length, nudge: (r.nudge || []).length, skipped: r.skipped }); }
     catch (e) { out.errors.push(`${act}: ${e.message}`); }
+    /* Every second Monday: the GoAffPro top sellers (below). Only where GoAffPro is connected. */
+    if (gapTopDue(today) && (await gapKey(env, act))) {
+      try { const r = await gapTopPost(env, act, { dry: false, today }); out.ran.push({ act, top: (r.top || []).length, skipped: r.skipped }); }
+      catch (e) { out.errors.push(`${act} top sellers: ${e.message}`); }
+    }
   }
+  return out;
+}
+/* ---------- GoAffPro top sellers (Party Patch, Michael's prizes 2026-12-10, Cole's email 2026-12-11) ----------
+   Every second Monday (GAP_TOP_ANCHOR + 14n) from 10am Central, on a levels server with GoAffPro connected: the top 3
+   affiliates by sales in the 14 days before, called out in #level-ups. Names only, never sales counts or dollars
+   (creator Discord rule). Tagged when they are in the server. GET /api/trybe/goaffpro-top shows any window WITH counts
+   for the team: the Dec 30 custom patch contest (since=<contest start>) and the January influencer box list (min=2). */
+const GAP_TOP_ANCHOR = '2026-12-14', GAP_TOP_DAYS = 14;
+const GAP_DEAD = new Set(['rejected', 'refunded', 'cancelled', 'canceled', 'voided']);
+export function gapTopDue(today) {
+  const n = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(GAP_TOP_ANCHOR + 'T12:00:00Z')) / 864e5);
+  return n >= 0 && n % GAP_TOP_DAYS === 0;
+}
+/** Sales per affiliate from GoAffPro orders created in [since, until] (days, inclusive). Returns [{ id, sales }], most first. */
+export async function gapSalesByAffiliate(env, act, since, until) {
+  const key = await gapKey(env, act); if (!key) throw new Error('GoAffPro is not connected for this brand.');
+  const counts = new Map(); let sinceId = 0;
+  for (let page = 0; page < 40; page++) {
+    const q = `created_at_min=${since}T00:00:00Z&created_at_max=${until}T23:59:59Z&fields=id,affiliate_id,status&limit=250${sinceId ? `&since_id=${sinceId}` : ''}`;
+    const j = await gapGet(key, `/admin/orders?${q}`);
+    const rows = (j && j.orders) || [];
+    for (const o of rows) {
+      const a = o.affiliate_id != null ? String(o.affiliate_id) : '';
+      if (!a || a === '0' || GAP_DEAD.has(String(o.status || '').toLowerCase())) continue;
+      counts.set(a, (counts.get(a) || 0) + 1);
+    }
+    if (rows.length < 250) break;
+    sinceId = Math.max(...rows.map(o => +o.id || 0)); if (!sinceId) break;
+  }
+  return [...counts].map(([id, sales]) => ({ id, sales })).sort((x, y) => y.sales - x.sales);
+}
+async function gapNames(env, act, ids) {
+  const key = await gapKey(env, act), out = new Map();
+  for (const id of ids) {
+    const j = await gapGet(key, `/admin/affiliates?id=${encodeURIComponent(id)}&fields=${GAP_FIELDS}`).catch(() => null);
+    const a = ((j && j.affiliates) || []).find(x => String(x.id) === String(id));
+    const first = a ? (a.first_name || String(a.name || '').split(' ')[0] || '') : '', last = a ? (a.last_name || String(a.name || '').split(' ').slice(1).join(' ')) : '';
+    out.set(String(id), { name: first ? `${first}${last ? ' ' + last[0] + '.' : ''}` : 'An affiliate', email: a ? a.email : null });
+  }
+  return out;
+}
+/** The team view (counts shown, never posted): top sellers in a window, optionally only those at `min` sales or more. */
+export async function gapTop(env, act, { since, until, min = 1, limit = 25 } = {}) {
+  const rows = (await gapSalesByAffiliate(env, act, since, until)).filter(r => r.sales >= min).slice(0, limit);
+  const names = await gapNames(env, act, rows.map(r => r.id));
+  return { act, since, until, min, top: rows.map(r => ({ ...r, ...names.get(r.id) })) };
+}
+/** The #level-ups post for the last 14 days. dry = the text only. */
+export async function gapTopPost(env, act, { dry = true, today } = {}) {
+  await ensureDcTables(env);
+  today = today || new Date().toISOString().slice(0, 10);
+  const dcd = await dcDoc(env, act);
+  if (!dcd || !dcd.channels || !dcd.channels[LEVELUP_CHANNEL]) return { act, skipped: 'no #level-ups channel' };
+  const until = addDays(today, -1), since = addDays(today, -GAP_TOP_DAYS);
+  const rows = (await gapSalesByAffiliate(env, act, since, until)).slice(0, 3);
+  if (!rows.length) return { act, since, until, top: [], skipped: 'no affiliate sales in the window' };
+  const names = await gapNames(env, act, rows.map(r => r.id));
+  const inServer = new Map(((await env.DB.prepare(`SELECT creator_id, discord_id FROM p_dc_member WHERE act_id = ?1 AND removed_at IS NULL AND source = 'goaffpro' AND discord_id IS NOT NULL`).bind(act).all()).results || [])
+    .map(m => [String(m.creator_id).replace(/^gap_/, ''), m.discord_id]));
+  const top = rows.map(r => ({ id: r.id, name: names.get(r.id).name, discord_id: inServer.get(r.id) || null }));
+  const prize = (await getSetting(env, `goaffproTopPrize:${act}`)) || 'a 25 pack of patches';
+  const lines = top.map((t, i) => `${['🥇', '🥈', '🥉'][i]} ${t.discord_id ? `<@${t.discord_id}>` : `**${t.name}**`}`);
+  const text = noDash(`🏆 **Top sellers, last two weeks**\n${lines.join('\n')}\n\nEach of you wins ${prize}. We'll reach out to send it. Next leaderboard in two weeks: share your link and your code!`);
+  if (dry) return { act, since, until, top, text };
+  await dcHookSay(env, act, dcd, LEVELUP_CHANNEL, text, null, null, { users: top.map(t => t.discord_id).filter(Boolean) });
+  const out = { act, since, until, top, posted: today };
+  await putSetting(env, `goaffproTop:${act}`, JSON.stringify(out)).catch(() => {});
   return out;
 }
 /** Everyone on the live roster with where they stand (for the launch list and Locus). */
@@ -1852,6 +1924,17 @@ export async function handleTrybe(request, env, url, path, json, h) {
       }
       if (request.method === 'DELETE') { await putSetting(env, `goaffpro:${act}`, ''); return json({ ok: true, connected: false }); }
       return json({ act, connected: !!(await gapKey(env, act)) });
+    }
+    /* GoAffPro top sellers (2026-12-11). GET = the team view with counts: ?since=&until= (days) &min= (2 = the January
+       influencer box list). GET ?post=1 = the #level-ups text for the last 14 days (dry); POST = post it now. */
+    if (path === '/api/trybe/goaffpro-top') {
+      const q = url.searchParams, today = d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10);
+      try {
+        if (request.method === 'POST' || q.get('post')) return json(await gapTopPost(env, act, { dry: request.method !== 'POST' || !!b.dry, today }));
+        const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
+        const until = day(q.get('until')) || addDays(today, -1), since = day(q.get('since')) || addDays(until, -29);
+        return json(await gapTop(env, act, { since, until, min: Math.max(1, +q.get('min') || 1) }));
+      } catch (e) { return json({ error: e.message }, 400); }
     }
     /* Creator Discord talk (2026-11-13): the brand's switch, the one-time welcome for everyone already in, and today's
        question now (preview = the team-only #winners-preview channel, to check how it looks). */
