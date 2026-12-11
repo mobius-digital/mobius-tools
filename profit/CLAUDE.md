@@ -443,6 +443,20 @@ profit/
   owner `POST /api/shopify/pixel {act, on}`. Events go to the separate worker `track/worker` (locus-track, its own D1
   `PX`, Queue, R2); profit never reads `PX`. customers/redact and shop/redact also queue a row in `lc_redact_queue`
   for that worker. Never store an IP, a user agent string, a raw email or a query key outside KEEP_KEYS.
+- **2026-12-11: the pixel was never on because its app version was never released (third time a TOML sat undeployed).**
+  The live version was still mobius-profit-13 (Dec 1, before the pixel), so every store read `scopes_ok: false` and the
+  Turn on button could not work. `shopify app deploy` had also never built: the theme extension needs a `locales/`
+  folder, and since 2026-12-08 Shopify refuses a public app with a theme extension that has no
+  `[network_access] allowed_sources` (empty list here: the embed only calls the store's own /cart/update.js; the strict
+  sandbox pixel is outside that rule). Released **mobius-profit-14** (`shopify app deploy --no-release`, then
+  `shopify app release --version=`; the `uid` lines in both extension tomls are from that deploy). **After any change to
+  `shopify.app.toml` or `extensions/`: deploy, then `shopify app versions list` must show the new version active.**
+  A store still has to ALLOW the two optional scopes once (a person presses Turn on visit tracking in the app and
+  approves Shopify's box; no API can grant scopes). From then on nothing is manual: `pixelAuto` (shoppixel.js) switches
+  the pixel on from the `app/scopes_update` webhook and the app's scopes call, only on the change from not granted to
+  granted, so a pixel someone switched off stays off. The theme embed is NOT required: the pixel alone records visits
+  and joins orders (join sources 1 and 2, checkout_completed and checkout token); the embed adds the cart attribute
+  fallback (source 3) and the first-touch cookie. The app cannot switch the embed on itself (that needs write_themes).
 - **Shopify webhooks are configured in `profit/shopify.app.toml`, not in a dashboard
   form.** Cole went looking for the form and there isn't one any more; `shopify app
   deploy` pushes the scopes and webhook subscriptions from that file. `embedded` is TRUE
