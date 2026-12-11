@@ -47,7 +47,7 @@
 import { brandSeries, colOf, noDash } from './morningreport.js';
 import { eligible } from './colemorning.js';
 import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesource.js';
-import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign } from './buyingcalls.js';
+import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign, DROP_DAYS } from './buyingcalls.js';
 import { shopChannelDays, sumDays, channelLabel } from './dailychannels.js';
 import { buildLaunch, handleLaunchPost } from './buyinglaunch.js';
 
@@ -374,7 +374,24 @@ export const BRAND_HOLDS = {
   brand_ice_and_gold: { handsOff: 'Fela runs Ice & Gold buying herself. Read only here.' },
   /* Cole, Dec 11: on Lucky a creator comes off only after the creator review, so the engine's offs are suggestions */
   brand_lucky_golf: { creatorOffs: 'suggest' },
+  /* Cole, Dec 11: the Mystery Box offer (live Dec 8) runs in a campaign first used in November, so neither its age nor
+     its name says "new". It is a new drop: keep the budget, change the ads. The protection ends DROP_DAYS after `from`. */
+  brand_grunk_dolfer: { drops: [{ id: '120251274010350115', from: '2026-12-08' }] },
 };
+/** The seeded drop campaigns still inside their DROP_DAYS on a day. Pure. */
+export const seedDrops = (seed, today) => ((seed && seed.drops) || []).filter(x => !today || !x.from || (Date.parse(`${today}T12:00:00Z`) - Date.parse(`${x.from}T12:00:00Z`)) / 864e5 <= DROP_DAYS).map(x => String(x.id));
+/** Budgets that already moved today, from the Change Log (newest first): 'campaign:<id>' | 'adset:<id>' -> { from, to }.
+ *  The engine gives those no second raise or cut the same day. Pure. */
+export function movedToday(changes, today) {
+  const out = {};
+  for (const c of changes || []) {
+    if (c.what !== 'budget' || c.from == null || c.to == null || c.from === c.to || !(c.level === 'campaign' || c.level === 'adset')) continue;
+    if (ymdC(c.at) !== today) continue;
+    const k = `${c.level}:${c.object_id}`;
+    if (!out[k]) out[k] = { from: c.from, to: c.to, at: c.at };
+  }
+  return out;
+}
 /** A blind brand: Triple Whale credits Meta nothing on real spend, so a call from it would be a guess. */
 function blindOf(a, campaigns, G) {
   const t = campaigns.reduce((s, c) => { for (const x of c.sets) { s.spend += x.d7.spend; s.sales += x.d7.sales; } return s; }, { spend: 0, sales: 0 });
@@ -402,7 +419,8 @@ async function coreOf(env, d, a, fresh) {
     /* Meta credited revenue per sale over 7 days: turns a ROAS goal into dollars a sale */
     const t7 = campaigns.reduce((s, c) => { for (const x of c.sets) { s.rev += x.d7.revenue; s.sales += x.d7.sales; } return s; }, { rev: 0, sales: 0 });
     const seed = BRAND_HOLDS[a.act_id] || {};
-    const G = goalFor(a, { ...(seed.noCut ? { no_cuts: seed.noCut } : {}), ...(seed.handsOff ? { hands_off: seed.handsOff } : {}), ...(seed.creatorOffs ? { creator_offs: seed.creatorOffs } : {}), ...(doc || {}) }, { aov: t7.sales > 0 ? t7.rev / t7.sales : null });
+    const drops = seedDrops(seed, today);
+    const G = goalFor(a, { ...(seed.noCut ? { no_cuts: seed.noCut } : {}), ...(seed.handsOff ? { hands_off: seed.handsOff } : {}), ...(seed.creatorOffs ? { creator_offs: seed.creatorOffs } : {}), ...(drops.length ? { drop_campaigns: drops } : {}), ...(doc || {}) }, { aov: t7.sales > 0 ? t7.rev / t7.sales : null });
     /* the brand's MER channels: their sales count on top of the online store (their ad spend is already in all spend) */
     let chan = null;
     if (G.merChannels.length) { try { const days = await shopChannelDays(env, a.act_id, from, y); if (days) chan = days; else errors.push('MER channels: the orders by channel could not be read, so store MER is the online store only.'); } catch (e) { errors.push(`MER channels: ${e.message}`); } }
@@ -412,7 +430,9 @@ async function coreOf(env, d, a, fresh) {
     const extra = { y: extraOf(ranges.y), d3: extraOf(ranges.d3), d7: extraOf(ranges.d7) };
     const merOf = (w, k) => (w ? { mer: w.mer, mer_all: extra[k] && w.spend > 0 ? (w.sales + extra[k].sales) / w.spend : null } : null);
     const store = { y: merOf(stY, 'y'), d3: merOf(st3, 'd3'), d7: merOf(st, 'd7'), channels: chan ? G.merChannels : [] };
-    const engine = callsFor({ goal: G, store, today, campaigns, blind: tree ? blindOf(a, campaigns, G) : null });
+    /* budgets that already moved today (anyone, Locus or Ads Manager): no second raise or cut on them today */
+    const moved = tree ? movedToday(await changesSince(env, a, `${y}T00:00:00Z`, tree.index || { camps: {}, sets: {} }, errors).catch(() => null), today) : {};
+    const engine = callsFor({ goal: G, store, today, campaigns, moved, blind: tree ? blindOf(a, campaigns, G) : null });
     return { st, stY, st3, store, extra, goal: G, engine, campaigns, index: (tree && tree.index) || { camps: {}, sets: {} }, moves: movesFrom(engine.calls), holders: (tree && tree.holders) || [], errors };
   }, CORE_MS);
 }
@@ -847,6 +867,7 @@ export function accountOf(core, changes, { now, today } = {}) {
     const writeOn = id => call && call.writes.find(w => w.object === String(id));
     const setPill = s => {
       const w = writeOn(s.id);
+      if (call && call.nodata) return PILL.nodata;
       if (w) return w.kind === 'budget' && w.to > w.from ? PILL.raise : PILL.cut;
       if (!(s.d7 && s.d7.spend > 0)) return PILL.thin;
       const j = judge(s, G);
