@@ -199,7 +199,9 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   assert.ok(winRow.byClass('em7-ext').some(a => /flow\/w\/edit/.test(a.getAttribute('href'))), 'Win back opens that flow in Klaviyo');
   assert.ok(!/A person/.test(page.textContent), 'no "A person" label');
   const titles = page.byClass('l7-card').map(c => (c.querySelector('h2') || { textContent: '' }).textContent);
-  for (const t of ['Campaigns vs flows', 'Top campaigns', 'Top flows', 'Coming up', 'Best times to send']) assert.ok(titles.includes(t), t);
+  for (const t of ['Campaigns vs flows', 'Top campaigns', 'Top flows', 'Coming up']) assert.ok(titles.includes(t), t);
+  /* the tab cuts (Dec 10 2026): Best times to send lives on Themes and tests only */
+  assert.ok(!titles.includes('Best times to send'), 'no second Best times to send');
   assert.ok(!titles.some(t => /Email or SMS: which/.test(t)), 'no second split card');
   /* the core flows: a two-column list, every row opens in Klaviyo, Win back included */
   const core = page.byClass('em7-core')[0];
@@ -209,7 +211,7 @@ await ok('Overview: the answer first (question small), two tiles, the store with
   /* cards on the page range carry no date pill (the chip bar says it); a 90-day card does */
   const pills = page.byClass('l7-win').map(e => e.textContent);
   assert.ok(!pills.includes('Nov 21 to 23'), 'no pill repeats the chip bar');
-  assert.match(page.textContent, /not when people bought/, 'the send-time view says it is send time');
+  /* the send-time view (and its "not when people bought" line) moved to Themes and tests with Best times to send */
   unlook();
 });
 await ok('Campaigns: sales per send as a chart first, the newest sends as pictures, every send as a table with its lists', () => {
@@ -480,18 +482,19 @@ await ok('the old look has no Calendar: #/.../email/calendar normalises to Overv
   const { normalise } = await import('../router.js');
   assert.equal(normalise({ view: 'brand', brand: 'northlake-golf', line: 'email', tab: 'calendar' }).tab, 'overview');
   look(true);
-  assert.equal(normalise({ view: 'brand', brand: 'northlake-golf', line: 'email', tab: 'calendar' }).tab, 'calendar');
+  /* the tab cuts (Dec 10 2026): the new look's Calendar lives inside Campaigns */
+  assert.equal(normalise({ view: 'brand', brand: 'northlake-golf', line: 'email', tab: 'calendar' }).tab, 'campaigns');
   unlook();
   assert.match(src('calendar.js'), /if \(!isV7\(\)\) \{ try \{ location\.replace\(String\(location\.hash\)\.replace\('\/email\/calendar', '\/email\/overview'\)\)/);
 });
 
 /* ---------- the menu label, and the old look unchanged ---------- */
-await ok('menu: the new look reads "Email / SMS" with Overview, Calendar, Campaigns, Flows', () => {
+await ok('menu: the new look reads "Email / SMS" with Overview, Campaigns, Flows, Themes and tests, Health', () => {
   look(true);
   assert.ok(isV7());
   const l = lineOf('email');
   assert.equal(l.label, 'Email / SMS');
-  assert.deepEqual(l.tabs.map(t => t.id), ['overview', 'calendar', 'campaigns', 'flows', 'themes', 'health', 'tests']);
+  assert.deepEqual(l.tabs.map(t => t.id), ['overview', 'campaigns', 'flows', 'themes', 'health']);
   unlook();
 });
 await ok('the old look is unchanged: "Email and SMS", three tabs, its own titles and draw path', async () => {

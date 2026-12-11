@@ -140,8 +140,10 @@ await ok('Groups: plain names, now against before, a sentence, and moves in and 
   assert.ok(!core.GROUPS.some(g => /klaviyo|sync/i.test(g.name + g.rule)), 'no sync, read only');
 });
 
-await ok('menu, router and Ask: six Customers tabs in the new look, the four pages built, old look falls back', () => {
-  assert.deepEqual(menu.TABS_V7.customers.map(t => t.id), ['value', 'lifecycle', 'retention', 'paths', 'groups', 'overlap']);
+await ok('menu, router and Ask: four Customers tabs in the new look (the tab cuts), the pages built, old look falls back', () => {
+  assert.deepEqual(menu.TABS_V7.customers.map(t => t.id), ['value', 'repeat', 'paths', 'groups']);
+  assert.deepEqual(menu.TABS_V7.customers.map(t => t.label), ['Overview', 'Repeat buyers', 'What they buy next', 'Groups']);
+  assert.ok(BUILT.has('customers/repeat'), 'Repeat buyers is built');
   assert.equal(menu.TABS_V7.customers[0].label, 'Overview');
   for (const k of ['lifecycle', 'retention', 'paths', 'groups']) assert.ok(BUILT.has('customers/' + k), k + ' is built');
   assert.match(src('router.js'), /'customers\/lifecycle': 'customers'/, 'the old look sends the new tabs to its Customers page');

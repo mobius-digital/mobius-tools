@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
 import { RELEASES, releasesFor, canSeeItem, isClientView, latestFor, isUnread, readSeen, markSeen, hasNew, SEEN_KEY, linkFor, linkLabel, dateWords } from '../whatsnew.js';
-import { lineOf, canOpen, CLIENT_LINES, TOP, HIDDEN_IDS, AD_PLATFORMS, ALL_CHANNELS_TAB, ORDERS_TAB, EMAIL_V7, STORE_V7, TABS_V7 } from '../menu.js';
+import { lineOf, canOpen, CLIENT_LINES, TOP, HIDDEN_IDS, AD_PLATFORMS, ALL_CHANNELS_TAB, CREDIT_TAB, EMAIL_V7, STORE_V7, TABS_V7 } from '../menu.js';
 import { BUILT } from '../router.js';
 import { APP_NAME } from '../config.js';
 import { setSession } from '../session.js';
@@ -52,7 +52,7 @@ await ok('every link is a real menu line and one of its tabs', () => {
     const line = lineOf(i.link.line);
     assert.ok(line, i.id + ': no menu line ' + i.link.line);
     const tabs = new Set([...(line.tabs || []).map(t => t.id), 'index']);
-    if (line.id === 'ads') [...AD_PLATFORMS, ALL_CHANNELS_TAB, ORDERS_TAB].forEach(t => tabs.add(t.id));
+    if (line.id === 'ads') [...AD_PLATFORMS, ALL_CHANNELS_TAB, CREDIT_TAB].forEach(t => tabs.add(t.id));
     if (line.id === 'email') EMAIL_V7.tabs.forEach(t => tabs.add(t.id));
     if (line.id === 'store') STORE_V7.tabs.forEach(t => tabs.add(t.id));
     if (line.id === 'creative') TABS_V7.creative.forEach(t => tabs.add(t.id));
