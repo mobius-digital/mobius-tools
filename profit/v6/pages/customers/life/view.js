@@ -9,8 +9,9 @@
      curveChart(points)         the come-back curve: share back by week, 1, 3, 6 and 12 months marked, ember line on its
                                 gradient, one shared tooltip, arrow keys walk the weeks
      hoverable(el, tip)         the one tooltip on hover and focus for a part of our own
-     lifeFrame(el, ctx, ...)    the page run: the customers read, grey shapes plus words, a note when data is missing
-   Color: ember for the line (the brand), ink for the click (solid) and no click (stripes), the email mark for email. */
+     lifeFrame(el, ctx, ...)    the page run: the customers read, placeholder shapes plus words, a note when data is missing
+   Color: ember for the line (the brand), an ember to ink ramp by order number for the click (solid) and no click
+   (stripes), the email mark for email. */
 
 import { h } from '../../../kit/v7-dom.js';
 import { tile, stackBar, showTip, hideTip, metricPop, stateBox, stateChip } from '../../../kit/v7.js';
@@ -22,10 +23,12 @@ import { customersFor } from '../reads.js';
 import { lifeOf, fmtOf, count, pct, money, STAGE, CLICK_PARTS } from './model.js';
 
 const ok = v => v != null && v !== '' && isFinite(+v);
-/* the click (solid) and no click (stripes) on one neutral ramp; a deeper tone per order number */
+/* the click (solid) and no click (stripes) on one ember ramp (Dec 11 2026, was grey): 1st order ember, then a deeper
+   tone per order number toward ink, so order number is one hue that steps; Meta blue, Google teal and Email violet stay
+   free for the channels */
 const TONE = ['var(--lc-1)', 'var(--lc-2)', 'var(--lc-3)'];
 const STRIPE = t => `repeating-linear-gradient(135deg, ${t} 0 3px, color-mix(in oklab, ${t} 28%, var(--surface)) 3px 7px)`;
-export const CLICK_COLOR = { ads: 'var(--lc-3)', email: 'var(--email)', none: STRIPE('var(--lc-2)') };
+export const CLICK_COLOR = { ads: 'var(--lc-1)', email: 'var(--email)', none: STRIPE('var(--lc-1)') };
 
 /** The one tooltip beside a part of our own, on hover and keyboard focus. */
 export function hoverable(el, tip) {
@@ -76,8 +79,8 @@ export function stageBar(rows, { onPick } = {}) {
     bar.append(seg);
   });
   const key = h('div', { class: 'lc-key' },
-    h('span', null, h('i', { class: 'lc-sw', style: `background:${TONE[1]}` }), 'Solid: an ad or email click came before the order'),
-    h('span', null, h('i', { class: 'lc-sw', style: `background:${STRIPE(TONE[1])}` }), 'Striped: no click'));
+    h('span', null, h('i', { class: 'lc-sw', style: `background:${TONE[0]}` }), 'Solid: an ad or email click came before the order'),
+    h('span', null, h('i', { class: 'lc-sw', style: `background:${STRIPE(TONE[0])}` }), 'Striped: no click'));
   return h('div', { class: 'lc-barw' }, h('div', { class: 'l7-well lc-well' }, bar), key);
 }
 
@@ -200,7 +203,7 @@ export function tabHref(ctx, tab) {
 }
 
 const CSS = `
-.lc { --lc-1: color-mix(in oklab, var(--ink) 30%, var(--surface)); --lc-2: color-mix(in oklab, var(--ink) 55%, var(--surface)); --lc-3: color-mix(in oklab, var(--ink) 82%, var(--surface)); }
+.lc { --lc-1: var(--ember); --lc-2: color-mix(in oklab, var(--ember) 66%, var(--ink)); --lc-3: color-mix(in oklab, var(--ember) 36%, var(--ink)); }
 .lc { grid-template-columns: minmax(0, 1fr); }
 .lc > *, .lc .l7-card > *, .lc-body > * { min-width: 0; }
 .lc .l7-card > .lc-body { padding: 0 12px 12px; display: grid; gap: 16px; }

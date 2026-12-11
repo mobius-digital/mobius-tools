@@ -2431,3 +2431,32 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 .l7-win.l7-own { display: inline-flex; align-items: center; gap: 5px; }
 .l7-win.l7-own.l7-same { display: none; }
 .l7-win.l7-own .ic { width: 12px; height: 12px; flex: none; color: var(--muted); }
+
+/* ======================= the flow chart (kit/sankey.js, Dec 11 2026) =======================
+   Bands in ink at a low mix; the picked first product and its bands in ember (one accent). Words sit beside the nodes
+   as HTML, each on a surface chip so a band under it never muddies it. */
+.l7-sk { position: relative; width: 100%; margin: 4px 0 8px; }
+.l7-sk-svg, .l7-sk-svg svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.l7-sk-l { fill: color-mix(in oklab, var(--ink) 13%, transparent); transition: fill var(--d-fast, .18s) var(--ease-out), opacity var(--d-fast, .18s) var(--ease-out); cursor: default; }
+.l7-sk-l.on { fill: color-mix(in oklab, var(--ember) 52%, transparent); }
+.l7-sk.hov .l7-sk-l:not(.hov) { opacity: .35; }
+.l7-sk-l.hov { fill: color-mix(in oklab, var(--ink) 28%, transparent); }
+.l7-sk-l.on.hov { fill: color-mix(in oklab, var(--ember) 72%, transparent); }
+.l7-sk-n { fill: color-mix(in oklab, var(--ink) 62%, var(--surface)); }
+.l7-sk-n.on { fill: var(--ember); }
+.l7-sk-n.quiet:not(.on) { fill: color-mix(in oklab, var(--ink) 30%, var(--surface)); }
+.l7-sk-t { position: absolute; transform: translateY(-50%); display: grid; gap: 1px; max-width: 29%; padding: 3px 8px; margin: 0; border: 0; border-radius: 8px;
+  background: color-mix(in oklab, var(--surface) 88%, transparent); color: var(--ink); font: inherit; font-size: var(--t1); line-height: 1.25; text-align: left; }
+.l7-sk-t.l { text-align: right; margin-right: 8px; }
+.l7-sk-t.r { margin-left: 8px; }
+.l7-sk-t b { font-weight: 650; overflow-wrap: anywhere; }
+.l7-sk-t small { color: var(--muted); font-size: var(--t1); font-variant-numeric: tabular-nums; }
+.l7-sk-t.on b { color: var(--brand-ink); }
+.l7-sk-t.on small { color: var(--ink-2); }
+button.l7-sk-t { cursor: pointer; transition: background-color var(--d-fast, .18s) ease; }
+@media (hover: hover) { button.l7-sk-t:hover { background: color-mix(in oklab, var(--ink) 7%, var(--surface)); } }
+button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
+.l7-sk.narrow .l7-sk-t { max-width: 39%; padding: 2px 4px; }
+.l7-sk.narrow .l7-sk-t b { font-size: 12px; line-height: 1.2; }
+.l7-sk.narrow .l7-sk-t small { font-size: 11px; }
+.lc-flow { min-width: 0; }

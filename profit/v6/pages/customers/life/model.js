@@ -224,6 +224,34 @@ export function pathSentence(cols) {
   if (c && cols.third.base >= MIN_PATH) s += ` Of those who then made a third order, ${pct(c.share)} added ${c.name}.`;
   return s;
 }
+/** The flow chart (kit/sankey.js): the 5 most bought first products on the left, sized by the people who came back for
+    a second order; on the right what they bought in it, the 6 biggest by name and the rest as Other products.
+    Flows under MIN_PATH people are left out, so one person never reads as a pattern. -> { left, right, links, quiet } */
+export const OTHER_NEXT = '__other';
+export function pathFlows(P, { top = 5, next = 6 } = {}) {
+  const name = id => (P.names && P.names[id]) || `Retired product (${id})`;
+  const firsts = ((P.steps && P.steps[0]) || []).slice(0, top);
+  const ids = new Set(firsts.map(x => x.id));
+  const rows = (P.rows || []).filter(r => r.step === 1 && ids.has(r.from));
+  const starting = id => (rows.find(r => r.from === id) || {}).starting || 0;
+  const kept = rows.filter(r => r.people >= MIN_PATH);
+  const inflow = {};
+  kept.forEach(r => { inflow[r.to] = (inflow[r.to] || 0) + r.people; });
+  const named = Object.entries(inflow).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, next).map(([id]) => id);
+  const keep = new Set(named);
+  const links = [];
+  for (const r of kept) {
+    const to = keep.has(r.to) ? r.to : OTHER_NEXT;
+    const l = links.find(x => x.from === r.from && x.to === to);
+    if (l) l.value += r.people; else links.push({ from: r.from, to, value: r.people });
+  }
+  const other = links.filter(l => l.to === OTHER_NEXT).reduce((t, l) => t + l.value, 0);
+  const left = firsts.map(x => ({ id: x.id, label: name(x.id), value: starting(x.id), first: x.people, sub: count(starting(x.id)) + ' of ' + count(x.people) + ' came back', short: count(starting(x.id)) + ' back' }))
+    .filter(n => links.some(l => l.from === n.id));
+  const right = [...named.map(id => ({ id, label: name(id), value: 0, sub: count(inflow[id]) + ' people' })),
+    ...(other ? [{ id: OTHER_NEXT, label: 'Other products', value: 0, sub: count(other) + ' people' }] : [])];
+  return { left, right, links: links.filter(l => left.some(n => n.id === l.from)), quiet: [OTHER_NEXT] };
+}
 /** The path table: started with, next bought, people, share of who started there (5 or more people). */
 export function pathRows(P, step = 1) {
   const name = id => (P.names && P.names[id]) || `Retired product (${id})`;

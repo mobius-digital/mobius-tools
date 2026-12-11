@@ -327,7 +327,7 @@ export const TITLES_V7 = {
   'creators/overview': 'Creator program', 'creators/review': 'Creator videos to review',
   'creators/videos': 'Creator videos running as ads', 'creators/people': 'Every creator',
   'email/overview': 'What email and texts sell', 'email/campaigns': 'Every email and text we sent',
-  'email/flows': 'Automatic emails (flows)', 'email/themes': 'Offers, subject lines and tests', 'email/health': 'Email list health',
+  'email/flows': 'Automatic emails (flows)', 'email/themes': 'Offers, subject lines and tests', 'email/health': 'Email list health', 'email/growth': 'Where new subscribers come from',
   'store/sales': 'Store sales', 'store/products': 'Products and what sells together', 'store/offers': 'Discounts and offers',
   'store/website': 'Website visits and sales', 'store/funnel': 'Where shoppers drop off',
   'customers/value': 'What a customer is worth', 'customers/repeat': 'Who comes back to buy again',
