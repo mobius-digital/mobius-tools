@@ -4345,7 +4345,11 @@ async function renderAdShare(token) {
    The ratio sorts are filtered to MATERIAL ads server-side; the footer always
    states how many were considered and how much spend is on screen, because a
    "top 8 by ROAS" that quietly dropped 90% of spend is a lie of omission. */
-const CB = { sort: 'spend', fmt: '', limit: 8, attr: (localStorage.getItem('pf_cb_attr') || 'lastPlatformClick').replace(/^meta$/, 'lastPlatformClick'), run: 0,
+const CB = { sort: 'spend', fmt: '', limit: 8,
+  /* Best ads keeps its OWN window (30 days, 90 days, 12 months, all time) instead
+     of the page period: the question is "what has worked", which is a year, not
+     the 30 days the rest of the page defaults to. */
+  bestWin: localStorage.getItem('pf_cb_best_win') || '365', attr: (localStorage.getItem('pf_cb_attr') || 'lastPlatformClick').replace(/^meta$/, 'lastPlatformClick'), run: 0,
   /* THE QUALIFYING THRESHOLD, as a multiple of the brand's GOAL CPA.
      A multiple rather than a dollar figure because it means the same thing in
      every account: "this ad has had enough budget to have hit target N times".
@@ -4394,7 +4398,7 @@ const CB_ATTR = [
    currently in force rather than leaving the reader to guess. */
 const RATIO_SORTS = new Set(['roas', 'cpa', 'ctr', 'cpm', 'hook', 'hold', 'completion', 'frequency']);
 const CB_SORTS = [
-  ['spend', 'Spend'], ['roas', 'ROAS'], ['cpa', 'CPA'], ['purchases', 'Purchases'],
+  ['best', 'Best ads'], ['spend', 'Spend'], ['roas', 'ROAS'], ['cpa', 'CPA'], ['purchases', 'Purchases'],
   ['hook', 'Hook rate'], ['hold', 'Hold rate'], ['ctr', 'Link CTR'], ['cpm', 'CPM'], ['newest', 'Newest'],
 ];
 
@@ -4411,9 +4415,47 @@ async function cbRulesFor(act) {
 /* opts (all optional, remembered on the host for internal re-renders):
    fresh: { get(), set(v) } puts the "an ad is new for" picker under More options;
    notes: an element for the "How these numbers work" disclosure (else it goes in host). */
+const CB_BEST_WINS = [['30', '30 days'], ['90', '90 days'], ['365', '12 months'], ['all', 'All time']];
+/* Best ads tags. Words in the ad, not guesses: a sale ad says the deal, and a warm
+   ad sits in a set aimed at people who already know the brand, which is why its
+   cost per sale looks too good to copy cold. */
+const cbIsSale = a => /\b(bogo|black friday|cyber monday|\d+\s*% off|half off|sale|free (belt|hat|gift|shipping)|buy one|get one free)\b/i.test([a.headline, a.body, a.description, a.name].filter(Boolean).join(' '));
+const cbIsWarm = a => /\b(warm|early access|retarget\w*|past buyers?|visitors|engagers|giveaway entrants|vip)\b/i.test([a.adset, a.campaign].filter(Boolean).join(' '));
+const cbFileName = (a, ext) => (String(a.name || a.ad_id).replace(/[^\w .-]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || a.ad_id) + '.' + ext;
+async function cbSave(blob, name) {
+  const u = URL.createObjectURL(blob), l = document.createElement('a');
+  l.href = u; l.download = name; document.body.appendChild(l); l.click(); l.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 4000);
+}
+/* The file behind an ad: the video's mp4, or the full-size image. A partnership
+   video lives on the creator's page and Meta will not hand over the file, so it
+   says that instead of failing quietly. */
+async function cbDownload(a) {
+  if (a.is_video) {
+    if (a.partnership) throw new Error('Partnership video: Meta keeps the file on the creator’s page. Ask the creator for it.');
+    const v = await adVideoUrl(a.ad_id);
+    if (!v || !v.src) throw new Error('Meta gave no file for this video.');
+    try { const r = await fetch(v.src); if (!r.ok) throw 0; return cbSave(await r.blob(), cbFileName(a, 'mp4')); }
+    catch { window.open(v.src, '_blank', 'noopener'); return; }   // the browser saves it from the tab
+  }
+  const r = await fetch(`${AH_URL}/api/ad-original?ad=${encodeURIComponent(a.ad_id)}`, { headers: { Authorization: 'Bearer ' + S.tok } });
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.error || 'Could not get the image.'); }
+  return cbSave(await r.blob(), cbFileName(a, 'jpg'));
+}
+
 async function renderCreativeBrowser(host, act, range, opts) {
   opts = opts || host._cbOpts || {};
   host._cbOpts = opts;
+  // A best-ads window must never leak into the other sorts when someone switches back.
+  if (range.preset === 'best' && host._pageRange) range = host._pageRange;
+  const isBest = CB.sort === 'best';
+  if (isBest) {
+    host._pageRange = range;
+    // Same "ending yesterday" as the page period, only longer.
+    const to = range.to;
+    const back = n => { const f = new Date(to + 'T12:00:00'); f.setDate(f.getDate() - (n - 1)); return ymd(f); };
+    range = { from: CB.bestWin === 'all' ? '2015-01-01' : back(+CB.bestWin || 365), to, preset: 'best' };
+  }
   /* RE-RENDERS KEEP THE PAGE WHERE IT IS. Swapping the grid for a one-line
      "Loading" card collapsed the page and threw the reader back to the top on
      every sort change; the old cards stay, dimmed, until the new ones land. */
@@ -4421,7 +4463,7 @@ async function renderCreativeBrowser(host, act, range, opts) {
   else host.innerHTML = '<div class="card"><span class="hint">Loading ads…</span></div>';
   let d;
   const q = `act=${encodeURIComponent(act)}&from=${range.from}&to=${range.to}`
-    + `&sort=${CB.sort}&limit=${CB.limit}&attr=${encodeURIComponent(CB.attr)}`
+    + `&sort=${CB.sort}&limit=${isBest ? Math.max(CB.limit, 20) : CB.limit}&attr=${encodeURIComponent(CB.attr)}`
     + `${CB.fmt ? '&format=' + encodeURIComponent(CB.fmt) : ''}`
     + (CB.minSpend != null ? `&min_spend=${CB.minSpend}` : `&mult=${CB.mult}`);
   let rules = {};
@@ -4478,14 +4520,16 @@ async function renderCreativeBrowser(host, act, range, opts) {
       <div class="ad-body">
         <div class="cb-top"><span class="ad-name" title="${esc(a.name)}">${esc(a.name)}</span>${v ? `<span class="vd ${v[0]}" title="${esc(v[2])}">${v[1]}</span>` : ''}</div>
         <div class="cb-nums">
-          ${num('Spend', money(a.spend))}
+          ${isBest ? num('Sales', String(Math.round(a.purchases || 0)), 'good', `Triple Whale sales (${attrLabel(d.attr)}) over the window${a.copies > 1 ? `, across all ${a.copies} copies of this creative` : ''}`) : num('Spend', money(a.spend))}
           ${num('CPA', a.cpa != null ? money(a.cpa) : (a.spend > 0 ? 'no sales' : ' - '),
             a.cpa == null ? (a.spend > 0 ? 'bad' : '') : goal ? (a.cpa <= goal ? 'good' : a.cpa > cutLine ? 'bad' : '') : '')}
           ${num('ROAS', a.roas != null ? fmtX(a.roas) : ' - ')}
-          ${a.is_video ? num('Hook', pct(a.hook), band(a.hook, 0.20, 0.30).replace(' ok', '').trim(), 'Share of impressions that watched 3 seconds. 30% or more is strong, under 20% is low.')
+          ${isBest ? num('Spend', money(a.spend))
+            : a.is_video ? num('Hook', pct(a.hook), band(a.hook, 0.20, 0.30).replace(' ok', '').trim(), 'Share of impressions that watched 3 seconds. 30% or more is strong, under 20% is low.')
             : num('Link CTR', pct(a.ctr), '', 'Link clicks divided by impressions')}
         </div>
-        <div class="cb-foot">${a.partnership ? `<span class="catpill part" title="A partnership ad: the creative lives on the partner's own page, not ours. Meta will not release the video file for these, so pressing play opens Meta's preview of the post instead.">Partnership</span>` : ''}
+        <div class="cb-foot">${isBest ? `${a.copies > 1 ? `<span class="catpill" title="The same creative ran as ${a.copies} ads. Their sales and spend are added together here.">${a.copies} copies</span>` : ''}${cbIsWarm(a) ? '<span class="catpill" title="Ran to people who already know the brand, so its cost per sale is lower than a cold ad would get. Good for ideas, not a bar to hold new ads to.">Warm audience</span>' : ''}${cbIsSale(a) ? '<span class="catpill" title="Sells a sale or offer. Remake it with the current offer.">Sale ad</span>' : ''}
+          <button type="button" class="lnk tiny cb-dl" data-dl="${esc(a.ad_id)}" title="${a.is_video && a.partnership ? 'Partnership video: the file stays on the creator’s page' : 'Download the file'}">Download</button>` : ''}${a.partnership ? `<span class="catpill part" title="A partnership ad: the creative lives on the partner's own page, not ours. Meta will not release the video file for these, so pressing play opens Meta's preview of the post instead.">Partnership</span>` : ''}
           ${a.material_by === 'sales' ? `<span class="tiny" title="Too small to clear the spend bar, but it has made enough sales for the ratio to mean something, so it is ranked anyway">ranked on sales</span>`
             : a.material ? '' : '<span class="tiny" title="Below the spend bar and under 3 sales, so it is left out of the ratio sorts">low spend</span>'}
           <span style="flex:1"></span><span class="ad-open tiny">Details →</span></div>
@@ -4571,7 +4615,7 @@ async function renderCreativeBrowser(host, act, range, opts) {
         </span></span>
     </div>
     <div class="cb-more" id="cbMore"${CB.more ? '' : ' hidden'}>
-      <div class="cb-opt"><label class="cb-l">Show the top ${sel('limit', [4, 8, 12, 20].map(n => [n, n + ' ads']), CB.limit)}</label>
+      <div class="cb-opt"><label class="cb-l">Show the top ${sel('limit', (isBest ? [20, 40] : [4, 8, 12, 20]).map(n => [n, n + ' ads']), isBest ? Math.max(CB.limit, 20) : CB.limit)}</label>
         <span class="tiny">How many cards to show.</span></div>
       <div class="cb-opt"><label class="cb-l">Revenue from ${sel('attr', CB_ATTR, CB.attr)}</label>
         <span class="tiny">The Triple Whale attribution model. Changes purchases, revenue, ROAS and CPA.</span></div>
@@ -4585,7 +4629,11 @@ async function renderCreativeBrowser(host, act, range, opts) {
       <div class="cb-opt"><label class="cb-l cb-lock"><input type="checkbox" id="cbLock"${CB.lock ? ' checked' : ''}> Lock shared view</label>
         <span class="tiny">On: a link made with Share shows exactly this view, and the client cannot re-sort or filter it.</span></div>
     </div>
-    ${d.attr_missing ? '' : `<p class="cb-legend">${goal
+    ${isBest && !d.attr_missing ? `<div class="cb-best"><div class="row" style="gap:6px;margin:0 0 8px">${CB_BEST_WINS.map(([v, l]) => `<button type="button" class="chip${CB.bestWin === v ? ' on' : ''}" data-cbbest="${v}">${l}</button>`).join('')}</div>
+      <p class="cb-legend" style="margin:0">${d.best && d.best.cpa_line
+        ? `The most sales, at least <b>${d.best.min_sales}</b>, at no more than <b>${fmtMoney(d.best.cpa_line, cur)}</b> a sale (${d.best.cpa_mult}x the ${d.best.basis === 'target_cpa' ? `<a href="#" class="cb-goal" data-goals="${esc(act)}">${fmtMoney(goal, cur)} goal</a>` : `account’s ${fmtMoney(d.acct_cpa, cur)} actual CPA, no goal set`}). Copies of one creative count once.${d.best.missed_on_cost ? ` <span class="tiny">${d.best.missed_on_cost} more had ${d.best.min_sales}+ sales but cost too much per sale.</span>` : ''}`
+        : 'No sales in this window to build a bar on.'}</p></div>`
+    : d.attr_missing ? '' : `<p class="cb-legend">${goal
       ? `Each ad is marked <b>Scale</b>, <b>Watch</b> or <b>Cut</b> against the <a href="#" class="cb-goal" data-goals="${esc(act)}">${fmtMoney(goal, cur)} goal CPA</a>.`
       : `<a href="#" class="cb-goal" data-goals="${esc(act)}">Set a goal CPA</a> to mark each ad Scale, Watch or Cut.`}</p>`}
     ${d.attr_missing ? `<div class="notice bad" style="margin:0 0 12px"><svg class="li ni" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-alert"/></svg><div>
@@ -4596,9 +4644,9 @@ async function renderCreativeBrowser(host, act, range, opts) {
         <div class="row" style="gap:8px;margin:10px 0 0">
           <button class="btn primary" id="cbSync">Sync attribution for this window</button>
           <span class="tiny" id="cbSyncMsg"></span></div></div></div>`
-      : d.ads.length ? `<div class="ad-grid cb-grid">${d.ads.map(card).join('')}</div>` : '<div class="card"><span class="hint">No ads spent in this window.</span></div>'}
-    <p class="cb-count">Showing <b>${d.ads.length}</b> of ${d.matched} ranked ad${d.matched === 1 ? '' : 's'}${d.ads_with_spend ? ` (${d.ads_with_spend} spent in this window)` : ''}:
-      <b>${fmtK(d.shown_spend, cur)}</b> of ${fmtK(d.total_spend, cur)} spend.${CB.sort === 'hook' || CB.sort === 'hold' ? ' Video ads only on this sort.' : ''}</p>
+      : d.ads.length ? `<div class="ad-grid cb-grid">${d.ads.map(card).join('')}</div>` : `<div class="card"><span class="hint">${isBest ? 'No ad cleared the bar in this window. Try a longer one.' : 'No ads spent in this window.'}</span></div>`}
+    ${isBest ? `<p class="cb-count"><b>${d.matched}</b> of ${d.best ? d.best.creatives : d.ads_with_spend} creatives made the list${d.matched > d.ads.length ? `, top ${d.ads.length} shown` : ''}.</p>` : `<p class="cb-count">Showing <b>${d.ads.length}</b> of ${d.matched} ranked ad${d.matched === 1 ? '' : 's'}${d.ads_with_spend ? ` (${d.ads_with_spend} spent in this window)` : ''}:
+      <b>${fmtK(d.shown_spend, cur)}</b> of ${fmtK(d.total_spend, cur)} spend.${CB.sort === 'hook' || CB.sort === 'hold' ? ' Video ads only on this sort.' : ''}</p>`}
     ${opts.notes ? '' : notesHtml}`;
   if (opts.notes) opts.notes.innerHTML = notesHtml;
   const notesEl = (opts.notes || host).querySelector('.cb-notes');
@@ -4835,8 +4883,20 @@ async function renderCreativeBrowser(host, act, range, opts) {
      media on a video, which plays. Two identical-looking clicks must never do
      different things, and this is the same modal the report uses rather than a
      lookalike, so the two cannot drift apart. */
+  host.querySelectorAll('[data-cbbest]').forEach(c => c.onclick = () => {
+    CB.bestWin = c.dataset.cbbest; localStorage.setItem('pf_cb_best_win', CB.bestWin);
+    renderCreativeBrowser(host, act, range);
+  });
+  host.querySelectorAll('.cb-dl').forEach(b => b.onclick = async e => {
+    e.stopPropagation();
+    const a = d.ads.find(x => x.ad_id === b.dataset.dl); if (!a) return;
+    const was = b.textContent; b.disabled = true; b.textContent = 'Getting file…';
+    try { await cbDownload(a); b.textContent = was; }
+    catch (err) { b.insertAdjacentHTML('afterend', `<span class="tiny" style="color:var(--bad);display:block;flex-basis:100%">${esc(err.message)}</span>`); b.textContent = was; }
+    b.disabled = false;
+  });
   host.querySelectorAll('.cb-card').forEach(el => el.onclick = e => {
-    if (e.target.closest('.ad-media[data-ad]') || e.target.closest('.ad-frame')) return;
+    if (e.target.closest('.ad-media[data-ad]') || e.target.closest('.ad-frame') || e.target.closest('.cb-dl')) return;
     const a = d.ads.find(x => x.ad_id === el.dataset.ad);
     if (a) adDetailModal(a.video == null ? { ...a, video: !!a.is_video } : a, cur);
   });
