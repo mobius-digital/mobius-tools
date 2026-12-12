@@ -1,85 +1,101 @@
-/* sankey({...}): a two-column flow chart (Customers > What they buy next, Dec 11 2026). Left: where people started
-   (a first order's product); right: where they went next. A ribbon's thickness is people.
-   One accent: the picked left node and its ribbons are ember, everything else is ink at a low mix (DESIGN: ember only
-   marks what is picked). Words are HTML beside the nodes, so they never stretch with the SVG; the SVG is a ribbon
-   layer only (viewBox stretched across the width, its height in real pixels).
-   People can sit in more than one flow (one order can hold more than one product), so a node is as tall as the larger
-   of its own count and the ribbons that touch it: nothing ever overflows its node.
-   sankeyLayout is pure (tests/sankey.mjs). */
+/* sankey({...}): a flow chart in columns (Customers > Product paths, Dec 11 2026, rebuilt after Cole: "crushed, why not
+   use the entire space"). Column 1: the product in a first order; column 2: what those people bought in their second
+   order; column 3: what was new in their third. A band's thickness is people, and a band keeps the color of the first
+   product it started from all the way across (Hiro's Product Paths), so one path reads from left to right.
+   Built at the card's real width in pixels (the caller measures it): columns sit at the left edge, the middle and the
+   right edge, so the whole card is chart. Words are HTML over the bands (a chip with the card color behind it), left
+   of the last column and right of the others.
+   People can sit in more than one band (one order can hold more than one product), so a node is as tall as the largest
+   of its own count, the bands into it and the bands out of it: nothing ever overflows its node.
+   sankeyLayout is pure (tests/sankey.mjs). A phone does not get this chart (paths.js draws a ranked list instead). */
 
 import { h } from './v7-dom.js';
 import { showTip, hideTip } from './v7.js';
 
-const SLOT = 46;   // the least room a node takes, so two labels (name + one line) never touch
-const GAP = 8;
+const SLOT = 40;   // the least room a node takes, so two labels (name + one line) never touch
+const GAP = 10;
+const NW = 12;     // node width in pixels
 
-/** sankeyLayout({ left, right, links, height }) -> { nodes: { left, right }, links, H }. left / right: [{ id, value }];
-    links: [{ from, to, value }]. Positions are pixels down the plot; x is the caller's. */
-export function sankeyLayout({ left = [], right = [], links = [], height = 320, slot = SLOT, gap = GAP } = {}) {
-  const out = {}, inn = {};
-  links.forEach(l => { out[l.from] = (out[l.from] || 0) + l.value; inn[l.to] = (inn[l.to] || 0) + l.value; });
-  const sizeL = left.map(n => Math.max(n.value || 0, out[n.id] || 0));
-  const sizeR = right.map(n => Math.max(n.value || 0, inn[n.id] || 0));
+/** sankeyLayout({ cols, links, height }) -> { cols, links, H, k }.
+    cols: [[{ id, value }], ...] (ids unique across columns); links: [{ from, to, value, key }] from one column to the
+    next. key orders the bands inside a node (the first product they started from), in the order of `keys`. */
+export function sankeyLayout({ cols = [], links = [], keys = [], height = 360, slot = SLOT, gap = GAP } = {}) {
+  const out = {}, inn = {}, colOf = {}, idx = {};
+  cols.forEach((c, ci) => c.forEach((n, i) => { colOf[n.id] = ci; idx[n.id] = i; }));
+  const ls = links.filter(l => l.value > 0 && colOf[l.from] != null && colOf[l.to] === colOf[l.from] + 1);
+  ls.forEach(l => { out[l.from] = (out[l.from] || 0) + l.value; inn[l.to] = (inn[l.to] || 0) + l.value; });
+  const sizes = cols.map(c => c.map(n => Math.max(n.value || 0, out[n.id] || 0, inn[n.id] || 0)));
   const sum = a => a.reduce((t, v) => t + v, 0);
-  const total = Math.max(sum(sizeL), sum(sizeR), 1);
-  /* one pixels-per-person scale for both columns, so the same people read the same thickness on each side */
+  const total = Math.max(1, ...sizes.map(sum));
+  /* one pixels-per-person scale for every column, so the same people read the same thickness everywhere */
   const k = height / total;
-  const place = (list, sizes) => {
+  const placed = cols.map((c, ci) => {
     let y = 0;
-    return list.map((n, i) => { const hgt = Math.max(2, sizes[i] * k); const node = { ...n, size: sizes[i], y, h: hgt, outOff: 0, inOff: 0 }; y += Math.max(hgt, slot) + gap; return node; });
-  };
-  const L = place(left, sizeL), R = place(right, sizeR);
+    return c.map((n, i) => { const hgt = Math.max(2, sizes[ci][i] * k); const node = { ...n, col: ci, size: sizes[ci][i], y, h: hgt, outOff: 0, inOff: 0 }; y += Math.max(hgt, slot) + gap; return node; });
+  });
+  const at = Object.fromEntries(placed.flat().map(n => [n.id, n]));
   const end = col => (col.length ? Math.max(...col.map(n => n.y + Math.max(n.h, slot))) : 0);
-  const H = Math.ceil(Math.max(end(L), end(R)));
-  const byId = (col, id) => col.find(n => n.id === id);
-  const iL = Object.fromEntries(L.map((n, i) => [n.id, i])), iR = Object.fromEntries(R.map((n, i) => [n.id, i]));
-  /* ribbons leave a node in the order of their targets and arrive in the order of their sources: no crossing inside a node */
-  const ls = links.filter(l => byId(L, l.from) && byId(R, l.to) && l.value > 0)
-    .slice().sort((a, b) => iL[a.from] - iL[b.from] || iR[a.to] - iR[b.to]);
-  const placed = ls.map(l => ({ ...l, t: l.value * k }));
-  placed.forEach(l => { const s = byId(L, l.from); l.y0 = s.y + s.outOff; s.outOff += l.t; });
-  placed.slice().sort((a, b) => iR[a.to] - iR[b.to] || iL[a.from] - iL[b.from])
-    .forEach(l => { const d = byId(R, l.to); l.y1 = d.y + d.inOff; d.inOff += l.t; });
-  return { nodes: { left: L, right: R }, links: placed, H, k };
+  const H = Math.ceil(Math.max(0, ...placed.map(end)));
+  const ki = id => { const i = keys.indexOf(id); return i < 0 ? keys.length : i; };
+  /* bands leave a node in the order of their targets (then their start) and arrive in the order of their sources (then
+     their start): no crossing inside a node, and one start's bands sit side by side */
+  const bands = ls.map(l => ({ ...l, c0: colOf[l.from], t: l.value * k }));
+  bands.slice().sort((a, b) => a.c0 - b.c0 || idx[a.from] - idx[b.from] || idx[a.to] - idx[b.to] || ki(a.key) - ki(b.key))
+    .forEach(l => { const s = at[l.from]; l.y0 = s.y + s.outOff; s.outOff += l.t; });
+  bands.slice().sort((a, b) => a.c0 - b.c0 || idx[a.to] - idx[b.to] || idx[a.from] - idx[b.from] || ki(a.key) - ki(b.key))
+    .forEach(l => { const d = at[l.to]; l.y1 = d.y + d.inOff; d.inOff += l.t; });
+  return { cols: placed, links: bands, H, k };
 }
 
-/** A ribbon from x0 to x1: top edge y0 -> y1, t thick, curved at the middle. */
+/** A band from x0 to x1: top edge y0 -> y1, t thick, curved at the middle. */
 export const ribbon = (x0, x1, y0, y1, t) => {
   const m = (x0 + x1) / 2, f = v => v.toFixed(1);
   return `M${f(x0)},${f(y0)} C${f(m)},${f(y0)} ${f(m)},${f(y1)} ${f(x1)},${f(y1)} L${f(x1)},${f(y1 + t)} C${f(m)},${f(y1 + t)} ${f(m)},${f(y0 + t)} ${f(x0)},${f(y0 + t)} Z`;
 };
 
-/** sankey({ left, right, links, pick, onPick, onPickRight, tip, label, height, quiet })
-    left / right: [{ id, label, value, sub, short (the sub on a phone) }]; links: [{ from, to, value }]; pick: the left id in ember;
-    then: the picked right id (its label pressed); quiet: right ids drawn neutral and never pickable (Other products). tip(link) -> { t, v, s }; nodeTip(node, side) -> { t, v, s }. */
-export function sankey({ left = [], right = [], links = [], pick = null, then = null, onPick, onPickRight, tip, nodeTip, label = 'Flow', height = 320, quiet = [], narrow = false } = {}) {
-  const lay = sankeyLayout({ left, right, links, height, slot: narrow ? 46 : SLOT });
-  const W = 1000, XL = narrow ? 400 : 300, XR = narrow ? 600 : 700, NW = narrow ? 14 : 10;
-  const box = h('div', { class: 'l7-sk' + (narrow ? ' narrow' : ''), role: 'group', 'aria-label': label, style: `height:${lay.H}px` });
-  const reach = new Set(lay.links.filter(l => l.from === pick).map(l => l.to));
-  const paths = lay.links.map((l, i) => `<path data-i="${i}" class="l7-sk-l${l.from === pick ? ' on' : ''}" d="${ribbon(XL + NW, XR, l.y0, l.y1, l.t)}"/>`).join('');
-  const rects = [...lay.nodes.left.map(n => `<rect class="l7-sk-n${n.id === pick ? ' on' : ''}" x="${XL}" y="${n.y.toFixed(1)}" width="${NW}" height="${n.h.toFixed(1)}"/>`),
-    ...lay.nodes.right.map(n => `<rect class="l7-sk-n${reach.has(n.id) ? ' on' : ''}${quiet.includes(n.id) ? ' quiet' : ''}" x="${XR}" y="${n.y.toFixed(1)}" width="${NW}" height="${n.h.toFixed(1)}"/>`)].join('');
+/** sankey({ cols, links, keys, color, pick, then, onPick, tip, nodeTip, label, width, height, titles })
+    cols: [[{ id, label, sub, key?, quiet? }]]; links: [{ from, to, value, key }]; color(key) -> a CSS color;
+    pick: the start key in focus (its bands full, the rest faded; null = all even); then: a node id pressed in column 2;
+    onPick(node, col): a label was pressed (every column but the last); titles: one heading per column.
+    tip(link) / nodeTip(node, col) -> { t, v, s }. */
+export function sankey({ cols = [], links = [], keys = [], color = () => 'var(--data)', pick = null, then = null, onPick, tip, nodeTip, label = 'Flow', width = 900, height = 360, titles = [] } = {}) {
+  const keep = cols.map((c, i) => i).filter(i => cols[i].length);
+  cols = keep.map(i => cols[i]); titles = keep.map(i => titles[i]);
+  const lay = sankeyLayout({ cols, links, keys, height });
+  const W = Math.max(320, Math.round(width)), n = lay.cols.length;
+  const xOf = ci => (n < 2 ? 0 : Math.round(ci * (W - NW) / (n - 1)));
+  const span = n < 2 ? W : (W - NW) / (n - 1) - NW;
+  const box = h('div', { class: 'l7-sk' + (pick != null ? ' picked' : ''), role: 'group', 'aria-label': label });
+  const head = h('div', { class: 'l7-sk-hd', 'aria-hidden': 'true', style: `width:${W}px` }, ...lay.cols.map((c, ci) => {
+    const last = ci === n - 1 && n > 1;
+    return h('span', { class: last ? 'r' : '', style: last ? `right:0` : `left:${xOf(ci)}px` }, titles[ci] || '');
+  }));
+  const plot = h('div', { class: 'l7-sk-plot', style: `width:${W}px;height:${lay.H}px` });
+  const lit = new Set(pick == null ? [] : lay.links.filter(l => l.key === pick).flatMap(l => [l.from, l.to]));
+  const paths = lay.links.map((l, i) => `<path data-i="${i}" class="l7-sk-l${pick == null ? '' : l.key === pick ? ' on' : ' off'}" style="fill:${color(l.key)}" d="${ribbon(xOf(l.c0) + NW, xOf(l.c0 + 1), l.y0, l.y1, l.t)}"/>`).join('');
+  const rects = lay.cols.flatMap((c, ci) => c.map(nd => `<rect class="l7-sk-n${nd.quiet ? ' quiet' : ''}${pick != null && !lit.has(nd.id) ? ' off' : ''}" x="${xOf(ci)}" y="${nd.y.toFixed(1)}" width="${NW}" height="${nd.h.toFixed(1)}" rx="2"${ci === 0 && nd.key != null ? ` style="fill:${color(nd.key)}"` : ''}/>`)).join('');
   const svgBox = h('div', { class: 'l7-sk-svg', 'aria-hidden': 'true' });
-  svgBox.innerHTML = `<svg viewBox="0 0 ${W} ${lay.H}" preserveAspectRatio="none">${paths}${rects}</svg>`;
-  const lbl = (n, side) => {
-    /* a node thinner than its label: centre the label in the node's slot, so the first label never pokes above the chart */
-    const mid = n.h < (narrow ? 46 : SLOT) ? n.y + (narrow ? 46 : SLOT) / 2 : n.y + n.h / 2;
-    const style = side === 'l' ? `right:${100 - XL / 10}%;top:${mid}px` : `left:${(XR + NW) / 10}%;top:${mid}px`;
-    const on = side === 'l' ? n.id === pick : n.id === then && reach.has(n.id);
-    const act = side === 'l' ? onPick : onPickRight && reach.has(n.id) && !quiet.includes(n.id) ? onPickRight : null;
-    const sub = narrow && n.short ? n.short : n.sub;
-    const body = [h('b', null, n.label), sub ? h('small', null, sub) : null];
-    const el = act ? h('button', { type: 'button', class: 'l7-sk-t ' + side + (on ? ' on' : ''), style, 'aria-pressed': String(on), 'data-fk': 'sk:' + side + ':' + n.id, onclick: () => { hideTip(); act(n); } }, ...body)
-      : h('span', { class: 'l7-sk-t ' + side + (on ? ' on' : ''), style, tabindex: nodeTip ? '0' : null }, ...body);
+  svgBox.innerHTML = `<svg width="${W}" height="${lay.H}" viewBox="0 0 ${W} ${lay.H}">${paths}${rects}</svg>`;
+  const maxW = Math.max(120, Math.min(280, span * 0.45));
+  const lbl = (nd, ci) => {
+    const last = ci === n - 1 && n > 1;
+    const mid = nd.h < SLOT ? nd.y + SLOT / 2 : nd.y + nd.h / 2;
+    const style = (last ? `right:${W - xOf(ci) + 4}px;` : `left:${xOf(ci) + NW + 4}px;`) + `top:${mid.toFixed(1)}px;max-width:${maxW}px`;
+    const on = ci === 0 ? pick != null && nd.key === pick : then != null && nd.id === then;
+    const act = onPick && !last && !nd.quiet ? onPick : null;
+    const body = [h('b', null, ci === 0 && nd.key != null ? h('i', { class: 'l7-sk-dot', style: `background:${color(nd.key)}` }) : null, nd.label), nd.sub ? h('small', null, nd.sub) : null];
+    const cls = 'l7-sk-t' + (last ? ' r' : '') + (on ? ' on' : '') + (pick != null && !lit.has(nd.id) ? ' off' : '');
+    const aria = [titles[ci], nd.label].filter(Boolean).join(': ') + (nd.sub ? ', ' + nd.sub : '');
+    const el = act ? h('button', { type: 'button', class: cls, style, 'aria-label': aria, 'aria-pressed': String(on), 'data-fk': 'sk:' + nd.id, onclick: () => { hideTip(); act(nd, ci); } }, ...body)
+      : h('span', { class: cls, style, 'aria-label': aria, role: 'img', tabindex: nodeTip ? '0' : null }, ...body);
     if (nodeTip) {
-      const show = () => { const r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, nodeTip(n, side)); };
+      const show = () => { const r = el.getBoundingClientRect(); showTip(r.left + r.width / 2, r.top, nodeTip(nd, ci)); };
       el.addEventListener('pointerenter', show); el.addEventListener('focus', () => { if (el.matches(':focus-visible')) show(); });
       el.addEventListener('pointerleave', hideTip); el.addEventListener('blur', hideTip);
     }
     return el;
   };
-  box.append(svgBox, ...lay.nodes.left.map(n => lbl(n, 'l')), ...lay.nodes.right.map(n => lbl(n, 'r')));
+  plot.append(svgBox, ...lay.cols.flatMap((c, ci) => c.map(nd => lbl(nd, ci))));
   if (tip) {
     svgBox.querySelectorAll('path[data-i]').forEach(p => {
       const l = lay.links[+p.dataset.i];
@@ -87,5 +103,6 @@ export function sankey({ left = [], right = [], links = [], pick = null, then = 
       p.addEventListener('pointerleave', () => { box.classList.remove('hov'); p.classList.remove('hov'); hideTip(); });
     });
   }
+  box.append(head, plot);
   return box;
 }

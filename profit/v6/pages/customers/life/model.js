@@ -224,37 +224,57 @@ export function pathSentence(cols) {
   if (c && cols.third.base >= MIN_PATH) s += ` Of those who then made a third order, ${pct(c.share)} added ${c.name}.`;
   return s;
 }
-/** The flow chart (kit/sankey.js): the 5 most bought first products on the left, sized by the people who came back for
-    a second order; on the right what they bought in it, the 6 biggest by name and the rest as Other products.
-    Flows under MIN_PATH people are left out, so one person never reads as a pattern. -> { left, right, links, quiet } */
+/** The flow chart (kit/sankey.js), three columns like Hiro's Product Paths: the 5 most bought first products, what
+    the people who came back bought in their second order (the 7 biggest by name, the rest as Other products), and what
+    was new in their third order (the 6 biggest by name, the rest as Other products). Every band carries `key`, the first
+    product it started from, so it keeps that product's color across. Ids are column-prefixed ('1:', '2:', '3:')
+    because one product can sit in two columns. 1st to 2nd bands need MIN_PATH people; 2nd to 3rd bands need 2 (third
+    orders are rarer; the same line as the Third order column), and only follow a 1st to 2nd band the chart shows.
+    -> { cols: [first, second, third], links, keys } */
 export const OTHER_NEXT = '__other';
-export function pathFlows(P, { top = 5, next = 6 } = {}) {
+export function pathFlows(P, { top = 5, next = 7, third = 6 } = {}) {
   const name = id => (P.names && P.names[id]) || `Retired product (${id})`;
+  const gone = id => !!(P.retired && P.retired[id]);
+  const not = id => (gone(id) ? 'Not sold now, ' : '');
   const firsts = ((P.steps && P.steps[0]) || []).slice(0, top);
   const ids = new Set(firsts.map(x => x.id));
   const rows = (P.rows || []).filter(r => r.step === 1 && ids.has(r.from));
   const starting = id => (rows.find(r => r.from === id) || {}).starting || 0;
   const kept = rows.filter(r => r.people >= MIN_PATH);
-  const inflow = {};
-  kept.forEach(r => { inflow[r.to] = (inflow[r.to] || 0) + r.people; });
-  const named = Object.entries(inflow).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, next).map(([id]) => id);
-  const keep = new Set(named);
+  const biggest = (inflow, n) => Object.entries(inflow).sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))).slice(0, n).map(([id]) => id);
+  const add = (list, from, to, key, v) => { const l = list.find(x => x.from === from && x.to === to && x.key === key); if (l) l.value += v; else list.push({ from, to, key, value: v }); };
+
+  const in2 = {};
+  kept.forEach(r => { in2[r.to] = (in2[r.to] || 0) + r.people; });
+  const named2 = new Set(biggest(in2, next));
+  const at2 = id => '2:' + (named2.has(id) ? id : OTHER_NEXT);
   const links = [];
-  for (const r of kept) {
-    const to = keep.has(r.to) ? r.to : OTHER_NEXT;
-    const l = links.find(x => x.from === r.from && x.to === to);
-    if (l) l.value += r.people; else links.push({ from: r.from, to, value: r.people });
+  for (const r of kept) add(links, '1:' + r.from, at2(r.to), r.from, r.people);
+
+  /* 2nd to 3rd from the chains (a, then b, then what was new in the third order), only for a then b pairs drawn above */
+  const pair = new Set(kept.map(r => r.from + '>' + r.to));
+  const third3 = [];
+  for (const ch of P.chains || []) {
+    if (!ids.has(ch.from)) continue;
+    for (const nx of ch.next || []) {
+      if (!pair.has(ch.from + '>' + nx.id)) continue;
+      for (const t of nx.then || []) if (t.people >= 2) third3.push({ a: ch.from, b: nx.id, x: t.id, people: t.people });
+    }
   }
-  const other = links.filter(l => l.to === OTHER_NEXT).reduce((t, l) => t + l.value, 0);
-  const gone = id => !!(P.retired && P.retired[id]);
-  const not = id => (gone(id) ? 'Not sold now, ' : '');
-  const left = firsts.map(x => ({ id: x.id, label: name(x.id), retired: gone(x.id), value: starting(x.id), first: x.people, sub: not(x.id) + count(starting(x.id)) + ' of ' + count(x.people) + ' came back', short: count(starting(x.id)) + ' back' }))
-    .filter(n => links.some(l => l.from === n.id));
-  /* a right node's count adds the bands into it: one person who started with two products counts in both, so it says
-     "next buys", not people */
-  const right = [...named.map(id => ({ id, label: name(id), retired: gone(id), value: 0, sub: not(id) + count(inflow[id]) + ' next buys' })),
-    ...(other ? [{ id: OTHER_NEXT, label: 'Other products', value: 0, sub: count(other) + ' next buys' }] : [])];
-  return { left, right, links: links.filter(l => left.some(n => n.id === l.from)), quiet: [OTHER_NEXT] };
+  const in3 = {};
+  third3.forEach(r => { in3[r.x] = (in3[r.x] || 0) + r.people; });
+  const named3 = new Set(biggest(in3, third));
+  for (const r of third3) add(links, at2(r.b), '3:' + (named3.has(r.x) ? r.x : OTHER_NEXT), r.a, r.people);
+
+  const sumTo = id => links.filter(l => l.to === id).reduce((t, l) => t + l.value, 0);
+  const c1 = firsts.filter(x => links.some(l => l.from === '1:' + x.id)).map(x => ({ id: '1:' + x.id, pid: x.id, key: x.id, label: name(x.id), retired: gone(x.id),
+    value: starting(x.id), first: x.people, sub: not(x.id) + count(starting(x.id)) + ' of ' + count(x.people) + ' came back' }));
+  /* a node's count adds the bands into it: one person who started with two products counts in both, so it says next
+     buys, not people */
+  const side = (col, named, word) => [...[...named].filter(id => links.some(l => l.to === col + ':' + id)).sort((a, b) => sumTo(col + ':' + b) - sumTo(col + ':' + a))
+    .map(id => ({ id: col + ':' + id, pid: id, label: name(id), retired: gone(id), value: 0, sub: not(id) + count(sumTo(col + ':' + id)) + ' ' + word })),
+    ...(sumTo(col + ':' + OTHER_NEXT) ? [{ id: col + ':' + OTHER_NEXT, pid: OTHER_NEXT, label: 'Other products', quiet: true, value: 0, sub: count(sumTo(col + ':' + OTHER_NEXT)) + ' ' + word }] : [])];
+  return { cols: [c1, side('2', named2, 'next buys'), side('3', named3, 'third buys')], links, keys: c1.map(n => n.key) };
 }
 /** The path table: started with, next bought, people, share of who started there (5 or more people). */
 export function pathRows(P, step = 1) {
