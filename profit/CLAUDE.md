@@ -443,6 +443,33 @@ profit/
   owner `POST /api/shopify/pixel {act, on}`. Events go to the separate worker `track/worker` (locus-track, its own D1
   `PX`, Queue, R2); profit never reads `PX`. customers/redact and shop/redact also queue a row in `lc_redact_queue`
   for that worker. Never store an IP, a user agent string, a raw email or a query key outside KEEP_KEYS.
+- **2026-12-11: the pixel was never on because its app version was never released (third time a TOML sat undeployed).**
+  The live version was still mobius-profit-13 (Dec 1, before the pixel), so every store read `scopes_ok: false` and the
+  Turn on button could not work. `shopify app deploy` had also never built: the theme extension needs a `locales/`
+  folder, and since 2026-12-08 Shopify refuses a public app with a theme extension that has no
+  `[network_access] allowed_sources` (empty list here: the embed only calls the store's own /cart/update.js; the strict
+  sandbox pixel is outside that rule). Released **mobius-profit-14** (`shopify app deploy --no-release`, then
+  `shopify app release --version=`; the `uid` lines in both extension tomls are from that deploy). **After any change to
+  `shopify.app.toml` or `extensions/`: deploy, then `shopify app versions list` must show the new version active.**
+  A store still has to ALLOW the two optional scopes once (a person presses Turn on visit tracking in the app and
+  approves Shopify's box; no API can grant scopes). From then on nothing is manual: `pixelAuto` (shoppixel.js) switches
+  the pixel on from the `app/scopes_update` webhook and the app's scopes call, only on the change from not granted to
+  granted, so a pixel someone switched off stays off. The theme embed is NOT required: the pixel alone records visits
+  and joins orders (join sources 1 and 2, checkout_completed and checkout token); the embed adds the cart attribute
+  fallback (source 3) and the first-touch cookie. The app cannot switch the embed on itself (that needs write_themes).
+- **2026-12-11: the theme embed never started on live stores.** Live storefronts already load Shopify's consent API
+  (version 1.0), so `Shopify.loadFeatures([{name:'consent-tracking-api',version:'0.1'}], cb)` answers with the error
+  "has already been loaded at version 1.0", and the embed only started on a clean answer: no `_lc_ft`, no cart
+  attribute, `embed_seen_at` null on every store. Now it starts at once when `Shopify.customerPrivacy` is already on
+  the page, and otherwise starts whatever loadFeatures answers; `run()` still does nothing without the consent API and
+  analytics consent. The script itself is tested in a fake page (`test-lcpixel.mjs`, "embed:" checks). An error from a
+  Shopify loader is not proof the thing is missing: check for the object. Released as mobius-profit-15.
+- **2026-12-11: the embed's cart write was lost on a first visit (measured on darteegolf.com).** A new visitor has no
+  cart, so our `cart/update.js` and Triple Whale's (`?tw_ref=1`, 150 ms later) each made one; Triple Whale's answer
+  set the cart cookie last, and our ids sat on a cart nobody used. The "already written" mark was visitor + session
+  only, so the embed never wrote again. The mark now includes Shopify's `cart` cookie (read after the write lands):
+  the 3 second retry and every later page write again when the cart is a different one (also after an order). A write
+  to an existing cart always held. The script is 2,021 of 2,048 bytes: anything added must take something out.
 - **Shopify webhooks are configured in `profit/shopify.app.toml`, not in a dashboard
   form.** Cole went looking for the form and there isn't one any more; `shopify app
   deploy` pushes the scopes and webhook subscriptions from that file. `embedded` is TRUE

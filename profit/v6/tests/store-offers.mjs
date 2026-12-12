@@ -210,12 +210,26 @@ await ok('live fixes 12-10: a short period before is never compared against; add
   const lines = S.sampleOrders(NL).orders.flatMap(o => o.items);
   assert.ok(lines.some(i => /Package Protection/.test(i.name)), 'the sample has the add-on');
   assert.ok(!T.items.some(i => /Protection/.test(i.name)) && !T.combos.some(c => c.names.some(n => /Protection/.test(n))));
-  assert.equal(T.scope, 'web', 'online store orders only');
+  assert.equal(T.scope, 'web_amazon', 'online store and Amazon orders');
   const how = M.howTogether(T).join(' ');
   assert.match(how, /Add-ons are not products here: shipping or package protection, Route, insurance/);
-  assert.match(how, /one-product order/); assert.match(how, /Online store orders only/);
+  assert.match(how, /one-product order/); assert.match(how, /Online store orders \(Triple Whale’s channel "web"\) and Amazon orders/);
+  assert.match(how, /same SKU, else the same name/);
   assert.match(M.howTogether({ ...T, scope: 'all' }).join(' '), /Every sales channel is counted/);
+  assert.doesNotMatch(M.howTogether({ ...T, scope: 'all' }).join(' '), /ASIN/, 'no matching words when nothing was matched');
   assert.match(M.howTogether(T).join(' ') + M.howOffers(A).join(' '), /left blank rather than compared against a short period/);
+});
+
+await ok('Amazon in Bought together (12-11): the sample sells on Amazon, its items join the store rows, the rest are marked', () => {
+  const T = S.sampleTogether(NL, '2026-11-01', '2026-12-31');
+  assert.ok(T.now.amazon > 0 && T.amazon && T.amazon.linked > 0);
+  assert.ok(T.items.some(i => i.id === 'amz:B0NLSTK' && /\(Amazon\)$/.test(i.name)), 'sold only on Amazon: its own row, marked');
+  assert.ok(!T.items.some(i => /^B0/.test(i.id) || i.id === 'amz:B0NLW56' || i.id === 'amz:B0NLGLV'), 'the wedge (SKU) and glove (name) joined their store rows');
+  assert.match(M.amazonNote(T), /^Online store and Amazon orders: [\d,]+ of [\d,]+ orders came from Amazon\. 1 Amazon product could not be matched to a store product, so it shows with "\(Amazon\)" after the name\.$/);
+  assert.equal(M.amazonNote({ ...T, scope: 'web' }), null); assert.equal(M.amazonNote({ ...T, scope: 'all' }), null);
+  /* Offers is unchanged: the online store only */
+  assert.equal(S.sampleOffers(NL, '2026-11-01', '2026-12-31').scope, 'web');
+  assert.match(src('pages/store/together.js'), /amazonNote\(A\)/);
 });
 
 done('store-offers.mjs');

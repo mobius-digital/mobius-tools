@@ -8,6 +8,8 @@
         orders, sales, AOV, share of orders), rank shaded.
      3. Added alongside: pick a product (?with=), see what else was in its orders, share of its orders.
      4. How it's calculated.
+   Online store and Amazon orders (2026-12-11): an Amazon item is matched to its store product by SKU, name or title
+   (offerscore.js linkAmazon); a line over the tiles says how many orders came from Amazon and what could not be matched.
    Reads: ah /api/store/together (Triple Whale's orders with their products, grouped in the warehouse). Read only. */
 
 import { h } from '../../kit/v7-dom.js';
@@ -17,7 +19,7 @@ import { rankShade } from '../creative/all/model.js';
 import { figRow, param, setParam } from '../customers/life/view.js';
 import { togetherFor } from './offers/reads.js';
 import { offersFrame } from './offers/view.js';
-import { togetherFigs, togetherSentence, partialNote, comboRows, pickable, pairsFor, pairSentence, howTogether, BY, byOf, spanText, money, count, pct, MIN_COMBO } from './offers/model.js';
+import { togetherFigs, togetherSentence, amazonNote, partialNote, comboRows, pickable, pairsFor, pairSentence, howTogether, BY, byOf, spanText, money, count, pct, MIN_COMBO } from './offers/model.js';
 
 let FRAME = null;
 
@@ -50,6 +52,7 @@ function draw(el, ctx, A) {
   } });
   page.append(h('div', { class: 'of-tools of-by' }, h('span', { class: 'cx-q' }, 'Group by'), by));
   if (partialNote(A)) page.append(note(partialNote(A)));
+  if (amazonNote(A)) page.append(note(amazonNote(A)));
 
   /* 1. the tiles */
   page.append(figRow(togetherFigs(A), { win: W, beforeWin: BW }));

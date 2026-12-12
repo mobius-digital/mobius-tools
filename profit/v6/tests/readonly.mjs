@@ -141,6 +141,8 @@ const ALLOWED = {
   'morning.clientline': { worker: 'ah', method: 'POST', path: '/api/morning-report/client-line' },
   'checkin.decide': { worker: 'ah', method: 'POST', path: '/api/buying-checkin/decide' },
   'checkin.rule':   { worker: 'ah', method: 'POST', path: '/api/buying-checkin/rule' },
+  'checkin.launch': { worker: 'ah', method: 'POST', path: '/api/buying-checkin/launch' },
+  'checkin.brief':  { worker: 'ah', method: 'POST', path: '/api/buying-checkin/brief' },
   'trybe.review': { worker: 'ah', method: 'POST', path: '/api/trybe/review' },
   'trybe.sync': { worker: 'ah', method: 'POST', path: '/api/trybe/sync' },
   'brand.save': { worker: 'ah', method: 'PUT', path: '/api/accounts/:id' },

@@ -1,0 +1,258 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_grunk_dolfer",
+ "name": "Grunk Dolfer",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 38,
+  "target_roas": 3
+ },
+ "rules_doc": {
+  "goal_metric": "ncpa",
+  "goal_meta": 43,
+  "goal_ncpa": 38,
+  "target_cpa": 38,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 3.8,
+   "sales": 1626.99,
+   "spend": 427.86
+  },
+  "d3": {
+   "mer": 2.53,
+   "sales": 3531.86,
+   "spend": 1394.62
+  },
+  "d7": {
+   "mer": 2.47,
+   "sales": 8594.46,
+   "spend": 3477.76
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 38,
+   "floor": 3
+  },
+  "rule_rows": {
+   "metric": "ncpa",
+   "goal": 43,
+   "goal_roas": 3
+  }
+ },
+ "coverage": {
+  "y": {
+   "brand_spend": 247.43,
+   "ad_sets_read": 247.43,
+   "share": 1
+  },
+  "d3": {
+   "brand_spend": 796.79,
+   "ad_sets_read": 796.79,
+   "share": 1
+  },
+  "d7": {
+   "brand_spend": 2061.21,
+   "ad_sets_read": 2061.21,
+   "share": 1
+  },
+  "d14": {
+   "brand_spend": 7607.34,
+   "ad_sets_read": 7102.28,
+   "share": 0.934
+  }
+ },
+ "campaigns": [
+  {
+   "id": "120251274010350115",
+   "name": "Mystery Box | 3 Polos $99 + 3 Hats $59.95",
+   "status": "ACTIVE",
+   "budget": 105,
+   "sets": [
+    {
+     "id": "120251274010340115",
+     "name": "Mystery Box | Broad US",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-12-04",
+     "y": {
+      "spend": 109.27,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 361.55,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 858.33,
+      "sales": 10,
+      "revenue": 891.99,
+      "first": 3
+     },
+     "d14": {
+      "spend": 858.33,
+      "sales": 10,
+      "revenue": 891.99
+     }
+    }
+   ]
+  },
+  {
+   "id": "120250671956360115",
+   "name": "Burgundy Drinko Collection",
+   "status": "ACTIVE",
+   "budget": 72,
+   "sets": [
+    {
+     "id": "120250671956340115",
+     "name": "364 | Still",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-10-15",
+     "y": {
+      "spend": 74.49,
+      "sales": 3,
+      "revenue": 240.98
+     },
+     "d3": {
+      "spend": 221.27,
+      "sales": 11,
+      "revenue": 852.89
+     },
+     "d7": {
+      "spend": 440.97,
+      "sales": 16,
+      "revenue": 1094.46,
+      "first": 15
+     },
+     "d14": {
+      "spend": 629.8,
+      "sales": 22,
+      "revenue": 1377.77
+     }
+    }
+   ]
+  },
+  {
+   "id": "120251023053790115",
+   "name": "Holiday 2026",
+   "status": "ACTIVE",
+   "budget": 60,
+   "sets": [
+    {
+     "id": "120251023064360115",
+     "name": "New people",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-12-01",
+     "y": {
+      "spend": 63.67,
+      "sales": 1,
+      "revenue": 87.9
+     },
+     "d3": {
+      "spend": 213.97,
+      "sales": 2,
+      "revenue": 254.94
+     },
+     "d7": {
+      "spend": 761.91,
+      "sales": 10,
+      "revenue": 794.7,
+      "first": 9
+     },
+     "d14": {
+      "spend": 1519.39,
+      "sales": 14,
+      "revenue": 1261.4
+     }
+    }
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [
+   {
+    "kind": "cut",
+    "level": "campaign",
+    "name": "Mystery Box | 3 Polos $99 + 3 Hats $59.95",
+    "from": 105,
+    "to": 79,
+    "why": "$858 for 11 sales in 7 days ($78 each), goal $38."
+   },
+   {
+    "kind": "cut",
+    "level": "campaign",
+    "name": "Holiday 2026",
+    "from": 60,
+    "to": 45,
+    "why": "$762 for 11 sales in 7 days ($69 each), $107 each in 3 days, goal $38."
+   },
+   {
+    "kind": "hold",
+    "level": "campaign",
+    "name": "Burgundy Drinko Collection",
+    "from": 72,
+    "to": 72,
+    "why": "$441 for 16 sales in 7 days ($28 each), $20 each in 3 days, goal $38. Store MER 2.47x is under the 3.00x floor: no raises on this brand."
+   }
+  ],
+  "buyer_rows": [
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120251274010340115",
+    "adset_id": "120251274010340115",
+    "ad_id": null,
+    "campaign_id": "120251274010350115",
+    "do": "pause",
+    "name": "Mystery Box | Broad US",
+    "action": "Pause this ad set",
+    "why": "$858 in 7 days, $215 a new customer, goal $43",
+    "goal": 43,
+    "goal_roas": 3,
+    "metric": "ncpa"
+   },
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120251023064360115",
+    "adset_id": "120251023064360115",
+    "ad_id": null,
+    "campaign_id": "120251023053790115",
+    "do": null,
+    "name": "New people",
+    "action": "Swap William's new holiday ads into this set",
+    "why": "New people sets stay on; $762 in 7 days at 0.93x needs fresh ads",
+    "goal": 43,
+    "goal_roas": 3,
+    "metric": "ncpa"
+   },
+   {
+    "kind": "scale",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120250671956340115",
+    "adset_id": "120250671956340115",
+    "ad_id": null,
+    "campaign_id": "120250671956360115",
+    "do": null,
+    "name": "364 | Still",
+    "action": "Raise Burgundy Drinko Collection $72 to $86/day",
+    "why": "13 sales at $34 each, under the $38 goal; budget sits on the campaign",
+    "goal": 43,
+    "goal_roas": 3,
+    "metric": "ncpa"
+   }
+  ],
+  "buyer_rows_cut": true
+ }
+}

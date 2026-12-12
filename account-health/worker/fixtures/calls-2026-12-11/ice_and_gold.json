@@ -1,0 +1,453 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_ice_and_gold",
+ "name": "Ice & Gold",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 60,
+  "target_roas": 2.5
+ },
+ "rules_doc": {
+  "goal_metric": "ncpa",
+  "goal_meta": 73,
+  "goal_ncpa": 73,
+  "target_cpa": 60,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 2.65,
+   "sales": 1356.15,
+   "spend": 511.1
+  },
+  "d3": {
+   "mer": 2.33,
+   "sales": 3591.13,
+   "spend": 1539.57
+  },
+  "d7": {
+   "mer": 2.2,
+   "sales": 8171.58,
+   "spend": 3706.43
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 60,
+   "floor": 2.5
+  },
+  "rule_rows": null
+ },
+ "coverage": {
+  "y": {
+   "brand_spend": 506.61,
+   "ad_sets_read": 451.12,
+   "share": 0.89
+  },
+  "d3": {
+   "brand_spend": 1535.13,
+   "ad_sets_read": 1446.09,
+   "share": 0.942
+  },
+  "d7": {
+   "brand_spend": 3702.88,
+   "ad_sets_read": 3547.35,
+   "share": 0.958
+  },
+  "d14": {
+   "brand_spend": 11887.63,
+   "ad_sets_read": 10441.13,
+   "share": 0.878
+  }
+ },
+ "campaigns": [
+  {
+   "id": "120248353733540658",
+   "name": "Holiday 2026 | Offers",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120248354527520658",
+     "name": "Stocking Stuffers | Any 2 for $89 | stocking-stuffers",
+     "status": "ACTIVE",
+     "budget": 65,
+     "first_day": "2026-12-04",
+     "y": {
+      "spend": 64.65,
+      "sales": 2,
+      "revenue": 282.8
+     },
+     "d3": {
+      "spend": 178.76,
+      "sales": 4,
+      "revenue": 663.6
+     },
+     "d7": {
+      "spend": 381.92,
+      "sales": 6,
+      "revenue": 841.6,
+      "first": 1
+     },
+     "d14": {
+      "spend": 381.92,
+      "sales": 6,
+      "revenue": 841.6
+     }
+    },
+    {
+     "id": "120248353733550658",
+     "name": "Gifting | Order by Dec 17 | gifts-for-her + gifts-for-him",
+     "status": "ACTIVE",
+     "budget": 50,
+     "first_day": "2026-12-04",
+     "y": {
+      "spend": 46.34,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 225.2,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 711.1,
+      "sales": 2,
+      "revenue": 300,
+      "first": 0
+     },
+     "d14": {
+      "spend": 711.1,
+      "sales": 2,
+      "revenue": 300
+     }
+    },
+    {
+     "id": "120248354527650658",
+     "name": "His & Hers | 15% off the pair | his-and-hers",
+     "status": "ACTIVE",
+     "budget": 35,
+     "first_day": "2026-12-04",
+     "y": {
+      "spend": 36.77,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 135.61,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 328.88,
+      "sales": 1,
+      "revenue": 274.2,
+      "first": 0
+     },
+     "d14": {
+      "spend": 328.88,
+      "sales": 1,
+      "revenue": 274.2
+     }
+    }
+   ]
+  },
+  {
+   "id": "120247975226630658",
+   "name": "4 for $150 | We Made Extra",
+   "status": "ACTIVE",
+   "budget": 125,
+   "sets": [
+    {
+     "id": "120247975228410658",
+     "name": "4 for $150 | Everyone",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-11-11",
+     "y": {
+      "spend": 126.8,
+      "sales": 1,
+      "revenue": 127.5
+     },
+     "d3": {
+      "spend": 388.91,
+      "sales": 4,
+      "revenue": 624
+     },
+     "d7": {
+      "spend": 844.29,
+      "sales": 12,
+      "revenue": 2066.29,
+      "first": 3
+     },
+     "d14": {
+      "spend": 1661.69,
+      "sales": 23,
+      "revenue": 3923.04
+     }
+    }
+   ]
+  },
+  {
+   "id": "120248145303340658",
+   "name": "11/20/26 | Fela - Retargeting",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120248145303400658",
+     "name": "Pageviews (Web visitors), Add to Cart, IG/FB Engagement (180days)",
+     "status": "ACTIVE",
+     "budget": 70,
+     "first_day": null,
+     "y": {
+      "spend": 67.02,
+      "sales": 1,
+      "revenue": 335.21
+     },
+     "d3": {
+      "spend": 189.2,
+      "sales": 1,
+      "revenue": 335.21
+     },
+     "d7": {
+      "spend": 325.42,
+      "sales": 6,
+      "revenue": 1581.71,
+      "first": 5
+     },
+     "d14": {
+      "spend": 1003.41,
+      "sales": 15,
+      "revenue": 3507.98
+     }
+    },
+    {
+     "id": "120248145694240658",
+     "name": "12/6- Holiday | Retargeting (Reworked)",
+     "status": "ACTIVE",
+     "budget": 35,
+     "first_day": null,
+     "y": {
+      "spend": 33.86,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 107.59,
+      "sales": 1,
+      "revenue": 194.14
+     },
+     "d7": {
+      "spend": 130.69,
+      "sales": 1,
+      "revenue": 194.14,
+      "first": 0
+     },
+     "d14": {
+      "spend": 308.71,
+      "sales": 3,
+      "revenue": 429.58
+     }
+    }
+   ]
+  },
+  {
+   "id": "120238249905880658",
+   "name": "Creative Testing - 12/9 (Continuation)",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120241679617560658",
+     "name": "12/9 Broad - WITH EXCLUSIONS",
+     "status": "ACTIVE",
+     "budget": 15,
+     "first_day": null,
+     "y": {
+      "spend": 25.63,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 42.62,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 42.62,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 42.62,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120239449573780658",
+     "name": "Broad - Higgs",
+     "status": "ACTIVE",
+     "budget": 15,
+     "first_day": null,
+     "y": {
+      "spend": 25.56,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 25.56,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 25.56,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 25.56,
+      "sales": 0,
+      "revenue": 0
+     }
+    },
+    {
+     "id": "120245139285590658",
+     "name": "12/9 Broad -Old Videos",
+     "status": "ACTIVE",
+     "budget": 15,
+     "first_day": null,
+     "y": {
+      "spend": 24.49,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 24.49,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 24.49,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 24.49,
+      "sales": 0,
+      "revenue": 0
+     }
+    }
+   ]
+  },
+  {
+   "id": "120248145139430658",
+   "name": "ABO | Catalog Campaign (Fela)",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120248145139420658",
+     "name": "11/20 | Fela - Evergreen Catalog",
+     "status": "ACTIVE",
+     "budget": 25,
+     "first_day": null,
+     "y": {
+      "spend": 0,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 80.2,
+      "sales": 2,
+      "revenue": 185.3
+     },
+     "d7": {
+      "spend": 529.53,
+      "sales": 5,
+      "revenue": 496.2,
+      "first": 5
+     },
+     "d14": {
+      "spend": 1064.48,
+      "sales": 11,
+      "revenue": 1006.65
+     }
+    },
+    {
+     "id": "120248145290530658",
+     "name": "12/5 Shop all holiday | Fela - BFCM Catalog (reworked)",
+     "status": "ACTIVE",
+     "budget": 15,
+     "first_day": null,
+     "y": {
+      "spend": 0,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 47.95,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 194.25,
+      "sales": 2,
+      "revenue": 198.61,
+      "first": 0
+     },
+     "d14": {
+      "spend": 317.03,
+      "sales": 3,
+      "revenue": 388.35
+     }
+    }
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "Gifting | Order by Dec 17 | gifts-for-her + gifts-for-him",
+    "from": 50,
+    "to": 50,
+    "why": "$711 for 2 sales in 7 days ($356 each), goal $60. Fela runs Ice & Gold buying herself. Read only here."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "11/20 | Fela - Evergreen Catalog",
+    "from": 25,
+    "to": 25,
+    "why": "$554 for 6 sales in 7 days ($92 each), $35 each in 3 days, goal $60. Fela runs Ice & Gold buying herself. Read only here."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "His & Hers | 15% off the pair | his-and-hers",
+    "from": 35,
+    "to": 35,
+    "why": "$329 for 1 sale in 7 days ($329 each), goal $60. Fela runs Ice & Gold buying herself. Read only here."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "12/6- Holiday | Retargeting (Reworked)",
+    "from": 35,
+    "to": 35,
+    "why": "$145 for 1 sale in 7 days ($145 each), $108 each in 3 days, goal $60. Fela runs Ice & Gold buying herself. Read only here."
+   }
+  ],
+  "buyer_rows": [],
+  "buyer_rows_cut": true
+ }
+}

@@ -23,3 +23,6 @@ profit/client-reports/
 
 # mobiuslocus.com build output (publish-mobiuslocus.yml)
 locus-site/dist/
+
+# Shopify CLI build output for the web pixel extension
+profit/extensions/*/dist/

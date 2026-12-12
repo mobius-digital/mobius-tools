@@ -3075,3 +3075,82 @@ model trapped, an empty v6 Finish, the old Finish unchanged).
 - `POST /api/calls/finish {id, v6: true}` reads only Tasks, the client asks and Tell the client (Monday) or the asks
   and promised lines (client call); no Sonnet This week fallback, no Daily Brief note, no recap, and an empty call
   finishes. It calls `confirm` with `quiet: true`: no report card sync, no roundup line, no How we read it draft.
+
+## 2026-12-11: ONE calls engine (`src/buyingcalls.js`). Read before touching a budget or on / off call.
+
+Cole's Dec 11 Dartee call: the Buying check-in lowered what the Buyer list raised, on two different goals. Now one
+pure module makes every budget and ad set on / off call; the two routes are views of it. No page changed in this step.
+- **One goal:** `goalFor(account, rules doc, {aov})` = Brand settings (`rulesFor` + `goalOf(R, measure, 'meta')`, the
+  same read hub.js rule rows use). A ROAS brand also gets a dollar line (Meta credited order value / goal ROAS) for
+  "too little spend" and coloring. `target_roas` on the account is the STORE MER floor, never an ad goal. Root cause
+  of the mismatch: the check-in judged on `accounts.target_cpa` ($47) with `target_roas` as a block, hub.js rule rows
+  on Brand settings (ROAS 2.0x), and the AI morning read on both bare numbers. All three now read `goalFor`.
+- **One attribution:** Triple Whale lastPlatformClick sales and revenue (first click for the cut side), Meta spend.
+- **`callsFor(input)`** -> one call per live campaign: raise | move | fix | restructure | cut | off | none, a line, a
+  why, and `writes` = the exact Meta changes its Yes makes (budget at the level the budget lives: CBO campaign, ABO
+  ad set; pause for on / off). Order: raises, fixes, cuts. Rules: raise side always judged (steady = on goal 3 and 7
+  days; recent = yesterday on goal and improving, or a budget under 14 days old); store MER under the floor is a note
+  and `your_call`, never a block; a step is 20% and at least $20, and a cut too small to matter becomes "needs new
+  ads"; a drop (name says Drop / New collection / Launch and under 45 days, or `drop_campaigns` in the rules doc) is never
+  cut; a New people budget is never cut; a cut needs first click weak too; creator ABO = ONE reset call at the floors
+  (pool $50, creator set $25; a set that cannot hold $25 comes off, thin sets are left alone); a cut never goes under
+  what the budget already spent today; afternoon raises wait for the morning. `no_cuts` / `hands_off` in the rules doc
+  hold calls (seeded from `BRAND_HOLDS` in buyingcheckin.js until Brand settings saves them).
+- **Views:** buyingcheckin.js `coreOf` builds the tree (`buyTree`) and returns `calls` (new) plus `moves`
+  (`movesFrom`, the old page shape); buyerlist.js asks `callsCore` and `reconcileRows` drops any budget or on / off
+  row on a campaign or ad set the engine judged (shown in the quiet list as `hidden.why = 'engine'`); buyerai.js is
+  told the goal sentence and not to make budget or ad set calls.
+- **Known limits:** ncpa brands have no per ad set new-customer split, so sales are read against the ncpa goal; store
+  MER is online store only until a brand saves `mer_channels`; a drop is found by name unless listed; production cards
+  reach a call only when the input carries `cards` (page step).
+- **Proof:** `node replay-calls.mjs [--numbers] [brand]` replays the saved morning in `fixtures/calls-2026-12-11/`
+  (before = what both routes answered that morning; after = the engine). Tests: `node test-buyingcalls.mjs` (17).
+
+## 2026-12-11: the buying page's data, step 2 (`buyingcheckin.js` parts, engine notes and suggestions)
+
+Contract: `docs/handoffs/buying-page-contract.md` sections 1 to 5. Every part is D1 only, a few GROUP BY reads, kept 10
+minutes (`kept`). Sales and revenue are Triple Whale lastPlatformClick (first click = fullFirstClick); spend, delivery,
+ATC and checkouts are Meta's (`ad_daily`); Meta's purchase count rides along only as a labeled second opinion.
+- **Engine (`buyingcalls.js`):** a NEW campaign (first spend under `YOUNG_DAYS` = 14 days ago, from `MIN(ads.first_spend_date)`
+  read in `buyTree`, or a named drop; `isNewCampaign`) is never cut: a miss is `fix` "Keep $X. Change the ads." (cards
+  and link when the input has them), ABO downs are dropped, raises stay. Every write carries `note` (one reason:
+  "CPA $25, 7 days", "0 sales in 14 days", "Takes the pool to its floor", "This one is a cut: ..."). Rules doc
+  `creator_offs: 'suggest'` (seeded for Lucky in `BRAND_HOLDS`) marks each pause in a creator reset `suggest: true`,
+  makes the call `your_call`, and `yes_label` counts only the non-suggest writes ("Your call" when none).
+- **`?act=` (calls) gains** `store` (MER strip; `MER with <channels>` when the brand counts Amazon etc., `online` =
+  store only), `goal`, `account` (rows from the core tree: pill from the call, `need`, `meta_act`, `age_days`,
+  `is_new`, windows, sets with pills, `changed` + `changes_2d` from the last 48 hours of `activities`; `adds` = net
+  dollars a day of the Yes writes, suggestions left out). The calls half still never reads meta_campaigns, ad_daily or
+  tw_daily (the speed test).
+- **Who changed it:** `activities` manual rows with event_type `locus_write` / `strategist_write` = Locus (actor with
+  " in Locus" / "the Strategist, approved by" stripped, first name); anything else = Ads Manager. Meta's own copy of a
+  Locus write (same object within 15 minutes, actor "Mobius Tools") is dropped. 3+ budget or status changes on one
+  object in 48 hours = flagged.
+- **`part=camp&id=`** (life days up to 60, eight steps with a status word against the campaign's own life, ads holding
+  ~80% of 14 days' spend plus flagged ads, at least one per ad set, `all` compact, proof + one risk, marks).
+  **`part=changes&days=`** (budget / status rows at least the brand's min step, biggest first, `after` = the next
+  finished day, smaller ones fold into `more`). **`part=score`** (Yes rows with a write id, 30 days, joined to
+  `p_meta_write`: undone, too early under 3 full days or 2x goal spent, else CPA after vs before / goal; an off is read
+  on its campaign). **`part=channels`** (yesterday: Meta from daily_insights + TW last click on the brand's Meta ads,
+  Google / TikTok / Pinterest spend from tw_daily + TW credit by platform, Amazon and email revenue from tw_daily;
+  email has no sales count stored, said in `errors`).
+- Tests: `node test-buyingcalls.mjs` (21), `node test-buyingcheckin.mjs` (30 + 6). `replay-calls.mjs` prints each
+  write's note in brackets and "(suggestion)".
+
+## 2026-12-11: the Buying check-in's sales source (Triple Whale, else the Locus pixel)
+
+A brand with no Triple Whale shop used to read "No data. No call." (VetriPaws). buyingcheckin.js now picks the sales
+source per brand in `brandsOf` (`attrOf`, `a.attr`): Triple Whale's models by default; the Locus pixel's own rows
+(`tw_ad_attr` models `lc:lastPlatformClick` / `lc:fullFirstClick`, written by the locus-track worker's order join) when
+`settings.attrSource:<brand>` = 'locus' or the brand has no `tw_shop`. One rule for every brand, no brand names.
+- Every attributed read goes through `AT(a).last` / `AT(a).first` (twCredit, buyTree, dayRead, dayGrid, buildCamp,
+  buildChannels). Never write a bare `'lastPlatformClick'` in a new query there.
+- `blindOf` (exported): a Locus pixel brand is still blind when the join has matched no order yet
+  (`MIN(day)` of `lc_order` where `join_via <> 'none'`), or for fewer than `LC_COVER_DAYS` (14) days; then calls run
+  as for any brand. The 7-days-no-sales tracking-gap rule applies to both sources.
+- Payloads carry `sales_source` ("Triple Whale" | "Locus pixel") on the chips, the why half, the day part; the
+  why half's `attr.source`; the wording (missing lines, the credit read, campaign notes, channel source) names it.
+- The Triple Whale "has not sent yesterday" warning is not shown for a Locus pixel brand, and the synced check now
+  counts only the brand's own last-click model (lc: rows never make a Triple Whale day look synced).
+- The site funnel (visits, carts) is still Triple Whale's pixel only: a no-Triple-Whale brand shows those as missing.
+- Tests: `node test-buyingcheckin.mjs` (33 + 6).

@@ -53,7 +53,7 @@ const AGENCY = [
   L('morning', 'Morning report', 'sun', 'owner', 'Yesterday, this week and this month against goal for every brand and the second company, and the red flags to take or hand off.', [t('index', 'Morning report')], { view: 'agency', v7: true }),
   /* the owner's buying check-in (2026-12-09): one brand at a time, budget moves and ads on / off with Yes and No, morning
      decide and afternoon safety, the rules and the four open questions. The new look only. pages/checkin */
-  L('checkin', 'Buying check-in', 'target', 'owner', 'One brand at a time: store MER against the floor, the funnel and its weakest step, who gets credit, and the budget moves and ads to turn off with Yes and No.', [t('index', 'Buying check-in')], { view: 'agency', v7: true }),
+  L('checkin', 'Buying check-in', 'target', 'owner', 'One brand at a time: store MER against the floor, every campaign with its call and a Yes, what is launching, channels, what changed and how past calls turned out.', [t('index', 'Buying check-in')], { view: 'agency', v7: true }),
   /* the owner's back office (2026-12-10, back office plan step 1): errors anyone hits and whether the app is up. Later steps
      (releases and undo, job alarms, usage and AI spend) add cards here. The new look only. pages/backoffice */
   L('backoffice', 'Back office', 'alert', 'owner', `Is ${APP_NAME} up, and is anything breaking for anyone: every error people hit, with who and where, and every outage.`, [t('index', 'Back office')], { view: 'agency', v7: true }),
@@ -327,7 +327,7 @@ export const TITLES_V7 = {
   'creators/overview': 'Creator program', 'creators/review': 'Creator videos to review',
   'creators/videos': 'Creator videos running as ads', 'creators/people': 'Every creator',
   'email/overview': 'What email and texts sell', 'email/campaigns': 'Every email and text we sent',
-  'email/flows': 'Automatic emails (flows)', 'email/themes': 'Offers, subject lines and tests', 'email/health': 'Email list health', 'email/growth': 'Where new subscribers come from',
+  'email/flows': 'Automatic emails (flows)', 'email/themes': 'Offers, subject lines and tests', 'email/health': 'Email list health', 'email/growth': 'New subscribers and sign-up forms',
   'store/sales': 'Store sales', 'store/products': 'Products and what sells together', 'store/offers': 'Discounts and offers',
   'store/website': 'Website visits and sales', 'store/funnel': 'Where shoppers drop off',
   'customers/value': 'What a customer is worth', 'customers/repeat': 'Who comes back to buy again',

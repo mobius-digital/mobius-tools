@@ -1,192 +1,255 @@
-// node tests/checkin.mjs (from profit/v6). The Buying check-in (agency, owner only): the off line on the page side
-// (the same rule as the worker), which Buyer list calls show and which can be tapped, the afternoon holding raises,
-// the mid-day amount when Meta's budget moved, the words, the sample world, and that every write goes through
-// write.js names with no dashes and no innerHTML.
+// node tests/checkin.mjs (from profit/v6). The Buying check-in (agency, owner only), step 2: the pure model (the
+// amounts at a picked percent and the over 50% rule, what "Yes, all" covers, the CPA tone with a thin CPA never
+// colored, No data never fine, the afternoon holding raises, the pill and the phone line, what a Yes sends), the sample
+// world answering every read and write for three brands with Dartee's Dec 11 numbers, and that every write goes
+// through write.js names with no dashes and no innerHTML anywhere in the folder.
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import * as M from '../pages/checkin/model.js';
-import { sampleChips, sampleBrand, sampleCalls, sampleWhy, sampleWrite, sampleDay, sampleNow, _resetSample } from '../pages/checkin/sample.js';
+import * as S from '../pages/checkin/sample.js';
 import { WRITES } from '../write.js';
 
-let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
+let n = 0; const ok = async (name, fn) => { await fn(); n++; console.log('PASS ', name); };
 const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
-const G = { goalCpa: 40, goalRoas: 2.5 };
+const camp = (act, id) => S.sampleCalls(act).account.campaigns.find(c => c.id === id);
+const HOL = () => camp('brand_dartee', 'cmp_da_hol');
+const CRE = () => camp('brand_dartee', 'cmp_da_cre');
 
-ok('off at 2x goal spent and 3 days with no sale, and not before', () => {
-  assert.equal(M.offLine({ level: 'ad', spend: 79, sales: 0 }, G).ok, false);
-  assert.equal(M.offLine({ level: 'ad', spend: 80, sales: 0, days: 2 }, G).ok, false);
-  assert.equal(M.offLine({ level: 'ad', spend: 80, sales: 0, days: 3 }, G).ok, true);
-  assert.match(M.offLine({ level: 'ad', spend: 50, sales: 0 }, G).why, /\$30 more spend/);
+await ok('the percent picker: to = from x (1 + pct) rounded to $5', () => {
+  assert.equal(M.raiseTo(935, 20), 1120);
+  assert.equal(M.raiseTo(430, 20), 515);
+  assert.equal(M.raiseTo(125, 20), 150);
+  assert.equal(M.raiseTo(935, 30), 1215);
+  assert.equal(M.raiseTo(100, 50), 150);
+  assert.equal(M.basePct(HOL().call), 20);
 });
-ok('off at 3x goal spent over 1.5x goal a sale', () => {
-  assert.equal(M.offLine({ level: 'ad', spend: 121, sales: 2, roas: 1 }, G).ok, true);
-  assert.equal(M.offLine({ level: 'ad', spend: 120, sales: 2, roas: 1 }, G).ok, false);
-  assert.equal(M.offLine({ level: 'ad', spend: 119, sales: 1, roas: 1 }, G).ok, false);
-  assert.equal(M.offLine({ level: 'ad', spend: 200, sales: 4, roas: 1 }, G).ok, false);
+await ok('a picked percent rewrites the lines, the headline and the Yes labels; cuts stay', () => {
+  const call = HOL().call;
+  assert.equal(M.headline(call, 20), 'Raise 3 ad sets 20%: $1,490 to $1,785');
+  const at30 = M.scaled(call, 30);
+  assert.deepEqual(at30.map(w => w.to), [1215, 560, 165]);
+  assert.equal(M.headline(call, 30), 'Raise 3 ad sets 30%: $1,490 to $1,940');
+  assert.equal(M.yesAllLabel(M.yesAll(at30).length), 'Yes, all 3');
+  assert.ok(M.hasPicker(call));
+  assert.ok(!M.hasPicker(CRE().call), 'a restructure has no How much');
+  const mixed = { kind: 'raise', writes: [{ kind: 'budget', from: 100, to: 120 }, { kind: 'budget', from: 50, to: 40 }, { kind: 'pause', from: 10 }] };
+  assert.deepEqual(M.scaled(mixed, 50).map(w => w.to), [150, 40, undefined]);
 });
-ok('never off while ROAS beats goal, never a New people set, never with no goal', () => {
-  assert.equal(M.offLine({ level: 'ad', spend: 300, sales: 2, roas: 2.6 }, G).ok, false);
-  assert.equal(M.offLine({ level: 'adset', name: 'Black Friday | New people', spend: 900, sales: 0 }, G).ok, false);
-  assert.equal(M.offLine({ level: 'ad', name: 'x', spend: 900, sales: 0 }, { goalCpa: null }).ok, false);
+await ok('over 50% in one step asks twice, 50% does not', () => {
+  assert.equal(M.isBigPct(50), false);
+  assert.equal(M.isBigPct(51), true);
+  assert.ok(M.scaled(HOL().call, 60).every(w => w.big));
+  assert.ok(M.scaled(HOL().call, 50).every(w => !w.big));
 });
-
-ok('the Buyer list calls: turn off only at the line, budget calls left to the budget card', () => {
-  const bl = JSON.parse(readFileSync(new URL('../pages/_sample/buyer-list.json', import.meta.url)));
-  const calls = bl.rows.filter(r => r.act_id === 'brand_northlake_golf').map(r => ({ id: r.key, level: r.level, raw: r }));
-  const rows = M.onOffRows(calls, { goal_cpa: 35, goal_roas: 2.5 });
-  const by = Object.fromEntries(rows.map(r => [r.call.raw.key, r]));
-  assert.equal(by.bl_nl_3, undefined, 'a budget call is not an on / off row');
-  assert.equal(by.bl_nl_1.tag, 'off');                  // $1,400 for 24 sales: $58 a sale over $52.50, spent 3x
-  assert.equal(by.bl_nl_2.tag, 'hold');                 // the New people set itself
-  assert.match(by.bl_nl_2.why, /New people/);
-  assert.equal(by.bl_nl_4.tag, 'hold');                 // $40, no sale: under 2x goal
-  assert.equal(by.bl_nl_8.tag, 'off');                  // $310, no sale
-  assert.equal(by.bl_nl_8.ad, 'ad_nl_109');
-  assert.deepEqual(rows.map(r => r.tag), [...rows.map(r => r.tag)].sort((a, b) => ({ off: 0, on: 1, hold: 2 })[a] - ({ off: 0, on: 1, hold: 2 })[b]));
-  assert.equal(M.toTap({ budget_open: 2, decided_budget: 1 }, rows), 1 + rows.filter(r => r.yes).length);
+await ok('"Yes, all" never includes a suggestion', () => {
+  const cut = camp('brand_summit_sticks', 'cmp_ss_test').call;
+  assert.equal(cut.writes.length, 2);
+  assert.ok(cut.writes.some(w => w.suggest));
+  const all = M.yesAll(cut.writes);
+  assert.equal(all.length, 1);
+  assert.ok(all.every(w => !w.suggest));
+  assert.equal(M.stripOf(camp('brand_summit_sticks', 'cmp_ss_test'), 'am').count, 1);
+  assert.equal(M.yesAllLabel(1), 'Yes');
+  assert.equal(M.yesAllLabel(6), 'Yes, all 6');
 });
-
-ok('one list of calls: cuts and ads off first, then raises and ads on; holds and afternoon raises are held', () => {
-  const moves = [{ id: 'budget:campaign:1', kind: 'raise', yes: true, name: 'Holiday | CBO', from: 200, to: 250, why: '$20 a sale' },
-    { id: 'budget:adset:2', kind: 'cut', yes: true, name: 'Test 412', from: 60, to: 45, why: '$103 a sale' },
-    { id: 'budget:adset:3', kind: 'hold', yes: false, name: 'New people', from: 150, to: 150, why: 'never cut' }];
-  const rows = [{ call: { id: 'a', raw: { key: 'bl_1' } }, tag: 'off', title: 'Turn off Ad 9', why: '$310 with no sale', yes: true, ad: 'ad_9' },
-    { call: { id: 'b', raw: { key: 'bl_2' } }, tag: 'on', title: 'Turn on Ad 4', why: 'back', yes: true },
-    { call: { id: 'c', raw: { key: 'bl_3' } }, tag: 'hold', title: 'Keep Ad 2', why: 'not at its line', yes: false }];
-  const am = M.callList(moves, rows, 'am');
-  assert.deepEqual(am.tap.map(x => x.kind), ['cut', 'off', 'raise', 'on']);
-  assert.equal(am.tap[2].title, 'Raise Holiday | CBO $200 to $250');
-  assert.equal(am.tap[1].id, 'call:bl_1'); assert.equal(am.tap[1].ad, 'ad_9');
-  assert.deepEqual(am.held.map(x => x.kind), ['hold', 'hold']);
-  const pm = M.callList(moves, rows, 'pm');
-  assert.deepEqual(pm.tap.map(x => x.kind), ['cut', 'off', 'on']);
-  assert.match(pm.held.find(x => x.kind === 'raise').why, /morning/);
-  assert.equal(M.kindWord('off'), 'Turn off');
+await ok('a thin CPA is never colored; under or at the line is good, over is bad', () => {
+  assert.equal(M.cpaTone({ cpa: 30, thin: true }, 44), null);
+  assert.equal(M.cpaTone({ cpa: 90, thin: true }, 44), null);
+  assert.equal(M.cpaTone({ cpa: 44 }, 44), 'good');
+  assert.equal(M.cpaTone({ cpa: 45 }, 44), 'bad');
+  assert.equal(M.cpaTone({ cpa: null }, 44), null);
+  assert.equal(M.cpaTone({ cpa: 30 }, null), null);
+  for (const b of S.SAMPLE_ACTS) for (const c of S.sampleCalls(b).account.campaigns) for (const w of [c.y, c.d3, c.d7]) if (w && w.thin) assert.equal(M.cpaTone(w, 1e9), null);
 });
-
-ok('the afternoon check-in holds raises; cuts stay', () => {
-  const moves = [{ kind: 'raise', yes: true, why: 'a' }, { kind: 'cut', yes: true, why: 'b' }];
-  const pm = M.slotView(moves, 'pm');
-  assert.equal(pm[0].yes, false); assert.match(pm[0].wait, /morning/);
-  assert.equal(pm[1].yes, true);
-  assert.equal(M.slotView(moves, 'am')[0].yes, true);
+await ok('No data is never fine: red pill, no Yes, a red line', () => {
+  const nd = camp('brand_summit_sticks', 'cmp_ss_broad');
+  assert.ok(M.isNoData(nd));
+  assert.equal(M.isFine(nd), false);
+  assert.deepEqual(M.pillOf(nd), { tone: 'bad', text: 'No data' });
+  const s = M.stripOf(nd, 'am');
+  assert.equal(s.mode, 'nodata'); assert.equal(s.yes, false);
+  assert.equal(M.isFine({ pill: { tone: 'good', text: 'No data' } }), false, 'a good tone on No data is still not fine');
+  assert.deepEqual(M.pillOf({ pill: { tone: 'good', text: 'No data' } }), { tone: 'bad', text: 'No data' });
+  assert.equal(M.isFine(camp('brand_summit_sticks', 'cmp_ss_np')), true);
+  assert.equal(M.isFine(camp('brand_dartee', 'cmp_da_cbo2')), false, 'the campaign that could not be read is not fine');
+  assert.equal(M.filterCampaigns(S.sampleCalls('brand_summit_sticks').account.campaigns, { need: true }).some(c => c.id === 'cmp_ss_broad'), true, 'No data shows under Needs a call');
 });
-
-ok('when Meta holds another budget, the same share again and never under today’s spend', () => {
-  const cut = { kind: 'cut', from: 100, to: 75, spentToday: 80.2 };
-  assert.equal(M.nextAmount(cut, 100), 75);
-  assert.equal(M.nextAmount(cut, 120), 90);
-  assert.equal(M.nextAmount(cut, 90), 82, 'not under the $80 already spent today');
-  assert.equal(M.nextAmount({ kind: 'raise', from: 100, to: 125 }, 200), 250);
+await ok('the afternoon: a raise waits, a cut does not, and a cut never goes under today\'s spend', () => {
+  const am = M.stripOf(HOL(), 'am'), pm = M.stripOf(HOL(), 'pm');
+  assert.equal(am.yes, true); assert.equal(am.wait, null);
+  assert.equal(pm.yes, false); assert.ok(pm.wait);
+  assert.equal(M.stripOf(camp('brand_summit_sticks', 'cmp_ss_test'), 'pm').yes, true);
+  const cre = M.stripOf(CRE(), 'pm');
+  assert.equal(cre.wait, null, 'a reset to the floors is not a scale call: it can go in the afternoon');
+  assert.equal(cre.writes.length, 6, 'every line of the reset can be tapped, so the headline is what Yes does');
+  /* the worker marks the lines itself: a late cut waits for midnight, a marked raise for the morning */
+  const mixed = { id: 'x', need: true, call: { id: 'call:x', kind: 'cut', yes: true, line: 'Cut 2', wait: 'B already spent more than the new budget. Make this cut at midnight.', writes: [
+    { kind: 'budget', level: 'adset', object: 'a', name: 'A', from: 100, to: 80, spent_today: 20 }, { kind: 'budget', level: 'adset', object: 'b', name: 'B', from: 100, to: 80, spent_today: 90, late: true }] } };
+  const mx = M.stripOf(mixed, 'pm');
+  assert.deepEqual(mx.writes.map(w => w.name), ['A']); assert.equal(mx.yes, true); assert.ok(/midnight/.test(mx.wait));
+  assert.equal(M.lineWaits(mixed.call.writes[1], mixed.call, 'pm'), 'At midnight');
+  assert.equal(M.lineWaits({ kind: 'budget', from: 10, to: 12, wait: true }, { kind: 'raise' }, 'am'), 'Waits');
+  assert.equal(M.addsOf([{ writes: [{ kind: 'budget', from: 100, to: 120 }, { kind: 'pause', from: 10 }] }]), 10);
+  assert.deepEqual(M.cardOf({ id: 'card_456', n: 456, name: 'Lizard stills' }), { id: 'card_456', label: '456 Lizard stills' });
+  assert.equal(M.stripOf(CRE(), 'am').writes.length, 6);
+  assert.equal(M.safeCut({ kind: 'budget', from: 60, to: 45, spent_today: 50 }), 51);
+  assert.equal(M.safeCut({ kind: 'budget', from: 60, to: 45, spent_today: 10 }), 45);
+  assert.equal(M.nextAmount({ from: 935, to: 1120 }, 1000), 1200);
+  assert.equal(M.nextAmount({ from: 60, to: 45, spent_today: 50 }, 80), 60);
 });
-
-ok('a budget move becomes the row the shared Meta helpers read', () => {
-  assert.deepEqual(M.budgetRow('brand_x', { kind: 'cut', level: 'adset', object: '123', name: 'T', why: 'w' }).adset_id, '123');
-  const c = M.budgetRow('brand_x', { kind: 'raise', level: 'campaign', object: '9', name: 'C', why: 'w' });
-  assert.equal(c.campaign_id, '9'); assert.equal(c.dir, 'up'); assert.equal(c.do, 'budget');
+await ok('the strip: orange Yes only for a real write, a plain link, Got it, a grey none line', () => {
+  const liz = M.stripOf(camp('brand_dartee', 'cmp_da_liz'), 'am');
+  assert.equal(liz.yes, false); assert.equal(liz.link.text, 'Open the 2 briefs'); assert.deepEqual(liz.link.cards.map(k => M.cardOf(k).id), ['card_456', 'card_457']);
+  assert.equal(liz.line, 'Keep $100. Change the ads: 2 new batches being made.');
+  const none = M.stripOf(camp('brand_summit_sticks', 'cmp_ss_np'), 'am');
+  assert.equal(none.mode, 'none'); assert.equal(none.yes, false);
+  assert.equal(M.stripOf(camp('brand_dartee', 'cmp_da_cbo2'), 'am').mode, 'nodata');
+  assert.equal(M.stripOf({ call: { id: 'x', kind: 'fix', line: 'Check the page', writes: [] } }, 'am').gotit, true);
+  const cre = M.stripOf(CRE(), 'am');
+  assert.equal(cre.yesLabel, 'Yes, all 6'); assert.equal(cre.line, 'Reset 6 small ad sets: $108 to $125 a day');
 });
-
-ok('the words: values, notes, the hero line, a move title', () => {
-  assert.equal(M.stepValue({ key: 'ctr', value: 0.0175 }), '1.75%');
-  assert.equal(M.stepValue({ key: 'cpm', value: 28.04 }), '$28.04');
-  assert.equal(M.stepValue({ key: 'freq', value: 2.814 }), '2.81');
-  assert.equal(M.stepNote({ key: 'checkouts', value: null, src: null }, ['checkouts']), 'Not wired');
-  assert.equal(M.stepNote({ key: 'visits', value: null, src: 'tw' }, []), 'No Triple Whale');
-  assert.equal(M.stepNote({ key: 'atc', value: 300, rate: 0.021, rateLabel: 'of visits' }, []), '2.1% of visits');
-  assert.match(M.heroSay({ mer: 2.2, floor: 2.5 }, [{ kind: 'cut', yes: true }]), /^Under the 2\.50x floor\. No raises today\. Cut what is over goal: 1/);
-  assert.match(M.heroSay({ mer: 3.1, floor: 2.5 }, [{ kind: 'raise', yes: true }]), /^Over the 2\.50x floor\. 1 can take more money\.$/);
-  assert.match(M.heroSay({ mer: null, floor: 2.5 }, []), /not read/);
-  assert.equal(M.moveTitle({ kind: 'raise', name: 'CBO', from: 2100, to: 2625 }), 'Raise CBO $2,100 to $2,625');
+await ok('each write line: name, old to new, the note, cuts marked', () => {
+  const ls = CRE().call.writes.map(M.writeLine);
+  assert.deepEqual(ls.map(l => [l.name, l.from, l.to]), [['Pool', '$15', '$50'], ['Caleb', '$11', '$25'], ['Jesse', '$10', '$25'], ['Evan', '$45', '$25'], ['Jett', null, 'Off'], ['Anthony', null, 'Off']]);
+  assert.deepEqual(ls.map(l => l.cut), [false, false, false, true, true, true]);
+  assert.equal(ls[3].note, 'CPA $80, 7 days. This one is a cut');
+});
+await ok('what a Yes sends: meta.check / meta.write body and the move id', () => {
+  const w = HOL().call.writes[0];
+  assert.deepEqual(M.bodyFor('brand_dartee', w, 1120), { act: 'brand_dartee', kind: 'budget', level: 'adset', object: 'as_da_vid', reason: 'CPA $35 yesterday, $44 over 3 days', amount: 1120 });
+  assert.equal(M.moveId(w), 'w:budget:as_da_vid');
+  const off = CRE().call.writes[4];
+  const b = M.bodyFor('brand_dartee', off);
+  assert.equal(b.kind, 'pause'); assert.equal(b.amount, undefined);
+  assert.equal(M.moveId(off), 'w:pause:as_da_jett');
+  assert.match(M.clientWhy(w, 1120), /raised the budget/);
+  assert.match(M.clientWhy(off), /turned off/);
+  assert.ok(!/Jett|Dartee/.test(M.clientWhy(off)), 'no names in the client line');
+  assert.deepEqual(M.launchBody('a', 'card_1', { launch_on: '2026-12-17' }), { act: 'a', card: 'card_1', launch_on: '2026-12-17' });
+  assert.deepEqual(M.briefBody('a', 'k', 'make'), { act: 'a', key: 'k', answer: 'make' });
+  assert.equal(M.briefBody('a', 'k', 'anything').answer, 'no');
+});
+await ok('the pill, the phone line, the header words, callOn, Ads Manager', () => {
+  assert.deepEqual(M.pillOf(HOL()), { tone: 'good', text: 'Raise 20%' });
+  assert.equal(M.phoneLine(HOL()), '$1,490 a day. Spent $1,299, 36 sales, CPA $36. CPA 3 days $44, 7 days $50.');
+  const acc = S.sampleCalls('brand_dartee').account;
+  assert.equal(M.countLine(acc), '3 campaigns need a call');
+  assert.equal(M.goalWords(S.sampleCalls('brand_dartee').goal), 'CPA goal $44.');
+  assert.equal(M.goalWords({ says: 'Goal ROAS 2.00x' }), 'Goal ROAS 2.00x.');
+  assert.match(M.addsLine(acc.adds), /^Yes to all adds \$\d+ a day\.$/);
+  assert.equal(M.callOn(HOL().call, HOL()), '3 ad sets. Each ad set has its own budget');
+  assert.equal(M.callOn({ writes: [] }, { type: 'CBO' }), 'the whole campaign. One budget for all its ad sets');
+  assert.equal(M.adsManagerUrl('act_1001', 'cmp_da_hol'), 'https://adsmanager.facebook.com/adsmanager/manage/campaigns?act=1001&selected_campaign_ids=cmp_da_hol');
+  assert.equal(M.adsManagerUrl(null, 'x'), null);
+  const ch = M.changedLine({ who: 'Justin', via: 'Ads Manager', hours_ago: 18 }, 3);
+  assert.equal(ch.text, 'Justin changed this 18 hours ago in Ads Manager'); assert.equal(ch.flag, '3 changes in 2 days');
+  assert.equal(M.changedLine({ who: 'Cole', hours_ago: 2 }, 1).flag, null);
+  assert.deepEqual(M.merPill(3.06, 2.5), { tone: 'good', text: 'Above the 2.50x floor' });
+  assert.equal(M.merPill(2.1, 2.5).tone, 'bad');
+});
+await ok('search and sort at 10 or more campaigns, needs a call first', () => {
+  const list = S.sampleCalls('brand_copper_kettle_pets').account.campaigns;
+  assert.equal(list.length, 12); assert.ok(list.length >= M.SEARCH_AT);
+  assert.equal(M.sortCampaigns(list, 'need')[0].id, 'cmp_ck_2');
+  assert.equal(M.filterCampaigns(list, { q: 'puppy' }).length, 1);
+  assert.equal(M.filterCampaigns(list, { need: true }).length, 1);
+  const bySpend = M.sortCampaigns(list, 'spend');
+  assert.ok(bySpend[0].y.spend >= bySpend[1].y.spend);
+});
+await ok('See why: the 8 funnel steps in order, the chart series, the ads grouped', () => {
+  const d = S.sampleCamp('brand_dartee', 'cmp_da_hol');
+  assert.deepEqual(M.orderSteps(d.steps).map(s => s.key), M.STEP_ORDER);
+  assert.equal(M.stepValue('pct2', 0.0124), '1.24%');
+  assert.equal(M.stepValue('money', 36), '$36');
+  assert.equal(M.series(d.days, 'atc').length, 6);
+  assert.equal(M.series(d.days, 'cpa')[5].value, 36);
+  assert.equal(d.goal_cpa, 44); assert.equal(d.marks.length, 2);
+  const g = M.byAdSet(d.ads.top);
+  assert.deepEqual(g.map(x => x.name), ['Holiday | Video', 'Holiday | Stills', 'Holiday | Cutoff Dec 16']);
+  assert.equal(M.adBars(d.ads.top[0], M.adsMax(d.ads.top))[2].share, 1);
+  assert.equal(M.sortAds(d.ads.all, 'cpa').at(-1).cpa, null);
+});
+await ok('the sample answers every read for 3 brands, Dartee carries Dec 11', () => {
+  assert.equal(S.SAMPLE_ACTS.length, 3);
+  const chips = S.sampleChips();
+  assert.equal(chips.brands.length, 3); assert.equal(chips.brands[0].name, 'Dartee');
+  for (const act of S.SAMPLE_ACTS) {
+    const c = S.sampleCalls(act, '2026-12-11:am');
+    assert.ok(c.store && c.goal && c.account && Array.isArray(c.account.campaigns));
+    for (const k of c.account.campaigns) { const d = S.sampleCamp(act, k.id); if (M.isNoData(k)) { assert.ok(d.error, 'a campaign that was not read has no See why numbers'); continue; } assert.ok(Array.isArray(d.days) && Array.isArray(d.steps) && d.ads, act + ' ' + k.id); }
+    const l = S.sampleLaunch(act); assert.ok(Array.isArray(l.rows) && Array.isArray(l.days) && l.creative);
+    assert.ok(S.sampleChannels(act).channels.length);
+    assert.ok(Array.isArray(S.sampleChanges(act).rows));
+    assert.ok(Array.isArray(S.sampleScore(act).items));
+    assert.ok(S.sampleNow(act).now);
+  }
+  const da = S.sampleCalls('brand_dartee');
+  /* Dartee is judged on MER with Amazon (3.71x); the online store only read sits under it, in the worker's shape */
+  assert.equal(da.store.y.mer, 3.71); assert.equal(da.store.online.y.mer, 3.06); assert.equal(da.store.online.d3.mer, 2.49); assert.equal(da.store.online.d7.mer, 2.36); assert.equal(da.store.floor, 2.5);
+  assert.equal(da.goal.goal, 2.0); assert.equal(da.goal.cpa_line, 44);
+  assert.deepEqual(HOL().call.writes.map(w => [w.from, w.to]), [[935, 1120], [430, 515], [125, 150]]);
+  assert.equal(HOL().call.your_call, false, 'above the floor is not a Your call');
+  const s2 = S.sampleCalls('brand_summit_sticks').account.campaigns;
+  assert.ok(s2.some(M.isNoData)); assert.ok(s2.some(c => c.call && c.call.kind === 'cut'));
+  const l = S.sampleLaunch('brand_dartee');
+  assert.ok(l.rows.filter(r => r.stage === 'Ready').every(r => r.can_launch));
+  assert.ok(l.creative.fresh.some(x => x.state));
+});
+await ok('the sample answers every write in memory', async () => {
+  S._resetSample();
+  const act = 'brand_dartee';
+  const dry = await S.sampleWrite('meta.check', { act, kind: 'budget', level: 'adset', object: 'as_da_vid', amount: 1120, dry: true });
+  assert.equal(dry.before.daily_budget, 93500);
+  const w = await S.sampleWrite('meta.write', { act, kind: 'budget', object: 'as_da_vid', amount: 1120 });
+  assert.ok(w.write);
+  assert.equal((await S.sampleWrite('meta.check', { act, kind: 'budget', object: 'as_da_vid', amount: 1200, dry: true })).before.daily_budget, 112000);
+  assert.ok((await S.sampleWrite('meta.undo', { act, write: w.write })).ok);
+  await S.sampleWrite('checkin.decide', { act, slot: '2026-12-11:am', move_id: 'w:budget:as_da_vid', decision: 'yes', write_id: w.write });
+  assert.equal(S.sampleCalls(act).decisions['w:budget:as_da_vid'].decision, 'yes');
+  await S.sampleWrite('checkin.decide', { act, move_id: 'w:budget:as_da_vid', decision: 'clear' });
+  assert.equal(S.sampleCalls(act).decisions['w:budget:as_da_vid'], undefined);
+  await S.sampleWrite('checkin.rule', { key: 'mon_thu', answer: 'yes' });
+  await S.sampleWrite('checkin.launch', { act, card: 'card_457', launch_on: '2026-12-15', campaign_id: 'cmp_da_liz', adset_id: 'as_da_liz' });
+  const r = S.sampleLaunch(act).rows.find(x => x.id === 'card_457');
+  assert.equal(r.launch_on, '2026-12-15'); assert.equal(r.goes.campaign_id, 'cmp_da_liz');
+  await S.sampleWrite('checkin.brief', { act, key: 'w:ad_da_j01', answer: 'make' });
+  await S.sampleWrite('checkin.brief', { act, key: 'w:ad_da_291b', answer: 'no' });
+  const cr = S.sampleLaunch(act).creative;
+  assert.equal(cr.winners.length, 1); assert.ok(cr.winners[0].state);
+  S._resetSample();
+});
+await ok('a creative row with a state is in the works; launch words', () => {
+  assert.equal(M.creativeState({ state: '456 and 457 are in brief' }), '456 and 457 are in brief');
+  assert.equal(M.creativeState({}), null);
+  assert.equal(M.dueText({ due: '2026-12-08', late: true }, '2026-12-11'), 'Dec 8, late');
+  assert.equal(M.dueText({ due: '2026-12-11' }, '2026-12-11'), 'today');
+  assert.equal(M.whenWho('2026-12-10T19:07:00Z', 'Cole', 'Ads Manager'), 'Dec 10, 1:07pm, Cole in Ads Manager');
+  assert.deepEqual(M.scoreOf('did_not'), ['bad', 'Did not']);
+  assert.equal(M.cardHref('dartee', 456), '#/brand/dartee/creative/production?card=456');
+});
+await ok('the rules say the order, the step, the floor note and the floors', () => {
+  const t = M.RULES.map(r => r.join(' ')).join(' ');
+  for (const re of [/Raise first, then fix, then cut/, /20% and at least \$20/, /Your call/, /14 days/, /never cut/, /\$50 a day, a creator \$25/, /first click/, /Raises wait/]) assert.match(t, re);
   assert.equal(M.QUESTIONS.length, 4);
-  assert.deepEqual(M.QUESTIONS.map(q => q.key), ['cbo_testing', 'test_minimum', 'atc_in_cut', 'mon_thu']);
 });
 
-ok('the sample world: made up brands, one without Triple Whale, writes kept in memory', () => {
-  _resetSample();
-  const c = sampleChips();
-  assert.deepEqual(c.brands.map(b => b.name), ['Northlake Golf', 'Summit Sticks', 'Copper Kettle Pets']);
-  const b = sampleBrand('brand_copper_kettle_pets');
-  assert.equal(b.hero.mer, null); assert.ok(b.missing.length);
-  assert.equal(b.funnel.cur.find(s => s.key === 'visits').value, null);
-  const nl = sampleBrand('brand_northlake_golf');
-  assert.equal(nl.funnel.weak.key, 'atc');
-  assert.ok(!DASH.test(JSON.stringify([c, b, nl])));
-  const calls = sampleCalls('brand_northlake_golf'), why = sampleWhy('brand_northlake_golf');
-  assert.equal(calls.part, 'calls'); assert.equal(calls.funnel, undefined, 'the calls half carries no funnel');
-  assert.equal(calls.hero.goal_cpa, 47); assert.ok(calls.moves.length);
-  assert.equal(why.part, 'why'); assert.equal(why.funnel.weak.key, 'atc'); assert.equal(why.moves, undefined);
-});
-
-ok('the page: built from v7 parts, no title of its own, calls before the why, the why read after the calls', () => {
-  const src = readFileSync(new URL('../pages/checkin/index.js', import.meta.url), 'utf8');
-  const style = readFileSync(new URL('../pages/checkin/style.js', import.meta.url), 'utf8');
-  assert.match(src, /btn\('Yes', \{ kind: 'yes'/, 'Yes is the shared primary button');
-  assert.ok(!/h\('h1'/.test(src), 'no second page title');
-  assert.ok(!/Buying check-in: /.test(src), 'the head says Buying check-in once');
-  assert.ok(src.indexOf("id: 'ci7-calls'") < src.indexOf("id: 'ci7-whyw'"), 'calls first');
-  const open = src.slice(src.indexOf('async function openBrand'));
-  assert.ok(open.indexOf('DATA = r.data') > 0 && open.indexOf('DATA = r.data') < open.indexOf('loadWhy(act)'), 'the why half is asked for after the calls paint');
-  assert.ok(!/callsFor\('all'/.test(src), 'never every brand Buyer list in one read');
-  assert.ok(!/(background|color):\s*#|linear-gradient|border-radius/.test(style), 'style.js is layout only');
-  const morning = readFileSync(new URL('../pages/morning/index.js', import.meta.url), 'utf8');
-  assert.ok(!/quickYes|sayNo|answerBox/.test(morning), 'the Morning report answers no ad call');
-  assert.match(morning, /checkin\/index/, 'the Morning report links to the check-in');
-});
-
-await (async () => {
-  _resetSample();
-  const dry = await sampleWrite('meta.check', { kind: 'budget', object: 'cmp_ss_cbo2', amount: 2625, dry: true });
-  assert.equal(dry.before.daily_budget, 210000);
-  const w = await sampleWrite('meta.write', { kind: 'budget', object: 'cmp_ss_cbo2', amount: 2625 });
-  assert.match(w.write, /^mw_sample/);
-  await sampleWrite('checkin.decide', { act: 'brand_summit_sticks', slot: '2026-12-09:am', move_id: 'budget:campaign:cmp_ss_cbo2', decision: 'yes', write_id: w.write });
-  assert.equal(sampleBrand('brand_summit_sticks').decisions['budget:campaign:cmp_ss_cbo2'].decision, 'yes');
-  assert.equal(sampleChips().brands.find(b => b.act_id === 'brand_summit_sticks').decided_budget, 1);
-  await sampleWrite('checkin.rule', { key: 'mon_thu', answer: 'no' });
-  assert.equal(sampleBrand('brand_summit_sticks').rules.mon_thu.decision, 'no');
-  n++; console.log('PASS  the sample writes: dry run, write, decision, rule');
-})();
-
-ok('the morning read: yesterday is the headline, the tree carries 3 and 7 days, the line names the goal', () => {
-  const d = sampleDay('brand_northlake_golf');
-  const rows = M.treeRows(d.campaigns);
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].id, 'campaign:cmp_1');
-  assert.equal(rows[0].children.length, 2);
-  const set = rows[0].children[0];
-  assert.equal(set.children.length, 2);
-  assert.equal(set.spend, set.children.reduce((a, r) => a + r.spend, 0));
-  const v = set.children.find(r => r.video);
-  assert.ok(v.tired && v.cpa7 != null && v.hook != null);
-  assert.ok(rows[0].children[1].children[0].wait);
-  const say = M.daySay(d);
-  assert.match(say, /yesterday/); assert.match(say, /goal/);
-  assert.ok(!DASH.test(say));
-  assert.equal(M.daySay({ ads: {} }), 'No Meta spend yesterday.');
-  assert.equal(M.trend({ cpa: 40 }, null, 'cpa', M.money), '3d $40 · 7d -');
-  assert.equal(M.goalTone(30, 40, true), 'good'); assert.equal(M.goalTone(3, 2.5), 'good'); assert.equal(M.goalTone(null, 40, true), null);
-});
-
-ok('the afternoon read: today against normal by now, the first sign is the line', () => {
-  const nw = sampleNow('brand_northlake_golf');
-  const t = M.nowTiles(nw.now);
-  assert.deepEqual(t.map(x => x.key), ['revenue', 'orders', 'spend', 'mer']);
-  assert.equal(t[0].now, '$1,120'); assert.equal(t[0].normal, '$1,810'); assert.equal(t[0].vs, 0.62);
-  assert.match(M.nowSay(nw), /No orders in the last 3 hours/);
-  assert.match(M.nowSay({ now: { vs: { revenue: 0.95 }, share_of_day: 0.5 }, signs: [] }), /95% of a normal day/);
-  assert.equal(M.nowSay(null), 'Today is not read yet for this brand.');
-  assert.ok(nw.budgets.some(b => b.flag));
-});
-
-ok('every write the page sends is a write.js name; no innerHTML, no dashes', () => {
+await ok('every write is a write.js name; reads.js has one function per part; no innerHTML, no dashes, no fetch', () => {
   const dir = new URL('../pages/checkin/', import.meta.url);
-  const src = readdirSync(dir).filter(f => f.endsWith('.js')).map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
+  const files = readdirSync(dir).filter(f => f.endsWith('.js'));
+  const src = files.map(f => readFileSync(new URL(f, dir), 'utf8')).join('\n');
   const names = [...src.matchAll(/write\('([a-z.]+)'/g)].map(m => m[1]);
-  assert.ok(names.length >= 5);
+  for (const k of ['meta.check', 'meta.write', 'meta.undo', 'checkin.decide', 'checkin.rule', 'checkin.launch', 'checkin.brief']) assert.ok(names.includes(k), k + ' is used');
   for (const k of names) assert.ok(WRITES[k], k + ' is in write.js');
-  assert.ok(WRITES['checkin.decide'] && WRITES['checkin.rule']);
+  assert.equal(WRITES['checkin.launch'].path, '/api/buying-checkin/launch');
+  assert.equal(WRITES['checkin.brief'].path, '/api/buying-checkin/brief');
   assert.ok(!/innerHTML|insertAdjacentHTML|fetch\(/.test(src));
-  assert.ok(!DASH.test(src));
+  assert.ok(!DASH.test(src), 'no em or en dash in the folder');
+  assert.ok(!DASH.test(readFileSync(new URL('./checkin.mjs', import.meta.url), 'utf8')));
+  const reads = readFileSync(new URL('reads.js', dir), 'utf8');
+  for (const p of ['camp', 'launch', 'channels', 'changes', 'score', 'now']) assert.ok(reads.includes(`'${p}'`), 'reads ' + p);
+  const style = readFileSync(new URL('style.js', dir), 'utf8');
+  assert.ok(!/(background|color):\s*#|linear-gradient|border-radius/.test(style), 'style.js is layout only');
+  assert.ok(!/label: 'Creative' \}/.test(readFileSync(new URL('index.js', dir), 'utf8')), 'no Creative tab');
 });
 
 console.log(`\ncheckin: ${n} passed`);

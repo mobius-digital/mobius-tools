@@ -1,0 +1,594 @@
+{
+ "note": "Saved from live Locus reads on 2026-12-11 (read only): /api/hub/paid per window (Meta spend, Triple Whale last platform click sales and revenue, first click for 7 days), /api/buying-checkin and /api/buyer-list as they answered BEFORE this change, /api/brand/rules.",
+ "act_id": "brand_dartee_golf",
+ "name": "Dartee Golf",
+ "day": "2026-12-10",
+ "today": "2026-12-11",
+ "account": {
+  "target_cpa": 47,
+  "target_roas": 2.5
+ },
+ "rules_doc": {
+  "goal_metric": "roas",
+  "goal_meta": 2,
+  "goal_ncpa": 0,
+  "target_cpa": 47,
+  "mer_channels": []
+ },
+ "store": {
+  "y": {
+   "mer": 3.06,
+   "sales": 6759.6,
+   "spend": 2206.89
+  },
+  "d3": {
+   "mer": 2.49,
+   "sales": 15076.55,
+   "spend": 6053.08
+  },
+  "d7": {
+   "mer": 2.36,
+   "sales": 35271.72,
+   "spend": 14959.31
+  },
+  "scope": "web"
+ },
+ "old_goal": {
+  "checkin": {
+   "goal_cpa": 47,
+   "floor": 2.5
+  },
+  "rule_rows": {
+   "metric": "roas",
+   "goal": 44.24,
+   "goal_roas": 2
+  }
+ },
+ "coverage": {
+  "y": {
+   "brand_spend": 1720.15,
+   "ad_sets_read": 1720.15,
+   "share": 1
+  },
+  "d3": {
+   "brand_spend": 4902.67,
+   "ad_sets_read": 4860.51,
+   "share": 0.991
+  },
+  "d7": {
+   "brand_spend": 12269.55,
+   "ad_sets_read": 11870.53,
+   "share": 0.967
+  },
+  "d14": {
+   "brand_spend": 37527.65,
+   "ad_sets_read": 31558.38,
+   "share": 0.841
+  }
+ },
+ "campaigns": [
+  {
+   "id": "120247998334510741",
+   "name": "Holiday 2026 | 20% Off Sitewide | Dec 5-24",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120247998334530741",
+     "name": "Holiday | Video",
+     "status": "ACTIVE",
+     "budget": 935,
+     "first_day": "2026-12-05",
+     "y": {
+      "spend": 774.26,
+      "sales": 22,
+      "revenue": 1685.55
+     },
+     "d3": {
+      "spend": 2088.91,
+      "sales": 47,
+      "revenue": 3642.11
+     },
+     "d7": {
+      "spend": 3913.15,
+      "sales": 79,
+      "revenue": 6329.49,
+      "first": 79
+     },
+     "d14": {
+      "spend": 3913.15,
+      "sales": 79,
+      "revenue": 6329.49
+     }
+    },
+    {
+     "id": "120247998334540741",
+     "name": "Holiday | Stills",
+     "status": "ACTIVE",
+     "budget": 430,
+     "first_day": "2026-12-05",
+     "y": {
+      "spend": 404.01,
+      "sales": 11,
+      "revenue": 966.11
+     },
+     "d3": {
+      "spend": 985.76,
+      "sales": 22,
+      "revenue": 1726.96
+     },
+     "d7": {
+      "spend": 1871.4,
+      "sales": 36,
+      "revenue": 3293.21,
+      "first": 12
+     },
+     "d14": {
+      "spend": 1871.4,
+      "sales": 36,
+      "revenue": 3293.21
+     }
+    },
+    {
+     "id": "120248101108490741",
+     "name": "Holiday | Cutoff",
+     "status": "ACTIVE",
+     "budget": 125,
+     "first_day": "2026-12-09",
+     "y": {
+      "spend": 120.93,
+      "sales": 3,
+      "revenue": 347.2
+     },
+     "d3": {
+      "spend": 172.25,
+      "sales": 4,
+      "revenue": 422.4
+     },
+     "d7": {
+      "spend": 172.25,
+      "sales": 4,
+      "revenue": 422.4,
+      "first": 2
+     },
+     "d14": {
+      "spend": 172.25,
+      "sales": 4,
+      "revenue": 422.4
+     }
+    }
+   ]
+  },
+  {
+   "id": "120245772838430741",
+   "name": "[MD] CBO # 2",
+   "status": "ACTIVE",
+   "budget": 150,
+   "sets": [
+    {
+     "id": "120246951066360741",
+     "name": "373 | Still",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": null,
+     "y": {
+      "spend": 190.25,
+      "sales": 4,
+      "revenue": 336.57
+     },
+     "d3": {
+      "spend": 625.48,
+      "sales": 14,
+      "revenue": 1126.44
+     },
+     "d7": {
+      "spend": 1437.25,
+      "sales": 25,
+      "revenue": 2298.74,
+      "first": 26
+     },
+     "d14": {
+      "spend": 1953.97,
+      "sales": 32,
+      "revenue": 3011.94
+     }
+    }
+   ]
+  },
+  {
+   "id": "120247824166420741",
+   "name": "[MD] ABO | Creator Campaign",
+   "status": "ACTIVE",
+   "budget": null,
+   "sets": [
+    {
+     "id": "120247824167920741",
+     "name": "Creator | Evan Olbricht",
+     "status": "ACTIVE",
+     "budget": 45,
+     "first_day": null,
+     "y": {
+      "spend": 49.26,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 177.95,
+      "sales": 1,
+      "revenue": 189.6
+     },
+     "d7": {
+      "spend": 557.43,
+      "sales": 7,
+      "revenue": 648.25,
+      "first": 9
+     },
+     "d14": {
+      "spend": 650.5,
+      "sales": 10,
+      "revenue": 903.1
+     }
+    },
+    {
+     "id": "120247824171760741",
+     "name": "Creator | Anthony Kaminski",
+     "status": "ACTIVE",
+     "budget": 15,
+     "first_day": null,
+     "y": {
+      "spend": 23.45,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 72.46,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 72.46,
+      "sales": 0,
+      "revenue": 0,
+      "first": 0
+     },
+     "d14": {
+      "spend": 137.23,
+      "sales": 0,
+      "revenue": 0
+     },
+     "source": "ad-days"
+    },
+    {
+     "id": "120247824172270741",
+     "name": "Creator | Jett Slepak",
+     "status": "ACTIVE",
+     "budget": 12,
+     "first_day": null,
+     "y": {
+      "spend": 15.03,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 40.56,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 117.99,
+      "sales": 1,
+      "revenue": 95.99,
+      "first": 0
+     },
+     "d14": {
+      "spend": 226.23,
+      "sales": 4,
+      "revenue": 569.88
+     },
+     "source": "ad-days"
+    },
+    {
+     "id": "120247824172490741",
+     "name": "Creator Pool",
+     "status": "ACTIVE",
+     "budget": 15,
+     "first_day": null,
+     "y": {
+      "spend": 14.56,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d3": {
+      "spend": 50.55,
+      "sales": 0,
+      "revenue": 0
+     },
+     "d7": {
+      "spend": 173.68,
+      "sales": 1,
+      "revenue": 79.2,
+      "first": 0
+     },
+     "d14": {
+      "spend": 259.22,
+      "sales": 3,
+      "revenue": 259.1
+     }
+    },
+    {
+     "id": "120247824455320741",
+     "name": "Creator | Caleb Griffin",
+     "status": "ACTIVE",
+     "budget": 11,
+     "first_day": null,
+     "y": {
+      "spend": 13.19,
+      "sales": 1,
+      "revenue": 134.4
+     },
+     "d3": {
+      "spend": 40.67,
+      "sales": 1,
+      "revenue": 134.4
+     },
+     "d7": {
+      "spend": 105.27,
+      "sales": 4,
+      "revenue": 393.5,
+      "first": 0
+     },
+     "d14": {
+      "spend": 202.17,
+      "sales": 7,
+      "revenue": 794.56
+     },
+     "source": "ad-days"
+    },
+    {
+     "id": "120247824171930741",
+     "name": "Creator | Jesse Stinnett",
+     "status": "ACTIVE",
+     "budget": 10,
+     "first_day": null,
+     "y": {
+      "spend": 10.53,
+      "sales": 3,
+      "revenue": 359.2
+     },
+     "d3": {
+      "spend": 33.58,
+      "sales": 3,
+      "revenue": 359.2
+     },
+     "d7": {
+      "spend": 118.61,
+      "sales": 4,
+      "revenue": 438.4,
+      "first": 0
+     },
+     "d14": {
+      "spend": 166.02,
+      "sales": 4,
+      "revenue": 438.4
+     }
+    }
+   ]
+  },
+  {
+   "id": "120247954775970741",
+   "name": "Links Lizard Collection | Drop",
+   "status": "ACTIVE",
+   "budget": 100,
+   "sets": [
+    {
+     "id": "120247954778290741",
+     "name": "Broad US | Links Lizard",
+     "status": "ACTIVE",
+     "budget": null,
+     "first_day": "2026-12-01",
+     "y": {
+      "spend": 104.68,
+      "sales": 2,
+      "revenue": 140.35
+     },
+     "d3": {
+      "spend": 357.88,
+      "sales": 3,
+      "revenue": 241.5
+     },
+     "d7": {
+      "spend": 990.65,
+      "sales": 12,
+      "revenue": 1272.17,
+      "first": 3
+     },
+     "d14": {
+      "spend": 1291.99,
+      "sales": 20,
+      "revenue": 2168.8
+     },
+     "source": "ad-days"
+    }
+   ],
+   "cards": [
+    456,
+    457
+   ]
+  }
+ ],
+ "before": {
+  "checkin_moves": [
+   {
+    "kind": "cut",
+    "level": "campaign",
+    "name": "Links Lizard Collection | Drop",
+    "from": 100,
+    "to": 75,
+    "why": "$991 for 12 sales in 7 days ($83 each), $119 each in 3 days, goal $47."
+   },
+   {
+    "kind": "cut",
+    "level": "adset",
+    "name": "Creator | Evan Olbricht",
+    "from": 45,
+    "to": 34,
+    "why": "$557 for 7 sales in 7 days ($80 each), $178 each in 3 days, goal $47."
+   },
+   {
+    "kind": "cut",
+    "level": "adset",
+    "name": "Creator Pool",
+    "from": 15,
+    "to": 11,
+    "why": "$174 for 1 sale in 7 days ($174 each), goal $47."
+   },
+   {
+    "kind": "cut",
+    "level": "adset",
+    "name": "Creator | Jett Slepak",
+    "from": 12,
+    "to": 9,
+    "why": "$118 for 1 sale in 7 days ($118 each), goal $47."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "Holiday | Cutoff",
+    "from": 125,
+    "to": 125,
+    "why": "$172 for 4 sales in 7 days ($43 each), $43 each in 3 days, goal $47. Store MER 2.36x is under the 2.50x floor: no raises on this brand."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "Creator | Jesse Stinnett",
+    "from": 10,
+    "to": 10,
+    "why": "$119 for 4 sales in 7 days ($30 each), $11 each in 3 days, goal $47. Store MER 2.36x is under the 2.50x floor: no raises on this brand."
+   },
+   {
+    "kind": "hold",
+    "level": "adset",
+    "name": "Creator | Caleb Griffin",
+    "from": 11,
+    "to": 11,
+    "why": "$105 for 4 sales in 7 days ($26 each), $41 each in 3 days, goal $47. Store MER 2.36x is under the 2.50x floor: no raises on this brand."
+   }
+  ],
+  "buyer_rows": [
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120247954778290741",
+    "adset_id": "120247954778290741",
+    "ad_id": null,
+    "campaign_id": "120247954775970741",
+    "do": "pause",
+    "name": "Broad US | Links Lizard",
+    "action": "Pause this ad set",
+    "why": "$991 in 7 days, ROAS 1.3x, goal ROAS 2x",
+    "goal": 44.24,
+    "goal_roas": 2,
+    "metric": "roas"
+   },
+   {
+    "kind": "ai",
+    "ai_type": "cut",
+    "level": "ad",
+    "object": "120248101389230741",
+    "adset_id": "120248101108490741",
+    "ad_id": "120248101389230741",
+    "campaign_id": "120247998334510741",
+    "do": "pause",
+    "name": "JD | Cutoff | R1-05 Every Belt | Holiday 20% Off",
+    "action": "Turn off R1-05 Every Belt",
+    "why": "$36 spent, 0 sales, people barely click it at 0.29%",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120247824172490741",
+    "adset_id": "120247824172490741",
+    "ad_id": null,
+    "campaign_id": "120247824166420741",
+    "do": "pause",
+    "name": "Creator Pool",
+    "action": "Pause this ad set",
+    "why": "$373 in 14 days, ROAS 0.7x, goal ROAS 2x",
+    "goal": 44.24,
+    "goal_roas": 2,
+    "metric": "roas"
+   },
+   {
+    "kind": "cut",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120247824171760741",
+    "adset_id": "120247824171760741",
+    "ad_id": null,
+    "campaign_id": "120247824166420741",
+    "do": "pause",
+    "name": "Creator | Anthony Kaminski",
+    "action": "Pause this ad set",
+    "why": "$137 in 14 days, 0 sales, goal ROAS 2x",
+    "goal": 44.24,
+    "goal_roas": 2,
+    "metric": "roas"
+   },
+   {
+    "kind": "ai",
+    "ai_type": "cut",
+    "level": "adset",
+    "object": "120247824171760741",
+    "adset_id": "120247824171760741",
+    "ad_id": null,
+    "campaign_id": "120247824166420741",
+    "do": "pause",
+    "name": "Creator | Anthony Kaminski",
+    "action": "Turn off this ad set",
+    "why": "$137 in 14 days, 0 sales; Meta also counts 0",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "ai",
+    "ai_type": "cut",
+    "level": "adset",
+    "object": "120247824171930741",
+    "adset_id": "120247824171930741",
+    "ad_id": null,
+    "campaign_id": "120247824166420741",
+    "do": "pause",
+    "name": "Creator | Jesse Stinnett",
+    "action": "Turn off this ad set",
+    "why": "$221 in 14 days for 2 sales at 0.83x, starts no journeys",
+    "goal": null,
+    "goal_roas": null,
+    "metric": null
+   },
+   {
+    "kind": "scale",
+    "ai_type": null,
+    "level": "adset",
+    "object": "120247824171930741",
+    "adset_id": "120247824171930741",
+    "ad_id": null,
+    "campaign_id": "120247824166420741",
+    "do": "budget",
+    "name": "Creator | Jesse Stinnett",
+    "action": "Raise budget 20%",
+    "why": "5 sales at ROAS 2.5x in 14 days, goal ROAS 2x",
+    "goal": 44.24,
+    "goal_roas": 2,
+    "metric": "roas"
+   }
+  ],
+  "buyer_rows_cut": true
+ }
+}

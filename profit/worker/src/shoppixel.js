@@ -4,7 +4,8 @@
  * The app ships a web pixel extension (profit/extensions/locus-pixel) and a theme app embed (extensions/locus-embed).
  * Neither runs on a store until that store turns it on:
  *   1. the store owner presses Turn on inside the app; App Bridge asks Shopify for the two OPTIONAL scopes
- *      write_pixels and read_customer_events (shopify.app.toml optional_scopes, shopify.scopes.request);
+ *      write_pixels and read_customer_events (shopify.app.toml optional_scopes, shopify.scopes.request). The moment
+ *      Shopify says they are granted (app/scopes_update), pixelAuto() does step 2 by itself;
  *   2. pixelOn() makes the store's p_lc_shop row with a random 32-character ingest key, then calls webPixelCreate
  *      (or webPixelUpdate when the app already has a pixel there) with settings { accountID: key, endpoint, em };
  *   3. the owner opens embedLink() and switches the embed on in the theme editor.
@@ -142,12 +143,33 @@ export async function pixelOn(env, shop, { token, scopes, actId, F = fetch, endp
     const d = await gql(F, shop, token, `mutation($id: ID!, $p: WebPixelInput!) { webPixelUpdate(id: $id, webPixel: $p) { userErrors { code field message } webPixel { id settings } } }`, { id: have.id, p: { settings } });
     userErr(d.webPixelUpdate, 'webPixelUpdate'); id = d.webPixelUpdate?.webPixel?.id || have.id;
   } else {
-    const d = await gql(F, shop, token, `mutation($p: WebPixelInput!) { webPixelCreate(webPixel: $p) { userErrors { code field message } webPixel { id settings } } }`, { p: { settings } });
-    userErr(d.webPixelCreate, 'webPixelCreate'); id = d.webPixelCreate?.webPixel?.id;
+    try {
+      const d = await gql(F, shop, token, `mutation($p: WebPixelInput!) { webPixelCreate(webPixel: $p) { userErrors { code field message } webPixel { id settings } } }`, { p: { settings } });
+      userErr(d.webPixelCreate, 'webPixelCreate'); id = d.webPixelCreate?.webPixel?.id;
+    } catch (e) {
+      /* Two turn-ons at once (the app's button and the app/scopes_update webhook, 2026-12-11): the slower one is told
+         the app already has a pixel. Read it back and set the same settings; any other failure is thrown as before. */
+      const now = await readPixel(F, shop, token).catch(() => null);
+      if (!now) throw e;
+      const d = await gql(F, shop, token, `mutation($id: ID!, $p: WebPixelInput!) { webPixelUpdate(id: $id, webPixel: $p) { userErrors { code field message } webPixel { id settings } } }`, { id: now.id, p: { settings } });
+      userErr(d.webPixelUpdate, 'webPixelUpdate'); id = d.webPixelUpdate?.webPixel?.id || now.id;
+    }
   }
   if (!id) throw Object.assign(new Error('Shopify did not return a pixel id.'), { status: 502 });
   await env.DB.prepare(`UPDATE p_lc_shop SET pixel_id = ?2, enabled = 1 WHERE shop = ?1`).bind(shop, id).run();
   return { on: true, pixel_id: id, tz };
+}
+
+/**
+ * NO BUTTON (2026-12-11). A store that has just allowed the two pixel scopes gets its pixel switched on by the server:
+ * called from the app/scopes_update webhook and from the app's own scopes call. It acts only on the CHANGE from not
+ * holding the scopes (`had`) to holding them (`scopes`), so a pixel someone switched off later stays off, and it never
+ * throws (the webhook must still answer 200). Needs a store matched to a brand and a working token.
+ */
+export async function pixelAuto(env, shop, { had, scopes, actId, token, F = fetch } = {}) {
+  if (!shop || !actId || !token || pixelScopesOk(had) || !pixelScopesOk(scopes)) return { on: false, skipped: true };
+  try { return await pixelOn(env, shop, { token, scopes, actId, F }); }
+  catch (e) { console.error('pixel auto on failed', shop, e.code || e.status || '', e.message || ''); return { on: false, error: e.message || 'failed' }; }
 }
 
 /** Turn it off: the key is disabled FIRST (the track worker then drops events), then the pixel is deleted in Shopify. */

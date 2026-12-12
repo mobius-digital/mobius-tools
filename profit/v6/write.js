@@ -103,6 +103,9 @@ export const WRITES = Object.freeze({
      The Meta change itself goes through meta.check and meta.write first. */
   'checkin.decide': W('ah', 'POST', '/api/buying-checkin/decide'),
   'checkin.rule':   W('ah', 'POST', '/api/buying-checkin/rule'),
+  /* a launch date or a "goes to" on one production card, and Make more / Not this one on a creative row */
+  'checkin.launch': W('ah', 'POST', '/api/buying-checkin/launch'),
+  'checkin.brief':  W('ah', 'POST', '/api/buying-checkin/brief'),
   /* Creators (P6): review a creator video in Trybe (approve pays the creator), and read Trybe again now */
   'trybe.review': W('ah', 'POST', '/api/trybe/review'),
   'trybe.sync': W('ah', 'POST', '/api/trybe/sync'),
