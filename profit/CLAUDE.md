@@ -457,6 +457,13 @@ profit/
   granted, so a pixel someone switched off stays off. The theme embed is NOT required: the pixel alone records visits
   and joins orders (join sources 1 and 2, checkout_completed and checkout token); the embed adds the cart attribute
   fallback (source 3) and the first-touch cookie. The app cannot switch the embed on itself (that needs write_themes).
+- **2026-12-11: the theme embed never started on live stores.** Live storefronts already load Shopify's consent API
+  (version 1.0), so `Shopify.loadFeatures([{name:'consent-tracking-api',version:'0.1'}], cb)` answers with the error
+  "has already been loaded at version 1.0", and the embed only started on a clean answer: no `_lc_ft`, no cart
+  attribute, `embed_seen_at` null on every store. Now it starts at once when `Shopify.customerPrivacy` is already on
+  the page, and otherwise starts whatever loadFeatures answers; `run()` still does nothing without the consent API and
+  analytics consent. The script itself is tested in a fake page (`test-lcpixel.mjs`, "embed:" checks). An error from a
+  Shopify loader is not proof the thing is missing: check for the object.
 - **Shopify webhooks are configured in `profit/shopify.app.toml`, not in a dashboard
   form.** Cole went looking for the form and there isn't one any more; `shopify app
   deploy` pushes the scopes and webhook subscriptions from that file. `embedded` is TRUE

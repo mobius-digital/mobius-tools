@@ -26,6 +26,6 @@ var a={_lc_vid:vid};if(sid)a._lc_sid=sid;
 fetch((S.routes&&S.routes.root||'/')+'cart/update.js',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({attributes:a})})
 .then(function(){try{W.sessionStorage.setItem('_lc_ca',key);}catch(e){}}).catch(function(){done='';});
 }
-function start(){run();setTimeout(run,3000);D.addEventListener('visitorConsentCollected',run);}
-if(S&&S.loadFeatures)S.loadFeatures([{name:'consent-tracking-api',version:'0.1'}],function(err){if(!err)start();});
+function start(){if(on)return;on=1;run();setTimeout(run,3000);D.addEventListener('visitorConsentCollected',run);}
+var on=0;if(S){if(S.customerPrivacy)start();else if(S.loadFeatures)S.loadFeatures([{name:'consent-tracking-api',version:'0.1'}],start);}
 })();
