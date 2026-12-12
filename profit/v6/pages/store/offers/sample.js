@@ -2,7 +2,8 @@
    each with its products, its code and the last click before it, run through the same lines the worker uses
    (core.js, a copy of account-health/worker/src/offerscore.js). The sales on the sample calendar (Early Black Friday
    20% off, Black Friday buy one get one) sit on the same days here, so the codes pick up their offer names. Seeded,
-   so a reload draws the same orders. Summit Sticks is a smaller store that rarely discounts; Copper Kettle Pets has no
+   so a reload draws the same orders. Northlake also sells on Amazon (Bought together matches those items by SKU or
+   name; Offers counts the online store only). Summit Sticks is a smaller store that rarely discounts; Copper Kettle Pets has no
    Triple Whale (a note, never a zero). */
 
 import { offersOf, togetherFrom, groupTogether, trendWindow, addDays } from './core.js';
@@ -83,7 +84,7 @@ export function sampleOrders(act, end = iso(Date.now() - DAY), span = 200) {
       const ship = g - x >= 75 ? 0 : 8;
       const id = String(9000000 + (n++));
       orders.push({ id, d: day, n: isNew ? 1 : 0, r: Math.round((g - x) * 100) / 100, ship, g, x, c: code, s: r() < 0.04 ? 'shopify_draft_order' : 'web',
-        items: items.map(it => ({ id: it.id, name: it.name, type: it.type, price: it.price })) });
+        items: items.map(it => ({ id: it.id, name: it.name, type: it.type, price: it.price, sku: 'NL-' + it.id.slice(5).toUpperCase() })) });
       /* about a third of the golf orders add returns and package protection: an add-on, never a product in Bought together */
       if (S.deals && n % 3 === 0) orders[orders.length - 1].items.push({ id: 'p_nl_protect', name: 'Free Returns + Package Protection', type: '', price: 6.95 });
       /* Triple Whale has a click record for most orders, not all */
@@ -93,6 +94,26 @@ export function sampleOrders(act, end = iso(Date.now() - DAY), span = 200) {
     if (S.deals && r() < 0.3) {
       const it = P[pickW(r, S.first)];
       orders.push({ id: String(9000000 + (n++)), d: day, n: 1, r: 0, g: it.price, x: it.price, c: 'SAMPLE-' + (++sampleNo), s: 'web', items: [{ ...it }] });
+    }
+  }
+  /* Amazon (golf only, its own seed so the store orders above never move): Amazon's own ids and titles. The wedge
+     carries the store's SKU, the glove only its name, the alignment sticks are sold on Amazon alone (no match). */
+  if (S.deals) {
+    const ra = rng(S.seed + 1000);
+    const AMZ = [[{ id: 'B0NLW56', name: 'Northlake Golf Tour Wedge 56 Degree, Milled Face', type: '', price: 129, sku: 'NL-W56' }, 40],
+      [{ id: 'B0NLGLV', name: 'Range Glove', type: '', price: 24, sku: 'AMZ-GLV-01' }, 30],
+      [{ id: 'B0NLSTK', name: 'Northlake Golf Alignment Sticks, 2 Pack', type: '', price: 22, sku: 'AMZ-STK-02' }, 30]];
+    const amzNext = { B0NLW56: AMZ[1][0], B0NLGLV: AMZ[2][0], B0NLSTK: AMZ[1][0] };
+    for (let i = span - 1; i >= 0; i--) {
+      const day = addDays(end, -i);
+      const k = Math.round(5 * (0.6 + ra() * 0.8));
+      for (let j = 0; j < k; j++) {
+        const first = pickW(ra, AMZ);
+        const items = [first];
+        if (ra() < 0.3) items.push(amzNext[first.id]);
+        const g = items.reduce((t, x) => t + x.price, 0);
+        orders.push({ id: String(9000000 + (n++)), d: day, n: ra() < 0.7 ? 1 : 0, r: g, g, x: 0, c: '', s: 'amazon', items: items.map(it => ({ ...it })) });
+      }
     }
   }
   const out = { orders, clicks };
