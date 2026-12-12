@@ -463,7 +463,13 @@ profit/
   attribute, `embed_seen_at` null on every store. Now it starts at once when `Shopify.customerPrivacy` is already on
   the page, and otherwise starts whatever loadFeatures answers; `run()` still does nothing without the consent API and
   analytics consent. The script itself is tested in a fake page (`test-lcpixel.mjs`, "embed:" checks). An error from a
-  Shopify loader is not proof the thing is missing: check for the object.
+  Shopify loader is not proof the thing is missing: check for the object. Released as mobius-profit-15.
+- **2026-12-11: the embed's cart write was lost on a first visit (measured on darteegolf.com).** A new visitor has no
+  cart, so our `cart/update.js` and Triple Whale's (`?tw_ref=1`, 150 ms later) each made one; Triple Whale's answer
+  set the cart cookie last, and our ids sat on a cart nobody used. The "already written" mark was visitor + session
+  only, so the embed never wrote again. The mark now includes Shopify's `cart` cookie (read after the write lands):
+  the 3 second retry and every later page write again when the cart is a different one (also after an order). A write
+  to an existing cart always held. The script is 2,021 of 2,048 bytes: anything added must take something out.
 - **Shopify webhooks are configured in `profit/shopify.app.toml`, not in a dashboard
   form.** Cole went looking for the form and there isn't one any more; `shopify app
   deploy` pushes the scopes and webhook subscriptions from that file. `embedded` is TRUE
