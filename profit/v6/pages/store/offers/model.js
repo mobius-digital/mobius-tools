@@ -201,10 +201,15 @@ export function howOffers(A) {
 /* ---------- Bought together ---------- */
 /** The line over the tiles when Amazon orders are in: how many, and how many Amazon products could not be matched. */
 export function amazonNote(A) {
-  if (!A || A.scope !== 'web_amazon' || !A.now || !A.now.amazon) return null;
-  let t = `Online store and Amazon orders: ${count(A.now.amazon)} of ${count(A.now.orders)} ${A.now.orders === 1 ? 'order' : 'orders'} came from Amazon.`;
-  const n = A.amazon ? A.amazon.products : 0;
-  if (n) t += ` ${count(n)} Amazon ${n === 1 ? 'product' : 'products'} could not be matched to a store product, so ${n === 1 ? 'it shows' : 'they show'} with "(Amazon)" after the name.`;
+  if (!A || A.scope !== 'web_amazon' || !A.now) return null;
+  const n = A.now.amazon || 0, w = A.was ? A.was.amazon || 0 : 0, u = A.now.amazon_unread || 0;
+  let t = n ? `Online store and Amazon orders: ${count(n)} of ${count(A.now.orders)} ${A.now.orders === 1 ? 'order' : 'orders'} came from Amazon.`
+    : 'Online store and Amazon orders: none came from Amazon in these dates.';
+  if (!n !== !w) t += ` The period before had ${w ? count(w) : 'no'} Amazon ${w === 1 ? 'order' : 'orders'}, so the change partly reflects that.`;
+  if (u) t += ` ${count(u)} Amazon ${u === 1 ? 'order was' : 'orders were'} left out: no product could be read from ${u === 1 ? 'it' : 'them'}.`;
+  const p = A.amazon ? A.amazon.products : 0;
+  if (p && A.by !== 'type') t += ` ${count(p)} Amazon ${p === 1 ? 'product' : 'products'} could not be matched to a store product, so ${p === 1 ? 'it shows' : 'they show'} with "(Amazon)" after the name.`;
+  if (p && A.by === 'type') t += ` Amazon products with no match and no type show as "Amazon, no type".`;
   return t;
 }
 export const BY = [{ id: 'product', label: 'Product' }, { id: 'type', label: 'Product type' }];
@@ -253,7 +258,7 @@ export function howTogether(A) {
     'Orders come from Triple Whale’s order table, with every product in each order (what was bought, not the cart).',
     'Paying orders only: canceled orders and orders with nothing paid for products (free orders, gift card only orders) are left out.',
     (A && A.scope === 'all' ? 'Every sales channel is counted: Triple Whale has no orders marked as online store for this brand, so the online store could not be split out.' : 'Online store orders (Triple Whale’s channel "web") and Amazon orders. TikTok Shop, draft and in-person orders are left out. If a store’s orders are not marked "web", every channel is counted and this line says so.'),
-    A && A.scope === 'all' ? '' : 'Amazon lists a product under its own number (the ASIN), so each Amazon item is matched to the store product first: the same SKU, else the same name, else the one store product whose name is inside the Amazon title. An Amazon item that matches nothing keeps its own row, with "(Amazon)" after its name, so it is never merged with the wrong product.',
+    A && A.scope === 'all' ? '' : 'Amazon lists a product under its own number (the ASIN), so each Amazon item is matched to the store product first: the same SKU, else the same name, else the one store product whose name opens the Amazon title (in its first three words, never after "for" or "with"). A SKU or name two store products share links to neither. An Amazon item that matches nothing keeps its own row, with "(Amazon)" after its name.',
     'Sales and AOV are product sales after discounts: no shipping, no tax, refunds not taken off.',
     'Each product counts once per order, however many were bought and in however many variants. Gift cards, items under $' + GIFT_UNDER + ' and lines with no product are left out.',
     'Add-ons are not products here: ' + ADDON_WORDS + '. An order of one product plus protection is a one-product order.',

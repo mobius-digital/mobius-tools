@@ -29,11 +29,14 @@
    Bought together rules (live check 2026-12-10):
    - Online store and Amazon when the store has online store orders (2026-12-11, Hiro follow-up): Amazon lists a product
      under its ASIN, not the store's product id, so each Amazon line is first matched to a store product (linkAmazon):
-     the same SKU on an online store line, else the same name, else the one store product whose name sits inside the
-     Amazon title (the longest, 6+ letters, only when no other product of that length fits). A line that matches
-     nothing stays its own product, id 'amz:' + ASIN, name + ' (Amazon)', so one club never shows twice under two ids
-     when it can be matched, and never silently merges with the wrong one when it cannot. Other channels (TikTok Shop,
-     draft orders, in person) stay out. No online store orders at all: every channel, as before.
+     the same SKU on an online store line, else the same name, else the one store product whose name sits near the
+     start of the Amazon title (in its first 3 words, not after "for" or "with", 6+ letters, the longest, only when no
+     other product of that length fits). A SKU or name two store products share links to neither. A line that matches
+     nothing stays its own product, id 'amz:' + ASIN, name + ' (Amazon)', type 'Amazon, no type' when Amazon gives
+     none. Amazon lines skip the under $5 test (Amazon may send no price) and are linked before the add-on name test
+     (Amazon titles carry words like "warranty"); an unlinked line still takes the add-on name test. An Amazon order
+     with no product left is not counted at all (`u`, said on the page). Other channels (TikTok Shop, draft orders, in
+     person) stay out. No online store orders at all: every channel, as before.
    - Add-on lines are not products: shipping or package protection, Route, insurance, free returns, warranties, and
      free or gift lines (ADDON_NAME, ADDON_TYPE, isAddon). A Carver 02 + protection order is a one-product order. */
 
@@ -199,7 +202,7 @@ export const ADDON_TYPE = /^(insurance|protection|shipping( protection)?|package
 export const ADDON_WORDS = 'shipping or package protection, Route, insurance, free returns, warranties, and free or gift lines (a name with "(Gift)" or starting with "Free")';
 /** True for a line that is an add-on, not a product: gift card, under $5, or an add-on by name or type. */
 export function isAddon(i) {
-  if (!i || i.gift || !(+i.price >= GIFT_UNDER)) return true;
+  if (!i || i.gift || (!i.amazon && !(+i.price >= GIFT_UNDER))) return true;
   return ADDON_NAME.test(String(i.name || '').trim()) || ADDON_TYPE.test(String(i.type || '').trim());
 }
 /* joins the products of a combination in its key: a character no product id or type ever holds */
@@ -243,11 +246,13 @@ const isWeb = o => { const c = chanOf(o); return c === 'web' || c === ''; };
 export const isAmazon = o => /amazon/.test(chanOf(o));
 /* a name made comparable: lower case, letters and digits only, single spaces */
 export const nameKey = v => String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
-const MIN_INSIDE = 6;
+const MIN_INSIDE = 6, INSIDE_WORDS = 3;
+export const AMAZON_NO_TYPE = 'Amazon, no type';
 
 /** Matches Amazon lines to store products (the rules in the header). Store products come from the online store lines
     of the same read. orders: [{ s, items }] -> { orders (Amazon items re-keyed, every other order untouched),
-    amazon: { lines, linked, by_sku, by_name, products (unmatched Amazon products) } }. Add-ons are left as they are. */
+    amazon: { lines, linked, by_sku, by_name (same name), by_title (name in the title) } }, counted across the whole
+    read (both periods). Gift cards and add-ons by name that did not link are left as they are. */
 export function linkAmazon(orders) {
   const bySku = new Map(), byName = new Map(), names = [];
   for (const o of orders || []) {
@@ -256,52 +261,61 @@ export function linkAmazon(orders) {
       if (!i || !i.id || isAddon(i)) continue;
       const p = { id: String(i.id), name: i.name, type: i.type };
       const sk = String(i.sku || '').toLowerCase().trim();
-      if (sk) { const had = bySku.get(sk); bySku.set(sk, had && had.id !== p.id ? null : p); }
+      if (sk) { const had = bySku.get(sk); if (had === undefined) bySku.set(sk, p); else if (had && had.id !== p.id) bySku.set(sk, null); }
       const nk = nameKey(i.name);
       if (nk) { const had = byName.get(nk); if (had === undefined) { byName.set(nk, p); names.push(nk); } else if (had && had.id !== p.id) byName.set(nk, null); }
     }
   }
-  /* the longest store name inside an Amazon title; two different products of that length = no match */
+  /* the longest store name near the start of an Amazon title (its first INSIDE_WORDS words, never right after "for"
+     or "with": "Replacement Buckle for Links Lizard Belt" is not a Links Lizard); two products of that length = none */
   const inside = t => {
-    const pad = ' ' + t + ' ';
+    const words = t.split(' ');
+    const at = nk => {
+      const w = nk.split(' ');
+      for (let k = 0; k < INSIDE_WORDS && k + w.length <= words.length; k++) {
+        if (k && /^(for|with|fits|compatible)$/.test(words[k - 1])) continue;
+        if (w.every((x, j) => words[k + j] === x)) return true;
+      }
+      return false;
+    };
     let best = null, len = 0, tie = false;
     for (const nk of names) {
       const p = byName.get(nk);
-      if (!p || nk.length < MIN_INSIDE || !pad.includes(' ' + nk + ' ')) continue;
+      if (!p || nk.length < MIN_INSIDE || !at(nk)) continue;
       if (nk.length > len) { best = p; len = nk.length; tie = false; }
       else if (nk.length === len && p.id !== best.id) tie = true;
     }
     return tie ? null : best;
   };
-  const amazon = { lines: 0, linked: 0, by_sku: 0, by_name: 0, products: 0 };
-  const own = new Set();
+  const amazon = { lines: 0, linked: 0, by_sku: 0, by_name: 0, by_title: 0 };
   const out = (orders || []).map(o => {
     if (!isAmazon(o)) return o;
     const items = (o.items || []).map(i => {
-      if (!i || isAddon(i) || !(i.id || i.name)) return i;
-      amazon.lines++;
+      if (!i || i.gift || !(i.id || i.name)) return i;
       const sk = String(i.sku || '').toLowerCase().trim(), nk = nameKey(i.name);
       let p = sk ? bySku.get(sk) : null, how = p ? 'by_sku' : null;
-      if (!p && nk) { p = byName.get(nk) || inside(nk); if (p) how = 'by_name'; }
+      if (!p && nk) { p = byName.get(nk); if (p) how = 'by_name'; else { p = inside(nk); if (p) how = 'by_title'; } }
+      if (!p && isAddon({ ...i, amazon: true })) return i;
+      amazon.lines++;
       if (p) { amazon.linked++; amazon[how]++; return { ...i, id: p.id, name: p.name, type: p.type || i.type, amazon: true }; }
-      const id = 'amz:' + String(i.id || nk);
-      own.add(id);
-      return { ...i, id, name: (i.name || String(i.id)) + ' (Amazon)', amazon: true };
+      return { ...i, id: 'amz:' + String(i.id || nk), name: (i.name || String(i.id)) + ' (Amazon)', type: i.type || AMAZON_NO_TYPE, amazon: true };
     });
     return { ...o, items };
   });
-  amazon.products = own.size;
   return { orders: out, amazon };
 }
 
 /** Groups paying orders for Bought together: totals for the range and the period before, orders per product,
     exact combinations (5 or more orders) and pairs (3 or more).
     Online store and Amazon orders when any order is marked 'web' (Amazon lines matched by linkAmazon); else every
-    channel, and scope says which: 'web', 'web_amazon' (Amazon orders in the range) or 'all'.
+    channel, and scope says which: 'web', 'web_amazon' (Amazon orders in the range or the period before) or 'all'.
+    Totals carry a (Amazon orders counted) and u (Amazon orders left out: no product could be read); own = the Amazon
+    products with no match that are in the range. An Amazon order with no product is never counted.
     orders: [{ d, r, s, items: [{ id, name, type, price, gift, sku }] }] -> the input togetherFrom takes. */
 export function groupTogether(orders, { from, to, by = 'product' } = {}) {
   const before = periodBefore(from, to);
-  const totals = { now: { p: 'now', o: 0, s: 0, m: 0, ms: 0, a: 0 }, was: { p: 'was', o: 0, s: 0, m: 0, ms: 0, a: 0 } };
+  const totals = { now: { p: 'now', o: 0, s: 0, m: 0, ms: 0, a: 0, u: 0 }, was: { p: 'was', o: 0, s: 0, m: 0, ms: 0, a: 0, u: 0 } };
+  const own = new Set();
   const items = new Map(), combos = new Map(), pairs = new Map();
   const web = (orders || []).some(o => chanOf(o) === 'web');
   const L = web ? linkAmazon(orders) : { orders: orders || [], amazon: null };
@@ -312,8 +326,10 @@ export function groupTogether(orders, { from, to, by = 'product' } = {}) {
     if (!p) continue;
     const keys = keysOf(o.items, by);
     const T = totals[p];
+    const amz = web && isAmazon(o);
+    if (amz && !keysOf(o.items, 'product').length) { T.u++; continue; }
     T.o++; T.s += +o.r;
-    if (web && isAmazon(o)) T.a++;
+    if (amz) { T.a++; if (p === 'now') for (const i of o.items || []) if (i && String(i.id).startsWith('amz:') && !isAddon(i)) own.add(String(i.id)); }
     if (keys.length >= 2) { T.m++; T.ms += +o.r; }
     if (p !== 'now') continue;
     for (const i of o.items || []) {
@@ -326,8 +342,9 @@ export function groupTogether(orders, { from, to, by = 'product' } = {}) {
     const ck = keys.join(SEP); const c = combos.get(ck) || { k: ck, o: 0, s: 0 }; c.o++; c.s += +o.r; combos.set(ck, c);
     for (const a of keys) for (const b of keys) if (a !== b) { const pk = a + SEP + SEP + b; const q = pairs.get(pk) || { a, b, o: 0 }; q.o++; pairs.set(pk, q); }
   }
-  return { scope: !web ? 'all' : totals.now.a ? 'web_amazon' : 'web', totals: [totals.now, totals.was], items: [...items.values()], combos: [...combos.values()].filter(c => c.o >= MIN_COMBO),
-    pairs: [...pairs.values()].filter(p => p.o >= MIN_PAIR), amazon: L.amazon };
+  const amzSeen = totals.now.a || totals.was.a || totals.now.u || totals.was.u;
+  return { scope: !web ? 'all' : amzSeen ? 'web_amazon' : 'web', totals: [totals.now, totals.was], items: [...items.values()], combos: [...combos.values()].filter(c => c.o >= MIN_COMBO),
+    pairs: [...pairs.values()].filter(p => p.o >= MIN_PAIR), amazon: L.amazon ? { ...L.amazon, products: own.size } : null };
 }
 
 /** The answer from what was grouped: totals [{ p: 'now' | 'was', o, s, m, ms }], items [{ id, n, o, s }],
@@ -335,7 +352,7 @@ export function groupTogether(orders, { from, to, by = 'product' } = {}) {
     amazon: what linkAmazon matched (null when Amazon was not read).
     -> { have, by, scope, window, before, now, was, items, combos, pairs: { id: [{ id, name, orders, share }] }, amazon } */
 export function togetherFrom({ scope = 'all', totals = [], items = [], combos = [], pairs = [], amazon = null } = {}, { from, to, by = 'product' } = {}) {
-  const t = p => { const r = totals.find(x => x.p === p) || {}; return { orders: +r.o || 0, sales: round2(+r.s || 0), multi: +r.m || 0, multi_sales: round2(+r.ms || 0), amazon: +r.a || 0 }; };
+  const t = p => { const r = totals.find(x => x.p === p) || {}; return { orders: +r.o || 0, sales: round2(+r.s || 0), multi: +r.m || 0, multi_sales: round2(+r.ms || 0), amazon: +r.a || 0, amazon_unread: +r.u || 0 }; };
   const now = t('now'), was = t('was');
   const names = {}, count = {};
   for (const it of items) { const id = String(it.id); names[id] = String(it.n || '').trim() || (by === 'type' ? NO_TYPE : 'Product ' + id); count[id] = +it.o || 0; }
@@ -355,6 +372,6 @@ export function togetherFrom({ scope = 'all', totals = [], items = [], combos = 
   const itemRows = Object.keys(names).map(id => ({ id, name: names[id], orders: count[id], pairs: (with_[id] || []).length }))
     .sort((a, b) => b.orders - a.orders || a.name.localeCompare(b.name));
   const sc = scope === 'web' || scope === 'web_amazon' ? scope : 'all';
-  const amz = amazon && sc !== 'all' ? { lines: +amazon.lines || 0, linked: +amazon.linked || 0, by_sku: +amazon.by_sku || 0, by_name: +amazon.by_name || 0, products: +amazon.products || 0 } : null;
+  const amz = amazon && sc !== 'all' ? { lines: +amazon.lines || 0, linked: +amazon.linked || 0, by_sku: +amazon.by_sku || 0, by_name: +amazon.by_name || 0, by_title: +amazon.by_title || 0, products: +amazon.products || 0 } : null;
   return { have: true, by, scope: sc, window: { from, to }, before: periodBefore(from, to), now, was, items: itemRows, combos: list, pairs: with_, amazon: amz };
 }

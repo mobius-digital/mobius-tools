@@ -174,7 +174,7 @@ await ok('Bought together: Amazon orders count, their ASIN lines matched to the 
   assert.equal(T.items.find(i => i.id === 'carver').orders, 15, 'one club, one row, whichever channel sold it');
   assert.ok(T.items.some(i => i.id === 'amz:B0HAT'), 'an Amazon product with no match keeps its own row');
   assert.ok(!T.items.some(i => /^B0/.test(i.id)), 'no bare ASIN in the list');
-  assert.deepEqual(T.amazon, { lines: 25, linked: 20, by_sku: 6, by_name: 14, products: 1 });
+  assert.deepEqual(T.amazon, { lines: 25, linked: 20, by_sku: 6, by_name: 11, by_title: 3, products: 1 });
   /* by type: a matched line takes the store's type */
   const Ty = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), { ...R, by: 'type' }), { ...R, by: 'type' });
   assert.equal(Ty.items.find(i => i.id === 'Wedges').orders, 15);
@@ -189,13 +189,44 @@ await ok('Bought together: Amazon orders count, their ASIN lines matched to the 
 await ok('linkAmazon: a name two store products share, or two equally long names inside a title, never guesses', () => {
   const o = (s, items) => ({ s, items: items.map(([id, name, sku]) => ({ id, name, sku: sku || '', price: 50 })) });
   const L = C.linkAmazon([
-    o('web', [['p1', 'Tour Wedge'], ['p2', 'Tour Wedge'], ['p3', 'Milled Putter'], ['p4', 'Mallet Putter'], ['p5', 'Cap', 'X1'], ['p6', 'Visor', 'X1']]),
-    o('amazon', [['B1', 'Tour Wedge'], ['B2', 'Milled Putter and Mallet Putter Set'], ['B3', 'Cap Visor', 'x1'], ['B4', 'Golf Cap Black']]),
+    o('web', [['p1', 'Tour Wedge'], ['p2', 'Tour Wedge'], ['p3', 'Alpha Wedge'], ['p4', 'Wedge Gamma'], ['p5', 'Cap', 'X1'], ['p6', 'Visor', 'X1'], ['p5', 'Cap', 'X1']]),
+    o('amazon', [['B1', 'Tour Wedge'], ['B2', 'Alpha Wedge Gamma Set'], ['B3', 'Cap Visor', 'x1'], ['B4', 'Golf Cap Black']]),
   ]);
   const got = L.orders[1].items.map(i => i.id);
   assert.deepEqual(got, ['amz:B1', 'amz:B2', 'amz:B3', 'amz:B4'], 'shared name, tie inside a title, shared SKU, short name (Cap under 6 letters) all stay Amazon rows');
   assert.equal(L.amazon.linked, 0);
   assert.equal(C.nameKey('  Carver-02 Wédge  '), 'carver 02 wedge');
+});
+
+await ok('Amazon review fixes: no price, add-on words, accessories, unread orders, the period before, the type view', () => {
+  const R = { from: '2026-12-03', to: '2026-12-09' }, B = '2026-11-28';
+  const orders = [], lines = [];
+  let n = 1000;
+  const add = (d, s, ls) => { const id = String(++n); orders.push({ id, d, g: '200', x: '0', s }); for (const l of ls) lines.push({ id, gc: '0', ...l }); };
+  for (let i = 0; i < 6; i++) add('2026-12-05', 'web', [{ k: 'liz', n: 'Links Lizard', t: 'Belts', pr: '60', sku: 'LZ-1' }, { k: 'bt', n: 'Buckle Tool', t: 'Parts', pr: '20', sku: 'BT-1' }]);
+  /* no price on Amazon, a warranty in the title: still linked by SKU */
+  for (let i = 0; i < 5; i++) add('2026-12-05', 'amazon', [{ k: 'B0LIZ', n: 'Links Lizard Golf Belt with 1 Year Warranty', pr: '0', sku: 'LZ-1' }, { k: 'B0BT', n: 'Buckle Tool', pr: '', sku: '' }]);
+  /* an accessory named after the product is not the product */
+  add('2026-12-05', 'amazon', [{ k: 'B0BUCK', n: 'Replacement Buckle for Links Lizard Belt', pr: '15', sku: '' }]);
+  /* an Amazon order with nothing readable is left out, and said */
+  add('2026-12-06', 'amazon', [{ k: 'B0W', n: 'Extended Warranty Plan', pr: '9', sku: '' }]);
+  /* Amazon in the period before too, and a product there only */
+  add(B, 'amazon', [{ k: 'B0OLD', n: 'Old Belt Clip', pr: '12', sku: '' }]);
+  const T = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), R), R);
+  assert.equal(T.now.orders, 12); assert.equal(T.now.amazon, 6); assert.equal(T.now.amazon_unread, 1); assert.equal(T.was.amazon, 1);
+  assert.deepEqual(T.combos.map(c => [c.names, c.orders]), [[['Buckle Tool', 'Links Lizard'], 11]]);
+  assert.ok(T.items.some(i => i.id === 'amz:B0BUCK'), 'the buckle keeps its own row');
+  assert.equal(T.amazon.products, 1, 'only the range: Old Belt Clip was bought in the period before');
+  /* a SKU two products share (A, B, A) links to neither */
+  const L = C.linkAmazon([{ s: 'web', items: [{ id: 'a', name: 'A1', sku: 'S', price: 50 }, { id: 'b', name: 'B1', sku: 'S', price: 50 }, { id: 'a', name: 'A1', sku: 'S', price: 50 }] },
+    { s: 'amazon', items: [{ id: 'B0X', name: 'Something Else', sku: 's', price: 50 }] }]);
+  assert.equal(L.orders[1].items[0].id, 'amz:B0X');
+  /* Amazon only in the period before: still web_amazon, so the page says so */
+  const was = C.groupTogether(C.ordersWithItems(orders.filter(o => o.s === 'web' || o.d === B), lines), R);
+  assert.equal(was.scope, 'web_amazon');
+  /* by type: an unmatched Amazon item with no type is "Amazon, no type", never the store's own untyped products */
+  const Ty = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), { ...R, by: 'type' }), { ...R, by: 'type' });
+  assert.ok(Ty.items.some(i => i.id === C.AMAZON_NO_TYPE)); assert.equal(Ty.items.find(i => i.id === 'Belts').orders, 11);
 });
 
 /* the route, with a fake D1 and a fake warehouse */
