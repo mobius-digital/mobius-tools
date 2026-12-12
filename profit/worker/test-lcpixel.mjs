@@ -147,8 +147,11 @@ await ok('review 6: a new tab (fresh sessionStorage, same cookies) keeps the ses
 const { runInNewContext } = await import('node:vm');
 const embedSrc = readFileSync(new URL('../extensions/locus-embed/assets/locus-embed.js', import.meta.url), 'utf8');
 /** One page load. cp: 'ready' (customerPrivacy already on the page) | 'late' (arrives with loadFeatures) | 'none';
- *  lf: what loadFeatures answers ('ok' | an error text | 'missing'); allow: analytics consent. */
-function page({ cp = 'ready', lf = 'ok', allow = true, search = '?utm_source=facebook&fbclid=IwAR1&email=jane%40example.com', jar = new Map() } = {}) {
+ *  lf: what loadFeatures answers ('ok' | an error text | 'missing'); allow: analytics consent; session: the tab's
+ *  sessionStorage (pass one page's to the next for a second page load in the same tab). Like Shopify, a cart write
+ *  with no cart cookie makes a cart and sets the cookie when the answer arrives. */
+let cartN = 0; const tick = () => new Promise(r => setTimeout(r, 0));
+function page({ cp = 'ready', lf = 'ok', allow = true, search = '?utm_source=facebook&fbclid=IwAR1&email=jane%40example.com', jar = new Map(), session = null } = {}) {
   const posts = [], timers = [], listeners = {}, privacy = { analyticsProcessingAllowed: () => allow, marketingAllowed: () => true };
   const Shopify = { routes: { root: '/en-ca/' } };
   if (cp === 'ready') Shopify.customerPrivacy = privacy;
@@ -157,10 +160,12 @@ function page({ cp = 'ready', lf = 'ok', allow = true, search = '?utm_source=fac
   const document = { addEventListener: (n2, fn) => { listeners[n2] = fn; },
     get cookie() { return [...jar].map(([k, v]) => `${k}=${v}`).join('; '); },
     set cookie(s) { const nv = s.split(';')[0], i = nv.indexOf('='); jar.set(nv.slice(0, i), nv.slice(i + 1)); } };
-  const window = { Shopify, localStorage: store(), sessionStorage: store(), crypto: { randomUUID: () => 'vid-1' } };
+  session = session || store();
+  const window = { Shopify, localStorage: store(), sessionStorage: session, crypto: { randomUUID: () => 'vid-1' } };
   runInNewContext(embedSrc, { window, document, location: { search }, crypto: window.crypto, URLSearchParams,
-    setTimeout: fn => { timers.push(fn); }, fetch: (url, init) => { posts.push({ url, body: JSON.parse(init.body) }); return Promise.resolve({}); } });
-  return { jar, posts, timers, listeners, Shopify, allowNow: () => { allow = true; } };
+    setTimeout: fn => { timers.push(fn); }, fetch: (url, init) => { posts.push({ url, body: JSON.parse(init.body) });
+      return Promise.resolve().then(() => { if (!jar.has('cart')) jar.set('cart', 'cart-' + (++cartN)); return {}; }); } });
+  return { jar, posts, timers, listeners, Shopify, session, allowNow: () => { allow = true; } };
 }
 await ok('embed: Shopify answers "already loaded at version 1.0" and the embed still starts (first-touch cookie, cart attribute)', async () => {
   const p = page({ cp: 'late', lf: 'consent-tracking-api@0.1 has already been loaded at version 1.0' });
@@ -182,7 +187,23 @@ await ok('embed: customerPrivacy already on the page starts at once, without ask
   /* the pixel's session id rides on the cart too, and a second run in the same page writes nothing twice */
   const d = page({ jar: new Map([['_lc_vid', 'v9'], ['_lc_sid', 's9']]) });
   assert.deepEqual(d.posts[0].body, { attributes: { _lc_vid: 'v9', _lc_sid: 's9' } });
-  d.timers[0](); assert.equal(d.posts.length, 1);
+  d.timers[0](); assert.equal(d.posts.length, 1, 'while the first write is on its way');
+  await tick(); d.timers[0](); d.listeners.visitorConsentCollected(); assert.equal(d.posts.length, 1, 'and after it landed');
+});
+await ok('embed: a new cart gets the ids again (another script made its own cart on the first visit; the next page; the next cart)', async () => {
+  /* 2026-12-11, darteegolf.com: our first write and Triple Whale's both made a cart, Triple Whale's won the cookie,
+   * and the ids sat on a cart nobody used. The 3 second retry now sees the other cart and writes again, once. */
+  const p = page();
+  await tick(); assert.equal(p.posts.length, 1); const ours = p.jar.get('cart'); assert.ok(ours);
+  p.jar.set('cart', 'someone-elses-cart');
+  p.timers[0](); assert.equal(p.posts.length, 2); assert.deepEqual(p.posts[1].body, { attributes: { _lc_vid: 'vid-1' } });
+  await tick(); p.listeners.visitorConsentCollected(); assert.equal(p.posts.length, 2, 'once per cart');
+  /* next page in the same tab, same cart: nothing; after the cart was replaced (an order, a cleared cart): again */
+  const q = page({ jar: p.jar, session: p.session });
+  await tick(); assert.equal(q.posts.length, 0);
+  p.jar.set('cart', 'cart-after-the-order');
+  const r = page({ jar: p.jar, session: p.session });
+  await tick(); assert.equal(r.posts.length, 1);
 });
 await ok('embed: consent is still the gate (nothing without analytics consent; it starts when consent arrives; nothing with no consent API)', async () => {
   const p = page({ cp: 'late', lf: 'already loaded', allow: false });
@@ -204,5 +225,5 @@ await ok('review 15: cookie.get(name) is used as the value (a value with "=" in 
   assert.deepEqual(pickSession({ sid: 'a', last: 1 }, { sid: 'b', last: 2 }), { sid: 'b', last: 2 });
 });
 globalThis.fetch = realFetch;
-console.log(`\n${n}/12 passed`);
-if (n !== 12) process.exit(1);
+console.log(`\n${n}/13 passed`);
+if (n !== 13) process.exit(1);
