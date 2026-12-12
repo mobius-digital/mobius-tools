@@ -205,4 +205,4 @@ await ok('review 15: cookie.get(name) is used as the value (a value with "=" in 
 });
 globalThis.fetch = realFetch;
 console.log(`\n${n}/12 passed`);
-if (n !== 9) process.exit(1);
+if (n !== 12) process.exit(1);
