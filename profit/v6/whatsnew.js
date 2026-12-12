@@ -82,6 +82,9 @@ export const RELEASES = [
       { id: 'list-growth', tag: 'New', where: 'Email / SMS > List growth', title: 'See where new subscribers come from, and how each sign-up form does',
         text: 'Who joined email or texts each day, split by how they joined: sign-up forms, checkout, imports or another app. Under it, every Klaviyo sign-up form with its views, sign-ups and sign-up rate.',
         link: { line: 'email', tab: 'growth' } },
+      { id: 'together-amazon', tag: 'Improved', where: 'Store > Products > Bought together', title: 'Bought together counts Amazon orders too',
+        text: 'Amazon orders now count beside online store orders. An Amazon item joins its store product when the SKU or name matches, so one product is one row. An item sold only on Amazon shows with (Amazon) after its name.',
+        link: { line: 'store', tab: 'products' } },
       { id: 'card-habits', tag: 'Improved', where: 'Every page', title: 'Every card says what it shows, and how it is worked out',
         text: 'Cards now carry a short sentence under the title, and the ones with worked out numbers have a How it’s calculated fold at the foot that also says the limits.',
         bullets: [

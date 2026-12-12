@@ -6,7 +6,8 @@
        Every order of the range, the period before and the trend's own 12 weeks (one row each), joined to its last
        click, counted by offerscore.js offersOf.
      GET /api/store/together?act&from&to&by=product|type
-       Every order of the range and the period before, plus one row per product line, grouped by offerscore.js.
+       Every order of the range and the period before, plus one row per product line (with its SKU, so an Amazon line
+       can be matched to the store product: offerscore.js linkAmazon), grouped by offerscore.js.
 
    SQL SAFETY (review 2026-12-10): the SQL uses only what Locus's working reads already use against orders_table
    (worker.js amazonOrdersByDay: event_date BETWEEN, toString(event_date), uniq(order_id), gross_product_sales,
@@ -72,7 +73,7 @@ FROM orders_table WHERE ${PAID}`;
 export const ORDERS_COUNT_SQL = `SELECT toString(event_date) AS d, uniq(order_id) AS n FROM orders_table WHERE ${PAID} GROUP BY d ORDER BY d`;
 /** One row per product line; types not certain are read as text. */
 export const LINES_SQL = `SELECT toString(order_id) AS id, toString(p.product_id) AS k, toString(p.product_name) AS n, toString(p.product_type) AS t,
-  toString(p.product_name_price) AS pr, toString(p.is_gift_card) AS gc
+  toString(p.product_name_price) AS pr, toString(p.is_gift_card) AS gc, toString(p.product_sku) AS sku
 FROM orders_table ARRAY JOIN products_info AS p WHERE ${PAID}`;
 export const LINES_COUNT_SQL = `SELECT toString(event_date) AS d, count() AS n FROM orders_table ARRAY JOIN products_info AS p WHERE ${PAID} GROUP BY d ORDER BY d`;
 export const ALL_SQL = [ORDERS_SQL, ORDERS_COUNT_SQL, LINES_SQL, LINES_COUNT_SQL];
@@ -120,7 +121,7 @@ export async function readSlices(deps, a, { sql, countSql, kind, slices, today }
   };
   for (let i = 0; i < slices.length; i += AT_ONCE) {
     await Promise.all(slices.slice(i, i + AT_ONCE).map(async s => {
-      const key = `tw/${a.act_id}/${kind}/${s.from}/${s.to}/v2`;
+      const key = `tw/${a.act_id}/${kind}/${s.from}/${s.to}/v3`;
       const isClosed = s.to <= closed;
       let got = isClosed ? await cacheGet(key) : null;
       if (!got) {
@@ -201,7 +202,7 @@ export async function storeTogether(deps, act, from, to, by) {
   const { a, today, r, out } = await ready(deps, act, from, to);
   if (out) return out;
   const kind = by === 'type' ? 'type' : 'product';
-  return cached(`together/${act}/${r.from}/${r.to}/${kind}/v3`, async () => {
+  return cached(`together/${act}/${r.from}/${r.to}/${kind}/v4`, async () => {
     const slices = slicesOf(spansOf(r.from, r.to, null));
     /* one after the other, so Triple Whale never has more than two reads from here at once */
     const o = await readSlices(deps, a, { sql: ORDERS_SQL, countSql: ORDERS_COUNT_SQL, kind: 'orders', slices, today });

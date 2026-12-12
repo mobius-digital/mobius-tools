@@ -153,19 +153,49 @@ await ok('Bought together: add-on lines (protection, insurance, free and gift li
   assert.deepEqual(T.combos, []); assert.deepEqual(T.items.map(i => i.name), ['Carver 02'], 'protection is not in the product list');
 });
 
-await ok('Bought together: online store orders only when the store has them, so an Amazon ASIN never doubles a club', () => {
+await ok('Bought together: Amazon orders count, their ASIN lines matched to the store product (SKU, name, title)', () => {
+  const W = '2026-12-05', R = { from: '2026-12-03', to: '2026-12-09' };
   const orders = [], lines = [];
+  const add = (id, s, ls) => { orders.push({ id, d: W, g: '200', x: '0', s }); for (const l of ls) lines.push({ id, gc: '0', ...l }); };
   for (let i = 1; i <= 6; i++) {
-    orders.push({ id: String(100 + i), d: '2026-12-05', g: '200', x: '0', s: 'web' }, { id: String(200 + i), d: '2026-12-05', g: '200', x: '0', s: 'amazon' });
-    lines.push({ id: String(100 + i), k: 'carver', n: 'Carver 02', pr: '170', gc: '0' }, { id: String(100 + i), k: 'glove', n: 'Glove', pr: '30', gc: '0' },
-      { id: String(200 + i), k: 'B0CARVER02', n: 'Lucky Carver 02 Wedge', pr: '170', gc: '0' }, { id: String(200 + i), k: 'carver', n: 'Carver 02', pr: '30', gc: '0' });
+    add(String(100 + i), 'web', [{ k: 'carver', n: 'Carver 02', t: 'Wedges', pr: '170', sku: 'LG-CARVER-02' }, { k: 'glove', n: 'Range Glove', t: 'Gloves', pr: '30', sku: 'LG-GLOVE' }]);
+    /* by SKU: Amazon's own title, the store's SKU */
+    add(String(200 + i), 'amazon', [{ k: 'B0CARVER02', n: 'Lucky Golf Carver 02 Wedge, 56 Degree', pr: '170', sku: 'lg-carver-02' }, { k: 'B0GLOVE', n: 'Range Glove', pr: '30', sku: 'AMZ-GL-1' }]);
   }
-  const T = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), { from: '2026-12-03', to: '2026-12-09' }), { from: '2026-12-03', to: '2026-12-09' });
-  assert.equal(T.scope, 'web'); assert.equal(T.now.orders, 6);
-  assert.deepEqual(T.combos.map(c => c.names), [['Carver 02', 'Glove']]);
-  assert.ok(!T.items.some(i => /^B0/.test(i.id)), 'no Amazon ASIN in the list');
-  const all = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders.filter(o => o.s === 'amazon'), lines), { from: '2026-12-03', to: '2026-12-09' }), { from: '2026-12-03', to: '2026-12-09' });
-  assert.equal(all.scope, 'all', 'no web orders: every channel, and the answer says so'); assert.equal(all.now.orders, 6);
+  /* by title: no SKU, the store name sits inside the Amazon title */
+  for (let i = 1; i <= 3; i++) add(String(300 + i), 'amazon', [{ k: 'B0CARVER02', n: 'Lucky Golf Carver 02 Wedge 60', pr: '170', sku: '' }]);
+  /* nothing to match: its own product, marked Amazon */
+  for (let i = 1; i <= 5; i++) add(String(400 + i), 'amazon', [{ k: 'B0HAT', n: 'Golf Rope Hat', pr: '34', sku: 'AMZ-HAT' }, { k: 'B0GLOVE', n: 'Range Glove', pr: '30', sku: '' }]);
+  /* another channel stays out */
+  for (let i = 1; i <= 4; i++) add(String(500 + i), 'tiktok_shop', [{ k: 'carver', n: 'Carver 02', pr: '170' }, { k: 'glove', n: 'Range Glove', pr: '30' }]);
+  const T = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), R), R);
+  assert.equal(T.scope, 'web_amazon'); assert.equal(T.now.orders, 20, '6 web + 14 Amazon, TikTok Shop left out'); assert.equal(T.now.amazon, 14);
+  assert.deepEqual(T.combos.map(c => [c.names, c.orders]), [[['Range Glove', 'Carver 02'], 12], [['Range Glove', 'Golf Rope Hat (Amazon)'], 5]]);
+  assert.equal(T.items.find(i => i.id === 'carver').orders, 15, 'one club, one row, whichever channel sold it');
+  assert.ok(T.items.some(i => i.id === 'amz:B0HAT'), 'an Amazon product with no match keeps its own row');
+  assert.ok(!T.items.some(i => /^B0/.test(i.id)), 'no bare ASIN in the list');
+  assert.deepEqual(T.amazon, { lines: 25, linked: 20, by_sku: 6, by_name: 14, products: 1 });
+  /* by type: a matched line takes the store's type */
+  const Ty = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders, lines), { ...R, by: 'type' }), { ...R, by: 'type' });
+  assert.equal(Ty.items.find(i => i.id === 'Wedges').orders, 15);
+  /* no web orders at all: every channel, as before, nothing matched */
+  const all = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders.filter(o => o.s !== 'web'), lines), R), R);
+  assert.equal(all.scope, 'all', 'no web orders: every channel, and the answer says so'); assert.equal(all.amazon, null);
+  /* no Amazon orders in the range: plain web, as before */
+  const web = C.togetherFrom(C.groupTogether(C.ordersWithItems(orders.filter(o => o.s === 'web'), lines), R), R);
+  assert.equal(web.scope, 'web'); assert.equal(web.now.amazon, 0);
+});
+
+await ok('linkAmazon: a name two store products share, or two equally long names inside a title, never guesses', () => {
+  const o = (s, items) => ({ s, items: items.map(([id, name, sku]) => ({ id, name, sku: sku || '', price: 50 })) });
+  const L = C.linkAmazon([
+    o('web', [['p1', 'Tour Wedge'], ['p2', 'Tour Wedge'], ['p3', 'Milled Putter'], ['p4', 'Mallet Putter'], ['p5', 'Cap', 'X1'], ['p6', 'Visor', 'X1']]),
+    o('amazon', [['B1', 'Tour Wedge'], ['B2', 'Milled Putter and Mallet Putter Set'], ['B3', 'Cap Visor', 'x1'], ['B4', 'Golf Cap Black']]),
+  ]);
+  const got = L.orders[1].items.map(i => i.id);
+  assert.deepEqual(got, ['amz:B1', 'amz:B2', 'amz:B3', 'amz:B4'], 'shared name, tie inside a title, shared SKU, short name (Cap under 6 letters) all stay Amazon rows');
+  assert.equal(L.amazon.linked, 0);
+  assert.equal(C.nameKey('  Carver-02 Wédge  '), 'carver 02 wedge');
 });
 
 /* the route, with a fake D1 and a fake warehouse */
