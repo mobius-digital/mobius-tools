@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en" data-look="v7" data-ui="v2">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Ad review</title>
+<!--
+  The card's review link, in the new look (2026-12-13). Standalone: no login, no app shell.
+  ?t=<the card's share token>  reads account-health GET /api/review/<token> and answers through POST
+  /api/review/<token>/note, /decide and /pic (write.js review.note, review.decide, review.pic).
+  ?sample=1  a sample world card, no network. ?theme=light|dark forces a theme.
+  The page itself is pages/review/public.js. profit/review.html (the old page) forwards here with the same address, so
+  every link already sent keeps working. The full screen viewer is the shared ../review-ui.js (window.ReviewUI), with
+  ../phone.css and ../phone.js for its phone layout (Notes as a bottom sheet); data-ui="v2" above is what those key on.
+-->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M13 7V26A10 10 0 0 0 23 36H41' fill='none' stroke='%23FF7A1A' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31.5' cy='17.5' r='6' fill='%2316130F'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,300..800&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="v7-system.css">
+<link rel="stylesheet" href="../phone.css">
+<script>try{var t=new URLSearchParams(location.search).get("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
+<style>
+/* the colors the viewer draws notes in (vivid on purpose: drawn on the ad, not theme colors) */
+:root{--ann-red:#FF453A;--ann-yellow:#FFD60A;--ann-blue:#0A84FF;--ann-green:#30D158;--ann-on:#FFFFFF;--ann-on-light:#141416;--r-sm:12px}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;font-feature-settings:"tnum" 1;background:var(--bg)}
+html.rp-lock{overflow:hidden}
+body{margin:0;min-height:100dvh;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+h1,h2,h3,h4,p,ul,ol{margin:0}
+a{color:inherit}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+[hidden]{display:none !important}
+.ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+:focus{outline:none}
+:focus-visible{box-shadow:var(--focus)}
+.rv-scrim{font-family:var(--sans)}
+
+.rp{max-width:1180px;margin:0 auto;padding:28px 16px calc(56px + env(safe-area-inset-bottom,0px));display:grid;gap:20px;min-width:0}
+@media (min-width:760px){.rp{padding:44px 32px 72px;gap:24px}}
+.rp-top{display:grid;gap:6px;padding:0 4px 4px}
+.rp-brand{font-size:var(--t1);font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--brand-ink)}
+.rp-title{font-family:var(--display);font-size:clamp(30px,24px + 2vw,44px);font-weight:700;letter-spacing:-.02em;line-height:1.08;text-wrap:balance}
+.rp-meta{font-size:var(--t2);color:var(--ink-2)}
+.rp-who{font-size:var(--t2);color:var(--ink-2)}
+.rp-who b{color:var(--ink);font-weight:600}
+.rp-link{border:0;background:none;padding:0 2px;color:var(--brand-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:32px}
+.rp-card{gap:0}
+.rp-card .l7-ans{padding-bottom:14px}
+.rp-empty{padding:18px 12px}
+.rp-sp{flex:1}
+
+/* the name */
+.rp-name{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;padding:18px;border-radius:var(--r2);background:linear-gradient(180deg,var(--surface),var(--surface-b));box-shadow:var(--sh-card);max-width:640px}
+.rp-name .rp-lab{flex:1 1 260px}
+.rp-lab{display:grid;gap:6px;font-weight:600;font-size:var(--t2)}
+.rp-hint{font-size:13px;font-weight:400;color:var(--muted)}
+.rp-in,.rp-ta{width:100%;font-size:16px;font-weight:400;padding:11px 14px;border-radius:var(--r3);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);line-height:1.45}
+.rp-ta{resize:vertical;min-height:84px}
+.rp-in:focus-visible,.rp-ta:focus-visible{box-shadow:var(--focus);border-color:transparent}
+.rp-err{color:var(--bad);font-size:13.5px;font-weight:500;flex-basis:100%}
+
+/* progress */
+.rp-prog{display:grid;gap:10px;padding:0 12px 16px;max-width:520px}
+.rp-bars{display:flex;gap:4px;height:8px}
+.rp-bars span{flex:1;border-radius:4px;background:color-mix(in oklab,var(--ink) 12%,transparent)}
+.rp-bars span.good{background:var(--good)}.rp-bars span.bad{background:var(--bad)}
+.rp-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--ink-2)}
+.rp-legend b{font-weight:700}
+.rp-legend b.good{color:var(--good)}.rp-legend b.bad{color:var(--bad)}.rp-legend b.warn{color:var(--warn)}
+.rp-finished{display:flex;align-items:center;gap:12px;margin:0 12px 16px;padding:14px 16px;border-radius:var(--r2);background:var(--good-bg);color:var(--ink)}
+.rp-finished > .ic{width:22px;height:22px;color:var(--good);stroke-width:2.2}
+.rp-finished div{display:grid;gap:2px}
+.rp-finished span{font-size:13.5px;color:var(--ink-2)}
+
+/* the tiles */
+.rp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(204px,1fr));gap:14px;padding:0 4px 4px;align-items:start}
+@media (max-width:559px){.rp-grid{grid-template-columns:1fr 1fr;gap:10px}}
+@media (max-width:479px){.rp-grid{grid-template-columns:1fr}}
+.rp-item{border-radius:var(--r2);background:linear-gradient(180deg,var(--tile-a),var(--tile-b));box-shadow:var(--sh-tile);overflow:hidden;display:flex;flex-direction:column;min-width:0}
+.rp-media{position:relative;display:block;width:100%;aspect-ratio:4/5;border:0;padding:0;background:var(--sunk);overflow:hidden;border-radius:0}
+.rp-media img,.rp-media video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+.rp-none{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px}
+.rp-tag{position:absolute;display:inline-flex;align-items:center;gap:5px;max-width:calc(100% - 20px);height:26px;padding:0 10px;border-radius:var(--pill);background:color-mix(in oklab,var(--surface) 90%,transparent);color:var(--ink);font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 1px 4px rgba(0,0,0,.16)}
+.rp-tag .ic{width:12px;height:12px}
+.rp-tag.tl{top:10px;left:10px}.rp-tag.tr{top:10px;right:10px}.rp-tag.bl{bottom:10px;left:10px}
+.rp-tag.tl + .rp-tag.tr{max-width:calc(50% - 15px)}
+.rp-open{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in oklab,var(--bg) 42%,transparent);opacity:0;transition:opacity var(--d-fast) ease}
+.rp-open span{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:var(--pill);background:var(--act-bg);color:var(--act-ink);font-size:13px;font-weight:600}
+@media (hover:hover){.rp-media:hover .rp-open{opacity:1}}
+.rp-media:focus-visible .rp-open{opacity:1}
+.rp-media:focus-visible{box-shadow:inset 0 0 0 3px var(--ink)}
+.rp-body{display:grid;gap:10px;padding:12px}
+.rp-row{display:flex;align-items:center;gap:8px;min-width:0}
+.rp-quiet{font-size:13px;color:var(--muted);min-width:0}
+.rp-st{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 10px;border-radius:var(--pill);font-size:12.5px;font-weight:600;white-space:nowrap;color:var(--ink-2);background:color-mix(in oklab,var(--ink) 7%,transparent)}
+.rp-st i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.rp-st.good{color:var(--good);background:var(--good-bg)}
+.rp-st.bad{color:var(--bad);background:var(--bad-bg)}
+.rp-st.warn{color:var(--warn);background:var(--warn-bg)}
+.rp-acts{display:grid;gap:8px}
+.rp-acts.two,.rp-acts.three{grid-template-columns:1fr 1fr}
+.rp-acts.two > :first-child,.rp-acts.three > :first-child{grid-column:1 / -1}
+.rp-acts.two > :last-child{grid-column:1 / -1}
+.rp-acts.end{grid-template-columns:auto auto;justify-content:end}
+.rp-acts .l7-btn,.rp-done-row .l7-btn{height:40px;padding:0 12px;font-size:13.5px;min-width:0}
+.rp-acts .l7-btn span{overflow:hidden;text-overflow:ellipsis}
+.rp-acts .l7-btn .ic{width:15px;height:15px}
+.rp-ask{display:grid;gap:8px}
+.rp-done-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px 10px;min-width:0}
+.rp-done-row .rp-quiet{flex:1 1 130px;overflow-wrap:anywhere}
+@media (max-width:559px){.rp-body{padding:10px}}
+
+/* the brief */
+.rp-brief summary{list-style:none;display:flex;align-items:center;gap:8px;padding:10px 12px;font-family:var(--display);font-size:var(--t3);font-weight:700;cursor:pointer;min-height:44px}
+.rp-brief summary::-webkit-details-marker{display:none}
+.rp-brief summary .ic{width:18px;height:18px;transition:transform var(--d-fast) var(--ease-out)}
+.rp-brief[open] summary .ic{transform:rotate(180deg)}
+.rp-doc{padding:4px 12px 14px;display:grid;gap:8px;max-width:72ch;color:var(--ink-2);overflow-wrap:anywhere}
+.rp-doc h3,.rp-doc h4{color:var(--ink);font-size:var(--t2);font-weight:700;margin-top:8px}
+.rp-doc b{color:var(--ink);font-weight:600}
+.rp-doc ul,.rp-doc ol{padding-left:20px;display:grid;gap:4px}
+.rp-doc img{max-width:min(100%,360px);border-radius:var(--r3);display:block}
+.rp-doc a{color:var(--brand-ink)}
+
+/* the picture light box */
+.rp-lb{position:fixed;inset:0;z-index:9500;display:flex;flex-direction:column;background:#0E0C0B;color:#F5F1EA}
+.rp-lb-top{display:flex;align-items:center;gap:10px;padding:10px 12px calc(10px) 16px;padding-top:max(10px,env(safe-area-inset-top))}
+.rp-lb-cap{font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-lb-cap .rp-quiet{color:rgba(245,241,234,.7)}
+.rp-lb-b{width:44px;height:44px;border:0;border-radius:var(--pill);background:rgba(255,255,255,.1);color:inherit;display:grid;place-items:center;flex:none}
+.rp-lb-b .ic{width:20px;height:20px}
+@media (hover:hover){.rp-lb-b:hover{background:rgba(255,255,255,.18)}}
+.rp-lb-link{display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:var(--pill);font-size:13.5px;font-weight:600;text-decoration:none;white-space:nowrap}
+.rp-lb-link:not([href]){display:none}
+.rp-lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 12px max(16px,env(safe-area-inset-bottom))}
+.rp-lb-stage img{max-width:100%;max-height:100%;min-width:0;object-fit:contain;border-radius:8px}
+@media (max-width:559px){.rp-lb-stage{position:relative}.rp-lb-stage .rp-lb-b{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));z-index:1}.rp-lb-stage .rp-lb-b:first-child{left:16px}.rp-lb-stage .rp-lb-b.nx{right:16px}}
+
+/* the gate and the foot */
+.rp-gate{min-height:70vh;display:grid;place-content:center;justify-items:center;gap:10px;text-align:center;padding:24px 16px}
+.rp-gate-i{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--sunk);color:var(--ink-2)}
+.rp-gate-i .ic{width:22px;height:22px}
+.rp-gate h1{font-family:var(--display);font-size:24px}
+.rp-gate p{color:var(--muted);max-width:44ch}
+.rp-foot{display:flex;flex-wrap:wrap;gap:6px 16px;padding:12px 4px 0;font-size:13px;color:var(--muted)}
+@media (prefers-reduced-motion:reduce){.rp-open,.rp-brief summary .ic{transition:none}}
+</style>
+</head>
+<body>
+<main class="rp l7" id="app"><p class="rp-meta">Reading the card...</p></main>
+<noscript><p style="padding:16px">This page needs JavaScript to show.</p></noscript>
+<script src="../review-ui.js"></script>
+<script src="../phone.js" defer></script>
+<script type="module">
+import { startReview } from './pages/review/public.js';
+startReview(document.getElementById('app')).catch(() => {
+  document.getElementById('app').textContent = 'The review could not load. Check your connection and try again.';
+});
+</script>
+</body>
+</html>

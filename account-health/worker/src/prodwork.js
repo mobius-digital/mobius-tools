@@ -869,7 +869,7 @@ export async function getCard(env, d, origin, id, scope, me = null) {
     needs_client: r.needs_client || '', client_sent_at: r.client_sent_at || null, client_due: r.client_due || null,
     approved_by: r.approved_by ? (client && isTeamEmail(r.approved_by) ? 'Mobius' : nameOfEmail(r.approved_by)) : null, approved_at: r.approved_at || null,
     asana_url: client ? null : r.asana_url || null, brief_url: client ? null : r.brief_url || null, asset_url: client ? null : r.asset_url || null,
-    share: !client && r.share_token ? `${LOCUS}review.html?t=${r.share_token}` : null,
+    share: !client && r.share_token ? `${LOCUS}v6/review.html?t=${r.share_token}` : null,
     /* the board runs itself (boardauto.js): pause timer, off date, and the Asana text the page was laid out from */
     delivery: client ? null : await cardDelivery(env, r.id).catch(() => null),
     asana_raw: client ? null : r.asana_raw || null, brief_fmt: !!(safe(r.brief_json, {}) || {}).fmt,
@@ -1525,7 +1525,7 @@ export async function shareLink(env, body) {
   const r = await rowOf(env, body.id);
   let t = r.share_token;
   if (!t) { t = rid() + rid(); await env.DB.prepare(`UPDATE p_br_batch SET share_token = ?2 WHERE id = ?1`).bind(r.id, t).run(); }
-  return { ok: true, url: `${LOCUS}review.html?t=${t}` };
+  return { ok: true, url: `${LOCUS}v6/review.html?t=${t}` };
 }
 
 /* ================================================================================================================ */

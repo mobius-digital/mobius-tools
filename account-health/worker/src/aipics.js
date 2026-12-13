@@ -3,7 +3,7 @@
      making   a scene is listed (the brief said "AI scene"); the designer drops the 2K file on it
      check    the 2K file is up; we put it beside the real product and tick the product's fingerprint
      ready    passed our check, waits for "Send to client"
-     client   on the client's review link (review.html?t=, the link the card already has)
+     client   on the client's review link (v6/review.html?t=, the link the card already has)
      approved / fix / shoot   the client's tap, with who and when (fix carries their note; shoot = do it as a real photo)
      final    approved, upscaled to 4K, checked again against the real product: in the brand's Approved library
    Files are normal card files (p_work_file, kind 'ai'): R2 work/<act>/<card>/, signed links, never a version of an ad,
