@@ -200,6 +200,13 @@ export const WRITES = Object.freeze({
   'requests.decide': W('ah', 'POST', '/api/requests/decide'),
   'requests.done': W('ah', 'POST', '/api/requests/done'),
   'requests.new': W('ah', 'POST', '/api/requests'),
+  /* The card's review link (review.html, pages/review/public.js, 2026-12-13): no sign in, the link's token is the key
+     (account-health prodwork.js handleReviewLink). body.id = the token (it rides in the path only); the reviewer's name
+     in the body. A note { name, file_id, body, shape, at, parent_id }, a call on an ad { name, file_id, ok, reset, body },
+     a call on an AI picture { name, pic_id, verdict: 'approve' | 'fix' | 'shoot', note }. */
+  'review.note': W('ah', 'POST', '/api/review/:id/note'),
+  'review.decide': W('ah', 'POST', '/api/review/:id/decide'),
+  'review.pic': W('ah', 'POST', '/api/review/:id/pic'),
 });
 
 /* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the
@@ -209,7 +216,9 @@ const RAW = Object.freeze(new Set(['prod.upload']));
 const PARTS = Object.freeze(new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']));
 
 /* What a view only teammate may still send (account-health worker.js VIEWER_MAY, by name). */
-const VIEWER_NAMES = new Set(['me.prefs', 'me.areas', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']);
+/* The review link writes are public too: anyone with the link answers under the name they type, signed in or not. */
+const REVIEW_LINK = ['review.note', 'review.decide', 'review.pic'];
+const VIEWER_NAMES = new Set(['me.prefs', 'me.areas', 'me.delivery', 'notices.done', 'auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify', ...REVIEW_LINK]);
 const PREVIEW_HOLD = 'See as client only looks. Go back to your own view to change things.';
 const VIEWER_HOLD = 'Your account has view-only access, so this cannot be changed. Ask an admin on your team.';
 
@@ -222,8 +231,10 @@ const after = name => { if (!KEEP_CACHE.has(name)) resetCache(); };
 export function setWriter(fn) { WRITER = typeof fn === 'function' ? fn : null; }
 
 /* WRITES-4: the sign in writes are public routes. They go with no Authorization header: a client who still holds a
-   session would otherwise be judged by the client allowlist, which has no row for them (403). */
-const PUBLIC = Object.freeze(new Set(['auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify']));
+   session would otherwise be judged by the client allowlist, which has no row for them (403).
+   The review link writes (REVIEW_LINK) go the same way: the link's token is the key, and a team login's token has no
+   business riding along to a public route. */
+const PUBLIC = Object.freeze(new Set(['auth.google', 'auth.link', 'auth.redeem', 'auth.code', 'auth.verify', ...REVIEW_LINK]));
 const hasWin = typeof window !== 'undefined';
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 

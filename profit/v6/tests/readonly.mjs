@@ -199,6 +199,9 @@ const ALLOWED = {
   'requests.decide': { worker: 'ah', method: 'POST', path: '/api/requests/decide' },
   'requests.done': { worker: 'ah', method: 'POST', path: '/api/requests/done' },
   'requests.new': { worker: 'ah', method: 'POST', path: '/api/requests' },
+  'review.note': { worker: 'ah', method: 'POST', path: '/api/review/:id/note' },
+  'review.decide': { worker: 'ah', method: 'POST', path: '/api/review/:id/decide' },
+  'review.pic': { worker: 'ah', method: 'POST', path: '/api/review/:id/pic' },
 };
 await ok('WRITES is exactly the reviewed list and frozen', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(WRITES)), ALLOWED);
