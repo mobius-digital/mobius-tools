@@ -2431,3 +2431,40 @@ main [class*="7-grid"] > .l7-card { align-self: stretch; }
 .l7-win.l7-own { display: inline-flex; align-items: center; gap: 5px; }
 .l7-win.l7-own.l7-same { display: none; }
 .l7-win.l7-own .ic { width: 12px; height: 12px; flex: none; color: var(--muted); }
+
+/* Flow chart (kit/sankey.js): columns across the card's full width, drawn at real pixels. Each band keeps the color of
+   the first product it started from (set inline); picking one fades the others. Words sit over the bands as HTML, each
+   on a surface chip so a band under it never muddies it. */
+.l7-sk { position: relative; width: 100%; margin: 4px 0 8px; }
+.l7-sk-hd { position: relative; height: 22px; margin-bottom: 6px; }
+.l7-sk-hd span { position: absolute; top: 0; font-size: var(--t1); font-weight: 650; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.l7-sk-hd span:nth-child(2):not(.r) { transform: translateX(-50%); }
+.l7-sk-plot { position: relative; width: 100%; }
+.l7-sk-svg, .l7-sk-svg svg { position: absolute; inset: 0; overflow: visible; }
+.l7-sk-l { opacity: .42; transition: opacity var(--d-fast, .18s) var(--ease-out); cursor: default; }
+.l7-sk-l.on { opacity: .62; }
+.l7-sk-l.off { opacity: .08; }
+.l7-sk.hov .l7-sk-l:not(.hov) { opacity: .12; }
+.l7-sk-l.hov { opacity: .78; }
+.l7-sk-n { fill: color-mix(in oklab, var(--ink) 55%, var(--surface)); transition: opacity var(--d-fast, .18s) var(--ease-out); }
+.l7-sk-n.quiet { fill: color-mix(in oklab, var(--ink) 28%, var(--surface)); }
+.l7-sk-n.off { opacity: .3; }
+.l7-sk-t { position: absolute; transform: translateY(-50%); display: grid; gap: 1px; padding: 3px 8px; margin: 0; border: 0; border-radius: 8px;
+  background: color-mix(in oklab, var(--surface) 86%, transparent); color: var(--ink); font: inherit; font-size: var(--t1); line-height: 1.25; text-align: left;
+  transition: opacity var(--d-fast, .18s) var(--ease-out), background-color var(--d-fast, .18s) ease; }
+.l7-sk-t.r { text-align: right; }
+.l7-sk-t.off { opacity: .65; }
+.l7-sk-t b { font-weight: 650; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.l7-sk-t small { color: var(--muted); font-size: var(--t1); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.l7-sk-t.on { box-shadow: inset 0 0 0 1.5px var(--ember); }
+.l7-sk-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+button.l7-sk-t { cursor: pointer; }
+@media (hover: hover) { button.l7-sk-t:hover { background: color-mix(in oklab, var(--ink) 7%, var(--surface)); opacity: 1; } }
+button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
+/* the phone's list: first product chips, then what they bought next as ranked bars in that product's color */
+.lc-phone { display: grid; gap: 10px; }
+.lc-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.lc-chip { display: inline-flex; align-items: center; min-height: 36px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface); color: var(--ink); font: inherit; font-size: var(--t1); cursor: pointer; text-align: left; }
+.lc-chip.on { border-color: var(--ember); box-shadow: inset 0 0 0 1px var(--ember); font-weight: 650; }
+.lc-phone .l7-rank-t i { background: var(--lc-hue); }
+.lc-flow { min-width: 0; }
