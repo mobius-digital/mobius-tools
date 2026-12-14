@@ -11,6 +11,7 @@
    Owner only. The sample world answers from sample.js and sends nothing. */
 import { isSample } from '../../data.js';
 import { load } from '../../reads.js';
+import { adCreatives } from '../../metrics.js';
 import { sampleChips, sampleCalls, sampleCamp, sampleLaunch, sampleChannels, sampleChanges, sampleScore, sampleNow } from './sample.js';
 
 const wait = (ms = 40) => new Promise(r => setTimeout(r, ms));
@@ -52,3 +53,18 @@ export async function readNow(act, { fresh = false } = {}) {
   if (isSample()) return sample(() => sampleNow(act), 160);
   return get(part(act, 'now', '', fresh), 3 * 60e3, fresh);
 }
+
+/** Ad pictures for the check-in (cards, rows, winners, launch rows): ids -> Map(id -> thumb url). Cached per id for
+    the page's life; a failed read leaves the plain "No preview" box, never an error. Sample world: none. */
+const THUMBS = new Map();
+export async function thumbsFor(ids) {
+  const want = [...new Set((ids || []).filter(Boolean).map(String))].filter(id => !THUMBS.has(id)).slice(0, 120);
+  if (want.length) {
+    const m = await adCreatives(want).catch(() => new Map());
+    for (const id of want) { const v = m.get(id) || m.get(+id); THUMBS.set(id, (v && v.thumb) || null); }
+  }
+  const out = new Map();
+  for (const id of (ids || []).map(String)) if (THUMBS.get(id)) out.set(id, THUMBS.get(id));
+  return out;
+}
+export const thumbOf = id => THUMBS.get(String(id)) || null;

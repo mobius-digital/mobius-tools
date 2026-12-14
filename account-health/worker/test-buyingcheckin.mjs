@@ -138,7 +138,7 @@ function fresh() {
   db.exec(`CREATE TABLE daily_insights (act_id TEXT, date TEXT, spend REAL, impressions INTEGER, reach INTEGER, clicks INTEGER, link_clicks INTEGER, purchases REAL, revenue REAL)`);
   db.exec(`CREATE TABLE tw_ad_attr (act_id TEXT, date TEXT, ad_id TEXT, model TEXT, revenue REAL, orders REAL, platform TEXT)`);
   db.exec(`CREATE TABLE ad_daily (act_id TEXT, ad_id TEXT, date TEXT, spend REAL, impressions INTEGER DEFAULT 0, reach INTEGER DEFAULT 0, link_clicks INTEGER DEFAULT 0, video_3s INTEGER DEFAULT 0, video_thruplay INTEGER DEFAULT 0, add_to_cart REAL DEFAULT 0, initiate_checkout REAL DEFAULT 0, purchases REAL DEFAULT 0, revenue REAL DEFAULT 0)`);
-  db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT, adset_id TEXT, campaign_id TEXT, status TEXT, first_spend_date TEXT)`);
+  db.exec(`CREATE TABLE ads (act_id TEXT, ad_id TEXT, name TEXT, adset_id TEXT, campaign_id TEXT, status TEXT, first_spend_date TEXT, media_type TEXT)`);
   db.exec(`CREATE TABLE meta_campaigns (act_id TEXT, campaign_id TEXT PRIMARY KEY, name TEXT, objective TEXT, status TEXT, daily_budget REAL)`);
   db.exec(`CREATE TABLE meta_adsets (act_id TEXT, adset_id TEXT PRIMARY KEY, campaign_id TEXT, name TEXT, status TEXT, daily_budget REAL)`);
   db.exec(`INSERT INTO connections VALUES ('brand_northlake_golf', 'meta', 'act_100'), ('brand_copper_kettle', 'meta', 'act_200')`);
@@ -159,7 +159,7 @@ function fresh() {
       if (i % 2 === 0) db.prepare(`INSERT INTO tw_ad_attr VALUES ('brand_northlake_golf', ?, 'T1', 'lastPlatformClick', 50, 1, 'facebook-ads')`).run(dt);
     }
   }
-  db.exec(`INSERT INTO ads VALUES ('act_100', 'A1', '412 B | Putter video', 'S1', 'C1', 'ACTIVE', NULL), ('act_100', 'T1', 'Test still', 'S2', 'C2', 'ACTIVE', NULL), ('act_100', 'N1', '415 A | New still', 'S1', 'C1', 'ACTIVE', NULL)`);
+  db.exec(`INSERT INTO ads (act_id, ad_id, name, adset_id, campaign_id, status, first_spend_date) VALUES ('act_100', 'A1', '412 B | Putter video', 'S1', 'C1', 'ACTIVE', NULL), ('act_100', 'T1', 'Test still', 'S2', 'C2', 'ACTIVE', NULL), ('act_100', 'N1', '415 A | New still', 'S1', 'C1', 'ACTIVE', NULL)`);
   db.exec(`INSERT INTO meta_campaigns VALUES ('act_100', 'C1', 'Holiday | CBO', 'OUTCOME_SALES', 'ACTIVE', 300),
     ('act_100', 'C2', 'Testing | ABO', 'OUTCOME_SALES', 'ACTIVE', NULL), ('act_100', 'C3', 'Giveaway', 'OUTCOME_LEADS', 'ACTIVE', 200), ('act_100', 'C4', 'Old', 'OUTCOME_SALES', 'PAUSED', 500)`);
   db.exec(`INSERT INTO meta_adsets VALUES ('act_100', 'S1', 'C1', 'Holiday | Everyone', 'ACTIVE', NULL), ('act_100', 'S2', 'C2', 'Test 412', 'ACTIVE', 60)`);
@@ -259,7 +259,7 @@ function withLocusRows(firstJoinDay) {
   db.exec(`CREATE TABLE lc_order (shop TEXT, order_id TEXT, act_id TEXT, day TEXT, join_via TEXT)`);
   db.exec(`INSERT INTO meta_campaigns VALUES ('act_200', 'K1', 'Evergreen | CBO', 'OUTCOME_SALES', 'ACTIVE', 170)`);
   db.exec(`INSERT INTO meta_adsets VALUES ('act_200', 'KS1', 'K1', 'Everyone', 'ACTIVE', NULL)`);
-  db.exec(`INSERT INTO ads VALUES ('act_200', 'K_A1', '112 - 8 | Still', 'KS1', 'K1', 'ACTIVE', NULL)`);
+  db.exec(`INSERT INTO ads (act_id, ad_id, name, adset_id, campaign_id, status, first_spend_date) VALUES ('act_200', 'K_A1', '112 - 8 | Still', 'KS1', 'K1', 'ACTIVE', NULL)`);
   for (let i = 0; i <= 20; i++) {
     const dt = addDays(TODAY, -i);
     db.prepare(`INSERT INTO ad_daily (act_id, ad_id, date, spend, impressions, reach, link_clicks) VALUES ('act_200', 'K_A1', ?, 170, 3000, 2000, 20)`).run(dt);

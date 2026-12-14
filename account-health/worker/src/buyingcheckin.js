@@ -990,7 +990,8 @@ export function storeOf(core, y) {
     const rev = w.sales != null ? w.sales + (x ? x.sales : 0) : null, orders = w.orders != null ? w.orders + (x ? x.orders : 0) : null;
     return { mer: w.spend > 0 && rev != null ? r2(rev / w.spend) : null, spend: r0(w.spend), revenue: r0(rev), orders: r0(orders), new_customers: w.newc == null ? null : r0(w.newc), cac: w.newc > 0 && w.spend > 0 ? r0(w.spend / w.newc) : null };
   };
-  const mer = (w, x) => ({ mer: (all(w, x) || {}).mer ?? null });
+  /* 3 and 7 days carry the whole picture too (money in, money out, orders, CAC), not just the MER (Cole 12-14) */
+  const mer = (w, x) => all(w, x) || { mer: null };
   return { day: y, label: has ? noDash(`MER with ${names.slice(1).join(' and ')}`) : 'Store MER', channels: names, floor: G.floor || null,
     y: all(core.stY, has ? ex.y : null) || { mer: null, spend: null, revenue: null, orders: null, new_customers: null, cac: null },
     d3: mer(core.st3, has ? ex.d3 : null), d7: mer(core.st, has ? ex.d7 : null),
@@ -1065,7 +1066,7 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
       coreOf(env, d, a, false).catch(e => { errors.push(`goal: ${e.message}`); return null; }),
       q(env, errors, 'meta_campaigns', `SELECT campaign_id, name, status, daily_budget, act_id FROM meta_campaigns WHERE campaign_id = ?1 AND act_id IN (${inl(n, 2)})`, String(id), ...A),
       q(env, errors, 'meta_adsets', `SELECT adset_id, name, status, daily_budget FROM meta_adsets WHERE campaign_id = ?1`, String(id)),
-      q(env, errors, 'ads', `SELECT ad_id, name, adset_id, status, first_spend_date FROM ads WHERE campaign_id = ?1 AND act_id IN (${inl(n, 2)})`, String(id), ...A),
+      q(env, errors, 'ads', `SELECT ad_id, name, adset_id, status, first_spend_date, media_type FROM ads WHERE campaign_id = ?1 AND act_id IN (${inl(n, 2)})`, String(id), ...A),
       q(env, errors, 'ad_daily', `SELECT d.date, SUM(d.spend) spend, SUM(d.impressions) imp, SUM(d.reach) reach, SUM(d.link_clicks) clicks, SUM(d.add_to_cart) atc, SUM(d.initiate_checkout) co
         FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE a.campaign_id = ?1 AND d.act_id IN (${inl(n, 4)}) AND d.date BETWEEN ?2 AND ?3 GROUP BY d.date`, String(id), lo60, y, ...A),
       q(env, errors, 'tw_ad_attr', `SELECT t.date, SUM(t.orders) o, SUM(t.revenue) r FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id
@@ -1121,7 +1122,7 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
     for (const r of adTw || []) { const x = cr.get(String(r.ad_id)) || { last: 0, first: 0 }; if (r.m === AT(a).last) x.last += +r.o || 0; else x.first += +r.o || 0; cr.set(String(r.ad_id), x); }
     const rowsAll = (ads || []).map(x => {
       const s = sp.get(String(x.ad_id)) || {}, c = cr.get(String(x.ad_id)) || { last: 0, first: 0 };
-      return { id: String(x.ad_id), name: clip(x.name || x.ad_id, 140), adset_id: String(x.adset_id || ''), adset: clip(setName.get(String(x.adset_id)) || '', 140), status: x.status || null,
+      return { id: String(x.ad_id), name: clip(x.name || x.ad_id, 140), adset_id: String(x.adset_id || ''), adset: clip(setName.get(String(x.adset_id)) || '', 140), status: x.status || null, media: x.media_type || null,
         spend: +s.spend || 0, spend_y: +s.sy || 0, meta: +s.mp || 0, last: c.last, first: c.first, first_day: x.first_spend_date ? String(x.first_spend_date).slice(0, 10) : null };
     }).filter(x => x.spend > 0 || String(x.status || '').toUpperCase() === 'ACTIVE').sort((p, z) => z.spend - p.spend);
     const total = rowsAll.reduce((t, x) => t + x.spend, 0);
@@ -1161,8 +1162,8 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
       ads: { total: rowsAll.length, days: winDays,
         line: top.length ? `${plural(top.length, 'ad')} ${top.length === 1 ? 'holds' : 'hold'} ${share}% of the spend or carry a flag.` : 'No ad spent in this window.',
         rest: rest > 0 ? `${plural(rest, 'more ad')} share ${100 - share}% of the spend.` : null,
-        top: top.map(x => ({ id: x.id, name: x.name, adset: x.adset, adset_id: x.adset_id, flag: x.flag, spend: r0(x.spend), spend_y: r0(x.spend_y), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null, first: r2(x.first), last: r2(x.last), meta: r2(x.meta) })),
-        all: rowsAll.slice(0, 300).map(x => ({ id: x.id, name: x.name, adset: x.adset, adset_id: x.adset_id || null, status: x.status, spend: r0(x.spend), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null })) },
+        top: top.map(x => ({ id: x.id, name: x.name, media: x.media, adset: x.adset, adset_id: x.adset_id, flag: x.flag, spend: r0(x.spend), spend_y: r0(x.spend_y), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null, first: r2(x.first), last: r2(x.last), meta: r2(x.meta) })),
+        all: rowsAll.slice(0, 300).map(x => ({ id: x.id, name: x.name, media: x.media, adset: x.adset, adset_id: x.adset_id || null, status: x.status, spend: r0(x.spend), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null })) },
       notes: [`Sales are ${AT(a).name} last click. Spend, CPM, frequency, CTR, ATC and checkout rate come from Meta.`, 'Spend a day in the recent and whole life columns is the average day.', "Meta's own count on an ad is a second opinion only."],
       errors: errors.map(noDash),
     };

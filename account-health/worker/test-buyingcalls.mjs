@@ -304,3 +304,14 @@ ok('a creator off cites the read that failed, never the one that held', () => {
 });
 
 console.log(`\n${pass} passed`);
+
+ok('new campaign = a fair read, not just days: 7+ days AND 5x the goal cost of a sale spent ends the protection', async () => {
+  const { isNewCampaign } = await import('./src/buyingcalls.js');
+  const G = { cpaLine: 40 };
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 5000 } }, 8, G), false, 'spent $5,000 in 8 days: read');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 150 } }, 10, G), true, '$150 in 10 days: still new');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 5000 } }, 4, G), true, 'under 7 days: still new');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test' }, 10, G), true, 'no spend known: days decide');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 50 } }, 20, G), false, 'past 14 days: never new');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Fall Drop', d14: { spend: 9000 } }, 10, G), true, 'a drop stays protected');
+});

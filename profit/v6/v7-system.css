@@ -1874,7 +1874,25 @@ html[data-motion="reduced"] .l7-num.l7-land, html.still .l7-num.l7-land { animat
    in the hero = glass (.l7-hstat); inside a card = an inset tile one step off the card, concentric (32 - 12 = 20);
    a row of tiles on the page ground (.l7-krow) sits in its own card tray, so a tile is never loose on the ground */
 .l7-card .l7-tile:not(.l7-hstat), .l7-krow .l7-tile { background: linear-gradient(180deg, var(--tile-a), var(--tile-b)); box-shadow: var(--sh-inner); border: 0; border-radius: var(--r2); padding: 14px 16px 16px; }
-.l7-card button.l7-tile:not(.l7-hstat):hover, .l7-krow button.l7-tile:hover { background: linear-gradient(180deg, color-mix(in oklab, var(--tile-a) 92%, var(--ink)), color-mix(in oklab, var(--tile-b) 94%, var(--ink))); }
+/* hover = a flat lift: the tile keeps its own fill, gains a hairline ring and rises 1px (Cole 12-14: the gradient
+   wash on hover read as "iffy"). Reduced motion keeps the ring, drops the rise. */
+.l7-card button.l7-tile:not(.l7-hstat), .l7-krow button.l7-tile { transition: transform .15s ease, box-shadow .15s ease; }
+.l7-card button.l7-tile:not(.l7-hstat):hover, .l7-krow button.l7-tile:hover { box-shadow: var(--sh-inner), 0 0 0 1px color-mix(in oklab, var(--ink) 16%, transparent); transform: translateY(-1px); }
+.l7-card button.l7-tile[aria-pressed="true"]:not(.l7-hstat) { box-shadow: var(--sh-inner), 0 0 0 2px var(--brand); }
+@media (prefers-reduced-motion: reduce) { .l7-card button.l7-tile:not(.l7-hstat):hover, .l7-krow button.l7-tile:hover { transform: none; } }
+/* the check-in's own pieces that carry a look (pages/checkin/style.js stays layout only) */
+.ci7-pick label { border-radius: var(--r-ctl, 8px); }
+.ci7-pick label:hover { background: color-mix(in oklab, var(--ink) 6%, transparent); }
+.ci7-pick input { accent-color: var(--brand); }
+.ci7-adc { border-radius: var(--r2); background: linear-gradient(180deg, var(--tile-a), var(--tile-b)); box-shadow: var(--sh-inner); }
+.ci7-adc .ad-th { border-radius: 0; }
+.ci7-adb { transition: background-color .15s ease; }
+.ci7-adb:hover { background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.ci7-adb:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.ci7-th { border-radius: 6px; background: var(--bg-sunk); }
+.ci7-winth .ad-th { border-radius: 8px; }
+.ci7-money th, .ci7-money td { border-top: 1px solid var(--line); }
+.ci7-money thead th { border-top: 0; color: var(--ink-2); }
 .l7-krow { position: relative; padding: 12px; gap: 12px; border-radius: var(--r1); background: linear-gradient(180deg, var(--sheen), transparent 96px), linear-gradient(180deg, var(--surface), var(--surface-b)); box-shadow: var(--sh-card); }
 /* source badges on a phone: the short name (TW, Meta, Shopify), never a bare dot */
 @media (max-width: 767px) {
