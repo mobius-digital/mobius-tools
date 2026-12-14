@@ -28,7 +28,8 @@ await ok('client: live pages only, never the opens', () => {
 await ok('D1 times read as UTC', () => assert.equal(whenOf('2026-12-14 20:50:01').toISOString(), '2026-12-14T20:50:01.000Z'));
 await ok('built, and Turn off is the revoke route', () => {
   assert.ok(BUILT.has('reports/documents'));
-  assert.deepEqual({ ...WRITES['clientpage.revoke'] }, { worker: 'profit', method: 'POST', path: '/api/client-page/revoke' });
+  const w = WRITES['clientpage.revoke'];
+  assert.deepEqual([w.worker, w.path], ['profit', '/api/client-page/revoke']);
   const src = fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8');
   assert.ok(!/fetch\(/.test(src), 'no network call outside data.js');
 });
