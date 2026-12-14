@@ -551,44 +551,68 @@ await check('instagram: an empty set falls back to the page, then the page\'s li
   /* no link on the page: the account the brand's live ads use on that page */
   delete objs.PAGE1;
   const q = await mkAd('415 | Empty', '415-2 | Still');
-  assert.equal(q.patch.ig, 'IG1'); assert.match(q.detail, /Instagram IG1 \(the Instagram account \d+ of the brand's live ads run as\)/);
+  assert.equal(q.patch.ig, 'IG1'); assert.match(q.detail, /Instagram IG1 \(the Instagram account \d+ of the brand's live ads name\)/);
   /* given by the person */
   const g = await acts.meta_create_ad.propose(env, { brand: 'Lucky', adset: '415 | Empty', image_url: 'https://cdn.example.com/ad.png', primary_text: 'x', link: 'https://luckygolf.com', instagram_id: '17841443639016817', reason: 'x' });
   assert.equal(g.patch.ig, '17841443639016817');
 });
 
-await check('instagram: none anywhere = a plain warning on the card and the preview, and the creative carries no Instagram id', async () => {
+await check('instagram: no account to name and the page has none linked = a plain warning; a page Locus cannot read = a note, never a warning', async () => {
   const saved = objs[2300021].creative.object_story_spec.instagram_user_id, saved2 = objs[2300042].creative.object_story_spec.instagram_user_id;
   delete objs[2300021].creative.object_story_spec.instagram_user_id; delete objs[2300042].creative.object_story_spec.instagram_user_id;
   try {
+    objs.PAGE1 = { id: 'PAGE1' }; /* the page answers, with no linked Instagram account */
     const p = await mkAd('415 | Empty', '415-3 | Still');
     assert.ok(!p.error, p.error); assert.equal(p.patch.ig, null);
-    assert.match(p.patch.warnings[0], /^No Instagram account: on Instagram this ad will show as the Facebook page PAGE1, not the brand's Instagram/);
-    assert.match(p.detail, /WARNING: No Instagram account/);
+    assert.match(p.patch.warnings[0], /^The Facebook page PAGE1 has no Instagram account linked, so on Instagram this ad will show as the Facebook page/);
+    assert.match(p.detail, /WARNING: The Facebook page PAGE1 has no Instagram account linked/);
     const r = await acts.meta_create_ad.apply(env, p.patch, null, COLE); assert.ok(r.ok, r.error);
     assert.equal(JSON.parse(posts.filter(x => x.path === `${LUCKY}/adcreatives`).at(-1).body.object_story_spec).instagram_user_id, undefined);
-  } finally { objs[2300021].creative.object_story_spec.instagram_user_id = saved; objs[2300042].creative.object_story_spec.instagram_user_id = saved2; }
+    delete objs.PAGE1; /* Meta does not answer for the page: nothing may be claimed */
+    const q = await mkAd('415 | Empty', '415-4 | Still');
+    assert.ok(!q.error, q.error); assert.equal(q.patch.ig, null); assert.equal(q.patch.warnings, undefined);
+    assert.doesNotMatch(q.detail, /WARNING/); assert.match(q.detail, /Instagram: Meta uses the account linked to the page \(Locus could not read/);
+  } finally { objs[2300021].creative.object_story_spec.instagram_user_id = saved; objs[2300042].creative.object_story_spec.instagram_user_id = saved2; delete objs.PAGE1; }
 });
 
-await check('instagram: copying an ad that has none says the copy will not have one either', async () => {
-  const p = await acts.meta_copy_ad.propose(env, { brand: 'Lucky', target: '2300041', adset: '412 | UGC', paused: true, reason: 'x' });
-  assert.ok(!p.error, p.error); assert.match(p.detail, /WARNING: This ad has no Instagram account/); assert.equal(p.patch.warnings.length, 1);
-  const ok = await acts.meta_copy_ad.propose(env, { brand: 'Lucky', target: '2300042', adset: '412 | UGC', paused: true, reason: 'x' });
-  assert.ok(!ok.error, ok.error); assert.doesNotMatch(ok.detail, /WARNING/);
-  const dup = await acts.meta_duplicate_adset.propose(env, { brand: 'Lucky', target: '414 | Mixed', new_name: '414 | Mixed | copy', reason: 'x' });
-  assert.ok(!dup.error, dup.error); assert.match(dup.detail, /WARNING: 1 of its ads have no Instagram account/);
+await check('instagram: an ad that names no account uses the page\'s linked one, so copying it warns only when the page has none', async () => {
+  objs.PAGE1 = { id: 'PAGE1', instagram_business_account: { id: 'IG1', username: 'luckygolf' } };
+  try {
+    const p = await acts.meta_copy_ad.propose(env, { brand: 'Lucky', target: '2300041', adset: '412 | UGC', paused: true, reason: 'x' });
+    assert.ok(!p.error, p.error); assert.doesNotMatch(p.detail, /WARNING/); assert.equal(p.patch.warnings, undefined);
+    const dup = await acts.meta_duplicate_adset.propose(env, { brand: 'Lucky', target: '414 | Mixed', new_name: '414 | Mixed | copy', reason: 'x' });
+    assert.ok(!dup.error, dup.error); assert.doesNotMatch(dup.detail, /WARNING/);
+    objs.PAGE1 = { id: 'PAGE1' };
+    const w = await acts.meta_copy_ad.propose(env, { brand: 'Lucky', target: '2300041', adset: '412 | UGC', paused: true, reason: 'x' });
+    assert.match(w.detail, /WARNING: This ad's Facebook page has no Instagram account linked/); assert.equal(w.patch.warnings.length, 1);
+    const ok = await acts.meta_copy_ad.propose(env, { brand: 'Lucky', target: '2300042', adset: '412 | UGC', paused: true, reason: 'x' });
+    assert.ok(!ok.error, ok.error); assert.doesNotMatch(ok.detail, /WARNING/);
+    const dup2 = await acts.meta_duplicate_adset.propose(env, { brand: 'Lucky', target: '414 | Mixed', new_name: '414 | Mixed | copy', reason: 'x' });
+    assert.match(dup2.detail, /WARNING: 1 of its ads run on a Facebook page with no Instagram account linked/);
+  } finally { delete objs.PAGE1; }
 });
 
-await check('instagram: the read-only check lists the brand\'s active ads with no Instagram account, and writes nothing', async () => {
+await check('instagram: the read-only check flags only page-only ads and ads naming another account, says the rest are fine, and writes nothing', async () => {
   const before = posts.length;
-  const r = await mw.noInstagramAds(env, d, 'brand_lucky');
-  assert.ok(!r.error, r.error);
-  const ids = r.ads.map(a => a.id);
-  assert.ok(ids.includes('2300041')); assert.ok(!ids.includes('2300042')); assert.ok(!ids.includes('2300021'));
-  assert.equal(r.by_adset.find(s => s.adset_id === '2300013').ads, 1);
-  assert.match(r.answer, /of \d+ active ads have no Instagram account/);
-  assert.equal(r.accounts[0].brand_ig, 'IG1');
-  assert.equal(posts.length, before, 'a read-only check made a write');
+  try {
+    /* the page is linked to IG1: 2300021 names IG1 (fine), 2300041 names none (uses IG1, fine), 2300042 names IG2 (flagged) */
+    objs.PAGE1 = { id: 'PAGE1', instagram_business_account: { id: 'IG1', username: 'luckygolf' } };
+    const r = await mw.noInstagramAds(env, d, 'brand_lucky');
+    assert.ok(!r.error, r.error);
+    assert.deepEqual(r.ads.map(a => [a.id, a.problem]), [['2300042', 'another_account']]);
+    assert.equal(r.counts.uses_page_account, 1); assert.equal(r.counts.names_account, 1); assert.equal(r.counts.flagged, 1);
+    assert.match(r.answer, /^1 of \d+ active ads would not show the brand's Instagram, in 1 ad set\. The rest are fine: 1 name the account on the ad, 1 use the account linked to the page \(@luckygolf\)\./);
+    /* the page has none linked: the ad that names none is the one that shows as the page */
+    objs.PAGE1 = { id: 'PAGE1' };
+    const n = await mw.noInstagramAds(env, d, 'brand_lucky');
+    assert.deepEqual(n.ads.map(a => [a.id, a.problem]).sort(), [['2300041', 'page_only']]);
+    /* the page cannot be read: nothing is flagged, it is listed as unchecked */
+    delete objs.PAGE1;
+    const u = await mw.noInstagramAds(env, d, 'brand_lucky');
+    assert.equal(u.ads.length, 0); assert.ok(u.unchecked.map(a => a.id).includes('2300041'));
+    assert.match(u.answer, /^All 2 checked active ads show on Instagram as an Instagram account: 2 name the account on the ad, 0 use the account linked to the page\. \d+ could not be checked/);
+    assert.equal(posts.length, before, 'a read-only check made a write');
+  } finally { delete objs.PAGE1; }
   const w = fs.readFileSync(path.join(here, 'src', 'worker.js'), 'utf8');
   assert.match(w, /path === '\/api\/meta\/no-instagram'\) return json\(await noInstagramAds\(env, md, act\)\)/);
 });
