@@ -229,7 +229,7 @@ await ok('a creative row with a state is in the works; launch words', () => {
 });
 await ok('the rules say the order, the step, the floor note and the floors', () => {
   const t = M.RULES.map(r => r.join(' ')).join(' ');
-  for (const re of [/Raise first, then fix, then cut/, /20% and at least \$20/, /Your call/, /14 days/, /never cut/, /\$50 a day, a creator \$25/, /first click/, /Raises wait/]) assert.match(t, re);
+  for (const re of [/Raise first, then fix, then cut/, /20% and at least \$20/, /Your call/, /2x the goal cost of a sale/, /never cut/, /\$50 a day, a creator \$25/, /first click/, /Raises wait/]) assert.match(t, re);
   assert.equal(M.QUESTIONS.length, 4);
 });
 
@@ -250,6 +250,38 @@ await ok('every write is a write.js name; reads.js has one function per part; no
   const style = readFileSync(new URL('style.js', dir), 'utf8');
   assert.ok(!/(background|color):\s*#|linear-gradient|border-radius/.test(style), 'style.js is layout only');
   assert.ok(!/label: 'Creative' \}/.test(readFileSync(new URL('index.js', dir), 'utf8')), 'no Creative tab');
+});
+
+await ok('since a change and budget use: campaign lines first, a set carries its name, thin reads flagged, at most 4', () => {
+  assert.deepEqual(M.sinceLines(null), []);
+  assert.deepEqual(M.sinceLines({ changed: { who: 'Cole' } }), []);
+  const c = { changed: { since: { text: 'Since Dec 11: $1,680 spent, 43 sales, CPA $39.', thin: false } }, pace_read: { text: 'Spent $2,400 of its $4,000 budget yesterday.' },
+    sets: [{ name: 'Broad', changed: { since: { text: 'Changed today: no full day to read yet.', thin: true } } }, { name: 'B', pace_read: { text: null } }] };
+  const L = M.sinceLines(c);
+  assert.equal(L.length, 3);
+  assert.equal(L[0].text, 'Since Dec 11: $1,680 spent, 43 sales, CPA $39.');
+  assert.equal(L[2].text, 'Broad: Changed today: no full day to read yet.');
+  assert.equal(L[2].thin, true);
+  const many = { sets: Array.from({ length: 9 }, (_, i) => ({ name: 'S' + i, changed: { since: { text: 'x' } } })) };
+  assert.equal(M.sinceLines(many).length, 4);
+});
+
+await ok('Brand settings buying model: blank keeps the standard, only changed keys save, lines name each change', async () => {
+  const B = await import('../pages/settings/buying-model.js');
+  const before = B.buyingSheet({ mer_floor: 2.5, min_step: 0, no_cuts: '', drop_campaigns: [{ id: 12, name: 'Mystery Box', from: '2026-12-08' }, { id: null }] });
+  assert.equal(before.min_step, null);
+  assert.equal(before.creator_offs, 'auto');
+  assert.deepEqual(before.drop_campaigns, [{ id: '12', from: '2026-12-08', name: 'Mystery Box' }]);
+  const after = { ...before, mer_floor: null, no_cuts: 'Better ads and a better offer', creator_offs: 'suggest', drop_campaigns: [] };
+  assert.deepEqual(B.buyingChanges(before, after), { mer_floor: 0, no_cuts: 'Better ads and a better offer', creator_offs: 'suggest', drop_campaigns: [] });
+  assert.deepEqual(B.buyingChanges(before, before), {});
+  const L = B.buyingLines(before, after, { goalRoas: 3 });
+  assert.equal(L[0], 'Break-even MER: 2.5x to the goal ROAS (3x)');
+  assert.ok(L.includes('No longer a new drop: Mystery Box'));
+  assert.equal(B.badBuying('mer_floor', ''), null);
+  assert.ok(B.badBuying('mer_floor', '25'));
+  assert.ok(B.badBuying('min_step', '-1'));
+  assert.equal(B.badBuying('min_step', '40'), null);
 });
 
 console.log(`\ncheckin: ${n} passed`);

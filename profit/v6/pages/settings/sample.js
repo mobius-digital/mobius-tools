@@ -149,6 +149,10 @@ export async function sampleWrite(name, body = {}) {
     for (const k of RULE_NUMBERS) if (k in R) { const v = +R[k]; if (isFinite(v) && v >= 0) cur[k] = v; }
     if (['cpa', 'ncpa', 'roas', 'cpl'].includes(R.goal_metric)) cur.goal_metric = R.goal_metric;
     if ('daily_channels' in R) cur.daily_channels = ['amazon', 'tiktok_shop', 'whatnot', 'pos', 'draft'].filter(x => Array.isArray(R.daily_channels) && R.daily_channels.includes(x));
+    for (const k of ['mer_floor', 'min_step', 'creator_pool_floor', 'creator_set_floor']) if (k in R) { const v = +R[k]; if (isFinite(v) && v >= 0) cur[k] = v; }
+    if ('no_cuts' in R) cur.no_cuts = String(R.no_cuts || '').slice(0, 300);
+    if ('creator_offs' in R) cur.creator_offs = R.creator_offs === 'suggest' ? 'suggest' : 'auto';
+    if ('drop_campaigns' in R) cur.drop_campaigns = (Array.isArray(R.drop_campaigns) ? R.drop_campaigns : []).filter(x => x && x.id).slice(0, 20);
     if ('mer_channels' in R) cur.mer_channels = ['amazon', 'tiktok_shop'].filter(x => Array.isArray(R.mer_channels) && R.mer_channels.includes(x));
     cover(w);
     return { ok: true, rules: copy(cur), sample: true };

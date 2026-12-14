@@ -267,5 +267,11 @@ export const ST7_CSS = `
   .l7.st7 .st7-ni { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .st7-sw, .st7-sw i { transition: none; } }
+.st7-txt { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 14px; border-radius: var(--r2); border: 1px solid var(--line); background: var(--tile); color: var(--ink); font: 500 var(--t3)/1.4 var(--body, inherit); }
+.st7-txt:focus-visible { outline: 2px solid var(--ember); outline-offset: 1px; }
+.st7-why { padding-left: 4px; }
+.st7-drops { display: flex; flex-direction: column; gap: 8px; }
+.st7-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.st7-add .st7-date { width: auto; flex: 0 0 auto; }
 `;
 export function addSt7Css() { addStyles('st7-css', ST7_CSS); }

@@ -16,12 +16,12 @@ const set = (id, name, budget, y, d3, d7, p, changed = null) => ({ id, name, bud
 const DARTEE = {
   act: 'brand_dartee', name: 'Dartee', slug: 'dartee', meta_act: 'act_1001',
   store: { day: '2026-12-10', label: 'MER with Amazon, yesterday', channels: ['Online store', 'Amazon'], floor: 2.5,
-    y: { mer: 3.71, spend: 2204, revenue: 8185, orders: 118, new_customers: 64, cac: 34 }, d3: { mer: 3.07 }, d7: { mer: 2.94 }, online: { y: { mer: 3.06 }, d3: { mer: 2.49 }, d7: { mer: 2.36 } } },
+    y: { mer: 3.71, spend: 2204, revenue: 8185, orders: 118, new_customers: 64, cac: 34 }, d3: { mer: 3.07, spend: 6400, revenue: 19648, orders: 281, new_customers: 178, cac: 36 }, d7: { mer: 2.94, spend: 15300, revenue: 44982, orders: 643, new_customers: 403, cac: 38 }, online: { y: { mer: 3.06 }, d3: { mer: 2.49, spend: 6400, revenue: 15936, orders: 228, new_customers: 178, cac: 36 }, d7: { mer: 2.36, spend: 15300, revenue: 36108, orders: 516, new_customers: 403, cac: 38 } } },
   goal: { measure: 'roas', goal: 2.0, says: 'Goal ROAS 2.00x on Meta, about $44 a sale', cpa_line: 44 },
   campaigns: [
     { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO', meta: 'ABO, 3 ad sets, 6 days old', age_days: 6, is_new: true, budget: 1490,
       y: W(1299, 36, 36), d3: W(3246, 74, 44), d7: W(5961, 119, 50), pill: pill('good', 'Raise 20%'), need: true,
-      changed: { who: 'Cole', via: IN_APP, at: '2026-12-10T19:07:00Z', hours_ago: 18, text: 'Video $780 to $935, Stills $360 to $430' }, changes_2d: 2,
+      changed: { who: 'Cole', via: IN_APP, at: '2026-12-10T19:07:00Z', hours_ago: 18, text: 'Video $780 to $935, Stills $360 to $430', since: { text: 'Changed today: no full day to read yet.', thin: true } }, changes_2d: 2,
       sets: [set('as_da_vid', 'Holiday | Video', 935, W(774, 22, 35), W(1950, 44, 44), W(3600, 72, 50), pill('good', 'Raise')),
         set('as_da_sti', 'Holiday | Stills', 430, W(404, 11, 37), W(1010, 22, 45), W(1880, 36, 52), pill('good', 'Raise')),
         set('as_da_cut', 'Holiday | Cutoff Dec 16', 125, W(121, 3, 40, true), W(286, 7, 43, true), W(481, 11, 44, true), pill('good', 'Raise'))],
@@ -59,7 +59,7 @@ const DARTEE = {
         yes: true, yes_label: 'Yes, all 6', your_call: false, basis: 'd7', mer: null, reads: [], cards: [], link: null, held: null, wait: null, nodata: false, thin: false } },
     { id: 'cmp_da_cbo2', name: '[MD] CBO # 2', type: 'CBO', meta: 'CBO, 4 ad sets', age_days: 120, is_new: false, budget: 150,
       y: W(null, null, null), d3: W(null, null, null), d7: W(null, null, null), pill: pill('bad', 'No data'), need: false,
-      changed: { who: 'Cole', via: IN_APP, at: '2026-12-09T06:00:00Z', hours_ago: 55, text: '$188 to $150' }, changes_2d: 1,
+      changed: { who: 'Cole', via: IN_APP, at: '2026-12-09T06:00:00Z', hours_ago: 55, text: '$188 to $150', since: { text: 'Since Dec 9: $300 spent, 7 sales, CPA $43.', thin: false } }, changes_2d: 1, pace_read: { text: 'Spent $96 of its $150 budget yesterday.' },
       sets: [], call: { id: 'call:cmp_da_cbo2', kind: 'none', writes: [], nodata: true }, none: 'No data. This campaign could not be read today, so there is no call. Check it in Ads Manager.' },
   ],
 };
@@ -68,8 +68,8 @@ const DARTEE = {
 const SUMMIT = {
   act: 'brand_summit_sticks', name: 'Summit Sticks', slug: 'summit-sticks', meta_act: 'act_1002',
   store: { day: '2026-12-10', label: 'MER with Amazon, yesterday', channels: ['Online store', 'Amazon'], floor: 2.5,
-    y: { mer: 2.31, spend: 1840, revenue: 4250, orders: 141, new_customers: 102, cac: 18 }, d3: { mer: 2.44 }, d7: { mer: 2.6 },
-    online: { y: { mer: 1.98 }, d3: { mer: 2.1 }, d7: { mer: 2.2 } } },
+    y: { mer: 2.31, spend: 1840, revenue: 4250, orders: 141, new_customers: 102, cac: 18 }, d3: { mer: 2.44, spend: 6400, revenue: 15616, orders: 223, new_customers: 178, cac: 36 }, d7: { mer: 2.6, spend: 15300, revenue: 39780, orders: 568, new_customers: 403, cac: 38 },
+    online: { y: { mer: 1.98 }, d3: { mer: 2.1, spend: 6400, revenue: 13440, orders: 192, new_customers: 178, cac: 36 }, d7: { mer: 2.2, spend: 15300, revenue: 33660, orders: 481, new_customers: 403, cac: 38 } } },
   goal: { measure: 'cpa', goal: 25, says: 'CPA goal $25', cpa_line: 25 },
   campaigns: [
     { id: 'cmp_ss_broad', name: 'Broad | Stills', type: 'CBO', meta: 'CBO, 2 ad sets', age_days: 60, is_new: false, budget: 600,
@@ -100,7 +100,7 @@ const CK_NAMES = ['Evergreen | Treats', 'Evergreen | Chews', 'Holiday | Gift box
 const KETTLE = {
   act: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', slug: 'copper-kettle-pets', meta_act: 'act_1003',
   store: { day: '2026-12-10', label: 'MER online store only, yesterday', channels: ['Online store'], floor: 2.0,
-    y: { mer: 2.72, spend: 3120, revenue: 8490, orders: 205, new_customers: 120, cac: 26 }, d3: { mer: 2.65 }, d7: { mer: 2.58 }, online: null },
+    y: { mer: 2.72, spend: 3120, revenue: 8490, orders: 205, new_customers: 120, cac: 26 }, d3: { mer: 2.65, spend: 6400, revenue: 16960, orders: 242, new_customers: 178, cac: 36 }, d7: { mer: 2.58, spend: 15300, revenue: 39474, orders: 564, new_customers: 403, cac: 38 }, online: null },
   goal: { measure: 'cpa', goal: 30, says: 'CPA goal $30', cpa_line: 30 },
   campaigns: CK_NAMES.map((name, i) => {
     const budget = [400, 320, 300, 150, 280, 220, 50, 260, 180, 160, 500, 300][i];

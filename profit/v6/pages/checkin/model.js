@@ -105,6 +105,20 @@ export function changedLine(changed, count2d) {
   return { text: clean(`${changed.who} changed this ${when}${changed.via ? ' in ' + changed.via : ''}${changed.text ? ': ' + changed.text : ''}`), flag: (n(count2d) || 0) >= 3 ? `${count2d} changes in 2 days` : null };
 }
 
+/** Since the last change (worker sinceOf) and how much of its budget it spent (worker paceOf): the plain lines a
+    buyer reads before touching the budget again. A set's lines carry its name. -> [{ text, thin }] */
+export function sinceLines(c) {
+  const out = [];
+  const add = (r, who) => {
+    const s = r && r.changed && r.changed.since, p = r && r.pace_read;
+    if (s && s.text) out.push({ text: clean((who ? who + ': ' : '') + s.text), thin: !!s.thin });
+    if (p && p.text) out.push({ text: clean((who ? who + ': ' : '') + p.text), thin: false });
+  };
+  add(c, null);
+  for (const s of (c && c.sets) || []) add(s, s.name);
+  return out.slice(0, 4);
+}
+
 /* ---------- the call: amounts, lines, what a Yes sends ---------- */
 export const round5 = x => Math.round(x / 5) * 5;
 /** The new budget for a raise at pct percent: rounded to $5. */
@@ -338,7 +352,7 @@ export const RULES = [
   ['Order', 'Raise first, then fix, then cut. What can take more money comes first.'],
   ['A step', 'A raise or a cut is 20% and at least $20. No tiny moves.'],
   ['MER floor', 'Under the floor a raise still shows, marked Your call. The floor is a note, not a block.'],
-  ['New campaigns', 'Under 14 days old, or a drop: the budget stays and the call is new ads.'],
+  ['New drops', 'A new drop is never cut for its cost a sale. Its budget stays and the call is new ads. Every other campaign is read like any other: no call until it has spent 2x the goal cost of a sale.'],
   ['New people', 'A New people budget is never cut. It gets new ads.'],
   ['Creators', 'Small creator sets reset to the floors: the pool $50 a day, a creator $25.'],
   ['A cut', 'Needs first click weak too. An ad that opens sales for others keeps its money.'],

@@ -26,6 +26,7 @@ import { isV7 } from '../../look.js';
 import { session } from '../../session.js';
 import { windowFor } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
+import { mediaBox, playThumb } from '../../kit/admedia.js';
 import { expectOf, isBig, bigText } from '../ads/act-model.js';
 import * as R from './reads.js';
 import { sampleWrite } from './sample.js';
@@ -43,7 +44,7 @@ const LS = 'ci.brand';
 let TICKET = 0, EL = null, TAB = 'check', HALF = null, ACT = null, CHIPS = null, DATA = null, RULES = {};
 const PARTS = new Map();     // act:part -> { loading } | { data } | { error }
 const CAMP = new Map();      // act:campaign id -> the See why read
-const UI = { open: new Set(), pct: new Map(), step: new Map(), ads: new Map(), adSort: new Map(), filter: 'need', q: '', sort: 'need' };
+const UI = { skip: new Map(), open: new Set(), pct: new Map(), step: new Map(), ads: new Map(), adSort: new Map(), filter: 'need', q: '', sort: 'need' };
 
 const brandOf = act => (session().brands || []).find(b => b.id === act) || { id: act };
 const chipOf = act => ((CHIPS && CHIPS.brands) || []).find(b => b.act_id === act) || {};
@@ -93,6 +94,13 @@ function merStrip() {
     h('p', { class: 'l7-wn' }, `3 days ${M.xx(s.d3 && s.d3.mer)}, 7 days ${M.xx(s.d7 && s.d7.mer)}`),
     s.online ? h('p', { class: 'l7-wn' }, `Online store only: ${M.xx(merOf(s.online.y))} yesterday, ${M.xx(merOf(s.online.d3))} 3 days, ${M.xx(merOf(s.online.d7))} 7 days`) : null),
   h('div', { class: 'ci7-mert' }, tile({ label: 'Ad spend', text: M.usd(y.spend) }), tile({ label: 'Revenue', text: M.usd(y.revenue) }), tile({ label: 'CAC', text: M.usd(y.cac) })));
+  /* money in and out over yesterday, 3 and 7 days in one small table (Cole 12-14: the whole picture, no hunting) */
+  const wins = [['Yesterday', y], ['3 days', s.d3 || {}], ['7 days', s.d7 || {}]];
+  if (wins.slice(1).some(([, w]) => w.spend != null)) {
+    const row = (label, f) => h('tr', null, h('th', { scope: 'row' }, label), ...wins.map(([, w]) => h('td', { class: 'l7-num' }, f(w))));
+    c.append(h('table', { class: 'ci7-money' }, h('thead', null, h('tr', null, h('th', null, h('span', { class: 'l7-sr' }, 'Measure')), ...wins.map(([l]) => h('th', { scope: 'col' }, l)))),
+      h('tbody', null, row('Revenue', w => M.usd(w.revenue)), row('Ad spend', w => M.usd(w.spend)), row('MER', w => M.xx(w.mer)), row('Orders', w => M.int(w.orders)), row('New customers', w => M.int(w.new_customers)), row('CAC', w => M.usd(w.cac)))));
+  }
   return c;
 }
 
@@ -193,6 +201,7 @@ function strip(c) {
   const ch = M.changedLine(c.changed, c.changes_2d);
   box.append(h('p', { class: 'ci7-line' }, h('b', null, s.line), call.your_call ? stateChip(null, 'Your call') : null));
   if (ch) box.append(h('p', { class: 'l7-wn ci7-changed' }, ch.text, ch.flag ? stateChip('bad', ch.flag) : null));
+  for (const l of M.sinceLines(c)) box.append(h('p', { class: 'l7-wn ci7-since' }, l.text, l.thin ? stateChip(null, 'Thin read') : null));
   if (s.wait) box.append(h('p', { class: 'l7-wn' }, s.wait));
   if (s.held) box.append(h('p', { class: 'l7-wn' }, s.held));
   const acts = h('div', { class: 'ci7-acts' });
@@ -200,7 +209,13 @@ function strip(c) {
   else if (no === 'yes' && s.gotit) acts.append(stateChip('good', 'Got it'), btn('Change', { kind: 'quiet', onClick: () => clearDecision(c, call.id) }));
   else if (real.length && done.length === real.length) acts.append(btn(done.every(w => d[M.moveId(w)].earlier) ? 'Done this morning. Undo' : 'Applied. Undo', { onClick: () => undoMany(c, done) }));
   else {
-    if (s.yes) acts.append(btn(done.length ? `Yes, the other ${real.length - done.length}` : s.yesLabel, { kind: 'yes', onClick: e => yesMany(c, real.filter(w => !done.includes(w)), e.currentTarget) }));
+    /* 2+ changes: one tick box per ad set or campaign, all on; Yes moves only the ticked ones (Cole 12-14) */
+    const left = real.filter(w => !done.includes(w));
+    const skip = UI.skip.get(c.id) || new Set();
+    const picked = left.filter(w => !skip.has(M.moveId(w)));
+    if (s.yes && left.length > 1) box.append(pickList(c, left, skip));
+    const label = left.length > 1 && picked.length < left.length ? (picked.length ? `Yes to these ${picked.length}` : 'Tick one to say yes') : done.length ? `Yes, the other ${left.length}` : s.yesLabel;
+    if (s.yes) { const b = btn(label, { kind: 'yes', onClick: e => yesMany(c, picked, e.currentTarget) }); if (!picked.length) b.disabled = true; acts.append(b); }
     if (s.link) acts.append(btn(M.clean(s.link.text || s.link.label || 'Open the briefs'), { icon: 'external', onClick: () => openCards(s.link) }));
     if (s.gotit) acts.append(btn('Got it', { onClick: () => gotIt(c) }));
     if ((call.writes || []).length) acts.append(btn('No', { kind: 'quiet', onClick: () => askNo(c) }));
@@ -208,6 +223,14 @@ function strip(c) {
   acts.append(seeWhy(c));
   box.append(acts);
   return box;
+}
+function pickList(c, left, skip) {
+  return h('ul', { class: 'ci7-pick', 'aria-label': 'Which changes' }, left.map(w => {
+    const id = M.moveId(w), on = !skip.has(id);
+    const box = h('input', { type: 'checkbox', checked: on, onchange: () => { const k = new Set(UI.skip.get(c.id) || []); if (box.checked) k.delete(id); else k.add(id); UI.skip.set(c.id, k); repaintCamp(c.id); } });
+    const what = w.kind === 'pause' ? 'Turn off' : `${M.usd(w.from)} to ${M.usd(w.to)} a day`;
+    return h('li', null, h('label', null, box, h('span', { class: 'ci7-pn' }, M.clean(w.name || w.object || '')), h('span', { class: 'l7-wn' }, what)));
+  }));
 }
 const seeWhy = c => btn(UI.open.has(c.id) ? 'Close' : 'See why', { kind: 'quiet', icon: UI.open.has(c.id) ? 'chevron' : 'chevron-right', onClick: () => toggle(c) });
 
@@ -217,7 +240,11 @@ function loadCamp(c, fresh = false) {
   const k = keyOf(ACT, c.id), act = ACT;
   if (!fresh && CAMP.has(k) && !CAMP.get(k).error) return;
   CAMP.set(k, { loading: true });
-  R.readCamp(act, c.id, { fresh }).then(r => { CAMP.set(k, r.data && !r.data.error ? { data: r.data } : { error: (r.data && r.data.error) || r.error || 'Not read' }); if (act === ACT) repaintCamp(c.id); },
+  R.readCamp(act, c.id, { fresh }).then(r => {
+    CAMP.set(k, r.data && !r.data.error ? { data: r.data } : { error: (r.data && r.data.error) || r.error || 'Not read' }); if (act === ACT) repaintCamp(c.id);
+    const ads = (r.data && r.data.ads) || {}, ids = [...(ads.top || []), ...(ads.all || [])].map(a => a.id);
+    if (ids.length) R.thumbsFor(ids).then(m => { if (m.size && act === ACT && UI.open.has(c.id)) repaintCamp(c.id); });
+  },
     e => { CAMP.set(k, { error: errText(e) }); if (act === ACT) repaintCamp(c.id); });
 }
 function why(c) {
@@ -323,7 +350,7 @@ function adsBlock(c, d) {
   } else {
     const key = UI.adSort.get(c.id) || 'spend';
     box.append(table7({ density: 'compact', rows: M.sortAds(all, key), sortKey: key, onRow: a => openAd(c, a, d), cols: [
-      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn' }, v, h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA ${r.cpa != null ? M.usd(r.cpa) : M.DASH}`), h('span', { class: 'ci7-ph' }, adActs(c, r))) },
+      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn ci7-tnth' }, adThumbSmall(r), h('span', { class: 'ci7-tnt' }, v),  h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA ${r.cpa != null ? M.usd(r.cpa) : M.DASH}`), h('span', { class: 'ci7-ph' }, adActs(c, r))) },
       { key: 'adset', label: 'Ad set' },
       { key: 'spend', label: 'Spend', num: true, fmt: v => M.usd(v) }, { key: 'sales', label: 'Sales', num: true, fmt: v => M.int(v) },
       { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => cpaCell({ cpa: v, thin: (r.sales || 0) < 3 }) },
@@ -332,8 +359,18 @@ function adsBlock(c, d) {
   }
   return box;
 }
+/* the ad as the shared media parts read it: a video plays where it sits (Cole 12-14: "see the actual ads") */
+const adMedia = a => ({ id: a.id, name: a.name, thumb: R.thumbOf(a.id), mediaType: a.media || null });
+function adThumbSmall(a) {
+  const ad = adMedia(a);
+  const pic = ad.thumb ? h('img', { src: ad.thumb, alt: '', loading: 'lazy', width: 40, height: 50 }) : h('span', { class: 'ci7-noth' }, ic(ad.mediaType === 'video' ? 'video' : 'image'));
+  return playThumb(ad, pic, 'ci7-th');
+}
 function adCardSmall(c, a, max) {
-  return h('button', { type: 'button', class: 'l7-tile ci7-adc', onclick: () => openAd(c, a) },
+  return h('div', { class: 'ci7-adc' }, mediaBox(adMedia(a), 'md', { onImage: () => openAd(c, a) }), adCardBody(c, a, max));
+}
+function adCardBody(c, a, max) {
+  return h('button', { type: 'button', class: 'ci7-adb', onclick: () => openAd(c, a) },
     h('b', null, a.name), flagText(a.flag) ? stateChip(flagBad(a.flag) ? 'bad' : null, M.clean(flagText(a.flag))) : null,
     h('span', { class: 'l7-wn' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} ${+a.sales === 1 ? 'sale' : 'sales'}, CPA ${a.cpa != null ? M.usd(a.cpa) : M.DASH}`),
     h('div', { class: 'ci7-bars' }, M.adBars(a, max).map(b => h('div', { class: 'ci7-barrow' }, h('span', { class: 'l7-wn' }, b.label), h('span', { class: 'ci7-bar' }, h('i', { style: { width: Math.round(b.share * 100) + '%' } })), h('b', null, M.int(b.value))))));
@@ -538,12 +575,26 @@ function creativeCard(d) {
       st ? h('span', { class: 'ci7-acts' }, h('span', { class: 'l7-wn' }, st), /^Not this one/.test(st) ? null : stateChip(null, 'In the works'))
         : h('span', { class: 'ci7-acts' }, btn(label, { onClick: () => briefWrite(x, 'make') }), btn('Not this one', { kind: 'quiet', onClick: () => briefWrite(x, 'no') })));
   };
-  const c = card({ title: 'Creative' });
+  /* a winner shows the ad itself (Cole 12-14: "will it actually show us instead of just saying make more?") */
+  const winRow = x => {
+    const r = row(x, 'Make more');
+    if (x.ad_id) r.prepend(h('span', { class: 'ci7-winth' }, mediaBox(adMedia({ id: x.ad_id, name: x.name, media: x.media }), 'sm', { onImage: () => openWinner(x) })));
+    r.classList.add('ci7-winrow');
+    return r;
+  };
+  const ids = (cr.winners || []).map(x => x.ad_id).filter(Boolean);
+  if (ids.some(id => !THUMB_ASKED.has(String(id)))) { ids.forEach(id => THUMB_ASKED.add(String(id))); const act = ACT; R.thumbsFor(ids).then(m => { if (m.size && act === ACT) paintPart('launch'); }); }
+  const c = card({ title: 'Creative', answer: (cr.winners || []).length ? 'A winner = past its wait line with 3+ sales in 7 days at or under the goal cost of a sale, or spend jumping while that cost holds.' : null });
   c.append(h('h3', { class: 'ci7-h3' }, 'Winners to make more of'),
-    (cr.winners || []).length ? h('ul', { class: 'ci7-clist' }, cr.winners.map(x => row(x, 'Make more'))) : h('p', { class: 'l7-note' }, 'No new winners this week.'),
+    (cr.winners || []).length ? h('ul', { class: 'ci7-clist' }, cr.winners.map(winRow)) : h('p', { class: 'l7-note' }, 'No new winners this week.'),
     h('h3', { class: 'ci7-h3' }, 'Needs fresh ads'),
     (cr.fresh || []).length ? h('ul', { class: 'ci7-clist' }, cr.fresh.map(x => row(x, 'Start a brief'))) : h('p', { class: 'l7-note' }, 'Nothing needs new ads.'));
   return c;
+}
+const THUMB_ASKED = new Set();
+function openWinner(x) {
+  const camp = camps().find(k => (x.where || '').startsWith(k.name));
+  openAd(camp || { id: null, name: '', meta_act: null }, { id: x.ad_id, name: x.name, media: x.media }, {});
 }
 async function briefWrite(x, answer) {
   try {
@@ -631,7 +682,7 @@ function callSettled(c) {
 }
 async function openBrand(act, fresh = false) {
   const my = ++TICKET;
-  ACT = act; DATA = null; UI.open.clear(); UI.q = '';
+  ACT = act; DATA = null; UI.open.clear(); UI.skip.clear(); UI.q = '';
   try { localStorage.setItem(LS, act); } catch {}
   paint();
   const slot = M.slotFor((CHIPS && CHIPS.today) || new Date().toISOString().slice(0, 10), HALF);

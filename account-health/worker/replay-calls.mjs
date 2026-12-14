@@ -15,6 +15,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const HOLDS = {
   brand_lucky_golf: { creator_offs: 'suggest' },
   brand_vetripaws: { no_cuts: 'Cole: VetriPaws spend stays where it is for now. Fix it with better ads and a better offer, not a cut.' },
+  brand_grunk_dolfer: { drop_campaigns: ['120251274010350115'] },
   brand_ice_and_gold: { hands_off: 'Fela runs Ice & Gold buying herself. Read only here.' },
 };
 const usd = n => (n == null ? '-' : '$' + (Math.round(n * 100) / 100).toLocaleString('en-US'));

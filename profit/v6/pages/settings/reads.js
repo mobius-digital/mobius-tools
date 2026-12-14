@@ -94,6 +94,12 @@ export async function saveMerChannels(brand, list) {
   finally { await rulesRead(brand.id, { fresh: true }); }
 }
 
+/** Brand settings > Buying calls (buying7.js): only the changed keys, then the rules read fresh. */
+export async function saveBuying(brand, changes) {
+  try { return await send('rules.save', { act: brand.id, rules: changes }); }
+  finally { await rulesRead(brand.id, { fresh: true }); }
+}
+
 /** The brand's client daily channels (rules doc daily_channels, 2026-12-09), saved alone like mer_channels. */
 export async function saveDailyChannels(brand, list) {
   try { return await send('rules.save', { act: brand.id, rules: { daily_channels: dailyChannelsOf(list) || [] } }); }

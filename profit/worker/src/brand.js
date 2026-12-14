@@ -107,6 +107,29 @@ export const merChannelsOf = v => (Array.isArray(v) ? MER_CHANNELS.filter(id => 
    (the daily then shows the online store, plus Amazon when Triple Whale has Amazon orders this month). */
 export const DAILY_CHANNELS = ['amazon', 'tiktok_shop', 'whatnot', 'pos', 'draft'];
 export const dailyChannelsOf = v => (Array.isArray(v) ? DAILY_CHANNELS.filter(id => v.includes(id)) : null);
+/* BUYING CALLS (Cole 2026-12-10, "no per-brand special rules"): the switches the Buying check-in's engine reads
+   (account-health buyingcalls.js goalFor). Same keys and defaults on every brand; a 0 / blank number or an empty text
+   uses the agency standard. Saved in the rules doc like mer_channels.
+     mer_floor            break-even MER (the floor the calls show beside a raise; never a block). Blank = goal ROAS
+     creator_pool_floor   a creator pool's lowest budget a day ($50)      creator_set_floor  one creator's set ($25)
+     min_step             the smallest budget move worth making ($20)
+     no_cuts              text: why this brand gets no budget cuts right now (blank = cuts are on)
+     creator_offs         'suggest' = a creator set comes off only after the creator review; else 'auto'
+     drop_campaigns       [{ id, from }] campaigns that are a new drop although their name and age do not say so */
+export const BUYING_NUMBERS = ['mer_floor', 'creator_pool_floor', 'creator_set_floor', 'min_step'];
+const clipB = (v, n) => String(v == null ? '' : v).replace(/\s*[–—]\s*/g, ', ').trim().slice(0, n);
+/** The buying keys of a sent rules body, cleaned. Only keys that were sent come back. Pure. */
+export function buyingKeysOf(R0) {
+  const next = {};
+  if (!R0 || typeof R0 !== 'object') return next;
+  for (const k of BUYING_NUMBERS) if (k in R0) { const v = R0[k] === '' || R0[k] == null ? 0 : +R0[k]; if (Number.isFinite(v) && v >= 0 && v < 100000) next[k] = Math.round(v * 100) / 100; }
+  if ('no_cuts' in R0) next.no_cuts = clipB(R0.no_cuts, 300);
+  if ('creator_offs' in R0) next.creator_offs = R0.creator_offs === 'suggest' ? 'suggest' : 'auto';
+  if ('drop_campaigns' in R0) next.drop_campaigns = (Array.isArray(R0.drop_campaigns) ? R0.drop_campaigns : [])
+    .map(x => (x && typeof x === 'object' ? { id: clipB(x.id, 40).replace(/\D/g, ''), from: /^\d{4}-\d\d-\d\d$/.test(String(x.from || '')) ? String(x.from) : null, name: clipB(x.name, 120) || null } : null))
+    .filter(x => x && x.id).slice(0, 20);
+  return next;
+}
 /* The agency's cost-per-lead band (Cole, 2026-11-03): under lo is cheap enough to scale hard, up to hi is on goal. */
 export const LEAD_CPL = { lo: 0.5, hi: 0.75 };
 /* Docs saved before v2 carry the OLD defaults as typed numbers (the Settings form wrote every field). Those are dropped so
@@ -130,6 +153,8 @@ export function rulesFor(acct, doc) {
   r.cpa_guard = !(doc && doc.cpa_guard === 'off');
   r.mer_channels = merChannelsOf(doc && doc.mer_channels);
   r.daily_channels = dailyChannelsOf(doc && doc.daily_channels);
+  /* the Buying check-in's switches, as saved (absent = the agency standard; buyingcalls.js goalFor applies it) */
+  Object.assign(r, buyingKeysOf(Object.fromEntries(['mer_floor', 'creator_pool_floor', 'creator_set_floor', 'min_step', 'no_cuts', 'creator_offs', 'drop_campaigns'].filter(k => doc && k in doc).map(k => [k, doc[k]]))));
   /* New tests are Meta ads, so they are judged on the Meta goal when one is set (2026-10-22): test_cpa / test_roas. */
   { const gm = doc && +doc.goal_meta > 0 ? +doc.goal_meta : null;
     r.test_cpa = (r.goal_metric === 'cpa' || r.goal_metric === 'ncpa') && gm ? gm : r.target_cpa;
@@ -558,6 +583,7 @@ export async function handleStaff(request, env, url, path, json) {
         for (const k of ['roas_guard', 'cpa_guard', 'window_auto']) if (k in R0) next[k] = R0[k] === 'off' || R0[k] === false ? 'off' : 'on';
         if ('mer_channels' in R0) next.mer_channels = merChannelsOf(R0.mer_channels);
         if ('daily_channels' in R0) next.daily_channels = dailyChannelsOf(R0.daily_channels) || [];
+        Object.assign(next, buyingKeysOf(R0));
         /* The first save under v2 drops any number still sitting at an OLD default (it was never a choice). */
         if (!(+doc.rules_v >= RULES_V)) for (const [k, v] of Object.entries(OLD_DEFAULTS)) if (+doc[k] === v && !(k in next)) delete doc[k];
         doc = { ...doc, ...next, rules_v: RULES_V };

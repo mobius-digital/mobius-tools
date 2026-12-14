@@ -226,7 +226,7 @@ export function creativeModel({ today, day, engine, answers = [], cards = [] }) 
     seen.add(id);
     const w = where.get(id) || { campaign: ad.campaign, adset: ad.adset };
     const j = judge(`win:${id}`);
-    winners.push({ key: `win:${id}`, ad_id: id, name: clip(ad.name, 140), where: clip(`${w.campaign || ''} | ${w.adset || ''}`, 160), line: noDash(text),
+    winners.push({ key: `win:${id}`, ad_id: id, media: ad.media || ad.media_type || null, name: clip(ad.name, 140), where: clip(`${w.campaign || ''} | ${w.adset || ''}`, 160), line: noDash(text),
       state: j.state, card: j.cards[0] ? num(j.cards[0].num) : null, answered: j.answer, again: j.again });
   };
   if (G > 0) {

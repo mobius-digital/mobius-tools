@@ -41,7 +41,18 @@ const CSS = `
 .ci7-line.is-quiet{color:var(--muted)}
 .ci7-line.is-bad{color:var(--bad)}
 .ci7-line .ic{width:16px;height:16px}
-.ci7-changed{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.ci7-winrow{display:grid!important;grid-template-columns:56px 1fr auto;gap:12px;align-items:center}
+.ci7-winth .ad-th{width:56px;aspect-ratio:4/5}
+@media (max-width:640px){.ci7-winrow{grid-template-columns:56px 1fr}.ci7-winrow>.ci7-acts{grid-column:1/-1}}
+.ci7-money{grid-column:1/-1;width:100%;border-collapse:collapse;margin-top:12px;font-size:var(--t2, 14px)}
+.ci7-money th,.ci7-money td{padding:6px 10px;text-align:right}
+.ci7-money thead th{font-weight:600}
+.ci7-money tbody th{text-align:left;font-weight:500}
+.ci7-pick{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px}
+.ci7-pick label{display:flex;align-items:center;gap:10px;min-height:36px;padding:4px 8px;cursor:pointer}
+.ci7-pick input{width:18px;height:18px;flex:none}
+.ci7-pn{font-weight:600;flex:1;min-width:0;overflow-wrap:anywhere}
+.ci7-changed,.ci7-since{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
 .ci7-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ci7-why{padding:4px 12px 16px;display:flex;flex-direction:column;gap:12px}
 .ci7-call{display:flex;flex-direction:column;gap:8px}
@@ -73,8 +84,15 @@ const CSS = `
 .ci7-adsh{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ci7-adg{display:flex;flex-direction:column;gap:6px}
 .ci7-adcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
-.ci7-adc{text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:44px}
-.ci7-adc .l7-state{align-self:flex-start;font-size:var(--t1);padding:2px 8px 2px 4px}
+.ci7-adc{display:flex;flex-direction:column;gap:0;overflow:hidden}
+.ci7-adc .ad-th{aspect-ratio:4/5;max-height:260px}
+.ci7-adb{all:unset;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:44px;padding:10px 12px 12px}
+.ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:start}
+.ci7-tnth>:not(.ci7-th):not(.ad-pth){grid-column:2}
+.ci7-th{grid-row:1/span 3;width:40px;height:50px;overflow:hidden;display:grid;place-items:center;padding:0;border:0;position:relative}
+.ci7-th img{width:100%;height:100%;object-fit:cover}
+.ci7-noth{opacity:.55;display:grid;place-items:center}
+.ci7-adb .l7-state{align-self:flex-start;font-size:var(--t1);padding:2px 8px 2px 4px}
 .ci7-bars{display:flex;flex-direction:column;gap:3px}
 .ci7-barrow{display:grid;grid-template-columns:72px minmax(0,1fr) 28px;gap:6px;align-items:center;font-size:var(--t1)}
 .ci7-barrow b{text-align:right;font-variant-numeric:tabular-nums}

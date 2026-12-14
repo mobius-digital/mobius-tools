@@ -213,21 +213,21 @@ ok('every brand, Dec 11: one call per campaign, every write at least the step, d
 });
 
 /* ---------- step 2 (2026-12-11): new campaigns, notes, creator offs as suggestions ---------- */
-ok('a new campaign (under 14 days of spend) is never a cut: keep the budget, change the ads; raises stay allowed', () => {
+ok('a new DROP is never a cut: keep the budget, change the ads; a young campaign that is not a drop is read like any other', () => {
   const miss = [{ id: 'm1', name: 'Broad', first_day: '2026-12-04', y: W(100, 1), d3: W(300, 3), d7: W(700, 7) }];
-  const young = run([{ id: 'Y', name: 'Mystery Box | 3 Polos', budget: 105, first_day: '2026-12-04', sets: miss }]).calls[0];
+  const young = run([{ id: 'Y', name: 'Mystery Box Drop | 3 Polos', budget: 105, first_day: '2026-12-04', sets: miss }]).calls[0];
   assert.equal(young.kind, 'fix'); assert.equal(young.line, 'Keep $105. Change the ads.'); assert.equal(young.writes.length, 0);
-  assert.match(young.why, /A new campaign \(7 days old\) is never cut/);
-  const old = run([{ id: 'O', name: 'Mystery Box | 3 Polos', budget: 105, first_day: '2026-10-01', sets: [{ ...miss[0], first_day: '2026-10-01' }] }]).calls[0];
-  assert.equal(old.kind, 'cut', 'the same numbers on an old campaign are a cut');
-  const cards = run([{ id: 'Y2', name: 'New CBO', budget: 105, first_day: '2026-12-04', cards: [{ id: 412 }], sets: miss }]).calls[0];
+  assert.match(young.why, /A new drop is never cut/);
+  const old = run([{ id: 'O', name: 'Mystery Box | 3 Polos', budget: 105, first_day: '2026-12-04', sets: miss }]).calls[0];
+  assert.equal(old.kind, 'cut', 'the same numbers on a young campaign that is not a drop are a cut');
+  const cards = run([{ id: 'Y2', name: 'Fall Drop CBO', budget: 105, first_day: '2026-12-04', cards: [{ id: 412 }], sets: miss }]).calls[0];
   assert.equal(cards.line, 'Keep $105. Change the ads: 1 new batch being made.'); assert.deepEqual(cards.link.cards, [{ id: 412 }]);
-  /* ABO: the missing set is not cut down on a new campaign; the winner is still raised */
+  /* ABO: the winner is raised; a drop ABO that misses keeps its money */
   const abo = run([{ id: 'A', name: 'Testing ABO', budget: null, first_day: '2026-12-05', sets: [
     { id: 'w', name: 'Winner', budget: 200, first_day: '2026-12-05', y: W(200, 8), d3: W(600, 24), d7: W(1400, 56) },
     { id: 'l', name: 'Loser', budget: 200, first_day: '2026-12-05', y: W(200, 2), d3: W(600, 6), d7: W(1400, 14) }] }]).calls[0];
-  assert.deepEqual(abo.writes.map(w => [w.object, w.to > w.from]), [['w', true]]);
-  const aboMiss = run([{ id: 'A2', name: 'Testing ABO', budget: null, first_day: '2026-12-05', sets: [
+  assert.deepEqual(abo.writes.filter(w => w.to > w.from).map(w => w.object), ['w'], 'the winner is raised');
+  const aboMiss = run([{ id: 'A2', name: 'Drop ABO', budget: null, first_day: '2026-12-05', sets: [
     { id: 'l', name: 'Loser', budget: 200, first_day: '2026-12-05', y: W(200, 2), d3: W(600, 6), d7: W(1400, 14) }] }]).calls[0];
   assert.equal(aboMiss.kind, 'fix'); assert.equal(aboMiss.writes.length, 0); assert.match(aboMiss.line, /^Keep \$200\. Change the ads/);
 });
@@ -304,3 +304,11 @@ ok('a creator off cites the read that failed, never the one that held', () => {
 });
 
 console.log(`\n${pass} passed`);
+
+ok('no campaign age or spend rule: only a named drop is protected from a cut; thin reads get no call anyway', async () => {
+  const { isNewCampaign } = await import('./src/buyingcalls.js');
+  const G = { cpaLine: 100 };
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 300 } }, 1, G), false);
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test' }, 5, G), false);
+  assert.equal(isNewCampaign({ id: 'a', name: 'Fall Drop', d14: { spend: 9000 } }, 10, G), true, 'a drop stays protected');
+});
