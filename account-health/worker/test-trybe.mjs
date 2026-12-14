@@ -5,7 +5,7 @@
  *   node test-trybe.mjs      (from account-health/worker) */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { storeKey, keyFor, syncBrand, trybeView, trybeAll, trybeBanners, trybeTick, trybeIdOf, staleMessage, handleTrybe, queueState, STALE_DAYS, talkBank, talkMessage, welcomeText, fridayMessages, followText, discordWelcomeTick } from './src/trybe.js';
+import { creatorToday, storeKey, keyFor, syncBrand, trybeView, trybeAll, trybeBanners, trybeTick, trybeIdOf, staleMessage, handleTrybe, queueState, STALE_DAYS, talkBank, talkMessage, welcomeText, fridayMessages, followText, discordWelcomeTick } from './src/trybe.js';
 
 const db = new DatabaseSync(':memory:');
 const bindSql = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
@@ -200,4 +200,19 @@ assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(S
 db.prepare(`UPDATE p_trybe_sub SET status = 'reviewing', synced_at = '2026-01-01T00:00:00.000Z' WHERE sub_id = ?`).run(SID2);
 await syncBrand(env, d, 'brand_alpha');
 assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(SID2).status, 'pending');
+/* the creator report (2026-12-14): one brand's day, read only; a creator marked sent drops off for 14 days */
+{
+  const was = TODAY; TODAY = '2026-11-06';
+  db.prepare(`INSERT OR REPLACE INTO p_trybe_sub (act_id, sub_id, creator_id, creator, status, product, created_at, ads_count) VALUES ('brand_alpha', 'submission_cr1', 'creator_cr', 'Cara Doe', 'pending', 'Wedge', '2026-11-05T09:00:00Z', 0)`).run();
+  const t = await creatorToday(env, d, { act_id: 'brand_alpha', name: 'Alpha Golf' });
+  assert.equal(t.act, 'brand_alpha');
+  assert.equal(t.discord, false, 'no Discord connected reads as none, not as zero questions');
+  assert.ok(t.videos.review >= 1);
+  const p = t.people.find(x => x.creator_id === 'creator_cr');
+  assert.ok(p && p.kind === 'posted' && /Cara/.test(p.message) && /look at it today/.test(p.message));
+  assert.ok(t.people.length <= 3 && new Set(t.people.map(x => x.creator_id)).size === t.people.length);
+  db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('trybeFollow:brand_alpha:creator_cr', '2026-11-06')`).run();
+  assert.ok(!(await creatorToday(env, d, { act_id: 'brand_alpha', name: 'Alpha Golf' })).people.some(x => x.creator_id === 'creator_cr'));
+  TODAY = was;
+}
 console.log('trybe: all checks passed');

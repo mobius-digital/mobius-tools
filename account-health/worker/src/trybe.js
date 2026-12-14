@@ -391,6 +391,80 @@ async function discordWaiting(env, act) {
     return n;
   } catch { return null; }
 }
+/* ---------- the creator report (2026-12-14, Agency > Creators, step 3 of Cole's morning) ----------
+   One brand's day: the Discord messages nobody on the team answered (the same test as discordWaiting, but the
+   messages themselves), the videos waiting, and three creators worth a word today with a drafted line. Read only:
+   answering goes through /api/trybe/discord-say, "Sent" through /api/trybe/followups/sent, both on Cole's tap.
+   A question marked "Already answered" is kept in settings trybeAnswered:<act>:<message id> and drops off. */
+export async function discordOpen(env, act) {
+  const [a, b] = await Promise.all([dcDoc(env, 'agency'), dcDoc(env, act)]);
+  if (!a?.token || !b?.guild_id || !b.channels) return null;
+  const H = { Authorization: `Bot ${a.token}` };
+  const g = await (await fetch(`${DC_API}/guilds/${b.guild_id}`, { headers: H })).json().catch(() => ({}));
+  const team = new Set([g.owner_id, ...(b.team_ids || [])].filter(Boolean));
+  const done = new Set(((await env.DB.prepare(`SELECT key FROM settings WHERE key LIKE ?1`).bind(`trybeAnswered:${act}:%`).all().catch(() => ({ results: [] }))).results || []).map(r => r.key.split(':').pop()));
+  const out = [];
+  for (const name of ['questions', 'feedback-before-upload', 'vip']) {
+    const id = b.channels[name]; if (!id) continue;
+    const rows = ((await (await fetch(`${DC_API}/channels/${id}/messages?limit=50`, { headers: H })).json().catch(() => [])) || []);
+    if (!Array.isArray(rows)) continue;
+    const list = rows.slice().reverse(), staff = m => m.webhook_id || m.author?.bot || team.has(m.author?.id);
+    let last = -1; list.forEach((m, i) => { if (staff(m)) last = i; });
+    for (const m of list.filter((m, i) => !staff(m) && i > last && !done.has(m.id)))
+      out.push({ id: m.id, channel: name, who: m.author?.global_name || m.author?.username || 'A creator', at: m.timestamp, text: clip(m.content, 600),
+        link: `https://discord.com/channels/${b.guild_id}/${id}/${m.id}` });
+  }
+  return out.sort((x, y) => String(x.at).localeCompare(String(y.at)));
+}
+const TODAY_TEXT = {
+  new: (f, b, x) => `Hey ${f}, welcome to the ${b} creators! Glad you're here. ${x.hub ? `Here's what to film this week: ${x.hub}` : 'Ask me anything about your first video.'}`,
+  posted: (f, b, x) => `Hey ${f}, thanks for the new ${x.product ? `${x.product} ` : ''}video! ${x.pending ? 'We will look at it today.' : 'Nice one.'}`,
+  approved: (f, b, x) => `Hey ${f}, your ${x.product ? `${x.product} ` : ''}video is approved 🙌 Want to make another one like it? ${x.hub ? `Ideas: ${x.hub}` : ''}`.trim(),
+};
+export async function creatorToday(env, d, brand, { today } = {}) {
+  await ensureTrybe(env);
+  today = today || (d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10));
+  const act = brand.act_id;
+  const amb = await env.DB.prepare(`SELECT slug, display_name FROM p_amb_brand WHERE act_id = ?1`).bind(act).first().catch(() => null);
+  const name = amb?.display_name || brand.name;
+  const hub = amb?.slug ? `https://mobiuslocus.com/angles/${amb.slug}/` : '';
+  const [all, questions, follow] = await Promise.all([
+    trybeAll(env, d, [brand], { today }).catch(() => ({ brands: [] })),
+    discordOpen(env, act).catch(() => null),
+    trybeFollowups(env, d, act, { today }).catch(e => ({ error: e.message })),
+  ]);
+  const t = (all.brands || [])[0] || {};
+  const old = await env.DB.prepare(`SELECT COUNT(*) AS n FROM p_trybe_sub WHERE act_id = ?1 AND status = 'pending' AND created_at <= ?2`).bind(act, addDays(today, -2)).first().catch(() => null);
+  const sent = new Map(((await env.DB.prepare(`SELECT key, value FROM settings WHERE key LIKE ?1`).bind(`trybeFollow:${act}:%`).all().catch(() => ({ results: [] }))).results || []).map(r => [r.key.split(':').pop(), r.value]));
+  const snoozed = id => { const at = sent.get(id); return at && daysBetween(at, today) < FOLLOW_SNOOZE; };
+  const crs = new Map(((await env.DB.prepare(`SELECT creator_id, name, avatar, joined_at FROM p_trybe_creator WHERE act_id = ?1`).bind(act).all().catch(() => ({ results: [] }))).results || []).map(c => [c.creator_id, c]));
+  const people = [], used = new Set();
+  const add = (kind, id, nm, x, msg) => {
+    if (!id || used.has(id) || snoozed(id)) return false;
+    used.add(id); const f = firstName(nm);
+    people.push({ kind, creator_id: id, name: nm, first: f, avatar: crs.get(id)?.avatar || null, ...x, message: noDash(msg || TODAY_TEXT[kind](f, name, { ...x, hub })) });
+    return true;
+  };
+  /* 1. New: joined the Discord or Trybe in the last 7 days, newest first. */
+  const dcJoins = (await env.DB.prepare(`SELECT creator_id, name, joined_at FROM p_dc_member WHERE act_id = ?1 AND removed_at IS NULL AND joined_at >= ?2 ORDER BY joined_at DESC LIMIT 10`).bind(act, addDays(today, -7)).all().catch(() => ({ results: [] }))).results || [];
+  const joins = [...dcJoins, ...[...crs.values()].filter(c => c.joined_at && day(c.joined_at) >= addDays(today, -7)).sort((a, z) => String(z.joined_at).localeCompare(String(a.joined_at)))];
+  for (const j of joins) if (add('new', j.creator_id, crs.get(j.creator_id)?.name || j.name, { since: day(j.joined_at) })) break;
+  /* 2. Just posted: the newest video in the last 3 days. */
+  const subs = (await env.DB.prepare(`SELECT creator_id, creator, status, product, created_at, approved_seen FROM p_trybe_sub WHERE act_id = ?1 AND created_at >= ?2 ORDER BY created_at DESC LIMIT 20`).bind(act, addDays(today, -3)).all().catch(() => ({ results: [] }))).results || [];
+  for (const s of subs) if (add('posted', s.creator_id, s.creator, { since: day(s.created_at), pending: s.status === 'pending', product: shortProduct(s.product || '') })) break;
+  /* 3. Selling and quiet (the follow-up list), else the newest approval. */
+  const sold = (follow && follow.sold) || [];
+  let third = false;
+  for (const s of sold) if ((third = add('sold', s.creator_id, s.name, { days: s.days, product: s.product }, s.message))) break;
+  if (!third) {
+    const ap = (await env.DB.prepare(`SELECT creator_id, creator, product, approved_seen FROM p_trybe_sub WHERE act_id = ?1 AND status = 'approved' AND approved_seen >= ?2 ORDER BY approved_seen DESC LIMIT 20`).bind(act, addDays(today, -7)).all().catch(() => ({ results: [] }))).results || [];
+    for (const s of ap) if ((third = add('approved', s.creator_id, s.creator, { since: day(s.approved_seen), product: shortProduct(s.product || '') }))) break;
+  }
+  if (!third) for (const q of (follow && follow.quiet) || []) if (add('quiet', q.creator_id, q.name, { days: q.days }, q.message)) break;
+  return { act, name, today, hub, questions, discord: questions != null,
+    videos: { review: +t.pending || 0, review_old: +(old?.n) || 0, launch: +t.queue || 0, launch_stale: +t.stale || 0, oldest: +t.oldest || 0 },
+    people: people.slice(0, 3), follow_error: follow?.error || null };
+}
 export async function trybeWeek(env, d, brands, { today } = {}) {
   today = today || (d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10));
   const all = await trybeAll(env, d, brands, { today });
@@ -2069,6 +2143,19 @@ export async function handleTrybe(request, env, url, path, json, h) {
         out[k] = (await r.json()).reverse().map(m => ({ at: m.timestamp, by: m.author?.global_name || m.author?.username, bot: !!(m.author?.bot || m.webhook_id), text: clip(m.content, 400), poll: m.poll?.question?.text || undefined, embeds: (m.embeds || []).length || undefined }));
       }
       return json({ act, guild: dcd.guild_id, channels: out });
+    }
+    /* The creator report (2026-12-14): one brand's day. Team only. */
+    if (path === '/api/trybe/today' && request.method === 'GET') {
+      if (client) return json({ error: 'That part is the Mobius team' + "'" + 's.' }, 403);
+      const br = (await d.listBrands(env)).find(x => x.act_id === act) || { act_id: act, name: act };
+      return json(await creatorToday(env, d, br));
+    }
+    if (path === '/api/trybe/today/handled' && request.method === 'POST') {
+      if (client) return json({ error: 'That part is the Mobius team' + "'" + 's.' }, 403);
+      const id = String(b.id || ''); if (!/^\d{5,25}$/.test(id)) return json({ error: 'Give the message id.' }, 400);
+      if (b.undo) await env.DB.prepare(`DELETE FROM settings WHERE key = ?1`).bind(`trybeAnswered:${act}:${id}`).run();
+      else await putSetting(env, `trybeAnswered:${act}:${id}`, d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10));
+      return json({ ok: true, id, handled: !b.undo });
     }
     /* Say something as the brand team (2026-11-19): one plain message in a channel, team name on it, no pings. */
     if (path === '/api/trybe/discord-say' && request.method === 'POST') {

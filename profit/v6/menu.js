@@ -54,6 +54,11 @@ const AGENCY = [
   /* the owner's buying check-in (2026-12-09): one brand at a time, budget moves and ads on / off with Yes and No, morning
      decide and afternoon safety, the rules and the four open questions. The new look only. pages/checkin */
   L('checkin', 'Buying check-in', 'target', 'owner', 'One brand at a time: store MER against the floor, every campaign with its call and a Yes, what is launching, channels, what changed and how past calls turned out.', [t('index', 'Buying check-in')], { view: 'agency', v7: true }),
+  /* the owner's creator report (2026-12-14): step 3 of the morning after the Morning report and the Buying check-in.
+     One card per Trybe brand (Discord questions to answer by noon, 3 creators to talk to with a drafted line, videos
+     waiting, the talk-about pick, Monday's race with names only, the week card) and a bigger Lucky card. Nothing posts
+     without Cole's tap. The new look only. pages/creatorday */
+  L('creatorday', 'Creator report', 'users', 'owner', 'Every creator program today: questions to answer by noon, three creators to talk to, videos waiting, the race and the week card.', [t('index', 'Creator report')], { view: 'agency', v7: true }),
   /* the owner's back office (2026-12-10, back office plan step 1): errors anyone hits and whether the app is up. Later steps
      (releases and undo, job alarms, usage and AI spend) add cards here. The new look only. pages/backoffice */
   L('backoffice', 'Back office', 'alert', 'owner', `Is ${APP_NAME} up, and is anything breaking for anyone: every error people hit, with who and where, and every outage.`, [t('index', 'Back office')], { view: 'agency', v7: true }),

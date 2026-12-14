@@ -452,7 +452,9 @@ function draw(el, ctx, d) {
   const errs = (d.errors || []).length ? h('p', { class: 'mr-note', role: 'status' }, 'Not read this time, so those numbers show a dash: ' + d.errors.slice(0, 4).map(e => String(e).replace(/\.$/, '')).join('; ') + (d.errors.length > 4 ? ' and ' + (d.errors.length - 4) + ' more.' : '.')) : null;
   el.replaceChildren(h('div', { class: 'l7 mr' }, ...keep(
     h('div', { class: 'mr-when' }, seg, h('span', { class: 'mr-asof' }, asOf)), google, errs, hero,
-    ...(phone ? [mflags, lflags, ruler, brandSec, lucky] : [ruler, brandSec, mflags, lucky, lflags]))));
+    ...(phone ? [mflags, lflags, ruler, brandSec, lucky] : [ruler, brandSec, mflags, lucky, lflags]),
+    /* the morning is three steps (2026-12-14): this report, the Buying check-in, then the Creator report */
+    h('p', { class: 'mr-note' }, 'Next: ', h('a', { href: checkinHref() }, '2 Buying check-in'), ', then ', h('a', { href: '#/agency/all/creatorday/index' }, '3 Creators'), '.'))));
   ctx.setHead && ctx.setHead({ title: 'Morning report' });
 }
 function googleWords(g) {
