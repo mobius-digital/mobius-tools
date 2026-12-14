@@ -8365,7 +8365,7 @@ function minOffDeps() {
    as the owner (todaypost.js readToday), the test minimums from minoff.js state or live, the launches from the board. */
 /* trybe.js: the daily Trybe pull, the stale alert in the brand's internal channel, the Trybe tab. */
 function trybeDeps() {
-  return { xfetch, centralDate, centralHour, slackPost, canAfford: n => subCanAfford(n), getSetting, putSetting, slackApi, teamOf: calendarTeam,
+  return { xfetch, centralDate, centralHour, slackPost, canAfford: n => subCanAfford(n), getSetting, putSetting, slackApi, teamOf: calendarTeam, ownerEmail: OWNER_EMAIL,
     listBrands: async env => (await listAccounts(env, true)).map(a => ({ act_id: a.act_id, name: a.name, slack_channel: a.slack_channel || null, brief_channel: a.brief_channel || null })) };
 }
 /* creatorengine.js: the creator graduate engine needs the Trybe deps plus what metawrite's locusWrite reads. */

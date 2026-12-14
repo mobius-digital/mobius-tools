@@ -4900,37 +4900,37 @@
    }
   },
   {
-   "id": "discord_top_sellers",
+   "id": "discord_creator_race",
    "group": "Creator program (Mobius only)",
-   "name": "Creator Discord top sellers leaderboard",
+   "name": "Creator Discord weekly race",
    "channel": "Discord",
-   "who": "Creators in a levels server (Party Patch)",
+   "who": "Creators in a Trybe brand's Discord (Dartee, Ice & Gold, Party Patch, VetriPaws)",
    "kind": "creator_discord",
    "status": "keep",
    "onRenderer": false,
-   "when": "Every second Monday in #level-ups: the top 3 GoAffPro sellers of the last 14 days, tagged when they are in the server. Ranks only, never sales counts.",
-   "why": "Creators see that sharing their link wins prizes, so they share it more.",
+   "when": "Mondays, only when Cole taps Post (Morning report, Creators step): last week's top 3 creators by Trybe sales, tagged when in the server, in #level-ups or #winners. The first Monday of a month also names last month's winner and their prize. Ranks only; sales counts stay off until Cole switches them on.",
+   "why": "A race that resets every week gives every creator a fresh shot, so they share their link more.",
    "where": [
-    "trybe.js:gapTopPost"
+    "trybe.js:racePost"
    ],
    "from": "locus",
    "fromLabel": "Locus",
    "kindLabel": "Creator Discord posts",
    "example": {
-    "text": "Top sellers, last two weeks. Each of you wins a 25 pack of patches.",
+    "text": "Weekly race: Dec 7 to 13. A new race starts today. Most sales this month wins a free product.",
     "blocks": [
      {
       "type": "header",
       "text": {
        "type": "plain_text",
-       "text": "Top sellers, last two weeks"
+       "text": "Weekly race: Dec 7 to 13"
       }
      },
      {
       "type": "section",
       "text": {
        "type": "mrkdwn",
-       "text": "Each of you wins a 25 pack of patches."
+       "text": "A new race starts today. Most sales this month wins a free product."
       }
      },
      {
