@@ -4,7 +4,7 @@
      1. One row of tiles: ad spend, sales from ads (Triple Whale), ROAS, ads that spent; each with a change pill and
         "vs $X the period before".
      2. Spend and sales by platform (wide): a row per platform, cells shaded by rank, a row opens What works on it.
-     3. Paired: the best ads across platforms (3+ sales, best ROAS) and what is wearing out (Meta's refresh rule).
+     3. Paired: the highest ROAS ads across platforms (3+ sales; links to Best ads) and what is wearing out (Meta's refresh rule).
      4. Paired: active tests (found by name) and new ads by week (its own 12 week window, whatever the dates on top).
      5. How it's calculated.
    Reads: all/reads.js everythingFor (GET only). Read only: no write door here; the acts live on What works. */
@@ -114,16 +114,19 @@ function bestCard(ctx, d, W) {
   const best = bestAcross(d.rows, 5);
   const first = best[0];
   const answer = first ? first.name + ' on ' + platformOf(first.platform).label + ' leads: ' + plural(Math.round(first.purchases), 'sale') + ' at ' + ratio(first.roas) + ' ROAS.'
-    : d.model === 'platform' ? 'No sales to rank ads by: this brand has no Triple Whale.' : 'No ad has 3 sales yet in ' + W + ', so none is called best.';
-  const c = card({ title: 'Best ads on any platform', win: W, answer });
-  if (!best.length) { c.append(note(d.model === 'platform' ? WHY.noTw : 'An ad needs 3 Triple Whale sales before it can be called best. Pick a longer range at the top to see more.')); return c; }
+    : d.model === 'platform' ? 'No sales to rank ads by: this brand has no Triple Whale.' : 'No ad has 3 sales yet in ' + W + ', so none is ranked yet.';
+  /* Highest ROAS in the dates at the top (3+ sales). The list to remake from is Best ads, Cole's rule over a year
+     (pages/creative/best.js), so this card says ROAS, not "best", and links there. */
+  const c = card({ title: 'Highest ROAS on any platform', win: W, answer });
+  const more = btn('See best ads to remake', { icon: 'arrow', onClick: () => goCreative(ctx, 'best') });
+  if (!best.length) { c.append(note(d.model === 'platform' ? WHY.noTw : 'An ad needs 3 Triple Whale sales before it is ranked here. Pick a longer range at the top to see more.'), h('div', { class: 'cx-tools' }, more)); return c; }
   c.append(h('ul', { class: 'cx-list', 'aria-label': 'Best ads' }, best.map(r => {
     const li = h('li', { class: 'cx-li go', tabindex: '0', role: 'link', 'aria-label': r.name + ', ' + ratio(r.roas) + ' ROAS. Open in What works' }, adName(r),
       h('span', { class: 'cx-li-n' }, ratio(r.roas), h('small', null, plural(Math.round(r.purchases), 'sale') + ', ' + money(r.spend))));
     const open = () => goCreative(ctx, 'what-works', r.platform === 'meta' ? { ad: r.id } : { platform: r.platform });
     li.addEventListener('click', open); li.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
     return li;
-  })));
+  })), h('div', { class: 'cx-tools' }, more));
   return c;
 }
 

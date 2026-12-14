@@ -475,6 +475,17 @@ export async function adOriginal(adId) {
   return p;
 }
 
+/* mediaFile(url): a media file Meta signed (a video ad's mp4 from adVideo) as an object URL, so Best ads can save
+   it under the ad's name. A plain GET with no token (the link carries its own signature); the caller opens the link
+   in a tab when this throws (a link that refuses cross-site reads). The caller revokes the URL. */
+export async function mediaFile(url) {
+  if (SAMPLE) throw new ApiError('No sample media', 0);
+  if (!/^https:\/\//i.test(String(url || ''))) throw new ApiError('Not a file link', 0);
+  const res = await fetch(url);
+  if (!res.ok) throw new ApiError('HTTP ' + res.status, res.status);
+  return URL.createObjectURL(await res.blob());
+}
+
 /* ---------- the saved copy ---------- */
 let dbp = null;
 function db() {

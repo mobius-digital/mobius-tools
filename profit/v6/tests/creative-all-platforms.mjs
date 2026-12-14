@@ -189,7 +189,7 @@ await ok('menu: the new look opens Creative on Overview, then All ads, Tests; ev
     }
   } finally { menu.setFeatures({}); }
   const m = src('menu.js');
-  assert.match(m, /creative: \[t\('overview', 'Overview'\), tp\('what-works', 'All ads', 'creative\/all-ads'\), t\('tests', 'Tests'\)\]/);
+  assert.match(m, /creative: \[t\('overview', 'Overview'\), tp\('what-works', 'All ads', 'creative\/all-ads'\), t\('best', 'Best ads'\), t\('tests', 'Tests'\)\]/);
 });
 
 await ok('the pages read only, never a platform’s own purchases, and every one has the fold, a loading line and notes', () => {
