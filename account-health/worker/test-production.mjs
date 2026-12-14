@@ -165,6 +165,10 @@ await check('the board from the outside (2026-10-15): one field at a time (owner
   assert.equal((await call('/api/production/field', { id: 'nope', due: '' })).status, 404);
 });
 
+/* The archive window counts back from the real clock; this check's cards are dated Oct 2026, so the clock is held at
+   Oct 15 2026 for it (a fixed date aged out of the 60 day window on 2026-12-13 and broke every PR). */
+const realNow = Date.now;
+Date.now = () => Date.parse('2026-10-15T12:00:00Z');
 await check('Archived (2026-10-15 polish): cards archived in the last 60 days with the column they left; older and open ones never; the GET route is the team\'s; Put back = restore', async () => {
   const dd = { ...d };
   await archiveCard(env, dd, { id: 'c2' }, 'ahsan@go-mobius-digital.com');   /* c2's Asana task sits in Creative Studio since the routes check */
@@ -188,6 +192,7 @@ await check('Archived (2026-10-15 polish): cards archived in the last 60 days wi
   assert.ok(!(await listArchived(env, dd, { act: 'brand_alpha' })).cards.some(c => c.id === 'c2'), 'off the archive once back on the board');
 });
 
+Date.now = realNow;
 await check('the Asana mirror (2026-10-26): Brief straight to Review moves the task to Creative Studio; archive moves it to Completed; the sync pushes a Locus column Asana missed, never a shared task', async () => {
   sections = [{ gid: 'S1', name: 'Creative Briefs' }, { gid: 'S2', name: 'Creative Studio' }, { gid: 'S3', name: 'Ready to Launch' }, { gid: 'S4', name: 'Analyze Results' }, { gid: 'S5', name: 'Completed Tasks' }];
   add('m1', 'brand_alpha', '201', 'Jumps to review', 'idea', 'Creative Briefs', 'TM1');

@@ -60,3 +60,4 @@ ok('welcome sends a levels server to #get-set-up', () => {
   assert.ok(!welcomeText(['<@1>'], 's', ch, false).includes('<#5>'));
 });
 console.log(`dclevels: ${n} passed`);
+
