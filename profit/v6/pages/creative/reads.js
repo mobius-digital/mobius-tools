@@ -13,12 +13,16 @@
      uploadVersion(id, file, ad, { onProgress, signal })
                                         Update in the new look: prod.upload, the file as the body, the next version of
                                         that ad, written on the card's history (log=1). Over 20 MB write.js sends it in
-                                        parts; onProgress({ sent, total }) as it goes, signal cancels it. */
+                                        parts; onProgress({ sent, total }) as it goes, signal cancels it. A video gets
+                                        its poster frame right after (posters.js).
+   A card the team opens also gets posters for its videos that have none yet (cardFor, in the background). */
 
 import { read, isSample, ApiError } from '../../data.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
 import { sampleBoard, sampleCard, sampleMentions, sampleAlerts } from './sample.js';
+import { can } from '../../session.js';
+import { posterAfterUpload, fillPosters } from './posters.js';
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
@@ -32,7 +36,9 @@ export async function boardFor(act, { client = false, fresh = false } = {}) {
 /** One card's sheet. Throws ApiError when it cannot be read. */
 export async function cardFor(id) {
   if (isSample()) { await wait(40); return sampleCard(id); }
-  return read('/api/production/card?id=' + enc(id), { worker: 'ah', fresh: true, maxAge: 0 });
+  const sh = await read('/api/production/card?id=' + enc(id), { worker: 'ah', fresh: true, maxAge: 0 });
+  if (can() && sh && sh.files) fillPosters(sh.files, send).catch(() => {});   // quietly, never holds the sheet
+  return sh;
 }
 /** The team's photos by name ({}), never a failure. */
 export async function photosFor() {
@@ -60,7 +66,7 @@ export function uploadVersion(id, file, ad = '', { onProgress, signal } = {}) {
   const body = { file, query: { id, kind: 'version', name: (file && file.name) || '', ad: ad || '', log: '1' } };
   if (onProgress) body.onProgress = onProgress;
   if (signal) body.signal = signal;
-  return send('prod.upload', body);
+  return send('prod.upload', body).then(j => { posterAfterUpload(file, j, send).catch(() => {}); return j; });
 }
 /** Team alerts for the bell (prod-api.md). Never a failure: null (the bell leaves the rows out). */
 export async function alertsFor() {

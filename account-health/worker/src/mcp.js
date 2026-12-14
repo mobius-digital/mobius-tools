@@ -86,6 +86,20 @@ async function callLocus(env, d, { method = 'GET', path, body = null, raw = null
   if (!res.ok) return { error: j?.error || `HTTP ${res.status}`, status: res.status, ...(j && typeof j === 'object' && !j.error ? { body: j } : {}) };
   return j;
 }
+/* A video's poster frame through the same route the Locus screens use (POST /api/production/poster?file=, the frame as the
+   body). input: poster_base64 | poster_url. -> the route's answer, or { error }. */
+export async function putPoster(env, d, fid, input) {
+  if (!/^[a-f0-9]{16}$/.test(fid)) return { error: 'Give the video file id (16 letters and digits, from production_card).' };
+  let p;
+  if (input.poster_url) p = await fetchBytes(env, d, String(input.poster_url));
+  else if (input.poster_base64) p = { bytes: b64bytes(input.poster_base64), type: '' };
+  else return { error: 'Give the frame as base64 or a url.' };
+  const b = p.bytes;
+  const sniff = b && b.length > 12 ? (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[8] === 0x57 && b[9] === 0x45 ? 'image/webp' : '') : '';
+  const type = sniff || String(p.type || '').split(';')[0];
+  if (!/^image\/(jpeg|png|webp)$/.test(type)) return { error: 'The frame must be a JPEG, PNG or WebP picture.' };
+  return callLocus(env, d, { method: 'POST', path: withQuery('/api/production/poster', { file: fid }), raw: { bytes: b, type } });
+}
 const withQuery = (path, query) => {
   if (!query || typeof query !== 'object') return path;
   const u = new URL(path, AH_ORIGIN);
@@ -277,7 +291,9 @@ function tools(d) {
       { id: S('Card id (or a number with brand).'), num: { type: 'integer' }, brand: S('Brand, when giving a number.'), url: S('Where to fetch the file (http/https).'), base64: S('The file as base64 (instead of url).'),
         name: S('File name with extension, e.g. IG-EBF-V12.jpg'), kind: S('version (default) | insp | inline', { enum: ['version', 'insp', 'inline'] }), mime: S('Content type, when the name does not say it.'), ad: S('For a version: the ad name it belongs to (optional).'),
         slide: { type: 'integer', description: 'For a carousel: which slide this file is (1 to 20). Every slide of one carousel shares the ad name. Optional; "slide 3" in the file name also works.' },
-        aspect: S('The size, e.g. 9x16, 4x5, 1x1 (optional; pictures are measured and "9x16" in the file name also works). Two sizes of one ad share the ad name.') }, ['name'],
+        aspect: S('The size, e.g. 9x16, 4x5, 1x1 (optional; pictures are measured and "9x16" in the file name also works). Two sizes of one ad share the ad name.'),
+        poster_base64: S('For a video: a frame of it as a JPEG / PNG / WebP, base64, under 1MB (e.g. ffmpeg -ss 0.5 -i in.mp4 -frames:v 1 -vf scale=600:-2 out.jpg). The review grids show it and load the video only when it is opened; a video with no poster shows a plain play tile. Optional; production_poster adds one later.'),
+        poster_url: S('For a video: where to fetch that frame instead of poster_base64.') }, ['name'],
       async (env, input) => {
         const id = await cardId(env, d, input);
         let raw;
@@ -287,8 +303,17 @@ function tools(d) {
         const type = input.mime || mimeOfName(input.name) || raw.type || 'application/octet-stream';
         const r = await callLocus(env, d, { method: 'POST', path: withQuery('/api/production/upload', { id, kind: input.kind || 'version', name: input.name, ...(input.ad ? { ad: input.ad } : {}), ...(input.slide ? { slide: input.slide } : {}), ...(input.aspect ? { aspect: input.aspect } : {}) }), raw: { bytes: raw.bytes, type } });
         if (!r.error) await logWrite(env, { act: await cardAct(env, id), summary: `Production: uploaded ${clip(input.name, 80)} (${input.kind || 'version'}) to card ${id}`, object: id, note: input.url ? `From ${clip(input.url, 300)}` : 'From base64' });
+        /* a video's poster (2026-12-13): a Worker cannot read video, so the frame comes with the upload or later */
+        const f = r && r.file;
+        if (!r.error && f && f.video && (input.kind || 'version') === 'version') {
+          if (input.poster_base64 || input.poster_url) r.poster = await putPoster(env, d, f.id, input);
+          else r.poster = { ok: false, note: 'No poster yet: the review page shows a play tile for this video. Send a frame with production_poster.' };
+        }
         return r;
       }),
+    t('production_poster', 'Give a video on a card its poster frame (the picture the review grids show; the video loads only when it is opened). Use it for videos whose file has thumb null in production_card. Make the frame yourself, e.g. ffmpeg -ss 0.5 -i <the file url> -frames:v 1 -vf scale=600:-2 out.jpg, then send it as base64 or a URL.',
+      { file_id: S('The video file id (from production_card or production_upload).'), base64: S('The frame as JPEG / PNG / WebP, base64, under 1MB.'), url: S('Where to fetch the frame instead (http/https).') }, ['file_id'],
+      async (env, input) => putPoster(env, d, String(input.file_id || ''), { poster_base64: input.base64, poster_url: input.url })),
     t('production_share', 'Mint (or return) the client review link for a card: the page the client opens to approve its ads.',
       { id: S('Card id (or a number with brand).'), num: { type: 'integer' }, brand: S('Brand, when giving a number.') }, [],
       async (env, input) => {
