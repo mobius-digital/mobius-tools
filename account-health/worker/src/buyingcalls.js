@@ -159,25 +159,10 @@ const fin = w => { if (!w) return null; const { _rev, ...o } = w; if (!_rev) o.r
 /* a named drop: the drop flag, the brand's drop list, or "drop / new collection / launch" in a young enough name */
 const dropOf = (c, age, G) => c.drop === true || ((G && G.dropCampaigns) || []).includes(String(c.id)) || (DROP_NAME.test(c.name || '') && (age == null || age <= DROP_DAYS));
 export const ageDays = ageOf;
-/** New = a named drop, or a campaign that has not spent 3x the goal cost of a sale yet (FAIR_X). SPEND ONLY, no days
-    (Cole 12-14: "the days don't matter, it's how much it's spent"). This is the CAMPAIGN budget call only: a new
-    campaign under the line keeps its budget and the call is new ads, never a cut. Its spend is the 14 day read, which
-    is its whole life while it is under YOUNG_DAYS old; an older campaign has had its life read already. With no spend
-    known, a campaign under YOUNG_DAYS stays new. Pure. */
-export const FAIR_X = 3;
-export function spentLife(c) {
-  const own = c && c.d14 && num(c.d14.spend);
-  if (own != null) return own;
-  const sets = (c && c.sets) || [];
-  return sets.length && sets.every(s => s.d14 && num(s.d14.spend) != null) ? sets.reduce((t, s) => t + num(s.d14.spend), 0) : null;
-}
-export function isNewCampaign(c, age, G) {
-  if (dropOf(c, age, G)) return true;
-  if (age == null || age >= YOUNG_DAYS) return false;
-  const spent = spentLife(c), line = G && num(G.cpaLine);
-  if (spent == null || !(line > 0)) return true;
-  return spent < FAIR_X * line;
-}
+/** New = a named drop only (Cole 12-11: never cut a new drop for CPA, fix the creative). There is no separate age or
+    spend rule for campaigns (Cole 12-14): every budget call already waits for a real read, since a window with under
+    THIN_X times the goal cost of a sale spent is thin and gets no call. Pure. */
+export function isNewCampaign(c, age, G) { return dropOf(c, age, G); }
 /** A drop: flagged, listed in the brand's drop campaigns, or named one and under DROP_DAYS old. Pure. */
 export const isDrop = dropOf;
 
@@ -222,8 +207,7 @@ export function callsFor(input) {
     if (input.blind) { push({ kind: 'none', line: 'No data. No call.', why: input.blind, nodata: true }); continue; }
     const cj = judge(cw, G, { ageDays: age });
     const isDrop = dropOf(c, age, G);
-    /* a NEW campaign (a named drop, or under YOUNG_DAYS old without a fair read yet) is never a cut call: keep the budget, change
-       the ads. Raises stay allowed. */
+    /* a new DROP is never a cut call: keep the budget, change the ads. Raises stay allowed. */
     const isNew = isNewCampaign(c, age, G);
     const newWord = isDrop ? 'A new drop' : `A new campaign (${plural(age, 'day')} old)`;
     const keepNew = why => push({ kind: 'fix', line: `Keep ${usd(budget)}. Change the ads${(c.cards || []).length ? `: ${plural(c.cards.length, 'new batch').replace('batchs', 'batches')} being made` : ''}.`,

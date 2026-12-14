@@ -229,7 +229,7 @@ await ok('a creative row with a state is in the works; launch words', () => {
 });
 await ok('the rules say the order, the step, the floor note and the floors', () => {
   const t = M.RULES.map(r => r.join(' ')).join(' ');
-  for (const re of [/Raise first, then fix, then cut/, /20% and at least \$20/, /Your call/, /3x the goal cost of a sale/, /never cut/, /\$50 a day, a creator \$25/, /first click/, /Raises wait/]) assert.match(t, re);
+  for (const re of [/Raise first, then fix, then cut/, /20% and at least \$20/, /Your call/, /2x the goal cost of a sale/, /never cut/, /\$50 a day, a creator \$25/, /first click/, /Raises wait/]) assert.match(t, re);
   assert.equal(M.QUESTIONS.length, 4);
 });
 
