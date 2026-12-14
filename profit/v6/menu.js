@@ -16,7 +16,7 @@
 import { localDate, windowFor } from './window.js';
 import { load } from './reads.js';
 import { saleOn } from './goals.js';
-import { LS6, V5, APP_NAME } from './config.js';
+import { LS6, V5, APP_NAME, isMobius } from './config.js';
 import { isV7 } from './look.js';
 import { session } from './session.js';
 
@@ -58,7 +58,7 @@ const AGENCY = [
      One card per Trybe brand (Discord questions to answer by noon, 3 creators to talk to with a drafted line, videos
      waiting, the talk-about pick, Monday's race with names only, the week card) and a bigger Lucky card. Nothing posts
      without Cole's tap. The new look only. pages/creatorday */
-  L('creatorday', 'Creator report', 'users', 'owner', 'Every creator program today: questions to answer by noon, three creators to talk to, videos waiting, the race and the week card.', [t('index', 'Creator report')], { view: 'agency', v7: true }),
+  L('creatorday', 'Creator desk', 'users', 'owner', 'One brand at a time: questions to answer, videos to approve or send back, creators to nudge, samples and the Discord posts. Mobius only.', [t('index', 'Creator desk')], { view: 'agency', v7: true, mobius: true }),
   /* the owner's back office (2026-12-10, back office plan step 1): errors anyone hits and whether the app is up. Later steps
      (releases and undo, job alarms, usage and AI spend) add cards here. The new look only. pages/backoffice */
   L('backoffice', 'Back office', 'alert', 'owner', `Is ${APP_NAME} up, and is anything breaking for anyone: every error people hit, with who and where, and every outage.`, [t('index', 'Back office')], { view: 'agency', v7: true }),
@@ -215,7 +215,9 @@ export const CLIENT_LINES = Object.freeze(['sale-day', 'home', 'ads', 'creative'
      never the team board; Calendar is Plan > Calendar; Files is Creative > Library. */
   'tasks', 'board', 'calendar', 'files', 'whats-new']);
 const canSee = (who, role, id) => (role === 'client' ? who === 'all' && (!id || CLIENT_LINES.includes(id))
-  : who === 'owner' ? role === 'owner' : true);
+  : who === 'owner' ? role === 'owner' : true) && (!MOBIUS_LINES.has(id) || isMobius());
+/* Lines that exist only in Mobius Digital's own Locus (config.js isMobius). */
+export const MOBIUS_LINES = new Set(['creatorday']);
 
 /* ---------- Sale day: peak days only ---------- */
 const PEAK = new Map();          // brandId -> { day, on }

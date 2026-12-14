@@ -5,7 +5,7 @@
  *   node test-trybe.mjs      (from account-health/worker) */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { creatorToday, storeKey, keyFor, syncBrand, trybeView, trybeAll, trybeBanners, trybeTick, trybeIdOf, staleMessage, handleTrybe, queueState, STALE_DAYS, talkBank, talkMessage, welcomeText, fridayMessages, followText, discordWelcomeTick } from './src/trybe.js';
+import { creatorToday, suggestVideos, storeKey, keyFor, syncBrand, trybeView, trybeAll, trybeBanners, trybeTick, trybeIdOf, staleMessage, handleTrybe, queueState, STALE_DAYS, talkBank, talkMessage, welcomeText, fridayMessages, followText, discordWelcomeTick } from './src/trybe.js';
 
 const db = new DatabaseSync(':memory:');
 const bindSql = sql => sql.replace(/\?(\d+)/g, (_, n) => ':p' + n);
@@ -213,6 +213,23 @@ assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(S
   assert.ok(t.people.length <= 3 && new Set(t.people.map(x => x.creator_id)).size === t.people.length);
   db.prepare(`INSERT OR REPLACE INTO settings (key, value) VALUES ('trybeFollow:brand_alpha:creator_cr', '2026-11-06')`).run();
   assert.ok(!(await creatorToday(env, d, { act_id: 'brand_alpha', name: 'Alpha Golf' })).people.some(x => x.creator_id === 'creator_cr'));
+  /* the desk: the pending video itself, Mobius only, no sample goal yet */
+  assert.equal(t.mobius_only, true);
+  const v = t.videos.items.find(x => x.id === 'submission_cr1');
+  assert.ok(v && v.creator === 'Cara Doe' && v.locus === null);
+  assert.equal(t.samples.goal, 0); assert.equal(t.samples.mailer, null);
+  assert.ok(Array.isArray(t.nudges));
+  /* Locus's read: a suggestion only, kept per video, never "reject" */
+  const calls = [];
+  const d2 = { ...d, xfetch: async (u, o) => { calls.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ usage: { input_tokens: 10, output_tokens: 5 }, content: [{ type: 'text', text: JSON.stringify({ verdict: 'changes', why: 'Product never shown \u2014 fix it.', note: 'Hey Cara, show the wedge in the first 3 seconds.' }) }] }) }; } };
+  const env2 = { ...env, ANTHROPIC_API_KEY: 'k' };
+  const sg = await suggestVideos(env2, d2, 'brand_alpha', { ids: ['submission_cr1'] });
+  assert.equal(sg.made, 1);
+  assert.ok(!/\u2014/.test(sg.items[0].why), 'no em dash in the why');
+  assert.ok(/never suggest rejecting/.test(calls[0].system));
+  assert.equal((await suggestVideos(env2, d2, 'brand_alpha', { ids: ['submission_cr1'] })).made, 0, 'kept, not asked twice');
+  const t2 = await creatorToday(env, d, { act_id: 'brand_alpha', name: 'Alpha Golf' });
+  assert.equal(t2.videos.items.find(x => x.id === 'submission_cr1').locus.verdict, 'changes');
   TODAY = was;
 }
 console.log('trybe: all checks passed');

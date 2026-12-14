@@ -26,18 +26,37 @@ await ok('the sample world answers every read in the routes\' shapes', () => {
   assert.equal(S.sampleLucky().cards[0].act_id, 'brand_lucky_golf');
 });
 await ok('every write is a write.js name on the reviewed route', () => {
-  const want = { 'cday.say': '/api/trybe/discord-say', 'cday.handled': '/api/trybe/today/handled', 'cday.sent': '/api/trybe/followups/sent', 'cday.race': '/api/trybe/race' };
+  const want = { 'cday.say': '/api/trybe/discord-say', 'cday.handled': '/api/trybe/today/handled', 'cday.sent': '/api/trybe/followups/sent', 'cday.race': '/api/trybe/race',
+    'cday.suggest': '/api/trybe/suggest', 'cday.samples': '/api/trybe/samples', 'cday.remind': '/api/trybe/sample-remind', 'trybe.review': '/api/trybe/review' };
   for (const [k, p] of Object.entries(want)) assert.equal(WRITES[k].path, p, k);
-  const used = [...src('index.js').matchAll(/'(cday\.[a-z]+)'/g)].map(m => m[1]);
-  assert.ok(used.length >= 4);
+  const used = [...src('index.js').matchAll(/'((?:cday|trybe)\.[a-z]+)'/g)].map(m => m[1]);
+  assert.ok(used.length >= 8);
   for (const k of used) assert.ok(WRITES[k], k + ' is a write.js name');
 });
 await ok('the race shows names only: no sales, orders or counts read from it', () => {
-  const s = src('index.js'), race = s.slice(s.indexOf('function race('), s.indexOf('function weekCard('));
+  const s = src('index.js'), i = s.indexOf('function posts('), race = s.slice(i, s.indexOf('function brandView('));
+  assert.ok(i > 0 && race.includes('cday.race'));
   assert.ok(!/\.sales|\.orders|\.revenue/.test(race));
 });
+await ok('send back is the normal path: reject sits behind ••• and says it counts against their score', () => {
+  const s = src('index.js'), v = s.slice(s.indexOf('function video('), s.indexOf('function videos('));
+  assert.match(v, /'Reject, counts against their score', \{ kind: 'no'/);
+  assert.match(v, /cd7-more[\s\S]*rj\)/);
+  assert.match(v, /Tap again to reject/);
+});
+await ok('everything Locus wrote is labeled as Locus', () => {
+  const s = src('index.js');
+  assert.ok((s.match(/locusTag\(/g) || []).length >= 4);
+  const t = S.sampleToday('brand_sample_one');
+  assert.ok(t.videos.items.some(x => x.locus && x.locus.by === 'Locus'));
+});
+await ok('the desk is Mobius only', async () => {
+  const m = readFileSync(new URL('../menu.js', import.meta.url), 'utf8');
+  assert.match(m, /MOBIUS_LINES = new Set\(\['creatorday'\]\)/);
+  assert.match(src('index.js'), /if \(!isMobius\(\)\)/);
+});
 await ok('the page is in the agency menu and built', () => {
-  assert.match(readFileSync(new URL('../menu.js', import.meta.url), 'utf8'), /L\('creatorday', 'Creator report'/);
+  assert.match(readFileSync(new URL('../menu.js', import.meta.url), 'utf8'), /L\('creatorday', 'Creator desk'/);
   assert.match(readFileSync(new URL('../router.js', import.meta.url), 'utf8'), /BUILT\.add\('creatorday\/index'\)/);
 });
 await ok('no dashes, no innerHTML, no fetch in the folder', () => {
