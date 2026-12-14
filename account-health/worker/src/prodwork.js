@@ -93,7 +93,7 @@ export async function ensureWork(env) {
   for (const c of ['locus_edits TEXT', 'brief_from TEXT']) await env.DB.prepare(`ALTER TABLE p_br_batch ADD COLUMN ${c}`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN src TEXT`).run().catch(() => {});
   /* 2026-12-13 (slots): which slide of a carousel a file is, and its size ("9x16"), from the upload or the picture itself */
-  for (const c of ['slide INTEGER', 'aspect TEXT']) await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN ${c}`).run().catch(() => {});
+  for (const c of ['slide INTEGER', 'aspect TEXT', 'poster INTEGER']) await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN ${c}`).run().catch(() => {});
   ensured = true;
 }
 
@@ -731,6 +731,14 @@ export async function serveFile(request, env, url, fid, CORS = {}) {
   const f = await fileRowOf(env, fid);
   if (!f || f.deleted_at || !env.MEDIA) return new Response('Not found', { status: 404, headers: CORS });
   const w = +url.searchParams.get('w') || 0;
+  /* a video's ?w=600 is its poster frame (2026-12-13): grids show it and load the video only when it is opened */
+  if (w === 600 && /^video\//.test(f.mime || '') && url.searchParams.get('dl') !== '1') {
+    const p = await env.MEDIA.get(posterKey(f)).catch(() => null);
+    if (!p) return new Response('No poster yet', { status: 404, headers: CORS });
+    const h = new Headers(CORS);
+    h.set('Content-Type', (p.httpMetadata && p.httpMetadata.contentType) || 'image/webp'); h.set('Content-Length', String(p.size)); h.set('Cache-Control', 'private, max-age=86400, immutable');
+    return new Response(p.body, { status: 200, headers: h });
+  }
   if (PIC_SIZES.includes(w) && sizable(f.mime) && url.searchParams.get('dl') !== '1') {
     const pic = await sizedPic(env, f, w);
     if (pic) {
@@ -755,6 +763,33 @@ export async function serveFile(request, env, url, fid, CORS = {}) {
   return new Response(obj.body, { status: 200, headers: h });
 }
 
+const posterKey = f => `${f.r2_key}.poster`;
+/** POST /api/production/poster?file=<id> with a frame of the video as the body (JPEG / PNG / WebP, 1MB max): kept as the
+ *  video's poster, 600 wide WebP when the Images binding can make it. The browser makes the frame (from the file it is
+ *  uploading, or from the video when the team opens the card), because a Worker cannot read a video (2026-12-13). */
+export async function savePoster(request, env, url) {
+  await ensureWork(env);
+  const fid = String(url.searchParams.get('file') || '');
+  const f = await env.DB.prepare(`SELECT id, r2_key, mime, deleted_at FROM p_work_file WHERE id = ?1`).bind(fid).first();
+  if (!f || f.deleted_at) throw err(404, 'That file is gone.');
+  if (!/^video\//.test(f.mime || '')) throw err(400, 'Only a video gets a poster.');
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (!/^image\/(jpeg|png|webp)$/.test(type)) throw err(400, 'Send the frame as a JPEG, PNG or WebP.');
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > 1024 * 1024) throw err(413, 'The frame must be under 1MB.');
+  let out = buf, ct = type;
+  if (env.IMAGES) {
+    try {
+      const r = (await env.IMAGES.input(new Response(buf).body).transform({ width: 600, fit: 'scale-down' }).output({ format: 'image/webp', quality: 78 })).response();
+      const b = await r.arrayBuffer();
+      if (b.byteLength) { out = b; ct = 'image/webp'; }
+    } catch {}
+  }
+  await env.MEDIA.put(posterKey(f), out, { httpMetadata: { contentType: ct } });
+  await env.DB.prepare(`UPDATE p_work_file SET poster = 1 WHERE id = ?1`).bind(f.id).run();
+  return { ok: true, file_id: f.id, bytes: out.byteLength };
+}
+
 const playable = mime => /^(image\/(png|jpe?g|gif|webp|avif)|video\/(mp4|webm))$/i.test(mime || '') || /^video\/quicktime$/i.test(mime || '');
 async function filesOf(env, origin, ids) {
   if (!ids.length) return [];
@@ -766,7 +801,7 @@ async function filesOf(env, origin, ids) {
     const sl = f.kind === 'version' ? slotOf(f) : null;
     return { id: f.id, batch_id: f.batch_id, kind: f.kind, version: f.version, ad: f.ad || '', name: f.name, mime: f.mime, size: f.size, by: f.by_name, created_at: f.created_at,
       ...(sl && sl.slide ? { slide: sl.slide } : {}), ...(sl && sl.aspect ? { aspect: sl.aspect } : {}),
-      url: f.play_url || u, thumb: pic ? `${u}&w=600` : null, view: pic ? `${u}&w=1600` : (f.play_url || u), download: `${u}&dl=1`, video: /^video\//.test(f.mime || ''), plays: !!f.play_url || playable(f.mime) };
+      url: f.play_url || u, thumb: pic || (f.poster && /^video\//.test(f.mime || '')) ? `${u}&w=600` : null, view: pic ? `${u}&w=1600` : (f.play_url || u), download: `${u}&dl=1`, video: /^video\//.test(f.mime || ''), plays: !!f.play_url || playable(f.mime) };
   }));
 }
 
@@ -1753,6 +1788,7 @@ export async function pruneFiles(env) {
     FILE_ROWS.delete(f.id);
     await env.MEDIA.delete(f.r2_key).catch(() => {});
     for (const w of PIC_SIZES) await env.MEDIA.delete(`${f.r2_key}.w${w}.webp`).catch(() => {});
+    await env.MEDIA.delete(posterKey(f)).catch(() => {});
     await env.DB.prepare(`UPDATE p_work_file SET deleted_at = datetime('now') WHERE id = ?1`).bind(f.id).run();
   }
   return rows.length;
@@ -1770,7 +1806,7 @@ export async function deleteFile(env, d, body, who, scope) {
   await env.DB.prepare(`UPDATE p_work_file SET deleted_at = datetime('now') WHERE id = ?1`).bind(f.id).run();
   FILE_ROWS.delete(f.id);
   const wipe = (async () => {
-    if (env.MEDIA) for (const k of [f.r2_key, ...PIC_SIZES.map(w => `${f.r2_key}.w${w}.webp`)]) await env.MEDIA.delete(k).catch(() => {});
+    if (env.MEDIA) for (const k of [f.r2_key, posterKey(f), ...PIC_SIZES.map(w => `${f.r2_key}.w${w}.webp`)]) await env.MEDIA.delete(k).catch(() => {});
     if (f.stream_uid && env.CF_ACCOUNT_ID && env.CF_STREAM_TOKEN) await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/stream/${f.stream_uid}`, { method: 'DELETE', headers: { Authorization: `Bearer ${env.CF_STREAM_TOKEN}` } }).catch(() => {});
   })();
   if (d && d.waitUntil) d.waitUntil(wipe); else await wipe;
@@ -1784,11 +1820,11 @@ export async function deleteFile(env, d, body, who, scope) {
 /* ================================================================================================================ */
 /*  ROUTES (called from production.js handleProduction)                                                              */
 /* ================================================================================================================ */
-const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror'].map(p => `/api/production/${p}`));
+const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror', 'poster'].map(p => `/api/production/${p}`));
 export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (!WORK_PATHS.has(path)) return null;   // before the body is read: move and brief read it themselves
   const origin = url.origin;
-  const body = request.method === 'POST' || request.method === 'PUT' ? (path === '/api/production/upload' || path === '/api/production/upload/part' ? null : await request.json().catch(() => ({}))) : null;
+  const body = request.method === 'POST' || request.method === 'PUT' ? (path === '/api/production/upload' || path === '/api/production/upload/part' || path === '/api/production/poster' ? null : await request.json().catch(() => ({}))) : null;
   const teamOnly = () => { if (scope) throw err(403, 'The team\'s part of Production.'); };
   if (path === '/api/production/card' && request.method === 'GET') {
     const id = url.searchParams.get('id');
@@ -1818,6 +1854,7 @@ export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (path === '/api/production/send' && request.method === 'POST') return json(await sendToClient(env, d, body, who));
   if (path === '/api/production/fixed' && request.method === 'POST') return json(await markFixed(env, body, who));
   if (path === '/api/production/upload' && request.method === 'POST') return json(await uploadFile(request, env, d, url, who));
+  if (path === '/api/production/poster' && request.method === 'POST') { teamOnly(); return json(await savePoster(request, env, url)); }
   if (path === '/api/production/upload/start' && request.method === 'POST') return json(await uploadStart(env, url));
   if (path === '/api/production/upload/part' && request.method === 'PUT') return json(await uploadPart(request, env, url));
   if (path === '/api/production/upload/finish' && request.method === 'POST') return json(await uploadFinish(env, d, origin, body, who));

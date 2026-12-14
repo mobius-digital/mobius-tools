@@ -5153,3 +5153,8 @@ Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Gol
   viewer on itself); 2+ sizes = a size toggle under the status row (default 4:5). The internal "Test #N" label is gone
   from the client link (it reads "Ads"). Sizes nothing names are measured after the first paint and the page repaints
   once, never under someone's typing or an open viewer.
+- **Video posters (2026-12-13, Dartee could not view card 460 on their phones).** No grid or strip loads a video any
+  more: a video tile is its poster (`thumb`) or a plain play tile; only the opened ad in the viewer loads the video.
+  Posters are made in the browser (`ReviewUI.frameOf`: from the file being uploaded in prodsheet.js `upload`, or for an
+  older video by `fillPosters` when the team opens the card, 12 at a time) and sent to account-health
+  `POST /api/production/poster?file=` (team only). `measure()` never downloads a video to learn its size.

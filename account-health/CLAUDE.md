@@ -3168,3 +3168,7 @@ source per brand in `brandsOf` (`attrOf`, `a.attr`): Triple Whale's models by de
   (`replacedOf`), never a 9x16 because a 4x5 came later.
 - Not done (follow-ups): launch.js sends only the ad's top file, so a two-size ad launches one size; Locus's own Files
   tab still shows one tile per ad without the size toggle.
+- **Video posters (2026-12-13).** `POST /api/production/poster?file=<id>` (team only, JPEG/PNG/WebP body under 1MB)
+  stores a frame as `<r2_key>.poster` (600 wide WebP via IMAGES), sets `p_work_file.poster = 1`; a video's
+  `?w=600` serves it and `thumb` is set only when a poster exists (404 "No poster yet" otherwise). Deleting the file
+  deletes the poster. A Worker cannot read video, so the browser makes the frame.

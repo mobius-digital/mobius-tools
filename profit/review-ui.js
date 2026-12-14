@@ -73,13 +73,33 @@ function measure(files, done) {
     left++;
     MEAS.set(f.id, '');
     const got = (w, h) => { const k = whAspect(w, h); MEAS.set(f.id, k); if (k) hit = true; fin(); };
-    if (f.video) {
-      const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true;
-      v.onloadedmetadata = () => { got(v.videoWidth, v.videoHeight); v.removeAttribute('src'); v.load(); };
-      v.onerror = fin; v.src = f.url;
-    } else { const im = new Image(); im.onload = () => got(im.naturalWidth, im.naturalHeight); im.onerror = fin; im.src = f.thumb || f.view || f.url; }
+    /* a video is read from its poster frame only: never download a video just to learn its size (2026-12-13, phones) */
+    if (f.video && !f.thumb) { left--; continue; }
+    const im = new Image(); im.onload = () => got(im.naturalWidth, im.naturalHeight); im.onerror = fin; im.src = f.thumb || f.view || f.url;
   }
   return left > 0;
+}
+/** A frame of a video as a JPEG Blob, about 600 wide (for the poster the grids show). `src` = a File / Blob or a URL
+ *  that allows cross-origin reads. Resolves null when the browser cannot read it. */
+function frameOf(src, at = 0.5) {
+  return new Promise(res => {
+    const v = document.createElement('video'), own = typeof src !== 'string', url = own ? URL.createObjectURL(src) : src;
+    let done = false;
+    const end = b => { if (done) return; done = true; clearTimeout(t); v.removeAttribute('src'); v.load(); if (own) URL.revokeObjectURL(url); res(b); };
+    const t = setTimeout(() => end(null), 20000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; if (!own) v.crossOrigin = 'anonymous';
+    v.onloadedmetadata = () => { v.currentTime = Math.min(at, Math.max(0, (v.duration || 1) - 0.1)); };
+    v.onseeked = () => {
+      try {
+        const w = Math.min(600, v.videoWidth || 600), h = Math.round(w * (v.videoHeight || 1) / (v.videoWidth || 1));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        c.toBlob(b => end(b && b.size ? b : null), 'image/jpeg', 0.82);
+      } catch { end(null); }
+    };
+    v.onerror = () => end(null);
+    v.src = url;
+  });
 }
 
 function css() {
@@ -156,6 +176,7 @@ function css() {
 .rv-strip{flex:0 0 108px;border-top:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:10px;padding:0 16px;overflow-x:auto}
 .rv-thumb{width:64px;height:80px;flex:0 0 64px;border-radius:6px;border:2px solid transparent;cursor:pointer;padding:0;position:relative;overflow:hidden;background:var(--surface-2)}
 .rv-thumb.on{border-color:var(--ink)}
+.rv-thumb .vph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .rv-thumb img,.rv-thumb video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .rv-thumb .l{position:absolute;top:3px;left:4px;font-size:9.5px;font-weight:800;color:var(--ink);background:var(--surface);border-radius:3px;padding:0 3px}
 .rv-thumb i{position:absolute;bottom:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 2px var(--surface)}
@@ -312,7 +333,7 @@ function open(o) {
 
   const media = (f, notes, draw) => {
     if (!f) return `<div class="rv-empty">No version yet. ${team ? 'Upload it on the card\'s Files tab.' : 'Mobius has not uploaded this ad yet.'}</div>`;
-    const el = f.video ? `<video src="${esc(f.url)}" preload="metadata" playsinline data-v></video>` : `<img src="${esc(f.view || f.url)}" alt="${esc(f.name || 'The ad')}" draggable="false" decoding="async">`;
+    const el = f.video ? `<video src="${esc(f.url)}" preload="metadata" playsinline data-v${f.thumb ? ` poster="${esc(f.thumb)}"` : ''}></video>` : `<img src="${esc(f.view || f.url)}" alt="${esc(f.name || 'The ad')}" draggable="false" decoding="async">`;
     const pins = notes.map((c, k) => { const a = anchorOf(c.shape); if (!a || c.fixed) return ''; const col = c.shape.color || 'coral';
       const cls = c.shape.tool === 'pin' ? 'rv-pin' : 'rv-num';
       return `<span class="${cls}${S.hi === c.id ? ' hi' : ''}" data-pin="${esc(c.id)}" data-at="${c.at ?? ''}" style="left:${a.x * 100}%;top:${a.y * 100}%;--pc:${COLOR[col] || COLOR.coral};--pi:${INK[col] || INK.coral}">${k + 1}</span>`; }).join('');
@@ -372,7 +393,7 @@ function open(o) {
 
   const stripHtml = () => `<div class="rv-strip" role="group" aria-label="Every ad in this test">
     ${S.ads.map((a, k) => { const sh = shapeOf(a), z = sh.pick(), L = sh.latest(z, sh.slides(z)[0] ?? 0); const st = STATUS[a.status] || STATUS.review;
-      return `<button type="button" class="rv-thumb${k === S.i ? ' on' : ''}" data-ad="${k}" aria-label="${esc(a.label)}, ${st[0].toLowerCase()}" title="${esc(a.label)}: ${st[0]}">${L ? (L.video ? `<video src="${esc(L.url)}#t=0.5" muted preload="metadata"></video>` : `<img src="${esc(L.thumb || L.url)}" alt="" loading="lazy">`) : ''}<span class="l">${esc(a.ad || 'Ad')}</span><i style="--sc:${st[1]}"></i></button>`; }).join('')}
+      return `<button type="button" class="rv-thumb${k === S.i ? ' on' : ''}" data-ad="${k}" aria-label="${esc(a.label)}, ${st[0].toLowerCase()}" title="${esc(a.label)}: ${st[0]}">${L ? (L.video && !L.thumb ? `<span class="vph" aria-hidden="true">${ic(I.play, 16, 2)}</span>` : `<img src="${esc(L.thumb || L.url)}" alt="" loading="lazy">`) : ''}<span class="l">${esc(a.ad || 'Ad')}</span><i style="--sc:${st[1]}"></i></button>`; }).join('')}
     <div class="rv-keys">${S.ads.length > 1 || slidesNow().length > 1 ? `<span class="rv-kbd">&#8592;</span><span class="rv-kbd">&#8594;</span> ${slidesNow().length > 1 ? 'slides' : 'ads'}` : ''}<span class="rv-kbd" style="margin-left:8px">N</span> note${vers().some(f => f.video) ? '<span class="rv-kbd" style="margin-left:8px">Space</span> play' : ''}<span class="rv-kbd" style="margin-left:8px">Esc</span> close</div>
   </div>`;
 
@@ -569,5 +590,5 @@ function open(o) {
   return { close, refresh: async () => { await reload(); paint(); } };
 }
 
-window.ReviewUI = { open, shapeSvg, anchorOf, COLOR, STATUS, shapeOf, measure, slideOf, aspectOf, SIZE_LABEL };
+window.ReviewUI = { open, shapeSvg, anchorOf, COLOR, STATUS, shapeOf, measure, slideOf, aspectOf, SIZE_LABEL, frameOf };
 })();

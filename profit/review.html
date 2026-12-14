@@ -47,6 +47,7 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;align-items:start}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
   .pv{position:relative;display:block;width:100%;aspect-ratio:4/5;background:var(--surface-2);border:0;padding:0;cursor:pointer;overflow:hidden}
+  .vph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);background:var(--surface-2)}
   .pv img,.pv video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
   .pv .ov{position:absolute;display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;background:var(--surface);color:var(--ink);font-size:11.5px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.18)}
   .pv .open{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 45%,transparent);opacity:0;transition:opacity .15s}
@@ -95,7 +96,7 @@
 <body>
 <header class="top"><b id="brand">Ad review</b><span class="muted" style="font-size:13px">from Mobius Digital</span><span class="who" id="who"></span></header>
 <main id="main"><p class="muted">Loading...</p></main>
-<script src="review-ui.js?v=11"></script>
+<script src="review-ui.js?v=12"></script>
 <script src="phone.js?v=4" defer></script>
 <script>
 (() => {
@@ -139,6 +140,7 @@
       <div class="cb"><div class="row"><span class="st" style="--sc:${st[1]}"><i></i>${esc(st[0])}</span></div>${acts}</div></article>`;
   };
   const STATUS_OF = a => STAT[a.status] || STAT.review;
+  const PLAY = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   const CHEV = { l: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', r: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' };
   const setName = v => { NAME = String(v || '').trim(); try { localStorage.setItem('rv_name', NAME); } catch {} };
 
@@ -161,7 +163,9 @@
       const size = sh.pick(T.size), slides = sh.carousel ? sh.slides(size) : [0];
       const shown = slides.map(x => sh.latest(size, x)).filter(Boolean), top = shown[Math.min(T.k, shown.length - 1)] || shown[0]; if (!top) return '';
       const st = STATUS_OF(a);
-      const mediaOf = f => f.video ? `<video src="${esc(f.url)}#t=0.5" muted preload="metadata" playsinline></video>` : `<img src="${esc(f.thumb || f.url)}" alt="" loading="lazy" decoding="async">`;
+      /* a video tile is its poster frame (or a plain play tile): the video itself loads only when it is opened, so a
+         card of ten 11MB videos costs a phone a few small pictures (2026-12-13, Dartee on their phones) */
+      const mediaOf = f => f.video && !f.thumb ? `<span class="vph" aria-hidden="true">${PLAY}</span>` : `<img src="${esc(f.thumb || f.url)}" alt="" loading="lazy" decoding="async">`;
       const openTxt = '<span class="open"><span>View full size and mark up</span></span>';
       const many = shown.length > 1, k0 = Math.min(T.k, shown.length - 1);
       const pv = many
@@ -171,7 +175,7 @@
             <span class="ov" style="top:10px;left:10px">${esc(label(a.ad))}</span><span class="ov" style="top:10px;right:10px" data-sln>Slide ${k0 + 1} of ${shown.length}</span>
             <div class="dots">${shown.map((f, j) => `<button type="button" class="${j === k0 ? 'on' : ''}" data-dot="${j}" aria-label="Slide ${j + 1}"></button>`).join('')}</div></div>`
         : `<button type="button" class="pv" data-open="${esc(top.id)}" aria-label="Open ${esc(label(a.ad))} full size to leave notes">${mediaOf(top)}
-          <span class="ov" style="top:10px;left:10px">${esc(label(a.ad))}</span>${top.video ? '<span class="ov" style="bottom:10px;left:10px">Video</span>' : ''}${openTxt}</button>`;
+          <span class="ov" style="top:10px;left:10px">${esc(label(a.ad))}</span>${top.video ? '<span class="ov" style="bottom:10px;left:10px">Video, tap to play</span>' : ''}${openTxt}</button>`;
       const sizeSeg = sh.sizes.length > 1 ? `<span class="sz" role="group" aria-label="Size">${sh.sizes.map(z => `<button type="button" class="${z === size ? 'on' : ''}" data-size="${esc(z)}" data-ad="${esc(a.ad)}" aria-pressed="${z === size}">${esc(window.ReviewUI.SIZE_LABEL[z] || z)}</button>`).join('')}</span>` : '';
       let acts = '';
       if (canCall()) {
