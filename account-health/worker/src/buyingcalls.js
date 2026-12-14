@@ -159,11 +159,12 @@ const fin = w => { if (!w) return null; const { _rev, ...o } = w; if (!_rev) o.r
 /* a named drop: the drop flag, the brand's drop list, or "drop / new collection / launch" in a young enough name */
 const dropOf = (c, age, G) => c.drop === true || ((G && G.dropCampaigns) || []).includes(String(c.id)) || (DROP_NAME.test(c.name || '') && (age == null || age <= DROP_DAYS));
 export const ageDays = ageOf;
-/** New = a named drop, or first spend under YOUNG_DAYS ago that has not had a fair read yet. A fair read is Cole's
-    own test rule (12-14): 3 days AND 3x the goal cost of a sale spent. A $100 goal at $100 a day is read on day 3; a
-    $25 a day campaign on that goal waits until it has spent $300 (12 days). Past YOUNG_DAYS it is read however little
-    it spent. With no spend known, days alone decide. A new campaign is never a cut call. Pure. */
-export const FAIR_DAYS = 3, FAIR_X = 3;
+/** New = a named drop, or a campaign that has not spent 3x the goal cost of a sale yet (FAIR_X). SPEND ONLY, no days
+    (Cole 12-14: "the days don't matter, it's how much it's spent"). This is the CAMPAIGN budget call only: a new
+    campaign under the line keeps its budget and the call is new ads, never a cut. Its spend is the 14 day read, which
+    is its whole life while it is under YOUNG_DAYS old; an older campaign has had its life read already. With no spend
+    known, a campaign under YOUNG_DAYS stays new. Pure. */
+export const FAIR_X = 3;
 export function spentLife(c) {
   const own = c && c.d14 && num(c.d14.spend);
   if (own != null) return own;
@@ -174,8 +175,8 @@ export function isNewCampaign(c, age, G) {
   if (dropOf(c, age, G)) return true;
   if (age == null || age >= YOUNG_DAYS) return false;
   const spent = spentLife(c), line = G && num(G.cpaLine);
-  const fair = age >= FAIR_DAYS && spent != null && line > 0 && spent >= FAIR_X * line;
-  return !fair;
+  if (spent == null || !(line > 0)) return true;
+  return spent < FAIR_X * line;
 }
 /** A drop: flagged, listed in the brand's drop campaigns, or named one and under DROP_DAYS old. Pure. */
 export const isDrop = dropOf;

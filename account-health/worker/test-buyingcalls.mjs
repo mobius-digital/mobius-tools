@@ -305,13 +305,11 @@ ok('a creator off cites the read that failed, never the one that held', () => {
 
 console.log(`\n${pass} passed`);
 
-ok('new campaign = a fair read, not just days: 3 days AND 3x the goal cost of a sale spent ends the protection', async () => {
+ok('new campaign = spend only: protected until it has spent 3x the goal cost of a sale, days do not matter', async () => {
   const { isNewCampaign } = await import('./src/buyingcalls.js');
   const G = { cpaLine: 100 };
-  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 300 } }, 3, G), false, '$100 goal, $100 a day: read on day 3');
-  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 200 } }, 3, G), true, 'day 3, only 2x spent: still new');
-  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 900 } }, 2, G), true, 'under 3 days: still new');
-  assert.equal(isNewCampaign({ id: 'a', name: 'Test' }, 10, G), true, 'no spend known: days decide');
-  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 50 } }, 20, G), false, 'past 14 days: read');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 300 } }, 1, G), false, '$300 on a $100 goal: read, even on day 1');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 200 } }, 10, G), true, '2x spent on day 10: still new');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Test' }, 5, G), true, 'no spend known: new');
   assert.equal(isNewCampaign({ id: 'a', name: 'Fall Drop', d14: { spend: 9000 } }, 10, G), true, 'a drop stays protected');
 });
