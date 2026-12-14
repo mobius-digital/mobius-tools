@@ -35,6 +35,19 @@ export function planForMonth(goalsJson, ym) {
   return covers ? { sales: num(d.sales), spend: num(d.spend) } : null;
 }
 
+/* The month's store MER goal (goals_json[ym].amer, the key the Plan page saves the month's Store MER goal under; Cole
+   12-07 naming), by the same month rule as planForMonth: the month's own key, else "default" while it still covers
+   the month. null when the month has no explicit MER goal. Pure. */
+export function merGoalForMonth(goalsJson, ym) {
+  let g = goalsJson;
+  if (typeof g === 'string') { try { g = JSON.parse(g); } catch { g = null; } }
+  if (!g || typeof g !== 'object' || !/^\d{4}-\d{2}$/.test(ym || '')) return null;
+  const own = g[ym];
+  if (own && typeof own === 'object' && own.sales != null) return num(own.amer) > 0 ? +own.amer : null;
+  if (!planForMonth(g, ym)) return null;
+  return num(g.default && g.default.amer) > 0 ? +g.default.amer : null;
+}
+
 /** The month's plan for the month holding `day`. The brand record's goals_json answers for any month; the client
     read's goals (which always carry the CURRENT month) only stand in when the record has no goals_json and `day`
     is in the current month, so a past report never prints this month's plan. */

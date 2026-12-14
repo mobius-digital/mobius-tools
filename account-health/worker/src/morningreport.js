@@ -438,7 +438,7 @@ export async function buildMorningReport(env, d, { today = d.centralDate(), at }
     const empty = { sales: null, spend: null, mer: null, orders: null, new_customers: null, cac: null, aov: null, cpc: null, cvr: null, sessions: null, budget_pct: null, scope: 'all' };
     cols = cols || W.cols.map(() => ({ ...empty }));
     rows.push({
-      act_id: a.act_id, name: a.name, goal_mer: goalMer(null, a), break_even: breakEvenOf(a),
+      act_id: a.act_id, name: a.name, goal_mer: goalMer(null, a, today.slice(0, 7)), break_even: breakEvenOf(a),
       scope: cols.every(c => c.sales == null || c.scope === 'web') && cols.some(c => c.sales != null) ? 'web' : 'all',
       cols, days14: d14 || [], top_ads: R.attr[a.act_id] ? topAds(a, R) : null,
       launches_today: R.cards ? (R.cards[a.act_id] || []).filter(c => c.day === today).map(c => ({ id: c.id, title: clip(`${c.num ? `#${c.num} ` : ''}${c.title || ''}`, 120), ads: c.ads, state: c.board_stage || c.stage || null })) : null,
@@ -451,7 +451,7 @@ export async function buildMorningReport(env, d, { today = d.centralDate(), at }
   if (luckyAcct && series[luckyAcct.act_id]) {
     try {
       const S = series[luckyAcct.act_id];
-      lucky.website = { cols: W.cols.map(c => { const x = colOf(S, c, d); return { sales: x.sales, orders: x.orders, mer: x.mer, scope: x.scope }; }), goal_mer: goalMer(null, luckyAcct), break_even: breakEvenOf(luckyAcct), days14: days14(S) };
+      lucky.website = { cols: W.cols.map(c => { const x = colOf(S, c, d); return { sales: x.sales, orders: x.orders, mer: x.mer, scope: x.scope }; }), goal_mer: goalMer(null, luckyAcct, today.slice(0, 7)), break_even: breakEvenOf(luckyAcct), days14: days14(S) };
       const at2 = R.attr[luckyAcct.act_id];
       lucky.ads = { date: y, spend: S.day(y).spend, sales: at2 && at2.length ? at2.reduce((t, r) => t + (+r.orders || 0), 0) : null,
         revenue: at2 && at2.length ? at2.reduce((t, r) => t + (+r.revenue || 0), 0) : null, top: at2 ? topAds(luckyAcct, R) : null };
