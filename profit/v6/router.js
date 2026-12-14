@@ -153,6 +153,7 @@ export const BUILT = new Set([
   'notes/index',
   'plan/pace',
   'plan/profit',
+  'plan/breakeven',
   'plan/calendar',
   'whats-new/index',
 ]);

@@ -71,7 +71,7 @@ await ok('every number area with tabs opens on Overview', () => v7(() => {
     /* Production and Library left Creative; Calendar left Plan */
     /* the tab cuts (Dec 10 2026): Themes and Wearing out live inside All ads */
     assert.deepEqual(M.lineOf('creative').tabs.map(t => t.id), ['overview', 'what-works', 'best', 'tests']);
-    assert.deepEqual(M.lineOf('plan').tabs.map(t => t.id), ['pace', 'profit']);
+    assert.deepEqual(M.lineOf('plan').tabs.map(t => t.id), ['pace', 'profit', 'breakeven']);
     assert.match(M.lineOf('creative').text, /every platform/);
   } finally { M.setFeatures({}); }
 }));
