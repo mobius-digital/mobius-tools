@@ -255,7 +255,7 @@ export async function frameRetry(env, d = {}) {
   const rows = (await env.DB.prepare(`SELECT id, frame_json FROM p_br_batch WHERE frame_json LIKE '%"pending":["%' LIMIT 20`).all().catch(() => ({ results: [] }))).results || [];
   const out = {};
   /* ten minutes after the last try, so a sync still running in waitUntil is never doubled */
-  for (const r of rows.filter(x => (safeJson(x.frame_json, {})?.at || 0) < Date.now() - (d.anyAge ? 0 : 600e3)).slice(0, 5))
+  for (const r of rows.filter(x => d.anyAge || (safeJson(x.frame_json, {})?.at || 0) < Date.now() - 600e3).slice(0, 5))
     out[r.id] = await frameSync(env, d, r.id, []).catch(e => ({ error: e.message }));
   return out;
 }
