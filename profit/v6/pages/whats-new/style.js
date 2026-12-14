@@ -64,6 +64,16 @@ export const CSS = `
 .wn-go.sm { min-height: 36px; margin-top: 12px; padding: 0 14px; font-size: var(--t1); }
 @media (max-width: 767px), (pointer: coarse) { .wn-go.sm { min-height: 44px; } }
 
+/* an item's picture: the app's own screen, after the text, at most 760 wide and 460 tall, tap for full size */
+.wn-pic { display: block; margin: 16px 0 0; padding: 0; width: 100%; max-width: 760px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface-b); cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: border-color var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
+.wn-pic img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: cover; object-position: top center; }
+.wn-pic.phone { width: 260px; max-width: 100%; }
+.wn-pic.phone img { max-height: none; }
+.wn-pic:active { transform: scale(.99); }
+@media (hover: hover) { .wn-pic:hover { border-color: var(--line-strong); } }
+.wn-pic + .wn-bul { margin-top: 16px; }
+
 /* small items: tiles two across inside the card */
 .wn-small { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 8px 2px 2px; }
 @media (min-width: 700px) { .wn-small { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -74,5 +84,5 @@ export const CSS = `
 
 .wn :focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
 @media (max-width: 599px) { .wn-rel { padding: 8px; } .wn-rel-h { padding: 12px 10px 4px; } .wn-item { padding: 18px 10px; } .wn-tile { padding: 16px; } }
-@media (prefers-reduced-motion: reduce) { .wn-go .ic, .wn-rd, .wn-go { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .wn-go .ic, .wn-rd, .wn-go, .wn-pic { transition: none; } }
 `;

@@ -8,6 +8,8 @@
             cannot do); 'owner' = the owner only. A client login and See as client never see team or owner items.
      small  a short item: drawn in the two-across grid under the release's main items.
      link   a line id from menu.js and one of its tabs; tests/whatsnew.mjs fails on a line that does not exist.
+     img    set from PICS below: { w, h, alt, phone }. The files are img/whatsnew/<date>-<id>-light.webp and -dark.webp,
+            taken from the sample world by tools/whatsnew-shots.mjs (which prints w and h). Never a mock or a hand edit.
    Words: short, plain, American English, no em dashes, no exclamation marks, no Title Case (tests/whatsnew.mjs).
    Write only what shipped (git log on main). Add a new release on top. */
 
@@ -15,6 +17,31 @@ import { APP_NAME } from './config.js';
 import { lineOf, canOpen } from './menu.js';
 
 export const RELEASES = [
+  {
+    date: '2026-12-13',
+    title: 'Where buyers go next, and plainer titles',
+    items: [
+      { id: 'customers-flow', tag: 'New', where: 'Customers > What they buy next', title: 'A flow chart of what first-time buyers buy next',
+        text: 'The top of What they buy next is a flow chart: what people bought first on the left, what they bought in their second and third orders to the right. The thicker the band, the more people took that path.',
+        bullets: [
+          ['Follow one product.', 'Pick a first product and its paths light up, and the columns under the chart follow those people.'],
+          ['Chart or table.', 'The switch in the card corner flips to the old table of paths.'],
+          ['On a phone.', 'The chart becomes a list, so nothing is too small to read.'],
+        ],
+        link: { line: 'customers', tab: 'paths' } },
+      { id: 'repeat-color', tag: 'Improved', where: 'Customers > Repeat buyers', title: 'Repeat buyers in color',
+        text: 'First, second and third or later orders are now shades of orange instead of gray, so the second order stands out. Solid still means a click came first, striped means no click.',
+        link: { line: 'customers', tab: 'repeat' } },
+      { id: 'plain-titles', tag: 'Improved', where: 'Every page', title: 'Every tab says what it answers',
+        text: 'Each tab has its own plain title, like Meta ads, Store sales or Who comes back to buy again, instead of the area name on every tab.',
+        bullets: [
+          ['All time.', 'A card that ignores the dates you picked shows a lock on its dates, and says which window it uses when you point at it.'],
+          ['Phones.', 'The top of the page takes less room, so the first number sits higher, and the bar no longer jumps as you scroll.'],
+          ['Top bar.', 'On a medium screen, Data only and Suggestions move into the ⋯ menu, so every button stays on screen.'],
+        ],
+        link: { line: 'store', tab: 'sales' } },
+    ],
+  },
   {
     date: '2026-12-10',
     title: 'A new menu',
@@ -53,8 +80,8 @@ export const RELEASES = [
       { id: 'backoffice', tag: 'New', who: 'owner', where: 'Agency > Back office', title: `See what breaks, and whether ${APP_NAME} is up`,
         text: 'Every error anyone hits on a screen or in the engine is listed once, with how often, who and where. Mark one fixed and it opens again if it comes back.',
         bullets: [
-          ['Uptime.', `${APP_NAME} is checked every 10 minutes from outside. You get a message the moment it goes down, and every outage is listed.`],
-          ['Step 1.', 'Releases and undo, job alarms, and usage come next on the same page.'],
+          ['Uptime.', `${APP_NAME} is checked every 10 minutes from outside, and every outage is listed on the page.`],
+          ['More on the same page.', 'Scheduled jobs, releases with roll back, who uses what, and the Claude bill.'],
         ],
         link: { line: 'backoffice', tab: 'index' } },
       { id: 'alerts-deck', tag: 'New', who: 'team', where: 'Agency > Automations and Reports > Monthly', title: 'Two new alerts, and the monthly report as slides',
@@ -118,12 +145,12 @@ export const RELEASES = [
           ['Bought together.', 'The products people buy in one order, the AOV of those orders, and what is added most alongside any product you pick. By product or by product type.'],
         ],
         link: { line: 'store', tab: 'offers' } },
-      { id: 'customers-lifecycle', tag: 'New', where: 'Customers', title: 'Lifecycle, retention, product paths and groups',
-        text: 'Customers now has four new tabs after the Overview. They read every paying order in Triple Whale’s order history, and say how each order started: an ad click, an email or SMS click, or no click.',
+      { id: 'customers-lifecycle', tag: 'New', where: 'Customers', title: 'Lifecycle, retention, what they buy next and groups',
+        text: 'Customers has new views after the Overview, now in Repeat buyers, What they buy next and Groups. They read every paying order in Triple Whale’s order history, and say how each order started: an ad click, an email or SMS click, or no click.',
         bullets: [
           ['Lifecycle.', 'Orders split into first, second and third or more, solid when an ad or email click came first and striped when not. Then look closer at first-time customers, returning customers, time between orders and winbacks.'],
           ['Retention.', 'How many first-time buyers order again by each week, with 1, 3, 6 and 12 months marked, and a shaded table by the month they first bought.'],
-          ['Product paths.', 'What people buy first, second and third. Pick a first product to see what those who came back bought next.'],
+          ['What they buy next.', 'What people buy first, second and third. Pick a first product to see what those who came back bought next.'],
           ['Groups.', 'Every customer in one plain group, like Best customers or Slipping away, with the change on the period before and who moved in and out.'],
         ],
         link: { line: 'customers', tab: 'repeat' } },
@@ -297,6 +324,38 @@ export const RELEASES = [
 /** A client login, or the owner seeing the app as a client. */
 export const isClientView = v => !!v && (v.role === 'client' || !!v.asClient);
 /** Can this viewer see this item? */
+
+/* The pictures, by item id. w and h are the file's pixels (tests/whatsnew.mjs checks them); alt says what is shown.
+   phone: a narrow phone picture, drawn smaller. Retake with: node tools/whatsnew-shots.mjs <id> */
+export const PICS = {
+  'customers-flow': { w: 1600, h: 1094, alt: 'Flow chart: first products on the left, bands running to second and third orders on the right.' },
+  'repeat-color': { w: 1600, h: 733, alt: 'Orders by order number as one orange bar: 117 first orders, then second and third orders in deeper shades.' },
+  'plain-titles': { w: 780, h: 1560, phone: true, alt: 'A phone showing the Store sales page with its plain title and a slimmer top bar.' },
+  'tab-cuts': { w: 1600, h: 376, alt: 'The Customers page title with four tabs: Overview, Repeat buyers, What they buy next and Groups.' },
+  'menu-v2': { w: 576, h: 1280, phone: true, alt: 'The side menu with Home on top, then the Numbers group and the Work group.' },
+  'home-one-card': { w: 1600, h: 1129, alt: 'The Home card with store sales, ad spend, MER and cost per new customer above a daily bar chart.' },
+  'backoffice': { w: 1600, h: 914, alt: 'Back office with the Errors list, each error with times, who and when, and the Uptime card under it.' },
+  'alerts-deck': { w: 1600, h: 1200, alt: 'Your automations: each rule written as a sentence, with what it last did and an on or off switch.' },
+  'tests-card': { w: 1600, h: 902, alt: 'A test card for Hook A vs B with its question, a Ready to read pill and the spend and sales of each side.' },
+  'ads-over-time': { w: 1600, h: 960, alt: 'Ad sales by channel, by day: one line for Meta and one for Google Ads over the last week.' },
+  'list-growth': { w: 1600, h: 813, alt: 'New email subscribers by day as stacked bars, split by sign-up forms, checkout, other apps and imports.' },
+  'together-amazon': { w: 1600, h: 1200, alt: 'Most bought together: pairs of products with a bar for how many orders had both.' },
+  'card-habits': { w: 1600, h: 735, alt: 'The Sales with a discount card with its one line answer at the top and its dates in the corner.' },
+  'creative-all-platforms': { w: 1600, h: 1200, alt: 'Creative overview with spend by platform, Meta and Google, and the best ads from any platform in one list.' },
+  'email-themes': { w: 1600, h: 625, alt: 'Sends by offer: a table of offers with recipients, open rate, click rate and sales per send.' },
+  'store-offers': { w: 1600, h: 1046, alt: 'Discount depth: bars for full price and each discount size, then a table of sales at each depth.' },
+  'customers-lifecycle': { w: 1600, h: 1200, alt: 'The come-back curve: 10% of first-time buyers order again within a month, 29% within 12 months.' },
+  'daily-in-app': { w: 1600, h: 790, alt: 'The daily report in the app: week to date and month so far, each with sales, spend, MER and cost per new customer.' },
+  'checkin': { w: 1600, h: 867, alt: 'Buying check-in: today so far against a normal day, then each campaign budget with how much is spent.' },
+  'morning': { w: 1040, h: 762, alt: 'One brand in the morning report: MER today, this week and this month, with how much of the budget is spent.' },
+};
+for (const r of RELEASES) for (const i of r.items) if (PICS[i.id]) i.img = { ...PICS[i.id], date: r.date };
+
+/** The address of an item's picture in one theme ('light' | 'dark'). The size rides along so a retake is not cached. */
+export const picUrl = (it, theme) => it.img
+  ? new URL(`./img/whatsnew/${it.img.date}-${it.id}-${theme === 'dark' ? 'dark' : 'light'}.webp?v=${it.img.w}x${it.img.h}`, import.meta.url).href
+  : null;
+
 export function canSeeItem(item, viewer) {
   const who = (item && item.who) || 'all';
   if (who === 'all') return true;
