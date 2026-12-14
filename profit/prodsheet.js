@@ -319,10 +319,49 @@ const xhrJson = (method, url, body, { type, tok, onProgress } = {}) => new Promi
   x.onerror = () => rej(new Error('The connection dropped. Try again.'));
   x.send(body);
 });
+/* the file's size (9x16, 4x5...) read in the browser before it goes up, so the review can show sizes as a toggle
+   (2026-12-13). The worker measures pictures too; a video only gets its size here. '' when it cannot be read. */
+const ASPECT_OF = [['9x16', 9 / 16], ['4x5', 4 / 5], ['2x3', 2 / 3], ['1x1', 1], ['191x1', 1.91], ['16x9', 16 / 9]];
+const aspectOf = file => new Promise(res => {
+  const t = (file.type || '').split('/')[0], done = (w, h) => { let best = '', d = 1; if (w > 0 && h > 0) for (const [k, r] of ASPECT_OF) { const x = Math.abs(Math.log((w / h) / r)); if (x < d) { d = x; best = k; } } res(d <= 0.04 ? best : ''); };
+  if (t !== 'image' && t !== 'video') return res('');
+  const url = URL.createObjectURL(file), end = (w, h) => { URL.revokeObjectURL(url); done(w, h); };
+  const timer = setTimeout(() => end(0, 0), 4000);
+  if (t === 'image') { const i = new Image(); i.onload = () => { clearTimeout(timer); end(i.naturalWidth, i.naturalHeight); }; i.onerror = () => { clearTimeout(timer); end(0, 0); }; i.src = url; }
+  else { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => { clearTimeout(timer); end(v.videoWidth, v.videoHeight); }; v.onerror = () => { clearTimeout(timer); end(0, 0); }; v.src = url; }
+});
+/* A video's poster frame (2026-12-13): the review grids show it and load the video only when it is opened. Made in the
+   browser (a Worker cannot read video): from the file being uploaded, or, for a video uploaded before, from the video
+   when the team opens the card. Best effort: a failure leaves the plain play tile. */
+const postPoster = async (H, fid, blob) => {
+  if (!blob) return false;
+  const r = await fetch(`${H.AH_URL}/api/production/poster?file=${encodeURIComponent(fid)}`, { method: 'POST', headers: { Authorization: 'Bearer ' + H.S.tok, 'Content-Type': blob.type || 'image/jpeg' }, body: blob }).catch(() => null);
+  return !!(r && r.ok);
+};
+const POSTERED = new Set();
+async function fillPosters(H, files) {
+  if (!window.ReviewUI || !window.ReviewUI.frameOf) return 0;
+  let n = 0;
+  for (const f of (files || []).filter(x => x.kind === 'version' && x.video && !x.thumb && !POSTERED.has(x.id)).slice(0, 12)) {
+    POSTERED.add(f.id);
+    if (await postPoster(H, f.id, await window.ReviewUI.frameOf(f.url).catch(() => null))) n++;
+  }
+  return n;
+}
 async function upload(H, id, file, kind, onProgress = () => {}) {
+  const r = await uploadRaw(H, id, file, kind, onProgress);
+  const f = r && r.file;
+  if (f && f.video && kind === 'version' && window.ReviewUI && window.ReviewUI.frameOf) {
+    const b = await window.ReviewUI.frameOf(file).catch(() => null);
+    if (await postPoster(H, f.id, b)) POSTERED.add(f.id);
+  }
+  return r;
+}
+async function uploadRaw(H, id, file, kind, onProgress = () => {}) {
   const tok = H.S.tok;
+  const aspect = kind === 'version' ? await aspectOf(file).catch(() => '') : '';
   const type = file.type || ({ mov: 'video/quicktime', mp4: 'video/mp4', webm: 'video/webm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif' }[(file.name || '').split('.').pop().toLowerCase()] || 'application/octet-stream');
-  const q = `id=${encodeURIComponent(id)}&kind=${kind}&name=${encodeURIComponent(file.name || kind)}`;
+  const q = `id=${encodeURIComponent(id)}&kind=${kind}&name=${encodeURIComponent(file.name || kind)}${aspect ? `&aspect=${aspect}` : ''}`;
   if (file.size <= ONE_SHOT) return xhrJson('POST', `${H.AH_URL}/api/production/upload?${q}`, file, { type, tok, onProgress: (l, t) => onProgress(l / Math.max(1, t)) });
   const st = await xhrJson('POST', `${H.AH_URL}/api/production/upload/start?${q}&type=${encodeURIComponent(type)}&size=${file.size}`, null, { tok });
   const PART = st.part || 24 * 1024 * 1024, total = Math.ceil(file.size / PART);
@@ -341,7 +380,7 @@ async function upload(H, id, file, kind, onProgress = () => {}) {
   };
   await Promise.all(Array.from({ length: Math.min(3, total) }, worker));
   onProgress(1);
-  const res = await fetch(`${H.AH_URL}/api/production/upload/finish`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, key: st.key, uploadId: st.uploadId, parts, name: file.name, type, size: file.size, kind }) });
+  const res = await fetch(`${H.AH_URL}/api/production/upload/finish`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, key: st.key, uploadId: st.uploadId, parts, name: file.name, type, size: file.size, kind, ...(aspect ? { aspect } : {}) }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || j.error) throw new Error(j.error || `Upload failed (${res.status}).`);
   return j;
@@ -369,6 +408,7 @@ async function open(H, id, opts = {}) {
     }
   };
   try { await Promise.all([reload(), photosP]); } catch (e) { host.innerHTML = `<p class="ps-err">${esc(e.message || 'Could not open the card.')}</p>`; return; }
+  if (!T.client) fillPosters(H, T.data.files).catch(() => {});   // videos uploaded before posters existed get one now, quietly
   const changed = () => { if (opts.onChange) opts.onChange(); };
   const c = () => T.data.card;
   const fileUrl = fid => (T.data.files.find(f => f.id === fid) || {}).url || '';
@@ -527,7 +567,7 @@ async function open(H, id, opts = {}) {
       const cards = a.carousel ? a.cards.map(c => ({ k: c.k, f: T.data.files.find(f => f.id === c.file_id) })).filter(c => c.f) : null;
       const st = STAT[a.status] || STAT.review;
       const asking = T.asking === a.file_id;
-      const media = top.video ? `<video src="${esc(top.url)}#t=0.5" muted preload="metadata" playsinline></video>` : `<img src="${esc(top.thumb || top.url)}" alt="" loading="lazy" decoding="async">`;
+      const media = top.video && !top.thumb ? `<video src="${esc(top.url)}#t=0.5" muted preload="metadata" playsinline></video>` : `<img src="${esc(top.thumb || top.url)}" alt="" loading="lazy" decoding="async">`;
       const by = a.status !== 'review' && a.by ? `${a.status === 'approved' ? 'Approved' : 'Sent back'} by ${a.by}${a.at ? `, ${short(a.at)}` : ''}` : `${T.client ? '' : `${top.by || 'Someone'}, `}${short(top.created_at)}`;
       const owner = !T.client && k.owner ? ` ${esc(k.owner.split(' ')[0])} gets it in Slack.` : '';
       let acts = '';
@@ -546,7 +586,7 @@ async function open(H, id, opts = {}) {
       const dlc = cards ? `<button type="button" class="ps-btn ghost" data-dlcar="${esc(a.ad)}" title="Download every card" style="flex:0 0 auto">${'<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></svg>'}Download ${cards.length}</button>` : dl;
       acts += `<div class="row">${ship}${dlc}</div>`;
       if (cards) return `<article class="ps-ad">
-        <div class="ps-pv car" role="group" aria-label="${esc(adLabel(a.ad))}, ${cards.length} cards in swipe order">${cards.map(c => `<button type="button" class="cd" data-open="${esc(c.f.id)}" aria-label="Open card ${c.k} to review">${c.f.video ? `<video src="${esc(c.f.url)}#t=0.5" muted preload="metadata" playsinline></video>` : `<img src="${esc(c.f.thumb || c.f.url)}" alt="" loading="lazy" decoding="async">`}<span class="ov">Card ${c.k}</span></button>`).join('')}
+        <div class="ps-pv car" role="group" aria-label="${esc(adLabel(a.ad))}, ${cards.length} cards in swipe order">${cards.map(c => `<button type="button" class="cd" data-open="${esc(c.f.id)}" aria-label="Open card ${c.k} to review">${c.f.video && !c.f.thumb ? `<video src="${esc(c.f.url)}#t=0.5" muted preload="metadata" playsinline></video>` : `<img src="${esc(c.f.thumb || c.f.url)}" alt="" loading="lazy" decoding="async">`}<span class="ov">Card ${c.k}</span></button>`).join('')}
           <span class="ov" style="top:10px;left:10px;z-index:1">${esc(adLabel(a.ad))}</span>
           <span class="ov" style="top:10px;right:10px;z-index:1">Carousel · ${cards.length} cards</span>
           ${a.open ? `<span class="ov" style="bottom:10px;right:10px;z-index:1">${a.open} open note${a.open === 1 ? '' : 's'}</span>` : ''}</div>
@@ -950,9 +990,10 @@ async function review(H, id, opts = {}) {
   const k = data.card;
   const label = ad => ad ? `Ad ${ad}` : 'The ad';
   /* every ad of the test goes in (the strip along the bottom); the file asked for picks where it opens */
-  const adsOf = d => (d.ads || []).map(a => a.carousel
-    ? { ad: a.ad, label: `${label(a.ad)}, carousel`, status: a.status, by: a.by, carousel: true, files: a.cards.map(c => { const f = d.files.find(x => x.id === c.file_id); return f && { ...f, card: c.k }; }).filter(Boolean) }
-    : { ad: a.ad, label: label(a.ad), status: a.status, by: a.by, files: d.files.filter(f => f.kind === 'version' && (f.ad || '') === a.ad) });
+  /* every file of the ad goes in (2026-12-13): review-ui.js sorts them into slides, sizes and versions; an old Carousel
+     card's cards keep their place by `card`. One call for the whole ad, on its file_id. */
+  const adsOf = d => (d.ads || []).map(a => ({ ad: a.ad, label: label(a.ad), status: a.status, by: a.by, file_id: a.file_id, carousel: !!a.carousel,
+    files: d.files.filter(f => f.kind === 'version' && (f.ad || '') === a.ad).map(f => { const c = (a.cards || []).find(x => x.file_id === f.id); return c ? { ...f, card: c.k } : f; }) }));
   const canDecide = d => client ? (d.card.needs_client === 'ad' || !!d.card.client_sent_at) : true;
   const startFile = opts.version && data.files.find(f => f.id === opts.version);
   const fail = r => { if (r && r.error) throw new Error(r.error); return r; };

@@ -72,7 +72,7 @@ let ensured = false;
 export async function ensureWork(env) {
   if (ensured) return;
   /* one read says whether every column is there (2026-10-14, Cole: opening a card felt slow); the ALTERs run only when it is not */
-  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d, (SELECT edited_at FROM p_work_comment LIMIT 1) e, (SELECT locus_edits FROM p_br_batch LIMIT 1) f, (SELECT src FROM p_work_file LIMIT 1) g`).first().then(() => true).catch(() => false);
+  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d, (SELECT edited_at FROM p_work_comment LIMIT 1) e, (SELECT locus_edits FROM p_br_batch LIMIT 1) f, (SELECT src FROM p_work_file LIMIT 1) g, (SELECT aspect FROM p_work_file LIMIT 1) h`).first().then(() => true).catch(() => false);
   if (probe) { ensured = true; return; }
   await ensureBoard(env);
   for (const c of ['brief_json TEXT', 'brief_at TEXT', 'brief_hash TEXT', 'launch_on TEXT', 'needs_client TEXT', 'client_sent_at TEXT', 'client_due TEXT', 'approved_by TEXT', 'approved_at TEXT', 'share_token TEXT'])
@@ -92,6 +92,8 @@ export async function ensureWork(env) {
      brief page was first read from (brief_from), and where an imported file came from (p_work_file.src = asana:<gid>) */
   for (const c of ['locus_edits TEXT', 'brief_from TEXT']) await env.DB.prepare(`ALTER TABLE p_br_batch ADD COLUMN ${c}`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN src TEXT`).run().catch(() => {});
+  /* 2026-12-13 (slots): which slide of a carousel a file is, and its size ("9x16"), from the upload or the picture itself */
+  for (const c of ['slide INTEGER', 'aspect TEXT', 'poster INTEGER']) await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN ${c}`).run().catch(() => {});
   ensured = true;
 }
 
@@ -729,6 +731,14 @@ export async function serveFile(request, env, url, fid, CORS = {}) {
   const f = await fileRowOf(env, fid);
   if (!f || f.deleted_at || !env.MEDIA) return new Response('Not found', { status: 404, headers: CORS });
   const w = +url.searchParams.get('w') || 0;
+  /* a video's ?w=600 is its poster frame (2026-12-13): grids show it and load the video only when it is opened */
+  if (w === 600 && /^video\//.test(f.mime || '') && url.searchParams.get('dl') !== '1') {
+    const p = await env.MEDIA.get(posterKey(f)).catch(() => null);
+    if (!p) return new Response('No poster yet', { status: 404, headers: CORS });
+    const h = new Headers(CORS);
+    h.set('Content-Type', (p.httpMetadata && p.httpMetadata.contentType) || 'image/webp'); h.set('Content-Length', String(p.size)); h.set('Cache-Control', 'private, max-age=86400, immutable');
+    return new Response(p.body, { status: 200, headers: h });
+  }
   if (PIC_SIZES.includes(w) && sizable(f.mime) && url.searchParams.get('dl') !== '1') {
     const pic = await sizedPic(env, f, w);
     if (pic) {
@@ -753,6 +763,33 @@ export async function serveFile(request, env, url, fid, CORS = {}) {
   return new Response(obj.body, { status: 200, headers: h });
 }
 
+const posterKey = f => `${f.r2_key}.poster`;
+/** POST /api/production/poster?file=<id> with a frame of the video as the body (JPEG / PNG / WebP, 1MB max): kept as the
+ *  video's poster, 600 wide WebP when the Images binding can make it. The browser makes the frame (from the file it is
+ *  uploading, or from the video when the team opens the card), because a Worker cannot read a video (2026-12-13). */
+export async function savePoster(request, env, url) {
+  await ensureWork(env);
+  const fid = String(url.searchParams.get('file') || '');
+  const f = await env.DB.prepare(`SELECT id, r2_key, mime, deleted_at FROM p_work_file WHERE id = ?1`).bind(fid).first();
+  if (!f || f.deleted_at) throw err(404, 'That file is gone.');
+  if (!/^video\//.test(f.mime || '')) throw err(400, 'Only a video gets a poster.');
+  const type = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
+  if (!/^image\/(jpeg|png|webp)$/.test(type)) throw err(400, 'Send the frame as a JPEG, PNG or WebP.');
+  const buf = await request.arrayBuffer();
+  if (!buf.byteLength || buf.byteLength > 1024 * 1024) throw err(413, 'The frame must be under 1MB.');
+  let out = buf, ct = type;
+  if (env.IMAGES) {
+    try {
+      const r = (await env.IMAGES.input(new Response(buf).body).transform({ width: 600, fit: 'scale-down' }).output({ format: 'image/webp', quality: 78 })).response();
+      const b = await r.arrayBuffer();
+      if (b.byteLength) { out = b; ct = 'image/webp'; }
+    } catch {}
+  }
+  await env.MEDIA.put(posterKey(f), out, { httpMetadata: { contentType: ct } });
+  await env.DB.prepare(`UPDATE p_work_file SET poster = 1 WHERE id = ?1`).bind(f.id).run();
+  return { ok: true, file_id: f.id, bytes: out.byteLength };
+}
+
 const playable = mime => /^(image\/(png|jpe?g|gif|webp|avif)|video\/(mp4|webm))$/i.test(mime || '') || /^video\/quicktime$/i.test(mime || '');
 async function filesOf(env, origin, ids) {
   if (!ids.length) return [];
@@ -761,8 +798,10 @@ async function filesOf(env, origin, ids) {
   return Promise.all(rows.map(async f => {
     const u = await fileUrl(env, origin, f.id), pic = sizable(f.mime);
     /* thumb = 600 wide for cards and strips, view = 1600 wide for the viewer (notes are stored 0..1, so a resized picture lines up), url = the original */
+    const sl = f.kind === 'version' ? slotOf(f) : null;
     return { id: f.id, batch_id: f.batch_id, kind: f.kind, version: f.version, ad: f.ad || '', name: f.name, mime: f.mime, size: f.size, by: f.by_name, created_at: f.created_at,
-      url: f.play_url || u, thumb: pic ? `${u}&w=600` : null, view: pic ? `${u}&w=1600` : (f.play_url || u), download: `${u}&dl=1`, video: /^video\//.test(f.mime || ''), plays: !!f.play_url || playable(f.mime) };
+      ...(sl && sl.slide ? { slide: sl.slide } : {}), ...(sl && sl.aspect ? { aspect: sl.aspect } : {}),
+      url: f.play_url || u, thumb: pic || (f.poster && /^video\//.test(f.mime || '')) ? `${u}&w=600` : null, view: pic ? `${u}&w=1600` : (f.play_url || u), download: `${u}&dl=1`, video: /^video\//.test(f.mime || ''), plays: !!f.play_url || playable(f.mime) };
   }));
 }
 
@@ -798,27 +837,97 @@ export function carouselCards(mine) {
   return [...by.entries()].sort((x, y) => x[0] - y[0]).map(([k, f]) => ({ f, k }));
 }
 
+/* SLOTS (2026-12-13, Dartee card 460: "can Locus show carousels as slides people swipe through, so versions can actually
+ * be versions"). One ad can hold several SLIDES (a carousel) and several SIZES (a 9x16 and a 4x5 of the same video). A
+ * file says what it is by, in order: the `slide` / `aspect` saved with the upload (sent by the uploader, or the picture's
+ * own width and height read at upload), else its name ("slide 3", "card 3 of 6", "9x16", "4x5", "45", "916", "square",
+ * "story"). Only a newer upload of the SAME slide and size is a new version (a fix); Compare works inside one slot. */
+const SIZE_IN_NAME = /(?<![\d.])(9|4|1|16|2)\s*[x:×]\s*(16|5|1|9|3)(?![\d.])/gi;
+const SHORT_SIZE = /(?<=[a-z]\d{0,3})[-_](916|45|11|169)$/i;
+export const ASPECTS = [['9x16', 9 / 16], ['2x3', 2 / 3], ['4x5', 4 / 5], ['1x1', 1], ['191x100', 1.91], ['16x9', 16 / 9]];
+/** "9x16" for a width and height, when the picture is within 4% of a known ad size; else '' (an odd size stays unlabelled). */
+export function aspectOfWH(w, h) {
+  if (!(w > 0 && h > 0)) return '';
+  const r = w / h, hit = ASPECTS.map(([k, v]) => [k, Math.abs(r / v - 1)]).sort((a, b) => a[1] - b[1])[0];
+  return hit[1] <= 0.04 ? hit[0] : '';
+}
+/** A size written by hand ("9:16", "4x5", "9x16"): the same keys, or ''. */
+export function aspectPick(v) {
+  const m = /^\s*(\d{1,4})\s*[x:×]\s*(\d{1,4})\s*$/i.exec(String(v || ''));
+  if (!m) return '';
+  const k = `${+m[1]}x${+m[2]}`;
+  return ASPECTS.some(([a]) => a === k) ? k : aspectOfWH(+m[1], +m[2]);
+}
+/** The size a file name says: "V3 9x16.mp4", "S1 quote 4:5.jpg", "UD-V1-916.mp4", "UD-V1-45.mp4", "square", "story". */
+export function aspectOfName(name) {
+  const b = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '');
+  const m = /(?<![\d.])(9|4|1|16|2)\s*[x:×]\s*(16|5|1|9|3)(?![\d.])/i.exec(b);
+  if (m) { const k = `${m[1]}x${m[2]}`; if (ASPECTS.some(([a]) => a === k)) return k; }
+  const t = SHORT_SIZE.exec(b);   // the house short form at the very end: "UD-V1-916", "UD-V1-45" (never "460-11": a number first)
+  if (t) return { 916: '9x16', 45: '4x5', 11: '1x1', 169: '16x9' }[t[1]];
+  if (/\b(story|stories|reels?|vertical)\b/i.test(b)) return '9x16';
+  if (/\bsquare\b/i.test(b)) return '1x1';
+  return '';
+}
+/** The slide a file name says: "carousel slide 3", "slide-3", "card 3 of 6" (how Studio names a carousel's cards). */
+export function slideOfName(name) {
+  const c = cardOf(name);
+  if (c) return c.k;
+  const m = /\bslide[\s_-]*(\d{1,2})(?!\d)/i.exec(String(name || ''));
+  return m && +m[1] >= 1 ? +m[1] : 0;
+}
+/** What one file is inside its ad: {slide (0 = not a slide), aspect ('' = not known)}. The saved fields win over the name. */
+export const slotOf = f => ({ slide: +f.slide > 0 ? +f.slide : slideOfName(f.name), aspect: aspectPick(f.aspect) || aspectOfName(f.name) });
+const slotKey = f => { const s = slotOf(f); return `${s.slide}|${s.aspect}`; };
+/** The newest file of every slot of one ad (a re-sent slide or size takes its own place), oldest slot first. */
+export function currentOf(mine) {
+  const by = new Map();
+  for (const f of mine.slice().sort((a, b) => (a.version || 0) - (b.version || 0))) by.set(slotKey(f), f);
+  return [...by.values()];
+}
+
 /** Each ad of the test (48-1, 48-2...) with its newest version and ITS OWN call (2026-10-14 review redesign): the last
  *  approval / change request / reopen on the newest version decides it, so a new upload after a change request is back
  *  to "review". `open` = notes on that version not marked fixed (replies not counted). A carousel card (`opts.carousel`)
- *  makes each ad ONE carousel: `cards` in swipe order, the call on the newest of them, notes counted over every card. */
+ *  makes each ad ONE carousel: `cards` in swipe order, the call on the newest of them, notes counted over every card.
+ *  2026-12-13: an ad whose files are SLIDES ("slide 3") is a carousel on any card, and an ad with several slots (sizes,
+ *  slides) keeps every slot's newest file current (`current`); the call sits on the newest of them, notes count over all. */
 export function adsOf(files, comments, opts = {}) {
   const vs = files.filter(f => f.kind === 'version');
   const ads = [...new Set(vs.map(f => f.ad || ''))];
   const out = ads.map(ad => {
     const mine = vs.filter(f => (f.ad || '') === ad).sort((a, b) => (a.version || 0) - (b.version || 0));
-    const cards = opts.carousel ? carouselCards(mine) : null;
-    const top = cards ? cards.map(c => c.f).sort((a, b) => (a.version || 0) - (b.version || 0)).slice(-1)[0] : mine[mine.length - 1];
-    const ids = new Set(cards ? cards.map(c => c.f.id) : [top.id]);
+    const cur = currentOf(mine);
+    const slides = cur.some(f => slotOf(f).slide > 0);
+    /* a carousel: the cards are the slides (newest file per slide; with two sizes, the slides of the size most of them use) */
+    let cards = null;
+    if (slides) {
+      const per = new Map();
+      for (const f of cur) { const s = slotOf(f); if (!s.slide) continue; if (!per.has(s.aspect)) per.set(s.aspect, []); per.get(s.aspect).push({ f, k: s.slide }); }
+      const best = [...per.values()].sort((a, b) => b.length - a.length)[0];
+      cards = best.sort((a, b) => a.k - b.k);
+    } else if (opts.carousel) cards = carouselCards(mine);
+    const live = cards && !slides ? cards.map(c => c.f) : cur;
+    const top = live.slice().sort((a, b) => (a.version || 0) - (b.version || 0)).slice(-1)[0];
+    const ids = new Set(live.map(f => f.id));
     const calls = comments.filter(c => c.file_id === top.id && ['approval', 'change_request', 'reopen'].includes(c.kind));
     const last = calls[calls.length - 1];
     const status = !last || last.kind === 'reopen' ? 'review' : last.kind === 'approval' ? 'approved' : 'changes';
     const notes = comments.filter(c => ids.has(c.file_id) && !c.parent_id && !c.deleted && !c.deleted_at && ['note', 'change_request'].includes(c.kind));   // a deleted note is never open
+    const sizes = [...new Set(cur.map(f => slotOf(f).aspect).filter(Boolean))];
     return { ad, file_id: top.id, version: top.version, versions: mine.length, status, by: last && status !== 'review' ? last.who : null, at: last && status !== 'review' ? last.created_at : null,
       open: notes.filter(c => !c.fixed).length, notes: notes.length, created_at: top.created_at,
+      ...(live.length > 1 ? { current: live.map(f => f.id) } : {}), ...(sizes.length > 1 ? { sizes } : {}),
       ...(cards ? { carousel: true, cards: cards.map(c => ({ file_id: c.f.id, k: c.k, version: c.f.version })) } : {}) };
   });
   return out.sort((a, b) => String(a.ad).localeCompare(String(b.ad), undefined, { numeric: true }));
+}
+/** The files no current slot uses: older versions of the same slide and size (what the 60-day clean-up may delete). A
+ *  file whose size is not known is only ever replaced by another file of no known size, so a 9x16 is never deleted
+ *  because a 4x5 came later. */
+export function replacedOf(files, opts = {}) {
+  const keep = new Set(adsOf(files, [], opts).flatMap(a => a.carousel && !a.current ? a.cards.map(c => c.file_id) : (a.current || [a.file_id])));
+  return files.filter(f => f.kind === 'version' && !keep.has(f.id));
 }
 
 /** The card's sheet: the brief (one page), the versions, inspiration and inline files, every comment and note. */
@@ -1265,15 +1374,18 @@ export async function decide(env, d, body, who, scope, opts = {}) {
   const latest = body.file_id ? await env.DB.prepare(`SELECT id, version, ad FROM p_work_file WHERE id = ?1 AND batch_id = ?2 AND kind = 'version' AND deleted_at IS NULL`).bind(String(body.file_id), r.id).first()
     : await env.DB.prepare(`SELECT id, version, ad FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND deleted_at IS NULL ORDER BY created_at DESC, rowid DESC LIMIT 1`).bind(r.id).first();
   if (body.file_id && !latest) throw err(400, 'That file is not on this card.');
-  /* A carousel is ONE ad (2026-10-21): any of its cards stands for it, the call lands on its newest card (what adsOf reads). */
+  /* A carousel is ONE ad (2026-10-21): any of its cards stands for it, the call lands on its newest card (what adsOf reads).
+     2026-12-13: the same for every ad with several slots (slides, sizes): any current file stands for the whole ad. */
   const car = isCarousel(r.brief_json);
-  let carAd = null;
-  if (car && latest && !idea) {
-    const fs = (await env.DB.prepare(`SELECT id, kind, version, ad, name, created_at FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND deleted_at IS NULL`).bind(r.id).all()).results || [];
-    carAd = adsOf(fs.map(f => ({ ...f, ad: f.ad || '' })), [], { carousel: true }).find(a => a.cards.some(c => c.file_id === latest.id)) || null;
-    if (carAd) { latest.id = carAd.file_id; latest.version = carAd.version; }
+  let carAd = null, multi = null;
+  if (latest && !idea) {
+    const fs = (await env.DB.prepare(`SELECT id, kind, version, ad, name, slide, aspect, created_at FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND deleted_at IS NULL`).bind(r.id).all()).results || [];
+    const a = adsOf(fs.map(f => ({ ...f, ad: f.ad || '' })), [], { carousel: car }).find(x => x.file_id === latest.id || (x.current || []).includes(latest.id) || (x.cards || []).some(c => c.file_id === latest.id)) || null;
+    if (a && a.carousel) carAd = a; else if (a && a.current) multi = a;
+    if (a && (carAd || multi)) { latest.id = a.file_id; latest.version = a.version; }
   }
-  const what = idea ? 'the idea' : carAd ? `${latest.ad ? latest.ad + ' ' : ''}carousel (${carAd.cards.length} cards)` : latest ? `${latest.ad ? latest.ad + ' ' : ''}v${latest.version}` : 'the ad';
+  const what = idea ? 'the idea' : carAd ? `${latest.ad ? latest.ad + ' ' : ''}carousel (${carAd.cards.length} ${carAd.cards.length === 1 ? 'card' : 'cards'})`
+    : multi ? `${latest.ad || 'the ad'}${multi.sizes ? ` (${multi.sizes.length} sizes)` : ''}` : latest ? `${latest.ad ? latest.ad + ' ' : ''}v${latest.version}` : 'the ad';
   const name = opts.name || (client ? (scope && scope.name) || clean(String(who || '').split('@')[0], 40) || 'Client' : nameOfEmail(who));
   const kind = reset ? 'reopen' : ok ? 'approval' : 'change_request';
   const line = reset ? `Reopened ${what} for review.` : ok ? `Approved ${what}.${text ? ` ${text}` : ''}` : text;
@@ -1301,7 +1413,7 @@ export async function decide(env, d, body, who, scope, opts = {}) {
   /* Where the card goes now, from every ad's own call. */
   let ads = [];
   if (!idea) {
-    const files = (await env.DB.prepare(`SELECT id, kind, version, ad, name, created_at FROM p_work_file WHERE batch_id = ?1 AND deleted_at IS NULL`).bind(r.id).all()).results || [];
+    const files = (await env.DB.prepare(`SELECT id, kind, version, ad, name, slide, aspect, created_at FROM p_work_file WHERE batch_id = ?1 AND deleted_at IS NULL`).bind(r.id).all()).results || [];
     const cs = ((await env.DB.prepare(`SELECT * FROM p_work_comment WHERE batch_id = ?1 ORDER BY created_at, rowid`).bind(r.id).all()).results || []).map(c => commentOut(c, false));
     ads = adsOf(files.map(f => ({ ...f, ad: f.ad || '' })), cs, { carousel: car });
   }
@@ -1357,7 +1469,7 @@ export async function decideMany(env, d, body, who, scope, opts = {}) {
   mustOwn(scope, r);
   let ids = Array.isArray(body.file_ids) ? body.file_ids.map(String) : null;
   if (!ids) {
-    const files = (await env.DB.prepare(`SELECT id, kind, version, ad, name, created_at FROM p_work_file WHERE batch_id = ?1 AND deleted_at IS NULL`).bind(r.id).all()).results || [];
+    const files = (await env.DB.prepare(`SELECT id, kind, version, ad, name, slide, aspect, created_at FROM p_work_file WHERE batch_id = ?1 AND deleted_at IS NULL`).bind(r.id).all()).results || [];
     const cs = ((await env.DB.prepare(`SELECT * FROM p_work_comment WHERE batch_id = ?1 ORDER BY created_at, rowid`).bind(r.id).all()).results || []).map(c => commentOut(c, false));
     ids = adsOf(files.map(f => ({ ...f, ad: f.ad || '' })), cs, { carousel: isCarousel(r.brief_json) }).filter(a => a.status === 'review').map(a => a.file_id);
   }
@@ -1375,6 +1487,8 @@ export function adOf(name, num) {
   if (!hits.length) return '';
   const n = String(parseInt(num, 10) || '');
   const own = hits.find(h => String(parseInt(h[0], 10)) === n);
+  /* "UD-V1-45.mp4" is V1 in 4x5 and "V3 9x16" is V3 in 9x16, not ads 1-45 and 3-9 (2026-12-13): sizes come out first */
+  if (!own) { const bare = base.replace(SHORT_SIZE, '').replace(SIZE_IN_NAME, ' '); if (bare !== base) return adOf(bare, num); }
   const h = own || hits.find(h => h[2] !== ' ') || hits[0];
   return `${parseInt(h[0], 10)}-${parseInt(h[1], 10)}`;
 }
@@ -1395,12 +1509,23 @@ export function adFor(r, v) {
   if (String(parseInt(ad, 10)) !== String(parseInt(r.num, 10) || '')) throw err(400, `Ad ${ad} belongs to another card. Pick an ad of card ${r.num}.`);
   return ad;
 }
-async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size, ad: picked = '', log = false }, who) {
+/** The slide number sent with an upload (1..20), or 0. */
+export const slidePick = v => { const n = parseInt(String(v ?? '').trim(), 10); return n >= 1 && n <= 20 ? n : 0; };
+/** A picture's size from its own pixels (Cloudflare Images reads the header), when the uploader did not say: '' for a
+ *  video, an odd size, or no Images binding. */
+async function measuredAspect(env, key, mime) {
+  if (!env.IMAGES || !env.IMAGES.info || !sizable(mime) || !env.MEDIA) return '';
+  try { const o = await env.MEDIA.get(key); if (!o) return ''; const i = await env.IMAGES.info(o.body); return aspectOfWH(+i.width, +i.height); } catch { return ''; }
+}
+async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size, ad: picked = '', slide: slidePicked = '', aspect: aspectPicked = '', log = false }, who) {
   const ad = kind === 'version' ? (adFor(r, picked) || adOf(name, r.num)) : null;
   let version = null;
   if (kind === 'version') version = ((await env.DB.prepare(`SELECT MAX(version) AS v FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND COALESCE(ad, '') = ?2`).bind(r.id, ad || '').first())?.v || 0) + 1;
-  await env.DB.prepare(`INSERT INTO p_work_file (id, batch_id, act_id, kind, version, ad, r2_key, name, mime, size, by_email, by_name) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)`)
-    .bind(id, r.id, r.act_id, kind, version, ad || null, key, name, mime, size, who && /@/.test(who) ? String(who).toLowerCase() : null, nameOfEmail(who)).run();
+  /* 2026-12-13 (slots): the slide and size the uploader sent, else the picture's own size; the name stays the fallback */
+  const slide = kind === 'version' ? slidePick(slidePicked) || null : null;
+  const aspect = kind === 'version' ? (aspectPick(aspectPicked) || await measuredAspect(env, key, mime)) || null : null;
+  await env.DB.prepare(`INSERT INTO p_work_file (id, batch_id, act_id, kind, version, ad, r2_key, name, mime, size, by_email, by_name, slide, aspect) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)`)
+    .bind(id, r.id, r.act_id, kind, version, ad || null, key, name, mime, size, who && /@/.test(who) ? String(who).toLowerCase() : null, nameOfEmail(who), slide, aspect).run();
   let moved = null;
   if (kind === 'version') {
     const board = r.board_stage || boardOf(r.asana_section, r.stage);
@@ -1417,13 +1542,15 @@ async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size, ad:
     if (ad) { const fp = frameLater(env, d, r.id, [ad], { origin }); if (fp) await fp; }
   }
   const u = await fileUrl(env, origin, id), pic = sizable(mime);
-  return { ok: true, file: { id, kind, version, ad: ad || '', name, mime, size, url: u, thumb: pic ? `${u}&w=600` : null, view: pic ? `${u}&w=1600` : u, download: `${u}&dl=1`, video: /^video\//.test(mime), plays: playable(mime) }, moved };
+  const sl = kind === 'version' ? slotOf({ name, slide, aspect }) : null;
+  return { ok: true, file: { id, kind, version, ad: ad || '', name, mime, size, ...(sl && sl.slide ? { slide: sl.slide } : {}), ...(sl && sl.aspect ? { aspect: sl.aspect } : {}), url: u, thumb: pic ? `${u}&w=600` : null, view: pic ? `${u}&w=1600` : u, download: `${u}&dl=1`, video: /^video\//.test(mime), plays: playable(mime) }, moved };
 }
 const fileKey = (r, id, name) => `work/${r.act_id}/${r.id}/${id}-${name.replace(/[^\w.-]+/g, '_')}`;
 const fileName = (q, kind, mime) => clean(q, 120).replace(/[\\/]+/g, '_') || `${kind}.${String(mime).split('/')[1] || 'bin'}`;
 
-/** POST /api/production/upload?id=&kind=version|insp|inline&name= with the file as the body: one request, for files
- *  under the Worker's body cap. Bigger ones come in parts (below). */
+/** POST /api/production/upload?id=&kind=version|insp|inline&name=[&ad=48-3][&slide=3][&aspect=9x16] with the file as the
+ *  body: one request, for files under the Worker's body cap. Bigger ones come in parts (below; finish takes the same
+ *  ad / slide / aspect fields). slide = which slide of a carousel ad, aspect = its size; both optional (2026-12-13). */
 export async function uploadFile(request, env, d, url, who) {
   const r = await rowOf(env, url.searchParams.get('id'));
   if (!env.MEDIA) throw err(500, 'The file store is not connected on the worker.');
@@ -1438,7 +1565,7 @@ export async function uploadFile(request, env, d, url, who) {
   const key = fileKey(r, id, name);
   const put = await env.MEDIA.put(key, request.body, { httpMetadata: { contentType: mime } });
   const size = put && put.size || len || 0;
-  return fileRow(env, d, new URL(request.url).origin, r, { id, key, kind, name, mime, size, ad: url.searchParams.get('ad'), log: url.searchParams.get('log') === '1' }, who);
+  return fileRow(env, d, new URL(request.url).origin, r, { id, key, kind, name, mime, size, ad: url.searchParams.get('ad'), slide: url.searchParams.get('slide'), aspect: url.searchParams.get('aspect'), log: url.searchParams.get('log') === '1' }, who);
 }
 /** POST /api/production/upload/start?id=&kind=&name=&type=&size= : opens an R2 multipart upload. No size limit. */
 export async function uploadStart(env, url) {
@@ -1476,7 +1603,7 @@ export async function uploadFinish(env, d, origin, body, who) {
   const id = (/\/([a-f0-9]{16})-[^/]*$/.exec(key) || [])[1] || rid();
   const mp = env.MEDIA.resumeMultipartUpload(key, uploadId);
   const obj = await mp.complete(parts);
-  return fileRow(env, d, origin, r, { id, key, kind, name, mime, size: (obj && obj.size) || +body.size || 0, ad: body.ad, log: body.log === true || body.log === '1' }, who);
+  return fileRow(env, d, origin, r, { id, key, kind, name, mime, size: (obj && obj.size) || +body.size || 0, ad: body.ad, slide: body.slide, aspect: body.aspect, log: body.log === true || body.log === '1' }, who);
 }
 
 /** POST /api/production/upload/abort {id, key, uploadId}: a cancelled or failed parts upload. R2 drops the parts sent so
@@ -1645,25 +1772,23 @@ export async function pruneFiles(env) {
   if (!env.MEDIA) return 0;
   await ensureWork(env);
   const before = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString().replace('T', ' ').slice(0, 19);
-  /* a carousel card's uploads are its cards, not versions: those are read on their own below (2026-10-21) */
-  const rows = (await env.DB.prepare(`SELECT f.id, f.r2_key FROM p_work_file f JOIN p_br_batch b ON b.id = f.batch_id
+  /* 2026-12-13 (slots): an ad's files are read whole and only a file a newer upload of the SAME slide and size replaced
+     goes (replacedOf). Comparing version numbers alone would delete a 9x16 because its 4x5 came later, and a carousel's
+     slides because the last slide is the newest. Ads with more than one version, on cards live or done long enough. */
+  const ads = (await env.DB.prepare(`SELECT f.batch_id, COALESCE(f.ad, '') AS ad, MAX(b.brief_json) AS brief_json FROM p_work_file f JOIN p_br_batch b ON b.id = f.batch_id
     WHERE f.deleted_at IS NULL AND f.kind = 'version' AND COALESCE(b.board_stage, '') IN ('live', 'done') AND COALESCE(b.board_at, b.updated_at) < ?1
-      AND COALESCE(b.brief_json, '') NOT LIKE '%"format":"Carousel"%'
-      AND f.version < (SELECT MAX(version) FROM p_work_file g WHERE g.batch_id = f.batch_id AND g.kind = 'version' AND g.deleted_at IS NULL AND COALESCE(g.ad, '') = COALESCE(f.ad, '')) LIMIT 40`).bind(before).all().catch(() => ({ results: [] }))).results || [];
-  /* carousels: every current card of each ad stays; only a card a newer upload of the same place replaced goes */
-  const car = (await env.DB.prepare(`SELECT f.id, f.r2_key, f.batch_id, f.ad, f.version, f.name FROM p_work_file f JOIN p_br_batch b ON b.id = f.batch_id
-    WHERE f.deleted_at IS NULL AND f.kind = 'version' AND COALESCE(b.board_stage, '') IN ('live', 'done') AND COALESCE(b.board_at, b.updated_at) < ?1
-      AND COALESCE(b.brief_json, '') LIKE '%"format":"Carousel"%' LIMIT 400`).bind(before).all().catch(() => ({ results: [] }))).results || [];
-  const groups = new Map();
-  for (const f of car) { const k = `${f.batch_id}|${f.ad || ''}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(f); }
-  for (const g of groups.values()) {
-    const keep = new Set(carouselCards(g).map(c => c.f.id));
-    for (const f of g) if (!keep.has(f.id) && rows.length < 40) rows.push(f);
+    GROUP BY f.batch_id, COALESCE(f.ad, '') HAVING COUNT(*) > 1 ORDER BY RANDOM() LIMIT 200`).bind(before).all().catch(() => ({ results: [] }))).results || [];
+  const rows = [];
+  for (const g of ads) {
+    if (rows.length >= 40) break;
+    const fs = (await env.DB.prepare(`SELECT id, r2_key, kind, version, ad, name, slide, aspect, created_at FROM p_work_file WHERE batch_id = ?1 AND COALESCE(ad, '') = ?2 AND kind = 'version' AND deleted_at IS NULL`).bind(g.batch_id, g.ad).all()).results || [];
+    for (const f of replacedOf(fs.map(f => ({ ...f, ad: f.ad || '' })), { carousel: isCarousel(g.brief_json) })) if (rows.length < 40) rows.push(f);
   }
   for (const f of rows) {
     FILE_ROWS.delete(f.id);
     await env.MEDIA.delete(f.r2_key).catch(() => {});
     for (const w of PIC_SIZES) await env.MEDIA.delete(`${f.r2_key}.w${w}.webp`).catch(() => {});
+    await env.MEDIA.delete(posterKey(f)).catch(() => {});
     await env.DB.prepare(`UPDATE p_work_file SET deleted_at = datetime('now') WHERE id = ?1`).bind(f.id).run();
   }
   return rows.length;
@@ -1681,7 +1806,7 @@ export async function deleteFile(env, d, body, who, scope) {
   await env.DB.prepare(`UPDATE p_work_file SET deleted_at = datetime('now') WHERE id = ?1`).bind(f.id).run();
   FILE_ROWS.delete(f.id);
   const wipe = (async () => {
-    if (env.MEDIA) for (const k of [f.r2_key, ...PIC_SIZES.map(w => `${f.r2_key}.w${w}.webp`)]) await env.MEDIA.delete(k).catch(() => {});
+    if (env.MEDIA) for (const k of [f.r2_key, posterKey(f), ...PIC_SIZES.map(w => `${f.r2_key}.w${w}.webp`)]) await env.MEDIA.delete(k).catch(() => {});
     if (f.stream_uid && env.CF_ACCOUNT_ID && env.CF_STREAM_TOKEN) await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CF_ACCOUNT_ID}/stream/${f.stream_uid}`, { method: 'DELETE', headers: { Authorization: `Bearer ${env.CF_STREAM_TOKEN}` } }).catch(() => {});
   })();
   if (d && d.waitUntil) d.waitUntil(wipe); else await wipe;
@@ -1695,11 +1820,11 @@ export async function deleteFile(env, d, body, who, scope) {
 /* ================================================================================================================ */
 /*  ROUTES (called from production.js handleProduction)                                                              */
 /* ================================================================================================================ */
-const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror'].map(p => `/api/production/${p}`));
+const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror', 'poster'].map(p => `/api/production/${p}`));
 export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (!WORK_PATHS.has(path)) return null;   // before the body is read: move and brief read it themselves
   const origin = url.origin;
-  const body = request.method === 'POST' || request.method === 'PUT' ? (path === '/api/production/upload' || path === '/api/production/upload/part' ? null : await request.json().catch(() => ({}))) : null;
+  const body = request.method === 'POST' || request.method === 'PUT' ? (path === '/api/production/upload' || path === '/api/production/upload/part' || path === '/api/production/poster' ? null : await request.json().catch(() => ({}))) : null;
   const teamOnly = () => { if (scope) throw err(403, 'The team\'s part of Production.'); };
   if (path === '/api/production/card' && request.method === 'GET') {
     const id = url.searchParams.get('id');
@@ -1729,6 +1854,7 @@ export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (path === '/api/production/send' && request.method === 'POST') return json(await sendToClient(env, d, body, who));
   if (path === '/api/production/fixed' && request.method === 'POST') return json(await markFixed(env, body, who));
   if (path === '/api/production/upload' && request.method === 'POST') return json(await uploadFile(request, env, d, url, who));
+  if (path === '/api/production/poster' && request.method === 'POST') { teamOnly(); return json(await savePoster(request, env, url)); }
   if (path === '/api/production/upload/start' && request.method === 'POST') return json(await uploadStart(env, url));
   if (path === '/api/production/upload/part' && request.method === 'PUT') return json(await uploadPart(request, env, url));
   if (path === '/api/production/upload/finish' && request.method === 'POST') return json(await uploadFinish(env, d, origin, body, who));

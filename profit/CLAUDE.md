@@ -5130,3 +5130,31 @@ Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Gol
   within 48 hours, #questions, late videos; Thursday follow ups; first Monday of the month audit, ideas, scripts,
   themes, recuts.
 - Tests: `node test-amb-week.mjs` (from profit/worker).
+
+## 2026-12-13: SLIDES, SIZES AND VERSIONS ON ONE AD (review-ui.js?v=11, prodsheet.js?v=16, review.html)
+
+- **One ad name = one ad**, however many files it holds. Each file has a SLOT: its slide (carousel, 1..N) and its size
+  (9x16, 4x5, 1x1, 2x3, 191x1, 16x9, or '' unknown). Only a re-upload into the same slot is a new version; Compare
+  works per slot. Before this, 460-1's "V3 9x16.mp4" and "V3 4x5.mp4" read as v1/v2, and a 6-slide carousel read as
+  v1..v6.
+- **Where the slot comes from, first wins:** the stored `p_work_file.slide` / `aspect` (account-health prodwork.js;
+  `aspect` measured on upload: pictures by the worker's Images binding, videos by the browser in prodsheet.js
+  `aspectOf`, both sent as `&aspect=`), then the file name ("slide 3", "card 3", "9x16", "4x5", a short "-916" / "-45"
+  ending), then (review-ui.js `measure`) the picture or video loaded in the browser. An old Carousel card's `card: k`
+  still counts as its slide.
+- **review-ui.js** (`shapeOf(ad)` = {carousel, sizes, slides(size), versions(size, slide), pick(size), latest(size,
+  slide)}, exported with `measure`, `slideOf`, `aspectOf`, `SIZE_LABEL`): the header shows a size toggle (9:16 / 4:5,
+  `data-size`) when the ad has 2+ sizes, and the version row only when the slot has 2+ versions; a carousel stage has
+  arrows, dots and "Slide k of N" (`data-slide`), and the keyboard arrows move slides first, then ads. The note box
+  says which slot it is on ("Note on 460-10 slide 3", "460-1 9:16"); notes and markup stay per file, so per slide and
+  per size. Approve reads "Approve all 6 slides" / "Approve both sizes" and is ONE call on the ad's `file_id`
+  (`decideId()`). Callers pass EVERY file of the ad plus `file_id` (review.html `viewerAd`, prodsheet.js `adsOf`).
+- **review.html tiles:** a carousel is a scroll-snap strip (swipe, arrows, dots, "Slide k of N"; each slide opens the
+  viewer on itself); 2+ sizes = a size toggle under the status row (default 4:5). The internal "Test #N" label is gone
+  from the client link (it reads "Ads"). Sizes nothing names are measured after the first paint and the page repaints
+  once, never under someone's typing or an open viewer.
+- **Video posters (2026-12-13, Dartee could not view card 460 on their phones).** No grid or strip loads a video any
+  more: a video tile is its poster (`thumb`) or a plain play tile; only the opened ad in the viewer loads the video.
+  Posters are made in the browser (`ReviewUI.frameOf`: from the file being uploaded in prodsheet.js `upload`, or for an
+  older video by `fillPosters` when the team opens the card, 12 at a time) and sent to account-health
+  `POST /api/production/poster?file=` (team only). `measure()` never downloads a video to learn its size.

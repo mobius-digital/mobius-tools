@@ -24,6 +24,84 @@ const mmss = s => s == null || !isFinite(s) ? '0:00' : `${Math.floor(s / 60)}:${
 const when = iso => { if (!iso) return ''; const t = Date.parse(/Z|[+-]\d\d:?\d\d$/.test(iso) ? iso : String(iso).replace(' ', 'T') + 'Z'); return t ? new Date(t).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
 const STATUS = { review: ['Needs review', 'var(--warn)'], changes: ['Changes asked', 'var(--bad)'], approved: ['Approved', 'var(--good)'] };
 
+/* SLOTS (2026-12-13, Dartee card 460). One ad can hold SLIDES (a carousel) and SIZES (a 9x16 and a 4x5); only a newer
+ * file of the same slide and size is a new version. A file says what it is by its saved `slide` / `aspect` (or `card`,
+ * the old carousel field), else its name ("slide 3", "card 3 of 6", "9x16", "UD-V1-45"), else the picture's own width
+ * and height measured here (`measure`). Same rules as account-health prodwork.js slotOf; keep the two in step. */
+const ASPECTS = [['9x16', 9 / 16], ['2x3', 2 / 3], ['4x5', 4 / 5], ['1x1', 1], ['191x100', 1.91], ['16x9', 16 / 9]];
+const SIZE_LABEL = { '9x16': '9:16', '2x3': '2:3', '4x5': '4:5', '1x1': '1:1', '191x100': '1.91:1', '16x9': '16:9', '': 'Other' };
+const MEAS = new Map();   // file id -> measured size ('' = an odd size, never asked again)
+const whAspect = (w, h) => { if (!(w > 0 && h > 0)) return ''; const r = w / h, hit = ASPECTS.map(([k, v]) => [k, Math.abs(r / v - 1)]).sort((a, b) => a[1] - b[1])[0]; return hit[1] <= 0.04 ? hit[0] : ''; };
+const pickAspect = v => { const m = /^\s*(\d{1,4})\s*[x:×]\s*(\d{1,4})\s*$/i.exec(String(v || '')); if (!m) return ''; const k = `${+m[1]}x${+m[2]}`; return ASPECTS.some(([a]) => a === k) ? k : whAspect(+m[1], +m[2]); };
+function nameAspect(name) {
+  const b = String(name || '').replace(/\.[a-z0-9]{2,5}$/i, '');
+  const m = /(?<![\d.])(9|4|1|16|2)\s*[x:×]\s*(16|5|1|9|3)(?![\d.])/i.exec(b);
+  if (m) { const k = `${m[1]}x${m[2]}`; if (ASPECTS.some(([a]) => a === k)) return k; }
+  const t = /(?<=[a-z]\d{0,3})[-_](916|45|11|169)$/i.exec(b);
+  if (t) return { 916: '9x16', 45: '4x5', 11: '1x1', 169: '16x9' }[t[1]];
+  if (/\b(story|stories|reels?|vertical)\b/i.test(b)) return '9x16';
+  if (/\bsquare\b/i.test(b)) return '1x1';
+  return '';
+}
+function nameSlide(name) {
+  const s = String(name || ''), c = /\bcard\s*(\d{1,2})\s*of\s*(\d{1,2})\b/i.exec(s);
+  if (c && +c[1] >= 1 && +c[1] <= +c[2]) return +c[1];
+  const m = /\bslide[\s_-]*(\d{1,2})(?!\d)/i.exec(s);
+  return m && +m[1] >= 1 ? +m[1] : 0;
+}
+const slideOf = f => +f.card > 0 ? +f.card : +f.slide > 0 ? +f.slide : nameSlide(f.name);
+const aspectOf = f => pickAspect(f.aspect) || nameAspect(f.name) || MEAS.get(f.id) || '';
+const sizeOrder = k => { const i = ASPECTS.findIndex(([x]) => x === k); return i < 0 ? 99 : i; };
+/** One ad's files as slots: `sizes` (9x16 first, unknown last), `slides(size)` in swipe order (0 = not a slide, last),
+ *  `versions(size, slide)` oldest first, `pick(size)` the size to open on (4:5 when there is one: it fits every screen). */
+function shapeOf(a) {
+  const rows = ((a && a.files) || []).slice().sort((x, y) => (x.version || 0) - (y.version || 0)).map(f => ({ f, slide: slideOf(f), size: aspectOf(f) }));
+  const carousel = !!(a && a.carousel) || rows.some(r => r.slide > 0);
+  const sizes = [...new Set(rows.map(r => r.size))].sort((x, y) => sizeOrder(x) - sizeOrder(y));
+  const slides = size => [...new Set(rows.filter(r => r.size === size).map(r => r.slide))].sort((x, y) => (x || 999) - (y || 999));
+  const versions = (size, slide) => rows.filter(r => r.size === size && r.slide === slide).map(r => r.f);
+  const pick = want => sizes.includes(want) ? want : sizes.includes('4x5') ? '4x5' : (sizes[0] ?? '');
+  return { carousel, sizes, slides, versions, pick, latest: (size, slide) => versions(size, slide).slice(-1)[0] || null };
+}
+/** Read the width and height of every file whose size nothing says yet (the picture, or a video's first frame data);
+ *  `done` runs once, after the last one, and only when a size was learned. Returns true when something is being read. */
+function measure(files, done) {
+  let left = 0, hit = false;
+  const fin = () => { if (--left === 0 && hit && done) done(); };
+  for (const f of files || []) {
+    if (!f || !f.id || MEAS.has(f.id) || pickAspect(f.aspect) || nameAspect(f.name)) continue;
+    left++;
+    MEAS.set(f.id, '');
+    const got = (w, h) => { const k = whAspect(w, h); MEAS.set(f.id, k); if (k) hit = true; fin(); };
+    /* a video is read from its poster frame only: never download a video just to learn its size (2026-12-13, phones) */
+    if (f.video && !f.thumb) { left--; continue; }
+    const im = new Image(); im.onload = () => got(im.naturalWidth, im.naturalHeight); im.onerror = fin; im.src = f.thumb || f.view || f.url;
+  }
+  return left > 0;
+}
+/** A frame of a video as a JPEG Blob, about 600 wide (for the poster the grids show). `src` = a File / Blob or a URL
+ *  that allows cross-origin reads. Resolves null when the browser cannot read it. */
+function frameOf(src, at = 0.5) {
+  return new Promise(res => {
+    const v = document.createElement('video'), own = typeof src !== 'string', url = own ? URL.createObjectURL(src) : src;
+    let done = false;
+    const end = b => { if (done) return; done = true; clearTimeout(t); v.removeAttribute('src'); v.load(); if (own) URL.revokeObjectURL(url); res(b); };
+    const t = setTimeout(() => end(null), 20000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; if (!own) v.crossOrigin = 'anonymous';
+    v.onloadedmetadata = () => { v.currentTime = Math.min(at, Math.max(0, (v.duration || 1) - 0.1)); };
+    v.onseeked = () => {
+      try {
+        const w = Math.min(600, v.videoWidth || 600), h = Math.round(w * (v.videoHeight || 1) / (v.videoWidth || 1));
+        const c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(v, 0, 0, w, h);
+        c.toBlob(b => end(b && b.size ? b : null), 'image/jpeg', 0.82);
+      } catch { end(null); }
+    };
+    v.onerror = () => end(null);
+    v.src = url;
+  });
+}
+
 function css() {
   if (document.getElementById('rv-css')) return;
   const s = document.createElement('style'); s.id = 'rv-css';
@@ -66,6 +144,18 @@ function css() {
 .rv-cmpcol{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;flex:1}
 .rv-cmpcol .lab{font-size:12px;font-weight:700;color:var(--ink-2)}
 .rv-cmpcol .rv-media img,.rv-cmpcol .rv-media video{max-height:calc(100vh - 260px)}
+.rv-stage.car{padding-top:56px}
+.rv-sl{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:5px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line-strong);z-index:2;white-space:nowrap}
+.rv-sl-n{font-size:12px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.rv-dots{display:flex;gap:2px}
+.rv-dots button{width:18px;height:18px;padding:0;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.rv-dots button::after{content:'';width:7px;height:7px;border-radius:50%;background:var(--line-strong);transition:background .15s,transform .15s}
+.rv-dots button.on::after{background:var(--ink);transform:scale(1.15)}
+.rv-sarr{position:absolute;top:50%;transform:translateY(-50%);z-index:2;width:40px;height:40px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.22)}
+.rv-sarr.l{left:14px}.rv-sarr.r{right:14px}
+.rv-sarr:disabled{opacity:.35;cursor:default}
+.rv-sarr:focus-visible,.rv-dots button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+@media (hover:hover){.rv-sarr:not(:disabled):hover{border-color:var(--ink-2)}}
 .rv-ov{position:absolute;inset:0;touch-action:none}
 .rv-ov.draw{cursor:crosshair}
 .rv-ov svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
@@ -86,6 +176,7 @@ function css() {
 .rv-strip{flex:0 0 108px;border-top:1px solid var(--line);background:var(--surface);display:flex;align-items:center;gap:10px;padding:0 16px;overflow-x:auto}
 .rv-thumb{width:64px;height:80px;flex:0 0 64px;border-radius:6px;border:2px solid transparent;cursor:pointer;padding:0;position:relative;overflow:hidden;background:var(--surface-2)}
 .rv-thumb.on{border-color:var(--ink)}
+.rv-thumb .vph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .rv-thumb img,.rv-thumb video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
 .rv-thumb .l{position:absolute;top:3px;left:4px;font-size:9.5px;font-weight:800;color:var(--ink);background:var(--surface);border-radius:3px;padding:0 3px}
 .rv-thumb i{position:absolute;bottom:4px;right:4px;width:9px;height:9px;border-radius:50%;background:var(--sc);box-shadow:0 0 0 2px var(--surface)}
@@ -138,6 +229,7 @@ function css() {
   .rv-tool{width:32px;height:34px}.rv-sw{width:18px;height:18px}.rv-sep{margin:0 3px}.rv-bar{max-width:calc(100vw - 16px);gap:2px}
   .rv-side{border-left:0;border-top:1px solid var(--line)}
   .rv-stage{min-height:62vh;padding:16px 12px 76px}
+  .rv-stage.car{padding-top:52px}.rv-sarr{width:36px;height:36px}.rv-sarr.l{left:6px}.rv-sarr.r{right:6px}
   .rv-media img,.rv-media video{max-height:56vh}
   .rv-keys,.rv-who span{display:none}
   .rv-h{height:auto;flex-wrap:wrap;padding:8px 10px;gap:8px}
@@ -175,25 +267,39 @@ function toast(msg, bad) { const t = document.createElement('div'); t.className 
 
 function open(o) {
   css();
-  const S = { ads: o.ads || [], comments: o.comments || [], i: 0, v: null, cmp: false, tool: 'pin', color: 'coral', pending: null, pendingAt: null,
+  const S = { ads: o.ads || [], comments: o.comments || [], i: 0, v: null, size: null, slide: null, cmp: false, tool: 'pin', color: 'coral', pending: null, pendingAt: null,
     asking: false, hi: null, busy: false, err: '', filter: 'open', tab: 'notes', reply: null, draft: '', name: o.name || '', canDecide: o.canDecide };
   try { if (o.needsName && !S.name) S.name = localStorage.getItem('rv_name') || ''; } catch {}
   const team = o.mode === 'team';
   const AD = () => S.ads[S.i] || null;
-  const car = () => !!(AD() && AD().carousel);
-  const vers = () => (AD() ? AD().files : []).slice().sort((a, b) => car() ? (a.card || 0) - (b.card || 0) : (a.version || 0) - (b.version || 0));
-  const vl = x => car() ? `Card ${x.card}` : `v${x.version}`;
+  const SH = () => shapeOf(AD());
+  const car = () => SH().carousel;
+  /* the slot on screen: a size, a slide (0 = not a carousel) and its versions, oldest first */
+  const norm = () => {
+    const sh = SH();
+    S.size = sh.pick(S.size);
+    const sl = sh.slides(S.size); if (!sl.includes(S.slide)) S.slide = sl[0] ?? 0;
+    const vs = sh.versions(S.size, S.slide); if (!vs.some(f => f.id === S.v)) S.v = (vs[vs.length - 1] || {}).id || null;
+  };
+  const vers = () => SH().versions(S.size, S.slide);
+  const vl = x => `v${Math.max(1, vers().indexOf(x) + 1)}`;
   const latest = () => vers().slice(-1)[0] || null;
-  const fileOf = id => vers().find(f => f.id === id) || null;
-  const cur = () => fileOf(S.v) || latest();
+  const fileOf = id => ((AD() || {}).files || []).find(f => f.id === id) || null;
+  const cur = () => vers().find(f => f.id === S.v) || latest();
+  const slidesNow = () => car() ? SH().slides(S.size) : [];
+  /* the call is on the whole ad: the server takes any of its current files (file_id when it sent one) */
+  const decideId = () => { const a = AD() || {}; return a.file_id || ((a.files || []).slice().sort((x, y) => (x.version || 0) - (y.version || 0)).slice(-1)[0] || {}).id; };
+  const slotName = f => { const sh = SH(), k = slidesNow().indexOf(S.slide); return [car() && k >= 0 ? `slide ${k + 1}` : '', sh.sizes.length > 1 ? SIZE_LABEL[S.size] || S.size : '', vers().length > 1 && f ? vl(f) : ''].filter(Boolean).join(' '); };
   const canDecide = () => typeof S.canDecide === 'function' ? !!S.canDecide(AD()) : !!S.canDecide;
   const goAd = (i, start) => {
     if (!S.ads.length) return;
     S.i = (i + S.ads.length) % S.ads.length; S.cmp = false; S.pending = null; S.pendingAt = null; S.asking = false; S.hi = null; S.reply = null; S.err = '';
-    const f = start && start !== 'compare' && vers().find(x => x.id === start);
-    S.v = f ? f.id : ((car() ? vers()[0] : latest()) || {}).id || null;
-    S.cmp = start === 'compare' && vers().length > 1 && !car();
+    const f = start && start !== 'compare' && fileOf(start);
+    if (f) { S.size = aspectOf(f); S.slide = car() ? slideOf(f) : 0; S.v = f.id; } else { S.size = null; S.slide = null; S.v = null; }
+    norm();
+    S.cmp = start === 'compare' && vers().length > 1;
   };
+  const goSlide = k => { const sl = slidesNow(); if (!sl.length) return; S.slide = sl[(k + sl.length) % sl.length]; S.v = null; S.cmp = false; S.pending = null; S.pendingAt = null; S.hi = null; norm(); };
   const si = Math.max(0, S.ads.findIndex(a => a.ad === o.startAd || (o.start && a.files.some(f => f.id === o.start))));
   goAd(si, o.start);
 
@@ -209,7 +315,11 @@ function open(o) {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.matches('textarea')) { const b = w.querySelector(e.target.closest('.rv-rbox') ? '[data-rsend]' : '[data-post]'); if (b) { e.preventDefault(); b.click(); } }
       return;
     }
-    if (e.key === 'ArrowRight' && S.ads.length > 1) { e.preventDefault(); goAd(S.i + 1); paint(); }
+    /* in a carousel the arrows swipe the slides first, then move on to the next ad */
+    const sl = slidesNow(), k = sl.indexOf(S.slide);
+    if (e.key === 'ArrowRight' && sl.length > 1 && k < sl.length - 1) { e.preventDefault(); goSlide(k + 1); paint(); }
+    else if (e.key === 'ArrowLeft' && sl.length > 1 && k > 0) { e.preventDefault(); goSlide(k - 1); paint(); }
+    else if (e.key === 'ArrowRight' && S.ads.length > 1) { e.preventDefault(); goAd(S.i + 1); paint(); }
     else if (e.key === 'ArrowLeft' && S.ads.length > 1) { e.preventDefault(); goAd(S.i - 1); paint(); }
     else if (e.key === 'n' || e.key === 'N') { const t = w.querySelector('[data-body]'); if (t) { e.preventDefault(); t.focus(); } }
     else if (e.key === ' ') { const v = w.querySelector('video[data-v]'); if (v) { e.preventDefault(); v.paused ? v.play() : v.pause(); } }
@@ -219,11 +329,11 @@ function open(o) {
   const isNote = c => !c.parent_id && ['note', 'change_request'].includes(c.kind);
   const notesOf = fid => S.comments.filter(c => c.file_id === fid && isNote(c));
   const repliesOf = id => S.comments.filter(c => c.parent_id === id);
-  const callsOf = fid => S.comments.filter(c => c.file_id === fid && ['approval', 'reopen'].includes(c.kind));
+  const callsOf = () => { const ids = new Set(((AD() || {}).files || []).map(f => f.id)); return S.comments.filter(c => ids.has(c.file_id) && ['approval', 'reopen'].includes(c.kind)); };
 
   const media = (f, notes, draw) => {
     if (!f) return `<div class="rv-empty">No version yet. ${team ? 'Upload it on the card\'s Files tab.' : 'Mobius has not uploaded this ad yet.'}</div>`;
-    const el = f.video ? `<video src="${esc(f.url)}" preload="metadata" playsinline data-v></video>` : `<img src="${esc(f.view || f.url)}" alt="${esc(f.name || 'The ad')}" draggable="false" decoding="async">`;
+    const el = f.video ? `<video src="${esc(f.url)}" preload="metadata" playsinline data-v${f.thumb ? ` poster="${esc(f.thumb)}"` : ''}></video>` : `<img src="${esc(f.view || f.url)}" alt="${esc(f.name || 'The ad')}" draggable="false" decoding="async">`;
     const pins = notes.map((c, k) => { const a = anchorOf(c.shape); if (!a || c.fixed) return ''; const col = c.shape.color || 'coral';
       const cls = c.shape.tool === 'pin' ? 'rv-pin' : 'rv-num';
       return `<span class="${cls}${S.hi === c.id ? ' hi' : ''}" data-pin="${esc(c.id)}" data-at="${c.at ?? ''}" style="left:${a.x * 100}%;top:${a.y * 100}%;--pc:${COLOR[col] || COLOR.coral};--pi:${INK[col] || INK.coral}">${k + 1}</span>`; }).join('');
@@ -232,14 +342,18 @@ function open(o) {
   };
 
   const headHtml = () => {
-    const a = AD(), f = cur(), vs = vers(), L = latest();
+    const a = AD(), f = cur(), vs = vers(), L = latest(), sh = SH();
     const st = STATUS[(a && a.status) || 'review'];
-    const seg = vs.map(x => `<button type="button" class="${!S.cmp && f && x.id === f.id ? 'on' : ''}" data-ver="${esc(x.id)}" aria-pressed="${!S.cmp && f && x.id === f.id}">${vl(x)}${x === L && !car() ? ' (latest)' : ''}</button>`).join('')
-      + (vs.length > 1 && !car() ? `<button type="button" class="${S.cmp ? 'on' : ''}" data-cmp aria-pressed="${S.cmp}">Compare</button>` : '');
-    /* a carousel's cards are all current: any card can take the one call for the whole carousel */
-    const oldVersion = !car() && f && L && f.id !== L.id;
+    /* sizes are a toggle, not versions; versions are only the re-uploads of the slot on screen */
+    const sizeSeg = sh.sizes.length > 1 ? `<div class="rv-seg" role="group" aria-label="Size">${sh.sizes.map(k => `<button type="button" class="${k === S.size ? 'on' : ''}" data-size="${esc(k)}" aria-pressed="${k === S.size}">${esc(SIZE_LABEL[k] || k)}</button>`).join('')}</div>` : '';
+    const seg = vs.length < 2 && (car() || sh.sizes.length > 1) ? '' : vs.map(x => `<button type="button" class="${!S.cmp && f && x.id === f.id ? 'on' : ''}" data-ver="${esc(x.id)}" aria-pressed="${!S.cmp && f && x.id === f.id}">${vl(x)}${x === L ? ' (latest)' : ''}</button>`).join('')
+      + (vs.length > 1 ? `<button type="button" class="${S.cmp ? 'on' : ''}" data-cmp aria-pressed="${S.cmp}">Compare</button>` : '');
+    /* the call is one call for the whole ad: every slide and size */
+    const oldVersion = f && L && f.id !== L.id;
+    const nSl = slidesNow().length;
+    const okLabel = car() ? `Approve all ${nSl} slide${nSl === 1 ? '' : 's'}` : sh.sizes.length > 1 ? (sh.sizes.length === 2 ? 'Approve both sizes' : `Approve all ${sh.sizes.length} sizes`) : `Approve ${vl(L)}`;
     const call = !a || !L ? '' : a.status === 'review'
-      ? (canDecide() && !S.cmp && !oldVersion ? `<button type="button" class="rv-btn" data-ask${S.busy ? ' disabled' : ''}>Ask for changes</button><button type="button" class="rv-btn ok" data-approve${S.busy ? ' disabled' : ''}>${car() ? `Approve all ${vs.length} cards` : `Approve v${L.version}`}</button>` : `<span class="rv-st" style="--sc:${st[1]}"><i></i>${st[0]}</span>`)
+      ? (canDecide() && !S.cmp && !oldVersion ? `<button type="button" class="rv-btn" data-ask${S.busy ? ' disabled' : ''}>Ask for changes</button><button type="button" class="rv-btn ok" data-approve${S.busy ? ' disabled' : ''}>${okLabel}</button>` : `<span class="rv-st" style="--sc:${st[1]}"><i></i>${st[0]}</span>`)
       : `<span class="rv-st" style="--sc:${st[1]}" title="${esc(a.by ? `${st[0]} by ${a.by}` : st[0])}"><i></i>${st[0]}${a.by ? ` · ${esc(a.by)}` : ''}</span>${canDecide() || team ? `<button type="button" class="rv-btn" data-reopen${S.busy ? ' disabled' : ''}>Change</button>` : ''}`;
     return `<div class="rv-h">
       <button type="button" class="rv-btn" data-close aria-label="Close the review">${ic(I.left, 15, 2.2)}${esc(o.num || 'Back')}</button>
@@ -247,7 +361,8 @@ function open(o) {
       <div class="rv-who"><b>${esc(a ? a.label : 'The ad')}</b><span>${S.ads.length > 1 ? `${S.i + 1} of ${S.ads.length} · ` : ''}${esc(o.title || '')}</span></div>
       ${S.ads.length > 1 ? `<button type="button" class="rv-btn ic" data-next aria-label="Next ad">${ic(I.right, 15, 2.2)}</button>` : ''}
       ${o.format ? `<span class="rv-tag" style="--tc:${o.formatColor || 'var(--brand)'}">${esc(o.format)}</span>` : ''}
-      ${vs.length ? `<div class="rv-seg" role="group" aria-label="Version" style="margin-left:6px">${seg}</div>` : ''}
+      ${sizeSeg ? `<span style="margin-left:6px"></span>${sizeSeg}` : ''}
+      ${seg ? `<div class="rv-seg" role="group" aria-label="Version" style="margin-left:6px">${seg}</div>` : ''}
       <span class="sp"></span>
       ${f ? `<a class="rv-btn ghost" href="${esc(f.download || f.url)}" download title="Download ${vl(f)}">${ic('M12 4v12M7 11l5 5 5-5M5 20h14', 16, 2)}Download</a>` : ''}
       ${team && o.api.share ? '<button type="button" class="rv-btn ghost" data-share>Copy client link</button>' : ''}
@@ -260,10 +375,14 @@ function open(o) {
     const f = cur(), vs = vers();
     if (S.cmp && vs.length > 1) {
       const a = vs[vs.length - 2], b = vs[vs.length - 1];
-      return `<div class="rv-stage"><div class="rv-cmpcol"><span class="lab">v${a.version} with its notes</span>${media(a, notesOf(a.id), false)}</div><div class="rv-cmpcol"><span class="lab">v${b.version} (latest)</span>${media(b, [], false)}</div></div>`;
+      return `<div class="rv-stage"><div class="rv-cmpcol"><span class="lab">${vl(a)} with its notes</span>${media(a, notesOf(a.id), false)}</div><div class="rv-cmpcol"><span class="lab">${vl(b)} (latest)</span>${media(b, [], false)}</div></div>`;
     }
     const notes = f ? notesOf(f.id) : [];
-    return `<div class="rv-stage">${media(f, notes, true)}
+    /* a carousel: arrows either side, dots and "Slide 3 of 6" above, like the ad swipes in the feed */
+    const sl = slidesNow(), k = sl.indexOf(S.slide);
+    const nav = sl.length > 1 ? `<div class="rv-sl" role="group" aria-label="Slides"><span class="rv-sl-n">Slide ${k + 1} of ${sl.length}</span><span class="rv-dots">${sl.map((x, j) => `<button type="button" class="${j === k ? 'on' : ''}" data-slide="${j}" aria-label="Slide ${j + 1}" aria-current="${j === k}"></button>`).join('')}</span></div>
+      <button type="button" class="rv-sarr l" data-slide="${k - 1}" aria-label="Previous slide"${k > 0 ? '' : ' disabled'}>${ic(I.left, 20, 2.2)}</button><button type="button" class="rv-sarr r" data-slide="${k + 1}" aria-label="Next slide"${k < sl.length - 1 ? '' : ' disabled'}>${ic(I.right, 20, 2.2)}</button>` : '';
+    return `<div class="rv-stage${nav ? ' car' : ''}">${nav}${media(f, notes, true)}
       ${f ? `<div class="rv-bar" role="toolbar" aria-label="Mark up">${TOOLS.map(([k, l, d]) => `<button type="button" class="rv-tool${S.tool === k ? ' on' : ''}" data-tool="${k}" aria-label="${l}" title="${l}" aria-pressed="${S.tool === k}">${ic(d)}</button>`).join('')}
         <span class="rv-sep"></span>${Object.keys(COLOR).map(k => `<button type="button" class="rv-sw${S.color === k ? ' on' : ''}" style="--sc:${COLOR[k]}" data-color="${k}" aria-label="${k}" aria-pressed="${S.color === k}"></button>`).join('')}
         <span class="rv-sep"></span><button type="button" class="rv-tool" data-clear aria-label="Remove the drawing"${S.pending ? '' : ' disabled'}>${ic(I.undo)}</button></div>` : ''}
@@ -273,9 +392,9 @@ function open(o) {
   };
 
   const stripHtml = () => `<div class="rv-strip" role="group" aria-label="Every ad in this test">
-    ${S.ads.map((a, k) => { const L = a.carousel ? a.files.slice().sort((x, y) => (x.card || 0) - (y.card || 0))[0] : a.files.slice().sort((x, y) => (x.version || 0) - (y.version || 0)).slice(-1)[0]; const st = STATUS[a.status] || STATUS.review;
-      return `<button type="button" class="rv-thumb${k === S.i ? ' on' : ''}" data-ad="${k}" aria-label="${esc(a.label)}, ${st[0].toLowerCase()}" title="${esc(a.label)}: ${st[0]}">${L ? (L.video ? `<video src="${esc(L.url)}#t=0.5" muted preload="metadata"></video>` : `<img src="${esc(L.thumb || L.url)}" alt="" loading="lazy">`) : ''}<span class="l">${esc(a.ad || 'Ad')}</span><i style="--sc:${st[1]}"></i></button>`; }).join('')}
-    <div class="rv-keys">${S.ads.length > 1 ? '<span class="rv-kbd">&#8592;</span><span class="rv-kbd">&#8594;</span> ads' : ''}<span class="rv-kbd" style="margin-left:8px">N</span> note${vers().some(f => f.video) ? '<span class="rv-kbd" style="margin-left:8px">Space</span> play' : ''}<span class="rv-kbd" style="margin-left:8px">Esc</span> close</div>
+    ${S.ads.map((a, k) => { const sh = shapeOf(a), z = sh.pick(), L = sh.latest(z, sh.slides(z)[0] ?? 0); const st = STATUS[a.status] || STATUS.review;
+      return `<button type="button" class="rv-thumb${k === S.i ? ' on' : ''}" data-ad="${k}" aria-label="${esc(a.label)}, ${st[0].toLowerCase()}" title="${esc(a.label)}: ${st[0]}">${L ? (L.video && !L.thumb ? `<span class="vph" aria-hidden="true">${ic(I.play, 16, 2)}</span>` : `<img src="${esc(L.thumb || L.url)}" alt="" loading="lazy">`) : ''}<span class="l">${esc(a.ad || 'Ad')}</span><i style="--sc:${st[1]}"></i></button>`; }).join('')}
+    <div class="rv-keys">${S.ads.length > 1 || slidesNow().length > 1 ? `<span class="rv-kbd">&#8592;</span><span class="rv-kbd">&#8594;</span> ${slidesNow().length > 1 ? 'slides' : 'ads'}` : ''}<span class="rv-kbd" style="margin-left:8px">N</span> note${vers().some(f => f.video) ? '<span class="rv-kbd" style="margin-left:8px">Space</span> play' : ''}<span class="rv-kbd" style="margin-left:8px">Esc</span> close</div>
   </div>`;
 
   const sideHtml = () => {
@@ -295,23 +414,24 @@ function open(o) {
           : c.pending ? '<div class="acts"><span class="rv-hint">Posting...</span></div>' : `<div class="acts"><button type="button" class="rv-link" data-reply="${esc(c.id)}">Reply</button>${c.can_delete ? `<button type="button" class="rv-link" data-del="${esc(c.id)}">Delete</button>` : ''}${team ? `<button type="button" class="rv-link" data-fix="${esc(c.id)}" data-on="${c.fixed ? '0' : '1'}">${c.fixed ? 'Open again' : 'Resolve'}</button>` : c.fixed ? '<span class="rv-hint">Resolved</span>' : ''}</div>`}
       </div>`;
     };
-    const calls = f ? callsOf(f.id).map(c => `<div class="rv-sys">${esc(c.body)} ${esc(c.who)}, ${esc(when(c.created_at))}</div>`).join('') : '';
+    const calls = f ? callsOf().map(c => `<div class="rv-sys">${esc(c.body)} ${esc(c.who)}, ${esc(when(c.created_at))}</div>`).join('') : '';
     const notesTab = `<div class="rv-chips" role="group" aria-label="Show">${[['open', `Open ${open.length}`], ['resolved', `Resolved ${res.length}`], ['all', 'All']].map(([k, l]) => `<button type="button" class="rv-chip${S.filter === k ? ' on' : ''}" data-filter="${k}">${l}</button>`).join('')}</div>
-      <div class="rv-list">${S.cmp ? '<div class="rv-empty">Comparing the last two versions. Pick a version to read or add notes.</div>' : shown.map(noteHtml).join('') || `<div class="rv-empty">${all.length ? 'Nothing here with this filter.' : f ? 'No notes on this version yet. Pick a tool and draw on the ad, or click it to drop a note.' : ''}</div>`}${S.cmp ? '' : calls}</div>`;
-    const versTab = `<div class="rv-list">${(car() ? vers() : vers().slice().reverse()).map(x => `<button type="button" class="rv-ver${f && x.id === f.id && !S.cmp ? ' on' : ''}" data-ver="${esc(x.id)}"><span class="th">${x.video ? '' : `<img src="${esc(x.thumb || x.url)}" alt="" loading="lazy">`}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b style="font-weight:600">${vl(x)}${x === latest() && !car() ? ' (latest)' : ''}</b><span class="rv-hint">${esc([x.by, when(x.created_at)].filter(Boolean).join(', '))}</span><span class="rv-hint">${notesOf(x.id).length} note${notesOf(x.id).length === 1 ? '' : 's'}</span></span></button>`).join('')}</div>`;
+      <div class="rv-list">${S.cmp ? '<div class="rv-empty">Comparing the last two versions. Pick a version to read or add notes.</div>' : shown.map(noteHtml).join('') || `<div class="rv-empty">${all.length ? 'Nothing here with this filter.' : f ? `No notes on this ${car() ? 'slide' : 'version'} yet. Pick a tool and draw on the ad, or click it to drop a note.` : ''}</div>`}${S.cmp ? '' : calls}</div>`;
+    const versTab = `<div class="rv-list">${vers().length < 2 && slotName(null) ? `<div class="rv-hint">Versions of ${esc(slotName(null))}. A new upload of this ${car() ? 'slide' : 'size'} shows here.</div>` : ''}${vers().slice().reverse().map(x => `<button type="button" class="rv-ver${f && x.id === f.id && !S.cmp ? ' on' : ''}" data-ver="${esc(x.id)}"><span class="th">${x.video ? '' : `<img src="${esc(x.thumb || x.url)}" alt="" loading="lazy">`}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><b style="font-weight:600">${vl(x)}${x === latest() ? ' (latest)' : ''}</b><span class="rv-hint">${esc([x.by, when(x.created_at)].filter(Boolean).join(', '))}</span><span class="rv-hint">${notesOf(x.id).length} note${notesOf(x.id).length === 1 ? '' : 's'}</span></span></button>`).join('')}</div>`;
     const box = S.cmp || !f ? '' : `<div class="rv-box">
       ${o.needsName ? `<label>Your name<input data-name maxlength="60" value="${esc(S.name)}" autocomplete="name"></label>` : ''}
-      <label>${S.asking ? `What needs to change on ${esc(a ? a.label : 'the ad')} (required)` : `Note on ${esc(a ? a.ad || 'the ad' : 'the ad')} ${vl(f)}${S.pendingAt != null ? ` at ${mmss(S.pendingAt)}` : ''}`}<textarea data-body rows="3" placeholder="${S.pending ? 'Say what to change here.' : 'Click the ad to place a note, or just type'}"></textarea></label>
+      <label>${S.asking ? `What needs to change on ${esc(a ? a.label : 'the ad')} (required)` : `Note on ${esc(a ? a.ad || 'the ad' : 'the ad')} ${esc(slotName(f) || vl(f))}${S.pendingAt != null ? ` at ${mmss(S.pendingAt)}` : ''}`}<textarea data-body rows="3" placeholder="${S.pending ? 'Say what to change here.' : 'Click the ad to place a note, or just type'}"></textarea></label>
       ${S.err ? `<div class="rv-err">${esc(S.err)}</div>` : ''}
       <div class="row">${S.pending ? `<span class="rv-pend" style="--pc:${COLOR[S.pending.color]}">${S.pending.tool === 'pin' ? 'Pin' : S.pending.tool === 'mark' ? 'Highlight' : S.pending.tool[0].toUpperCase() + S.pending.tool.slice(1)} attached <button type="button" data-clear>Remove</button></span>` : ''}
         <span style="flex:1"></span><span class="rv-hint">Enter to post, Shift+Enter for a new line</span>
         ${S.asking ? '<button type="button" class="rv-btn" data-cancel>Cancel</button>' : ''}<button type="button" class="rv-btn pri" data-post${S.busy ? ' disabled' : ''}>${S.asking ? 'Send back' : 'Post'}</button></div></div>`;
     return `<aside class="rv-side" aria-label="Notes">
-      <div class="rv-tabs" role="tablist"><button type="button" role="tab" class="rv-tab${S.tab === 'notes' ? ' on' : ''}" aria-selected="${S.tab === 'notes'}" data-tab="notes">Notes <span class="rv-hint">${open.length}</span></button><button type="button" role="tab" class="rv-tab${S.tab === 'versions' ? ' on' : ''}" aria-selected="${S.tab === 'versions'}" data-tab="versions">${car() ? 'Cards' : 'Versions'} <span class="rv-hint">${vers().length}</span></button></div>
+      <div class="rv-tabs" role="tablist"><button type="button" role="tab" class="rv-tab${S.tab === 'notes' ? ' on' : ''}" aria-selected="${S.tab === 'notes'}" data-tab="notes">Notes <span class="rv-hint">${open.length}</span></button><button type="button" role="tab" class="rv-tab${S.tab === 'versions' ? ' on' : ''}" aria-selected="${S.tab === 'versions'}" data-tab="versions">Versions <span class="rv-hint">${vers().length}</span></button></div>
       ${S.tab === 'notes' ? notesTab : versTab}${box}</aside>`;
   };
 
   const paint = () => {
+    norm();
     const keepList = (w.querySelector('.rv-list') || {}).scrollTop || 0;
     /* the ad on the stage is kept across a repaint (same src = same node): no blank, no re-decode, a video keeps its place */
     const oldStage = w.querySelector('.rv-media > img, .rv-media > video');
@@ -332,7 +452,7 @@ function open(o) {
     if (r.canDecide != null) S.canDecide = r.canDecide;
     const k = S.ads.findIndex(a => a.ad === keepAd);
     if (k >= 0) S.i = k;
-    if (!fileOf(keepV)) S.v = (latest() || {}).id || null;
+    S.v = keepV; norm();
   };
   const act = async (fn, after) => {
     S.busy = true; S.err = ''; paint();
@@ -375,6 +495,8 @@ function open(o) {
     const nx = q('[data-next]'); if (nx) nx.onclick = () => { goAd(S.i + 1); paint(); };
     qa('[data-ad]').forEach(b => b.onclick = () => { goAd(+b.dataset.ad); paint(); });
     qa('[data-ver]').forEach(b => b.onclick = () => { S.v = b.dataset.ver; S.cmp = false; S.pending = null; S.hi = null; paint(); });
+    qa('[data-size]').forEach(b => b.onclick = () => { S.size = b.dataset.size; S.v = null; S.cmp = false; S.pending = null; S.pendingAt = null; S.hi = null; paint(); });
+    qa('[data-slide]').forEach(b => b.onclick = () => { goSlide(+b.dataset.slide); paint(); });
     const cm = q('[data-cmp]'); if (cm) cm.onclick = () => { S.cmp = !S.cmp; S.pending = null; paint(); };
     qa('[data-tool]').forEach(b => b.onclick = () => { S.tool = b.dataset.tool; paint(); });
     qa('[data-color]').forEach(b => b.onclick = () => { S.color = b.dataset.color; paint(); });
@@ -390,7 +512,7 @@ function open(o) {
       if (needName()) return;
       if (S.asking) {
         if (!text) { S.err = 'Say what needs to change.'; paint(); return; }
-        return act(async () => { if (S.pending) await o.api.note(f.id, text, S.pending, S.pendingAt, S.name); await o.api.decide(false, S.pending ? 'See the note on the ad: ' + text : text, (latest() || {}).id, S.name); }, () => { if (o.onDecide) o.onDecide(false); });
+        return act(async () => { if (S.pending) await o.api.note(f.id, text, S.pending, S.pendingAt, S.name); await o.api.decide(false, S.pending ? 'See the note on the ad: ' + text : text, decideId(), S.name); }, () => { if (o.onDecide) o.onDecide(false); });
       }
       if (!text && !S.pending) { S.err = 'Write the note first.'; paint(); return; }
       const sh = S.pending, at = S.pendingAt, nm = S.name;   // read now: quick() clears the drawing before the save runs
@@ -398,9 +520,9 @@ function open(o) {
     };
     const cancel = q('[data-cancel]'); if (cancel) cancel.onclick = () => { S.asking = false; S.err = ''; paint(); };
     qa('[data-clear]').forEach(b => b.onclick = () => { S.pending = null; S.pendingAt = null; paint(); });
-    const ap = q('[data-approve]'); if (ap) ap.onclick = () => { if (needName()) return; act(() => o.api.decide(true, '', (latest() || {}).id, S.name), () => { if (o.onDecide) o.onDecide(true); const nxt = S.ads.findIndex((a, k) => k !== S.i && a.status === 'review'); if (nxt >= 0) goAd(nxt); }); };
+    const ap = q('[data-approve]'); if (ap) ap.onclick = () => { if (needName()) return; act(() => o.api.decide(true, '', decideId(), S.name), () => { if (o.onDecide) o.onDecide(true); const nxt = S.ads.findIndex((a, k) => k !== S.i && a.status === 'review'); if (nxt >= 0) goAd(nxt); }); };
     const ask = q('[data-ask]'); if (ask) ask.onclick = () => { S.asking = true; S.tab = 'notes'; paint(); const t = q('[data-body]'); if (t) t.focus(); };
-    const ro = q('[data-reopen]'); if (ro) ro.onclick = () => { if (needName()) return; act(() => o.api.decide(null, '', (latest() || {}).id, S.name, true)); };
+    const ro = q('[data-reopen]'); if (ro) ro.onclick = () => { if (needName()) return; act(() => o.api.decide(null, '', decideId(), S.name, true)); };
     qa('[data-fix]').forEach(b => b.onclick = e => { e.stopPropagation(); act(() => o.api.fixed(b.dataset.fix, b.dataset.on === '1')); });
     qa('[data-reply]').forEach(b => b.onclick = e => { e.stopPropagation(); S.reply = b.dataset.reply; paint(); const t = q('[data-rbody]'); if (t) t.focus(); });
     const rc = q('[data-rcancel]'); if (rc) rc.onclick = e => { e.stopPropagation(); S.reply = null; paint(); };
@@ -462,8 +584,11 @@ function open(o) {
     }
   }
   paint();
+  /* sizes nothing names are read from the files; repaint once they are known (never under someone's typing) */
+  const later = () => { const el = document.activeElement; if (el && w.contains(el) && el.matches('textarea,input')) { el.addEventListener('blur', later, { once: true }); return; } if (w.isConnected) paint(); };
+  measure(S.ads.flatMap(a => a.files || []), later);
   return { close, refresh: async () => { await reload(); paint(); } };
 }
 
-window.ReviewUI = { open, shapeSvg, anchorOf, COLOR, STATUS };
+window.ReviewUI = { open, shapeSvg, anchorOf, COLOR, STATUS, shapeOf, measure, slideOf, aspectOf, SIZE_LABEL, frameOf };
 })();

@@ -47,12 +47,31 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;align-items:start}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
   .pv{position:relative;display:block;width:100%;aspect-ratio:4/5;background:var(--surface-2);border:0;padding:0;cursor:pointer;overflow:hidden}
+  .vph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);background:var(--surface-2)}
   .pv img,.pv video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
   .pv .ov{position:absolute;display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:6px;background:var(--surface);color:var(--ink);font-size:11.5px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.18)}
   .pv .open{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--bg) 45%,transparent);opacity:0;transition:opacity .15s}
   @media (hover:hover){.pv:hover .open{opacity:1}}.pv:focus-visible .open{opacity:1}   /* iOS keeps :hover after a tap, so the overlay stayed over the card */
   .pv .open span{height:36px;padding:0 16px;border-radius:999px;background:var(--ink);color:var(--surface);font-weight:700;font-size:13px;display:inline-flex;align-items:center}
   .cb{padding:14px;display:flex;flex-direction:column;gap:10px}
+  /* a carousel tile swipes like the ad does in the feed; a tile with two sizes has a size toggle (2026-12-13) */
+  .pv.car{cursor:default}
+  .trk{position:absolute;inset:0;display:flex;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+  .trk::-webkit-scrollbar{display:none}
+  .trk .sl{position:relative;flex:0 0 100%;height:100%;scroll-snap-align:start;scroll-snap-stop:always;border:0;padding:0;background:transparent;cursor:pointer}
+  .trk .sl img,.trk .sl video{width:100%;height:100%;object-fit:contain;display:block;pointer-events:none}
+  @media (hover:hover){.trk .sl:hover .open{opacity:1}}.trk .sl:focus-visible .open{opacity:1}
+  .trk .sl:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+  .arr{position:absolute;top:50%;transform:translateY(-50%);width:34px;height:34px;border-radius:50%;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2);z-index:2;padding:0}
+  .arr.l{left:8px}.arr.r{right:8px}.arr:disabled{opacity:0;pointer-events:none}
+  .arr:focus-visible,.dots button:focus-visible,.sz button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+  .dots{position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:0;z-index:2;pointer-events:none}
+  .dots button{pointer-events:auto;width:16px;height:16px;padding:0;border:0;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .dots button::after{content:'';width:7px;height:7px;border-radius:50%;background:color-mix(in srgb,var(--surface) 70%,transparent);box-shadow:0 0 0 1px rgba(0,0,0,.25);transition:background .15s}
+  .dots button.on::after{background:var(--ink)}
+  .sz{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:var(--surface-2)}
+  .sz button{font:inherit;font-size:12px;font-weight:600;height:26px;padding:0 10px;border-radius:6px;border:0;background:transparent;color:var(--muted);cursor:pointer}
+  .sz button.on{background:var(--surface);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
   .st{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:999px;font-size:11.5px;font-weight:700;color:var(--sc);background:color-mix(in srgb,var(--sc) 14%,transparent)}
   .st i{width:7px;height:7px;border-radius:50%;background:currentColor}
   .row{display:flex;gap:8px;align-items:center}.row.split .btn{flex:1}
@@ -77,7 +96,7 @@
 <body>
 <header class="top"><b id="brand">Ad review</b><span class="muted" style="font-size:13px">from Mobius Digital</span><span class="who" id="who"></span></header>
 <main id="main"><p class="muted">Loading...</p></main>
-<script src="review-ui.js?v=10"></script>
+<script src="review-ui.js?v=12"></script>
 <script src="phone.js?v=4" defer></script>
 <script>
 (() => {
@@ -101,10 +120,12 @@
   const filesOf = ad => D.files.filter(f => (f.ad || '') === ad).sort((a, b) => (a.version || 0) - (b.version || 0));
   const canCall = () => !!(D.card.needs_client === 'ad' || D.card.client_sent_at);
   const ads = () => D.ads || [];
-  /* a Carousel card's ad is ONE carousel: its cards in swipe order, one call (2026-10-21) */
-  const cardsOf = a => a.cards.map(c => { const f = D.files.find(x => x.id === c.file_id); return f && { ...f, card: c.k }; }).filter(Boolean);
-  const viewerAds = () => ads().map(a => a.carousel ? { ad: a.ad, label: `${label(a.ad)}, carousel`, status: a.status, by: a.by, carousel: true, files: cardsOf(a) }
-    : { ad: a.ad, label: label(a.ad), status: a.status, by: a.by, files: filesOf(a.ad) });
+  /* Every file of an ad goes to the viewer (2026-12-13): review-ui.js sorts them into slides, sizes and versions. A
+     Carousel card's old cards keep their place by `card` (2026-10-21). One call for the whole ad, on its file_id. */
+  const withCards = a => filesOf(a.ad).map(f => { const c = (a.cards || []).find(x => x.file_id === f.id); return c ? { ...f, card: c.k } : f; });
+  const viewerAd = a => ({ ad: a.ad, label: label(a.ad), status: a.status, by: a.by, file_id: a.file_id, carousel: !!a.carousel, files: withCards(a) });
+  const viewerAds = () => ads().map(viewerAd);
+  const TILE = {};   // ad -> {size, k}: the size and slide each tile shows, kept across repaints
   /* AI pictures (2026-12-10, aipics.js): the base pictures only, one tap each. Approve / Fix (with a note) / Shoot it
      (do it as a real photo instead). Who and when is saved on the card. */
   const pics = () => D.pics || [];
@@ -118,6 +139,9 @@
     return `<article class="card"><a class="pv" href="${esc(f.view || f.url || '#')}" target="_blank" rel="noopener" aria-label="Open ${esc(p.scene)} full size"><img src="${esc(f.thumb || f.url || '')}" alt="${esc(p.scene)}" loading="lazy" decoding="async"><span class="ov" style="top:10px;left:10px">${esc(p.scene || 'Picture')}</span><span class="open"><span>View full size</span></span></a>
       <div class="cb"><div class="row"><span class="st" style="--sc:${st[1]}"><i></i>${esc(st[0])}</span></div>${acts}</div></article>`;
   };
+  const STATUS_OF = a => STAT[a.status] || STAT.review;
+  const PLAY = '<svg viewBox="0 0 24 24" width="34" height="34" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+  const CHEV = { l: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>', r: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>' };
   const setName = v => { NAME = String(v || '').trim(); try { localStorage.setItem('rv_name', NAME); } catch {} };
 
   const paint = () => {
@@ -127,7 +151,7 @@
     document.getElementById('who').innerHTML = NAME ? `Reviewing as <b style="color:var(--ink)">${esc(NAME)}</b> <button type="button" class="btn sm" data-rename>Not you?</button>` : '';
     const all = ads(), n = st => all.filter(a => a.status === st).length;
     const decided = n('approved') + n('changes');
-    const head = `<section class="head"><div class="l"><span class="muted" style="font-size:13px;font-weight:600">${k.num ? `Test #${esc(k.num)}` : 'Ads'}${k.launch_on ? ` · launches ${esc(short(k.launch_on))}` : ''}</span><h1>${esc(k.title || 'Your ads')}</h1>
+    const head = `<section class="head"><div class="l"><span class="muted" style="font-size:13px;font-weight:600">Ads${k.launch_on ? ` · launches ${esc(short(k.launch_on))}` : ''}</span><h1>${esc(k.title || 'Your ads')}</h1>
         <p class="muted" style="margin:0;max-width:640px">${canCall() ? `${all.length === 1 ? 'One ad' : `${all.length} ads`} for your OK. Approve each one, or ask for changes. Click an ad to see it full size and draw on anything you want changed.` : 'Click an ad to see it full size and leave notes. Mobius will ask for your OK here when it is ready.'}</p></div>
       ${all.length ? `<div class="prog"><div><b style="font-size:20px">${decided} of ${all.length}</b> <span class="muted">decided</span></div>
         <div class="bars" role="img" aria-label="${decided} of ${all.length} ads decided">${all.map(a => `<span style="background:${a.status === 'review' ? 'var(--line-strong)' : STAT[a.status][1]}"></span>`).join('')}</div>
@@ -135,9 +159,24 @@
     const picWait = pics().some(p => p.status === 'client');
     const nameBox = !NAME && (canCall() || picWait) ? `<form class="name" data-nameform><label>Your name<span class="muted" style="font-size:12.5px;font-weight:400">So the team knows who approved. Asked once on this device.</span><input data-namein autocomplete="name" maxlength="60" required></label><button class="btn pri" type="submit">Start reviewing</button></form>` : '';
     const card = a => {
-      const cs = a.carousel ? cardsOf(a) : null, vs = filesOf(a.ad), top = cs ? cs[0] : vs[vs.length - 1]; if (!top) return '';
-      const st = STAT[a.status] || STAT.review;
-      const media = top.video ? `<video src="${esc(top.url)}#t=0.5" muted preload="metadata" playsinline></video>` : `<img src="${esc(top.thumb || top.url)}" alt="" loading="lazy" decoding="async">`;
+      const sh = window.ReviewUI.shapeOf(viewerAd(a)), T = TILE[a.ad] || (TILE[a.ad] = { size: null, k: 0 });
+      const size = sh.pick(T.size), slides = sh.carousel ? sh.slides(size) : [0];
+      const shown = slides.map(x => sh.latest(size, x)).filter(Boolean), top = shown[Math.min(T.k, shown.length - 1)] || shown[0]; if (!top) return '';
+      const st = STATUS_OF(a);
+      /* a video tile is its poster frame (or a plain play tile): the video itself loads only when it is opened, so a
+         card of ten 11MB videos costs a phone a few small pictures (2026-12-13, Dartee on their phones) */
+      const mediaOf = f => f.video && !f.thumb ? `<span class="vph" aria-hidden="true">${PLAY}</span>` : `<img src="${esc(f.thumb || f.url)}" alt="" loading="lazy" decoding="async">`;
+      const openTxt = '<span class="open"><span>View full size and mark up</span></span>';
+      const many = shown.length > 1, k0 = Math.min(T.k, shown.length - 1);
+      const pv = many
+        ? `<div class="pv car" data-car="${esc(a.ad)}" role="group" aria-roledescription="carousel" aria-label="${esc(label(a.ad))}, ${shown.length} slides">
+            <div class="trk" data-trk>${shown.map((f, j) => `<button type="button" class="sl" data-open="${esc(f.id)}" aria-label="Slide ${j + 1} of ${shown.length}, open full size to leave notes">${mediaOf(f)}${openTxt}</button>`).join('')}</div>
+            <button type="button" class="arr l" data-arr="-1" aria-label="Previous slide"${k0 > 0 ? '' : ' disabled'}>${CHEV.l}</button><button type="button" class="arr r" data-arr="1" aria-label="Next slide"${k0 < shown.length - 1 ? '' : ' disabled'}>${CHEV.r}</button>
+            <span class="ov" style="top:10px;left:10px">${esc(label(a.ad))}</span><span class="ov" style="top:10px;right:10px" data-sln>Slide ${k0 + 1} of ${shown.length}</span>
+            <div class="dots">${shown.map((f, j) => `<button type="button" class="${j === k0 ? 'on' : ''}" data-dot="${j}" aria-label="Slide ${j + 1}"></button>`).join('')}</div></div>`
+        : `<button type="button" class="pv" data-open="${esc(top.id)}" aria-label="Open ${esc(label(a.ad))} full size to leave notes">${mediaOf(top)}
+          <span class="ov" style="top:10px;left:10px">${esc(label(a.ad))}</span>${top.video ? '<span class="ov" style="bottom:10px;left:10px">Video, tap to play</span>' : ''}${openTxt}</button>`;
+      const sizeSeg = sh.sizes.length > 1 ? `<span class="sz" role="group" aria-label="Size">${sh.sizes.map(z => `<button type="button" class="${z === size ? 'on' : ''}" data-size="${esc(z)}" data-ad="${esc(a.ad)}" aria-pressed="${z === size}">${esc(window.ReviewUI.SIZE_LABEL[z] || z)}</button>`).join('')}</span>` : '';
       let acts = '';
       if (canCall()) {
         if (a.status === 'review') acts = ASK === a.file_id
@@ -145,9 +184,8 @@
           : `<div class="row split"><button type="button" class="btn sm ok" data-dec="ok" data-file="${esc(a.file_id)}"${BUSY ? ' disabled' : ''}>Approve</button><button type="button" class="btn sm" data-dec="ask" data-file="${esc(a.file_id)}">Ask for changes</button></div>`;
         else acts = `<div class="row"><span class="muted" style="flex:1;font-size:12.5px">${a.status === 'approved' ? 'Approved' : 'Sent back'}${a.by ? ` by ${esc(a.by)}` : ''}${a.at ? `, ${esc(short(a.at))}` : ''}</span><button type="button" class="btn sm" data-dec="reopen" data-file="${esc(a.file_id)}"${BUSY ? ' disabled' : ''}>Change</button></div>`;
       }
-      return `<article class="card"><button type="button" class="pv" data-open="${esc(top.id)}" aria-label="Open ${esc(label(a.ad))} full size to leave notes">${media}
-          <span class="ov" style="top:10px;left:10px">${esc(label(a.ad))}</span>${cs ? `<span class="ov" style="top:10px;right:10px">Carousel · ${cs.length} cards</span>` : ''}${top.video ? '<span class="ov" style="bottom:10px;left:10px">Video</span>' : ''}<span class="open"><span>View full size and mark up</span></span></button>
-        <div class="cb"><div class="row"><span class="st" style="--sc:${canCall() ? st[1] : 'var(--muted)'}"><i></i>${canCall() ? st[0] : 'For your notes'}</span><span style="flex:1"></span><span class="muted" style="font-size:12px">${a.notes ? `${a.notes} note${a.notes === 1 ? '' : 's'}` : 'No notes'}</span></div>${acts}</div></article>`;
+      return `<article class="card">${pv}
+        <div class="cb"><div class="row"><span class="st" style="--sc:${canCall() ? st[1] : 'var(--muted)'}"><i></i>${canCall() ? st[0] : 'For your notes'}</span><span style="flex:1"></span><span class="muted" style="font-size:12px">${a.notes ? `${a.notes} note${a.notes === 1 ? '' : 's'}` : 'No notes'}</span></div>${sizeSeg ? `<div class="row">${sizeSeg}</div>` : ''}${acts}</div></article>`;
     };
     const finished = all.length && canCall() && !n('review') ? `<div class="done"><b style="color:var(--good)">All ${all.length === 1 ? 'decided' : `${all.length} decided`}. Thank you${NAME ? `, ${esc(NAME)}` : ''}.</b><span class="muted">The team has it in Locus and Slack.</span></div>` : '';
     const briefHtml = D.brief && D.brief.html && D.brief.html.replace(/<span data-ph>[\s\S]*?<\/span>/g, '').replace(/<p><br><\/p>/g, '').trim();
@@ -164,6 +202,19 @@
     const f = document.querySelector('[data-nameform]'); if (f) f.onsubmit = e => { e.preventDefault(); const v = f.querySelector('[data-namein]').value; if (v.trim()) { setName(v); paint(); } };
     const rn = document.querySelector('[data-rename]'); if (rn) rn.onclick = () => { setName(''); paint(); const i = document.querySelector('[data-namein]'); if (i) i.focus(); };
     document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => openViewer(b.dataset.open));
+    document.querySelectorAll('[data-size]').forEach(b => b.onclick = () => { TILE[b.dataset.ad] = { size: b.dataset.size, k: (TILE[b.dataset.ad] || {}).k || 0 }; paint(); });
+    /* each carousel tile: swipe or scroll it, tap the arrows or the dots; the slide it is on is kept for the next paint */
+    document.querySelectorAll('[data-car]').forEach(c => {
+      const ad = c.dataset.car, trk = c.querySelector('[data-trk]'), dots = [...c.querySelectorAll('[data-dot]')], n = dots.length;
+      const lab = c.querySelector('[data-sln]'), prev = c.querySelector('[data-arr="-1"]'), next = c.querySelector('[data-arr="1"]');
+      const at = () => Math.max(0, Math.min(n - 1, Math.round(trk.scrollLeft / (trk.clientWidth || 1))));
+      const show = k => { TILE[ad].k = k; dots.forEach((d, j) => { d.classList.toggle('on', j === k); }); lab.textContent = `Slide ${k + 1} of ${n}`; prev.disabled = k <= 0; next.disabled = k >= n - 1; };
+      const go = k => trk.scrollTo({ left: k * trk.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      trk.scrollLeft = (TILE[ad].k || 0) * trk.clientWidth;
+      let raf = 0; trk.onscroll = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => show(at())); };
+      prev.onclick = () => go(at() - 1); next.onclick = () => go(at() + 1);
+      dots.forEach((d, j) => d.onclick = () => go(j));
+    });
     const ab = document.querySelector('[data-askbody]'); if (ab) ab.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); const b = document.querySelector('[data-dec="send"]'); if (b) b.click(); } };
     document.querySelectorAll('[data-pic]').forEach(b => b.onclick = async () => {
       const what = b.dataset.pic;
@@ -205,7 +256,8 @@
       onClose: paint,
     });
   };
-  reload().then(paint).catch(e => fail(e.message));
+  const later = () => { const el = document.activeElement; if (el && main.contains(el) && el.matches('textarea,input')) { el.addEventListener('blur', later, { once: true }); return; } if (!document.querySelector('.rv-scrim')) paint(); };
+  reload().then(() => { paint(); window.ReviewUI.measure(D.files.filter(f => f.kind === 'version' || f.ad != null), later); }).catch(e => fail(e.message));
 })();
 </script>
 </body>
