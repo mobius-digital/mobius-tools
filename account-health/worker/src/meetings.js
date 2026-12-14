@@ -554,7 +554,8 @@ export async function openItems(env, d) { return openActionItems(env, d); }
 const mondayOf = ymd => { const d = new Date(ymd + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
 export async function mondayScreen(env, d) {
   const brands = await d.listBrands(env);
-  const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
+  /* the caller's Central clock when it has one (the hourly nudge passes it), so a test's Monday is the screen's Monday */
+  const today = d.centralDate ? d.centralDate() : new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Chicago' })).toISOString().slice(0, 10);
   const monday = mondayOf(today);
   const open = await openItems(env, d).catch(() => []);
   const theme = safe(await getSetting(env, 'mondayTheme'), null);
