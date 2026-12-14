@@ -16,6 +16,13 @@ export const STUDIO_SOURCE = 'locus';
 /* The agency. Typed here only. */
 export const ORG_NAME = 'Mobius Digital';
 export const ORG_SHORT = ORG_NAME.split(' ')[0];
+/* MOBIUS ONLY (Cole 2026-12-14): some lines are built for how Mobius Digital runs its own clients (the Trybe creator
+   desk first) and are never part of Locus sold to another agency or a brand. A line, route or page that is Mobius only
+   carries `mobius: true` in menu.js and checks isMobius(); the worker routes behind it are team only and are never on
+   brandguard CLIENT_RULES. Another org's Locus sets ORG_KEY_SELF to its own key and the lines drop out. */
+export const MOBIUS_KEY = 'mobius';
+export const ORG_KEY_SELF = 'mobius';
+export const isMobius = () => ORG_KEY_SELF === MOBIUS_KEY;
 /* The agency owner's first name, for the few client lines that name the person they talk to. */
 export const OWNER_FIRST = 'Cole';
 /* The build a note says it was sent from (Send a note, pages/notes/). Bump it with a release worth telling apart. */

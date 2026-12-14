@@ -112,6 +112,15 @@ export const WRITES = Object.freeze({
   /* Creators (P6): review a creator video in Trybe (approve pays the creator), and read Trybe again now */
   'trybe.review': W('ah', 'POST', '/api/trybe/review'),
   'trybe.sync': W('ah', 'POST', '/api/trybe/sync'),
+  /* Creator report (owner, only on a tap): answer or post in a creator Discord { act, channel, text, as }, mark a
+     question answered { act, id, undo }, mark a creator messaged { act, creator_id, undo }, post Monday's race { act } */
+  'cday.say': W('ah', 'POST', '/api/trybe/discord-say'),
+  'cday.handled': W('ah', 'POST', '/api/trybe/today/handled'),
+  'cday.sent': W('ah', 'POST', '/api/trybe/followups/sent'),
+  'cday.race': W('ah', 'POST', '/api/trybe/race'),
+  'cday.suggest': W('ah', 'POST', '/api/trybe/suggest'),
+  'cday.samples': W('ah', 'PUT', '/api/trybe/samples'),
+  'cday.remind': W('ah', 'POST', '/api/trybe/sample-remind'),
   'brand.save': W('ah', 'PUT', '/api/accounts/:id'),
   'rules.save': W('profit', 'PUT', '/api/brand/rules'),
   'expenses.save': W('profit', 'PUT', '/api/expenses'),

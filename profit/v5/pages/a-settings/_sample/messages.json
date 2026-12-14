@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 109,
-  "notOnRenderer": 76,
-  "keep": 63,
+  "total": 110,
+  "notOnRenderer": 77,
+  "keep": 64,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -607,6 +607,52 @@
        {
         "type": "mrkdwn",
         "text": "Meta · 2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "client_sample_remind",
+   "group": "Client reports and updates",
+   "name": "Creator sample reminder",
+   "channel": "client channel",
+   "who": "The client (a brand that mails its own creator samples)",
+   "kind": "client_update",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "Only when Cole taps Send twice on the Creator desk samples box. Posts as Cole.",
+   "why": "Creators approved for a sample get their product, so their videos come in.",
+   "where": [
+    "trybe.js:handleTrybe@/api/trybe/sample-remind"
+   ],
+   "from": "cole",
+   "fromLabel": "Pat",
+   "kindLabel": "\"What we did\" updates",
+   "example": {
+    "text": "Creator samples. Hey! Quick reminder on creator samples: anyone approved in Trybe this week is waiting on product. Could you ship those out when you get a sec? Thanks!",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Creator samples"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Hey! Quick reminder on creator samples: anyone approved in Trybe this week is waiting on product. Could you ship those out when you get a sec? Thanks!"
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
        }
       ]
      }

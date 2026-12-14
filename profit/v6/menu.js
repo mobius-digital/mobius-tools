@@ -16,7 +16,7 @@
 import { localDate, windowFor } from './window.js';
 import { load } from './reads.js';
 import { saleOn } from './goals.js';
-import { LS6, V5, APP_NAME } from './config.js';
+import { LS6, V5, APP_NAME, isMobius } from './config.js';
 import { isV7 } from './look.js';
 import { session } from './session.js';
 
@@ -54,6 +54,11 @@ const AGENCY = [
   /* the owner's buying check-in (2026-12-09): one brand at a time, budget moves and ads on / off with Yes and No, morning
      decide and afternoon safety, the rules and the four open questions. The new look only. pages/checkin */
   L('checkin', 'Buying check-in', 'target', 'owner', 'One brand at a time: store MER against the floor, every campaign with its call and a Yes, what is launching, channels, what changed and how past calls turned out.', [t('index', 'Buying check-in')], { view: 'agency', v7: true }),
+  /* the owner's creator report (2026-12-14): step 3 of the morning after the Morning report and the Buying check-in.
+     One card per Trybe brand (Discord questions to answer by noon, 3 creators to talk to with a drafted line, videos
+     waiting, the talk-about pick, Monday's race with names only, the week card) and a bigger Lucky card. Nothing posts
+     without Cole's tap. The new look only. pages/creatorday */
+  L('creatorday', 'Creator desk', 'users', 'owner', 'One brand at a time: questions to answer, videos to approve or send back, creators to nudge, samples and the Discord posts. Mobius only.', [t('index', 'Creator desk')], { view: 'agency', v7: true, mobius: true }),
   /* the owner's back office (2026-12-10, back office plan step 1): errors anyone hits and whether the app is up. Later steps
      (releases and undo, job alarms, usage and AI spend) add cards here. The new look only. pages/backoffice */
   L('backoffice', 'Back office', 'alert', 'owner', `Is ${APP_NAME} up, and is anything breaking for anyone: every error people hit, with who and where, and every outage.`, [t('index', 'Back office')], { view: 'agency', v7: true }),
@@ -210,7 +215,9 @@ export const CLIENT_LINES = Object.freeze(['sale-day', 'home', 'ads', 'creative'
      never the team board; Calendar is Plan > Calendar; Files is Creative > Library. */
   'tasks', 'board', 'calendar', 'files', 'whats-new']);
 const canSee = (who, role, id) => (role === 'client' ? who === 'all' && (!id || CLIENT_LINES.includes(id))
-  : who === 'owner' ? role === 'owner' : true);
+  : who === 'owner' ? role === 'owner' : true) && (!MOBIUS_LINES.has(id) || isMobius());
+/* Lines that exist only in Mobius Digital's own copy of the app (config.js isMobius). */
+export const MOBIUS_LINES = new Set(['creatorday']);
 
 /* ---------- Sale day: peak days only ---------- */
 const PEAK = new Map();          // brandId -> { day, on }
