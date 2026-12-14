@@ -2,6 +2,16 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "tools-static-mac",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8788"
+      ],
+      "port": 8788
+    },
+    {
       "name": "tools-static",
       "runtimeExecutable": "python",
       "runtimeArgs": [

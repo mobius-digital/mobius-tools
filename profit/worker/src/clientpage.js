@@ -75,8 +75,17 @@ export async function clientPagePublic(request, env, path) {
 }
 
 /** ADMIN routes. `admin` = the caller is a Mobius admin (never a client login). */
-export async function handleClientPage({ path, request, env, admin, email }) {
+export async function handleClientPage({ path, request, env, admin, email, client = null }) {
   if (path !== '/api/client-page' && path !== '/api/client-pages' && path !== '/api/client-page/revoke') return null;
+  /* A client login (cleared by brandguard for its own brand, 2026-12-14, Reports > Documents) may LIST the live pages of
+     that brand: no turned off page, no maker, no view counts. Pushing and turning off stay admin only. */
+  if (client && path === '/api/client-pages' && request.method === 'GET') {
+    await ensure(env);
+    const act = new URL(request.url).searchParams.get('act') || '';
+    if (!act) return json({ error: 'act: name your brand' }, 400);
+    const rows = (await env.DB.prepare(`SELECT token, slug, title, acts, created_at, updated_at FROM p_client_page WHERE revoked = 0 ORDER BY updated_at DESC LIMIT 300`).all()).results || [];
+    return json({ pages: rows.filter(r => String(r.acts || '').split(',').includes(act)).map(({ acts, ...r }) => ({ ...r, revoked: false, url: PAGE_BASE + r.token })) });
+  }
   if (!admin) return json({ error: 'unauthorized' }, 401);
   await ensure(env);
 

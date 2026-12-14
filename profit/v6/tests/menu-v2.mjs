@@ -128,7 +128,7 @@ await ok('the Overview page links every other tab with its one line', async () =
   const { overviewRows } = await import('../pages/overview/index.js');
   v7(() => {
     const rows = overviewRows(M.lineOf('reports'), { view: 'brand', brand: 'northlake-golf' });
-    assert.deepEqual(rows.map(r => r.id), ['daily', 'weekly', 'monthly', 'recaps']);
+    assert.deepEqual(rows.map(r => r.id), ['daily', 'weekly', 'monthly', 'recaps', 'documents']);
     assert.equal(rows[0].href, '#/brand/northlake-golf/reports/daily');
     assert.ok(rows.every(r => r.text && !r.text.includes(String.fromCharCode(8212))), 'every row has its line, no long dashes');
   });

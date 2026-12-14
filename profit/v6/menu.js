@@ -41,7 +41,7 @@ const AREAS = [
   L('plan', 'Plan', 'target', 'all', 'The month against its goal and pace, profit after costs, and the calendar of sales, launches and sends.',
     [t('pace', 'Pace'), t('profit', 'Profit'), t('calendar', 'Calendar')]),
   L('reports', 'Reports', 'report', 'all', 'Daily, weekly and monthly reports: sales, spend and MER against goal and forecast, a row per platform, best ads, what we changed and what happened.',
-    [t('daily', 'Daily'), t('weekly', 'Weekly'), t('monthly', 'Monthly'), t('recaps', 'Sale recaps')]),
+    [t('daily', 'Daily'), t('weekly', 'Weekly'), t('monthly', 'Monthly'), t('recaps', 'Sale recaps'), t('documents', 'Documents')]),
   L('changes', 'Changes', 'undo', 'all', 'Every change on the brand, who made it, why, and what happened after, each with Undo.'),
 ];
 const EMAIL = L('email', 'Email and SMS', 'mail', 'all', 'What email and texts bring in: sales and their share of store sales, campaigns against flows, every send, every flow and the list.', [t('overview', 'Overview'), t('campaigns', 'Campaigns'), t('flows', 'Flows')]);
@@ -155,7 +155,9 @@ export const TABS_V7 = {
     tp('daily', 'Daily', null, 'Yesterday against goal: sales, spend and MER, a row per platform.'),
     tp('weekly', 'Weekly', null, 'The week against goal and forecast, best ads, what we changed and what happened.'),
     tp('monthly', 'Monthly', null, 'The month against goal, profit after costs and the month ahead.'),
-    tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.')],
+    tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.'),
+    /* Documents (2026-12-14): the hand-built pages made for the brand, each on its own link (pages/reports/documents.js) */
+    tp('documents', 'Documents', null, 'Pages made for this brand: plans, reads and walk-throughs, each on its own link.')],
 };
 const TEXT_V7 = { store: 'Store sales, orders, AOV and new customers, products and what sells together, offers and discounts, the website and its funnel.',
   creative: 'The ads themselves on every platform: what sold, every ad with what is wearing out, themes by angle, format and hook, the best ads to remake, and the tests.',
@@ -343,7 +345,7 @@ export const TITLES_V7 = {
   'customers/paths': 'What customers buy next', 'customers/groups': 'Customer groups',
   'plan/pace': 'This month against the plan', 'plan/profit': 'Profit after ad spend and costs', 'plan/breakeven': 'When the ads pay for themselves',
   'reports/overview': 'Every report this brand gets', 'reports/daily': 'Daily report', 'reports/weekly': 'Weekly report',
-  'reports/monthly': 'Monthly report', 'reports/recaps': 'Sale recaps',
+  'reports/monthly': 'Monthly report', 'reports/recaps': 'Sale recaps', 'reports/documents': 'Pages made for this brand',
   'board/index': 'Ads being made', 'calendar/index': 'Sales, launches and sends', 'files/index': 'Photos and ad files',
   'changes/index': 'What we changed and what happened',
   'all-brands/index': 'Every brand today', 'all-brands/pacing': 'Each brand’s pace this month',

@@ -2,7 +2,7 @@
 
 Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 
-143 routes: 66 answered by the engine (ported), 77 forwarded to the old engine.
+146 routes: 66 answered by the engine (ported), 80 forwarded to the old engine.
 
 ## platform
 
@@ -39,6 +39,8 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/accounts` | team, client | none | ported | The brands in the old row shape (budgets and goals read out), the ad accounts no brand has yet, and when the last scan ran. A client gets its own brands and no scan stamp (noDiscover). |
 | GET | `/ah/api/brands` | team | none | ported | Every brand with its status, channels, goals and connections, and the kinds a connection can be. A teammate with a brand list gets those brands only. |
 | GET | `/ah/api/integrations` | team, client | none | forwarded | The agency connections and the connections of each brand, with what is set and what is missing. |
+| GET | `/ah/api/product-categories` | team | need | forwarded | The product categories of one brand (Shopify collections picked as categories, and custom ones). With store=1, the collections and products of the store to pick from. |
+| PUT | `/ah/api/product-categories` | team | need | forwarded | Save the product categories of one brand: the products of the picked collections are read from the store first. An empty body clears them. |
 | POST | `/ah/api/tiktok/start` | team | none | forwarded | Start the TikTok ads sign in. Answers with the address to open. |
 | GET | `/ah/api/tiktok/status` | team | none | forwarded | Is the agency signed in to TikTok ads, and which ad accounts it reaches. |
 | GET | `/pw/api/brand/rules` | team, client | need | ported | The test and call rules of one brand, with its goal ROAS. |
@@ -94,6 +96,7 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/google/ads-ads` | team, client | need | forwarded | Google Ads ads and asset groups, top by spend. |
 | GET | `/ah/api/google/ads-changes` | team, client | need | forwarded | The change history Google keeps for one brand, last 30 days. |
 | GET | `/ah/api/google/ads-terms` | team, client | need | forwarded | Google Ads search terms, top by spend. |
+| GET | `/ah/api/google/ads-tree` | team | need | forwarded | Google Ads ad groups, ads and Performance Max asset groups with spend, by campaign. Team only. |
 | GET | `/ah/api/google/ads` | team, client | need | forwarded | Google Ads campaigns and days, as Google counts them. |
 | GET | `/ah/api/launch/list` | team, client | need | ported | The ads loaded through the app with their last known state. Forwarded when refresh is asked or a learning waits to be filed. |
 | GET | `/ah/api/leaks` | team, client | need | forwarded | The leak finder: wasted spend on Google and TikTok, with fixes. |
@@ -115,7 +118,7 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 |---|---|---|---|---|---|
 | POST | `/ah/api/actions/done` | team | none | forwarded | Tick a task done, or back to open. |
 | POST | `/ah/api/actions` | team | opt | forwarded | Add a task to the team list, for a brand or for the agency. |
-| GET | `/ah/api/assets` | team, client | need | ported | The photo library of one brand: the pictures that match the search, counts by state and setting, and where it is read from. |
+| GET | `/ah/api/assets` | team, client | need | ported | The photo library of one brand: the pictures that match the search (kind=photos leaves finished ads out, kind=ads keeps only them; offset pages), counts by state and setting, how many are finished ads, and where it is read from. |
 | GET | `/ah/api/calendar` | team, client | need | forwarded | The marketing calendar of one brand or all brands between two days: dates, countdown steps, emails, planned sends and social posts. |
 | GET | `/ah/api/mywork` | team | none | forwarded | The work list of one person: tasks, cards, chat asks and plan lines, with their notes and saved items. |
 | GET | `/ah/api/production/card` | team, client | none | forwarded | One card: its brief, files, versions, notes and comments. A client may open only a card of its own brand. |
@@ -149,7 +152,7 @@ Made by `node engine/worker/tools/gen-lists.mjs`. Do not edit by hand.
 | GET | `/ah/api/trybe/video` | team, client | need | forwarded | A short lived link to play one creator video of the caller's brand. |
 | GET | `/ah/api/trybe` | team, client | need | forwarded | Creators of one brand: live videos and people. For the team, act=all lists the brands with a program. |
 | GET | `/pw/api/briefs` | team, client | need | ported | The last 60 daily briefs. A client gets only the ones that were sent (old rule sentOnlyList). |
-| GET | `/pw/api/client-pages` | team | opt | ported | Hand built client pages on a public link: all of them, or the ones attached to one brand. Team only. |
+| GET | `/pw/api/client-pages` | team, client | need | ported | Hand built client pages on a public link: all of them, or the ones attached to one brand. A client gets the live pages of its own brand only, without the maker or view counts (Reports > Documents). |
 | GET | `/pw/api/report` | team, client | need | ported | One weekly or monthly report with its frozen numbers. A client gets it only once it was sent (old rule sentOnlyOne). |
 | GET | `/pw/api/reports` | team, client | need | ported | The last 80 weekly and monthly reports, without their numbers. A client gets only the ones that were sent (old rule sentOnlyList). |
 | GET | `/pw/api/season/war` | team, client | need | forwarded | The sale plan, the phases and today by the hour for one brand, or one row per brand for the team. |

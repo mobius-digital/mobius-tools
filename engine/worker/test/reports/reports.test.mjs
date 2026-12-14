@@ -155,6 +155,11 @@ test('client pages: the brand filter, the link, and a limited teammate keeps to 
   assert.deepEqual((await get(`/pw/api/client-pages?act=${RIVER}`)).json.pages.map(p => p.slug).sort(), ['both-plan', 'tea-plan']);
   assert.equal((await get('/pw/api/client-pages?act=all')).json.pages.length, 0);
   assert.deepEqual((await get('/pw/api/client-pages', 'limited')).json.pages.map(p => p.slug).sort(), ['both-plan', 'north-plan']);
+
+  const r = await get(`/pw/api/client-pages?act=${NORTH}`, "client");
+  const mine = r.json.pages;
+  assert.equal(mine[0].url, `${APP}r.html?t=${mine[0].token}`);
+  assert.ok(mine.length > 0 && mine.every(p => !p.revoked && !('views' in p) && !('created_by' in p) && !('acts' in p)));
 });
 
 test('meetings: the list, the borrowed fields, one meeting, and open=0', async () => {
