@@ -29,6 +29,13 @@ export const RELEASES = [
           ['On a phone.', 'The chart becomes a list, so nothing is too small to read.'],
         ],
         link: { line: 'customers', tab: 'paths' } },
+      { id: 'creative-best', tag: 'New', where: 'Creative > Best ads', title: 'The ads worth remaking, ready to download',
+        text: 'Best ads lists the ads with the most Triple Whale sales, at least 10, at no more than a quarter over the goal cost per sale. Copies of one ad count once. Videos and stills are separate lists.',
+        bullets: [
+          ['Its own window.', '12 months by default, or 30 days, 90 days or all time, whatever dates sit at the top.'],
+          ['Download.', 'Each card saves the video file or the full size picture, to remake it or hand it to a creator.'],
+        ],
+        link: { line: 'creative', tab: 'best' } },
       { id: 'repeat-color', tag: 'Improved', where: 'Customers > Repeat buyers', title: 'Repeat buyers in color',
         text: 'First, second and third or later orders are now shades of orange instead of gray, so the second order stands out. Solid still means a click came first, striped means no click.',
         link: { line: 'customers', tab: 'repeat' } },
@@ -328,6 +335,7 @@ export const isClientView = v => !!v && (v.role === 'client' || !!v.asClient);
 /* The pictures, by item id. w and h are the file's pixels (tests/whatsnew.mjs checks them); alt says what is shown.
    phone: a narrow phone picture, drawn smaller. Retake with: node tools/whatsnew-shots.mjs <id> */
 export const PICS = {
+  'creative-best': { w: 1600, h: 956, alt: 'Best ads videos: three ad cards, each with sales, cost per sale, ROAS, spend and a Download button.' },
   'customers-flow': { w: 1600, h: 1094, alt: 'Flow chart: first products on the left, bands running to second and third orders on the right.' },
   'repeat-color': { w: 1600, h: 733, alt: 'Orders by order number as one orange bar: 117 first orders, then second and third orders in deeper shades.' },
   'plain-titles': { w: 780, h: 1560, phone: true, alt: 'A phone showing the Store sales page with its plain title and a slimmer top bar.' },
