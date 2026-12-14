@@ -24,6 +24,8 @@ import { sampleThumb } from './ww/sample.js';
 import { WINDOWS, DEFAULT_WINDOW, windowOf, rangeOf, KINDS, adsPath, joinBest, tagsOf, fileName, ruleLine, answerLine, sampleBest } from './best-model.js';
 
 let FRAME = null;
+/* covers found in the background, by ad id ({} = Meta had none), and the windows already asked for */
+const COVERS = new Map(), FILLING = new Set();
 const param = k => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };
 const setParam = (k, v) => { try { const u = new URL(location.href); v ? u.searchParams.set(k, v) : u.searchParams.delete(k); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch {} };
 
@@ -64,9 +66,21 @@ async function readBest(ctx, win, fresh) {
   const j = joinBest(reads);
   if (isSample()) [...j.videos, ...j.stills].forEach((a, i) => { a.thumb = sampleThumb(a, i).thumb; });
   if (j.failed.length === KINDS.length) throw new Error(String((reads[0].error && reads[0].error.message) || 'The ads did not answer'));
-  /* covers the list came without (metrics.js asks Meta once per 40) */
-  const need = isSample() ? [] : [...j.videos, ...j.stills].filter(a => !a.thumb).map(a => a.id);
-  if (need.length) { const got = await adCreatives(need).catch(() => new Map()); for (const a of [...j.videos, ...j.stills]) { const c = got.get(a.id); if (c) { a.thumb = a.thumb || c.thumb; a.headline = a.headline || c.headline; a.body = a.body || c.body; } } }
+  /* Covers the list came without. Older ads need Meta looked up, which took over 30 seconds on Dartee (2026-12-13), so
+     the page never waits on it: covers already found are used, the rest are asked for in the background and the page
+     draws again from the saved reads when they land (once per brand and window). */
+  const all = [...j.videos, ...j.stills];
+  for (const a of all) { const c = COVERS.get(a.id); if (c) { a.thumb = a.thumb || c.thumb; a.headline = a.headline || c.headline; a.body = a.body || c.body; } }
+  const need = isSample() ? [] : all.filter(a => !a.thumb && !COVERS.has(a.id)).map(a => a.id);
+  const key = ctx.brand.id + ':' + win;
+  if (need.length && !FILLING.has(key)) {
+    FILLING.add(key);
+    adCreatives(need).then(got => {
+      let n = 0; got.forEach((c, id) => { if (c && c.thumb) { COVERS.set(id, c); n++; } });
+      need.forEach(id => { if (!COVERS.has(id)) COVERS.set(id, {}); });
+      if (n && FRAME && ctx.brand && ctx.brand.id + ':' + windowOf(param('best_win') || DEFAULT_WINDOW).id === key) FRAME.run(false);
+    }).catch(() => {});
+  }
   return { ...j, win, range, asOf: reads.map(r => r.asOf).filter(Boolean).sort().pop() || null };
 }
 
