@@ -26,6 +26,7 @@
  * Central day per brand (settings `movedDone` = {date, acts}). Global switch: settings `movedPost`
  * ('off' stops it; on by default), editable in Locus Settings > Briefs and Slack.
  * Preview without posting: GET /api/moved-preview (admin), with each brand's verdict. */
+import { fixBlendedRows } from '../../../profit/worker/src/platformspend.js';
 import { marketLine, metaDay, chatterFor } from './market.js';
 import { liveOn } from './calendar.js';
 import { fyi } from './lane.js';
@@ -92,7 +93,7 @@ export async function movedAll(env, d) {
   const { results } = await env.DB.prepare(`SELECT act_id, date, metric, value FROM tw_daily WHERE act_id IN (${inl(ids.length, 3)}) AND date BETWEEN ?1 AND ?2 AND metric IN (${inl(IDS.length, ids.length + 3)})`)
     .bind(from, to, ...ids, ...IDS).all();
   const piv = Object.fromEntries(ids.map(a => [a, {}]));
-  for (const r of results || []) ((piv[r.act_id] ??= {})[r.metric] ??= {})[r.date] = r.value;
+  for (const r of await fixBlendedRows(env, results, { from, to })) ((piv[r.act_id] ??= {})[r.metric] ??= {})[r.date] = r.value;   // spend from the platforms
   /* Fresh = yesterday's totalSales row was written after the brand's own midnight. */
   const { results: syn } = await env.DB.prepare(`SELECT act_id, date, synced_at FROM tw_daily WHERE act_id IN (${inl(ids.length, 3)}) AND date BETWEEN ?1 AND ?2 AND metric = 'totalSales'`)
     .bind(days[0], to, ...ids).all();

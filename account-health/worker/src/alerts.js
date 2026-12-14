@@ -21,6 +21,7 @@
  * The Strategist (registered in strategist.js with one import and two spreads): tools check_now, list_alerts,
  * ask_ledger; actions create_alert, pause_alert, delete_alert, schedule_task. Every action is an Apply card.
  * Locus: Reports > Dashboards > Alerts (profit/askextra.js), the Day check "Right now" card (profit/desk.js). */
+import { fixBlendedRows } from '../../../profit/worker/src/platformspend.js';
 import { checkNow, brandNow, moneyOf } from './checknow.js';
 import { allowedChannels, postableDash } from './askschedule.js';
 import { brandsFor } from './brandguard.js';
@@ -118,8 +119,9 @@ async function periodData(env, d, acct, window) {
   const today = d.localDate(acct.tz || 'America/Chicago'), end = d.addDays(today, -1), len = window === 'last7' ? 7 : 1;
   const start = d.addDays(end, -(len - 1)), bStart = d.addDays(start, -28), bEnd = d.addDays(start, -1);
   const M = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds'];
-  const { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${M.map((_, i) => `?${i + 4}`).join(',')})`)
+  let { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${M.map((_, i) => `?${i + 4}`).join(',')})`)
     .bind(acct.act_id, bStart, end, ...M).all().catch(() => ({ results: [] }));
+  results = await fixBlendedRows(env, results, { brand: acct.act_id, from: bStart, to: end });   // spend from the platforms
   const by = {};
   for (const r of results || []) (by[r.date] ??= {})[r.metric] = r.value;
   const { results: mr } = await env.DB.prepare(`SELECT date, SUM(spend) AS s, SUM(impressions) AS i FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date >= ?2 AND date <= ?3 GROUP BY date`)

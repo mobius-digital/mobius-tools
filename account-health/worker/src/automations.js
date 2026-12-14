@@ -71,6 +71,7 @@
  *   GET    /api/me/delivery?as=client[&act=]        the team's "See as client": the client list with its default, read
  *                                                   only (a PUT with as=client is refused, nothing is saved)
  *   GET    /api/notices, POST /api/notices/done */
+import { fixBlendedRows } from '../../../profit/worker/src/platformspend.js';
 import { catalogTypes, catalogView, notifyOf, applyBody, saveNotify, savedNotify, ensureNotify, defaultNotify } from './notify.js';
 import { featuresNow } from './jobflags.js';
 import { RANGE_METRICS, RANGE_WORD, HOW_RANGE, CUT, isCost, usualCheck, rangeFmt } from './usualrange.js';
@@ -555,8 +556,9 @@ const parseTime = s => { const t = Date.parse(/[zZ]|[+-]\d\d:?\d\d$/.test(String
 export async function metricValue(env, d, acct, metric, window, now) {
   const today = clockIn(acct.tz, now).date, end = addDay(today, -1), len = window === 'last7' ? 7 : 1, start = addDay(end, -(len - 1));
   const M = ['netSales', 'totalSales', 'totalNetTaxes', 'blendedAds'];
-  const { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (?4, ?5, ?6, ?7)`)
+  let { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (?4, ?5, ?6, ?7)`)
     .bind(acct.act_id, start, end, ...M).all().catch(() => ({ results: [] }));
+  results = await fixBlendedRows(env, results, { brand: acct.act_id, from: start, to: end });   // spend from the platforms
   const by = {};
   for (const r of results || []) (by[r.date] ??= {})[r.metric] = r.value;
   let days = 0, revenue = 0, spend = 0;

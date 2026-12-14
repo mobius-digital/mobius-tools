@@ -26,6 +26,7 @@
  *   lookupSlack(env, ev, screen, d)           in front of the assistant's Slack answer
  *   lookupWhyTap(env, ctx, payload, d)        the "Ask why" button on a Slack lookup answer
  */
+import { fixBlendedRows } from '../../../profit/worker/src/platformspend.js';
 import { brandsFor, clientScope } from './brandguard.js';
 import { whoIs } from './slackaccess.js';
 import { ensureStratTables } from './stratmem.js';
@@ -342,7 +343,7 @@ export const mayRead = (brand, only) => !only || only.has(brand.id) || (brand.le
 const TW_KEYS = ['netSales', 'totalSales', 'totalNetTaxes', 'blendedAds', 'totalOrders', 'newCustomersOrders', 'totalProductCosts', 'ga_adCost'];
 /** One read of the store's days. Revenue per day = netSales (totalSales when that is missing) minus totalNetTaxes. */
 export async function storeTotals(env, brand, from, to) {
-  const days = await rows(env.DB, `SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${TW_KEYS.map(k => `'${k}'`).join(',')})`, brand.id, from, to);
+  const days = await fixBlendedRows(env, await rows(env.DB, `SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${TW_KEYS.map(k => `'${k}'`).join(',')})`, brand.id, from, to), { brand: brand.id, from, to });
   const piv = {};
   for (const r of days) (piv[r.date] ??= {})[r.metric] = r.value;
   const t = { days: 0, revenue: 0, net_sales: 0, spend: null, orders: null, new_orders: null, product_cost: null, google_spend: null };

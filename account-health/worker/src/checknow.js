@@ -19,6 +19,7 @@
  *
  * d = { getSetting, putSetting, listAccounts, localDate, localHourFrac, addDays, twSummary, twShift, metaAll,
  *       pickAction, PURCHASE_TYPES, xfetch, subCanAfford }. Nothing here posts or changes anything. */
+import { fixBlendedRows, liveSpend } from '../../../profit/worker/src/platformspend.js';
 import { pulseFor, breezewayFor } from './market.js';
 
 export const NOW_TTL = 10 * 60e3;
@@ -93,8 +94,9 @@ async function shapeFor(env, d, acct, today) {
 /* ---------------- the 28-day normal from tw_daily (one grouped query) ---------------- */
 const TW_METRICS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds'];
 export async function twNormal(env, d, acct, from, to) {
-  const { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${TW_METRICS.map((_, i) => `?${i + 4}`).join(',')})`)
+  let { results } = await env.DB.prepare(`SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (${TW_METRICS.map((_, i) => `?${i + 4}`).join(',')})`)
     .bind(acct.act_id, from, to, ...TW_METRICS).all().catch(() => ({ results: [] }));
+  results = await fixBlendedRows(env, results, { brand: acct.act_id, from, to });   // spend from the platforms
   const by = {};
   for (const r of results || []) (by[r.date] ??= {})[r.metric] = r.value;
   let n = 0; const t = { revenue: 0, orders: 0, new_customers: 0, spend: 0, nOrders: 0, nNew: 0, nSpend: 0 };
@@ -163,7 +165,7 @@ export async function brandNow(env, d, acct, { fresh = false } = {}) {
       tw = map; todayHours = hourArr(raw, ['totalOrdersWithAmount', 'totalOrders', 'orders']);
     } catch (e) { out.notes.push(`Triple Whale did not answer: ${e.message}`); }
   } else out.notes.push('No Triple Whale shop set, so store money is not live here.');
-  const revCum = shape.rev || mh?.cum || null, ordCum = shape.ord || revCum, spendCum = shape.spend || mh?.cum || null;
+  const revCum = shape.rev || mh?.cum || null, ordCum = shape.ord || revCum, spendCum = mh?.cum || shape.spend || null;   // Meta's own hourly curve first
   out.curve = shape.rev ? `Triple Whale's hourly curve, last ${shape.days} days` : mh?.cum ? 'Meta\'s hourly spend curve (Triple Whale had none)' : 'a straight line through the day (no hourly curve yet)';
   const sh = { rev: shareAt(revCum, hourF), ord: shareAt(ordCum, hourF), spend: shareAt(spendCum, hourF) };
   out.share_of_day = r2(sh.rev);
@@ -174,7 +176,9 @@ export async function brandNow(env, d, acct, { fresh = false } = {}) {
     const rawOrders = tw.totalOrders ?? null, paid = tw.totalOrdersWithAmount ?? rawOrders;
     t.orders = paid;
     t.new_customers = tw.newCustomersOrders != null ? Math.max(0, tw.newCustomersOrders - Math.max(0, (rawOrders ?? 0) - (paid ?? 0))) : null;
-    t.spend = tw.blendedAds ?? null;
+    /* Spend from the platforms (platformspend.js, 2026-12-14): Meta's own spend so far in place of Triple Whale's
+       Meta row, which dropped to 0 on Bonk and Lucky from Dec 11 and read MER 10x+. */
+    t.spend = liveSpend(tw, mh && !mh.error ? mh.spend : null);
     t.mer = t.spend > 0 && t.revenue != null ? t.revenue / t.spend : null;
     t.cpa = t.orders > 0 && t.spend != null ? t.spend / t.orders : null;
   }
