@@ -232,9 +232,24 @@ export async function adOriginal(env, meta, adId) {
   /* A still with no image_url (Advantage+ and catalog-style creatives keep the picture as a hash): its thumbnail_url
      is a 1x1 placeholder, which Best ads' Download saved as a blank file (Dartee E38, 2026-12-13). The original is in
      the account's image library, so the hash is looked up there first. */
-  if (!vid && !c.image_url && c.account_id) {
-    const hashes = [...new Set([c.image_hash, c.object_story_spec?.link_data?.image_hash, ...(c.asset_feed_spec?.images || []).map(i => i?.hash)].filter(Boolean))].slice(0, 5);
-    if (hashes.length) { try { const im = await meta(env, `act_${c.account_id}/adimages`, { hashes, fields: 'hash,url,width,height' }); urls.push(...(im?.data || []).sort((a, b) => (b.width || 0) - (a.width || 0)).map(i => i.url)); } catch {} }
+  const why = [];
+  if (!vid && !c.image_url) {
+    /* The ads table already knows the account and the picture's hash (asset_key 'i:<hash>'), which is the sure way;
+       the creative's own account_id and hashes are the fallback (2026-12-13: the creative-only lookup found nothing). */
+    const row = env.DB ? await env.DB.prepare(`SELECT act_id, asset_key FROM ads WHERE ad_id = ?1`).bind(adId).first().catch(() => null) : null;
+    const acct = String(c.account_id || row?.act_id || '').replace(/^act_/, '');
+    const keyHash = /^i:/.test(row?.asset_key || '') ? row.asset_key.slice(2) : null;
+    const hashes = [...new Set([keyHash, c.image_hash, c.object_story_spec?.link_data?.image_hash, ...(c.asset_feed_spec?.images || []).map(i => i?.hash)].filter(Boolean))].slice(0, 5);
+    if (!acct) why.push('no ad account');
+    if (!hashes.length) why.push('no image hash');
+    if (acct && hashes.length) {
+      try {
+        const im = await meta(env, `act_${acct}/adimages`, { hashes, fields: 'hash,url,width,height' });
+        const got = (im?.data || []).filter(i => i?.url).sort((a, b) => (b.width || 0) - (a.width || 0)).map(i => i.url);
+        if (!got.length) why.push('image library had none of ' + hashes.length + ' hashes');
+        urls.push(...got);
+      } catch (e) { why.push('image library: ' + String(e?.message || e).slice(0, 80)); }
+    }
   }
   urls.push(c.image_url, c.object_story_spec?.link_data?.picture, c.thumbnail_url);
   for (const u of urls.filter(Boolean)) {
@@ -245,5 +260,7 @@ export async function adOriginal(env, meta, adId) {
     if (env.IMAGES) { try { const t = (await env.IMAGES.input(new Response(buf).body).transform({ width: 1568, height: 1568, fit: 'scale-down' }).output({ format: 'image/jpeg', quality: 90 })).response(); body = await t.arrayBuffer(); ct = 'image/jpeg'; } catch {} }
     return new Response(body, { headers: { 'Content-Type': ct, 'Cache-Control': 'private, max-age=600', 'Access-Control-Allow-Origin': '*' } });
   }
-  return new Response(JSON.stringify({ error: 'Meta gave no image for this ad.' }), { status: 404, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+  /* Last resort: the cover Locus already keeps in R2 (600px). Smaller than the original, never blank. */
+  if (env.MEDIA) { try { const o = await env.MEDIA.get(`cov/${adId}.webp`); if (o) return new Response(o.body, { headers: { 'Content-Type': 'image/webp', 'X-Locus-Source': 'cover', 'Cache-Control': 'private, max-age=600', 'Access-Control-Allow-Origin': '*' } }); } catch {} }
+  return new Response(JSON.stringify({ error: 'Meta gave no image for this ad.', why: why.join('; ') || undefined }), { status: 404, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
 }
