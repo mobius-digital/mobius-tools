@@ -38,7 +38,7 @@ export const RELEASES = [
         link: { line: 'creative', tab: 'best' } },
       { id: 'repeat-color', tag: 'Improved', where: 'Customers > Repeat buyers', title: 'Repeat buyers in color',
         text: 'First, second and third or later orders are now shades of orange instead of gray, so the second order stands out. Solid still means a click came first, striped means no click.',
-        bullets: [['Overview too.', 'Time between orders on the Customers overview uses the same shades for the 2nd, 3rd and 4th order.']],
+        bullets: [['Overview too.', 'Time between orders on the Customers overview is now orange too, brightest for the 2nd order.']],
         link: { line: 'customers', tab: 'repeat' } },
       { id: 'plain-titles', tag: 'Improved', where: 'Every page', title: 'Every tab says what it answers',
         text: 'Each tab has its own plain title, like Meta ads, Store sales or Who comes back to buy again, instead of the area name on every tab.',
@@ -68,7 +68,7 @@ export const RELEASES = [
         text: 'The check-in lists every live sales campaign with one call, worked out from the goals in Brand settings. The calls, the Buyer list and the morning read now agree.',
         bullets: [
           ['Yes, No and Undo.', 'Pick how much to raise (20, 30, 50 percent or your own), say Yes to one line or the whole call, or No with a reason. Every change lands in the Change Log with Undo.'],
-          ['One move a day.', 'A budget that already changed today says so, and its ad sets stop offering a second raise.'],
+          ['One move a day.', 'A budget that already changed today says so and is not offered a second raise.'],
           ['A new drop is never cut.', 'A new collection reads new drop and is held, so the fix is new ads, not less money.'],
           ['Launching.', 'What is due this week, each card’s launch date and where it goes.'],
         ],

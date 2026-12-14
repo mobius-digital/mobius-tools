@@ -123,8 +123,8 @@ function rangeTiles(ctx, d) {
 /* ---------- when they come back ---------- */
 /* Wellcopy style (Cole, Dec 1): the 2nd, 3rd and 4th order side by side in the same time buckets, never a switch.
    Each order's bars are shares of its own people (metrics.js repeatGroupsFrom), so they compare at a glance. One
-   ember ramp by order number, the same one Repeat buyers uses (Dec 13 2026, was grey): the earliest order ember, each
-   later order a deeper tone toward ink. */
+   ember ramp like Repeat buyers (Dec 13 2026, was grey), keyed by order number: 2nd order ember, 3rd and 4th a step
+   toward ink (darker in light, lighter in dark). */
 const ORDER_TONE = ['var(--ember)', 'color-mix(in oklab, var(--ember) 66%, var(--ink))', 'color-mix(in oklab, var(--ember) 36%, var(--ink))'];
 export function timingLine(tm) {
   const os = tm.orders.filter(o => okN(o.median));
@@ -143,7 +143,7 @@ function timingCard(ctx, d, histWin) {
   const tm = M.repeatGroupsFrom(d.answer, { win: ctx.win });
   if (tm.state !== 'ok') return null;
   const c = card({ title: 'Time between orders', win: histWin, own: true, answer: timingLine(tm) });
-  const series = tm.orders.map((o, i) => ({ id: String(o.order), label: nth(o.order) + ' order', color: ORDER_TONE[Math.min(i, 2)] }));
+  const series = tm.orders.map((o, i) => ({ id: String(o.order), label: nth(o.order) + ' order', color: ORDER_TONE[Math.max(0, Math.min(o.order - 2, 2))] }));
   const before = o => (+o === 2 ? 'the first order' : 'the ' + nth(+o - 1) + ' order');
   const span = b => (b.to == null ? b.from + '+' : b.from + ' to ' + b.to);
   const points = tm.buckets.map(b => ({ label: span(b), values: Object.fromEntries(series.map(s => [s.id, b.values[s.id]])),
