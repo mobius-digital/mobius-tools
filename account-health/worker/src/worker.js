@@ -50,7 +50,7 @@ import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, u
 import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
 import { dailyStyle, threadStyle, dailyModel, STYLES, dailyPageHtml } from './clientstyles.js';
 import { dailyViewRoute, dailyViewFor } from './dailyview.js';
-import { readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
+import { shapeRead as shapeReadRow, readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
 /* Brand costs and net profit after fixed costs (2026-11-25): the same pure functions the profit worker prices with. */
 import { ruleCosts, shippingRuled, partlyCosted } from '../../../profit/worker/src/costs.js';
 import { netAfter, netInPosts } from '../../../profit/worker/src/expenses.js';
@@ -8215,6 +8215,17 @@ function coleMorningDeps() { return { getSetting, putSetting, slackApi, centralD
    comes from (sender.js client_daily, Agency settings > Sending and notifications). Sending is the EXISTING path: the
    page saves the note + text with PUT /api/brief-client-post, then POST /api/brief-send. No second Slack path.
    A client brand = a client channel and not internal only, that is review first or already has a row for the day. */
+/** The weekly or monthly report that ends on `date` (yesterday on the morning report), with its Summary state.
+    Monthly first: on the 1st it is the one the daily skip points at. */
+async function coveringReport(env, act, date) {
+  const rep = await env.DB.prepare(`SELECT period, period_start, period_end, status, generated_at, sent_at FROM reports
+    WHERE act_id = ?1 AND period_end = ?2 ORDER BY CASE period WHEN 'monthly' THEN 0 ELSE 1 END LIMIT 1`).bind(act, date).first();
+  if (!rep) return null;
+  const read = shapeReadRow(await reportReadRow(env, act, rep.period, rep.period_start).catch(() => null));
+  return { period: rep.period, start: rep.period_start, end: rep.period_end, status: rep.status, generated_at: rep.generated_at || null,
+    sent_at: rep.sent_at || null, read_status: read.status, has_points: !!read.points, points: read.points,
+    draft: read.draft, read_text: read.read_text, approved_by: read.approved_by, link: readLink(act) };
+}
 async function morningClients(env) {
   const date = addDays(localDate(BRIEF_TZ), -1);
   const accts = (await listAccounts(env, true)).filter(a => a.brief_channel && !internalOnly(a));
@@ -8255,6 +8266,11 @@ async function morningClients(env) {
         out.message = pv?.message || null; out.thread = pv?.threadMsg || null;
       }
     } catch (e) { out.error = e.message; }
+    /* 2026-12-14 (Cole): on a Monday (or the 1st) the daily is skipped because the weekly (or monthly) covers the same
+       day. The morning report shows that report's state beside the daily so the send box is never empty, and the
+       daily can still be written by hand (POST /api/brief-draft). Nothing here blocks a send. */
+    out.can_write_daily = !row || ['skipped', 'none', 'error'].includes(row.status);
+    try { out.report = await coveringReport(env, a.act_id, date); } catch { out.report = null; }
     /* the channels the daily shows (rules doc daily_channels; null = never saved) and the ones the store sold through */
     try {
       const saved = await savedDailyChannels(env, a.act_id);

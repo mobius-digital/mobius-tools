@@ -11,6 +11,7 @@ const files = { 'https://cdn/full.jpg': BIG, 'https://cdn/thumb.gif': TINY, 'htt
 const asked = [];
 useFetch(async u => { asked.push(u); const b = files[u]; return b ? new Response(b, { headers: { 'content-type': 'image/jpeg' } }) : new Response('no', { status: 404 }); });
 const env = {};
+const dbEnv = row => ({ DB: { prepare: () => ({ bind: () => ({ first: async () => row }) }) } });
 const metaFor = creative => async (_env, path, params) => {
   if (path.endsWith('/adcreatives')) return { data: [creative] };
   if (/^act_\d+\/adimages$/.test(path)) { assert.deepEqual(params.hashes, ['h1']); return { data: [{ hash: 'h1', url: 'https://cdn/orig.jpg', width: 1080, height: 1350 }] }; }
@@ -36,6 +37,17 @@ await check('link_data.picture is used before the thumbnail', async () => {
   asked.length = 0;
   const r = await adOriginal(env, metaFor({ account_id: '1', object_story_spec: { link_data: { picture: 'https://cdn/pic.jpg' } }, thumbnail_url: 'https://cdn/thumb.gif' }), '123456');
   assert.equal(r.status, 200); assert.equal(asked[0], 'https://cdn/pic.jpg');
+});
+
+await check('the ads table gives the account and hash when the creative has neither', async () => {
+  asked.length = 0;
+  const r = await adOriginal(dbEnv({ act_id: 'act_1', asset_key: 'i:h1' }), metaFor({ thumbnail_url: 'https://cdn/thumb.gif' }), '123456');
+  assert.equal(r.status, 200); assert.equal(asked[0], 'https://cdn/orig.jpg');
+});
+await check('nothing from Meta: the stored R2 cover is sent, not a 404', async () => {
+  const e = { MEDIA: { get: async k => k === 'cov/123456.webp' ? { body: new Uint8Array(9000) } : null } };
+  const r = await adOriginal(e, metaFor({ account_id: '1', thumbnail_url: 'https://cdn/thumb.gif' }), '123456');
+  assert.equal(r.status, 200); assert.equal(r.headers.get('X-Locus-Source'), 'cover');
 });
 
 console.log(`\nadoriginal: ${pass} passed, ${fail} failed`);
