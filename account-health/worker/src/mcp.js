@@ -273,9 +273,11 @@ function tools(d) {
         if (!r.error) await logWrite(env, { act: await cardAct(env, id), summary: `Production: card ${id} ${input.field} = ${clip(input.value, 80)}`, object: id });
         return r;
       }),
-    t('production_upload', 'Upload a file to a card from a URL or base64: an ad version (kind version, with the ad name it belongs to), inspiration (insp) or an inline brief image (inline). Images and videos up to 95MB. Returns the file with its URLs.',
+    t('production_upload', 'Upload a file to a card from a URL or base64: an ad version (kind version, with the ad name it belongs to), inspiration (insp) or an inline brief image (inline). Images and videos up to 95MB. One ad name can hold a carousel (slide 1..N) and several sizes (9x16, 4x5): the client sees one ad with slides and a size toggle. Only a re-upload of the same slide and size is a new version. Returns the file with its URLs.',
       { id: S('Card id (or a number with brand).'), num: { type: 'integer' }, brand: S('Brand, when giving a number.'), url: S('Where to fetch the file (http/https).'), base64: S('The file as base64 (instead of url).'),
-        name: S('File name with extension, e.g. IG-EBF-V12.jpg'), kind: S('version (default) | insp | inline', { enum: ['version', 'insp', 'inline'] }), mime: S('Content type, when the name does not say it.'), ad: S('For a version: the ad name it belongs to (optional).') }, ['name'],
+        name: S('File name with extension, e.g. IG-EBF-V12.jpg'), kind: S('version (default) | insp | inline', { enum: ['version', 'insp', 'inline'] }), mime: S('Content type, when the name does not say it.'), ad: S('For a version: the ad name it belongs to (optional).'),
+        slide: { type: 'integer', description: 'For a carousel: which slide this file is (1 to 20). Every slide of one carousel shares the ad name. Optional; "slide 3" in the file name also works.' },
+        aspect: S('The size, e.g. 9x16, 4x5, 1x1 (optional; pictures are measured and "9x16" in the file name also works). Two sizes of one ad share the ad name.') }, ['name'],
       async (env, input) => {
         const id = await cardId(env, d, input);
         let raw;
@@ -283,7 +285,7 @@ function tools(d) {
         else if (input.base64) raw = { bytes: b64bytes(input.base64), type: '' };
         else throw new Error('Give url or base64.');
         const type = input.mime || mimeOfName(input.name) || raw.type || 'application/octet-stream';
-        const r = await callLocus(env, d, { method: 'POST', path: withQuery('/api/production/upload', { id, kind: input.kind || 'version', name: input.name, ...(input.ad ? { ad: input.ad } : {}) }), raw: { bytes: raw.bytes, type } });
+        const r = await callLocus(env, d, { method: 'POST', path: withQuery('/api/production/upload', { id, kind: input.kind || 'version', name: input.name, ...(input.ad ? { ad: input.ad } : {}), ...(input.slide ? { slide: input.slide } : {}), ...(input.aspect ? { aspect: input.aspect } : {}) }), raw: { bytes: raw.bytes, type } });
         if (!r.error) await logWrite(env, { act: await cardAct(env, id), summary: `Production: uploaded ${clip(input.name, 80)} (${input.kind || 'version'}) to card ${id}`, object: id, note: input.url ? `From ${clip(input.url, 300)}` : 'From base64' });
         return r;
       }),

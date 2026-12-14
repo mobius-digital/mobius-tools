@@ -319,10 +319,22 @@ const xhrJson = (method, url, body, { type, tok, onProgress } = {}) => new Promi
   x.onerror = () => rej(new Error('The connection dropped. Try again.'));
   x.send(body);
 });
+/* the file's size (9x16, 4x5...) read in the browser before it goes up, so the review can show sizes as a toggle
+   (2026-12-13). The worker measures pictures too; a video only gets its size here. '' when it cannot be read. */
+const ASPECT_OF = [['9x16', 9 / 16], ['4x5', 4 / 5], ['2x3', 2 / 3], ['1x1', 1], ['191x1', 1.91], ['16x9', 16 / 9]];
+const aspectOf = file => new Promise(res => {
+  const t = (file.type || '').split('/')[0], done = (w, h) => { let best = '', d = 1; if (w > 0 && h > 0) for (const [k, r] of ASPECT_OF) { const x = Math.abs(Math.log((w / h) / r)); if (x < d) { d = x; best = k; } } res(d <= 0.04 ? best : ''); };
+  if (t !== 'image' && t !== 'video') return res('');
+  const url = URL.createObjectURL(file), end = (w, h) => { URL.revokeObjectURL(url); done(w, h); };
+  const timer = setTimeout(() => end(0, 0), 4000);
+  if (t === 'image') { const i = new Image(); i.onload = () => { clearTimeout(timer); end(i.naturalWidth, i.naturalHeight); }; i.onerror = () => { clearTimeout(timer); end(0, 0); }; i.src = url; }
+  else { const v = document.createElement('video'); v.preload = 'metadata'; v.muted = true; v.onloadedmetadata = () => { clearTimeout(timer); end(v.videoWidth, v.videoHeight); }; v.onerror = () => { clearTimeout(timer); end(0, 0); }; v.src = url; }
+});
 async function upload(H, id, file, kind, onProgress = () => {}) {
   const tok = H.S.tok;
+  const aspect = kind === 'version' ? await aspectOf(file).catch(() => '') : '';
   const type = file.type || ({ mov: 'video/quicktime', mp4: 'video/mp4', webm: 'video/webm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif' }[(file.name || '').split('.').pop().toLowerCase()] || 'application/octet-stream');
-  const q = `id=${encodeURIComponent(id)}&kind=${kind}&name=${encodeURIComponent(file.name || kind)}`;
+  const q = `id=${encodeURIComponent(id)}&kind=${kind}&name=${encodeURIComponent(file.name || kind)}${aspect ? `&aspect=${aspect}` : ''}`;
   if (file.size <= ONE_SHOT) return xhrJson('POST', `${H.AH_URL}/api/production/upload?${q}`, file, { type, tok, onProgress: (l, t) => onProgress(l / Math.max(1, t)) });
   const st = await xhrJson('POST', `${H.AH_URL}/api/production/upload/start?${q}&type=${encodeURIComponent(type)}&size=${file.size}`, null, { tok });
   const PART = st.part || 24 * 1024 * 1024, total = Math.ceil(file.size / PART);
@@ -341,7 +353,7 @@ async function upload(H, id, file, kind, onProgress = () => {}) {
   };
   await Promise.all(Array.from({ length: Math.min(3, total) }, worker));
   onProgress(1);
-  const res = await fetch(`${H.AH_URL}/api/production/upload/finish`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, key: st.key, uploadId: st.uploadId, parts, name: file.name, type, size: file.size, kind }) });
+  const res = await fetch(`${H.AH_URL}/api/production/upload/finish`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify({ id, key: st.key, uploadId: st.uploadId, parts, name: file.name, type, size: file.size, kind, ...(aspect ? { aspect } : {}) }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || j.error) throw new Error(j.error || `Upload failed (${res.status}).`);
   return j;
@@ -950,9 +962,10 @@ async function review(H, id, opts = {}) {
   const k = data.card;
   const label = ad => ad ? `Ad ${ad}` : 'The ad';
   /* every ad of the test goes in (the strip along the bottom); the file asked for picks where it opens */
-  const adsOf = d => (d.ads || []).map(a => a.carousel
-    ? { ad: a.ad, label: `${label(a.ad)}, carousel`, status: a.status, by: a.by, carousel: true, files: a.cards.map(c => { const f = d.files.find(x => x.id === c.file_id); return f && { ...f, card: c.k }; }).filter(Boolean) }
-    : { ad: a.ad, label: label(a.ad), status: a.status, by: a.by, files: d.files.filter(f => f.kind === 'version' && (f.ad || '') === a.ad) });
+  /* every file of the ad goes in (2026-12-13): review-ui.js sorts them into slides, sizes and versions; an old Carousel
+     card's cards keep their place by `card`. One call for the whole ad, on its file_id. */
+  const adsOf = d => (d.ads || []).map(a => ({ ad: a.ad, label: label(a.ad), status: a.status, by: a.by, file_id: a.file_id, carousel: !!a.carousel,
+    files: d.files.filter(f => f.kind === 'version' && (f.ad || '') === a.ad).map(f => { const c = (a.cards || []).find(x => x.file_id === f.id); return c ? { ...f, card: c.k } : f; }) }));
   const canDecide = d => client ? (d.card.needs_client === 'ad' || !!d.card.client_sent_at) : true;
   const startFile = opts.version && data.files.find(f => f.id === opts.version);
   const fail = r => { if (r && r.error) throw new Error(r.error); return r; };

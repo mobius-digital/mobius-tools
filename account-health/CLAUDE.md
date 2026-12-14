@@ -3154,3 +3154,17 @@ source per brand in `brandsOf` (`attrOf`, `a.attr`): Triple Whale's models by de
   counts only the brand's own last-click model (lc: rows never make a Triple Whale day look synced).
 - The site funnel (visits, carts) is still Triple Whale's pixel only: a no-Triple-Whale brand shows those as missing.
 - Tests: `node test-buyingcheckin.mjs` (33 + 6).
+
+## 2026-12-13: production file slots (prodwork.js `slotOf`, `currentOf`, `replacedOf`; tests `node test-slots.mjs`)
+
+- `p_work_file` gained `slide INTEGER` and `aspect TEXT` (guarded ALTERs in `ensureWork`). Upload takes `slide` /
+  `aspect` on the query (one shot, start) or the finish body; the MCP tool `production_upload` takes `slide` and
+  `aspect`. A picture's aspect is measured with `env.IMAGES.info` when none is given (`measuredAspect`); a file name
+  ("slide 3", "9x16", "4x5", "-916") is the fallback (`slideOfName`, `aspectOfName`). `adOf` strips size tokens before
+  reading the ad number ("UD-V1-45" is ad 1, not 1-45).
+- `adsOf`: an ad whose current files carry slides is a carousel (`cards` from the size with the most slides); `current`
+  = the newest file of every slot (2+), `sizes` = the known sizes (2+). The call stays on the newest file; `decide`
+  maps any slot's file to its ad. Clean-up (`pruneFiles`) deletes only files replaced IN THEIR OWN SLOT
+  (`replacedOf`), never a 9x16 because a 4x5 came later.
+- Not done (follow-ups): launch.js sends only the ad's top file, so a two-size ad launches one size; Locus's own Files
+  tab still shows one tile per ad without the size toggle.
