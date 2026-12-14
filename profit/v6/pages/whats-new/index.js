@@ -5,12 +5,16 @@
    its items. Phone: the dates are one row of chips that scrolls sideways. The rail and chips are buttons that scroll
    (an in-page #anchor would move the app's hash route).
    Who: a client login and See as client never see team or owner items (whatsnew.js releasesFor). Opening the page
-   marks the newest release read, so the dot on the profile menu goes away. No reads, no writes. */
+   marks the newest release read, so the dot on the profile menu goes away. No reads, no writes.
+   Pictures: an item with img shows its picture after the text (Hiro's order), light or dark to match the app, swapped
+   on the lx:theme event; tap opens it full size. The first picture loads at once, the rest lazily. */
 
 import { h, ic } from '../../kit/v7-dom.js';
 import { addStyles } from '../../kit.js';
 import { session } from '../../session.js';
-import { releasesFor, latestFor, markSeen, dateWords, linkFor, linkLabel } from '../../whatsnew.js';
+import { releasesFor, latestFor, markSeen, dateWords, linkFor, linkLabel, picUrl } from '../../whatsnew.js';
+import { themeNow } from '../../theme.js';
+import { lightbox } from '../../kit/overlay.js';
 import { CSS } from './style.js';
 
 let OFF = null;
@@ -28,10 +32,21 @@ function jump(id, focusSel) {
   if (f) { f.setAttribute('tabindex', '-1'); f.focus({ preventScroll: true }); }
 }
 
+/* the picture of one item: one img whose file follows the theme on screen */
+function picNode(it, first) {
+  const img = h('img', { src: picUrl(it, themeNow()), alt: it.img.alt, width: it.img.w, height: it.img.h, loading: first ? 'eager' : 'lazy', decoding: 'async', dataset: { wnPic: it.id } });
+  img._wnItem = it;
+  const b = h('button', { type: 'button', class: 'wn-pic' + (it.img.phone ? ' phone' : ''), 'aria-label': 'Open the picture full size: ' + it.img.alt }, img);
+  b.addEventListener('click', () => lightbox([{ kind: 'image', url: img.currentSrc || img.src, name: it.title }]));
+  return b;
+}
+
 function itemNode(r, it, ctx, small) {
   const href = linkFor(it, ctx);
+  const pic = !small && it.img ? picNode(it, !ctx.picked) : null;
+  if (pic) ctx.picked = true;
   const meta = h('div', { class: 'wn-meta' }, h('span', { class: 'wn-tag ' + (TAGS[it.tag] || '') }, it.tag), h('span', { class: 'wn-where' }, it.where));
-  const kids = [meta, h('h3', null, it.title), h('p', { class: 'wn-text' }, it.text),
+  const kids = [meta, h('h3', null, it.title), h('p', { class: 'wn-text' }, it.text), pic,
     it.bullets && it.bullets.length ? h('ul', { class: 'wn-bul' }, it.bullets.map(([lead, rest]) => h('li', null, h('b', null, lead), ' ', rest))) : null,
     href ? h('a', { class: small ? 'wn-go sm' : 'wn-go', href }, h('span', null, 'Open ' + (linkLabel(it, ctx.s.brand || null) || it.where)), quiet(ic('arrow'))) : null];
   return h(small ? 'div' : 'article', { class: small ? 'l7-tile wn-tile' : 'wn-item', id: itemId(r, it) }, ...kids);
@@ -110,7 +125,12 @@ export default {
     };
     const onScroll = () => { if (!raf) raf = requestAnimationFrame(spy); };
     addEventListener('scroll', onScroll, { passive: true });
-    OFF = () => { removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf); };
+    /* the pictures follow the theme: a pick in the profile menu, or the system when the pick is Match the system */
+    const onTheme = () => { const t = themeNow(); body.querySelectorAll('img[data-wn-pic]').forEach(i => { const u = picUrl(i._wnItem, t); if (i.src !== u) i.src = u; }); };
+    addEventListener('lx:theme', onTheme);
+    let mq = null;
+    try { mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', onTheme); } catch {}
+    OFF = () => { removeEventListener('scroll', onScroll); removeEventListener('lx:theme', onTheme); if (mq) mq.removeEventListener('change', onTheme); if (raf) cancelAnimationFrame(raf); };
 
     /* read: the dot on the profile menu goes away now and stays away until a newer release */
     markSeen(latestFor(viewer));

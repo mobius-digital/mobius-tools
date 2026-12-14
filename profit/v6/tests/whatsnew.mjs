@@ -4,7 +4,7 @@
 // allowlist and opens at #/whats-new.
 import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
-import { RELEASES, releasesFor, canSeeItem, isClientView, latestFor, isUnread, readSeen, markSeen, hasNew, SEEN_KEY, linkFor, linkLabel, dateWords } from '../whatsnew.js';
+import { RELEASES, PICS, picUrl, releasesFor, canSeeItem, isClientView, latestFor, isUnread, readSeen, markSeen, hasNew, SEEN_KEY, linkFor, linkLabel, dateWords } from '../whatsnew.js';
 import { lineOf, canOpen, CLIENT_LINES, TOP, HIDDEN_IDS, AD_PLATFORMS, ALL_CHANNELS_TAB, CREDIT_TAB, EMAIL_V7, STORE_V7, TABS_V7 } from '../menu.js';
 import { BUILT } from '../router.js';
 import { APP_NAME } from '../config.js';
@@ -165,6 +165,70 @@ await ok('the old look shows no What\u2019s new link and no dot (shell.js)', asy
   const src = fs.readFileSync(new URL('../shell.js', import.meta.url), 'utf8');
   assert.match(src, /isV7\(\) \? link\('What\u2019s new'/);
   assert.match(src, /const dot = isV7\(\) && hasNew\(S\.session\)/);
+});
+
+/* the pictures: real files in img/whatsnew, the size in the data, alt words that say what is shown */
+const webpSize = buf => {
+  const c = buf.toString('latin1', 12, 16);
+  if (buf.toString('latin1', 0, 4) !== 'RIFF' || buf.toString('latin1', 8, 12) !== 'WEBP') return null;
+  if (c === 'VP8X') return { w: 1 + buf.readUIntLE(24, 3), h: 1 + buf.readUIntLE(27, 3) };
+  if (c === 'VP8 ') return { w: buf.readUInt16LE(26) & 0x3fff, h: buf.readUInt16LE(28) & 0x3fff };
+  if (c === 'VP8L') { const v = buf.readUInt32LE(21); return { w: (v & 0x3fff) + 1, h: ((v >> 14) & 0x3fff) + 1 }; }
+  return null;
+};
+
+await ok('every picture has both files, the size in the data, and fits the budget', async () => {
+  const fs = await import('node:fs');
+  const dir = new URL('../img/whatsnew/', import.meta.url);
+  const pics = items.filter(i => i.img);
+  assert.ok(pics.length >= 15, 'most big items have a picture');
+  for (const id of Object.keys(PICS)) assert.ok(items.some(i => i.id === id), `${id}: a picture with no item`);
+  let total = 0;
+  for (const it of pics) {
+    assert.ok(!it.small, `${it.id}: small tiles get no picture`);
+    for (const t of ['light', 'dark']) {
+      const f = new URL(`${it.date}-${it.id}-${t}.webp`, dir);
+      assert.ok(fs.existsSync(f), `${it.id}: ${t} file is missing`);
+      const buf = fs.readFileSync(f);
+      total += buf.length;
+      assert.ok(buf.length < 180 * 1024, `${it.id} ${t}: ${Math.round(buf.length / 1024)} KB, over 180 KB`);
+      assert.deepEqual(webpSize(buf), { w: it.img.w, h: it.img.h }, `${it.id} ${t}: the file size does not match img.w and img.h`);
+      assert.ok(picUrl(it, t).endsWith(`/img/whatsnew/${it.date}-${it.id}-${t}.webp?v=${it.img.w}x${it.img.h}`), picUrl(it, t));
+    }
+    const ratio = it.img.w / it.img.h;
+    if (it.img.phone) assert.ok(it.img.w >= 500 && it.img.w <= 800 && ratio < 1, `${it.id}: a phone picture is narrow and tall`);
+    else assert.ok(it.img.w >= 1000 && it.img.w <= 1600 && ratio >= 1 && ratio <= 4.5, `${it.id}: ${it.img.w}x${it.img.h}`);
+  }
+  assert.ok(total < 4 * 1024 * 1024, `all pictures ${Math.round(total / 1024)} KB, over 4 MB`);
+  for (const f of fs.readdirSync(dir)) {
+    const m = f.match(/^(\d{4}-\d{2}-\d{2})-(.+)-(light|dark)\.webp$/);
+    assert.ok(m, `${f}: not a picture name`);
+    assert.ok(pics.some(i => i.date === m[1] && i.id === m[2]), `${f}: no item uses this file`);
+  }
+});
+
+await ok('picture alt words say what is shown, in the house words', () => {
+  for (const it of items.filter(i => i.img)) {
+    const a = it.img.alt;
+    assert.ok(a.length >= 30 && a.length <= 140, `${it.id}: alt is ${a.length} characters`);
+    assert.notEqual(a, it.title, `${it.id}: alt repeats the headline`);
+    assert.doesNotMatch(a, /screenshot|picture of|image of/i, it.id);
+    assert.doesNotMatch(a, /[\u2013\u2014!]/, it.id);
+  }
+});
+
+await ok('every picture has a recipe in the shots tool', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../tools/whatsnew-shots.mjs', import.meta.url), 'utf8');
+  for (const it of items.filter(i => i.img)) assert.match(src, new RegExp(`'${it.id}': \\{ path: `), `${it.id}: no recipe`);
+});
+
+await ok('the page draws a picture after the text, with size, alt and lazy loading', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../pages/whats-new/index.js', import.meta.url), 'utf8');
+  assert.match(src, /h\('img', \{ src: picUrl\(it, themeNow\(\)\), alt: it\.img\.alt, width: it\.img\.w, height: it\.img\.h, loading: first \? 'eager' : 'lazy'/);
+  assert.match(src, /h\('p', \{ class: 'wn-text' \}, it\.text\), pic,/);
+  assert.match(src, /addEventListener\('lx:theme', onTheme\)/);
 });
 
 done('whatsnew');
