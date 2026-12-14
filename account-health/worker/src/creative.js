@@ -224,15 +224,23 @@ export async function adBreakdown(env, meta, adId, from, to) {
 /** The ad's full image for Studio (a static's original, or a video's biggest frame), shrunk to Studio's
  *  1568px and sent straight back with CORS. Nothing is stored: Studio keeps its own copy. */
 export async function adOriginal(env, meta, adId) {
-  const r = await meta(env, `${adId}/adcreatives`, { fields: 'image_url,thumbnail_url,video_id,object_story_spec,asset_feed_spec', thumbnail_width: 1080, thumbnail_height: 1080, limit: 1 });
+  const r = await meta(env, `${adId}/adcreatives`, { fields: 'account_id,image_hash,image_url,thumbnail_url,video_id,object_story_spec,asset_feed_spec', thumbnail_width: 1080, thumbnail_height: 1080, limit: 1 });
   const c = r?.data?.[0] || {};
   const vid = c.video_id || c.object_story_spec?.video_data?.video_id || c.asset_feed_spec?.videos?.[0]?.video_id;
   const urls = [];
   if (vid) { try { const v = await meta(env, vid, { fields: 'thumbnails{uri,width,height}' }); urls.push(...(v?.thumbnails?.data || []).sort((a, b) => (b.width || 0) - (a.width || 0)).map(t => t.uri)); } catch {} }
-  urls.push(c.image_url, c.thumbnail_url);
+  /* A still with no image_url (Advantage+ and catalog-style creatives keep the picture as a hash): its thumbnail_url
+     is a 1x1 placeholder, which Best ads' Download saved as a blank file (Dartee E38, 2026-12-13). The original is in
+     the account's image library, so the hash is looked up there first. */
+  if (!vid && !c.image_url && c.account_id) {
+    const hashes = [...new Set([c.image_hash, c.object_story_spec?.link_data?.image_hash, ...(c.asset_feed_spec?.images || []).map(i => i?.hash)].filter(Boolean))].slice(0, 5);
+    if (hashes.length) { try { const im = await meta(env, `act_${c.account_id}/adimages`, { hashes, fields: 'hash,url,width,height' }); urls.push(...(im?.data || []).sort((a, b) => (b.width || 0) - (a.width || 0)).map(i => i.url)); } catch {} }
+  }
+  urls.push(c.image_url, c.object_story_spec?.link_data?.picture, c.thumbnail_url);
   for (const u of urls.filter(Boolean)) {
     const img = await F(u); if (!img.ok) continue;
     const buf = await img.arrayBuffer();
+    if (buf.byteLength < 2000) continue;                       // Meta's 1x1 placeholder, never a picture
     let body = buf, ct = img.headers.get('content-type') || 'image/jpeg';
     if (env.IMAGES) { try { const t = (await env.IMAGES.input(new Response(buf).body).transform({ width: 1568, height: 1568, fit: 'scale-down' }).output({ format: 'image/jpeg', quality: 90 })).response(); body = await t.arrayBuffer(); ct = 'image/jpeg'; } catch {} }
     return new Response(body, { headers: { 'Content-Type': ct, 'Cache-Control': 'private, max-age=600', 'Access-Control-Allow-Origin': '*' } });
