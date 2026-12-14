@@ -185,7 +185,10 @@ const BASE_DAILIES = [
   { act_id: 'brand_summit_sticks', name: 'Summit Sticks', status: 'draft', edited: true, d: { day: { s: 626, p: 490, plan: 1600 }, week: { s: 2582, p: 1510 }, month: { s: 10140, p: 5020, plan: 14000 },
     extra: [{ label: 'TikTok Shop', day: 88, week: 260, month: 1200 }, { label: 'Whatnot', day: 0, week: 120, month: 340 }] },
     th: [['Meta', 410, 520, 7], ['TikTok', 80, 0, 0]], channels: { saved: ['tiktok_shop', 'whatnot'], seen: ['web', 'tiktok_shop', 'whatnot'] } },
-  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', status: 'skipped' },
+  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', status: 'skipped', can_write_daily: true,
+    report: { period: 'weekly', start: '2026-12-02', end: '2026-12-08', status: 'draft', read_status: 'points', has_points: true,
+      points: { points: [{ line: 'Sales up on the gift bundle after Tuesday email', why: '$4,210 vs $3,380 the week before' }, { line: 'Meta cost per order rose late in the week', why: '$31 vs $24' }], questions: [], proposed: null },
+      draft: null, read_text: null, approved_by: null, link: '#/brand/brightside-patch/reports/index' } },
   { act_id: 'brand_meadow_socks', name: 'Meadow Socks', status: 'draft', d: { day: { s: 600, p: 410, plan: 300 }, week: { s: 2310, p: 1190 }, month: { s: 7420, p: 3980, plan: 9000 } }, th: [['Meta', 410, 980, 14]] },
 ];
 export function sampleClients() {
@@ -219,6 +222,9 @@ export function sampleClientWrite(name, body) {
   if (name === 'brief.note') { cur.note = String(body.text || '').trim() || null; return Promise.resolve({ ok: true }); }
   if (name === 'brief.post') { if (body.reset || !body.text) { delete cur.text; cur.edited = false; } else { cur.text = body.text; cur.edited = true; } return Promise.resolve({ ok: true }); }
   if (name === 'brief.send') { Object.assign(cur, { status: 'sent', sent_at: new Date().toISOString(), link: 'https://example.slack.com/archives/C000/p000' }); return Promise.resolve({ ok: true, channel: 'C0SAMPLE' }); }
+  if (name === 'brief.draft') { Object.assign(cur, { status: 'draft', can_write_daily: false }); return Promise.resolve({ ok: true }); }
+  if (name === 'read.draft') { cur.report = { ...(BASE_DAILIES.find(x => x.act_id === act) || {}).report, ...(cur.report || {}), read_status: 'drafted', draft: 'Gift bundle sales carried the week after the Tuesday email. We are refreshing the Meta ads that slowed late in the week.' }; return Promise.resolve({ ok: true }); }
+  if (name === 'read.approve') { cur.report = { ...(BASE_DAILIES.find(x => x.act_id === act) || {}).report, ...(cur.report || {}), read_status: 'approved', read_text: body.text, status: body.send ? 'sent' : 'draft', sent_at: body.send ? new Date().toISOString() : null }; return Promise.resolve({ ok: true, approved: true }); }
   if (name === 'rules.save') { const ids = (body.rules && body.rules.daily_channels) || []; cur.channels = { saved: ids, seen: ['web', ...ids] }; return Promise.resolve({ ok: true }); }
   return null;
 }
