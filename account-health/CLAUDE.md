@@ -3176,3 +3176,19 @@ source per brand in `brandsOf` (`attrOf`, `a.attr`): Triple Whale's models by de
   (a video with none says so), and `production_poster {file_id, base64|url}` gives any video one later (Claude makes
   the frame with ffmpeg). Both call the same route as the owner session. `routes.js` must list the route
   (`node scripts/build_routes.mjs`) or `callLocus` refuses it. Tests: `node test-mcpposter.mjs`.
+
+## 2026-12-14: every new ad runs as the brand's Instagram account (metawrite.js)
+- **Why.** `pageFor` took the page and Instagram from the FIRST ad in the set only, so a set whose first ad had none
+  (Dartee "Holiday | Stills"), an empty set, or a given `page_id` made ads with no `instagram_user_id`. Those run on
+  Instagram as the Facebook page, not the brand's handle (Dartee "Broad US | Links Lizard", Dec 2026).
+- **Now** (`pageFor`, `brandIg`, `igOf`, `pageOfCreative`): any ad in the set WITH an Instagram account wins (50 read);
+  else the page's `instagram_business_account`; else the account most used by the ad account's ACTIVE ads on that page;
+  else the ad account's `instagram_accounts` edge when it holds exactly one. `meta_create_ad` takes `instagram_id`.
+  None found = the ad is still made, with `patch.warnings` ("No Instagram account: on Instagram this ad will show as the
+  Facebook page ...") in the card's detail, the Launch preview, the batch Check and `locusWrite` dry runs.
+- `meta_copy_ad` and `meta_duplicate_adset` copy creatives as they are, so they cannot add one: they WARN when the
+  source has none (an ad running an existing Instagram post, `source_instagram_media_id`, counts as having one).
+- **Read only check:** `GET /api/meta/no-instagram?act=` (team only, `noInstagramAds`): every ACTIVE ad with no
+  Instagram account, grouped by ad set, plus the brand's Instagram account and the accounts in use. Changes nothing.
+- Tests: 5 "instagram:" checks in `node test-metawrite.mjs`. NOT tested live: the page's `instagram_business_account`
+  read with the system user token, and the `instagram_accounts` edge.

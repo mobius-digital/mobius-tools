@@ -140,7 +140,7 @@ import { handleLeaks, leaksFor } from './leaks.js';
 import { handleStoreOffers } from './offers.js';
 import { adsInvite as googleAdsInvite } from './google.js';
 import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsCredit, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
-import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs } from './metawrite.js';
+import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs, noInstagramAds } from './metawrite.js';
 import { handleDrops, dropsTick } from './drops.js';
 import { handleAdTags, googleSuffixWrite, tagSnapshot, metaWriteGate } from './adtags.js';
 import { handleLaunch, refreshStatus as launchRefresh } from './launch.js';
@@ -9529,7 +9529,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
        for undo, the Change Log line as the person); POST /api/meta/undo {act, write} within 24h. POST /api/google/write
        {act, kind: pause|resume|budget, object, amount, dry, expect} on google.js. Admin, and brandsFor limits. After a
        Meta write the synced row (meta_campaigns / meta_adsets) takes the new value at once, so the screen agrees. */
-    if (path === '/api/meta/live' || path === '/api/meta/write' || path === '/api/meta/undo' || path === '/api/google/write') {
+    if (path === '/api/meta/live' || path === '/api/meta/no-instagram' || path === '/api/meta/write' || path === '/api/meta/undo' || path === '/api/google/write') {
       if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
       const email = await sessionEmail(env, request).catch(() => null);
       const only = await brandsFor(env, email).catch(() => null);
@@ -9542,6 +9542,8 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
          chat"); the Change Log said "someone in Locus in Locus" for the 36 changes of 2026-10-27. */
       const who = email || String(body.by || '').trim().slice(0, 80);
       try {
+        /* 2026-12-14: read only, the brand's ACTIVE ads that run on Instagram as the Facebook page (metawrite.js) */
+        if (path === '/api/meta/no-instagram') return json(await noInstagramAds(env, md, act));
         if (path === '/api/meta/live') return json(await metaLive(env, md, act, { campaign: url.searchParams.get('campaign') || body.campaign || null, season: url.searchParams.get('season') === '1', today: url.searchParams.get('today') || null }));
         if (request.method !== 'POST') return json({ error: 'method not allowed' }, 405);
         if (!who && path !== '/api/google/write') return json({ error: 'Say who is making this change: add "by" to the body, e.g. "Cole via Claude chat". The admin key carries no name.' }, 400);

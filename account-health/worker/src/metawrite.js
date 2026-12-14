@@ -419,11 +419,13 @@ const duplicateAction = d => ({
     const o = r.obj, to = clip(String(input.new_name || '').trim(), 400);
     if (!to) return { error: 'Give the copy a name.' };
     if (input.daily_budget != null && !(+o.daily_budget > 0)) return { error: `"${o.name}" has no daily budget of its own (the campaign holds it), so the copy cannot take one.` };
-    const ads = await gall(d, env, `${o.id}/ads`, { fields: 'id,effective_status', limit: '100' }, 2).catch(() => []);
+    const ads = await gall(d, env, `${o.id}/ads`, { fields: 'id,effective_status,creative{object_story_spec,source_instagram_media_id}', limit: '100' }, 2).catch(() => []);
+    /* a deep copy keeps every creative as it is, so an ad that runs as the Facebook page on Instagram stays that way */
+    const noIg = ads.filter(a => a.creative && !igOf(a.creative) && !a.creative.source_instagram_media_id).length;
     const nb = input.daily_budget != null ? Math.round(+input.daily_budget * 100) : null;
     const line = `Copy ad set "${o.name}" as "${to}" (PAUSED)`;
-    return { summary: `${r.brand.name}: ${line}`, detail: `Into campaign "${o.campaign?.name || o.campaign_id}", with its ${ads.length} ad${ads.length === 1 ? '' : 's'}. Budget: ${+o.daily_budget > 0 ? `${money(nb ?? +o.daily_budget, r.cur)}/day${nb != null ? ` (the original runs ${money(+o.daily_budget, r.cur)}/day)` : ''}` : 'the campaign\'s'}. Stays paused until turned on.\nWhy: ${clip(input.reason, 300)}`,
-      patch: { ...common(r, 'meta_duplicate_adset', input, ctx), new_name: to, daily_budget: nb, ads: ads.length, logLine: line } };
+    return { summary: `${r.brand.name}: ${line}`, detail: `Into campaign "${o.campaign?.name || o.campaign_id}", with its ${ads.length} ad${ads.length === 1 ? '' : 's'}. Budget: ${+o.daily_budget > 0 ? `${money(nb ?? +o.daily_budget, r.cur)}/day${nb != null ? ` (the original runs ${money(+o.daily_budget, r.cur)}/day)` : ''}` : 'the campaign\'s'}. Stays paused until turned on.${noIg ? `\nWARNING: ${noIg} of its ads have no Instagram account (on Instagram they show as the Facebook page, not the brand's Instagram); the copies keep that.` : ''}\nWhy: ${clip(input.reason, 300)}`,
+      patch: { ...common(r, 'meta_duplicate_adset', input, ctx), new_name: to, daily_budget: nb, ads: ads.length, logLine: line, ...(noIg ? { warnings: [`${noIg} ads have no Instagram account`] } : {}) } };
   },
   apply: async (env, p, h, ctx) => {
     const c = await gpost(d, env, `${p.id}/copies`, { deep_copy: 'true', status_option: 'PAUSED' });
@@ -449,9 +451,13 @@ const copyAdAction = d => ({
     if (f.act !== r.act) return { error: `"${f.obj.name}" is in another ad account than the ad. Meta copies ads only inside one account.` };
     if (String(f.obj.id) === String(r.obj.adset_id)) return { error: `"${r.obj.name}" is already in "${f.obj.name}".` };
     const line = `Copy ad "${r.obj.name}" into "${f.obj.name}"${input.paused ? ' (PAUSED)' : ''}`;
-    return { summary: `${r.brand.name}: ${line}`, detail: `From ad set "${r.obj.adset?.name || r.obj.adset_id}". Same creative and post. The original is not touched by this step.
+    /* the copy keeps the same creative, so it keeps the same Instagram account, or the lack of one (2026-12-14) */
+    const cr = (await gget(d, env, r.obj.id, { fields: 'creative{object_story_spec,source_instagram_media_id}' }).catch(() => ({}))).creative;
+    const noIg = cr && !igOf(cr) && !cr.source_instagram_media_id;
+    const warn = noIg ? `This ad has no Instagram account: on Instagram it shows as the Facebook page, not the brand's Instagram, and the copy will too. Remake it with the brand's Instagram instead if that matters.` : null;
+    return { summary: `${r.brand.name}: ${line}`, detail: `From ad set "${r.obj.adset?.name || r.obj.adset_id}". Same creative and post. The original is not touched by this step.${warn ? `\nWARNING: ${warn}` : ''}
 Why: ${clip(input.reason, 300)}`,
-      patch: { ...common(r, 'meta_copy_ad', input, ctx), to_adset: String(f.obj.id), to_name: f.obj.name, paused: !!input.paused, logLine: line } };
+      patch: { ...common(r, 'meta_copy_ad', input, ctx), to_adset: String(f.obj.id), to_name: f.obj.name, paused: !!input.paused, logLine: line, ...(warn ? { warnings: [warn] } : {}) } };
   },
   apply: async (env, p, h, ctx) => {
     const c = await gpost(d, env, `${p.id}/copies`, { adset_id: p.to_adset, status_option: p.paused ? 'PAUSED' : 'ACTIVE', rename_options: JSON.stringify({ rename_strategy: 'NO_RENAME' }) });
@@ -467,17 +473,67 @@ const CTAS = ['SHOP_NOW', 'LEARN_MORE', 'ORDER_NOW', 'BUY_NOW', 'GET_OFFER', 'SI
    credit the ad, and a partnership ad cannot be edited afterwards, so the tags go on at launch. */
 export const TW_URL_TAGS = metaTags(); // 2026-12-01: the Locus tag standard (adtags.js), Triple Whale tags kept
 const ENHANCEMENTS = ['text_optimizations', 'enhance_cta', 'video_auto_crop', 'adapt_to_placement', 'add_text_overlay', 'creative_stickers', 'inline_comment'];
-/** The Facebook page (and Instagram account) an ad set's ads already run as; else the account's promotable page. */
-async function pageFor(env, d, act, adsetId) {
-  const ads = await gget(d, env, `${adsetId}/ads`, { fields: 'creative{object_story_spec,effective_object_story_id}', limit: '5' }).catch(() => ({ data: [] }));
-  for (const a of ads.data || []) {
-    const s = a.creative?.object_story_spec || {};
-    const page = s.page_id || String(a.creative?.effective_object_story_id || '').split('_')[0];
-    if (page) return { page_id: page, ig: s.instagram_user_id || s.instagram_actor_id || null, from: 'the ads already in this ad set' };
+/* ---------------- the Instagram account an ad runs as (2026-12-14) ----------------
+   An ad whose creative names no Instagram account still runs on Instagram, but as the Facebook page (Meta's page-backed
+   account): the brand's own handle, followers and profile link are missing. pageFor used to take the page and Instagram
+   from the FIRST ad in the set only, so a set whose first ad had none, or an empty set, made every new ad page-backed
+   (Dartee "Broad US | Links Lizard" and "Holiday | Stills", Dec 2026). Now: any ad in the set with an Instagram account
+   wins; else the brand's account is looked up (brandIg); else the card and the Launch preview say so plainly. */
+/** The Instagram account a creative runs as, or null when it runs as the Facebook page. */
+export function igOf(c) {
+  const s = c?.object_story_spec || {};
+  const v = s.instagram_user_id || s.instagram_actor_id || c?.instagram_user_id || c?.instagram_actor_id || '';
+  return v ? String(v) : null;
+}
+/** The page a creative runs as. */
+export const pageOfCreative = c => String(c?.object_story_spec?.page_id || String(c?.effective_object_story_id || c?.object_story_id || '').split('_')[0] || '') || null;
+/** The brand's Instagram account for an ad account and its page, read in the order that is surest:
+ *  1. the page's own linked Instagram business account (GET <page>?fields=instagram_business_account);
+ *  2. the account most used by the ad account's ACTIVE ads on that page (what the brand already runs as);
+ *  3. the ad account's instagram_accounts edge, only when it holds exactly one.
+ *  -> { ig, from } or { ig: null, why }. */
+export async function brandIg(env, d, act, pageId) {
+  if (pageId) {
+    const p = await gget(d, env, String(pageId), { fields: 'instagram_business_account' }).catch(() => null);
+    const id = p?.instagram_business_account?.id;
+    if (id) return { ig: String(id), from: 'the Instagram account linked to the page' };
   }
-  const pages = await gget(d, env, `${act}/promote_pages`, { fields: 'id,name', limit: '10' }).catch(() => ({ data: [] }));
-  if ((pages.data || []).length === 1) return { page_id: pages.data[0].id, page_name: pages.data[0].name, ig: null, from: 'the ad account\'s page' };
-  return { error: (pages.data || []).length ? `The ad account can run as ${pages.data.length} pages (${pages.data.map(p => `${p.name} ${p.id}`).join(', ')}). Say which with page_id.` : 'No Facebook page found for this ad account. Give page_id.' };
+  const ads = await gall(d, env, `${act}/ads`, { effective_status: ['ACTIVE'], fields: 'creative{object_story_spec,effective_object_story_id}', limit: '100' }, 2).catch(() => []);
+  const count = new Map();
+  for (const a of ads) {
+    const ig = igOf(a.creative); if (!ig) continue;
+    if (pageId && pageOfCreative(a.creative) && pageOfCreative(a.creative) !== String(pageId)) continue;
+    count.set(ig, (count.get(ig) || 0) + 1);
+  }
+  const top = [...count].sort((x, y) => y[1] - x[1])[0];
+  if (top) return { ig: top[0], from: `the Instagram account ${top[1]} of the brand's live ads run as` };
+  const edge = await gget(d, env, `${act}/instagram_accounts`, { fields: 'id,username', limit: '10' }).catch(() => null);
+  const list = edge?.data || [];
+  if (list.length === 1) return { ig: String(list[0].id), from: `the ad account's only Instagram account${list[0].username ? ` (@${list[0].username})` : ''}` };
+  return { ig: null, why: list.length > 1 ? `the ad account has ${list.length} Instagram accounts and no live ad shows which one` : 'no Instagram account is linked to the page or the ad account' };
+}
+export const noIgWarning = (pg = {}) => `No Instagram account: on Instagram this ad will show as the Facebook page${pg.page_id ? ` ${pg.page_id}` : ''}, not the brand's Instagram (${pg.ig_why || 'none found'}). Link the brand's Instagram to the page in Business settings first.`;
+/** The Facebook page and Instagram account a new ad in this set should run as. */
+async function pageFor(env, d, act, adsetId, given = {}) {
+  let out = null;
+  if (given.page_id) out = { page_id: String(given.page_id), from: 'given' };
+  else {
+    const ads = await gall(d, env, `${adsetId}/ads`, { fields: 'creative{object_story_spec,effective_object_story_id}', limit: '50' }, 2).catch(() => []);
+    for (const a of ads) {
+      const page = pageOfCreative(a.creative); if (!page) continue;
+      const ig = igOf(a.creative);
+      if (ig) return { page_id: page, ig, from: 'the ads already in this ad set', ig_from: 'an ad already in this ad set' };
+      out = out || { page_id: page, from: 'the ads already in this ad set' };
+    }
+  }
+  if (!out) {
+    const pages = await gget(d, env, `${act}/promote_pages`, { fields: 'id,name', limit: '10' }).catch(() => ({ data: [] }));
+    if ((pages.data || []).length !== 1) return { error: (pages.data || []).length ? `The ad account can run as ${pages.data.length} pages (${pages.data.map(p => `${p.name} ${p.id}`).join(', ')}). Say which with page_id.` : 'No Facebook page found for this ad account. Give page_id.' };
+    out = { page_id: pages.data[0].id, page_name: pages.data[0].name, from: 'the ad account\'s page' };
+  }
+  if (/^\d{6,}$/.test(String(given.instagram_id || ''))) return { ...out, ig: String(given.instagram_id), ig_from: 'given' };
+  const b = await brandIg(env, d, act, out.page_id);
+  return b.ig ? { ...out, ig: b.ig, ig_from: b.from } : { ...out, ig: null, ig_why: b.why };
 }
 const createAdAction = d => ({
   name: 'meta_create_ad',
@@ -491,6 +547,7 @@ const createAdAction = d => ({
     headline: { type: 'string' }, primary_text: { type: 'string' }, description: { type: 'string' },
     link: { type: 'string', description: 'The landing page URL.' }, cta: { type: 'string', enum: CTAS },
     ad_name: { type: 'string', description: 'The team\'s naming pattern; default the headline.' }, page_id: { type: 'string' },
+    instagram_id: { type: 'string', description: 'The Instagram account id to run as. Default: an ad in the set that has one, else the brand\'s account.' },
     sponsor_ig: { type: 'string', description: 'A partnership ad: the creator\'s Instagram user id (they gave the brand partnership permission). The ad runs as the brand with the creator as partner.' },
     plain: { type: 'boolean', description: 'Run the creative as made: Meta\'s automatic edits and other brands\' ads beside it off (creator videos).' },
     live: { type: 'boolean', description: 'Only when the person said to launch it live.' }, reason: REASON },
@@ -502,7 +559,7 @@ const createAdAction = d => ({
     if (cards && (cards.length < 2 || cards.length > 10)) return { error: 'A carousel takes 2 to 10 cards.' };
     if (!/^https:\/\//.test(input.link || '')) return { error: 'The link must be a full https:// URL.' };
     const r = await prep(env, d, { ...input, target: input.adset, level: 'adset' }, ctx, 'adset'); if (r.error) return r;
-    const pg = input.page_id ? { page_id: String(input.page_id), ig: null, from: 'given' } : await pageFor(env, d, r.act, r.obj.id);
+    const pg = await pageFor(env, d, r.act, r.obj.id, { page_id: input.page_id, instagram_id: input.instagram_id });
     if (pg.error) return pg;
     let media;
     if (cards) {
@@ -546,8 +603,8 @@ const createAdAction = d => ({
     const status = input.live ? 'ACTIVE' : 'PAUSED';
     const name = clip(input.ad_name || input.headline || `New ad ${new Date().toISOString().slice(0, 10)}`, 300);
     return { summary: `${r.brand.name}: new ad "${name}" in "${r.obj.name}" (${status})`,
-      detail: `${media.cards ? `Carousel, ${media.cards.length} cards in this order:\n${media.cards.map((c, i) => `  ${i + 1}. ${c.headline || '(no headline)'}${c.link ? ` -> ${c.link}` : ''}`).join('\n')}` : media.image_url ? `Image: ${media.image_url}` : `Video: ${media.video_id}${media.from ? ` (uploaded from ${media.from}; Meta is processing it)` : ''}`}\nHeadline: ${input.headline || '(none)'}\nPrimary text: ${clip(input.primary_text, 400)}\nLink: ${input.link} · Button: ${cta}\nPage ${pg.page_id}${pg.ig ? ` + Instagram ${pg.ig}` : ''} (${pg.from}).\nWhy: ${clip(input.reason, 300)}`,
-      patch: { ...common(r, 'meta_create_ad', input, ctx), ad_name: name, media, page_id: pg.page_id, ig: pg.ig,
+      detail: `${media.cards ? `Carousel, ${media.cards.length} cards in this order:\n${media.cards.map((c, i) => `  ${i + 1}. ${c.headline || '(no headline)'}${c.link ? ` -> ${c.link}` : ''}`).join('\n')}` : media.image_url ? `Image: ${media.image_url}` : `Video: ${media.video_id}${media.from ? ` (uploaded from ${media.from}; Meta is processing it)` : ''}`}\nHeadline: ${input.headline || '(none)'}\nPrimary text: ${clip(input.primary_text, 400)}\nLink: ${input.link} · Button: ${cta}\nPage ${pg.page_id} (${pg.from})${pg.ig ? `, Instagram ${pg.ig} (${pg.ig_from})` : ''}.${pg.ig ? '' : `\nWARNING: ${noIgWarning(pg)}`}\nWhy: ${clip(input.reason, 300)}`,
+      patch: { ...common(r, 'meta_create_ad', input, ctx), ad_name: name, media, page_id: pg.page_id, ig: pg.ig, ...(pg.ig ? {} : { warnings: [noIgWarning(pg)] }),
         sponsor_ig: /^\d{6,}$/.test(String(input.sponsor_ig || '')) ? String(input.sponsor_ig) : null, plain: !!input.plain, headline: clip(input.headline, 255), primary_text: clip(input.primary_text, 3000), description: clip(input.description, 255), link: input.link, cta, status } };
   },
   apply: async (env, p, h, ctx) => {
@@ -1407,6 +1464,41 @@ export async function metaLive(env, d, brandId, opt = {}) {
   out.can = out.accounts.some(a => a.can);
   return out;
 }
+/** Read only (2026-12-14): every ACTIVE ad of a brand whose creative names no Instagram account, so on Instagram it
+ *  runs as the Facebook page. An ad that runs an existing Instagram post (source_instagram_media_id) has one. Nothing is
+ *  changed; the team decides which to remake. GET /api/meta/no-instagram?act= */
+export async function noInstagramAds(env, d, brandId) {
+  const metas = await metaActs(env, brandId);
+  if (!metas.length) return { error: 'No Meta ad account connected.' };
+  const out = { brand: brandId, accounts: [], ads: [], total_active: 0 };
+  for (const m of metas) {
+    let ads;
+    try { ads = await gall(d, env, `${m.act}/ads`, { effective_status: ['ACTIVE'], fields: 'id,name,adset{id,name},campaign{id,name},creative{id,object_story_spec,effective_object_story_id,object_story_id,source_instagram_media_id}', limit: '200' }, 5); }
+    catch (e) { out.accounts.push({ act: m.act, name: m.name, error: e.message }); continue; }
+    const pages = new Map(), igs = new Map();
+    let missing = 0;
+    for (const a of ads) {
+      const c = a.creative || {}, page = pageOfCreative(c), ig = igOf(c);
+      if (page) pages.set(page, (pages.get(page) || 0) + 1);
+      if (ig) { igs.set(ig, (igs.get(ig) || 0) + 1); continue; }
+      if (c.source_instagram_media_id) continue;
+      missing++;
+      out.ads.push({ act: m.act, id: a.id, name: a.name, adset_id: a.adset?.id || null, adset: a.adset?.name || null, campaign: a.campaign?.name || null, page,
+        kind: c.object_story_spec ? 'built creative' : 'existing Facebook post' });
+    }
+    const topPage = [...pages].sort((x, y) => y[1] - x[1])[0]?.[0] || null;
+    const b = await brandIg(env, d, m.act, topPage);
+    out.total_active += ads.length;
+    out.accounts.push({ act: m.act, name: m.name, active: ads.length, no_instagram: missing, page: topPage, brand_ig: b.ig, brand_ig_from: b.from || b.why,
+      instagram_in_use: [...igs].sort((x, y) => y[1] - x[1]).map(([id, n]) => ({ id, ads: n })) });
+  }
+  const sets = new Map();
+  for (const a of out.ads) { const k = a.adset_id || '?'; const s = sets.get(k) || { adset_id: a.adset_id, adset: a.adset, campaign: a.campaign, ads: 0 }; s.ads++; sets.set(k, s); }
+  out.by_adset = [...sets.values()].sort((x, y) => y.ads - x.ads);
+  out.answer = out.ads.length ? `${out.ads.length} of ${out.total_active} active ads have no Instagram account (they run on Instagram as the Facebook page), in ${out.by_adset.length} ad set${out.by_adset.length === 1 ? '' : 's'}.` : `All ${out.total_active} active ads run as an Instagram account.`;
+  return out;
+}
+
 /* Read helpers for launch.js (Launch to Meta, 2026-10-10): the same Graph reads and the brand's Meta accounts. */
 export { gget, gall, metaActs, brandOf, prep, record, validate };
 export const _test = { findObject, driveIdOf, targetingSummary, WRITE_SQL, resetTable: () => { tabled = false; } };
