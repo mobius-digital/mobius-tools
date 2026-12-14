@@ -125,7 +125,7 @@ function teamBoard(root, ctx, data) {
   function tile(c) {
     const sub = c.board === 'live' ? (c.since ? 'Live since ' + day(c.since) : 'Live') : c.board === 'ready' || c.board === 'scheduled' ? (c.launch_on ? 'Goes live ' + day(c.launch_on) : c.due ? 'Due ' + day(c.due) : 'No date') : c.due ? (c.due === today ? 'Due today' : 'Due ' + day(c.due)) : 'No date';
     const b = h('button', { type: 'button', class: 'pr-card', dataset: { card: c.id }, 'aria-label': `Card ${c.num}, ${c.title}` },
-      picture({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }),
+      picture({ src: c.thumb, art: c.art, video: !c.thumb && (c.format === 'Video' || c.format === 'UGC') }),
       h('div', { class: 'pr-body' },
         h('div', { class: 'pr-meta' }, h('b', null, c.num), h('span', null, c.format || ''), mark(c, today)),
         h('div', { class: 'pr-t' }, c.title || 'Untitled card'),

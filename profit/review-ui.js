@@ -4,7 +4,7 @@
  * thread, resolve and filter (Open / Resolved / All), versions and Compare in the top bar, and the call per ad:
  * Approve vN / Ask for changes, then the call shown with Change (reopen). Used by Locus (prodsheet.js) and by the public
  * review link (review.html); it only talks through the callbacks it is given.
- *   ReviewUI.open({ title, num, format, formatColor, mode: 'team'|'client'|'guest', needsName,
+ *   ReviewUI.open({ title, num, mode: 'team'|'client'|'guest', needsName,
  *     ads: [{ ad, label, status: 'review'|'changes'|'approved', by, files: [versions, oldest first] }],
  *       an ad with `carousel: true` is ONE carousel: its files are the cards ({card: k}, in swipe order), one call for all
  *     startAd, start: a version id | 'compare', comments, canDecide: bool | (ad) => bool,
@@ -274,6 +274,7 @@ function open(o) {
   const AD = () => S.ads[S.i] || null;
   const SH = () => shapeOf(AD());
   const car = () => SH().carousel;
+  const KIND_COLOR = { Video: 'var(--c-email,var(--brand))', Image: 'var(--brand)', Carousel: 'var(--c-google,var(--brand))' };   /* prodsheet FMT colors */
   /* the slot on screen: a size, a slide (0 = not a carousel) and its versions, oldest first */
   const norm = () => {
     const sh = SH();
@@ -344,6 +345,8 @@ function open(o) {
   const headHtml = () => {
     const a = AD(), f = cur(), vs = vers(), L = latest(), sh = SH();
     const st = STATUS[(a && a.status) || 'review'];
+    /* the tag says what THIS ad is, read from its file (2026-12-13): a still on a "Video" card said Video */
+    const kind = car() ? 'Carousel' : f ? (f.video ? 'Video' : 'Image') : '';
     /* sizes are a toggle, not versions; versions are only the re-uploads of the slot on screen */
     const sizeSeg = sh.sizes.length > 1 ? `<div class="rv-seg" role="group" aria-label="Size">${sh.sizes.map(k => `<button type="button" class="${k === S.size ? 'on' : ''}" data-size="${esc(k)}" aria-pressed="${k === S.size}">${esc(SIZE_LABEL[k] || k)}</button>`).join('')}</div>` : '';
     const seg = vs.length < 2 && (car() || sh.sizes.length > 1) ? '' : vs.map(x => `<button type="button" class="${!S.cmp && f && x.id === f.id ? 'on' : ''}" data-ver="${esc(x.id)}" aria-pressed="${!S.cmp && f && x.id === f.id}">${vl(x)}${x === L ? ' (latest)' : ''}</button>`).join('')
@@ -360,7 +363,7 @@ function open(o) {
       ${S.ads.length > 1 ? `<button type="button" class="rv-btn ic" data-prev aria-label="Previous ad">${ic(I.left, 15, 2.2)}</button>` : ''}
       <div class="rv-who"><b>${esc(a ? a.label : 'The ad')}</b><span>${S.ads.length > 1 ? `${S.i + 1} of ${S.ads.length} · ` : ''}${esc(o.title || '')}</span></div>
       ${S.ads.length > 1 ? `<button type="button" class="rv-btn ic" data-next aria-label="Next ad">${ic(I.right, 15, 2.2)}</button>` : ''}
-      ${o.format ? `<span class="rv-tag" style="--tc:${o.formatColor || 'var(--brand)'}">${esc(o.format)}</span>` : ''}
+      ${kind ? `<span class="rv-tag" style="--tc:${KIND_COLOR[kind]}">${kind}</span>` : ''}
       ${sizeSeg ? `<span style="margin-left:6px"></span>${sizeSeg}` : ''}
       ${seg ? `<div class="rv-seg" role="group" aria-label="Version" style="margin-left:6px">${seg}</div>` : ''}
       <span class="sp"></span>

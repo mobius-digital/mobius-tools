@@ -225,7 +225,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : '') + (st.landing === c.id ? ' landing' : ''), tabindex: '0', role: 'button', dataset: { card: c.id },
       'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + (chip.label || chip.text) : ''}`,
       'aria-keyshortcuts': write ? 'M Shift+ArrowLeft Shift+ArrowRight' : null },
-      (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }) : null,
+      (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: !c.thumb && (c.format === 'Video' || c.format === 'UGC') }) : null,
       h('div', { class: 'b7-title' }, c.title || 'Untitled card'),
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
       isStale(c, today) ? h('span', { class: 'b7-flag', title: staleWhy(c, today) }, ic('clock'), 'Old card, close it?') : null,
@@ -298,7 +298,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     const chip = dueChip(c, today), stt = statusOf(c);
     const more = write ? h('button', { type: 'button', class: 'b7-icon', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more')) : h('span');
     const r = h('div', { class: 'b7-row', role: 'row', tabindex: '0', 'aria-label': `Card ${c.num}, ${c.title}` },
-      thumb({ src: c.thumb, art: c.art, video: c.format === 'Video' || c.format === 'UGC' }),
+      thumb({ src: c.thumb, art: c.art, video: !c.thumb && (c.format === 'Video' || c.format === 'UGC') }),
       h('div', { class: 't', role: 'cell' }, h('b', null, c.title || 'Untitled card'), h('span', null, '#' + c.num + (c.format ? ' · ' + c.format : '') + (c.needs_client && c.board !== 'live' ? ' · With the client' : ''))),
       h('span', { class: 'b7-status c-status', role: 'cell' }, h('i', { class: 'b7-dot ' + c.board, 'aria-hidden': 'true' }), stt.label),
       h('span', { class: 'b7-who', role: 'cell' }, person(c.assignee, { full: true })),

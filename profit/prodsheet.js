@@ -998,7 +998,7 @@ async function review(H, id, opts = {}) {
   const startFile = opts.version && data.files.find(f => f.id === opts.version);
   const fail = r => { if (r && r.error) throw new Error(r.error); return r; };
   return window.ReviewUI.open({
-    title: k.title, num: `${k.num ? `#${k.num}` : k.brand}`, format: data.brief.format, formatColor: FMT[data.brief.format],
+    title: k.title, num: `${k.num ? `#${k.num}` : k.brand}`,
     ads: adsOf(data), comments: data.comments, mode: client ? 'client' : 'team', startAd: startFile ? startFile.ad || '' : undefined,
     start: opts.compare ? 'compare' : opts.version || null, canDecide: canDecide(data),
     api: {
