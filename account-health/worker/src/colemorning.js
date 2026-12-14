@@ -81,13 +81,31 @@ export function paceOf(bd) {
   const state = diff < -0.03 * plan ? 'behind' : diff > 0.05 * plan ? 'ahead' : 'on';
   return { state, diff, mtd: sales, plan };
 }
-/** The MER the brand is judged against: the brand's goal ROAS (Brand settings, the MER floor), else the plan's own
- *  sales / spend (a whole store ratio, so only a fallback against an online MER). */
-export function goalMer(bd, acct) {
+/** The MER the brand is judged against, every brand the same order (Yak 12-14: Rob planned December at 3.75x and the
+ *  daily showed 2.50x):
+ *   1. the month plan's own Store MER goal (goals_json[month].amer, typed on the Plan page; briefData's goals carry it)
+ *   2. the brand's goal ROAS (Brand settings, the MER floor)
+ *   3. the plan's own sales / spend (a whole store ratio, so only a fallback against an online MER).
+ *  `ym` names the month when there is no briefData (the morning report). */
+export function goalMer(bd, acct, ym = null) {
+  const planned = bd && bd.goals_planned && bd.goals && num(bd.goals.amer);
+  if (planned && planned > 0) return planned;
+  const own = monthAmer(acct, ym || (bd && bd.month) || null);
+  if (own) return own;
   const r = num(acct && acct.target_roas);
   if (r && r > 0) return r;
   const g = bd && bd.goals;
   return bd && bd.goals_planned && g && g.sales > 0 && g.spend > 0 ? g.sales / g.spend : null;
+}
+
+/* goals_json[ym].amer, else default's when default was set for that month; null otherwise */
+function monthAmer(acct, ym) {
+  if (!acct || !acct.goals_json || !/^\d{4}-\d{2}$/.test(ym || '')) return null;
+  let g = acct.goals_json;
+  if (typeof g === 'string') { try { g = JSON.parse(g); } catch { return null; } }
+  const own = g && g[ym], d = g && g.default;
+  const v = own && typeof own === 'object' ? num(own.amer) : d && d.set && d.set.month === ym ? num(d.amer) : null;
+  return v && v > 0 ? v : null;
 }
 
 /** The one thing to look at, or null. issues = yesterday's briefData issues; moves = movesFor's answer. */

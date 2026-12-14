@@ -8,9 +8,11 @@
                worker only answers the brand's CURRENT month, so a date in another month gets no month goal.
                On Month to date the goal is the whole month's and its name says "full month".
      none      value null, 'No goal set'. Never a default, never sample data.
-   Store MER outside a sale takes the brand goal (target_roas, Cole's goal rule) as rung 'brand' named
-   'Goal 2.50x (Brand settings)', before the month plan's sales over spend; the month ratio is used only when the
-   brand has no goal (audit 12-06: Yak's $25,000 over a $3,000 budget read 8.33x).
+   Store MER outside a sale: the month plan's own Store MER goal when the month was planned with one
+   (goals_json[month].amer, rung 'month', 'December goal 3.75x'; Yak 12-14: Rob planned 3.75x and saw 2.50x), else
+   the brand goal (target_roas, Cole's goal rule) as rung 'brand' named 'Goal 2.50x (Brand settings)', else the month
+   plan's sales over spend (audit 12-06: a ratio from a sales goal over a spend budget is not a MER goal, Yak's
+   $25,000 over $3,000 read 8.33x). The brand goal stays the goal for ad ROAS and CPA calls.
    Goal = { measure, value, format, name, rung, source, setBy, setAt } */
 
 import { numText } from './kit/number.js';
@@ -18,6 +20,7 @@ import { load, brandObj, enc, num } from './reads.js';
 import { localDate, windowFor } from './window.js';
 import { money } from './fmt.js';
 import { src, SOURCES } from './sources.js';
+import { merGoalForMonth } from './kit/monthpace.js';
 
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FORMAT = { store_mer: 'ratio', roas: 'ratio', cpa: 'money_precise', ncpa: 'money_precise', cpl: 'money_precise', sales: 'money', spend: 'money' };
@@ -54,6 +57,17 @@ export async function saleOn(brand, date) {
   return s && s.start && s.end && date >= s.start && date <= s.end ? { ...s, war } : null;
 }
 
+/* the Store MER goal the month holding `day` was planned with, or null */
+async function monthMer(b, day, today) {
+  const br = await load('/api/brands', 'ah', { maxAge: 5 * 60e3 });
+  const rec = ((br.data && br.data.brands) || []).find(x => x && x.id === b.id);
+  if (rec && rec.goals_json != null && rec.goals_json !== '') return merGoalForMonth(rec.goals_json, day.slice(0, 7));
+  if (day.slice(0, 7) !== today.slice(0, 7)) return null;
+  const r = await load(`/api/client?act=${enc(b.id)}&from=${day.slice(0, 8)}01&to=${day}`, 'profit', { maxAge: 5 * 60e3 });
+  const c = r.data;
+  return c && c.goals_planned && c.goals && num(c.goals.amer) > 0 ? +c.goals.amer : null;
+}
+
 export async function goalFor(brand, measure, { platform, date, from, preset, now } = {}) {
   const b = brandObj(brand);
   if (b === 'all') return none(measure);
@@ -88,6 +102,13 @@ export async function goalFor(brand, measure, { platform, date, from, preset, no
   const rec = await brandRecord(b);
   if (measure === 'roas' && num(rec.target_roas) > 0) return goal(measure, +rec.target_roas, 'brand', 'Goal ROAS ' + goalText('roas', rec.target_roas), src('app', 'Brand settings'));
   if (measure === 'cpa' && num(rec.target_cpa) > 0) return goal(measure, +rec.target_cpa, 'brand', 'Goal CPA ' + goalText('cpa', rec.target_cpa), src('app', 'Brand settings'));
+
+  /* store MER: a month planned WITH a Store MER goal uses it (every brand, any month: the brand record's goals_json,
+     else the client read's goals.amer for the current month). The plan is the client's own number for the month. */
+  if (measure === 'store_mer') {
+    const v = await monthMer(b, day, today);
+    if (v > 0) return goal(measure, v, 'month', `${MONTH[+day.slice(5, 7) - 1]} goal ${goalText(measure, v)}`, src('app', 'Monthly plan'));
+  }
 
   /* store MER: the brand's goal (Brand settings, Cole's goal rule: goal ROAS 2.5, 3.0 where margin needs it) beats a
      ratio worked out from the month plan. The month plan's spend is a budget, not a matched plan: Yak December's

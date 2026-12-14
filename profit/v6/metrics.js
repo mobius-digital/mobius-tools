@@ -15,6 +15,7 @@ import { CATALOG, PROFIT_CATALOG } from './defs.js';
 import { src, SOURCES, attribution, modelOf, modelLabel, creditSource } from './sources.js';
 import { windowFor, compareWindow, choice, addDays, localDate, DEFAULT_TZ } from './window.js';
 import { goalFor, breakEvenFor } from './goals.js';
+import { merGoalForMonth } from './kit/monthpace.js';
 import { relativeTime, num as fmtCount, money as fmtMoney } from './fmt.js';
 import { APP_WRITERS } from './config.js';
 import { session } from './session.js';
@@ -2836,7 +2837,10 @@ export async function storeMerAll(win, opts = {}) {
   ]);
   if (opts.cancelled && opts.cancelled()) return null;
   if (!o.data) return { state: 'error', rows: [], error: o.error || 'Store MER could not be read' };
-  const goals = Object.fromEntries((((br && br.data) || {}).brands || []).map(b => [b.id, num(b.target_roas)]));
+  /* each brand's Store MER goal, the same order goalFor takes outside a sale: the month plan's own MER goal for the
+     window's month (goals_json[month].amer), else the brand goal (target_roas) */
+  const ym = String(win.to || '').slice(0, 7);
+  const goals = Object.fromEntries((((br && br.data) || {}).brands || []).map(b => [b.id, merGoalForMonth(b.goals_json, ym) || num(b.target_roas)]));
   const rows = (o.data.accounts || []).map(a => {
     const w = a.window || {};
     const web = webSales(w);

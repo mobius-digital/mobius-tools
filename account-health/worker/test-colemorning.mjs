@@ -71,6 +71,13 @@ await ok('goalMer: goal ROAS first, then plan sales / spend', () => {
   assert.equal(goalMer({ goals_planned: false, goals: { sales: 1000, spend: 400 } }, {}), null);
   assert.equal(goalMer(null, {}), null);
 });
+await ok('goalMer: a month planned with a Store MER goal beats goal ROAS (Yak 12-14)', () => {
+  assert.equal(goalMer({ goals_planned: true, goals: { sales: 25575, spend: 6820, amer: 3.75 } }, { target_roas: 2.5 }), 3.75);
+  assert.equal(goalMer({ goals_planned: false, goals: { sales: 1, spend: 1, amer: 3.75 } }, { target_roas: 2.5 }), 2.5, 'an inherited month is not a plan');
+  const gj = JSON.stringify({ '2026-12': { sales: 25575, spend: 6820, amer: 3.75 } });
+  assert.equal(goalMer(null, { target_roas: 2.5, goals_json: gj }, '2026-12'), 3.75, 'the morning report reads goals_json');
+  assert.equal(goalMer(null, { target_roas: 2.5, goals_json: gj }, '2027-01'), 2.5);
+});
 
 await ok('lookAt: missing day, broken day, bad move before good move, MER under goal', () => {
   assert.match(lookAt({ has: false }), /No numbers/);
