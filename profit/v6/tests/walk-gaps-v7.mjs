@@ -106,6 +106,46 @@ await ok('the timing headline reads the three medians and the trend, from the nu
   const line = timingLine(M.repeatGroupsFrom(answer, {}));
   assert.equal(line, 'Half of 2nd orders land within 64 days of the first order, 3rd within 52 days of the 2nd and 4th within 45 days of the 3rd. Each order after the first comes back sooner than the one before.');
 });
+await ok('repeatGroupsFrom grains: every range in a grain is the same length, and each order still adds to 100%', () => {
+  for (const [grain, n, len] of [['month', 13, 30], ['week', 14, 7], ['day', 32, 1]]) {
+    const tm = M.repeatGroupsFrom(answer, {}, { grain });
+    assert.equal(tm.grain, grain);
+    assert.equal(tm.buckets.length, n, grain);
+    /* every closed range the same length (month 12 runs to day 364, the only exception) */
+    tm.buckets.slice(0, grain === 'month' ? -2 : -1).forEach(b => assert.equal(b.to - b.from + 1, len, grain + ' ' + b.label));
+    assert.equal(tm.buckets[tm.buckets.length - 1].to, null);
+    for (const o of tm.orders) assert.equal(tm.buckets.reduce((t, b) => t + b.people[o.order], 0), o.total, grain + ' order ' + o.order);
+  }
+  const wk = M.repeatGroupsFrom(answer, {}, { grain: 'week' });
+  assert.equal(wk.buckets[0].label, 'Week 1 (days 0 to 6)');
+  assert.equal(wk.buckets[0].tick, '1');
+});
+await ok('repeatGroupsFrom from the first order: the 2nd order is the same, later orders come later, and the line says "of the first order"', async () => {
+  const b = M.repeatGroupsFrom(answer, {}, { grain: 'month' }), f = M.repeatGroupsFrom(answer, {}, { grain: 'month', from: 'first' });
+  assert.equal(f.from, 'first');
+  assert.equal(f.canFirst, true);
+  assert.deepEqual(f.buckets.map(x => x.people[2]), b.buckets.map(x => x.people[2]));
+  const med = o => f.orders.find(x => x.order === o).median;
+  assert.ok(med(4) > med(3) && med(3) > med(2), 'later orders sit further from the first');
+  const { timingLine } = await import('../pages/customers/value7.js');
+  const line = timingLine(f);
+  assert.match(line, /^Half of 2nd orders land within \d+ days of the first order, 3rd within \d+ days of the first order and 4th within \d+ days of the first order\.$/);
+});
+await ok('repeatGroupsFrom: an answer without day counts keeps the old ranges and offers no switch', () => {
+  const old = structuredClone(answer);
+  old.journey.gap_by_order.forEach(g => { delete g.by_day; delete g.first_by_day; });
+  const tm = M.repeatGroupsFrom(old, {}, { grain: 'week', from: 'first' });
+  assert.equal(tm.grain, 'fixed');
+  assert.equal(tm.from, 'before');
+  assert.equal(tm.canDay, false);
+  assert.equal(tm.buckets[0].label, '0 to 14 days');
+  const noFirst = structuredClone(answer);
+  noFirst.journey.gap_by_order.forEach(g => { delete g.first_by_day; });
+  const t2 = M.repeatGroupsFrom(noFirst, {}, { grain: 'week', from: 'first' });
+  assert.equal(t2.grain, 'week');
+  assert.equal(t2.from, 'before');
+  assert.equal(t2.canFirst, false);
+});
 await ok('Value: grouped bars, no order switch', () => {
   const v = read('pages/customers/value7.js');
   assert.match(v, /groupBars\(\{ series, points/);
