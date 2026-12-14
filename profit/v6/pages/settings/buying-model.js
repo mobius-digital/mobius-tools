@@ -3,7 +3,7 @@
    from the rules doc. Saved with rules.save (profit worker brand.js buyingKeysOf keeps exactly these keys). */
 
 /* the agency standard each box falls back to when blank (buyingcalls.js FLOORS, MIN_STEP) */
-export const BUY_STD = Object.freeze({ min_step: 20, creator_pool_floor: 50, creator_set_floor: 25 });
+export const BUY_STD = Object.freeze({ min_step: 20, creator_pool_floor: 50, creator_set_floor: 50 });
 export const BUY_NUMBERS = Object.freeze(['mer_floor', 'min_step', 'creator_pool_floor', 'creator_set_floor']);
 export const BUY_KEYS = Object.freeze([...BUY_NUMBERS, 'no_cuts', 'creator_offs', 'drop_campaigns']);
 

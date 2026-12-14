@@ -106,10 +106,10 @@ ok('creators: one reset call at the floors, never a $9 to $11 move', () => {
   ];
   const c = run([{ id: 'CR', name: '[MD] ABO | Creator Campaign', budget: null, sets }]).calls[0];
   assert.equal(c.kind, 'restructure');
-  assert.deepEqual(c.writes.map(w => [w.object, w.kind, w.from, w.to]), [['p', 'budget', 15, 50], ['a', 'budget', 11, 25], ['b', 'budget', 45, 25], ['c', 'pause', 15, 0]]);
+  assert.deepEqual(c.writes.map(w => [w.object, w.kind, w.from, w.to]), [['p', 'budget', 15, 50], ['a', 'budget', 11, 50], ['b', 'pause', 45, 0], ['c', 'pause', 15, 0]]);
   assert.match(c.why, /Left alone, too little spend to judge: Creator \| New/);
   assert.equal(c.your_call, false, 'floors are not a scale call, so the MER note does not apply');
-  for (const w of c.writes.filter(x => x.kind === 'budget')) assert.ok(w.to === 25 || w.to === 50);
+  for (const w of c.writes.filter(x => x.kind === 'budget')) assert.ok(w.to === 50);
 });
 
 ok('standing answers are settings: no cuts holds a cut, hands off holds everything', () => {
@@ -180,9 +180,9 @@ ok('Dartee, Dec 11: raise Holiday Video, Stills and Cutoff; Links Lizard keeps $
   const liz = by('Links Lizard');
   assert.equal(liz.kind, 'fix'); assert.deepEqual(liz.writes, []); assert.match(liz.line, /^Keep \$100\. Change the ads: 2 new batches being made\.$/);
   const cr = by('Creator Campaign');
-  assert.equal(cr.kind, 'restructure'); assert.match(cr.line, /^Reset 6 small ad sets: \$108 to \$125 a day$/);
+  assert.equal(cr.kind, 'restructure'); assert.match(cr.line, /^Reset 6 small ad sets: \$108 to \$150 a day$/);
   const w = Object.fromEntries(cr.writes.map(x => [x.name, x.kind === 'pause' ? 'off' : `${x.from}>${x.to}`]));
-  assert.deepEqual(w, { 'Creator | Evan Olbricht': '45>25', 'Creator | Anthony Kaminski': 'off', 'Creator | Jett Slepak': 'off', 'Creator Pool': '15>50', 'Creator | Caleb Griffin': '11>25', 'Creator | Jesse Stinnett': '10>25' });
+  assert.deepEqual(w, { 'Creator | Evan Olbricht': 'off', 'Creator | Anthony Kaminski': 'off', 'Creator | Jett Slepak': 'off', 'Creator Pool': '15>50', 'Creator | Caleb Griffin': '11>50', 'Creator | Jesse Stinnett': '10>50' });
   assert.deepEqual(engine.calls.map(c => c.kind), ['raise', 'fix', 'restructure', 'none']);
   /* no contradictory rows: nothing left on the buyer list touches a campaign or ad set the check-in judged */
   const cov = new Set([...engine.covered.campaigns, ...engine.covered.adsets]);
@@ -202,7 +202,7 @@ ok('every brand, Dec 11: one call per campaign, every write at least the step, d
       assert.ok(c.line && !/—/.test(c.line + c.why), fx.name);
       assert.equal(c.yes, c.writes.length > 0 && !c.wait, `${fx.name}: ${c.campaign.name}`);
       /* a creator reset moves a set to its floor ($25 or $50), which is the one move allowed under the step */
-      for (const w of c.writes.filter(x => x.kind === 'budget')) assert.ok(c.kind === 'restructure' ? [25, 50].includes(w.to) : Math.abs(w.to - w.from) >= goal.minStep, `${fx.name}: tiny move on ${w.name}`);
+      for (const w of c.writes.filter(x => x.kind === 'budget')) assert.ok(c.kind === 'restructure' ? [50].includes(w.to) : Math.abs(w.to - w.from) >= goal.minStep, `${fx.name}: tiny move on ${w.name}`);
       if (/drop/i.test(c.campaign.name)) assert.ok(!c.writes.some(w => w.kind === 'pause' || w.to < w.from), `${fx.name}: cut a drop`);
     }
     if (goal.handsOff || goal.noCuts) assert.ok(!engine.calls.some(c => c.writes.some(w => w.kind === 'pause' || w.to < w.from)), `${fx.name}: a held brand got a cut`);
