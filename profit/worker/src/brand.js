@@ -111,7 +111,7 @@ export const dailyChannelsOf = v => (Array.isArray(v) ? DAILY_CHANNELS.filter(id
    (account-health buyingcalls.js goalFor). Same keys and defaults on every brand; a 0 / blank number or an empty text
    uses the agency standard. Saved in the rules doc like mer_channels.
      mer_floor            break-even MER (the floor the calls show beside a raise; never a block). Blank = goal ROAS
-     creator_pool_floor   a creator pool's lowest budget a day ($50)      creator_set_floor  one creator's set ($25)
+     creator_pool_floor   a creator pool's lowest budget a day ($50)      creator_set_floor  one creator's set ($50)
      min_step             the smallest budget move worth making ($20)
      no_cuts              text: why this brand gets no budget cuts right now (blank = cuts are on)
      creator_offs         'suggest' = a creator set comes off only after the creator review; else 'auto'

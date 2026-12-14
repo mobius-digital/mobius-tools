@@ -354,7 +354,7 @@ export const RULES = [
   ['MER floor', 'Under the floor a raise still shows, marked Your call. The floor is a note, not a block.'],
   ['New drops', 'A new drop is never cut for its cost a sale. Its budget stays and the call is new ads. Every other campaign is read like any other: no call until it has spent 2x the goal cost of a sale.'],
   ['New people', 'A New people budget is never cut. It gets new ads.'],
-  ['Creators', 'Small creator sets reset to the floors: the pool $50 a day, a creator $25.'],
+  ['Creators', 'Small creator sets reset to the floors: the pool $50 a day, a creator $50.'],
   ['A cut', 'Needs first click weak too. An ad that opens sales for others keeps its money.'],
   ['Afternoon', 'Raises wait for the morning. A cut never goes under what it already spent today.'],
 ];

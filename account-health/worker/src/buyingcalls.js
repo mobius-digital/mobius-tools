@@ -17,7 +17,7 @@
  *   - A young or improving budget is judged on its recent days, not a 7 day average that holds its launch day.
  *   - A call sits where the budget lives: the campaign (CBO), the ad set (ABO), an ad only for on or off.
  *   - One call per campaign, one line, and the exact Meta writes its Yes makes. Only a call with writes is a Yes.
- *   - Creator campaigns: the pool holds $50 a day, a creator's own ad set $25. Small sets go up to the floor or off
+ *   - Creator campaigns: the pool holds $50 a day, a creator's own ad set $50 (Cole 12-14: $50 minimum per ad set). Small sets go up to the floor or off
  *     (back into the pool); they never shrink.
  *   - A read on spend under 2x the goal cost of a sale is thin: gray, no call from it.
  * Attribution is Triple Whale last platform click (the caller's job); spend is Meta's. No em or en dashes in any text. */
@@ -33,7 +33,7 @@ export const THIN_X = 2;            // a window under 2x the goal cost of a sale
 export const MIN_SALES = 3;
 export const YOUNG_DAYS = 14;
 export const DROP_DAYS = 45;
-export const FLOORS = { pool: 50, creator: 25 };
+export const FLOORS = { pool: 50, creator: 50 };
 const DROP_NAME = /\b(drop|new collection|launch)\b/i;
 const CREATOR_NAME = /\bcreator|ambassador|\bace\b|trybe/i;
 const POOL_NAME = /\bpool\b|ambassadors/i;
