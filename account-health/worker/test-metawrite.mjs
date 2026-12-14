@@ -296,7 +296,7 @@ await check('create_ad: image uploaded to adimages, creative with the set\'s pag
   const p = await acts.meta_create_ad.propose(env, { brand: 'Lucky', adset: '412 | UGC', image_url: 'https://cdn.example.com/ad.png', headline: 'The wedge they ask about',
     primary_text: 'Three guys asked about it on the first tee.', link: 'https://luckygolf.com/carver', cta: 'SHOP_NOW', ad_name: '412-4 | Still', reason: 'new static for the winning set' });
   assert.ok(!p.error, p.error);
-  assert.match(p.summary, /new ad "412-4 \| Still" in "412 \| UGC" \(PAUSED\)/); assert.match(p.detail, /Page PAGE1 \+ Instagram IG1/);
+  assert.match(p.summary, /new ad "412-4 \| Still" in "412 \| UGC" \(PAUSED\)/); assert.match(p.detail, /Page PAGE1 \(the ads already in this ad set\), Instagram IG1/); assert.equal(p.patch.warnings, undefined);
   const r = await acts.meta_create_ad.apply(env, p.patch, null, COLE);
   assert.ok(r.ok, r.error);
   const img = posts.find(x => x.path === `${LUCKY}/adimages`); assert.equal(img.body.bytes, Buffer.from([137, 80, 78, 71, 1, 2, 3]).toString('base64'));
@@ -526,6 +526,71 @@ await check('drops tick: an end date that passed closes the drop and pauses its 
   const pu = ba.passUser({ name: 'Lucky Golf' }, { ...inp, plan: [], banners: [], camps: [], lessons: [], facts: [], brain: '', acct: null, to: '2026-10-30' });
   assert.match(pu, /OFF FOR GOOD[^\n]*\n- anything named with \[SALE BF\]: Black Friday, ended/);
   const src = fs.readFileSync(path.join(here, 'src', 'drops.js'), 'utf8'); assert.ok(!src.includes('—'), 'em dash in drops.js');
+});
+
+/* 2026-12-14: an ad must run on Instagram as the brand's account, not as the Facebook page. Dartee's Links Lizard and
+   Holiday | Stills ads came out page-backed because only the FIRST ad of the set was read. */
+const IGSET = { 2300013: { id: '2300013', name: '414 | Mixed', status: 'ACTIVE', effective_status: 'ACTIVE', campaign_id: '2300002', account_id: '111', _lv: 'adset', _act: LUCKY },
+  2300014: { id: '2300014', name: '415 | Empty', status: 'ACTIVE', effective_status: 'ACTIVE', campaign_id: '2300002', account_id: '111', _lv: 'adset', _act: LUCKY },
+  2300041: { id: '2300041', name: '414-1 | Still', status: 'ACTIVE', effective_status: 'ACTIVE', adset_id: '2300013', campaign_id: '2300002', creative: { id: 'CR41', object_story_spec: { page_id: 'PAGE1' } }, account_id: '111', _lv: 'ad', _act: LUCKY },
+  2300042: { id: '2300042', name: '414-2 | Still', status: 'ACTIVE', effective_status: 'ACTIVE', adset_id: '2300013', campaign_id: '2300002', creative: { id: 'CR42', object_story_spec: { page_id: 'PAGE1', instagram_user_id: 'IG2' } }, account_id: '111', _lv: 'ad', _act: LUCKY } };
+Object.assign(objs, IGSET);
+const mkAd = (adset, name) => acts.meta_create_ad.propose(env, { brand: 'Lucky', adset, image_url: 'https://cdn.example.com/ad.png', headline: 'h', primary_text: 'x', link: 'https://luckygolf.com/carver', ad_name: name, reason: 'x' });
+
+await check('instagram: a set whose FIRST ad has none takes the account from another ad in the set', async () => {
+  const p = await mkAd('414 | Mixed', '414-3 | Still');
+  assert.ok(!p.error, p.error); assert.equal(p.patch.page_id, 'PAGE1'); assert.equal(p.patch.ig, 'IG2'); assert.equal(p.patch.warnings, undefined);
+});
+
+await check('instagram: an empty set falls back to the page, then the page\'s linked Instagram account', async () => {
+  objs.PAGE1 = { id: 'PAGE1', instagram_business_account: { id: 'IGB' } };
+  const p = await mkAd('415 | Empty', '415-1 | Still');
+  assert.ok(!p.error, p.error); assert.equal(p.patch.page_id, 'PAGE1'); assert.equal(p.patch.ig, 'IGB'); assert.match(p.detail, /Instagram IGB \(the Instagram account linked to the page\)/);
+  const r = await acts.meta_create_ad.apply(env, p.patch, null, COLE); assert.ok(r.ok, r.error);
+  assert.equal(JSON.parse(posts.filter(x => x.path === `${LUCKY}/adcreatives`).at(-1).body.object_story_spec).instagram_user_id, 'IGB');
+  /* no link on the page: the account the brand's live ads use on that page */
+  delete objs.PAGE1;
+  const q = await mkAd('415 | Empty', '415-2 | Still');
+  assert.equal(q.patch.ig, 'IG1'); assert.match(q.detail, /Instagram IG1 \(the Instagram account \d+ of the brand's live ads run as\)/);
+  /* given by the person */
+  const g = await acts.meta_create_ad.propose(env, { brand: 'Lucky', adset: '415 | Empty', image_url: 'https://cdn.example.com/ad.png', primary_text: 'x', link: 'https://luckygolf.com', instagram_id: '17841443639016817', reason: 'x' });
+  assert.equal(g.patch.ig, '17841443639016817');
+});
+
+await check('instagram: none anywhere = a plain warning on the card and the preview, and the creative carries no Instagram id', async () => {
+  const saved = objs[2300021].creative.object_story_spec.instagram_user_id, saved2 = objs[2300042].creative.object_story_spec.instagram_user_id;
+  delete objs[2300021].creative.object_story_spec.instagram_user_id; delete objs[2300042].creative.object_story_spec.instagram_user_id;
+  try {
+    const p = await mkAd('415 | Empty', '415-3 | Still');
+    assert.ok(!p.error, p.error); assert.equal(p.patch.ig, null);
+    assert.match(p.patch.warnings[0], /^No Instagram account: on Instagram this ad will show as the Facebook page PAGE1, not the brand's Instagram/);
+    assert.match(p.detail, /WARNING: No Instagram account/);
+    const r = await acts.meta_create_ad.apply(env, p.patch, null, COLE); assert.ok(r.ok, r.error);
+    assert.equal(JSON.parse(posts.filter(x => x.path === `${LUCKY}/adcreatives`).at(-1).body.object_story_spec).instagram_user_id, undefined);
+  } finally { objs[2300021].creative.object_story_spec.instagram_user_id = saved; objs[2300042].creative.object_story_spec.instagram_user_id = saved2; }
+});
+
+await check('instagram: copying an ad that has none says the copy will not have one either', async () => {
+  const p = await acts.meta_copy_ad.propose(env, { brand: 'Lucky', target: '2300041', adset: '412 | UGC', paused: true, reason: 'x' });
+  assert.ok(!p.error, p.error); assert.match(p.detail, /WARNING: This ad has no Instagram account/); assert.equal(p.patch.warnings.length, 1);
+  const ok = await acts.meta_copy_ad.propose(env, { brand: 'Lucky', target: '2300042', adset: '412 | UGC', paused: true, reason: 'x' });
+  assert.ok(!ok.error, ok.error); assert.doesNotMatch(ok.detail, /WARNING/);
+  const dup = await acts.meta_duplicate_adset.propose(env, { brand: 'Lucky', target: '414 | Mixed', new_name: '414 | Mixed | copy', reason: 'x' });
+  assert.ok(!dup.error, dup.error); assert.match(dup.detail, /WARNING: 1 of its ads have no Instagram account/);
+});
+
+await check('instagram: the read-only check lists the brand\'s active ads with no Instagram account, and writes nothing', async () => {
+  const before = posts.length;
+  const r = await mw.noInstagramAds(env, d, 'brand_lucky');
+  assert.ok(!r.error, r.error);
+  const ids = r.ads.map(a => a.id);
+  assert.ok(ids.includes('2300041')); assert.ok(!ids.includes('2300042')); assert.ok(!ids.includes('2300021'));
+  assert.equal(r.by_adset.find(s => s.adset_id === '2300013').ads, 1);
+  assert.match(r.answer, /of \d+ active ads have no Instagram account/);
+  assert.equal(r.accounts[0].brand_ig, 'IG1');
+  assert.equal(posts.length, before, 'a read-only check made a write');
+  const w = fs.readFileSync(path.join(here, 'src', 'worker.js'), 'utf8');
+  assert.match(w, /path === '\/api\/meta\/no-instagram'\) return json\(await noInstagramAds\(env, md, act\)\)/);
 });
 
 const failed = checks.filter(c => !c.pass);

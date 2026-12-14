@@ -376,6 +376,8 @@ export async function launchPreview(env, d, act, b, ctx) {
   const warnings = [];
   if (set.count >= MAX_ADS) warnings.push(`"${r.p.patch.name}" already has ${set.count} ads. The team rule is up to ${MAX_ADS} per ad set.`);
   if (set.names.includes(r.p.patch.ad_name)) warnings.push(`An ad called "${r.p.patch.ad_name}" is already in this ad set.`);
+  /* 2026-12-14: an ad with no Instagram account runs on Instagram as the Facebook page; say so before it is made */
+  for (const w of r.p.patch.warnings || []) warnings.push(w);
   return { ok: true, dry: true, summary: r.p.summary, detail: r.p.detail,
     before: { adset: r.p.patch.name, ads: set.count, names: set.names.slice(0, MAX_ADS) },
     after: { adset: r.p.patch.name, ads: set.count + 1, ad_name: r.p.patch.ad_name, status: r.p.patch.status, headline: r.p.patch.headline, link: r.p.patch.link, cta: r.p.patch.cta, page: r.p.patch.page_id },
@@ -498,6 +500,8 @@ export async function carouselPreview(env, d, act, b, ctx) {
   const warnings = [];
   if (set.count >= MAX_ADS) warnings.push(`"${r.p.patch.name}" already has ${set.count} ads. The team rule is up to ${MAX_ADS} per ad set.`);
   if (set.names.includes(r.p.patch.ad_name)) warnings.push(`An ad called "${r.p.patch.ad_name}" is already in this ad set.`);
+  /* 2026-12-14: an ad with no Instagram account runs on Instagram as the Facebook page; say so before it is made */
+  for (const w of r.p.patch.warnings || []) warnings.push(w);
   return { ok: true, dry: true, carousel: true, summary: r.p.summary, detail: r.p.detail,
     before: { adset: r.p.patch.name, ads: set.count, names: set.names.slice(0, MAX_ADS) },
     after: { adset: r.p.patch.name, ads: set.count + 1, ad_name: r.p.patch.ad_name, status: r.p.patch.status, link: r.p.patch.link, cta: r.p.patch.cta, page: r.p.patch.page_id,
@@ -656,7 +660,7 @@ export async function batchPreview(env, d, act, b, ctx) {
       if (dup) { out.push({ file_id: row.work_file, ad: row.ad, name: p.p.patch.ad_name, error: `This ad is already in that ad set as "${dup.ad_name}".`, duplicate: true }); continue; }
     }
     setName = p.p.patch.name || setName;
-    out.push({ file_id: row.work_file, ad: row.ad, ok: true, name: p.p.patch.ad_name, headline: p.p.patch.headline, link: p.p.patch.link, cta: p.p.patch.cta, summary: p.p.summary,
+    out.push({ file_id: row.work_file, ad: row.ad, ok: true, name: p.p.patch.ad_name, headline: p.p.patch.headline, link: p.p.patch.link, cta: p.p.patch.cta, summary: p.p.summary, ...(p.p.patch.warnings ? { warnings: p.p.patch.warnings } : {}),
       ...(row.carousel ? { carousel: true, cards: p.p.patch.media.cards.map(c => ({ headline: c.headline, link: c.link || p.p.patch.link })) } : {}) });
   }
   const set = await setCopy(env, d, String(b.adset));
@@ -664,6 +668,7 @@ export async function batchPreview(env, d, act, b, ctx) {
   const okRows = out.filter(x => x.ok);
   if (set.count + okRows.length > MAX_ADS) warnings.push(`"${setName}" would hold ${set.count + okRows.length} ads. The team rule is up to ${MAX_ADS} per ad set.`);
   for (const x of okRows) if (set.names.includes(x.name)) warnings.push(`An ad called "${x.name}" is already in this ad set.`);
+  const noIg = okRows.find(x => x.warnings?.length); if (noIg) warnings.push(noIg.warnings[0]);
   return { ok: true, dry: true, adset: setName, before: { adset: setName, ads: set.count, names: set.names.slice(0, MAX_ADS) }, after: { adset: setName, ads: set.count + okRows.length, names: okRows.map(x => x.name) }, rows: out, warnings };
 }
 /** The ads, one after the other, each through launchCreate (PAUSED, p_launch, p_br_adtag). One failing ad does not stop
