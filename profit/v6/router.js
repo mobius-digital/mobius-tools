@@ -105,6 +105,7 @@ export const BUILT = new Set([
   'creative/themes',
   'creative/wearing',
   'creative/tests',
+  'creative/best',
   'my-day/index',
   'notifications/index',
   'notifications/settings',

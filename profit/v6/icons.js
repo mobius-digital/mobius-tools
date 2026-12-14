@@ -36,6 +36,7 @@ const ICON = {
   'arrow-up': p('M12 19V5M6 11l6-6 6 6'),
   'arrow-down': p('M12 5v14M6 13l6 6 6-6'),
   arrow: p('M5 12h14M13 6l6 6-6 6'),
+  download: p('M12 4v11M7 10l5 5 5-5M5 20h14'),
   back: p('M19 12H5M11 6l-6 6 6 6'),
   close: p('M6 6l12 12M18 6L6 18'),
   check: p('M5 12.5l4.5 4.5L19 7.5'),

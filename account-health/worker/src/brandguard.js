@@ -405,6 +405,8 @@ export const CLIENT_RULES = [
   R('POST', '/api/summarise', 'need', { cap: ['clientAsk', 0.05], deny: b => (!b || typeof b.act !== 'string' || !b.act ? 'Pick your brand first.' : null) }),
   R('GET', '/api/ad-creatives', 'need', { ads: 'ads' }),
   R('GET', '/api/ad-video', 'none', { ads: 'ad' }),
+  /* Creative > Best ads: Download saves the full size still of the client's own ad (2026-12-13). */
+  R('GET', '/api/ad-original', 'none', { ads: 'ad' }),
   R('GET', '/api/ad-breakdown', 'none', { ads: 'ad' }),
   R('POST', '/api/ad-share'),
   R('GET', '/api/your-ads-link'),

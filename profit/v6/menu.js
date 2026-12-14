@@ -136,7 +136,8 @@ const OVERVIEW = (text) => tp('overview', 'Overview', 'overview/index', text);
                  Channel overlap moved to Ads > Who got credit
       Creators and Reports keep their Overview (Menu v2: every area opens on one) */
 export const TABS_V7 = {
-  creative: [t('overview', 'Overview'), tp('what-works', 'All ads', 'creative/all-ads'), t('tests', 'Tests')],
+  /* Best ads (2026-12-13): the ads to remake and hand to creators, Cole's rule (pages/creative/best.js) */
+  creative: [t('overview', 'Overview'), tp('what-works', 'All ads', 'creative/all-ads'), t('best', 'Best ads'), t('tests', 'Tests')],
   creators: [OVERVIEW('Where the creator program stands: videos to review, videos running as ads, and each creator.'),
     tp('review', 'To review', null, 'Creator videos waiting for a yes or a send back.'),
     tp('videos', 'Videos', null, 'The approved videos running as ads, with their results.'),
@@ -151,7 +152,7 @@ export const TABS_V7 = {
     tp('recaps', 'Sale recaps', null, 'Each sale from start to end: what it sold and what we learned.')],
 };
 const TEXT_V7 = { store: 'Store sales, orders, AOV and new customers, products and what sells together, offers and discounts, the website and its funnel.',
-  creative: 'The ads themselves on every platform: what sold, every ad with what is wearing out, themes by angle, format and hook, and the tests.',
+  creative: 'The ads themselves on every platform: what sold, every ad with what is wearing out, themes by angle, format and hook, the best ads to remake, and the tests.',
   customers: 'Who buys and who comes back: customer value, repeat buyers and how fast they return, what they buy next and customer groups.' };
 /* Numbers, in the new look's order (Email / SMS before Store) */
 const NUMBERS_ORDER = ['home', 'ads', 'creative', 'creators', 'email', 'store', 'customers', 'plan', 'reports'];
@@ -323,7 +324,7 @@ export const TITLES_V7 = {
   'sale-day/index': 'Today against the sale plan',
   'ads/channels': 'All ad platforms', 'ads/meta': 'Meta ads', 'ads/google': 'Google ads', 'ads/tiktok': 'TikTok ads',
   'ads/amazon': 'Amazon ads', 'ads/orders': 'Who got credit for each order',
-  'creative/overview': 'Ads at a glance', 'creative/what-works': 'Every ad and how it sells', 'creative/tests': 'Ad tests and winners',
+  'creative/overview': 'Ads at a glance', 'creative/what-works': 'Every ad and how it sells', 'creative/best': 'Best ads to remake', 'creative/tests': 'Ad tests and winners',
   'creators/overview': 'Creator program', 'creators/review': 'Creator videos to review',
   'creators/videos': 'Creator videos running as ads', 'creators/people': 'Every creator',
   'email/overview': 'What email and texts sell', 'email/campaigns': 'Every email and text we sent',

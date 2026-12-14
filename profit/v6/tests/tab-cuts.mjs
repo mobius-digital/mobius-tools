@@ -23,7 +23,7 @@ const MERGED = { 'customers/repeat': ['customers/lifecycle', 'customers/retentio
 
 await ok('the new look: the tab lists, one tab per question', () => v7(() => {
   const tabs = id => M.lineOf(id, nl()).tabs.map(t => t.label);
-  assert.deepEqual(tabs('creative'), ['Overview', 'All ads', 'Tests']);
+  assert.deepEqual(tabs('creative'), ['Overview', 'All ads', 'Best ads', 'Tests']);
   assert.deepEqual(tabs('store'), ['Overview', 'Products', 'Offers', 'Website', 'Funnel']);
   assert.deepEqual(tabs('customers'), ['Overview', 'Repeat buyers', 'What they buy next', 'Groups']);
   assert.deepEqual(tabs('email'), ['Overview', 'Campaigns', 'Flows', 'List growth', 'Themes and tests', 'Health']);
