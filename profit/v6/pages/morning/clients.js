@@ -80,6 +80,16 @@ export function stateWords(b) {
   if (b.status === 'error') return { tone: 'bad', word: 'Could not be written' };
   return { tone: 'warn', word: 'Waiting for you' };
 }
+/** What the covering weekly (or monthly) report's state says (Mondays and the 1st: the daily is skipped for it). */
+export function reportWords(r) {
+  if (!r) return null;
+  const kind = r.period === 'monthly' ? 'Monthly' : 'Weekly';
+  if (r.status === 'sent') return { tone: 'good', word: kind + ' sent' + (r.sent_at ? ' ' + timeOf(r.sent_at) : '') };
+  if (r.read_status === 'approved') return { tone: 'warn', word: kind + ': summary approved, not sent' };
+  if (r.read_status === 'drafted') return { tone: 'warn', word: kind + ': summary waiting for you' };
+  if (r.read_status === 'points') return { tone: 'warn', word: kind + ': talking points ready' };
+  return { tone: 'warn', word: kind + ' drafted, no summary yet' };
+}
 /** A daily kept only as text (an old row, or no payload in the answer) as a Slack message: the worker's textCard shape,
     the title line as the header and the rest inside yesterday's bar. */
 export function textMessage(text, tone) {
@@ -229,7 +239,12 @@ export function dailyStrip(act, name) {
     const b = dailyOf(act), st = stateWords(b);
     const chip = h('span', { class: 'mr-pill ' + st.tone }, st.word);
     if (!b || b.status !== 'draft') {
-      el.replaceChildren(h('div', { class: 'mr-dl-row' }, ...keep(chip, b && b.status === 'sent' && b.link ? h('a', { class: 'mr-link', href: b.link, target: '_blank', rel: 'noopener' }, 'Open in Slack ↗') : null)));
+      const rows = [h('div', { class: 'mr-dl-row' }, ...keep(chip, b && b.status === 'sent' && b.link ? h('a', { class: 'mr-link', href: b.link, target: '_blank', rel: 'noopener' }, 'Open in Slack ↗') : null,
+        b && b.can_write_daily ? writeAnywayBtn(b, 'sm', m => { msg = m; repaint(); }) : null))];
+      const rw = b && reportWords(b.report);
+      if (rw) rows.push(h('div', { class: 'mr-dl-row' }, h('span', { class: 'mr-pill ' + rw.tone }, rw.word), h('span', { class: 'mr-dl-go' }, h('span', { class: 'mr-note' }, 'Open the brand to review and send'))));
+      if (msg) rows.push(h('p', { class: 'mr-cl-msg', role: 'status' }, msg));
+      el.replaceChildren(...rows);
       return;
     }
     const sendBtn = h('button', { type: 'button', class: 'mr-btn pri sm' }, 'Send daily');
@@ -307,6 +322,17 @@ export function dailyBlock(act, name) {
     if (!D) { el.replaceChildren(head(null), h('p', { class: 'mr-note' }, 'Reading the daily...')); return; }
     const b = dailyOf(act), st = stateWords(b), chip = h('span', { class: 'mr-pill ' + st.tone }, st.word);
     if (!b) { el.replaceChildren(head(chip), h('p', { class: 'mr-note' }, D.error ? 'The dailies could not be read: ' + D.error : name + ' has no client daily for ' + dayWord(D.date) + '. A brand gets one here when Review first is on.')); return; }
+    if (b.status !== 'draft' && b.status !== 'sent') {
+      /* Monday / the 1st (or a day with no daily): the report that covers it first, then the daily can still be written */
+      const rows = [head(chip, 'For ' + dayWord(b.date))];
+      if (b.text) rows.push(h('p', { class: 'mr-note' }, b.text.replace(/\*/g, '')));
+      if (b.report) rows.push(weeklyBox(b));
+      if (b.can_write_daily) rows.push(h('div', { class: 'mr-cl-go' }, writeAnywayBtn(b, '', m => { msg = m; repaint(); })),
+        h('p', { class: 'mr-note' }, b.report ? 'The ' + (b.report.period === 'monthly' ? 'monthly' : 'weekly') + ' covers this day, so no daily was written. You can still write and send one.' : 'You can still write and send one.'));
+      if (msg) rows.push(h('p', { class: 'mr-cl-msg', role: 'status' }, msg));
+      el.replaceChildren(...rows);
+      return;
+    }
     const parts = [head(chip, 'For ' + dayWord(b.date)), fromLine(), channelsRow(b)];
     if (b.edited && b.status === 'draft') parts.push(h('p', { class: 'mr-note' }, 'Fixed by hand: it goes out exactly as written.'));
     if (b.error) parts.push(h('p', { class: 'mr-note' }, 'Not read: ' + b.error));
@@ -340,6 +366,59 @@ export function dailyBlock(act, name) {
     }
     el.replaceChildren(...keep(parts));
   });
+}
+/* "Write the daily anyway": a skipped day (the weekly covers it) still gets a daily on request (POST /api/brief-draft).
+   It lands as a draft and the normal Add note / Send daily flow takes over. */
+function writeAnywayBtn(b, size, say) {
+  const btn = h('button', { type: 'button', class: 'mr-btn' + (size ? ' ' + size : '') }, 'Write the daily anyway');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true; btn.textContent = 'Writing...';
+    try {
+      const j = await write('brief.draft', { act: b.act_id, date: b.date });
+      if (j && j.error) throw new Error(j.error);
+      toast7({ text: 'Written. Read it, add a note if you want, then send.' });
+      await refresh();
+    } catch (e) { btn.disabled = false; btn.textContent = 'Write the daily anyway'; say('Not written: ' + errText(e)); }
+  });
+  return btn;
+}
+/* The covering report on the brand sheet: its state, the team's talking points, the Summary (draft it from the call
+   notes, fix it, approve and send). The same writes v5 Reports uses (read.draft, read.approve with send). */
+function weeklyBox(b) {
+  const r = b.report, rw = reportWords(r), kind = r.period === 'monthly' ? 'monthly' : 'weekly';
+  const box = h('div', { class: 'mr-cl-wk' });
+  const say = (t) => { const m = box.querySelector('.mr-cl-msg') || box.appendChild(h('p', { class: 'mr-cl-msg', role: 'status' })); m.textContent = t; };
+  const parts = [h('div', { class: 'mr-dl-row' }, h('b', null, 'This ' + kind + ' report (' + dayWord(r.start) + ' to ' + dayWord(r.end) + ')'), h('span', { class: 'mr-pill ' + rw.tone }, rw.word))];
+  if (r.status === 'sent') { parts.push(h('a', { class: 'mr-link', href: r.link, target: '_blank', rel: 'noopener' }, 'Open in Reports ↗')); box.replaceChildren(...parts); return box; }
+  const pts = r.points && r.points.points || [];
+  if (pts.length) parts.push(h('p', { class: 'mr-lab' }, 'Talking points for the call (team only)'),
+    h('ul', { class: 'mr-cl-pts' }, pts.map(p => h('li', null, p.line + (p.why ? ' (' + p.why + ')' : '')))));
+  const text = r.read_text || r.draft || '';
+  const ta = h('textarea', { rows: '6', maxlength: '2000', placeholder: 'Draft the summary from the call notes, or write it here.', 'aria-label': 'The ' + kind + ' summary for ' + b.name });
+  ta.value = text;
+  parts.push(h('label', { class: 'mr-lab' }, 'Summary (goes to the client at the top of the report)', ta));
+  const draft = h('button', { type: 'button', class: 'mr-btn' }, text ? 'Draft it again' : 'Draft the summary');
+  const send = h('button', { type: 'button', class: 'mr-btn pri' }, 'Approve and send ' + kind);
+  const open = h('a', { class: 'mr-link', href: r.link, target: '_blank', rel: 'noopener' }, 'Open in Reports ↗');
+  const body = { act: b.act_id, period: r.period, start: r.start };
+  draft.addEventListener('click', async () => {
+    draft.disabled = true; draft.textContent = 'Drafting...';
+    try { const j = await write('read.draft', body); if (j && j.error) throw new Error(j.error); toast7({ text: 'Summary drafted. Read it, fix it, then send.' }); await refresh(); }
+    catch (e) { draft.disabled = false; draft.textContent = 'Draft the summary'; say('Not drafted: ' + errText(e)); }
+  });
+  send.addEventListener('click', async () => {
+    const v = ta.value.trim();
+    if (!v) { say('Write or draft the summary first.'); return; }
+    send.disabled = true; draft.disabled = true; send.textContent = 'Sending...';
+    try {
+      const j = await write('read.approve', { ...body, text: v, send: true });
+      if (j && (j.error || j.ok === false)) throw new Error(j.error || 'Not sent');
+      toast7({ text: 'The ' + kind + ' went to ' + b.name + '.' }); await refresh();
+    } catch (e) { send.disabled = false; draft.disabled = false; send.textContent = 'Approve and send ' + kind; say('Not sent: ' + errText(e)); }
+  });
+  parts.push(h('div', { class: 'mr-cl-go' }, open, draft, send));
+  box.replaceChildren(...parts);
+  return box;
 }
 /* Fix the daily: the text itself, Save keeps it as the hand edit (brief.post) */
 function editBox(b, done) {

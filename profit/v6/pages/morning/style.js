@@ -269,6 +269,10 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-cl-edit{font-family:var(--mono,ui-monospace,monospace)!important;font-size:var(--t1)!important}
 .mr-cl-edw{display:grid;gap:8px}
 .mr-cl-go{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.mr-cl-wk{display:flex;flex-direction:column;gap:10px;padding:12px;border:1px solid var(--line,rgba(127,127,127,.25));border-radius:12px;margin:8px 0}
+.mr-cl-wk textarea{width:100%;box-sizing:border-box}
+.mr-cl-wk .mr-cl-go{align-items:center}
+.mr-cl-pts{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .mr-cl-msg{margin:0;color:var(--bad);font-size:var(--t1)}
 .mr-cl-msg:empty{display:none}
 .mr-cl-done{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;color:var(--good)}
