@@ -64,10 +64,10 @@ export const CSS = `
 .wn-go.sm { min-height: 36px; margin-top: 12px; padding: 0 14px; font-size: var(--t1); }
 @media (max-width: 767px), (pointer: coarse) { .wn-go.sm { min-height: 44px; } }
 
-/* an item's picture: the app's own screen, after the text, at most 760 wide and 460 tall, tap for full size */
+/* an item's picture: the app's own screen, after the text, at most 760 wide and 580 tall (a 4:3 picture shows whole), tap for full size */
 .wn-pic { display: block; margin: 16px 0 0; padding: 0; width: 100%; max-width: 760px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface-b); cursor: zoom-in;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: border-color var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
-.wn-pic img { display: block; width: 100%; height: auto; max-height: 460px; object-fit: cover; object-position: top center; }
+.wn-pic img { display: block; width: 100%; height: auto; max-height: 580px; object-fit: cover; object-position: top center; }
 .wn-pic.phone { width: 260px; max-width: 100%; }
 .wn-pic.phone img { max-height: none; }
 .wn-pic:active { transform: scale(.99); }
