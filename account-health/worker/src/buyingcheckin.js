@@ -50,6 +50,7 @@ import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesourc
 import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign, isDrop, DROP_DAYS } from './buyingcalls.js';
 import { shopChannelDays, sumDays, channelLabel } from './dailychannels.js';
 import { buildLaunch, handleLaunchPost } from './buyinglaunch.js';
+import { handsOff as brandHandsOff } from '../../../profit/worker/src/handsoff.js';
 
 const TW_IDS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds', 'fb_ads_spend', 'ga_adCost', 'pixelCostPerSession'];
 const TW_FUNNEL = { visits: 'pixelVisitSessions', atc: 'pixelUniqueSessionsAtc', purchases: 'pixelPurchases' };
@@ -300,6 +301,17 @@ async function buyTree(env, a, d, errors) {
       GROUP BY a.campaign_id, a.adset_id, t.model`, f7, y, f3, a.act_id, f14, ...A),
     /* the campaign's real first spend day (its age): an old campaign with one new ad set is not a new campaign */
     q(env, [], 'ads', `SELECT campaign_id c, MIN(first_spend_date) f FROM ads WHERE act_id IN (${inl(n)}) AND first_spend_date IS NOT NULL GROUP BY campaign_id`, ...A)]);
+  /* the last 7 days and today by day, per ad set: what happened after a change (accountOf sinceOf). A failed read only
+     costs the since line, never the calls. */
+  const [daySpend, daySales] = await Promise.all([
+    q(env, [], 'ad_daily', `SELECT a.adset_id s, d.date dt, SUM(d.spend) sp FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id
+      WHERE d.act_id IN (${inl(n, 3)}) AND d.date BETWEEN ?1 AND ?2 GROUP BY a.adset_id, d.date`, f7, today, ...A),
+    q(env, [], 'tw_ad_attr', `SELECT a.adset_id s, t.date dt, SUM(t.orders) o FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id WHERE t.act_id = ?3 AND t.model = '${AT(a).last}'
+      AND t.date BETWEEN ?1 AND ?2 AND a.act_id IN (${inl(n, 4)}) GROUP BY a.adset_id, t.date`, f7, today, a.act_id, ...A)]);
+  const DAYS = new Map();
+  const dayOf = (id, dt) => { const k = String(id); if (!DAYS.has(k)) DAYS.set(k, {}); const m = DAYS.get(k); return (m[dt] ??= { spend: 0, sales: 0 }); };
+  for (const r of daySpend || []) dayOf(r.s, String(r.dt).slice(0, 10)).spend += +r.sp || 0;
+  for (const r of daySales || []) dayOf(r.s, String(r.dt).slice(0, 10)).sales += +r.o || 0;
   const firstOf = new Map((firstRows || []).map(r => [String(r.c), r.f ? String(r.f).slice(0, 10) : null]));
   if (!spendRows || !saleRows) return null;
   const S = new Map();   // ad set id -> its windows
@@ -312,7 +324,7 @@ async function buyTree(env, a, d, errors) {
   const tidy = x => { for (const [w] of KEYS) for (const k of Object.keys(x[w])) x[w][k] = r2(x[w][k]); return x; };
   const campaigns = [], holders = [];
   for (const c of live) {
-    const mine = sets.filter(s => String(s.campaign_id) === String(c.campaign_id) && on(s.status)).map(s => ({ id: String(s.adset_id), name: s.name, status: s.status, budget: num(s.daily_budget), ...tidy(at(s.adset_id)) }));
+    const mine = sets.filter(s => String(s.campaign_id) === String(c.campaign_id) && on(s.status)).map(s => ({ id: String(s.adset_id), name: s.name, status: s.status, budget: num(s.daily_budget), ...tidy(at(s.adset_id)), days: DAYS.get(String(s.adset_id)) || {} }));
     const first = [firstOf.get(String(c.campaign_id)), ...mine.map(s => s.first_day)].filter(Boolean).sort()[0] || null;
     const node = { id: String(c.campaign_id), name: c.name, status: c.status, budget: num(c.daily_budget) > 0 ? +c.daily_budget : null, sets: mine, first_day: first, meta_act: c.act_id || null,
       spentToday: r2(mine.reduce((t, s) => t + (s.spentToday || 0), 0)) };
@@ -388,11 +400,11 @@ const CORE_MS = 10 * 60e3;
 async function brandsKept(env, d, errors, fresh) {
   return kept(env, d, `brands:${d.centralDate()}`, fresh, () => brandsOf(env, d, errors), CORE_MS);
 }
-/** Standing holds until Brand settings has the two switches (rules doc `no_cuts`, `hands_off`: a saved value wins).
- *  They are settings every brand has, not brand rules; this seed only keeps Cole's two standing answers alive. */
+/** Cole's standing answers, used only until the brand saves its own value in Brand settings > Buying calls (rules doc
+ *  `no_cuts`, `creator_offs`, `drop_campaigns`: any saved value, even blank, wins). They are settings every brand has,
+ *  not brand rules. Hands off is the brand's own switch (Brand settings > Hands off, handsoff.js), never seeded here. */
 export const BRAND_HOLDS = {
   brand_vetripaws: { noCut: 'Cole: VetriPaws spend stays where it is for now. Fix it with better ads and a better offer, not a cut.' },
-  brand_ice_and_gold: { handsOff: 'Fela runs Ice & Gold buying herself. Read only here.' },
   /* Cole, Dec 11: on Lucky a creator comes off only after the creator review, so the engine's offs are suggestions */
   brand_lucky_golf: { creatorOffs: 'suggest' },
   /* Cole, Dec 11: the Mystery Box offer (live Dec 8) runs in a campaign first used in November, so neither its age nor
@@ -400,7 +412,19 @@ export const BRAND_HOLDS = {
   brand_grunk_dolfer: { drops: [{ id: '120251274010350115', from: '2026-12-08' }] },
 };
 /** The seeded drop campaigns still inside their DROP_DAYS on a day. Pure. */
-export const seedDrops = (seed, today) => ((seed && seed.drops) || []).filter(x => !today || !x.from || (Date.parse(`${today}T12:00:00Z`) - Date.parse(`${x.from}T12:00:00Z`)) / 864e5 <= DROP_DAYS).map(x => String(x.id));
+export const seedDrops = (seed, today) => ((seed && seed.drops) || []).map(x => (x && typeof x === 'object' ? x : { id: x })).filter(x => x.id != null && x.id !== '').filter(x => !today || !x.from || (Date.parse(`${today}T12:00:00Z`) - Date.parse(`${x.from}T12:00:00Z`)) / 864e5 <= DROP_DAYS).map(x => String(x.id));
+export const HANDS_OFF_TEXT = 'Hands off is on in Brand settings. Read only here: no budget or off moves.';
+/** The doc the engine reads: the brand's saved Buying calls settings over Cole's standing answers (BRAND_HOLDS), with
+ *  hands off from the brand's own switch and saved drops cut to the ones still inside DROP_DAYS. Pure. */
+export function settingsDoc(a, doc, today) {
+  const seed = BRAND_HOLDS[a && a.act_id] || {}, D = { ...(doc || {}) };
+  if (!('no_cuts' in D) && seed.noCut) D.no_cuts = seed.noCut;
+  if (!('creator_offs' in D) && seed.creatorOffs) D.creator_offs = seed.creatorOffs;
+  D.drop_campaigns = seedDrops({ drops: Array.isArray(D.drop_campaigns) ? D.drop_campaigns : seed.drops }, today);
+  delete D.hands_off;
+  if (brandHandsOff(a)) D.hands_off = HANDS_OFF_TEXT;
+  return D;
+}
 /** Budgets that already moved today, from the Change Log (newest first): 'campaign:<id>' | 'adset:<id>' -> { from, to }.
  *  The engine gives those no second raise or cut the same day. Pure. */
 export function movedToday(changes, today) {
@@ -446,9 +470,7 @@ async function coreOf(env, d, a, fresh) {
     }
     /* Meta credited revenue per sale over 7 days: turns a ROAS goal into dollars a sale */
     const t7 = campaigns.reduce((s, c) => { for (const x of c.sets) { s.rev += x.d7.revenue; s.sales += x.d7.sales; } return s; }, { rev: 0, sales: 0 });
-    const seed = BRAND_HOLDS[a.act_id] || {};
-    const drops = seedDrops(seed, today);
-    const G = goalFor(a, { ...(seed.noCut ? { no_cuts: seed.noCut } : {}), ...(seed.handsOff ? { hands_off: seed.handsOff } : {}), ...(seed.creatorOffs ? { creator_offs: seed.creatorOffs } : {}), ...(drops.length ? { drop_campaigns: drops } : {}), ...(doc || {}) }, { aov: t7.sales > 0 ? t7.rev / t7.sales : null });
+    const G = goalFor(a, settingsDoc(a, doc, today), { aov: t7.sales > 0 ? t7.rev / t7.sales : null });
     /* the brand's MER channels: their sales count on top of the online store (their ad spend is already in all spend) */
     let chan = null;
     if (G.merChannels.length) { try { const days = await shopChannelDays(env, a.act_id, from, y); if (days) chan = days; else errors.push('MER channels: the orders by channel could not be read, so store MER is the online store only.'); } catch (e) { errors.push(`MER channels: ${e.message}`); } }
@@ -883,11 +905,41 @@ const changedOf = (list, now) => {
   if (!c) return null;
   return { who: c.who, via: c.via, at: c.at, hours_ago: Math.max(0, Math.round((now - Date.parse(c.at)) / 3600e3)), text: noDash(c.level === 'campaign' ? c.text : `${c.object} ${c.text}`) };
 };
+/** What happened after a change (Cole 2026-12-10: no waiting rule, show the facts). The days strictly after the day of
+ *  the change, through today so far, summed over the given ad sets' day rows. A read under 2x the goal a sale spent, or
+ *  with no full day, says it is thin; it never blocks a move. -> { days, spend, sales, cpa, thin, text } | null. Pure. */
+export function sinceOf(sets, change, { today, cpaLine } = {}) {
+  if (!change || !change.at || !today) return null;
+  const from = ymdC(change.at);
+  let spend = 0, sales = 0;
+  const dates = new Set();
+  for (const s of sets || []) for (const [dt, v] of Object.entries(s.days || {})) if (dt > from && dt <= today) { spend += v.spend || 0; sales += v.sales || 0; dates.add(dt); }
+  const full = [...dates].filter(dt => dt < today).length;
+  spend = r0(spend); sales = r2(sales);
+  const cpa = sales > 0 ? r0(spend / sales) : null;
+  const thin = !full || !(cpaLine > 0) || spend < 2 * cpaLine;
+  const head = from === today ? 'Changed today' : `Since ${new Date(from + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+  const body = from === today ? 'no full day to read yet' : `${usd(spend)} spent, ${plural(sales, 'sale')}${cpa != null ? `, CPA ${usd(cpa)}` : ''}${full ? '' : ' (today so far)'}`;
+  return { from, days: full, spend, sales, cpa, thin, text: noDash(`${head}: ${body}.${thin && from !== today ? ' Thin read.' : ''}`) };
+}
+/** Is the budget being spent? Yesterday's spend against the budget a day; after a raise made before yesterday began,
+ *  spending well under the new budget means the raise has not kicked in. -> { budget, spent, share, text } | null. Pure. */
+export function paceOf(budget, ySpend, change, { today } = {}) {
+  if (!(budget > 0) || ySpend == null) return null;
+  const share = ySpend / budget, y = today ? addDaysIso(today, -1) : null;
+  const raisedBefore = change && change.from != null && change.to != null && change.to > change.from && y && ymdC(change.at) < y;
+  let text = null;
+  if (raisedBefore && share < 0.8) text = `Budget ${usd(budget)}, spent ${usd(ySpend)} yesterday: the raise has not kicked in yet.`;
+  else if (share < 0.6) text = `Spent ${usd(ySpend)} of its ${usd(budget)} budget yesterday.`;
+  return { budget: r0(budget), spent: r0(ySpend), share: Math.round(share * 100) / 100, text: text && noDash(text) };
+}
+const addDaysIso = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 /** The account list (contract section 1). core = coreOf's answer, changes = the last 48 hours of the Change Log. Pure. */
 export function accountOf(core, changes, { now, today } = {}) {
   const G = core.goal, calls = core.engine.calls || [], byId = new Map(calls.map(c => [c.campaign.id, c]));
   const mv = core.moved || {};      // budgets that already moved today: their rows say so, never "Raise"
   const moves = (changes || []).filter(c => c.what === 'budget' || c.what === 'status');
+  const withSince = (ch, raw, list) => (ch ? { ...ch, since: sinceOf(raw && raw.adset_id && raw.level === 'adset' ? list.filter(s => String(s.id) === raw.adset_id) : list, raw, { today, cpaLine: G.cpaLine }) } : ch);
   const rows = (core.campaigns || []).map(c => {
     const call = byId.get(String(c.id)) || null, sets = c.sets || [];
     const type = c.budget > 0 ? 'CBO' : 'ABO';
@@ -916,9 +968,11 @@ export function accountOf(core, changes, { now, today } = {}) {
       budget: type === 'CBO' ? r0(c.budget) : setBudget > 0 ? r0(setBudget) : null,
       y: win('y'), d3: win('d3'), d7: win('d7'), pill, need, call,
       none: need ? null : noDash(call ? call.line : (core.engine.notes[0] || 'Nothing to do.')),
-      changed: changedOf(mine, now), changes_2d: mine.length,
-      sets: sets.map(s => ({ id: s.id, name: s.name, budget: num(s.budget) > 0 ? r0(s.budget) : null, y: cellOf(s.y, G), d3: cellOf(s.d3, G), d7: cellOf(s.d7, G), pill: setPill(s),
-        changed: changedOf(mine.filter(x => x.adset_id === String(s.id) && x.level === 'adset'), now) })),
+      changed: withSince(changedOf(mine, now), mine[0], sets), changes_2d: mine.length,
+      pace_read: type === 'CBO' ? paceOf(c.budget, sumWin(sets, 'y').spend, mine.find(x => x.level === 'campaign' && x.what === 'budget'), { today }) : null,
+      sets: sets.map(s => { const own = mine.filter(x => x.adset_id === String(s.id) && x.level === 'adset');
+        return { id: s.id, name: s.name, budget: num(s.budget) > 0 ? r0(s.budget) : null, y: cellOf(s.y, G), d3: cellOf(s.d3, G), d7: cellOf(s.d7, G), pill: setPill(s),
+          changed: withSince(changedOf(own, now), own[0], [s]), pace_read: type === 'ABO' ? paceOf(num(s.budget), s.y ? s.y.spend : null, own.find(x => x.what === 'budget'), { today }) : null }; }),
       _spend7: (sumWin(sets, 'd7').spend) || 0,
     };
   });

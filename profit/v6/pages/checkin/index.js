@@ -193,6 +193,7 @@ function strip(c) {
   const ch = M.changedLine(c.changed, c.changes_2d);
   box.append(h('p', { class: 'ci7-line' }, h('b', null, s.line), call.your_call ? stateChip(null, 'Your call') : null));
   if (ch) box.append(h('p', { class: 'l7-wn ci7-changed' }, ch.text, ch.flag ? stateChip('bad', ch.flag) : null));
+  for (const l of M.sinceLines(c)) box.append(h('p', { class: 'l7-wn ci7-since' }, l.text, l.thin ? stateChip(null, 'Thin read') : null));
   if (s.wait) box.append(h('p', { class: 'l7-wn' }, s.wait));
   if (s.held) box.append(h('p', { class: 'l7-wn' }, s.held));
   const acts = h('div', { class: 'ci7-acts' });

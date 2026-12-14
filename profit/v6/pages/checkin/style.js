@@ -41,7 +41,7 @@ const CSS = `
 .ci7-line.is-quiet{color:var(--muted)}
 .ci7-line.is-bad{color:var(--bad)}
 .ci7-line .ic{width:16px;height:16px}
-.ci7-changed{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
+.ci7-changed,.ci7-since{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0}
 .ci7-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .ci7-why{padding:4px 12px 16px;display:flex;flex-direction:column;gap:12px}
 .ci7-call{display:flex;flex-direction:column;gap:8px}

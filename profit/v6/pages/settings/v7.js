@@ -36,6 +36,7 @@ import { brandsRead, accountsRead, rulesRead, expensesRead, connectionsRead, sto
 import { addSt7Css } from './v7-style.js';
 import { categoriesSection } from './categories7.js';
 import { write } from '../../write.js';
+import { buyingCard } from './buying7.js';
 
 export const ASK = 'What are we aiming for on this brand, and is everything connected?';
 const SAMPLE_SAID = 'Sample world: saved in this tab only. Nothing was sent.';
@@ -338,8 +339,10 @@ async function goalsSection(S) {
   const grid = h('div', { class: 'st7-grid fill' }, span(7, aimCard), span(5, showCard));
   const merCard = merChannelsCard(brand, merChannelsOf(((rr.data && (rr.data.rules || rr.data)) || {}).mer_channels), { ro: !P.team, why: 'The agency team sets which sales count in MER.' });
   const dayCard = P.team ? dailyChannelsCard(brand, dailyChannelsOf(((rr.data && (rr.data.rules || rr.data)) || {}).daily_channels)) : null;
+  /* the Buying check-in's switches: the agency team only (a client never sees them) */
+  const buyCard = P.team && !(session().role === 'client' || session().asClient) ? buyingCard(brand, (rr.data && (rr.data.rules || rr.data)) || {}, { ro: !P.save, goalRoas: isSet(before.target_roas) ? +before.target_roas : null, parts: { numIn, switch7, ask7 } }) : null;
   return h('div', { class: 'st7-sec' }, grid, merCard, dayCard, rulesCard,
-    ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn));
+    ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn), buyCard);
 }
 
 /** Sales channels that count in MER (Cole 2026-12-07): the brand's one rule, so every person sees the same Store MER.

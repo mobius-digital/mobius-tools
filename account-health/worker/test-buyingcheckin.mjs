@@ -491,11 +491,40 @@ await ok('the buyer list reads the same engine: its rows on a judged campaign or
   assert.equal(await callsCore(env, deps(), 'brand_not_here'), null);
 });
 
-/* standing brand holds (Cole: VetriPaws no cuts; Fela runs Ice & Gold) are settings the engine reads (test-buyingcalls.mjs) */
+/* standing answers are defaults until Brand settings saves the brand's own; hands off is the brand's own switch */
 {
-  const { BRAND_HOLDS } = await import('./src/buyingcheckin.js');
-  if (!BRAND_HOLDS.brand_vetripaws.noCut || !BRAND_HOLDS.brand_ice_and_gold.handsOff) throw new Error('the two standing holds are gone');
-  console.log('ok  brand holds: VetriPaws cuts held, Ice & Gold read only');
+  const { BRAND_HOLDS, settingsDoc, HANDS_OFF_TEXT } = await import('./src/buyingcheckin.js');
+  assert.ok(BRAND_HOLDS.brand_vetripaws.noCut, 'VetriPaws keeps its standing no-cut answer');
+  assert.equal(BRAND_HOLDS.brand_ice_and_gold, undefined, 'Ice & Gold read only comes from the hands off switch, not code');
+  const vp = { act_id: 'brand_vetripaws', goals: {} };
+  assert.ok(settingsDoc(vp, null, '2026-12-14').no_cuts, 'unsaved: the standing answer');
+  assert.equal(settingsDoc(vp, { no_cuts: '' }, '2026-12-14').no_cuts, '', 'a saved blank turns cuts back on');
+  assert.equal(settingsDoc({ act_id: 'brand_ice_and_gold', goals: {} }, null, '2026-12-14').hands_off, HANDS_OFF_TEXT, 'I&G is hands off by the brand default');
+  assert.equal(settingsDoc({ act_id: 'brand_ice_and_gold', goals: { hands_off: false } }, null, '2026-12-14').hands_off, undefined, 'switched back on in Brand settings');
+  assert.equal(settingsDoc({ act_id: 'brand_x', goals: {} }, { hands_off: 'old text' }, '2026-12-14').hands_off, undefined, 'a rules doc cannot make a brand hands off');
+  assert.deepEqual(settingsDoc({ act_id: 'brand_x', goals: {} }, { drop_campaigns: [{ id: '9', from: '2026-12-01' }, { id: '8', from: '2026-09-01' }] }, '2026-12-14').drop_campaigns, ['9'], 'saved drops end after DROP_DAYS');
+  assert.deepEqual(settingsDoc({ act_id: 'brand_grunk_dolfer', goals: {} }, null, '2026-12-14').drop_campaigns, ['120251274010350115'], 'Grunk Mystery Box default');
+  console.log('ok  brand holds: defaults until saved, hands off from the brand switch, saved drops dated');
+}
+
+/* since a change, and pace (Cole 2026-12-10: no waiting rule, the facts instead) */
+{
+  const { sinceOf, paceOf } = await import('./src/buyingcheckin.js');
+  const sets = [{ id: 'S1', days: { '2026-12-11': { spend: 500, sales: 10 }, '2026-12-12': { spend: 780, sales: 22 }, '2026-12-13': { spend: 800, sales: 20 }, '2026-12-14': { spend: 100, sales: 1 } } }];
+  const ch = { at: '2026-12-11T19:07:00Z', from: 650, to: 780 };
+  const s = sinceOf(sets, ch, { today: '2026-12-14', cpaLine: 47 });
+  assert.equal(s.days, 2); assert.equal(s.spend, 1680); assert.equal(s.sales, 43); assert.equal(s.cpa, 39); assert.equal(s.thin, false);
+  assert.match(s.text, /^Since Dec 11: \$1,680 spent, 43 sales, CPA \$39\.$/);
+  const t = sinceOf(sets, { at: '2026-12-14T15:00:00Z' }, { today: '2026-12-14', cpaLine: 47 });
+  assert.equal(t.text, 'Changed today: no full day to read yet.');
+  const y = sinceOf(sets, { at: '2026-12-13T15:00:00Z' }, { today: '2026-12-14', cpaLine: 47 });
+  assert.equal(y.days, 0); assert.match(y.text, /today so far\)\. Thin read\.$/);
+  assert.equal(sinceOf(sets, null, { today: '2026-12-14' }), null);
+  const p = paceOf(4000, 2400, { at: '2026-12-11T15:00:00Z', from: 3000, to: 4000 }, { today: '2026-12-14' });
+  assert.equal(p.text, 'Budget $4,000, spent $2,400 yesterday: the raise has not kicked in yet.');
+  assert.equal(paceOf(4000, 3900, null, { today: '2026-12-14' }).text, null, 'on pace says nothing');
+  assert.match(paceOf(100, 40, null, { today: '2026-12-14' }).text, /^Spent \$40 of its \$100 budget yesterday\.$/);
+  console.log('ok  since a change and pace: full days after the change, thin reads said, a raise that has not kicked in');
 }
 
 /* the follow-up (2026-12-11): the Mystery Box drop seed, and budgets that already moved today */

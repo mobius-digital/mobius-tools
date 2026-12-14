@@ -21,7 +21,7 @@ const DARTEE = {
   campaigns: [
     { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO', meta: 'ABO, 3 ad sets, 6 days old', age_days: 6, is_new: true, budget: 1490,
       y: W(1299, 36, 36), d3: W(3246, 74, 44), d7: W(5961, 119, 50), pill: pill('good', 'Raise 20%'), need: true,
-      changed: { who: 'Cole', via: IN_APP, at: '2026-12-10T19:07:00Z', hours_ago: 18, text: 'Video $780 to $935, Stills $360 to $430' }, changes_2d: 2,
+      changed: { who: 'Cole', via: IN_APP, at: '2026-12-10T19:07:00Z', hours_ago: 18, text: 'Video $780 to $935, Stills $360 to $430', since: { text: 'Changed today: no full day to read yet.', thin: true } }, changes_2d: 2,
       sets: [set('as_da_vid', 'Holiday | Video', 935, W(774, 22, 35), W(1950, 44, 44), W(3600, 72, 50), pill('good', 'Raise')),
         set('as_da_sti', 'Holiday | Stills', 430, W(404, 11, 37), W(1010, 22, 45), W(1880, 36, 52), pill('good', 'Raise')),
         set('as_da_cut', 'Holiday | Cutoff Dec 16', 125, W(121, 3, 40, true), W(286, 7, 43, true), W(481, 11, 44, true), pill('good', 'Raise'))],
@@ -59,7 +59,7 @@ const DARTEE = {
         yes: true, yes_label: 'Yes, all 6', your_call: false, basis: 'd7', mer: null, reads: [], cards: [], link: null, held: null, wait: null, nodata: false, thin: false } },
     { id: 'cmp_da_cbo2', name: '[MD] CBO # 2', type: 'CBO', meta: 'CBO, 4 ad sets', age_days: 120, is_new: false, budget: 150,
       y: W(null, null, null), d3: W(null, null, null), d7: W(null, null, null), pill: pill('bad', 'No data'), need: false,
-      changed: { who: 'Cole', via: IN_APP, at: '2026-12-09T06:00:00Z', hours_ago: 55, text: '$188 to $150' }, changes_2d: 1,
+      changed: { who: 'Cole', via: IN_APP, at: '2026-12-09T06:00:00Z', hours_ago: 55, text: '$188 to $150', since: { text: 'Since Dec 9: $300 spent, 7 sales, CPA $43.', thin: false } }, changes_2d: 1, pace_read: { text: 'Spent $96 of its $150 budget yesterday.' },
       sets: [], call: { id: 'call:cmp_da_cbo2', kind: 'none', writes: [], nodata: true }, none: 'No data. This campaign could not be read today, so there is no call. Check it in Ads Manager.' },
   ],
 };

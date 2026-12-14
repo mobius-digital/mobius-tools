@@ -1187,6 +1187,15 @@ Behind the v7 switch only (`?v7=1`, look.js). v6 is unchanged for anyone who has
   metrics show as their own card with the number and its bars). Saved per person and brand in setting
   `home7:<brand id>`.
 - **Buying check-in** (`pages/checkin`, Agency, owner, the new look only; step 2 page 2026-12-11): one brand at a time.
+  - **Buying calls on Brand settings (2026-12-14).** Settings > Goals ends with one card for every brand, team only
+    (`pages/settings/buying7.js`, pure parts `buying-model.js`): break-even MER, smallest budget move, creator pool and
+    set floors (blank = the standard), No budget cuts right now + its reason, creator sets off only after the creator
+    review, and the new drop list. Saved with `rules.save` (profit worker `buyingKeysOf` keeps exactly these keys);
+    Save asks "Save and refresh every suggestion?", then reads the check-in fresh. Hands off is the brand switch
+    (`goals.hands_off`), never a rules key. account-health `settingsDoc` applies the old `BRAND_HOLDS` defaults only
+    while a brand has not saved that key. Each campaign and set row carries `changed.since` (the full days after its
+    last change) and `pace_read` (budget not spent, or a raise that has not kicked in); the strip under a call shows
+    them (`M.sinceLines`).
   Brand tiles (store MER, campaigns that need a call); Morning / Afternoon; Check-in / The rules (the rules + the four
   questions, `checkin.rule`). 1 MER strip: the MER the brand is judged on vs the floor, 3 and 7 days, ad spend, revenue,
   CAC, the online-store-only line; afternoon adds Today so far and Budgets today (`?part=now`). 2 "N campaigns need a
