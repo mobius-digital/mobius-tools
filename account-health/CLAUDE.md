@@ -3171,4 +3171,8 @@ source per brand in `brandsOf` (`attrOf`, `a.attr`): Triple Whale's models by de
 - **Video posters (2026-12-13).** `POST /api/production/poster?file=<id>` (team only, JPEG/PNG/WebP body under 1MB)
   stores a frame as `<r2_key>.poster` (600 wide WebP via IMAGES), sets `p_work_file.poster = 1`; a video's
   `?w=600` serves it and `thumb` is set only when a poster exists (404 "No poster yet" otherwise). Deleting the file
-  deletes the poster. A Worker cannot read video, so the browser makes the frame.
+  deletes the poster. A Worker cannot read video, so the browser makes the frame. With no browser (the Locus MCP,
+  mcp.js `putPoster`): `production_upload` takes an optional `poster_base64` / `poster_url` and answers `poster`
+  (a video with none says so), and `production_poster {file_id, base64|url}` gives any video one later (Claude makes
+  the frame with ffmpeg). Both call the same route as the owner session. `routes.js` must list the route
+  (`node scripts/build_routes.mjs`) or `callLocus` refuses it. Tests: `node test-mcpposter.mjs`.

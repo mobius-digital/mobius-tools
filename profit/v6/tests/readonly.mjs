@@ -102,6 +102,7 @@ const ALLOWED = {
   'prod.mentionsseen': { worker: 'ah', method: 'POST', path: '/api/production/mentions/seen' },
   'prod.framecopy': { worker: 'ah', method: 'PUT', path: '/api/production/frame-copy' },
   'prod.upload': { worker: 'ah', method: 'POST', path: '/api/production/upload' },
+  'prod.poster': { worker: 'ah', method: 'POST', path: '/api/production/poster' },
   'prod.picsave': { worker: 'ah', method: 'POST', path: '/api/production/pics/save' },
   'prod.picfile': { worker: 'ah', method: 'POST', path: '/api/production/pics/file' },
   'prod.piccheck': { worker: 'ah', method: 'POST', path: '/api/production/pics/check' },
@@ -251,7 +252,7 @@ await ok('every request write() makes goes to the ah or profit worker, never the
   const seen = [];
   globalThis.fetch = async (url, init = {}) => { seen.push({ url: String(url), init }); return { ok: true, status: 200, json: async () => ({ ok: true }) }; };
   /* prod.upload sends a file (its body is the file, the query in the address) */
-  const FILE_WRITES = new Set(['prod.upload']);
+  const FILE_WRITES = new Set(['prod.upload', 'prod.poster']);
   /* the four steps of a parts upload are sent by prod.upload alone (tests/uploadparts.mjs); by name they are refused */
   const PART_STEPS = new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']);
   for (const name of PART_STEPS) await assert.rejects(write(name, { act: 'brand_northlake_golf' }), e => e instanceof ApiError && e.status === 0, name);

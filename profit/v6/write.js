@@ -57,6 +57,9 @@ export const WRITES = Object.freeze({
   /* Production board pass 2026-12-07 (prod-api.md): team alerts read, and the per-brand Frame copy switch */
   'prod.framecopy': W('ah', 'PUT', '/api/production/frame-copy'),
   'prod.upload': W('ah', 'POST', '/api/production/upload'),
+  /* A video's poster frame (2026-12-13, pages/creative/posters.js): the frame as the body (RAW), { file } in the address.
+     Team only on the worker. The review grids show it and load the video only when it is opened. */
+  'prod.poster': W('ah', 'POST', '/api/production/poster'),
   'prod.picsave': W('ah', 'POST', '/api/production/pics/save'),
   'prod.picfile': W('ah', 'POST', '/api/production/pics/file'),
   'prod.piccheck': W('ah', 'POST', '/api/production/pics/check'),
@@ -204,7 +207,7 @@ export const WRITES = Object.freeze({
 
 /* Writes whose body is a file, not JSON: body = { file: Blob, query: { ... } }. The query rides in the address (the
    upload route reads it there), the file is sent as it is with its own type. A body with no file is refused here. */
-const RAW = Object.freeze(new Set(['prod.upload']));
+const RAW = Object.freeze(new Set(['prod.upload', 'prod.poster']));
 /* The four steps of a parts upload: sent by prod.upload alone, never by name from a page. */
 const PARTS = Object.freeze(new Set(['prod.upstart', 'prod.uppart', 'prod.upfinish', 'prod.upabort']));
 

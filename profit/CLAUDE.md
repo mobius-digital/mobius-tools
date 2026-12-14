@@ -5158,3 +5158,7 @@ Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Gol
   Posters are made in the browser (`ReviewUI.frameOf`: from the file being uploaded in prodsheet.js `upload`, or for an
   older video by `fillPosters` when the team opens the card, 12 at a time) and sent to account-health
   `POST /api/production/poster?file=` (team only). `measure()` never downloads a video to learn its size.
+  v6 does the same (2026-12-13, `v6/pages/creative/posters.js`): `uploadVersion` posts the poster after an Update, and
+  `cardFor` fills missing posters in the background when the team opens a card (write `prod.poster`, a RAW file write
+  like prod.upload; tests `v6/tests/posters.mjs`). A video uploaded with no browser (the Locus MCP) gets its poster
+  from `production_upload` `poster_base64` / `poster_url` or the `production_poster` tool (account-health CLAUDE.md).
