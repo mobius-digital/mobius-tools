@@ -31,6 +31,8 @@ const { RELEASES } = await import('../whatsnew.js');
 
 export const SAMPLE_DAY = '2026-12-13T12:00:00-06:00';
 export const RECIPES = {
+  'checkin-calls': { path: 'a:checkin', cards: ['3 campaigns need a call'] },
+  'pacing': { path: 'a:all-brands/pacing', cards: ['December pacing'] },
   'creative-best': { path: 'creative/best', cards: ['Videos'] },
   'customers-flow': { path: 'customers/paths', cards: ['Where first-time buyers'] },
   'repeat-color': { path: 'customers/repeat', cards: ['Orders by order number'] },

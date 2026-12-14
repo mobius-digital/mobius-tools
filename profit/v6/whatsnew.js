@@ -38,6 +38,7 @@ export const RELEASES = [
         link: { line: 'creative', tab: 'best' } },
       { id: 'repeat-color', tag: 'Improved', where: 'Customers > Repeat buyers', title: 'Repeat buyers in color',
         text: 'First, second and third or later orders are now shades of orange instead of gray, so the second order stands out. Solid still means a click came first, striped means no click.',
+        bullets: [['Overview too.', 'Time between orders on the Customers overview uses the same shades for the 2nd, 3rd and 4th order.']],
         link: { line: 'customers', tab: 'repeat' } },
       { id: 'plain-titles', tag: 'Improved', where: 'Every page', title: 'Every tab says what it answers',
         text: 'Each tab has its own plain title, like Meta ads, Store sales or Who comes back to buy again, instead of the area name on every tab.',
@@ -47,6 +48,31 @@ export const RELEASES = [
           ['Top bar.', 'On a medium screen, Data only and Suggestions move into the ⋯ menu, so every button stays on screen.'],
         ],
         link: { line: 'store', tab: 'sales' } },
+      { id: 'review-carousels', tag: 'Improved', where: 'Review links', title: 'Carousels and sizes read right on a review link',
+        text: 'On the link we send for a review, a carousel is one ad: its tile shows every slide at once, in swipe order, and a tap opens that slide full size.',
+        bullets: [
+          ['Sizes are a switch.', 'A 9:16 and a 4:5 of the same ad sit on one tile with a 9:16 or 4:5 switch, not as two versions.'],
+          ['Notes stay on their slide.', 'A note or a mark belongs to one slide and one size, and the note box says which one.'],
+          ['One answer for the ad.', 'Approve all approves every slide and size of the ad at once.'],
+        ] },
+      { id: 'video-posters', tag: 'Improved', small: true, who: 'team', where: 'Production and review links', title: 'Videos show a still before they play',
+        text: 'Videos on production cards and review links show a frame from the video, and load the video only when someone opens it, so the page opens faster.',
+        link: { line: 'production', tab: 'index' } },
+    ],
+  },
+  {
+    date: '2026-12-11',
+    title: 'Buying calls rebuilt',
+    items: [
+      { id: 'checkin-calls', tag: 'Improved', who: 'owner', where: 'Agency > Buying check-in', title: 'Every live sales campaign with its call, from one set of rules',
+        text: 'The check-in lists every live sales campaign with one call, worked out from the goals in Brand settings. The calls, the Buyer list and the morning read now agree.',
+        bullets: [
+          ['Yes, No and Undo.', 'Pick how much to raise (20, 30, 50 percent or your own), say Yes to one line or the whole call, or No with a reason. Every change lands in the Change Log with Undo.'],
+          ['One move a day.', 'A budget that already changed today says so, and its ad sets stop offering a second raise.'],
+          ['A new drop is never cut.', 'A new collection reads new drop and is held, so the fix is new ads, not less money.'],
+          ['Launching.', 'What is due this week, each card’s launch date and where it goes.'],
+        ],
+        link: { line: 'checkin', tab: 'index' } },
     ],
   },
   {
@@ -164,6 +190,17 @@ export const RELEASES = [
       { id: 'whats-new', menu: true, tag: 'New', where: 'Profile menu > What’s new', title: 'This page',
         text: 'Every change worth knowing about, by date, with a link to the page it lives on. A dot on the profile menu means something new landed since your last visit.',
         link: { line: 'whats-new', tab: 'index' } },
+      { id: 'pacing', tag: 'New', who: 'team', where: 'Agency > All brands > Pacing', title: 'Is each brand ahead of last year this month',
+        text: 'Pacing puts every brand on one list, most behind first: online store sales so far this month against the same day last year, and where the month is headed.',
+        bullets: [
+          ['Last year or last month.', 'A switch at the top compares with last month instead.'],
+          ['Filter by status.', 'Behind more than 10%, within 10%, ahead, or no year to compare with.'],
+          ['One tap to the brand.', 'A row opens that brand’s Plan > Pace.'],
+        ],
+        link: { line: 'all-brands', tab: 'pacing' } },
+      { id: 'ai-pictures', tag: 'New', small: true, who: 'team', where: 'Agency > Production', title: 'AI pictures on production cards',
+        text: 'A card can say where its picture comes from: a real photo or an AI scene. AI scenes go through our check, then the client, and their approval is saved with who and when.',
+        link: { line: 'production', tab: 'index' } },
       { id: 'tab-fade', tag: 'Improved', small: true, where: 'Phones', title: 'Tabs that run off the screen fade at the edge',
         text: 'On a phone, a row of tabs too wide for the screen now fades on the side that has more, so you know to swipe for the rest.' },
     ],
@@ -335,6 +372,8 @@ export const isClientView = v => !!v && (v.role === 'client' || !!v.asClient);
 /* The pictures, by item id. w and h are the file's pixels (tests/whatsnew.mjs checks them); alt says what is shown.
    phone: a narrow phone picture, drawn smaller. Retake with: node tools/whatsnew-shots.mjs <id> */
 export const PICS = {
+  'checkin-calls': { w: 1600, h: 1200, alt: 'Campaigns that need a call: each row with budget, spend, sales and CPA, a call like Raise 20%, and Yes, No and See why.' },
+  'pacing': { w: 1600, h: 1200, alt: 'December pacing: one row per brand, most behind first, each with a percent against last year and a bar.' },
   'creative-best': { w: 1600, h: 956, alt: 'Best ads videos: three ad cards, each with sales, cost per sale, ROAS, spend and a Download button.' },
   'customers-flow': { w: 1600, h: 1094, alt: 'Flow chart: first products on the left, bands running to second and third orders on the right.' },
   'repeat-color': { w: 1600, h: 733, alt: 'Orders by order number as one orange bar: 117 first orders, then second and third orders in deeper shades.' },
