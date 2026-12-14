@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 108,
-  "notOnRenderer": 75,
-  "keep": 62,
+  "total": 109,
+  "notOnRenderer": 76,
+  "keep": 63,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -4885,6 +4885,59 @@
       "text": {
        "type": "mrkdwn",
        "text": "Alex just hit Active: 3 videos in 30 days. Free sample restocks and a repost on our page."
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "discord_creator_race",
+   "group": "Creator program (Mobius only)",
+   "name": "Creator Discord weekly race",
+   "channel": "Discord",
+   "who": "Creators in a Trybe brand's Discord (Dartee, Ice & Gold, Party Patch, VetriPaws)",
+   "kind": "creator_discord",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "Mondays, only when Cole taps Post (Morning report, Creators step): last week's top 3 creators by Trybe sales, tagged when in the server, in #level-ups or #winners. Ranks only. Sales counts and a monthly prize stay off until Cole switches them on.",
+   "why": "A race that resets every week gives every creator a fresh shot, so they share their link more.",
+   "where": [
+    "trybe.js:racePost"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Creator Discord posts",
+   "example": {
+    "text": "Weekly race: Dec 7 to 13. A new race starts today. Share your link!",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Weekly race: Dec 7 to 13"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "A new race starts today. Share your link!"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "• 1. Alex\n• 2. Sam\n• 3. Jordan"
       }
      },
      {

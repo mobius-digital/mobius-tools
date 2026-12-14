@@ -1603,6 +1603,159 @@ export async function discordLevelsTick(env, d) {
   }
   return out;
 }
+/* ---------- GoAffPro sales per affiliate (Party Patch, Michael's prizes 2026-12-10) ----------
+   GET /api/trybe/goaffpro-top shows any window WITH counts for the team: the Dec 30 custom patch contest
+   (since=<contest start>) and the January influencer box list (min=2). Never posted; the weekly race below posts. */
+const GAP_DEAD = new Set(['rejected', 'refunded', 'cancelled', 'canceled', 'voided']);
+/** Sales per affiliate from GoAffPro orders created in [since, until] (days, inclusive). Returns [{ id, sales }], most first. */
+export async function gapSalesByAffiliate(env, act, since, until) {
+  const key = await gapKey(env, act); if (!key) throw new Error('GoAffPro is not connected for this brand.');
+  const counts = new Map(); let sinceId = 0;
+  for (let page = 0; page < 40; page++) {
+    const q = `created_at_min=${since}T00:00:00Z&created_at_max=${until}T23:59:59Z&fields=id,affiliate_id,status&limit=250${sinceId ? `&since_id=${sinceId}` : ''}`;
+    const j = await gapGet(key, `/admin/orders?${q}`);
+    const rows = (j && j.orders) || [];
+    for (const o of rows) {
+      const a = o.affiliate_id != null ? String(o.affiliate_id) : '';
+      if (!a || a === '0' || GAP_DEAD.has(String(o.status || '').toLowerCase())) continue;
+      counts.set(a, (counts.get(a) || 0) + 1);
+    }
+    if (rows.length < 250) break;
+    sinceId = Math.max(...rows.map(o => +o.id || 0)); if (!sinceId) break;
+  }
+  return [...counts].map(([id, sales]) => ({ id, sales })).sort((x, y) => y.sales - x.sales);
+}
+async function gapNames(env, act, ids) {
+  const key = await gapKey(env, act), out = new Map();
+  for (const id of ids) {
+    const j = await gapGet(key, `/admin/affiliates?id=${encodeURIComponent(id)}&fields=${GAP_FIELDS}`).catch(() => null);
+    const a = ((j && j.affiliates) || []).find(x => String(x.id) === String(id));
+    const first = a ? (a.first_name || String(a.name || '').split(' ')[0] || '') : '', last = a ? (a.last_name || String(a.name || '').split(' ').slice(1).join(' ')) : '';
+    out.set(String(id), { name: first ? `${first}${last ? ' ' + last[0] + '.' : ''}` : 'An affiliate', email: a ? a.email : null });
+  }
+  return out;
+}
+/** The team view (counts shown, never posted): top sellers in a window, optionally only those at `min` sales or more. */
+export async function gapTop(env, act, { since, until, min = 1, limit = 25 } = {}) {
+  const rows = (await gapSalesByAffiliate(env, act, since, until)).filter(r => r.sales >= min).slice(0, limit);
+  const names = await gapNames(env, act, rows.map(r => r.id));
+  return { act, since, until, min, top: rows.map(r => ({ ...r, ...names.get(r.id) })) };
+}
+/* ---------- The weekly creator race (Cole 2026-12-13, every Trybe brand: Dartee, I&G, Party Patch, VetriPaws) ----------
+   Monday: last week's (Mon to Sun) top 3 creators by Trybe-attributed sales (Trybe /creator-performance, trybe_gmv),
+   ranked 1st, 2nd, 3rd. No sales counts until Cole switches them on (one setting for all brands: trybeRaceCounts = on).
+   A brand with no Trybe key but GoAffPro connected ranks its affiliates by GoAffPro orders instead.
+   The race resets each Monday. A monthly prize is OFF (Cole 12-13: good idea, he talks with the team first). When Cole
+   switches it on (trybeRaceMonthly = on), the post says the month's top seller wins the brand's prize, and the first
+   Monday of a month names last month's winner (trybeRacePrize:<act>, the client confirms it; until then "a free product").
+   NOTHING POSTS ON ITS OWN: raceStandings is the draft (the Morning report's Creators step reads GET /api/trybe/race),
+   and only Cole's tap (POST /api/trybe/race, owner only) posts it, once per brand per Monday. */
+const RACE_TOP = 3, RACE_MEDAL = ['🥇', '🥈', '🥉'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const shortDay = x => `${MONTHS[+x.slice(5, 7) - 1].slice(0, 3)} ${+x.slice(8, 10)}`;
+const shortName = n => { const p = String(n || '').trim().split(/\s+/).filter(Boolean); return p.length ? `${p[0]}${p[1] ? ' ' + p[1][0].toUpperCase() + '.' : ''}` : 'A creator'; };
+const money0 = n => '$' + Math.round(+n || 0).toLocaleString('en-US');
+/** The race week for a day: this week's Monday, and last week's Monday to Sunday. Month = last month's days when
+ *  this Monday is the first Monday of a month, else null. */
+export function raceWeek(today) {
+  const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7;
+  const monday = addDays(today, -dow);
+  const out = { monday, since: addDays(monday, -7), until: addDays(monday, -1), month: null };
+  if (+monday.slice(8, 10) <= 7) {
+    const first = `${monday.slice(0, 7)}-01`, last = addDays(first, -1);
+    out.month = { name: MONTHS[+last.slice(5, 7) - 1], since: `${last.slice(0, 7)}-01`, until: last };
+  }
+  return out;
+}
+/** Creators ranked by sales in [since, until]: [{ id, name, sales, orders }], most first. */
+async function raceRows(env, d, act, since, until) {
+  const k = await keyFor(env, act);
+  if (k && k.key) {
+    const perf = await pages(d, k.key, '/creator-performance', { start_date: since, end_date: until, active_only: 'false', sort_by: 'spend' }, 10);
+    const rows = perf.map(p => ({ id: p.creator?.id ? String(p.creator.id) : null, name: p.creator?.name || '', sales: round2((p.performance?.trybe_gmv_cents || 0) / 100),
+      orders: p.performance?.orders != null ? +p.performance.orders : null })).filter(r => r.id && r.sales > 0);
+    return { source: 'trybe', rows: rows.sort((x, y) => y.sales - x.sales || String(x.name).localeCompare(String(y.name))) };
+  }
+  if (await gapKey(env, act)) {
+    const g = await gapSalesByAffiliate(env, act, since, until);
+    const names = await gapNames(env, act, g.slice(0, RACE_TOP).map(r => r.id));
+    return { source: 'goaffpro', rows: g.map(r => ({ id: `gap_${r.id}`, name: (names.get(r.id) || {}).name || '', sales: null, orders: r.sales })) };
+  }
+  return { source: null, rows: [] };
+}
+const raceCount = r => r.sales != null ? `${money0(r.sales)} in sales` : `${r.orders} ${r.orders === 1 ? 'sale' : 'sales'}`;
+/** The post text (pure, for tests). w = raceWeek, top = ranked [{ name, tag?, sales?, orders? }], month = { name, winner } or null. */
+export function raceText(w, top, { counts = false, prize = 'a free product', month = null, monthly = false } = {}) {
+  const who = t => t.tag || `**${shortName(t.name)}**`;
+  const lines = top.slice(0, RACE_TOP).map((t, i) => `${RACE_MEDAL[i]} ${who(t)}${counts ? ` · ${raceCount(t)}` : ''}`);
+  const parts = [`🏁 **Weekly race: ${shortDay(w.since)} to ${shortDay(w.until)}**`, lines.join('\n')];
+  if (monthly && month && month.winner) parts.push(`🏆 **${month.name} winner: ${who(month.winner)}**${counts ? ` · ${raceCount(month.winner)}` : ''}. You win ${prize}. We'll reach out to send it.`);
+  parts.push(monthly ? `A new race starts today. Most sales this month wins ${prize}. Share your link!` : 'A new race starts today. Share your link!');
+  return noDash(parts.join('\n\n'));
+}
+async function raceTags(env, act, list) {
+  await ensureDcTables(env);
+  const ids = [...new Set(list.map(r => r.id).filter(Boolean))];
+  if (!ids.length) return list;
+  const rows = (await env.DB.prepare(`SELECT creator_id, discord_id FROM p_dc_member WHERE act_id = ?1 AND removed_at IS NULL AND discord_id IS NOT NULL AND creator_id IN (${ids.map((_, i) => `?${i + 2}`).join(', ')})`)
+    .bind(act, ...ids).all().catch(() => ({ results: [] }))).results || [];
+  const m = new Map(rows.map(r => [String(r.creator_id), String(r.discord_id)]));
+  return list.map(r => m.get(r.id) ? { ...r, discord_id: m.get(r.id), tag: `<@${m.get(r.id)}>` } : r);
+}
+const raceChannel = dcd => !dcd || !dcd.channels ? null : dcd.channels[LEVELUP_CHANNEL] ? LEVELUP_CHANNEL : dcd.channels.winners ? 'winners' : null;
+async function racePrize(env, act) {
+  const p = safeJson(await getSetting(env, `trybeRacePrize:${act}`), null);
+  return p && p.prize ? { prize: String(p.prize), confirmed: !!p.confirmed } : { prize: 'a free product', confirmed: false };
+}
+/** One brand's draft for this Monday: standings (with counts, for the team), the post text, and whether it went out. */
+export async function raceStandings(env, d, act, { today } = {}) {
+  today = today || (d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10));
+  const w = raceWeek(today);
+  const [counts, monthlyOn, prize, dcd, posted] = await Promise.all([getSetting(env, 'trybeRaceCounts'), getSetting(env, 'trybeRaceMonthly'), racePrize(env, act), dcDoc(env, act), getSetting(env, `trybeRace:${act}:${w.monday}`)]);
+  const base = { act, ...w, counts_on: counts === 'on', monthly_on: monthlyOn === 'on', prize: prize.prize, prize_confirmed: prize.confirmed, channel: raceChannel(dcd), posted: safeJson(posted, null) };
+  const week = await raceRows(env, d, act, w.since, w.until);
+  const top = await raceTags(env, act, week.rows.slice(0, RACE_TOP));
+  let month = null;
+  if (w.month && base.monthly_on) {
+    const m = await raceRows(env, d, act, w.month.since, w.month.until);
+    if (m.rows.length) month = { ...w.month, winner: (await raceTags(env, act, m.rows.slice(0, 1)))[0] };
+  }
+  const out = { ...base, source: week.source, top: top.map((t, i) => ({ rank: i + 1, ...t, name: shortName(t.name) })), month };
+  if (!week.source) return { ...out, text: null, skipped: 'No Trybe key or GoAffPro for this brand.' };
+  if (!top.length) return { ...out, text: null, skipped: 'No creator sales last week.' };
+  return { ...out, text: raceText(w, top, { counts: base.counts_on, prize: prize.prize, month, monthly: base.monthly_on }), skipped: base.channel ? null : 'No creator Discord to post in yet.' };
+}
+/** Every Trybe brand (a Trybe key or GoAffPro), for the Morning report's Creators step. */
+export async function raceAll(env, d, brands, { today } = {}) {
+  const keyed = new Set(await keyedBrands(env));
+  const out = [];
+  for (const b of brands) {
+    if (!keyed.has(b.act_id) && !(await gapKey(env, b.act_id))) continue;
+    try { out.push({ name: b.name, ...(await raceStandings(env, d, b.act_id, { today })) }); }
+    catch (e) { out.push({ act: b.act_id, name: b.name, error: e.message }); }
+  }
+  const w = raceWeek(today || (d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10)));
+  return { monday: w.monday, since: w.since, until: w.until, brands: out };
+}
+/** Cole's tap: post this Monday's race for one brand. Refused twice in one week, and when there is nothing to post. */
+export async function racePost(env, d, act, { today, by = null } = {}) {
+  const r = await raceStandings(env, d, act, { today });
+  if (r.posted) throw new Error(`This week's race already went out (${r.posted.at || r.monday}).`);
+  if (!r.text) throw new Error(r.skipped || 'Nothing to post.');
+  if (!r.channel) throw new Error(r.skipped);
+  const stamp = `trybeRace:${act}:${r.monday}`;
+  /* Claim the week before sending, so two taps never post twice; a failed send gives the claim back. */
+  const claim = await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO NOTHING`).bind(stamp, JSON.stringify({ sending: true })).run();
+  if (claim && claim.meta && claim.meta.changes === 0) throw new Error('This week\'s race is already going out.');
+  const dcd = await dcDoc(env, act);
+  const users = [...r.top.map(t => t.discord_id), r.monthly_on && r.month && r.month.winner && r.month.winner.discord_id].filter(Boolean);
+  let id;
+  try { id = await dcHookSay(env, act, dcd, r.channel, r.text, null, null, { users }); }
+  catch (e) { await env.DB.prepare(`DELETE FROM settings WHERE key = ?1`).bind(stamp).run().catch(() => {}); throw e; }
+  const posted = { at: new Date().toISOString(), by, id, channel: r.channel, top: r.top.map(t => t.name), month_winner: r.month && r.month.winner ? r.month.winner.name : null };
+  await putSetting(env, stamp, JSON.stringify(posted));
+  return { ...r, posted };
+}
 /** Everyone on the live roster with where they stand (for the launch list and Locus). */
 export async function trybeDiscordMembers(env, d, act) {
   await ensureDcTables(env);
@@ -1751,6 +1904,37 @@ export async function handleTrybe(request, env, url, path, json, h) {
       await putSetting(env, 'discordOAuth', JSON.stringify({ client_id: cid, secret: sec, saved_at: new Date().toISOString() }));
       return json({ ok: true, connected: true });
     }
+    /* The weekly creator race (2026-12-13). GET ?act=all (default) or one brand = the drafts and standings (the Morning
+       report's Creators step); POST {act} = Cole's tap, posts it; PUT race-prize {act, prize} = the prize the client
+       confirmed; PUT race-counts {on} = show sales counts in the post; PUT race-monthly {on} = the monthly prize (both off until Cole says). */
+    if (path.startsWith('/api/trybe/race')) {
+      if (client) return json({ error: 'That part is the Mobius team' + "'" + 's.' }, 403);
+      const today = d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10);
+      const owner = String(env.OWNER_EMAIL || d.ownerEmail || '').toLowerCase();
+      const isCole = !!owner && !!email && String(email).toLowerCase() === owner;
+      if (path === '/api/trybe/race' && request.method === 'GET') {
+        const ra = await actOf(url.searchParams.get('act'));
+        if (ra === 'all') return json({ ...(await raceAll(env, d, (await d.listBrands(env)).filter(x => !only || only.has(x.act_id)), { today })), counts_on: (await getSetting(env, 'trybeRaceCounts')) === 'on', monthly_on: (await getSetting(env, 'trybeRaceMonthly')) === 'on' });
+        if (!allowed(ra)) return json({ error: ra ? 'You do not have access to this brand.' : 'No such brand.' }, ra ? 403 : 404);
+        return json(await raceStandings(env, d, ra, { today }));
+      }
+      if (!isCole) return json({ error: 'Only Cole can post the race or change its settings.' }, 403);
+      if (path === '/api/trybe/race-counts' && request.method === 'PUT') { await putSetting(env, 'trybeRaceCounts', b.on ? 'on' : 'off'); return json({ ok: true, counts_on: !!b.on }); }
+      if (path === '/api/trybe/race-monthly' && request.method === 'PUT') { await putSetting(env, 'trybeRaceMonthly', b.on ? 'on' : 'off'); return json({ ok: true, monthly_on: !!b.on }); }
+      const ra = await actOf(b.act);
+      if (!allowed(ra)) return json({ error: ra ? 'You do not have access to this brand.' : 'No such brand.' }, ra ? 403 : 404);
+      if (path === '/api/trybe/race' && request.method === 'POST') {
+        try { return json({ ok: true, ...(await racePost(env, d, ra, { today, by: email })) }); }
+        catch (e) { return json({ error: e.message }, 400); }
+      }
+      if (path === '/api/trybe/race-prize' && request.method === 'PUT') {
+        const prize = noDash(String(b.prize || '')).trim().slice(0, 120);
+        if (!prize) { await putSetting(env, `trybeRacePrize:${ra}`, ''); return json({ ok: true, prize: 'a free product', prize_confirmed: false }); }
+        await putSetting(env, `trybeRacePrize:${ra}`, JSON.stringify({ prize, confirmed: true, by: email, at: new Date().toISOString() }));
+        return json({ ok: true, prize, prize_confirmed: true });
+      }
+      return json({ error: 'Not found.' }, 404);
+    }
     const act = await actOf(b.act || url.searchParams.get('act'));
     if (!allowed(act)) return json({ error: act ? 'You do not have access to this brand.' : 'No such brand.' }, act ? 403 : 404);
     if (path === '/api/trybe/key' && request.method === 'PUT') {
@@ -1852,6 +2036,17 @@ export async function handleTrybe(request, env, url, path, json, h) {
       }
       if (request.method === 'DELETE') { await putSetting(env, `goaffpro:${act}`, ''); return json({ ok: true, connected: false }); }
       return json({ act, connected: !!(await gapKey(env, act)) });
+    }
+    /* GoAffPro sales per affiliate (2026-12-11), the team view with counts: ?since=&until= (days) &min= (2 = the
+       January influencer box list). Nothing here posts. */
+    if (path === '/api/trybe/goaffpro-top' && request.method === 'GET') {
+      if (client) return json({ error: 'That part is the Mobius team' + "'" + 's.' }, 403);
+      const q = url.searchParams, today = d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10);
+      try {
+        const day = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') ? s : null;
+        const until = day(q.get('until')) || addDays(today, -1), since = day(q.get('since')) || addDays(until, -29);
+        return json(await gapTop(env, act, { since, until, min: Math.max(1, +q.get('min') || 1) }));
+      } catch (e) { return json({ error: e.message }, 400); }
     }
     /* Creator Discord talk (2026-11-13): the brand's switch, the one-time welcome for everyone already in, and today's
        question now (preview = the team-only #winners-preview channel, to check how it looks). */

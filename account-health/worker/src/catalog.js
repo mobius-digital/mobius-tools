@@ -577,6 +577,12 @@ export const CATALOG = [
     why: 'Creators see that posting moves them up, so they post more.',
     where: ['trybe.js:discordLevels'],
     example: () => hm({ title: 'Level up', summary: 'Alex just hit Active: 3 videos in 30 days. Free sample restocks and a repost on our page.' }) }),
+  E('discord_creator_race', CREATORS, 'Creator Discord weekly race', {
+    channel: 'Discord', who: 'Creators in a Trybe brand\'s Discord (Dartee, Ice & Gold, Party Patch, VetriPaws)', kind: 'creator_discord', status: 'keep', onRenderer: false,
+    when: 'Mondays, only when Cole taps Post (Morning report, Creators step): last week\'s top 3 creators by Trybe sales, tagged when in the server, in #level-ups or #winners. Ranks only. Sales counts and a monthly prize stay off until Cole switches them on.',
+    why: 'A race that resets every week gives every creator a fresh shot, so they share their link more.',
+    where: ['trybe.js:racePost'],
+    example: () => hm({ title: 'Weekly race: Dec 7 to 13', lines: ['1. Alex', '2. Sam', '3. Jordan'], summary: 'A new race starts today. Share your link!' }) }),
   E('discord_level_dm', CREATORS, 'Creator Discord level and nudge DMs', {
     channel: 'Discord', who: 'One creator in a levels server (Party Patch)', kind: 'creator_discord', status: 'keep', onRenderer: false,
     when: 'Once a day from 10am Central: a DM when a creator slides down a level, and on day 3 and day 14 after joining when they have not posted yet (once each).',
