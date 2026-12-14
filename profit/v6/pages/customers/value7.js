@@ -167,15 +167,22 @@ function timingCard(ctx, d, histWin) {
     const series = tm.orders.map(o => ({ id: String(o.order), label: nth(o.order) + ' order', color: ORDER_TONE[Math.max(0, Math.min(o.order - 2, 2))] }));
     const before = o => (first || +o === 2 ? 'the first order' : 'the ' + nth(+o - 1) + ' order');
     const after = first ? 'after the first order' : 'after the order before';
-    const points = tm.buckets.map(b => ({ label: b.tick, values: Object.fromEntries(series.map(s => [s.id, b.values[s.id]])),
-      tip: { t: b.label + ' ' + after, v: series.map(s => s.label.replace(' order', '') + ' ' + pct(b.values[s.id])).join(', '), s: series.map(s => people(b.people[s.id])).join(', ') } }));
+    /* the open last range (31+ days, over 13 weeks, a year or more) is a line under the chart, not a bar: in Days it holds
+       most people and would flatten every other bar. The table keeps it. The old fixed ranges keep their 180+ bar. */
+    const tail = tm.grain === 'fixed' ? null : tm.buckets.find(b => b.to == null);
+    const shown = tail ? tm.buckets.filter(b => b !== tail) : tm.buckets;
+    const shares = b => series.map(s => s.label.replace(' order', '') + ' ' + pct(b.values[s.id])).join(', ');
+    const points = shown.map(b => ({ label: b.tick, values: Object.fromEntries(series.map(s => [s.id, b.values[s.id]])),
+      tip: { t: b.label + ' ' + after, v: shares(b), s: series.map(s => people(b.people[s.id])).join(', ') } }));
     const chart = groupBars({ series, points, axis: v => Math.round(v * 100) + '%', height: 220, label: 'Share of each order by ' + (tm.grain === 'fixed' ? 'days' : tm.grain + 's') + ' ' + after });
     const cols = [{ key: 'label', label: GRAIN_WORD[tm.grain] + (first ? ' the first order' : ' the order before') }, ...series.flatMap(s => [{ key: 'p' + s.id, label: s.label + ', people', num: true, fmt: count }, { key: 's' + s.id, label: 'Share', num: true, fmt: pct }])];
     const rows = tm.buckets.map(b => Object.assign({ label: b.label }, ...series.map(s => ({ ['p' + s.id]: b.people[s.id], ['s' + s.id]: b.values[s.id] }))));
     const axisName = tm.grain === 'fixed' ? null : h('p', { class: 'cu7-note cu7-axis' }, (tm.grain === 'month' ? 'Month' : tm.grain === 'week' ? 'Week' : 'Day') + ' ' + after + (tm.grain === 'month' ? ' (30 days each)' : tm.grain === 'week' ? ' (7 days each)' : ''));
-    body.replaceChildren(withTable(chart, { caption: 'Orders by ' + (tm.grain === 'fixed' ? 'days' : tm.grain + 's') + ' ' + after, cols, rows }, { label: 'Repeat timing as' }), ...(axisName ? [axisName] : []));
+    const later = tail ? h('p', { class: 'cu7-note cu7-axis' }, 'Not in the chart, ' + tail.label.replace(/^./, x => x.toLowerCase()) + ' ' + after + ': ' + shares(tail) + '.') : null;
+    body.replaceChildren(withTable(chart, { caption: 'Orders by ' + (tm.grain === 'fixed' ? 'days' : tm.grain + 's') + ' ' + after, cols, rows }, { label: 'Repeat timing as' }), ...[axisName, later].filter(Boolean));
     note.textContent = (first ? 'Days from the first order to each order: ' : 'Days from each order to the one before it: ')
-      + series.map(s => s.label + ' after ' + before(s.id) + ' (' + people(tm.orders.find(o => String(o.order) === s.id).total) + ')').join(', ') + '. Each color adds to 100%. Days are counted between the dates the orders were placed.';
+      + series.map(s => s.label + ' after ' + before(s.id) + ' (' + people(tm.orders.find(o => String(o.order) === s.id).total) + ')').join(', ')
+      + (tail ? '. Each color, with the line under the chart, adds to 100%.' : '. Each color adds to 100%.') + ' Days are counted between the dates the orders were placed.';
   };
   const ctl = tm0.canDay ? h('div', { class: 'cu7-ctl' },
     h('span', { class: 'cu7-lbl' }, 'Group by'), seg({ items: GRAIN_ITEMS, value: st.grain, label: 'Group by', onChange: v => { st.grain = v; setQp('tg', v === 'month' ? null : v); draw(); } }),
