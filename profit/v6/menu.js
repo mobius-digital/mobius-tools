@@ -149,7 +149,8 @@ export const TABS_V7 = {
     tp('people', 'People', null, 'Every creator and where each one sits on the ladder.')],
   store: [t('sales', 'Overview'), tp('products', 'Products', 'store/products-all'), t('offers', 'Offers'), t('website', 'Website'), t('funnel', 'Funnel')],
   customers: [t('value', 'Overview'), t('repeat', 'Repeat buyers'), t('paths', 'What they buy next'), t('groups', 'Groups')],
-  plan: [t('pace', 'Overview'), t('profit', 'Profit')],
+  /* Break-even (Dec 14 2026, Rob on the Yak call): the old app's ROAS calculator (pages/plan/breakeven.js) */
+  plan: [t('pace', 'Overview'), t('profit', 'Profit'), t('breakeven', 'Break-even')],
   reports: [OVERVIEW('Every report the brand gets, and what each one covers.'),
     tp('daily', 'Daily', null, 'Yesterday against goal: sales, spend and MER, a row per platform.'),
     tp('weekly', 'Weekly', null, 'The week against goal and forecast, best ads, what we changed and what happened.'),
@@ -340,7 +341,7 @@ export const TITLES_V7 = {
   'store/website': 'Website visits and sales', 'store/funnel': 'Where shoppers drop off',
   'customers/value': 'What a customer is worth', 'customers/repeat': 'Who comes back to buy again',
   'customers/paths': 'What customers buy next', 'customers/groups': 'Customer groups',
-  'plan/pace': 'This month against the plan', 'plan/profit': 'Profit after ad spend and costs',
+  'plan/pace': 'This month against the plan', 'plan/profit': 'Profit after ad spend and costs', 'plan/breakeven': 'When the ads pay for themselves',
   'reports/overview': 'Every report this brand gets', 'reports/daily': 'Daily report', 'reports/weekly': 'Weekly report',
   'reports/monthly': 'Monthly report', 'reports/recaps': 'Sale recaps',
   'board/index': 'Ads being made', 'calendar/index': 'Sales, launches and sends', 'files/index': 'Photos and ad files',
