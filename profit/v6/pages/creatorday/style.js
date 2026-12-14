@@ -39,7 +39,7 @@ const CSS = `
 .cd7-chip{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;vertical-align:1px}
 .cd7-discord{background:color-mix(in srgb,#5865F2 18%,transparent);color:color-mix(in srgb,#5865F2 70%,var(--ink))}
 .cd7-trybe{background:color-mix(in srgb,var(--ember) 16%,transparent);color:color-mix(in srgb,var(--ember) 70%,var(--ink))}
-.cd7-locus{display:inline-flex;align-items:center;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--ember) 75%,var(--ink));margin-left:6px}
+.cd7-ai{display:inline-flex;align-items:center;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--ember) 75%,var(--ink));margin-left:6px}
 .cd7-warn{margin:4px 0 0;font-size:12px;color:var(--bad)}
 .cd7-lbl{display:flex;align-items:center;font-size:12px;opacity:.85;margin:8px 0 4px}
 .cd7-vids{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:12px}

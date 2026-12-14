@@ -1,7 +1,7 @@
 /* Agency > Creator desk (owner, the new look only, 2026-12-14; Cole approved mock v3). Step 3 of Cole's morning,
    after the Morning report (pages/morning) and the Buying check-in (pages/checkin). Its own page.
 
-   MOBIUS ONLY: this desk is how Mobius Digital runs its clients' Trybe programs. It is not part of Locus for another
+   MOBIUS ONLY: this desk is how Mobius Digital runs its clients' Trybe programs. It is not part of the app for another
    agency or a brand (menu.js MOBIUS_LINES, config.js isMobius); its worker routes are team only and never on
    brandguard CLIENT_RULES.
 
@@ -9,16 +9,16 @@
      Questions            creator messages nobody answered in the brand's Discord (chip: Discord); reply goes back to the
                           same channel (cday.say) or Already answered (cday.handled). Trybe messages cannot be read by
                           Trybe's API, so they sit under "Do in Trybe".
-     Videos               every pending video: play it, Locus's read (labeled, one line, why on tap), a note, then
+     Videos               every pending video: play it, the AI read (labeled, one line, why on tap), a note, then
                           Approve or Send back (trybe.review). Reject sits behind ••• and says it counts against their
                           score: sending back is the normal path.
      Creators to nudge    sold then quiet, owes a sample video (last 45 days), approved then quiet; a drafted line
-                          (labeled Locus draft) to Copy, then I sent it (cday.sent, 14 day snooze).
+                          (labeled as a draft by the app) to Copy, then I sent it (cday.sent, 14 day snooze).
      Do in Trybe          Messages, Applications, Sample requests: links to the portal (no API for them).
      Samples              the month's goal and progress (cday.samples), who mails them, a gentle reminder to the brand
                           posted as Cole in the client channel only on his tap (cday.remind).
      Posts to Discord     this week's post in #this-week and Monday's race in #winners (names only, never a count).
-   The Lucky tab: the Lucky app's numbers and what Locus still lacks. Nothing posts without a tap. */
+   The Lucky tab: the Lucky app's numbers and what the app still lacks. Nothing posts without a tap. */
 
 import { h } from '../../kit/v7-dom.js';
 import { card, tile, btn, stateChip, stateBox, skeleton7, toast7 } from '../../kit/v7.js';
@@ -26,7 +26,7 @@ import { isSample } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { isV7 } from '../../look.js';
 import { session } from '../../session.js';
-import { isMobius } from '../../config.js';
+import { isMobius, APP_NAME } from '../../config.js';
 import * as R from './reads.js';
 import { sampleWrite } from './sample.js';
 import { css } from './style.js';
@@ -43,12 +43,12 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const first = n => String(n || '').trim().split(/\s+/)[0] || '';
 const monthName = ym => { const t = Date.parse((ym || '') + '-15T12:00:00Z'); return t ? new Date(t).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) : 'this month'; };
 const chip = (kind, text) => h('span', { class: 'cd7-chip cd7-' + kind }, text);
-const locusTag = text => h('span', { class: 'cd7-locus', title: 'Written by Locus. Check it before you use it.' }, '✦ ', text || 'Locus');
+const aiTag = text => h('span', { class: 'cd7-ai', title: `Written by ${APP_NAME}. Check it before you use it.` }, '✦ ', text || APP_NAME);
 
 let TICKET = 0, EL = null, CUR = null;
 let PROGS = [], TODAY = new Map(), CARDS = new Map(), RACE = new Map(), LUCKYC = null, LUCKYW = null, ERR = null;
 const DONE = new Set();     // question ids, creator ids, video ids, race acts, post acts handled this visit
-const ASKED = new Set();    // brands Locus was asked to read this visit
+const ASKED = new Set();    // brands the AI was asked to read this visit
 const PLAY = new Map();     // video id -> { url } | { error }
 
 async function tap(button, name, body, okText, after) {
@@ -83,7 +83,7 @@ function hero(t) {
   const bits = [q ? plural(q, 'question', 'questions') : null, v ? plural(v, 'video to review', 'videos to review') : null, nn ? plural(nn, 'creator to nudge', 'creators to nudge') : null].filter(Boolean);
   return h('div', { class: 'cd7-head' },
     h('p', { class: 'cd7-hero' }, bits.length ? `${t.name}: ${bits.join(', ')}.` : `${t.name}: nothing waiting on you.`),
-    h('span', { class: 'cd7-only', title: 'Built for how Mobius runs its clients. Not part of Locus for anyone else.' }, 'Mobius only'));
+    h('span', { class: 'cd7-only', title: `Built for how Mobius runs its clients. Not part of ${APP_NAME} for anyone else.` }, 'Mobius only'));
 }
 function questions(t) {
   const sec = h('section', { class: 'cd7-sec' }, h('h3', null, 'Questions'));
@@ -91,7 +91,7 @@ function questions(t) {
   const list = openQ(t);
   if (!list.length) { sec.append(h('p', { class: 'l7-wn' }, 'Nobody in Discord is waiting on an answer. Trybe messages are under Do in Trybe.')); return sec; }
   for (const x of list) {
-    const L = x.locus, box = h('textarea', { 'aria-label': `Answer to ${x.who}` }); box.value = L && L.reply ? L.reply : first(x.who) + ', ';
+    const L = x.ai, box = h('textarea', { 'aria-label': `Answer to ${x.who}` }); box.value = L && L.reply ? L.reply : first(x.who) + ', ';
     const post = btn(`Reply in ${CH[x.channel] || '#' + x.channel}`, { kind: 'yes', aria: `Post the answer to ${x.who} in ${x.channel}`, onClick: () => {
       const text = box.value.trim(); if (text.length < first(x.who).length + 4) { toast7({ text: 'Write the answer first.' }); return; }
       tap(post, 'cday.say', { act: t.act, channel: x.channel, text, as: 'Cole' }, 'Posted in Discord', () => { DONE.add(x.id); write('cday.handled', { act: t.act, id: x.id }).catch(() => {}); paint(); });
@@ -100,8 +100,8 @@ function questions(t) {
     sec.append(h('div', { class: 'cd7-q' },
       h('div', { class: 'cd7-meta' }, chip('discord', 'Discord'), ` ${x.who} in ${CH[x.channel] || '#' + x.channel}, ${when(x.at)}`),
       h('p', null, x.text || '(no text, a file or a sticker)'),
-      h('label', { class: 'cd7-lbl' }, 'Your reply', L && L.reply ? locusTag('Locus draft') : (ASKED.has(t.act) ? h('span', { class: 'cd7-meta' }, ' Locus is drafting...') : null)), box,
-      L && L.missing ? h('p', { class: 'cd7-warn' }, `Fill in the part in brackets: Locus does not know ${L.missing.replace(/^[A-Z]/, c => c.toLowerCase()).replace(/\.$/, '')}.`) : null,
+      h('label', { class: 'cd7-lbl' }, 'Your reply', L && L.reply ? aiTag(`${APP_NAME} draft`) : (ASKED.has(t.act) ? h('span', { class: 'cd7-meta' }, ` ${APP_NAME} is drafting...`) : null)), box,
+      L && L.missing ? h('p', { class: 'cd7-warn' }, `Fill in the part in brackets: ${APP_NAME} does not know ${L.missing.replace(/^[A-Z]/, c => c.toLowerCase()).replace(/\.$/, '')}.`) : null,
       h('div', { class: 'cd7-acts' }, post, done, x.link && x.link !== '#' ? h('a', { href: x.link, target: '_blank', rel: 'noopener', class: 'l7-wn' }, 'Open in Discord') : null)));
   }
   return sec;
@@ -124,10 +124,10 @@ function player(t, v) {
   return box;
 }
 function video(t, v) {
-  const L = v.locus, say = L ? (L.verdict === 'approve' ? 'approve' : 'send back') : null;
+  const L = v.ai, say = L ? (L.verdict === 'approve' ? 'approve' : 'send back') : null;
   const note = h('textarea', { 'aria-label': `Note to ${v.creator}` });
   note.value = L && L.note ? L.note : '';
-  const why = L && L.why ? h('details', { class: 'cd7-why' }, h('summary', null, locusTag(`Locus: ${say}`)), h('p', null, L.why)) : null;
+  const why = L && L.why ? h('details', { class: 'cd7-why' }, h('summary', null, aiTag(`${APP_NAME}: ${say}`)), h('p', null, L.why)) : null;
   const decide = (b, decision, ok) => {
     const comment = note.value.trim();
     if (decision === 'changes' && comment.length < 8) { toast7({ text: 'Say what to change first. The creator reads this.' }); note.focus(); return; }
@@ -144,8 +144,8 @@ function video(t, v) {
     h('div', { class: 'cd7-vbody' },
       h('div', { class: 'cd7-who' }, h('strong', null, v.creator), chip('trybe', 'Trybe'), h('span', { class: 'cd7-meta' }, [v.product, v.days != null ? (v.days ? `waiting ${plural(v.days, 'day', 'days')}` : 'sent today') : null].filter(Boolean).join(', '))),
       v.line ? h('p', { class: 'cd7-line' }, `“${v.line}”`) : null,
-      why || (L ? null : h('p', { class: 'cd7-meta' }, ASKED.has(t.act) ? 'Locus is reading it...' : 'No Locus read yet.')),
-      h('label', { class: 'cd7-lbl' }, 'Note to the creator', L && L.note ? locusTag('Locus draft') : null), note,
+      why || (L ? null : h('p', { class: 'cd7-meta' }, ASKED.has(t.act) ? `${APP_NAME} is reading it...` : `No ${APP_NAME} read yet.`)),
+      h('label', { class: 'cd7-lbl' }, 'Note to the creator', L && L.note ? aiTag(`${APP_NAME} draft`) : null), note,
       h('div', { class: 'cd7-acts' }, ap, sb, more)));
 }
 function videos(t) {
@@ -169,7 +169,7 @@ function nudges(t) {
     const sent = btn(gone ? 'Sent' : 'I sent it', { kind: gone ? 'quiet' : '', disabled: gone, onClick: () => tap(sent, 'cday.sent', { act: t.act, creator_id: p.creator_id }, `Marked sent. ${p.first} drops off for 14 days.`, () => { DONE.add(k); paint(); }) });
     sec.append(h('div', { class: 'cd7-p' + (gone ? ' cd7-done' : '') },
       h('div', { class: 'cd7-who' }, h('strong', null, p.name), stateChip(p.kind === 'sold' ? 'good' : null, NUDGE[p.kind] || p.kind), h('span', { class: 'cd7-meta' }, p.why || '')),
-      h('label', { class: 'cd7-lbl' }, 'Message', locusTag('Locus draft')), box, h('div', { class: 'cd7-acts' }, copy, sent)));
+      h('label', { class: 'cd7-lbl' }, 'Message', aiTag(`${APP_NAME} draft`)), box, h('div', { class: 'cd7-acts' }, copy, sent)));
   }
   const tail = [t.nudges_more ? `${t.nudges_more} more on the list` : null, t.sample_old ? `${plural(t.sample_old, 'sample video', 'sample videos')} owed from over 45 days ago, left out` : null].filter(Boolean);
   if (tail.length) sec.append(h('p', { class: 'cd7-meta' }, tail.join('. ') + '.'));
@@ -202,10 +202,10 @@ function samples(t) {
       if (send.dataset.sure !== '1') { send.dataset.sure = '1'; send.querySelector('span').textContent = 'Tap again: posts as you to the client'; return; }
       tap(send, 'cday.remind', { act: t.act, text: box.value.trim() }, 'Reminder sent in Slack', () => paint());
     } });
-    sec.append(h('label', { class: 'cd7-lbl' }, 'Gentle reminder to the brand', locusTag('Locus draft')), box, h('div', { class: 'cd7-acts' }, send),
+    sec.append(h('label', { class: 'cd7-lbl' }, 'Gentle reminder to the brand', aiTag(`${APP_NAME} draft`)), box, h('div', { class: 'cd7-acts' }, send),
       h('p', { class: 'cd7-meta' }, 'Posts as you in the brand' + "'" + 's client Slack channel. Nothing goes out without your tap.'));
   } else if (s.mailer === 'us') sec.append(h('p', { class: 'cd7-meta' }, 'We mail them: approve the sample in Trybe, then ship from our stock.'));
-  else sec.append(h('p', { class: 'cd7-meta' }, 'Pick who mails them so Locus knows whether to remind the brand.'));
+  else sec.append(h('p', { class: 'cd7-meta' }, `Pick who mails them so ${APP_NAME} knows whether to remind the brand.`));
   return sec;
 }
 function posts(t) {
@@ -264,7 +264,7 @@ function luckyView() {
       h('li', null, 'The Clubhouse questions themselves (who asked, the text, a link), not only the count.'),
       h('li', null, 'Each Ace' + "'" + 's posts this week, so we know who to talk to.'),
       h('li', null, 'Organic posts by creator and which ones are worth a boost.'),
-      h('li', null, 'One read route on creators.luckygolf.com that sends all of it. Locus has no Lucky creator data of its own.'))));
+      h('li', null, 'One read route on creators.luckygolf.com that sends all of it. ' + APP_NAME + ' has no Lucky creator data of its own.'))));
   return c;
 }
 
@@ -283,11 +283,11 @@ function paint() {
   for (const x of page.querySelectorAll('textarea[aria-label],input[aria-label]')) { const v = typed.get(x.getAttribute('aria-label')); if (v != null) { x.value = v; x.dataset.typed = '1'; } }
   window.scrollTo(0, y);
 }
-/* Locus reads the waiting videos it has not read yet (up to 4 a brand a visit, about a fifth of a cent each). */
+/* The AI reads the waiting videos it has not read yet (up to 4 a brand a visit, about a fifth of a cent each). */
 async function askLocus(act) {
   const t = td(act); if (!t || ASKED.has(act)) return;
-  const need = openV(t).filter(v => !v.locus).map(v => v.id).slice(0, 4);
-  const qs = openQ(t).filter(q => !q.locus).slice(0, 4).map(q => ({ id: q.id, who: q.who, channel: q.channel, text: q.text }));
+  const need = openV(t).filter(v => !v.ai).map(v => v.id).slice(0, 4);
+  const qs = openQ(t).filter(q => !q.ai).slice(0, 4).map(q => ({ id: q.id, who: q.who, channel: q.channel, text: q.text }));
   if (!need.length && !qs.length) return;
   ASKED.add(act); if (act === CUR) paint();
   const my = TICKET;
@@ -295,9 +295,9 @@ async function askLocus(act) {
     const r = sure(await write('cday.suggest', { act, ids: need, questions: qs }));
     if (my !== TICKET) return;
     const got = new Map((r.items || []).filter(x => x.verdict).map(x => [x.id, x]));
-    for (const v of (t.videos.items || [])) if (got.has(v.id)) v.locus = got.get(v.id);
+    for (const v of (t.videos.items || [])) if (got.has(v.id)) v.ai = got.get(v.id);
     const dr = new Map((r.drafts || []).filter(x => x.reply).map(x => [x.id, x]));
-    for (const q of (t.questions || [])) if (dr.has(q.id)) q.locus = dr.get(q.id);
+    for (const q of (t.questions || [])) if (dr.has(q.id)) q.ai = dr.get(q.id);
   } catch {}
   if (my === TICKET && act === CUR) paint();
 }
@@ -332,7 +332,7 @@ export default {
   controls: [],
   render(el, ctx) {
     ctx.setHead && ctx.setHead({ title: 'Creator desk' });
-    if (!isMobius()) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'noaccess', title: 'Not part of this Locus', text: 'The creator desk is Mobius Digital' + "'" + 's own tool.' }))); return; }
+    if (!isMobius()) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'noaccess', title: `Not part of this ${APP_NAME}`, text: 'The creator desk is Mobius Digital' + "'" + 's own tool.' }))); return; }
     if (!isV7()) { el.replaceChildren(h('div', { class: 'plain-body' }, h('p', null, 'The creator desk opens in the new look. Turn it on from the top bar.'))); return; }
     const s = session() || {};
     if (s.role !== 'owner' || s.asClient) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'noaccess', title: 'The creator desk is the owner’s', text: 'It approves videos and posts in every creator Discord.' }))); return; }

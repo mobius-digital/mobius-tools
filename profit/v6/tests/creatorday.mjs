@@ -44,11 +44,11 @@ await ok('send back is the normal path: reject sits behind ••• and says it
   assert.match(v, /cd7-more[\s\S]*rj\)/);
   assert.match(v, /Tap again to reject/);
 });
-await ok('everything Locus wrote is labeled as Locus', () => {
+await ok('everything the AI wrote is labeled as a draft', () => {
   const s = src('index.js');
-  assert.ok((s.match(/locusTag\(/g) || []).length >= 4);
+  assert.ok((s.match(/aiTag\(/g) || []).length >= 4);
   const t = S.sampleToday('brand_sample_one');
-  assert.ok(t.videos.items.some(x => x.locus && x.locus.by === 'Locus'));
+  assert.ok(t.videos.items.some(x => x.ai && x.ai.by === 'AI'));
 });
 await ok('the desk is Mobius only', async () => {
   const m = readFileSync(new URL('../menu.js', import.meta.url), 'utf8');

@@ -216,7 +216,7 @@ export const CLIENT_LINES = Object.freeze(['sale-day', 'home', 'ads', 'creative'
   'tasks', 'board', 'calendar', 'files', 'whats-new']);
 const canSee = (who, role, id) => (role === 'client' ? who === 'all' && (!id || CLIENT_LINES.includes(id))
   : who === 'owner' ? role === 'owner' : true) && (!MOBIUS_LINES.has(id) || isMobius());
-/* Lines that exist only in Mobius Digital's own Locus (config.js isMobius). */
+/* Lines that exist only in Mobius Digital's own copy of the app (config.js isMobius). */
 export const MOBIUS_LINES = new Set(['creatorday']);
 
 /* ---------- Sale day: peak days only ---------- */

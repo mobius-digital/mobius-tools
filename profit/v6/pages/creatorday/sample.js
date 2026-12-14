@@ -11,13 +11,13 @@ export function sampleToday(act) {
     people: [{ kind: 'posted', creator_id: 'creator_00000002', name: 'Jamie Rivera', first: 'Jamie', product: 'Gold chain', pending: true, message: 'Hey Jamie, thanks for the new Gold chain video! We will look at it today.' }] };
   return { act, name: 'Sample Golf', today: '2026-12-14', hub: 'https://example.com/hub/', discord: true,
     questions: [
-      { id: '100000000000000001', channel: 'questions', who: 'Alex Moore', at: '2026-12-12T15:04:00Z', text: 'Is the commission on the new belts the same as before?', link: '#', locus: { reply: 'Hey Alex, yes, same as before: [the rate]. Shout if anything looks off.', missing: 'The commission rate on the new belts.', by: 'Locus' } },
-      { id: '100000000000000002', channel: 'vip', who: 'Sam Lee', at: '2026-12-13T19:20:00Z', text: 'Can I film the gift box on a table or does it need to be on course?', link: '#' },
+      { id: '1000000000001', channel: 'questions', who: 'Alex Moore', at: '2026-12-12T15:04:00Z', text: 'Is the commission on the new belts the same as before?', link: '#', ai: { reply: 'Hey Alex, yes, same as before: [the rate]. Shout if anything looks off.', missing: 'The commission rate on the new belts.', by: 'AI' } },
+      { id: '1000000000002', channel: 'vip', who: 'Sam Lee', at: '2026-12-13T19:20:00Z', text: 'Can I film the gift box on a table or does it need to be on course?', link: '#' },
     ],
     videos: { review: 6, review_old: 4, launch: 2, launch_stale: 1, oldest: 5, items: [
       { id: 'submission_00000000-0000-0000-0000-000000000001', creator_id: 'creator_00000003', creator: 'Jordan Kim', first: 'Jordan', product: 'Belt', media: 'video', thumb: null, line: 'I tried four belts this year and this is the only one that stays put on the backswing.', created_at: '2026-12-09T15:00:00Z', days: 5,
-        locus: { verdict: 'approve', why: 'Product is on screen in the first second and the hook is a clear claim.', note: 'Thanks Jordan, great hook!', by: 'Locus' } },
-      { id: 'submission_00000000-0000-0000-0000-000000000002', creator_id: 'creator_00000007', creator: 'Morgan Ellis', first: 'Morgan', product: 'Gift box', media: 'video', thumb: null, line: 'So my wife got me this for Christmas, let me show you what is inside.', created_at: '2026-12-12T15:00:00Z', days: 2, locus: null },
+        ai: { verdict: 'approve', why: 'Product is on screen in the first second and the hook is a clear claim.', note: 'Thanks Jordan, great hook!', by: 'AI' } },
+      { id: 'submission_00000000-0000-0000-0000-000000000002', creator_id: 'creator_00000007', creator: 'Morgan Ellis', first: 'Morgan', product: 'Gift box', media: 'video', thumb: null, line: 'So my wife got me this for Christmas, let me show you what is inside.', created_at: '2026-12-12T15:00:00Z', days: 2, ai: null },
     ] },
     mobius_only: true, portal: 'https://brand.jointrybe.com',
     nudges: [
@@ -47,6 +47,6 @@ export const sampleLucky = () => ({ cards: [{ act_id: 'brand_lucky_golf', name: 
 export const sampleVideo = () => ({ url: null, note: 'No video file in the sample world.' });
 export async function sampleWrite(name, body = {}) {
   await new Promise(r => setTimeout(r, 150));
-  if (name === 'cday.suggest') return { ok: true, sample: true, drafts: (body.questions || []).map(q => ({ id: q.id, reply: `Hey ${String(q.who).split(' ')[0]}, good question! [the answer]. Ask anytime.`, missing: 'The answer to this one.', by: 'Locus' })), items: (body.ids || []).map(id => ({ id, verdict: 'changes', why: 'The gift box never opens on screen, so nobody sees the product.', note: 'Hey Morgan, love the setup! Open the box in the first 3 seconds so we see the belt. Then send it back.', by: 'Locus' })) };
+  if (name === 'cday.suggest') return { ok: true, sample: true, drafts: (body.questions || []).map(q => ({ id: q.id, reply: `Hey ${String(q.who).split(' ')[0]}, good question! [the answer]. Ask anytime.`, missing: 'The answer to this one.', by: 'AI' })), items: (body.ids || []).map(id => ({ id, verdict: 'changes', why: 'The gift box never opens on screen, so nobody sees the product.', note: 'Hey Morgan, love the setup! Open the box in the first 3 seconds so we see the belt. Then send it back.', by: 'AI' })) };
   return { ok: true, sample: true, name };
 }

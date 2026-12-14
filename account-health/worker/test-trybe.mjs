@@ -216,7 +216,7 @@ assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(S
   /* the desk: the pending video itself, Mobius only, no sample goal yet */
   assert.equal(t.mobius_only, true);
   const v = t.videos.items.find(x => x.id === 'submission_cr1');
-  assert.ok(v && v.creator === 'Cara Doe' && v.locus === null);
+  assert.ok(v && v.creator === 'Cara Doe' && v.ai === null);
   assert.equal(t.samples.goal, 0); assert.equal(t.samples.mailer, null);
   assert.ok(Array.isArray(t.nudges));
   /* Locus's read: a suggestion only, kept per video, never "reject" */
@@ -229,7 +229,7 @@ assert.equal(db.prepare(`SELECT status FROM p_trybe_sub WHERE sub_id = ?`).get(S
   assert.ok(/never suggest rejecting/.test(calls[0].system));
   assert.equal((await suggestVideos(env2, d2, 'brand_alpha', { ids: ['submission_cr1'] })).made, 0, 'kept, not asked twice');
   const t2 = await creatorToday(env, d, { act_id: 'brand_alpha', name: 'Alpha Golf' });
-  assert.equal(t2.videos.items.find(x => x.id === 'submission_cr1').locus.verdict, 'changes');
+  assert.equal(t2.videos.items.find(x => x.id === 'submission_cr1').ai.verdict, 'changes');
   TODAY = was;
 }
 console.log('trybe: all checks passed');

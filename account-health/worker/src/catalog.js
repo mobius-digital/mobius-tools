@@ -113,6 +113,12 @@ export const CATALOG = [
     why: 'The client hears in plain words what we changed in their ads and why.',
     where: ['buyerlist.js:handleBuyer@/api/buyer-list/what-we-did'],
     example: () => hm({ title: `${B2} · What we did today`, lines: ['Turned off two ads that spent $180 with no sales', 'Raised the gift set budget from $80 to $100 a day', 'Loaded 4 new holiday ads'], source: 'Meta' }) }),
+  E('client_sample_remind', CLIENT, 'Creator sample reminder', {
+    channel: 'client channel', who: 'The client (a brand that mails its own creator samples)', kind: 'client_update', status: 'keep', onRenderer: false,
+    when: 'Only when Cole taps Send twice on the Creator desk samples box. Posts as Cole.',
+    why: 'Creators approved for a sample get their product, so their videos come in.',
+    where: ['trybe.js:handleTrybe@/api/trybe/sample-remind'],
+    example: () => hm({ title: 'Creator samples', summary: 'Hey! Quick reminder on creator samples: anyone approved in Trybe this week is waiting on product. Could you ship those out when you get a sec? Thanks!' }) }),
   E('client_recap', CLIENT, 'Client call recap', {
     channel: 'client channel', who: 'The client', kind: 'client_recap', status: 'keep', onRenderer: false,
     when: 'When a client call is finished and the recap is ticked to post.',

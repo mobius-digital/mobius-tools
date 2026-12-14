@@ -465,7 +465,7 @@ export async function creatorToday(env, d, brand, { today } = {}) {
   const pend = (await env.DB.prepare(`SELECT sub_id, creator_id, creator, product, angle, media, thumb, transcript, created_at FROM p_trybe_sub WHERE act_id = ?1 AND status = 'pending' ORDER BY created_at ASC LIMIT ?2`).bind(act, DESK_VIDEOS).all().catch(() => ({ results: [] }))).results || [];
   const sug = new Map(((await env.DB.prepare(`SELECT key, value FROM settings WHERE key LIKE ?1`).bind(`trybeSuggest:${act}:%`).all().catch(() => ({ results: [] }))).results || []).map(r => [r.key.split(':').pop(), safeJson(r.value, null)]));
   const items = pend.map(x => ({ id: x.sub_id, creator_id: x.creator_id, creator: x.creator || 'Creator', first: firstName(x.creator || ''), product: shortProduct(x.product || ''), angle: x.angle || '',
-    media: x.media || null, thumb: x.thumb || null, line: clip(x.transcript, 300), created_at: x.created_at, days: x.created_at ? daysBetween(day(x.created_at), today) : null, locus: sug.get(x.sub_id) || null }));
+    media: x.media || null, thumb: x.thumb || null, line: clip(x.transcript, 300), created_at: x.created_at, days: x.created_at ? daysBetween(day(x.created_at), today) : null, ai: sug.get(x.sub_id) || null }));
   const f = follow && !follow.error ? follow : null;
   const nudge = (kind, x, why) => ({ kind, creator_id: x.creator_id, name: x.name, first: x.first, avatar: x.avatar || null, days: x.days ?? null, product: x.product || '', why, message: x.message });
   const recentOwe = (f?.sample || []).filter(x => (x.days ?? 999) <= SAMPLE_RECENT), oldOwe = (f?.sample || []).length - recentOwe.length;
@@ -476,7 +476,7 @@ export async function creatorToday(env, d, brand, { today } = {}) {
   ].slice(0, DESK_NUDGES) : [];
   if (Array.isArray(questions) && questions.length) {
     const dr = new Map(((await env.DB.prepare(`SELECT key, value FROM settings WHERE key LIKE ?1`).bind(`trybeDraft:${act}:%`).all().catch(() => ({ results: [] }))).results || []).map(r => [r.key.split(':').pop(), safeJson(r.value, null)]));
-    for (const q of questions) q.locus = dr.get(q.id) || null;
+    for (const q of questions) q.ai = dr.get(q.id) || null;
   }
   const cfg = safeJson(await getSetting(env, `trybeSamples:${act}`)) || {};
   return { act, name, today, hub, questions, discord: questions != null, mobius_only: true,
