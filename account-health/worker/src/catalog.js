@@ -577,6 +577,12 @@ export const CATALOG = [
     why: 'Creators see that posting moves them up, so they post more.',
     where: ['trybe.js:discordLevels'],
     example: () => hm({ title: 'Level up', summary: 'Alex just hit Active: 3 videos in 30 days. Free sample restocks and a repost on our page.' }) }),
+  E('discord_top_sellers', CREATORS, 'Creator Discord top sellers leaderboard', {
+    channel: 'Discord', who: 'Creators in a levels server (Party Patch)', kind: 'creator_discord', status: 'keep', onRenderer: false,
+    when: 'Every second Monday in #level-ups: the top 3 GoAffPro sellers of the last 14 days, tagged when they are in the server. Ranks only, never sales counts.',
+    why: 'Creators see that sharing their link wins prizes, so they share it more.',
+    where: ['trybe.js:gapTopPost'],
+    example: () => hm({ title: 'Top sellers, last two weeks', lines: ['1. Alex', '2. Sam', '3. Jordan'], summary: 'Each of you wins a 25 pack of patches.' }) }),
   E('discord_level_dm', CREATORS, 'Creator Discord level and nudge DMs', {
     channel: 'Discord', who: 'One creator in a levels server (Party Patch)', kind: 'creator_discord', status: 'keep', onRenderer: false,
     when: 'Once a day from 10am Central: a DM when a creator slides down a level, and on day 3 and day 14 after joining when they have not posted yet (once each).',

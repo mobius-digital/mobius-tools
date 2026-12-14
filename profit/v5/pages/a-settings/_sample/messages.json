@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 108,
-  "notOnRenderer": 75,
-  "keep": 62,
+  "total": 109,
+  "notOnRenderer": 76,
+  "keep": 63,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -4885,6 +4885,59 @@
       "text": {
        "type": "mrkdwn",
        "text": "Alex just hit Active: 3 videos in 30 days. Free sample restocks and a repost on our page."
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "discord_top_sellers",
+   "group": "Creator program (Mobius only)",
+   "name": "Creator Discord top sellers leaderboard",
+   "channel": "Discord",
+   "who": "Creators in a levels server (Party Patch)",
+   "kind": "creator_discord",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "Every second Monday in #level-ups: the top 3 GoAffPro sellers of the last 14 days, tagged when they are in the server. Ranks only, never sales counts.",
+   "why": "Creators see that sharing their link wins prizes, so they share it more.",
+   "where": [
+    "trybe.js:gapTopPost"
+   ],
+   "from": "locus",
+   "fromLabel": "Locus",
+   "kindLabel": "Creator Discord posts",
+   "example": {
+    "text": "Top sellers, last two weeks. Each of you wins a 25 pack of patches.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Top sellers, last two weeks"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "Each of you wins a 25 pack of patches."
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "• 1. Alex\n• 2. Sam\n• 3. Jordan"
       }
      },
      {
