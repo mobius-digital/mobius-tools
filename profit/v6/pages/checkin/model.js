@@ -352,7 +352,7 @@ export const RULES = [
   ['Order', 'Raise first, then fix, then cut. What can take more money comes first.'],
   ['A step', 'A raise or a cut is 20% and at least $20. No tiny moves.'],
   ['MER floor', 'Under the floor a raise still shows, marked Your call. The floor is a note, not a block.'],
-  ['New campaigns', 'A drop, or under 14 days old and not yet read fairly (7 days and 5 sales worth of spend at goal). The budget stays and the call is new ads.'],
+  ['New campaigns', 'A drop, or under 14 days old and not read yet (3 days and 3x the goal cost of a sale spent). The budget stays and the call is new ads.'],
   ['New people', 'A New people budget is never cut. It gets new ads.'],
   ['Creators', 'Small creator sets reset to the floors: the pool $50 a day, a creator $25.'],
   ['A cut', 'Needs first click weak too. An ad that opens sales for others keeps its money.'],

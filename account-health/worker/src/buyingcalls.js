@@ -159,11 +159,11 @@ const fin = w => { if (!w) return null; const { _rev, ...o } = w; if (!_rev) o.r
 /* a named drop: the drop flag, the brand's drop list, or "drop / new collection / launch" in a young enough name */
 const dropOf = (c, age, G) => c.drop === true || ((G && G.dropCampaigns) || []).includes(String(c.id)) || (DROP_NAME.test(c.name || '') && (age == null || age <= DROP_DAYS));
 export const ageDays = ageOf;
-/** New = a named drop, or first spend under YOUNG_DAYS ago that has not had a fair read yet. A fair read (Cole 12-14:
-    "is it days or how much it's spent?") is FAIR_DAYS days AND FAIR_X times the goal cost of a sale spent: a campaign
-    that spent $5,000 in a week has been read, a $50 a day one has not. With no spend known, days alone decide. A new
-    campaign is never a cut call. Pure. */
-export const FAIR_DAYS = 7, FAIR_X = 5;
+/** New = a named drop, or first spend under YOUNG_DAYS ago that has not had a fair read yet. A fair read is Cole's
+    own test rule (12-14): 3 days AND 3x the goal cost of a sale spent. A $100 goal at $100 a day is read on day 3; a
+    $25 a day campaign on that goal waits until it has spent $300 (12 days). Past YOUNG_DAYS it is read however little
+    it spent. With no spend known, days alone decide. A new campaign is never a cut call. Pure. */
+export const FAIR_DAYS = 3, FAIR_X = 3;
 export function spentLife(c) {
   const own = c && c.d14 && num(c.d14.spend);
   if (own != null) return own;

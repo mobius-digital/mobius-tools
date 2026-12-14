@@ -63,7 +63,7 @@ export function buyingCard(brand, rules, { ro = false, goalRoas = null, parts, o
       : !free.length ? h('p', { class: 'st7-sub' }, 'No other live campaign to mark.')
       : h('div', { class: 'st7-add' }, select7({ value: pickId || free[0].id, label: 'Campaign', options: free.map(c => ({ value: c.id, label: c.name })), onChange: v => { pickId = v; } }).button, date,
           btn('Mark as a new drop', { onClick: () => { const id = pickId || free[0].id, c = free.find(x => x.id === id); if (!c) return; after.drop_campaigns = [...after.drop_campaigns, { id: c.id, from: pickFrom, name: c.name }]; pickId = null; drawDrops(); paint(); } }));
-    drops.replaceChildren(...(list.length ? list : [h('p', { class: 'st7-sub' }, 'None marked. A campaign named like a drop, or one under 14 days old that has not spent 7 days and 5 sales worth at goal, is already treated as new.')]), adder || '');
+    drops.replaceChildren(...(list.length ? list : [h('p', { class: 'st7-sub' }, 'None marked. A campaign named like a drop, or one under 14 days old that has not had 3 days and 3x the goal cost of a sale spent, is already treated as new.')]), adder || '');
   };
   drawDrops();
   if (!ro) readCalls(brand.id).then(r => { CAMPS = ((r.data && r.data.account && r.data.account.campaigns) || []).map(c => ({ id: String(c.id), name: c.name })); drawDrops(); }).catch(() => { CAMPS = []; drawDrops(); });
