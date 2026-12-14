@@ -1645,8 +1645,9 @@ export async function gapTop(env, act, { since, until, min = 1, limit = 25 } = {
    Monday: last week's (Mon to Sun) top 3 creators by Trybe-attributed sales (Trybe /creator-performance, trybe_gmv),
    ranked 1st, 2nd, 3rd. No sales counts until Cole switches them on (one setting for all brands: trybeRaceCounts = on).
    A brand with no Trybe key but GoAffPro connected ranks its affiliates by GoAffPro orders instead.
-   The race resets each Monday. The first Monday of a month also names last month's winner (most sales over the whole
-   month), who wins the brand's prize (trybeRacePrize:<act>, the client confirms it; until then it reads "a free product").
+   The race resets each Monday. A monthly prize is OFF (Cole 12-13: good idea, he talks with the team first). When Cole
+   switches it on (trybeRaceMonthly = on), the post says the month's top seller wins the brand's prize, and the first
+   Monday of a month names last month's winner (trybeRacePrize:<act>, the client confirms it; until then "a free product").
    NOTHING POSTS ON ITS OWN: raceStandings is the draft (the Morning report's Creators step reads GET /api/trybe/race),
    and only Cole's tap (POST /api/trybe/race, owner only) posts it, once per brand per Monday. */
 const RACE_TOP = 3, RACE_MEDAL = ['🥇', '🥈', '🥉'];
@@ -1684,12 +1685,12 @@ async function raceRows(env, d, act, since, until) {
 }
 const raceCount = r => r.sales != null ? `${money0(r.sales)} in sales` : `${r.orders} ${r.orders === 1 ? 'sale' : 'sales'}`;
 /** The post text (pure, for tests). w = raceWeek, top = ranked [{ name, tag?, sales?, orders? }], month = { name, winner } or null. */
-export function raceText(w, top, { counts = false, prize = 'a free product', month = null } = {}) {
+export function raceText(w, top, { counts = false, prize = 'a free product', month = null, monthly = false } = {}) {
   const who = t => t.tag || `**${shortName(t.name)}**`;
   const lines = top.slice(0, RACE_TOP).map((t, i) => `${RACE_MEDAL[i]} ${who(t)}${counts ? ` · ${raceCount(t)}` : ''}`);
   const parts = [`🏁 **Weekly race: ${shortDay(w.since)} to ${shortDay(w.until)}**`, lines.join('\n')];
-  if (month && month.winner) parts.push(`🏆 **${month.name} winner: ${who(month.winner)}**${counts ? ` · ${raceCount(month.winner)}` : ''}. You win ${prize}. We'll reach out to send it.`);
-  parts.push(`A new race starts today. Most sales this month wins ${prize}. Share your link!`);
+  if (monthly && month && month.winner) parts.push(`🏆 **${month.name} winner: ${who(month.winner)}**${counts ? ` · ${raceCount(month.winner)}` : ''}. You win ${prize}. We'll reach out to send it.`);
+  parts.push(monthly ? `A new race starts today. Most sales this month wins ${prize}. Share your link!` : 'A new race starts today. Share your link!');
   return noDash(parts.join('\n\n'));
 }
 async function raceTags(env, act, list) {
@@ -1710,19 +1711,19 @@ async function racePrize(env, act) {
 export async function raceStandings(env, d, act, { today } = {}) {
   today = today || (d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10));
   const w = raceWeek(today);
-  const [counts, prize, dcd, posted] = await Promise.all([getSetting(env, 'trybeRaceCounts'), racePrize(env, act), dcDoc(env, act), getSetting(env, `trybeRace:${act}:${w.monday}`)]);
-  const base = { act, ...w, counts_on: counts === 'on', prize: prize.prize, prize_confirmed: prize.confirmed, channel: raceChannel(dcd), posted: safeJson(posted, null) };
+  const [counts, monthlyOn, prize, dcd, posted] = await Promise.all([getSetting(env, 'trybeRaceCounts'), getSetting(env, 'trybeRaceMonthly'), racePrize(env, act), dcDoc(env, act), getSetting(env, `trybeRace:${act}:${w.monday}`)]);
+  const base = { act, ...w, counts_on: counts === 'on', monthly_on: monthlyOn === 'on', prize: prize.prize, prize_confirmed: prize.confirmed, channel: raceChannel(dcd), posted: safeJson(posted, null) };
   const week = await raceRows(env, d, act, w.since, w.until);
   const top = await raceTags(env, act, week.rows.slice(0, RACE_TOP));
   let month = null;
-  if (w.month) {
+  if (w.month && base.monthly_on) {
     const m = await raceRows(env, d, act, w.month.since, w.month.until);
     if (m.rows.length) month = { ...w.month, winner: (await raceTags(env, act, m.rows.slice(0, 1)))[0] };
   }
   const out = { ...base, source: week.source, top: top.map((t, i) => ({ rank: i + 1, ...t, name: shortName(t.name) })), month };
   if (!week.source) return { ...out, text: null, skipped: 'No Trybe key or GoAffPro for this brand.' };
   if (!top.length) return { ...out, text: null, skipped: 'No creator sales last week.' };
-  return { ...out, text: raceText(w, top, { counts: base.counts_on, prize: prize.prize, month }), skipped: base.channel ? null : 'No creator Discord to post in yet.' };
+  return { ...out, text: raceText(w, top, { counts: base.counts_on, prize: prize.prize, month, monthly: base.monthly_on }), skipped: base.channel ? null : 'No creator Discord to post in yet.' };
 }
 /** Every Trybe brand (a Trybe key or GoAffPro), for the Morning report's Creators step. */
 export async function raceAll(env, d, brands, { today } = {}) {
@@ -1747,7 +1748,7 @@ export async function racePost(env, d, act, { today, by = null } = {}) {
   const claim = await env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO NOTHING`).bind(stamp, JSON.stringify({ sending: true })).run();
   if (claim && claim.meta && claim.meta.changes === 0) throw new Error('This week\'s race is already going out.');
   const dcd = await dcDoc(env, act);
-  const users = [...r.top.map(t => t.discord_id), r.month && r.month.winner && r.month.winner.discord_id].filter(Boolean);
+  const users = [...r.top.map(t => t.discord_id), r.monthly_on && r.month && r.month.winner && r.month.winner.discord_id].filter(Boolean);
   let id;
   try { id = await dcHookSay(env, act, dcd, r.channel, r.text, null, null, { users }); }
   catch (e) { await env.DB.prepare(`DELETE FROM settings WHERE key = ?1`).bind(stamp).run().catch(() => {}); throw e; }
@@ -1905,7 +1906,7 @@ export async function handleTrybe(request, env, url, path, json, h) {
     }
     /* The weekly creator race (2026-12-13). GET ?act=all (default) or one brand = the drafts and standings (the Morning
        report's Creators step); POST {act} = Cole's tap, posts it; PUT race-prize {act, prize} = the prize the client
-       confirmed; PUT race-counts {on} = show sales counts in the post (off until Cole says). */
+       confirmed; PUT race-counts {on} = show sales counts in the post; PUT race-monthly {on} = the monthly prize (both off until Cole says). */
     if (path.startsWith('/api/trybe/race')) {
       if (client) return json({ error: 'That part is the Mobius team' + "'" + 's.' }, 403);
       const today = d.centralDate ? d.centralDate() : new Date().toISOString().slice(0, 10);
@@ -1913,12 +1914,13 @@ export async function handleTrybe(request, env, url, path, json, h) {
       const isCole = !!owner && !!email && String(email).toLowerCase() === owner;
       if (path === '/api/trybe/race' && request.method === 'GET') {
         const ra = await actOf(url.searchParams.get('act'));
-        if (ra === 'all') return json({ ...(await raceAll(env, d, (await d.listBrands(env)).filter(x => !only || only.has(x.act_id)), { today })), counts_on: (await getSetting(env, 'trybeRaceCounts')) === 'on' });
+        if (ra === 'all') return json({ ...(await raceAll(env, d, (await d.listBrands(env)).filter(x => !only || only.has(x.act_id)), { today })), counts_on: (await getSetting(env, 'trybeRaceCounts')) === 'on', monthly_on: (await getSetting(env, 'trybeRaceMonthly')) === 'on' });
         if (!allowed(ra)) return json({ error: ra ? 'You do not have access to this brand.' : 'No such brand.' }, ra ? 403 : 404);
         return json(await raceStandings(env, d, ra, { today }));
       }
       if (!isCole) return json({ error: 'Only Cole can post the race or change its settings.' }, 403);
       if (path === '/api/trybe/race-counts' && request.method === 'PUT') { await putSetting(env, 'trybeRaceCounts', b.on ? 'on' : 'off'); return json({ ok: true, counts_on: !!b.on }); }
+      if (path === '/api/trybe/race-monthly' && request.method === 'PUT') { await putSetting(env, 'trybeRaceMonthly', b.on ? 'on' : 'off'); return json({ ok: true, monthly_on: !!b.on }); }
       const ra = await actOf(b.act);
       if (!allowed(ra)) return json({ error: ra ? 'You do not have access to this brand.' : 'No such brand.' }, ra ? 403 : 404);
       if (path === '/api/trybe/race' && request.method === 'POST') {

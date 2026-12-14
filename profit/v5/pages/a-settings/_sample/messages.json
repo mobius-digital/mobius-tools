@@ -4908,7 +4908,7 @@
    "kind": "creator_discord",
    "status": "keep",
    "onRenderer": false,
-   "when": "Mondays, only when Cole taps Post (Morning report, Creators step): last week's top 3 creators by Trybe sales, tagged when in the server, in #level-ups or #winners. The first Monday of a month also names last month's winner and their prize. Ranks only; sales counts stay off until Cole switches them on.",
+   "when": "Mondays, only when Cole taps Post (Morning report, Creators step): last week's top 3 creators by Trybe sales, tagged when in the server, in #level-ups or #winners. Ranks only. Sales counts and a monthly prize stay off until Cole switches them on.",
    "why": "A race that resets every week gives every creator a fresh shot, so they share their link more.",
    "where": [
     "trybe.js:racePost"
@@ -4917,7 +4917,7 @@
    "fromLabel": "Locus",
    "kindLabel": "Creator Discord posts",
    "example": {
-    "text": "Weekly race: Dec 7 to 13. A new race starts today. Most sales this month wins a free product.",
+    "text": "Weekly race: Dec 7 to 13. A new race starts today. Share your link!",
     "blocks": [
      {
       "type": "header",
@@ -4930,7 +4930,7 @@
       "type": "section",
       "text": {
        "type": "mrkdwn",
-       "text": "A new race starts today. Most sales this month wins a free product."
+       "text": "A new race starts today. Share your link!"
       }
      },
      {

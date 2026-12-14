@@ -52,8 +52,11 @@ await ok('the post ranks names only; counts show only when switched on; no em da
   assert.ok(!/\$|\d+ sales/.test(t), 'no counts by default');
   assert.ok(!/[—–]/.test(t));
   assert.match(raceText(w, top, { counts: true }), /🥇 <@111> · \$300 in sales/);
-  const m = raceText(raceWeek('2027-01-04'), top, { prize: 'a free putter', month: { name: 'December', winner: { name: 'Dan Moss' } } });
+  assert.ok(!/wins|winner/.test(t), 'no monthly prize unless switched on');
+  assert.ok(!/winner/.test(raceText(raceWeek('2027-01-04'), top, { month: { name: 'December', winner: { name: 'Dan Moss' } } })));
+  const m = raceText(raceWeek('2027-01-04'), top, { prize: 'a free putter', monthly: true, month: { name: 'December', winner: { name: 'Dan Moss' } } });
   assert.match(m, /December winner: \*\*Dan M\.\*\*\*\*\. You win a free putter/);
+  assert.match(m, /Most sales this month wins a free putter/);
 });
 
 await ok('standings come from Trybe for last week, ranked by sales, tagged when the creator is in Discord', async () => {
@@ -70,10 +73,14 @@ await ok('standings come from Trybe for last week, ranked by sales, tagged when 
   assert.ok(!/\$/.test(r.text));
 });
 
-await ok('the first Monday of a month names last month\'s winner', async () => {
+await ok('the monthly prize is off until switched on; then the first Monday of a month names last month\'s winner', async () => {
+  const off = await raceStandings(env, d, 'brand_a', { today: '2026-12-07' });
+  assert.equal(off.monthly_on, false); assert.equal(off.month, null); assert.ok(!/winner|wins/.test(off.text));
+  db.prepare(`INSERT INTO settings VALUES ('trybeRaceMonthly', 'on')`).run();
   const r = await raceStandings(env, d, 'brand_a', { today: '2026-12-07' });
   assert.equal(r.month.name, 'November'); assert.equal(r.month.winner.name, 'Dan Moss');
   assert.match(r.text, /November winner: \*\*Dan M\.\*\*/);
+  db.prepare(`DELETE FROM settings WHERE key = 'trybeRaceMonthly'`).run();
 });
 
 await ok('all brands: only Trybe or GoAffPro brands; a brand with no Discord says so', async () => {
@@ -116,6 +123,8 @@ await ok('a failed send gives the week back so the next tap can post', async () 
 await ok('counts and the prize are Cole\'s switches', async () => {
   assert.equal((await req('PUT', '/api/trybe/race-counts', { on: true }, 'ahsan@example.com')).s, 403);
   assert.equal((await req('PUT', '/api/trybe/race-counts', { on: true })).j.counts_on, true);
+  assert.equal((await req('PUT', '/api/trybe/race-monthly', { on: true }, 'ahsan@example.com')).s, 403);
+  assert.equal((await req('PUT', '/api/trybe/race-monthly', { on: true })).j.monthly_on, true);
   const p = await req('PUT', '/api/trybe/race-prize', { act: 'brand_a', prize: 'a free mini putter' });
   assert.equal(p.j.prize_confirmed, true);
   const r = await raceStandings(env, d, 'brand_a', { today: '2026-12-28' });
