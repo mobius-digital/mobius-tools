@@ -5131,7 +5131,7 @@ Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Gol
   themes, recuts.
 - Tests: `node test-amb-week.mjs` (from profit/worker).
 
-## 2026-12-13: SLIDES, SIZES AND VERSIONS ON ONE AD (review-ui.js?v=11, prodsheet.js?v=16, review.html)
+## 2026-12-13: SLIDES, SIZES AND VERSIONS ON ONE AD (review-ui.js?v=13, prodsheet.js?v=18, review.html)
 
 - **One ad name = one ad**, however many files it holds. Each file has a SLOT: its slide (carousel, 1..N) and its size
   (9x16, 4x5, 1x1, 2x3, 191x1, 16x9, or '' unknown). Only a re-upload into the same slot is a new version; Compare
@@ -5149,10 +5149,19 @@ Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Gol
   says which slot it is on ("Note on 460-10 slide 3", "460-1 9:16"); notes and markup stay per file, so per slide and
   per size. Approve reads "Approve all 6 slides" / "Approve both sizes" and is ONE call on the ad's `file_id`
   (`decideId()`). Callers pass EVERY file of the ad plus `file_id` (review.html `viewerAd`, prodsheet.js `adsOf`).
-- **review.html tiles:** a carousel is a scroll-snap strip (swipe, arrows, dots, "Slide k of N"; each slide opens the
-  viewer on itself); 2+ sizes = a size toggle under the status row (default 4:5). The internal "Test #N" label is gone
+- **review.html tiles:** a carousel shows EVERY slide at once (2026-12-13 later, Cole): a small grid in swipe order
+  inside the tile (`colsFor`: 2 to 4 slides 2 across, 5 to 9 3 across, 10 4 across; each cell takes the slide's own
+  shape via `--ar`), a number on each slide and a count of its open notes (every version of that slide and size). Tap a
+  slide = the viewer on THAT slide (arrows, dots, swipe there); close = back to the grid. The old swipe strip, arrows
+  and dots on the tile are gone. 2+ sizes = a size toggle under the status row (default 4:5). The internal "Test #N" label is gone
   from the client link (it reads "Ads"). Sizes nothing names are measured after the first paint and the page repaints
   once, never under someone's typing or an open viewer.
+- **Play marks only on things that play (2026-12-13, Cole).** A play button, play bar, "tap to play" or "Video" label
+  comes from the FILE (`f.video`), never the card's format. The viewer's header tag is now Video / Image / Carousel
+  from the file on screen (review-ui.js `kind`; `format` / `formatColor` are no longer options): it said "Video" on the
+  stills of card 460 because it read the brief's format. The v6 boards (board7.js, production.js) put a play mark on a
+  card's picture only when it has no picture: their `thumb` is always a still (the server picks the newest picture), so
+  a Video card's still got a play button. The strip's round mark is the status dot, not a play icon.
 - **Video posters (2026-12-13, Dartee could not view card 460 on their phones).** No grid or strip loads a video any
   more: a video tile is its poster (`thumb`) or a plain play tile; only the opened ad in the viewer loads the video.
   Posters are made in the browser (`ReviewUI.frameOf`: from the file being uploaded in prodsheet.js `upload`, or for an
