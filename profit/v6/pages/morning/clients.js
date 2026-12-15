@@ -259,8 +259,8 @@ export function dailyStrip(act, name) {
       el.replaceChildren(...rows);
       return;
     }
-    const sendBtn = h('button', { type: 'button', class: 'mr-btn pri sm' }, 'Send daily');
-    const noteBtn = h('button', { type: 'button', class: 'mr-btn sm', 'aria-expanded': String(open) }, open ? 'Close note' : b.note ? 'Edit note' : 'Add note');
+    const sendBtn = h('button', { type: 'button', class: 'l7-btn yes sm' }, 'Send daily');
+    const noteBtn = h('button', { type: 'button', class: 'l7-btn sm', 'aria-expanded': String(open) }, open ? 'Close note' : b.note ? 'Edit note' : 'Add note');
     const parts = [h('div', { class: 'mr-dl-row' }, chip, h('span', { class: 'mr-dl-go' }, noteBtn, sendBtn))];
     if (open) {
       const ta = h('textarea', { rows: '2', maxlength: '600', placeholder: 'A line from you to the client', 'aria-label': 'Your note for ' + b.name });
@@ -358,9 +358,9 @@ export function dailyBlock(act, name) {
       const ta = h('textarea', { rows: '2', maxlength: '600', placeholder: 'Christmas order-by ads go live Thursday.', 'aria-label': 'Your note for ' + b.name });
       ta.value = noteOf(b);
       ta.addEventListener('input', () => { NOTES.set(act, ta.value); live.set(ta.value); });
-      const save = h('button', { type: 'button', class: 'mr-btn' }, 'Save note');
-      const fix = h('button', { type: 'button', class: 'mr-btn' }, 'Fix the daily');
-      const send = h('button', { type: 'button', class: 'mr-btn pri' }, 'Send daily');
+      const save = h('button', { type: 'button', class: 'l7-btn' }, 'Save note');
+      const fix = h('button', { type: 'button', class: 'l7-btn' }, 'Fix the daily');
+      const send = h('button', { type: 'button', class: 'l7-btn yes' }, 'Send daily');
       save.addEventListener('click', async () => {
         save.disabled = true; save.textContent = 'Saving...';
         try { await saveNote(b, ta.value); toast7({ text: ta.value.trim() ? 'Note saved. It goes out as you, under the daily.' : 'Note taken off.' }); }
@@ -382,7 +382,7 @@ export function dailyBlock(act, name) {
 /* "Write the daily anyway": a skipped day (the weekly covers it) still gets a daily on request (POST /api/brief-draft).
    It lands as a draft and the normal Add note / Send daily flow takes over. */
 function writeAnywayBtn(b, size, say) {
-  const btn = h('button', { type: 'button', class: 'mr-btn' + (size ? ' ' + size : '') }, 'Write the daily anyway');
+  const btn = h('button', { type: 'button', class: 'l7-btn' + (size ? ' ' + size : '') }, 'Write the daily anyway');
   btn.addEventListener('click', async () => {
     btn.disabled = true; btn.textContent = 'Writing...';
     try {
@@ -409,8 +409,8 @@ function weeklyBox(b) {
   const ta = h('textarea', { rows: '6', maxlength: '2000', placeholder: 'Draft the summary from the call notes, or write it here.', 'aria-label': 'The ' + kind + ' summary for ' + b.name });
   ta.value = text;
   parts.push(h('label', { class: 'mr-lab' }, 'Summary (goes to the client at the top of the report)', ta));
-  const draft = h('button', { type: 'button', class: 'mr-btn' }, text ? 'Draft it again' : 'Draft the summary');
-  const send = h('button', { type: 'button', class: 'mr-btn pri' }, 'Approve and send ' + kind);
+  const draft = h('button', { type: 'button', class: 'l7-btn' }, text ? 'Draft it again' : 'Draft the summary');
+  const send = h('button', { type: 'button', class: 'l7-btn yes' }, 'Approve and send ' + kind);
   const open = h('a', { class: 'mr-link', href: r.link, target: '_blank', rel: 'noopener' }, 'Open in Reports ↗');
   const body = { act: b.act_id, period: r.period, start: r.start };
   draft.addEventListener('click', async () => {
@@ -436,9 +436,9 @@ function weeklyBox(b) {
 function editBox(b, done) {
   const ta = h('textarea', { rows: '14', class: 'mr-cl-edit', 'aria-label': 'The daily for ' + b.name });
   ta.value = b.text || '';
-  const save = h('button', { type: 'button', class: 'mr-btn pri' }, 'Save the daily');
-  const back = h('button', { type: 'button', class: 'mr-btn' }, 'Cancel');
-  const reset = b.edited ? h('button', { type: 'button', class: 'mr-btn' }, 'Back to the built daily') : null;
+  const save = h('button', { type: 'button', class: 'l7-btn yes' }, 'Save the daily');
+  const back = h('button', { type: 'button', class: 'l7-btn' }, 'Cancel');
+  const reset = b.edited ? h('button', { type: 'button', class: 'l7-btn' }, 'Back to the built daily') : null;
   const box = h('div', { class: 'mr-cl-edw' }, h('p', { class: 'mr-note' }, 'The first line is the title. Words in *stars* go out bold. A fixed daily goes out inside yesterday’s colored bar, exactly as typed. Your note stays its own message.'), ta, h('div', { class: 'mr-cl-go' }, ...keep(back, reset, save)));
   setTimeout(() => ta.isConnected && ta.focus(), 0);
   back.addEventListener('click', done);
@@ -460,7 +460,7 @@ function editBox(b, done) {
 /* ---------- the header button ---------- */
 /** "Send all waiting (N)": every waiting daily with no note typed, one at a time. Hidden with none waiting. */
 export function sendAllButton() {
-  const btn = h('button', { type: 'button', class: 'mr-btn pri sm mr-sendall', hidden: true });
+  const btn = h('button', { type: 'button', class: 'l7-btn yes sm mr-sendall', hidden: true });
   const ready = () => waiting().filter(b => !(NOTES.get(b.act_id) || '').trim());
   btn.addEventListener('click', async () => {
     const list = ready();
