@@ -145,7 +145,7 @@ function overview(o, cur, model) {
     return h('div', { class: 'adx-k' + (t.tone ? ' ' + t.tone : '') }, h('dt', null, t.src ? logo(t.src) : null, t.label), h('dd', { class: 'num' }, v), under);
   }));
   const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
-    : 'Sales, ROAS, cost per sale and CVR by ' + model + '. Spend, CTR, frequency' + (ad.atc != null || ad.checkouts != null ? ', ATC and checkouts (pixel)' : '') + ' from Meta. ' + o.win.dates + '.';
+    : 'Sales, ROAS and CPA by ' + model + '. Spend, CTR and frequency from Meta. ' + (ad.atc != null || ad.checkouts != null ? 'ATC and checkouts are Meta pixel counts. CVR is ' + model + ' sales per Meta link click. ' : '') + o.win.dates + '.';
   const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
     h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),
     h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));

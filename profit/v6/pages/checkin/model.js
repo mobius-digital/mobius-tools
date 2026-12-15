@@ -290,10 +290,18 @@ export function funnelText(ad) {
   const co = n(ad.checkouts) || 0;
   return `${int(ad.atc)} ATC, ${int(co)} ${Math.round(co) === 1 ? 'checkout' : 'checkouts'}`;
 }
+/** CVR on an ad row: Triple Whale sales per Meta link click. No sale on under 100 clicks is too few to read: a dash. */
+export function cvrText(ad) {
+  const c = n(ad && ad.clicks), s = n(ad && ad.sales), v = n(ad && ad.cvr);
+  if (v == null || (!s && (c == null || c < 100))) return DASH;
+  return (v * 100).toFixed(1) + '%';
+}
+/** A step's share of the step before it, one decimal: "9.0%". null when the base is 0 or missing. */
+export const shareText = (a, b) => (n(a) == null || !(n(b) > 0) ? null : (n(a) / n(b) * 100).toFixed(1) + '%');
 /** The three bars on an ad card: first click, last click, Meta's own count, against the biggest in the list. */
 export function adBars(ad, max) {
   const m = Math.max(1, n(max) || 1);
-  return [['First click', ad.first], ['Last click', ad.last], ['Meta count', ad.meta]].map(([label, v]) => ({ label, value: n(v), share: n(v) == null ? 0 : Math.min(1, n(v) / m) }));
+  return [['First click', ad.first], ['Last click', ad.last], ['Meta sales', ad.meta]].map(([label, v]) => ({ label, value: n(v), share: n(v) == null ? 0 : Math.min(1, n(v) / m) }));
 }
 export const adsMax = top => Math.max(1, ...(top || []).flatMap(a => [a.first, a.last, a.meta].map(n).filter(v => v != null)));
 /** Top ads grouped by their ad set, in the order the sets first show up. */

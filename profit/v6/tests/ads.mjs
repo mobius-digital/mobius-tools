@@ -293,9 +293,9 @@ await ok('the ad sheet adds ATC, checkouts and CVR only when the read carries th
   const base = { spend: 1000, purchases: 10, revenue: 2000, roas: 2, cpa: 100, ctr: 0.012, frequency: 1.4, clicks: 400, age: 20 };
   assert.deepEqual(sheetTiles(base).map(x => x.key), ['spend', 'sales', 'roas', 'cpa', 'ctr', 'frequency']);
   const t = sheetTiles({ ...base, atc: 80, checkouts: 30 }, { resultSrc: 'triple_whale' });
-  assert.deepEqual(t.map(x => x.key).slice(6), ['atc', 'checkouts', 'cvr']);
+  assert.deepEqual(t.map(x => x.key), ['spend', 'sales', 'roas', 'cpa', 'frequency', 'ctr', 'atc', 'checkouts', 'cvr'], 'money first, then the funnel in order');
   assert.equal(t[6].src, 'meta'); assert.equal(t[7].src, 'meta'); assert.equal(t[8].src, 'triple_whale');
-  assert.equal(t[6].note, '20.0% of link clicks'); assert.equal(t[7].note, '37.5% of ATC'); assert.equal(t[8].value, 0.025);
+  assert.equal(t[6].note, '20.0% of link clicks'); assert.equal(t[7].note, '37.5% of ATC'); assert.equal(t[8].value, 0.025); assert.equal(t[8].note, '10 of 400 link clicks');
 });
 
 await ok('the sample ad days add up to the ad row (tiles and chart agree)', async () => {
