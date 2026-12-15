@@ -7,7 +7,8 @@
  * runs in an opaque origin: it cannot read the Locus session, cookies, storage or the parent page.
  *
  * Routes:
- *   GET  /api/client-page/:token       PUBLIC (before the auth gate). { title, brands, html, updated_at }. Counts a view.
+ *   GET  /api/client-page/:token       PUBLIC (before the auth gate). { title, brands, html, updated_at }. Counts a view
+ *                                      (not with ?count=0: the page opened inside Locus, Reports > Documents).
  *   POST /api/client-page              admin  { slug, title, acts: [brand ids], html } -> { token, url }.
  *                                      Upsert by slug: pushing the same slug again replaces the page, the link stays.
  *   GET  /api/client-pages?act=        admin  list (all, or the pages attached to one brand)
@@ -69,7 +70,9 @@ export async function clientPagePublic(request, env, path) {
   await ensure(env);
   const r = await env.DB.prepare(`SELECT * FROM p_client_page WHERE token = ?1`).bind(m[1]).first().catch(() => null);
   if (!r || r.revoked) return gone();
-  await env.DB.prepare(`UPDATE p_client_page SET views = views + 1, last_view = datetime('now') WHERE token = ?1`).bind(m[1]).run().catch(() => {});
+  /* ?count=0: opened inside Locus (Reports > Documents), not on the public link: not counted as an open. */
+  if (new URL(request.url).searchParams.get('count') !== '0')
+    await env.DB.prepare(`UPDATE p_client_page SET views = views + 1, last_view = datetime('now') WHERE token = ?1`).bind(m[1]).run().catch(() => {});
   return json({ title: r.title, brands: await brandNames(env, r.acts), html: r.html, updated_at: r.updated_at },
     200, { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
 }
