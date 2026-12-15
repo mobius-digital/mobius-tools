@@ -52,17 +52,6 @@ export function mobiusLine(brands, live) {
   return { lead, rest: rest.length ? rest.join(', ') + '.' : '' };
 }
 
-/** The second company's top line, from the connected channels only (never a total across channels). */
-export function luckyLine(lucky, live) {
-  const w = lucky && lucky.website;
-  if (!w || !w.cols || !w.cols[0]) return { parts: [], tail: 'Website numbers are not in yet.' };
-  const c = w.cols[0];
-  const parts = [{ t: 'Website ' }, { b: money(c.sales) }, { t: ' at ' }, { b: xx(c.mer) }, { t: ' store MER' + (live ? ' so far' : '') }];
-  if (n(w.goal_mer) != null && n(c.mer) != null) parts.push({ t: n(c.mer) >= n(w.goal_mer) ? `, at the ${xx(w.goal_mer)} goal.` : `, under the ${xx(w.goal_mer)} goal.` });
-  else parts.push({ t: '.' });
-  return { parts, tail: '' };
-}
-
 /** How many flags are still open (not taken and not handed off), by company. */
 export function openCounts(flags) {
   const open = (flags || []).filter(f => !f.state);

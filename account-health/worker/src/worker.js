@@ -8244,10 +8244,10 @@ async function morningClients(env) {
     change: `${DASHBOARD_URL}v6/#/agency/all/settings/index?s=sending` };
   let dom = 'mobiusdigitalhq';
   try { dom = (await getSetting(env, 'slackDomain')) || dom; } catch {}
-  const brands = [];
-  for (const a of accts) {
+  /* one brand's daily, read for every brand at once (2026-12-15: one at a time took ~7 s and the Send buttons waited on it) */
+  const one = async (a) => {
     const row = byAct.get(a.act_id) || null;
-    if (!a.review_first && !row) continue;
+    if (!a.review_first && !row) return null;
     const out = { act_id: a.act_id, name: a.name, date, status: row ? row.status : 'none', channel: a.brief_channel,
       sent_at: null, link: null, text: null, edited: false, note_hint: null, channels: null, tone: null, note: null,
       message: null, thread: null, note_sent: null };
@@ -8282,8 +8282,9 @@ async function morningClients(env) {
       const seen = channelsSeen(await shopChannelDays(env, a.act_id, addDays(date, -59), date));
       out.channels = { saved, seen, options: DAILY_CHANNELS };
     } catch {}
-    brands.push(out);
-  }
+    return out;
+  };
+  const brands = (await Promise.all(accts.map(a => one(a).catch(e => ({ act_id: a.act_id, name: a.name, date, status: 'error', error: e.message }))))).filter(Boolean);
   const waiting = brands.filter(b => b.status === 'draft').length;
   return { date, sender, brands, waiting };
 }

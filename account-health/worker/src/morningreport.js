@@ -388,7 +388,7 @@ export async function buildMorningReport(env, d, { today = d.centralDate(), at }
   const addFlag = (a, type, key, title, facts, link) => {
     const company = isLucky(a) ? 'lucky' : 'mobius';
     flags.push({ id: flagId(type, key, today), company, act_id: a.act_id, brand: a.name, type, title: clip(title, 160), facts: clip(facts, 400),
-      why: company === 'mobius' && WHY_TYPES.has(type) ? whyOf(a) : null, ask: ASKS[type] || null, link: link || brandLink(a), state: null });
+      why: WHY_TYPES.has(type) ? whyOf(a) : null, ask: ASKS[type] || null, link: link || brandLink(a), state: null });
   };
   for (const a of all) {
     const S = series[a.act_id];
@@ -422,7 +422,8 @@ export async function buildMorningReport(env, d, { today = d.centralDate(), at }
     if (late.length) addFlag(a, 'launch_late', a.act_id, `${late.length} launch${late.length === 1 ? '' : 'es'} late`,
       late.slice(0, 2).map(c => `${c.num ? `#${c.num} ` : ''}${clip(c.title, 160)} (due ${shortDay(c.day)})`).join('; ') + (late.length > 2 ? `; and ${late.length - 2} more` : '') + '.');
   }
-  for (const a of brands) {
+  /* every brand gets a card, Lucky Golf included (Cole 2026-12-15: "this should just be the same as other brands") */
+  for (const a of all) {
     const S = series[a.act_id];
     let cols = null, d14 = null;
     if (S) {

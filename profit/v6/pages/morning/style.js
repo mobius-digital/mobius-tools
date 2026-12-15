@@ -38,7 +38,7 @@ const CSS = `
 .mr-seg button[aria-pressed="true"]{background:var(--act-bg);color:var(--act-ink)}
 .mr-asof{font-size:var(--t1);color:var(--muted)}
 
-.mr-ruler{position:sticky;top:calc(var(--top-h,72px) + 8px);z-index:20;margin:20px 0 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 8px 8px 20px;border-radius:var(--pill);background:color-mix(in oklab,var(--surface) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--sh-tile)}
+.mr-ruler{position:static;margin:20px 0 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 8px 8px 20px;border-radius:var(--pill);background:color-mix(in oklab,var(--surface) 88%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:var(--sh-tile)}
 .mr-ruler .what{font-size:var(--t1);color:var(--muted)}
 .mr-ruler .what b{color:var(--ink);font-weight:600}
 .mr-cols3{display:flex;gap:6px}
