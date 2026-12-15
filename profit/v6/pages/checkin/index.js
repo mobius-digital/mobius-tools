@@ -355,21 +355,21 @@ function adsBlock(c, d) {
   } else {
     const key = UI.adSort.get(c.id) || 'spend';
     box.append(table7({ density: 'compact', rows: M.sortAds(all, key), sortKey: key, onRow: a => openAd(c, a, d), cols: [
-      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn ci7-tnth' }, adThumbSmall(r), h('span', { class: 'ci7-tnt' }, v),  h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA\u00a0${r.cpa != null ? M.usd(r.cpa) : M.DASH}`), M.funnelText(r) ? h('span', { class: 'l7-wn ci7-ph' }, 'Meta pixel: ' + M.funnelText(r) + (M.cvrText(r) !== M.DASH ? `. CVR\u00a0${M.cvrText(r)}` : '')) : null, h('span', { class: 'ci7-ph' }, adActs(c, r))) },
+      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn ci7-tnth' }, adThumbSmall(r), h('span', { class: 'ci7-tnt' }, v),  h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA\u00a0${r.cpa != null ? M.usd(r.cpa) : M.DASH}${M.cvrText(r) !== M.DASH ? `, CVR\u00a0${M.cvrText(r)}` : ''}`), M.funnelText(r) ? h('span', { class: 'l7-wn ci7-ph' }, 'Meta pixel: ' + M.funnelText(r)) : null, h('span', { class: 'ci7-ph' }, adActs(c, r))) },
       { key: 'adset', label: 'Ad set' },
       { key: 'spend', label: 'Spend', num: true, fmt: v => M.usd(v) }, { key: 'sales', label: 'Sales', num: true, fmt: v => M.int(v) },
       { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => cpaCell({ cpa: v, thin: (r.sales || 0) < 3 }) },
-      { key: 'atc', label: 'ATC', num: true, fmt: (v, r) => stepCell(v, M.shareText(v, r.clicks), 'of link clicks', M.thinBase(r.clicks)) },
-      { key: 'checkouts', label: 'Checkouts', num: true, fmt: (v, r) => stepCell(v, M.shareText(v, r.atc), 'of ATC', M.thinBase(r.atc)) },
+      { key: 'atc', label: 'ATC', num: true, fmt: (v, r) => stepCell(v, M.thinBase(r.clicks) ? null : M.shareText(v, r.clicks), 'of link clicks') },
+      { key: 'checkouts', label: 'Checkouts', num: true, fmt: (v, r) => stepCell(v, M.thinBase(r.atc) ? null : M.shareText(v, r.atc), 'of ATC') },
       { key: 'cvr', label: 'CVR', num: true, fmt: (v, r) => M.cvrText(r) },
       { key: 'act', label: 'Do', sort: false, fmt: (v, r) => adActs(c, r) },
     ] }));
-    box.append(h('p', { class: 'l7-wn ci7-src' }, 'Sales, CPA and CVR: Triple Whale last click, CVR per Meta link click (a dash: no sale on under 100 clicks). ATC and checkouts: Meta pixel, with the share of the step before.'));
+    box.append(h('p', { class: 'l7-wn ci7-src' }, 'Sales, CPA and CVR: Triple Whale last click. CVR is sales per Meta link click, and shows - when an ad has no sale and under 100 clicks. ATC and checkouts: Meta pixel. The ATC share is of link clicks, the checkout share is of ATC, shown once the step before has 10.'));
   }
   return box;
 }
 /* a funnel count with its share of the step before, the share quiet under it */
-const stepCell = (v, share, of, thin) => h('span', { class: 'ci7-fstep' }, M.int(v), share ? h('small', { class: thin ? 'is-thin' : null }, share, h('span', { class: 'l7-sr' }, ' ' + of + (thin ? ', thin' : ''))) : h('small', { 'aria-hidden': 'true' }));
+const stepCell = (v, share, of) => h('span', { class: 'ci7-fstep' }, h('b', null, M.int(v)), share ? h('small', null, share, h('span', { class: 'l7-sr' }, ' ' + of)) : h('small', { 'aria-hidden': 'true' }));
 /* the ad as the shared media parts read it: a video plays where it sits (Cole 12-14: "see the actual ads") */
 const adMedia = a => ({ id: a.id, name: a.name, thumb: R.thumbOf(a.id), mediaType: a.media || null });
 function adThumbSmall(a) {

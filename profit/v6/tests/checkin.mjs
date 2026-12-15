@@ -285,7 +285,9 @@ await ok('Brand settings buying model: blank keeps the standard, only changed ke
 });
 
 await ok('an ad row says its ATC and checkouts (Meta pixel), and nothing when the read has none', () => {
-  assert.equal(M.funnelText({ atc: 120.4, checkouts: 41 }), '120 ATC, 41 checkouts');
+  assert.equal(M.funnelText({ atc: 120.4, checkouts: 41 }), '120 ATC, 41 checkouts (34.1%)');
+  assert.equal(M.funnelText({ atc: 347, checkouts: 160, clicks: 3850 }), '347 ATC (9.0%), 160 checkouts (46.1%)');
+  assert.equal(M.funnelText({ atc: 4, checkouts: 2, clicks: 40 }), '4 ATC (10.0%), 2 checkouts', 'no share on a base under 10');
   assert.equal(M.funnelText({ atc: 3, checkouts: 1 }), '3 ATC, 1 checkout');
   assert.equal(M.funnelText({ atc: 0, checkouts: 0 }), '0 ATC, 0 checkouts');
   assert.equal(M.funnelText({ spend: 10 }), null);

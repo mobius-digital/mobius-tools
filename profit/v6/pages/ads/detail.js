@@ -155,7 +155,7 @@ function overview(o, cur, model) {
     : 'Sales, ROAS and CPA by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
   const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
     h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),
-    h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
+    h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, funnel ? null : logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
 
   /* the suggestion when the person's mode shows them, else where the ad stands against goal (data, not advice) */
   const read = goalRead(adL, goals);

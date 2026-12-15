@@ -288,7 +288,8 @@ export function sortAds(all, key = 'spend') {
 export function funnelText(ad) {
   if (!ad || (n(ad.atc) == null && n(ad.checkouts) == null)) return null;
   const co = n(ad.checkouts) || 0;
-  return `${int(ad.atc)} ATC, ${int(co)} ${Math.round(co) === 1 ? 'checkout' : 'checkouts'}`;
+  const sh = (x, b) => { const t = shareText(x, b); return t && !thinBase(b) ? ` (${t})` : ''; };
+  return `${int(ad.atc)} ATC${sh(ad.atc, ad.clicks)}, ${int(co)} ${Math.round(co) === 1 ? 'checkout' : 'checkouts'}${sh(co, ad.atc)}`;
 }
 /** CVR on an ad row: Triple Whale sales per Meta link click. No sale on under 100 clicks is too few to read: a dash. */
 export function cvrText(ad) {

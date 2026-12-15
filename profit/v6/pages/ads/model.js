@@ -180,7 +180,7 @@ export function sheetTiles(ad, goals = {}, { resultSrc = goals.resultSrc || 'tri
     { key: 'sales', label: 'Sales', value: n(ad.purchases), format: 'count', src: resultSrc, sub: ok(ad.revenue) ? { value: +ad.revenue, format: 'money' } : null },
     { key: 'roas', label: 'ROAS', value: n(ad.roas), format: 'ratio', src: resultSrc, goal: n(goals.goal), tone: tone(ad.roas, goals.goal, false) },
     { key: 'cpa', label: 'CPA', value: n(ad.cpa), format: 'money_precise', src: resultSrc, goal: n(goals.goalCost), goalFormat: 'money', tone: tone(ad.cpa, goals.goalCost, true) },
-    ...(f.length ? [ctr, ...f] : [ctr, freq])];   // with the funnel, frequency lives under More numbers > delivery
+    ...(f.length ? [{ ...ctr, note: 'link clicks per impression' }, ...f] : [ctr, freq])];   // with the funnel, frequency lives under More numbers > delivery
 }
 /* Where the ad's funnel breaks (Cole 12-15): ATC and checkouts are Meta pixel counts, CVR is the attributed sales per
    link click. Only when the read carries them, so a page that has no funnel read shows six tiles, never dashes. */

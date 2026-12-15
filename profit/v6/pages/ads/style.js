@@ -237,7 +237,7 @@ const CSS = `
 .adx-k.bad dd { color: var(--bad); }
 .adx-kg { font-size: var(--fs-12); color: var(--muted); }
 .adx-src { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-12); line-height: 17px; color: var(--muted); }
-.adx-src > :first-child { flex: none; margin-top: 2px; }
+.adx-src > :first-child:not(:only-child) { flex: none; margin-top: 2px; }
 .adx-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .adx-pair.one { grid-template-columns: minmax(0, 1fr); }
 .adx-card { display: grid; gap: 8px; align-content: start; padding: 14px 16px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); min-width: 0; }

@@ -95,7 +95,7 @@ const CSS = `
 .ci7-adcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .ci7-adc{display:flex;flex-direction:column;gap:0;overflow:hidden}
 .ci7-adc .ad-th{aspect-ratio:4/5;max-height:260px}
-.ci7-fstep{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap}.ci7-fstep small{font-size:var(--t1);color:var(--muted);min-width:4.2em;text-align:right}.ci7-fstep small.is-thin{opacity:.7}
+.ci7-fstep{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap}.ci7-fstep b{font-weight:inherit;min-width:2.6em;text-align:right}.ci7-fstep small{font-size:var(--t1);color:var(--muted);min-width:4.2em;text-align:right}
 .ci7-src{max-width:none}
 .ci7-adb{all:unset;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:44px;padding:10px 12px 12px}
 .ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:start}
