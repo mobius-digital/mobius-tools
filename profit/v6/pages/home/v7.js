@@ -15,6 +15,10 @@ import { settingNow, saveSetting } from '../../data.js';
 import { modelLabel, modelOf } from '../../sources.js';
 import { windowFor, trendChoice, setTrend, trendWindow, compareWords } from '../../window.js';
 import { CATALOG } from '../../defs.js';
+import { popover } from '../../kit/overlay.js';
+import { session } from '../../session.js';
+import { saveMerChannels } from '../settings/reads.js';
+import { MER_CHANNEL_CHOICES, merChannelsOf, merChannelsNext, merChannelsText } from '../settings/model.js';
 import * as M from '../../metrics.js';
 import * as HD from './homedata.js';
 import { callsFor } from '../../calls.js';
@@ -126,7 +130,45 @@ export class Home7 {
   }
 
   head() {
-    this.ctx.setHead({ title: 'Home', hideTitle: true, sources: [...this.sources.values()], actions: [this.editButton()], phoneAction: null });
+    this.ctx.setHead({ title: 'Home', hideTitle: true, sources: [...this.sources.values()], actions: [this.pageMenu(), this.editButton()], phoneAction: null });
+  }
+  /** The ⋯ page menu (back on the new Home, Cole 2026-12-14: "where we choose if TikTok Shop and Amazon sales are
+      included"). The boxes ARE the brand's setting (Brand settings > Goals and ad rules, mer_channels), so everyone
+      sees the same Store MER; ticking one saves it and redraws Home. Clients see the boxes but cannot change them. */
+  pageMenu() {
+    const b = h('button', { type: 'button', class: 'v7-chip hm7-pm', 'aria-label': 'Page settings', 'aria-haspopup': 'dialog' }, ic('more'));
+    tooltip(b, 'Page settings: which sales count in MER');
+    b.addEventListener('click', () => {
+      const who = (() => { try { return session(); } catch { return {}; } })();
+      const ro = who.role === 'client' || !!who.asClient;
+      let cur = merChannelsOf(M.includeChannels(this.b));
+      const say = h('small', { class: 'hm7-pm-say', role: 'status' }, 'Counted now: ' + merChannelsText(cur) + '.');
+      const line = (label, note, box) => h('label', { class: 'hm7-pm-row' }, box, h('span', null, h('b', null, label), h('small', null, note)));
+      const store = h('input', { type: 'checkbox', checked: '', disabled: '', 'aria-label': 'Online store counts in MER' });
+      const boxes = MER_CHANNEL_CHOICES.map(c => {
+        const x = h('input', { type: 'checkbox', disabled: ro ? '' : null, 'aria-label': c.label + ' counts in MER' });
+        x.checked = cur.includes(c.id);
+        x.addEventListener('change', async () => {
+          const next = merChannelsNext(cur, c.id, x.checked);
+          x.disabled = true;
+          try {
+            await saveMerChannels(this.b, next);
+            cur = next; say.textContent = 'Counted now: ' + merChannelsText(cur) + '. Updating Home...';
+            location.reload();
+          } catch (e) { x.checked = !x.checked; x.disabled = false; say.textContent = 'Not saved: ' + ((e && e.message) || 'try again'); }
+        });
+        return line(c.label, c.note, x);
+      });
+      const costs = h('a', { class: 'hm7-pm-link', href: `#/brand/${encodeURIComponent(this.b.slug)}/settings/index?s=costs` }, 'Edit costs');
+      costs.addEventListener('click', () => pop.close(true));
+      const body = h('div', { class: 'hm7-pm-list', role: 'dialog', 'aria-label': 'Page settings' },
+        h('div', { class: 'hm7-pm-h' }, 'Sales that count in MER'),
+        line('Online store', 'Always counts', store), ...boxes, say,
+        ro ? h('small', { class: 'hm7-pm-say' }, 'The agency team sets this.') : null,
+        h('div', { class: 'hm7-pm-h' }, 'Costs'), costs);
+      const pop = popover(b, body, { placement: 'bottom-end', label: 'Page settings', sheetOnPhone: true });
+    });
+    return b;
   }
   editButton() {
     const b = h('button', { type: 'button', class: 'v7-chip v7-edit' + (this.editing ? ' on' : ''), 'aria-pressed': String(this.editing), 'aria-label': this.editing ? 'Done editing home' : 'Edit home' }, ic(this.editing ? 'check' : 'edit'), h('span', { class: 'v7-chip-x' }, this.editing ? 'Done' : 'Edit home'));
