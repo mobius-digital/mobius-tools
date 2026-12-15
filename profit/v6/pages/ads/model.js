@@ -180,7 +180,7 @@ export function sheetTiles(ad, goals = {}, { resultSrc = goals.resultSrc || 'tri
     { key: 'sales', label: 'Sales', value: n(ad.purchases), format: 'count', src: resultSrc, sub: ok(ad.revenue) ? { value: +ad.revenue, format: 'money' } : null },
     { key: 'roas', label: 'ROAS', value: n(ad.roas), format: 'ratio', src: resultSrc, goal: n(goals.goal), tone: tone(ad.roas, goals.goal, false) },
     { key: 'cpa', label: 'CPA', value: n(ad.cpa), format: 'money_precise', src: resultSrc, goal: n(goals.goalCost), goalFormat: 'money', tone: tone(ad.cpa, goals.goalCost, true) },
-    ...(f.length ? [freq, ctr, ...f] : [ctr, freq])];
+    ...(f.length ? [ctr, ...f] : [ctr, freq])];   // with the funnel, frequency lives under More numbers > delivery
 }
 /* Where the ad's funnel breaks (Cole 12-15): ATC and checkouts are Meta pixel counts, CVR is the attributed sales per
    link click. Only when the read carries them, so a page that has no funnel read shows six tiles, never dashes. */
@@ -190,9 +190,9 @@ function funnelTiles(ad, resultSrc) {
   const cvr = ok(ad.cvr) ? +ad.cvr : div(ad.purchases, ad.clicks);
   const atcOf = pct(ad.atc, ad.clicks), coOf = pct(ad.checkouts, ad.atc);
   return [
-    { key: 'atc', label: 'ATC', value: ok(ad.atc) ? +ad.atc : null, format: 'count', src: 'meta', note: atcOf ? atcOf + ' of link clicks' : null },
-    { key: 'checkouts', label: 'Checkouts', value: ok(ad.checkouts) ? +ad.checkouts : null, format: 'count', src: 'meta', note: coOf ? coOf + ' of ATC' : null },
-    { key: 'cvr', label: 'CVR', value: cvr, format: 'pct', src: resultSrc, note: ok(ad.purchases) && ok(ad.clicks) ? `${Math.round(+ad.purchases).toLocaleString('en-US')} of ${Math.round(+ad.clicks).toLocaleString('en-US')} link clicks` : null }];
+    { key: 'atc', group: 'funnel', label: 'ATC', value: ok(ad.atc) ? +ad.atc : null, format: 'count', src: 'meta', note: atcOf ? atcOf + ' of link clicks' : null },
+    { key: 'checkouts', group: 'funnel', label: 'Checkouts', value: ok(ad.checkouts) ? +ad.checkouts : null, format: 'count', src: 'meta', note: coOf ? coOf + ' of ATC' : null },
+    { key: 'cvr', group: 'funnel', label: 'CVR', value: cvr, format: 'pct', src: resultSrc, note: ok(ad.purchases) && ok(ad.clicks) ? `${Math.round(+ad.purchases).toLocaleString('en-US')} of ${Math.round(+ad.clicks).toLocaleString('en-US')} link clicks` : null }];
 }
 /** The ad set beside the ad (ad set first): its numbers, how many ads, this ad's share of its spend, its goal read.
     A set with neither ROAS nor cost per sale gets no verdict. */

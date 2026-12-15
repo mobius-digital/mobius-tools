@@ -292,7 +292,8 @@ await ok('an ad row says its ATC and checkouts (Meta pixel), and nothing when th
   assert.equal(M.cvrText({ sales: 0, clicks: 40, cvr: 0 }), '-', 'no sale on few clicks is a dash');
   assert.equal(M.cvrText({ sales: 0, clicks: 400, cvr: 0 }), '0.0%');
   assert.equal(M.cvrText({ sales: 85, clicks: 3850, cvr: 0.0221 }), '2.2%');
-  assert.equal(M.shareText(347, 3850), '9.0%'); assert.equal(M.shareText(3, 0), null);
+  assert.equal(M.shareText(347, 3850), '9.0%'); assert.equal(M.shareText(3, 0), null); assert.equal(M.shareText(0, 40), null, 'a zero count shows no share');
+  assert.equal(M.thinBase(4), true); assert.equal(M.thinBase(347), false);
   const src = readFileSync(new URL('../pages/checkin/index.js', import.meta.url), 'utf8');
   for (const k of ["key: 'atc', label: 'ATC'", "key: 'checkouts', label: 'Checkouts'", "key: 'cvr', label: 'CVR'", 'Meta pixel', 'atc: a.atc, checkouts: a.checkouts']) assert.ok(src.includes(k), k);
 });

@@ -297,7 +297,9 @@ export function cvrText(ad) {
   return (v * 100).toFixed(1) + '%';
 }
 /** A step's share of the step before it, one decimal: "9.0%". null when the base is 0 or missing. */
-export const shareText = (a, b) => (n(a) == null || !(n(b) > 0) ? null : (n(a) / n(b) * 100).toFixed(1) + '%');
+export const shareText = (a, b) => (!(n(a) > 0) || !(n(b) > 0) ? null : (n(a) / n(b) * 100).toFixed(1) + '%');
+/** A share on a base under 10 is thin: shown, but quiet like a thin CPA. */
+export const thinBase = b => !(n(b) >= 10);
 /** The three bars on an ad card: first click, last click, Meta's own count, against the biggest in the list. */
 export function adBars(ad, max) {
   const m = Math.max(1, n(max) || 1);

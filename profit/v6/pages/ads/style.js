@@ -227,6 +227,9 @@ const CSS = `
 .adx-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .adx-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
 @media (max-width: 1099px) { .adx-key > .adx-k:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.adx-groups { display: grid; gap: 10px; }
+.adx-kh { margin: 4px 0 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
+@media (min-width: 1100px) { .adx-key.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .adx-hero.nopic .adx-key.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .adx-k { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); min-width: 0; }
 .adx-k dt { display: flex; gap: 6px; align-items: center; font-size: var(--fs-12); color: var(--muted); }
 .adx-k dd { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }

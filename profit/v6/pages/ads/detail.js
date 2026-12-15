@@ -137,15 +137,22 @@ function overview(o, cur, model) {
     days != null ? pill('quiet', days + (days === 1 ? ' day live' : ' days live')) : null,
     lead ? pill('quiet', 'Lead ad') : null,
     link ? h('a', { class: 'adx-link', href: link, target: '_blank', rel: 'noopener noreferrer' }, hostOf(link)) : null);
-  const tiles = h('dl', { class: 'adx-key' }, sheetTiles(adL, goals, { resultSrc }).map(t => {
+  const all = sheetTiles(adL, goals, { resultSrc });
+  const funnel = all.some(t => t.group === 'funnel');
+  const tileEl = t => {
     const v = t.value == null ? NONE : t.format === 'freq' ? t.value.toFixed(2) : numText(t.value, t.format, { cur });
     const under = t.goal != null ? h('small', { class: 'adx-kg' }, 'Goal ' + numText(t.goal, t.goalFormat || t.format, { cur }), t.tone ? h('span', { class: 'sr' }, t.tone === 'good' ? ', on goal' : ', off goal') : null)
       : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales')
       : t.note ? h('small', { class: 'adx-kg' }, t.note) : null;
     return h('div', { class: 'adx-k' + (t.tone ? ' ' + t.tone : '') }, h('dt', null, t.src ? logo(t.src) : null, t.label), h('dd', { class: 'num' }, v), under);
-  }));
+  };
+  /* with the funnel read: money first, then the funnel click to sale, two groups of four (Cole 12-15) */
+  const tiles = !funnel ? h('dl', { class: 'adx-key' }, all.map(tileEl))
+    : h('div', { class: 'adx-groups' }, h('dl', { class: 'adx-key g4', 'aria-label': 'Money' }, all.slice(0, 4).map(tileEl)),
+      h('p', { class: 'adx-kh' }, 'Funnel, click to sale'), h('dl', { class: 'adx-key g4', 'aria-label': 'Funnel, click to sale' }, all.slice(4).map(tileEl)));
   const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
-    : 'Sales, ROAS and CPA by ' + model + '. Spend, CTR and frequency from Meta. ' + (ad.atc != null || ad.checkouts != null ? 'ATC and checkouts are Meta pixel counts. CVR is ' + model + ' sales per Meta link click. ' : '') + o.win.dates + '.';
+    : funnel ? `Sales, ROAS, CPA and CVR: ${srcName(o, model)}. Spend and CTR: Meta. ATC and checkouts: Meta pixel. ${nb(o.win.dates)}.`
+    : 'Sales, ROAS and CPA by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
   const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
     h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),
     h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
@@ -214,6 +221,9 @@ function overview(o, cur, model) {
   return h('div', { class: 'adp adx-sheet' + (isV7() ? ' adx-v7' : '') }, hero, pair, chart, more,
     client ? null : h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
 }
+/* the attributed source in words: "Triple Whale last click", or the platform's own count */
+const srcName = (o, model) => (o.model === 'platform' ? String(model) : /triple whale/i.test(model) ? String(model) : 'Triple Whale ' + String(model).toLowerCase());
+const nb = t => String(t || '').replace(/ /g, '\u00a0');
 const hostOf = u => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, ''); } catch { return String(u); } };
 /** Is this a lead ad? The ad row, its ad set or its campaign (a lead campaign's ads often carry no objective). */
 const leadOf = o => isLeadAd(o.ad) || isLeadAd(o.adset) || isLeadAd(o.campaign);
