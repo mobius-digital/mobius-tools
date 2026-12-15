@@ -4,9 +4,9 @@
    Reads: profit GET /api/client-pages?act=<brand id>. The team gets every page of the brand with its opens; a client
    login gets only the live ones, without who made them or how often they were opened (the worker and brandguard filter
    it; "See as client" filters here the same way).
-   2026-12-14 (later, Cole: "why don't these show up in Locus, what happened to the sidebar?"): Open shows the page
-   INSIDE Locus (#/reports/documents?doc=<token>), sidebar and all, in the same sandboxed frame r.html uses (scripts
-   run, no access to the Locus session). The public link stays for people with no login: Copy link. Opening in the app
+   2026-12-14 (later, Cole: "why don't these show up in the app, what happened to the sidebar?"): Open shows the page
+   INSIDE the app (#/reports/documents?doc=<token>), sidebar and all, in the same sandboxed frame r.html uses (scripts
+   run, no access to the app session). The public link stays for people with no login: Copy link. Opening in the app
    reads /api/client-page/:token?count=0, so the team looking does not add to "Opened".
    Writes: Turn off (team only) = POST /api/client-page/revoke { token }. The link then shows "This page is not
    available". Pushing a page again under the same slug turns it back on. */
@@ -85,7 +85,7 @@ async function copyLink(r) {
   catch { toast7({ text: 'Could not copy. The link: ' + r.url }); }
 }
 
-/** One page, inside Locus. */
+/** One page, inside the app. */
 async function viewer(el, ctx, d, r) {
   addStyles('rp7-doc', CSS);
   const back = () => { setParams({ doc: null }); render(el, ctx, d); };

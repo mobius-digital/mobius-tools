@@ -33,7 +33,7 @@ await ok('built, and Turn off is the revoke route', () => {
   const src = fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8');
   assert.ok(!/fetch\(/.test(src), 'no network call outside data.js');
 });
-await ok('open inside Locus: ?doc= reads one 32-hex token, anything else is the list', () => {
+await ok('open inside the app: ?doc= reads one 32-hex token, anything else is the list', () => {
   assert.equal(docOfQuery('doc=910bd3b2303b66b230b71a906816cda3'), '910bd3b2303b66b230b71a906816cda3');
   assert.equal(docOfQuery('x=1&doc=910bd3b2303b66b230b71a906816cda3&m=2'), '910bd3b2303b66b230b71a906816cda3');
   assert.equal(docOfQuery('doc=nope'), null); assert.equal(docOfQuery(''), null);
@@ -44,7 +44,7 @@ await ok('a fragment gets a standards document, a full page keeps its own, both 
   const full = pageDoc('<!DOCTYPE html><html><head><title>x</title></head><body></body></html>');
   assert.equal((full.match(/<!doctype/gi) || []).length, 1); assert.match(full, /<head><script>/);
 });
-await ok('inside Locus the page runs sandboxed without same-origin, and the team opening it is not counted', () => {
+await ok('inside the app the page runs sandboxed without same-origin, and the team opening it is not counted', () => {
   const src = fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8');
   assert.match(src, /sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads'/);
   assert.ok(!/allow-same-origin/.test(src));
