@@ -3698,9 +3698,28 @@ async function clientThreadFor(env, acct, date, data, today = null) {
   const a = day?.a;
   if (!a || a.sales == null) return null;
   const channels = await clientChannelsFor(env, acct, date, a).catch(e => { console.log(`client thread ${acct.name}: ${e.message}`); return []; });
+  const sales = await salesByChannel(env, acct, date, a).catch(e => { console.log(`client thread sales ${acct.name}: ${e.message}`); return null; });
   /* Round 2 (2026-12-09): one block per platform (Ad spend, Attributed sales, orders, cost per order). Profit and the
-     new-customer rates left the client thread with it. */
-  return threadCard({ currency: acct.currency, channels, date, today: today || localDate(acct.tz || BRIEF_TZ) });
+     new-customer rates left the client thread with it. 2026-12-15: sales by channel on top (the daily shows the total). */
+  return threadCard({ currency: acct.currency, channels, sales, date, today: today || localDate(acct.tz || BRIEF_TZ) });
+}
+/** The day's sales split by channel for the thread: the online store, each other Shopify channel the brand has
+ *  (dailyChannelsFor), the rest of the store as "Other store sales", then Amazon. Adds up to the daily's Sales. */
+async function salesByChannel(env, acct, date, a) {
+  const amz = await amazonOrdersByDay(env, acct, date.slice(0, 8) + '01', date).catch(() => null);
+  const amzMonth = amazonSum(amz, date.slice(0, 8) + '01', date);
+  const ch = await dailyChannelsFor(env, acct, date, { amz, amzMonth, weekFrom: date }).catch(() => ({ web: null, extra: [] }));
+  const store = a.sales || 0, rows = [];
+  const shop = (ch.extra || []).filter(c => c.id !== 'amazon' && (c.day?.sales || 0) > 0).map(c => ({ label: c.label, sales: c.day.sales }));
+  const web = ch.web ? (ch.web[date] ?? null) : null;
+  if (web != null) {
+    rows.push({ label: 'Online store', sales: web }, ...shop);
+    const rest = store - web - shop.reduce((n, c) => n + c.sales, 0);
+    if (rest >= 1) rows.push({ label: 'Other store sales', sales: rest });
+  } else rows.push({ label: 'Store', sales: store });
+  const az = amz?.[date]?.sales || 0;
+  if (az > 0) rows.push({ label: 'Amazon', sales: az });
+  return { total: store + az, rows };
 }
 /* WHERE THE CHANNEL NUMBERS COME FROM (nothing invented; a number Locus does not hold is a row left out):
    spend = the platform's (Meta from Meta's own API via briefData, the rest from Triple Whale's per-platform spend
@@ -3823,14 +3842,15 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
   /* SALES = THE ONLINE STORE, OTHER CHANNELS ON THEIR OWN LINES (2026-12-09, dailychannels.js). When Shopify's online
      store split covers the whole month so far, Sales, MER and the week are the online store's; else the whole store.
      The brand's other channels (Brand settings > Daily channels) each get a short line under Sales. */
-  const ch = await dailyChannelsFor(env, acct, date, { amz, amzMonth, weekFrom: wk }).catch(() => ({ scope: 'all', web: null, extra: [] }));
-  const W = ch.web, spendOf = dt => days.find(x => x.date === dt)?.a?.spend ?? null;
-  const salesOf = x => (W ? (W[x.date] ?? 0) : (x.a.sales || 0));
-  const webDay = W ? (W[date] ?? null) : null, webMonth = W ? days.reduce((n, x) => n + (W[x.date] || 0), 0) : null;
+  /* MER IS THE TOTAL (Cole, 2026-12-15): Sales = every channel = the whole Shopify store (online store, TikTok Shop,
+     draft orders, in person...) + Amazon, over all ad spend; Triple Whale's blended number. The split by channel is
+     in the thread (clientThreadFor), never on the daily. */
+  const amzOf = dt => amz?.[dt]?.sales || 0;
+  const salesOf = x => (x.a.sales || 0) + amzOf(x.date);
   /* new PAYING customers (paidOrdersOnly at sync), for CAC = all ad spend / new customers; null when a day has none synced */
   const newSum = list => (list.length && list.every(x => x.a?.new_orders != null) ? list.reduce((n, x) => n + x.a.new_orders, 0) : null);
-  const daySales = W ? webDay : (day?.a?.sales ?? null);
-  const dayMer = W ? (webDay != null && spendOf(date) > 0 ? webDay / spendOf(date) : null) : (day?.a?.mer ?? null);
+  const daySales = day ? salesOf(day) : null;
+  const dayMer = daySales != null && day.a.spend > 0 ? daySales / day.a.spend : null;
   let week = null;
   const inWeek = days.filter(x => x.date >= wk);
   if (inWeek.length) {
@@ -3842,24 +3862,23 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
       const prevEnd = addDays(mStart, -1);
       const pd = await briefData(env, acct, prevEnd).catch(() => null);
       const pDays = (pd?.days || []).filter(x => x.a?.sales != null && x.date >= wk && x.date <= prevEnd);
-      let pWeb = null;
-      if (W) { const sd = await storeDaily(env, acct, wk, prevEnd, { web: { from: wk, to: prevEnd } }).catch(() => null); if (sd?.scope === 'web') pWeb = Object.fromEntries(sd.days.map(d => [d.date, d.sales])); }
-      /* the online store's week needs the online store split for those days too; without it the week is left out */
-      if (!pd || (W && !pWeb)) week = null;
-      else for (const x of pDays) { week.sales += W ? (pWeb[x.date] || 0) : (x.a.sales || 0); week.spend += x.a.spend || 0; week.plan += x.f?.sales || 0; week.spend_plan += x.f?.spend || 0; }
-      const pn = newSum(pDays); week.new_cust = week.new_cust == null || pn == null ? null : week.new_cust + pn;
+      if (!pd) week = null;
+      else {
+        for (const x of pDays) { week.sales += salesOf(x); week.spend += x.a.spend || 0; week.plan += x.f?.sales || 0; week.spend_plan += x.f?.spend || 0; }
+        const pn = newSum(pDays); week.new_cust = week.new_cust == null || pn == null ? null : week.new_cust + pn;
+      }
     }
   }
   if (week) week.from = wk;
   const input = {
-    extra: ch.extra, scope: W ? 'web' : null,
+    extra: [], scope: 'total',
     goal_mer: goalMer(data, acct), break_even: breakEvenOf(acct),
     changes: changeLines(chRows, acct.currency), updates_url: UPDATES_URL(acct.act_id),
     brand: acct.name, date, currency: acct.currency,
     day: { sales: daySales, spend: day?.a?.spend ?? null, mer: dayMer, amer: day?.a?.amer ?? null, plan: day?.f?.sales ?? null, plan_mer: day?.f?.mer ?? null, spend_plan: day?.f?.spend ?? null, new_cust: day?.a?.new_orders ?? null },
     week,
     /* "plan" = the plan TO DATE (the month's sales goal split evenly, the days so far), not the whole month's. */
-    month: { ym: monthOf(date), sales: W ? webMonth : days.length ? mtd : (data?.mtd?.sales ?? null),
+    month: { ym: monthOf(date), sales: days.length ? days.reduce((n, x) => n + salesOf(x), 0) : (data?.mtd?.sales ?? null),
       plan: days.some(x => x.f?.sales != null) ? days.reduce((n, x) => n + (x.f?.sales || 0), 0) : (data?.mtd?.sales_f ?? null),
       spend: days.length ? days.reduce((n, x) => n + (x.a.spend || 0), 0) : (data?.mtd?.spend ?? null),
       spend_plan: days.some(x => x.f?.spend != null) ? days.reduce((n, x) => n + (x.f?.spend || 0), 0) : null,
