@@ -10,7 +10,8 @@ const CSS = `
 .mr .num small{font-family:var(--sans);font-weight:500;font-size:var(--t2);opacity:.62;letter-spacing:0;margin-left:1px}
 .mr .g{color:var(--good)}.mr .b{color:var(--bad)}
 .mr .lab{font-size:var(--t1);font-weight:600;color:var(--muted)}
-.mr button{font:inherit;color:inherit;border:1px solid transparent;background:none;cursor:pointer}
+.mr button:not(.l7-btn){font:inherit;color:inherit;border:1px solid transparent;background:none;cursor:pointer}
+.mr button.l7-btn{font-family:inherit;cursor:pointer}
 .mr :is(button,a,[tabindex]):focus-visible{outline:2px solid var(--ink);outline-offset:3px}
 
 .mr-hero{position:relative;border-radius:var(--r1);overflow:hidden;background:var(--glow-ground);box-shadow:var(--sh-card);color:var(--hero-ink);padding:28px 32px 30px;isolation:isolate}
