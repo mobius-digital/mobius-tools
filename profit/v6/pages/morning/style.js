@@ -116,10 +116,6 @@ button.mr-card:active{transform:scale(.985)}
 .mr-flag .ft small{display:block;font-weight:500;color:var(--muted);font-size:var(--t1);margin-top:2px}
 .mr-flag .ft .why{display:block;font-weight:500;color:var(--ink-2);font-size:var(--t1);margin-top:2px}
 .mr-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.mr-btn{min-height:40px;padding:0 16px;border-radius:var(--pill);background:var(--btn-a);border:1px solid color-mix(in oklab,var(--ink) 13%,transparent)!important;font-weight:600;font-size:var(--t2);transition:transform var(--d-press) var(--ease-out),background var(--d-fast)}
-.mr-btn:active{transform:scale(.97);background:var(--btn-b)}
-.mr-btn.pri{background:var(--ember);color:var(--on-ember);border-color:var(--ember-lo)!important}
-.mr-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
 .mr-flag.done .mk{background:var(--muted);box-shadow:0 0 0 4px var(--tile-b)}
 .mr-flag.done .ft{color:var(--muted)}
 .mr-flag .state{font-size:var(--t1);color:var(--muted);text-align:right}
@@ -189,7 +185,7 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-row .go{color:var(--muted);font-weight:700;flex:none}
 .mr-lst li:has(.mr-row){padding:4px 0}
 .mr-yn{display:flex;gap:8px}
-.mr-yn .mr-btn{min-width:64px}
+.mr-yn .l7-btn{min-width:64px}
 .mr-said{display:grid;gap:6px;justify-items:end;text-align:right;max-width:340px}
 .mr-said .cl{font-size:var(--t1);color:var(--ink-2)}
 .mr-said q{font-style:italic}
@@ -216,9 +212,9 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-adwrap .mr-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
 .l7-sheet.full .mr-adwrap{grid-template-columns:minmax(0,460px) minmax(0,1fr)}
 .mr-shfoot{display:flex;gap:10px;flex-wrap:wrap}
-.mr-shfoot a.mr-btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
-.mr-shfoot a.mr-btn.pri{color:var(--on-ember)}
-.mr-btn.red{background:var(--bad);color:#fff;border-color:var(--bad)!important}
+.mr-shfoot a.l7-btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.mr-shfoot a.l7-btn.yes{color:var(--on-ember)}
+.mr .l7-btn.red{background:var(--bad);color:#fff;border-color:var(--bad)!important}
 .mr-cs-tools{display:flex;align-items:center;gap:10px}
 .mr-cs-camp{padding:10px 0;border-top:1px solid var(--line)}
 .mr-cs-camp:first-child{border-top:0}
@@ -247,7 +243,7 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-shfoot{margin-top:24px;display:flex;justify-content:flex-end}
 
 /* 2026-12-09: Send to clients (the first section), the sheet's number cards, the day cards, the campaigns cards */
-.mr-cl .mr-sech .mr-btn{margin-left:auto}
+.mr-cl .mr-sech .l7-btn{margin-left:auto}
 .mr-cl-from{margin:0 4px 4px;color:var(--ink-2)}
 .mr-cl-from.warn{color:var(--bad)}
 .mr-cl-day{margin:0 4px 14px;color:var(--muted);font-size:var(--t1)}
@@ -332,14 +328,14 @@ button.mr-ad.tap:active{transform:scale(.985)}
   .mr-calls li{grid-template-columns:1fr}
   .mr-said{justify-items:start;text-align:left}
   .mr-cl-grid{grid-template-columns:minmax(0,1fr)}
-  .mr-cl .mr-sech .mr-btn{margin-left:0;width:100%;min-height:44px}
-  .mr-cl-go .mr-btn{flex:1;min-height:44px}
+  .mr-cl .mr-sech .l7-btn{margin-left:0;width:100%;min-height:44px}
+  .mr-cl-go .l7-btn{flex:1;min-height:44px}
   .mr-mc{grid-template-columns:minmax(0,1fr)}
   .mr-days{grid-template-columns:repeat(2,minmax(0,1fr))}
   .mr-cs-sum{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .mr-cs-sum b{font-size:var(--t2)}
   .mr-dl-go{width:100%}
-  .mr-dl-go .mr-btn{flex:1;min-height:44px}
+  .mr-dl-go .l7-btn{flex:1;min-height:44px}
   .mr-sech .mr-sendall{margin-left:0;width:100%;min-height:44px}
 }
 
@@ -353,7 +349,7 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-dl{display:grid;gap:8px;padding:12px 20px 16px;border-top:1px solid var(--line)}
 .mr-dl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mr-dl-go{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
-.mr-btn.sm{min-height:36px;padding:0 12px;font-size:var(--t1)}
+.mr .l7-btn.sm{height:36px;padding:0 12px;font-size:var(--t1)}
 .mr-dl textarea,.mr-dlb textarea{font:inherit;font-size:var(--t2);color:var(--ink);background:var(--surface,transparent);border:1px solid color-mix(in oklab,var(--ink) 18%,transparent);border-radius:10px;padding:8px 10px;width:100%;resize:vertical}
 .mr-sech .mr-sendall{margin-left:auto;align-self:center}
 .mr-dl-only{margin-top:20px}
@@ -402,7 +398,7 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-sk-thread{margin-left:44px;padding:10px 0 4px 12px;border-left:2px solid var(--sk-line)}
 .mr-sk-thread[hidden]{display:none}
 .mr-sk-msg.note{padding-top:10px;border-top:1px solid #F0F0F0}
-.mr-dlb .mr-cl-go .mr-btn{white-space:nowrap}
+.mr-dlb .mr-cl-go .l7-btn{white-space:nowrap}
 .mr-sk :is(button,a):focus-visible{outline:2px solid #1264A3;outline-offset:2px}
 @media (max-width:640px){.mr-sk{padding:12px 12px 8px}.mr-sk-thread{margin-left:0}.mr-sk-fl{gap:8px 12px}.mr-sk-hd{font-size:17px}}
 /* the sparkline's hover box sits beside the guide (kit/hovertip.js) */

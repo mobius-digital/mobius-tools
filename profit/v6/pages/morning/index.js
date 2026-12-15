@@ -192,7 +192,7 @@ function openBrand(b, from) {
     h('div', { class: 'mr-shs mr-threel', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' },
       lst('Launches today', (b.launches_today || []).map(x => [x.title, [x.ads != null ? x.ads + ' ' + M.plural(x.ads, 'ads') : null, x.state].filter(Boolean).join(' · '), brand && x.id ? M.cardHref(brand.slug, x.id) : null]), 'Nothing launches today.'),
       lst('Client asks open', (b.asks_open || []).map(x => ['“' + x.text + '”', [x.channel, x.who, x.hours != null ? x.hours + ' hours' : null].filter(Boolean).join(' · '), x.link || null, true]), 'No client is waiting.')),
-    brand ? h('div', { class: 'mr-shfoot' }, h('a', { class: 'mr-btn', style: 'display:inline-flex;align-items:center;text-decoration:none', href: `#/brand/${encodeURIComponent(brand.slug)}/home/index` }, 'Open ' + b.name)) : null);
+    brand ? h('div', { class: 'mr-shfoot' }, h('a', { class: 'l7-btn', style: 'display:inline-flex;align-items:center;text-decoration:none', href: `#/brand/${encodeURIComponent(brand.slug)}/home/index` }, 'Open ' + b.name)) : null);
   if (from && from.focus) from.focus();   // Escape puts focus back on the card
   const s = sheet7({ title: b.name, body, wide: true, expand: true });
   s.el.classList.add('mr-sheet');
@@ -230,9 +230,9 @@ async function openAd(a, i, b) {
     h('div', { class: 'mr-adwrap' }, pic,
       h('div', { class: 'mr-facts' }, [['Spend', M.money(a.spend)], ['Sales', M.int(a.sales)], ['Per sale', M.money(a.cps)], ['Sales value', M.money(a.revenue)], ['ROAS', roas == null ? M.DASH : M.xx(roas)]].map(([l, v]) => h('div', null, h('span', null, l), h('b', null, v))))),
     h('p', { class: 'mr-note' }, 'Sales are Triple Whale last click, yesterday. Spend is ' + (meta ? 'Meta' : M.platformWord(a.platform)) + '.'),
-    h('div', { class: 'mr-shfoot' }, brand && meta ? h('a', { class: 'mr-btn pri', href: adsHref(brand, 'ad=' + encodeURIComponent(a.ad_id)) }, 'Open the ad in Ads') : null,
+    h('div', { class: 'mr-shfoot' }, brand && meta ? h('a', { class: 'l7-btn yes', href: adsHref(brand, 'ad=' + encodeURIComponent(a.ad_id)) }, 'Open the ad in Ads') : null,
       setBtn = brand && meta && a.adset_id ? setLink(brand, a.adset_id) : null,
-      brand && !meta ? h('a', { class: 'mr-btn', href: `#/brand/${encodeURIComponent(brand.slug)}/ads/${encodeURIComponent(a.platform)}` }, 'Open ' + M.platformWord(a.platform) + ' in Ads') : null));
+      brand && !meta ? h('a', { class: 'l7-btn', href: `#/brand/${encodeURIComponent(brand.slug)}/ads/${encodeURIComponent(a.platform)}` }, 'Open ' + M.platformWord(a.platform) + ' in Ads') : null));
   const s = sheet7({ title: a.name, body, wide: true, expand: true }); s.el.classList.add('mr-sheet');
   if (!meta || !brand) return;
   try {
@@ -266,7 +266,7 @@ async function openShared(a, brand) {
   const val = g => (g && g.value != null && isFinite(+g.value) ? +g.value : null);
   openAdPanel({ ad, adset, campaign, siblings: [], goal: val(gr), goalCost: val(gc), brand, win, model: 'lastPlatformClick' });
 }
-const setLink = (brand, id) => h('a', { class: 'mr-btn', href: adsHref(brand, 'row=' + encodeURIComponent(id)) }, 'Open its ad set');
+const setLink = (brand, id) => h('a', { class: 'l7-btn', href: adsHref(brand, 'row=' + encodeURIComponent(id)) }, 'Open its ad set');
 const LIVE = new Map();
 async function readLive(brand) {
   const hit = LIVE.get(brand.id);
@@ -302,9 +302,9 @@ function flagRow(f) {
     const u = h('button', { type: 'button', class: 'mr-link' }, 'Undo'); u.addEventListener('click', () => setState(f, 'morning.undo', {}, 'Undone.')); st.append(u);
     row.append(st);
   } else {
-    const mine = h('button', { type: 'button', class: 'mr-btn' }, 'Mine');
+    const mine = h('button', { type: 'button', class: 'l7-btn' }, 'Mine');
     mine.addEventListener('click', e => { e.stopPropagation(); mine.disabled = true; setState(f, 'morning.mine', { title: (f.brand ? f.brand + ': ' : '') + f.title, notes: [f.facts, f.why, f.link].filter(Boolean).join('\n') }, 'On The List.').finally(() => { mine.disabled = false; }); });
-    const hand = h('button', { type: 'button', class: 'mr-btn', 'aria-haspopup': 'dialog' }, 'Hand off');
+    const hand = h('button', { type: 'button', class: 'l7-btn', 'aria-haspopup': 'dialog' }, 'Hand off');
     hand.addEventListener('click', e => { e.stopPropagation(); handOff(f, row, hand); });
     row.append(h('div', { class: 'mr-btns' }, mine, hand));
   }
@@ -323,7 +323,7 @@ function handOff(f, row, btn) {
   const paint = focusSel => {
     const person = people.find(p => p.name === who) || null, route = M.routeOf(f, person), date = M.dueDate(DATA.today, due);
     const msg = person ? M.messageOf(f, { person: person.name, ask, due: date }) : '';
-    const send = h('button', { type: 'button', class: 'mr-btn pri', disabled: !person || !ask.trim() }, 'Send');
+    const send = h('button', { type: 'button', class: 'l7-btn yes', disabled: !person || !ask.trim() }, 'Send');
     const note = h('textarea', { 'aria-label': 'The ask', rows: '2' }); note.value = ask;
     note.addEventListener('input', () => { ask = note.value; const m = el.querySelector('.mr-msg'); if (m && person) m.textContent = M.messageOf(f, { person: person.name, ask, due: date }); send.disabled = !person || !ask.trim(); });
     el.replaceChildren(...keep(h('h4', null, 'Hand this off'), h('p', { class: 'about' }, (f.brand ? f.brand + ': ' : '') + f.title),
@@ -342,7 +342,7 @@ function handOff(f, row, btn) {
         closePop(false); redrawFlags();
         if (route && route.via === 'message' && navigator.clipboard) { try { await navigator.clipboard.writeText(msg); } catch {} }
         toast7({ text: route && route.via === 'message' ? `Saved. The message for ${person.name} is copied; send it yourself.` : `Sent to ${person.name}.`, undo: () => setState(f, 'morning.undo', {}, 'Undone.') });
-      } catch (e) { err = 'Not sent: ' + errText(e); paint('.mr-btn.pri'); }
+      } catch (e) { err = 'Not sent: ' + errText(e); paint('.l7-btn.yes'); }
     });
     const fx = el.querySelector(focusSel || '[data-p]') || el.querySelector('button'); if (el.isConnected) place(); if (fx) fx.focus({ preventScroll: true });
   };
