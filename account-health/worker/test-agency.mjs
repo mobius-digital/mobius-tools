@@ -55,6 +55,8 @@ const getSetting = k => { const r = db.prepare(`SELECT value FROM settings WHERE
 setSetting('clientUsers', { 'nick@alpha.com': { brands: ['brand_alpha'], name: 'Nick' } });
 setSetting(`clientAsk:${LAST_M}-09:nick@alpha.com`, { n: 3, cost: 0.02 });
 setSetting('userBrands', { 'noma@go-mobius-digital.com': ['brand_beta'] });
+/* 2026-12-15: workload reads Locus tasks by default; these checks cover the Asana read behind workloadSource. Locus side: test-tasks-v2.mjs. */
+setSetting('workloadSource', 'asana');
 
 /* ---------------- tokens and mocks ---------------- */
 const SECRET = 'test-session-secret';

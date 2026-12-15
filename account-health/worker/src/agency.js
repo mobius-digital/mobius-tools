@@ -294,7 +294,42 @@ export function rosterWord(team, name) {
   return team.find(m => m.key && m.key.length >= 3 && words.some(w => w === m.key || (m.key.length >= 4 && w.startsWith(m.key))))?.key || null;
 }
 
-export async function workload(env,{ only = null, fresh = false } = {}) {
+/* 2026-12-15 (tasks v2, Cole: Asana is going away, tasks live in Locus): the workload reads Locus tasks (p_action,
+   open) in the same shape the Team page reads. settings workloadSource = "asana" puts the Asana read back. Tasks with
+   no date sit in `undated` (they count in n; nobody's work hides because it has no date). Late = due before today. */
+export async function workload(env, opts = {}) {
+  const raw = (await env.DB.prepare(`SELECT value FROM settings WHERE key = 'workloadSource'`).first().catch(() => null))?.value;
+  return /asana/i.test(raw || '') ? { ...(await workloadAsana(env, opts)), source: 'asana' } : workloadLocus(env, opts);
+}
+export async function workloadLocus(env, { only = null } = {}) {
+  await ensureActions(env);
+  const today = central();
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
+  const last = week[6];
+  const [book, team] = await Promise.all([brandBook(env), teamBook(env)]);
+  const people = {};
+  const blank = (key, name, extra = {}) => ({ key, name, overdue: [], undated: [], days: Object.fromEntries(week.map(x => [x, []])), n: 0, ...extra });
+  for (const m of team) people['team:' + m.key] = blank('team:' + m.key, m.name);
+  const open = await rows(env, `SELECT id, act_id, text, owner, due, kind, source FROM p_action WHERE status = 'open'`);
+  for (const t of open) {
+    const b = t.act_id ? (book.idOf[t.act_id] || t.act_id) : '';
+    if (only && b && !only.has(b)) continue;
+    if (t.due && t.due > last) continue;
+    const mate = t.owner ? (whoIs(team, t.owner) || rosterWord(team, t.owner)) : null;
+    const p = !t.owner ? (people.none ||= blank('none', 'Not assigned'))
+      : mate ? people['team:' + mate]
+      : t.kind === 'client_owes' || /client/i.test(t.owner) ? (people.client ||= blank('client', 'Assigned to the client', { client: true }))
+      : (people['other:' + t.owner.toLowerCase()] ||= blank('other:' + t.owner.toLowerCase(), t.owner));
+    const task = { id: t.id, name: t.text, brand: b, brand_name: b ? (book.name[b] || '') : '', due: t.due || '', url: `https://mobiuslocus.com/profit/v6/#/agency/all/tasks/index?item=${encodeURIComponent(t.id)}`, section: '', late: !!t.due && t.due < today, source: 'locus' };
+    if (!t.due) p.undated.push(task); else if (task.late) p.overdue.push(task); else p.days[t.due].push(task);
+    p.n++;
+  }
+  const list = Object.values(people).map(p => ({ ...p, overdue: p.overdue.sort((x, y) => x.due.localeCompare(y.due)), late: p.overdue.length }))
+    .sort((a, b) => (a.key === 'none') - (b.key === 'none') || (a.key === 'client') - (b.key === 'client') || b.n - a.n || a.name.localeCompare(b.name));
+  const brands = [...new Set(open.map(t => book.idOf[t.act_id] || t.act_id).filter(b => b && book.name[b] && (!only || only.has(b))))].map(b => ({ id: b, name: book.name[b] })).sort((a, b) => a.name.localeCompare(b.name));
+  return { as_of: new Date().toISOString(), today, week, roster: true, source: 'locus', people: list, brands, errors: [], total: list.reduce((s, p) => s + p.n, 0) };
+}
+async function workloadAsana(env, { only = null, fresh = false } = {}) {
   const today = central();
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const last = week[6], oldest = addDays(today, -OVERDUE_DAYS);
@@ -641,7 +676,7 @@ export async function handleAgency(request, env, path, json, d) {
   const url = new URL(request.url);
   const fresh = url.searchParams.get('fresh') === '1';
 
-  /* Team workload: every open Asana task due this week or overdue, by person, across the brands (team). */
+  /* Team workload: every open Locus task due this week, late or with no date, by person, across the brands (team). */
   if (path === '/api/agency/workload' && request.method === 'GET') {
     const email = await d.sessionEmail(env, request).catch(() => null);
     const only = await d.brandsFor(env, email).catch(() => null);

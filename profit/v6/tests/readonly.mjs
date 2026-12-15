@@ -133,6 +133,8 @@ const ALLOWED = {
   'mywork.done':  { worker: 'ah', method: 'PUT',  path: '/api/mywork/done' },
   'mywork.plan':  { worker: 'ah', method: 'POST', path: '/api/mywork/plan' },
   'actions.add':  { worker: 'ah', method: 'POST', path: '/api/actions' },
+  'actions.edit': { worker: 'ah', method: 'POST', path: '/api/actions/edit' },
+  'mywork.wrap':  { worker: 'ah', method: 'POST', path: '/api/mywork/wrap' },
   'backoffice.fixed': { worker: 'ah', method: 'POST', path: '/api/backoffice/error/fixed' },
   'backoffice.rollback': { worker: 'ah', method: 'POST', path: '/api/backoffice/rollback' },
   'backoffice.labs': { worker: 'ah', method: 'PUT', path: '/api/backoffice/labs' },

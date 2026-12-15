@@ -83,7 +83,7 @@ export const AREAS = ['ads', 'email', 'organic', 'site', 'ops', 'client'];
 export const AREA_RULE = `area = the part of the business the task touches: ads (paid ads: budgets, launches, naming, audiences, creative in the account), email (flows, campaigns, Klaviyo, SMS), organic (social posts, creators, community), site (discounts, pages, offers, the theme, checkout), ops (admin, setup, docs, billing, Amazon listings, anything internal), client (sending or sharing something with the client, a call with them). '' when none fits.`;
 const areaOf = a => AREAS.includes(a) ? a : (a === '' ? '' : null);
 const HAIKU = 'claude-haiku-5-5';
-const SOURCES = ['meeting', 'monday', 'today', 'strategist', 'manual'];
+const SOURCES = ['meeting', 'monday', 'today', 'strategist', 'manual', 'checkin'];
 const now = () => new Date().toISOString();
 const clean = (s, n) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
 const sEsc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -426,6 +426,30 @@ export async function handleReaction(env, d, ev) {
 }
 
 /* ---------- routes ---------- */
+/* A task given to someone else (2026-12-15, tasks v2): one Slack DM to its new owner, so a hand-off is never silent.
+   Never for a task you give yourself, never for a person with no Slack id. Switch: settings jobOn:assignDm = 'off'.
+   Answers 'sent', 'skipped' or the Slack error; a failure never fails the write. */
+export async function assignDm(env, d, item, whoEmail) {
+  try {
+    if (!item || !item.owner || item.status !== 'open') return 'skipped';
+    const me = ROSTER.find(r => r.email && r.email.toLowerCase() === String(whoEmail || '').toLowerCase());
+    if (me && me.name.toLowerCase() === item.owner.toLowerCase()) return 'skipped';
+    if ((await getSetting(env, 'jobOn:assignDm')) === 'off' || !d.slackApi) return 'skipped';
+    const { slackIdOf } = await import('./morningcard.js');
+    const uid = await slackIdOf(env, d, item.owner);
+    if (!uid) return 'skipped';
+    const brand = item.act_id ? ((await d.listBrands(env).catch(() => [])).find(b => b.act_id === item.act_id) || {}).name : '';
+    const from = me ? me.name : 'Someone on the team';
+    const due = item.due ? `, due ${md(item.due)}` : '';
+    const link = `${LOCUS}v6/#/agency/all/tasks/index?item=${encodeURIComponent(item.id)}`;
+    const text = `${from} gave you a task${brand ? ` for ${brand}` : ''}: ${item.text}${due}`;
+    const r = await d.slackApi(env, 'chat.postMessage', { channel: uid, text, unfurl_links: false, blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: `*${sEsc(from)} gave you a task*${brand ? ` for ${sEsc(brand)}` : ''}\n${sEsc(item.text)}${due}` } },
+      { type: 'actions', elements: [{ type: 'button', action_id: 'noop_open_task', text: { type: 'plain_text', text: 'Open in Locus' }, url: link }] }] });
+    return r && r.ok ? 'sent' : (r && r.error) || 'failed';
+  } catch (e) { return e.message || 'failed'; }
+}
+
 export async function handleActions(request, env, url, path, json, d) {
   if (path !== '/api/actions' && !path.startsWith('/api/actions/')) return null;
   if (!(await d.isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
@@ -449,10 +473,16 @@ export async function handleActions(request, env, url, path, json, d) {
     if (path === '/api/actions') {
       const act = String(body.act || body.act_id || '');
       if (act && !(await d.listBrands(env)).some(b => b.act_id === act)) return json({ error: 'No such brand.' }, 400);
-      return json({ ok: true, item: await addAction(env, { ...body, act, created_by: who }) });
+      const item = await addAction(env, { ...body, act, created_by: who });
+      return json({ ok: true, item, dm: await assignDm(env, d, item, who) });
     }
     if (path === '/api/actions/done') return json({ ok: true, item: await markDone(env, body.id, body.done !== false, { by: who, how: 'tick' }) });
-    if (path === '/api/actions/edit') return json({ ok: true, item: await editAction(env, body.id, body) });
+    if (path === '/api/actions/edit') {
+      const was = await env.DB.prepare(`SELECT owner FROM p_action WHERE id = ?1`).bind(String(body.id || '')).first().catch(() => null);
+      const item = await editAction(env, body.id, body);
+      const moved = was && item.status === 'open' && (item.owner || '').toLowerCase() !== (was.owner || '').toLowerCase();
+      return json({ ok: true, item, dm: moved ? await assignDm(env, d, item, who) : 'skipped' });
+    }
     if (path === '/api/actions/quick') {
       const brands = await d.listBrands(env);
       const p = await parseQuick(env, d, body.text, { act: brands.some(b => b.act_id === body.act) ? body.act : '' });

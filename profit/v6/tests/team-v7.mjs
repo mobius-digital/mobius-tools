@@ -6,10 +6,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done } from './_fixtures.mjs';
-import { teamModel } from '../pages/team/reads.js';
+import { teamModel, taskHref, planLine, boardRows, sourceWords, OWN } from '../pages/team/reads.js';
 import { sampleTeam } from '../pages/team/sample.js';
 import { boardFor } from '../pages/creative/reads.js';
-import { matcher, joinTeam, stateOf, answerLine, loadOf, waitingGroups, cardHref, safeUrl, ACTIVE } from '../pages/team/team7-model.js';
+import { matcher, joinTeam, stateOf, answerLine, answerParts, scaleOf, loadOf, waitingGroups, cardHref, safeUrl, ACTIVE } from '../pages/team/team7-model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -33,7 +33,7 @@ await ok('join: sample overlap lands on the Asana people; only active cards coun
   const j = joinTeam(m, board);
   assert.equal(j.cardsOk, true);
   const by = n => j.people.find(p => p.name === n);
-  for (const n of ['Riley Chen', 'Casey Brooks', 'Sam Rivera']) assert.ok(by(n) && by(n).asana && by(n).nCards > 0, n);
+  for (const n of ['Riley Chen', 'Casey Brooks', 'Sam Rivera']) assert.ok(by(n) && by(n).listed && by(n).nCards > 0, n);
   assert.ok(j.people.every(p => p.cards.every(c => ACTIVE.has(c.board))), 'no live or off cards');
   const jordan = by('Jordan Lee');
   assert.ok(jordan.cards.every(c => !['live', 'off'].includes(c.board)));
@@ -48,7 +48,7 @@ await ok('join: sample overlap lands on the Asana people; only active cards coun
 await ok('join: a card owner nobody in Asana matches still gets a row; an empty board or none still draws', () => {
   const j = joinTeam(m, { cards: [{ id: 'c1', num: '1', title: 'X', board: 'making', assignee: 'Morgan Vale', open_notes: 3 }, { id: 'c2', num: '2', title: 'Y', board: 'live', assignee: 'Morgan Vale', open_notes: 9 }] });
   const mv = j.people.find(p => p.name === 'Morgan Vale');
-  assert.ok(mv && !mv.asana);
+  assert.ok(mv && !mv.listed); assert.deepEqual(mv.undated, []);
   assert.equal(mv.nCards, 1); assert.equal(mv.notes, 3); assert.equal(mv.n, 0);
   assert.equal(mv.days.length, 7);
   const none = joinTeam(m, null);
@@ -72,9 +72,15 @@ await ok('state answers who has too much: Over the line first (with its late cou
   assert.ok(new Set(j.people.map(p => p.state.text.split(',')[0])).size > 1, 'the column tells people apart');
 });
 
-await ok('load bar: share of the week line, over at the line, a huge count keeps the bar inside its track', () => {
-  assert.deepEqual(loadOf({ n: 5, late: 1 }, 10), { n: 5, late: 1, share: 0.5, line: 1, over: false });
-  const at = loadOf({ n: 10 }, 10); assert.equal(at.over, true); assert.equal(at.share, 1);
+await ok('load bar: one shared scale, the tick at the same x on every row, an over bar runs past it', () => {
+  assert.equal(scaleOf([{ n: 3 }, { n: 5 }], 10), 13, 'room past the line when nobody is over');
+  assert.equal(scaleOf([{ n: 3 }, { n: 20 }], 10), 20);
+  assert.deepEqual(loadOf({ n: 5, late: 1 }, 10, 20), { n: 5, late: 1, share: 0.25, line: 0.5, over: false });
+  const ppl = [{ n: 11 }, { n: 7 }, { n: 2 }], sc = scaleOf(ppl, 10);
+  const L = ppl.map(p => loadOf(p, 10, sc));
+  assert.ok(L.every(x => x.line === L[0].line), 'same tick on every row');
+  assert.ok(L[0].share > L[0].line && L[0].over, 'over runs past the tick');
+  assert.ok(L[1].share < L[1].line);
   const big = loadOf({ n: 400, late: 12 }, 10); assert.equal(big.share, 1); assert.equal(big.line, 0.025); assert.equal(big.over, true);
   assert.equal(loadOf({}, 10).share, 0);
 });
@@ -83,9 +89,12 @@ await ok('answer line names the busiest, who else is over, late work and the no 
   const j = joinTeam(m, board);
   const a = answerLine(m, j, m.busy);
   const top = j.people[0];
-  assert.ok(a.startsWith(`Casey has ${top.n} open tasks${top.late ? ` and ${top.late} late` : ''}.`), a);
+  assert.ok(a.startsWith(`Casey is over the line: ${top.n} tasks${top.late ? `, ${top.late} late` : ''}. 3 of 5 planned today, 1 out.`), a);
+  assert.equal(answerParts(m, j, m.busy)[0], `Casey is over the line: ${top.n} tasks${top.late ? `, ${top.late} late` : ''}.`, 'the lead is the over-the-line sentence');
+  assert.match(answerParts(m, joinTeam({ ...m, people: m.people.filter(p => p.n < 10) }, board), 10)[0], /^Nobody is over the line\. \w+ has the most: /);
   if (j.people.slice(1).some(p => p.late && p.n < m.busy)) assert.match(a, /Riley[^.]* late work\./);
-  assert.match(a, /2 tasks have no owner\.$/);
+  assert.match(a, /3 tasks have no owner\.$/, 'undated work with no owner counts too');
+  assert.ok(!/planned today/.test(answerLine({ ...m, checkin: null }, j, m.busy)), 'no check-in answer: no plan sentence');
   assert.ok(!a.includes(String.fromCharCode(8212)) && !a.includes('!'), 'no long dash, no exclamation mark');
 });
 
@@ -110,7 +119,9 @@ await ok('the old look is untouched: index.js hands off only behind isV7; the ne
   assert.match(idx, /if \(isV7\(\)\) \{[^}]*import\('\.\/team7\.js'\)/);
   const t7 = src('pages/team/team7.js');
   assert.ok(!/l7-krow/.test(t7), 'no tile row (the plan cut it)');
-  assert.match(t7, /Who has too much this week\?/);
+  assert.ok(!/pageAsk\(/.test(t7), 'no heading that repeats the brief: the answer leads');
+  assert.match(t7, /h\('b', null, lead\)/);
+  assert.ok(t7.indexOf('overCard,') > 0 && t7.indexOf('overCard,') < t7.indexOf('dayCard, loadCard'), 'answer, then over the line, then Today, then Workload');
   assert.match(t7, /kind: 'noaccess'/);
   assert.ok(!/personMark|t7-av|avatar\(/.test(t7 + src('pages/team/team7-css.js')), 'no person mark: a person is a name');
   assert.ok(!/Comments waiting on each person/.test(t7), 'folded into the load list');
@@ -131,6 +142,41 @@ await ok('2026-12-06 audit C-24: a client\'s Asana user is never on the team; a 
   const j = joinTeam(tm, { cards: [{ id: 'c1', board: 'making', assignee: 'Ice and Gold' }, { id: 'c2', board: 'making', assignee: 'Ravo Smith' }] });
   assert.ok(!j.people.some(p => p.name === 'Ice and Gold')); assert.equal(j.offTeamCards, 1);
   assert.equal(j.people.find(p => p.name === 'Ravo').nCards, 1);
+});
+
+await ok('2026-12-15 own tasks: undated work counts in the load and shows under No date; words follow the source', () => {
+  const casey = m.people.find(p => p.name === 'Casey Brooks'), jordan = m.people.find(p => p.name === 'Jordan Lee');
+  assert.equal(jordan.undated.length, 2);
+  assert.equal(jordan.n, jordan.tasks.length + jordan.undated.length, 'n counts the no-date work');
+  assert.ok(jordan.undated.every(t => t.due == null && !t.late));
+  assert.equal(casey.undated.length, 0);
+  assert.ok(m.noOwner.some(t => t.due == null), 'No owner lists undated tasks too');
+  assert.equal(m.noOwner[m.noOwner.length - 1].due, null, 'undated last');
+  assert.equal(m.words.source, OWN); assert.match(m.words.name, / tasks$/);
+  assert.equal(teamModel({ workload: { week: [], people: [] } }).words.source, 'asana', 'an answer without a source is the old Asana read');
+  assert.equal(sourceWords('asana').tasks, 'Asana tasks');
+  assert.equal(taskHref('act_9 x'), '#/agency/all/tasks/index?item=act_9%20x');
+  const j = joinTeam(m, board);
+  assert.ok(j.people.every(p => Array.isArray(p.undated)));
+  const t7 = src('pages/team/team7.js');
+  assert.ok(!/'Asana tasks'|Nothing open in Asana/.test(t7), 'no fixed Asana words; they come from sourceWords');
+});
+
+await ok('Today: every plan item with its task id, plans first, wrap-up words, tomorrow only when it can be planned', () => {
+  const ci = m.checkin;
+  assert.deepEqual(ci.rows.map(r => r.state), ['plan', 'plan', 'plan', 'none', 'out']);
+  const riley = ci.rows.find(r => r.name === 'Riley Chen');
+  assert.equal(riley.items.length, 7, 'all items, not 3');
+  assert.ok(riley.items[0].id && riley.items[6].id === 'act_s900');
+  assert.equal(ci.rows.find(r => r.name === 'Jordan Lee').wrap, '4 of 5 done');
+  assert.deepEqual(ci.rows.find(r => r.name === 'Jordan Lee').tomorrow.map(x => x.text), ['Write the January test plan', 'Holiday campaign build']);
+  assert.equal(planLine(ci), '3 of 5 planned today, 1 out');
+  assert.equal(planLine({ ...ci, weekend: true }), null);
+  const s = sampleTeam(TODAY);
+  const no = teamModel({ ...s, plans: { ...s.plans, can_plan_tomorrow: false } });
+  assert.ok(no.checkin.rows.every(r => !r.tomorrow.length), 'before 3pm tomorrow is left out');
+  assert.ok(teamModel({ ...s, tomorrow: null }).checkin.rows.every(r => !r.tomorrow.length), 'a failed tomorrow read is left out');
+  assert.deepEqual(boardRows({ people: [{ name: 'X', state: 'plan', items: ['a', 'b'], task_ids: ['t1'] }] })[0].items, [{ text: 'a', id: 't1' }, { text: 'b', id: null }]);
 });
 
 done('team-v7');

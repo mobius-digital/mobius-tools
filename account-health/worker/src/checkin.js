@@ -24,7 +24,7 @@ import { slackIdOf, morningHour } from './morningcard.js';
 import { adsOf, decide, decideMany, htmlToText, isCarousel } from './prodwork.js';
 import { AUTO_APPROVE_KEY } from './clientchan.js';
 import { teamOf } from './calendar.js';
-import { ROSTER, addAction } from './actions.js';
+import { ROSTER, addAction, editAction, markDone, listActions } from './actions.js';
 import { laneBlocks, laneWho } from './lane.js';
 import { houseMessage } from './house.js';
 import { jobOn } from './jobflags.js';
@@ -68,6 +68,12 @@ const tz = 'America/Chicago';
 const clock = (iso = new Date().toISOString()) => new Date(iso).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' }).replace(' ', '').toLowerCase();
 const dayName = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', '');
 const weekday = ymd => new Date(ymd + 'T12:00:00Z').getUTCDay();   // 0 Sun .. 6 Sat
+/** The next Monday-to-Friday after a date. */
+export function nextWorkday(ymd) { const t = new Date(ymd + 'T12:00:00Z'); do t.setUTCDate(t.getUTCDate() + 1); while ([0, 6].includes(t.getUTCDay())); return t.toISOString().slice(0, 10); }
+/** The workday a date counts as: itself on a weekday, else the Monday after. */
+export const workdayOf = ymd => ([0, 6].includes(weekday(ymd)) ? nextWorkday(ymd) : ymd);
+/* 2026-12-15 (tasks v2): tomorrow can be planned from 3pm Central, and all weekend */
+export const PLAN_TOMORROW_HOUR = 15;
 
 /* ---------- settings ---------- */
 async function channelOf(env, d) { return (await d.getSetting(env, 'checkinChannel')) || DEFAULT_CHANNEL; }
@@ -178,6 +184,7 @@ export function boardBlocks(date, day, people) {
     { type: 'button', action_id: 'ci_wrap', text: pt('Post what I did'), value: date },
     ...(weekday(date) === 1 ? [{ type: 'button', action_id: 'ci_week', text: pt('Post my week'), value: date }] : []),
     { type: 'button', action_id: 'ci_out', text: pt("I'm out today"), value: date },
+    { type: 'button', action_id: 'noop_ci_locus', text: pt('Plan in Locus'), url: `${LOCUS}v6/#/agency/all/tasks/index` },
   ];
   const hm = houseMessage({ title: `${dayName(date)} check-in`, summary: 'Tap a button below. Everything you post goes in this thread.',
     context: day.missed?.length ? `Last check-in: ${day.missed.join(' · ')}` : '', buttons: btns });
@@ -215,6 +222,17 @@ export async function ensureDay(env, d, { force = false, date = d.centralDate() 
   if (!r?.ok) throw new Error(`could not post the check-in: ${r?.error || 'no answer'}`);
   day.ts = r.ts; day.channel = r.channel || channel;
   await saveDay(env, d, date, day);
+  /* 2026-12-15 (tasks v2): a plan made in Locus before the board was up (tomorrow's, planned from 3pm) goes in the
+     thread now, so the thread shows every plan wherever it was typed */
+  let posted = false;
+  for (const [uid, s] of Object.entries(day.people || {})) {
+    const p = people[uid];
+    if (!p || p.weekOnly || !s.plan || s.plan.ts || s.plan.via !== 'locus') continue;
+    const m = await postInThread(env, d, day, `${p.name}'s plan`, planBlocks(p.name, s)).catch(() => null);
+    if (m?.ts) { s.plan.ts = m.ts; posted = true; }
+    if (s.out && !s.outTs) { const o = await postInThread(env, d, day, `${p.name} is out today`, [ctxLine(`🌴 *${p.name}* is out today.`)]).catch(() => null); if (o?.ts) { s.outTs = o.ts; posted = true; } }
+  }
+  if (posted) await saveDay(env, d, date, day);
   return day;
 }
 
@@ -525,7 +543,7 @@ export async function submitCheckin(env, d, p) {
     const owner = on === 'cole' ? 'Cole' : on === 'team' && named ? named.name : me.name;
     await addAction(env, { act: brand?.act_id || '', text: on === 'cole' ? `${me.name} needs: ${need}` : `Get from ${blockerLabel(on)}: ${need}`,
       detail: `${me.name} is blocked on ${blockerLabel(on)} (daily check-in, ${dayName(date)}).`, owner, kind: on === 'client' ? 'client_owes' : 'team',
-      source: 'manual', source_id: `checkin:${date}:${uid}`, created_by: me.name }).catch(e => console.log('checkin blocker task: ' + e.message));
+      due: nextWorkday(date), source: 'checkin', source_id: `checkin:${date}:${uid}`, created_by: me.name }).catch(e => console.log('checkin blocker task: ' + e.message));
   }
   await saveDay(env, d, date, day);
   await redraw(env, d, date, day);
@@ -763,8 +781,8 @@ export function plansView(date, day, people) {
     return { uid, name: clean(p.name, 40), roles: p.roles || [], week_only: !!p.weekOnly,
       state: s.out ? 'out' : s.plan ? 'plan' : 'none',
       plan: s.plan ? { at: s.plan.at || null, types: s.plan.types || [], via: s.plan.via || 'slack' } : null,
-      items: (s.items || []).slice(0, 12).map(x => clean(x, 200)), out: !!s.out, back: s.back || null,
-      wrap: s.wrap ? { at: s.wrap.at || null, done: s.wrap.done ?? null, of: s.wrap.of ?? null } : null,
+      items: (s.items || []).slice(0, 20).map(x => clean(x, 200)), task_ids: (s.task_ids || []).slice(0, 20), out: !!s.out, back: s.back || null,
+      wrap: s.wrap ? { at: s.wrap.at || null, done: s.wrap.done ?? null, of: s.wrap.of ?? null, done_ids: s.wrap.ids || [] } : null,
       week: !!s.week, need: (s.need || []).map(n => needLine(n)) };
   });
   return { date, weekend: weekday(date) === 0 || weekday(date) === 6, posted: !!d.ts, channel: d.channel || null,
@@ -774,15 +792,39 @@ export function plansView(date, day, people) {
 export async function plansToday(env, d, { date = d.centralDate() } = {}) {
   return plansView(date, await dayOf(env, d, date), await peopleOf(env, d));
 }
-/** A plan or "out today" typed in Locus. `uid` = the person's Slack id (on the check-in list), `text` = one thing per
- *  line, `types` = what today is (the Slack form's chips). Returns the person's row. */
-export async function planFromLocus(env, d, { uid, text = '', out = false, types = [], date = d.centralDate() } = {}) {
+/* The thread message for a plan typed in Locus. */
+function planBlocks(name, s) {
+  return [head(name, 'plan', (s.plan?.types || []).join(', ')),
+    { type: 'section', text: md((s.items || []).map(x => `• ${esc(x)}`).join('\n') || '_nothing listed_') }, ctxLine('Posted from Tasks in Locus')];
+}
+/** The days a person may plan: today, and the next workday from 3pm Central (all weekend). */
+export function planDays(today, hour) {
+  const tomorrow = nextWorkday(today);
+  const weekend = weekday(today) === 0 || weekday(today) === 6;
+  return { today, tomorrow: weekend ? workdayOf(today) : tomorrow, can_plan_tomorrow: weekend || hour >= PLAN_TOMORROW_HOUR };
+}
+function checkDate(d, date) {
+  const today = d.centralDate();
+  const days = planDays(today, d.centralHour());
+  const want = date || today;
+  if (want === today) return want;
+  if (want === days.tomorrow) { if (!days.can_plan_tomorrow) throw Object.assign(new Error('You can plan tomorrow from 3pm.'), { status: 400 }); return want; }
+  throw Object.assign(new Error('Plan today or the next workday.'), { status: 400 });
+}
+/** A plan or "out today" typed in Locus (2026-12-15, tasks v2: the plan IS the task list).
+ *  `uid` = the person's Slack id (on the check-in list). `tasks` = their open Locus task ids picked for the day (each
+ *  gets that day as its due date unless it is already due earlier); `text` = new lines, each becomes a task of theirs due
+ *  that day. `date` = today or the next workday (from 3pm). Posting again edits the thread message, never a second one.
+ *  Returns the person's row. */
+export async function planFromLocus(env, d, { uid, text = '', tasks = [], out = false, types = [], date = '' } = {}) {
+  date = checkDate(d, date);
   const people = await peopleOf(env, d);
   const me = people[uid];
   if (!uid || !me) throw Object.assign(new Error('You are not on the daily check-in list. Ask the owner to add you.'), { status: 400 });
   if (me.weekOnly) throw Object.assign(new Error('You post a week, not a daily plan.'), { status: 400 });
-  const items = String(text || '').split(/\n+/).map(x => clean(x.replace(/^[-*•]\s*/, ''), 300)).filter(Boolean).slice(0, 20);
-  if (!out && !items.length) throw Object.assign(new Error('Write at least one thing for today.'), { status: 400 });
+  const lines = String(text || '').split(/\n+/).map(x => clean(x.replace(/^[-*•]\s*/, ''), 300)).filter(Boolean).slice(0, 20);
+  const want = [...new Set((Array.isArray(tasks) ? tasks : []).map(String))].slice(0, 30);
+  if (!out && !lines.length && !want.length) throw Object.assign(new Error('Pick or write at least one thing.'), { status: 400 });
   const day = (await dayOf(env, d, date)) || { people: {}, sent: [] };
   day.people = day.people || {};
   const s = day.people[uid] = day.people[uid] || {};
@@ -791,16 +833,69 @@ export async function planFromLocus(env, d, { uid, text = '', out = false, types
   if (out) {
     if (s.out) return plansView(date, day, people).people.find(r => r.uid === uid);
     s.out = true;
-    if (day.ts) await postInThread(env, d, day, `${me.name} is out today`, [ctxLine(`🌴 *${me.name}* is out today.`)]).catch(() => {});
+    if (day.ts) { const o = await postInThread(env, d, day, `${me.name} is out today`, [ctxLine(`🌴 *${me.name}* is out today.`)]).catch(() => null); if (o?.ts) s.outTs = o.ts; }
   } else {
-    s.plan = { at: now, types: kinds, via: 'locus' }; s.out = false;
-    s.items = items;
-    if (day.ts) await postInThread(env, d, day, `${me.name}'s plan`, [head(me.name, 'plan', kinds.join(', ')),
-      { type: 'section', text: md(items.map(x => `• ${esc(x)}`).join('\n')) }, ctxLine('Posted from My day in Locus')]).catch(() => {});
+    /* the picked tasks: only this person's open ones; each is due that day unless already due sooner */
+    const open = await listActions(env, { act: 'all', status: 'open' });
+    const mine = new Map(open.filter(r => (r.owner || '').toLowerCase() === me.name.toLowerCase()).map(r => [r.id, r]));
+    const ids = [], items = [];
+    for (const id of want) {
+      const r = mine.get(id);
+      if (!r) continue;
+      if (!r.due || r.due > date) await editAction(env, r.id, { due: date }).catch(() => {});
+      ids.push(r.id); items.push(r.text);
+    }
+    for (const line of lines) {
+      const r = await addAction(env, { text: line, owner: me.name, due: date, kind: 'team', source: 'checkin', source_id: `plan:${date}:${uid}`, created_by: me.name, noPlace: true }).catch(() => null);
+      if (r) { ids.push(r.id); items.push(r.text); }
+    }
+    if (!items.length) throw Object.assign(new Error('None of those tasks are open on your list any more.'), { status: 400 });
+    const was = s.plan?.ts || null;
+    s.plan = { at: now, types: kinds, via: 'locus', ts: was }; s.out = false;
+    s.items = items; s.task_ids = ids;
+    if (day.ts) {
+      const blocks = planBlocks(me.name, s);
+      if (was) await d.slackApi(env, 'chat.update', { channel: day.channel, ts: was, text: `${me.name}'s plan`, blocks }).catch(() => {});
+      else { const m = await postInThread(env, d, day, `${me.name}'s plan`, blocks).catch(() => null); if (m?.ts) s.plan.ts = m.ts; }
+    }
   }
   await saveDay(env, d, date, day);
   if (day.ts) await redraw(env, d, date, day);
   return plansView(date, day, people).people.find(r => r.uid === uid);
+}
+/** The wrap-up from Locus: `done` = the plan's task ids that got done (ticked done); every other plan task still open
+ *  moves to the next workday. Stores the wrap on the day and says it in the thread. -> { row, rolled } */
+export async function wrapFromLocus(env, d, { uid, done = [], note = '', date = '' } = {}) {
+  date = date || d.centralDate();
+  if (date !== d.centralDate() && date >= d.centralDate()) throw Object.assign(new Error('You can wrap up today or an earlier day.'), { status: 400 });
+  const people = await peopleOf(env, d);
+  const me = people[uid];
+  if (!uid || !me) throw Object.assign(new Error('You are not on the daily check-in list. Ask the owner to add you.'), { status: 400 });
+  const day = (await dayOf(env, d, date)) || { people: {}, sent: [] };
+  day.people = day.people || {};
+  const s = day.people[uid] = day.people[uid] || {};
+  const ids = s.task_ids || [];
+  if (!ids.length) throw Object.assign(new Error('Post a plan from your tasks first.'), { status: 400 });
+  const ticked = new Set((Array.isArray(done) ? done : []).map(String));
+  const next = nextWorkday(date);
+  const open = new Map((await listActions(env, { act: 'all', status: 'open' })).map(r => [r.id, r]));
+  let n = 0, rolled = 0;
+  for (const id of ids) {
+    if (ticked.has(id)) { if (open.has(id)) await markDone(env, id, true, { by: me.name, how: 'wrap-up' }).catch(() => {}); n++; continue; }
+    const r = open.get(id);
+    if (r && (!r.due || r.due <= date)) { await editAction(env, id, { due: next }).catch(() => {}); rolled++; }
+  }
+  const words = clean(note, 500);
+  s.wrap = { at: new Date().toISOString(), done: n, of: ids.length, via: 'locus', ids: ids.filter(id => ticked.has(id)) };
+  if (day.ts) {
+    const left = ids.length - n;
+    const body = `*${me.name} wrapped up:* ${n} of ${ids.length} done${left ? `. ${left} moved to ${dayName(next)}` : ''}.${words ? `\n${esc(words)}` : ''}`;
+    const m = await postInThread(env, d, day, `${me.name} wrapped up`, [{ type: 'section', text: md(body) }, ctxLine('Posted from Tasks in Locus')]).catch(() => null);
+    if (m?.ts) s.wrap.ts = m.ts;
+  }
+  await saveDay(env, d, date, day);
+  if (day.ts) await redraw(env, d, date, day);
+  return { row: plansView(date, day, people).people.find(r => r.uid === uid), rolled };
 }
 export { DAY_TYPES };
 
@@ -809,7 +904,10 @@ export async function checkinTick(env, d) {
   const out = {};
   const date = d.centralDate(), hour = d.centralHour();
   const mh = await morningHour(env).catch(() => 5);
-  if (hour >= mh && hour < 20) {
+  /* 2026-12-15 (Cole: "available to post the next day instantly, at midnight Central"): the board goes up at the open
+     hour (settings checkinOpenHour, default 0 = 12:00am Central); the nudge DM stays four hours after the morning hour */
+  const oh = Math.max(0, Math.min(12, parseInt((await d.getSetting(env, 'checkinOpenHour')) ?? '0', 10) || 0));
+  if (hour >= oh && hour < 20) {
     const day = await ensureDay(env, d, { date }).catch(e => ({ error: e.message }));
     out.day = day?.error || (day?.ts ? 'posted' : 'weekend');
     /* one DM for anyone with no plan four hours in */

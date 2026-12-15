@@ -146,7 +146,8 @@ export function fromMyWork(mw, { brands = [], built } = {}) {
   return {
     needs: groupTasks(open.filter(i => i.bucket === 'late' || i.bucket === 'today').sort((a, b) => (a.bucket === 'late' ? 0 : 1) - (b.bucket === 'late' ? 0 : 1))).map(row),
     watching: open.filter(i => i.bucket === 'week').map(row),
-    done: items.filter(i => i.done).slice(0, 12).map(i => ({ ...row(i), when: 'done', btn: null })),
+    /* a nudge ("Your plan for today is not in") is a reminder, not work: it never shows as done */
+    done: items.filter(i => i.done && !i.nudge).slice(0, 12).map(i => ({ ...row(i), when: 'done', btn: null })),
   };
 }
 
@@ -174,7 +175,7 @@ export function noticeRows(n, { brands = [], brand = null, client = false, now =
   const name = id => ((brands || []).find(b => b.id === id) || (brand && brand.id === id ? brand : {})).name || '';
   if (!client) {
     for (const r of alertList(n)) {
-      out.needs.push({ text: r.title, brand: name(r.brand_id), by: 'Alert', tone: 'bad', urgent: true, when: 'since ' + ago(r.created_at, now), who: null, detail: r.body || '', notice: r,
+      out.needs.push({ text: r.title, brand: name(r.brand_id), by: 'Alert', tone: 'bad', urgent: true, when: ((a0) => (!a0 || a0 === 'today' ? 'today' : 'since ' + a0 + ' ago'))(ago(r.created_at, now)), who: null, detail: r.body || '', notice: r,
         btn: { label: (r.button && r.button.label) || 'Open', href: hrefFor({ to: 'alert', act_id: r.brand_id || (r.button && r.button.brand_id), page: r.button && r.button.page }, brands, built), primary: true } });
     }
   }

@@ -92,7 +92,8 @@ export async function refreshCount() {
   return b;
 }
 
-/** One write from the bell's pages (the six names in write.js plus actions.done), then the count again. */
+/** One write from the bell's pages (actions.done, actions.add, actions.edit, mywork.done, mywork.plan, mywork.wrap,
+    notices.done; any write.js name is sent), then the count again. */
 export async function bellWrite(name, body = {}) {
   let j = await write(name, body);
   if (isSample()) {

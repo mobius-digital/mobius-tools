@@ -48,7 +48,7 @@ import { houseMessage } from './house.js';
 import { monthPlanned } from './goalplan.js';
 import { listActions, ROSTER } from './actions.js';
 import { listBoard } from './production.js';
-import { DEFAULT_PEOPLE, plansToday, planFromLocus } from './checkin.js';
+import { DEFAULT_PEOPLE, plansToday, planFromLocus, wrapFromLocus, planDays } from './checkin.js';
 import { featureOn } from './jobflags.js';
 import { permalink } from './slackindex.js';
 import { onboardLines, lineFor, myWorkItem } from './onboard.js';
@@ -424,12 +424,20 @@ export async function handleMyWork(request, env, url, path, json, d) {
        (who posted a plan, who is out, who has not), and the person's own plan or "out today". Same storage as the
        Slack form (settings checkin:<date>). */
     if (path === '/api/mywork/plans' && request.method === 'GET') {
-      const v = await plansToday(env, d, { date: d.centralDate() });
-      return json({ ...v, me: a.person.slack || null, on_list: !!(a.person.slack && v.people.some(p => p.uid === a.person.slack && !p.week_only)) });
+      /* 2026-12-15 (tasks v2): ?date= reads another day (tomorrow's plans, from 3pm); the answer says which days can be planned */
+      const days = planDays(d.centralDate(), d.centralHour());
+      const q = url.searchParams.get('date');
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(q || '') ? q : days.today;
+      const v = await plansToday(env, d, { date });
+      return json({ ...v, ...days, me: a.person.slack || null, on_list: !!(a.person.slack && v.people.some(p => p.uid === a.person.slack && !p.week_only)) });
     }
     if (path === '/api/mywork/plan' && request.method === 'POST') {
       if (!a.person.slack) throw err(400, 'You are not on the daily check-in list. Ask the owner to add you.');
-      return json({ ok: true, row: await planFromLocus(env, d, { uid: a.person.slack, text: body.text, out: !!body.out, types: body.types, date: d.centralDate() }) });
+      return json({ ok: true, row: await planFromLocus(env, d, { uid: a.person.slack, text: body.text, tasks: body.tasks, out: !!body.out, types: body.types, date: body.date || '' }) });
+    }
+    if (path === '/api/mywork/wrap' && request.method === 'POST') {
+      if (!a.person.slack) throw err(400, 'You are not on the daily check-in list. Ask the owner to add you.');
+      return json({ ok: true, ...(await wrapFromLocus(env, d, { uid: a.person.slack, done: body.done, note: body.note, date: body.date || '' })) });
     }
     /* The Monday week plans still to write (a54, behind the agency switch feature:weekPlan): the Monday agenda's row. */
     if (path === '/api/mywork/weekplan' && request.method === 'GET') {

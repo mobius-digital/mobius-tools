@@ -6,6 +6,9 @@
    Each person has an answer for GET /api/mywork, GET /api/notices and GET /api/mywork/plans. Shared: what waits on
    the team (briefs, reports, production, requests; the buyer list and the War Room from pages/_sample). A client
    login reads requests for its own brand only and its own notices.
+   GET /api/actions?act=all&status=open (sampleActions) is the whole team's open task list: the same tasks as each
+   person's /api/mywork task rows (one store, W.actions), plus Jordan's, undated ones and one with no owner.
+   GET /api/mywork/plans?date= (samplePlans(email, date)) answers today's board or the next workday's.
    sampleApply(name, body) is the sample world's side of a write: it ticks rows in this tab, so the count moves.
    Times are made from now, so "late", "today" and "done in the last day" stay true whenever the page opens. */
 
@@ -109,7 +112,42 @@ function world(now = Date.now()) {
     ] },
     nextTask: 1,
   };
+  /* one task store: every task row above, owned by its person's first name, plus the rest of the team's */
+  const first = e => (PEOPLE.find(p => p.email === e) || { name: '' }).name.split(' ')[0];
+  W.actions = [];
+  for (const [email, rows] of Object.entries(W.mywork)) for (const r of rows) if (r.source === 'task') W.actions.push(actionOf(r, first(email), now - 30 * H));
+  const more = (ref, text, act, due, owner) => W.actions.push({ id: ref, act_id: act || '', text, detail: '', owner, owner_email: '', due: due || '', kind: 'team', status: 'open', source: 'manual', created_at: iso(now - 50 * H), url: 'https://example.com/tasks/' + ref, area: '' });
+  more('tk_s5', 'Write the January test plan', NL, '', 'Sam');
+  more('tk_s6', 'Set the Q1 goals with Harbor & Pine', HP, day(12), 'Sam');
+  more('tk_j1', 'Book the Copper Kettle Pets photo shoot', CK, day(-3), 'Jordan');
+  more('tk_j2', 'Send the Tallgrass Apparel creator brief', TA, today, 'Jordan');
+  more('tk_j3', 'Clean up the shared ad library', '', '', 'Jordan');
+  more('tk_a2', 'Draft the Summit Sticks January budget', SS, day(2), 'Avery');
+  more('tk_x1', 'Pick a new photo for the Northlake Golf home page', NL, day(1), '');
+  W.team = ['Sam', 'Avery', 'Riley', 'Jordan'];
+  W.next = nextWork(today);
+  const stamp = b => Object.assign(b, { date: today, today, tomorrow: W.next, can_plan_tomorrow: true });
+  Object.values(W.plans).forEach(stamp);
+  const av = (W.plans['avery@example.com'].people || [])[0];
+  if (av) Object.assign(av, { items: ['Recut the putter video for Summit Sticks', 'Northlake Golf: new hooks'], task_ids: ['tk_a1'] });
+  /* the next workday's boards: nobody has planned it yet */
+  W.plansNext = {};
+  for (const [email, b] of Object.entries(W.plans)) {
+    W.plansNext[email] = { ...copy(b), date: W.next, people: (b.people || []).map(p => ({ uid: p.uid, name: p.name, state: 'none', items: [], task_ids: [] })) };
+  }
   return W;
+}
+const actionOf = (r, owner, at) => ({ id: r.ref, act_id: r.act_id || '', text: r.text, detail: r.detail || '', owner, owner_email: '', due: r.due || '', kind: 'team', status: 'open', source: 'manual', created_at: new Date(at).toISOString(), url: r.link || '', area: '' });
+const nextWork = s => { const t = new Date(s + 'T12:00:00Z'); do t.setUTCDate(t.getUTCDate() + 1); while ([0, 6].includes(t.getUTCDay())); return t.toISOString().slice(0, 10); };
+/* a task as a row on its owner's /api/mywork list (none for a task with no date) */
+const rowOf = (a, today) => ({ id: 'task:' + a.id, ref: a.id, source: 'task', bucket: a.due < today ? 'late' : a.due <= today ? 'today' : 'week',
+  text: a.text, detail: a.detail || '', brand: NAME[a.act_id] || '', act_id: a.act_id || '', due: a.due, from: '', when: '', link: a.url || '', done: false });
+const emailOf = owner => { const f = String(owner || '').trim().split(/\s+/)[0].toLowerCase(); const p = PEOPLE.find(x => x.name.split(' ')[0].toLowerCase() === f); return p ? p.email : ''; };
+/* put a task where its owner's list has it: off every list, then back on its owner's when it is open and dated */
+function place(w, a) {
+  for (const rows of Object.values(w.mywork)) { const i = rows.findIndex(x => x.source === 'task' && x.ref === a.id); if (i >= 0) rows.splice(i, 1); }
+  const e = emailOf(a.owner);
+  if (e && a.status === 'open' && a.due) (w.mywork[e] || (w.mywork[e] = [])).unshift(rowOf(a, w.today));
 }
 /** Tests: build the world again from a fixed now. */
 export function resetSample(now) { W = null; BROKEN.clear(); return world(now); }
@@ -139,7 +177,17 @@ export function sampleNotices(email, { client = false } = {}) {
   const bell = copy(client ? w.notices.client : w.notices[samplePerson(email).email] || []);
   return { bell, alerts: bell.filter(r => r.kind === 'alert' && r.state === 'open'), home: bell.filter(r => r.home), features: null };
 }
-export function samplePlans(email) { fail('plans'); return copy(world().plans[samplePerson(email).email] || { on_list: false, people: [] }); }
+export function samplePlans(email, date) {
+  fail('plans');
+  const w = world(), e = samplePerson(email).email;
+  const b = date && date === w.next ? w.plansNext[e] : w.plans[e];
+  return copy(b || { on_list: false, people: [], today: w.today, tomorrow: w.next, can_plan_tomorrow: true });
+}
+export function sampleActions() {
+  fail('actions');
+  const w = world();
+  return { items: copy(w.actions.filter(a => a.status === 'open')), waiting: [], brands: Object.entries(NAME).map(([act_id, name]) => ({ act_id, name })), team: [...w.team], remind: null };
+}
 export function sampleRequests(act) {
   fail('requests');
   const items = world().requests.items;
@@ -159,6 +207,8 @@ export function sampleApply(name, body = {}, email) {
     /* a task ticked on the task: it leaves the list (status done), as the worker's list does */
     const i = mine.findIndex(x => x.source === 'task' && x.ref === body.id);
     if (i >= 0 && body.done !== false) mine.splice(i, 1);
+    const a = w.actions.find(x => x.id === body.id);
+    if (a && body.done !== false) { a.status = 'done'; place(w, a); }
     return { ok: true };
   }
   if (name === 'mywork.done') {
@@ -173,19 +223,60 @@ export function sampleApply(name, body = {}, email) {
     return { ok: true };
   }
   if (name === 'mywork.plan') {
-    const b = w.plans[me], row = b && (b.people || []).find(p => p.uid === b.me);
+    const date = body.date || w.today, later = date !== w.today;
+    const b = later ? w.plansNext[me] : w.plans[me], row = b && (b.people || []).find(p => p.uid === b.me);
     if (row) {
-      if (body.out) Object.assign(row, { state: 'out', items: [] });
-      else Object.assign(row, { state: 'plan', items: String(body.text || '').split('\n').filter(Boolean), plan: { at: new Date().toISOString() } });
-      const nudge = mine.find(x => x.source === 'checkin');
-      if (nudge) nudge.done = true;
+      if (body.out) Object.assign(row, { state: 'out', items: [], task_ids: [] });
+      else {
+        const owner = samplePerson(email).name.split(' ')[0];
+        /* picked tasks move to that day unless they are late; each typed line becomes a task due that day */
+        const picked = (body.tasks || []).map(id => w.actions.find(a => a.id === id && a.status === 'open')).filter(Boolean);
+        for (const a of picked) { if (!a.due || a.due > date) a.due = date; place(w, a); }
+        const typed = String(body.text || '').split('\n').map(x => x.trim()).filter(Boolean).map(text => {
+          /* "Harbor & Pine: draft the email": a line that starts with a brand's name belongs to that brand */
+          const act = (Object.entries(NAME).find(([, n]) => text.toLowerCase().startsWith(n.toLowerCase() + ':')) || [''])[0];
+          const a = { id: 'tk_new' + (w.nextTask++), act_id: act, text, detail: '', owner, owner_email: email || '', due: date, kind: 'team', status: 'open', source: 'checkin', created_at: new Date().toISOString(), url: '', area: '' };
+          w.actions.push(a); place(w, a); return a;
+        });
+        const all = [...picked, ...typed];
+        Object.assign(row, { state: 'plan', items: all.map(a => a.text), task_ids: all.map(a => a.id), plan: { at: new Date().toISOString(), via: 'app' }, wrap: null });
+      }
+      /* the nudge goes away once the plan is in, as the worker's list drops it */
+      const at = later ? -1 : mine.findIndex(x => x.source === 'checkin');
+      if (at >= 0) mine.splice(at, 1);
     }
     return { ok: true, row: row ? copy(row) : null };
   }
+  if (name === 'mywork.wrap') {
+    const b = w.plans[me], row = b && (b.people || []).find(p => p.uid === b.me);
+    if (!row || row.state !== 'plan') throw Object.assign(new Error('Post a plan first.'), { status: 400 });
+    const done = new Set((body.done || []).map(String));
+    let rolled = 0;
+    for (const id of row.task_ids || []) {
+      const a = w.actions.find(x => x.id === id);
+      if (!a || a.status !== 'open') continue;
+      if (done.has(id)) a.status = 'done'; else { a.due = w.next; rolled++; }
+      place(w, a);
+    }
+    row.wrap = { at: new Date().toISOString(), done: done.size, done_ids: [...done], of: (row.task_ids || []).length || (row.items || []).length, via: 'app' };
+    return { ok: true, row: copy(row), rolled };
+  }
+  if (name === 'actions.edit') {
+    const a = w.actions.find(x => x.id === body.id);
+    if (!a) throw Object.assign(new Error('That task is gone.'), { status: 404 });
+    if (body.status === 'dropped') a.status = 'dropped';
+    for (const k of ['text', 'owner', 'due', 'detail']) if (body[k] !== undefined) a[k] = body[k];
+    if (body.act !== undefined) a.act_id = body.act;
+    place(w, a);
+    return { ok: true, item: copy(a), dm: 'skipped' };
+  }
   if (name === 'actions.add') {
     const ref = 'tk_new' + (w.nextTask++);
-    mine.unshift({ id: 'task:' + ref, ref, source: 'task', bucket: 'today', text: String(body.text || ''), detail: '', brand: NAME[body.act] || '', act_id: body.act || '', due: body.due || w.today, from: '', when: '', link: 'https://example.com/tasks/' + ref, done: false });
-    return { ok: true, id: ref };
+    const a = { id: ref, act_id: body.act || '', text: String(body.text || ''), detail: '', owner: String(body.owner || ''), owner_email: '', due: body.due || '', kind: 'team', status: 'open', source: body.source || 'manual', created_at: new Date().toISOString(), url: 'https://example.com/tasks/' + ref, area: '' };
+    w.actions.push(a);
+    if (emailOf(a.owner)) place(w, a);
+    else mine.unshift(rowOf({ ...a, due: a.due || w.today }, w.today));
+    return { ok: true, id: ref, item: copy(a), dm: 'skipped' };
   }
   return { ok: true, sample: true };
 }
