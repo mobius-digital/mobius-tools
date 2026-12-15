@@ -225,8 +225,8 @@ await ok('report: columns, top ads, launches, asks, flags, Lucky, people', async
   const r = await buildMorningReport(env.cur, d, { today: TODAY, at: 'am' });
   noDashes(r);
   assert.equal(r.at, 'am'); assert.equal(r.kind, 'day');
-  assert.deepEqual(r.brands.map(b => b.name), ['Northlake Golf', 'Pinecrest Candle', 'Quiet Co'], 'Lucky and demos are not brand rows');
-  const N = r.brands[0];
+  assert.deepEqual(r.brands.map(b => b.name).sort(), ['Lucky Golf', 'Northlake Golf', 'Pinecrest Candle', 'Quiet Co'], 'Lucky is a brand row like the rest; demos are not');
+  const N = r.brands.find(b => b.name === 'Northlake Golf');
   assert.equal(N.scope, 'web');
   assert.deepEqual([N.cols[0].sales, N.cols[0].spend, N.cols[0].mer, N.cols[0].orders, N.cols[0].new_customers], [2500, 1000, 2.5, 25, 8], 'online store split, not the whole store');
   assert.equal(N.cols[0].cac, 125); assert.equal(N.cols[0].aov, 100); assert.equal(N.cols[0].sessions, 2000); assert.equal(N.cols[0].cvr, 25 / 2000);
@@ -261,7 +261,7 @@ await ok('report: columns, top ads, launches, asks, flags, Lucky, people', async
   assert.equal(ube.ask, ASKS.under_break_even);
   assert.equal(ube.company, 'mobius'); assert.equal(ube.state, null);
   const nws = r.flags.find(f => f.type === 'no_web_sales');
-  assert.equal(nws.company, 'lucky'); assert.equal(nws.why, null, 'likely why is for Mobius flags');
+  assert.equal(nws.company, 'lucky', 'company still routes the hand off');
   assert.equal(r.flags.find(f => f.type === 'over_budget').title, 'Northlake Golf is over budget today');
   assert.match(r.flags.find(f => f.type === 'client_unanswered').facts, /^"Can you send the new ads by Friday\?" from Jamie Client in #northlake-client\.$/);
   assert.equal(r.flags.find(f => f.type === 'launch_late').facts, '#12 Winter putter statics (due Dec 6).');

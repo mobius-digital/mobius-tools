@@ -34,14 +34,6 @@ ok('the Mobius top line counts only brands it can judge', () => {
   assert.equal(l.rest, 'C had no web sales.');
 });
 
-ok('the second company line is the website only, never a total across channels', () => {
-  const r = sampleReport({});
-  const text = M.luckyLine(r.lucky).parts.map(p => p.t || p.b).join('');
-  assert.match(text, /^Website \$[\d,]+ at \d\.\d\dx store MER/);
-  const all = (r.lucky.channels || []).reduce((s, c) => s + (c.cols && c.cols[0] && c.cols[0].sales || 0), 0);
-  if (all) assert.ok(!text.includes(M.money(all)), 'no summed channel figure');
-});
-
 ok('the hand off message has the flag, facts, why, ask, due day and link, in that order', () => {
   const f = { company: 'mobius', type: 'under_break_even', brand: 'Summit Sticks', title: 'Under break-even 3 days', facts: 'Store MER 1.40x vs 1.80x break-even', why: 'Likely the site: conversion 1.1% vs 2.0% (30-day)', link: 'https://x.example.com/b' };
   const m = M.messageOf(f, { person: 'Sam Lee', due: '2026-12-11' });

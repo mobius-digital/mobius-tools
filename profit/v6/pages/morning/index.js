@@ -6,9 +6,10 @@
    stock is not read here: it lives in the second company's own HQ app.
 
    The page's question: what happened yesterday in both companies, and is anything on fire?
-   Top to bottom: the glow (one line per company, the open flag count), the ruler (what the three numbers on every
-   card mean), the Mobius brands (store MER against goal, tap for the sheet), the Mobius flags, the second company
-   (each channel on its own, never added together; what is not connected says so and what it needs), its flags.
+   Top to bottom: the glow (the brands line, the open flag count), the ruler (what the three numbers on every card
+   mean), the brands (store MER against goal, tap for the sheet, each card sends its daily), the red flags.
+   2026-12-15 (Cole): Lucky Golf is a brand card like every other brand, not its own section; its own daily report
+   lives in Lucky HQ. The ruler no longer sticks (it slid over the brands header and hid Send all waiting).
    Read: GET /api/morning-report (reads.js). Writes, through write.js: morning.mine, morning.handoff, morning.done,
    morning.undo. No ad call is answered here: the Buying check-in (pages/checkin) is the ad calls page. */
 
@@ -30,7 +31,6 @@ import { readReport } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { css } from './style.js';
 import * as M from './model.js';
-const LUCKY = 'brand_lucky_golf';
 const keep = (...a) => a.flat().filter(x => x != null && x !== false);   // replaceChildren would print null as text
 
 let TICKET = 0, POP = null, AT = null, DATA = null, EL = null;
@@ -82,8 +82,6 @@ function adTile(a, i, onOpen) {
   if (onOpen) t.addEventListener('click', () => onOpen(a));
   return t;
 }
-const rowsList = items => h('ul', { class: 'mr-rows' }, items.map(([t, sub, v, unit]) => h('li', null, h('span', { class: 't' }, t, sub ? h('small', null, sub) : null), h('span', { class: 'v' }, v != null ? h('b', null, v) : null, unit || ''))));
-const offCard = (title, needs, tag = 'h3') => h('div', { class: 'mr-card mr-off' }, h('div', { class: 'mr-cardh' }, h(tag, null, title), h('span', { class: 'mr-notc' }, 'Not connected')), h('p', { class: 'why' }, needs));
 
 /* ---------- the brand cards ---------- */
 function brandCard(b, d) {
@@ -279,57 +277,6 @@ async function readLive(brand) {
   return j;
 }
 
-/* ---------- the second company ---------- */
-function channelCard(ch, d) {
-  const C = d.cols;
-  const cells = [0, 1, 2].map(i => { const c = ch.cols[i] || {}; const k = ch.unit === 'shows' ? c.orders : c.orders; return h('div', null, h('div', { class: 'l' }, M.colWord(C[i])), h('div', { class: 'num' }, M.short$(c.sales)), h('div', { class: 's' }, k == null ? M.DASH : k + ' ' + M.plural(k, ch.unit || 'orders'))); });
-  const extra = ch.extra ? h('div', { class: 'mr-extra' }, ch.extra) : null;
-  const card = h('button', { type: 'button', class: 'mr-card', 'aria-label': ch.label + ' details' }, h('div', { class: 'mr-hd' }, h('span', { class: 'nm' }, ch.label), h('span', { class: 'src' }, ch.src || '')), h('div', { class: 'mr-three' }, cells), extra);
-  card.addEventListener('click', () => openChannel(ch, card));
-  return card;
-}
-function openChannel(ch) {
-  const C = DATA.cols, money = ch.cols.map(c => (c || {}).sales ?? null);
-  const rows = [['Sales', rowTd(money, M.money)], [ch.unit === 'shows' ? 'Shows' : 'Orders', rowTd(ch.cols.map(c => (c || {}).orders ?? null), M.int)]];
-  if (ch.key === 'website') rows.push(['Store MER', rowTd(ch.cols.map(c => (c || {}).mer ?? null), M.xx, ch.goal)]);
-  if (ch.key === 'whatnot') rows.push(['Buyers', rowTd(ch.cols.map(c => (c || {}).buyers ?? null), M.int)]);
-  const body = h('div', { class: 'mr-sh mr' }, metricTable(rows, C),
-    ch.days ? chartBlock(ch.key === 'website' ? 'Store MER by day' : 'Sales by day', '', ch.days, { goal: ch.goal, fmt: ch.key === 'website' ? 'x' : '$' }) : null,
-    (ch.top || []).length ? h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Top products yesterday')), rowsList(ch.top.map(p => [p[0], p[1] + ' sold', M.money(p[2])]))) : null);
-  const s = sheet7({ title: ch.label, body, wide: true }); s.el.classList.add('mr-sheet');
-}
-function luckySection(d) {
-  const L = d.lucky || {}, NC = new Map((L.not_connected || []).map(x => [x.key, x]));
-  const name = L.name || 'Second company';
-  const cards = [];
-  if (L.website && L.website.cols) {
-    const c0 = L.website.cols[0] || {}, ok = M.atGoal(c0.mer, L.website.goal_mer);
-    cards.push(channelCard({ key: 'website', label: 'Website', src: 'Online store', cols: L.website.cols, goal: L.website.goal_mer, days: L.website.days14, unit: 'orders',
-      extra: h('span', null, 'Store MER, ' + M.colWord(d.cols[0]).toLowerCase(), h('b', { class: ok == null ? '' : ok ? 'g' : 'b' }, M.xx(c0.mer))) }, d));
-  } else cards.push(offCard('Website', 'Website numbers are not in yet.'));
-  for (const key of ['amazon', 'tiktok', 'whatnot']) {
-    const ch = (L.channels || []).find(x => x.key === key);
-    if (ch) cards.push(channelCard({ ...ch, src: key === 'whatnot' ? 'Shows' : key === 'tiktok' ? 'Shop' : 'Seller Central' }, d));
-    else { const n = NC.get(key) || { label: key === 'amazon' ? 'Amazon' : key === 'tiktok' ? 'TikTok Shop' : 'Whatnot', needs: 'Not read by ' + APP_NAME + ' yet.' }; cards.push(offCard(n.label, n.needs)); }
-  }
-  const ads = L.ads;
-  const cr = L.creators;
-  const creatorsCard = cr ? h('div', { class: 'mr-card' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Creators'), h('span', { class: 's' }, 'Creator program')),
-    rowsList([['Videos waiting for review', cr.oldest_days != null ? `oldest ${cr.oldest_days} ${M.plural(cr.oldest_days, 'days')}` : null, M.int(cr.videos_waiting)],
-      ['Payouts due', `${M.money(cr.payouts_owed)} owed · ${M.money(cr.payouts_listed)} on the payout list`, M.money((+cr.payouts_owed || 0) + (+cr.payouts_listed || 0))],
-      ...(cr.posted_week != null ? [['Creators who posted this week', null, M.int(cr.posted_week)]] : [])])) : offCard('Creators', 'The creator numbers could not be read.');
-  const keyCard = (key, label) => (NC.get(key) ? offCard(label, NC.get(key).needs) : L[key] ? h('div', { class: 'mr-card' }, h('div', { class: 'mr-cardh' }, h('h3', null, label)), rowsList(L[key].rows || [])) : offCard(label, 'Not read by ' + APP_NAME + ' yet.'));
-  return h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-lh' },
-    h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-lh' }, name), h('p', null, 'Each channel on its own, never added together.')),
-    h('div', { class: 'mr-grid4' }, cards),
-    h('div', { class: 'mr-stack' },
-      ads ? h('div', { class: 'mr-card' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Ads, top 3 yesterday'), h('span', { class: 's' }, 'Meta · Triple Whale last click')),
-        h('p', { class: 'mr-ans' }, `Spend ${M.money(ads.spend)}, ${M.int(ads.sales)} ${M.plural(ads.sales, 'sales')} credited.`),
-        (ads.top || []).length ? h('div', { class: 'mr-ads' }, ads.top.slice(0, 3).map((a, i) => adTile(a, i, brandOf(LUCKY) ? x => openAd(x, i, { act_id: LUCKY, name: name }) : null))) : h('p', { class: 'mr-note' }, 'No ad made a sale yesterday.')) : offCard('Ads', 'The ads could not be read.'),
-      h('div', { class: 'mr-grid2' }, keyCard('factories', 'Factories'), creatorsCard, keyCard('customers', 'Customers'), keyCard('social', 'Social')),
-      keyCard('cash', 'Cash')));
-}
-
 /* ---------- flags: Mine and Hand off ---------- */
 function closePop(back) {
   if (!POP) return;
@@ -404,18 +351,14 @@ function handOff(f, row, btn) {
   el.style.left = Math.max(16, r.right + scrollX - 380) + 'px';
   place();
 }
-function flagList(company) {
-  const fl = DATA.flags.filter(f => f.company === company);
-  if (!fl.length) return company === 'lucky' && (DATA.lucky.not_connected || []).length > 1
-    ? h('p', { class: 'mr-none' }, 'None can fire yet: ' + DATA.lucky.not_connected.map(x => x.label).join(', ') + ' are not connected.')
-    : h('p', { class: 'mr-none' }, 'No red flags.');
-  return fl.map(flagRow);
+function flagList() {
+  return DATA.flags.length ? DATA.flags.map(flagRow) : h('p', { class: 'mr-none' }, 'No red flags.');
 }
 function redrawFlags() {
   if (!EL || !EL.isConnected) return;
-  for (const c of ['mobius', 'lucky']) { const box = EL.querySelector('#mr-fl-' + c); if (box) box.replaceChildren(...keep(flagList(c))); }
+  const box = EL.querySelector('#mr-fl'); if (box) box.replaceChildren(...keep(flagList()));
   const n = M.openCounts(DATA.flags); const g = EL.querySelector('.mr-glass');
-  if (g) { g.querySelector('.num').textContent = String(n.all); g.querySelector('.s').textContent = `${n.mobius} Mobius · ${n.lucky} ${(DATA.lucky && DATA.lucky.name) || 'second company'}`; }
+  if (g) { g.querySelector('.num').textContent = String(n.all); g.querySelector('.s').textContent = n.all ? 'Open' : 'All handled'; }
 }
 
 /* ---------- the page ---------- */
@@ -423,9 +366,9 @@ function draw(el, ctx, d) {
   css(); DATA = d; EL = el;
   loadDailies();   // the client dailies: each brand card and its sheet paint from this one read (clients.js)
   const C = d.cols, live = !!(C[0] && C[0].live);
-  const mo = M.mobiusLine(d.brands, live), lu = M.luckyLine(d.lucky, live);
-  const n = M.openCounts(d.flags), lname = (d.lucky && d.lucky.name) || 'Second company';
-  const glass = h('button', { type: 'button', class: 'mr-glass' }, h('div', { class: 'lab' }, 'Red flags'), h('div', { class: 'num' }, String(n.all)), h('div', { class: 's' }, `${n.mobius} Mobius · ${n.lucky} ${lname}`));
+  const mo = M.mobiusLine(d.brands, live);
+  const n = M.openCounts(d.flags);
+  const glass = h('button', { type: 'button', class: 'mr-glass' }, h('div', { class: 'lab' }, 'Red flags'), h('div', { class: 'num' }, String(n.all)), h('div', { class: 's' }, n.all ? 'Open' : 'All handled'));
   glass.addEventListener('click', () => { const first = el.querySelector('.mr-flag:not(.done)'); (first ? first.closest('section') : el.querySelector('#mr-mf')).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); });
   const seg = h('span', { class: 'mr-seg', role: 'group', 'aria-label': 'Which read' });
   for (const [k, w] of [['am', '5:00am read'], ['pm', '4:00pm read']]) { const b = h('button', { type: 'button', 'aria-pressed': String(d.at === k) }, w); b.addEventListener('click', () => { if (AT === k) return; AT = k; reload(el, ctx); }); seg.append(b); }
@@ -434,8 +377,7 @@ function draw(el, ctx, d) {
     h('div', { class: 'kick' }, live ? 'Afternoon check' : d.kind === 'monday' ? 'Morning report, Monday' : d.kind === 'first' ? 'Morning report, the 1st' : 'Morning report'),
     h('h1', { id: 'mr-h1' }, live ? 'Today so far' : 'Yesterday, ' + M.dayWords(C[0].from).replace(/,(?=[^,]*$)/, '')),
     h('div', { class: 'mr-lines' },
-      h('p', { class: 'mr-line' }, h('span', { class: 'who' }, 'Mobius Digital'), h('span', null, h('b', null, mo.lead), ' ', mo.rest)),
-      h('p', { class: 'mr-line' }, h('span', { class: 'who' }, lname), h('span', null, lu.parts.map(p => (p.b ? h('b', null, p.b) : p.t)), lu.tail))),
+      h('p', { class: 'mr-line' }, h('span', { class: 'who' }, 'Brands'), h('span', null, h('b', null, mo.lead), ' ', mo.rest))),
     glass);
   const ruler = h('div', { class: 'mr-ruler', role: 'note', 'aria-label': 'What the three numbers mean' },
     h('div', { class: 'what' }, 'Every card reads left to right: ', h('b', null, C.map(c => c.title).join(', ')), '. Brand cards are against their goal.'),
@@ -443,16 +385,14 @@ function draw(el, ctx, d) {
   const shown = d.brands.filter(M.hasNumbers), empty = d.brands.filter(b => !M.hasNumbers(b));
   const brands = h('div', { class: 'mr-grid4', id: 'mr-brands' }, shown.map(b => brandCard(b, d)), shown.length > 1 ? totalCard({ ...d, brands: shown }) : null);
   const emptyNote = empty.length ? h('p', { class: 'mr-note' }, `Not shown: ${empty.map(b => b.name).join(', ')}. No store sales or ad spend are coming in for ${empty.length === 1 ? 'it' : 'them'} yet.`) : null;
-  const mflags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Mobius red flags'), h('p', null, 'Mine puts it on The List. Hand off sends it to someone.')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-mobius' }, flagList('mobius')));
-  const lflags = h('section', { class: 'mr-sec', id: 'mr-lf', 'aria-labelledby': 'mr-lfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-lfh' }, lname + ' red flags')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl-lucky' }, flagList('lucky')));
-  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Mobius brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand. Each card sends its daily. Ad calls are on the ', h('a', { href: checkinHref(null) }, 'Buying check-in'), '.'), sendAllButton()), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
-  const lucky = luckySection(d);
+  const flags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Red flags'), h('p', null, 'Mine puts it on The List. Hand off sends it to someone.')), h('div', { class: 'mr-card mr-flags', id: 'mr-fl' }, flagList()));
+  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Brands'), h('p', null, 'Store MER = online store sales over all ad spend. Tap a brand. Each card sends its daily. Ad calls are on the ', h('a', { href: checkinHref(null) }, 'Buying check-in'), '.'), sendAllButton()), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
   const phone = matchMedia('(max-width: 767px)').matches;
   const google = d.google && (d.google.list !== 'ok' || d.google.lucky !== 'ok') ? h('p', { class: 'mr-note', role: 'status' }, googleWords(d.google)) : null;
   const errs = (d.errors || []).length ? h('p', { class: 'mr-note', role: 'status' }, 'Not read this time, so those numbers show a dash: ' + d.errors.slice(0, 4).map(e => String(e).replace(/\.$/, '')).join('; ') + (d.errors.length > 4 ? ' and ' + (d.errors.length - 4) + ' more.' : '.')) : null;
   el.replaceChildren(h('div', { class: 'l7 mr' }, ...keep(
     h('div', { class: 'mr-when' }, seg, h('span', { class: 'mr-asof' }, asOf)), google, errs, hero,
-    ...(phone ? [mflags, lflags, ruler, brandSec, lucky] : [ruler, brandSec, mflags, lucky, lflags]),
+    ...(phone ? [flags, ruler, brandSec] : [ruler, brandSec, flags]),
     /* the morning is three steps (2026-12-14): this report, the Buying check-in, then the Creator report */
     h('p', { class: 'mr-note' }, 'Next: ', h('a', { href: checkinHref() }, '2 Buying check-in'), ', then ', h('a', { href: '#/agency/all/creatorday/index' }, '3 Creators'), '.'))));
   ctx.setHead && ctx.setHead({ title: 'Morning report' });
