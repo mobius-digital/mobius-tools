@@ -25,7 +25,7 @@ import { modelLabel, modelOf, withModel } from '../../sources.js';
 import { windowFor } from '../../window.js';
 import { dailyChart, fitChart } from './chart.js';
 import { adDaysAll, adCurves, adPlacements } from './reads.js';
-import { goalRead, sheetTiles, setCard, isLeadAd } from './model.js';
+import { goalRead, sheetTiles, setCard, isLeadAd, funnelRoute } from './model.js';
 import { session } from '../../session.js';
 import { adsStyles } from './style.js';
 import { callFor } from '../../calls.js';
@@ -79,6 +79,26 @@ function lazyPanel(title, sub, load) {
   const sec = panel(title, sub, body);
   Promise.resolve().then(load).then(n => { if (n) swap(body, n); else sec.remove(); }, e => swap(body, errorState({ text: String((e && e.message) || e) })));
   return sec;
+}
+
+/* The funnel as one route (Construct routed-line): four stages on one hairline, each hop carrying its share of the step
+   before as the ember part of the line, so the drop reads as length. The last hop changes source (Meta pixel to the
+   attribution), so it is dashed and carries no share; CVR sits on Sales. Stacks on a phone. */
+function routeEl(r, cur) {
+  if (!r) return null;
+  const pct = v => (v * 100).toFixed(1) + '%';
+  const stage = s => h('li', { class: 'adx-rs' },
+    h('span', { class: 'adx-rp' }, logo(s.src), s.label),
+    h('b', { class: 'num' }, s.value == null ? NONE : numText(s.value, 'count', { cur })),
+    s.money != null ? h('small', null, numText(s.money, 'money', { cur }) + ' ' + s.moneyWord) : null,
+    s.note ? h('small', null, s.note) : null);
+  const hop = (p, i) => h('li', { class: 'adx-rh' + (p.cross ? ' cross' : ''), 'aria-label': p.cross ? 'Sales are counted by Triple Whale' : p.raw == null ? 'Too few to rate' : pct(p.raw) + ' ' + p.of },
+    p.cross ? h('i', { class: 'adx-rl dash', 'aria-hidden': 'true' }) : hbar({ value: p.rate || 0, max: 1, height: 8 }),
+    h('span', { class: 'adx-rt', 'aria-hidden': 'true' }, p.cross ? 'Triple Whale' : p.raw == null ? 'Under 10' : pct(p.raw),
+      p.of && p.raw != null ? h('small', null, ' ' + p.of) : null));
+  const items = [];
+  r.stages.forEach((s, i) => { items.push(stage(s)); if (i < r.hops.length) items.push(hop(r.hops[i], i)); });
+  return h('ol', { class: 'adx-route', 'aria-label': 'Click to sale' }, items);
 }
 
 /** openAdPanel({ ad, adset, campaign, siblings, goal, goalCost, brand, win, model, onOpen }) */
@@ -137,17 +157,25 @@ function overview(o, cur, model) {
     days != null ? pill('quiet', days + (days === 1 ? ' day live' : ' days live')) : null,
     lead ? pill('quiet', 'Lead ad') : null,
     link ? h('a', { class: 'adx-link', href: link, target: '_blank', rel: 'noopener noreferrer' }, hostOf(link)) : null);
-  const tiles = h('dl', { class: 'adx-key' }, sheetTiles(adL, goals, { resultSrc }).map(t => {
+  const all = sheetTiles(adL, goals, { resultSrc });
+  const funnel = all.some(t => t.group === 'funnel');
+  const tileEl = t => {
     const v = t.value == null ? NONE : t.format === 'freq' ? t.value.toFixed(2) : numText(t.value, t.format, { cur });
     const under = t.goal != null ? h('small', { class: 'adx-kg' }, 'Goal ' + numText(t.goal, t.goalFormat || t.format, { cur }), t.tone ? h('span', { class: 'sr' }, t.tone === 'good' ? ', on goal' : ', off goal') : null)
-      : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales') : null;
+      : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales')
+      : t.note ? h('small', { class: 'adx-kg' }, t.note) : null;
     return h('div', { class: 'adx-k' + (t.tone ? ' ' + t.tone : '') }, h('dt', null, t.src ? logo(t.src) : null, t.label), h('dd', { class: 'num' }, v), under);
-  }));
+  };
+  /* with the funnel read: money first, then the funnel click to sale, two groups of four (Cole 12-15) */
+  const tiles = !funnel ? h('dl', { class: 'adx-key' }, all.map(tileEl))
+    : h('div', { class: 'adx-groups' }, h('p', { class: 'adx-kh' }, 'Click to sale'), routeEl(funnelRoute(adL, resultSrc), cur),
+      h('dl', { class: 'adx-key g2', 'aria-label': 'Against goal' }, all.filter(t => t.key === 'roas' || t.key === 'cpa').map(tileEl)));
   const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
-    : 'Sales, ROAS and cost per sale by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
+    : funnel ? `Sales, ROAS, CPA and CVR: ${srcName(o, model)}. Spend, clicks and CTR: Meta. ${nb('ATC and checkouts: Meta pixel.')} ${nb(o.win.dates)}.`
+    : 'Sales, ROAS and CPA by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
   const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
     h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),
-    h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
+    h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, funnel ? null : logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
 
   /* the suggestion when the person's mode shows them, else where the ad stands against goal (data, not advice) */
   const read = goalRead(adL, goals);
@@ -213,6 +241,9 @@ function overview(o, cur, model) {
   return h('div', { class: 'adp adx-sheet' + (isV7() ? ' adx-v7' : '') }, hero, pair, chart, more,
     client ? null : h('p', { class: 'adp-ro' }, 'Read only. Turning an ad off or changing a budget opens in the live app.'));
 }
+/* the attributed source in words: "Triple Whale last click", or the platform's own count */
+const srcName = (o, model) => (o.model === 'platform' ? String(model) : /triple whale/i.test(model) ? String(model) : 'Triple Whale ' + String(model).toLowerCase());
+const nb = t => String(t || '').replace(/ /g, '\u00a0');
 const hostOf = u => { try { const x = new URL(u); return (x.host + x.pathname).replace(/\/$/, ''); } catch { return String(u); } };
 /** Is this a lead ad? The ad row, its ad set or its campaign (a lead campaign's ads often carry no objective). */
 const leadOf = o => isLeadAd(o.ad) || isLeadAd(o.adset) || isLeadAd(o.campaign);
@@ -245,9 +276,10 @@ function moreNumbers(o, cur, model) {
     funnelRow('Impressions', ad.impressions, null, ''),
     funnelRow('Link clicks', ad.clicks, rate(ad.clicks, ad.impressions), 'of impressions'),
     funnelRow('Landing page views', null, null, '', true),
-    funnelRow('Adds to cart', ad.atc, rate(ad.atc, ad.clicks), 'of link clicks'),
+    funnelRow('ATC', ad.atc, rate(ad.atc, ad.clicks), 'of link clicks'),
     funnelRow('Checkouts', ad.checkouts, rate(ad.checkouts, ad.atc), 'of carts'),
-    funnelRow('Orders', ad.purchases, rate(ad.purchases, ad.checkouts), 'of checkouts'));
+    funnelRow('Orders', ad.purchases, rate(ad.purchases, ad.checkouts), 'of checkouts'),
+    ad.atc != null || ad.checkouts != null ? h('p', { class: 'adp-note' }, 'ATC and checkouts are Meta pixel counts. Orders are ' + model + '.') : null);
   const delivery = h('dl', { class: 'adp-grid' },
     stat('CPM', f(ad.cpm, 'money_precise', cur), 'meta'), stat('CTR (link)', f(ad.ctr, 'pct'), 'meta'), stat('Frequency', ad.frequency == null ? NONE : ad.frequency.toFixed(2), 'meta'),
     stat('Hook rate', ad.mediaType && ad.mediaType !== 'video' ? 'Still image' : f(ad.hook, 'pct'), 'meta'), stat('Hold rate', ad.mediaType && ad.mediaType !== 'video' ? 'Still image' : f(ad.hold, 'pct'), 'meta'), stat('Cost per click', f(ad.cpc, 'money_precise', cur), 'meta'));

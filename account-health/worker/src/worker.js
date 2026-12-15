@@ -6088,6 +6088,7 @@ async function adRows(env, acct, from, to, opts = {}) {
             SUM(d.video_3s) AS v3, SUM(d.video_thruplay) AS vtp,
             SUM(d.video_p25) AS v25, SUM(d.video_p50) AS v50, SUM(d.video_p75) AS v75,
             SUM(d.video_p100) AS v100, SUM(d.video_plays) AS vplays,
+            SUM(d.add_to_cart) AS atc, SUM(d.initiate_checkout) AS checkouts,
             -- avg_watch is an AVERAGE per day and must never be summed; weight
             -- it by that day's plays to get a true average across the window.
             SUM(d.video_avg_watch * d.video_plays) AS watch_weighted
@@ -6198,6 +6199,12 @@ async function adRows(env, acct, from, to, opts = {}) {
       clicks: r.clicks_all || 0,
       cpc: r.link_clicks ? r.spend / r.link_clicks : null,
       cvr: r.link_clicks ? purchases / r.link_clicks : null,
+      /* The funnel steps between the click and the sale (2026-12-15). ATC and checkouts are Meta pixel counts,
+         never attributed: they say where an ad's funnel breaks, the sales stay the attribution model's. */
+      atc: r.atc || 0, checkouts: r.checkouts || 0,
+      cost_per_atc: r.atc ? r.spend / r.atc : null,
+      atc_rate: r.link_clicks ? (r.atc || 0) / r.link_clicks : null,
+      atc_to_purchase: r.atc ? purchases / r.atc : null,
       aov: purchases ? revenue / purchases : null,
       cost_per_thumbstop: r.v3 ? r.spend / r.v3 : null,
       avg_watch: r.vplays ? (r.watch_weighted || 0) / r.vplays : null,
@@ -6263,7 +6270,9 @@ async function adRows(env, acct, from, to, opts = {}) {
       const sum = k => all.reduce((n, r) => n + (r[k] || 0), 0);
       const wavg = k => { let w = 0, v = 0; for (const r of all) if (r[k] != null) { w += r.impressions || 0; v += r[k] * (r.impressions || 0); } return w ? v / w : lead[k]; };
       const spend = sum('spend'), revenue = sum('revenue'), purchases = sum('purchases'), impressions = sum('impressions');
-      return { ...lead, spend, revenue, purchases, impressions,
+      const atc = sum('atc'), checkouts = sum('checkouts');
+      return { ...lead, spend, revenue, purchases, impressions, atc, checkouts,
+        cost_per_atc: atc ? spend / atc : null, atc_to_purchase: atc ? purchases / atc : null, atc_rate: null,
         roas: spend ? revenue / spend : null, cpa: purchases ? spend / purchases : null,
         aov: purchases ? revenue / purchases : null,
         hook: lead.is_video ? wavg('hook') : null, ctr: wavg('ctr'), cpm: impressions ? spend / impressions * 1000 : null,

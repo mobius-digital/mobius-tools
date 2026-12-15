@@ -284,4 +284,28 @@ await ok('Brand settings buying model: blank keeps the standard, only changed ke
   assert.equal(B.badBuying('min_step', '40'), null);
 });
 
+await ok('an ad row says its ATC and checkouts (Meta pixel), and nothing when the read has none', () => {
+  assert.equal(M.funnelText({ atc: 120.4, checkouts: 41 }), '120 ATC, 41 checkouts (34.1%)');
+  assert.equal(M.funnelText({ atc: 347, checkouts: 160, clicks: 3850 }), '347 ATC (9.0%), 160 checkouts (46.1%)');
+  assert.equal(M.funnelText({ atc: 4, checkouts: 2, clicks: 40 }), '4 ATC (10.0%), 2 checkouts', 'no share on a base under 10');
+  assert.equal(M.funnelText({ atc: 3, checkouts: 1 }), '3 ATC, 1 checkout');
+  assert.equal(M.funnelText({ atc: 0, checkouts: 0 }), '0 ATC, 0 checkouts');
+  assert.equal(M.funnelText({ spend: 10 }), null);
+  assert.deepEqual(M.funnelSteps({ atc: 347, checkouts: 160, clicks: 3850 }), [{ label: 'ATC', value: 347, share: '9.0%', of: 'of link clicks', short: 'of link clicks', low: false }, { label: 'Checkouts', value: 160, share: '46.1%', of: 'of ATC', short: 'of ATC', low: false }]);
+  assert.equal(M.funnelSteps({ atc: 4, checkouts: 2, clicks: 40 })[1].share, null, 'no share on a base under 10');
+  assert.equal(M.funnelSteps({ spend: 10 }), null);
+  const norms = M.funnelNorms([{ atc: 90, clicks: 1000, checkouts: 40 }, { atc: 100, clicks: 1000, checkouts: 50 }, { atc: 120, clicks: 1000, checkouts: 60 }, { atc: 5, clicks: 5 }]);
+  assert.equal(norms.atc, 0.1, 'median over bases of 10 or more');
+  assert.equal(M.funnelSteps({ atc: 13, clicks: 1000, checkouts: 6 }, norms)[0].low, true, '1.3% against a 10% norm is low');
+  assert.equal(M.funnelSteps({ atc: 80, clicks: 1000, checkouts: 40 }, norms)[0].low, false);
+  assert.equal(M.funnelNorms([{ atc: 9, clicks: 100 }]).atc, null, 'no norm under 3 ads');
+  assert.equal(M.cvrText({ sales: 0, clicks: 40, cvr: 0 }), '-', 'no sale on few clicks is a dash');
+  assert.equal(M.cvrText({ sales: 0, clicks: 400, cvr: 0 }), '0.0%');
+  assert.equal(M.cvrText({ sales: 85, clicks: 3850, cvr: 0.0221 }), '2.2%');
+  assert.equal(M.shareText(347, 3850), '9.0%'); assert.equal(M.shareText(3, 0), null); assert.equal(M.shareText(0, 40), null, 'a zero count shows no share');
+  assert.equal(M.thinBase(4), true); assert.equal(M.thinBase(347), false);
+  const src = readFileSync(new URL('../pages/checkin/index.js', import.meta.url), 'utf8');
+  for (const k of ["key: 'atc', label: 'ATC'", "key: 'checkouts', label: 'Checkouts'", "key: 'cvr', label: 'CVR'", 'Meta pixel', 'atc: a.atc, checkouts: a.checkouts']) assert.ok(src.includes(k), k);
+});
+
 console.log(`\ncheckin: ${n} passed`);
