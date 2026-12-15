@@ -355,7 +355,7 @@ function adsBlock(c, d) {
   } else {
     const key = UI.adSort.get(c.id) || 'spend';
     box.append(table7({ density: 'compact', rows: M.sortAds(all, key), sortKey: key, onRow: a => openAd(c, a, d), cols: [
-      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn ci7-tnth' }, adThumbSmall(r), h('span', { class: 'ci7-tnt' }, v),  h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA\u00a0${r.cpa != null ? M.usd(r.cpa) : M.DASH}${M.cvrText(r) !== M.DASH ? `, CVR\u00a0${M.cvrText(r)}` : ''}`), M.funnelSteps(r) ? h('span', { class: 'l7-wn ci7-ph ci7-fline' }, M.funnelSteps(r).map(f => h('span', { class: 'ci7-fpair' }, f.label + ' ' + M.int(f.value), f.share ? h('small', null, f.share, h('span', { class: 'l7-sr' }, ' ' + f.of)) : null))) : null, h('span', { class: 'ci7-ph' }, adActs(c, r))) },
+      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn ci7-tnth' }, adThumbSmall(r), h('span', { class: 'ci7-tnt' }, v),  h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA\u00a0${r.cpa != null ? M.usd(r.cpa) : M.DASH}${M.cvrText(r) !== M.DASH ? `, CVR\u00a0${M.cvrText(r)}` : ''}`), M.funnelSteps(r) ? h('span', { class: 'l7-wn ci7-ph ci7-fline' }, h('span', { class: 'ci7-funh' }, 'Meta pixel'), M.funnelSteps(r).map(f => h('span', { class: 'ci7-fpair' }, f.label + ' ' + M.int(f.value), h('small', null, f.share ? f.share + ' ' + f.short : M.DASH)))) : null, h('span', { class: 'ci7-ph' }, adActs(c, r))) },
       { key: 'adset', label: 'Ad set' },
       { key: 'spend', label: 'Spend', num: true, fmt: v => M.usd(v) }, { key: 'sales', label: 'Sales', num: true, fmt: v => M.int(v) },
       { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => cpaCell({ cpa: v, thin: (r.sales || 0) < 3 }) },
@@ -364,12 +364,12 @@ function adsBlock(c, d) {
       { key: 'cvr', label: 'CVR', num: true, fmt: (v, r) => M.cvrText(r) },
       { key: 'act', label: 'Do', sort: false, fmt: (v, r) => adActs(c, r) },
     ] }));
-    box.append(h('p', { class: 'l7-wn ci7-src' }, 'Sales, CPA and CVR: Triple Whale last click. ATC and checkouts: Meta pixel. CVR is sales per link click, left blank with no sale and under 100 clicks. The small % is the share of the step before (ATC of link clicks, checkouts of ATC), left off when that step is under 10.'));
+    box.append(h('p', { class: 'l7-wn ci7-src' }, 'Sales, CPA and CVR: Triple Whale last click. ATC and checkouts: Meta pixel. CVR is sales per link click, a dash with no sale and under 100 clicks. The small % is the share of the step before (ATC of link clicks, checkouts of ATC), a dash when that step is under 10.'));
   }
   return box;
 }
 /* a funnel count with its share of the step before, the share quiet under it */
-const stepCell = (v, share, of) => h('span', { class: 'ci7-fstep' }, h('b', null, M.int(v)), share ? h('small', null, share, h('span', { class: 'l7-sr' }, ' ' + of)) : h('small', { 'aria-hidden': 'true' }));
+const stepCell = (v, share, of, shown) => h('span', { class: 'ci7-fstep' }, h('b', null, M.int(v)), share ? h('small', null, share, shown ? ' ' + shown : h('span', { class: 'l7-sr' }, ' ' + of)) : h('small', null, M.DASH, h('span', { class: 'l7-sr' }, ' under 10 to share')));
 /* the ad as the shared media parts read it: a video plays where it sits (Cole 12-14: "see the actual ads") */
 const adMedia = a => ({ id: a.id, name: a.name, thumb: R.thumbOf(a.id), mediaType: a.media || null });
 function adThumbSmall(a) {
@@ -385,7 +385,7 @@ function adCardBody(c, a, max) {
     h('b', null, a.name), flagText(a.flag) ? stateChip(flagBad(a.flag) ? 'bad' : null, M.clean(flagText(a.flag))) : null,
     h('span', { class: 'l7-wn' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} ${+a.sales === 1 ? 'sale' : 'sales'}, CPA ${a.cpa != null ? M.usd(a.cpa) : M.DASH}`),
     h('div', { class: 'ci7-bars' }, M.adBars(a, max).map(b => h('div', { class: 'ci7-barrow' }, h('span', { class: 'l7-wn' }, b.label), h('span', { class: 'ci7-bar' }, h('i', { style: { width: Math.round(b.share * 100) + '%' } })), h('b', null, M.int(b.value))))),
-    M.funnelSteps(a) ? h('div', { class: 'ci7-fun' }, h('span', { class: 'l7-wn ci7-funh' }, 'Meta pixel'), M.funnelSteps(a).map(f => h('div', { class: 'ci7-funrow' }, h('span', { class: 'l7-wn' }, f.label), stepCell(f.value, f.share, f.of)))) : null);
+    M.funnelSteps(a) ? h('div', { class: 'ci7-fun' }, h('span', { class: 'l7-wn ci7-funh' }, 'Meta pixel'), M.funnelSteps(a).map(f => h('div', { class: 'ci7-barrow ci7-fbr' }, h('span', { class: 'l7-wn' }, f.label), h('span', { class: 'ci7-bar', 'aria-hidden': 'true' }, h('i', { style: { width: (f.share ? Math.min(100, parseFloat(f.share)) : 0) + '%' } })), h('b', null, M.int(f.value)), h('small', null, f.share ? f.share + ' ' + f.short : M.DASH, f.share ? null : h('span', { class: 'l7-sr' }, ' under 10 to share'))))) : null);
 }
 /* the "Do" cell on an All row: turn the ad off (same Yes path as a budget) and Ads Manager */
 function adActs(c, a) {

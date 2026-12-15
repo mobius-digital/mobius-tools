@@ -98,7 +98,8 @@ const CSS = `
 .ci7-fstep{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap}.ci7-fstep b{font-weight:inherit;min-width:2.6em;text-align:right}.ci7-fstep small{font-size:var(--t1);color:var(--muted);min-width:4.2em;text-align:right}
 .ci7-src{max-width:none}
 .ci7-fun{display:flex;flex-direction:column;gap:3px;margin-top:4px}.ci7-funh{font-size:var(--t1);font-weight:600}.ci7-funrow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px;align-items:baseline;font-size:var(--t1)}.ci7-funrow .ci7-fstep{justify-content:flex-start}.ci7-funrow .ci7-fstep b{text-align:left;min-width:3em;font-variant-numeric:tabular-nums}
-.ci7-fline{display:flex;flex-wrap:wrap;column-gap:12px}.ci7-fpair{white-space:nowrap}.ci7-fpair small{font-size:var(--t1);color:var(--muted);margin-left:5px}
+.ci7-fline{display:flex;flex-wrap:wrap;column-gap:12px}.ci7-fpair{white-space:nowrap}.ci7-fpair small{font-size:var(--t1);color:var(--muted);margin-left:5px}.ci7-fline .ci7-funh{flex-basis:100%;color:var(--muted)}
+.ci7 .l7-tbl thead th:first-child,.ci7 .l7-tbl tbody th:has(.ci7-tnth){min-width:240px}
 .ci7-adb{all:unset;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:44px;padding:10px 12px 12px}
 .ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:start}
 .ci7-tnth>:not(.ci7-th):not(.ad-pth){grid-column:2}
@@ -109,6 +110,7 @@ const CSS = `
 .ci7-bars{display:flex;flex-direction:column;gap:3px}
 .ci7-barrow{display:grid;grid-template-columns:72px minmax(0,1fr) 28px;gap:6px;align-items:center;font-size:var(--t1)}
 .ci7-barrow b{text-align:right;font-variant-numeric:tabular-nums}
+.ci7-barrow.ci7-fbr{grid-template-columns:72px minmax(0,1fr) 28px;row-gap:1px}.ci7-fbr small{grid-column:2/-1;margin-top:-1px;font-size:var(--t1);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ci7-bar{display:block;height:6px;background:color-mix(in oklab,var(--ink) 8%,transparent)}
 .ci7-bar i{display:block;height:100%;background:var(--ink-2)}
 .ci7-adacts{display:inline-flex;align-items:center;gap:4px}

@@ -230,6 +230,25 @@ const CSS = `
 .adx-groups { display: grid; gap: 10px; }
 .adx-kh { margin: 4px 0 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
 @media (min-width: 1100px) { .adx-key.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .adx-hero.nopic .adx-key.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.adx-groups { container-type: inline-size; }
+.adx-route { list-style: none; margin: 0; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(56px, 1fr) auto minmax(56px, 1fr) auto minmax(56px, 1fr) auto; align-items: center; column-gap: 10px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); }
+.adx-rs { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.adx-rp { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; box-shadow: 0 0 0 1px var(--line-strong); font-size: var(--fs-12); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.adx-rs b { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.adx-rs small, .adx-rh small { font-size: var(--fs-12); color: var(--muted); }
+.adx-rh { display: grid; gap: 4px; justify-items: center; align-self: center; min-width: 0; }
+.adx-rh .bk-h { width: 100%; }
+.adx-rt { font-size: var(--fs-12); font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adx-rh.cross .adx-rt { font-weight: 500; color: var(--muted); }
+.adx-rl.dash { display: block; width: 100%; height: 0; border-top: 2px dashed var(--line-strong); }
+@container (max-width: 560px) {
+  .adx-route { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .adx-rs { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+  .adx-rs b { grid-column: 2; grid-row: 1; font-size: 20px; line-height: 26px; }
+  .adx-rs small { grid-column: 1 / -1; }
+  .adx-rh { grid-template-columns: auto minmax(0, 1fr) auto; justify-items: start; align-items: center; column-gap: 10px; margin-left: 13px; padding: 8px 0 8px 16px; border-left: 1px solid var(--line-strong); }
+  .adx-rh .bk-h, .adx-rl.dash { width: 100%; }
+}
 .adx-k { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); min-width: 0; }
 .adx-k dt { display: flex; gap: 6px; align-items: center; font-size: var(--fs-12); color: var(--muted); }
 .adx-k dd { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }

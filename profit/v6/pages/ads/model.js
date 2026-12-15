@@ -532,3 +532,26 @@ export function setShareRows(ads = [], setSpend = null) {
     return { ...a, share, anchor: share != null && share >= ANCHOR_SHARE };
   });
 }
+
+/* The ad's funnel as a route (Cole 12-15, Construct routed-line): link clicks, ATC, checkouts (Meta pixel), then sales
+   (the attribution source). Between two pixel steps the hop carries its share of the step before; a step under 10 is
+   too thin for a share (rate null, thin true). The last hop changes source, so it carries no rate: CVR sits on Sales.
+   -> null when the read has no funnel. */
+export function funnelRoute(ad, resultSrc = 'triple_whale') {
+  if (!ad || (!ok(ad.atc) && !ok(ad.checkouts))) return null;
+  const n = v => (ok(v) ? +v : null);
+  const clicks = n(ad.clicks), atc = n(ad.atc), co = n(ad.checkouts), sales = n(ad.purchases);
+  const cvr = ok(ad.cvr) ? +ad.cvr : div(sales, clicks);
+  const hop = (a, b, of) => {
+    const thin = a == null || a < 10;
+    return { rate: thin || b == null ? null : Math.min(b / a, 1), raw: thin || b == null ? null : b / a, thin, of };
+  };
+  return {
+    stages: [
+      { key: 'clicks', label: 'Link clicks', value: clicks, src: 'meta', note: ok(ad.ctr) ? 'CTR ' + (+ad.ctr * 100).toFixed(1) + '%' : null },
+      { key: 'atc', label: 'ATC', value: atc, src: 'meta' },
+      { key: 'checkouts', label: 'Checkouts', value: co, src: 'meta' },
+      { key: 'sales', label: 'Sales', value: sales, src: resultSrc, note: cvr != null ? 'CVR ' + (cvr * 100).toFixed(1) + '%' : null }],
+    hops: [hop(clicks, atc, 'of link clicks'), hop(atc, co, 'of ATC'), { rate: null, raw: null, thin: false, of: null, cross: true }],
+  };
+}

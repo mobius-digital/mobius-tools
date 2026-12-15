@@ -25,7 +25,7 @@ import { modelLabel, modelOf, withModel } from '../../sources.js';
 import { windowFor } from '../../window.js';
 import { dailyChart, fitChart } from './chart.js';
 import { adDaysAll, adCurves, adPlacements } from './reads.js';
-import { goalRead, sheetTiles, setCard, isLeadAd } from './model.js';
+import { goalRead, sheetTiles, setCard, isLeadAd, funnelRoute } from './model.js';
 import { session } from '../../session.js';
 import { adsStyles } from './style.js';
 import { callFor } from '../../calls.js';
@@ -79,6 +79,25 @@ function lazyPanel(title, sub, load) {
   const sec = panel(title, sub, body);
   Promise.resolve().then(load).then(n => { if (n) swap(body, n); else sec.remove(); }, e => swap(body, errorState({ text: String((e && e.message) || e) })));
   return sec;
+}
+
+/* The funnel as one route (Construct routed-line): four stages on one hairline, each hop carrying its share of the step
+   before as the ember part of the line, so the drop reads as length. The last hop changes source (Meta pixel to the
+   attribution), so it is dashed and carries no share; CVR sits on Sales. Stacks on a phone. */
+function routeEl(r, cur) {
+  if (!r) return null;
+  const pct = v => (v * 100).toFixed(1) + '%';
+  const stage = s => h('li', { class: 'adx-rs' },
+    h('span', { class: 'adx-rp' }, logo(s.src), s.label),
+    h('b', { class: 'num' }, s.value == null ? NONE : numText(s.value, 'count', { cur })),
+    s.note ? h('small', null, s.note) : null);
+  const hop = (p, i) => h('li', { class: 'adx-rh' + (p.cross ? ' cross' : ''), 'aria-label': p.cross ? 'Sales are counted by a different source' : p.raw == null ? 'Too few to rate' : pct(p.raw) + ' ' + p.of },
+    h('span', { class: 'adx-rt', 'aria-hidden': 'true' }, p.cross ? 'Other source' : p.raw == null ? 'Under 10' : pct(p.raw)),
+    p.cross ? h('i', { class: 'adx-rl dash', 'aria-hidden': 'true' }) : hbar({ value: p.rate || 0, max: 1, height: 4 }),
+    p.of && p.raw != null ? h('small', { 'aria-hidden': 'true' }, p.of) : null);
+  const items = [];
+  r.stages.forEach((s, i) => { items.push(stage(s)); if (i < r.hops.length) items.push(hop(r.hops[i], i)); });
+  return h('ol', { class: 'adx-route', 'aria-label': 'Click to sale' }, items);
 }
 
 /** openAdPanel({ ad, adset, campaign, siblings, goal, goalCost, brand, win, model, onOpen }) */
@@ -149,9 +168,9 @@ function overview(o, cur, model) {
   /* with the funnel read: money first, then the funnel click to sale, two groups of four (Cole 12-15) */
   const tiles = !funnel ? h('dl', { class: 'adx-key' }, all.map(tileEl))
     : h('div', { class: 'adx-groups' }, h('p', { class: 'adx-kh' }, 'Money'), h('dl', { class: 'adx-key g4', 'aria-label': 'Money' }, all.slice(0, 4).map(tileEl)),
-      h('p', { class: 'adx-kh' }, 'Funnel, click to sale'), h('dl', { class: 'adx-key g4', 'aria-label': 'Funnel, click to sale' }, all.slice(4).map(tileEl)));
+      h('p', { class: 'adx-kh' }, 'Click to sale'), routeEl(funnelRoute(adL, resultSrc), cur));
   const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
-    : funnel ? `Sales, ROAS, CPA and CVR: ${srcName(o, model)}. Spend and CTR: Meta. ATC and checkouts: Meta pixel. ${nb(o.win.dates)}.`
+    : funnel ? `Sales, ROAS, CPA and CVR: ${srcName(o, model)}. Spend, clicks and CTR: Meta. ATC and checkouts: ${nb('Meta pixel')}. ${nb(o.win.dates)}.`
     : 'Sales, ROAS and CPA by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
   const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
     h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),

@@ -5,7 +5,7 @@ import { ok, done } from './_fixtures.mjs';
 import { deliveryOf, statusCounts, matches, filterTree, flattenAds, remainderRow, sumRows, derive, withShares, roleOf, enoughData,
   META_PRESETS, presetById, googleRows, byType, termRows, termSplit, parsePageQuery, pageQuery, googleType,
   levelRows, levelCounts, reconcile, salesSpendDays, chartDays, compareFrom, trackingWords, phoneOrder, grainDays, hoursFromCum, isPlatformEvent, zeroResult,
-  typeRowOf, searchSplit, tileSeries, placementRows, retentionPoints, medianCurve, fadeRead, fadeWords, spansFrom, adChanges, attrRows, AD_MODEL_ROWS, sumDays, setShareRows, goalRead, sheetTiles, setCard } from '../pages/ads/model.js';
+  typeRowOf, searchSplit, tileSeries, placementRows, retentionPoints, medianCurve, fadeRead, fadeWords, spansFrom, adChanges, attrRows, AD_MODEL_ROWS, sumDays, setShareRows, goalRead, sheetTiles, setCard, funnelRoute } from '../pages/ads/model.js';
 import { readFileSync } from 'node:fs';
 
 const tree = [
@@ -298,6 +298,18 @@ await ok('the ad sheet adds ATC, checkouts and CVR only when the read carries th
   assert.equal(t[5].note, '20.0% of link clicks'); assert.equal(t[6].note, '37.5% of ATC'); assert.equal(t[7].value, 0.025); assert.equal(t[7].note, '10 of 400 link clicks');
 });
 
+await ok('the funnel route: four stages, shares between pixel steps, the source change carries no share', () => {
+  assert.equal(funnelRoute({ clicks: 400, purchases: 10 }), null, 'no funnel read, no route');
+  const r = funnelRoute({ clicks: 3850, atc: 347, checkouts: 160, purchases: 85, ctr: 0.012 }, 'triple_whale');
+  assert.deepEqual(r.stages.map(x => x.key), ['clicks', 'atc', 'checkouts', 'sales']);
+  assert.equal(r.stages[3].src, 'triple_whale'); assert.equal(r.stages[1].src, 'meta');
+  assert.equal(r.stages[0].note, 'CTR 1.2%'); assert.equal(r.stages[3].note, 'CVR 2.2%');
+  assert.ok(Math.abs(r.hops[0].raw - 347 / 3850) < 1e-9); assert.ok(Math.abs(r.hops[1].raw - 160 / 347) < 1e-9);
+  assert.equal(r.hops[2].cross, true); assert.equal(r.hops[2].raw, null);
+  const thin = funnelRoute({ clicks: 8, atc: 2, checkouts: 1 });
+  assert.equal(thin.hops[0].thin, true); assert.equal(thin.hops[0].raw, null); assert.equal(thin.hops[1].raw, null);
+  assert.equal(funnelRoute({ clicks: 100, atc: 20, checkouts: 30 }).hops[1].rate, 1, 'the line never fills past its track');
+});
 await ok('the sample ad days add up to the ad row (tiles and chart agree)', async () => {
   const { sampleAnswer } = await import('../data.js');
   const now = Date.parse('2026-12-01T15:00:00Z');
