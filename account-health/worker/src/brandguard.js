@@ -165,6 +165,7 @@ export function capMessage(key) {
    reason or null. cap = [key, dollars or (body, url) => dollars] charged before the handler runs. prep(env, body)
    = the body the handler gets instead (async). post(answer) = a last pass over the answer. cal = calendar route. */
 /* read_status (How we read it, on the reports list) is team only: a client row never carries it. */
+const livePagesOnly = b => { if (b && Array.isArray(b.pages)) b.pages = b.pages.filter(p => p && !p.revoked).map(({ token, slug, title, created_at, updated_at, url }) => ({ token, slug, title, created_at, updated_at, url, revoked: false })); return b; };
 const sentOnlyList = b => { if (b && Array.isArray(b.rows)) b.rows = b.rows.filter(r => r && r.status === 'sent').map(r => { if (r && 'read_status' in r) delete r.read_status; return r; }); if (b) delete b.lastRun; return b; };
 /* A sent report's frozen layout (data.layout, 2026-12-01 report builder) goes to a signed-in client as { v: 1, order }
    only, of known blocks that are not private (the page-only Month pace, What we changed and Store stay; the no-login
@@ -629,6 +630,10 @@ export const CLIENT_RULES = [
   R('POST', '/api/snapshot'),
   R('GET', '/api/snapshots', 'none'),
   R('POST', '/api/snapshot/revoke', 'none'),
+  /* Reports > Documents (2026-12-14): the hand-built pages made for the brand (clientpage.js). A client reads the LIVE
+     pages of its own brand only, without who made them or how often they were opened; pushing and turning a page off
+     stay the team's. The handler filters the same way; this is the second lock. */
+  R('GET', '/api/client-pages', 'need', { post: livePagesOnly }),
 
   /* ---- SEASON: War Room and The Plan ---- */
   R('GET', '/api/season'),
