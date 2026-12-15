@@ -140,11 +140,12 @@ function overview(o, cur, model) {
   const tiles = h('dl', { class: 'adx-key' }, sheetTiles(adL, goals, { resultSrc }).map(t => {
     const v = t.value == null ? NONE : t.format === 'freq' ? t.value.toFixed(2) : numText(t.value, t.format, { cur });
     const under = t.goal != null ? h('small', { class: 'adx-kg' }, 'Goal ' + numText(t.goal, t.goalFormat || t.format, { cur }), t.tone ? h('span', { class: 'sr' }, t.tone === 'good' ? ', on goal' : ', off goal') : null)
-      : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales') : null;
+      : t.sub ? h('small', { class: 'adx-kg' }, numText(t.sub.value, t.sub.format, { cur }) + ' in sales')
+      : t.note ? h('small', { class: 'adx-kg' }, t.note) : null;
     return h('div', { class: 'adx-k' + (t.tone ? ' ' + t.tone : '') }, h('dt', null, t.src ? logo(t.src) : null, t.label), h('dd', { class: 'num' }, v), under);
   }));
   const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
-    : 'Sales, ROAS and cost per sale by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';
+    : 'Sales, ROAS, cost per sale and CVR by ' + model + '. Spend, CTR, frequency' + (ad.atc != null || ad.checkouts != null ? ', ATC and checkouts (pixel)' : '') + ' from Meta. ' + o.win.dates + '.';
   const hero = h('div', { class: 'adx-hero' + (hasPic ? '' : ' nopic') },
     h('div', { class: 'adx-media' }, media, hasPic ? null : h('span', { class: 'adx-nopic' }, (FORMAT[ad.mediaType] || 'Ad') + ', no preview yet')),
     h('div', { class: 'adx-side' }, tags, tiles, h('p', { class: 'adx-src' }, logo(lead ? 'meta' : resultSrc), h('span', null, srcLine))));
@@ -245,9 +246,10 @@ function moreNumbers(o, cur, model) {
     funnelRow('Impressions', ad.impressions, null, ''),
     funnelRow('Link clicks', ad.clicks, rate(ad.clicks, ad.impressions), 'of impressions'),
     funnelRow('Landing page views', null, null, '', true),
-    funnelRow('Adds to cart', ad.atc, rate(ad.atc, ad.clicks), 'of link clicks'),
+    funnelRow('ATC', ad.atc, rate(ad.atc, ad.clicks), 'of link clicks'),
     funnelRow('Checkouts', ad.checkouts, rate(ad.checkouts, ad.atc), 'of carts'),
-    funnelRow('Orders', ad.purchases, rate(ad.purchases, ad.checkouts), 'of checkouts'));
+    funnelRow('Orders', ad.purchases, rate(ad.purchases, ad.checkouts), 'of checkouts'),
+    ad.atc != null || ad.checkouts != null ? h('p', { class: 'adp-note' }, 'ATC and checkouts are Meta pixel counts. Orders are ' + model + '.') : null);
   const delivery = h('dl', { class: 'adp-grid' },
     stat('CPM', f(ad.cpm, 'money_precise', cur), 'meta'), stat('CTR (link)', f(ad.ctr, 'pct'), 'meta'), stat('Frequency', ad.frequency == null ? NONE : ad.frequency.toFixed(2), 'meta'),
     stat('Hook rate', ad.mediaType && ad.mediaType !== 'video' ? 'Still image' : f(ad.hook, 'pct'), 'meta'), stat('Hold rate', ad.mediaType && ad.mediaType !== 'video' ? 'Still image' : f(ad.hold, 'pct'), 'meta'), stat('Cost per click', f(ad.cpc, 'money_precise', cur), 'meta'));

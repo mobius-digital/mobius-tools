@@ -283,6 +283,13 @@ export function sortAds(all, key = 'spend') {
   const s = v => n(v) == null ? -Infinity : +v;
   return [...(all || [])].sort((a, b) => s(b[key]) - s(a[key]));
 }
+/** An ad's funnel past the click, Meta pixel counts (Cole 12-15: where does this ad's funnel break). null when the
+    read carries none. The sales beside it stay Triple Whale. */
+export function funnelText(ad) {
+  if (!ad || (n(ad.atc) == null && n(ad.checkouts) == null)) return null;
+  const co = n(ad.checkouts) || 0;
+  return `${int(ad.atc)} ATC, ${int(co)} ${Math.round(co) === 1 ? 'checkout' : 'checkouts'}`;
+}
 /** The three bars on an ad card: first click, last click, Meta's own count, against the biggest in the list. */
 export function adBars(ad, max) {
   const m = Math.max(1, n(max) || 1);

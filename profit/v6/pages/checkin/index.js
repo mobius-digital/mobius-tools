@@ -355,12 +355,15 @@ function adsBlock(c, d) {
   } else {
     const key = UI.adSort.get(c.id) || 'spend';
     box.append(table7({ density: 'compact', rows: M.sortAds(all, key), sortKey: key, onRow: a => openAd(c, a, d), cols: [
-      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn ci7-tnth' }, adThumbSmall(r), h('span', { class: 'ci7-tnt' }, v),  h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA ${r.cpa != null ? M.usd(r.cpa) : M.DASH}`), h('span', { class: 'ci7-ph' }, adActs(c, r))) },
+      { key: 'name', label: 'Ad', fmt: (v, r) => h('span', { class: 'ci7-tn ci7-tnth' }, adThumbSmall(r), h('span', { class: 'ci7-tnt' }, v),  h('span', { class: 'l7-wn ci7-ph' }, `${M.clean(r.adset || '')}. ${M.usd(r.spend)} spent, ${M.int(r.sales)} ${+r.sales === 1 ? 'sale' : 'sales'}, CPA ${r.cpa != null ? M.usd(r.cpa) : M.DASH}${M.funnelText(r) ? ', ' + M.funnelText(r) : ''}`), h('span', { class: 'ci7-ph' }, adActs(c, r))) },
       { key: 'adset', label: 'Ad set' },
       { key: 'spend', label: 'Spend', num: true, fmt: v => M.usd(v) }, { key: 'sales', label: 'Sales', num: true, fmt: v => M.int(v) },
       { key: 'cpa', label: 'CPA', num: true, fmt: (v, r) => cpaCell({ cpa: v, thin: (r.sales || 0) < 3 }) },
+      { key: 'atc', label: 'ATC', num: true, fmt: v => M.int(v) }, { key: 'checkouts', label: 'Checkouts', num: true, fmt: v => M.int(v) },
+      { key: 'cvr', label: 'CVR', num: true, fmt: v => (v == null ? M.DASH : (v * 100).toFixed(1) + '%') },
       { key: 'act', label: 'Do', sort: false, fmt: (v, r) => adActs(c, r) },
     ] }));
+    box.append(h('p', { class: 'l7-wn' }, 'Sales and CPA are Triple Whale last click. ATC and checkouts are Meta pixel counts. CVR is sales per link click.'));
   }
   return box;
 }
@@ -378,6 +381,7 @@ function adCardBody(c, a, max) {
   return h('button', { type: 'button', class: 'ci7-adb', onclick: () => openAd(c, a) },
     h('b', null, a.name), flagText(a.flag) ? stateChip(flagBad(a.flag) ? 'bad' : null, M.clean(flagText(a.flag))) : null,
     h('span', { class: 'l7-wn' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} ${+a.sales === 1 ? 'sale' : 'sales'}, CPA ${a.cpa != null ? M.usd(a.cpa) : M.DASH}`),
+    M.funnelText(a) ? h('span', { class: 'l7-wn' }, 'Meta pixel: ' + M.funnelText(a)) : null,
     h('div', { class: 'ci7-bars' }, M.adBars(a, max).map(b => h('div', { class: 'ci7-barrow' }, h('span', { class: 'l7-wn' }, b.label), h('span', { class: 'ci7-bar' }, h('i', { style: { width: Math.round(b.share * 100) + '%' } })), h('b', null, M.int(b.value))))));
 }
 /* the "Do" cell on an All row: turn the ad off (same Yes path as a budget) and Ads Manager */
@@ -402,6 +406,7 @@ function openAd(c, a, d) {
   let win; try { win = windowFor(brand, x.first_day ? { preset: 'custom', from: x.first_day, to: (DATA.store && DATA.store.day) || x.first_day } : { preset: '7d' }); } catch { win = { from: x.first_day, to: null, dates: 'Since ' + M.shortDay(x.first_day) }; }
   const th = R.thumbOf(a.id);
   const ad = { id: a.id, name: a.name, spend: a.spend, purchases: a.sales, cpa: a.cpa, revenue: a.revenue, roas: a.roas, ctr: a.ctr, frequency: a.freq,
+    impressions: a.impressions, clicks: a.clicks, atc: a.atc, checkouts: a.checkouts,
     thumb: th || null, mediaType: a.media || null, status: a.status || 'ACTIVE', adsetId: a.adset_id || null };
   /* its ad set's scorecard from the same window (ad set first) */
   const mates = (((x.ads || {}).all) || []).filter(z => a.adset_id && z.adset_id === a.adset_id);

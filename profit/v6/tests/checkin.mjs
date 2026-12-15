@@ -284,4 +284,13 @@ await ok('Brand settings buying model: blank keeps the standard, only changed ke
   assert.equal(B.badBuying('min_step', '40'), null);
 });
 
+await ok('an ad row says its ATC and checkouts (Meta pixel), and nothing when the read has none', () => {
+  assert.equal(M.funnelText({ atc: 120.4, checkouts: 41 }), '120 ATC, 41 checkouts');
+  assert.equal(M.funnelText({ atc: 3, checkouts: 1 }), '3 ATC, 1 checkout');
+  assert.equal(M.funnelText({ atc: 0, checkouts: 0 }), '0 ATC, 0 checkouts');
+  assert.equal(M.funnelText({ spend: 10 }), null);
+  const src = readFileSync(new URL('../pages/checkin/index.js', import.meta.url), 'utf8');
+  for (const k of ["key: 'atc', label: 'ATC'", "key: 'checkouts', label: 'Checkouts'", "key: 'cvr', label: 'CVR'", 'Meta pixel counts', 'atc: a.atc, checkouts: a.checkouts']) assert.ok(src.includes(k), k);
+});
+
 console.log(`\ncheckin: ${n} passed`);
