@@ -181,15 +181,27 @@ const waiting = () => ((D && D.brands) || []).filter(b => b.status === 'draft');
 const noteOf = b => (NOTES.has(b.act_id) ? NOTES.get(b.act_id) : (b.note || ''));
 const noteName = () => ((D && D.sender && D.sender.note_name) || 'You');
 
-async function readClients(fresh) {
+async function readClients(fresh, lite = false) {
   if (isSample()) { await new Promise(r => setTimeout(r, 30)); return { data: sampleClients(), error: null }; }
-  return load('/api/morning-report/clients', 'ah', { maxAge: fresh ? 0 : 60e3, fresh });
+  return load('/api/morning-report/clients' + (lite ? '?lite=1' : ''), 'ah', { maxAge: fresh ? 0 : 60e3, fresh });
 }
 /** Read (or read again) and repaint every part. The page calls this once per draw. */
 export function loadDailies(fresh = false) {
   if (ASK && !fresh) return ASK;
-  ASK = readClients(fresh).then(r => {
-    if (!r.data || r.data.error) D = D || { brands: [], error: errText(r.error || r.data) };
+  /* 2026-12-15: the full answer builds every brand's Slack preview (~8 s). The quick read (states only) comes first so
+     the cards show Send daily at once; the full one replaces it for the brand sheet's preview. */
+  const quick = isSample() ? Promise.resolve() : readClients(true, true).then(q => {
+    if (!q.data || q.data.error) return;
+    if (!D || D.lite) D = q.data;
+    else {   /* after a send: the new states now, the previews already shown stay until the full read lands */
+      const by = new Map((q.data.brands || []).map(x => [x.act_id, x]));
+      D = { ...D, waiting: q.data.waiting, brands: (D.brands || []).map(b => { const n = by.get(b.act_id); return n ? { ...b, status: n.status, sent_at: n.sent_at, link: n.link, note: n.note, note_sent: n.note_sent, report: n.report } : b; }) };
+    }
+    repaint();
+  }).catch(() => {});
+  ASK = readClients(fresh).then(async r => {
+    await quick;
+    if (!r.data || r.data.error) D = D && !D.lite ? D : { ...(D || { brands: [] }), error: errText(r.error || r.data) };
     else D = r.data;
     repaint();
     return D;
@@ -319,7 +331,7 @@ export function dailyBlock(act, name) {
   let editing = false, msg = '';
   return painter(el, () => {
     const head = (chip, sub) => h('div', { class: 'mr-cardh' }, h('h3', null, 'Today’s daily'), h('span', { class: 'mr-dlb-s' }, ...keep(sub ? h('span', { class: 's' }, sub) : null, chip)));
-    if (!D) { el.replaceChildren(head(null), h('p', { class: 'mr-note' }, 'Reading the daily...')); return; }
+    if (!D || D.lite) { el.replaceChildren(head(null), h('p', { class: 'mr-note' }, 'Reading the daily...')); return; }
     const b = dailyOf(act), st = stateWords(b), chip = h('span', { class: 'mr-pill ' + st.tone }, st.word);
     if (!b) { el.replaceChildren(head(chip), h('p', { class: 'mr-note' }, D.error ? 'The dailies could not be read: ' + D.error : name + ' has no client daily for ' + dayWord(D.date) + '. A brand gets one here when Review first is on.')); return; }
     if (b.status !== 'draft' && b.status !== 'sent') {

@@ -643,7 +643,7 @@ export async function handleMorningReport(request, env, url, path, isOwner, d, j
     /* Send to clients (2026-12-09): yesterday's client dailies, read fresh (worker.js morningClients). */
     if (path === '/api/morning-report/clients' && request.method === 'GET') {
       if (!d.clientDailies) return json({ error: 'Client dailies are not wired on this worker.' }, 501);
-      return json(await d.clientDailies(env));
+      return json(await d.clientDailies(env, { lite: url.searchParams.get('lite') === '1' }));
     }
     if (path === '/api/morning-report/google-check' && request.method === 'GET') {
       const c = await googleCheck(env, d);

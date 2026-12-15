@@ -8231,7 +8231,9 @@ async function coveringReport(env, act, date) {
     sent_at: rep.sent_at || null, read_status: read.status, has_points: !!read.points, points: read.points,
     draft: read.draft, read_text: read.read_text, approved_by: read.approved_by, link: readLink(act) };
 }
-async function morningClients(env) {
+async function morningClients(env, { lite = false } = {}) {
+  /* lite (2026-12-15): states only, no Slack previews and no channel read, so the brand cards draw Send at once; the
+     page asks for the full answer right after for the brand sheet. */
   const date = addDays(localDate(BRIEF_TZ), -1);
   const accts = (await listAccounts(env, true)).filter(a => a.brief_channel && !internalOnly(a));
   const { results: rows } = await env.DB.prepare(`SELECT act_id, status, posted_at, channel, text FROM briefs WHERE date = ?1`).bind(date).all().catch(() => ({ results: [] }));
@@ -8261,11 +8263,11 @@ async function morningClients(env) {
         out.sent_at = row.posted_at || null;
         if (ref?.ts && ref?.channel) out.link = `https://${dom}.slack.com/archives/${ref.channel}/p${String(ref.ts).replace('.', '')}`;
         out.note_sent = safeJson(await getSetting(env, `clientNotePost:${a.act_id}:${date}`).catch(() => null), null);
-        const pv = await clientPreviewFor(env, a, date).catch(() => null);
+        const pv = lite ? null : await clientPreviewFor(env, a, date).catch(() => null);
         if (pv) { out.message = pv.message; out.thread = pv.threadMsg; }
       } else if (row?.status === 'skipped') {
         out.text = row.text || 'Not sent for this day.';
-      } else if (row) {
+      } else if (row && !lite) {
         const pv = await clientPreviewFor(env, a, date);
         out.text = pv?.daily || null; out.edited = !!pv?.edited; out.tone = pv?.tone || null;
         out.message = pv?.message || null; out.thread = pv?.threadMsg || null;
@@ -8277,7 +8279,7 @@ async function morningClients(env) {
     out.can_write_daily = !row || ['skipped', 'none', 'error'].includes(row.status);
     try { out.report = await coveringReport(env, a.act_id, date); } catch { out.report = null; }
     /* the channels the daily shows (rules doc daily_channels; null = never saved) and the ones the store sold through */
-    try {
+    if (!lite) try {
       const saved = await savedDailyChannels(env, a.act_id);
       const seen = channelsSeen(await shopChannelDays(env, a.act_id, addDays(date, -59), date));
       out.channels = { saved, seen, options: DAILY_CHANNELS };
@@ -8286,7 +8288,7 @@ async function morningClients(env) {
   };
   const brands = (await Promise.all(accts.map(a => one(a).catch(e => ({ act_id: a.act_id, name: a.name, date, status: 'error', error: e.message }))))).filter(Boolean);
   const waiting = brands.filter(b => b.status === 'draft').length;
-  return { date, sender, brands, waiting };
+  return { date, sender, brands, waiting, lite };
 }
 /* morningreport.js: Cole's Morning report page (2026-12-08). spendFor = the Daily Brief's spend per day; liveDailyBudget = today's
    Meta budgets; googleToken = the service account's domain-wide delegation (Google Tasks); fetch = the counted xfetch. */
