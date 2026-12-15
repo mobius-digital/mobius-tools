@@ -386,27 +386,100 @@ export function dailyChannelsCard(brand, saved) {
 /** Which client posts go out and the weekly's day (2026-12-15, Cole: "each client can turn the daily and the weekly on
     or off, and pick the day, same default for every brand"). Agency only. Each switch saves the moment it moves. */
 const DAY3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-export function clientPostsCard(brand) {
-  const c = card({ title: 'Client posts', answer: 'What goes to the client channel, and the day the weekly goes out. Every brand starts with all three on and the weekly on Monday.' });
-  const body = h('div', { class: 'st7-in' }, h('p', { class: 'st7-sub' }, 'Loading...'));
+const DAY_FULL = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+export function clientPostsCard(brand, { today = new Date() } = {}) {
+  const c = card({ title: 'Client posts', answer: 'What goes to ' + brand.name + '’s client channel, and when.' });
+  const body = h('div', { class: 'st7-in', 'aria-live': 'polite' });
   put(c, body);
-  const row = (label, note, el) => h('div', { class: 'st7-swl' }, h('span', null, h('b', null, label), h('small', null, note)), el);
-  const save = async (patch, said) => {
-    try { await write('posts.save', { act: brand.id, ...patch }); toast7({ text: said }); return true; }
-    catch (e) { toast7({ text: 'Not saved: ' + errText(e), ms: 7000 }); return false; }
+  /* A failed save in plain words: rights and sign in from errText, anything else (a 5xx, no answer) one fixed line, never a raw code. */
+  const failWords = e => e && e.status === 403 ? 'This login cannot change client posts.' : e && e.status === 401 ? errText(e) : APP_NAME + ' did not answer. Try again.';
+  const row = (label, note, el) => { const sm = h('small', null, note); return { el: h('div', { class: 'st7-swl' }, h('span', null, h('b', null, label), sm), el), sm }; };
+  const draw = () => {
+    body.replaceChildren(skeleton7('switches', { n: 3 }));
+    read('/api/client-posts?act=' + encodeURIComponent(brand.id), { worker: 'ah', fresh: true }).then(v => {
+      if (!v || v.error) throw new Error((v && v.error) || 'could not read');
+      const cur = { daily: !!v.daily, weekly: !!v.weekly, monthly: !!v.monthly, day: +v.weekly_day || 1 };
+      const say = h('p', { class: 'st7-posts-say', role: 'status' });
+      const wkNote = () => 'Last week’s report. ' + (cur.weekly ? 'Next: ' + nextWeekly(cur.day, today) : 'Off');
+      const moNote = () => 'Last month’s report. ' + (cur.monthly ? 'Next: ' + nextMonthly(today) : 'Off');
+      const dayNote = h('small');
+      const dayRow = h('div', { class: 'st7-dayrow' });
+      let wk, mo;
+      const errMsg = h('span'), errBox = h('div', { class: 'st7-posts-err', role: 'alert', hidden: '' });
+      let daily;
+      const paint = () => {
+        daily.sm.textContent = 'Yesterday’s numbers. ' + (cur.daily ? 'Next: tomorrow' : 'Off');
+        say.textContent = postsWords(cur);
+        dayNote.textContent = 'Covers the last full Monday to Sunday.';
+        wk.sm.textContent = wkNote(); mo.sm.textContent = moNote(); dayRow.hidden = !cur.weekly;
+      };
+      /* Save first; the control moves only on a yes. The saved toast carries Undo (DESIGN 5f), which saves the old value back. */
+      /* Phones: the toast sits 88px up from the bottom, over the lower rows. Make room under the page and scroll the
+         control just changed clear of it, so the switch and the read-back stay readable while the toast is up. */
+      const clearOfToast = el => {
+        if (!el || !el.getBoundingClientRect) return;
+        const room = matchMedia('(max-width: 767px)').matches ? 170 : 110;
+        document.body.style.paddingBottom = room + 'px';
+        setTimeout(() => { document.body.style.paddingBottom = ''; }, 6500);
+        const sum = body.querySelector('.st7-posts-sum');
+        const low = Math.max(el.getBoundingClientRect().bottom, sum ? sum.getBoundingClientRect().bottom : 0);
+        const over = Math.min(low - (innerHeight - room), el.getBoundingClientRect().top - 72);
+        if (over > 0) scrollBy({ top: over, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      };
+      const save = async (patch, said, back, fail) => {
+        try {
+          await write('posts.save', { act: brand.id, ...patch });
+          errBox.hidden = true;
+          clearOfToast(document.activeElement);
+          toast7({ text: said, undo: back ? async () => { try { await write('posts.save', { act: brand.id, ...back }); } catch (e) { toast7({ text: 'Not put back. ' + failWords(e), ms: 7000, tone: 'bad' }); } draw(); } : null });
+          return true;
+        } catch (e) {
+          /* DESIGN 5f: an error that needs action is never a toast. It sits in the card with Retry; Retry saves the same
+             change again and re-reads, so the switches show what is really stored. */
+          errMsg.textContent = fail + ' ' + failWords(e).replace(/ Try again\.$/, '');
+          errBox.replaceChildren(ic('alert'), errMsg, btn('Retry', { icon: 'refresh', onClick: async () => { try { await write('posts.save', { act: brand.id, ...patch }); toast7({ text: said }); draw(); } catch (e2) { errMsg.textContent = 'Still not saved. ' + failWords(e2).replace(/ Try again\.$/, ''); } } }));
+          errBox.hidden = false;
+          errBox.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+          return false;
+        }
+      };
+      const makeDay = () => seg({ label: 'Weekly report day', value: String(cur.day), items: DAY3.map((d, i) => ({ id: String(i + 1), label: d })),
+        onChange: async id => {
+          if (+id === cur.day) return;
+          const was = cur.day; cur.day = +id; paint();
+          if (!(await save({ weekly_day: cur.day }, 'Weekly report moved to ' + DAY_FULL[cur.day - 1] + 's for ' + brand.name, { weekly_day: was }, 'Could not move the weekly report to ' + DAY_FULL[cur.day - 1] + 's.'))) { cur.day = was; paint(); dayRow.lastChild.replaceWith(makeDay()); }
+        } });
+      put(dayRow, h('span', null, h('b', null, 'Goes out on'), dayNote), makeDay());
+      const sw = (key, label, name) => switch7({ on: cur[key], label, onChange: async on => {
+        if (!(await save({ [key]: on }, name + ' ' + (on ? 'on' : 'off') + ' for ' + brand.name, { [key]: !on }, 'Could not switch the ' + name.toLowerCase() + ' ' + (on ? 'on' : 'off') + '.'))) return false;
+        cur[key] = on; paint(); return true;
+      } });
+      daily = row('Daily', '', sw('daily', 'Daily client post', 'Daily post'));
+      wk = row('Weekly', '', sw('weekly', 'Weekly client report', 'Weekly report'));
+      mo = row('Monthly', '', sw('monthly', 'Monthly client report', 'Monthly report'));
+      paint();
+      body.replaceChildren(daily.el, h('div', { class: 'st7-posts-wk' }, wk.el, dayRow), mo.el, errBox, h('div', { class: 'st7-posts-sum' }, say));
+    }).catch(e => body.replaceChildren(stateBox({ kind: 'error', compact: true, title: 'Could not read the client posts', text: APP_NAME + ' did not answer. Nothing changed.', action: 'Retry', onAction: () => draw() })));
   };
-  read('/api/client-posts?act=' + encodeURIComponent(brand.id), { worker: 'ah', fresh: true }).then(v => {
-    if (!v || v.error) throw new Error((v && v.error) || 'could not read');
-    const day = seg({ label: 'Weekly report day', value: String(v.weekly_day || 1), items: DAY3.map((d, i) => ({ id: String(i + 1), label: d })),
-      onChange: id => save({ weekly_day: +id }, 'The weekly goes out on ' + DAY3[+id - 1] + ' now') });
-    put(body, h('div', null,
-      row('Daily', 'Yesterday\'s numbers, every morning', switch7({ on: v.daily, label: 'Daily client post', onChange: on => save({ daily: on }, on ? 'The daily is on' : 'The daily is off') })),
-      row('Weekly', 'Last Monday to Sunday, on the day below', switch7({ on: v.weekly, label: 'Weekly client report', onChange: on => save({ weekly: on }, on ? 'The weekly is on' : 'The weekly is off') })),
-      row('Weekly day', 'The day it is drafted and goes out', day),
-      row('Monthly', 'Last month, on the 1st', switch7({ on: v.monthly, label: 'Monthly client report', onChange: on => save({ monthly: on }, on ? 'The monthly is on' : 'The monthly is off') }))));
-  }).catch(e => put(body, h('p', { class: 'st7-err', role: 'alert' }, 'Could not read the client posts: ' + errText(e))));
+  draw();
   return c;
 }
+
+/** The client posts in one plain sentence. */
+export function postsWords(cur) {
+  const on = [cur.daily && 'the daily every morning', cur.weekly && 'the weekly on ' + DAY_FULL[cur.day - 1] + 's', cur.monthly && 'the monthly on the 1st'].filter(Boolean);
+  if (!on.length) return 'Nothing goes to the client channel.';
+  return 'What goes out: ' + (on.length > 1 ? on.slice(0, -1).join(', ') + ' and ' + on[on.length - 1] : on[0]) + '.';
+}
+const fmtNext = d => d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(/ /g, '\u00a0');
+/** The next weekly send: the picked weekday (1 = Monday) after today, never today. "Wed, Dec 16" */
+export function nextWeekly(day, today = new Date()) {
+  const d0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const dow = (d0.getDay() + 6) % 7 + 1, add = ((day - dow + 7) % 7) || 7;
+  return fmtNext(new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + add));
+}
+/** The next monthly send: the 1st of next month. "Fri, Jan 1" */
+export function nextMonthly(today = new Date()) { return fmtNext(new Date(today.getFullYear(), today.getMonth() + 1, 1)); }
 
 /** The tracking line in plain words and plain dates (audit 12-06: "Rows since 2026-10-01, last 14 days, 100% of 1323
     orders" was hard to read). */
