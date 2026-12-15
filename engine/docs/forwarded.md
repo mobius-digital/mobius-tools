@@ -33,6 +33,7 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | GET | `/ah/api/google/ads-ads` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
 | GET | `/ah/api/google/ads-changes` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
 | GET | `/ah/api/google/ads-terms` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
+| GET | `/ah/api/google/ads-tree` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
 | GET | `/ah/api/google/ads` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
 | GET | `/ah/api/google/search` | ah | account-health/worker/src/google.js | reads the search tool live with a key the engine does not hold |
 | GET | `/ah/api/google/website` | ah | account-health/worker/src/google.js | reads the website analytics tool live with a key the engine does not hold |
@@ -45,6 +46,8 @@ The to do list for the day the keys move to the engine. Each row is one forward 
 | POST | `/ah/api/notices/done` | ah | account-health/worker/src/automations.js | a write that does more than rows: it can send a message to a client by chat or mail |
 | GET | `/ah/api/overview` | ah | account-health/worker/src/worker.js | On the stays on old list of the written plan: it reads the ad account sync state and budgets the old worker keeps. |
 | GET | `/ah/api/pacing` | ah | account-health/worker/src/worker.js | reads an ad platform live with a key the old worker holds |
+| GET | `/ah/api/product-categories` | ah | account-health/worker/src/categories.js | reads the Shopify store of the brand with an app token held on the old side |
+| PUT | `/ah/api/product-categories` | ah | account-health/worker/src/categories.js | reads the Shopify store of the brand with an app token held on the old side before it saves |
 | GET | `/ah/api/production/card` | ah | account-health/worker/src/prodwork.js | file links are signed with a key on the old side, a first open reads the brief from the task tool, and it asks the video service whether a conversion is ready |
 | POST | `/ah/api/production/comment/edit` | ah | account-health/worker/src/prodwork.js | a write that does more than rows: the copy in the task tool is changed too, with a key on the old side |
 | GET | `/ah/api/production/files` | ah | account-health/worker/src/prodfiles.js | each file link is signed with a key on the old side, and the ad account status comes from the launch records the old worker keeps |

@@ -3763,9 +3763,9 @@ export default {
         const dr = await handleDashboard({ path, request, env, email: await sessionEmail(env, request), client: clientScope(request) || (isDemo ? { demo: true } : null), only: await teamOnly() });
         if (dr) return dr;
       }
-      /* Client report pages: push, list, revoke (clientpage.js). Admin only, never a client login. */
+      /* Client report pages: push, list, revoke (clientpage.js). Admin only; a client login may list its own brand's live pages. */
       if (path === '/api/client-page' || path === '/api/client-pages' || path === '/api/client-page/revoke') {
-        const r = await handleClientPage({ path, request, env, admin: await isAdmin(request, env), email: await sessionEmail(env, request) });
+        const r = await handleClientPage({ path, request, env, admin: await isAdmin(request, env), email: await sessionEmail(env, request), client: clientScope(request) });
         if (r) return r;
       }
       /* Public snapshot links: create, list, revoke (snapshot.js). */

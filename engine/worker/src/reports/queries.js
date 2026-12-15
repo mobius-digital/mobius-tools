@@ -51,6 +51,10 @@ export const queries = {
   clientPages: { scope: 'none', why: 'a client page lists its brands in one text column. The handler keeps a limited teammate to their brands',
     sql: `SELECT token, slug, title, acts, created_by, created_at, updated_at, revoked, views, last_view
           FROM p_client_page ORDER BY updated_at DESC LIMIT 300` },
+  /* Reports > Documents for a client login (2026-12-14): the live pages naming its own brand in the acts list. */
+  clientPagesLive: { scope: 'brand',
+    sql: `SELECT token, slug, title, created_at, updated_at FROM p_client_page
+          WHERE revoked = 0 AND instr(',' || acts || ',', ',' || {{brand_id}} || ',') > 0 ORDER BY updated_at DESC LIMIT 300` },
 
   /* Meetings. */
   meetingOne: { scope: 'none', why: NO_BRAND_COL,

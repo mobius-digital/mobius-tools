@@ -77,21 +77,28 @@ export async function listSnapshots(ctx) {
 
 /* The public address of a client page is the screens' own address, which the engine does not hold.
    It is read off one old answer: the link of any page, with its token cut from the end. */
-async function pageBase(ctx, rows) {
+async function pageBase(ctx, rows, act = '') {
   if (!rows.length) return '';
-  const old = await ctx.legacy.get('pw', '/api/client-pages', { cache_s: 600 });
+  /* a client's own token reaches the old route only for its own brand, named (brandguard 'need') */
+  const old = await ctx.legacy.get('pw', '/api/client-pages' + (act ? '?act=' + encodeURIComponent(act) : ''), { cache_s: 600 });
   const pages = old && Array.isArray(old.pages) ? old.pages : [];
   const hit = pages.find(p => p && typeof p.url === 'string' && p.token && p.url.endsWith(p.token));
   return hit ? hit.url.slice(0, -String(hit.token).length) : '';
 }
 
 /** GET /api/client-pages. Hand built client pages, all of them or the ones attached to one brand.
- *  Team only. A teammate limited to some brands gets the pages of those brands (the old route gave all). */
+ *  A teammate limited to some brands gets the pages of those brands (the old route gave all); a client its own brand's live pages. */
 export async function listClientPages(ctx, input) {
   const raw = input.query.act || '';
   /* The old route looked for the word it was given, so "all" matched no page. Kept as it was. */
   const act = raw === 'all' ? 'all' : ctx.scope.brand || raw;
   const only = ctx.caller.ids || null;
+  if (isClient(ctx)) {
+    /* Reports > Documents (2026-12-14): a client sees the live pages of its own brand only, never the maker or the opens */
+    const live = await ctx.db.all('reports.clientPagesLive', {});
+    const base = await pageBase(ctx, live, ctx.scope.brand);
+    return { pages: live.map(r => ({ ...r, revoked: false, url: base ? base + r.token : null })) };
+  }
   const rows = (await ctx.db.all('reports.clientPages', {})).map(r => ({ ...r, acts: String(r.acts || '').split(',') }))
     .filter(r => (!act || r.acts.includes(act)) && (!only || r.acts.some(a => only.has(a))));
   const base = await pageBase(ctx, rows);

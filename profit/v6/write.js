@@ -80,6 +80,8 @@ export const WRITES = Object.freeze({
   'launch.preview': W('ah', 'POST', '/api/launch/batch-preview'),
   'launch.create': W('ah', 'POST', '/api/launch/batch-create'),
   /* Creative > Library: save a reference ad (answer { item, already }) and change its note */
+  /* Reports > Documents (2026-12-14): turn off a hand-built client page's link { token }. Team (admin) only on the worker. */
+  'clientpage.revoke': W('profit', 'POST', '/api/client-page/revoke'),
   'inspo.save': W('profit', 'POST', '/api/inspo'),
   'inspo.note': W('profit', 'PATCH', '/api/inspo'),
   'report.generate': W('ah', 'POST', '/api/report-generate'),
