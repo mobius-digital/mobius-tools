@@ -13,7 +13,7 @@
  *   - The MER floor is information on the call (yesterday, 3 days, 7 days, the brand's own MER channels), never a
  *     block. A raise under the floor still shows, marked "your call".
  *   - No tiny moves: a budget change under MIN_STEP dollars is not a call.
- *   - A new drop campaign is never cut: the call is "keep the budget, change the ads".
+ *   - No campaign is held from a cut for being new or a drop (Cole 12-15: Locus suggests, the buyer decides with a No).
  *   - A young or improving budget is judged on its recent days, not a 7 day average that holds its launch day.
  *   - A call sits where the budget lives: the campaign (CBO), the ad set (ABO), an ad only for on or off.
  *   - One call per campaign, one line, and the exact Meta writes its Yes makes. Only a call with writes is a Yes.
@@ -159,10 +159,10 @@ const fin = w => { if (!w) return null; const { _rev, ...o } = w; if (!_rev) o.r
 /* a named drop: the drop flag, the brand's drop list, or "drop / new collection / launch" in a young enough name */
 const dropOf = (c, age, G) => c.drop === true || ((G && G.dropCampaigns) || []).includes(String(c.id)) || (DROP_NAME.test(c.name || '') && (age == null || age <= DROP_DAYS));
 export const ageDays = ageOf;
-/** New = a named drop only (Cole 12-11: never cut a new drop for CPA, fix the creative). There is no separate age or
-    spend rule for campaigns (Cole 12-14): every budget call already waits for a real read, since a window with under
-    THIN_X times the goal cost of a sale spent is thin and gets no call. Pure. */
-export function isNewCampaign(c, age, G) { return dropOf(c, age, G); }
+/** No hold for new or drop campaigns (Cole 12-15: "there shouldn't be a rule... Locus suggests, then we mark what we
+    do"). Every budget call already waits for a real read (under THIN_X times the goal cost spent = no call). Kept as an
+    export so old callers read false. Pure. */
+export function isNewCampaign() { return false; }
 /** A drop: flagged, listed in the brand's drop campaigns, or named one and under DROP_DAYS old. Pure. */
 export const isDrop = dropOf;
 
@@ -206,19 +206,8 @@ export function callsFor(input) {
     if (!spent) { push({ kind: 'none', line: 'No data. No spend read in 7 days, so no call.', why: '', nodata: true }); continue; }
     if (input.blind) { push({ kind: 'none', line: 'No data. No call.', why: input.blind, nodata: true }); continue; }
     const cj = judge(cw, G, { ageDays: age });
-    const isDrop = dropOf(c, age, G);
-    /* a new DROP is never a cut call: keep the budget, change the ads. Raises stay allowed. */
-    const isNew = isNewCampaign(c, age, G);
-    const newWord = isDrop ? 'A new drop' : `A new campaign (${plural(age, 'day')} old)`;
-    const keepNew = why => push({ kind: 'fix', line: `Keep ${usd(budget)}. Change the ads${(c.cards || []).length ? `: ${plural(c.cards.length, 'new batch').replace('batchs', 'batches')} being made` : ''}.`,
-      why, link: (c.cards || []).length ? { label: `Open the ${plural(c.cards.length, 'brief')}`, text: `Open the ${plural(c.cards.length, 'brief')}`, cards: c.cards } : null });
     const isCreator = type === 'ABO' && (CREATOR_NAME.test(c.name || '') || (sets.length > 0 && sets.filter(s => CREATOR_NAME.test(s.name || '') || POOL_NAME.test(s.name || '')).length >= sets.length / 2));
 
-    /* a new drop that is not on goal: keep the budget, change the ads */
-    if (isDrop && cj.v !== 'raise') {
-      const on = cj.r.d7 != null && cj.r.d7 >= AT;
-      if (!on) { keepNew(`A new drop is never cut. It reads ${trend(cw, G)}. ${G.says}.`); continue; }
-    }
     if (isCreator) { const r = creatorCall(c, sets, G, base); if (r) { calls.push(finish(r, G, input)); continue; } }
 
     if (type === 'CBO') {
@@ -226,7 +215,6 @@ export function callsFor(input) {
       const movedCall = () => push({ kind: 'none', moved: true, line: `Nothing to do today. The budget already changed today: ${movedSay(cm)}.`, why: `One budget move a day. Read it again tomorrow. ${trend(cw, G)}. ${G.says}.` });
       if (cm && cj.v === 'raise') { movedCall(); continue; }
       if (cj.v === 'raise') { const to = stepTo(budget, 1, G.minStep); push(raiseOf([W('campaign', c.id, c.name, budget, to, noteOf(cj, cw, G))], cj, cw, G, `Raise ${usd(budget)} to ${usd(to)} a day`)); continue; }
-      if (cj.v === 'miss' && isNew) { keepNew(`${newWord} is never cut. It reads ${trend(cw, G)}. ${G.says}.`); continue; }
       if (cj.v === 'miss') {
         const judged = sets.map(s => ({ s, j: judge(s, G) })).filter(x => x.j.v !== 'thin');
         const missing = judged.filter(x => x.j.v === 'miss'), carrying = judged.filter(x => x.j.v !== 'miss');
@@ -248,7 +236,7 @@ export function callsFor(input) {
     /* ABO: each ad set holds its own budget; one call for the campaign */
     const J = sets.filter(s => num(s.budget) > 0).map(s => ({ s, j: judge(s, G, { ageDays: ageOf(s.first_day || first, today) }) }));
     const upsAll = J.filter(x => x.j.v === 'raise').map(x => ({ ...x, to: stepTo(+x.s.budget, 1, G.minStep) }));
-    const downsAll = J.filter(x => !isNew && x.j.v === 'miss' && !PROSPECTING.test(x.s.name || '') && first1(x.s)).map(x => ({ ...x, to: stepTo(+x.s.budget, -1, G.minStep) })).filter(x => x.to < +x.s.budget && x.to > 0);
+    const downsAll = J.filter(x => x.j.v === 'miss' && !PROSPECTING.test(x.s.name || '') && first1(x.s)).map(x => ({ ...x, to: stepTo(+x.s.budget, -1, G.minStep) })).filter(x => x.to < +x.s.budget && x.to > 0);
     /* ad sets whose budget already moved today sit this one out */
     const heldToday = [...upsAll, ...downsAll].filter(x => movedOf('adset', x.s.id));
     const ups = upsAll.filter(x => !heldToday.includes(x)), downs = downsAll.filter(x => !heldToday.includes(x));
@@ -271,7 +259,6 @@ export function callsFor(input) {
     if (heldToday.length) { push({ kind: 'none', moved: true, line: `Nothing to do today. ${heldToday.length === 1 ? `${heldToday[0].s.name} already changed today: ${movedSay(movedOf('adset', heldToday[0].s.id))}` : `${plural(heldToday.length, 'budget')} already changed today`}.`,
       why: `One budget move a day. Read ${heldToday.length === 1 ? 'it' : 'them'} again tomorrow. ${heldToday.map(x => `${x.s.name} ${movedSay(movedOf('adset', x.s.id))}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.` }); continue; }
     const needAds = J.filter(x => x.j.v === 'miss');
-    if (needAds.length && isNew) { keepNew(`${newWord} is never cut. ${needAds.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.`); continue; }
     if (needAds.length) { push({ kind: 'fix', line: `Keep the budgets. ${needAds.map(x => x.s.name).join(', ')} ${needAds.length === 1 ? 'needs' : 'need'} new ads.`, why: `${needAds.map(x => `${x.s.name}: ${trend(x.s, G)}`).join('. ')}. ${G.says}.` }); continue; }
     push(quiet(J.length && J.every(x => x.j.v === 'thin') ? { ...cj, v: 'thin' } : cj, cw, G, sets.length));
   }

@@ -683,7 +683,7 @@ await ok2('the pure helpers: pills, the account line, adds skip suggestions, the
     assert.deepEqual(by('C2').sets.map(x => x.pill.text), ['Changed today', 'Changed today', 'Raise']); assert.equal(by('C2').pill.text, 'Raise');
     assert.equal(by('C4').sets[0].pill.text, 'Raise', 'a budget nobody touched today is unchanged');
     const mb = by('120251274010350115');
-    assert.equal(mb.is_drop, true); assert.equal(mb.meta, 'CBO, 1 ad set, new drop', 'a drop says so, never "28 days old"'); assert.equal(mb.pill.text, 'Fix the ads');
+    assert.equal(mb.is_drop, true); assert.equal(mb.meta, 'CBO, 1 ad set, new drop', 'a drop says so, never "28 days old"'); assert.notEqual(mb.pill.text, 'Fix the ads', 'no drop hold');
     assert.equal(by('C1').is_drop, false); assert.match(by('C1').meta, /days old$/);
   }
   assert.equal(pillOf({ kind: 'none', thin: true, writes: [] }).text, 'Too little spend');
