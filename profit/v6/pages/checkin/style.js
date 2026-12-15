@@ -8,6 +8,15 @@ import { addStyles } from '../../kit.js';
 const COLS = 'minmax(0,2.4fr) repeat(6,minmax(64px,.8fr)) minmax(120px,1fr)';
 const CSS = `
 .ci7{padding-bottom:40px}
+.ci7-bsub{display:flex;flex-direction:column;gap:4px}
+.ci7-bneed{font-size:var(--t1);color:var(--muted)}
+.ci7-bneed.is-need{color:var(--ink);font-weight:600}
+.ci7-facts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.ci7-facts li{line-height:1.4}
+.ci7-odd{margin:2px 0 0;padding:8px 10px;line-height:1.45}
+.ci7-weekl{list-style:none;margin:0 12px 8px;padding:0;display:flex;flex-direction:column;gap:4px}
+.ci7-cardlink{font-weight:600;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.ci7-cardlink:hover{text-decoration:underline}
 .ci7-top{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;margin-bottom:var(--gap)}
 .ci7-asof{margin-left:auto}
 .ci7-brands{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin-bottom:var(--gap)}

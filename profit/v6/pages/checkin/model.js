@@ -364,3 +364,26 @@ export const QUESTIONS = [
   { key: 'atc_in_cut', q: 'Add "ATC rate vs the best ads" to the cut rule', why: 'Ben: weak carts and weak ROAS = off; strong carts and weak ROAS = keep. Needs the per ad funnel build.' },
   { key: 'mon_thu', q: 'Batch ad on / off calls to Monday and Thursday', why: 'Phil Kiel’s rhythm. Check-ins move budgets; clear test cut-offs still happen any day.' },
 ];
+
+/** Bad day or a trend? (Cole 12-15: Bonk crushed it for days, dipped one day; is it worth waiting?) The facts to
+    judge a one-off from the campaign's own windows and the store: yesterday's CPA against 3 and 7 days, whether
+    spend moved, and the store MER the same way. Data only, never a verdict. -> string | null */
+export function oneOffRead(c, store) {
+  const y = c && c.y, d3 = c && c.d3, d7 = c && c.d7;
+  if (!y || !d7 || !(n(d7.spend) > 0) || n(y.spend) == null) return null;
+  const avg = n(d7.spend) / 7, sp = n(y.spend);
+  const parts = [];
+  if (n(y.cpa) != null && n(d7.cpa) != null) parts.push(`CPA yesterday ${usd(y.cpa)}, 3 days ${usd(d3 && d3.cpa)}, 7 days ${usd(d7.cpa)}.`);
+  else if (n(y.sales) === 0 && n(d7.sales) > 0) parts.push(`No sales yesterday on ${usd(sp)}; 7 days ${usd(d7.cpa)} a sale.`);
+  if (avg > 0) {
+    const move = sp / avg - 1;
+    parts.push(Math.abs(move) < 0.15 ? `Spend was normal (${usd(sp)} vs ${usd(avg)} a day).`
+      : `Spend was ${Math.round(Math.abs(move) * 100)}% ${move > 0 ? 'above' : 'under'} its normal day (${usd(sp)} vs ${usd(avg)}).`);
+  }
+  const s = store || {};
+  if (s.y && s.d7 && n(s.y.mer) != null && n(s.d7.mer) != null) parts.push(`Store MER ${xx(s.y.mer)} yesterday vs ${xx(s.d7.mer)} over 7 days.`);
+  const worse = n(y.cpa) != null && n(d3 && d3.cpa) != null && n(d7.cpa) != null && n(y.cpa) > n(d7.cpa) * 1.25;
+  const d3ok = worse && n(d3.cpa) <= n(d7.cpa) * 1.1;
+  if (worse) parts.push(d3ok ? 'Only yesterday is off; the 3 days still match the week.' : 'The 3 days are off too, not just yesterday.');
+  return parts.length ? parts.join(' ') : null;
+}

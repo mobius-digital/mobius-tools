@@ -57,19 +57,17 @@ ok('order: raises, then fixes, then cuts; one call per campaign; nothing written
     { id: 'F', name: 'Links Collection | Drop', budget: 100, first_day: '2026-12-01', sets: [{ id: 'f1', name: 'Broad', y: W(100, 1), d3: W(300, 3), d7: W(700, 7) }] },
     { id: 'R', name: 'Winner CBO', budget: 300, sets: [{ id: 'r1', name: 'Broad', y: W(300, 12), d3: W(900, 36), d7: W(2100, 84) }] },
   ]);
-  assert.deepEqual(r.calls.map(c => c.kind), ['raise', 'fix', 'cut']);
+  assert.deepEqual(r.calls.map(c => c.kind), ['raise', 'cut', 'cut']);
   assert.equal(new Set(r.calls.map(c => c.campaign.id)).size, r.calls.length);
   const objs = r.calls.flatMap(c => c.writes.map(w => `${w.level}:${w.object}`));
   assert.equal(new Set(objs).size, objs.length);
 });
 
-ok('a new drop is never cut: keep the budget, change the ads, link the cards being made', () => {
+ok('a drop is read like any other campaign (Cole 12-15: no drop rule; Locus suggests, the buyer says No)', () => {
   const drop = { id: 'D', name: 'Links Lizard Collection | Drop', budget: 100, first_day: '2026-12-01', cards: [456, 457],
     sets: [{ id: 'd1', name: 'Broad US', y: W(105, 1), d3: W(350, 3), d7: W(990, 9) }] };
-  const c = run([drop]).calls[0];
-  assert.equal(c.kind, 'fix'); assert.deepEqual(c.writes, []); assert.equal(c.yes, false);
-  assert.match(c.line, /^Keep \$100\. Change the ads: 2 new batches being made\.$/); assert.equal(c.yes_label, 'Open the 2 briefs');
-  /* a drop that is on goal still raises */
+  const plain = { ...drop, id: 'P', name: 'Links Lizard Collection' };
+  assert.equal(run([drop]).calls[0].kind, run([plain]).calls[0].kind);
   const good = run([{ ...drop, sets: [{ id: 'd1', name: 'Broad US', y: W(100, 4), d3: W(300, 12), d7: W(700, 28) }] }]).calls[0];
   assert.equal(good.kind, 'raise');
 });
@@ -170,7 +168,7 @@ ok('Dartee, Dec 11: the goal is one number (ROAS 2.0x on Meta from Brand setting
   assert.equal(dartee.old_goal.checkin.goal_cpa, 47); assert.equal(dartee.old_goal.rule_rows.goal_roas, 2);
 });
 
-ok('Dartee, Dec 11: raise Holiday Video, Stills and Cutoff; Links Lizard keeps $100; creators are one reset; no contradictions', () => {
+ok('Dartee, Dec 11: raise Holiday Video, Stills and Cutoff; Links Lizard gets a normal call; creators are one reset; no contradictions', () => {
   const { engine, rows_left, rows_gone } = replay(dartee);
   const by = n => engine.calls.find(c => c.campaign.name.includes(n));
   const hol = by('Holiday 2026');
@@ -178,12 +176,12 @@ ok('Dartee, Dec 11: raise Holiday Video, Stills and Cutoff; Links Lizard keeps $
   assert.deepEqual(hol.writes.map(w => [w.name, w.from, w.to]), [['Holiday | Video', 935, 1120], ['Holiday | Stills', 430, 515], ['Holiday | Cutoff', 125, 150]]);
   assert.equal(hol.your_call, true, 'store MER 3 and 7 days sit under the 2.5x floor: said on the call, not a block');
   const liz = by('Links Lizard');
-  assert.equal(liz.kind, 'fix'); assert.deepEqual(liz.writes, []); assert.match(liz.line, /^Keep \$100\. Change the ads: 2 new batches being made\.$/);
+  assert.equal(liz.kind, 'cut', 'no drop hold (Cole 12-15): Locus suggests the cut, the buyer can say No');
   const cr = by('Creator Campaign');
   assert.equal(cr.kind, 'restructure'); assert.match(cr.line, /^Reset 6 small ad sets: \$108 to \$150 a day$/);
   const w = Object.fromEntries(cr.writes.map(x => [x.name, x.kind === 'pause' ? 'off' : `${x.from}>${x.to}`]));
   assert.deepEqual(w, { 'Creator | Evan Olbricht': 'off', 'Creator | Anthony Kaminski': 'off', 'Creator | Jett Slepak': 'off', 'Creator Pool': '15>50', 'Creator | Caleb Griffin': '11>50', 'Creator | Jesse Stinnett': '10>50' });
-  assert.deepEqual(engine.calls.map(c => c.kind), ['raise', 'fix', 'restructure', 'none']);
+  assert.deepEqual(engine.calls.map(c => c.kind), ['raise', 'restructure', 'cut', 'none']);
   /* no contradictory rows: nothing left on the buyer list touches a campaign or ad set the check-in judged */
   const cov = new Set([...engine.covered.campaigns, ...engine.covered.adsets]);
   for (const r of rows_left) assert.ok(r.level === 'ad' || !cov.has(String(r.object)), `left a row on ${r.name}`);
@@ -191,7 +189,7 @@ ok('Dartee, Dec 11: raise Holiday Video, Stills and Cutoff; Links Lizard keeps $
     'the old list both raised and turned off Jesse; both rows leave');
 });
 
-ok('every brand, Dec 11: one call per campaign, every write at least the step, drops and New people never cut, holds kept', () => {
+ok('every brand, Dec 11: one call per campaign, every write at least the step, New people never cut, holds kept', () => {
   assert.equal(FX.length, 8);
   for (const fx of FX) {
     const { engine, goal, rows_left } = replay(fx);
@@ -203,7 +201,6 @@ ok('every brand, Dec 11: one call per campaign, every write at least the step, d
       assert.equal(c.yes, c.writes.length > 0 && !c.wait, `${fx.name}: ${c.campaign.name}`);
       /* a creator reset moves a set to its floor ($25 or $50), which is the one move allowed under the step */
       for (const w of c.writes.filter(x => x.kind === 'budget')) assert.ok(c.kind === 'restructure' ? [50].includes(w.to) : Math.abs(w.to - w.from) >= goal.minStep, `${fx.name}: tiny move on ${w.name}`);
-      if (/drop/i.test(c.campaign.name)) assert.ok(!c.writes.some(w => w.kind === 'pause' || w.to < w.from), `${fx.name}: cut a drop`);
     }
     if (goal.handsOff || goal.noCuts) assert.ok(!engine.calls.some(c => c.writes.some(w => w.kind === 'pause' || w.to < w.from)), `${fx.name}: a held brand got a cut`);
     if (goal.handsOff) assert.ok(engine.calls.every(c => !c.writes.length), `${fx.name}: hands off`);
@@ -213,23 +210,15 @@ ok('every brand, Dec 11: one call per campaign, every write at least the step, d
 });
 
 /* ---------- step 2 (2026-12-11): new campaigns, notes, creator offs as suggestions ---------- */
-ok('a new DROP is never a cut: keep the budget, change the ads; a young campaign that is not a drop is read like any other', () => {
+ok('a young campaign or a drop is read like any other; an ABO winner is raised', () => {
   const miss = [{ id: 'm1', name: 'Broad', first_day: '2026-12-04', y: W(100, 1), d3: W(300, 3), d7: W(700, 7) }];
   const young = run([{ id: 'Y', name: 'Mystery Box Drop | 3 Polos', budget: 105, first_day: '2026-12-04', sets: miss }]).calls[0];
-  assert.equal(young.kind, 'fix'); assert.equal(young.line, 'Keep $105. Change the ads.'); assert.equal(young.writes.length, 0);
-  assert.match(young.why, /A new drop is never cut/);
   const old = run([{ id: 'O', name: 'Mystery Box | 3 Polos', budget: 105, first_day: '2026-12-04', sets: miss }]).calls[0];
-  assert.equal(old.kind, 'cut', 'the same numbers on a young campaign that is not a drop are a cut');
-  const cards = run([{ id: 'Y2', name: 'Fall Drop CBO', budget: 105, first_day: '2026-12-04', cards: [{ id: 412 }], sets: miss }]).calls[0];
-  assert.equal(cards.line, 'Keep $105. Change the ads: 1 new batch being made.'); assert.deepEqual(cards.link.cards, [{ id: 412 }]);
-  /* ABO: the winner is raised; a drop ABO that misses keeps its money */
+  assert.equal(young.kind, old.kind); assert.equal(old.kind, 'cut');
   const abo = run([{ id: 'A', name: 'Testing ABO', budget: null, first_day: '2026-12-05', sets: [
     { id: 'w', name: 'Winner', budget: 200, first_day: '2026-12-05', y: W(200, 8), d3: W(600, 24), d7: W(1400, 56) },
     { id: 'l', name: 'Loser', budget: 200, first_day: '2026-12-05', y: W(200, 2), d3: W(600, 6), d7: W(1400, 14) }] }]).calls[0];
   assert.deepEqual(abo.writes.filter(w => w.to > w.from).map(w => w.object), ['w'], 'the winner is raised');
-  const aboMiss = run([{ id: 'A2', name: 'Drop ABO', budget: null, first_day: '2026-12-05', sets: [
-    { id: 'l', name: 'Loser', budget: 200, first_day: '2026-12-05', y: W(200, 2), d3: W(600, 6), d7: W(1400, 14) }] }]).calls[0];
-  assert.equal(aboMiss.kind, 'fix'); assert.equal(aboMiss.writes.length, 0); assert.match(aboMiss.line, /^Keep \$200\. Change the ads/);
 });
 
 ok('every write carries one short reason', () => {
@@ -262,9 +251,9 @@ ok('creator offs on a "suggest" brand are suggestions: your call, each its own Y
   assert.ok(plain.writes.every(w => !w.suggest)); assert.equal(plain.yes_label, 'Yes, 3 changes'); assert.equal(plain.your_call, false);
 });
 
-ok('Dec 11 replay: Grunk Mystery Box keeps $105 and fixes the ads; Lucky creator offs are suggestions', () => {
+ok('Dec 11 replay: Grunk Mystery Box gets a normal call (no drop hold); Lucky creator offs are suggestions', () => {
   const grunk = replay(FX.find(f => /grunk/i.test(f.name))).engine.calls.find(c => /Mystery Box/.test(c.campaign.name));
-  assert.equal(grunk.kind, 'fix'); assert.equal(grunk.line, 'Keep $105. Change the ads.');
+  assert.equal(grunk.kind, 'cut');
   const lucky = replay(FX.find(f => /lucky/i.test(f.name))).engine.calls.find(c => c.kind === 'restructure');
   assert.equal(lucky.your_call, true); assert.ok(lucky.writes.filter(w => w.kind === 'pause').every(w => w.suggest));
   for (const fx of FX) for (const c of replay(fx).engine.calls) for (const w of c.writes) assert.ok(w.note, `${fx.name}: ${w.name} has no note`);
@@ -305,10 +294,10 @@ ok('a creator off cites the read that failed, never the one that held', () => {
 
 console.log(`\n${pass} passed`);
 
-ok('no campaign age or spend rule: only a named drop is protected from a cut; thin reads get no call anyway', async () => {
+ok('no campaign age, spend or drop rule; thin reads get no call anyway', async () => {
   const { isNewCampaign } = await import('./src/buyingcalls.js');
   const G = { cpaLine: 100 };
   assert.equal(isNewCampaign({ id: 'a', name: 'Test', d14: { spend: 300 } }, 1, G), false);
   assert.equal(isNewCampaign({ id: 'a', name: 'Test' }, 5, G), false);
-  assert.equal(isNewCampaign({ id: 'a', name: 'Fall Drop', d14: { spend: 9000 } }, 10, G), true, 'a drop stays protected');
+  assert.equal(isNewCampaign({ id: 'a', name: 'Fall Drop', d14: { spend: 9000 } }, 10, G), false, 'no drop rule');
 });

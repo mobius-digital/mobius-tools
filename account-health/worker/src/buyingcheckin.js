@@ -511,7 +511,8 @@ export async function buildChips(env, d, { slot, fresh = false } = {}) {
     let core = null;
     try { core = await coreOf(env, d, a, fresh); errors.push(...core.errors.map(e => `${a.name}: ${e}`)); } catch (e) { errors.push(`${a.name}: ${e.message}`); }
     const taken = done[a.act_id] || new Set(), st = core && core.st, moves = (core && core.moves) || [];
-    return { act_id: a.act_id, name: a.name, slug: a.slug || null, mer: st ? st.mer : null, floor: core ? core.goal.floor : num(a.target_roas), goal_cpa: core ? core.goal.cpaLine : num(a.target_cpa),
+    const so = core ? storeOf(core, y) : null;
+    return { act_id: a.act_id, name: a.name, slug: a.slug || null, mer: st ? st.mer : null, store: so ? { y: so.y.mer, d3: so.d3.mer, d7: so.d7.mer, label: so.label } : null, floor: core ? core.goal.floor : num(a.target_roas), goal_cpa: core ? core.goal.cpaLine : num(a.target_cpa),
       budget_open: moves.filter(m => m.yes && !taken.has(m.id)).length, need: core ? needOf(needList(core), taken) : null, need_calls: core ? needList(core) : null, nodata: core ? (core.engine.calls || []).filter(c => c.nodata).length : null, tw: !!a.tw_shop, sales_source: AT(a).name };
   }));
   return { asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), today, slot, window: { from, to: y }, brands: out, errors: errors.map(noDash) };
@@ -800,6 +801,7 @@ export async function buildNow(env, d, act, { fresh = false } = {}) {
 const r0 = v => (v == null || !Number.isFinite(+v) ? null : Math.round(+v));
 const r2 = v => (v == null || !Number.isFinite(+v) ? null : Math.round(+v * 100) / 100);
 const plural = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+const hourC = iso => { try { return +new Date(iso).toLocaleString('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }); } catch { return 12; } };
 const ymdC = iso => { try { return new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' }); } catch { return String(iso || '').slice(0, 10); } };
 const shortDate = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const daysBetween = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
@@ -911,14 +913,17 @@ const changedOf = (list, now) => {
 export function sinceOf(sets, change, { today, cpaLine } = {}) {
   if (!change || !change.at || !today) return null;
   const from = ymdC(change.at);
+  /* a change made before noon Central ran most of that day on the new setting, so that day counts (Cole 12-15: a 7am
+     raise read "Since Dec 14: $0 spent" the next morning, and the page asked for a second raise on top of it) */
+  const morning = hourC(change.at) < 12, first = morning ? from : null;
   let spend = 0, sales = 0;
   const dates = new Set();
-  for (const s of sets || []) for (const [dt, v] of Object.entries(s.days || {})) if (dt > from && dt <= today) { spend += v.spend || 0; sales += v.sales || 0; dates.add(dt); }
+  for (const s of sets || []) for (const [dt, v] of Object.entries(s.days || {})) if ((dt > from || dt === first) && dt <= today) { spend += v.spend || 0; sales += v.sales || 0; dates.add(dt); }
   const full = [...dates].filter(dt => dt < today).length;
   spend = r0(spend); sales = r2(sales);
   const cpa = sales > 0 ? r0(spend / sales) : null;
   const thin = !full || !(cpaLine > 0) || spend < 2 * cpaLine;
-  const head = from === today ? 'Changed today' : `Since ${new Date(from + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
+  const head = from === today ? 'Changed today' : first && from < today ? `Since ${new Date(from + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })} (changed that morning)` : `Since ${new Date(from + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })}`;
   const body = from === today ? 'no full day to read yet' : `${usd(spend)} spent, ${plural(sales, 'sale')}${cpa != null ? `, CPA ${usd(cpa)}` : ''}${full ? '' : ' (today so far)'}`;
   return { from, days: full, spend, sales, cpa, thin, text: noDash(`${head}: ${body}.${thin && from !== today ? ' Thin read.' : ''}`) };
 }
@@ -1111,19 +1116,19 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
     /* the ads: the life window, 14 days at most */
     const winDays = Math.max(1, Math.min(14, lifeDays || 1)), wLo = d.addDays(y, -(winDays - 1));
     const [adSpend, adTw] = await Promise.all([
-      q(env, errors, 'ad_daily', `SELECT d.ad_id, SUM(d.spend) spend, SUM(CASE WHEN d.date = ?3 THEN d.spend ELSE 0 END) sy, SUM(d.purchases) mp FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id
+      q(env, errors, 'ad_daily', `SELECT d.ad_id, SUM(d.spend) spend, SUM(CASE WHEN d.date = ?3 THEN d.spend ELSE 0 END) sy, SUM(d.purchases) mp, SUM(d.impressions) imp, SUM(d.link_clicks) lc, SUM(d.reach) rch FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id
         WHERE a.campaign_id = ?1 AND d.act_id IN (${inl(n, 4)}) AND d.date BETWEEN ?2 AND ?3 GROUP BY d.ad_id`, String(id), wLo, y, ...A),
-      q(env, errors, 'tw_ad_attr', `SELECT t.ad_id, t.model m, SUM(t.orders) o FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id
+      q(env, errors, 'tw_ad_attr', `SELECT t.ad_id, t.model m, SUM(t.orders) o, SUM(t.revenue) rv FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id
         WHERE t.act_id = ?1 AND a.campaign_id = ?2 AND t.model IN ('${AT(a).last}', '${AT(a).first}') AND t.date BETWEEN ?3 AND ?4 AND a.act_id IN (${inl(n, 5)}) GROUP BY t.ad_id, t.model`, a.act_id, String(id), wLo, y, ...A),
     ]);
     const setName = new Map((sets || []).map(s => [String(s.adset_id), s.name]));
     const sp = new Map((adSpend || []).map(r => [String(r.ad_id), r]));
     const cr = new Map();
-    for (const r of adTw || []) { const x = cr.get(String(r.ad_id)) || { last: 0, first: 0 }; if (r.m === AT(a).last) x.last += +r.o || 0; else x.first += +r.o || 0; cr.set(String(r.ad_id), x); }
+    for (const r of adTw || []) { const x = cr.get(String(r.ad_id)) || { last: 0, first: 0, rev: 0 }; if (r.m === AT(a).last) { x.last += +r.o || 0; x.rev += +r.rv || 0; } else x.first += +r.o || 0; cr.set(String(r.ad_id), x); }
     const rowsAll = (ads || []).map(x => {
       const s = sp.get(String(x.ad_id)) || {}, c = cr.get(String(x.ad_id)) || { last: 0, first: 0 };
       return { id: String(x.ad_id), name: clip(x.name || x.ad_id, 140), adset_id: String(x.adset_id || ''), adset: clip(setName.get(String(x.adset_id)) || '', 140), status: x.status || null, media: x.media_type || null,
-        spend: +s.spend || 0, spend_y: +s.sy || 0, meta: +s.mp || 0, last: c.last, first: c.first, first_day: x.first_spend_date ? String(x.first_spend_date).slice(0, 10) : null };
+        spend: +s.spend || 0, spend_y: +s.sy || 0, meta: +s.mp || 0, last: c.last, first: c.first, rev: c.rev || 0, imp: +s.imp || 0, lc: +s.lc || 0, rch: +s.rch || 0, first_day: x.first_spend_date ? String(x.first_spend_date).slice(0, 10) : null };
     }).filter(x => x.spend > 0 || String(x.status || '').toUpperCase() === 'ACTIVE').sort((p, z) => z.spend - p.spend);
     const total = rowsAll.reduce((t, x) => t + x.spend, 0);
     const setTot = new Map(), setN = new Map();
@@ -1162,8 +1167,8 @@ export async function buildCamp(env, d, act, id, { fresh = false } = {}) {
       ads: { total: rowsAll.length, days: winDays,
         line: top.length ? `${plural(top.length, 'ad')} ${top.length === 1 ? 'holds' : 'hold'} ${share}% of the spend or carry a flag.` : 'No ad spent in this window.',
         rest: rest > 0 ? `${plural(rest, 'more ad')} share ${100 - share}% of the spend.` : null,
-        top: top.map(x => ({ id: x.id, name: x.name, media: x.media, adset: x.adset, adset_id: x.adset_id, flag: x.flag, spend: r0(x.spend), spend_y: r0(x.spend_y), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null, first: r2(x.first), last: r2(x.last), meta: r2(x.meta) })),
-        all: rowsAll.slice(0, 300).map(x => ({ id: x.id, name: x.name, media: x.media, adset: x.adset, adset_id: x.adset_id || null, status: x.status, spend: r0(x.spend), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null })) },
+        top: top.map(x => ({ id: x.id, name: x.name, media: x.media, adset: x.adset, adset_id: x.adset_id, flag: x.flag, spend: r0(x.spend), spend_y: r0(x.spend_y), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null, first: r2(x.first), last: r2(x.last), meta: r2(x.meta), revenue: r0(x.rev), roas: x.spend > 0 && x.rev > 0 ? r2(x.rev / x.spend) : null, ctr: x.imp > 0 ? rd(x.lc / x.imp, 5) : null, freq: x.rch > 0 ? r2(x.imp / x.rch) : null, first_day: x.first_day })),
+        all: rowsAll.slice(0, 300).map(x => ({ id: x.id, name: x.name, media: x.media, adset: x.adset, adset_id: x.adset_id || null, status: x.status, spend: r0(x.spend), sales: r2(x.last), cpa: x.last > 0 ? r0(x.spend / x.last) : null, revenue: r0(x.rev), roas: x.spend > 0 && x.rev > 0 ? r2(x.rev / x.spend) : null, ctr: x.imp > 0 ? rd(x.lc / x.imp, 5) : null, freq: x.rch > 0 ? r2(x.imp / x.rch) : null, first_day: x.first_day })) },
       notes: [`Sales are ${AT(a).name} last click. Spend, CPM, frequency, CTR, ATC and checkout rate come from Meta.`, 'Spend a day in the recent and whole life columns is the average day.', "Meta's own count on an ad is a second opinion only."],
       errors: errors.map(noDash),
     };
@@ -1336,7 +1341,7 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
       if (!/^[a-z0-9_]+$/.test(act)) return json({ error: 'Which brand?' }, 400);
       if (!slotOk(slot)) return json({ error: 'Which check-in?' }, 400);
       if (!id) return json({ error: 'Which move?' }, 400);
-      if (!['yes', 'no', 'clear'].includes(dec)) return json({ error: 'Say yes, no or clear.' }, 400);
+      if (!['yes', 'no', 'hold', 'clear'].includes(dec)) return json({ error: 'Say yes, no, wait or clear.' }, 400);
       const wid = b.write_id && /^mw_[A-Za-z0-9_-]+$/.test(String(b.write_id)) ? String(b.write_id) : null;
       await ensureTable(env);
       /* a clear (an Undo) in the afternoon also clears this morning's answer on the same line, which the afternoon shows */
