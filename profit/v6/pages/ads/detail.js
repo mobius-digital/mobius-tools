@@ -90,9 +90,10 @@ function routeEl(r, cur) {
   const stage = s => h('li', { class: 'adx-rs' },
     h('span', { class: 'adx-rp' }, logo(s.src), s.label),
     h('b', { class: 'num' }, s.value == null ? NONE : numText(s.value, 'count', { cur })),
+    s.money != null ? h('small', null, numText(s.money, 'money', { cur }) + ' ' + s.moneyWord) : null,
     s.note ? h('small', null, s.note) : null);
   const hop = (p, i) => h('li', { class: 'adx-rh' + (p.cross ? ' cross' : ''), 'aria-label': p.cross ? 'Sales are counted by Triple Whale' : p.raw == null ? 'Too few to rate' : pct(p.raw) + ' ' + p.of },
-    p.cross ? h('i', { class: 'adx-rl dash', 'aria-hidden': 'true' }) : hbar({ value: p.rate || 0, max: 1, height: 4 }),
+    p.cross ? h('i', { class: 'adx-rl dash', 'aria-hidden': 'true' }) : hbar({ value: p.rate || 0, max: 1, height: 6 }),
     h('span', { class: 'adx-rt', 'aria-hidden': 'true' }, p.cross ? 'Triple Whale' : p.raw == null ? 'Under 10' : pct(p.raw),
       p.of && p.raw != null ? h('small', null, ' ' + p.of) : null));
   const items = [];
@@ -167,8 +168,8 @@ function overview(o, cur, model) {
   };
   /* with the funnel read: money first, then the funnel click to sale, two groups of four (Cole 12-15) */
   const tiles = !funnel ? h('dl', { class: 'adx-key' }, all.map(tileEl))
-    : h('div', { class: 'adx-groups' }, h('p', { class: 'adx-kh' }, 'Money'), h('dl', { class: 'adx-key g4', 'aria-label': 'Money' }, all.slice(0, 4).map(tileEl)),
-      h('p', { class: 'adx-kh' }, 'Click to sale'), routeEl(funnelRoute(adL, resultSrc), cur));
+    : h('div', { class: 'adx-groups' }, h('p', { class: 'adx-kh' }, 'Click to sale'), routeEl(funnelRoute(adL, resultSrc), cur),
+      h('dl', { class: 'adx-key g2', 'aria-label': 'Against goal' }, all.filter(t => t.key === 'roas' || t.key === 'cpa').map(tileEl)));
   const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
     : funnel ? `Sales, ROAS, CPA and CVR: ${srcName(o, model)}. Spend, clicks and CTR: Meta. ATC and checkouts: ${nb('Meta pixel')}. ${nb(o.win.dates)}.`
     : 'Sales, ROAS and CPA by ' + model + '. Spend, CTR and frequency from Meta. ' + o.win.dates + '.';

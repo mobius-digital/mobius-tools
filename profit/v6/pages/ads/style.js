@@ -233,11 +233,12 @@ const CSS = `
 .adx-groups { container-type: inline-size; }
 .adx-route { list-style: none; margin: 0; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(56px, 1fr) auto minmax(56px, 1fr) auto minmax(56px, 1fr) auto; align-items: start; column-gap: 10px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); }
 .adx-rs { display: grid; gap: 4px; justify-items: start; min-width: 0; }
-.adx-rp { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; box-shadow: 0 0 0 1px var(--line-strong); font-size: var(--fs-12); font-weight: 600; color: var(--muted); white-space: nowrap; }
-.adx-rs b { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.adx-rp { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: linear-gradient(var(--tile-a, var(--surface)), var(--tile-b, var(--surface))); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line-strong); font-size: var(--fs-12); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.adx-rs b { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
 .adx-rs small, .adx-rt small { font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
-.adx-rh { display: grid; gap: 6px; justify-items: center; padding-top: 9px; min-width: 0; }
-.adx-rh .bk-h { box-shadow: inset 0 1px 1px rgba(0,0,0,.08); }
+.adx-rh { display: grid; gap: 6px; justify-items: center; padding-top: 8px; min-width: 0; }
+.adx-rh .bk-h { background: var(--sunk, var(--data-track)); box-shadow: var(--sh-sunk, inset 0 1px 1px rgba(0,0,0,.08)); }
+.adx-key.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .adx-rh .bk-h > .bk { min-width: 4px; }
 .adx-rh .bk-h { width: 100%; }
 .adx-rt { font-size: var(--fs-12); font-weight: 600; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -247,7 +248,7 @@ const CSS = `
   .adx-route { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
   .adx-rs { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
   .adx-rs b { grid-column: 2; grid-row: 1; font-size: 20px; line-height: 26px; }
-  .adx-rs small { grid-column: 1 / -1; }
+  .adx-rs small { grid-column: 2; justify-self: end; }
   .adx-rh { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; column-gap: 10px; margin-left: 13px; padding: 8px 0 8px 16px; border-left: 1px solid var(--line-strong); }
   .adx-rh.cross { border-left-style: dashed; }
   .adx-rh.cross .adx-rl { display: none; }

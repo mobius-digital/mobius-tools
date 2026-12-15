@@ -548,10 +548,10 @@ export function funnelRoute(ad, resultSrc = 'triple_whale') {
   };
   return {
     stages: [
-      { key: 'clicks', label: 'Link clicks', value: clicks, src: 'meta', note: ok(ad.ctr) ? 'CTR ' + (+ad.ctr * 100).toFixed(1) + '%' : null },
+      { key: 'clicks', label: 'Link clicks', value: clicks, src: 'meta', money: n(ad.spend), moneyWord: 'spent', note: ok(ad.ctr) ? 'CTR ' + (+ad.ctr * 100).toFixed(1) + '%' : null },
       { key: 'atc', label: 'ATC', value: atc, src: 'meta' },
       { key: 'checkouts', label: 'Checkouts', value: co, src: 'meta' },
-      { key: 'sales', label: 'Sales', value: sales, src: resultSrc, note: cvr != null ? 'CVR ' + (cvr * 100).toFixed(1) + '%' : null }],
+      { key: 'sales', label: 'Sales', value: sales, src: resultSrc, money: n(ad.revenue), moneyWord: 'in sales', note: cvr != null ? 'CVR ' + (cvr * 100).toFixed(1) + '%' : null }],
     hops: [hop(clicks, atc, 'of link clicks'), hop(atc, co, 'of ATC'), { rate: null, raw: null, thin: false, of: null, cross: true }],
   };
 }

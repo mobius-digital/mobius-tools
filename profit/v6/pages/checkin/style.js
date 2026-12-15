@@ -99,9 +99,10 @@ const CSS = `
 .ci7-src{max-width:none}
 .ci7-fun{display:flex;flex-direction:column;gap:3px;margin-top:4px}.ci7-funh{font-size:var(--t1);font-weight:600}.ci7-funrow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px;align-items:baseline;font-size:var(--t1)}.ci7-funrow .ci7-fstep{justify-content:flex-start}.ci7-funrow .ci7-fstep b{text-align:left;min-width:3em;font-variant-numeric:tabular-nums}
 .ci7-fline{display:flex;flex-wrap:wrap;column-gap:12px}.ci7-fpair{white-space:nowrap}.ci7-fpair small{font-size:var(--t1);color:var(--muted);margin-left:5px}.ci7-fline .ci7-funh{grid-column:1/-1;color:var(--muted)}
-.ci7 .l7-tbl thead th:first-child,.ci7 .l7-tbl tbody th:has(.ci7-tnth){min-width:240px}
+.ci7 .l7-tbl thead th:first-child,.ci7 .l7-tbl tbody th:has(.ci7-tnth){min-width:200px}.ci7 .l7-tbl tbody th .ci7-tnth .ci7-tnt{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:clip}
 .ci7-adb{all:unset;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:44px;padding:10px 12px 12px}
-.ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:start}
+.ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:center}
+.ci7 .l7-tbl td:last-child{padding-right:14px}
 .ci7-tnth>:not(.ci7-th):not(.ad-pth){grid-column:2}
 .ci7-th{grid-row:1/span 3;width:40px;height:50px;overflow:hidden;display:grid;place-items:center;padding:0;border:0;position:relative}
 .ci7-th img{width:100%;height:100%;object-fit:cover}
@@ -169,6 +170,8 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
   .ci7 .l7-tbl tbody th span.ci7-ph.ci7-fline{display:grid;grid-template-columns:76px 40px minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:baseline}
   .ci7 .l7-tbl tbody th span.ci7-fline .ci7-fn{text-align:right;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
   .ci7 .l7-tbl tbody th span.ci7-fline small{font-size:var(--t1);color:var(--muted);font-variant-numeric:tabular-nums}
+  .ci7 .l7-tbl tbody th span.ci7-fline .ci7-fbar{grid-column:3;display:block;height:3px;max-width:140px;margin:1px 0 3px;background:color-mix(in oklab,var(--ink) 8%,transparent)}.ci7 .l7-tbl tbody th span.ci7-fline .ci7-fbar i{display:block;height:100%;background:var(--ink-2)}
+  .ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{align-items:start}
   .ci7 .l7-tbl tbody th .ci7-tn .l7-btn{min-height:44px}
 }
 .ci7-nd{margin-left:10px;font-weight:500}
