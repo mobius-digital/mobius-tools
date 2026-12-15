@@ -254,12 +254,6 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-cl-hd{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .mr-cl-hd h3{font:700 var(--t3) var(--display);letter-spacing:-.01em;margin:0}
 .mr-pill.warn{background:color-mix(in oklab,var(--ember) 16%,transparent);color:var(--ink)}
-.mr-cl-ch{margin:0;font-size:var(--t1);color:var(--muted)}
-.mr-cl-ch b{color:var(--ink-2);font-weight:600}
-.mr-cl-pick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.mr-cl-pick .mr-note{flex-basis:100%;margin:2px 0 0}
-.mr-chip{font:inherit;font-size:var(--t1);font-weight:600;min-height:36px;padding:0 12px;border-radius:var(--pill);border:1px solid color-mix(in oklab,var(--ink) 15%,transparent)!important;background:var(--btn-a)!important;cursor:pointer}
-.mr-chip.on{background:var(--ink)!important;color:var(--surface)!important;border-color:var(--ink)!important}
 .mr-cl-pv{padding:14px 16px;border-radius:var(--r2);background:var(--surface);box-shadow:inset 3px 0 0 color-mix(in oklab,var(--ink) 22%,transparent),var(--sh-tile);font-size:var(--t2);line-height:1.5;white-space:normal;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .mr-cl-pv b{font-weight:700}
 .mr-cl textarea{font:inherit;font-size:var(--t2);color:var(--ink);background:var(--surface,transparent);border:1px solid color-mix(in oklab,var(--ink) 18%,transparent);border-radius:10px;padding:8px 10px;width:100%;box-sizing:border-box;resize:vertical}

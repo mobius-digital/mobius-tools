@@ -14,7 +14,7 @@ let n = 0; const ok = (name, fn) => { fn(); n++; console.log('PASS ', name); };
 const brand = (cols, extra = {}) => ({ name: 'B', goal_mer: 2.5, break_even: 1.8, cols: [cols], ...extra });
 
 ok('a brand card leads with the right state', () => {
-  assert.equal(M.stateOf(brand({ spend: 500, sales: 0, mer: 0 })).word, 'No web sales');
+  assert.equal(M.stateOf(brand({ spend: 500, sales: 0, mer: 0 })).word, 'No sales');
   assert.equal(M.stateOf(brand({ spend: 500, sales: 600, mer: 1.2 })).word, 'Under break-even');
   assert.equal(M.stateOf(brand({ spend: 500, sales: 1100, mer: 2.2 })).word, 'Under goal');
   assert.equal(M.stateOf(brand({ spend: 500, sales: 1500, mer: 3 })).word, 'At goal');
@@ -31,7 +31,7 @@ ok('a brand with no numbers anywhere is left out; one number is enough to show i
 ok('the Mobius top line counts only brands it can judge', () => {
   const l = M.mobiusLine([brand({ spend: 1, sales: 3, mer: 3 }, { name: 'A' }), brand({ spend: 1, sales: 0, mer: 0 }, { name: 'C' }), brand({}, { name: 'D' })]);
   assert.equal(l.lead, '1 of 2 brands at goal.');
-  assert.equal(l.rest, 'C had no web sales.');
+  assert.equal(l.rest, 'C had no sales.');
 });
 
 ok('the hand off message has the flag, facts, why, ask, due day and link, in that order', () => {
@@ -113,7 +113,7 @@ ok('the page writes only through write.js names, no innerHTML, no dashes', () =>
 
 ok('the daily lives on the brand cards: no Send to clients section, the card strip, the sheet block, Send all waiting', () => {
   const src = readFileSync(new URL('../pages/morning/clients.js', import.meta.url), 'utf8');
-  assert.match(src, /write\('brief\.note'/); assert.match(src, /write\('brief\.post'/); assert.match(src, /write\('brief\.send'/); assert.match(src, /write\('rules\.save'/);
+  assert.match(src, /write\('brief\.note'/); assert.match(src, /write\('brief\.post'/); assert.match(src, /write\('brief\.send'/);
   assert.match(src, /addEventListener\('click', stop\)/, 'the strip never opens the brand sheet');
   const idx = readFileSync(new URL('../pages/morning/index.js', import.meta.url), 'utf8');
   assert.ok(!/clientsSection/.test(idx), 'no separate Send to clients section');
@@ -211,7 +211,7 @@ ok('the app mark carries its dark dot (the rail logo, the phone top and the Slac
   const draft = D.brands.find(b => b.status === 'draft' && !b.edited && !b.note);
   const m = draft.message;
   assert.equal(m.blocks[0].type, 'header'); assert.equal(m.blocks[1].type, 'context'); assert.equal(m.blocks[2].type, 'divider');
-  assert.match(m.blocks[1].elements[0].text, /^Sales = online store/);
+  assert.match(m.blocks[1].elements[0].text, /^Sales = every channel, split in the thread/);
   assert.ok(m.attachments.length >= 3 && m.attachments.every(a => /^#[0-9A-Fa-f]{6}$/.test(a.color)));
   const colors = new Set(D.brands.flatMap(b => ((b.message && b.message.attachments) || []).map(a => a.color)));
   for (const c of ['#2EB67D', '#ECB22E', '#E01E5A', '#9a9a9a']) assert.ok(colors.has(c), 'the sample world shows ' + c);
@@ -219,9 +219,10 @@ ok('the app mark carries its dark dot (the rail logo, the phone top and the Slac
   assert.deepEqual(meadow.message.attachments.map(a => a.color), ['#E01E5A', '#ECB22E', '#ECB22E'], 'red yesterday, yellow week and month');
   assert.ok(m.attachments.some(a => a.blocks[0].text && a.blocks[0].text.text.startsWith('*Week to date*')));
   assert.ok(/\u2013/.test(JSON.stringify(m)) && !/\u2014/.test(JSON.stringify(m)), 'ranges use an en dash, never an em dash');
-  assert.equal(draft.thread.blocks[0].text.text, 'Ad spend by channel');
+  assert.equal(draft.thread.blocks[0].text.text, 'Sales and ad spend by channel');
   assert.equal(draft.thread.blocks.length, 2, 'one context line, no per platform subtitle');
-  assert.deepEqual(draft.thread.attachments[0].blocks[1].fields.map(f => f.text.split('\n')[0]), ['Ad spend', 'Attributed sales', 'Attributed orders', 'Cost per order']);
+  assert.match(draft.thread.attachments[0].blocks[0].text.text, /^\*Sales by channel\*/, 'the sales split comes first, as the worker posts it');
+  assert.deepEqual(draft.thread.attachments[1].blocks[1].fields.map(f => f.text.split('\n')[0]), ['Ad spend', 'Attributed sales', 'Attributed orders', 'Cost per order']);
   await sampleWrite('brief.note', { act: draft.act_id, date: draft.date, text: 'Big day.' });
   const noted = sampleClients().brands.find(b => b.act_id === draft.act_id);
   assert.equal(noted.note, 'Big day.');

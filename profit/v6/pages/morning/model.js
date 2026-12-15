@@ -25,10 +25,10 @@ export function colWord(c) {
   return c.title || '';
 }
 
-/** At goal, under goal, under break-even, no web sales, or no goal: the state a brand card leads with (yesterday). */
+/** At goal, under goal, under break-even, no sales, or no goal: the state a brand card leads with (yesterday). */
 export function stateOf(b) {
   const c = (b && b.cols && b.cols[0]) || {};
-  if (n(c.spend) > 0 && n(c.sales) === 0) return { tone: 'bad', word: 'No web sales' };
+  if (n(c.spend) > 0 && n(c.sales) === 0) return { tone: 'bad', word: 'No sales' };
   const m = n(c.mer), g = n(b && b.goal_mer), be = n(b && b.break_even);
   if (m == null) return { tone: 'quiet', word: 'No numbers yet' };
   if (g == null) return { tone: 'quiet', word: 'No goal set' };
@@ -43,11 +43,11 @@ export function stateOf(b) {
 }
 /** Within 2% of goal reads as at goal; a day under $150 of spend is a soft day when the week is at goal. */
 export const NEAR = 0.98, SOFT_SPEND = 150;
-/** A brand with no store sales and no ad spend in any column or day has nothing to show: its card is left out. */
+/** A brand with no sales and no ad spend in any column or day has nothing to show: its card is left out. */
 export const hasNumbers = b => (b && b.cols || []).some(c => c && (n(c.sales) != null || n(c.spend) != null)) || (b && b.days14 || []).some(x => x && (n(x.sales) != null || n(x.spend) != null));
 export const atGoal = (v, g) => (n(v) == null || n(g) == null ? null : n(v) >= n(g) * NEAR);
 
-/** The Mobius top line: "5 of 7 brands at goal. Ice & Gold under goal, VetriPaws had no web sales." */
+/** The Mobius top line: "5 of 7 brands at goal. Ice & Gold under goal, VetriPaws had no sales." */
 export function mobiusLine(brands, live) {
   const rows = (brands || []).map(b => ({ b, s: stateOf(b) }));
   const judged = rows.filter(r => r.s.tone !== 'quiet');
@@ -55,7 +55,7 @@ export function mobiusLine(brands, live) {
   const good = judged.filter(r => r.s.tone === 'good').length;
   const bad = judged.filter(r => r.s.tone === 'bad');
   const lead = `${good} of ${judged.length} ${plural(judged.length, 'brands')} at goal${live ? ' so far' : ''}.`;
-  const rest = bad.map(r => r.s.word === 'No web sales' ? `${r.b.name} had no web sales` : `${r.b.name} ${r.s.word.toLowerCase()}`);
+  const rest = bad.map(r => r.s.word === 'No sales' ? `${r.b.name} had no sales` : `${r.b.name} ${r.s.word.toLowerCase()}`);
   return { lead, rest: rest.length ? rest.join(', ') + '.' : '' };
 }
 
