@@ -961,6 +961,8 @@ export function accountOf(core, changes, { now, today } = {}) {
       if (w) return w.kind === 'budget' && w.to > w.from ? PILL.raise : PILL.cut;
       /* the pill follows the call: a budget that already moved today is left alone today */
       if (mv[`adset:${s.id}`] || (call && call.moved && type === 'CBO')) return PILL.moved;
+      /* a CBO ad set has no budget of its own: it says what its campaign's call says, never a second verdict */
+      if (type === 'CBO' && call && ['cut', 'raise', 'move', 'off'].includes(call.kind)) return pill;
       if (!(s.d7 && s.d7.spend > 0)) return PILL.thin;
       const j = judge(s, G);
       return j.v === 'thin' ? PILL.thin : j.v === 'miss' ? PILL.fix : j.v === 'raise' ? PILL.raise : PILL.none;
