@@ -1534,11 +1534,11 @@ export const REPEAT_BUCKETS = [[0, 14], [15, 29], [30, 59], [60, 89], [90, 119],
 /* Even ranges by grain (2026-12-14, Cole: "why 0 to 14? can I break it down by day, by week, by month?"). Every range
    in a grain spans the same days, so a taller bar means more people, never a wider range. Read from by_day / first_by_day
    (slot 365 = 365 or more): day = days 0 to 30 then 31+, week = weeks 1 to 13 (days 0 to 6 = week 1) then 13+, month =
-   30 day months 1 to 12 (month 12 runs to day 364) then a year or more. tick = the short x label, label = the words. */
+   30 day months 1 to 12 (days 0 to 359) then day 360 or later. tick = the short x label, label = the words. */
 export const REPEAT_GRAINS = {
   day: [...Array.from({ length: 31 }, (_, d) => ({ from: d, to: d, tick: String(d), label: d === 0 ? 'Same day' : d === 1 ? '1 day' : d + ' days' })), { from: 31, to: null, tick: '31+', label: '31+ days' }],
   week: [...Array.from({ length: 13 }, (_, w) => ({ from: w * 7, to: w * 7 + 6, tick: String(w + 1), label: 'Week ' + (w + 1) + ' (days ' + w * 7 + ' to ' + (w * 7 + 6) + ')' })), { from: 91, to: null, tick: '13+', label: 'Over 13 weeks (day 91+)' }],
-  month: [...Array.from({ length: 12 }, (_, m) => ({ from: m * 30, to: m === 11 ? 364 : m * 30 + 29, tick: String(m + 1), label: 'Month ' + (m + 1) + ' (days ' + m * 30 + ' to ' + (m === 11 ? 364 : m * 30 + 29) + ')' })), { from: 365, to: null, tick: '12+', label: 'A year or more (day 365+)' }]
+  month: [...Array.from({ length: 12 }, (_, m) => ({ from: m * 30, to: m * 30 + 29, tick: String(m + 1), label: 'Month ' + (m + 1) + ' (days ' + m * 30 + ' to ' + (m * 30 + 29) + ')' })), { from: 360, to: null, tick: '12+', label: 'Over 12 months (day 360+)' }]
 };
 /* grain: 'month' | 'week' | 'day' (needs by_day; an older answer with only 15 day bins falls back to REPEAT_BUCKETS and
    says so with grain 'fixed'). from: 'before' (days since the order before, the default) | 'first' (days since the

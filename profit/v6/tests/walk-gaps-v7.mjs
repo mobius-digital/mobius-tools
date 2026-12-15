@@ -111,8 +111,9 @@ await ok('repeatGroupsFrom grains: every range in a grain is the same length, an
     const tm = M.repeatGroupsFrom(answer, {}, { grain });
     assert.equal(tm.grain, grain);
     assert.equal(tm.buckets.length, n, grain);
-    /* every closed range the same length (month 12 runs to day 364, the only exception) */
-    tm.buckets.slice(0, grain === 'month' ? -2 : -1).forEach(b => assert.equal(b.to - b.from + 1, len, grain + ' ' + b.label));
+    /* every closed range the same length, and no range ever holds fewer than 0 people */
+    tm.buckets.slice(0, -1).forEach(b => assert.equal(b.to - b.from + 1, len, grain + ' ' + b.label));
+    for (const o of tm.orders) tm.buckets.forEach(b => assert.ok(b.people[o.order] >= 0, grain + ' ' + b.label + ' never below 0'));
     assert.equal(tm.buckets[tm.buckets.length - 1].to, null);
     for (const o of tm.orders) assert.equal(tm.buckets.reduce((t, b) => t + b.people[o.order], 0), o.total, grain + ' order ' + o.order);
   }

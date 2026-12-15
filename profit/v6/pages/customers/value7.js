@@ -20,6 +20,7 @@
 import { h } from '../../kit/v7-dom.js';
 import { card, tile, fig, stateChip, barChart, groupBars, withTable, select7, seg, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
+import { queryNow } from '../../kit/query.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import { monthName, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
@@ -135,8 +136,17 @@ const ORDER_TONE = ['var(--ember)', 'color-mix(in oklab, var(--ember) 66%, var(-
 const GRAIN_ITEMS = [{ id: 'month', label: 'Months' }, { id: 'week', label: 'Weeks' }, { id: 'day', label: 'Days' }];
 const FROM_ITEMS = [{ id: 'before', label: 'The order before' }, { id: 'first', label: 'The first order' }];
 const GRAIN_WORD = { month: 'Months after', week: 'Weeks after', day: 'Days after', fixed: 'Days after' };
-const qp = k => { try { return new URLSearchParams(location.search).get(k); } catch { return null; } };
-const setQp = (k, v) => { try { const u = new URL(location.href); v ? u.searchParams.set(k, v) : u.searchParams.delete(k); history.replaceState(history.state, '', u.pathname + u.search + u.hash); } catch {} };
+/* the switches ride in the hash query (#/brand/x/customers/value?tg=week), like every page's own keys (overlap.js flow) */
+const qp = k => new URLSearchParams(queryNow()).get(k);
+const setQp = (k, v) => {
+  try {
+    const [path, q] = String(location.hash || '#/').split('?');
+    const p = new URLSearchParams(q || '');
+    if (v) p.set(k, v); else p.delete(k);
+    const s = p.toString();
+    history.replaceState(history.state, '', location.pathname + location.search + path + (s ? '?' + s : ''));
+  } catch {}
+};
 export function timingLine(tm) {
   const os = tm.orders.filter(o => okN(o.median));
   if (!os.length) return null;
@@ -179,7 +189,14 @@ function timingCard(ctx, d, histWin) {
     const rows = tm.buckets.map(b => Object.assign({ label: b.label }, ...series.map(s => ({ ['p' + s.id]: b.people[s.id], ['s' + s.id]: b.values[s.id] }))));
     const axisName = tm.grain === 'fixed' ? null : h('p', { class: 'cu7-note cu7-axis' }, (tm.grain === 'month' ? 'Month' : tm.grain === 'week' ? 'Week' : 'Day') + ' ' + after + (tm.grain === 'month' ? ' (30 days each)' : tm.grain === 'week' ? ' (7 days each)' : ''));
     const later = tail ? h('p', { class: 'cu7-note cu7-axis' }, 'Not in the chart, ' + tail.label.replace(/^./, x => x.toLowerCase()) + ' ' + after + ': ' + shares(tail) + '.') : null;
-    body.replaceChildren(withTable(chart, { caption: 'Orders by ' + (tm.grain === 'fixed' ? 'days' : tm.grain + 's') + ' ' + after, cols, rows }, { label: 'Repeat timing as' }), ...[axisName, later].filter(Boolean));
+    /* the dock moved the last drawing's Chart / Table switch into the card head: take it out so the new one docks, and
+       keep Table open when it was (review 2026-12-14) */
+    c.querySelector(':scope > .l7-card-h .l7-view-sw')?.remove();
+    const wt = withTable(chart, { caption: 'Orders by ' + (tm.grain === 'fixed' ? 'days' : tm.grain + 's') + ' ' + after, cols, rows }, { label: 'Repeat timing as' });
+    const views = [...wt.querySelectorAll('.l7-view-sw [role=radio]')];
+    views.forEach(b => b.addEventListener('click', () => { st.view = b.dataset.id; }));
+    if (st.view === 'Table') views.find(b => b.dataset.id === 'Table')?.click();
+    body.replaceChildren(wt, ...[axisName, later].filter(Boolean));
     note.textContent = (first ? 'Days from the first order to each order: ' : 'Days from each order to the one before it: ')
       + series.map(s => s.label + ' after ' + before(s.id) + ' (' + people(tm.orders.find(o => String(o.order) === s.id).total) + ')').join(', ')
       + (tail ? '. Each color, with the line under the chart, adds to 100%.' : '. Each color adds to 100%.') + ' Days are counted between the dates the orders were placed.';

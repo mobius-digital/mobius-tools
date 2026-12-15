@@ -53,7 +53,8 @@ function sinceFirst(g) {
   FIRST_PREV = out;
   let run = 0, med = 0;
   for (let d = 0; d < 366; d++) { run += out[d]; if (run * 2 >= g.customers) { med = d; break; } }
-  return { ...g, first_by_day: out, first_median_days: med };
+  /* the 2nd order's first order count is the same measurement as its gap, so the same median (the workers agree) */
+  return { ...g, first_by_day: out, first_median_days: g.order === 2 ? g.median_days : med };
 }
 function byDayOf(ns) {
   const out = new Array(366).fill(0);
@@ -62,7 +63,8 @@ function byDayOf(ns) {
     const w = Array.from({ length: len }, (_, k) => (1.25 - k / (len * 1.6)) * (((from + k) % 7 === 0) ? 1.45 : 1) * (from + k === 0 ? 2.4 : 1));
     const ws = w.reduce((t, v) => t + v, 0);
     let left = n;
-    w.forEach((v, k) => { const d = Math.min(365, from + k); const c = k === len - 1 ? left : Math.round((n * v) / ws); out[d] += c; left -= c; });
+    /* never more than is left, so the last slot can never go below 0 (review 2026-12-14: Month 12 read -20 people) */
+    w.forEach((v, k) => { const d = Math.min(365, from + k); const c = k === len - 1 ? left : Math.min(left, Math.round((n * v) / ws)); out[d] += c; left -= c; });
   });
   return out;
 }
