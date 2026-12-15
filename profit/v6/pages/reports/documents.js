@@ -4,12 +4,16 @@
    Reads: profit GET /api/client-pages?act=<brand id>. The team gets every page of the brand with its opens; a client
    login gets only the live ones, without who made them or how often they were opened (the worker and brandguard filter
    it; "See as client" filters here the same way).
+   2026-12-14 (later, Cole: "why don't these show up in the app, what happened to the sidebar?"): Open shows the page
+   INSIDE the app (#/reports/documents?doc=<token>), sidebar and all, in the same sandboxed frame r.html uses (scripts
+   run, no access to the app session). The public link stays for people with no login: Copy link. Opening in the app
+   reads /api/client-page/:token?count=0, so the team looking does not add to "Opened".
    Writes: Turn off (team only) = POST /api/client-page/revoke { token }. The link then shows "This page is not
    available". Pushing a page again under the same slug turns it back on. */
 
 import { h } from '../../kit/v7-dom.js';
 import { addStyles } from '../../kit.js';
-import { card, table7, btn, stateBox, stateChip, toast7, relTime } from '../../kit/v7.js';
+import { card, table7, btn, stateBox, stateChip, toast7, relTime, skeleton7 } from '../../kit/v7.js';
 import { confirm } from '../../kit/overlay.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
@@ -17,7 +21,7 @@ import { session } from '../../session.js';
 import { clientView } from '../../kit/blocks.js';
 import { isSample } from '../../data.js';
 import { isClientView } from '../plan/model.js';
-import { hashQuery } from '../plan/style.js';
+import { hashQuery, setParams } from '../plan/style.js';
 
 /** D1 time ('2026-12-14 15:02:11', UTC) -> a Date. */
 export const whenOf = s => (s ? new Date(String(s).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')) : null);
@@ -58,20 +62,62 @@ const CSS = `
 .rp7-doc .doc-t { color: inherit; text-decoration: none; font-weight: 600; }
 .rp7-doc .doc-t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .rp7-doc .doc-note { font-size: 13px; color: var(--muted); padding: 4px 16px 14px; margin: 0; }
+.rp7-view { display: grid; gap: 12px; }
+.rp7-view .vw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.rp7-view .vw-t { flex: 1 1 240px; min-width: 0; }
+.rp7-view .vw-t b { display: block; font-family: var(--display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
+.rp7-view .vw-t small { color: var(--muted); font-size: 12.5px; }
+.rp7-view iframe { display: block; width: 100%; height: calc(100dvh - 170px); min-height: 520px; border: 0; border-radius: 16px;
+  background: var(--bg); box-shadow: var(--sh-1); }
 `;
 
-const viewerIsClient = ctx => !!(isClientView({ session: ctx.session || session(), query: hashQuery(), sample: isSample() }) || clientView() || (session() || {}).role === 'client');
+/* The doc to show, from the hash (?doc=<32 hex>). Pure on its input. */
+export const docOfQuery = q => { const t = new URLSearchParams(String(q || '')).get('doc') || ''; return /^[a-f0-9]{32}$/.test(t) ? t : null; };
 
-function openLink(r) {
-  const a = h('a', { class: 'l7-btn', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, 'Open'));
-  return a;
+/* A page written for the artifact frame may be a fragment: give it a standards document. Links that leave the page
+   open in a new tab (the sandbox blocks them in place); in-page #jumps scroll by hand. Same as profit/r.html. */
+const LINKS = '<script>document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(!a)return;const h=a.getAttribute("href");if(h.startsWith("#")){e.preventDefault();const t=h.length>1&&document.getElementById(decodeURIComponent(h.slice(1)));if(t)t.scrollIntoView();}else a.target="_blank"},true)<\/script>';
+export const pageDoc = html => (/^\s*<!doctype/i.test(html) ? String(html).replace(/<head[^>]*>/i, m => m + LINKS)
+  : '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + LINKS + html);
+
+async function copyLink(r) {
+  try { await navigator.clipboard.writeText(new URL(r.url, location.href).href); toast7({ text: 'Link copied. Anyone with it can open the page, no sign in.' }); }
+  catch { toast7({ text: 'Could not copy. The link: ' + r.url }); }
 }
+
+/** One page, inside the app. */
+async function viewer(el, ctx, d, r) {
+  addStyles('rp7-doc', CSS);
+  const back = () => { setParams({ doc: null }); render(el, ctx, d); };
+  const frame = h('div', null, skeleton7('rows', { n: 6 }));
+  const page = h('div', { class: 'l7 rp7-view' },
+    h('div', { class: 'vw-bar' },
+      btn('All documents', { kind: 'quiet', onClick: back }),
+      h('span', { class: 'vw-t' }, h('b', null, r.name), h('small', null, 'Updated ' + day(r.updated))),
+      r.url ? btn('Copy link', { kind: 'quiet', onClick: () => copyLink(r) }) : null,
+      r.url ? h('a', { class: 'l7-btn', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, 'Full screen')) : null),
+    frame);
+  el.replaceChildren(page);
+  const got = isSample() ? { data: { title: r.name, html: '<p style="font:16px system-ui;padding:24px">Sample page.</p>' } }
+    : await load(`/api/client-page/${enc(r.token)}?count=0`, 'profit', { fresh: true });
+  if (!page.isConnected) return;
+  if (!got.data || !got.data.html) { frame.replaceChildren(stateBox({ kind: 'error', title: 'This page did not open', text: 'Try again, or use Full screen.' })); return; }
+  const f = h('iframe', { title: r.name, sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads' });
+  f.srcdoc = pageDoc(got.data.html);
+  frame.replaceChildren(f);
+}
+
+const viewerIsClient = ctx => !!(isClientView({ session: ctx.session || session(), query: hashQuery(), sample: isSample() }) || clientView() || (session() || {}).role === 'client');
 
 function render(el, ctx, d) {
   addStyles('rp7-doc', CSS);
   const client = viewerIsClient(ctx);
+  const want = docOfQuery(hashQuery());
+  const open = r => { setParams({ doc: r.token }); viewer(el, ctx, d, r); };
   const brand = (ctx.brand && ctx.brand.name) || 'this brand';
   const rows = docRows(d.pages, { client });
+  const hit = want && rows.find(r => r.token === want && r.live);
+  if (hit) { viewer(el, ctx, d, hit); return; }
   const page = h('div', { class: 'l7 rp7-doc' });
   const c = card({ title: client ? 'What has the team made for you?' : `What have we made for ${brand}?`, answer: docSay(rows, { client, brand }) });
 
@@ -95,7 +141,7 @@ function render(el, ctx, d) {
 
   const cols = [
     { key: 'name', label: 'Page', fmt: (v, r) => h('span', null,
-      r.url && r.live ? h('a', { class: 'doc-t', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, v) : h('span', { class: 'doc-t' }, v),
+      r.url && r.live ? h('a', { class: 'doc-t', href: '#', onClick: e => { e.preventDefault(); open(r); } }, v) : h('span', { class: 'doc-t' }, v),
       h('small', { class: 'doc-sub' }, 'Updated ' + day(r.updated))) },
     ...(client ? [] : [
       { key: 'views', label: 'Opened', num: true, keep: true, fmt: v => (v === 1 ? 'Once' : v + ' times') },
@@ -103,12 +149,13 @@ function render(el, ctx, d) {
       { key: 'live', label: 'Status', keep: true, fmt: v => (v ? stateChip('', 'Live') : stateChip('', 'Turned off')) },
     ]),
     { key: 'token', label: '', sort: false, cls: 'act', fmt: (v, r) => h('span', null,
-      r.live && r.url ? openLink(r) : null,
+      r.live && r.url ? btn('Open', { onClick: () => open(r) }) : null,
+      r.live && r.url ? btn('Copy link', { kind: 'quiet', aria: `Copy the link to ${r.name}`, onClick: () => copyLink(r) }) : null,
       !client && r.live ? btn('Turn off', { kind: 'quiet', aria: `Turn off ${r.name}`, onClick: () => turnOff(r) }) : null) },
   ];
   c.append(table7({ cols, rows, caption: client ? 'Pages made for you' : `Pages made for ${brand}`, empty: 'No pages.' }),
-    h('p', { class: 'doc-note' }, client ? 'Each page opens on its own link, no sign in needed. Share it with anyone on your team.'
-      : 'Anyone with a link can open it without signing in. Opens are counted on the public link.'));
+    h('p', { class: 'doc-note' }, client ? 'Open shows the page here. Copy link gives a link anyone on your team can open, no sign in needed.'
+      : 'Open shows the page here. Copy link gives the public link: anyone can open it without signing in, and those opens are counted.'));
   page.append(c);
   el.replaceChildren(page);
 }

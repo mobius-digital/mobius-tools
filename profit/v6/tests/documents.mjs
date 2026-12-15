@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ok, done } from './_fixtures.mjs';
-import { docRows, docSay, whenOf } from '../pages/reports/documents.js';
+import { docRows, docSay, whenOf, docOfQuery, pageDoc } from '../pages/reports/documents.js';
 import { BUILT } from '../router.js';
 import { WRITES } from '../write.js';
 
@@ -32,5 +32,22 @@ await ok('built, and Turn off is the revoke route', () => {
   assert.deepEqual([w.worker, w.path], ['profit', '/api/client-page/revoke']);
   const src = fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8');
   assert.ok(!/fetch\(/.test(src), 'no network call outside data.js');
+});
+await ok('open inside the app: ?doc= reads one 32-hex token, anything else is the list', () => {
+  assert.equal(docOfQuery('doc=910bd3b2303b66b230b71a906816cda3'), '910bd3b2303b66b230b71a906816cda3');
+  assert.equal(docOfQuery('x=1&doc=910bd3b2303b66b230b71a906816cda3&m=2'), '910bd3b2303b66b230b71a906816cda3');
+  assert.equal(docOfQuery('doc=nope'), null); assert.equal(docOfQuery(''), null);
+});
+await ok('a fragment gets a standards document, a full page keeps its own, both get the link fix', () => {
+  const frag = pageDoc('<p>hi</p>');
+  assert.match(frag, /^<!doctype html>/); assert.match(frag, /<p>hi<\/p>$/); assert.match(frag, /a\.target="_blank"/);
+  const full = pageDoc('<!DOCTYPE html><html><head><title>x</title></head><body></body></html>');
+  assert.equal((full.match(/<!doctype/gi) || []).length, 1); assert.match(full, /<head><script>/);
+});
+await ok('inside the app the page runs sandboxed without same-origin, and the team opening it is not counted', () => {
+  const src = fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8');
+  assert.match(src, /sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads'/);
+  assert.ok(!/allow-same-origin/.test(src));
+  assert.match(src, /\/api\/client-page\/\$\{enc\(r\.token\)\}\?count=0/);
 });
 done('documents');
