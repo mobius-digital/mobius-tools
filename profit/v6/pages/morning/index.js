@@ -105,6 +105,12 @@ function brandCard(b, d) {
   open.addEventListener('click', () => openBrand(b, open));
   return card;
 }
+/* every brand's days added up by date: the glow's 14-day line */
+function sumDays(brands) {
+  const by = new Map();
+  for (const b of brands) for (const x of b.days14 || []) { if (!x || x.sales == null || x.spend == null) continue; const r = by.get(x.date) || { date: x.date, sales: 0, spend: 0 }; r.sales += x.sales; r.spend += x.spend; by.set(x.date, r); }
+  return [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).map(r => ({ ...r, mer: r.spend ? r.sales / r.spend : null }));
+}
 /* all brands together: every brand's store sales over every brand's ad spend, per column, and the day before */
 function together(brands, cols) {
   const sum = i => { let s = 0, p = 0, ok = false; for (const b of brands) { const c = (b.cols || [])[i]; if (c && c.sales != null && c.spend != null) { s += c.sales; p += c.spend; ok = true; } } return ok ? { sales: s, spend: p, mer: p ? s / p : null } : null; };
@@ -299,10 +305,12 @@ async function setState(flag, name, body, said) {
   redrawFlags();
 }
 function flagRow(f) {
-  /* a big count when the title leads with one ("2 ads rejected"), else the red dot */
-  const k = /^\d+\b/.test(String(f.title || '')) ? flagCount(f) : null;
-  const row = h('div', { class: 'mr-flag' + (f.state ? ' done' : ''), 'data-f': f.id }, k == null ? h('span', { class: 'flc', 'aria-hidden': 'true' }, h('i', { class: 'mk' })) : h('span', { class: 'flc', 'aria-hidden': 'true' }, String(k)),
-    h('div', { class: 'ft' }, h('span', { class: 'what' }, h('span', { class: 'tag' }, TAGS[f.type] || 'Flag'), (f.brand ? f.brand + ': ' : '') + f.title), f.facts ? h('small', null, f.facts) : null, f.why ? h('span', { class: 'why' }, f.why) : null));
+  /* the flag's own number big on the left (2, 3d, $158, 31h), else the red dot (2026-12-15 review) */
+  const k = flagFigure(f), tag = TAGS[f.type] || '';
+  const showTag = tag && !new RegExp('^' + tag, 'i').test(f.title || '') && tag !== f.brand;
+  const named = f.brand && f.brand !== tag ? f.brand + ': ' : '';
+  const row = h('div', { class: 'mr-flag' + (f.state ? ' done' : ''), 'data-f': f.id }, k == null ? h('span', { class: 'flc', 'aria-hidden': 'true' }, h('i', { class: 'mk' })) : h('span', { class: 'flc' + (k.length > 3 ? ' long' : ''), 'aria-hidden': 'true' }, k),
+    h('div', { class: 'ft' }, h('span', { class: 'what' }, showTag ? h('span', { class: 'tag' }, tag) : (f.brand === tag ? h('span', { class: 'tag' }, tag) : null), named + f.title), f.facts ? h('small', null, f.facts) : null, f.why ? h('span', { class: 'why' }, f.why) : null));
   if (f.state) {
     const st = h('div', { class: 'state' }, M.stateWords(f.state));
     if (f.state.kind === 'handoff' && f.state.status !== 'done' && f.state.via === 'message') { const b = h('button', { type: 'button', class: 'mr-link' }, 'Mark done'); b.addEventListener('click', () => setState(f, 'morning.done', {}, 'Marked done.')); st.append(b); }
@@ -360,6 +368,8 @@ function handOff(f, row, btn) {
   place();
 }
 /* the big number on a flag row: the count its title leads with ("2 ads rejected"), else 1 */
+/* the first number a flag's title carries, short: "3 days" -> 3d, "31 hours" -> 31h, "$158" -> $158 */
+const flagFigure = f => { const m = /(\$?\d[\d,]*(?:\.\d+)?)\s*(days?|hours?)?/i.exec(String(f.title || '')); if (!m) return null; const u = m[2] ? m[2][0].toLowerCase() : ''; return m[1].replace(/,(?=\d{3}\b)/g, ',') + u; };
 const flagCount = f => { const m = /^(\d+)\b/.exec(String(f.title || '')); return m ? +m[1] : 1; };
 const TAGS = { ad_rejected: 'Rejected', over_budget: 'Over budget', under_break_even: 'Under break-even', client_unanswered: 'Client waiting', no_web_sales: 'No web sales',
   spend_stopped: 'Spend stopped', tracking_gap: 'Tracking', factory_quiet: 'Factory', buy_box: 'Buy box', bad_review: 'Review', post_missed: 'Post missed', refunds_jump: 'Refunds', cash_floor: 'Cash' };
@@ -399,7 +409,7 @@ function draw(el, ctx, d) {
   const shown = d.brands.filter(M.hasNumbers);
   /* the top line (2026-12-15 redesign): 5:00am / 4:00pm, when it was read */
   const pick = seg7({ items: [{ id: 'am', label: '5:00am' }, { id: 'pm', label: '4:00pm' }], value: d.at, label: 'Which report', onChange: k => { if (AT === k) return; AT = k; reload(el, ctx); } });
-  const asOf = d.asOf ? 'Read ' + new Date(d.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+  const asOf = d.asOf ? 'Read ' + new Date(d.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?([AP])M$/, (_, x) => x.toLowerCase() + 'm') : '';
   const top = h('div', { class: 'mr-top' }, h('div', { class: 'mr-when' }, live ? h('span', { class: 'mr-asof' }, 'Afternoon check, today so far') : null, pick, h('span', { class: 'mr-asof' }, asOf)));
   /* the glow: all brands' store MER for the day, the change from the day before, four facts, Send all */
   const T = together(shown, C), t0 = T.c[0], states = shown.map(M.stateOf), judged = states.filter(x => x.tone !== 'quiet' || x.word === 'One soft day');
@@ -409,6 +419,7 @@ function draw(el, ctx, d) {
   const hero = heroPanel({ label: 'All brands, ' + dayWord, kids: [h('div', { class: 'mr-hb' },
     h('div', null, h('div', { class: 'lbl' }, `All brands' MER, ${dayWord}`), h('div', { class: 'big' }, t0 && t0.mer != null ? M.xx(t0.mer) : M.DASH), chg ? h('div', { class: 'chg' }, chg) : null,
       h('div', { class: 'facts' }, fact(`${states.filter(x => x.tone === 'good').length} of ${judged.length}`, 'at goal'), fact(M.short$(t0 && t0.sales), 'store sales'), fact(M.short$(t0 && t0.spend), 'ad spend'), fact(T.c[2] && T.c[2].mer != null ? M.xx(T.c[2].mer) : M.DASH, C[2].title + (C[2].live ? ' so far' : '')))),
+    h('div', { class: 'mr-hline' }, h('span', { class: 'k' }, 'All brands, 14 days'), spark(sumDays(shown), null)),
     h('div', { class: 'act' }, sendAllButton()))] });
   hero.classList.add('mr-hero7');
   const empty = d.brands.filter(b => !M.hasNumbers(b));

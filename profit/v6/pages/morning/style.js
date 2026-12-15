@@ -411,7 +411,12 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-top h1{font:800 var(--t4)/1.1 var(--display);letter-spacing:-.02em;margin:0 auto 0 4px}
 .mr-top .mr-when{margin:0;gap:10px}
 .mr-hero7{min-height:0;padding:28px 32px}
-.mr-hb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px;align-items:end}
+.mr-hb{display:grid;grid-template-columns:auto minmax(200px,1fr) auto;gap:24px 40px;align-items:end}
+.mr-hline{align-self:end;padding-bottom:4px;color:var(--hero-ink)}
+.mr-hline .k{display:block;font-size:var(--t1);font-weight:600;color:var(--hero-ink-2);margin-bottom:6px}
+.mr .mr-hline .mr-spw{padding-left:0}
+.mr .mr-hline .mr-spark{height:64px}
+.mr-hline .dot{box-shadow:none}
 .mr-hb .lbl{font-size:var(--t2);font-weight:600;color:var(--hero-ink)}
 .mr-hb .big{font:800 clamp(64px,8vw,104px)/.95 var(--display);letter-spacing:-.03em;margin:6px 0 10px;font-variant-numeric:tabular-nums}
 .mr-hb .chg{font-size:var(--t2);font-weight:600;color:var(--hero-ink);margin:-2px 0 16px}
@@ -446,6 +451,7 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-flag .flc{font:800 32px/1 var(--display);color:var(--bad);text-align:center;font-variant-numeric:tabular-nums}
 .mr-flag .flc.calm,.mr-flag.done .flc{color:var(--ink)}
 .mr-flag .flc .mk{display:inline-block;vertical-align:middle}
+.mr-flag .flc.long{font-size:22px}
 .mr-flag .tag{font-size:var(--t1);font-weight:600;color:var(--bad);margin-right:6px}
 .mr-flag.picking{margin:0;padding:14px 16px}
 details.mr-late{display:block}
@@ -465,6 +471,7 @@ details.mr-late summary:focus-visible{outline:2px solid var(--ink);outline-offse
   .mr-top{justify-content:flex-start;margin-top:0}
   .mr-hero7{padding:22px}
   .mr-hb{grid-template-columns:minmax(0,1fr)}
+  .mr-top .mr-when{justify-content:flex-start;width:100%}
   .mr-hb .facts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   .mr-hb .act{align-items:stretch}.mr-hb .act .l7-btn{justify-content:center}
   .mr .mr-three{grid-template-columns:1fr 1fr}.mr-three .l7-tile:first-child{grid-column:1/-1}
@@ -472,7 +479,7 @@ details.mr-late summary:focus-visible{outline:2px solid var(--ink);outline-offse
   .mr .mr-flag{grid-template-columns:44px minmax(0,1fr)}.mr-flag .mr-btns,.mr-flag .state{grid-column:2}
   .mr-flag .flc{font-size:26px}
   details.mr-late summary{grid-template-columns:44px minmax(0,1fr) auto}
-  .mr-late ul{margin-left:0}.mr-late li{grid-template-columns:110px 32px minmax(0,1fr)}
+  .mr-late ul{margin-left:0}.mr-late li{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}.mr-late li span:last-child{grid-column:1/-1}
 }
 `;
 export const css = () => addStyles('mr-css', CSS);
