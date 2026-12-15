@@ -33,12 +33,19 @@ export function stateOf(b) {
   if (m == null) return { tone: 'quiet', word: 'No numbers yet' };
   if (g == null) return { tone: 'quiet', word: 'No goal set' };
   if (be != null && m < be) return { tone: 'bad', word: 'Under break-even' };
-  if (m < g) return { tone: 'bad', word: 'Under goal' };
+  if (m < g * NEAR) {
+    /* one small day under goal while the week holds is not a miss (2026-12-15 redesign): a quiet "One soft day" */
+    const w = (b.cols || [])[1] || {};
+    if (n(c.spend) != null && n(c.spend) < SOFT_SPEND && n(w.mer) != null && n(w.mer) >= g * NEAR) return { tone: 'quiet', word: 'One soft day' };
+    return { tone: 'bad', word: 'Under goal' };
+  }
   return { tone: 'good', word: 'At goal' };
 }
+/** Within 2% of goal reads as at goal; a day under $150 of spend is a soft day when the week is at goal. */
+export const NEAR = 0.98, SOFT_SPEND = 150;
 /** A brand with no store sales and no ad spend in any column or day has nothing to show: its card is left out. */
 export const hasNumbers = b => (b && b.cols || []).some(c => c && (n(c.sales) != null || n(c.spend) != null)) || (b && b.days14 || []).some(x => x && (n(x.sales) != null || n(x.spend) != null));
-export const atGoal = (v, g) => (n(v) == null || n(g) == null ? null : n(v) >= n(g));
+export const atGoal = (v, g) => (n(v) == null || n(g) == null ? null : n(v) >= n(g) * NEAR);
 
 /** The Mobius top line: "5 of 7 brands at goal. Ice & Gold under goal, VetriPaws had no web sales." */
 export function mobiusLine(brands, live) {

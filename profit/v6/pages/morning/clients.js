@@ -259,7 +259,8 @@ export function dailyStrip(act, name) {
       el.replaceChildren(...rows);
       return;
     }
-    const sendBtn = h('button', { type: 'button', class: 'l7-btn yes sm' }, 'Send daily');
+    /* plain on the card: the page's one ember button is Send all in the glow (2026-12-15 Construct review) */
+    const sendBtn = h('button', { type: 'button', class: 'l7-btn sm' }, 'Send daily');
     const noteBtn = h('button', { type: 'button', class: 'l7-btn sm', 'aria-expanded': String(open) }, open ? 'Close note' : b.note ? 'Edit note' : 'Add note');
     const parts = [h('div', { class: 'mr-dl-row' }, chip, h('span', { class: 'mr-dl-go' }, noteBtn, sendBtn))];
     if (open) {
