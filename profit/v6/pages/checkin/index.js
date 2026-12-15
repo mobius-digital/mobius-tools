@@ -18,7 +18,7 @@
    checkin.brief; the four questions = checkin.rule. Nothing launches from this page. */
 
 import { h, ic } from '../../kit/v7-dom.js';
-import { card, tile, btn, tabs7, seg, stateChip, table7, sheet7, toast7, stateBox, skeleton7, search7, select7, statGrid } from '../../kit/v7.js';
+import { card, tile, btn, tabs7, seg, stateChip, table7, sheet7, toast7, stateBox, skeleton7, search7, select7, statGrid, well } from '../../kit/v7.js';
 import { lineChart } from '../../kit/charts.js';
 import { isSample } from '../../data.js';
 import { write, setWriter } from '../../write.js';
@@ -37,7 +37,7 @@ const errText = e => (typeof e === 'string' && e) || (e && (e.message || e.error
 /* the Meta routes answer a refusal as 200 { error }: that is a failure here, never a change */
 const sure = r => { if (r && r.error) throw new Error(r.error); return r; };
 const flagText = f => (f && typeof f === 'object' ? f.text : f) || '';
-const flagBad = f => (f && typeof f === 'object' && f.tone === 'bad') || /no sales|most of/i.test(flagText(f));
+const flagBad = f => /no sales/i.test(flagText(f));
 const merOf = v => (v && typeof v === 'object' ? v.mer : v);
 const applied = dd => !!dd && dd.decision === 'yes';
 const LS = 'ci.brand';
@@ -73,9 +73,11 @@ function top() {
 function brandTiles() {
   const list = (CHIPS && CHIPS.brands) || [];
   return h('div', { class: 'ci7-brands' }, list.map(b => {
-    const need = b.need || 0;
-    const t = tile({ label: b.name, text: M.xx(b.mer), aria: `${b.name}: MER ${M.xx(b.mer)}, ${M.countLine({ need, campaigns: [1] })}`,
-      sub: h('div', { class: 'ci7-bsub' }, need ? stateChip('bad', need === 1 ? '1 needs a call' : `${need} need a call`) : b.nodata ? null : stateChip('good', 'Nothing to do'), b.nodata ? stateChip(null, `${b.nodata} not read`) : null),
+    const need = b.need || 0, st = b.store || {}, yMer = st.y != null ? st.y : null, d7 = st.d7 != null ? st.d7 : b.mer;
+    /* the big number is yesterday's, the same one the card under the tiles leads with (Cole 12-15: they did not match) */
+    const t = tile({ label: b.name, text: M.xx(yMer != null ? yMer : d7), aria: `${b.name}: MER yesterday ${M.xx(yMer)}, 7 days ${M.xx(d7)}, ${M.countLine({ need, campaigns: [1] })}`,
+      sub: h('div', { class: 'ci7-bsub' }, h('span', { class: 'l7-wn' }, yMer != null ? `Yesterday. 7 days ${M.xx(d7)}` : '7 days'),
+        h('span', { class: 'ci7-bneed' + (need ? ' is-need' : '') }, need ? (need === 1 ? '1 call' : `${need} calls`) : b.nodata ? `${b.nodata} not read` : 'Nothing to do')),
       onClick: () => { if (b.act_id !== ACT) openBrand(b.act_id); } });
     t.setAttribute('aria-pressed', String(b.act_id === ACT));
     return t;
@@ -89,11 +91,9 @@ function merStrip() {
   const y = s.y || {}, p = M.merPill(y.mer, s.floor);
   const c = h('section', { class: 'l7-card ci7-mer', 'aria-label': 'Store MER' });
   c.append(h('div', { class: 'ci7-merl' },
-    h('div', { class: 'l7-lbl' }, h('span', null, M.clean(s.label || 'Store MER, yesterday'))),
+    h('div', { class: 'l7-lbl' }, h('span', null, M.clean(s.label || 'Store MER') + ', yesterday')),
     h('div', { class: 'ci7-merrow' }, h('span', { class: 'l7-num ci7-big' }, M.xx(y.mer)), stateChip(p.tone === 'quiet' ? null : p.tone, p.text)),
-    h('p', { class: 'l7-wn' }, `3 days ${M.xx(s.d3 && s.d3.mer)}, 7 days ${M.xx(s.d7 && s.d7.mer)}`),
-    s.online ? h('p', { class: 'l7-wn' }, `Online store only: ${M.xx(merOf(s.online.y))} yesterday, ${M.xx(merOf(s.online.d3))} 3 days, ${M.xx(merOf(s.online.d7))} 7 days`) : null),
-  h('div', { class: 'ci7-mert' }, tile({ label: 'Ad spend', text: M.usd(y.spend) }), tile({ label: 'Revenue', text: M.usd(y.revenue) }), tile({ label: 'CAC', text: M.usd(y.cac) })));
+    s.online ? h('p', { class: 'l7-wn' }, `Online store only: ${M.xx(merOf(s.online.y))} yesterday, ${M.xx(merOf(s.online.d3))} 3 days, ${M.xx(merOf(s.online.d7))} 7 days`) : null));
   /* money in and out over yesterday, 3 and 7 days in one small table (Cole 12-14: the whole picture, no hunting) */
   const wins = [['Yesterday', y], ['3 days', s.d3 || {}], ['7 days', s.d7 || {}]];
   if (wins.slice(1).some(([, w]) => w.spend != null)) {
@@ -200,12 +200,17 @@ function strip(c) {
   const no = d[call.id] && d[call.id].decision;
   const ch = M.changedLine(c.changed, c.changes_2d);
   box.append(h('p', { class: 'ci7-line' }, h('b', null, s.line), call.your_call ? stateChip(null, 'Your call') : null));
-  if (ch) box.append(h('p', { class: 'l7-wn ci7-changed' }, ch.text, ch.flag ? stateChip('bad', ch.flag) : null));
-  for (const l of M.sinceLines(c)) box.append(h('p', { class: 'l7-wn ci7-since' }, l.text, l.thin ? stateChip(null, 'Thin read') : null));
+  const facts = [];
+  if (ch) facts.push(ch.text + (ch.flag ? ` (${ch.flag})` : ''));
+  for (const l of M.sinceLines(c)) facts.push(l.text);
+  if (facts.length) box.append(h('ul', { class: 'ci7-facts l7-wn' }, facts.map(t => h('li', null, t))));
+  const odd = no ? null : M.oneOffRead(c, DATA.store);
+  if (odd) box.append(well('ci7-odd', h('b', null, 'Bad day or a trend? '), odd));
   if (s.wait) box.append(h('p', { class: 'l7-wn' }, s.wait));
   if (s.held) box.append(h('p', { class: 'l7-wn' }, s.held));
   const acts = h('div', { class: 'ci7-acts' });
   if (no === 'no') acts.append(stateChip(null, 'You said no'), d[call.id].note ? h('span', { class: 'l7-wn' }, M.clean(d[call.id].note)) : null, btn('Change', { kind: 'quiet', onClick: () => clearDecision(c, call.id) }));
+  else if (no === 'hold') acts.append(stateChip(null, 'Waiting a day'), h('span', { class: 'l7-wn' }, 'Back on tomorrow’s check-in with a fresh read.'), btn('Change', { kind: 'quiet', onClick: () => clearDecision(c, call.id) }));
   else if (no === 'yes' && s.gotit) acts.append(stateChip('good', 'Got it'), btn('Change', { kind: 'quiet', onClick: () => clearDecision(c, call.id) }));
   else if (real.length && done.length === real.length) acts.append(btn(done.every(w => d[M.moveId(w)].earlier) ? 'Done this morning. Undo' : 'Applied. Undo', { onClick: () => undoMany(c, done) }));
   else {
@@ -218,7 +223,7 @@ function strip(c) {
     if (s.yes) { const b = btn(label, { kind: 'yes', onClick: e => yesMany(c, picked, e.currentTarget) }); if (!picked.length) b.disabled = true; acts.append(b); }
     if (s.link) acts.append(btn(M.clean(s.link.text || s.link.label || 'Open the briefs'), { icon: 'external', onClick: () => openCards(s.link) }));
     if (s.gotit) acts.append(btn('Got it', { onClick: () => gotIt(c) }));
-    if ((call.writes || []).length) acts.append(btn('No', { kind: 'quiet', onClick: () => askNo(c) }));
+    if ((call.writes || []).length) acts.append(btn('Wait a day', { kind: 'quiet', onClick: () => holdCall(c) }), btn('No', { kind: 'quiet', onClick: () => askNo(c) }));
   }
   acts.append(seeWhy(c));
   box.append(acts);
@@ -395,9 +400,16 @@ function openAd(c, a, d) {
   const x = d || (CAMP.get(keyOf(ACT, c.id)) || {}).data || {};
   const brand = brandOf(ACT);
   let win; try { win = windowFor(brand, x.first_day ? { preset: 'custom', from: x.first_day, to: (DATA.store && DATA.store.day) || x.first_day } : { preset: '7d' }); } catch { win = { from: x.first_day, to: null, dates: 'Since ' + M.shortDay(x.first_day) }; }
-  const ad = { id: a.id, name: a.name, spend: a.spend, purchases: a.sales, cpa: a.cpa, status: a.status || 'ACTIVE', adsetId: a.adset_id || null };
-  const adset = a.adset ? { id: a.adset_id || null, name: a.adset } : null;
-  openAdPanel({ ad, adset, campaign: { name: c.name }, siblings: [], goal: DATA.goal && DATA.goal.measure === 'roas' ? DATA.goal.goal : null, goalCost: cpaLine(), brand, win, model: 'triple_whale' });
+  const th = R.thumbOf(a.id);
+  const ad = { id: a.id, name: a.name, spend: a.spend, purchases: a.sales, cpa: a.cpa, revenue: a.revenue, roas: a.roas, ctr: a.ctr, frequency: a.freq,
+    thumb: th || null, mediaType: a.media || null, status: a.status || 'ACTIVE', adsetId: a.adset_id || null };
+  /* its ad set's scorecard from the same window (ad set first) */
+  const mates = (((x.ads || {}).all) || []).filter(z => a.adset_id && z.adset_id === a.adset_id);
+  const sum = k => mates.reduce((t, z) => t + (+z[k] || 0), 0);
+  const sSpend = sum('spend'), sSales = sum('sales'), sRev = sum('revenue');
+  const adset = a.adset ? { id: a.adset_id || null, name: a.adset, spend: mates.length ? sSpend : null, purchases: mates.length ? sSales : null, cpa: sSales > 0 ? sSpend / sSales : null, roas: sSpend > 0 && sRev > 0 ? sRev / sSpend : null } : null;
+  const siblings = mates.map(z => ({ id: z.id, name: z.name, spend: z.spend, purchases: z.sales, cpa: z.cpa, roas: z.roas, thumb: R.thumbOf(z.id) || null }));
+  openAdPanel({ ad, adset, campaign: { name: c.name }, siblings, goal: DATA.goal && DATA.goal.measure === 'roas' ? DATA.goal.goal : null, goalCost: cpaLine(), brand, win, model: 'triple_whale' });
 }
 
 /* ---------- the Yes path ---------- */
@@ -482,6 +494,15 @@ function askNo(c) {
   });
   setTimeout(() => ta.focus(), 50);
 }
+/* Wait a day: nothing changes in Meta; the call comes back on the next morning's check-in, read again */
+async function holdCall(c) {
+  const call = c.call;
+  try {
+    await write('checkin.decide', { act: DATA.act_id, slot: DATA.slot, move_id: call.id, kind: call.kind, decision: 'hold', note: null });
+    decs()[call.id] = { kind: call.kind, decision: 'hold' };
+    repaintCamp(c.id); paintBrands();
+  } catch (e) { toast7({ text: 'Not saved: ' + errText(e) }); }
+}
 async function gotIt(c) {
   try {
     await write('checkin.decide', { act: DATA.act_id, slot: DATA.slot, move_id: c.call.id, kind: c.call.kind, decision: 'yes', write_id: null });
@@ -538,18 +559,20 @@ const DRAW = {
 
 function launchCard(d) {
   const c = card({ title: 'Launching', answer: M.clean(d.line || '') });
-  c.append(h('ol', { class: 'ci7-week' }, (d.days || []).map(x => h('li', { class: x.today ? 'is-today' : null }, h('b', null, x.label), (x.items || []).map(t => h('span', { class: 'l7-wn' }, M.clean(t)))))));
   const slug = chipOf(ACT).slug || brandOf(ACT).slug;
+  const busy = (d.days || []).filter(x => (x.items || []).length);
+  if (busy.length) c.append(h('ul', { class: 'ci7-weekl' }, busy.map(x => h('li', null, h('b', null, x.today ? 'Today' : x.label), ' ', (x.items || []).map(M.clean).join('. ')))));
   const targets = d.targets || [];
   const rows = (d.rows || []).map(r => {
     const date = h('input', { type: 'date', class: 'l7-in ci7-date', value: r.launch_on || '', 'aria-label': 'Launch date for ' + r.name });
     date.addEventListener('change', () => launchWrite(r, { launch_on: date.value || null }));
-    const val = r.goes ? (r.goes.campaign_id + '|' + (r.goes.adset_id || '')) : '';
+    const val = r.goes && !r.goes.guessed ? (r.goes.campaign_id + '|' + (r.goes.adset_id || '')) : '';
     const goes = select7({ value: val, label: 'Goes to for ' + r.name, options: [{ value: '', label: 'Not picked' }, ...targets.map(t => ({ value: t.campaign_id + '|' + (t.adset_id || ''), label: M.clean(t.text) }))],
       onChange: v => { const [campaign_id, adset_id] = String(v).split('|'); launchWrite(r, v ? { campaign_id, adset_id: adset_id || null } : { campaign_id: null, adset_id: null }); } });
     const due = M.dueText(r, d.today);
     return h('li', { class: 'ci7-lrow' },
-      h('span', { class: 'ci7-name' }, h('b', null, r.n && !String(r.name || '').startsWith(String(r.n)) ? `${r.n} ${r.name}` : r.name), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null),
+      h('span', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slug, r.id) }, r.n && !String(r.name || '').startsWith(String(r.n)) ? `${r.n} ${r.name}` : r.name), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null,
+        r.goes && r.goes.guessed ? h('span', { class: 'l7-wn' }, 'Not picked. Last launch went to ' + M.clean(r.goes.text || '') + '.') : null),
       h('span', null, stateChip(M.STAGE_TONE[r.stage] === 'good' ? 'good' : null, r.stage || 'Brief')),
       h('span', null, due ? (r.late ? stateChip('bad', 'Due ' + due) : h('span', { class: 'l7-wn' }, 'Due ' + due)) : null),
       h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Launch'), date),
@@ -618,10 +641,10 @@ function channelsCard(d) {
 }
 function changesCard(d) {
   const c = card({ title: 'What changed', win: d.from ? 'Since ' + M.shortDay(d.from) : null });
-  const rows = d.rows || [];
+  const rows = [...(d.rows || [])].sort((p, q) => String(q.at || '').localeCompare(String(p.at || '')));
   c.append(rows.length ? h('ul', { class: 'ci7-changes' }, rows.map(r => h('li', null,
     h('span', { class: 'l7-wn' }, M.whenWho(r.at, r.who, r.via)),
-    h('span', null, h('b', null, M.clean(r.object)), r.from != null || r.to != null ? ` ${typeof r.from === 'number' ? M.usd(r.from) : M.clean(r.from)} to ${typeof r.to === 'number' ? M.usd(r.to) : M.clean(r.to)}` : (r.what ? ' ' + M.clean(r.what) : ''), flagText(r.flag) ? stateChip('bad', M.clean(flagText(r.flag))) : null),
+    h('span', null, h('b', null, M.clean(r.object)), r.from != null || r.to != null ? ` ${typeof r.from === 'number' ? M.usd(r.from) : M.clean(r.from)} to ${typeof r.to === 'number' ? M.usd(r.to) : M.clean(r.to)}` : (r.what ? ' ' + M.clean(r.what) : ''), flagText(r.flag) ? h('span', { class: 'l7-wn' }, ' (' + M.clean(flagText(r.flag)) + ')') : null),
     r.after ? h('span', { class: 'l7-wn' }, M.clean(r.after)) : null))) : h('p', { class: 'l7-note' }, d.from ? `No budget or status changes since ${M.shortDay(d.from)}.` : 'No budget or status changes.'));
   if (d.more) c.append(h('p', { class: 'l7-note' }, M.clean(d.more)));
   return c;

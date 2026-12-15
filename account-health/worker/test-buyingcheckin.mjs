@@ -517,8 +517,13 @@ await ok('the buyer list reads the same engine: its rows on a judged campaign or
   assert.match(s.text, /^Since Dec 11: \$1,680 spent, 43 sales, CPA \$39\.$/);
   const t = sinceOf(sets, { at: '2026-12-14T15:00:00Z' }, { today: '2026-12-14', cpaLine: 47 });
   assert.equal(t.text, 'Changed today: no full day to read yet.');
+  /* changed at 9am Central: that day ran on the new setting and counts (Cole 12-15, the Bonk "$0 since Dec 14" read) */
   const y = sinceOf(sets, { at: '2026-12-13T15:00:00Z' }, { today: '2026-12-14', cpaLine: 47 });
-  assert.equal(y.days, 0); assert.match(y.text, /today so far\)\. Thin read\.$/);
+  assert.equal(y.days, 1); assert.equal(y.spend, 900); assert.equal(y.sales, 21);
+  assert.equal(y.text, 'Since Dec 13 (changed that morning): $900 spent, 21 sales, CPA $43.');
+  /* changed at 3pm Central: only the days after count */
+  const pm = sinceOf(sets, { at: '2026-12-13T21:00:00Z' }, { today: '2026-12-14', cpaLine: 47 });
+  assert.equal(pm.days, 0); assert.match(pm.text, /today so far\)\. Thin read\.$/);
   assert.equal(sinceOf(sets, null, { today: '2026-12-14' }), null);
   const p = paceOf(4000, 2400, { at: '2026-12-11T15:00:00Z', from: 3000, to: 4000 }, { today: '2026-12-14' });
   assert.equal(p.text, 'Budget $4,000, spent $2,400 yesterday: the raise has not kicked in yet.');
