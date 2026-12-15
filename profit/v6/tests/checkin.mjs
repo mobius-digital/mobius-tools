@@ -291,6 +291,9 @@ await ok('an ad row says its ATC and checkouts (Meta pixel), and nothing when th
   assert.equal(M.funnelText({ atc: 3, checkouts: 1 }), '3 ATC, 1 checkout');
   assert.equal(M.funnelText({ atc: 0, checkouts: 0 }), '0 ATC, 0 checkouts');
   assert.equal(M.funnelText({ spend: 10 }), null);
+  assert.deepEqual(M.funnelSteps({ atc: 347, checkouts: 160, clicks: 3850 }), [{ label: 'ATC', value: 347, share: '9.0%', of: 'of link clicks' }, { label: 'Checkouts', value: 160, share: '46.1%', of: 'of ATC' }]);
+  assert.equal(M.funnelSteps({ atc: 4, checkouts: 2, clicks: 40 })[1].share, null, 'no share on a base under 10');
+  assert.equal(M.funnelSteps({ spend: 10 }), null);
   assert.equal(M.cvrText({ sales: 0, clicks: 40, cvr: 0 }), '-', 'no sale on few clicks is a dash');
   assert.equal(M.cvrText({ sales: 0, clicks: 400, cvr: 0 }), '0.0%');
   assert.equal(M.cvrText({ sales: 85, clicks: 3850, cvr: 0.0221 }), '2.2%');

@@ -291,6 +291,13 @@ export function funnelText(ad) {
   const sh = (x, b) => { const t = shareText(x, b); return t && !thinBase(b) ? ` (${t})` : ''; };
   return `${int(ad.atc)} ATC${sh(ad.atc, ad.clicks)}, ${int(co)} ${Math.round(co) === 1 ? 'checkout' : 'checkouts'}${sh(co, ad.atc)}`;
 }
+/** The same two steps as parts, so a card and a phone row draw the share one way (count, then a small muted share):
+    [{ label: 'ATC', value, share, of }, { label: 'Checkouts', ... }]. null when the read carries none. */
+export function funnelSteps(ad) {
+  if (!ad || (n(ad.atc) == null && n(ad.checkouts) == null)) return null;
+  const st = (label, v, b, of) => ({ label, value: n(v) || 0, share: thinBase(b) ? null : shareText(v, b), of });
+  return [st('ATC', ad.atc, ad.clicks, 'of link clicks'), st('Checkouts', ad.checkouts, ad.atc, 'of ATC')];
+}
 /** CVR on an ad row: Triple Whale sales per Meta link click. No sale on under 100 clicks is too few to read: a dash. */
 export function cvrText(ad) {
   const c = n(ad && ad.clicks), s = n(ad && ad.sales), v = n(ad && ad.cvr);

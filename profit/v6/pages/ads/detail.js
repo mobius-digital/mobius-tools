@@ -148,7 +148,7 @@ function overview(o, cur, model) {
   };
   /* with the funnel read: money first, then the funnel click to sale, two groups of four (Cole 12-15) */
   const tiles = !funnel ? h('dl', { class: 'adx-key' }, all.map(tileEl))
-    : h('div', { class: 'adx-groups' }, h('dl', { class: 'adx-key g4', 'aria-label': 'Money' }, all.slice(0, 4).map(tileEl)),
+    : h('div', { class: 'adx-groups' }, h('p', { class: 'adx-kh' }, 'Money'), h('dl', { class: 'adx-key g4', 'aria-label': 'Money' }, all.slice(0, 4).map(tileEl)),
       h('p', { class: 'adx-kh' }, 'Funnel, click to sale'), h('dl', { class: 'adx-key g4', 'aria-label': 'Funnel, click to sale' }, all.slice(4).map(tileEl)));
   const srcLine = lead ? 'Spend, leads, CTR, frequency and CPM from Meta. ' + o.win.dates + '.'
     : funnel ? `Sales, ROAS, CPA and CVR: ${srcName(o, model)}. Spend and CTR: Meta. ATC and checkouts: Meta pixel. ${nb(o.win.dates)}.`
