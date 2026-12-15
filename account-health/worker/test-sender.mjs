@@ -171,7 +171,8 @@ await check('10. no protected file was edited, and each send path in the spec pa
   const read = f => fs.readFileSync(new URL('./src/' + f, import.meta.url), 'utf8');
   const w = read('worker.js');
   assert.equal((w.match(/kind: 'client_daily'/g) || []).length >= 3, true, 'sendBrief: the post, a missed day, the thread');
-  assert.match(w, /slackPost\(env, channel, text, null, \{ kind: 'client_report' \}\)/);
+  /* 2026-12-15: the weekly is a card now (weeklyCard): blocks + attachments, same kind */
+  assert.match(w, /slackPost\(env, channel, card\.text, card\.blocks, \{ kind: 'client_report', attachments: card\.attachments \}\)/);
   assert.match(w, /handleClientUpdateButton\(await checkinEnv\(env\)/); assert.match(w, /handleStanding\(request, await checkinEnv\(env\)/);
   assert.match(read('callscreen.js'), /\{ kind: 'client_recap' \}/);
   assert.match(read('pulse.js'), /senderFor\(env, 'client_outage'\)/);

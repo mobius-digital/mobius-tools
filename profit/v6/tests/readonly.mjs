@@ -156,6 +156,7 @@ const ALLOWED = {
   'cday.remind': { worker: 'ah', method: 'POST', path: '/api/trybe/sample-remind' },
   'brand.save': { worker: 'ah', method: 'PUT', path: '/api/accounts/:id' },
   'rules.save': { worker: 'profit', method: 'PUT', path: '/api/brand/rules' },
+  'posts.save': { worker: 'ah', method: 'PUT', path: '/api/client-posts' },
   'expenses.save': { worker: 'profit', method: 'PUT', path: '/api/expenses' },
   'store.source': { worker: 'profit', method: 'PUT', path: '/api/store-source' },
   'attr.save': { worker: 'profit', method: 'PUT', path: '/api/attr-source' },

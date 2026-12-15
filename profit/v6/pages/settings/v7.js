@@ -341,7 +341,8 @@ async function goalsSection(S) {
   const dayCard = P.team ? dailyChannelsCard(brand, dailyChannelsOf(((rr.data && (rr.data.rules || rr.data)) || {}).daily_channels)) : null;
   /* the Buying check-in's switches: the agency team only (a client never sees them) */
   const buyCard = P.team && !(session().role === 'client' || session().asClient) ? buyingCard(brand, (rr.data && (rr.data.rules || rr.data)) || {}, { ro: !P.save, goalRoas: isSet(before.target_roas) ? +before.target_roas : null, parts: { numIn, switch7, ask7 } }) : null;
-  return h('div', { class: 'st7-sec' }, grid, merCard, dayCard, rulesCard,
+  const postsBox = P.team && !(session().role === 'client' || session().asClient) ? clientPostsCard(brand) : null;
+  return h('div', { class: 'st7-sec' }, grid, merCard, dayCard, postsBox, rulesCard,
     ro ? lock('Goals and ad rules are read only here. ' + why) : h('div', { class: 'st7-save' }, count, h('span', { class: 'sp' }), failEl, undoBtn, saveBtn), buyCard);
 }
 
@@ -379,6 +380,31 @@ export function dailyChannelsCard(brand, saved) {
   put(c, h('div', { class: 'st7-in' },
     row('Online store', 'Always the Sales line', switch7({ on: true, label: 'Online store on the client daily', disabled: true })),
     ...DAILY_CHANNEL_CHOICES.map(x => row(x.label, x.note, box(x))), say));
+  return c;
+}
+
+/** Which client posts go out and the weekly's day (2026-12-15, Cole: "each client can turn the daily and the weekly on
+    or off, and pick the day, same default for every brand"). Agency only. Each switch saves the moment it moves. */
+const DAY3 = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export function clientPostsCard(brand) {
+  const c = card({ title: 'Client posts', answer: 'What goes to the client channel, and the day the weekly goes out. Every brand starts with all three on and the weekly on Monday.' });
+  const body = h('div', { class: 'st7-in' }, h('p', { class: 'st7-sub' }, 'Loading...'));
+  put(c, body);
+  const row = (label, note, el) => h('div', { class: 'st7-swl' }, h('span', null, h('b', null, label), h('small', null, note)), el);
+  const save = async (patch, said) => {
+    try { await write('posts.save', { act: brand.id, ...patch }); toast7({ text: said }); return true; }
+    catch (e) { toast7({ text: 'Not saved: ' + errText(e), ms: 7000 }); return false; }
+  };
+  read('/api/client-posts?act=' + encodeURIComponent(brand.id), { worker: 'ah', fresh: true }).then(v => {
+    if (!v || v.error) throw new Error((v && v.error) || 'could not read');
+    const day = seg({ label: 'Weekly report day', value: String(v.weekly_day || 1), items: DAY3.map((d, i) => ({ id: String(i + 1), label: d })),
+      onChange: id => save({ weekly_day: +id }, 'The weekly goes out on ' + DAY3[+id - 1] + ' now') });
+    put(body, h('div', null,
+      row('Daily', 'Yesterday\'s numbers, every morning', switch7({ on: v.daily, label: 'Daily client post', onChange: on => save({ daily: on }, on ? 'The daily is on' : 'The daily is off') })),
+      row('Weekly', 'Last Monday to Sunday, on the day below', switch7({ on: v.weekly, label: 'Weekly client report', onChange: on => save({ weekly: on }, on ? 'The weekly is on' : 'The weekly is off') })),
+      row('Weekly day', 'The day it is drafted and goes out', day),
+      row('Monthly', 'Last month, on the 1st', switch7({ on: v.monthly, label: 'Monthly client report', onChange: on => save({ monthly: on }, on ? 'The monthly is on' : 'The monthly is off') }))));
+  }).catch(e => put(body, h('p', { class: 'st7-err', role: 'alert' }, 'Could not read the client posts: ' + errText(e))));
   return c;
 }
 

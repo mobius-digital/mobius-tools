@@ -125,6 +125,7 @@ export const WRITES = Object.freeze({
   'cday.remind': W('ah', 'POST', '/api/trybe/sample-remind'),
   'brand.save': W('ah', 'PUT', '/api/accounts/:id'),
   'rules.save': W('profit', 'PUT', '/api/brand/rules'),
+  'posts.save': W('ah', 'PUT', '/api/client-posts'),
   'expenses.save': W('profit', 'PUT', '/api/expenses'),
   'store.source': W('profit', 'PUT', '/api/store-source'),
   'attr.save': W('profit', 'PUT', '/api/attr-source'),

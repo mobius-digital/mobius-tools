@@ -429,10 +429,12 @@ export const oldDaily = s => {
 /** The thread under the client daily, "Ad spend by channel". `channels` = [{name, spend, attr: {rev, orders} | null}]
  *  (attr null = Triple Whale attribution not synced for the day: spend only). One block per platform that spent,
  *  biggest first, colored by platform. null when nothing spent. */
-export function threadCard({ currency = 'USD', channels = [], sales = null, date = null, today = null }) {
+export function threadCard({ currency = 'USD', channels = [], sales = null, date = null, today = null, sources = [] }) {
   const chans = (channels || []).filter(c => c && c.spend > 0).sort((a, b) => b.spend - a.spend);
   const sRows = (sales?.rows || []).filter(r => r && r.sales > 0);
-  if (!chans.length && !sRows.length) return null;
+  /* 2026-12-15: email, SMS and every other source the brand has connected, under the paid platforms */
+  const others = sourcesBlock((sources || []).filter(r => r && !(r.spend > 0)), currency, 'Email, SMS and other sources');
+  if (!chans.length && !sRows.length && !others) return null;
   const cents = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
   let anyAttr = false;
   const atts = chans.map(c => {
@@ -453,6 +455,7 @@ export function threadCard({ currency = 'USD', channels = [], sales = null, date
     { type: 'section', text: { type: 'mrkdwn', text: `*Sales by channel*${sales.total > 0 ? `   ${money(sales.total, currency)} in all` : ''}` } },
     { type: 'section', fields: sRows.slice(0, 10).map(r => field(noDash(r.label), money(r.sales, currency))) },
   ] });
+  if (others) atts.push(others);
   const lead = date ? `${(!today || today === nextDay(date)) ? 'Yesterday, ' : ''}${headerDay(date)} · ` : '';
   const title = sRows.length ? 'Sales and ad spend by channel' : 'Ad spend by channel';
   const ctx = `${lead}${chans.length ? `Spend: each platform · Attributed: ${anyAttr ? ATTR_LABEL : 'not synced yet, spend only'}` : 'Sales: Shopify and Amazon'}`;
@@ -568,3 +571,145 @@ export function weeklyPost({ brand, period = 'weekly', start, end = null, curren
 export const oneChannel = a => !!(a && a.slack_channel && a.slack_channel === a.brief_channel);
 /** The internal channel a team post may use: null for a one-channel brand or a brand with none. */
 export const internalChannel = a => (a && a.slack_channel && !oneChannel(a)) ? a.slack_channel : null;
+
+/* ---- WHERE SALES CAME FROM (2026-12-15, Cole: "it should show Klaviyo, it should show the other stuff connected") ----
+ * One row per source Locus holds a number for. Paid platforms: their own spend (Meta = Meta's own dated spend, every
+ * connected ad account) with Triple Whale's last click sales; Amazon from its orders; email and SMS from Klaviyo's own
+ * count; every other source Triple Whale credits (Shop app, creators, TikTok...). Sources overlap, so the rows do not
+ * add up to Sales, and the block says so. Nothing is invented: a source with no number is left out. */
+const SOURCE_LABEL = { meta: 'Meta', google: 'Google', tiktok: 'TikTok', pinterest: 'Pinterest', shop_app: 'Shop app',
+  influencers: 'Creators', ambassador: 'Creators', attentive: 'Email and SMS (Attentive)', klaviyo: 'Email and SMS (Klaviyo)',
+  'snapchat-ads': 'Snapchat', applovin: 'AppLovin', linktree: 'Linktree', 'tiktok-shop': 'TikTok Shop' };
+const PAID_IDS = ['meta', 'google', 'tiktok', 'pinterest'];
+export const SOURCES_NOTE = 'Each source as it is credited (Triple Whale last click; email by Klaviyo). Sources overlap, so they do not add up to Sales.';
+
+/** rows = [{label, sales, spend?, roas?, orders?}], biggest sales first (paid platforms keep their spend line).
+ *  `channels` = the report's channel sections, `attr` = { platform: {revenue, orders} } under last click,
+ *  `spend` = { meta, google } the store's own platform spend (wins over a channel's TW spend). */
+export function sourceRows({ channels = [], attr = {}, spend = {} } = {}) {
+  const ch = id => (Array.isArray(channels) ? channels : []).find(c => c && c.id === id)?.cur || null;
+  const rows = [], used = new Set();
+  for (const id of PAID_IDS) {
+    const c = ch(id), a = attr?.[id];
+    const sp = has(spend?.[id]) && spend[id] > 0 ? spend[id] : (c?.spend > 0 ? c.spend : null);
+    const rev = a ? (a.revenue || 0) : c && c.source === 'Triple Whale' && !c.awaiting_attr ? c.revenue : null;
+    if (!(sp > 0) && !(rev > 0)) continue;
+    used.add(id);
+    rows.push({ label: SOURCE_LABEL[id], sales: has(rev) ? rev : null, spend: sp, roas: sp > 0 && has(rev) ? rev / sp : null,
+      orders: a?.orders != null ? Math.round(a.orders) : null });
+  }
+  const az = ch('amazon');
+  if (az && (az.sales > 0)) rows.push({ label: 'Amazon', sales: az.sales, orders: az.orders ?? null });
+  const em = ch('email');
+  if (em && em.revenue > 0) { rows.push({ label: 'Email and SMS (Klaviyo)', sales: em.revenue }); used.add('klaviyo'); }
+  const byLabel = {};
+  for (const [p, a] of Object.entries(attr || {})) {
+    if (used.has(p) || PAID_IDS.includes(p) || !SOURCE_LABEL[p] || !(a?.revenue >= 1)) continue;
+    const lb = SOURCE_LABEL[p];
+    if (byLabel[lb]) { byLabel[lb].sales += a.revenue; byLabel[lb].orders = (byLabel[lb].orders || 0) + Math.round(a.orders || 0); }
+    else rows.push(byLabel[lb] = { label: lb, sales: a.revenue, orders: Math.round(a.orders || 0) || null });
+  }
+  return rows.sort((a, b) => (b.sales || 0) - (a.sales || 0)).slice(0, 10);
+}
+
+/** The gray block for a set of source rows, or null. Paid rows read "$60,528 on $25,479 · 2.38x". */
+export function sourcesBlock(rows, currency = 'USD', title = 'Where sales came from') {
+  const list = (rows || []).filter(r => r && (r.sales > 0 || r.spend > 0));
+  if (!list.length) return null;
+  const fields = list.map(r => {
+    const main = has(r.sales) ? money(r.sales, currency) : '-';
+    const small = r.spend > 0 ? `on ${money(r.spend, currency)} spend${x(r.roas) ? ` · ${x(r.roas)}` : ''}` : r.orders > 0 ? `${whole(r.orders)} orders` : '';
+    return field(noDash(r.label), main, small);
+  });
+  return { color: GRAY_BAR, blocks: [
+    { type: 'section', text: { type: 'mrkdwn', text: `*${title}*` } },
+    { type: 'section', fields: fields.slice(0, 10) },
+    { type: 'context', elements: [{ type: 'mrkdwn', text: SOURCES_NOTE }] },
+  ] };
+}
+
+/** "▰▰▰▰▰▰▰▱▱▱  72% of the month's goal · 13 of 31 days gone": the month's pace as one bar (10 steps, capped). */
+export function paceBar(sales, goal, elapsed = null, dim = null) {
+  if (!has(sales) || !(goal > 0)) return null;
+  const r = sales / goal, n = Math.max(0, Math.min(10, Math.round(r * 10)));
+  return `${'▰'.repeat(n)}${'▱'.repeat(10 - n)}  ${Math.round(r * 100)}% of the month's goal${elapsed > 0 && dim > 0 ? ` · ${elapsed} of ${dim} days gone` : ''}`;
+}
+
+/* THE WEEKLY AND MONTHLY AS A CARD (2026-12-15, Cole: "that weekly report is so shitty ... our daily report looks
+ * clean, people can analyze it"; the mock https://claude.ai/artifact/PQCBtf9UboWiEq1ZU61Rrm, approved the same day).
+ * Same house style as dailyCard: header + one context line, then colored blocks.
+ *   *This week* (bar = the week's MER vs goal)      Sales (up 40%) | Ad spend | MER goal 2.50x | Orders | New customers | AOV
+ *   *December so far* (weekly only, when a goal exists)   Sales of goal | Ad spend | MER, and one pace bar
+ *   *Where sales came from* (gray)                   sourceRows
+ *   *Best ads this week* (gray)                      up to 3, picture + spend + sales + CPA (Triple Whale)
+ *   *What we did* (gray)                             new ads + changes, link to each change
+ *   *Coming up* / *We need from you*                 only when a person or the calendar has something
+ *   the person-approved read sits under the header, short; the "Open the full report" button closes the card.
+ * Returns { text, blocks, attachments, plain, tone }. No line is written by a model. */
+export function weeklyCard({ brand, period = 'weekly', start, end = null, currency = 'USD', totals = {}, previous = {}, read = null,
+  goal_mer = null, break_even = null, sources = [], pacing = null, ads = [], work = null, this_week = [], from_you = [], url = null, scope = null } = {}) {
+  const monthly = period === 'monthly';
+  const unit = monthly ? 'month' : 'week';
+  const t = totals || {}, p = previous || {}, noCmp = previous == null;
+  const goal = goal_mer > 0 ? goal_mer : null, be = goal && break_even > 0 && break_even < goal ? break_even : null;
+  const span = monthly ? `${MONTHS[at(start).getUTCMonth()]} ${start.slice(0, 4)}` : `Week of ${end ? rangeLabel(start, end) : monDay(start)}`;
+  const title = `${noDash(brand)} · ${span}`.slice(0, 150);
+  const chg = (a, b) => noCmp ? '' : changeWords(a, b);
+  const was = (v, fmt) => noCmp || !has(v) ? '' : `was ${fmt(v)}`;
+  const mer = has(t.mer) ? t.mer : merOf(t);
+  const orders = t.orders ?? null, newCust = t.new_orders ?? null;
+  const cac = has(t.ncpa) ? t.ncpa : newCust > 0 && t.spend > 0 ? t.spend / newCust : null;
+  const aov = has(t.aov) ? t.aov : orders > 0 && has(t.sales) ? t.sales / orders : null;
+  const cents = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+  const fields = [
+    field(scope === 'web' ? 'Online store sales' : 'Sales', money(t.sales, currency), chg(t.sales, p.sales)),
+    field('Ad spend', money(t.spend, currency), chg(t.spend, p.spend)),
+    field('MER', x(mer) || ' - ', goal ? `goal ${x(goal)}` : was(p.mer, x)),
+  ];
+  if (has(orders)) fields.push(field('Orders', whole(orders), was(p.orders, whole)));
+  if (has(newCust)) fields.push(field('New customers', whole(newCust), has(cac) ? `${cents(cac)} each` : ''));
+  if (has(aov)) fields.push(field('AOV', cents(aov), was(p.aov, cents)));
+  const tone = merTone(mer, goal, be);
+  const att = [{ color: tone ? STATUS_COLOR[tone] : GRAY_BAR, blocks: [
+    { type: 'section', text: { type: 'mrkdwn', text: `*This ${unit}*` } },
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `${end ? rangeLabel(start, end) : monDay(start)}${noCmp ? '' : ` · compared with the ${unit} before`}` }] },
+    { type: 'section', fields: fields.slice(0, 10) },
+  ] }];
+  if (!monthly && pacing && (has(pacing.mtd_sales) || has(pacing.mtd_spend))) {
+    const mMer = pacing.mtd_spend > 0 && has(pacing.mtd_sales) ? pacing.mtd_sales / pacing.mtd_spend : null;
+    const bar = paceBar(pacing.mtd_sales, pacing.goal_sales, pacing.days_elapsed, pacing.days_in_month);
+    att.push({ color: STATUS_COLOR[merTone(mMer, goal, be)] || GRAY_BAR, blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: `*${monthName(pacing.month || (end || start).slice(0, 7))} so far*` } },
+      { type: 'section', fields: [
+        field('Sales', money(pacing.mtd_sales, currency), pacing.goal_sales > 0 ? `month goal ${money(pacing.goal_sales, currency)}` : ''),
+        field('Ad spend', money(pacing.mtd_spend, currency)),
+        field('MER', x(mMer) || ' - '),
+      ] },
+      ...(bar ? [{ type: 'context', elements: [{ type: 'mrkdwn', text: bar }] }] : []),
+    ] });
+  }
+  const src = sourcesBlock(sources, currency);
+  if (src) att.push(src);
+  const best = (Array.isArray(ads) ? ads : []).filter(a => a && a.name && a.spend > 0).slice(0, 3);
+  if (best.length) att.push({ color: GRAY_BAR, blocks: [
+    { type: 'section', text: { type: 'mrkdwn', text: `*Best ads this ${unit}*` } },
+    ...best.map(a => ({ type: 'section', text: { type: 'mrkdwn', text: `*${noDash(a.name).slice(0, 80)}*\n${money(a.spend, currency)} spent · ${a.orders > 0 ? `${whole(a.orders)} sales · ${cents(a.spend / a.orders)} each` : 'no sales yet'}` },
+      ...(a.thumb && /^https:\/\//.test(a.thumb) ? { accessory: { type: 'image', image_url: a.thumb, alt_text: noDash(a.name).slice(0, 80) } } : {}) })),
+    { type: 'context', elements: [{ type: 'mrkdwn', text: `Most sales by ${ATTR_LABEL}` }] },
+  ] });
+  const wl = workLines(work).map(l => l.replace(/^•\s*/, ''));
+  if (wl.length) att.push({ color: GRAY_BAR, blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `*What we did*\n${wl.map(l => `• ${l}`).join('\n')}` } }] });
+  const clip = s => s.length <= 160 ? s : s.slice(0, 157).replace(/\s+\S*$/, '') + '...';
+  const clean = list => [...new Set((Array.isArray(list) ? list : []).map(s => clip(noDash(askLine(s)).replace(/^[•\-\s]+/, ''))).filter(Boolean))];
+  const tw = clean(this_week), fy = clean(from_you);
+  if (tw.length) att.push({ color: GRAY_BAR, blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `*Coming up*\n${tw.slice(0, 5).map(s => `• ${s}`).join('\n')}` } }] });
+  if (fy.length) att.push({ color: STATUS_COLOR.warn || GRAY_BAR, blocks: [{ type: 'section', text: { type: 'mrkdwn', text: `*We need from you*\n${fy.slice(0, 3).map(s => `• ${s}`).join('\n')}` } }] });
+  if (url) att.push({ color: GRAY_BAR, blocks: [{ type: 'actions', elements: [{ type: 'button', action_id: 'noop_open', text: { type: 'plain_text', text: 'Open the full report' }, url }] }] });
+  const ctx = [`Sales = ${scope === 'web' ? 'online store' : 'every channel'}`, goal ? `goal ${x(goal)} MER${be ? `, break-even ${x(be)}` : ''}` : ''].filter(Boolean).join(' · ');
+  const readLines = String(read ?? '').replace(/\r/g, '').split('\n').map(l => noDash(l)).filter(Boolean);
+  const head = [{ type: 'header', text: { type: 'plain_text', text: title } }, { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] },
+    ...(readLines.length ? [{ type: 'section', text: { type: 'mrkdwn', text: readLines.join('\n').slice(0, 2990) } }] : []), { type: 'divider' }];
+  const text = `${title}. Sales ${money(t.sales, currency)}${x(mer) ? `, MER ${x(mer)}` : ''}.`;
+  const msg = { text, blocks: head, attachments: att };
+  return { ...msg, plain: cardText(msg), tone };
+}

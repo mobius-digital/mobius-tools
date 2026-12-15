@@ -3197,3 +3197,22 @@ source per brand in `brandsOf` (`attrOf`, `a.attr`): Triple Whale's models by de
   linked account. Changes nothing.
 - Tests: 5 "instagram:" checks in `node test-metawrite.mjs`. NOT tested live: the page read with the system user token
   (if it fails, ads land in `unchecked`, never flagged) and the `instagram_accounts` edge.
+
+## 2026-12-15: the weekly is a card; Where sales came from; client posts per brand (`clientpost.js`, `postsched.js`)
+- **The weekly / monthly client post is `weeklyCard`** (Cole: the old text weekly was "so shitty"; mock
+  https://claude.ai/artifact/PQCBtf9UboWiEq1ZU61Rrm). `clientReportPost` builds both: `text` (old `weeklyPost`, kept for
+  `clientReportText` callers) and `card` (what Send, Post to team, the draft card and the preview show). Sections: This
+  week (MER bar), month so far + pace bar (weekly only), Where sales came from, Best ads (TW last click, cover picture),
+  What we did, Coming up, We need from you (only with an ask), Open the full report. No model writes a line.
+- **Meta spend = Meta's own** (`totals.meta_spend`, every connected account). The channel section used TW's window
+  `fb_ads_spend`, which counted part of it on a two-account brand (Bonk Dec 7-13: sent as $9,863 at 6.14x, real
+  $25,479 at 2.38x). reportData now overwrites the Meta section's spend before `twAttributeChannels`;
+  `reportPlatforms` corrects frozen reports at render.
+- **Where sales came from** (`sourceRows` / `sourcesBlock`): paid platforms on their own spend with TW last click sales,
+  Amazon, Klaviyo's own email + SMS (`klaviyoPlacedOrderSales`), and every other TW source with a label in
+  `SOURCE_LABEL` (Shop app, creators, Attentive...). Unknown sources are left out. The daily thread gets the non-paid
+  ones as "Email, SMS and other sources" (`daySources`).
+- **Client posts per brand**: daily = `brief_enabled`, weekly / monthly = `report_config_json.weekly / .monthly`, and
+  NEW `report_config_json.weekly_day` 1 (Mon) to 7 (Sun), default Monday; the weekly still covers the last full Mon-Sun.
+  `GET/PUT /api/client-posts` (team only), Locus Brand settings > Goals > "Client posts" card. reportsPass,
+  reportFallbackPass, reportCovers and morningcard readiness all read `postsched.js`. Tests: `node test-weeklycard.mjs`.

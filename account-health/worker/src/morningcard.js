@@ -30,6 +30,7 @@
  * act} so any module finds today's card by channel in one read; `morningCardDone` = {date, acts, tries};
  * `slackIds` = {first name: {id, at}} (roster email -> users.lookupByEmail, else one users.list match). Switch:
  * settings.morningCard ('off' stops it and everything posts top-level again). */
+import { weeklyJob } from './postsched.js';
 import { SKIP as PAUSED } from './moved.js';
 import { readToday, messageFor } from './todaypost.js';
 import { ensureActions, markDone, reminderMessage, ROSTER } from './actions.js';
@@ -382,8 +383,9 @@ async function readiness(env, a, today) {
     const b = await env.DB.prepare(`SELECT status FROM briefs WHERE act_id = ?1 AND date = ?2`).bind(a.act_id, addDays(today, -1)).first().catch(() => null);
     if (!b || !['sent', 'draft', 'handled', 'skipped'].includes(b.status)) return { ok: false, why: 'the brief is not written yet' };
   }
-  if (new Date(today + 'T12:00:00Z').getUTCDay() === 1 && safe(a.report_config_json, {})?.weekly !== false) {
-    const r = await env.DB.prepare(`SELECT 1 AS x FROM reports WHERE act_id = ?1 AND period = 'weekly' AND period_start = ?2`).bind(a.act_id, addDays(today, -7)).first().catch(() => null);
+  const wk = weeklyJob(safe(a.report_config_json, {}), today);
+  if (wk) {
+    const r = await env.DB.prepare(`SELECT 1 AS x FROM reports WHERE act_id = ?1 AND period = 'weekly' AND period_start = ?2`).bind(a.act_id, wk.start).first().catch(() => null);
     if (!r) return { ok: false, why: 'the weekly report is not drafted yet' };
   }
   return { ok: true };

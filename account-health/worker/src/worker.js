@@ -47,7 +47,8 @@ import { handleSocialPost, socialPostTick, socialResultsTick, socialNudgeTick, h
 import { handleMake as handleMakeApp, serveMakeMedia, runExit } from './make.js';
 import { handleCalendar, calendarTick, calendarView, liveOn as calendarLiveOn, useFetch as calendarFetch, calendarData, teamOf as calendarTeam, clientCalendarFor } from './calendar.js';
 /* The client posts (2026-10-19 reporting audit): the six-line daily and the weekly / monthly shape, built from stored numbers. */
-import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
+import { reportJobs, weeklyJob, weeklyDay, cleanPostSettings, WEEK_DAYS } from './postsched.js';
+import { dailyCard, textCard, threadCard, sameDaily, weeklyPost, weeklyCard, sourceRows, weekSentence, internalChannel, changeLines, UPDATES_URL } from './clientpost.js';
 import { dailyStyle, threadStyle, dailyModel, STYLES, dailyPageHtml } from './clientstyles.js';
 import { dailyViewRoute, dailyViewFor } from './dailyview.js';
 import { shapeRead as shapeReadRow, readRow as reportReadRow, ensureReportRead, approvedRead, GATE_ERROR as READ_GATE_ERROR, readLink, reportPageUrl, reportDrafted, draftRead, saveEdit as saveReadEdit, handleReportRead } from './reportread.js';
@@ -3684,7 +3685,8 @@ async function postReportToTeam(env, acct, period, start) {
   if (!row) throw new Error('no report generated for that period yet');
   const data = safeJson(row.data_json, null);
   if (!data) throw new Error('this report has no data - regenerate it first');
-  const p = await slackPost(env, channel, await clientReportText(env, acct, row, data, await readForPreview(env, acct.act_id, period, start)), null, { username: 'Locus' });
+  const { card } = await clientReportPost(env, acct, row, data, await readForPreview(env, acct.act_id, period, start));
+  const p = await slackPost(env, channel, card.text, card.blocks, { username: 'Locus', attachments: card.attachments });
   const rec = { channel: p?.channel || channel, ts: p?.ts || null, at: new Date().toISOString() };
   await putSetting(env, `teamPost:${period}:${acct.act_id}:${start}`, JSON.stringify(rec));
   return { ok: true, ...rec };
@@ -3701,7 +3703,22 @@ async function clientThreadFor(env, acct, date, data, today = null) {
   const sales = await salesByChannel(env, acct, date, a).catch(e => { console.log(`client thread sales ${acct.name}: ${e.message}`); return null; });
   /* Round 2 (2026-12-09): one block per platform (Ad spend, Attributed sales, orders, cost per order). Profit and the
      new-customer rates left the client thread with it. 2026-12-15: sales by channel on top (the daily shows the total). */
-  return threadCard({ currency: acct.currency, channels, sales, date, today: today || localDate(acct.tz || BRIEF_TZ) });
+  const sources = await daySources(env, acct, date).catch(e => { console.log(`client thread sources ${acct.name}: ${e.message}`); return []; });
+  return threadCard({ currency: acct.currency, channels, sales, date, today: today || localDate(acct.tz || BRIEF_TZ), sources });
+}
+/** The day's other sources for the daily thread (2026-12-15, Cole: "it should show Klaviyo and the other stuff"):
+ *  Klaviyo's own email + SMS sales (TW klaviyoPlacedOrderSales) and every non-paid source Triple Whale credits under
+ *  last click (Shop app, creators...). The paid platforms already have their own blocks above. */
+async function daySources(env, acct, date) {
+  const r = await env.DB.prepare(`SELECT platform, SUM(revenue) AS rev, SUM(orders) AS ord FROM tw_ad_attr
+      WHERE act_id = ?1 AND model = ?2 AND date = ?3 AND platform IS NOT NULL AND ${NOT_LC} GROUP BY platform`)
+    .bind(acct.act_id, BRIEF_ATTR_MODEL, date).all().catch(() => ({ results: [] }));
+  const attr = {};
+  for (const x of r.results || []) if (!['meta', 'google', 'tiktok', 'pinterest'].includes(x.platform)) attr[x.platform] = { revenue: x.rev || 0, orders: x.ord || 0 };
+  const k = await env.DB.prepare(`SELECT value FROM tw_daily WHERE act_id = ?1 AND date = ?2 AND metric = 'klaviyoPlacedOrderSales'`)
+    .bind(acct.act_id, date).first().catch(() => null);
+  const channels = Number(k?.value) > 0 ? [{ id: 'email', cur: { revenue: Number(k.value) } }] : [];
+  return sourceRows({ channels, attr });
 }
 /** The day's sales split by channel for the thread: the online store, each other Shopify channel the brand has
  *  (dailyChannelsFor), the rest of the store as "Other store sales", then Amazon. Adds up to the daily's Sales. */
@@ -3935,14 +3952,39 @@ async function readForPreview(env, act, period, start) {
    (twAttributeChannels). A ROAS that is not Triple Whale's (a platform's own, or attribution not synced) is left out:
    spend only. */
 const PAID_CHANNELS = ['meta', 'google', 'tiktok', 'pinterest'];
+/* META SPEND = META'S OWN (2026-12-15): the channel section's spend is Triple Whale's window figure, which on a brand
+   with more than one Meta ad account counted only part of it (Bonk Dec 7-13: $9,863 and 6.14x in the sent weekly vs
+   $25,479 and 2.38x). The report's totals carry Meta's own dated spend over every connected account, so that wins and
+   the ROAS is Triple Whale's sales over it. Frozen reports are corrected at render too. */
+const ownSpend = (data, id) => id === 'meta' ? data?.totals?.meta_spend : id === 'google' ? data?.totals?.google_spend : null;
 function reportPlatforms(data) {
-  return (data?.channels || []).filter(c => PAID_CHANNELS.includes(c.id) && c.cur?.spend > 0).map(c => {
+  return (data?.channels || []).filter(c => PAID_CHANNELS.includes(c.id) && (c.cur?.spend > 0 || ownSpend(data, c.id) > 0)).map(c => {
     const tw = c.cur.source === 'Triple Whale' && !c.cur.awaiting_attr;
-    return { name: c.label, spend: c.cur.spend, roas: tw ? c.cur.roas ?? null : null, low_signal: tw && !!c.cur.low_signal };
+    const own = ownSpend(data, c.id), spend = own > 0 ? own : c.cur.spend;
+    const roas = tw ? (c.cur.revenue != null && spend > 0 ? c.cur.revenue / spend : c.cur.roas ?? null) : null;
+    return { name: c.label, spend, roas, low_signal: tw && !!c.cur.low_signal };
   });
+}
+/** The weekly card's "Where sales came from" rows from a frozen report (sourceRows, clientpost.js). */
+function reportSources(data) {
+  const attr = data?.attr?.channels?.[BRIEF_ATTR_MODEL] || {};
+  return sourceRows({ channels: data?.channels || [], attr, spend: { meta: data?.totals?.meta_spend, google: data?.totals?.google_spend } });
+}
+/** The weekly card's best ads: the report's top Meta ads by Triple Whale last click sales (3+ sales first), up to 3. */
+function reportBestAds(data) {
+  const by = data?.attr?.ads?.[BRIEF_ATTR_MODEL] || null;
+  const top = (data?.ads?.top || []).filter(a => a && a.spend > 0);
+  if (!by || !top.length) return [];
+  return top.map(a => ({ name: a.name, spend: a.spend, thumb: a.thumb || null, orders: Math.round(by[a.ad_id]?.orders || 0) }))
+    .filter(a => a.orders > 0).sort((a, b) => b.orders - a.orders || (a.spend / a.orders) - (b.spend / b.orders)).slice(0, 3);
 }
 /* `read` = How we read it (the approved text when sending; the card passes the draft or a "waiting" line). */
 async function clientReportText(env, acct, row, data, read = null) {
+  return (await clientReportPost(env, acct, row, data, read)).text;
+}
+/** The client weekly / monthly as BOTH the old text (weeklyPost, kept for the edit box and old callers) and the card
+ *  (weeklyCard, 2026-12-15) that Send posts: { text, card }. */
+async function clientReportPost(env, acct, row, data, read = null) {
   const period = row.period, start = row.period_start;
   /* Fixed costs and net profit print only when the REPORT says so: data.fixed.in_posts, frozen from settings
      costsNetInPosts when the report was generated (reportData). reportHeadline and the report page read the same
@@ -3957,17 +3999,25 @@ async function clientReportText(env, acct, row, data, read = null) {
   const asks = (await env.DB.prepare(`SELECT title, body, created_at FROM p_request WHERE act_id = ?1 AND kind = 'ask' AND status = 'open' ORDER BY created_at`)
     .bind(acct.act_id).all().catch(() => ({ results: [] }))).results || [];
   const askOf = a => ({ text: a.title, asked: String(a.created_at || '').slice(0, 10) || null, due: (String(a.body || '').match(/Needed by (\d{4}-\d{2}-\d{2})/) || [])[1] || null });
-  return weeklyPost({
-    brand: acct.name, period, start, end: row.period_end, currency: data?.account?.currency || acct.currency, totals, previous,
+  const currency = data?.account?.currency || acct.currency;
+  const work = period === 'weekly' ? await adsWork(env, acct.act_id, start, row.period_end || addDays(start, 6)).catch(() => null) : null;
+  const this_week = [...(Array.isArray(data?.this_week) ? data.this_week : []), ...(cal?.going_live || [])];
+  const from_you = [...(Array.isArray(data?.need_from_you) ? data.need_from_you : []), ...(cal?.need || []), ...asks.map(askOf)];
+  const text = weeklyPost({
+    brand: acct.name, period, start, end: row.period_end, currency, totals, previous,
     read, platforms: reportPlatforms(data), scope: data?.store_scope ?? null,
     /* No compare (an online store report whose earlier period was counted on every channel): no change sentence. */
     sentence: read ? null : data?.previous == null ? null : weekSentence(data?.totals, data?.previous, period === 'monthly' ? 'month' : 'week'),
     amazon: (() => { const c = (data?.channels || []).find(x => x.id === 'amazon'); return c ? { cur: c.cur ? { sales: c.cur.sales, orders: c.cur.orders } : null, prev: c.prev ? { sales: c.prev.sales, orders: c.prev.orders } : null } : null; })(),
-    work: period === 'weekly' ? await adsWork(env, acct.act_id, start, row.period_end || addDays(start, 6)).catch(() => null) : null,
-    this_week: [...(Array.isArray(data?.this_week) ? data.this_week : []), ...(cal?.going_live || [])],
-    from_you: [...(Array.isArray(data?.need_from_you) ? data.need_from_you : []), ...(cal?.need || []), ...asks.map(askOf)],
-    url,
+    work, this_week, from_you, url,
   });
+  const card = weeklyCard({
+    brand: acct.name, period, start, end: row.period_end, currency, totals, previous, read,
+    goal_mer: goalMer(null, acct, (row.period_end || start).slice(0, 7)), break_even: breakEvenOf(acct),
+    sources: reportSources(data), pacing: data?.pacing || null, ads: reportBestAds(data),
+    work, this_week, from_you, url, scope: data?.store_scope ?? null,
+  });
+  return { text, card };
 }
 
 /** A brief that fails silently is worse than no brief - nobody notices for weeks.
@@ -4061,9 +4111,8 @@ function centralHour(d = new Date()) {
  *  on a Monday, else null (the same days reportsPass drafts them). */
 function reportCovers(a, today) {
   const cfg = safeJson(a.report_config_json, {}) || {};
-  if (today.slice(8) === '01' && cfg.monthly !== false) return 'monthly';
-  if (new Date(today + 'T12:00:00Z').getUTCDay() === 1 && cfg.weekly !== false) return 'weekly';
-  return null;
+  const jobs = reportJobs(cfg, today);
+  return jobs.some(j => j.period === 'monthly') ? 'monthly' : jobs.length ? 'weekly' : null;
 }
 
 /** Morning cron: refresh TW data, then post yesterday's brief for every enabled brand. */
@@ -5261,6 +5310,13 @@ async function reportData(env, acct, period, start, end) {
   if (acct.tw_shop && env.TW_API_KEY && end >= addDays(localDate(acct.tz), -7)) {
     await syncTwAttribution(env, acct, 0, { from: addDays(end, -2), to: end }).catch(() => {});
   }
+  /* Meta's own dated spend over every connected ad account wins over Triple Whale's window figure, which counted only
+     part of it on a brand with two Meta accounts (Bonk, 2026-12-15). twAttributeChannels then prices ROAS / CPA on it. */
+  for (const ch of channels) {
+    if (ch.id !== 'meta') continue;
+    if (ch.cur && cur?.meta_spend > 0) ch.cur.spend = cur.meta_spend;
+    if (ch.prev && prev?.meta_spend > 0) ch.prev.spend = prev.meta_spend;
+  }
   await twAttributeChannels(env, acct, channels, [start, end], [prevStart, prevEnd]);
 
   // Where the Meta money went: top ads by spend behind a materiality floor, so
@@ -5768,9 +5824,9 @@ async function sendReport(env, acct, period, start, { anyway = false } = {}) {
   const lay = row.status === 'sent' ? { keep: true } : await layoutChange(env, acct, period);
   /* The new shape (2026-10-19): the four numbers with one comparison each, one sentence, This week (the Monday call +
      the calendar), From you, the link. Client-facing, so it posts as the person, not the app. */
-  const text = await clientReportText(env, acct, row, data, read);
+  const { card } = await clientReportPost(env, acct, row, data, read);
   const url = reportPageUrl(await reportToken(env, acct.act_id), period, start);
-  await slackPost(env, channel, text, null, { kind: 'client_report' });
+  await slackPost(env, channel, card.text, card.blocks, { kind: 'client_report', attachments: card.attachments });
   await env.DB.prepare(
     `UPDATE reports SET sent_at = ?4, sent_channel = ?5, summary = ?6,
        data_json = CASE
@@ -5791,17 +5847,14 @@ async function sendReport(env, acct, period, start, { anyway = false } = {}) {
  *  that failed (no row written) is retried on every later tick that day. */
 async function reportsPass(env) {
   const today = localDate(BRIEF_TZ);
-  const jobs = [];
-  if (new Date(today + 'T12:00:00Z').getUTCDay() === 1) jobs.push({ period: 'weekly', start: addDays(today, -7) });
-  if (today.slice(8) === '01') jobs.push({ period: 'monthly', start: `${prevMonth(monthOf(today))}-01` });
-  if (!jobs.length) return { skipped: 'not a report day' };
+  /* 2026-12-15: each brand picks its weekly day (postsched.js); the weekly still covers the last full Mon to Sun. */
   const accounts = await listAccounts(env, true);
+  if (!accounts.some(a => reportJobs(safeJson(a.report_config_json, {}), today).length)) return { skipped: 'not a report day' };
   const results = [];
   let did = false;
   for (const a of accounts) {
     const cfg = safeJson(a.report_config_json, {});
-    for (const j of jobs) {
-      if (cfg[j.period] === false) continue;
+    for (const j of reportJobs(cfg, today)) {
       const prior = await env.DB.prepare(
         `SELECT status FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`,
       ).bind(a.act_id, j.period, j.start).first().catch(() => null);
@@ -5862,16 +5915,11 @@ const REPORT_FALLBACK_HOUR = 11;
 async function reportFallbackPass(env) {
   if (centralHour() < REPORT_FALLBACK_HOUR) return { skipped: `before ${REPORT_FALLBACK_HOUR}am Central` };
   const today = localDate(BRIEF_TZ);
-  const jobs = [];
-  if (new Date(today + 'T12:00:00Z').getUTCDay() === 1) jobs.push({ period: 'weekly', start: addDays(today, -7) });
-  if (today.slice(8) === '01') jobs.push({ period: 'monthly', start: `${prevMonth(monthOf(today))}-01` });
-  if (!jobs.length) return { skipped: 'not a report day' };
   const results = [];
   for (const a of await listAccounts(env, true)) {
     if (a.review_first || internalOnly(a)) continue;
     const cfg = safeJson(a.report_config_json, {});
-    for (const j of jobs) {
-      if (cfg[j.period] === false) continue;
+    for (const j of reportJobs(cfg, today)) {
       const row = await env.DB.prepare(`SELECT status FROM reports WHERE act_id = ?1 AND period = ?2 AND period_start = ?3`).bind(a.act_id, j.period, j.start).first().catch(() => null);
       if (row?.status !== 'draft') continue;
       results.push({ name: a.name, period: j.period, skipped: 'waits for an approved read' });
@@ -6880,7 +6928,7 @@ async function reportCard(env, acct, row, banner) {
   if (banner) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: banner } });
   /* 2026-10-19: the card carries the client post exactly as Send will post it (clientReportText), so a person reads what
      the client reads, This week included once the Monday call is confirmed. */
-  if (data) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: (await clientReportText(env, acct, row, data, readNow).catch(() => reportHeadline(data))).slice(0, 2990) } });
+  if (data) blocks.push({ type: 'section', text: { type: 'mrkdwn', text: ((await clientReportPost(env, acct, row, data, readNow).catch(() => null))?.card?.plain || reportHeadline(data)).slice(0, 2990) } });
 
   /* THE SUMMARY DELIBERATELY DOES NOT GO IN THE MESSAGE, and this is the one
      place the report and the Daily Brief differ on purpose.
@@ -9700,7 +9748,7 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       const brow = await env.DB.prepare(`SELECT date, text FROM briefs WHERE act_id = ?1 AND text IS NOT NULL ORDER BY (status = 'sent') DESC, date DESC LIMIT 1`).bind(acct.act_id).first().catch(() => null);
       if (brow) { const data = await briefData(env, acct, brow.date).catch(() => null); const th = await clientThreadFor(env, acct, brow.date, data).catch(() => null); const c = await clientDailyFor(env, acct, brow.date, brow.text, data, { card: true, thread: th }); out.daily = { date: brow.date, text: c.plain, thread: th?.plain || '', blocks: c.blocks, attachments: c.attachments || null, fallback: c.text, thread_blocks: th?.blocks || null }; }
       const rrow = await env.DB.prepare(`SELECT * FROM reports WHERE act_id = ?1 AND period = 'weekly' ORDER BY period_start DESC LIMIT 1`).bind(acct.act_id).first().catch(() => null);
-      if (rrow) out.weekly = { start: rrow.period_start, status: rrow.status, text: await clientReportText(env, acct, rrow, safeJson(rrow.data_json, null), rrow.status === 'sent' ? rrow.summary : await readForPreview(env, acct.act_id, 'weekly', rrow.period_start)) };
+      if (rrow) { const wp = await clientReportPost(env, acct, rrow, safeJson(rrow.data_json, null), rrow.status === 'sent' ? rrow.summary : await readForPreview(env, acct.act_id, 'weekly', rrow.period_start)); out.weekly = { start: rrow.period_start, status: rrow.status, text: wp.card.plain, blocks: wp.card.blocks, attachments: wp.card.attachments, fallback: wp.card.text }; }
       if (url.searchParams.get('post') === '1') {
         const ch = await getSetting(env, 'strategistChannel');
         if (!ch) return json({ ...out, error: 'no strategistChannel set' }, 400);
@@ -10776,6 +10824,33 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
       return json({ error: 'GET, PUT or DELETE' }, 405);
     }
     /* Older brands' Drive folder / Frame project links, pasted from the Connections page. */
+    /* ---- Client posts per brand (2026-12-15, postsched.js): the daily on/off, the weekly on/off and its day, the
+       monthly on/off. Team only (a client login never reaches it: not on brandguard CLIENT_RULES, and refused here). ---- */
+    if (path === '/api/client-posts' && (request.method === 'GET' || request.method === 'PUT')) {
+      if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
+      if (clientScope(request)) return json({ error: 'forbidden' }, 403);
+      const b = request.method === 'PUT' ? await request.json().catch(() => ({})) : {};
+      const acct = await acctOf(env, String(b.act || url.searchParams.get('act') || ''));
+      if (!acct) return json({ error: 'unknown account' }, 404);
+      const em = await sessionEmail(env, request);
+      const only = em ? await brandsFor(env, em).catch(() => null) : null;
+      if (only && !(only.has ? only.has(acct.act_id) : only.includes(acct.act_id))) return json({ error: 'not your brand' }, 403);
+      const view = async () => {
+        const r = await env.DB.prepare(`SELECT brief_enabled, report_config_json FROM brands WHERE id = ?1`).bind(acct.act_id).first().catch(() => null);
+        const cfg = safeJson(r?.report_config_json ?? acct.report_config_json, {}) || {};
+        return { act: acct.act_id, daily: !!(r ? r.brief_enabled : acct.brief_enabled), weekly: cfg.weekly !== false, weekly_day: weeklyDay(cfg),
+          monthly: cfg.monthly !== false, days: WEEK_DAYS };
+      };
+      if (request.method === 'GET') return json(await view());
+      let clean;
+      try { clean = cleanPostSettings(b); } catch (e) { return json({ error: e.message }, 400); }
+      const { brief_enabled, ...cfgKeys } = clean;
+      const CFG = `CASE WHEN json_valid(report_config_json) AND json_type(report_config_json) = 'object' THEN report_config_json ELSE '{}' END`;
+      for (const [k, v] of Object.entries(cfgKeys))
+        await env.DB.prepare(`UPDATE brands SET report_config_json = json_set(${CFG}, '$.${k}', json(?2)), updated_at = datetime('now') WHERE id = ?1`).bind(acct.act_id, JSON.stringify(v)).run();
+      if (brief_enabled != null) await env.DB.prepare(`UPDATE brands SET brief_enabled = ?2, updated_at = datetime('now') WHERE id = ?1`).bind(acct.act_id, brief_enabled ? 1 : 0).run();
+      return json({ ok: true, ...(await view()) });
+    }
     if (path === '/api/brand-links' && request.method === 'PUT') {
       if (!(await isAdmin(request, env))) return json({ error: 'unauthorized' }, 401);
       const b = await request.json().catch(() => ({}));
