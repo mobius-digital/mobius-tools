@@ -243,6 +243,7 @@ const CSS = `
 .adx-rh .bk-h { width: 100%; }
 .adx-rt { font-size: var(--fs-12); font-weight: 600; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .adx-rh.cross .adx-rt { font-weight: 500; color: var(--muted); }
+.adx-rt small { display: block; line-height: 16px; }
 .adx-rl.dash { display: block; width: 100%; height: 0; margin-top: 1px; border-top: 2px dashed var(--line-strong); }
 @container (max-width: 560px) {
   .adx-route { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
@@ -251,6 +252,7 @@ const CSS = `
   .adx-rs small { grid-column: 2; justify-self: end; }
   .adx-rh { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; column-gap: 10px; margin-left: 13px; padding: 8px 0 8px 16px; border-left: 1px solid var(--line-strong); }
   .adx-rh.cross { border-left-style: dashed; }
+  .adx-rt small { display: inline; }
   .adx-rh.cross .adx-rl { display: none; }
   .adx-rh .bk-h, .adx-rl.dash { width: 100%; }
 }

@@ -365,12 +365,12 @@ function adsBlock(c, d) {
       { key: 'cvr', label: 'CVR', num: true, fmt: (v, r) => M.cvrText(r) },
       { key: 'act', label: 'Do', sort: false, fmt: (v, r) => adActs(c, r) },
     ] }));
-    box.append(h('p', { class: 'l7-wn ci7-src' }, 'Sales, CPA and CVR: Triple Whale last click. ATC and checkouts: Meta pixel. The small % and its bar: share of the step before (ATC of link clicks, checkouts of ATC). Red: under 60% of this campaign\u2019s typical share, where the funnel breaks.', h('br'), 'A dash: too few to read (under 10 in the step before, or no sale and under 100 clicks for CVR).'));
+    box.append(h('p', { class: 'l7-wn ci7-src' }, 'Sales, CPA and CVR: Triple Whale last click. ATC and checkouts: Meta pixel, the small % is the share of the step before.', h('br'), 'Red: well under this campaign\u2019s typical share, where the funnel breaks. A dash: too few to read.'));
   }
   return box;
 }
 /* a funnel count with its share of the step before, the share quiet under it */
-const stepCell = (v, share, of, shown, f) => { const low = !!(f && f.low); return h('span', { class: 'ci7-fstep' + (low ? ' low' : '') }, h('b', null, M.int(v)), share ? h('i', { class: 'ci7-fbar', 'aria-hidden': 'true' }, h('i', { style: { width: Math.max(4, Math.min(100, parseFloat(share))) + '%' } })) : null, share ? h('small', null, share, shown ? ' ' + shown : h('span', { class: 'l7-sr' }, ' ' + of + (low ? ', low for this campaign' : ''))) : h('small', null, M.DASH, h('span', { class: 'l7-sr' }, ' under 10 to share'))); };
+const stepCell = (v, share, of, shown, f) => { const low = !!(f && f.low); return h('span', { class: 'ci7-fstep' + (low ? ' low' : '') }, h('b', null, M.int(v)), share ? h('i', { class: 'ci7-fbar', 'aria-hidden': 'true' }, h('i', { style: { width: Math.max(4, Math.min(100, parseFloat(share))) + '%' } })) : null, share ? h('small', null, share, low ? h('em', { class: 'ci7-flow' }, ' low') : null, shown ? ' ' + shown : h('span', { class: 'l7-sr' }, ' ' + of + (low ? ' for this campaign' : ''))) : h('small', null, M.DASH, h('span', { class: 'l7-sr' }, ' under 10 to share'))); };
 /* the ad as the shared media parts read it: a video plays where it sits (Cole 12-14: "see the actual ads") */
 const adMedia = a => ({ id: a.id, name: a.name, thumb: R.thumbOf(a.id), mediaType: a.media || null });
 function adThumbSmall(a) {
@@ -386,7 +386,7 @@ function adCardBody(c, a, max, norms) {
     h('b', null, a.name), flagText(a.flag) ? stateChip(flagBad(a.flag) ? 'bad' : null, M.clean(flagText(a.flag))) : null,
     h('span', { class: 'l7-wn' }, `${M.usd(a.spend)} spent, ${M.int(a.sales)} ${+a.sales === 1 ? 'sale' : 'sales'}, CPA ${a.cpa != null ? M.usd(a.cpa) : M.DASH}`),
     h('div', { class: 'ci7-bars' }, M.adBars(a, max).map(b => h('div', { class: 'ci7-barrow' }, h('span', { class: 'l7-wn' }, b.label), h('span', { class: 'ci7-bar' }, h('i', { style: { width: Math.round(b.share * 100) + '%' } })), h('b', null, M.int(b.value))))),
-    M.funnelSteps(a, norms) ? h('div', { class: 'ci7-fun' }, h('span', { class: 'l7-wn ci7-funh' }, 'Meta pixel'), M.funnelSteps(a, norms).map(f => h('div', { class: 'ci7-barrow ci7-fbr' + (f.low ? ' low' : '') }, h('span', { class: 'l7-wn' }, f.label), h('span', { class: 'ci7-bar', 'aria-hidden': 'true' }, h('i', { style: { width: (f.share ? Math.max(4, Math.min(100, parseFloat(f.share))) : 0) + '%' } })), h('b', null, M.int(f.value)), f.share ? h('small', null, f.share + ' ' + f.short + (f.low ? ', low for this campaign' : '')) : null))) : null);
+    M.funnelSteps(a, norms) ? h('div', { class: 'ci7-fun' }, h('span', { class: 'l7-wn ci7-funh' }, 'Meta pixel'), M.funnelSteps(a, norms).map(f => h('div', { class: 'ci7-barrow ci7-fbr' + (f.low ? ' low' : '') }, h('span', { class: 'l7-wn' }, f.label), h('span', { class: 'ci7-bar', 'aria-hidden': 'true' }, h('i', { style: { width: (f.share ? Math.max(4, Math.min(100, parseFloat(f.share))) : 0) + '%' } })), h('b', null, M.int(f.value)), f.share ? h('small', null, f.share + ' ' + f.short + (f.low ? ', low' : '')) : null))) : null);
 }
 /* the "Do" cell on an All row: turn the ad off (same Yes path as a budget) and Ads Manager */
 function adActs(c, a) {
