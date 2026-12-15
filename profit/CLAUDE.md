@@ -27,6 +27,24 @@ profit/
     src/worker.js   money model + JSON API
 ```
 
+## EVERY UI CHANGE GOES THROUGH CONSTRUCT. No exceptions (Cole, 2026-12-15)
+
+Cole pays for Construct Pro (the `construct-design` MCP). A Morning report that grew by 20 small patches scored
+0 of 12 on Construct's rubric (https://claude.ai/artifact/54PhnRViTUdNUYextx2u9F) because nobody ran it. So any
+change a person can SEE in `profit/v6/` (a page, a card, a button, a label, a fix that moves pixels), however small:
+
+1. **Before:** `design_guide` (kind "website", topic "process", plus "review") and `design_taste` with the page's
+   brief. A new page or a real redesign also gets a written page plan first (its one question, its job, what comes
+   first) and a mock Cole sees before the build.
+2. **Build with Locus's kit** (`v7-system.css`, `kit/`): `.l7-btn` (`.yes` = the ember gradient), `.l7-card`,
+   `.l7-tile`, `.l7-state`, `.l7-chip`, `.l7-segc`, `.l7-hero`, sheet7, toast7. A page never draws its own copy of a
+   kit part; a missing variant goes INTO the kit. Use the impeccable, feel and emil-design-eng skills where they fit.
+3. **After, before merge:** a FRESH reviewer (Agent, `model: fable`, never the builder) gets only screenshots
+   (desktop 1440 and phone 375, light and dark), the brief, DESIGN.md and Construct's `review` rubric, and scores
+   all 12 lines. Pass = no line under 3, 10 of 12 at 4+. Fix and re-review until it passes, or tell Cole the real
+   scores. The PR body carries the scores.
+4. Tell Cole what the review caught. Never say "done" on a UI change without the scores.
+
 ## Hard rules
 
 - **Dev and preview use `mobius-locus-test`; never point dev at production (2026-12-01).** The DB binding in
