@@ -95,10 +95,10 @@ const CSS = `
 .ci7-adcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .ci7-adc{display:flex;flex-direction:column;gap:0;overflow:hidden}
 .ci7-adc .ad-th{aspect-ratio:4/5;max-height:260px}
-.ci7-fstep{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:6px;white-space:nowrap}.ci7-fstep b{font-weight:inherit;min-width:2.6em;text-align:right}.ci7-fstep small{font-size:var(--t1);color:var(--muted);min-width:4.2em;text-align:right}
+.ci7-fstep{display:inline-grid;grid-template-columns:auto auto;align-items:baseline;justify-content:end;column-gap:6px;row-gap:3px;white-space:nowrap}.ci7-fstep .ci7-fbar{grid-column:1/-1;grid-row:2;display:block;height:3px;background:color-mix(in oklab,var(--ink) 8%,transparent)}.ci7-fstep .ci7-fbar i{display:block;height:100%;background:var(--ink-2)}.ci7-fstep b{font-weight:inherit;min-width:2.6em;text-align:right}.ci7-fstep small{font-size:var(--t1);color:var(--muted);min-width:4.2em;text-align:right}
 .ci7-src{max-width:none}
 .ci7-fun{display:flex;flex-direction:column;gap:3px;margin-top:4px}.ci7-funh{font-size:var(--t1);font-weight:600}.ci7-funrow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px;align-items:baseline;font-size:var(--t1)}.ci7-funrow .ci7-fstep{justify-content:flex-start}.ci7-funrow .ci7-fstep b{text-align:left;min-width:3em;font-variant-numeric:tabular-nums}
-.ci7-fline{display:flex;flex-wrap:wrap;column-gap:12px}.ci7-fpair{white-space:nowrap}.ci7-fpair small{font-size:var(--t1);color:var(--muted);margin-left:5px}.ci7-fline .ci7-funh{flex-basis:100%;color:var(--muted)}
+.ci7-fline{display:flex;flex-wrap:wrap;column-gap:12px}.ci7-fpair{white-space:nowrap}.ci7-fpair small{font-size:var(--t1);color:var(--muted);margin-left:5px}.ci7-fline .ci7-funh{grid-column:1/-1;color:var(--muted)}
 .ci7 .l7-tbl thead th:first-child,.ci7 .l7-tbl tbody th:has(.ci7-tnth){min-width:240px}
 .ci7-adb{all:unset;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:44px;padding:10px 12px 12px}
 .ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:start}
@@ -166,7 +166,9 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
   .ci7 .l7-tbl tbody th:has(.ci7-tn){grid-column:1/-1;max-width:none}
   .ci7 .l7-tbl.compact tbody th,.ci7 .l7-tbl.compact tbody td{height:auto}
   .ci7 .l7-tbl tbody th span.ci7-ph:has(.l7-state),.ci7 .l7-tbl tbody th span.ci7-ph:has(.l7-btn){display:flex;gap:8px;flex-wrap:wrap}
-  .ci7 .l7-tbl tbody th span.ci7-ph.ci7-fline{display:flex;flex-wrap:wrap;column-gap:14px}
+  .ci7 .l7-tbl tbody th span.ci7-ph.ci7-fline{display:grid;grid-template-columns:76px 40px minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:baseline}
+  .ci7 .l7-tbl tbody th span.ci7-fline .ci7-fn{text-align:right;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .ci7 .l7-tbl tbody th span.ci7-fline small{font-size:var(--t1);color:var(--muted);font-variant-numeric:tabular-nums}
   .ci7 .l7-tbl tbody th .ci7-tn .l7-btn{min-height:44px}
 }
 .ci7-nd{margin-left:10px;font-weight:500}

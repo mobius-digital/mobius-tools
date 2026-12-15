@@ -91,10 +91,10 @@ function routeEl(r, cur) {
     h('span', { class: 'adx-rp' }, logo(s.src), s.label),
     h('b', { class: 'num' }, s.value == null ? NONE : numText(s.value, 'count', { cur })),
     s.note ? h('small', null, s.note) : null);
-  const hop = (p, i) => h('li', { class: 'adx-rh' + (p.cross ? ' cross' : ''), 'aria-label': p.cross ? 'Sales are counted by a different source' : p.raw == null ? 'Too few to rate' : pct(p.raw) + ' ' + p.of },
-    h('span', { class: 'adx-rt', 'aria-hidden': 'true' }, p.cross ? 'Other source' : p.raw == null ? 'Under 10' : pct(p.raw)),
+  const hop = (p, i) => h('li', { class: 'adx-rh' + (p.cross ? ' cross' : ''), 'aria-label': p.cross ? 'Sales are counted by Triple Whale' : p.raw == null ? 'Too few to rate' : pct(p.raw) + ' ' + p.of },
     p.cross ? h('i', { class: 'adx-rl dash', 'aria-hidden': 'true' }) : hbar({ value: p.rate || 0, max: 1, height: 4 }),
-    p.of && p.raw != null ? h('small', { 'aria-hidden': 'true' }, p.of) : null);
+    h('span', { class: 'adx-rt', 'aria-hidden': 'true' }, p.cross ? 'Triple Whale' : p.raw == null ? 'Under 10' : pct(p.raw),
+      p.of && p.raw != null ? h('small', null, ' ' + p.of) : null));
   const items = [];
   r.stages.forEach((s, i) => { items.push(stage(s)); if (i < r.hops.length) items.push(hop(r.hops[i], i)); });
   return h('ol', { class: 'adx-route', 'aria-label': 'Click to sale' }, items);

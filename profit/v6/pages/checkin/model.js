@@ -296,7 +296,7 @@ export function funnelText(ad) {
 export function funnelSteps(ad) {
   if (!ad || (n(ad.atc) == null && n(ad.checkouts) == null)) return null;
   const st = (label, v, b, of, short) => ({ label, value: n(v) || 0, share: thinBase(b) ? null : shareText(v, b), of, short });
-  return [st('ATC', ad.atc, ad.clicks, 'of link clicks', 'of clicks'), st('Checkouts', ad.checkouts, ad.atc, 'of ATC', 'of ATC')];
+  return [st('ATC', ad.atc, ad.clicks, 'of link clicks', 'of link clicks'), st('Checkouts', ad.checkouts, ad.atc, 'of ATC', 'of ATC')];
 }
 /** CVR on an ad row: Triple Whale sales per Meta link click. No sale on under 100 clicks is too few to read: a dash. */
 export function cvrText(ad) {
