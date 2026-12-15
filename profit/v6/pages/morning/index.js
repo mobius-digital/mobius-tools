@@ -7,7 +7,7 @@
 
    The page's question: what happened yesterday in both companies, and is anything on fire?
    Top to bottom: the glow (the brands line, the open flag count), the ruler (what the three numbers on every card
-   mean), the brands (store MER against goal, tap for the sheet, each card sends its daily), the red flags.
+   mean), the brands (MER against goal, tap for the sheet, each card sends its daily), the red flags.
    2026-12-15 (Cole): Lucky Golf is a brand card like every other brand, not its own section; its own daily report
    lives in Lucky HQ. The ruler no longer sticks (it slid over the brands header and hid Send all waiting).
    Read: GET /api/morning-report (reads.js). Writes, through write.js: morning.mine, morning.handoff, morning.done,
@@ -41,17 +41,17 @@ const SVG = 'http://www.w3.org/2000/svg';
 const sv = (tag, attrs) => { const e = document.createElementNS(SVG, tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); return e; };
 
 /* ---------- small parts ---------- */
-/* one day's hover box, the same words on the card's line and the sheet's bars: the day, web sales, ad spend, store MER
+/* one day's hover box, the same words on the card's line and the sheet's bars: the day, every channel's sales, ad spend, MER
    against the goal (kit/hovertip.js, the one shared box) */
 function dayTip(x, goal) {
   const mer = x.mer != null ? x.mer : x.sales != null && x.spend > 0 ? x.sales / x.spend : null;
   const ok = goal && mer != null ? M.atGoal(mer, goal) : null;
   return { title: tipTitle(x.date, 'day'),
-    rows: [{ name: 'Web sales', value: x.sales != null ? M.money(x.sales) : null, sw: 'var(--ember)' }, { name: 'Ad spend', value: x.spend != null ? M.money(x.spend) : null, sw: 'var(--ink-2)' },
-      { name: 'Store MER', value: mer == null ? null : M.xx(mer), sw: ok == null ? 'var(--muted)' : ok ? 'var(--good)' : 'var(--bad)' }],
+    rows: [{ name: 'Sales', value: x.sales != null ? M.money(x.sales) : null, sw: 'var(--ember)' }, { name: 'Ad spend', value: x.spend != null ? M.money(x.spend) : null, sw: 'var(--ink-2)' },
+      { name: 'MER', value: mer == null ? null : M.xx(mer), sw: ok == null ? 'var(--muted)' : ok ? 'var(--good)' : 'var(--bad)' }],
     notes: [ok == null ? (goal ? '' : 'No goal set.') : (ok ? 'At goal (' : 'Under goal (') + M.xx(goal) + ').'] };
 }
-/* the card's 14 days of store MER (2026-12-15 redesign): the ember line on a scale fitted to the data, the goal as a
+/* the card's 14 days of MER (2026-12-15 redesign): the ember line on a scale fitted to the data, the goal as a
    dashed line labelled on the left, the last day's dot with its value on the right; hover or tap a day for its numbers */
 function spark(days, goal) {
   const vals = days.map(x => x.mer);
@@ -81,7 +81,7 @@ function adTile(a, i, onOpen) {
 }
 
 /* ---------- the brand cards ---------- */
-/* one tile: the window's word, store MER green or red against goal, the spend under it */
+/* one tile: the window's word, MER green or red against goal, the spend under it */
 function merTile(v, g, label, sub) {
   const ok = M.atGoal(v, g);
   return h('div', { class: 'l7-tile' }, h('span', { class: 'k' }, label),
@@ -93,7 +93,7 @@ function brandCard(b, d) {
   const pace = live && c[0] && c[0].budget_pct != null ? h('p', { class: 'mr-note' }, `${Math.round(c[0].budget_pct * 100)}% of today’s budget spent.`) : null;
   /* the card is a wrapper: the open button (name, tiles, line) on top, the daily strip under it, so a button never
      sits inside a button */
-  const open = h('button', { type: 'button', class: 'mr-bc-open', 'aria-label': `${b.name}: ${st.word}, store MER ${M.xx(c[0] && c[0].mer)}, goal ${M.xx(b.goal_mer)}. Open details` },
+  const open = h('button', { type: 'button', class: 'mr-bc-open', 'aria-label': `${b.name}: ${st.word}, MER ${M.xx(c[0] && c[0].mer)}, goal ${M.xx(b.goal_mer)}. Open details` },
     h('div', { class: 'mr-ch' }, h('h3', null, b.name), stateChip(st.tone === 'quiet' ? '' : st.tone, st.word + (live && st.tone !== 'quiet' ? ' so far' : ''))),
     h('div', { class: 'mr-three' },
       merTile(c[0] && c[0].mer, b.goal_mer, M.colWord(C[0]) === 'Today' ? 'Today' : C[0].title, M.short$(c[0] && c[0].spend) + ' spend'),
@@ -101,7 +101,7 @@ function brandCard(b, d) {
       merTile(c[2] && c[2].mer, b.goal_mer, C[2].title, M.short$(c[2] && c[2].spend))),
     pace, spark(b.days14 || [], b.goal_mer));
   const foot = h('div', { class: 'mr-cf' }, h('span', { class: 'g' }, b.goal_mer ? 'Goal ' + M.xx(b.goal_mer) + (b.break_even ? ' · break-even ' + M.xx(b.break_even) : '') : 'No goal set'), dailyStrip(b.act_id, b.name));
-  const card = h('article', { class: 'l7-card mr-bc' + (st.word === 'Under break-even' || st.word === 'No web sales' ? ' be' : '') }, open, foot);
+  const card = h('article', { class: 'l7-card mr-bc' + (st.word === 'Under break-even' || st.word === 'No sales' ? ' be' : '') }, open, foot);
   open.addEventListener('click', () => openBrand(b, open));
   return card;
 }
@@ -111,7 +111,7 @@ function sumDays(brands) {
   for (const b of brands) for (const x of b.days14 || []) { if (!x || x.sales == null || x.spend == null) continue; const r = by.get(x.date) || { date: x.date, sales: 0, spend: 0 }; r.sales += x.sales; r.spend += x.spend; by.set(x.date, r); }
   return [...by.values()].sort((a, b) => a.date.localeCompare(b.date)).map(r => ({ ...r, mer: r.spend ? r.sales / r.spend : null }));
 }
-/* all brands together: every brand's store sales over every brand's ad spend, per column, and the day before */
+/* all brands together: every brand's sales (every channel) over every brand's ad spend, per column, and the day before */
 function together(brands, cols) {
   const sum = i => { let s = 0, p = 0, ok = false; for (const b of brands) { const c = (b.cols || [])[i]; if (c && c.sales != null && c.spend != null) { s += c.sales; p += c.spend; ok = true; } } return ok ? { sales: s, spend: p, mer: p ? s / p : null } : null; };
   const day = cols[0] && cols[0].from, prevDay = day ? new Date(Date.parse(day + 'T12:00:00Z') - 864e5).toISOString().slice(0, 10) : null;
@@ -167,7 +167,7 @@ function chartBlock(title, ans, days, { goal, be, fmt = 'x', legend } = {}) {
     if (goal) svg.append(sv('line', { x1: 0, x2: W, y1: y(goal), y2: y(goal), stroke: 'var(--good)', 'stroke-width': 2, 'stroke-dasharray': '6 5' }));
     if (be) svg.append(sv('line', { x1: 0, x2: W, y1: y(be), y2: y(be), stroke: 'var(--muted)', 'stroke-width': 2, 'stroke-dasharray': '2 4' }));
     for (const i of [0, Math.floor(n / 2), n - 1]) { const tx = sv('text', { x: i * bw + bw / 2, y: H + 18, 'text-anchor': 'middle', 'font-size': 12, fill: 'var(--muted)' }); tx.textContent = days[i] ? dl(days[i].date) : ''; svg.append(tx); }
-    /* the one shared hover box (kit/hovertip.js): the day, web sales, ad spend, MER and at or under goal; a tap on touch */
+    /* the one shared hover box (kit/hovertip.js): the day, sales, ad spend, MER and at or under goal; a tap on touch */
     chartHover(chart, svg, { n, xAt: i => (i + 0.5) / n, yAt: i => (vals[i] == null ? null : y(vals[i]) / H),
       content: i => (fmt === 'x' ? dayTip(days[i], goal) : { title: tipTitle(days[i].date, 'day'), rows: [{ name: 'Sales', value: vals[i] == null ? null : M.money(vals[i]), sw: 'var(--ember)' }] }),
       onMove: i => svg.querySelectorAll('[data-i]').forEach(p => (p.style.opacity = i < 0 || +p.dataset.i === i ? 1 : 0.45)) });
@@ -189,13 +189,13 @@ function openBrand(b, from) {
   const brand = brandOf(b.act_id);
   const body = h('div', { class: 'mr-sh mr' }, stateChip(st.tone === 'quiet' ? '' : st.tone, st.word), dailyBlock(b.act_id, b.name),
     metricTable([
-      ['Spend', rowTd(col('spend'), M.money)], ['Web sales', rowTd(col('sales'), M.money)], ['Store MER', rowTd(col('mer'), M.xx, b.goal_mer)],
+      ['Spend', rowTd(col('spend'), M.money)], ['Sales', rowTd(col('sales'), M.money)], ['MER', rowTd(col('mer'), M.xx, b.goal_mer)],
       ['New customers', rowTd(col('new_customers'), M.int)], ['CAC', rowTd(col('cac'), M.money)], ['AOV', rowTd(col('aov'), M.money)],
       ['Cost per click', rowTd(col('cpc'), M.cents)], ['Site conversion', rowTd(col('cvr'), v => M.pct(v, 1))],
     ], C),
-    h('p', { class: 'mr-note' }, [b.goal_mer ? `Goal ${M.xx(b.goal_mer)} store MER.` : 'No goal set.', b.break_even ? `Break-even ${M.xx(b.break_even)}.` : '', 'CAC is ad spend over new customers. Cost per click is Meta. Site conversion is orders over store visits.'].filter(Boolean).join(' ')),
-    chartBlock('Store MER by day', days.length ? `${atG} of the last ${days.length} days at goal.` : 'No days to show yet.', days, { goal: b.goal_mer, be: b.break_even, fmt: 'x',
-      legend: h('div', { class: 'mr-legend' }, h('span', null, h('i', { class: 'bar' }), 'Store MER'), b.goal_mer ? h('span', null, h('i'), 'Goal ' + M.xx(b.goal_mer)) : null, b.break_even ? h('span', null, h('i', { class: 'be' }), 'Break-even ' + M.xx(b.break_even)) : null) }),
+    h('p', { class: 'mr-note' }, [b.goal_mer ? `Goal ${M.xx(b.goal_mer)} MER (every channel).` : 'No goal set.', b.break_even ? `Break-even ${M.xx(b.break_even)}.` : '', 'CAC is ad spend over new customers. Cost per click is Meta. Site conversion is orders over store visits.'].filter(Boolean).join(' ')),
+    chartBlock('MER by day', days.length ? `${atG} of the last ${days.length} days at goal.` : 'No days to show yet.', days, { goal: b.goal_mer, be: b.break_even, fmt: 'x',
+      legend: h('div', { class: 'mr-legend' }, h('span', null, h('i', { class: 'bar' }), 'MER'), b.goal_mer ? h('span', null, h('i'), 'Goal ' + M.xx(b.goal_mer)) : null, b.break_even ? h('span', null, h('i', { class: 'be' }), 'Break-even ' + M.xx(b.break_even)) : null) }),
     h('div', { class: 'mr-shs' }, h('div', { class: 'mr-cardh' }, h('h3', null, 'Top 3 ads yesterday'), h('span', { class: 's' }, 'Triple Whale last click')),
       (b.top_ads || []).length ? h('div', { class: 'mr-ads' }, b.top_ads.slice(0, 3).map((a, i) => adTile(a, i, x => openAd(x, i, b)))) : h('p', { class: 'mr-ans' }, 'No ad made a sale yesterday.')),
     h('div', { class: 'mr-shs' }, callsBox),
@@ -371,7 +371,7 @@ function handOff(f, row, btn) {
 /* the first number a flag's title carries, short: "3 days" -> 3d, "31 hours" -> 31h, "$158" -> $158 */
 const flagFigure = f => { const m = /(\$?\d[\d,]*(?:\.\d+)?)\s*(days?|hours?)?/i.exec(String(f.title || '')); if (!m) return null; const u = m[2] ? m[2][0].toLowerCase() : ''; return m[1].replace(/,(?=\d{3}\b)/g, ',') + u; };
 const flagCount = f => { const m = /^(\d+)\b/.exec(String(f.title || '')); return m ? +m[1] : 1; };
-const TAGS = { ad_rejected: 'Rejected', over_budget: 'Over budget', under_break_even: 'Under break-even', client_unanswered: 'Client waiting', no_web_sales: 'No web sales',
+const TAGS = { ad_rejected: 'Rejected', over_budget: 'Over budget', under_break_even: 'Under break-even', client_unanswered: 'Client waiting', no_web_sales: 'No sales',
   spend_stopped: 'Spend stopped', tracking_gap: 'Tracking', factory_quiet: 'Factory', buy_box: 'Buy box', bad_review: 'Review', post_missed: 'Post missed', refunds_jump: 'Refunds', cash_floor: 'Cash' };
 /* late launches are production backlog, not fires: one row that opens to every brand's count (2026-12-15) */
 function lateRow(late) {
@@ -411,20 +411,20 @@ function draw(el, ctx, d) {
   const pick = seg7({ items: [{ id: 'am', label: '5:00am' }, { id: 'pm', label: '4:00pm' }], value: d.at, label: 'Which report', onChange: k => { if (AT === k) return; AT = k; reload(el, ctx); } });
   const asOf = d.asOf ? 'Read ' + new Date(d.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).replace(/\s?([AP])M$/, (_, x) => x.toLowerCase() + 'm') : '';
   const top = h('div', { class: 'mr-top' }, h('div', { class: 'mr-when' }, live ? h('span', { class: 'mr-asof' }, 'Afternoon check, today so far') : null, pick, h('span', { class: 'mr-asof' }, asOf)));
-  /* the glow: all brands' store MER for the day, the change from the day before, four facts, Send all */
+  /* the glow: all brands' MER for the day, the change from the day before, four facts, Send all */
   const T = together(shown, C), t0 = T.c[0], states = shown.map(M.stateOf), judged = states.filter(x => x.tone !== 'quiet' || x.word === 'One soft day');
   const dayWord = live ? 'today so far' : M.dayWords(C[0].from).replace(/^(\w{3})\w*,/, '$1').replace(/,(?=[^,]*$)/, '');
   const chg = T.prev && t0 && t0.mer != null ? `${t0.mer >= T.prev.mer ? 'Up' : 'Down'} from ${M.xx(T.prev.mer)} on ${new Date(T.prev.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}` : null;
   const fact = (v, w) => h('div', null, h('b', null, v), w);
   const hero = heroPanel({ label: 'All brands, ' + dayWord, kids: [h('div', { class: 'mr-hb' },
     h('div', null, h('div', { class: 'lbl' }, `All brands' MER, ${dayWord}`), h('div', { class: 'big' }, t0 && t0.mer != null ? M.xx(t0.mer) : M.DASH), chg ? h('div', { class: 'chg' }, chg) : null,
-      h('div', { class: 'facts' }, fact(`${states.filter(x => x.tone === 'good').length} of ${judged.length}`, 'at goal'), fact(M.short$(t0 && t0.sales), 'store sales'), fact(M.short$(t0 && t0.spend), 'ad spend'), fact(T.c[2] && T.c[2].mer != null ? M.xx(T.c[2].mer) : M.DASH, C[2].title + (C[2].live ? ' so far' : '')))),
+      h('div', { class: 'facts' }, fact(`${states.filter(x => x.tone === 'good').length} of ${judged.length}`, 'at goal'), fact(M.short$(t0 && t0.sales), 'sales'), fact(M.short$(t0 && t0.spend), 'ad spend'), fact(T.c[2] && T.c[2].mer != null ? M.xx(T.c[2].mer) : M.DASH, C[2].title + (C[2].live ? ' so far' : '')))),
     h('div', { class: 'mr-hline' }, h('span', { class: 'k' }, 'All brands, 14 days'), spark(sumDays(shown), null)),
     h('div', { class: 'act' }, sendAllButton()))] });
   hero.classList.add('mr-hero7');
   const empty = d.brands.filter(b => !M.hasNumbers(b));
   const brands = h('div', { class: 'mr-grid', id: 'mr-brands' }, shown.map(b => brandCard(b, d)));
-  const emptyNote = empty.length ? h('p', { class: 'mr-note' }, `Not shown: ${empty.map(b => b.name).join(', ')}. No store sales or ad spend are coming in for ${empty.length === 1 ? 'it' : 'them'} yet.`) : null;
+  const emptyNote = empty.length ? h('p', { class: 'mr-note' }, `Not shown: ${empty.map(b => b.name).join(', ')}. No sales or ad spend are coming in for ${empty.length === 1 ? 'it' : 'them'} yet.`) : null;
   const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Brands'), h('p', null, `${C.map(c => c.title).join(', ')}: every channel's sales (store plus Amazon) over all ad spend, against each brand's goal. Tap a brand for more. Ad calls are on the `, h('a', { href: checkinHref(null) }, 'Buying check-in'), '.')), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
   const flags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Red flags'), h('p', { id: 'mr-mfl' }, ...keep(flagsLine()))), h('div', { class: 'mr-flags', id: 'mr-fl' }, ...keep(flagList())));
   const errs = (d.errors || []).length ? h('p', { class: 'mr-note', role: 'status' }, 'Not read this time, so those numbers show a dash: ' + d.errors.slice(0, 4).map(e => String(e).replace(/\.$/, '')).join('; ') + (d.errors.length > 4 ? ' and ' + (d.errors.length - 4) + ' more.' : '.')) : null;

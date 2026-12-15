@@ -1,14 +1,15 @@
-/* Morning report > the client dailies (2026-12-09, Cole: "the dailies come to me first at 5am; I read them, fix them,
+/* (2026-12-15: the "Shows: Online store" channel picker is gone; the daily's sales are every channel, split in the
+   thread, Cole: "MER is the total".)
+   Morning report > the client dailies (2026-12-09, Cole: "the dailies come to me first at 5am; I read them, fix them,
    add a note if I want, then send"). Send LIVES ON THE BRAND CARDS: there is no separate Send to clients section.
 
      dailyStrip(act)    on each Mobius brand card: the state (Waiting for you / Sent 7:12 AM / No daily today), Add note
                         and Send daily. Its buttons never open the brand sheet (stopPropagation).
-     dailyBlock(act)    "Today's daily" at the top of the brand sheet: which sales channels it shows (a tap changes the
-                        brand setting, rules doc daily_channels), the daily DRAWN LIKE SLACK DRAWS IT (slackMessage:
+     dailyBlock(act)    "Today's daily" at the top of the brand sheet: the daily DRAWN LIKE SLACK DRAWS IT (slackMessage:
                         the app's avatar, "APP 5:00 AM", the blocks with their colored bars, "1 reply" that opens the
                         thread), the note as its own message from you under it, live as you type; Fix the daily, Send.
      sendAllButton()    "Send all waiting (N)" in the Mobius brands header: every waiting daily with no note typed.
-     clientOnlyCards()  a brand with a client daily and no brand card (no store numbers yet) still gets sent.
+     clientOnlyCards()  a brand with a client daily and no brand card (no numbers yet) still gets sent.
 
    ROUND 2 (2026-12-09 night, Cole approved the mock): the daily and its thread always go as the app; the NOTE is never in
    the daily. It is its own channel message from the owner's Slack, posted right under the daily (account-health
@@ -28,8 +29,6 @@ import { APP_NAME } from '../../config.js';
 
 const keep = (...a) => a.flat().filter(x => x != null && x !== false);
 const errText = e => (e && (e.message || e.error)) || 'That did not go through. Try again.';
-const CH = { amazon: 'Amazon', tiktok_shop: 'TikTok Shop', whatnot: 'Whatnot', pos: 'In person', draft: 'Draft orders', web: 'Online store', other: 'Other' };
-const chName = id => CH[id] || id;
 const timeOf = s => { const d = new Date(s && !/Z$|[+-]\d\d:?\d\d$/.test(s) ? String(s).replace(' ', 'T') + 'Z' : s); return isNaN(d) ? '' : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Chicago' }); };
 const dayWord = d => (d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
 const stop = e => e.stopPropagation();
@@ -291,39 +290,6 @@ function fromLine() {
     S.ready === false ? ' ' + APP_NAME + ' cannot post to Slack right now.' : '',
     S.note_ready === false ? ' Your Slack sign-in is missing, so a note cannot go out.' : '');
 }
-/* the channels the daily shows; Change ticks them here (the same brand setting as Brand settings) */
-function channelsRow(b) {
-  const C = b.channels;
-  if (!C) return null;
-  const saved = Array.isArray(C.saved) ? C.saved : null;
-  const shown = saved || ((C.seen || []).includes('amazon') ? ['amazon'] : []);
-  const ch = h('button', { type: 'button', class: 'mr-link' }, 'Change');
-  const wrap = h('div', { class: 'mr-cl-chw' }, h('p', { class: 'mr-cl-ch' }, 'Shows: ', h('b', null, ['Online store', ...shown.map(chName)].join(' · ')), ' ', ch));
-  ch.addEventListener('click', () => {
-    if (wrap.querySelector('.mr-cl-pick')) { wrap.querySelector('.mr-cl-pick').remove(); return; }
-    let cur = [...shown];
-    const pick = h('div', { class: 'mr-cl-pick', role: 'group', 'aria-label': 'Sales channels on ' + b.name + '’s daily' });
-    for (const id of C.options || []) {
-      const on = cur.includes(id), seen = (C.seen || []).includes(id);
-      const t = h('button', { type: 'button', class: 'mr-chip' + (on ? ' on' : ''), 'aria-pressed': String(on), title: seen ? 'Sold through this lately' : 'No sales through this lately' }, chName(id) + (seen ? '' : ' (none lately)'));
-      t.addEventListener('click', async () => {
-        const next = cur.includes(id) ? cur.filter(x => x !== id) : [...cur, id];
-        t.disabled = true;
-        try {
-          const j = await write('rules.save', { act: b.act_id, rules: { daily_channels: (C.options || []).filter(x => next.includes(x)) } });
-          if (j && j.error) throw new Error(j.error);
-          cur = next;
-          toast7({ text: 'Saved. The daily for ' + b.name + ' shows ' + (cur.length ? 'the online store plus ' + cur.map(chName).join(' and ') : 'the online store only') + '.' });
-          refresh();
-        } catch (e) { t.disabled = false; toast7({ text: 'Not saved: ' + errText(e) }); }
-      });
-      pick.append(t);
-    }
-    pick.append(h('p', { class: 'mr-note' }, 'Changes the brand setting. The daily is written again with it.'));
-    wrap.append(pick);
-  });
-  return wrap;
-}
 /** The daily's Slack message: the payload from the worker, else drawn from its text. */
 const messageOf = b => b.message || textMessage(b.text, b.tone);
 /** "Today's daily" at the top of the brand sheet. */
@@ -346,7 +312,7 @@ export function dailyBlock(act, name) {
       el.replaceChildren(...rows);
       return;
     }
-    const parts = [head(chip, 'For ' + dayWord(b.date)), fromLine(), channelsRow(b)];
+    const parts = [head(chip, 'For ' + dayWord(b.date)), fromLine()];
     if (b.edited && b.status === 'draft') parts.push(h('p', { class: 'mr-note' }, 'Fixed by hand: it goes out exactly as written.'));
     if (b.error) parts.push(h('p', { class: 'mr-note' }, 'Not read: ' + b.error));
     const sent = b.status === 'sent';
@@ -482,7 +448,7 @@ export function sendAllButton() {
 }
 
 /* ---------- dailies with no brand card ---------- */
-/** Small cards for client dailies whose brand has no card on the page (no store numbers yet). acts: the cards shown. */
+/** Small cards for client dailies whose brand has no card on the page (no numbers yet). acts: the cards shown. */
 export function clientOnlyCards(acts) {
   const el = h('div', { class: 'mr-dl-only' });
   const have = new Set(acts || []);
@@ -491,7 +457,7 @@ export function clientOnlyCards(acts) {
     if (!list.length) { el.replaceChildren(); return; }
     el.replaceChildren(h('h3', { class: 'mr-dl-onlyh' }, 'Dailies for brands with no card'),
       h('div', { class: 'mr-grid4' }, list.map(b => {
-        const open = h('button', { type: 'button', class: 'mr-bc-open', 'aria-label': b.name + ': read the daily' }, h('div', { class: 'mr-hd' }, h('span', { class: 'nm' }, b.name)), h('p', { class: 'mr-note' }, 'No store numbers on this page yet. Tap to read the daily.'));
+        const open = h('button', { type: 'button', class: 'mr-bc-open', 'aria-label': b.name + ': read the daily' }, h('div', { class: 'mr-hd' }, h('span', { class: 'nm' }, b.name)), h('p', { class: 'mr-note' }, 'No numbers on this page yet. Tap to read the daily.'));
         const card = h('div', { class: 'mr-card mr-bc' }, open, dailyStrip(b.act_id, b.name));
         open.addEventListener('click', () => sheet7({ title: b.name, body: h('div', { class: 'mr-sh mr' }, dailyBlock(b.act_id, b.name)), wide: true, expand: true }));
         return card;
