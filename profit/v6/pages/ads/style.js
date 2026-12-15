@@ -239,7 +239,7 @@ const CSS = `
 .adx-rh { display: grid; gap: 6px; justify-items: center; padding-top: 8px; min-width: 0; }
 .adx-rh .bk-h { background: var(--sunk, var(--data-track)); box-shadow: var(--sh-sunk, inset 0 1px 1px rgba(0,0,0,.08)); }
 .adx-key.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.adx-rh .bk-h > .bk { min-width: 4px; }
+.adx-rh .bk-h > .bk { min-width: 12px; }
 .adx-rh .bk-h { width: 100%; }
 .adx-rt { font-size: var(--fs-12); font-weight: 600; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .adx-rh.cross .adx-rt { font-weight: 500; color: var(--muted); }
@@ -247,7 +247,7 @@ const CSS = `
 @container (max-width: 560px) {
   .adx-route { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
   .adx-rs { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
-  .adx-rs b { grid-column: 2; grid-row: 1; font-size: 20px; line-height: 26px; }
+  .adx-rs b { grid-column: 2; grid-row: 1; justify-self: end; font-size: 20px; line-height: 26px; }
   .adx-rs small { grid-column: 2; justify-self: end; }
   .adx-rh { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; column-gap: 10px; margin-left: 13px; padding: 8px 0 8px 16px; border-left: 1px solid var(--line-strong); }
   .adx-rh.cross { border-left-style: dashed; }
