@@ -227,12 +227,12 @@ await ok('report: columns, top ads, launches, asks, flags, Lucky, people', async
   assert.equal(r.at, 'am'); assert.equal(r.kind, 'day');
   assert.deepEqual(r.brands.map(b => b.name).sort(), ['Lucky Golf', 'Northlake Golf', 'Pinecrest Candle', 'Quiet Co'], 'Lucky is a brand row like the rest; demos are not');
   const N = r.brands.find(b => b.name === 'Northlake Golf');
-  assert.equal(N.scope, 'web');
-  assert.deepEqual([N.cols[0].sales, N.cols[0].spend, N.cols[0].mer, N.cols[0].orders, N.cols[0].new_customers], [2500, 1000, 2.5, 25, 8], 'online store split, not the whole store');
-  assert.equal(N.cols[0].cac, 125); assert.equal(N.cols[0].aov, 100); assert.equal(N.cols[0].sessions, 2000); assert.equal(N.cols[0].cvr, 25 / 2000);
+  assert.equal(N.scope, 'all');
+  assert.deepEqual([N.cols[0].sales, N.cols[0].spend, N.cols[0].mer, N.cols[0].orders, N.cols[0].new_customers], [3000, 1000, 3, 30, 10], 'MER is the total (2026-12-15): the whole store, not the online split');
+  assert.equal(N.cols[0].cac, 100); assert.equal(N.cols[0].aov, 100); assert.equal(N.cols[0].sessions, 2000); assert.equal(N.cols[0].cvr, 30 / 2000);
   assert.equal(N.cols[0].cpc, 1000 / 1200);
   assert.equal(N.cols[0].budget_pct, null, 'budget % only on the 4pm column');
-  assert.equal(N.cols[2].sales, 2500 * 7, 'December 1 to 7');
+  assert.equal(N.cols[2].sales, 3000 * 7, 'December 1 to 7');
   assert.equal(N.days14.length, 14); assert.equal(N.days14[13].date, Y); assert.equal(N.days14[0].date, addDays(Y, -13));
   assert.equal(N.goal_mer, 2.5); assert.equal(N.break_even, 1.2);
   assert.deepEqual(N.top_ads.map(a => [a.ad_id, a.sales, a.cps, a.thumb, a.video]), [['B', 5, 10, null, false], ['A', 5, 20, 'https://mobius.example/a.jpg', true], ['C', 2, 20, null, false]]);
@@ -288,7 +288,7 @@ await ok('report at 4pm: today so far, budget %, live column', async () => {
   assert.equal(r.at, 'pm');
   const N = r.brands[0];
   assert.equal(r.cols[0].title, 'Today so far'); assert.equal(r.cols[0].live, true);
-  assert.equal(N.cols[0].sales, 800, 'Shopify online row for today'); assert.equal(N.cols[0].orders, 8);
+  assert.equal(N.cols[0].sales, 3000, 'Shopify whole store row for today'); assert.equal(N.cols[0].orders, 30);
   assert.equal(N.cols[0].budget_pct, 0.25, '$500 of $2,000');
   assert.equal(r.brands[1].cols[0].budget_pct, null, 'no budget read = null');
 });
@@ -299,8 +299,8 @@ await ok('report: a failed read leaves fields null and names it, never breaks th
   assert.ok(r.errors.some(e => /^tw_daily/.test(e)));
   for (const b of r.brands.filter(x => x.name !== 'Northlake Golf')) for (const c of b.cols) { assert.equal(c.sales, null); assert.equal(c.mer, null); }
   assert.equal(r.brands[2].cols[0].spend, null, 'no Triple Whale and no Meta: spend null');
-  assert.equal(r.brands[0].cols[0].sales, 2500, 'Shopify still answers for Northlake');
-  assert.equal(r.brands[0].cols[0].new_customers, 8);
+  assert.equal(r.brands[0].cols[0].sales, 3000, 'Shopify still answers for Northlake');
+  assert.equal(r.brands[0].cols[0].new_customers, 10);
   assert.ok(r.flags.some(f => f.type === 'over_budget'), 'the other reads still work');
 });
 
