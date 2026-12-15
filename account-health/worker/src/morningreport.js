@@ -24,7 +24,7 @@
  *                       Whale's live whole-store row.
  *   Spend               worker.js spendFor per day (Triple Whale's blended spend, Meta's own figure put back when TW's
  *                       Meta row drops out): the same spend the Daily Brief and Cole's morning DM use.
- *   MER                 online store sales / all ad spend (Cole 2026-11-29).
+ *   MER                 every channel (whole store + Amazon outside Shopify) / all ad spend (Cole 2026-12-15).
  *   CPC, CPM, CTR       daily_insights (Meta's own numbers): spend / link clicks, spend / impressions x 1000, link clicks /
  *                       impressions.
  *   Sessions, CVR       Triple Whale pixel: blendedAds / pixelCostPerSession per day (the same derivation as profit hub.js
@@ -48,7 +48,7 @@ const TASKS_API = 'https://tasks.googleapis.com/tasks/v1/';
 const CACHE_MS = 5 * 60e3, GOOGLE_READ_MS = 10 * 60e3, PROBE_MS = 6 * 3600e3;
 const LUCKY_ID = 'brand_lucky_golf';
 const LUCKY_APP = 'https://creators.luckygolf.com';
-const TW_IDS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds', 'fb_ads_spend', 'ga_adCost', 'pixelCostPerSession'];
+const TW_IDS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalAmazonSales', 'totalOrders', 'newCustomersOrders', 'blendedAds', 'fb_ads_spend', 'ga_adCost', 'pixelCostPerSession'];
 const STORE_IDS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders'];
 
 /* ---------- small helpers ---------- */
@@ -228,7 +228,9 @@ async function readAll(env, d, accts, W) {
   try {
     const shop = await (d.readShop || readShop)(env, accts, from, to, { web: true });
     const minShown = [W.cols[1].from, W.cols[2].from, d.addDays(y, -13)].sort()[0];
-    R.dec = await (d.storeSwitchMany || storeSwitchMany)(env, accts, R.piv, from, y, { web: { from, to: y, or: minShown > from ? minShown : undefined }, shop, ...(d.now ? { now: +d.now() } : {}) });
+    /* MER IS THE TOTAL (Cole, 2026-12-15): the whole store, no online store split; Amazon outside Shopify is added in brandSeries */
+    void minShown;
+    R.dec = await (d.storeSwitchMany || storeSwitchMany)(env, accts, R.piv, from, y, { shop, ...(d.now ? { now: +d.now() } : {}) });
     if (W.at === 'pm') for (const a of acts) { const r = ((shop.rows || {})[a] || []).find(x => x.day === today); if (r) R.shopToday[a] = r; }
   } catch (e) { errors.push(`store switch: ${e.message}`); }
   /* Meta's own days per brand (spend for spendFor, delivery for CPC, CPM, CTR) */
@@ -313,11 +315,13 @@ export function brandSeries(a, R, W, d) {
     if (tot != null) sales = tot - (g('totalNetTaxes', dt) ?? 0);
     if (dt === W.today) {
       const s = R.shopToday[a.act_id];
-      if (s && s.web_total_sales != null) {
-        sales = (+s.web_total_sales) - (+s.web_taxes || 0);
-        orders = num(s.web_orders); newc = num(s.web_new_orders); web = true;
+      if (s && s.total_sales != null) {
+        sales = (+s.total_sales) - (+s.taxes || 0);
+        orders = num(s.orders) ?? orders; newc = num(s.new_orders) ?? newc;
       }
     }
+    /* Amazon outside Shopify (TW totalAmazonSales; Bonk's synced Amazon orders are already in the store) */
+    if (sales != null) sales += g('totalAmazonSales', dt) ?? 0;
     let spend = null;
     try { spend = d.spendFor(piv, dt, meta[dt] ? meta[dt].spend : null).spend; } catch {}
     spend = num(spend);

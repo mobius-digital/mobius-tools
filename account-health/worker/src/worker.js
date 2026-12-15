@@ -3717,9 +3717,25 @@ async function salesByChannel(env, acct, date, a) {
     const rest = store - web - shop.reduce((n, c) => n + c.sales, 0);
     if (rest >= 1) rows.push({ label: 'Other store sales', sales: rest });
   } else rows.push({ label: 'Store', sales: store });
-  const az = amz?.[date]?.sales || 0;
-  if (az > 0) rows.push({ label: 'Amazon', sales: az });
-  return { total: store + az, rows };
+  /* Amazon orders inside Shopify (a sync app, Bonk) are part of `store`: take them out of the other lines and show
+     them as Amazon; Amazon outside Shopify (TW totalAmazonSales) is added on top. Either way the rows add to the total. */
+  const outside = (await amazonOutsideStore(env, acct, date, date))[date] || 0;
+  const az = amz?.[date]?.sales || 0, inside = Math.max(0, Math.min(az - outside, store));
+  if (inside >= 1) {
+    const last = rows[rows.length - 1];
+    const from = last && (last.label === 'Other store sales' || last.label === 'Store') && last.sales >= inside ? last
+      : rows.find(r => r.label === 'Online store' && r.sales >= inside);
+    if (from) { from.sales -= inside; if (from.sales < 1) rows.splice(rows.indexOf(from), 1); }
+  }
+  const amzRow = Math.max(az, outside);
+  if (amzRow > 0) rows.push({ label: 'Amazon', sales: amzRow });
+  return { total: store + outside, rows };
+}
+/** Amazon sales NOT already counted in the Shopify store, per day: Triple Whale's totalAmazonSales from tw_daily. */
+async function amazonOutsideStore(env, acct, from, to) {
+  const r = await env.DB.prepare(`SELECT date, value FROM tw_daily WHERE act_id = ?1 AND metric = 'totalAmazonSales' AND date BETWEEN ?2 AND ?3`)
+    .bind(acct.act_id, from, to).all().catch(() => ({ results: [] }));
+  return Object.fromEntries((r.results || []).map(x => [x.date, Number(x.value) || 0]));
 }
 /* WHERE THE CHANNEL NUMBERS COME FROM (nothing invented; a number Locus does not hold is a row left out):
    spend = the platform's (Meta from Meta's own API via briefData, the rest from Triple Whale's per-platform spend
@@ -3845,7 +3861,11 @@ async function clientDailyFor(env, acct, date, text, data, { next = true, card =
   /* MER IS THE TOTAL (Cole, 2026-12-15): Sales = every channel = the whole Shopify store (online store, TikTok Shop,
      draft orders, in person...) + Amazon, over all ad spend; Triple Whale's blended number. The split by channel is
      in the thread (clientThreadFor), never on the daily. */
-  const amzOf = dt => amz?.[dt]?.sales || 0;
+  /* Only Amazon that is NOT already inside the Shopify store is added: Triple Whale's totalAmazonSales (a directly
+     connected Amazon store; TW's blendedSales = totalSales + it). Bonk's Amazon orders reach Shopify through a sync app,
+     so they are already in a.sales and TW's metric is 0 there. */
+  const amzAdd = await amazonOutsideStore(env, acct, wk < mStart ? wk : mStart, date);
+  const amzOf = dt => amzAdd[dt] || 0;
   const salesOf = x => (x.a.sales || 0) + amzOf(x.date);
   /* new PAYING customers (paidOrdersOnly at sync), for CAC = all ad spend / new customers; null when a day has none synced */
   const newSum = list => (list.length && list.every(x => x.a?.new_orders != null) ? list.reduce((n, x) => n + x.a.new_orders, 0) : null);
