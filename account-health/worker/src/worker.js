@@ -2128,7 +2128,7 @@ async function suggestGoals(env, acct) {
   const from = addDays(today, -28);
   const { results } = await env.DB.prepare(
     `SELECT date, metric, value FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date < ?3
-     AND metric IN ('netSales','totalSales','newCustomerSales','blendedAds','ga_adCost','grossProfit','totalProductCosts','totalPaymentGatewayCosts','totalNetTaxes')`,
+     AND metric IN ('netSales','totalSales','newCustomerSales','blendedAds','fb_ads_spend','ga_adCost','grossProfit','totalProductCosts','totalPaymentGatewayCosts','totalNetTaxes')`,
   ).bind(acct.act_id, from, today).all();
   const piv = {};
   for (const r of results) (piv[r.metric] ??= {})[r.date] = r.value;
@@ -2145,7 +2145,7 @@ async function suggestGoals(env, acct) {
     // a goal set here is measured against a different number for the rest of the month.
     const s = (piv.netSales?.[d] ?? piv.totalSales?.[d] ?? 0) - (piv.totalNetTaxes?.[d] ?? 0);
     sales += s;
-    spend += piv.blendedAds?.[d] ?? ((metaBy[d] ?? 0) + (piv.ga_adCost?.[d] ?? 0));
+    spend += spendFor(piv, d, metaBy[d] ?? null).spend ?? 0;   // spend from the platforms (Meta's own API)
     newRev += piv.newCustomerSales?.[d] ?? 0;
     const gp = piv.grossProfit?.[d] ?? (piv.totalProductCosts?.[d] != null ? s - piv.totalProductCosts[d] - (piv.totalPaymentGatewayCosts?.[d] ?? 0) : null);
     if (gp != null && s > 0) { marginNum += gp; marginDen += s; }
@@ -2270,6 +2270,11 @@ function spendFor(piv, date, metaApi) {
       ? Math.max(0, blended - (twMeta ?? 0))     // every platform TW still reports
       : (google ?? 0);
     return { spend: metaApi + others, source: 'rebuilt', tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
+  }
+  /* Spend from the platforms (2026-12-14, Cole): whenever Meta's own figure is there, Meta's spend IS that figure,
+     not Triple Whale's Meta row, even when the two are close. Every other platform stays on TW's own row. */
+  if (metaApi != null && blended != null) {
+    return { spend: Math.round((metaApi + Math.max(0, blended - (twMeta ?? 0))) * 100) / 100, source: 'platforms', tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
   }
   if (blended != null) return { spend: blended, source: 'triple_whale', tw_blended: blended, tw_meta: twMeta, meta_api: metaApi };
   // No TW row at all - the pre-existing fallback, kept so a brand mid-backfill

@@ -31,6 +31,7 @@
  *   GET /api/hub/command?act=all      the agency command center: why each brand needs attention (team only)
  */
 import { metaOf } from './brandids.js';
+import { fixBlended, fixBlendedMany } from './platformspend.js';
 import { eachAsk, adDaysEach } from './addayseach.js';
 import { rulesFor, goalOf, LEAD_CPL } from './brand.js';
 import { storeSwitchMany, markSource, sourceOf, storeTag, SHOP_METRICS, readShop, webCovered, overlayShopify, cancelledRoll, readCancelled } from './storesource.js';
@@ -856,6 +857,8 @@ async function twPivotMany(env, acts, from, to, ids, opts = {}) {
     .bind(from, to, ...acts, ...ids).all();
   const out = Object.fromEntries(acts.map(a => [a, {}]));
   for (const r of results || []) ((out[r.act_id] ??= {})[r.metric] ??= {})[r.date] = r.value;
+  /* Spend from the platforms (platformspend.js, 2026-12-14): Meta's own API in place of Triple Whale's Meta row. */
+  if (ids.includes('blendedAds')) await fixBlendedMany(env, out, from, to);
   /* Store numbers from Shopify when its days cover the window (storesource.js, 2026-11-26); else untouched.
      Only when a store metric was asked for, and only the asked metrics are kept. sourceOf(out[act]) says which. */
   if (wantsShop) {
@@ -884,6 +887,7 @@ async function twPivot(env, act, from, to, ids) {
     .bind(act, from, to, ...ids).all();
   const piv = {};
   for (const r of results || []) (piv[r.metric] ??= {})[r.date] = r.value;
+  if (ids.includes('blendedAds')) await fixBlended(env, act, piv, from, to);
   return piv;
 }
 /* One day (from === to) is one lookup, not a walk over every date the pivot holds (2026-12-07: the store read's day
@@ -1483,7 +1487,7 @@ function storeRoll(piv, from, to, add) {
   const newShare = (() => { const n = s('newCustomerSales'), r = s('rcRevenue'); return n != null && r != null && n + r > 0 ? n / (n + r) : null; })();
   /* Sessions and carts are derived from Triple Whale's daily cost-per figures and blended spend. */
   let sessions = 0, carts = 0, any = false;
-  for (const d of dates(from, to, add)) { const sp = piv.blendedAds?.[d], cps = piv.pixelCostPerSession?.[d], cpa = piv.pixelCostPerAtc?.[d]; if (sp && cps) { sessions += sp / cps; any = true; } if (sp && cpa) carts += sp / cpa; }
+  for (const d of dates(from, to, add)) { const sp = (piv.twBlendedAds || piv.blendedAds)?.[d], cps = piv.pixelCostPerSession?.[d], cpa = piv.pixelCostPerAtc?.[d]; if (sp && cps) { sessions += sp / cps; any = true; } if (sp && cpa) carts += sp / cpa; }
   return { gross, discounts, returns, shipping: ship, taxes: netTax, revenue, orders, units: s('totalOrdersCombinedItemsQuantity'), aov: div(revenue ?? 0, orders), upo: div(s('totalOrdersCombinedItemsQuantity') ?? 0, orders),
     new_orders: newO, returning_orders: orders != null && newO != null ? orders - newO : null, new_share: newShare,
     new_revenue: revenue != null && newShare != null ? revenue * newShare : null, returning_revenue: revenue != null && newShare != null ? revenue * (1 - newShare) : null,

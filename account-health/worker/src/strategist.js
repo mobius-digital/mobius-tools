@@ -1,4 +1,5 @@
 import { tiktokReport } from './tiktok.js';
+import { trueSpend, spendParts } from '../../../profit/worker/src/platformspend.js';
 import { readCfg as readCreatorCfg } from './creatorengine.js';
 import { leaksFor, lessonFromLeak } from './leaks.js';
 import { addLesson } from './leakctx.js';
@@ -108,7 +109,8 @@ daily_insights  Meta-reported, one row per Meta ad account per day: date, spend,
                 freely; never quote Meta's purchases or revenue as attribution.
 tw_daily        Triple Whale, one row per account per day per metric: date,
                 metric, value. Store-level metrics: netSales, totalSales,
-                newCustomerSales, blendedAds (all ad spend), ga_adCost,
+                newCustomerSales, blendedAds (Triple Whale's ad spend: see the
+                spend rule below before using it), ga_adCost,
                 grossProfit, totalProductCosts, totalOrders (store orders),
                 newCustomersOrders (first-time customers = their first orders),
                 klaviyoPlacedOrderSales (email revenue). Per-channel attributed
@@ -186,7 +188,12 @@ const RULES = `
   less the totalNetTaxes metric (the store view's revenue already is; in SQL
   subtract totalNetTaxes; in store_sql order_revenue - taxes). Never quote
   netSales or totalSales as sales.
-- MER = sales / blendedAds. AMER = new-customer sales / blendedAds.
+- SPEND COMES FROM THE PLATFORMS, never Triple Whale alone. Day ad spend =
+  Meta's own spend (daily_insights) + blendedAds - fb_ads_spend (every other
+  platform as Triple Whale reports it). Triple Whale's Meta row drops to 0
+  when its Meta link breaks (Bonk and Lucky, Dec 11 2026), so raw blendedAds
+  can read MER 10x+. The series and store views already do this.
+- MER = sales / spend (above). AMER = new-customer sales / spend.
   CPA = spend / purchases. ROAS is attributed revenue / spend, and for a
   channel it is only ever Triple Whale attributed.
 - COMPUTED IN CODE, NEVER IN YOUR HEAD: cost per sale, CPA, ROAS, MER, CAC,
@@ -617,13 +624,13 @@ function buildViews(d) {
       const days = Math.min(120, Math.max(7, Number(a.days) || 30));
       const to = d.localDate(acct.tz), from = d.addDays(to, -days + 1);
       const { results: meta } = await env.DB.prepare(`SELECT date, SUM(spend) AS spend, SUM(impressions) AS impressions, SUM(link_clicks) AS link_clicks, SUM(clicks) AS clicks FROM daily_insights WHERE act_id IN ${metaOf(1)} AND date >= ?2 AND date <= ?3 GROUP BY date ORDER BY date`).bind(acct.act_id, from, to).all();
-      const { results: tw } = await env.DB.prepare(`SELECT date, SUM(CASE WHEN metric = 'netSales' THEN value END) AS netSales, SUM(CASE WHEN metric = 'blendedAds' THEN value END) AS blendedAds,
+      const { results: tw } = await env.DB.prepare(`SELECT date, SUM(CASE WHEN metric = 'netSales' THEN value END) AS netSales, SUM(CASE WHEN metric = 'blendedAds' THEN value END) AS blendedAds, SUM(CASE WHEN metric = 'fb_ads_spend' THEN value END) AS twMeta,
         SUM(CASE WHEN metric = 'newCustomerSales' THEN value END) AS newCustomerSales, SUM(CASE WHEN metric = 'totalNetTaxes' THEN value END) AS tax FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 GROUP BY date ORDER BY date`).bind(acct.act_id, from, to).all();
       const byDay = {};
       for (const r of meta || []) byDay[r.date] = { date: r.date, meta_spend: r.spend, impressions: r.impressions, link_clicks: r.link_clicks };
       /* Sales net of tax, as every Locus screen reads them (AI eval N01, W03: tax left in ran 1 to 2% high). */
-      for (const r of tw || []) Object.assign(byDay[r.date] ||= { date: r.date }, { sales: r.netSales != null ? Math.round((r.netSales - (r.tax || 0)) * 100) / 100 : null, blendedAds: r.blendedAds, newCustomerSales: r.newCustomerSales });
-      return { brand: acct.name, currency: acct.currency, from, to, days: Object.values(byDay).sort((x, y) => x.date < y.date ? -1 : 1), how_to_read: 'meta_spend is Meta-reported; sales (Triple Whale net sales less tax) and blendedAds are Triple Whale (store-level). MER for a day = sales / blendedAds (use calc). "Normal" for a day = the average of the last 28 days, not last week.' };
+      for (const r of tw || []) Object.assign(byDay[r.date] ||= { date: r.date }, { sales: r.netSales != null ? Math.round((r.netSales - (r.tax || 0)) * 100) / 100 : null, blendedAds: trueSpend(r.blendedAds, r.twMeta, (meta || []).find(m => m.date === r.date)?.spend ?? null), newCustomerSales: r.newCustomerSales });   // spend from the platforms
+      return { brand: acct.name, currency: acct.currency, from, to, days: Object.values(byDay).sort((x, y) => x.date < y.date ? -1 : 1), how_to_read: 'meta_spend is Meta-reported; sales (Triple Whale net sales less tax) is store-level; blendedAds is all ad spend from the platforms (Meta own figure plus every other platform). MER for a day = sales / blendedAds (use calc). "Normal" for a day = the average of the last 28 days, not last week.' };
     },
     changes: async (env, a) => {
       const acct = await need(env, a);
@@ -964,7 +971,10 @@ async function runChecks(env, h, d) {
     /* 4. Blended ROAS under the client's line three days running (Triple Whale, store-level). */
     if (a.target_roas) {
       const rows = await all(`SELECT date, SUM(CASE WHEN metric = 'netSales' THEN value END) AS sales, SUM(CASE WHEN metric = 'blendedAds' THEN value END) AS ads
+        , SUM(CASE WHEN metric = 'fb_ads_spend' THEN value END) AS twMeta
         FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date < ?3 GROUP BY date ORDER BY date DESC LIMIT 4`, a.act_id, d.addDays(today, -5), today);
+      const parts = (await spendParts(env, [a.act_id], d.addDays(today, -5), today))[a.act_id] || {};
+      for (const r of rows) r.ads = trueSpend(r.ads, r.twMeta, parts[r.date]?.meta ?? null);   // spend from the platforms
       const all4 = rows.filter(r => r.ads > 50).map(r => r.sales / r.ads);
       const mers = all4.slice(0, 3);
       /* 2026-11-20 (Cole: "so much noise"): two brands got this every night for a week, the same news each time.

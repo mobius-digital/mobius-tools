@@ -18,6 +18,7 @@
  * with no orders) has no value that day, so it is skipped too. Spend is Triple Whale's blended ad spend, or Meta's own
  * spend when that is missing (as alerts.js reads it). Triple Whale for anything attributed: ROAS is Triple Whale's Meta
  * credit over Meta's own spend. */
+import { fixBlendedRows } from '../../../profit/worker/src/platformspend.js';
 import { METRICS } from './metricdefs.js';
 
 export const RANGE_METRICS = ['revenue', 'orders', 'new_customers', 'spend', 'mer', 'cpa', 'aov', 'roas'];
@@ -62,8 +63,9 @@ export function outside(metric, value, range) {
 export async function dailyValues(env, d, acct, dates) {
   const M = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds'];
   const from = dates.reduce((a, b) => (a < b ? a : b)), to = dates.reduce((a, b) => (a > b ? a : b)), want = new Set(dates);
-  const { results } = await env.DB.prepare(`SELECT date, metric, value, synced_at FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (?4, ?5, ?6, ?7, ?8, ?9)`)
+  let { results } = await env.DB.prepare(`SELECT date, metric, value, synced_at FROM tw_daily WHERE act_id = ?1 AND date >= ?2 AND date <= ?3 AND metric IN (?4, ?5, ?6, ?7, ?8, ?9)`)
     .bind(acct.act_id, from, to, ...M).all().catch(() => ({ results: [] }));
+  results = await fixBlendedRows(env, results, { brand: acct.act_id, from, to });   // spend from the platforms
   const { results: mr } = await env.DB.prepare(`SELECT date, SUM(spend) AS s FROM daily_insights WHERE act_id IN (SELECT external_id FROM connections WHERE brand_id = ?1 AND kind = 'meta') AND date >= ?2 AND date <= ?3 GROUP BY date`)
     .bind(acct.act_id, from, to).all().catch(() => ({ results: [] }));
   const meta = Object.fromEntries((mr || []).map(r => [r.date, r.s]));

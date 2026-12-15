@@ -1,4 +1,5 @@
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
+import { fixBlended } from './platformspend.js';
 import { testCopyGuard } from './testcopy.js';
 import { copyFor, auditNote } from './audit.js';
 import { memo, bumpMemo } from './memo.js';
@@ -634,6 +635,7 @@ async function pivot(env, acct, from, to) {
   ).bind(actId, from, to).all();
   const piv = {};
   for (const r of results) (piv[r.metric] ??= {})[r.date] = r.value;
+  await fixBlended(env, actId, piv, from, to);   // spend from the platforms (platformspend.js, 2026-12-14)
   return markSource(piv, await storeSwitch(env, acct, piv, from, to));
 }
 const pick = (piv, date, ids) => { for (const id of ids) { const v = piv[id]?.[date]; if (v != null) return v; } return null; };
