@@ -117,7 +117,7 @@ ok('the daily lives on the brand cards: no Send to clients section, the card str
   assert.match(src, /addEventListener\('click', stop\)/, 'the strip never opens the brand sheet');
   const idx = readFileSync(new URL('../pages/morning/index.js', import.meta.url), 'utf8');
   assert.ok(!/clientsSection/.test(idx), 'no separate Send to clients section');
-  assert.match(idx, /google, errs, hero,/);
+  assert.match(idx, /top, errs, hero, brandSec, flags,/, 'top line, glow, brands, then red flags'); assert.match(idx, /heroPanel\(/); assert.match(idx, /stateChip\(/); assert.match(idx, /seg7\(/);
   assert.match(idx, /dailyStrip\(b\.act_id, b\.name\)/); assert.match(idx, /dailyBlock\(b\.act_id, b\.name\)/);
   assert.match(idx, /sendAllButton\(\)/); assert.match(idx, /clientOnlyCards\(/);
   assert.ok(!/h\('button'[^\n]*class: 'mr-card'[^\n]*dailyStrip/.test(idx), 'never a button inside a button');
