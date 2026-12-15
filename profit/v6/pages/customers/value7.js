@@ -8,8 +8,9 @@
                 cost from the last 90 days
      range      one tile row for the picked range: new customers, new customer AOV, cost per new customer, share of
                 sales from returning customers (orders, never a returning-customer rate). Each opens the metric pop-up
-     timing     when they come back: the 2nd, 3rd and 4th order side by side (kit groupBars) by days since the order
-                before, each as a share of its own people (metrics.js repeatGroupsFrom), Wellcopy style, no switch
+     timing     when they come back: the 2nd, 3rd and 4th order side by side (kit groupBars), each as a share of its own
+                people (metrics.js repeatGroupsFrom), Wellcopy style. Two switches (2026-12-14): even ranges by month,
+                week or day, and counted from the order before or from the first order
      ideas      What to offer next (nextOfferIdeasFrom), which copies text for the email team and sends nothing. What
                 first-time buyers buy next is its own tab (What they buy next, pages/customers/paths.js)
      cohorts    the cohort triangle: first order month rows (oldest first) by months since, kit cohortTable, ember
@@ -17,8 +18,9 @@
    Every card names its window. Every number comes from metrics.js shapers; nothing here works one out beyond shares. */
 
 import { h } from '../../kit/v7-dom.js';
-import { card, tile, fig, stateChip, barChart, groupBars, withTable, select7, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
+import { card, tile, fig, stateChip, barChart, groupBars, withTable, select7, seg, rankBars, cohortTable, btn, toast7, stateBox, metricPop, rise } from '../../kit/v7.js';
 import { numText } from '../../kit/number.js';
+import { queryNow } from '../../kit/query.js';
 import * as M from '../../metrics.js';
 import { session } from '../../session.js';
 import { monthName, countedLines, journeySentence, ideaText, monthWords, nth, MIN_BACK } from './model.js';
@@ -121,38 +123,89 @@ function rangeTiles(ctx, d) {
 }
 
 /* ---------- when they come back ---------- */
-/* Wellcopy style (Cole, Dec 1): the 2nd, 3rd and 4th order side by side in the same time buckets, never a switch.
+/* Wellcopy style (Cole, Dec 1): the 2nd, 3rd and 4th order side by side in the same time ranges.
    Each order's bars are shares of its own people (metrics.js repeatGroupsFrom), so they compare at a glance. One
    ember ramp like Repeat buyers (Dec 13 2026, was grey), keyed by order number: 2nd order ember, 3rd and 4th a step
-   toward ink (darker in light, lighter in dark). */
+   toward ink (darker in light, lighter in dark).
+   Two switches (Dec 14 2026, Cole: "why is it 0 to 14? can I break it down by day, by week, by month? is it from the
+   first order to the fourth?"): Group by Months / Weeks / Days, every range the same length (the old 0 to 14, 15 to 29,
+   30 to 59 ranges made the wider bars look bigger), and Count from The order before / The first order. Both live in
+   the address (tg=week|day, tf=first), months and the order before being the default. An answer without day counts
+   keeps the old ranges and shows no switch. */
 const ORDER_TONE = ['var(--ember)', 'color-mix(in oklab, var(--ember) 66%, var(--ink))', 'color-mix(in oklab, var(--ember) 36%, var(--ink))'];
+const GRAIN_ITEMS = [{ id: 'month', label: 'Months' }, { id: 'week', label: 'Weeks' }, { id: 'day', label: 'Days' }];
+const FROM_ITEMS = [{ id: 'before', label: 'The order before' }, { id: 'first', label: 'The first order' }];
+const GRAIN_WORD = { month: 'Months after', week: 'Weeks after', day: 'Days after', fixed: 'Days after' };
+/* the switches ride in the hash query (#/brand/x/customers/value?tg=week), like every page's own keys (overlap.js flow) */
+const qp = k => new URLSearchParams(queryNow()).get(k);
+const setQp = (k, v) => {
+  try {
+    const [path, q] = String(location.hash || '#/').split('?');
+    const p = new URLSearchParams(q || '');
+    if (v) p.set(k, v); else p.delete(k);
+    const s = p.toString();
+    history.replaceState(history.state, '', location.pathname + location.search + path + (s ? '?' + s : ''));
+  } catch {}
+};
 export function timingLine(tm) {
   const os = tm.orders.filter(o => okN(o.median));
   if (!os.length) return null;
-  const since = o => (o.order === 2 ? 'the first order' : 'the ' + nth(o.order - 1));
+  const first = tm.from === 'first';
+  const since = o => (first || o.order === 2 ? 'the first order' : 'the ' + nth(o.order - 1));
   /* whole days (2026-12-06 audit: "4th within 12.5 days") */
   const days = o => Math.round(+o.median);
   const parts = os.map((o, i) => (i === 0 ? `half of ${nth(o.order)} orders land within ${days(o)} days of ${since(o)}` : `${nth(o.order)} within ${days(o)} days of ${since(o)}`));
   const lead = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : parts[0];
   const m = os.map(days);
-  const trend = os.length > 1 && m.every((v, i) => i === 0 || v < m[i - 1]) ? ' Each order after the first comes back sooner than the one before.'
+  /* counted from the first order the days always grow (the 4th comes after the 3rd), so no trend sentence there */
+  const trend = first ? '' : os.length > 1 && m.every((v, i) => i === 0 || v < m[i - 1]) ? ' Each order after the first comes back sooner than the one before.'
     : os.length > 1 && m.every((v, i) => i === 0 || v > m[i - 1]) ? ' Each order after the first takes longer than the one before.' : '';
   return lead[0].toUpperCase() + lead.slice(1) + '.' + trend;
 }
 function timingCard(ctx, d, histWin) {
-  const tm = M.repeatGroupsFrom(d.answer, { win: ctx.win });
-  if (tm.state !== 'ok') return null;
-  const c = card({ title: 'Time between orders', win: histWin, own: true, answer: timingLine(tm) });
-  const series = tm.orders.map((o, i) => ({ id: String(o.order), label: nth(o.order) + ' order', color: ORDER_TONE[Math.max(0, Math.min(o.order - 2, 2))] }));
-  const before = o => (+o === 2 ? 'the first order' : 'the ' + nth(+o - 1) + ' order');
-  const span = b => (b.to == null ? b.from + '+' : b.from + ' to ' + b.to);
-  const points = tm.buckets.map(b => ({ label: span(b), values: Object.fromEntries(series.map(s => [s.id, b.values[s.id]])),
-    tip: { t: b.label + ' after the order before', v: series.map(s => s.label.replace(' order', '') + ' ' + pct(b.values[s.id])).join(', '), s: series.map(s => people(b.people[s.id])).join(', ') } }));
-  const chart = groupBars({ series, points, axis: v => Math.round(v * 100) + '%', height: 220, label: 'Share of each order by days since the order before' });
-  const cols = [{ key: 'label', label: 'Days after the order before' }, ...series.flatMap(s => [{ key: 'p' + s.id, label: s.label + ', people', num: true, fmt: count }, { key: 's' + s.id, label: 'Share', num: true, fmt: pct }])];
-  const rows = tm.buckets.map(b => Object.assign({ label: b.label }, ...series.map(s => ({ ['p' + s.id]: b.people[s.id], ['s' + s.id]: b.values[s.id] }))));
-  c.append(withTable(chart, { caption: 'Orders by days since the order before', cols, rows }, { label: 'Repeat timing as' }),
-    h('p', { class: 'cu7-note' }, 'Days from each order to the one before it: ' + series.map(s => s.label + ' after ' + before(s.id) + ' (' + people(tm.orders.find(o => String(o.order) === s.id).total) + ')').join(', ') + '. Each color adds to 100%.'));
+  const st = { grain: ['week', 'day'].includes(qp('tg')) ? qp('tg') : 'month', from: qp('tf') === 'first' ? 'first' : 'before' };
+  const tm0 = M.repeatGroupsFrom(d.answer, { win: ctx.win }, { grain: st.grain, from: st.from });
+  if (tm0.state !== 'ok') return null;
+  const ans = h('p', { class: 'l7-ans' });
+  const c = card({ title: 'Time between orders', win: histWin, own: true });
+  const body = h('div'), note = h('p', { class: 'cu7-note' });
+  const draw = () => {
+    const tm = M.repeatGroupsFrom(d.answer, { win: ctx.win }, { grain: st.grain, from: st.from });
+    ans.textContent = timingLine(tm) || '';
+    ans.hidden = !ans.textContent;
+    const first = tm.from === 'first';
+    const series = tm.orders.map(o => ({ id: String(o.order), label: nth(o.order) + ' order', color: ORDER_TONE[Math.max(0, Math.min(o.order - 2, 2))] }));
+    const before = o => (first || +o === 2 ? 'the first order' : 'the ' + nth(+o - 1) + ' order');
+    const after = first ? 'after the first order' : 'after the order before';
+    /* the open last range (31+ days, over 13 weeks, a year or more) is a line under the chart, not a bar: in Days it holds
+       most people and would flatten every other bar. The table keeps it. The old fixed ranges keep their 180+ bar. */
+    const tail = tm.grain === 'fixed' ? null : tm.buckets.find(b => b.to == null);
+    const shown = tail ? tm.buckets.filter(b => b !== tail) : tm.buckets;
+    const shares = b => series.map(s => s.label.replace(' order', '') + ' ' + pct(b.values[s.id])).join(', ');
+    const points = shown.map(b => ({ label: b.tick, values: Object.fromEntries(series.map(s => [s.id, b.values[s.id]])),
+      tip: { t: b.label + ' ' + after, v: shares(b), s: series.map(s => people(b.people[s.id])).join(', ') } }));
+    const chart = groupBars({ series, points, axis: v => Math.round(v * 100) + '%', height: 220, label: 'Share of each order by ' + (tm.grain === 'fixed' ? 'days' : tm.grain + 's') + ' ' + after });
+    const cols = [{ key: 'label', label: GRAIN_WORD[tm.grain] + (first ? ' the first order' : ' the order before') }, ...series.flatMap(s => [{ key: 'p' + s.id, label: s.label + ', people', num: true, fmt: count }, { key: 's' + s.id, label: 'Share', num: true, fmt: pct }])];
+    const rows = tm.buckets.map(b => Object.assign({ label: b.label }, ...series.map(s => ({ ['p' + s.id]: b.people[s.id], ['s' + s.id]: b.values[s.id] }))));
+    const axisName = tm.grain === 'fixed' ? null : h('p', { class: 'cu7-note cu7-axis' }, (tm.grain === 'month' ? 'Month' : tm.grain === 'week' ? 'Week' : 'Day') + ' ' + after + (tm.grain === 'month' ? ' (30 days each)' : tm.grain === 'week' ? ' (7 days each)' : ''));
+    const later = tail ? h('p', { class: 'cu7-note cu7-axis' }, 'Not in the chart, ' + tail.label.replace(/^./, x => x.toLowerCase()) + ' ' + after + ': ' + shares(tail) + '.') : null;
+    /* the dock moved the last drawing's Chart / Table switch into the card head: take it out so the new one docks, and
+       keep Table open when it was (review 2026-12-14) */
+    c.querySelector(':scope > .l7-card-h .l7-view-sw')?.remove();
+    const wt = withTable(chart, { caption: 'Orders by ' + (tm.grain === 'fixed' ? 'days' : tm.grain + 's') + ' ' + after, cols, rows }, { label: 'Repeat timing as' });
+    const views = [...wt.querySelectorAll('.l7-view-sw [role=radio]')];
+    views.forEach(b => b.addEventListener('click', () => { st.view = b.dataset.id; }));
+    if (st.view === 'Table') views.find(b => b.dataset.id === 'Table')?.click();
+    body.replaceChildren(wt, ...[axisName, later].filter(Boolean));
+    note.textContent = (first ? 'Days from the first order to each order: ' : 'Days from each order to the one before it: ')
+      + series.map(s => s.label + ' after ' + before(s.id) + ' (' + people(tm.orders.find(o => String(o.order) === s.id).total) + ')').join(', ')
+      + (tail ? '. Each color, with the line under the chart, adds to 100%.' : '. Each color adds to 100%.') + ' Days are counted between the dates the orders were placed.';
+  };
+  const ctl = tm0.canDay ? h('div', { class: 'cu7-ctl' },
+    h('span', { class: 'cu7-lbl' }, 'Group by'), seg({ items: GRAIN_ITEMS, value: st.grain, label: 'Group by', onChange: v => { st.grain = v; setQp('tg', v === 'month' ? null : v); draw(); } }),
+    ...(tm0.canFirst ? [h('span', { class: 'cu7-lbl' }, 'Count from'), seg({ items: FROM_ITEMS, value: st.from, label: 'Count from', onChange: v => { st.from = v; setQp('tf', v === 'first' ? 'first' : null); draw(); } })] : [])) : null;
+  draw();
+  c.append(ans, ...(ctl ? [ctl] : []), body, note);
   return c;
 }
 

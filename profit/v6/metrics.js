@@ -1531,24 +1531,45 @@ export function repeatDaysFrom(answer, ctx = {}, { order = 2, grain = 'day' } = 
  *  order's bars are shares of that order's own people, so a 4th order bucket reads against a 2nd order one.
  *  -> { orders: [{ order, total, median }], buckets: [{ label, from, to, values: { [order]: share }, people: { [order]: n } }], state } */
 export const REPEAT_BUCKETS = [[0, 14], [15, 29], [30, 59], [60, 89], [90, 119], [120, 179], [180, null]];
-export function repeatGroupsFrom(answer, ctx = {}, { orders = [2, 3, 4] } = {}) {
+/* Even ranges by grain (2026-12-14, Cole: "why 0 to 14? can I break it down by day, by week, by month?"). Every range
+   in a grain spans the same days, so a taller bar means more people, never a wider range. Read from by_day / first_by_day
+   (slot 365 = 365 or more): day = days 0 to 30 then 31+, week = weeks 1 to 13 (days 0 to 6 = week 1) then 13+, month =
+   30 day months 1 to 12 (days 0 to 359) then day 360 or later. tick = the short x label, label = the words. */
+export const REPEAT_GRAINS = {
+  day: [...Array.from({ length: 31 }, (_, d) => ({ from: d, to: d, tick: String(d), label: d === 0 ? 'Same day' : d === 1 ? '1 day' : d + ' days' })), { from: 31, to: null, tick: '31+', label: '31+ days' }],
+  week: [...Array.from({ length: 13 }, (_, w) => ({ from: w * 7, to: w * 7 + 6, tick: String(w + 1), label: 'Week ' + (w + 1) + ' (days ' + w * 7 + ' to ' + (w * 7 + 6) + ')' })), { from: 91, to: null, tick: '13+', label: 'Over 13 weeks (day 91+)' }],
+  month: [...Array.from({ length: 12 }, (_, m) => ({ from: m * 30, to: m * 30 + 29, tick: String(m + 1), label: 'Month ' + (m + 1) + ' (days ' + m * 30 + ' to ' + (m * 30 + 29) + ')' })), { from: 360, to: null, tick: '12+', label: 'Over 12 months (day 360+)' }]
+};
+/* grain: 'month' | 'week' | 'day' (needs by_day; an older answer with only 15 day bins falls back to REPEAT_BUCKETS and
+   says so with grain 'fixed'). from: 'before' (days since the order before, the default) | 'first' (days since the
+   first order; needs first_by_day, else it stays 'before'). -> { ..., grain, from, canDay, canFirst } */
+export function repeatGroupsFrom(answer, ctx = {}, { orders = [2, 3, 4], grain = 'fixed', from: since = 'before' } = {}) {
   const J = journeyOf(answer), j = J.journey;
-  const base = { source: CUST_SRC('Days from each order to the one before it'), window: historyWin(j, ctx), asOf: custAsOf(ctx) };
   const gs = j && Array.isArray(j.gap_by_order) ? orders.map(o => j.gap_by_order.find(x => +x.order === +o)).filter(Boolean) : [];
+  const days = a => (Array.isArray(a) && a.length >= 2 ? a.map(v => num(v) || 0) : null);
+  const canDay = gs.length > 0 && gs.every(g => days(g.by_day));
+  const canFirst = canDay && gs.every(g => days(g.first_by_day));
+  const first = since === 'first' && canFirst;
+  const useGrain = canDay && REPEAT_GRAINS[grain] ? grain : 'fixed';
+  const base = { source: CUST_SRC(first ? 'Days from the first order to each order' : 'Days from each order to the one before it'), window: historyWin(j, ctx), asOf: custAsOf(ctx),
+    grain: useGrain, from: first ? 'first' : 'before', canDay, canFirst };
   const per = gs.map(g => {
-    const bd = Array.isArray(g.by_day) && g.by_day.length >= 2 ? g.by_day.map(v => num(v) || 0) : null;
+    const bd = days(first ? g.first_by_day : g.by_day);
     const bins = (g.buckets || []).map(b => ({ from: +b.from, to: b.to == null ? null : +b.to, n: num(b.customers) || 0 }));
     /* people in [from, to]: by day when the answer has it, else the 15 day bins that start inside the range */
     const count = (from, to) => (bd ? bd.slice(from, to == null ? undefined : to + 1).reduce((t, v) => t + v, 0)
       : bins.filter(b => b.from >= from && (to == null || b.from <= to)).reduce((t, b) => t + b.n, 0));
     const total = bd ? bd.reduce((t, v) => t + v, 0) : bins.reduce((t, b) => t + b.n, 0);
-    return { order: +g.order, total, median: num(g.median_days), count };
+    return { order: +g.order, total, median: num(first ? g.first_median_days : g.median_days), count };
   }).filter(p => p.total > 0);
   if (!per.length) return { ...base, orders: [], buckets: [], state: j ? 'pending' : J.state, stateNote: j ? 'No repeat orders yet' : J.stateNote };
-  const buckets = REPEAT_BUCKETS.map(([from, to]) => {
+  const ranges = useGrain === 'fixed'
+    ? REPEAT_BUCKETS.map(([from, to]) => ({ from, to, tick: to == null ? from + '+' : from + ' to ' + to, label: to == null ? from + '+ days' : from + ' to ' + to + ' days' }))
+    : REPEAT_GRAINS[useGrain];
+  const buckets = ranges.map(({ from, to, tick, label }) => {
     const values = {}, people = {};
     per.forEach(p => { const n = p.count(from, to); people[p.order] = n; values[p.order] = n / p.total; });
-    return { label: to == null ? from + '+ days' : from + ' to ' + to + ' days', from, to, values, people };
+    return { label, tick, from, to, values, people };
   });
   return { ...base, orders: per.map(({ order, total, median }) => ({ order, total, median })), buckets, state: 'ok', stateNote: null };
 }

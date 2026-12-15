@@ -29,7 +29,13 @@ const gapByOrder = people => [2, 3, 4].map(n => {
      the last slot (365) holds 365 or more, so the page can draw days or weeks without a second read */
   const byDay = new Array(366).fill(0);
   for (const d of g) byDay[Math.max(0, Math.min(365, d))]++;
-  return { order: n, customers: g.length, median_days: median(g), buckets: ORDER_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })), by_day: byDay };
+  /* from the first order (2026-12-14, Cole: "is it from the first order to the fourth?"): the same people, days from
+     their FIRST order to this one, so the page can switch between "since the order before" and "since the first" */
+  const f = people.filter(c => c.orders.length >= n).map(c => dayDiff(c.orders[0].date, c.orders[n - 1].date));
+  const firstByDay = new Array(366).fill(0);
+  for (const d of f) firstByDay[Math.max(0, Math.min(365, d))]++;
+  return { order: n, customers: g.length, median_days: median(g), buckets: ORDER_BINS.map(([from, to]) => ({ from, to, customers: g.filter(d => d >= from && (to == null || d <= to)).length })), by_day: byDay,
+    first_median_days: median(f), first_by_day: firstByDay };
 });
 const NO_ORDERS = 'No order history from Triple Whale yet. It fills in overnight once the brand has a Triple Whale shop.';
 

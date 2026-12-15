@@ -36,6 +36,26 @@ const CAT_FLOW = [['Wedges', 2310, 650, 43, [['Gloves', 199, 29], ['Wedges', 240
 /* by_day (the worker's gap_by_order[].by_day): each 15 day bin spread over its days, heavier early in the bin, with a
    weekly ripple (people come back on the same weekday they bought), plus a same-day bump (split orders); slot 365 holds
    the 180+ tail past a year. Sums back to the bins exactly. */
+/* first_by_day (the worker's gap_by_order[].first_by_day, 2026-12-14): days from the FIRST order to this one. The 2nd
+   order's is its own by_day; a later order's is the order before's spread plus its own gap (a convolution, scaled to its
+   people), slot 365 = 365 or more. first_median_days is the middle person of it. */
+let FIRST_PREV = null;
+function sinceFirst(g) {
+  let out;
+  if (g.order === 2 || !FIRST_PREV) out = g.by_day.slice();
+  else {
+    const a = FIRST_PREV, b = g.by_day, at = a.reduce((t, v) => t + v, 0), bt = b.reduce((t, v) => t + v, 0);
+    const raw = new Array(366).fill(0);
+    a.forEach((x, i) => { if (x) b.forEach((y, j) => { if (y) raw[Math.min(365, i + j)] += (x / at) * (y / bt); }); });
+    let left = g.customers;
+    out = raw.map((v, d) => { const c = d === 365 ? left : Math.min(left, Math.round(v * g.customers)); left -= c; return c; });
+  }
+  FIRST_PREV = out;
+  let run = 0, med = 0;
+  for (let d = 0; d < 366; d++) { run += out[d]; if (run * 2 >= g.customers) { med = d; break; } }
+  /* the 2nd order's first order count is the same measurement as its gap, so the same median (the workers agree) */
+  return { ...g, first_by_day: out, first_median_days: g.order === 2 ? g.median_days : med };
+}
 function byDayOf(ns) {
   const out = new Array(366).fill(0);
   ns.forEach((n, j) => {
@@ -43,7 +63,8 @@ function byDayOf(ns) {
     const w = Array.from({ length: len }, (_, k) => (1.25 - k / (len * 1.6)) * (((from + k) % 7 === 0) ? 1.45 : 1) * (from + k === 0 ? 2.4 : 1));
     const ws = w.reduce((t, v) => t + v, 0);
     let left = n;
-    w.forEach((v, k) => { const d = Math.min(365, from + k); const c = k === len - 1 ? left : Math.round((n * v) / ws); out[d] += c; left -= c; });
+    /* never more than is left, so the last slot can never go below 0 (review 2026-12-14: Month 12 read -20 people) */
+    w.forEach((v, k) => { const d = Math.min(365, from + k); const c = k === len - 1 ? left : Math.min(left, Math.round((n * v) / ws)); out[d] += c; left -= c; });
   });
   return out;
 }
@@ -80,7 +101,8 @@ export function sampleCustomers(act = NL, from = '2026-11-21', to = '2026-11-27'
       gap_buckets: gap.map(([f, t, n]) => ({ from: f, to: t, customers: n })),
       /* 15 day bins to 180, then 180+ (the server's gap_by_order bins) */
       gap_by_order: [[2, 64, [210, 260, 300, 330, 310, 260, 220, 190, 160, 130, 110, 90, 130]], [3, 52, [190, 230, 250, 220, 180, 150, 110, 90, 70, 55, 45, 35, 55]], [4, 45, [140, 170, 160, 130, 100, 75, 55, 40, 30, 22, 15, 10, 13]]]
-        .map(([order, median_days, ns]) => ({ order, median_days, customers: ns.reduce((t, n) => t + n, 0), buckets: ns.map((n, j) => ({ from: j * 15, to: j < 12 ? j * 15 + 14 : null, customers: n })), by_day: byDayOf(ns) })),
+        .map(([order, median_days, ns]) => ({ order, median_days, customers: ns.reduce((t, n) => t + n, 0), buckets: ns.map((n, j) => ({ from: j * 15, to: j < 12 ? j * 15 + 14 : null, customers: n })), by_day: byDayOf(ns) }))
+        .map(sinceFirst),
       curve: [[30, 9180, 61, 0.08], [60, 8810, 68, 0.13], [90, 8420, 74, 0.17], [180, 7110, 88, 0.24], [365, 4390, 106, 0.31]]
         .map(([days, customers, ltv, repeat_rate]) => ({ days, customers, ltv, repeat_rate })),
       ltv_cac: { horizon: 365, ltv: 106, cac: 38.7, ratio: 2.74, customers: 1330 },

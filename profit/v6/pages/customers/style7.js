@@ -43,6 +43,7 @@ const CSS = `
 /* the controls row above a chart: a switch and chips, wrapping */
 .cu7-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; }
 .cu7-ctl .cu7-lbl { font-size: 12px; color: var(--muted); }
+.cu7-note.cu7-axis { text-align: center; margin: 4px auto 0; max-width: none; }
 .cu7-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 14px; }
 .cu7-pick { align-items: flex-end; }
 .cu7-field { display: flex; flex-direction: column; gap: 6px; }
