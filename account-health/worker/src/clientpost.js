@@ -383,7 +383,7 @@ export function dailyCard({ brand, date, currency = 'USD', day = {}, week = null
   if (week && (has(week.sales) || has(week.spend))) secs.push(section('Week to date', rangeLabel(week.from || date, date), week, 'week'));
   const mFrom = `${ym}-01`;
   if (has(month.sales) || has(month.spend)) secs.push(section(`${monthName(ym)} so far`, rangeLabel(mFrom, date), month, 'month', { plan: month.plan }));
-  const sales = scope === 'web' ? 'online store' : 'whole store';
+  const sales = scope === 'web' ? 'online store' : scope === 'total' ? 'every channel, split in the thread' : 'whole store';
   const ctx = [`Sales = ${sales}${chans.length ? ` (${chans.map(c => noDash(c.label)).join(', ')} listed separately)` : ''}`,
     goal ? `goal ${x(goal)} MER${be ? `, break-even ${x(be)}` : ''}` : '',
     !goalOn ? noGoalLine(ym) : ''].filter(Boolean).join(' · ');
@@ -429,9 +429,10 @@ export const oldDaily = s => {
 /** The thread under the client daily, "Ad spend by channel". `channels` = [{name, spend, attr: {rev, orders} | null}]
  *  (attr null = Triple Whale attribution not synced for the day: spend only). One block per platform that spent,
  *  biggest first, colored by platform. null when nothing spent. */
-export function threadCard({ currency = 'USD', channels = [], date = null, today = null }) {
+export function threadCard({ currency = 'USD', channels = [], sales = null, date = null, today = null }) {
   const chans = (channels || []).filter(c => c && c.spend > 0).sort((a, b) => b.spend - a.spend);
-  if (!chans.length) return null;
+  const sRows = (sales?.rows || []).filter(r => r && r.sales > 0);
+  if (!chans.length && !sRows.length) return null;
   const cents = n => new Intl.NumberFormat('en-US', { style: 'currency', currency: currency || 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
   let anyAttr = false;
   const atts = chans.map(c => {
@@ -447,10 +448,16 @@ export function threadCard({ currency = 'USD', channels = [], date = null, today
       { type: 'section', fields },
     ] };
   });
+  /* 2026-12-15: the daily's Sales is every channel together; this block is how it splits */
+  if (sRows.length) atts.unshift({ color: GRAY_BAR, blocks: [
+    { type: 'section', text: { type: 'mrkdwn', text: `*Sales by channel*${sales.total > 0 ? `   ${money(sales.total, currency)} in all` : ''}` } },
+    { type: 'section', fields: sRows.slice(0, 10).map(r => field(noDash(r.label), money(r.sales, currency))) },
+  ] });
   const lead = date ? `${(!today || today === nextDay(date)) ? 'Yesterday, ' : ''}${headerDay(date)} · ` : '';
-  const ctx = `${lead}Spend: each platform · Attributed: ${anyAttr ? ATTR_LABEL : 'not synced yet, spend only'}`;
-  const msg = { text: 'Ad spend by channel', blocks: [
-    { type: 'header', text: { type: 'plain_text', text: 'Ad spend by channel' } },
+  const title = sRows.length ? 'Sales and ad spend by channel' : 'Ad spend by channel';
+  const ctx = `${lead}${chans.length ? `Spend: each platform · Attributed: ${anyAttr ? ATTR_LABEL : 'not synced yet, spend only'}` : 'Sales: Shopify and Amazon'}`;
+  const msg = { text: title, blocks: [
+    { type: 'header', text: { type: 'plain_text', text: title } },
     { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] },
   ], attachments: atts };
   return { ...msg, plain: cardText(msg) };

@@ -271,7 +271,7 @@ await check('worker: the draft text is the new daily (Fix the daily opens with i
   builtAlpha = g.body.text;
   const L = builtAlpha.split('\n');
   assert.equal(L[0], '*Alpha Golf · Wednesday, Nov 25*', builtAlpha);
-  assert.ok(/^_Sales = whole store · goal \d\.\d\dx MER_$/.test(L[1]), L[1]);
+  assert.ok(/^_Sales = every channel, split in the thread · goal \d\.\d\dx MER_$/.test(L[1]), L[1]);
   assert.deepEqual(L.slice(2, 4), ['*Yesterday*', '_Wed, Nov 25_']);
   assert.ok(/^Sales: \*\$[\d,]+\*   _plan \$[\d,]+_$/.test(L[4]), L[4]);
   assert.ok(L.includes('*Week to date*') && L.includes('_Nov 23 – 25_'), 'Mon Nov 23 to Wed Nov 25');
@@ -295,8 +295,11 @@ await check('worker: the daily, a missed day and the thread go as the LOCUS BOT;
   assert.equal(secs(top).length, 3);
   assert.ok(secs(top).every(s => [STATUS_COLOR.good, STATUS_COLOR.warn].includes(s.color)), 'no break-even for this brand: green or yellow');
   assert.ok(!top.thread_ts && thread.thread_ts, 'the card is a reply under the daily');
-  assert.equal(thread.blocks[0].text.text, 'Ad spend by channel');
+  assert.equal(thread.blocks[0].text.text, 'Sales and ad spend by channel');
   assert.equal(thread.blocks[1].elements[0].text, 'Yesterday, Wed, Nov 25 · Spend: each platform · Attributed: Triple Whale, last click');
+  /* 2026-12-15: sales by channel first (the daily's Sales is every channel together), then one block per platform */
+  assert.ok(thread.attachments[0].blocks[0].text.text.startsWith('*Sales by channel*'), thread.attachments[0].blocks[0].text.text);
+  thread.attachments.shift();
   assert.deepEqual(thread.attachments.map(a => a.blocks[0].text.text), ['*Meta*', '*Google*', '*TikTok*']);
   const metaSpend = 700 + (66 % 5) * 20;
   assert.deepEqual(thread.attachments[0].blocks[1].fields.map(f => f.text), [`Ad spend\n*$${metaSpend.toLocaleString('en-US')}*`, 'Attributed sales\n*$1,800*', 'Attributed orders\n*24*',
@@ -348,7 +351,7 @@ await check('worker: an EDITED draft goes out as the person\'s text exactly as t
   const [top, thread] = posts('C_BETA_CLIENT').map(x => x.body);
   assert.equal(top.blocks[0].text.text, 'Beta Socks · Wednesday, Nov 25');
   assert.equal(top.attachments[0].blocks[0].text.text, typed.split('\n').slice(1).join('\n'), 'the words exactly as typed');
-  assert.equal(thread.blocks[0].text.text, 'Ad spend by channel');
+  assert.equal(thread.blocks[0].text.text, 'Sales and ad spend by channel');
   const ref = JSON.parse(db.prepare(`SELECT value FROM settings WHERE key = 'clientPost:brand_beta:2026-11-25'`).get().value);
   assert.ok(ref.text === typed);
 });
