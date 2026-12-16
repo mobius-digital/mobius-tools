@@ -17,13 +17,13 @@ await ok('team: every page, newest change first, with opens', () => {
   const r = docRows(PAGES);
   assert.deepEqual(r.map(x => x.token), ['t3', 't1', 't2']);
   assert.equal(r[1].views, 6); assert.equal(r[2].live, false);
-  assert.equal(docSay(r, { brand: 'Grunk' }), '2 pages live, opened 7 times, 1 turned off.');
+  assert.equal(docSay(r, { brand: 'Grunk' }), '2 documents live, opened 7 times, 1 turned off.');
 });
 await ok('client: live pages only, never the opens', () => {
   const r = docRows(PAGES, { client: true });
   assert.deepEqual(r.map(x => x.token), ['t3', 't1']);
   assert.ok(r.every(x => x.views === null && x.last === null));
-  assert.equal(docSay(r, { client: true }), '2 pages made for you, each on its own link.');
+  assert.equal(docSay(r, { client: true }), '2 documents made for you.');
   assert.match(docSay([], { client: true }), /Nothing here yet/);
 });
 await ok('D1 times read as UTC', () => assert.equal(whenOf('2026-12-14 20:50:01').toISOString(), '2026-12-14T20:50:01.000Z'));
@@ -79,5 +79,11 @@ await ok('a direct link opens first: before the app, only with a session, and th
   assert.match(read('app.js'), /if \(docOfHash\(location\.hash\) && !client\) lateSettings = readSettings;/);
   /* the sign in page and every error note take the document off the screen */
   assert.equal((read('app.js').match(/hideLoader\(\); closeDoc\(\);/g) || []).length, 2);
+});
+await ok('a turned off document keeps its name from the list, with a Turned off tag and the way to bring it back', () => {
+  assert.match(VIEW, /NAMES\.get\(token\) \|\| \(gone \? 'Document'/);
+  assert.match(VIEW, /my\.tag\.hidden = !gone/);
+  assert.match(VIEW, /To bring it back, publish it again\./);
+  assert.match(fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8'), /for \(const r of rows\) nameDoc\(r\.token, r\.name\)/);
 });
 done('documents');

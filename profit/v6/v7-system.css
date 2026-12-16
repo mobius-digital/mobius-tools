@@ -2573,10 +2573,14 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 .doc-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 12px; border-bottom: 1px solid var(--line); }
 .doc-t { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; }
 .doc-name { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--display); font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); }
-.doc-when { flex: none; font-size: 12px; color: var(--ink-2); }
+.doc-when { flex: none; font-size: 13px; color: var(--ink-2); }
+.doc-tag { flex: none; align-self: center; font: 600 12px/22px var(--sans); padding: 0 9px; border-radius: var(--pill); color: var(--ink-2); background: color-mix(in oklab, var(--ink) 9%, transparent); }
+.doc-tag[hidden] { display: none; }
+/* a narrow header gives up the date before the name has to shorten */
+@media (min-width: 768px) { .doc-t { container-type: inline-size; } @container (max-width: 560px) { .doc-when { display: none; } } }
 /* the header is the same paper as the page under it: its ground comes from the page (docview.js paper()) */
-.doc-bar[data-ink="dark"] { --ink: #1A1714; --ink-2: #3F3A35; --muted: #55504A; --line: rgba(20, 16, 12, .13); }
-.doc-bar[data-ink="light"] { --ink: #FAF8F6; --ink-2: #D9D4CE; --muted: #BDB7B0; --line: rgba(255, 255, 255, .15); }
+.doc-bar[data-ink="dark"], .doc-one[data-ink="dark"] { --ink: #1A1714; --ink-2: #3F3A35; --muted: #55504A; --line: rgba(20, 16, 12, .13); }
+.doc-bar[data-ink="light"], .doc-one[data-ink="light"] { --ink: #FAF8F6; --ink-2: #D9D4CE; --muted: #BDB7B0; --line: rgba(255, 255, 255, .15); }
 .doc-bar[data-ink] .l7-btn.quiet { color: var(--ink-2); }
 .doc-view .doc-exit { background: color-mix(in oklab, var(--ink) 9%, transparent); color: var(--ink); box-shadow: none; padding-right: 8px !important; }
 .doc-esc { font: 600 12px/20px var(--sans); padding: 0 7px; border-radius: 6px; color: var(--ink-2); background: color-mix(in oklab, var(--ink) 10%, transparent); }
@@ -2588,13 +2592,12 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 @keyframes docwait { from { opacity: 0; } to { opacity: 1; } }
 /* a page that did not open: only the way back (and out of full screen) stays in the header */
 .doc-none .doc-copy, .doc-none .doc-fs { display: none; }
-.doc-gone .doc-bar { display: none; }
-.doc-none .doc-body { display: grid; place-items: center; padding: 24px; background: var(--surface); }
-.doc-err { max-width: 480px; margin: 0 0 8vh; }
+.doc-none .doc-body { display: grid; place-items: center; padding: 24px 24px 10vh; }
+.doc-err { width: 100%; max-width: 480px; margin: 0; }
 .doc-view .l7-btn:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 /* the picture of a page in the list: its real top, drawn small */
 .doc-pic { display: block; position: relative; overflow: hidden; aspect-ratio: 16 / 10; background: var(--well, var(--bg)); }
-.doc-pic iframe { position: absolute; left: 0; top: 0; width: 1180px; height: 738px; border: 0; transform-origin: 0 0; pointer-events: none; opacity: 0; transition: opacity .2s ease; }
+.doc-pic iframe { position: absolute; left: 0; top: 0; width: 1180px; height: 738px; border: 0; transform-origin: 0 0; pointer-events: none; -webkit-mask-image: linear-gradient(#000 76%, transparent 99%); mask-image: linear-gradient(#000 76%, transparent 99%); opacity: 0; transition: opacity .2s ease; }
 .doc-pic.on iframe { opacity: 1; }
 .doc-pic.none { display: grid; place-items: center; color: var(--muted); }
 .doc-pic.none .ic { width: 28px; height: 28px; }
@@ -2604,7 +2607,8 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
   .doc-bar { height: calc(52px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 4px 0; gap: 4px; }
   .doc-t { display: block; }
   .doc-name { font-size: 14px; line-height: 18px; font-family: var(--sans); letter-spacing: 0; }
-  .doc-when { display: block; line-height: 16px; }
+  .doc-when { display: block; font-size: 12px; line-height: 16px; }
+  .doc-tag { display: inline-block; margin-top: 2px; font-size: 11px; line-height: 18px; }
   .doc-back, .doc-copy { width: 44px; padding: 0 !important; }
   .doc-back span, .doc-copy span { display: none; }
   .doc-fs { display: none; }

@@ -345,7 +345,7 @@ export const TITLES_V7 = {
   'customers/paths': 'What customers buy next', 'customers/groups': 'Customer groups',
   'plan/pace': 'This month against the plan', 'plan/profit': 'Profit after ad spend and costs', 'plan/breakeven': 'When the ads pay for themselves',
   'reports/overview': 'Every report this brand gets', 'reports/daily': 'Daily report', 'reports/weekly': 'Weekly report',
-  'reports/monthly': 'Monthly report', 'reports/recaps': 'Sale recaps', 'reports/documents': 'Pages made for this brand',
+  'reports/monthly': 'Monthly report', 'reports/recaps': 'Sale recaps', 'reports/documents': 'Documents for this brand',
   'board/index': 'Ads being made', 'calendar/index': 'Sales, launches and sends', 'files/index': 'Photos and ad files',
   'changes/index': 'What we changed and what happened',
   'all-brands/index': 'Every brand today', 'all-brands/pacing': 'Each brand’s pace this month',

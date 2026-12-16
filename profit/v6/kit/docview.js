@@ -84,6 +84,15 @@ const button = (icon, label, cls, onClick, aria) => {
   return b;
 };
 
+/** The list says each document's name, so a turned off one still shows it in the header (the page itself no longer can). */
+const NAMES = new Map();
+export function nameDoc(token, name) {
+  if (!token || !name) return;
+  NAMES.set(token, name);
+  /* a direct link to a turned off page draws before the list is read: the name comes in when it is */
+  if (L && L.token === token && L.el.classList.contains('doc-none')) L.title.textContent = name;
+}
+
 /** Show a document from the list (a step in the browser's history, so Back returns to the list). */
 export function openDoc(token) { BACK = true; location.hash = hashWith(location.hash, { doc: token, full: null }); syncDoc(); }
 /** Back to the list. */
@@ -128,13 +137,13 @@ function drawFull() {
 
 function build(token) {
   if (L) tear();
-  const title = h('h1', { class: 'doc-name' }), sub = h('span', { class: 'doc-when' });
+  const title = h('h1', { class: 'doc-name' }), tag = h('span', { class: 'doc-tag', hidden: '' }, 'Turned off'), sub = h('span', { class: 'doc-when' });
   const acts = h('div', { class: 'doc-acts' }, button('link', 'Copy link', 'quiet doc-copy', copy, 'Copy the public link'));
   const body = h('div', { class: 'doc-body' });
   const el = h('section', { class: 'l7 doc-view', 'aria-label': 'Document' },
     h('header', { class: 'doc-bar' }, button('back', 'All documents', 'quiet doc-back', leaveDoc),
-      h('div', { class: 'doc-t' }, title, sub), acts), body);
-  L = { token, el, title, sub, acts, body, full: null, frame: null, fullBtn: null };
+      h('div', { class: 'doc-t' }, title, tag, sub), acts), body);
+  L = { token, el, title, tag, sub, acts, body, full: null, frame: null, fullBtn: null };
   root().classList.add('doc-open');
   document.body.append(el);
   place();
@@ -144,7 +153,8 @@ function build(token) {
 async function fill(my) {
   const { token, body } = my;
   my.frame = null;
-  my.el.classList.remove('doc-none', 'doc-gone');
+  my.el.classList.remove('doc-none');
+  my.tag.hidden = true;
   paper(my, '');
   /* a quick page never flashes a skeleton */
   const wait = h('div', { class: 'l7-skel rows doc-wait', 'aria-busy': 'true', 'aria-label': 'Opening the page' }, Array.from({ length: 7 }, () => h('i')));
@@ -155,10 +165,12 @@ async function fill(my) {
   if (!d || !d.html) {
     const gone = err && err.status === 404;
     my.el.classList.add('doc-none');   // nothing to copy or fill the screen with
-    if (gone) my.el.classList.add('doc-gone');   // the one way back is the button in the middle
-    body.replaceChildren(h('div', { class: 'l7-sbox error doc-err', role: 'alert' }, h('span', { class: 'l7-sbox-i', 'aria-hidden': 'true' }, ic(gone ? 'lock' : 'alert')), h('div', null,
-      h('h3', null, gone ? 'This page is turned off' : 'The page did not load'),
-      h('p', null, gone ? 'Its link no longer opens. See the pages that are live.' : 'Check the connection and try again.'),
+    my.title.textContent = NAMES.get(token) || (gone ? 'Document' : 'Not loaded');
+    my.sub.textContent = '';
+    my.tag.hidden = !gone;
+    body.replaceChildren(h('div', { class: 'l7-sbox doc-err' + (gone ? '' : ' error'), role: gone ? 'status' : 'alert' }, h('span', { class: 'l7-sbox-i', 'aria-hidden': 'true' }, ic(gone ? 'lock' : 'alert')), h('div', null,
+      h('h3', null, gone ? 'This document is turned off' : 'The document did not load'),
+      h('p', null, gone ? 'Its link no longer opens. To bring it back, publish it again.' : 'Check the connection and try again.'),
       gone ? button('back', 'All documents', '', leaveDoc) : button('refresh', 'Try again', 'yes', () => fill(my)))));
     return;
   }
@@ -234,11 +246,11 @@ export function previewDoc(token) {
     const f = h('iframe', { title: '', tabindex: '-1', inert: '', sandbox: 'allow-scripts' });
     const fit = () => { f.style.transform = `scale(${host.clientWidth / SHEET})`; };
     f.addEventListener('load', () => host.classList.add('on'));
+    SHOWN.add(f);
     f.srcdoc = pageDoc(d.html, themeNow());
     host.append(f); fit();
     if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(host);
     for (const x of SHOWN) if (!x.isConnected) SHOWN.delete(x);
-    SHOWN.add(f);
   };
   const start = () => {
     if (L) { window.addEventListener('lx:doc-closed', start, { once: true }); return; }
@@ -285,6 +297,13 @@ if (typeof window !== 'undefined' && typeof window.addEventListener === 'functio
   window.addEventListener('popstate', () => setTimeout(syncDoc, 0));
   window.addEventListener('keydown', e => { if (e.key === 'Escape' && L && L.full && !e.defaultPrevented && !covered()) { e.preventDefault(); setFull(false); } });
   window.addEventListener('message', e => {
+    /* a picture in the list says its ground too, so its foot fades into the page's own color */
+    if (e.data && e.data.lxdoc === 'ground') for (const f of SHOWN) if (f.isConnected && f.contentWindow === e.source) {
+      const ink = inkOn(e.data.c), card = f.parentNode.closest('.doc-one') || f.parentNode;
+      for (const x of new Set([f.parentNode, card])) x.style.background = ink ? e.data.c : '';
+      if (ink) card.dataset.ink = ink; else delete card.dataset.ink;
+      return;
+    }
     if (!L || !L.frame || e.source !== L.frame.contentWindow || !e.data) return;
     if (e.data.lxdoc === 'esc' && L.full && !covered()) setFull(false);
     if (e.data.lxdoc === 'ready' && L.ready) L.ready();
