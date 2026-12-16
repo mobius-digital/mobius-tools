@@ -479,7 +479,7 @@ export const lightboxOf = refs => refs.filter(r => r.src);
 export function notesFor(sheet, ad) {
   const ids = new Set(((sheet && sheet.files) || []).filter(f => f.kind === 'version' && f.ad === ad).map(f => f.id));
   const vOf = id => (((sheet && sheet.files) || []).find(f => f.id === id) || {}).version || 1;
-  return ((sheet && sheet.comments) || []).filter(c => c.file_id && ids.has(c.file_id) && !c.parent_id && !c.deleted && c.kind !== 'system' && c.kind !== 'approval')
+  return ((sheet && sheet.comments) || []).filter(c => c.file_id && ids.has(c.file_id) && !c.parent_id && !c.deleted && c.kind !== 'system' && c.kind !== 'approval' && c.kind !== 'change_request' && c.kind !== 'reopen')
     .slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
     .map((c, i) => ({ ...c, num: i + 1, v: vOf(c.file_id), pinned: !!(c.shape && (c.shape.tool === 'pin' || c.shape.tool === 'box')) }));
 }

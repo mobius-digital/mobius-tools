@@ -208,7 +208,7 @@ await ok('the old look is unchanged: the new board runs only behind isV7, and ev
 
 await ok('the card opens as a centred pop-up (kit sheet, 820 wide), one column top to bottom (2026-12-07)', () => {
   const p = src('pages/creative/panel7.js');
-  assert.match(p, /sheet\(\{ title: 'Card ' \+ \(card\.num \|\| ''\), body: box, width: 820/);
+  assert.match(p, /sheet\(\{ title: card\.title \|\| 'Card ' \+ \(card\.num \|\| ''\), body: box, width: 820/);
   assert.ok(!/drawer\(/.test(p), 'no side drawer');
   assert.ok(!/b7p-side/.test(p), 'no side rail: comments sit on the page');
   assert.match(p, /panelOrder\(\{ canWrite \}\)\.map\(k => parts\[k\]\(\)\)/, 'the sections draw in PANEL_ORDER');

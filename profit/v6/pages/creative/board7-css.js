@@ -38,6 +38,7 @@ ${R} .b7-views button .ic { width: 15px; height: 15px; }
 ${R} .b7-views button[aria-pressed="true"] { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0,0,0,.06); }
 ${R} .b7-views button:active { transform: scale(.97); }
 @media (hover: hover) { ${R} .b7-views button[aria-pressed="false"]:hover { color: var(--ink); } }
+@media (max-width: 400px) { ${R} .b7-views { display: flex; max-width: 100%; } ${R} .b7-views button { flex: 1 1 0; min-width: 0; justify-content: center; padding: 0 6px; } ${R} .b7-views button .ic { display: none; } }
 ${R} .b7-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 ${R} .b7-brands { flex-basis: 100%; }
 ${R} .b7-bn { font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 12em; }
@@ -242,7 +243,7 @@ ${R} .b7p-compose { position: relative; display: grid; gap: 8px; padding: 10px; 
 ${R} .b7p-compose:focus-within { box-shadow: inset 0 0 0 1px var(--ember-500), var(--focus); }
 ${R} .b7p-compose textarea { width: 100%; min-height: 64px; border: 0; padding: 2px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-13); line-height: 1.5; resize: vertical; outline: none; }
 ${R} .b7p-compose .row { display: flex; align-items: center; gap: 8px; }
-${R} .b7p-compose .hint { font-size: var(--fs-12); color: var(--muted); }
+${R} .b7p-compose .hint { font-size: var(--fs-12); color: var(--ink-2); }
 ${R} .b7p-mention { position: absolute; left: 10px; bottom: calc(100% - 6px); z-index: 3; display: grid; padding: 4px; min-width: 200px; border-radius: 10px; background: var(--surface); box-shadow: var(--sh-3); }
 ${R} .b7p-mention button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: inherit; font-size: var(--fs-13); text-align: left; cursor: pointer; }
 ${R} .b7p-mention button.act { background: var(--surface-3); }

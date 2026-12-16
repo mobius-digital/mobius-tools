@@ -17,6 +17,9 @@ ${R} .c4-fv.add { margin-left: 0; color: var(--muted); }
 @media (hover: hover) { ${R} .c4-fv:not(.ro):hover { background: var(--surface-2); } }
 ${R} .c4-fv:focus-visible, ${R} .c4-date:focus-visible, ${R} .c4-ta:focus-visible, ${R} .c4-in:focus-visible { ${FOCUS} }
 ${R} .c4-ph { color: var(--muted); }
+${R} .c4-datew { position: relative; display: inline-flex; align-items: center; flex: none; }
+${R} .c4-datew .c4-fv { white-space: nowrap; }
+${R} .c4-datein { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 ${R} .c4-date { height: 30px; padding: 0 8px; margin-left: -8px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: var(--fs-13); color-scheme: light dark; cursor: pointer; }
 @media (hover: hover) { ${R} .c4-date:hover { background: var(--surface-2); } }
 ${R} .c4-date.late { color: var(--bad); font-weight: 600; }
@@ -37,7 +40,7 @@ ${R} .c4-rules { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padd
 ${R} .c4-rules li { padding: 4px 10px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-12); line-height: 1.4; }
 ${R} .c4-refs { margin-top: 16px; }
 ${R} .c4-refs h4 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-size: var(--fs-13); font-weight: 600; }
-${R} .c4-refs h4 span { font-weight: 400; color: var(--muted); font-size: var(--fs-12); }
+${R} .c4-refs h4 span { font-weight: 400; color: var(--ink-2); font-size: var(--fs-12); }
 ${R} .c4-refgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
 ${R} .c4-refw { position: relative; min-width: 0; }
 ${R} .c4-ref { display: grid; gap: 2px; width: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
@@ -45,8 +48,8 @@ ${R} .c4-ref:focus-visible { ${FOCUS} }
 ${R} .c4-ref .im { display: grid; place-items: center; aspect-ratio: 4 / 5; overflow: hidden; border-radius: 10px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); margin-bottom: 4px; }
 ${R} .c4-ref .im img { width: 100%; height: 100%; object-fit: cover; display: block; }
 ${R} .c4-ref .im .ic { width: 20px; height: 20px; color: var(--muted); }
-${R} .c4-ref b { font-size: var(--fs-12); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-${R} .c4-ref .k { font-size: 11.5px; color: var(--muted); }
+${R} .c4-ref b { font-size: var(--fs-12); font-weight: 600; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+${R} .c4-ref .k { font-size: var(--fs-12); color: var(--ink-2); }
 ${R} .c4-ref.add .im { background: transparent; box-shadow: inset 0 0 0 1.5px var(--line-strong); border: 0; }
 @media (hover: hover) { ${R} .c4-ref:hover .im { box-shadow: inset 0 0 0 1px var(--line-strong); } ${R} .c4-ref.add:hover .im { background: var(--surface-2); } }
 ${R} .c4-refx { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: color-mix(in oklab, var(--surface) 88%, transparent); color: var(--ink); cursor: pointer; opacity: 0; transition: opacity 120ms ease; box-shadow: 0 0 0 1px var(--line); }
@@ -94,6 +97,9 @@ ${R} .c4-edit .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8
 ${R} .c4-edit .hint { font-size: var(--fs-12); }
 ${R} .c4-addrow { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin-top: 8px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-13); cursor: pointer; }
 ${R} .c4-addrow .ic { width: 14px; height: 14px; }
+${R} .c4-r1 > :nth-child(6) .btn, ${R} .c4-r1 > :nth-child(6) button { min-width: 32px; min-height: 32px; }
+${R} .c4-lbdel { margin-right: auto; }
+${R} .c4-lbf { display: flex; justify-content: flex-start; padding: 0 18px 16px; }
 @media (hover: hover) { ${R} .c4-addrow:hover { background: var(--surface-2); color: var(--ink); } }
 
 /* the board and the list: priority mark, result chip and learning line on a Live card */
@@ -132,7 +138,7 @@ ${R} .c4-tabs { display: flex; gap: 4px; margin: 0 auto; overflow-x: auto; scrol
 ${R} .c4-tabs button { display: inline-flex; align-items: center; gap: 6px; min-width: 40px; height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-13); font-weight: 600; cursor: pointer; }
 ${R} .c4-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: inset 0 0 0 1px var(--line-strong); }
 ${R} .c4-tabs button:focus-visible { ${FOCUS} }
-${R} .c4-tabs i { width: 7px; height: 7px; border-radius: 50%; background: var(--line-strong); }
+${R} .c4-tabs i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 ${R} .c4-tabs i.ok { background: var(--good); }
 ${R} .c4-tabs i.ch { background: var(--warn-dot); }
 ${R} .c4-rvb { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
@@ -161,9 +167,9 @@ ${R} .c4-pop { position: absolute; z-index: 3; width: 260px; max-width: calc(100
 ${R} .c4-pop textarea { width: 100%; padding: 8px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--ink); font: inherit; font-size: var(--fs-13); resize: none; }
 ${R} .c4-pop textarea:focus-visible { ${FOCUS} }
 ${R} .c4-pop .r { display: flex; align-items: center; gap: 6px; }
-${R} .c4-pop .r small { flex: 1; color: var(--muted); font-size: 11.5px; }
+${R} .c4-pop .r small { flex: 1; color: var(--muted); font-size: var(--fs-12); }
 ${R} .c4-side { min-height: 0; overflow-y: auto; padding: 16px 18px 24px; display: grid; gap: 20px; align-content: start; background: var(--surface); box-shadow: inset 1px 0 0 var(--line); }
-${R} .c4-side h5 { margin: 0 0 8px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+${R} .c4-side h5 { margin: 0 0 8px; font-size: var(--fs-13); font-weight: 600; color: var(--ink); }
 ${R} .c4-say { display: grid; gap: 8px; }
 ${R} .c4-say > div { display: grid; gap: 1px; font-size: var(--fs-13); line-height: 1.45; }
 ${R} .c4-say b { font-size: var(--fs-12); color: var(--muted); font-weight: 500; }
@@ -177,7 +183,7 @@ ${R} .c4-note:focus-visible { ${FOCUS} }
 ${R} .c4-note .nb { font-size: var(--fs-13); line-height: 1.45; display: grid; gap: 2px; }
 ${R} .c4-note .nb small { font-size: var(--fs-12); color: var(--muted); }
 ${R} .c4-note.done .nb { color: var(--muted); }
-${R} .c4-pn { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #F26411); color: #fff; font-size: 11px; font-weight: 700; }
+${R} .c4-pn { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #F26411); color: #fff; font-size: var(--fs-12); font-weight: 700; }
 ${R} .c4-pn.f { background: var(--good); }
 ${R} .c4-vers { display: flex; flex-wrap: wrap; gap: 6px; }
 ${R} .c4-vers button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); font: inherit; font-size: var(--fs-13); cursor: pointer; }
@@ -187,7 +193,7 @@ ${R} .c4-vers button .ic { width: 14px; height: 14px; }
 ${R} .c4-vers button:focus-visible { ${FOCUS} }
 ${R} .c4-foot { display: flex; align-items: center; gap: 10px; padding: 12px 18px; padding-bottom: max(12px, env(safe-area-inset-bottom)); box-shadow: inset 0 1px 0 var(--line); background: var(--surface); }
 ${R} .c4-foot .st { flex: 1; font-size: var(--fs-13); color: var(--ink-2); min-width: 0; }
-${R} .c4-kbd { margin-left: 6px; padding: 1px 5px; border-radius: 4px; background: color-mix(in oklab, currentColor 14%, transparent); font: 600 11px/1.3 var(--font, sans-serif); }
+${R} .c4-kbd { margin-left: 8px; padding: 1px 6px; border-radius: 5px; border: 1px solid currentColor; background: transparent; color: inherit; font: 700 12px/1.3 var(--font, sans-serif); }
 
 @media (max-width: 900px) {
   ${R} .c4-rvb { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }

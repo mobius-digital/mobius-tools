@@ -9,7 +9,7 @@
 import { h, ic, swap, button, select, sheet, toast } from '../../kit.js';
 import { send, why, cardFor } from './reads.js';
 import { said } from './sheet.js';
-import { FORMATS, PRIORITIES, TESTING, AWARENESS, AD_FIELDS, BRIEF_TEMPLATES, checkNewBrief, newBriefWrites, formFromCard } from './board7-model.js';
+import { shortDay, FORMATS, PRIORITIES, TESTING, AWARENESS, AD_FIELDS, BRIEF_TEMPLATES, checkNewBrief, newBriefWrites, formFromCard } from './board7-model.js';
 
 const FORMAT_ICON = { Static: 'image', Video: 'video', UGC: 'users', Carousel: 'carousel' };
 const blankAd = () => ({ head: '', sub: '', cta: '', vis: '', els: '', inspo: '' });
@@ -94,8 +94,11 @@ export function openNewBrief({ brands = [], act = '', every = false, brandName =
     title.setAttribute('aria-required', 'true');
     const brandSel = select({ label: 'Brand', value: f.act, options: list, search: list.length > 8, onChange: v => { f.act = v; } });
     const ownerSel = select({ label: 'Assignee', value: f.owner, options: [{ value: '', label: 'Nobody yet' }, ...team.map(n => ({ value: n, label: n }))], onChange: v => { f.owner = v; } });
-    due = h('input', { type: 'date', value: f.due || '' });
-    due.addEventListener('change', () => { f.due = due.value; });
+    /* the due date in words ("Dec 20"), the browser's own picker behind it */
+    const dueIn = h('input', { type: 'date', class: 'c4-datein', value: f.due || '', tabindex: '-1', 'aria-hidden': 'true' });
+    due = h('button', { type: 'button', class: 'c4n-date' }, f.due ? shortDay(f.due) : 'Pick a date', ic('calendar'));
+    due.addEventListener('click', () => { try { dueIn.showPicker(); } catch { dueIn.focus(); dueIn.click(); } });
+    dueIn.addEventListener('change', () => { f.due = dueIn.value; due.firstChild.textContent = f.due ? shortDay(f.due) : 'Pick a date'; });
     drawAds();
     swap(form,
       fld('Start from', startSel, 'start'),
@@ -104,7 +107,7 @@ export function openNewBrief({ brands = [], act = '', every = false, brandName =
       h('div', { class: 'f', role: 'group', 'aria-label': 'Type' }, h('span', { class: 'lb' }, 'Type'), choice('format', FORMATS, 'Type'), errs.format = h('span', { class: 'err', role: 'alert' })),
       h('div', { class: 'f', role: 'group', 'aria-label': 'Awareness' }, h('span', { class: 'lb' }, 'Awareness and angle', h('span', { class: 'b7n-opt' }, ' optional')), choice('awareness', AWARENESS, 'Awareness'), txt('angle', 'The angle: the reason to buy, in a line')),
       h('div', { class: 'f', role: 'group', 'aria-label': 'Testing' }, h('span', { class: 'lb' }, 'Testing'), choice('testing', TESTING, 'Testing')),
-      h('div', { class: 'two' }, fld('Assignee', ownerSel, 'owner', 'optional'), fld('Due date', due, 'due', 'optional')),
+      h('div', { class: 'two' }, fld('Assignee', ownerSel, 'owner', 'optional'), fld('Due date', h('span', { class: 'c4-datew' }, due, dueIn), 'due', 'optional')),
       h('div', { class: 'f', role: 'group', 'aria-label': 'Priority' }, h('span', { class: 'lb' }, 'Priority'), choice('priority', PRIORITIES, 'Priority')),
       fld('Idea', txt('idea', 'The one idea every ad carries, in two lines', { area: true, rows: 3, max: 2000 }), 'idea'),
       fld('Rules', txt('rules', 'One per line, e.g. Real product photos, no AI generations', { area: true, rows: 3, max: 2000 }), 'rules', 'one per line'),
@@ -151,15 +154,21 @@ export function openNewBrief({ brands = [], act = '', every = false, brandName =
 }
 
 export const NEWBRIEF_CSS = `
+:root[data-look="v7"] .c4n { display: grid; gap: 24px; }
+:root[data-look="v7"] .c4n .two { gap: 24px 16px; }
 :root[data-look="v7"] .c4n .lb { display: block; font-size: var(--fs-13); font-weight: 500; }
-:root[data-look="v7"] .c4n .lb .b7n-opt { display: inline; }
-:root[data-look="v7"] .c4n .f { display: grid; gap: 6px; }
+:root[data-look="v7"] .c4n .b7n-opt { display: inline; font-size: var(--fs-13); font-weight: 400; color: var(--ink-2); }
+:root[data-look="v7"] .c4n .f { display: grid; gap: 8px; }
+:root[data-look="v7"] .c4n input[type=text], :root[data-look="v7"] .c4n input[type=url], :root[data-look="v7"] .c4n textarea { background: var(--surface); border-color: var(--line-strong); }
+:root[data-look="v7"] .c4n-date { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: var(--fs-14); cursor: pointer; }
+:root[data-look="v7"] .c4n-date .ic { width: 16px; height: 16px; color: var(--ink-2); }
+:root[data-look="v7"] .c4n-date:focus-visible { outline: none; box-shadow: var(--focus); }
 :root[data-look="v7"] .c4n textarea { min-height: 0; }
 :root[data-look="v7"] .c4n-ads { display: grid; gap: 12px; }
 :root[data-look="v7"] .c4n-ad { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; margin: 0; padding: 12px 14px 14px; border: 0; border-radius: 12px; background: var(--tile-a); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
 :root[data-look="v7"] .c4n-ad legend { float: left; width: 100%; padding: 0; margin-bottom: 2px; font-size: var(--fs-13); font-weight: 600; grid-column: 1 / -1; }
 :root[data-look="v7"] .c4n-ad .wide, :root[data-look="v7"] .c4n-ad label:has(textarea), :root[data-look="v7"] .c4n-ad .err { grid-column: 1 / -1; }
-:root[data-look="v7"] .c4n-ad label.f { font-size: var(--fs-12); color: var(--muted); }
+:root[data-look="v7"] .c4n-ad label.f { font-size: var(--fs-12); color: var(--ink-2); gap: 6px; }
 :root[data-look="v7"] .c4n-ad input { height: 34px; }
 :root[data-look="v7"] .c4n-rm { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 :root[data-look="v7"] .c4n-rm .ic { width: 14px; height: 14px; }

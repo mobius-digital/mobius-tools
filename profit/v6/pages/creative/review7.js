@@ -10,7 +10,7 @@
      openLightbox7(items, key, { canDelete, onDelete })   one reference big: arrows, Escape, Open the link, Delete.
      priorityMark(p)   the neutral 3-bar mark for High, Medium, Low (never red). */
 
-import { h, ic, swap, toast } from '../../kit.js';
+import { h, ic, swap, toast, confirm } from '../../kit.js';
 import { btn } from '../../kit/v7.js';
 import { adRows, notesFor, decided, changesBody, shapeOf, versionsOf, refsOf, metaOf } from './board7-model.js';
 
@@ -53,12 +53,17 @@ export function openLightbox7(items = [], key, { canDelete = () => false, onDele
     const prev = h('button', { type: 'button', class: 'c4-ar', 'aria-label': 'Previous', disabled: i ? null : '' }, ic('chevron-left'));
     const next = h('button', { type: 'button', class: 'c4-ar', 'aria-label': 'Next', disabled: i < items.length - 1 ? null : '' }, ic('chevron-right'));
     prev.addEventListener('click', () => go(i - 1)); next.addEventListener('click', () => go(i + 1));
-    const del = canDelete(it) ? btn('Delete', { kind: 'quiet', icon: 'close', onClick: () => { close(); onDelete && onDelete(it); } }) : null;
+    /* Delete sits at the bottom left, away from Close, and asks first (the toast after it still has Undo) */
+    const del = canDelete(it) ? btn('Delete this reference', { kind: 'quiet', onClick: async () => {
+      close();
+      if (await confirm({ title: 'Delete ' + it.title + '?', text: 'It leaves Inspo and photos. You can undo it for a few seconds.', yes: 'Delete', tone: 'bad' })) onDelete && onDelete(it);
+    } }) : null;
     swap(root,
       h('div', { class: 'c4-lbt' }, h('div', { class: 't' }, h('b', null, it.title), h('span', null, it.kind === 'inspo' ? 'Layout inspo. Copy the layout only, in the brand colors.' : it.sub || 'Photo to use')),
         h('span', { class: 'ct' }, (i + 1) + ' of ' + items.length),
-        it.link ? h('a', { class: 'l7-btn quiet', href: it.link, target: '_blank', rel: 'noopener' }, 'Open the link', ic('external')) : null, del, x),
-      h('div', { class: 'c4-lbs' }, prev, h('figure', null, picture(it.file || { view: it.src }, it.title)), next));
+        it.link ? h('a', { class: 'l7-btn quiet', href: it.link, target: '_blank', rel: 'noopener' }, 'Open the link', ic('external')) : null, x),
+      h('div', { class: 'c4-lbs' }, prev, h('figure', null, picture(it.file || { view: it.src }, it.title)), next),
+      del ? h('div', { class: 'c4-lbf' }, del) : null);
     x.focus({ preventScroll: true });
   };
   root.addEventListener('click', e => { if (e.target === root || e.target.classList.contains('c4-lbs')) close(); });
@@ -107,7 +112,6 @@ export function openReview7({ sheet, card = {}, ad, canWrite = false, write, rer
     const mode = opts.some(o => o[0] === R.cmp) ? R.cmp : 'none';
     const notes = notesFor(s, r.ad);
     const onThis = notes.filter(n => n.file_id === f.id);
-    const open = notes.filter(n => !n.fixed && n.kind !== 'comment' ? true : !n.fixed && n.pinned).length;
     const meta = metaOf(s, card);
     const dec = decided(made());
     const c = { ...card, ...(s.card || {}) };
@@ -180,10 +184,11 @@ export function openReview7({ sheet, card = {}, ad, canWrite = false, write, rer
     const openN = notes.filter(n => !n.fixed).length;
     let acts = [];
     if (canWrite) {
-      const ask = btn('Ask for changes' + (openN ? ' (' + openN + ')' : ''), { disabled: !openN || R.busy, onClick: () => askChanges() });
+      const ask = btn('Ask for changes' + (openN ? ' (' + openN + ')' : ''), { disabled: !openN, onClick: () => askChanges() });
       ask.dataset.act = 'changes'; ask.title = openN ? 'Sends the open notes back to the maker' : 'Pin a note first';
       ask.append(h('kbd', { class: 'c4-kbd', 'aria-hidden': 'true' }, 'C'));
-      const yes = btn(r.status === 'approved' ? 'Approved' : 'Approve', { kind: 'yes', icon: r.status === 'approved' ? 'check' : null, disabled: R.busy || r.status === 'approved', onClick: () => approve() });
+      const yes = btn(r.status === 'approved' ? 'Approved' : 'Approve', { kind: r.status === 'approved' ? 'quiet' : 'yes', icon: r.status === 'approved' ? 'check' : null, disabled: r.status === 'approved', onClick: () => approve() });
+      if (R.busy) { yes.setAttribute('aria-busy', 'true'); ask.setAttribute('aria-busy', 'true'); }
       yes.dataset.act = 'approve';
       yes.append(h('kbd', { class: 'c4-kbd', 'aria-hidden': 'true' }, 'A'));
       acts = [ask, yes];

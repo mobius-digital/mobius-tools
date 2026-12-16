@@ -106,7 +106,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   addStyles('aipics7', AIPICS_CSS);
   addStyles('card4', CARD4_CSS);
   const ai = aiSection({ id: card.id, act: act || card.act_id, canWrite, onChange });
-  const sh = sheet({ title: 'Card ' + (card.num || ''), body: box, width: 820,
+  const sh = sheet({ title: card.title || 'Card ' + (card.num || ''), body: box, width: 820,
     onClose: () => { st.open = false; if (!st.leaving && query().get('card') === card.id) setParam('card', null); } });
   if (sh.el) sh.el.classList.add('b7p-sheet');
   sh.leave = () => { st.leaving = true; sh.close(true); };
@@ -258,7 +258,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   /* what the card waits on, in words (the prototype's next step line) */
   function nextStep(s, c, waiting) {
     const rows = adRows(s, c), todo = rows.filter(r => !r.made).length;
-    const fix = rows.reduce((n, r) => n + (r.made ? notesFor(s, r.ad).filter(x => !x.fixed && x.kind !== 'comment').length : 0), 0);
+    const fix = rows.reduce((n, r) => n + (r.made ? notesFor(s, r.ad).filter(x => !x.fixed && x.pinned).length : 0), 0);
     const who = c.owner || c.assignee || 'the maker';
     if (c.board === 'review') return waiting.length ? plural(waiting.length, 'ad') + ' waiting on review' : 'Every ad reviewed';
     if (c.board === 'making') return fix ? plural(fix, 'note') + ' to fix, with ' + who : todo ? plural(todo, 'ad') + ' still to make, with ' + who : 'Made. Upload sends it to review.';
@@ -337,7 +337,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     const fmt = (s.brief && s.brief.format) || c.format || '';
     const dot = () => h('span', { class: 'sep', 'aria-hidden': 'true' }, '·');
     return h('div', { class: 'b7p-head' },
-      h('div', { class: 'b7p-crumb' }, h('b', null, brandName || c.brand || 'Brand'), fmt ? [dot(), h('span', null, fmt)] : null, mark(c, today)),
+      h('div', { class: 'b7p-crumb' }, h('b', null, brandName || c.brand || 'Brand'), c.num ? [dot(), h('span', null, '#' + c.num)] : null, fmt ? [dot(), h('span', null, fmt)] : null, mark(c, today)),
       ta);
   }
 
@@ -363,11 +363,13 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
       { label: 'Nobody yet', checked: !owner, onPick: () => owner && run(null, 'prod.field', { id, owner: '' }, 'Nobody has it now.') }] }) }));
     /* the due date: the date field opens the calendar; a late card says so in red, in words */
     const late = isLate(c) && c.due ? Math.max(1, Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(c.due + 'T12:00:00Z')) / 864e5)) : 0;
+    const dueText = c.due ? shortDay(c.due) : '';
     if (canWrite) {
-      const inp = h('input', { type: 'date', class: 'c4-date' + (late ? ' late' : ''), value: c.due || '', 'aria-label': 'Due date' + (late ? ', ' + late + ' days late' : '') });
-      inp.addEventListener('change', () => { if (inp.value !== (c.due || '')) run(null, 'prod.field', { id, due: inp.value }, inp.value ? 'Due ' + shortDay(inp.value) + '.' : 'Due date cleared.'); });
-      row('Due date', [inp, late ? h('span', { class: 'c4-late' }, late + (late === 1 ? ' day late' : ' days late')) : null]);
-    } else row('Due date', h('span', { class: 'c4-fv ro' + (late ? ' late' : '') }, c.due ? shortDay(c.due) + (late ? ', ' + late + ' days late' : '') : 'No date'));
+      const inp = dateBehind(c.due || '', v => { if (v !== (c.due || '')) run(null, 'prod.field', { id, due: v }, v ? 'Due ' + shortDay(v) + '.' : 'Due date cleared.'); });
+      const b = fv([dueText || quiet('Add a date'), late ? h('span', { class: 'c4-late' }, late + (late === 1 ? ' day late' : ' days late')) : null], { label: 'Due date, ' + (dueText || 'none') + (late ? ', ' + late + ' days late' : '') + '. Change', cls: late ? 'late' : '', onClick: () => openPicker(inp) });
+      b.removeAttribute('aria-haspopup');
+      row('Due date', h('span', { class: 'c4-datew' }, b, inp));
+    } else row('Due date', h('span', { class: 'c4-fv ro' + (late ? ' late' : '') }, dueText ? dueText + (late ? ', ' + late + ' days late' : '') : 'No date'));
     row('Priority', fv(m.priority ? [priorityMark(m.priority), m.priority] : quiet('None'), { label: 'Priority, ' + (m.priority || 'none'), onClick: b => menu7(b, { title: 'Priority', items: [
       ...PRIORITIES.map(p => ({ label: p, checked: p === m.priority, onPick: () => p !== m.priority && setM('priority', p, 'Priority ' + p + '.') })),
       { label: 'None', checked: !m.priority, onPick: () => m.priority && setM('priority', '', 'Priority cleared.') }] }) }));
@@ -377,9 +379,10 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     row('Type', fv(fmt || quiet('Pick a type'), { label: 'Type, ' + (fmt || 'not set'), onClick: b => menu7(b, { title: 'Type', items: FORMATS.map(f => ({ label: f, checked: f === fmt, onPick: () => f !== fmt && run(null, 'prod.field', { id, format: f }, 'Type set to ' + f + '.') })) }) }));
     if (c.board === 'ready' || c.board === 'scheduled' || c.launch_on) {
       if (canWrite) {
-        const li = h('input', { type: 'date', class: 'c4-date', value: c.launch_on || '', 'aria-label': 'Goes live' });
-        li.addEventListener('change', () => { if (li.value !== (c.launch_on || '')) run(null, 'prod.field', { id, launch_on: li.value }, li.value ? 'Goes live ' + shortDay(li.value) + '.' : 'Launch date cleared.'); });
-        row('Goes live', li);
+        const li = dateBehind(c.launch_on || '', v => { if (v !== (c.launch_on || '')) run(null, 'prod.field', { id, launch_on: v }, v ? 'Goes live ' + shortDay(v) + '.' : 'Launch date cleared.'); });
+        const b = fv(c.launch_on ? shortDay(c.launch_on) : quiet('Add a date'), { label: 'Goes live, ' + (c.launch_on ? shortDay(c.launch_on) : 'no date') + '. Change', onClick: () => openPicker(li) });
+        b.removeAttribute('aria-haspopup');
+        row('Goes live', h('span', { class: 'c4-datew' }, b, li));
       } else row('Goes live', h('span', { class: 'c4-fv ro' }, shortDay(c.launch_on) || 'No date'));
     }
     if (showsResult(c, m)) {
@@ -394,6 +397,13 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     row('Watching', fv(m.watch.length ? [...m.watch.slice(0, 3).map(n => photoOf(n, photos, 20)), m.watch.map(n => String(n).split(/\s+/)[0]).join(', ')] : quiet('Nobody'), { label: 'Watching, ' + (m.watch.join(', ') || 'nobody'), onClick: b => menu7(b, { title: 'Watchers get every update', multi: true, items: people.map(n => ({ label: n, checked: m.watch.includes(n), onPick: () => setM('watch', m.watch.includes(n) ? m.watch.filter(x => x !== n) : [...m.watch, n], m.watch.includes(n) ? n + ' stopped watching.' : n + ' is watching.') })) }) }));
     return grid;
   }
+  /* a date shown in words ("Dec 4"), the browser's own picker behind it */
+  function dateBehind(value, onPick) {
+    const inp = h('input', { type: 'date', class: 'c4-datein', value, tabindex: '-1', 'aria-hidden': 'true' });
+    inp.addEventListener('change', () => onPick(inp.value));
+    return inp;
+  }
+  function openPicker(inp) { try { inp.showPicker(); } catch { inp.focus(); inp.click(); } }
   /* a one-line field you edit in place: click, type, Enter saves, Escape leaves it */
   function textField(m, key, ph, label) {
     if (st.editMeta === key && canWrite) {
