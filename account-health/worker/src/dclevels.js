@@ -74,3 +74,43 @@ export function nudgeText(kind, first, brand, ch) {
   if (kind === 'day14') return `Hey ${first}, it's been two weeks and we haven't seen your first ${brand} video yet. Free restocks start once you post, and you can start anytime. Pick one idea in ${link(ch, 'this-week')}, film it on your phone, post it with your link and upload the same video to Trybe. Stuck on something? Ask in ${link(ch, 'questions')}.`;
   return `Hey ${first}! Your ${brand} sample should be with you by now. Ready for your first video? Pick one idea in ${link(ch, 'this-week')}, film it on your phone, post it with your link, then upload the same video to Trybe. Want notes before you post? Drop it in ${link(ch, 'feedback-before-upload')} and we'll get back to you within a day.`;
 }
+
+/* CROSS PROMPTS (Cole 2026-12-16, "Yes, build it"): one server for Trybe creators and GoAffPro affiliates, so each side
+ * gets ONE DM inviting them to the other program. A Trybe creator who is not a GoAffPro affiliate gets the affiliate
+ * sign-up; an affiliate (joined with their GoAffPro email, source 'goaffpro') gets the Trybe program. Once per person,
+ * CROSS_DAYS after they joined (after the day 3 nudge, so two DMs never land the same day), at most CROSS_CAP a day.
+ * Off until the brand's discord doc has `cross: true` (Cole approves the words first) and the link for that side. */
+export const CROSS_DAYS = 7, CROSS_CAP = 25;
+const normName = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[^a-z ]/g, '').replace(/\s+/g, ' ').trim();
+/** Is this member a GoAffPro affiliate? By email when we have it, else the exact full name (two words or more). */
+export function isAffiliate(m, affs) {
+  if (!affs) return null;   // GoAffPro not read: unknown
+  const e = String(m.email || '').toLowerCase();
+  if (e && affs.emails.has(e)) return true;
+  const n = normName(m.name);
+  return n.split(' ').length >= 2 && affs.names.has(n);
+}
+/** Lookup sets from GoAffPro's affiliate list. */
+export function affSets(list) {
+  const emails = new Set(), names = new Set();
+  for (const a of list || []) {
+    if (a.email) emails.add(String(a.email).toLowerCase());
+    const n = normName(a.name || [a.first_name, a.last_name].filter(Boolean).join(' '));
+    if (n.split(' ').length >= 2) names.add(n);
+  }
+  return { emails, names };
+}
+/** Which cross prompt is due: 'affiliate' (a Trybe creator, invite to GoAffPro), 'trybe' (an affiliate, invite to
+ *  Trybe) or null. links = { affiliate, trybe }; affs = affSets(...) or null when GoAffPro could not be read. */
+export function crossDue(m, today, links, affs) {
+  if (m.crossed_at || !m.joined_at) return null;
+  const age = Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(String(m.joined_at).slice(0, 10) + 'T12:00:00Z')) / 864e5);
+  if (age < CROSS_DAYS) return null;
+  if (m.source === 'goaffpro' || /^gap_/.test(m.creator_id || '')) return links.trybe ? 'trybe' : null;
+  if (!links.affiliate || isAffiliate(m, affs) !== false) return null;   // affiliate already, or we cannot tell
+  return 'affiliate';
+}
+export function crossText(kind, first, brand, links, ch) {
+  if (kind === 'trybe') return `Hey ${first}! Thanks for being a ${brand} affiliate. One more way to get paid for the same video: join the ${brand} program on Trybe. You get a free sample, and the videos we approve run as ${brand} ads, so you earn on those sales too. Post it with your link, upload the same video to Trybe, get paid twice. Join here: ${links.trybe}\nTrybe uploads also count toward your level. Questions? Ask in ${link(ch, 'questions')}.`;
+  return `Hey ${first}! Quick one: ${brand} also has an affiliate program. You get your own link and earn on every sale from it, plus a discount code for you and your friends. Post the videos you make for Trybe with your link and you get paid twice for the same video. Sign up here: ${links.affiliate}\nAlready signed up? Ignore this one. Questions? Ask in ${link(ch, 'questions')}.`;
+}

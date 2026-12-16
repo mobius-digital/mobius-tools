@@ -24,7 +24,7 @@ import { frameApi } from './frame.js';
 import { frameProject } from './stratmake.js';
 import { gall, metaActs as metaAccounts } from './metawrite.js';
 import { jobOn, featureOn } from './jobflags.js';
-import { LEVELS, LEVEL_NAME, BOOST_CHANNEL, LEVELUP_CHANNEL, SETUP_CHANNEL, levelFor, nextLevel, boostDays, memberCounts, nudgeDue, levelUpText, levelDownText, nudgeText } from './dclevels.js';
+import { LEVELS, LEVEL_NAME, BOOST_CHANNEL, LEVELUP_CHANNEL, SETUP_CHANNEL, levelFor, nextLevel, boostDays, memberCounts, nudgeDue, levelUpText, levelDownText, nudgeText, crossDue, crossText, affSets, CROSS_CAP } from './dclevels.js';
 
 const API = 'https://api.jointrybe.com/v1';
 export const STALE_DAYS = 3, REBOOK_DAYS = 14, WINDOW_DAYS = 30, REBOOK_MIN_ORDERS = 2;
@@ -1400,7 +1400,7 @@ async function ensureDcTables(env) {
   for (const c of ['email TEXT', 'tries INTEGER']) await env.DB.prepare(`ALTER TABLE p_dc_join ADD COLUMN ${c}`).run().catch(() => {});
   await env.DB.prepare(`ALTER TABLE p_dc_member ADD COLUMN welcomed_at TEXT`).run().catch(() => {});
   /* Posting levels (dclevels.js, 2026-12-08) and GoAffPro members (creator_id 'gap_<affiliate id>', source 'goaffpro'). */
-  for (const c of ['level TEXT', 'level_at TEXT', 'nudged_at TEXT', 'nudged14_at TEXT', 'source TEXT', 'email TEXT'])
+  for (const c of ['level TEXT', 'level_at TEXT', 'nudged_at TEXT', 'nudged14_at TEXT', 'source TEXT', 'email TEXT', 'crossed_at TEXT'])
     await env.DB.prepare(`ALTER TABLE p_dc_member ADD COLUMN ${c}`).run().catch(() => {});
 }
 /* ---------- GoAffPro (Party Patch's affiliate app, 2026-12-08) ----------
@@ -1426,6 +1426,21 @@ export async function gapAffiliateByEmail(env, act, email, { strict = false } = 
   const j = await gapGet(key, `/admin/affiliates?email=${encodeURIComponent(e)}&fields=${GAP_FIELDS}`).catch(err => { if (strict) throw err; return null; });
   const a = ((j && j.affiliates) || []).find(x => String(x.email || '').toLowerCase() === e && (!x.status || x.status === 'approved'));
   return a ? { id: String(a.id), name: a.name || [a.first_name, a.last_name].filter(Boolean).join(' ') || e.split('@')[0], email: e } : null;
+}
+/** Every approved affiliate (id, name, email), paged by since_id like the orders read. null = not connected or GoAffPro failed. */
+export async function gapAllAffiliates(env, act) {
+  const key = await gapKey(env, act); if (!key) return null;
+  const out = []; let sinceId = 0;
+  try {
+    for (let page = 0; page < 40; page++) {
+      const j = await gapGet(key, `/admin/affiliates?fields=${GAP_FIELDS}&limit=250${sinceId ? `&since_id=${sinceId}` : ''}`);
+      const rows = (j && j.affiliates) || [];
+      out.push(...rows.filter(a => !a.status || a.status === 'approved'));
+      if (rows.length < 250) break;
+      const next = Math.max(...rows.map(a => +a.id || 0)); if (!next || next <= sinceId) break; sinceId = next;
+    }
+  } catch { return null; }
+  return out;
 }
 async function brandBySlug(env, slug) {
   return env.DB.prepare(`SELECT act_id, slug, display_name FROM p_amb_brand WHERE slug = ?1`).bind(slug).first().catch(() => null);
@@ -1561,9 +1576,10 @@ async function claimFinish(env, d, b, state, cid) {
   if (taken && taken.discord_id !== j.discord_id) return html(pageHtml('Join', '<h1>That profile is already linked</h1><p>Message the team in Trybe and we will sort it.</p>'), 409);
   const add = await fetch(`${DC_API}/guilds/${dcd.guild_id}/members/${j.discord_id}`, { method: 'PUT', headers: { Authorization: `Bot ${tok}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ access_token: j.token }) });
   if (!add.ok && add.status !== 204) return html(pageHtml('Join', `<h1>Discord said no (${add.status})</h1><p>Try again in a minute. If it keeps happening, message the team in Trybe.</p>`), 502);
-  await env.DB.prepare(`INSERT INTO p_dc_member (act_id, creator_id, discord_id, username, name, joined_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
-    ON CONFLICT(act_id, creator_id) DO UPDATE SET discord_id = excluded.discord_id, username = excluded.username, name = excluded.name, removed_at = NULL, reason = NULL, warned_at = NULL`)
-    .bind(b.act_id, cid, j.discord_id, j.username, c.name || null, new Date().toISOString()).run();
+  /* email = the verified Discord email when GoAffPro was connected at sign-in (cross prompts match it, 2026-12-16). */
+  await env.DB.prepare(`INSERT INTO p_dc_member (act_id, creator_id, discord_id, username, name, joined_at, email) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+    ON CONFLICT(act_id, creator_id) DO UPDATE SET discord_id = excluded.discord_id, username = excluded.username, name = excluded.name, email = COALESCE(NULLIF(excluded.email, ''), email), removed_at = NULL, reason = NULL, warned_at = NULL`)
+    .bind(b.act_id, cid, j.discord_id, j.username, c.name || null, new Date().toISOString(), j.email || null).run();
   await giveNewRole(env, b.act_id, dcd, tok, j.discord_id, cid).catch(() => {});
   await env.DB.prepare(`DELETE FROM p_dc_join WHERE state = ?1`).bind(state).run();
   const setup = dcd.levels && dcd.channels && dcd.channels[SETUP_CHANNEL];
@@ -1714,7 +1730,11 @@ export async function discordLevels(env, d, act, { dry = true, today } = {}) {
     await putSetting(env, `discordLevelsStart:${act}`, start);
   }
   const startDay = start || today;
-  const out = { act, today, dry, members: members.length, up: [], down: [], nudge: [], counts: { new: 0, active: 0, featured: 0 }, errors: [] };
+  /* Cross prompts (dclevels.js): GoAffPro is read once a run, only when a Trybe member could be due. */
+  const links = { affiliate: dcd.affiliate_link || '', trybe: dcd.trybe_link || '' };
+  const affs = links.affiliate ? await gapAllAffiliates(env, act).then(l => l ? affSets(l) : null).catch(() => null) : null;
+  let crossSent = 0;
+  const out = { act, today, dry, members: members.length, up: [], down: [], nudge: [], cross: [], cross_on: !!dcd.cross, cross_links: { affiliate: !!links.affiliate, trybe: !!links.trybe }, goaffpro_read: !!affs, counts: { new: 0, active: 0, featured: 0 }, errors: [] };
   for (const m of members) {
     const mine = subs.filter(s => s.creator_id === m.creator_id);
     const live = new Set(mine.filter(s => s.status === 'approved' && liveTid.has(s.trybe_id)).map(s => s.trybe_id)).size;
@@ -1746,6 +1766,16 @@ export async function discordLevels(env, d, act, { dry = true, today } = {}) {
         if (!dry) {
           await dmSay(tok, m.discord_id, nudgeText(due, firstName(m.name), brand, dcd.channels));
           await env.DB.prepare(`UPDATE p_dc_member SET ${due === 'day14' ? 'nudged14_at' : 'nudged_at'} = ?3 WHERE act_id = ?1 AND creator_id = ?2`).bind(act, m.creator_id, today).run();
+        }
+      }
+      /* One cross prompt per person, never on a day they got a nudge, CROSS_CAP a day; sends only with `cross` on. */
+      const cross = !due ? crossDue(m, today, links, affs) : null;
+      if (cross) {
+        out.cross.push({ ...row, cross });
+        if (!dry && dcd.cross && crossSent < CROSS_CAP) {
+          crossSent++;
+          if (await dmSay(tok, m.discord_id, crossText(cross, firstName(m.name), brand, links, dcd.channels)))
+            await env.DB.prepare(`UPDATE p_dc_member SET crossed_at = ?3 WHERE act_id = ?1 AND creator_id = ?2`).bind(act, m.creator_id, today).run();
         }
       }
     } catch (e) { out.errors.push(`${m.name || m.creator_id}: ${e.message}`); }
@@ -2192,6 +2222,31 @@ export async function handleTrybe(request, env, url, path, json, h) {
     if (path === '/api/trybe/discord-sync') return json(await trybeDiscordSync(env, d, act, { dry: request.method === 'GET' || !!b.dry }));
     /* Posting levels (dclevels.js, 2026-12-08): GET = what today's run would do, POST = run it now. */
     if (path === '/api/trybe/discord-levels') return json(await discordLevels(env, d, act, { dry: request.method !== 'POST' || !!b.dry }));
+    /* Cross prompts (2026-12-16): GET = the switch, the links, the exact words and who is due; PUT {on, affiliate_link,
+       trybe_link} = Cole only (it DMs real people). Sends happen in the 10am levels run. */
+    if (path === '/api/trybe/cross') {
+      if (client) return json({ error: 'That part is the Mobius team' + "'" + 's.' }, 403);
+      const dcd = await dcDoc(env, act);
+      if (!dcd) return json({ error: 'This brand has no creator Discord.' }, 404);
+      if (request.method === 'PUT') {
+        const owner = String(env.OWNER_EMAIL || d.ownerEmail || '').toLowerCase();
+        if (!owner || String(email || '').toLowerCase() !== owner) return json({ error: 'Only Cole can change the cross prompts.' }, 403);
+        for (const k of ['affiliate_link', 'trybe_link']) if (typeof b[k] === 'string') {
+          const l = b[k].trim();
+          if (l && !/^https:\/\/\S+$/i.test(l)) return json({ error: 'Links must start with https://' }, 400);
+          dcd[k] = l;
+        }
+        if (typeof b.on === 'boolean') dcd.cross = b.on;
+        await dcSave(env, act, dcd);
+      }
+      const brand = (await env.DB.prepare(`SELECT display_name FROM p_amb_brand WHERE act_id = ?1`).bind(act).first().catch(() => null))?.display_name || 'the brand';
+      const links = { affiliate: dcd.affiliate_link || '', trybe: dcd.trybe_link || '' };
+      const sample = { affiliate: links.affiliate || '<affiliate sign-up link>', trybe: links.trybe || '<Trybe program link>' };
+      const plan = await discordLevels(env, d, act, { dry: true });
+      return json({ act, on: !!dcd.cross, affiliate_link: links.affiliate, trybe_link: links.trybe, goaffpro: !!(await gapKey(env, act)),
+        texts: { affiliate: noDash(crossText('affiliate', 'Lucy', brand, sample, dcd.channels)), trybe: noDash(crossText('trybe', 'Lucy', brand, sample, dcd.channels)) },
+        due: plan.cross || [], goaffpro_read: !!plan.goaffpro_read, skipped: plan.skipped || null });
+    }
     /* GoAffPro (2026-12-08): GET = connected or not; PUT {token} = save the brand's API key after one real call. The key
        is never sent back. DELETE = forget it. */
     if (path === '/api/trybe/goaffpro') {
