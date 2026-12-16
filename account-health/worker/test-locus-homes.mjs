@@ -14,6 +14,7 @@ import { plansView, planFromLocus, DAY_TYPES } from './src/checkin.js';
 import { _test as mw, weekPlanMissing } from './src/mywork.js';
 import { pullSuggestions, pullTasks, keepTasks, handleMeetings, confirm, PULL_MAX } from './src/meetings.js';
 import { featureOn, cleanFeatures, FEATURES, _resetFlags } from './src/jobflags.js';
+import { _resetEnsured } from './src/actions.js';
 
 const { isPerson, handleMyWork } = mw;
 let db;
@@ -28,7 +29,7 @@ const prep = sql => {
 };
 const env = { DB: { prepare: prep, batch: async l => Promise.all(l.map(s => s.run())) }, OWNER_EMAIL: 'owner@agency.example' };
 function fresh() {
-  db = new DatabaseSync(':memory:'); _resetFlags();
+  db = new DatabaseSync(':memory:'); _resetFlags(); _resetEnsured();
   db.exec(`CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT)`);
 }
 const setS = (k, v) => db.prepare(`INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(k, typeof v === 'string' ? v : JSON.stringify(v));

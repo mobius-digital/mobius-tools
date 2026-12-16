@@ -803,9 +803,14 @@ export function planDays(today, hour) {
   const weekend = weekday(today) === 0 || weekday(today) === 6;
   return { today, tomorrow: weekend ? workdayOf(today) : tomorrow, can_plan_tomorrow: weekend || hour >= PLAN_TOMORROW_HOUR };
 }
+/** The Central hour from the deps, or the clock when the deps carry none. */
+export const hourOf = d => (typeof d?.centralHour === 'function' ? d.centralHour() : centralHourNow());
+function centralHourNow() {
+  return Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hour: 'numeric', hourCycle: 'h23' }).format(new Date())) % 24;
+}
 function checkDate(d, date) {
   const today = d.centralDate();
-  const days = planDays(today, d.centralHour());
+  const days = planDays(today, hourOf(d));
   const want = date || today;
   if (want === today) return want;
   if (want === days.tomorrow) { if (!days.can_plan_tomorrow) throw Object.assign(new Error('You can plan tomorrow from 3pm.'), { status: 400 }); return want; }

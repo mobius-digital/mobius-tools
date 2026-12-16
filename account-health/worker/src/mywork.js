@@ -48,7 +48,7 @@ import { houseMessage } from './house.js';
 import { monthPlanned } from './goalplan.js';
 import { listActions, ROSTER } from './actions.js';
 import { listBoard } from './production.js';
-import { DEFAULT_PEOPLE, plansToday, planFromLocus, wrapFromLocus, planDays } from './checkin.js';
+import { DEFAULT_PEOPLE, plansToday, planFromLocus, wrapFromLocus, planDays, hourOf } from './checkin.js';
 import { featureOn } from './jobflags.js';
 import { permalink } from './slackindex.js';
 import { onboardLines, lineFor, myWorkItem } from './onboard.js';
@@ -425,7 +425,7 @@ export async function handleMyWork(request, env, url, path, json, d) {
        Slack form (settings checkin:<date>). */
     if (path === '/api/mywork/plans' && request.method === 'GET') {
       /* 2026-12-15 (tasks v2): ?date= reads another day (tomorrow's plans, from 3pm); the answer says which days can be planned */
-      const days = planDays(d.centralDate(), d.centralHour());
+      const days = planDays(d.centralDate(), hourOf(d));
       const q = url.searchParams.get('date');
       const date = /^\d{4}-\d{2}-\d{2}$/.test(q || '') ? q : days.today;
       const v = await plansToday(env, d, { date });

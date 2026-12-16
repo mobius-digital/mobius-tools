@@ -62,6 +62,8 @@ const SQL = [
   `CREATE INDEX IF NOT EXISTS p_action_open ON p_action (status, act_id, due)`,
 ];
 let ensured = false;
+/** Tests that swap in a fresh database call this so the tables are made again. */
+export const _resetEnsured = () => { ensured = false; };
 export async function ensureActions(env) {
   if (ensured) return;
   for (const s of SQL) await env.DB.prepare(s).run();
