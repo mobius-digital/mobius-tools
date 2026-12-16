@@ -5,15 +5,19 @@
    login gets only the live ones, without who made them or how often they were opened (the worker and brandguard filter
    it; "See as client" filters here the same way).
    2026-12-14 (later, Cole: "why don't these show up in the app, what happened to the sidebar?"): Open shows the page
-   INSIDE the app (#/reports/documents?doc=<token>), sidebar and all, in the same sandboxed frame r.html uses (scripts
-   run, no access to the app session). The public link stays for people with no login: Copy link. Opening in the app
-   reads /api/client-page/:token?count=0, so the team looking does not add to "Opened".
+   INSIDE the app (#/reports/documents?doc=<token>), sidebar and all.
+   2026-12-16 (Cole: "why is it bordered around something, why not just show the page", "full screen takes you away"):
+   the open page is kit/docview.js, a layer that fills everything right of the menu, with full screen inside the app.
+   This file is the list, and it draws behind an open page so Back is instant. The list shows each page as a
+   picture of its own top (previewDoc), so it is found by look as well as by name. The public link stays for people with
+   no login: Copy link. Opening in the app does not add to "Opened".
    Writes: Turn off (team only) = POST /api/client-page/revoke { token }. The link then shows "This page is not
    available". Pushing a page again under the same slug turns it back on. */
 
-import { h } from '../../kit/v7-dom.js';
+import { h, ic } from '../../kit/v7-dom.js';
 import { addStyles } from '../../kit.js';
-import { card, table7, btn, stateBox, stateChip, toast7, relTime, skeleton7 } from '../../kit/v7.js';
+import { btn, stateBox, toast7, relTime } from '../../kit/v7.js';
+import { docOfHash, docOfQuery, pageDoc, whenOf, dayOf, openDoc, warmDoc, previewDoc, hashWith, closeDoc, docOpen, nameDoc } from '../../kit/docview.js';
 import { confirm } from '../../kit/overlay.js';
 import { load, enc } from '../../reads.js';
 import { write } from '../../write.js';
@@ -23,9 +27,7 @@ import { isSample } from '../../data.js';
 import { isClientView } from '../plan/model.js';
 import { hashQuery, setParams } from '../plan/style.js';
 
-/** D1 time ('2026-12-14 15:02:11', UTC) -> a Date. */
-export const whenOf = s => (s ? new Date(String(s).replace(' ', 'T') + (/[zZ]|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')) : null);
-const day = s => { const d = whenOf(s); return d && !isNaN(d) ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '-'; };
+const day = s => dayOf(s) || '-';
 
 /** The rows a viewer sees. client: live pages only, no opens. Newest change first. Pure. */
 export function docRows(pages, { client = false } = {}) {
@@ -40,12 +42,12 @@ export function docRows(pages, { client = false } = {}) {
 /** The one sentence under the title. Pure. */
 export function docSay(rows, { client = false, brand = 'this brand' } = {}) {
   const live = rows.filter(r => r.live);
-  if (!rows.length) return client ? 'Nothing here yet. When your team makes a page for you, its link shows here.' : `No pages made for ${brand} yet.`;
-  const n = live.length, pages = n === 1 ? '1 page' : `${n} pages`;
-  if (client) return `${pages} made for you, each on its own link.`;
+  if (!rows.length) return client ? 'Nothing here yet. When your team makes a page for you, its link shows here.' : `No documents made for ${brand} yet.`;
+  const n = live.length, docs = n === 1 ? '1 document' : `${n} documents`;
+  if (client) return `${docs} made for you.`;
   const opens = live.reduce((t, r) => t + (r.views || 0), 0);
   const off = rows.length - n;
-  return `${pages} live, opened ${opens === 1 ? 'once' : opens + ' times'}${off ? `, ${off} turned off` : ''}.`;
+  return `${docs} live, opened ${opens === 1 ? 'once' : opens + ' times'}${off ? `, ${off} turned off` : ''}.`;
 }
 
 /* the sample world's pages (?sample=1), so the tab can be reviewed with no login */
@@ -56,80 +58,82 @@ const SAMPLE_PAGES = [
 ];
 
 const CSS = `
-.rp7-doc .l7-tbl td.act { white-space: nowrap; text-align: right; }
-.rp7-doc .l7-tbl td.act .l7-btn + .l7-btn { margin-left: 6px; }
-.rp7-doc .doc-sub { display: block; font-size: 12px; color: var(--muted); font-weight: 400; margin-top: 2px; }
-.rp7-doc .doc-t { color: inherit; text-decoration: none; font-weight: 600; }
-.rp7-doc .doc-t:hover { text-decoration: underline; text-underline-offset: 3px; }
-.rp7-doc .doc-note { font-size: 13px; color: var(--muted); padding: 4px 16px 14px; margin: 0; }
-.rp7-view { display: grid; gap: 12px; }
-.rp7-view .vw-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.rp7-view .vw-t { flex: 1 1 240px; min-width: 0; }
-.rp7-view .vw-t b { display: block; font-family: var(--display); font-size: 20px; font-weight: 600; letter-spacing: -.01em; line-height: 1.2; }
-.rp7-view .vw-t small { color: var(--muted); font-size: 12.5px; }
-.rp7-view iframe { display: block; width: 100%; height: calc(100dvh - 170px); min-height: 520px; border: 0; border-radius: 16px;
-  background: var(--bg); box-shadow: var(--sh-1); }
+.rp7-doc .doc-say { margin: 0 0 16px; font-size: 14px; line-height: 20px; color: var(--ink-2); max-width: 72ch; }
+.rp7-doc .doc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), min(100%, 460px))); gap: 20px; margin: 0; padding: 0; list-style: none; }
+.rp7-doc .doc-one { position: relative; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line), var(--sh-tile); transition: box-shadow .16s ease; }
+.rp7-doc .doc-one .doc-pic { border-bottom: 1px solid var(--line); }
+.rp7-doc .doc-cap { flex: 1; padding: 14px 16px 2px; }
+.rp7-doc .doc-cap h2 { margin: 0; font: 600 19px/24px var(--display); letter-spacing: -.01em; color: var(--ink); text-wrap: balance; }
+.rp7-doc .doc-cap h2 a { color: inherit; text-decoration: none; }
+/* the whole tile opens the page: the name's link covers it, the tile's own buttons sit on top */
+.rp7-doc .doc-cap h2 a::after { content: ''; position: absolute; inset: 0; border-radius: 16px; }
+.rp7-doc .doc-cap h2 a:focus-visible { outline: none; }
+.rp7-doc .doc-cap h2 a:focus-visible::after { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (hover: hover) { .rp7-doc .doc-one:has(h2 a:hover) { box-shadow: 0 0 0 1.5px var(--ember), var(--sh-tile); } }
+.rp7-doc .doc-cap p { margin: 4px 0 0; font-size: 13px; line-height: 19px; color: var(--ink-2); }
+.rp7-doc .doc-do { position: relative; z-index: 1; display: flex; justify-content: space-between; gap: 4px; padding: 6px 6px 8px; pointer-events: none; }
+.rp7-doc .doc-do .l7-btn { pointer-events: auto; min-height: 40px; min-width: 44px; }
+/* the card takes its page's ground (docview.js), so the picture's fade runs into the name */
+.rp7-doc .doc-one[data-ink] .doc-pic { border-bottom-color: transparent; }
+.rp7-doc .doc-do .doc-offb { color: var(--muted); }
+.rp7-doc .doc-off { margin: 32px 0 0; max-width: 760px; }
+/* a dark card on a light list keeps an edge like the others */
+.rp7-doc .doc-one[data-ink="light"] { box-shadow: 0 0 0 1px rgba(20, 16, 12, .14), inset 0 0 0 1px rgba(255, 255, 255, .1), var(--sh-tile); }
+.rp7-doc .doc-off h2 { margin: 0 0 4px; font: 600 15px/22px var(--sans); color: var(--ink); }
+.rp7-doc .doc-off > p { margin: 0 0 8px; font-size: 13px; line-height: 19px; color: var(--ink-2); }
+.rp7-doc .doc-off ul { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.rp7-doc .doc-off li { display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; color: var(--ink); }
+.rp7-doc .doc-off li .ic { width: 16px; height: 16px; align-self: center; color: var(--muted); }
+.rp7-doc .doc-off li span { font-size: 13px; color: var(--ink-2); }
 `;
 
-/* The doc to show, from the hash (?doc=<32 hex>). Pure on its input. */
-export const docOfQuery = q => { const t = new URLSearchParams(String(q || '')).get('doc') || ''; return /^[a-f0-9]{32}$/.test(t) ? t : null; };
-
-/* A page written for the artifact frame may be a fragment: give it a standards document. Links that leave the page
-   open in a new tab (the sandbox blocks them in place); in-page #jumps scroll by hand. Same as profit/r.html. */
-const LINKS = '<script>document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(!a)return;const h=a.getAttribute("href");if(h.startsWith("#")){e.preventDefault();const t=h.length>1&&document.getElementById(decodeURIComponent(h.slice(1)));if(t)t.scrollIntoView();}else a.target="_blank"},true)<\/script>';
-export const pageDoc = html => (/^\s*<!doctype/i.test(html) ? String(html).replace(/<head[^>]*>/i, m => m + LINKS)
-  : '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + LINKS + html);
+/* The page itself is kit/docview.js: one layer that fills everything right of the menu. */
+export { docOfQuery, pageDoc, whenOf };
 
 async function copyLink(r) {
   try { await navigator.clipboard.writeText(new URL(r.url, location.href).href); toast7({ text: 'Link copied. Anyone with it can open the page, no sign in.' }); }
   catch { toast7({ text: 'Could not copy. The link: ' + r.url }); }
 }
 
-/** One page, inside the app. */
-async function viewer(el, ctx, d, r) {
-  addStyles('rp7-doc', CSS);
-  const back = () => { setParams({ doc: null }); render(el, ctx, d); };
-  const frame = h('div', null, skeleton7('rows', { n: 6 }));
-  const page = h('div', { class: 'l7 rp7-view' },
-    h('div', { class: 'vw-bar' },
-      btn('All documents', { kind: 'quiet', onClick: back }),
-      h('span', { class: 'vw-t' }, h('b', null, r.name), h('small', null, 'Updated ' + day(r.updated))),
-      r.url ? btn('Copy link', { kind: 'quiet', onClick: () => copyLink(r) }) : null,
-      r.url ? h('a', { class: 'l7-btn', href: r.url, target: '_blank', rel: 'noopener noreferrer' }, h('span', null, 'Full screen')) : null),
-    frame);
-  el.replaceChildren(page);
-  const got = isSample() ? { data: { title: r.name, html: '<p style="font:16px system-ui;padding:24px">Sample page.</p>' } }
-    : await load(`/api/client-page/${enc(r.token)}?count=0`, 'profit', { fresh: true });
-  if (!page.isConnected) return;
-  if (!got.data || !got.data.html) { frame.replaceChildren(stateBox({ kind: 'error', title: 'This page did not open', text: 'Try again, or use Full screen.' })); return; }
-  const f = h('iframe', { title: r.name, sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads' });
-  f.srcdoc = pageDoc(got.data.html);
-  frame.replaceChildren(f);
-}
-
 const viewerIsClient = ctx => !!(isClientView({ session: ctx.session || session(), query: hashQuery(), sample: isSample() }) || clientView() || (session() || {}).role === 'client');
+
+/* An open page that is not a live page of this brand (a link from another brand, or one just turned off): the list, said
+   plainly. A page pushed a moment ago is not in a kept list yet, so the list is read again before saying so; a list
+   that could not be read closes nothing. */
+let checked = null;
+async function checkOpen(ctx, rows, client) {
+  const at = docOfHash(location.hash), has = list => list.some(r => r.token === at.token && r.live);
+  if (!at || isSample() || has(rows) || checked === at.token) return;
+  checked = at.token;
+  const r = await load(`/api/client-pages?act=${enc(ctx.brand.id)}`, 'profit', { fresh: true });
+  checked = null;
+  if (!r.data || docOpen() !== at.token || has(docRows(r.data.pages, { client }))) return;
+  setParams({ doc: null, full: null });
+  closeDoc();
+  toast7({ text: 'That document is not live here. These are the ones that are.', icon: 'lock' });
+}
 
 function render(el, ctx, d) {
   addStyles('rp7-doc', CSS);
   const client = viewerIsClient(ctx);
-  const want = docOfQuery(hashQuery());
-  const open = r => { setParams({ doc: r.token }); viewer(el, ctx, d, r); };
   const brand = (ctx.brand && ctx.brand.name) || 'this brand';
   const rows = docRows(d.pages, { client });
-  const hit = want && rows.find(r => r.token === want && r.live);
-  if (hit) { viewer(el, ctx, d, hit); return; }
+  for (const r of rows) nameDoc(r.token, r.name);
+  checkOpen(ctx, rows, client);
+  /* fresh numbers that change nothing leave the pictures alone */
+  const sig = JSON.stringify([client, brand, rows]);
+  if (el.firstChild && el.firstChild.docSig === sig) return;
   const page = h('div', { class: 'l7 rp7-doc' });
-  const c = card({ title: client ? 'What has the team made for you?' : `What have we made for ${brand}?`, answer: docSay(rows, { client, brand }) });
-
+  page.docSig = sig;
   if (!rows.length) {
-    c.append(stateBox({ kind: 'empty', title: client ? 'No pages yet' : 'No pages yet',
+    page.append(stateBox({ kind: 'empty', title: 'No documents yet',
       text: client ? 'Plans, reads and walk-throughs your team makes for you show here, each with its own link.'
         : 'Pages pushed for this brand (a best sellers read, a growth plan, a walk-through) show here with their link and how often they were opened.' }));
-    page.append(c); el.replaceChildren(page); return;
+    el.replaceChildren(page); return;
   }
 
   const turnOff = async r => {
-    const yes = await confirm({ title: `Turn off "${r.name}"?`, text: 'Anyone who opens the link sees "This page is not available". Pushing the page again turns it back on.', yes: 'Turn off', tone: 'bad' });
+    const yes = await confirm({ title: `Turn off "${r.name}"?`, text: 'Anyone who opens the link sees "This page is not available". Publishing it again from Claude brings it back.', yes: 'Turn off', tone: 'bad' });
     if (!yes) return;
     try {
       await write('clientpage.revoke', { token: r.token });
@@ -139,24 +143,22 @@ function render(el, ctx, d) {
     } catch (e) { toast7({ text: 'Not turned off: ' + String((e && e.message) || e) }); }
   };
 
-  const cols = [
-    { key: 'name', label: 'Page', fmt: (v, r) => h('span', null,
-      r.url && r.live ? h('a', { class: 'doc-t', href: '#', onClick: e => { e.preventDefault(); open(r); } }, v) : h('span', { class: 'doc-t' }, v),
-      h('small', { class: 'doc-sub' }, 'Updated ' + day(r.updated))) },
-    ...(client ? [] : [
-      { key: 'views', label: 'Opened', num: true, keep: true, fmt: v => (v === 1 ? 'Once' : v + ' times') },
-      { key: 'last', label: 'Last opened', drop: true, fmt: v => { const w = whenOf(v); return w ? h('span', { title: w.toLocaleString('en-US') }, relTime(w)) : 'Never'; } },
-      { key: 'live', label: 'Status', keep: true, fmt: v => (v ? stateChip('', 'Live') : stateChip('', 'Turned off')) },
-    ]),
-    { key: 'token', label: '', sort: false, cls: 'act', fmt: (v, r) => h('span', null,
-      r.live && r.url ? btn('Open', { onClick: () => open(r) }) : null,
-      r.live && r.url ? btn('Copy link', { kind: 'quiet', aria: `Copy the link to ${r.name}`, onClick: () => copyLink(r) }) : null,
-      !client && r.live ? btn('Turn off', { kind: 'quiet', aria: `Turn off ${r.name}`, onClick: () => turnOff(r) }) : null) },
-  ];
-  c.append(table7({ cols, rows, caption: client ? 'Pages made for you' : `Pages made for ${brand}`, empty: 'No pages.' }),
-    h('p', { class: 'doc-note' }, client ? 'Open shows the page here. Copy link gives a link anyone on your team can open, no sign in needed.'
-      : 'Open shows the page here. Copy link gives the public link: anyone can open it without signing in, and those opens are counted.'));
-  page.append(c);
+  const opened = r => (r.views ? `opened ${r.views === 1 ? 'once' : r.views + ' times'}` : 'link not opened yet');
+  const lastOpen = r => { const w = whenOf(r.last); return w ? `Link last opened ${relTime(w)}` : null; };
+  const tile = r => h('li', { class: 'doc-one' }, previewDoc(r.token),
+    h('div', { class: 'doc-cap' },
+      h('h2', null, h('a', { href: hashWith(location.hash, { doc: r.token, full: null }), onPointerenter: () => warmDoc(r.token),
+        onClick: e => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); openDoc(r.token); } }, r.name)),
+      h('p', { title: client ? null : lastOpen(r) }, 'Updated ' + day(r.updated) + (client ? '' : ' · ' + opened(r)))),
+    h('div', { class: 'doc-do' },
+      r.url ? btn('Copy link', { kind: 'quiet', icon: 'link', aria: `Copy the link to ${r.name}`, onClick: () => copyLink(r) }) : null,
+      client ? null : btn('Turn off', { kind: 'quiet doc-offb', aria: `Turn off ${r.name}`, onClick: () => turnOff(r) })));
+  const live = rows.filter(r => r.live), off = rows.filter(r => !r.live);
+  page.append(h('p', { class: 'doc-say' }, docSay(rows, { client, brand }) + " Anyone with a document's link can open it, no sign in."),
+    h('ul', { class: 'doc-grid', 'aria-label': client ? 'Documents made for you' : `Documents made for ${brand}` }, live.map(tile)));
+  if (off.length) page.append(h('section', { class: 'doc-off' }, h('h2', null, 'Turned off'),
+    h('p', null, 'These links no longer open. Publishing a page again from Claude brings it back.'),
+    h('ul', null, off.map(r => h('li', null, ic('lock'), r.name, h('span', null, 'Updated ' + day(r.updated)))))));
   el.replaceChildren(page);
 }
 

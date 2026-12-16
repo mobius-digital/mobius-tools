@@ -14,6 +14,7 @@ import { setSession, session, onSession } from './session.js';
 import { menuFor, checkPeak, checkPlatforms, setFeatures } from './menu.js';
 import * as router from './router.js';
 import { installErrorReporting } from './errors.js';
+import { docOfHash, syncDoc, closeDoc, placeDoc } from './kit/docview.js';
 import { backAddress, clientForward, gateFor, onboardForward, openBrands, showsRanOut, redeemLink, readInvite, readMeOnce, authCheck, keysWatcher, SAMPLE_INVITE } from './pages/signin/model.js';
 
 const app = document.getElementById('app');
@@ -30,7 +31,7 @@ installErrorReporting();
 
 /** A centered note with one link: a failed boot or an invite that could not be read. */
 function note(title, text, link) {
-  hideLoader();
+  hideLoader(); closeDoc();
   const box = document.createElement('div');
   box.className = 'gate';
   const card = document.createElement('div');
@@ -52,7 +53,7 @@ async function showSignin(message, more) {
   try {
     const page = (await import('./pages/signin/index.js')).default;
     document.title = 'Sign in | ' + APP_NAME;
-    hideLoader();
+    hideLoader(); closeDoc();
     page.render(app, { message, sample: SAMPLE, ...(more || {}), onDone: () => { history.replaceState(null, '', backAddress()); location.reload(); } });
   } catch (e) {
     /* the page did not load or draw: let a later try show it, and say so now */
@@ -116,7 +117,7 @@ function testCopyBand() {
 async function boot() {
   if (!SAMPLE && previewEnded()) await purgeSaved(clearSeeAs()).catch(() => {});
   if (await fromLink()) return;
-  let me, brands, settings = {};
+  let me, brands, settings = {}, lateSettings = null;
   if (SAMPLE) {
     const [m, b, s] = await Promise.all([fixture('me'), fixture('brands'), fixture('settings')]);
     me = { ...m, role: SAMPLE_ROLE };
@@ -149,7 +150,11 @@ async function boot() {
     if (preview() && me && me.role === 'client') { /* seen as a client by the owner, in this tab */ } else if (gateFor(me) !== 'in') return gate(me);
     const client = me && me.role === 'client';
     /* a client never reads the agency's settings (the guard refuses it): the features it needs are none */
-    const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), client ? {} : read('/api/settings', { worker: 'ah' }).catch(() => ({}))]);
+    const readSettings = client ? {} : read('/api/settings', { worker: 'ah' }).catch(() => ({}));
+    /* a link to a document (docfirst.js already has it on screen): the menu does not wait for the settings, the
+       slowest read of the boot (about 4 seconds with nothing kept). Their features go in when they land. */
+    if (docOfHash(location.hash) && !client) lateSettings = readSettings;
+    const [b, s] = await Promise.all([read('/api/brands', { worker: 'ah' }).catch(() => ({ brands: [] })), lateSettings ? {} : readSettings]);
     brands = openBrands(me, (b.brands || []).filter(x => !x.status || x.status === 'active'));
     /* the server answers a client's own brands only; when that read failed, the brands /api/me named are the list */
     if (client && !brands.length) brands = openBrands(me, ((me.client || {}).brands || []).map(x => ({ id: x.id, name: x.name })));
@@ -188,6 +193,15 @@ async function boot() {
   started = true;
   /* the keys changed in another tab while boot ran: act on it now */
   if (!SAMPLE && (keysDirty || token() !== builtOn)) { keysDirty = false; keysChanged().catch(() => {}); }
+  /* the address is right for this login now: an open document stays, or goes if its page was refused */
+  syncDoc(); placeDoc();
+  if (lateSettings) lateSettings.then(s => {
+    const features = (s && s.features) || {};
+    if (token() !== builtOn || !Object.keys(features).length) return;
+    setSession({ features }); setFeatures(features);
+    if (shell) shell.update(session());
+    router.refreshMenu();
+  });
   /* the preview's own end: open the owner's view then, even when nobody presses anything */
   if (pv && pv.exp) setTimeout(() => { if (previewEnded()) window.dispatchEvent(new CustomEvent('lx:preview-ended')); }, Math.min(2147483000, Math.max(0, pv.exp - 60e3 - Date.now()) + 1000));
   let endedSay = false;

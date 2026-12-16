@@ -102,7 +102,7 @@ export function mount(el, opts = {}) {
   }, { passive: true });
   /* keys: D date, A attribution, B brand (never while typing) */
   addEventListener('keydown', e => {
-    if (e.ctrlKey || e.metaKey || e.altKey || typing()) return;
+    if (e.ctrlKey || e.metaKey || e.altKey || typing() || document.documentElement.classList.contains('doc-open')) return;   // a document covers the bar these keys press
     const k = e.key.toLowerCase();
     const pick = k === 'd' ? '.top-desk .db' : k === 'a' ? (isV7() ? '.top-desk .tb-more' : '.top-desk [aria-label="Attribution"]') : k === 'b' ? '.top-desk .brand-sw' : null;
     const b = pick && S.top.querySelector(pick);

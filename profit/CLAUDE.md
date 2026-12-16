@@ -5189,3 +5189,14 @@ Plan Cole approved: https://claude.ai/artifact/GpyoM9ZZFoLtZHmqX5o6wb. Lucky Gol
   `cardFor` fills missing posters in the background when the team opens a card (write `prod.poster`, a RAW file write
   like prod.upload; tests `v6/tests/posters.mjs`). A video uploaded with no browser (the Locus MCP) gets its poster
   from `production_upload` `poster_base64` / `poster_url` or the `production_poster` tool (account-health CLAUDE.md).
+
+## Reports > Documents: the page is the screen (2026-12-16)
+
+- `v6/kit/docview.js` is the viewer: one fixed layer on `<body>` (slim header + the page), NOT part of the page's own DOM.
+  Never move it or redraw it: moving an iframe loads it again. `?doc=<32 hex>` and `&full=1` in the address are the only
+  state; `syncDoc()` makes the layer match, so Back, menu links and pasted links all work.
+- The iframe has no `allow-same-origin` and must never get it. Page and app talk by postMessage only, and only these are
+  taken: ready, Esc pressed, the ground color (a plain `rgb()`; the header wears it).
+- `v6/docfirst.js` draws a pasted document link before the app boots (the page has its own public link, so it needs no
+  session check to read). `app.js` `lateSettings`: on a document link the menu does not wait for `/api/settings`.
+- The list draws each page small (`previewDoc`, scripts only, inert, read with `count=0`), never behind an open document.
