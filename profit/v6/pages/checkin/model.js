@@ -283,10 +283,46 @@ export function sortAds(all, key = 'spend') {
   const s = v => n(v) == null ? -Infinity : +v;
   return [...(all || [])].sort((a, b) => s(b[key]) - s(a[key]));
 }
+/** An ad's funnel past the click, Meta pixel counts (Cole 12-15: where does this ad's funnel break). null when the
+    read carries none. The sales beside it stay Triple Whale. */
+export function funnelText(ad) {
+  if (!ad || (n(ad.atc) == null && n(ad.checkouts) == null)) return null;
+  const co = n(ad.checkouts) || 0;
+  const sh = (x, b) => { const t = shareText(x, b); return t && !thinBase(b) ? ` (${t})` : ''; };
+  return `${int(ad.atc)} ATC${sh(ad.atc, ad.clicks)}, ${int(co)} ${Math.round(co) === 1 ? 'checkout' : 'checkouts'}${sh(co, ad.atc)}`;
+}
+/** The same two steps as parts, so a card and a phone row draw the share one way (count, then a small muted share):
+    [{ label: 'ATC', value, share, of }, { label: 'Checkouts', ... }]. null when the read carries none. */
+export function funnelSteps(ad, norms) {
+  if (!ad || (n(ad.atc) == null && n(ad.checkouts) == null)) return null;
+  const st = (key, label, v, b, of, short) => {
+    const share = thinBase(b) ? null : shareText(v, b), norm = norms && norms[key];
+    return { label, value: n(v) || 0, share, of, short, low: !!(share && norm != null && n(v) / n(b) < norm * LOW_SHARE) };
+  };
+  return [st('atc', 'ATC', ad.atc, ad.clicks, 'of link clicks', 'of link clicks'), st('checkouts', 'Checkouts', ad.checkouts, ad.atc, 'of ATC', 'of ATC')];
+}
+/** A step is low when its share is under this part of the campaign's typical share: where the funnel breaks. */
+export const LOW_SHARE = 0.6;
+/** The campaign's typical share per step: the median over ads whose base is 10 or more. null with under 3 such ads. */
+export function funnelNorms(ads) {
+  const med = xs => { if (xs.length < 3) return null; const s = xs.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const of = (k, b) => med((ads || []).filter(a => !thinBase(a[b]) && n(a[k]) != null).map(a => n(a[k]) / n(a[b])));
+  return { atc: of('atc', 'clicks'), checkouts: of('checkouts', 'atc') };
+}
+/** CVR on an ad row: Triple Whale sales per Meta link click. No sale on under 100 clicks is too few to read: a dash. */
+export function cvrText(ad) {
+  const c = n(ad && ad.clicks), s = n(ad && ad.sales), v = n(ad && ad.cvr);
+  if (v == null || (!s && (c == null || c < 100))) return DASH;
+  return (v * 100).toFixed(1) + '%';
+}
+/** A step's share of the step before it, one decimal: "9.0%". null when the base is 0 or missing. */
+export const shareText = (a, b) => (!(n(a) > 0) || !(n(b) > 0) ? null : (n(a) / n(b) * 100).toFixed(1) + '%');
+/** A share on a base under 10 is thin: shown, but quiet like a thin CPA. */
+export const thinBase = b => !(n(b) >= 10);
 /** The three bars on an ad card: first click, last click, Meta's own count, against the biggest in the list. */
 export function adBars(ad, max) {
   const m = Math.max(1, n(max) || 1);
-  return [['First click', ad.first], ['Last click', ad.last], ['Meta count', ad.meta]].map(([label, v]) => ({ label, value: n(v), share: n(v) == null ? 0 : Math.min(1, n(v) / m) }));
+  return [['First click', ad.first], ['Last click', ad.last], ['Meta sales', ad.meta]].map(([label, v]) => ({ label, value: n(v), share: n(v) == null ? 0 : Math.min(1, n(v) / m) }));
 }
 export const adsMax = top => Math.max(1, ...(top || []).flatMap(a => [a.first, a.last, a.meta].map(n).filter(v => v != null)));
 /** Top ads grouped by their ad set, in the order the sets first show up. */

@@ -191,8 +191,27 @@ export const ST7_CSS = `
   .st7-ph { display: inline; }
 }
 .st7-swl > span { display: grid; gap: 2px; }
+/* Client posts: the weekday picker sits under its label, full width, seven equal days (fits 320px) */
+.st7-posts-wk { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.st7-posts-wk .st7-dayrow { padding-left: 12px; border-left: 2px solid var(--line); }
+.st7-posts-sum { display: grid; gap: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
+.st7-posts-err { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: var(--r2); background: var(--bad-bg); color: var(--bad); font-size: var(--t2); box-shadow: inset 3px 0 0 var(--bad); }
+.st7-posts-err[hidden] { display: none; }
+.st7-posts-err { scroll-margin: 24px 0 96px; }
+.st7-posts-err > .ic { flex: none; width: 18px; height: 18px; }
+.st7-posts-err > span { flex: 1 1 auto; color: var(--ink); }
+.st7-posts-err > .l7-btn { flex: none; }
+@media (max-width: 480px) { .st7-posts-err { flex-wrap: wrap; } .st7-posts-err > span { flex-basis: calc(100% - 30px); } .st7-posts-err > .l7-btn { margin-left: 30px; } }
+.st7-posts-say { margin: 0; font-size: var(--t2); color: var(--ink); text-wrap: pretty; font-variant-numeric: proportional-nums; }
+.st7-swl small, .st7-dayrow small { font-variant-numeric: proportional-nums; }
+.st7-dayrow { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; min-width: 0; }
+.st7-dayrow > span { display: grid; gap: 2px; }
+.st7-dayrow b { font-size: var(--t1); font-weight: 600; color: var(--ink-2); }
+.st7-dayrow .l7-segc { display: flex; width: 100%; max-width: 520px; }
+.st7-dayrow .l7-segc button { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+@media (max-width: 359px) { .st7-dayrow .l7-segc { padding: 2px; } .st7-dayrow .l7-segc button { padding: 0 2px; font-size: var(--t1); letter-spacing: -.01em; } .st7-posts-wk .st7-dayrow { padding-left: 8px; } }
 .st7-swl b { font-size: var(--t2); font-weight: 700; color: var(--ink); }
-.st7-swl small { font-size: var(--t1); color: var(--muted); }
+.st7-swl small, .st7-dayrow small { font-size: var(--t1); color: var(--muted); }
 .st7-sw { position: relative; flex: none; width: 52px; height: 32px; border-radius: var(--pill); border: 1px solid color-mix(in oklab, var(--ink) 16%, transparent);
   background: color-mix(in oklab, var(--ink) 10%, var(--surface)); cursor: pointer; transition: background-color var(--d-fast) var(--ease-out), transform var(--d-press) var(--ease-out); }
 .st7-sw i { position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--surface); box-shadow: 0 1px 3px var(--shade-s);

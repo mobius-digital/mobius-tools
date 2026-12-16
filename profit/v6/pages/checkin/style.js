@@ -95,16 +95,23 @@ const CSS = `
 .ci7-adcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
 .ci7-adc{display:flex;flex-direction:column;gap:0;overflow:hidden}
 .ci7-adc .ad-th{aspect-ratio:4/5;max-height:260px}
+.ci7-fstep{display:inline-grid;grid-template-columns:auto auto;align-items:baseline;justify-content:end;column-gap:6px;row-gap:3px;white-space:nowrap}.ci7-fstep .ci7-fbar{grid-column:1/-1;grid-row:2;display:block;height:4px;overflow:hidden;background:var(--sunk);box-shadow:var(--sh-sunk)}.ci7-fstep .ci7-fbar i{display:block;height:100%;background:var(--ink-2)}.ci7-fstep.low .ci7-fbar i,.ci7-fbr.low .ci7-bar i,.ci7-fline .ci7-fbar.low i{background:var(--bad)}.ci7-fstep.low small,.ci7-fstep .ci7-flow,.ci7-fbr.low small,.ci7-fline small.low{color:var(--bad);font-weight:600}.ci7-fstep b{font-weight:inherit;min-width:2.6em;text-align:right}.ci7-fstep small{font-size:var(--t1);color:var(--muted);min-width:4.2em;text-align:right}
+.ci7-src{max-width:none}
+.ci7-fun{display:flex;flex-direction:column;gap:3px;margin-top:4px}.ci7-funh{font-size:var(--t1);font-weight:600}.ci7-funrow{display:grid;grid-template-columns:72px minmax(0,1fr);gap:6px;align-items:baseline;font-size:var(--t1)}.ci7-funrow .ci7-fstep{justify-content:flex-start}.ci7-funrow .ci7-fstep b{text-align:left;min-width:3em;font-variant-numeric:tabular-nums}
+.ci7-fline{display:flex;flex-wrap:wrap;column-gap:12px}.ci7-fpair{white-space:nowrap}.ci7-fpair small{font-size:var(--t1);color:var(--muted);margin-left:5px}.ci7-fline .ci7-funh{grid-column:1/-1;color:var(--muted)}
+.ci7 .l7-tbl thead th:first-child,.ci7 .l7-tbl tbody th:has(.ci7-tnth){min-width:200px;padding-top:6px;padding-bottom:6px}.ci7 .l7-tbl tbody th .ci7-tnth .ci7-tnt{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;text-overflow:clip}
 .ci7-adb{all:unset;box-sizing:border-box;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;min-height:44px;padding:10px 12px 12px}
-.ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:start}
+.ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{display:grid;grid-template-columns:40px 1fr;column-gap:10px;align-items:center}.ci7 .l7-tbl tbody th .ci7-tnth .ci7-tnt{grid-row:1/4;align-self:center}
+.ci7 .l7-tbl td:last-child{padding-right:14px}
 .ci7-tnth>:not(.ci7-th):not(.ad-pth){grid-column:2}
 .ci7-th{grid-row:1/span 3;width:40px;height:50px;overflow:hidden;display:grid;place-items:center;padding:0;border:0;position:relative}
 .ci7-th img{width:100%;height:100%;object-fit:cover}
-.ci7-noth{opacity:.55;display:grid;place-items:center}
+.ci7-noth{opacity:.55;display:grid;place-items:center;width:100%;height:100%}.ci7 .l7-tbl tbody th span.ci7-th,.ci7 .l7-tbl tbody th span.ci7-noth{display:grid;place-items:center}
 .ci7-adb .l7-state{align-self:flex-start;font-size:var(--t1);padding:2px 8px 2px 4px}
 .ci7-bars{display:flex;flex-direction:column;gap:3px}
 .ci7-barrow{display:grid;grid-template-columns:72px minmax(0,1fr) 28px;gap:6px;align-items:center;font-size:var(--t1)}
 .ci7-barrow b{text-align:right;font-variant-numeric:tabular-nums}
+.ci7-barrow.ci7-fbr{grid-template-columns:72px minmax(0,1fr) 28px;row-gap:1px}.ci7-fbr small{grid-column:2/-1;margin-top:-1px;font-size:var(--t1);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .ci7-bar{display:block;height:6px;background:color-mix(in oklab,var(--ink) 8%,transparent)}
 .ci7-bar i{display:block;height:100%;background:var(--ink-2)}
 .ci7-adacts{display:inline-flex;align-items:center;gap:4px}
@@ -160,6 +167,11 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
   .ci7 .l7-tbl tbody th:has(.ci7-tn){grid-column:1/-1;max-width:none}
   .ci7 .l7-tbl.compact tbody th,.ci7 .l7-tbl.compact tbody td{height:auto}
   .ci7 .l7-tbl tbody th span.ci7-ph:has(.l7-state),.ci7 .l7-tbl tbody th span.ci7-ph:has(.l7-btn){display:flex;gap:8px;flex-wrap:wrap}
+  .ci7 .l7-tbl tbody th span.ci7-ph.ci7-fline{display:grid;grid-template-columns:76px 40px minmax(0,1fr);column-gap:10px;row-gap:2px;align-items:baseline}
+  .ci7 .l7-tbl tbody th span.ci7-fline .ci7-fn{text-align:right;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}
+  .ci7 .l7-tbl tbody th span.ci7-fline small{font-size:var(--t1);color:var(--muted);font-variant-numeric:tabular-nums}
+  .ci7 .l7-tbl tbody th span.ci7-fline .ci7-fbar{grid-column:3;display:block;height:3px;max-width:140px;margin:1px 0 3px;background:color-mix(in oklab,var(--ink) 8%,transparent)}.ci7 .l7-tbl tbody th span.ci7-fline .ci7-fbar i{display:block;height:100%;background:var(--ink-2)}
+  .ci7 .l7-tbl tbody th .ci7-tn.ci7-tnth{align-items:start}.ci7 .l7-tbl tbody th span.ci7-fline small.low,.ci7 .l7-tbl tbody th span.ci7-fline .ci7-flow{color:var(--bad);font-weight:600;font-style:normal}.ci7 .l7-tbl tbody th span.ci7-fline .ci7-fbar.low i{background:var(--bad)}.ci7 .l7-tbl tbody th .ci7-tnth .ci7-tnt{grid-row:auto;align-self:start}
   .ci7 .l7-tbl tbody th .ci7-tn .l7-btn{min-height:44px}
 }
 .ci7-nd{margin-left:10px;font-weight:500}

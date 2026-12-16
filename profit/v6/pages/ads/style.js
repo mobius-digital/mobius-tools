@@ -226,6 +226,36 @@ const CSS = `
 .adx-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .adx-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .adx-key { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; }
+@media (max-width: 1099px) { .adx-key > .adx-k:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+.adx-groups { display: grid; gap: 10px; }
+.adx-kh { margin: 4px 0 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); }
+@media (min-width: 1100px) { .adx-key.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .adx-hero.nopic .adx-key.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.adx-groups { container-type: inline-size; }
+.adx-route { list-style: none; margin: 0; padding: 14px 16px; display: grid; grid-template-columns: auto minmax(56px, 1fr) auto minmax(56px, 1fr) auto minmax(56px, 1fr) auto; align-items: start; column-gap: 10px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); }
+.adx-rs { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.adx-rp { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: linear-gradient(var(--tile-a, var(--surface)), var(--tile-b, var(--surface))); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line-strong); font-size: var(--fs-12); font-weight: 600; color: var(--muted); white-space: nowrap; }
+.adx-rs b { font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+.adx-rs small, .adx-rt small { font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
+.adx-rh { display: grid; gap: 6px; justify-items: center; padding-top: 8px; min-width: 0; }
+.adx-rh .bk-h { background: var(--sunk, var(--data-track)); box-shadow: var(--sh-sunk, inset 0 1px 1px rgba(0,0,0,.08)); }
+.adx-key.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.adx-rh .bk-h > .bk { min-width: 12px; }
+.adx-rh .bk-h { width: 100%; }
+.adx-rt { font-size: var(--fs-12); font-weight: 600; text-align: center; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.adx-rh.cross .adx-rt { font-weight: 500; color: var(--muted); }
+.adx-rt small { display: block; line-height: 16px; }
+.adx-rl.dash { display: block; width: 100%; height: 0; margin-top: 1px; border-top: 2px dashed var(--line-strong); }
+@container (max-width: 560px) {
+  .adx-route { grid-template-columns: minmax(0, 1fr); row-gap: 0; }
+  .adx-rs { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px; }
+  .adx-rs b { grid-column: 2; grid-row: 1; justify-self: end; font-size: 20px; line-height: 26px; }
+  .adx-rs small { grid-column: 2; justify-self: end; }
+  .adx-rh { grid-template-columns: minmax(0, 1fr) auto; justify-items: start; align-items: center; column-gap: 10px; margin-left: 13px; padding: 8px 0 8px 16px; border-left: 1px solid var(--line-strong); }
+  .adx-rh.cross { border-left-style: dashed; }
+  .adx-rt small { display: inline; }
+  .adx-rh.cross .adx-rl { display: none; }
+  .adx-rh .bk-h, .adx-rl.dash { width: 100%; }
+}
 .adx-k { display: grid; gap: 4px; align-content: start; padding: 12px 14px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); min-width: 0; }
 .adx-k dt { display: flex; gap: 6px; align-items: center; font-size: var(--fs-12); color: var(--muted); }
 .adx-k dd { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -233,7 +263,7 @@ const CSS = `
 .adx-k.bad dd { color: var(--bad); }
 .adx-kg { font-size: var(--fs-12); color: var(--muted); }
 .adx-src { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-12); line-height: 17px; color: var(--muted); }
-.adx-src > :first-child { flex: none; margin-top: 2px; }
+.adx-src > :first-child:not(:only-child) { flex: none; margin-top: 2px; }
 .adx-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .adx-pair.one { grid-template-columns: minmax(0, 1fr); }
 .adx-card { display: grid; gap: 8px; align-content: start; padding: 14px 16px; border-radius: 14px; background: var(--surface); box-shadow: inset 0 1px 0 var(--hi), 0 0 0 1px var(--line); min-width: 0; }

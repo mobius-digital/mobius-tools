@@ -1286,17 +1286,18 @@ export function relTime(when, now = Date.now()) {
    Kept as a no-op so an old call site cannot bring the line back. */
 export function staleTag() { return null; }
 /** A card's state: kind = empty | filtered | error | noaccess | stale. Says what happened and what to do. */
-export function stateBox({ kind = 'empty', title, text, action, onAction } = {}) {
+export function stateBox({ kind = 'empty', title, text, action, onAction, compact } = {}) {
   const icons = { empty: 'empty', filtered: 'filter', error: 'alert', noaccess: 'lock', stale: 'clock' };
   const b = action ? btn(action, { kind: kind === 'error' ? 'yes' : '', icon: kind === 'error' ? 'refresh' : null, onClick: onAction }) : null;
-  return h('div', { class: 'l7-sbox ' + kind, role: kind === 'error' ? 'alert' : null }, h('span', { class: 'l7-sbox-i', 'aria-hidden': 'true' }, ic(icons[kind] || 'empty')), h('div', null, h('h3', null, title), text ? h('p', null, text) : null, b));
+  return h('div', { class: 'l7-sbox ' + kind + (compact ? ' compact' : ''), role: kind === 'error' ? 'alert' : null }, h('span', { class: 'l7-sbox-i', 'aria-hidden': 'true' }, ic(icons[kind] || 'empty')), h('div', null, h('h3', null, title), text ? h('p', null, text) : null, b));
 }
-/** A skeleton shaped like the card: 'bars' | 'tiles' | 'rows' | 'line'. Shimmer holds still under reduced motion. */
+/** A skeleton shaped like the card: 'bars' | 'tiles' | 'rows' | 'switches' (label rows with a switch) | 'line'. Shimmer holds still under reduced motion. */
 export function skeleton7(shape = 'bars', { n } = {}) {
   const box = h('div', { class: 'l7-skel ' + shape, 'aria-busy': 'true', 'aria-label': 'Loading' });
   if (shape === 'bars') box.append(...Array.from({ length: n || 14 }, (_, i) => h('i', { style: `height:${30 + ((i * 37) % 60)}%` })));
   else if (shape === 'tiles') box.append(...Array.from({ length: n || 4 }, () => h('i')));
   else if (shape === 'rows') box.append(...Array.from({ length: n || 5 }, () => h('i')));
+  else if (shape === 'switches') box.append(...Array.from({ length: n || 3 }, () => h('div', null, h('span', null, h('i'), h('i')), h('i'))), h('i', { class: 'l7-skel-foot' }));
   else box.append(h('i'));
   return box;
 }
@@ -1309,10 +1310,10 @@ export function loading7(host, promise, draw, shape = 'bars') {
 /* ---------- toast (DESIGN 5f) ---------- */
 let TOASTS = null;
 /** A toast from its edge: 4s or more (longer for long text, paused while the pointer is on it), role=status, Undo, swipe away. */
-export function toast7({ text, undo, ms } = {}) {
+export function toast7({ text, undo, ms, tone } = {}) {
   if (!TOASTS) { TOASTS = h('div', { class: 'l7-toasts l7', role: 'status', 'aria-live': 'polite' }); document.body.append(TOASTS); }
   const life = Math.max(4000, ms || 0, 2500 + String(text).length * 60);
-  const t = h('div', { class: 'l7-toast' }, ic('check'), h('span', null, text));
+  const t = h('div', { class: 'l7-toast' + (tone === 'bad' ? ' bad' : ''), role: tone === 'bad' ? 'alert' : null }, ic(tone === 'bad' ? 'alert' : 'check'), h('span', null, text));
   let timer, left = life, t0;
   const close = () => { clearTimeout(timer); t.classList.add('out'); setTimeout(() => t.remove(), 182); };
   if (undo) t.append(btn('Undo', { kind: 'quiet', onClick: () => { undo(); close(); } }));

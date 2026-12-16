@@ -804,6 +804,9 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-sbox-i .ic { width: 20px; height: 20px; }
 .l7-sbox h3 { font-family: var(--display); font-size: var(--t3); font-weight: 700; letter-spacing: -.01em; line-height: 1.25; margin-bottom: 4px; }
 .l7-sbox p { color: var(--ink-2); font-size: var(--t2); margin-bottom: 12px; max-width: 46ch; text-wrap: pretty; }
+.l7-sbox.compact { padding: 0; gap: 12px; }
+.l7-sbox.compact h3 { font-family: var(--sans); font-size: var(--t2); }
+.l7-sbox.compact .l7-sbox-i { width: 36px; height: 36px; }
 .l7-sbox.error .l7-sbox-i { color: var(--bad); background: var(--bad-bg); box-shadow: none; }
 .l7-stale { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t1); font-weight: 500; color: var(--muted); }
 .l7-stale .ic { width: 14px; height: 14px; }
@@ -816,6 +819,13 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-skel.rows { display: flex; flex-direction: column; gap: 10px; padding: 4px 12px 12px; }
 .l7-skel.rows i { height: 20px; }
 .l7-skel.rows i:nth-child(odd) { width: 86%; }
+.l7-skel.switches { display: flex; flex-direction: column; gap: 22px; padding: 6px 0; background: none; animation: none; }
+.l7-skel.switches > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.l7-skel.switches span { display: grid; gap: 6px; flex: 1; }
+.l7-skel.switches span i { height: 14px; width: 30%; }
+.l7-skel.switches span i + i { height: 11px; width: 55%; }
+.l7-skel.switches > .l7-skel-foot { height: 14px; width: 80%; margin-top: 10px; box-shadow: 0 -12px 0 -11px var(--line); }
+.l7-skel.switches > div > i { width: 52px; height: 32px; border-radius: var(--pill); flex: none; }
 .l7-skel.line i { height: 180px; margin: 0 12px 12px; border-radius: var(--r2); }
 /* toasts: from the bottom edge, 4s or more */
 .l7-toasts { position: fixed; z-index: 99; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; pointer-events: none; }
@@ -825,7 +835,10 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 :root[data-look="v7"][data-theme="dark"] .l7-toast, .l7-dark .l7-toast { background: var(--tile-a); color: var(--ink); }
 .l7-toast.on { opacity: 1; transform: none; }
 .l7-toast.out { opacity: 0; transform: translateY(8px); transition-duration: var(--d-fast-out); }
-.l7-toast > .ic { width: 18px; height: 18px; flex: none; color: var(--good); }
+@media (min-width: 768px) { .l7-toast > span { flex: 1 1 auto; min-width: 200px; } }
+.l7-toast > span { min-width: 0; }
+.l7-toast > .ic { width: 18px; height: 18px; flex: none; color: #5FD9A0; } /* the dark-ground good: the toast is dark in both modes */
+.l7-toast.bad > .ic { color: #FF9482; } /* the dark-ground bad: the toast is dark in both modes */
 .l7-toast .l7-btn.quiet { color: inherit; height: 40px; text-decoration: underline; text-underline-offset: 3px; }
 .l7-toast-x { width: 40px; height: 40px; border: 0; border-radius: var(--pill); background: none; color: inherit; display: grid; place-items: center; opacity: .7; cursor: pointer; flex: none; }
 .l7-toast-x .ic { width: 16px; height: 16px; }

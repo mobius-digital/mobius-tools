@@ -70,8 +70,8 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
   });
   const link = slug => `https://example.com/profit/v6/#/brand/${slug}/home`;
   const flags = [
-    { company: 'mobius', act_id: 'brand_summit_sticks', brand: 'Summit Sticks', type: 'under_break_even', title: 'Under break-even 3 days in a row', facts: 'Store MER 1.28x, 1.41x, 1.52x, break-even 1.60x', why: 'Likely the site: conversion 1.1% vs 2.0% (30-day). Ads normal. No email in 9 days.' },
-    { company: 'mobius', act_id: 'brand_copper_kettle_pets', brand: 'Copper Kettle Pets', type: 'no_web_sales', title: 'No web sales on $158 spend', facts: 'Yesterday, ads still spending', why: 'Likely the site: 1,180 visitors, 0 orders. Ads normal.' },
+    { company: 'mobius', act_id: 'brand_summit_sticks', brand: 'Summit Sticks', type: 'under_break_even', title: 'Under break-even 3 days in a row', facts: 'MER 1.28x, 1.41x, 1.52x, break-even 1.60x', why: 'Likely the site: conversion 1.1% vs 2.0% (30-day). Ads normal. No email in 9 days.' },
+    { company: 'mobius', act_id: 'brand_copper_kettle_pets', brand: 'Copper Kettle Pets', type: 'no_web_sales', title: 'No sales on $158 spend', facts: 'Yesterday, ads still spending', why: 'Likely the site: 1,180 visitors, 0 orders. Ads normal.' },
     { company: 'mobius', act_id: 'brand_harbor_and_pine', brand: 'Harbor & Pine', type: 'over_budget', title: 'Spending faster than budget', facts: 'On pace for $2,410 vs $2,000 a day', why: 'Likely the spend jump: $2,190 a day vs $1,640.' },
     { company: 'mobius', act_id: 'brand_harbor_and_pine', brand: 'Harbor & Pine', type: 'ad_rejected', title: '2 ads rejected since Dec 7', facts: '"HP Winter Kit", "HP Gift Set". Fix or appeal them in Ads Manager.', why: 'Likely the gift claim in the copy.' },
     { company: 'mobius', act_id: 'brand_northlake_golf', brand: 'Northlake Golf', type: 'launch_late', title: '4 launches late', facts: '#212 Gift guide statics (due Dec 3); #214 Cold-weather polo (due Dec 5); and 2 more.', why: 'Likely waiting on photos.' },
@@ -139,7 +139,6 @@ const COLOR = { good: '#2EB67D', warn: '#ECB22E', bad: '#E01E5A' };
 const tone = (mer, goal, be) => (!goal || !mer ? null : mer >= goal * 0.995 ? 'good' : be && mer < be ? 'bad' : 'warn');
 const fld = (k, v, small) => ({ type: 'mrkdwn', text: k + '\n*' + v + '*' + (small ? '   _' + small + '_' : '') });
 function sampleCard({ name, date, day, week, month, extra = [], goal = 2.5, be = 1.8, changes = [], act, wkFrom }) {
-  const chans = extra.map(x => x.label);
   const sec = (label, when, o, key, plan, showGoal) => {
     const mer = o.p > 0 ? o.s / o.p : null;
     return { tone: tone(mer, goal, be), blocks: [
@@ -150,7 +149,7 @@ function sampleCard({ name, date, day, week, month, extra = [], goal = 2.5, be =
   };
   const secs = [sec('Yesterday', shortDay(date), day, 'day', day.plan, true), sec('Week to date', range(wkFrom, date), week, 'week'),
     sec(new Date(date + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' }) + ' so far', range(date.slice(0, 8) + '01', date), month, 'month', month.plan)];
-  const ctx = ['Sales = online store' + (chans.length ? ' (' + chans.join(', ') + ' listed separately)' : ''), goal ? 'goal ' + X(goal) + ' MER' + (be ? ', break-even ' + X(be) : '') : ''].filter(Boolean).join(' · ');
+  const ctx = ['Sales = every channel, split in the thread', goal ? 'goal ' + X(goal) + ' MER' + (be ? ', break-even ' + X(be) : '') : ''].filter(Boolean).join(' · ');
   const title = name + ' · ' + longDay(date);
   const head = [{ type: 'header', text: { type: 'plain_text', text: title } }, { type: 'context', elements: [{ type: 'mrkdwn', text: ctx }] }, { type: 'divider' }];
   const chg = changes.length ? { color: '#9a9a9a', blocks: [
@@ -165,12 +164,13 @@ function sampleCard({ name, date, day, week, month, extra = [], goal = 2.5, be =
   return { message, plain, tone: secs[0].tone };
 }
 const PCOL = { Meta: '#0866FF', Google: '#34A853', Amazon: '#FF9900', TikTok: '#111111' };
-function sampleThread(date, rows) {
+function sampleThread(date, rows, sales) {
   const cents = n => '$' + n.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return { text: 'Ad spend by channel', blocks: [{ type: 'header', text: { type: 'plain_text', text: 'Ad spend by channel' } },
+  return { text: 'Sales and ad spend by channel', blocks: [{ type: 'header', text: { type: 'plain_text', text: 'Sales and ad spend by channel' } },
     { type: 'context', elements: [{ type: 'mrkdwn', text: 'Yesterday, ' + shortDay(date) + ' · Spend: each platform · Attributed: Triple Whale, last click' }] }],
-  attachments: rows.map(([n, sp, rev, ord]) => ({ color: PCOL[n] || '#9a9a9a', blocks: [{ type: 'section', text: { type: 'mrkdwn', text: '*' + n + '*' } },
-    { type: 'section', fields: [fld('Ad spend', $(sp)), fld('Attributed sales', $(rev)), fld('Attributed orders', String(ord)), fld('Cost per order', ord ? cents(sp / ord) : 'no orders')] }] })) };
+  attachments: [...(sales ? [{ color: '#9a9a9a', blocks: [{ type: 'section', text: { type: 'mrkdwn', text: '*Sales by channel*   ' + $(sales) + ' in all' } },
+    { type: 'section', fields: [fld('Online store', $(Math.round(sales * 0.86))), fld('Amazon', $(sales - Math.round(sales * 0.86)))] }] }] : []), ...rows.map(([n, sp, rev, ord]) => ({ color: PCOL[n] || '#9a9a9a', blocks: [{ type: 'section', text: { type: 'mrkdwn', text: '*' + n + '*' } },
+    { type: 'section', fields: [fld('Ad spend', $(sp)), fld('Attributed sales', $(rev)), fld('Attributed orders', String(ord)), fld('Cost per order', ord ? cents(sp / ord) : 'no orders')] }] }))] };
 }
 const CLIENTS = {};
 const OPTIONS = ['amazon', 'tiktok_shop', 'whatnot', 'pos', 'draft'];
@@ -210,7 +210,7 @@ export function sampleClients() {
     const message = !card ? null : edited ? { text: lines[0].replace(/\*/g, ''), blocks: [{ type: 'header', text: { type: 'plain_text', text: lines[0].replace(/\*/g, '') } }],
       attachments: [{ color: COLOR[card.tone] || '#9a9a9a', blocks: [{ type: 'section', text: { type: 'mrkdwn', text: lines.slice(1).join('\n') } }] }] } : card.message;
     const o = { date, channel: 'C0SAMPLE', sent_at: sent ? iso(today, 0) + 'T11:02:00Z' : null, link: sent ? 'https://example.slack.com/archives/C000/p000' : null,
-      ...b, ...cur, edited, text, tone: card ? card.tone : null, note, message, thread: th ? sampleThread(date, th) : null };
+      ...b, ...cur, edited, text, tone: card ? card.tone : null, note, message, thread: th ? sampleThread(date, th, d && d.day && d.day.s) : null };
     o.channels = { options: OPTIONS, saved: null, seen: ['web'], ...(b.channels || {}), ...(cur.channels || {}) };
     if (o.status === 'sent' && !o.note_sent && note) o.note_sent = { text: note };
     return o;

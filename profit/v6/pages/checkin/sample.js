@@ -159,6 +159,13 @@ const HOL_STEPS = [
   ['cvr', 'CVR', 'pct', 0.073, 0.055, 0.05, 'Best day yet', 'good', [0.019, 0.046, 0.059, 0.037, 0.052, 0.073]],
   ['cpa', 'CPA', 'money', 36, 44, 50, 'Under goal', 'good', [187, 50, 43, 60, 46, 36]],
 ];
+/* the Meta pixel funnel on each sample ad: link clicks, ATC and checkouts that fit its spend and sales */
+function withFunnel(camp) {
+  const add = a => { const clicks = Math.round((a.spend || 0) / 1.15), atc = Math.round((a.sales || 0) * 3.4 + clicks * 0.015), co = Math.max(a.sales || 0, Math.round(atc * 0.46));
+    return { ...a, impressions: clicks * 90, clicks, atc, checkouts: co, cvr: clicks ? Math.round((a.sales || 0) / clicks * 1e5) / 1e5 : null }; };
+  if (camp && camp.ads) { camp.ads.top = (camp.ads.top || []).map(add); camp.ads.all = (camp.ads.all || []).map(add); }
+  return camp;
+}
 function holidayCamp() {
   const days = DAYS6.map((date, i) => { const o = { date }; for (const s of HOL_STEPS) o[{ atc: 'atc_rate', co: 'co_rate' }[s[0]] || s[0]] = s[8][i]; o.sales = Math.round(o.spend / o.cpa); o.revenue = Math.round(o.sales * 88); return o; });
   return { id: 'cmp_da_hol', name: 'Holiday 2026', type: 'ABO', first_day: DAYS6[0], age_days: 6, goal_cpa: 44, scope: 'Whole campaign', days,
@@ -205,9 +212,9 @@ function genericCamp(b, c) {
 export function sampleCamp(act, id) {
   const b = byAct(act), c = b.campaigns.find(x => x.id === id);
   if (!c) return { id, errors: ['No such campaign'] };
-  if (c.id === 'cmp_da_hol') return holidayCamp();
+  if (c.id === 'cmp_da_hol') return withFunnel(holidayCamp());
   if (c.call && c.call.nodata) return { part: 'camp', id, error: 'This campaign could not be read today. Check it in Ads Manager.' };
-  return genericCamp(b, c);
+  return withFunnel(genericCamp(b, c));
 }
 
 const DARTEE_LAUNCH = {
