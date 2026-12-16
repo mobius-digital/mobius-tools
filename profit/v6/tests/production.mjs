@@ -119,7 +119,7 @@ await ok('the chips count their columns (In review, Ready), Late is the server\'
   assert.deepEqual(shown(cards, { mine: true, me: 'Sam Rivera' }).map(c => c.id), ['c']);
   assert.deepEqual(shown(cards, { mine: true, me: '' }), [], 'Mine with no name shows nothing');
   const cols = boardColumns(cards);
-  assert.deepEqual(cols.map(c => c.label), ['Brief', 'Making', 'Review', 'Ready', 'Live']);
+  assert.deepEqual(cols.map(c => c.label), ['Brief', 'Making', 'In review', 'Ready', 'Live']);
   assert.ok(!cols.some(col => col.cards.some(c => c.id === 'f')), 'Off is not drawn');
   assert.deepEqual(boardColumns([{ id: 's', board: 'scheduled' }])[3].cards.map(c => c.id), ['s'], 'Scheduled sits in Ready');
   /* the sample board: one card in every column, one Ready card with 3 approved ads */

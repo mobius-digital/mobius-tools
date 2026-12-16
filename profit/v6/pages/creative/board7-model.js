@@ -26,7 +26,7 @@ export const VIEW_KEY = 'production.view';
 export const viewFrom = saved => (VIEWS.some(v => v.id === saved) ? saved : 'board');
 
 export const STATUS = Object.freeze({
-  brief: { label: 'Brief', tone: 'quiet' }, making: { label: 'Making', tone: 'info' }, review: { label: 'Review', tone: 'warn' },
+  brief: { label: 'Brief', tone: 'quiet' }, making: { label: 'Making', tone: 'info' }, review: { label: 'In review', tone: 'warn' },
   ready: { label: 'Ready', tone: 'good' }, scheduled: { label: 'Scheduled', tone: 'good' }, live: { label: 'Live', tone: 'brand' }, off: { label: 'Off', tone: 'quiet' },
 });
 export const statusOf = c => STATUS[c && c.board] || STATUS.brief;
@@ -451,7 +451,7 @@ export function adPill(row, openNotes = 0) {
   if (!row || row.status === 'todo') return { tone: 'quiet', text: 'Not made yet' };
   if (row.status === 'approved') return { tone: 'good', text: 'Approved' };
   if (row.status === 'changes') return { tone: 'warn', text: openNotes ? openNotes + ' to fix' : 'Changes asked' };
-  return { tone: 'info', text: 'To review' };
+  return { tone: 'info', text: 'In review' };
 }
 /** Inspo and photos: the reference files (kind insp; never ads) and the brief's inspo links, layout inspo first by ad.
     Each: { key, kind: 'inspo'|'photo', ad, title, sub, file, link, src, thumb }. */

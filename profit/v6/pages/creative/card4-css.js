@@ -62,7 +62,7 @@ ${R} .c4-filein { position: absolute; width: 1px; height: 1px; opacity: 0; point
 /* the ads as subtask rows */
 ${R} #c4-ads > h3 { display: flex; align-items: baseline; gap: 10px; }
 ${R} #c4-ads > h3 .n { font-family: var(--font, inherit); font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
-${R} .c4-rows { display: grid; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+${R} .c4-rows { display: grid; border-radius: var(--r-card, 12px); background: var(--surface); box-shadow: var(--sh-1); overflow: hidden; }
 ${R} .c4-row + .c4-row { box-shadow: inset 0 1px 0 var(--line); }
 ${R} .c4-row.x { background: var(--tile-a); }
 ${R} .c4-r1 { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 72px 56px 32px; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; min-height: 64px; }
@@ -119,7 +119,8 @@ ${R} .c4-lb { background: color-mix(in oklab, var(--bg) 94%, transparent); -webk
 @media (prefers-reduced-motion: reduce) { ${R} .c4-lb, ${R} .c4-rv { animation: none; } }
 ${R} .c4-x, ${R} .c4-ar { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--surface); color: var(--ink); cursor: pointer; box-shadow: inset 0 0 0 1px var(--line); }
 ${R} .c4-x .ic, ${R} .c4-ar .ic { width: 18px; height: 18px; }
-${R} .c4-ar[disabled] { opacity: .35; cursor: default; }
+${R} .c4-ar[disabled] { opacity: .55; cursor: default; }
+${R} .c4-foot .l7-btn[disabled] { opacity: 1; color: var(--muted); background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); }
 ${R} .c4-x:focus-visible, ${R} .c4-ar:focus-visible { ${FOCUS} }
 @media (hover: hover) { ${R} .c4-x:hover, ${R} .c4-ar:not([disabled]):hover { background: var(--surface-2); } }
 ${R} .c4-lbt { display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
@@ -160,7 +161,8 @@ ${R} .c4-pin.f { background: var(--good); }
 ${R} .c4-pin.hi { outline: 3px solid color-mix(in oklab, var(--accent, #F26411) 40%, transparent); }
 ${R} .c4-pin:focus-visible { ${FOCUS} }
 ${R} .c4-pin.new { cursor: default; }
-${R} .c4-box { position: absolute; z-index: 1; border: 2px solid var(--accent, #F26411); border-radius: 4px; background: color-mix(in oklab, var(--accent, #F26411) 10%, transparent); pointer-events: none; }
+${R} .c4-box { position: absolute; z-index: 1; border: 2px solid var(--accent, #F26411); border-radius: 4px; background: color-mix(in oklab, var(--accent, #F26411) 4%, transparent); pointer-events: none; }
+${R} .c4-box.hi { box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent, #F26411) 30%, transparent); }
 ${R} .c4-box.f { border-color: var(--good); background: transparent; }
 ${R} .c4-box.tmp { border-style: dashed; }
 ${R} .c4-pop { position: absolute; z-index: 3; width: 260px; max-width: calc(100vw - 40px); display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--surface); line-height: 1.4; box-shadow: 0 0 0 1px var(--line), 0 14px 40px var(--amb); cursor: default; }
@@ -218,7 +220,7 @@ ${R} .c4-kbd { margin-left: 8px; padding: 1px 6px; border-radius: 5px; border: 1
   ${R} .c4-cv img, ${R} .c4-cv video { max-height: 44dvh; }
   ${R} .c4-pair.two .c4-cv img { max-height: 30dvh; }
   ${R} .c4-side { max-height: 30dvh; }
-  ${R} .c4-pop { position: fixed; left: 12px !important; right: 12px !important; top: auto !important; bottom: calc(30dvh + 120px) !important; width: auto; max-width: none; }
+  ${R} .c4-pop { position: fixed; left: 12px !important; right: 12px !important; top: auto !important; bottom: calc(var(--c4-foot-h, 112px) + 8px) !important; width: auto; max-width: none; max-height: 30dvh; box-shadow: 0 0 0 1px var(--line-strong), 0 -8px 30px var(--amb); }
   ${R} .c4-foot { flex-wrap: wrap; padding: 10px 12px; }
   ${R} .c4-foot .c4-ar { display: none; }
   ${R} .c4-foot .st { order: -1; flex-basis: 100%; }
@@ -227,4 +229,12 @@ ${R} .c4-kbd { margin-left: 8px; padding: 1px 6px; border-radius: 5px; border: 1
   ${R} .c4-lbs { gap: 6px; padding: 0 6px 16px; }
   ${R} .c4-lbt { flex-wrap: wrap; }
 }
+
+/* comments and activity sit in one sunk band so the stack is not one hairline rhythm */
+${R} .b7p-main > .b7p-act, ${R} .b7p-main > .b7p-log { margin-top: 18px; padding: 18px; border-radius: var(--r-card, 12px); background: var(--surface-3); box-shadow: none; }
+${R} .b7p-main > .b7p-act + .b7p-log { margin-top: 0; border-radius: 0 0 var(--r-card, 12px) var(--r-card, 12px); box-shadow: inset 0 1px 0 var(--line); }
+${R} .b7p-main > .b7p-act:has(+ .b7p-log) { border-radius: var(--r-card, 12px) var(--r-card, 12px) 0 0; }
+${R} .b7p-main > .b7p-act .b7p-compose { background: var(--surface); }
+/* toasts on the review screen sit just above its action bar */
+${R}:has(.c4-rv) .toasts { top: auto !important; left: 50% !important; transform: translateX(-50%); bottom: calc(var(--c4-foot-h, 72px) + 12px) !important; }
 `;

@@ -106,7 +106,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   addStyles('aipics7', AIPICS_CSS);
   addStyles('card4', CARD4_CSS);
   const ai = aiSection({ id: card.id, act: act || card.act_id, canWrite, onChange });
-  const sh = sheet({ title: card.title || 'Card ' + (card.num || ''), body: box, width: 820,
+  const sh = sheet({ title: [brandName || card.brand, card.num ? '#' + card.num : ''].filter(Boolean).join(' \u00b7 ') || 'Card', body: box, width: 820,
     onClose: () => { st.open = false; if (!st.leaving && query().get('card') === card.id) setParam('card', null); } });
   if (sh.el) sh.el.classList.add('b7p-sheet');
   sh.leave = () => { st.leaving = true; sh.close(true); };
@@ -337,7 +337,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     const fmt = (s.brief && s.brief.format) || c.format || '';
     const dot = () => h('span', { class: 'sep', 'aria-hidden': 'true' }, '·');
     return h('div', { class: 'b7p-head' },
-      h('div', { class: 'b7p-crumb' }, h('b', null, brandName || c.brand || 'Brand'), c.num ? [dot(), h('span', null, '#' + c.num)] : null, fmt ? [dot(), h('span', null, fmt)] : null, mark(c, today)),
+      h('div', { class: 'b7p-crumb' }, fmt ? h('span', null, fmt) : null, mark(c, today)),
       ta);
   }
 
