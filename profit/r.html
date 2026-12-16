@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Locus</title>
 <meta name="robots" content="noindex, nofollow">
+<!-- 2026-12-16: ask for the page first, before any style sheet, so the one call that matters is not queued behind fonts
+     (a cold open was: fonts, then this script, then the page, then the page's own fonts, then a paint). -->
+<script>(()=>{try{const t=new URLSearchParams(location.search).get('t')||'';if(!/^[a-f0-9]{32}$/.test(t))return;let w=null;try{w=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&localStorage.getItem('pf_worker'))||null}catch(e){}
+window.__lxPage=fetch((w||'https://mobius-profit.mobius-digital.workers.dev')+'/api/client-page/'+t,{credentials:'omit',referrerPolicy:'no-referrer'}).then(async r=>({r,j:await r.json().catch(()=>({}))}));window.__lxPage.catch(()=>{})}catch(e){}})()</script>
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath d='M13 7V26A10 10 0 0 0 23 36H41' fill='none' stroke='%23FF7A1A' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='31.5' cy='17.5' r='6' fill='%2316130F'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" crossorigin="anonymous" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Onest:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" crossorigin="anonymous" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500..700&family=Onest:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="v6/tokens.css">
 <script>try{var t=new URLSearchParams(location.search).get("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <style>
@@ -63,11 +67,13 @@
      block them in place). In-page jump links (#today) are scrolled by hand: a srcdoc document resolves "#x" against
      THIS page's URL, so left alone the click navigates the frame away and it goes blank. */
   const LINKS = '<script>document.addEventListener("click",e=>{const a=e.target.closest&&e.target.closest("a[href]");if(!a)return;const h=a.getAttribute("href");if(h.startsWith("#")){e.preventDefault();const t=h.length>1&&document.getElementById(decodeURIComponent(h.slice(1)));if(t)t.scrollIntoView();}else a.target="_blank"},true)<\/script>';
-  const docOf = html => /^\s*<!doctype/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + LINKS)
-    : '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + LINKS + html;
+  /* Web fonts in the page do not hold back its first paint: it draws in the fallback face and the font swaps in. */
+  const FONTS = /<link\b(?=[^>]*\brel=["']?stylesheet)(?=[^>]*\bhref=["']?https:\/\/fonts\.googleapis\.com\/)(?![^>]*\bmedia=)([^>]*)>/gi;
+  const unblock = html => html.replace(FONTS, '<link$1 media="print" onload="this.media=\'all\'">');
+  const docOf = h => { const html = unblock(h); return /^\s*<!doctype/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + LINKS)
+    : '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + LINKS + html; };
 
-  fetch(`${worker}/api/client-page/${t}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(async r => {
-    const j = await r.json().catch(() => ({}));
+  (window.__lxPage || fetch(`${worker}/api/client-page/${t}`, { credentials: 'omit', referrerPolicy: 'no-referrer' }).then(async r => ({ r, j: await r.json().catch(() => ({})) }))).then(({ r, j }) => {
     if (r.status === 429) return fail('Too many opens at once', 'Wait a minute and refresh.');
     if (!r.ok || !j.html) return fail('This page is not available', j.error || 'Ask whoever sent it for a new link.');
     document.title = `${j.title} · Locus`;

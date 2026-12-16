@@ -83,7 +83,18 @@ await ok('a direct link opens first: before the app, only with a session, and th
 await ok('a turned off document keeps its name from the list, with a Turned off tag and the way to bring it back', () => {
   assert.match(VIEW, /NAMES\.get\(token\) \|\| \(gone \? 'Document'/);
   assert.match(VIEW, /my\.tag\.hidden = !gone/);
-  assert.match(VIEW, /To bring it back, publish it again\./);
+  assert.match(VIEW, /Publishing it again from Claude brings it back\./);
   assert.match(fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8'), /for \(const r of rows\) nameDoc\(r\.token, r\.name\)/);
+});
+await ok('web fonts never hold back a page: in the app and on the public link', async () => {
+  const { unblockFonts } = await import('../kit/docview.js');
+  const page = '<head><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest&display=swap"><link rel="stylesheet" href="x.css"></head>';
+  const out = unblockFonts(page);
+  assert.match(out, /fonts\.googleapis\.com[^>]*media="print" onload="this\.media='all'"/);
+  assert.match(out, /<link rel="stylesheet" href="x\.css">/, 'other style sheets untouched');
+  assert.equal(unblockFonts(out), out, 'twice is the same');
+  const R = fs.readFileSync(new URL('../../r.html', import.meta.url), 'utf8');
+  assert.ok(R.indexOf('window.__lxPage=' + 'fetch' + '(') < R.indexOf('rel="stylesheet"'), 'the public link asks for the page before any style sheet');
+  assert.match(R, /unblock\(h\)/);
 });
 done('documents');

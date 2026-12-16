@@ -1310,10 +1310,10 @@ export function loading7(host, promise, draw, shape = 'bars') {
 /* ---------- toast (DESIGN 5f) ---------- */
 let TOASTS = null;
 /** A toast from its edge: 4s or more (longer for long text, paused while the pointer is on it), role=status, Undo, swipe away. */
-export function toast7({ text, undo, ms, tone } = {}) {
+export function toast7({ text, undo, ms, tone, icon } = {}) {
   if (!TOASTS) { TOASTS = h('div', { class: 'l7-toasts l7', role: 'status', 'aria-live': 'polite' }); document.body.append(TOASTS); }
   const life = Math.max(4000, ms || 0, 2500 + String(text).length * 60);
-  const t = h('div', { class: 'l7-toast' + (tone === 'bad' ? ' bad' : ''), role: tone === 'bad' ? 'alert' : null }, ic(tone === 'bad' ? 'alert' : 'check'), h('span', null, text));
+  const t = h('div', { class: 'l7-toast' + (tone === 'bad' ? ' bad' : ''), role: tone === 'bad' ? 'alert' : null }, ic(icon || (tone === 'bad' ? 'alert' : 'check')), h('span', null, text));
   let timer, left = life, t0;
   const close = () => { clearTimeout(timer); t.classList.add('out'); setTimeout(() => t.remove(), 182); };
   if (undo) t.append(btn('Undo', { kind: 'quiet', onClick: () => { undo(); close(); } }));

@@ -43,10 +43,13 @@ const links = 'document.addEventListener("click",e=>{const a=e.target.closest&&e
 const bridge = 'addEventListener("keydown",e=>{if(e.key==="Escape"&&!e.defaultPrevented)parent.postMessage({lxdoc:"esc"},"*")});addEventListener("DOMContentLoaded",()=>parent.postMessage({lxdoc:"ready"},"*"));addEventListener("message",e=>{if(e.source===parent&&e.data&&e.data.lxdoc==="theme"){document.documentElement.dataset.theme=e.data.theme;setTimeout(ground,60);setTimeout(ground,500)}});';
 /* ...and says what color its ground is, so the header above it is the same sheet of paper, not a strip on top. */
 const ground = 'const ground=()=>{const clear=c=>!c||c==="transparent"||/, 0\\)$/.test(c);let c=document.body?getComputedStyle(document.body).backgroundColor:"";if(clear(c))c=getComputedStyle(document.documentElement).backgroundColor;parent.postMessage({lxdoc:"ground",c:clear(c)?"":c},"*")};addEventListener("DOMContentLoaded",ground);addEventListener("load",ground);';
+/* Web fonts in a page do not hold back its first paint (same as profit/r.html): fallback face first, the font swaps in. */
+const FONTS = /<link\b(?=[^>]*\brel=["']?stylesheet)(?=[^>]*\bhref=["']?https:\/\/fonts\.googleapis\.com\/)(?![^>]*\bmedia=)([^>]*)>/gi;
+export const unblockFonts = html => String(html).replace(FONTS, '<link$1 media="print" onload="this.media=\'all\'">');
 export function pageDoc(html, theme = '') {
   const t = theme === 'dark' || theme === 'light' ? `document.documentElement.dataset.theme="${theme}";` : '';
   const script = '<script>' + t + links + ground + bridge + '<\/script>';
-  html = String(html == null ? '' : html);
+  html = unblockFonts(html == null ? '' : html);
   if (/^\s*<!doctype/i.test(html)) return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + script) : html.replace(/^\s*<!doctype[^>]*>/i, m => m + script);
   return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' + script + html;
 }
@@ -170,7 +173,7 @@ async function fill(my) {
     my.tag.hidden = !gone;
     body.replaceChildren(h('div', { class: 'l7-sbox doc-err' + (gone ? '' : ' error'), role: gone ? 'status' : 'alert' }, h('span', { class: 'l7-sbox-i', 'aria-hidden': 'true' }, ic(gone ? 'lock' : 'alert')), h('div', null,
       h('h3', null, gone ? 'This document is turned off' : 'The document did not load'),
-      h('p', null, gone ? 'Its link no longer opens. To bring it back, publish it again.' : 'Check the connection and try again.'),
+      h('p', null, gone ? 'Its link no longer opens. Publishing it again from Claude brings it back.' : 'Check the connection and try again.'),
       gone ? button('back', 'All documents', '', leaveDoc) : button('refresh', 'Try again', 'yes', () => fill(my)))));
     return;
   }

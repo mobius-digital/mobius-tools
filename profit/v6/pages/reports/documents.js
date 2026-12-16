@@ -110,7 +110,7 @@ async function checkOpen(ctx, rows, client) {
   if (!r.data || docOpen() !== at.token || has(docRows(r.data.pages, { client }))) return;
   setParams({ doc: null, full: null });
   closeDoc();
-  toast7({ text: 'That document is not live here. These are the ones that are.' });
+  toast7({ text: 'That document is not live here. These are the ones that are.', icon: 'lock' });
 }
 
 function render(el, ctx, d) {
@@ -133,7 +133,7 @@ function render(el, ctx, d) {
   }
 
   const turnOff = async r => {
-    const yes = await confirm({ title: `Turn off "${r.name}"?`, text: 'Anyone who opens the link sees "This page is not available". To bring it back, publish it again.', yes: 'Turn off', tone: 'bad' });
+    const yes = await confirm({ title: `Turn off "${r.name}"?`, text: 'Anyone who opens the link sees "This page is not available". Publishing it again from Claude brings it back.', yes: 'Turn off', tone: 'bad' });
     if (!yes) return;
     try {
       await write('clientpage.revoke', { token: r.token });
@@ -157,7 +157,7 @@ function render(el, ctx, d) {
   page.append(h('p', { class: 'doc-say' }, docSay(rows, { client, brand }) + " Anyone with a document's link can open it, no sign in."),
     h('ul', { class: 'doc-grid', 'aria-label': client ? 'Documents made for you' : `Documents made for ${brand}` }, live.map(tile)));
   if (off.length) page.append(h('section', { class: 'doc-off' }, h('h2', null, 'Turned off'),
-    h('p', null, 'These links no longer open. To bring one back, publish it again.'),
+    h('p', null, 'These links no longer open. Publishing a page again from Claude brings it back.'),
     h('ul', null, off.map(r => h('li', null, ic('lock'), r.name, h('span', null, 'Updated ' + day(r.updated)))))));
   el.replaceChildren(page);
 }
