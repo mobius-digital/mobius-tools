@@ -1180,7 +1180,7 @@ th[aria-sort="ascending"] .si, th[aria-sort="descending"] .si { opacity: 1; }
 .l7-caln .ic { width: 16px; height: 16px; } .l7-caln.p { left: 0; } .l7-caln.n { right: 0; }
 .l7-calw, .l7-cald { display: grid; grid-template-columns: repeat(7, 36px); }
 .l7-calw span { height: 28px; line-height: 28px; text-align: center; font-size: var(--t1); font-weight: 600; color: var(--muted); }
-.l7-cald .d { position: relative; height: 36px; border: 1px solid transparent; background: none; color: var(--ink); font: 500 var(--t2) var(--sans); font-variant-numeric: tabular-nums; cursor: pointer; border-radius: 10px; }
+.l7-cald .d { position: relative; height: 36px; border: 1px solid transparent; background: none; color: var(--ink); font: 500 var(--t2) var(--sans); font-variant-numeric: normal; font-feature-settings: 'tnum' 0; letter-spacing: 0; cursor: pointer; border-radius: 10px; }
 .l7-cald .d:hover:not(:disabled) { background: color-mix(in oklab, var(--ink) 8%, transparent); }
 .l7-cald .d.in { background: color-mix(in oklab, var(--ember) 14%, transparent); border-radius: 0; }
 .l7-cald .d.lo { border-radius: 10px 0 0 10px; } .l7-cald .d.hi { border-radius: 0 10px 10px 0; } .l7-cald .d.lo.hi { border-radius: 10px; }
@@ -2511,3 +2511,53 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 :root[data-look="v7"] .hm7-pm-row small, :root[data-look="v7"] .hm7-pm-say { opacity: .7; font-size: 12px; line-height: 1.35; }
 :root[data-look="v7"] .hm7-pm-link { font-weight: 600; text-decoration: none; color: inherit; }
 :root[data-look="v7"] .hm7-pm-link:hover { text-decoration: underline; }
+
+/* ---------- tick row (kit tickRow): a drawn box over a real checkbox; the tick draws, the words strike ---------- */
+.l7-tk { position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 12px; margin: 0 -12px; border-radius: var(--r3); cursor: pointer; min-height: 44px; }
+@media (hover: hover) { .l7-tk:not(.off):hover { background: color-mix(in oklab, var(--ink) 4%, transparent); } }
+.l7-tk.off { cursor: default; opacity: .55; }
+.l7-tk-in { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; left: 12px; top: 10px; cursor: inherit; }
+.l7-tk-b { width: 24px; height: 24px; border-radius: 8px; border: 1.5px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; color: var(--surface); transition: background-color var(--d-fast) ease, border-color var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
+.l7-tk-b svg path { stroke-dasharray: 1; stroke-dashoffset: 1; transition: stroke-dashoffset 180ms var(--ease-out) 60ms; }
+.l7-tk:active .l7-tk-b { transform: scale(.92); }
+.l7-tk-in:checked + .l7-tk-b { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.l7-tk-in:checked + .l7-tk-b svg path { stroke-dashoffset: 0; }
+.l7-tk-in:focus-visible + .l7-tk-b { outline: 2px solid var(--ink); outline-offset: 2px; }
+.l7-tk-t { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding-top: 2px; }
+.l7-tk-l { font-size: var(--t2); line-height: 1.4; color: var(--ink); overflow-wrap: anywhere; background: linear-gradient(currentColor, currentColor) no-repeat 0 55% / 0 1.5px; transition: background-size 220ms var(--ease-out), color 220ms ease; }
+.l7-tk.strike .l7-tk-in:checked ~ .l7-tk-t .l7-tk-l { background-size: 100% 1.5px; color: var(--muted); }
+.l7-tk.strike .l7-tk-in:checked + .l7-tk-b { background: var(--good); border-color: var(--good); color: var(--surface); }
+.l7-tk-s { font-size: var(--t1); color: var(--muted); }
+.l7-tk-s .late, .l7-tk-s.late { color: var(--bad); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .l7-tk-b svg path, .l7-tk-l { transition: none; } }
+@media (forced-colors: active) { .l7-tk-b { border-color: CanvasText; } .l7-tk-in:checked + .l7-tk-b { background: Highlight; } }
+/* a text box in a field: the field's look, taller, it grows by hand */
+.l7-in.l7-ta { height: auto; min-height: 96px; padding: 10px 14px; line-height: 1.45; resize: vertical; font: 500 var(--t2) var(--sans); }
+@media (max-width: 767px) { .l7-in.l7-ta { font-size: 16px; } }
+/* a destructive button: the bad tone in the words, never a red fill until the confirm */
+.l7-btn.bad { color: var(--bad); }
+.l7-btn.bad.yes { color: var(--surface); background: var(--bad); }
+/* a button while its write runs: it keeps its words, says busy, takes no second press */
+.l7-btn[aria-busy="true"] { cursor: progress; pointer-events: none; opacity: .7; }
+/* toasts are solid on every ground (dark's action color is a tint, so it sits on the surface), and step aside for a sheet */
+.l7-toast { background: linear-gradient(var(--act-bg), var(--act-bg)), var(--surface-b); }
+.l7-sheets-open .l7-toasts { right: 468px; }
+@media (max-width: 767px) { .l7-sheets-open .l7-toasts { right: 12px; top: calc(12px + env(safe-area-inset-top)); bottom: auto; } }
+/* a calendar opened inside its field (field inline: true) */
+.l7-cal.inl { margin-top: 8px; padding: 8px; border-radius: var(--r2, 16px); background: var(--sunk); box-shadow: var(--sh-sunk); }
+/* figures: proportional in running text ("Dec 15", "12:13 PM"); tabular only where numbers line up (.num, tables,
+   big figures each opt in). The old look sets 'tnum' on <html>, which opened gaps around every 1 in a sentence. */
+:root[data-look="v7"] { font-feature-settings: 'cv11' 1; }
+.l7-toast { width: max-content; max-width: min(460px, calc(100vw - 32px)); }
+.l7-toast > span { min-width: 0; }
+/* progress meter (kit progress7) */
+.l7-pm { display: flex; flex-direction: column; gap: 8px; }
+.l7-pm-w { margin: 0; font-size: var(--t2); font-weight: 600; color: var(--ink); }
+.l7-pm-t { height: 8px; border-radius: var(--pill); background: var(--sunk); box-shadow: var(--sh-sunk); overflow: hidden; }
+.l7-pm-f { display: block; height: 100%; border-radius: inherit; background: var(--good); transform-origin: 0 50%; transform: scaleX(0); transition: transform 260ms var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .l7-pm-f { transition: none; } }
+@media (forced-colors: active) { .l7-pm-t { border: 1px solid CanvasText; } .l7-pm-f { background: Highlight; } }
+/* the rail's profile button is the active place on pages it holds (Tasks): the same ember ink as an active rail line */
+:root[data-look="v7"] .rail .me-btn.on { background: var(--act-bg); color: var(--act-ink); box-shadow: none; }
+:root[data-look="v7"] .menu-i.on { background: var(--act-bg); color: var(--act-ink); font-weight: 600; }
+:root[data-look="v7"] .menu-i.on .ic { color: var(--act-ink); }

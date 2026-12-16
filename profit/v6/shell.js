@@ -222,7 +222,7 @@ function profileMenu(anchor) {
     h('div', { class: 'menu-who' }, isV7() ? null : h('span', { class: 'me-btn', 'aria-hidden': 'true' }, initials(whoName(me))), h('div', null, h('b', null, whoName(me) || 'Signed in'), h('small', null, [ss.role === 'client' ? 'Client' : ss.role === 'owner' ? 'Owner' : 'Team', me.email].filter(Boolean).join(', ')))),
     h('div', { class: 'menu-h' }, 'Theme'), themeSeg,
     h('div', { class: 'menu-sep' }),
-    isV7() ? link('Tasks', 'day', hrefOf(r.view, r.brand, 'tasks')) : link('My day', 'day', hrefOf(r.view, r.brand, 'my-day')),
+    isV7() ? (() => { const a = link('Tasks', 'day', hrefOf(r.view, r.brand, 'tasks')); if (['tasks', 'my-day'].includes(r.line)) { a.setAttribute('aria-current', 'page'); a.classList.add('on'); } return a; })() : link('My day', 'day', hrefOf(r.view, r.brand, 'my-day')),
     link('Profile', 'users', hrefOf(r.view, r.brand, 'profile')),
     isV7() ? link('What’s new', 'bolt', '#/whats-new' + (r.brand && r.brand !== 'all' ? '/' + r.brand : ''), hasNew(ss) ? h('i', { class: 'wn-dot', role: 'img', 'aria-label': 'New since your last visit' }) : null) : null,
     r.view === 'brand' ? link('Brand settings', 'gear', hrefOf('brand', r.brand, 'settings')) : null,
@@ -250,7 +250,9 @@ function profileMenu(anchor) {
 function meButton() {
   const me = (S.session || {}).me || {};
   const dot = isV7() && hasNew(S.session);
-  const b = h('button', { type: 'button', class: 'me-btn', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Profile, theme and sign out' + (dot ? ', something new in What’s new' : '') }, isV7() ? ic('users') : initials(me.name), dot ? h('i', { class: 'wn-dot', 'aria-hidden': 'true' }) : null);
+  /* Tasks has no rail line (Work > Tasks lives in this menu), so on Tasks this button is the rail's active place */
+  const here = isV7() && ['tasks', 'my-day'].includes(parse(S.route).line);
+  const b = h('button', { type: 'button', class: 'me-btn' + (here ? ' on' : ''), 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'Profile, theme and sign out' + (here ? ', Tasks is open' : '') + (dot ? ', something new in What’s new' : '') }, isV7() ? ic('users') : initials(me.name), dot ? h('i', { class: 'wn-dot', 'aria-hidden': 'true' }) : null);
   b.addEventListener('click', () => profileMenu(b));
   return b;
 }

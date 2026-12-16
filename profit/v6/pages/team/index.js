@@ -1,5 +1,6 @@
-/* Agency > Team: who has too much this week. The load per person (open Asana tasks due this week plus late ones,
-   by day), the No owner list (tasks with nobody on them), today's check-in (who posted a plan, who is out) and who
+/* Agency > Team: who has too much this week. The load per person (open tasks due this week plus late ones, from
+   our own tasks or Asana as the answer's source says,
+   by day, plus work with no date), the No owner list (tasks with nobody on them), today's check-in (who posted a plan, who is out) and who
    does what by brand. Read only: each person posts their own plan from My day or Slack. A person opens their list. */
 
 import { h, put, swap, statusDot, pill, empty, errorState, avatar } from '../../kit.js';
@@ -24,11 +25,12 @@ const wd = d => WD[new Date(d + 'T12:00:00Z').getUTCDay()];
 function openPerson(p, m) {
   const task = t => h('div', { class: 'ap-row', style: { gridTemplateColumns: 'minmax(0,1fr) auto' } },
     h('span', { class: 'ap-what' }, h('b', null, t.name), h('small', null, [t.brand_name, t.section].filter(Boolean).join(', '))),
-    t.late ? pill('bad', 'Late, due ' + shortDay(t.due)) : h('span', { class: 'ap-age' }, wd(t.due) + ' ' + shortDay(t.due)));
+    t.late ? pill('bad', 'Late, due ' + shortDay(t.due)) : h('span', { class: 'ap-age' }, wd(t.due) + ', ' + shortDay(t.due)));
   sheet({ title: p.name + ', this week', body: h('div', { class: 'ap-sheet' },
     h('div', { class: 'ab-strip' }, h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Due this week'), h('span', { class: 'v' }, String(p.n - p.late))),
       h('div', { class: 'ab-fig' }, h('span', { class: 'l' }, 'Late'), h('span', { class: 'v' }, String(p.late)))),
     p.tasks.length ? h('div', { class: 'ap-grp' }, p.tasks.map(task)) : empty({ title: 'Nothing due this week' }),
+    p.undated.length ? h('div', { class: 'ap-grp' }, h('p', { class: 'ap-note' }, 'No date'), p.undated.map(t => h('div', { class: 'ap-row', style: { gridTemplateColumns: 'minmax(0,1fr)' } }, h('span', { class: 'ap-what' }, h('b', null, t.name), h('small', null, t.brand_name || ''))))) : null,
     h('p', { class: 'ap-note' }, 'A full week is ' + m.busy + ' tasks.')) });
 }
 
@@ -49,18 +51,18 @@ function draw(el, d) {
         h('td', null, h('span', { class: 'ab-name' }, avatar({ name: p.name }, { size: 28 }), h('span', null, p.name)), p.role ? h('div', { class: 'ab-st' }, p.role) : null),
         h('td', { class: 'l' }, h('div', { class: 'tm-wk' }, p.days.map(x => h('i', { class: (x.n ? '' : 'z') + (x.late ? ' late' : '') + (x.date === m.today ? ' now' : ''), title: wd(x.date) + ' ' + shortDay(x.date) + ': ' + (x.n ? x.n + ' due' : 'nothing due') }, x.n ? String(x.n) : '')))),
         h('td', null, h('b', null, String(p.n)), ' ', p.late ? pill('bad', p.late + ' late') : p.full ? pill('warn', 'Full week') : statusDot('good', 'Room')))))))
-      : h('div', { class: 'ap-empty' }, empty({ title: 'No tasks due this week', text: 'Nothing open in Asana is due this week.' })));
+      : h('div', { class: 'ap-empty' }, empty({ title: 'No tasks due this week', text: m.words.none })));
   const noOwner = h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'No owner'), h('p', null, 'Open tasks due this week or late with nobody on them')),
     m.noOwner.length ? m.noOwner.map(t => h('div', { class: 'ap-row', style: { gridTemplateColumns: 'minmax(0,1fr) auto' } },
       h('span', { class: 'ap-what' }, h('b', null, t.name), h('small', null, [t.brand_name, t.section].filter(Boolean).join(', '))),
-      t.late ? pill('bad', 'Late, due ' + shortDay(t.due)) : h('span', { class: 'ap-age' }, wd(t.due) + ' ' + shortDay(t.due))))
+      t.late ? pill('bad', 'Late, due ' + shortDay(t.due)) : h('span', { class: 'ap-age' }, t.due ? wd(t.due) + ', ' + shortDay(t.due) : 'No date')))
       : h('p', { class: 'ap-note', style: { padding: '0 20px 16px' } }, 'Every task has someone on it.'),
-    (m.clientTasks || []).length ? h('p', { class: 'ap-note', style: { padding: '0 20px 16px' } }, 'Client tasks (' + m.clientTasks.length + '): given to someone off the team in Asana, so not counted on a teammate.') : null);
+    (m.clientTasks || []).length ? h('p', { class: 'ap-note', style: { padding: '0 20px 16px' } }, 'Client tasks (' + m.clientTasks.length + '): given to someone off the team, so not counted on a teammate.') : null);
   const ci = m.checkin;
   const checkin = ci ? h('section', { class: 'ab-card' }, h('header', null, h('h3', null, 'Today\'s check-in'), h('p', null, ci.weekend ? 'Weekend, no check-in' : `${ci.counts.plan || 0} in, ${ci.counts.out || 0} out, ${ci.counts.none || 0} not yet`)),
     ci.rows.length ? ci.rows.map(r => h('div', { class: 'ap-row', style: { gridTemplateColumns: 'minmax(0,1fr) minmax(0,1.4fr) auto' } },
       h('span', { class: 'ab-name' }, avatar({ name: r.name }, { size: 28 }), h('span', null, r.name)),
-      h('span', { class: 'ap-what' }, r.items.length ? r.items.map(x => h('small', null, x)) : h('small', null, r.state === 'out' ? '' : 'Nothing posted yet'), r.more ? h('small', null, `and ${r.more} more`) : null, r.wrap || r.need ? h('small', null, r.wrap || 'needs: ' + r.need) : null),
+      h('span', { class: 'ap-what' }, r.items.length ? r.items.slice(0, 3).map(x => h('small', null, x.text)) : h('small', null, r.state === 'out' ? '' : 'Nothing posted yet'), r.items.length > 3 ? h('small', null, `and ${r.items.length - 3} more`) : null, r.wrap || r.need ? h('small', null, r.wrap ? 'wrap-up: ' + r.wrap : 'needs: ' + r.need) : null),
       statusDot(r.tone, r.label)))
       : h('p', { class: 'ap-note', style: { padding: '0 20px 16px' } }, 'No one is on the daily check-in list yet.'))
     : h('p', { class: 'ab-warn' }, 'Today\'s check-in did not answer, so it is left out.');
@@ -74,7 +76,7 @@ function draw(el, d) {
     h('div', { class: 'ab-figs', style: { padding: '0 20px 16px' } }, Object.entries(m.owner).filter(([, v]) => v == null || typeof v !== 'object').map(([k, v]) => h('span', null, h('small', null, k.replace(/_/g, ' ')), h('b', null, String(v ?? ''))))))
     : null;
   put(el, h('div', { class: 'ab' }, strip,
-    m.errors.length ? h('p', { class: 'ab-warn' }, 'Some Asana projects did not answer, so their tasks are missing: ' + m.errors.join(', ')) : null,
+    m.errors.length ? h('p', { class: 'ab-warn' }, (m.words.source === 'asana' ? 'Some Asana projects did not answer' : 'Some tasks did not load') + ', so they are missing: ' + m.errors.join(', ')) : null,
     checkin, load, noOwner, byBrand, owner));
 }
 

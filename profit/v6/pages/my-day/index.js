@@ -5,16 +5,19 @@
    Writes, all through bell.js bellWrite (then the count again, everywhere, no reload):
      actions.done { id, done: true }      a task ticked off            mywork.done { key, done: true }   a setup line
      actions.add  { text, owner, due, act, kind: 'team', source: 'manual' }      "+ Task"
-     mywork.plan  { text } or { out: true }                                         the check-in plan, "I'm out today" */
+     mywork.plan  { text } or { out: true }                                         the check-in plan, "I'm out today"
+   The new look (myday7.js) also plans from tasks and wraps up: mywork.plan { date, tasks, text }, mywork.wrap
+   { done, date }, actions.edit { id, text, owner, due, act } or { id, status: 'dropped' }. */
 
 import { h, ic, button, card, count, field, sheet, toast, statusDot } from '../../kit.js';
 import { loadBell, bellArgs, setCount, bellWrite, rowNode } from '../../bell.js';
 import { split, weekRows, tickOf, addTaskBody, planBody, planLines, OUT, mine, countOf, countWords } from './model.js';
-import { plans } from './reads.js';
+import { plans, plansFor, actionsAll, msg } from './reads.js';
 import { localDate, DEFAULT_TZ } from '../../window.js';
 import { css } from './style.js';
 import { isV7 } from '../../look.js';
 import { session, can } from '../../session.js';
+import { dayShort } from '../../kit/v7.js';
 
 const TICKED = [];           // rows ticked in this tab: a ticked task leaves the worker's list, so Done today keeps it here
 let OFF = null;
@@ -27,14 +30,18 @@ async function loadData() {
   const args = bellArgs();
   const team = args.role !== 'client' && !args.asClient;
   const email = (args.me || {}).email;
-  const [bell, pl] = await Promise.all([loadBell(args), team ? plans(email) : null]);
+  const [bell, pl, ac] = await Promise.all([loadBell(args), team ? plans(email) : null, team ? actionsAll() : null]);
   setCount(bell);
+  /* the next workday's board, only when it can be planned (from 3pm Central, and all weekend) */
+  const b0 = pl && pl.data;
+  const nx = b0 && b0.can_plan_tomorrow && b0.tomorrow ? await plansFor(email, b0.tomorrow) : null;
   /* who and which day come from the /api/mywork answer (the roster name and the worker's own date), as v5 does
      (my-day/index.js:69, :263): the real /api/me carries no name, and the browser's UTC date is tomorrow after 6pm Central */
   const p = bell.person || {};
   const person = { name: p.name || (args.me || {}).name || '', role: p.role || '', email };
   /* writes: Mark done, + Task, I'm out today, Post my plan. Never for a view only teammate (2026-12-01 audit, ISO-2). */
-  return { bell, board: pl && pl.data, team, writes: team && can(session()), person, today: bell.today || localDate(DEFAULT_TZ) };
+  return { bell, board: b0, next: nx && nx.data, tasks: ac && ac.data, tasksError: ac && !ac.data ? msg(ac.error) || 'no answer' : '',
+    team, writes: team && can(session()), person, today: (b0 && b0.today) || bell.today || localDate(DEFAULT_TZ) };
 }
 /** The "+ Task" body this page sends for this day and person (v5 my-day/index.js:263). */
 export const taskBody = (d, text, brand) => addTaskBody({ text, owner: d.person.name, today: d.today, brand });
@@ -123,7 +130,7 @@ function draw(el, ctx, d) {
   const n = countOf(bell);
   const { mine: own, agency } = split(bell);
   const me = mine(d.board);
-  ctx.setHead({ title: isV7() ? 'Tasks' : 'My day', sub: (d.person.name ? d.person.name + ', ' : '') + dayWords(d.today),
+  ctx.setHead({ title: isV7() ? 'Tasks' : 'My day', sub: (d.person.name ? d.person.name + ', ' : '') + (isV7() ? dayShort(d.today) : dayWords(d.today)),
     actions: isV7() ? [] : d.writes ? [me && me.state !== 'out' ? button("I'm out today", { kind: 'ghost', size: 'sm', onClick: askOut }) : null, button('Task', { size: 'sm', icon: 'plus', onClick: () => addTask(d, ctx.brand) })].filter(Boolean) : [] });
   if (isV7()) { const at = location.hash.split('?')[0]; import('./myday7.js').then(V => { if (location.hash.split('?')[0] !== at || !el.isConnected) return; V.renderMyDay7(el, ctx, d, { act, openPlan, askOut, addTask, TICKED, clock }); }); return; }
   const failed = bell.failed && bell.failed.length ? 'Could not read: ' + bell.failed.join(', ') : null;

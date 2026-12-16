@@ -470,8 +470,14 @@ export const CATALOG = [
     channel: 'internal channel', who: 'The team (#daily-checkin)', kind: 'team_notice', status: 'move', audit: 'a10', onRenderer: false,
     when: 'Each time a person posts a plan, a wrap-up or "out today".',
     why: 'Everyone sees who is doing what today.',
-    where: ['checkin.js:postInThread'],
+    where: ['checkin.js:postInThread', 'checkin.js:planFromLocus'],
     example: () => hm({ title: "Alex's plan", lines: [`${B1}: 4 holiday statics`, `${B2}: brief the gift guide`] }) }),
+  E('task_handoff_dm', TEAM, 'Task handed to you DM', {
+    channel: 'Slack DM', who: 'The new owner of a task', kind: 'team_notice', status: 'keep', audit: 'a2', onRenderer: false,
+    when: 'When someone adds a task for you or moves one to you in Locus (never your own).',
+    why: 'A task given to someone else is seen the same day. Switch: jobOn:assignDm.',
+    where: ['actions.js:assignDm'],
+    example: () => hm({ title: 'Alex gave you a task', lines: [`${B1}: send the gift guide photos, due Thu, Dec 17`], buttons: [OPEN('Open in Locus')] }) }),
   E('week_plan_copy', TEAM, "A person's week plan copied to the brand channel", {
     channel: 'internal channel', who: 'The brand team', kind: 'team_notice', status: 'move', audit: 'a54', onRenderer: false,
     when: 'When a person posts their week from the Monday form.',

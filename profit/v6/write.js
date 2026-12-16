@@ -94,6 +94,9 @@ export const WRITES = Object.freeze({
   'mywork.done':  W('ah', 'PUT',  '/api/mywork/done'),
   'mywork.plan':  W('ah', 'POST', '/api/mywork/plan'),
   'actions.add':  W('ah', 'POST', '/api/actions'),
+  /* Work > Tasks: change a task (words, who, date, brand) or drop it ({ id, status: 'dropped' }); wrap up the day */
+  'actions.edit': W('ah', 'POST', '/api/actions/edit'),
+  'mywork.wrap':  W('ah', 'POST', '/api/mywork/wrap'),
   /* Morning report (owner): a flag onto Cole's Google Tasks list, or handed to someone, then done or undone */
   /* Back office (owner): mark one kind of error fixed, or open it again ({ fp, undo }) */
   'backoffice.fixed': W('ah', 'POST', '/api/backoffice/error/fixed'),

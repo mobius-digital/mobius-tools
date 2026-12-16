@@ -704,6 +704,8 @@ export function sheet7({ title, body, wide = false, onClose, expand = false } = 
     addEventListener('hashchange', () => { if (SHEET.classList.contains('on') && pathOf(location.hash) !== SHEET._page) closeSheet(); });
   }
   SHEET._page = pathOf(location.hash);
+  /* a toast from before belongs to the page under the sheet: it goes, so it never prints over the sheet */
+  if (TOASTS) TOASTS.replaceChildren();
   LAST_FOCUS = document.activeElement;
   const grab = h('button', { type: 'button', class: 'l7-grab', 'aria-label': 'Close' }, h('i'), h('i'));
   const x = h('button', { type: 'button', class: 'l7-x', 'aria-label': 'Close' }, ic('close'));
@@ -830,6 +832,49 @@ export function chip(label, { on = false, icon, count, disabled = false, onClick
     icon ? ic(icon) : null, h('span', null, label), count != null ? h('em', null, String(count)) : null, hasMenu ? ic('chevron', 'cv') : null);
   b.addEventListener('click', () => { if (b.disabled) return; if (!hasMenu) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true')); onClick && onClick(b); });
   return b;
+}
+/* ---------- day and time words: one format everywhere ("Wed, Dec 16", "12:13 PM") ---------- */
+const WD3 = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-12-16" -> "Wed, Dec 16" (the calendar day as written, no time zone shift); anything else as written. */
+export function dayShort(v) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)/.exec(String(v || ''));
+  if (!m) return String(v || '');
+  const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return WD3[t.getUTCDay()] + ', ' + MO3[+m[2] - 1] + ' ' + +m[3];
+}
+/** An ISO time -> "12:13 PM" in this browser's time; '' when missing or unreadable. */
+export function clockShort(when) {
+  const t = when ? new Date(when) : null;
+  return t && !isNaN(t) ? t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
+}
+/** A progress meter: one line of words over a track that fills in the done color. -> { el, set(done, of, words) } */
+export function progress7({ done = 0, of = 0, words = '', label = 'Progress' } = {}) {
+  const fill = h('i', { class: 'l7-pm-f' });
+  const say = h('p', { class: 'l7-pm-w' });
+  const track = h('div', { class: 'l7-pm-t', role: 'progressbar', 'aria-label': label, 'aria-valuemin': '0' }, fill);
+  const el = h('div', { class: 'l7-pm' }, say, track);
+  const set = (d, o, w) => {
+    const f = o ? Math.max(0, Math.min(1, d / o)) : 0;
+    fill.style.transform = 'scaleX(' + f.toFixed(3) + ')';
+    track.setAttribute('aria-valuemax', String(o)); track.setAttribute('aria-valuenow', String(d));
+    track.setAttribute('aria-valuetext', w || d + ' of ' + o);
+    say.textContent = w || d + ' of ' + o;
+  };
+  set(done, of, words);
+  return { el, set };
+}
+/** A tick row (DESIGN 5f, the press taste): a real checkbox under a drawn box; ticking fills the box, draws the tick
+    and, with strike, lines through the words. Label, a small line under it (text or a node; a part with class late
+    reads in the ember ink), and a tone for the whole line ('late').
+    -> { el, input, checked(), set(on) }. Space and click both tick; the whole row is the target. */
+export function tickRow({ label, sub, tone = '', checked = false, strike = false, onChange, disabled = false } = {}) {
+  const input = h('input', { type: 'checkbox', class: 'l7-tk-in', disabled: disabled ? '' : null });
+  input.checked = !!checked;
+  const box = h('span', { class: 'l7-tk-b', 'aria-hidden': 'true' }, svgNode('<svg viewBox="0 0 20 20" width="20" height="20"><path d="M5 10.5l3.2 3.2L15 6.8" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" pathLength="1"/></svg>'));
+  const el = h('label', { class: 'l7-tk' + (strike ? ' strike' : '') + (disabled ? ' off' : '') }, input, box,
+    h('span', { class: 'l7-tk-t' }, h('span', { class: 'l7-tk-l' }, label), sub ? h('small', { class: tone ? 'l7-tk-s ' + tone : 'l7-tk-s' }, sub) : null));
+  input.addEventListener('change', () => onChange && onChange(input.checked));
+  return { el, input, checked: () => input.checked, set: on => { input.checked = !!on; } };
 }
 function radioKeys(btns, pick) {
   btns.forEach((b, i) => b.addEventListener('keydown', e => {
@@ -1300,9 +1345,12 @@ function closePop(focus = true) {
   const a = POP_ANCHOR; POP_ANCHOR = null; const f = POP_CLOSE; POP_CLOSE = null;
   f && f(); focus && a && a.focus && a.focus();
 }
+/* an open inline month (field type date, inline) counts as a popover: only one of them is open at a time */
+let INLINE_SHUT = null;
+const closeInline = () => { const f = INLINE_SHUT; INLINE_SHUT = null; if (f) f(false); };
 function openPop(anchor, el, { onClose, width } = {}) {
   if (POP_ANCHOR === anchor) { closePop(); return false; }
-  closePop(false); closeMenu();
+  closePop(false); closeMenu(); closeInline();
   if (!POP) {
     POP = h('div', { class: 'l7-fpop' }); document.body.append(POP);
     document.addEventListener('pointerdown', e => { if (POP_ANCHOR && !POP.contains(e.target) && !POP_ANCHOR.contains(e.target)) closePop(false); });
@@ -1388,19 +1436,21 @@ export const PRESETS = [{ id: 'today', label: 'Today' }, { id: 'yesterday', labe
 
 /** A month grid (or two side by side). Click a start, then an end; hovering previews the range. Arrow keys move a day,
     Page Up / Page Down a month, Enter picks. single: one date instead of a range. */
-function calendar({ from, to, today, first, months = 2, single = false, onChange, onDone }) {
+function calendar({ from, to, today, first, last, months = 2, single = false, onChange, onDone }) {
   let a = from, b = to, hover = null;
   let view = at12(single ? (a || today) : (b || today)); view.setDate(1);
   if (!single && months === 2) view.setMonth(view.getMonth() - 1);
   let focus = single ? (a || today) : (b || today);
   const wrap = h('div', { class: 'l7-calg' + (months === 1 ? ' one' : '') });
-  const off = s => (today && s > today) || (first && s < first);
+  /* last: the latest day that can be picked; left out it is today (a range of past data), null for no cap (a due date) */
+  const cap = last === undefined ? today : last;
+  const off = s => (cap && s > cap) || (first && s < first);
   const draw = () => {
     const panes = [];
     for (let m = 0; m < months; m++) {
       const md = new Date(view.getFullYear(), view.getMonth() + m, 1, 12);
       const title = md.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-      const lead = (md.getDay() + 6) % 7; // weeks start on Monday
+      const lead = md.getDay(); // weeks start on Sunday (American calendars)
       const n = new Date(md.getFullYear(), md.getMonth() + 1, 0).getDate();
       const lo = a && (b || hover) ? (a < (b || hover) ? a : (b || hover)) : a, hi = a && (b || hover) ? (a < (b || hover) ? (b || hover) : a) : a;
       const cells = [];
@@ -1413,7 +1463,7 @@ function calendar({ from, to, today, first, months = 2, single = false, onChange
         c.addEventListener('pointerenter', () => { if (!single && a && !b) { hover = s; draw(); } });
         cells.push(c);
       }
-      panes.push(h('div', { class: 'l7-calm' }, h('div', { class: 'l7-calt' }, title), h('div', { class: 'l7-calw', 'aria-hidden': 'true' }, ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => h('span', null, x))), h('div', { class: 'l7-cald', role: 'group', 'aria-label': title }, cells)));
+      panes.push(h('div', { class: 'l7-calm' }, h('div', { class: 'l7-calt' }, title), h('div', { class: 'l7-calw', 'aria-hidden': 'true' }, ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(x => h('span', null, x))), h('div', { class: 'l7-cald', role: 'group', 'aria-label': title }, cells)));
     }
     const prev = h('button', { type: 'button', class: 'l7-caln p', 'aria-label': 'Previous month' }, ic('chevron-left'));
     const next = h('button', { type: 'button', class: 'l7-caln n', 'aria-label': 'Next month' }, ic('chevron-right'));
@@ -1492,7 +1542,7 @@ let FID = 0;
 /** A labeled field (DESIGN 5f): the label above, never a placeholder as the label, a hint, checked when the field is
     left (validate(value) returns an error sentence or ''). type: text, number (typed, arrow keys step; no wheel, no
     drag), email, select (our dropdown, options) or date (our calendar). Disabled says why. */
-export function field({ label, type = 'text', value = '', hint, options = [], disabled = false, why, validate, required = false, min, max, step = 1, placeholder, onInput, today, first } = {}) {
+export function field({ label, type = 'text', value = '', hint, options = [], disabled = false, why, validate, required = false, min, max, step = 1, placeholder, onInput, today, first, future = false, rows = 4, inline = false } = {}) {
   const id = 'l7f' + (++FID), hid = id + '-h', eid = id + '-e';
   let input, read;
   if (type === 'select') {
@@ -1500,15 +1550,28 @@ export function field({ label, type = 'text', value = '', hint, options = [], di
     input = s.button; read = s.value;
   } else if (type === 'date') {
     let v = value;
-    const txt = h('span', { class: 'l7-dd-v' }, v ? at12(v).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Pick a date');
+    const said = x => (future ? dayShort(x) : at12(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
+    const txt = h('span', { class: 'l7-dd-v' }, v ? said(v) : 'Pick a date');
     input = h('button', { type: 'button', id, class: 'l7-dd', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', disabled: disabled ? '' : null }, ic('calendar', 'lead'), txt);
     read = () => v;
+    /* inline: the month opens under the field, inside its sheet or card (a popover would spill past a sheet) */
+    let box = null, quiet = null;
     input.addEventListener('click', () => {
-      const cal = calendar({ from: v, to: v, today: max || today || iso(new Date()), first: min || first, months: 1, single: true,
-        onChange: x => { v = x; txt.textContent = at12(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); onInput && onInput(x); run(); },
-        onDone: () => closePop() });
-      if (openPop(input, h('div', { class: 'l7-cal one', role: 'dialog', 'aria-label': label }, cal.el))) setTimeout(cal.focus, 30);
+      if (inline && box) { box.remove(); box = null; input.setAttribute('aria-expanded', 'false'); if (INLINE_SHUT === quiet) INLINE_SHUT = null; return; }
+      /* future: a due date, so today is marked, later days open and nothing before min (or first) can be picked */
+      const now = today || iso(new Date());
+      const shut = (focus = true) => { if (inline) { if (box) box.remove(); box = null; input.setAttribute('aria-expanded', 'false'); if (INLINE_SHUT === quiet) INLINE_SHUT = null; if (focus) input.focus(); } else closePop(); };
+      const cal = calendar({ from: v, to: v, today: future ? now : max || now, last: future ? max || null : undefined, first: min || first, months: 1, single: true,
+        onChange: x => { v = x; txt.textContent = said(x); onInput && onInput(x); run(); },
+        onDone: shut });
+      const pane = h('div', { class: 'l7-cal one' + (inline ? ' inl' : ''), role: 'dialog', 'aria-label': label }, cal.el);
+      if (inline) { closePop(false); closeMenu(); closeInline(); quiet = () => shut(false); INLINE_SHUT = quiet; box = pane; input.after(box); input.setAttribute('aria-expanded', 'true'); box.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); shut(); } }); setTimeout(cal.focus, 30); }
+      else if (openPop(input, pane)) setTimeout(cal.focus, 30);
     });
+  } else if (type === 'textarea') {
+    input = h('textarea', { id, class: 'l7-in l7-ta', rows: String(rows), disabled: disabled ? '' : null, placeholder, required: required ? '' : null });
+    input.value = value ?? '';
+    read = () => input.value;
   } else {
     const num = type === 'number';
     input = h('input', { id, class: 'l7-in', type: num ? 'text' : type, inputmode: num ? 'decimal' : null, value: value ?? '', disabled: disabled ? '' : null, placeholder, required: required ? '' : null, autocomplete: 'off' });
@@ -1529,7 +1592,7 @@ export function field({ label, type = 'text', value = '', hint, options = [], di
   let msg = '';
   const setError = m => { msg = m || ''; err.textContent = msg; el.classList.toggle('bad', !!msg); input.setAttribute('aria-invalid', msg ? 'true' : 'false'); };
   function run() { setError(validate ? validate(read()) : required && !read() ? label + ' is needed.' : ''); }
-  if (input.tagName === 'INPUT') { input.addEventListener('blur', run); input.addEventListener('input', () => { if (msg) run(); onInput && onInput(input.value); }); }
+  if (input.tagName === 'INPUT' || input.tagName === 'TEXTAREA') { input.addEventListener('blur', run); input.addEventListener('input', () => { if (msg) run(); onInput && onInput(input.value); }); }
   return { el, input, value: read, setError, error: () => msg, check: () => { run(); return !msg; } };
 }
 

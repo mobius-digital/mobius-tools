@@ -3,6 +3,8 @@
    sample.js, so data.js is not edited.
      myWork(email)        ah GET /api/mywork?who=<email>     my own list (late, today, this week, ticked)
      plans()              ah GET /api/mywork/plans            today's check-in board (a10)
+     plansFor(email, date) ah GET /api/mywork/plans?date=<ymd>  a given day's board (the next workday, to plan it)
+     actionsAll()         ah GET /api/actions?act=all&status=open   every open task, the team list, the brands
      notices()            ah GET /api/notices                 rows an automation left for me
      requestsFor(act)     ah GET /api/requests?act=<id|all>   client asks
      waitingAnswers()     the six reads behind "Waiting across the agency", two at a time:
@@ -11,7 +13,7 @@
 
 import { isSample, fixture } from '../../data.js';
 import { load, enc } from '../../reads.js';
-import { sampleMyWork, samplePlans, sampleNotices, sampleRequests, sampleBriefs, sampleReports, sampleProduction, sampleFailing } from './sample.js';
+import { sampleMyWork, samplePlans, sampleActions, sampleNotices, sampleRequests, sampleBriefs, sampleReports, sampleProduction, sampleFailing } from './sample.js';
 
 const MIN = 60e3;
 /* a sample answer in the same { data, error } shape as load() */
@@ -25,6 +27,14 @@ export async function myWork(email) {
 export async function plans(email) {
   if (isSample()) return sample(() => samplePlans(email));
   return load('/api/mywork/plans', 'ah', { maxAge: MIN });
+}
+export async function plansFor(email, date) {
+  if (isSample()) return sample(() => samplePlans(email, date));
+  return load('/api/mywork/plans' + (date ? '?date=' + enc(date) : ''), 'ah', { maxAge: MIN });
+}
+export async function actionsAll() {
+  if (isSample()) return sample(sampleActions);
+  return load('/api/actions?act=all&status=open', 'ah', { maxAge: MIN });
 }
 export async function notices(email, { client = false } = {}) {
   if (isSample()) return sample(() => sampleNotices(email, { client }));

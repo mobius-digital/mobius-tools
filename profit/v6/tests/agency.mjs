@@ -12,7 +12,7 @@ import { brandRows, standing, changesHref, unread, totalsOf, otherSpend, otherSp
 import { loadAllBrands } from '../pages/all-brands/reads.js';
 import { clientsModel } from '../pages/clients/reads.js';
 import { sampleClients } from '../pages/clients/sample.js';
-import { teamModel } from '../pages/team/reads.js';
+import { teamModel, OWN } from '../pages/team/reads.js';
 import { sampleTeam } from '../pages/team/sample.js';
 import { approvalsModel, waitingByBrand } from '../pages/approvals/model.js';
 import { sampleAnswers } from '../pages/approvals/sample.js';
@@ -166,12 +166,13 @@ await ok('Team: no owner block unless the answer carries one; the No owner list 
   const s = sampleTeam(TODAY);
   const m = teamModel(s);
   assert.ok(!('owner' in m));
-  assert.equal(m.noOwner.length, 2);
+  assert.equal(m.noOwner.length, 3, 'two dated, one with no date');
   assert.ok(m.people.every(p => p.name !== 'Not assigned'));
   assert.equal(m.counts.total, s.workload.total);
   assert.ok(m.byBrand.length > 0 && m.byBrand.some(b => b.noOwner > 0));
   assert.equal(m.byBrand.reduce((t, b) => t + b.n, 0), s.workload.people.reduce((t, p) => t + p.n, 0));
-  assert.deepEqual(m.checkin.rows.map(r => r.state), ['none', 'plan', 'plan', 'out']);
+  assert.deepEqual(m.checkin.rows.map(r => r.state), ['plan', 'plan', 'plan', 'none', 'out'], 'plans first, then not yet, then out');
+  assert.equal(m.words.source, OWN);
   assert.deepEqual(teamModel({ workload: { ...s.workload, owner_only: { margin: 1 } }, plans: null }).owner, { margin: 1 });
   assert.equal(teamModel({ workload: s.workload, plans: null }).checkin, null);
 });

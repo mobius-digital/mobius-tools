@@ -36,8 +36,10 @@ function v5Bell(a, brands) {
   const alerts = x.needs.filter(r => r.urgent), rest = x.needs.filter(r => !r.urgent);
   return { needs: [...alerts, ...rest, ...mine.needs, ...agency], watching: [...mine.watching, ...x.watching], done: [...mine.done, ...x.done] };
 }
-/* v6 late rows add since when ("late, was due Fri, Dec 4"; audit 12-06), so the v5 comparison reads the first word */
-const words = rows => rows.map(r => [[].concat(r.text).map(p => (p && p.b) || p).join(''), r.brand, r.by, /^late/.test(r.when || '') ? 'late' : String(r.when || '').replace(/\d{4}-\d\d-\d\d/, M.dueWord)].join(' | '));
+/* v6 late rows add since when ("late, was due Fri, Dec 4"; audit 12-06), so the v5 comparison reads the first word.
+   v6 alerts say "today" or "since 2 days ago" where v5 said "since today" / "since 2 days": compared as one */
+const since = w => w.replace(/^since (.*?)(?: ago)?$/, (m, a) => (a === 'today' ? 'today' : 'since ' + a));
+const words = rows => rows.map(r => [[].concat(r.text).map(p => (p && p.b) || p).join(''), r.brand, r.by, /^late/.test(r.when || '') ? 'late' : since(String(r.when || '').replace(/\d{4}-\d\d-\d\d/, M.dueWord))].join(' | '));
 /* the ad suggestion row: the copy rule ("Suggestions") and the mode decide its words, so only its count, place and
    brand are compared with v5; every other row is compared word for word */
 const shape = rows => rows.map(r => (r.kind === 'calls' ? ['SUGGESTIONS', r.n, r.brand, r.when].join(' | ') : words([r])[0]));
