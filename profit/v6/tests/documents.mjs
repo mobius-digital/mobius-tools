@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { ok, done } from './_fixtures.mjs';
 import { docRows, docSay, whenOf, docOfQuery, pageDoc } from '../pages/reports/documents.js';
+import { docOfHash, hashWith, inkOn } from '../kit/docview.js';
 import { BUILT } from '../router.js';
 import { WRITES } from '../write.js';
 
@@ -44,10 +45,39 @@ await ok('a fragment gets a standards document, a full page keeps its own, both 
   const full = pageDoc('<!DOCTYPE html><html><head><title>x</title></head><body></body></html>');
   assert.equal((full.match(/<!doctype/gi) || []).length, 1); assert.match(full, /<head><script>/);
 });
+const VIEW = fs.readFileSync(new URL('../kit/docview.js', import.meta.url), 'utf8');
 await ok('inside the app the page runs sandboxed without same-origin, and the team opening it is not counted', () => {
-  const src = fs.readFileSync(new URL('../pages/reports/documents.js', import.meta.url), 'utf8');
-  assert.match(src, /sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads'/);
-  assert.ok(!/allow-same-origin/.test(src));
-  assert.match(src, /\/api\/client-page\/\$\{enc\(r\.token\)\}\?count=0/);
+  assert.match(VIEW, /sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads'/);
+  /* the only other frame is the small picture in the list: scripts, nothing else */
+  assert.deepEqual(VIEW.match(/sandbox: '[^']*'/g).slice().sort(), ["sandbox: 'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads'", "sandbox: 'allow-scripts'"]);
+  assert.ok(!/allow-same-origin'|allow-same-origin /.test(VIEW.replace(/\/\*[\s\S]*?\*\//g, '')));
+  assert.match(VIEW, /\/api\/client-page\/\$\{encodeURIComponent\(token\)\}\?count=0/);
+  assert.ok(!/fetch\(/.test(VIEW), 'no network call outside data.js');
+});
+await ok('the address is the state: the doc and full screen are read from it, only on Reports > Documents', () => {
+  const t = '910bd3b2303b66b230b71a906816cda3', at = '#/brand/ice-and-gold/reports/documents';
+  assert.deepEqual(docOfHash(`${at}?doc=${t}`), { token: t, full: false });
+  assert.deepEqual(docOfHash(`${at}?doc=${t}&full=1`), { token: t, full: true });
+  assert.equal(docOfHash(at), null); assert.equal(docOfHash(`${at}?doc=nope`), null);
+  assert.equal(docOfHash(`#/brand/ice-and-gold/home/index?doc=${t}`), null);
+  assert.equal(hashWith(`${at}?x=1`, { doc: t }), `${at}?x=1&doc=${t}`);
+  assert.equal(hashWith(`${at}?doc=${t}&full=1`, { doc: null, full: null }), at);
+});
+await ok('a message is taken only from the page on screen, and only that it is ready or Esc was pressed', () => {
+  assert.match(VIEW, /e\.source !== L\.frame\.contentWindow/);
+  assert.match(pageDoc('<p>x</p>', 'dark'), /dataset\.theme="dark"/);
+  assert.ok(!/dataset\.theme="/.test(pageDoc('<p>x</p>', '"><b>')), 'only light or dark');
+});
+await ok('the header takes a plain color from the page and nothing else', () => {
+  assert.equal(inkOn('rgb(255, 255, 255)'), 'dark'); assert.equal(inkOn('rgb(14, 12, 11)'), 'light');
+  for (const bad of ['', null, 'red', 'rgba(0, 0, 0, 0)', 'url(x)', 'rgb(1, 2, 3); color: red']) assert.equal(inkOn(bad), null);
+});
+await ok('a direct link opens first: before the app, only with a session, and the menu does not wait for settings', () => {
+  const read = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  assert.match(read('index.html'), /<div id="app"><\/div>\s*<script type="module" async src="docfirst\.js">/);
+  assert.match(read('docfirst.js'), /SAMPLE \|\| \(!previewEnded\(\) && token\(\)\)/);
+  assert.match(read('app.js'), /if \(docOfHash\(location\.hash\) && !client\) lateSettings = readSettings;/);
+  /* the sign in page and every error note take the document off the screen */
+  assert.equal((read('app.js').match(/hideLoader\(\); closeDoc\(\);/g) || []).length, 2);
 });
 done('documents');

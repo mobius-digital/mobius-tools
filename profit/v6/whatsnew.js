@@ -18,6 +18,20 @@ import { lineOf, canOpen } from './menu.js';
 
 export const RELEASES = [
   {
+    date: '2026-12-16',
+    title: 'Documents open as the page itself',
+    items: [
+      { id: 'documents-page', tag: 'Improved', where: 'Reports > Documents', title: 'A document fills the screen, with the menu still there',
+        text: 'Open a page made for the brand and it fills everything beside the menu, edge to edge, with one slim bar on top: back to all documents, the title, copy link and full screen.',
+        bullets: [
+          ['Full screen stays in the app.', 'The menu steps aside and the page gets the whole window. Press Esc or the button to come back.'],
+          ['A pasted link opens first.', 'The page shows in about a second, and the rest of the app fills in around it.'],
+          ['Find it by look.', 'The list shows a picture of each page, so you can spot the one you want.'],
+        ],
+        link: { line: 'reports', tab: 'documents' } },
+    ],
+  },
+  {
     date: '2026-12-13',
     title: 'Where buyers go next, and plainer titles',
     items: [
