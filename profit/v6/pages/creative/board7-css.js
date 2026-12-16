@@ -26,6 +26,7 @@ ${R} .b7-card .b7-meta { flex-wrap: wrap; row-gap: 4px; }
 ${R} .b7-card .b7-meta > span { flex: none; white-space: nowrap; }
 ${R} .b7-card .b7-meta > .b7-bn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 ${R} .b7-card .b7-meta > .sp { flex: 1 0 0; min-width: 0; }
+${R} .b7-card .b7-meta > .b7-person { margin-left: 4px; }
 ${R} .b7-person.none { color: var(--muted); font-weight: 400; }
 /* the board scrolls sideways when the columns do not fit: an edge fade says more is there */
 ${R} .b7-board.fade-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }

@@ -60,6 +60,9 @@ ${R} .c4-refx:focus-visible { ${FOCUS} opacity: 1; }
 ${R} .c4-filein { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 /* the ads as subtask rows */
+/* the ads sit on their own tinted panel so this section reads apart from the brief and comments */
+${R} .b7p-main > #c4-ads, ${R} #c4-ads { margin: 18px -14px 0; padding: 18px 14px 10px; border-radius: 12px; background: var(--surface-2); box-shadow: none; }
+${R} #c4-ads + .b7p-sec { box-shadow: none; }
 ${R} #c4-ads > h3 { display: flex; align-items: baseline; gap: 10px; }
 ${R} #c4-ads > h3 .n { font-family: var(--font, inherit); font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
 ${R} .c4-rows { display: grid; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }

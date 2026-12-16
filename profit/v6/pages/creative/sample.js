@@ -49,7 +49,7 @@ export const CARD483 = Object.freeze({
   rules: ['Follow the inspo for layout only', 'Northlake dark green and gold, not lime green', 'Real Ridge 02 photos, no AI generations'],
   angle: 'Product aware: honest objection, the gold finish wears', testing: 'New concept', priority: 'High',
   ads: [
-    { head: 'Yes, the gold wears. Right where you hit it.', sub: 'Every mark on the face is a shot that checked up.', cta: 'Start wearing yours in', inspo: 'https://frame.example.com/f/face-rings',
+    { head: 'Yes, the gold wears. Right where you hit it.', sub: 'Every mark is a shot that checked up.', cta: 'Start wearing yours in', inspo: 'https://frame.example.com/f/face-rings',
       vis: 'Close-up of a played Ridge 02 face with the gold worn off in the center (the grooves after a season photo).', els: 'Target rings drawn over the worn spot. Small label: "After one season".', shape: 'rings', tone: '#E8E4DC', inspoName: 'Face rings' },
     { head: 'Proof you have been hitting it pure.', sub: 'The gold wears where the ball meets the face. It does not change how it plays.', cta: 'Shop Ridge 02', inspo: 'https://frame.example.com/f/no-fear',
       vis: 'Played gold wedge mid-swing against sky and trees, wear visible on the face.', els: 'Pill: "Forged 1020, CNC-milled grooves".', shape: 'face', tone: '#DCE3EA', inspoName: 'No fear over the ball' },
