@@ -10,7 +10,7 @@
      openLightbox7(items, key, { canDelete, onDelete })   one reference big: arrows, Escape, Open the link, Delete.
      priorityMark(p)   the neutral 3-bar mark for High, Medium, Low (never red). */
 
-import { h, ic, swap, toast, confirm } from '../../kit.js';
+import { h, ic, swap, toast, confirm, button } from '../../kit.js';
 import { btn } from '../../kit/v7.js';
 import { adRows, notesFor, decided, changesBody, shapeOf, versionsOf, refsOf, metaOf } from './board7-model.js';
 
@@ -54,16 +54,16 @@ export function openLightbox7(items = [], key, { canDelete = () => false, onDele
     const next = h('button', { type: 'button', class: 'c4-ar', 'aria-label': 'Next', disabled: i < items.length - 1 ? null : '' }, ic('chevron-right'));
     prev.addEventListener('click', () => go(i - 1)); next.addEventListener('click', () => go(i + 1));
     /* Delete sits at the bottom left, away from Close, and asks first (the toast after it still has Undo) */
-    const del = canDelete(it) ? btn('Delete this reference', { kind: 'quiet', onClick: async () => {
+    const del = canDelete(it) ? button('Delete this reference', { kind: 'danger', size: 'sm', onClick: async () => {
       close();
       if (await confirm({ title: 'Delete ' + it.title + '?', text: 'It leaves Inspo and photos. You can undo it for a few seconds.', yes: 'Delete', tone: 'bad' })) onDelete && onDelete(it);
     } }) : null;
     swap(root,
       h('div', { class: 'c4-lbt' }, h('div', { class: 't' }, h('b', null, it.title), h('span', null, it.kind === 'inspo' ? 'Layout inspo. Copy the layout only, in the brand colors.' : it.sub || 'Photo to use')),
-        h('span', { class: 'ct' }, (i + 1) + ' of ' + items.length),
+        del ? null : h('span', { class: 'ct' }, (i + 1) + ' of ' + items.length),
         it.link ? h('a', { class: 'l7-btn quiet', href: it.link, target: '_blank', rel: 'noopener' }, 'Open the link', ic('external')) : null, x),
       h('div', { class: 'c4-lbs' }, prev, h('figure', null, picture(it.file || { view: it.src }, it.title)), next),
-      del ? h('div', { class: 'c4-lbf' }, del) : null);
+      del ? h('div', { class: 'c4-lbf' }, h('span', { class: 'ct' }, (i + 1) + ' of ' + items.length), del) : null);
     x.focus({ preventScroll: true });
   };
   root.addEventListener('click', e => { if (e.target === root || e.target.classList.contains('c4-lbs')) close(); });

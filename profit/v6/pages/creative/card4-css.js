@@ -35,11 +35,11 @@ ${R} .c4-res.bad { background: var(--bad-bg); color: var(--bad); }
 ${R} .b7p-acts .c4-next { font-size: var(--fs-13); color: var(--ink-2); font-weight: 500; min-width: 0; }
 
 /* the brief: idea, rules, the full brief folded, then Inspo and photos */
-${R} .c4-idea { margin: 0 0 10px; font-size: 14px; line-height: 1.55; color: var(--ink); max-width: 68ch; }
+${R} .c4-idea { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: var(--ink); max-width: 68ch; }
 ${R} .c4-rules { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; padding: 0; list-style: none; }
 ${R} .c4-rules li { padding: 4px 10px; border-radius: 8px; background: var(--surface-2); color: var(--ink-2); font-size: var(--fs-12); line-height: 1.4; }
 ${R} .c4-refs { margin-top: 16px; }
-${R} .c4-refs h4 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; font-size: var(--fs-13); font-weight: 600; }
+${R} .c4-refs h4 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-family: var(--display); font-size: 17px; font-weight: 600; letter-spacing: -0.005em; }
 ${R} .c4-refs h4 span { font-weight: 400; color: var(--ink-2); font-size: var(--fs-12); }
 ${R} .c4-refgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
 ${R} .c4-refw { position: relative; min-width: 0; }
@@ -75,7 +75,7 @@ ${R} .c4-pic:focus-visible, ${R} .c4-tt:focus-visible, ${R} .c4-addrow:focus-vis
 ${R} .c4-tt { display: grid; gap: 2px; min-width: 0; padding: 4px 6px; margin-left: -6px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
 @media (hover: hover) { ${R} .c4-tt:hover { background: var(--surface-2); } }
 ${R} .c4-tt .n { font-size: var(--fs-13); font-weight: 600; }
-${R} .c4-tt .hd { font-size: var(--fs-13); color: var(--ink-2); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+${R} .c4-tt .hd { font-size: 15px; color: var(--ink); line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 ${R} .c4-tt .hd.none { color: var(--muted); }
 ${R} .c4-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 0 9px; border-radius: var(--r-pill); font-size: var(--fs-12); font-weight: 600; white-space: nowrap; background: var(--surface-2); color: var(--ink-2); }
 ${R} .c4-pill .ic { width: 12px; height: 12px; }
@@ -99,7 +99,8 @@ ${R} .c4-addrow { display: inline-flex; align-items: center; gap: 6px; min-heigh
 ${R} .c4-addrow .ic { width: 14px; height: 14px; }
 ${R} .c4-r1 > :nth-child(6) .btn, ${R} .c4-r1 > :nth-child(6) button { min-width: 32px; min-height: 32px; }
 ${R} .c4-lbdel { margin-right: auto; }
-${R} .c4-lbf { display: flex; justify-content: flex-start; padding: 0 18px 16px; }
+${R} .c4-lbf { display: flex; justify-content: flex-start; align-items: center; gap: 14px; padding: 0 18px 16px; }
+${R} .c4-lbf .ct { font-size: var(--fs-13); color: var(--ink-2); font-variant-numeric: tabular-nums; }
 @media (hover: hover) { ${R} .c4-addrow:hover { background: var(--surface-2); color: var(--ink); } }
 
 /* the board and the list: priority mark, result chip and learning line on a Live card */
@@ -143,7 +144,7 @@ ${R} .c4-tabs i { width: 8px; height: 8px; border-radius: 50%; background: var(-
 ${R} .c4-tabs i.ok { background: var(--good); }
 ${R} .c4-tabs i.ch { background: var(--warn-dot); }
 ${R} .c4-rvb { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 340px; }
-${R} .c4-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 20px; background: var(--sunk); overflow: auto; }
+${R} .c4-stage { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 16px 20px; background: radial-gradient(120% 90% at 50% 40%, transparent 55%, color-mix(in oklab, var(--ink) 6%, transparent)), var(--sunk); overflow: auto; }
 ${R} .c4-cmp { display: inline-flex; gap: 2px; padding: 3px; border-radius: 10px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); flex: none; }
 ${R} .c4-cmp button { height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: none; color: var(--ink-2); font: inherit; font-size: var(--fs-13); cursor: pointer; }
 ${R} .c4-cmp button[aria-pressed="true"] { background: var(--surface-2); color: var(--ink); font-weight: 600; }
@@ -155,7 +156,7 @@ ${R} .c4-pair.two { max-width: 900px; margin: 0 auto; }
 ${R} .c4-fig figcaption { font-size: var(--fs-12); color: var(--muted); }
 ${R} .c4-cv { position: relative; display: block; line-height: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
 ${R} .c4-cv.can { cursor: crosshair; }
-${R} .c4-cv img, ${R} .c4-cv video { display: block; max-width: min(100%, 560px); max-height: calc(100dvh - 230px); width: auto; height: auto; border-radius: 6px; box-shadow: 0 10px 34px var(--amb); }
+${R} .c4-cv img, ${R} .c4-cv video { display: block; max-width: min(100%, 560px); max-height: calc(100dvh - 230px); width: auto; height: auto; border-radius: 6px; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 6px 14px -6px rgba(0,0,0,.16), 0 24px 48px -16px rgba(0,0,0,.28); }
 ${R} .c4-pair.two .c4-cv img { max-width: min(100%, 420px); }
 ${R} .c4-art { display: grid; place-items: center; width: 320px; aspect-ratio: 4 / 5; border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: var(--fs-13); line-height: 1.4; padding: 20px; text-align: center; }
 ${R} .c4-pin { position: absolute; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; margin: -13px 0 0 -13px; padding: 0; border: 2px solid var(--surface); border-radius: 50%; background: var(--accent, #F26411); color: #fff; font: 700 12px/1 var(--font, sans-serif); cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); }
@@ -238,6 +239,8 @@ ${R} .c4-msg .ic { width: 15px; height: 15px; flex: none; }
 ${R} .c4-msg.good .ic { color: var(--good); }
 ${R} .c4-msg.bad { color: var(--bad); }
 /* the card name stands clearly above the fields */
-${R} .b7p-title { font-size: 27px; line-height: 1.2; letter-spacing: -0.015em; }
-@media (max-width: 767px) { ${R} .b7p-title { font-size: 22px; } }
+${R} .b7p-title { font-size: 28px; line-height: 1.2; letter-spacing: -0.015em; }
+@media (max-width: 767px) { ${R} .b7p-title { font-size: 22px; } ${R} .b7p-main > .b7p-acts { box-shadow: inset 0 1px 0 var(--line), 0 10px 14px -10px rgba(0,0,0,.22); } }
+/* a clear step between levels: section headings over 15px content over 12-13px labels */
+${R} .b7p-sec > h3 { font-size: 17px; }
 `;
