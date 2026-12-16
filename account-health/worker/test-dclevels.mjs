@@ -1,6 +1,6 @@
 /* Posting levels (src/dclevels.js): the rules Cole's Party Patch plan set (2026-12-01). */
 import assert from 'node:assert/strict';
-import { levelFor, nextLevel, boostDays, memberCounts, nudgeDue, levelUpText, levelDownText, nudgeText, isBoostPost } from './src/dclevels.js';
+import { levelFor, nextLevel, boostDays, memberCounts, nudgeDue, levelUpText, levelDownText, nudgeText, isBoostPost, crossDue, crossText, affSets, isAffiliate } from './src/dclevels.js';
 import { welcomeText } from './src/trybe.js';
 
 const T = '2026-12-08';
@@ -58,6 +58,23 @@ ok('welcome sends a levels server to #get-set-up', () => {
   const ch = { 'get-set-up': '5', 'this-week': '6', questions: '7' };
   assert.ok(welcomeText(['<@1>'], 's', ch, true).includes('<#5>'));
   assert.ok(!welcomeText(['<@1>'], 's', ch, false).includes('<#5>'));
+});
+ok('cross prompts: once, a week in, the right side, never without knowing', () => {
+  const links = { affiliate: 'https://pp.goaffpro.com/create-account', trybe: 'https://jointrybe.com/x' };
+  const affs = affSets([{ email: 'lucy@x.com', name: 'Lucy F' }, { first_name: 'Dan', last_name: 'Brown', email: 'd@b.com' }]);
+  const tr = { creator_id: 'c1', name: 'Sam Smith', joined_at: '2026-12-01T10:00:00Z' };
+  assert.equal(crossDue(tr, T, links, affs), 'affiliate');
+  assert.equal(crossDue({ ...tr, joined_at: '2026-12-05T10:00:00Z' }, T, links, affs), null);       // under a week
+  assert.equal(crossDue({ ...tr, crossed_at: '2026-12-08' }, T, links, affs), null);               // once
+  assert.equal(crossDue({ ...tr, name: 'Dan Brown' }, T, links, affs), null);                      // already an affiliate, by name
+  assert.equal(crossDue({ ...tr, email: 'LUCY@x.com' }, T, links, affs), null);                    // by email
+  assert.equal(crossDue(tr, T, links, null), null);                                                // GoAffPro not read: unknown
+  assert.equal(crossDue(tr, T, { ...links, affiliate: '' }, affs), null);                          // no link
+  const gap = { creator_id: 'gap_9', source: 'goaffpro', name: 'Ana', joined_at: '2026-11-01T00:00:00Z' };
+  assert.equal(crossDue(gap, T, links, null), 'trybe');
+  assert.equal(crossDue(gap, T, { ...links, trybe: '' }, affs), null);
+  assert.equal(isAffiliate({ name: 'Lucy' }, affSets([{ name: 'Lucy' }])), false);                  // one word never matches
+  for (const k of ['affiliate', 'trybe']) { const t = crossText(k, 'Sam', 'Party Patch', links, { questions: '5' }); assert.ok(t.includes(links[k])); assert.ok(!/[—–]|\$\d/.test(t)); assert.ok(t.length < 2000); }
 });
 console.log(`dclevels: ${n} passed`);
 
