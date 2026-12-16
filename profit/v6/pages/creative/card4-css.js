@@ -55,14 +55,14 @@ ${R} .c4-ref.add .im { background: transparent; box-shadow: inset 0 0 0 1.5px va
 ${R} .c4-refx { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 50%; background: color-mix(in oklab, var(--surface) 88%, transparent); color: var(--ink); cursor: pointer; opacity: 0; transition: opacity 120ms ease; box-shadow: 0 0 0 1px var(--line); }
 ${R} .c4-refx .ic { width: 14px; height: 14px; }
 ${R} .c4-refw:hover .c4-refx, ${R} .c4-refw:focus-within .c4-refx { opacity: 1; }
-@media (hover: none) { ${R} .c4-refx { opacity: 1; } }
+@media (hover: none) { ${R} .c4-refx { display: none; } }
 ${R} .c4-refx:focus-visible { ${FOCUS} opacity: 1; }
 ${R} .c4-filein { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 
 /* the ads as subtask rows */
 ${R} #c4-ads > h3 { display: flex; align-items: baseline; gap: 10px; }
 ${R} #c4-ads > h3 .n { font-family: var(--font, inherit); font-size: var(--fs-12); font-weight: 400; color: var(--muted); }
-${R} .c4-rows { display: grid; border-radius: var(--r-card, 12px); background: var(--surface); box-shadow: var(--sh-1); overflow: hidden; }
+${R} .c4-rows { display: grid; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
 ${R} .c4-row + .c4-row { box-shadow: inset 0 1px 0 var(--line); }
 ${R} .c4-row.x { background: var(--tile-a); }
 ${R} .c4-r1 { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 72px 56px 32px; align-items: center; gap: 12px; padding: 8px 10px 8px 8px; min-height: 64px; }
@@ -150,6 +150,8 @@ ${R} .c4-cmp button[aria-pressed="true"] { background: var(--surface-2); color: 
 ${R} .c4-cmp button:focus-visible { ${FOCUS} }
 ${R} .c4-pair { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; align-items: center; gap: 20px; }
 ${R} .c4-fig { margin: 0; display: grid; gap: 6px; justify-items: center; min-width: 0; max-height: 100%; }
+${R} .c4-pair.two { max-width: 900px; margin: 0 auto; }
+@media (min-width: 768px) { ${R} .c4-pair.two > .c4-fig { flex: 1 1 0; } }
 ${R} .c4-fig figcaption { font-size: var(--fs-12); color: var(--muted); }
 ${R} .c4-cv { position: relative; display: block; line-height: 0; user-select: none; -webkit-user-select: none; touch-action: none; }
 ${R} .c4-cv.can { cursor: crosshair; }
@@ -230,11 +232,12 @@ ${R} .c4-kbd { margin-left: 8px; padding: 1px 6px; border-radius: 5px; border: 1
   ${R} .c4-lbt { flex-wrap: wrap; }
 }
 
-/* comments and activity sit in one sunk band so the stack is not one hairline rhythm */
-${R} .b7p-main > .b7p-act, ${R} .b7p-main > .b7p-log { margin-top: 18px; padding: 18px; border-radius: var(--r-card, 12px); background: var(--surface-3); box-shadow: none; }
-${R} .b7p-main > .b7p-act + .b7p-log { margin-top: 0; border-radius: 0 0 var(--r-card, 12px) var(--r-card, 12px); box-shadow: inset 0 1px 0 var(--line); }
-${R} .b7p-main > .b7p-act:has(+ .b7p-log) { border-radius: var(--r-card, 12px) var(--r-card, 12px) 0 0; }
-${R} .b7p-main > .b7p-act .b7p-compose { background: var(--surface); }
-/* toasts on the review screen sit just above its action bar */
-${R}:has(.c4-rv) .toasts { top: auto !important; left: 50% !important; transform: translateX(-50%); bottom: calc(var(--c4-foot-h, 72px) + 12px) !important; }
+/* review messages live in the action bar */
+${R} .c4-msg { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-weight: 500; }
+${R} .c4-msg .ic { width: 15px; height: 15px; flex: none; }
+${R} .c4-msg.good .ic { color: var(--good); }
+${R} .c4-msg.bad { color: var(--bad); }
+/* the card name stands clearly above the fields */
+${R} .b7p-title { font-size: 27px; line-height: 1.2; letter-spacing: -0.015em; }
+@media (max-width: 767px) { ${R} .b7p-title { font-size: 22px; } }
 `;

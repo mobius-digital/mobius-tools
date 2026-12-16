@@ -86,11 +86,13 @@ export function openReview7({ sheet, card = {}, ad, canWrite = false, write, rer
   const idx = () => made().findIndex(r => r.ad === row().ad);
   const go = n => { const m = made(); if (n >= 0 && n < m.length) { R.ad = m[n].ad; R.ver = null; R.pop = null; R.hi = null; draw(); } };
   const nextUndecided = () => { const m = made(), i = idx(); for (let k = 1; k <= m.length; k++) { const r = m[(i + k) % m.length]; if (r.status === 'review') return r.ad; } return null; };
-  /* one toast at a time on this screen, sitting just above the action bar */
-  function oneToast() {
-    const foot = root.querySelector('.c4-foot');
-    if (foot) document.documentElement.style.setProperty('--c4-foot-h', Math.round(foot.getBoundingClientRect().height) + 'px');
-    document.querySelectorAll('.toasts > .toast').forEach(n => n.remove());
+  /* messages on this screen sit in the action bar, on the left, never over the ad */
+  let msgTimer = 0;
+  function say(text, tone = '') {
+    clearTimeout(msgTimer);
+    R.msg = { text, tone };
+    if (tone !== 'bad') msgTimer = setTimeout(() => { R.msg = null; if (document.contains(root)) draw(); }, 4000);
+    if (document.contains(root)) draw();
   }
   async function act(name, body, ok, after) {
     if (R.busy) return null;
@@ -99,10 +101,10 @@ export function openReview7({ sheet, card = {}, ad, canWrite = false, write, rer
       const res = await write(name, body);
       if (res && res.error) throw new Error(res.error);
       await reread();
-      if (ok) { oneToast(); toast(typeof ok === 'function' ? ok(res) : ok, { tone: 'good' }); }
+      if (ok) say(typeof ok === 'function' ? ok(res) : ok, 'good');
       if (after) after(res);
       return res;
-    } catch (e) { oneToast(); toast(String((e && e.message) || 'That did not save. Try again.'), { tone: 'bad' }); return null; }
+    } catch (e) { say(String((e && e.message) || 'That did not save. Try again.'), 'bad'); return null; }
     finally { R.busy = false; if (document.contains(root)) draw(); }
   }
 
@@ -200,7 +202,7 @@ export function openReview7({ sheet, card = {}, ad, canWrite = false, write, rer
       acts = [ask, yes];
     }
     const foot = h('div', { class: 'c4-foot' }, prev,
-      h('div', { class: 'st', role: 'status' }, h('b', null, dec.done + ' of ' + dec.of), ' decided', dec.done === dec.of ? '. All done.' : ''), ...acts, next);
+      h('div', { class: 'st', role: 'status' }, R.msg ? h('span', { class: 'c4-msg ' + (R.msg.tone || '') }, R.msg.tone === 'bad' ? ic('alert') : R.msg.tone === 'good' ? ic('check') : null, R.msg.text) : [h('b', null, dec.done + ' of ' + dec.of), ' decided', dec.done === dec.of ? '. All done.' : '']), ...acts, next);
 
     swap(root, top, h('div', { class: 'c4-rvb' }, stage, side), foot);
     { const ft = root.querySelector('.c4-foot'); if (ft) document.documentElement.style.setProperty('--c4-foot-h', Math.round(ft.getBoundingClientRect().height) + 'px'); }
@@ -253,7 +255,7 @@ export function openReview7({ sheet, card = {}, ad, canWrite = false, write, rer
     const r = row();
     if (!r || !r.upload) return;
     const notes = notesFor(S(), r.ad);
-    if (!notes.some(n => !n.fixed)) { oneToast(); toast('Pin a note first: click the ad where it should change.'); return; }
+    if (!notes.some(n => !n.fixed)) { say('Pin a note first: click the ad where it should change.'); return; }
     act('prod.decide', { id: card.id, file_id: r.upload.file_id, ok: false, reset: false, body: changesBody(r, notes) }, 'Changes asked on ' + r.label + '. The card moved to Making.',
       () => { const n = nextUndecided(); if (n) { R.ad = n; R.ver = null; R.hi = null; } });
   }
