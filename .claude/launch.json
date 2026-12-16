@@ -2,6 +2,18 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "card-v4-static",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8799",
+        "--directory",
+        "/Users/colewetzler/locus-card-v4"
+      ],
+      "port": 8799
+    },
+    {
       "name": "tools-static-mac",
       "runtimeExecutable": "python3",
       "runtimeArgs": [

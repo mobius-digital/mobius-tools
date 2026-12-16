@@ -13,12 +13,13 @@
      panelFields(sheet, card)        the detail panel's field rows (status, owner, due, launch, brand, type)
      briefHtml(text)                 plain lines typed in the form, as the brief's own html (escaped) */
 
-import { MOVES, columnOf, isLate } from './model.js';
+import { MOVES, columnOf, isLate, briefLines } from './model.js';
 
 export const VIEWS = Object.freeze([
   { id: 'board', label: 'Board', icon: 'columns' },
   { id: 'list', label: 'List', icon: 'menu' },
   { id: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { id: 'mine', label: 'My tasks', icon: 'users' },
 ]);
 export const VIEW_KEY = 'production.view';
 /** The view to draw for a saved pick (anything else is the Board). */
@@ -397,4 +398,172 @@ export function dropWords(sheet, ad, num) {
   const name = ad || nextAdName(sheet, num);
   const has = ((sheet && sheet.ads) || []).some(a => a.ad === name);
   return has ? 'Goes up as the next version of ' + name : 'Goes up as a new ad, ' + name;
+}
+
+/* ---------- card v4 (2026-12-16): the card like an Asana task ----------
+   Ahsan got stuck on card 483: a reference picture went up as ad "483-1" and could not be taken back. Cole: as clean as
+   Asana or ClickUp. The card's own fields (one click each), references that are never ads, the ads as subtask rows with
+   their brief spec, a New brief form with one block per ad, My tasks, and a review screen with pinned notes.
+   Stored on the card as card.meta (the worker's card_json), written through prod.field. */
+export const PRIORITIES = Object.freeze(['High', 'Medium', 'Low']);
+export const TESTING = Object.freeze([
+  { id: 'New concept', note: 'A new idea' },
+  { id: 'New angle', note: 'Same product, a new reason to buy' },
+  { id: 'Inside a concept', note: 'A new version of a working ad' },
+]);
+export const RESULTS = Object.freeze(['Winner', 'Loser', 'Keep running']);
+export const AWARENESS = Object.freeze(['Problem aware', 'Product aware', 'Most aware']);
+export const TAG_IDEAS = Object.freeze(['Static', 'Video', 'UGC', 'Carousel', 'Problem aware', 'Product aware', 'Most aware', 'Holiday', 'Offer', 'Proof']);
+/** The tone of a result chip: a winner is good, a loser bad, keep running quiet. */
+export const resultTone = r => (r === 'Winner' ? 'good' : r === 'Loser' ? 'bad' : r ? 'quiet' : '');
+const EMPTY_META = () => ({ priority: '', angle: '', testing: '', tags: [], watch: [], result: '', learning: '', idea: '', rules: [], ads: [] });
+/** The card's own fields, with every key present (an old card has none). */
+export function metaOf(sheet, card = {}) {
+  const m = { ...EMPTY_META(), ...((card && card.meta) || {}), ...((sheet && sheet.card && sheet.card.meta) || {}) };
+  for (const k of ['tags', 'watch', 'rules', 'ads']) if (!Array.isArray(m[k])) m[k] = [];
+  return m;
+}
+/** Show Result and Learning: once the card is Live, or once either is set. */
+export const showsResult = (c, meta) => (c && (c.board === 'live' || c.board === 'off')) || !!(meta && (meta.result || meta.learning));
+/** "483-2" -> "Ad 2". */
+export const adLabel = ad => { const n = String(ad || '').split('-')[1]; return n ? 'Ad ' + (+n) : String(ad || 'Ad'); };
+const adNum = ad => parseInt(String(ad || '').split('-')[1], 10) || 0;
+/** The ads as subtask rows: every ad the brief plans (meta.ads) and every ad with a file, in number order.
+    Each: { ad, label, spec, file, status, version, versions, made, owner, due, head }. A row with no file is "Not made yet". */
+export function adRows(sheet, card = {}) {
+  const meta = metaOf(sheet, card);
+  const files = (sheet && sheet.files) || [];
+  const up = (sheet && sheet.ads) || [];
+  const names = [...new Set([...meta.ads.map(a => a.ad), ...up.map(a => a.ad)].filter(Boolean))].sort((a, b) => adNum(a) - adNum(b));
+  const lines = briefLines(sheet && sheet.brief && sheet.brief.html);
+  const shared = (re) => (lines.find(l => re.test(l.label || '')) || {}).text || '';
+  const c = { ...card, ...((sheet && sheet.card) || {}) };
+  return names.map(ad => {
+    const spec = meta.ads.find(a => a.ad === ad) || { ad };
+    const u = up.find(a => a.ad === ad) || null;
+    const file = u ? files.find(f => f.id === u.file_id) || null : null;
+    return { ad, label: adLabel(ad), spec, file, upload: u, made: !!u, status: u ? u.status || 'review' : 'todo', version: u ? u.version || 1 : 0, versions: u ? u.versions || 1 : 0,
+      owner: spec.owner || c.owner || c.assignee || '', due: spec.due || '', head: spec.head || shared(/headline/i) };
+  });
+}
+/** The status pill of an ad row: { tone, text }. */
+export function adPill(row, openNotes = 0) {
+  if (!row || row.status === 'todo') return { tone: 'quiet', text: 'Not made yet' };
+  if (row.status === 'approved') return { tone: 'good', text: 'Approved' };
+  if (row.status === 'changes') return { tone: 'warn', text: openNotes ? openNotes + ' to fix' : 'Changes asked' };
+  return { tone: 'info', text: 'To review' };
+}
+/** Inspo and photos: the reference files (kind insp; never ads) and the brief's inspo links, layout inspo first by ad.
+    Each: { key, kind: 'inspo'|'photo', ad, title, sub, file, link, src, thumb }. */
+export function refsOf(sheet, card = {}) {
+  const meta = metaOf(sheet, card);
+  const files = ((sheet && sheet.files) || []).filter(f => f.kind === 'insp' && !f.deleted);
+  const out = [];
+  const ads = [...new Set([...meta.ads.map(a => a.ad), ...files.map(f => f.ad).filter(Boolean)])].sort((a, b) => adNum(a) - adNum(b));
+  for (const ad of ads) {
+    const spec = meta.ads.find(a => a.ad === ad) || {};
+    const f = files.find(x => x.ad === ad);
+    if (!f && !spec.inspo) continue;
+    out.push({ key: f ? f.id : 'link:' + ad, kind: 'inspo', ad, title: adLabel(ad) + ' layout', sub: f ? f.name || 'Inspo' : 'Inspo link', file: f || null, link: spec.inspo || '',
+      src: f ? f.view || f.url || f.thumb : '', thumb: f ? f.thumb || f.url : '' });
+  }
+  for (const f of files.filter(x => !x.ad || !ads.includes(x.ad) || files.find(y => y.ad === x.ad) !== x)) {
+    out.push({ key: f.id, kind: 'photo', ad: f.ad || '', title: String(f.name || 'Photo').replace(/\.[a-z0-9]{2,5}$/i, '').slice(0, 40), sub: [f.by, f.created_at ? shortDay(f.created_at) : ''].filter(Boolean).join(', '),
+      file: f, link: '', src: f.view || f.url || f.thumb, thumb: f.thumb || f.url });
+  }
+  return out;
+}
+/** The lightbox steps through the references that have a picture. */
+export const lightboxOf = refs => refs.filter(r => r.src);
+/** The pinned notes on one ad: comments on any of its files that carry a pin or a box, numbered in order. */
+export function notesFor(sheet, ad) {
+  const ids = new Set(((sheet && sheet.files) || []).filter(f => f.kind === 'version' && f.ad === ad).map(f => f.id));
+  const vOf = id => (((sheet && sheet.files) || []).find(f => f.id === id) || {}).version || 1;
+  return ((sheet && sheet.comments) || []).filter(c => c.file_id && ids.has(c.file_id) && !c.parent_id && !c.deleted && c.kind !== 'system' && c.kind !== 'approval')
+    .slice().sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
+    .map((c, i) => ({ ...c, num: i + 1, v: vOf(c.file_id), pinned: !!(c.shape && (c.shape.tool === 'pin' || c.shape.tool === 'box')) }));
+}
+/** A pin or a box from the review screen, as the worker stores it (0 to 1 of the picture). */
+export function shapeOf(p) {
+  const n = v => Math.max(0, Math.min(1, Math.round((+v || 0) * 10000) / 10000));
+  if (!p) return null;
+  return p.w > 0.01 && p.h > 0.01 ? { tool: 'box', color: 'coral', x: n(p.x), y: n(p.y), w: n(p.w), h: n(p.h) } : { tool: 'pin', color: 'coral', x: n(p.x), y: n(p.y) };
+}
+/** "N of M decided": ads with a file that are approved or sent back. */
+export function decided(rows = []) {
+  const made = rows.filter(r => r.made);
+  return { done: made.filter(r => r.status === 'approved' || r.status === 'changes').length, of: made.length };
+}
+/** The words for "Ask for changes" on one ad: its open notes, numbered. */
+export function changesBody(row, notes = []) {
+  const open = notes.filter(n => !n.fixed);
+  return 'Changes on ' + (row ? row.ad : 'this ad') + ': ' + open.map(n => '(' + n.num + ') ' + String(n.body || '').trim()).join(' ');
+}
+
+/* ---------- My tasks ---------- */
+const first = s => String(s || '').trim().split(/\s+/)[0].toLowerCase();
+const isMe = (name, me) => !!me && !!name && first(name) === first(me);
+/** Waiting on me: my own card to make (Brief or Making), or a card in Review that I watch and do not make. */
+export function waitingOnMe(c, me) {
+  if (!c || !me) return false;
+  const owner = c.assignee || c.owner || '';
+  if (isMe(owner, me)) return c.board === 'brief' || c.board === 'making';
+  return c.board === 'review' && (c.watch || []).some(w => isMe(w, me));
+}
+/** My tasks: waiting on me first, then mine with nothing waiting (Live and Off left out). */
+export function myTasks(cards = [], me = '') {
+  const waiting = cards.filter(c => waitingOnMe(c, me)).sort(byDue);
+  const mine = cards.filter(c => !waiting.includes(c) && isMe(c.assignee || c.owner, me) && !['live', 'off'].includes(c.board)).sort(byDue);
+  return [{ id: 'waiting', label: 'Waiting on you', cards: waiting }, { id: 'mine', label: 'Yours, nothing waiting', cards: mine }];
+}
+
+/* ---------- New brief (one block per ad) ---------- */
+export const AD_FIELDS = Object.freeze([['head', 'Headline'], ['sub', 'Sub'], ['cta', 'Button'], ['vis', 'Picture: what the photo shows'], ['els', 'On it: labels, pills, arrows'], ['inspo', 'Layout inspo link']]);
+export const BRIEF_TEMPLATES = Object.freeze([
+  { id: 'static', label: 'Static ads', format: 'Static', ads: 2, rules: ['Follow the inspo for layout only', 'Real product photos, no AI generations'] },
+  { id: 'video', label: 'Video ads', format: 'Video', ads: 2, rules: ['Hook in the first 2 seconds', 'Captions on, sound off works'] },
+]);
+const adBlank = a => !a || !['head', 'sub', 'cta', 'vis', 'els', 'inspo'].some(k => String(a[k] || '').trim());
+/** -> { ok, errors }. The New card limits, plus the ads: at least one with words, inspo links must be links. */
+export function checkNewBrief(f = {}) {
+  const base = checkNewCard({ ...f, brief: '' });
+  const errors = { ...base.errors };
+  const ads = (f.ads || []).filter(a => !adBlank(a));
+  if (!ads.length) errors.ads = 'Write at least one ad: its headline is enough.';
+  (f.ads || []).forEach((a, i) => { if (a && a.inspo && !/^https?:\/\//i.test(String(a.inspo).trim())) errors['ad' + i] = 'The inspo link starts with https://'; });
+  if (f.due && !DATE.test(f.due)) errors.due = 'Pick a date.';
+  return { ok: !Object.keys(errors).length, errors };
+}
+/** The brief page for a New brief: the idea, the rules, then one heading per ad with its lines (Load into Meta reads
+    Headline and Text under each ad's own heading). */
+export function briefFromForm(f = {}, num = '') {
+  const p = (k, v) => (String(v || '').trim() ? `<p><strong>${escHtml(k)}:</strong> ${escHtml(String(v).trim())}</p>` : '');
+  let out = p('Idea', f.idea) + p('Angle', [f.awareness, f.angle].filter(Boolean).join(': ')) + p('Testing', f.testing);
+  const rules = String(f.rules || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+  if (rules.length) out += '<h3>Rules</h3><ul>' + rules.map(r => `<li>${escHtml(r)}</li>`).join('') + '</ul>';
+  (f.ads || []).filter(a => !adBlank(a)).forEach((a, i) => {
+    out += `<h3>${escHtml(String(num || '') + '-' + (i + 1))}</h3>` + p('Headline', a.head) + p('Text', a.sub) + p('Button', a.cta) + p('Picture', a.vis) + p('On it', a.els) +
+      (String(a.inspo || '').trim() ? `<p><strong>Inspo:</strong> <a href="${escHtml(a.inspo.trim())}">${escHtml(a.inspo.trim())}</a></p>` : '');
+  });
+  return out;
+}
+/** The three writes a New brief sends: create (the card and its number), save (the brief page and the type), then the
+    card's own fields and the per-ad spec (prod.field). */
+export function newBriefWrites(f = {}) {
+  const create = { act: String(f.act).trim(), text: String(f.title).trim(), owner: String(f.owner || '').trim(), due: f.due || '' };
+  const ads = num => (f.ads || []).filter(a => !adBlank(a)).map((a, i) => ({ ad: String(num) + '-' + (i + 1), head: String(a.head || '').trim(), sub: String(a.sub || '').trim(), cta: String(a.cta || '').trim(),
+    vis: String(a.vis || '').trim(), els: String(a.els || '').trim(), inspo: String(a.inspo || '').trim(), owner: String(f.owner || '').trim(), due: f.due || '' }));
+  const save = (id, num) => ({ id, brief: { v: 2, html: briefFromForm(f, num), format: f.format, sizes: [] } });
+  const field = (id, num) => ({ id, priority: f.priority || '', angle: [f.awareness, f.angle].filter(Boolean).join(': '), testing: f.testing || '', idea: String(f.idea || '').trim(),
+    rules: String(f.rules || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean), tags: [f.product, f.format].map(x => String(x || '').trim()).filter(Boolean), watch: f.watch || [], ads: ads(num) });
+  return { create, save, field };
+}
+/** "Copy a past card" fills the form from a card's sheet: the name (copy), the idea, rules, fields and each ad's words. */
+export function formFromCard(sheet, card = {}) {
+  const m = metaOf(sheet, card), c = { ...card, ...((sheet && sheet.card) || {}) };
+  const [aw, ...rest] = String(m.angle || '').split(': ');
+  const known = AWARENESS.includes(aw);
+  return { title: (c.title || 'Card') + ' (copy)', format: (sheet && sheet.brief && sheet.brief.format) || c.format || 'Static', priority: m.priority || 'Medium', testing: m.testing || '',
+    awareness: known ? aw : '', angle: known ? rest.join(': ') : m.angle, idea: m.idea, rules: m.rules.join('\n'), owner: c.owner || c.assignee || '',
+    ads: (m.ads.length ? m.ads : adRows(sheet, card).map(r => ({ head: r.head }))).map(a => ({ head: a.head || '', sub: a.sub || '', cta: a.cta || '', vis: a.vis || '', els: a.els || '', inspo: a.inspo || '' })) };
 }

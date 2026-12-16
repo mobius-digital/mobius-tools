@@ -23,10 +23,10 @@ const spy = async (name, body) => { sent.push({ name, body: JSON.parse(JSON.stri
 const fresh = () => { resetSample(); sent = []; setWriter(spy); };
 const cards = async () => (await boardFor(NL, { fresh: true })).data.cards;
 
-await ok('views: Board, List and Calendar in one switch; anything else draws the Board; the pick is saved per person', () => {
-  assert.deepEqual(VIEWS.map(v => v.id), ['board', 'list', 'calendar']);
-  assert.deepEqual(VIEWS.map(v => v.label), ['Board', 'List', 'Calendar']);
-  for (const v of ['board', 'list', 'calendar']) assert.equal(viewFrom(v), v);
+await ok('views: Board, List, Calendar and My tasks in one switch; anything else draws the Board; the pick is saved per person', () => {
+  assert.deepEqual(VIEWS.map(v => v.id), ['board', 'list', 'calendar', 'mine']);
+  assert.deepEqual(VIEWS.map(v => v.label), ['Board', 'List', 'Calendar', 'My tasks']);
+  for (const v of ['board', 'list', 'calendar', 'mine']) assert.equal(viewFrom(v), v);
   for (const v of [null, undefined, '', 'gantt', 'Board']) assert.equal(viewFrom(v), 'board');
   const b = src('pages/creative/board7.js');
   assert.match(b, /saveSetting\(VIEW_KEY/, 'the view is saved through data.js settings');

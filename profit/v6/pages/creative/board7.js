@@ -20,7 +20,10 @@ import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate, isStale, sta
 import { send, why, mentionsFor } from './reads.js';
 import { query, setParam, said } from './sheet.js';
 import { VIEWS, VIEW_KEY, viewFrom, statusOf, canDrop, moveWithRollback, listGroups, monthGrid, shiftMonth, monthLabel, dueChip,
-  FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith, keyStep, undoOf, readyDay } from './board7-model.js';
+  FORMATS, checkNewCard, newCardWrites, shortDay, canDragWith, keyStep, undoOf, readyDay, myTasks, resultTone } from './board7-model.js';
+import { openNewBrief, NEWBRIEF_CSS } from './newbrief7.js';
+import { priorityMark } from './review7.js';
+import { CARD4_CSS } from './card4-css.js';
 import { attachDrag } from './drag7.js';
 import { openPanel, thumb, moveMenu } from './panel7.js';
 import { aiBadge } from './aipics7.js';
@@ -42,6 +45,8 @@ const person = (name, { full = false } = {}) => (name
     page has gone; keep(sheet) hands the open panel to production.js so leaving the page closes it. */
 export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => true, keep = () => {}, canWrite: write = false } = {}) {
   addStyles('b7-css', BOARD7_CSS);
+  addStyles('card4', CARD4_CSS);
+  addStyles('newbrief7', NEWBRIEF_CSS);
   const s = ctx.session, act = ctx.brand.id;
   const me = (s.me && s.me.name) || '';
   let board = data.board || {};
@@ -197,7 +202,7 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       /* a brand's board points to the team's board for every brand (Agency > Production), opened on this brand */
       !every ? h('a', { class: 'b7-chip b7-every', href: '#/agency/all/production/index?brand=' + encodeURIComponent(act) }, ic('grid'), 'Every brand’s board') : null,
       h('span', { class: 'b7-end' },
-        write ? button('New card', { kind: 'primary', icon: 'plus', onClick: () => newCard() }) : null));
+        write ? button('New brief', { kind: 'primary', icon: 'plus', onClick: () => newCard() }) : null));
     back();
   }
 
@@ -223,15 +228,18 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     const chip = dueChip(c, today);
     const more = h('button', { type: 'button', class: 'b7-icon b7-more', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more'));
     const el = h('div', { class: 'b7-card' + (c._moving ? ' moving' : '') + (st.landing === c.id ? ' landing' : ''), tabindex: '0', role: 'button', dataset: { card: c.id },
-      'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + (chip.label || chip.text) : ''}`,
+      'aria-label': `Card ${c.num}, ${c.title}${every && c.brand ? ', ' + c.brand : ''}, ${statusOf(c).label}${c.assignee ? ', ' + c.assignee : ''}${chip ? ', ' + (chip.label || chip.text) : ''}${c.priority ? ', ' + c.priority + ' priority' : ''}${c.outcome ? ', result ' + c.outcome : ''}`,
       'aria-keyshortcuts': write ? 'M Shift+ArrowLeft Shift+ArrowRight' : null },
       (c.thumb || (c.art && c.art.kind === 'ad')) ? thumb({ src: c.thumb, art: c.art, video: !c.thumb && (c.format === 'Video' || c.format === 'UGC') }) : null,
       h('div', { class: 'b7-title' }, c.title || 'Untitled card'),
+      c.outcome || (c.learning && c.board === 'live') ? h('div', { class: 'b7-c4res' }, c.outcome ? h('span', { class: 'c4-res ' + resultTone(c.outcome) }, c.outcome) : null) : null,
+      c.learning && (c.board === 'live' || c.board === 'off') ? h('p', { class: 'b7-c4learn' }, c.learning) : null,
       c.needs_client && c.board !== 'live' ? h('span', { class: 'b7-flag' }, ic('clock'), 'With the client') : null,
       isStale(c, today) ? h('span', { class: 'b7-flag', title: staleWhy(c, today) }, ic('clock'), 'Old card, close it?') : null,
       h('div', { class: 'b7-meta' }, h('span', { class: 'num' }, '#' + c.num), every && !st.brand && c.brand ? h('span', { class: 'b7-bn', title: c.brand }, c.brand) : c.format ? h('span', null, c.format) : null,
         c.ai && c.ai.n ? h('span', { class: 'b7-notes', title: aiBadge(c.ai) }, ic('image'), aiBadge(c.ai)) : null,
         c.open_notes ? h('span', { class: 'b7-notes', title: c.open_notes + ' open notes', 'aria-label': c.open_notes + ' open notes' }, ic('edit'), String(c.open_notes)) : null,
+        c.priority ? h('span', { class: 'b7-notes', title: c.priority + ' priority', 'aria-label': c.priority + ' priority' }, priorityMark(c.priority)) : null,
         h('span', { class: 'sp' }), chip ? h('span', { class: 'b7-due ' + chip.tone, title: chip.label || null }, chip.text) : null, person(c.assignee)),
       write ? more : null);
     el.addEventListener('click', e => { if (e.target.closest('.b7-more')) return; open(c); });
@@ -299,7 +307,8 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     const more = write ? h('button', { type: 'button', class: 'b7-icon', 'aria-label': 'Move card ' + c.num, 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, ic('more')) : h('span');
     const r = h('div', { class: 'b7-row', role: 'row', tabindex: '0', 'aria-label': `Card ${c.num}, ${c.title}` },
       thumb({ src: c.thumb, art: c.art, video: !c.thumb && (c.format === 'Video' || c.format === 'UGC') }),
-      h('div', { class: 't', role: 'cell' }, h('b', null, c.title || 'Untitled card'), h('span', null, '#' + c.num + (c.format ? ' · ' + c.format : '') + (c.needs_client && c.board !== 'live' ? ' · With the client' : ''))),
+      h('div', { class: 't', role: 'cell' }, h('b', null, c.title || 'Untitled card'), h('span', null, '#' + c.num + (c.format ? ' · ' + c.format : '') + (c.priority ? ' · ' + c.priority + ' priority' : '') + (c.needs_client && c.board !== 'live' ? ' · With the client' : '')),
+        c.outcome ? h('span', { class: 'b7-c4res' }, h('span', { class: 'c4-res ' + resultTone(c.outcome) }, c.outcome), c.learning ? h('span', { class: 'b7-c4learn', style: { margin: '0' } }, c.learning) : null) : null),
       h('span', { class: 'b7-status c-status', role: 'cell' }, h('i', { class: 'b7-dot ' + c.board, 'aria-hidden': 'true' }), stt.label),
       h('span', { class: 'b7-who', role: 'cell' }, person(c.assignee, { full: true })),
       h('span', { role: 'cell' }, chip ? h('span', { class: 'b7-due ' + chip.tone }, chip.label || chip.text) : h('span', { class: 'b7-brand' }, 'No date')),
@@ -319,6 +328,17 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     swap(viewEl, h('div', { class: 'b7-list', role: 'table', 'aria-label': 'Cards' }, head, listGroups(list).map(g => h('section', { 'aria-label': g.label },
       h('div', { class: 'b7-group-h' }, h('i', { class: 'b7-dot ' + g.id, 'aria-hidden': 'true' }), g.label, h('span', { class: 'n' }, String(g.cards.length))),
       h('div', { class: 'b7-rows', role: 'rowgroup' }, g.cards.length ? g.cards.map(rowEl) : h('div', { class: 'b7-empty-row' }, 'Nothing here'))))));
+  }
+
+  /* ---------- My tasks (card v4): waiting on me, then mine; uses the List rows ---------- */
+  function drawMine(list) {
+    if (!me) { swap(viewEl, empty({ title: 'Sign in to see your tasks', text: 'My tasks shows the cards waiting on you.', icon: 'users' })); return; }
+    const groups = myTasks(list, me);
+    swap(viewEl, h('div', { class: 'c4-mine' }, groups.map(g => h('section', { 'aria-label': g.label },
+      h('h3', null, g.label, h('span', null, String(g.cards.length))),
+      h('div', { class: 'b7-list', role: 'table', 'aria-label': g.label }, h('div', { class: 'b7-rows', role: 'rowgroup' },
+        g.cards.length ? g.cards.map(c => { const r = rowEl(c); if (g.id === 'waiting') r.querySelector('.t span').append(' · ' + (c.board === 'review' ? 'Review it' : c.board === 'brief' ? 'Start it' : 'Make it')); return r; })
+          : h('div', { class: 'b7-empty-row' }, g.id === 'waiting' ? 'Nothing waits on you.' : 'Nothing else is yours.')))))));
   }
 
   /* ---------- Calendar ---------- */
@@ -385,66 +405,14 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
       rest.length ? tray(st.calBy === 'due' ? 'No due date' : 'No launch date', rest) : null));
   }
 
-  /* ---------- New card ---------- */
+  /* ---------- New brief (card v4): a template or a past card to start from, one block per ad ---------- */
   function newCard() {
-    const brands = (s.brands || []).map(b => ({ value: b.id, label: b.name }));
-    if (!every && !brands.some(b => b.value === act)) brands.unshift({ value: act, label: brandName || act });
-    const f = { title: '', act: every ? st.brand || '' : act, format: 'Static', owner: '', due: '', brief: '' };
-    const errs = {};
-    const fld = (label, ctl, key, hint) => h('label', { class: 'f' }, h('span', null, label, hint ? h('span', { class: 'b7n-opt' }, ' ' + hint) : null), ctl, errs[key] = h('span', { class: 'err', role: 'alert' }));
-    const title = h('input', { type: 'text', maxlength: '300', placeholder: 'What is being made, e.g. Holiday gift guide stills', autocomplete: 'off', 'aria-required': 'true' });
-    title.addEventListener('input', () => { f.title = title.value; if (errs.title.textContent) show(); });
-    const brandSel = select({ label: 'Brand', value: f.act, options: brands, search: brands.length > 8, onChange: v => { f.act = v; } });
-    const types = h('div', { class: 'types', role: 'radiogroup', 'aria-label': 'Type' });
-    const drawTypes = () => swap(types, ...FORMATS.map(t => {
-      const b = h('button', { type: 'button', role: 'radio', 'aria-checked': String(f.format === t) }, ic(FORMAT_ICON[t] || 'image'), t);
-      b.addEventListener('click', () => { f.format = t; drawTypes(); types.querySelector('[aria-checked="true"]').focus(); });
-      return b;
-    }));
-    drawTypes();
-    const ownerSel = select({ label: 'Owner', value: '', placeholder: 'Nobody yet', options: [{ value: '', label: 'Nobody yet' }, ...team().map(n => ({ value: n, label: n }))], onChange: v => { f.owner = v; } });
-    const due = h('input', { type: 'date' });
-    due.addEventListener('change', () => { f.due = due.value; });
-    const brief = h('textarea', { placeholder: 'Idea: ...\nOffer: ...\nMust show: ...\nHeadline: ...', rows: '6' });
-    brief.addEventListener('input', () => { f.brief = brief.value; });
-    const form = h('form', { class: 'b7n', novalidate: 'novalidate' },
-      fld('Name', title, 'title'),
-      h('div', { class: 'two' }, fld('Brand', brandSel, 'act'), fld('Owner', ownerSel, 'owner', 'optional')),
-      h('div', { class: 'f', role: 'group', 'aria-label': 'Type' }, h('span', { style: { fontSize: 'var(--fs-13)', fontWeight: '500' } }, 'Type'), types, errs.format = h('span', { class: 'err', role: 'alert' })),
-      h('div', { class: 'two' }, fld('Due date', due, 'due', 'optional'), h('div')),
-      fld('Brief', brief, 'brief', 'optional, one line per part (Idea, Offer, Must show, Headline, Text)'));
-    const show = () => {
-      const r = checkNewCard(f);
-      for (const k of Object.keys(errs)) errs[k].textContent = r.errors[k] || '';
-      title.setAttribute('aria-invalid', r.errors.title ? 'true' : 'false');
-      due.setAttribute('aria-invalid', r.errors.due ? 'true' : 'false');
-      return r;
-    };
-    let busy = false;
-    const go = button('Create card', { kind: 'primary', onClick: () => form.requestSubmit() });
-    const cancel = button('Cancel', { kind: 'ghost', onClick: () => dlg.close() });
-    form.addEventListener('submit', async e => {
-      e.preventDefault();
-      if (busy) return;
-      const r = show();
-      if (!r.ok) { (r.errors.title ? title : r.errors.due ? due : form).focus(); return; }
-      busy = true; go.setAttribute('aria-disabled', 'true');
-      const w = newCardWrites(f);
-      let made;
-      try { made = await send('prod.create', w.create); }
-      catch (err) { busy = false; go.removeAttribute('aria-disabled'); toast(why(err), { tone: 'bad' }); return; }
-      let note = '';
-      try { await send('prod.save', w.save(made.id)); }
-      catch (err) { note = ' The brief did not save: ' + why(err) + ' Add it from the card.'; }
-      dlg.close();
-      toast(said('Card ' + (made.num || '') + ' made in Brief.' + (f.act !== act ? ' It is on ' + ((brands.find(b => b.value === f.act) || {}).label || 'the other brand') + "'s board." : '') + note), { tone: note ? 'bad' : 'good' });
-      await again();
-      const c = f.act === act && cardsAll().find(x => x.id === made.id);
-      if (c) open(c);
-    });
-    const dlg = sheet({ title: 'New card', sub: 'It starts in Brief. Add files and notes once it is made.', body: form, footer: h('div', { class: 'b7n-foot' }, cancel, go), width: 560 });
-    dlg.el.classList.add('b7n-sheet');
-    requestAnimationFrame(() => title.focus());
+    openNewBrief({ brands: (s.brands || []).map(b => ({ value: b.id, label: b.name })), act: every ? st.brand || '' : act, every, brandName, team: team(), cards: cardsAll(), me,
+      onMade: async (made, f) => {
+        await again();
+        const c = (f.act === act || every) && cardsAll().find(x => x.id === made.id);
+        if (c) open(c);
+      } });
   }
 
   /* ---------- draw ---------- */
@@ -459,11 +427,12 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
     }
     const all = cardsAll();
     if (!all.length && st.view !== 'calendar') {
-      swap(viewEl, empty({ title: 'No cards on this board yet', text: write ? 'Make the first one with New card.' : 'A card appears here when a brief is written for this brand.', icon: 'board' }));
+      swap(viewEl, empty({ title: 'No cards on this board yet', text: write ? 'Make the first one with New brief.' : 'A card appears here when a brief is written for this brand.', icon: 'board' }));
       return;
     }
     const list = cardsShown();
     if (st.view === 'list') drawList(list);
+    else if (st.view === 'mine') drawMine(cardsAll());
     else if (st.view === 'calendar') drawCalendar(list);
     else drawBoard(list);
   }

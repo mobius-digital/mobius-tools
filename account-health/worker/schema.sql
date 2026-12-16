@@ -338,3 +338,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS p_test_key ON p_test (act_id, test_key);
 CREATE TABLE IF NOT EXISTS p_report_deck (
   act_id TEXT NOT NULL, org_id TEXT NOT NULL DEFAULT 'default', period TEXT NOT NULL, period_start TEXT NOT NULL, notes_json TEXT, ai_json TEXT, edited_json TEXT,
   notes_at TEXT, edited_at TEXT, edited_by TEXT, updated_at TEXT, PRIMARY KEY (act_id, period, period_start));
+
+-- Production card v4 (2026-12-16, src/prodwork.js cardMeta / src/production.js setField; migration
+-- profit/worker/migrations/prodcard-001.sql). p_br_batch is made by asana-brand.js, so the column is added, not declared:
+--   ALTER TABLE p_br_batch ADD COLUMN card_json TEXT;
+-- card_json = { priority, angle, testing, tags[], watch[], result, learning, idea, rules[], ads[{ ad, head, sub, cta, vis,
+-- els, inspo, owner, due }] }. Also added on first use by ensureWork. p_work_file.kind 'insp' rows may now carry ad (the
+-- ad a layout inspo is for); no data moves.
