@@ -2,13 +2,13 @@
    (account-health sendBrief and sendReport, so Locus v6, the v5 page, the Slack card and the approve route all pass
    through it). Two rules:
    1. SENDS OFF: a per-brand flag, brands.goals_json.sends_off (true or false). When a brand never saved it, the default
-      list applies: Dental Fresh and Veterinary Formula (Synergy, not ours yet). Ice & Gold is NOT here: its hands off
+      list applies (empty since 2026-12-17: Dental Fresh and Veterinary Formula, Synergy, are ours now). Ice & Gold is NOT here: its hands off
       (handsoff.js) is media buying only; we still make its ads and send its reports. Nothing is ever sent for a brand
       with sends off, not even with Send anyway.
    2. OLD: a daily update more than 2 days past its day, a weekly report more than 14 days past its week, a monthly
       report more than 21 days past its month. Refused unless the person pressed Send anyway (anyway: true).
    One file for both workers and the same numbers as profit/v6/pages/approvals/model.js OLD_AFTER (tests check). */
-export const SENDS_OFF_DEFAULT = Object.freeze(['brand_dental_fresh', 'brand_veterinary_formula']);
+export const SENDS_OFF_DEFAULT = Object.freeze([]);
 export const OLD_AFTER = Object.freeze({ brief: 2, weekly: 14, monthly: 21 });
 
 const goalsOf = a => {

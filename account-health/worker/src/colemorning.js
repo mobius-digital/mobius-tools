@@ -24,7 +24,7 @@
  * {date, status, tries, at, ts, error}). Until 7am it waits for every brand's yesterday to land; at 7 it sends what
  * it has. A failed send is tried again next hour, 3 tries a day. Switch: quiet job `coleMorningDm` (jobflags.js),
  * on unless the owner saves it 'off'. Goes to the owner (OWNER_EMAIL) only, as the Locus bot, never a channel.
- * Skipped brands: paused ones and The Golf Sock (moved.js SKIP), Synergy's two stores, Harborline, demo brands, and a
+ * Skipped brands: paused ones and The Golf Sock (moved.js SKIP), Harborline (Synergy's two stores back in 2026-12-17), demo brands, and a
  * brand with no store sales and no spend in the last 7 days (not live, so not news). */
 import { jobOn } from './jobflags.js';
 import { dmPerson } from './morning.js';
@@ -33,7 +33,7 @@ import { movesFor, SKIP } from './moved.js';
 export const COLE_HOUR = 5;
 const WAIT_UNTIL = 7;      // until this Central hour the DM waits for every brand's yesterday
 const MAX_TRIES = 3;
-export const SKIP_ALSO = /synergy|dental fresh|veterinary formula|harborline/i;
+export const SKIP_ALSO = /harborline/i;
 export const V6_HOME = 'https://mobiuslocus.com/profit/v6/';
 /* Send to clients on the Morning report (2026-12-09): the client dailies wait there for Cole to read and send. */
 export const V6_MORNING = 'https://mobiuslocus.com/profit/v6/#/agency/all/morning/index';

@@ -265,6 +265,11 @@ button.mr-ad.tap:active{transform:scale(.985)}
 .mr-cl-wk .mr-cl-go{align-items:center}
 .mr-cl-pts{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:4px}
 .mr-cl-msg{margin:0;color:var(--bad);font-size:var(--t1)}
+.mr-goal{display:grid;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.mr-goal .mr-note{margin:0}
+.mr-goal-f{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+.mr-goal-f .mr-lab{width:auto;flex:1 1 120px}
+.mr-goal-f input{min-width:0}
 .mr-cl-msg:empty{display:none}
 .mr-cl-done{display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:600;color:var(--good)}
 .mr-mc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 14px}

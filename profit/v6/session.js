@@ -30,11 +30,11 @@ export function connectionsOf(list) {
 
 /* Hands off when a brand never saved it: the server's own default list (profit/worker/src/handsoff.js
    HANDS_OFF_DEFAULT, copied here; tests/settings.mjs checks the two lists match). */
-export const HANDS_OFF_DEFAULT = Object.freeze(['brand_dental_fresh', 'brand_veterinary_formula', 'brand_ice_and_gold']);
+export const HANDS_OFF_DEFAULT = Object.freeze(['brand_ice_and_gold']);
 /* Sends off (audit 12-06): nothing goes to the client's channel. Its own per-brand flag, goals_json.sends_off, separate
    from hands off (Ice & Gold is hands off for buying only and still gets its reports). Default = the server's list
    (profit/worker/src/sendgate.js SENDS_OFF_DEFAULT, copied here; tests/approvals.mjs checks the two match). */
-export const SENDS_OFF_DEFAULT = Object.freeze(['brand_dental_fresh', 'brand_veterinary_formula']);
+export const SENDS_OFF_DEFAULT = Object.freeze([]);
 const flagOf = v => (v === true || v === 1 || v === 'true' ? true : v === false || v === 0 || v === 'false' ? false : null);
 
 /* the brand's goals object: /api/accounts sends it parsed (goals), /api/brands sends the row (goals_json) */

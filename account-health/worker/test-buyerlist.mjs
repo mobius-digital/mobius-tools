@@ -355,14 +355,14 @@ await check('Ready against Meta: a name must START with the card number; one lin
 
 await check('hands off (handsoff.js): no Yes, No or pause row on the brand; Ice & Gold and Synergy by default, a saved flag wins', async () => {
   const { handsOff, HANDS_OFF_DEFAULT } = await import('../../profit/worker/src/handsoff.js');
-  assert.deepEqual([...HANDS_OFF_DEFAULT].sort(), ['brand_dental_fresh', 'brand_ice_and_gold', 'brand_veterinary_formula']);
+  assert.deepEqual([...HANDS_OFF_DEFAULT].sort(), ['brand_ice_and_gold']);
   assert.equal(handsOff({ act_id: 'brand_ice_and_gold' }), true, 'default on');
-  assert.equal(handsOff({ act_id: 'brand_dental_fresh', goals_json: '{}' }), true);
-  assert.equal(handsOff({ act_id: 'brand_veterinary_formula', goals: {} }), true);
+  assert.equal(handsOff({ act_id: 'brand_dental_fresh', goals_json: '{}' }), false, 'Synergy is ours since 2026-12-17');
+  assert.equal(handsOff({ act_id: 'brand_veterinary_formula', goals: {} }), false);
   assert.equal(handsOff({ act_id: 'brand_ice_and_gold', goals: { hands_off: false } }), false, 'a saved false turns it off');
   assert.equal(handsOff({ act_id: 'brand_alpha', goals_json: '{"hands_off":true}' }), true, 'a saved true on any brand');
   assert.equal(handsOff({ act_id: 'brand_alpha', goals_json: 'not json' }), false);
-  ACCTS.push({ act_id: 'brand_ice_and_gold', name: 'Ice & Gold', currency: 'USD' }, { act_id: 'brand_dental_fresh', name: 'Dental Fresh', currency: 'USD', goals: {} });
+  ACCTS.push({ act_id: 'brand_ice_and_gold', name: 'Ice & Gold', currency: 'USD' }, { act_id: 'brand_dental_fresh', name: 'Dental Fresh', currency: 'USD', goals: { hands_off: true } });
   CALLS.push({ kind: 'cut', act_id: 'brand_ice_and_gold', brand: 'Ice & Gold', adset_id: '7001', adset: 'Statics', stake: 9000, currency: 'USD', why: 'Spent $900 with no sale.' },
     { kind: 'scale', act_id: 'brand_dental_fresh', brand: 'Dental Fresh', adset_id: '7002', adset: 'Broad', stake: 800, currency: 'USD', why: '9 sales at goal.' });
   try {
@@ -382,7 +382,7 @@ await check('hands off: the Monday test post (asana-brand.js postMonday) never p
     async first() { return /goals_json FROM brand_accounts/.test(sql) ? (goals === undefined ? null : { act_id: this.a[0], goals_json: JSON.stringify(goals) }) : null; },
     async all() { return { results: [] }; }, async run() { return {}; } }) } });
   assert.deepEqual(await postMonday(fake(undefined), 'brand_ice_and_gold'), { act_id: 'brand_ice_and_gold', skipped: 'hands_off' }, 'default list, no row read');
-  assert.deepEqual(await postMonday(fake({}), 'brand_dental_fresh'), { act_id: 'brand_dental_fresh', skipped: 'hands_off' });
+  assert.notEqual((await postMonday(fake({}), 'brand_dental_fresh')).skipped, 'hands_off', 'Synergy is ours since 2026-12-17');
   assert.deepEqual(await postMonday(fake({ hands_off: true }), 'brand_alpha'), { act_id: 'brand_alpha', skipped: 'hands_off' }, 'a saved flag');
   const r = await postMonday(fake({}), 'brand_alpha');
   assert.notEqual(r.skipped, 'hands_off', 'a brand that is not hands off goes on to the calls');

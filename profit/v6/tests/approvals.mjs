@@ -283,17 +283,17 @@ await ok('old news never rides in Send all: week-old dailies, long-past reports 
   }
 });
 
-await ok('sends off is its own flag: Synergy by default, Ice & Gold (hands off for buying) still sends; same rule as the server', async () => {
+await ok('sends off is its own flag: none by default since 2026-12-17 (Synergy is ours), Ice & Gold (hands off for buying) still sends; same rule as the server', async () => {
   const { brandOf, SENDS_OFF_DEFAULT } = await import('../session.js');
   const fs = await import('node:fs');
   const src = fs.readFileSync(new URL('../../worker/src/sendgate.js', import.meta.url), 'utf8');
-  const list = src.match(/SENDS_OFF_DEFAULT\s*=\s*Object\.freeze\(\[([^\]]*)\]\)/)[1].match(/'[^']+'/g).map(x => x.slice(1, -1));
-  assert.deepEqual([...SENDS_OFF_DEFAULT], list);
+  const list = src.match(/SENDS_OFF_DEFAULT\s*=\s*Object\.freeze\(\[([^\]]*)\]\)/)[1].match(/'[^']+'/g) || [];
+  assert.deepEqual([...SENDS_OFF_DEFAULT], list.map(x => x.slice(1, -1)));
   const lim = src.match(/OLD_AFTER\s*=\s*Object\.freeze\((\{[^}]*\})\)/)[1];
   assert.deepEqual(Function('return ' + lim)(), { ...OLD_AFTER });
   assert.equal(brandOf({ id: 'brand_ice_and_gold', name: 'Ice & Gold' }).sendsOff, false);
   assert.equal(brandOf({ id: 'brand_ice_and_gold', name: 'Ice & Gold' }).handsOff, true);
-  assert.equal(brandOf({ id: 'brand_veterinary_formula', name: 'VF' }).sendsOff, true);
+  assert.equal(brandOf({ id: 'brand_veterinary_formula', name: 'VF' }).sendsOff, false);
   assert.equal(brandOf({ id: 'brand_x', name: 'X', goals_json: '{"sends_off":true}' }).sendsOff, true);
   /* a hands off brand's report is not moved to Old */
   const m = approvalsModel({ briefs: { rows: [] }, reports: { rows: [{ act_id: CK, account_name: 'IG', period: 'weekly', period_start: '2026-11-23', period_end: '2026-11-29', status: 'draft', read_status: 'approved' }] }, calls: { rows: [] }, board: { cards: [] }, requests: { items: [] }, notices: { bell: [] } },
