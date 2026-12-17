@@ -49,7 +49,7 @@ import { eligible } from './colemorning.js';
 import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesource.js';
 import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign, isDrop, DROP_DAYS } from './buyingcalls.js';
 import { shopChannelDays, sumDays, channelLabel } from './dailychannels.js';
-import { buildLaunch, handleLaunchPost } from './buyinglaunch.js';
+import { buildLaunch, buildPipeline, handleLaunchPost } from './buyinglaunch.js';
 import { handsOff as brandHandsOff } from '../../../profit/worker/src/handsoff.js';
 
 const TW_IDS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds', 'fb_ads_spend', 'ga_adCost', 'pixelCostPerSession'];
@@ -1332,7 +1332,7 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
       const part = url.searchParams.get('part');
       const r = part === 'camp' ? await buildCamp(env, d, act, url.searchParams.get('id'), { fresh }) : part === 'changes' ? await buildChanges(env, d, act, { days: url.searchParams.get('days'), fresh })
         : part === 'score' ? await buildScore(env, d, act, { fresh }) : part === 'channels' ? await buildChannels(env, d, act, { fresh }) :
-        part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'day' ? await buildDay(env, d, act, { fresh }) : part === 'now' ? await buildNow(env, d, act, { fresh }) : part === 'launch' ? await buildLaunch(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
+        part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'day' ? await buildDay(env, d, act, { fresh }) : part === 'now' ? await buildNow(env, d, act, { fresh }) : part === 'launch' ? await buildLaunch(env, d, act, { fresh }) : part === 'pipeline' ? await buildPipeline(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
       return r ? json(r) : json({ error: 'That brand is not on the check-in.' }, 404);
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
@@ -1353,7 +1353,7 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
         .bind(act, slot, id, clip(b.kind, 20) || null, dec, clip(b.note, 400) || null, wid, who || null, at).run();
       return json({ ok: true, decision: { decision: dec, write_id: wid, at } });
     }
-    if (path === '/api/buying-checkin/go' || path === '/api/buying-checkin/go/cancel') {
+    if (path === '/api/buying-checkin/go' || path.startsWith('/api/buying-checkin/go/') || path === '/api/buying-checkin/more-post') {
       const r = await handleLaunchPost(env, d, path, b, { who, at });
       return json(r.body, r.status || 200);
     }

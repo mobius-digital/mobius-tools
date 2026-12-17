@@ -328,9 +328,15 @@ await ok('launch step: ready rows, pre-ticked ads, the default ad set and the go
   assert.equal(M.defaultSet({ goes: { adset_id: '9', guessed: false } }, { suggested: '1', why: 'Last launch' }, T).id, '1', 'a card pick that is not live falls back');
   assert.equal(M.defaultSet({}, { suggested: '7' }, T).id, '', 'never a set that is not live');
   const now = new Date('2026-12-17T15:00:00Z');
-  assert.deepEqual(M.goBody('brand_x', 'b1', '1', ['a'], 'now', null, now), { act: 'brand_x', card: 'b1', adset_id: '1', file_ids: ['a'] });
+  assert.deepEqual(M.goBody('brand_x', 'b1', '1', ['a'], 'now', null, now), { act: 'brand_x', card: 'b1', adset_id: '1', file_ids: ['a'], when: 'now' });
   const t = M.goBody('brand_x', 'b1', '1', ['a'], 'tonight', null, now);
-  assert.ok(Date.parse(t.at) > now.getTime() && Date.parse(t.at) - now.getTime() <= 864e5, 'tonight = the next midnight');
+  assert.equal(t.when, 'tonight', 'the server works out Central midnight, never the browser clock');
+  assert.equal(M.goWhenText(t, now), 'Fri, Dec 18, 12:00 AM CT');
+  const p = M.goBody('brand_x', 'b1', '1', ['a'], 'pick', '2026-12-18T09:30', now);
+  assert.deepEqual([p.when, p.at_local, M.goWhenText(p, now)], ['at', '2026-12-18T09:30', 'Fri, Dec 18, 9:30 AM CT']);
+  assert.match(M.goBody('brand_x', 'b1', '1', ['a'], 'pick', '2026-12-17T08:00', now).error, /passed/, '8 AM Central is before 9 AM Central now');
+  assert.match(M.goBody('brand_x', 'b1', '1', Array.from({ length: 13 }, (_, i) => 'f' + i), 'now', null, now).error, /12/);
+  assert.equal(M.centralNow(now), '2026-12-17T09:00');
   assert.match(M.goBody('brand_x', 'b1', '', ['a'], 'now', null, now).error, /ad set/);
   assert.match(M.goBody('brand_x', 'b1', '1', [], 'now', null, now).error, /Tick/);
   assert.match(M.goBody('brand_x', 'b1', '1', ['a'], 'pick', '', now).error, /day and time/);
@@ -342,7 +348,7 @@ await ok('the sample world answers the launch prep, a launch and a stop', async 
   const g = await S.sampleWrite('checkin.go', { act: 'brand_dartee', card: 'card_459', adset_id: 'as_da_vid', file_ids: ['f1', 'f2'] });
   assert.equal(g.on, 2);
   assert.equal((await S.sampleWrite('checkin.goStop', { act: 'brand_dartee', card: 'card_459' })).stopped, 1);
-  for (const k of ['checkin.go', 'checkin.goStop']) assert.ok(WRITES[k], k);
+  for (const k of ['checkin.go', 'checkin.goStop', 'checkin.goRetry', 'checkin.goDismiss']) assert.ok(WRITES[k], k);
   assert.equal(WRITES['checkin.go'].path, '/api/buying-checkin/go');
 });
 

@@ -8396,7 +8396,9 @@ async function morningClients(env, { lite = false } = {}) {
 /* Buying check-in (owner only; buyingcheckin.js): the Morning report's reads plus Triple Whale's pixel funnel for a window. */
 function buyingCheckinDeps() { return { centralDate, centralHour, addDays, listAccounts, spendFor,
   /* Launch from the check-in (buyinggo.js, 2026-12-17): what launch.js and metawrite.js need, the Launch route's own */
-  xfetch, getSetting, putSetting, moveCard: (e, id, who) => prodMove(e, actionDeps(), { id, to: 'live' }, who), twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map,
+  xfetch, getSetting, putSetting, moveCard: (e, id, who) => prodMove(e, actionDeps(), { id, to: 'live' }, who),
+  /* step 3: the Make more team post, sent as Cole only on his tap (buyinglaunch.js morePost) */
+  slackPost, twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map,
   brandNow: (env, a, o) => brandNow(env, autoDeps(), a, o), metaAll }; }
 function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n), clientDailies: morningClients }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }

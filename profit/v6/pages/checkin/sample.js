@@ -3,6 +3,7 @@
    (docs/handoffs/buying-page-contract.md). Brand 1 carries Dartee's Dec 11 numbers so the page can be judged on a
    real morning; the other two are made up. sampleWrite answers every write in memory: nothing is sent anywhere. */
 import { APP_NAME } from '../../config.js';
+import * as M from './model.js';
 
 const TODAY = '2026-12-11';
 const IN_APP = APP_NAME;
@@ -248,7 +249,9 @@ export function sampleLaunch(act) {
   const rows = base.rows.map(r => ({ ...r, ...(LAUNCH[b.act + ':' + r.id] || {}) }));
   const mark = x => (BRIEF[b.act + ':' + x.key] === 'make' ? { ...x, state: 'Brief started' } : x);
   const keep = x => BRIEF[b.act + ':' + x.key] !== 'no';
-  return { ...base, rows, creative: { winners: base.creative.winners.filter(keep).map(mark), fresh: base.creative.fresh.filter(keep).map(mark) } };
+  const made = [...base.creative.winners, ...base.creative.fresh].filter(x => BRIEF[b.act + ':' + x.key] === 'make');
+  const team_post = made.length ? { n: made.length, keys: made.map(x => x.key), channel: 'C_SAMPLE', text: 'Want more of these, the cards are made:\n' + made.map((x, i) => `• William ${x.name} → card ${999 + i}`).join('\n') } : null;
+  return { ...base, rows, creative: { winners: base.creative.winners.filter(keep).map(mark), fresh: base.creative.fresh.filter(keep).map(mark), ...(team_post ? { team_post } : {}) } };
 }
 export function sampleChannels(act) {
   const b = byAct(act);
@@ -319,9 +322,13 @@ export function sampleWrite(name, body = {}) {
   /* step 2: the launch prep and the launch itself (nothing is sent in the sample world) */
   if (name === 'launch.prep') return ok({ ok: true, can: true, card: { id: body.card_id, num: '459', title: 'Sample card' }, suggested: 'as_da_vid', why: 'Where this batch already launched.', warnings: [],
     ads: [1, 2, 3, 4].map(k => ({ file_id: 'f00000000000000' + k, ad: '459-' + k, name: `459-${k} | Still`, format: 'Still', video: false, thumb: null, missing: k === 4 ? ['headline'] : [], launched: [] })) });
-  if (name === 'checkin.go') { const n = (body.file_ids || []).length; return ok({ ok: true, made: n, on: body.at ? 0 : n, at: body.at || null, at_text: body.at ? 'Fri, Dec 18, 12:00 AM CT' : null, adset: { id: body.adset_id, name: 'Holiday | Video' },
-    ads: (body.file_ids || []).map((f, i) => ({ ad_id: 'ad_s' + i, name: 'Sample ' + (i + 1), on: !body.at, write: body.at ? null : 'mw_sample' + i })), failed: [] }); }
+  if (name === 'checkin.go') { const n = (body.file_ids || []).length, later = body.when && body.when !== 'now', atText = later ? M.goWhenText(body) : null;
+    return ok({ ok: true, made: n, on: later ? 0 : n, waiting: later ? n : 0, at: later ? 'x' : null, at_text: atText, adset: { id: body.adset_id, name: 'Holiday | Video' },
+    ads: (body.file_ids || []).map((f, i) => ({ ad_id: 'ad_s' + i, name: 'Sample ' + (i + 1), on: !later, waiting: later, write: later ? null : 'mw_sample' + i })), failed: [] }); }
   if (name === 'checkin.goStop') return ok({ ok: true, stopped: 1 });
+  if (name === 'checkin.goRetry') return ok({ ok: true, again: 1, line: '1 ad goes on within 5 minutes.' });
+  if (name === 'checkin.goDismiss') return ok({ ok: true, dismissed: 1 });
+  if (name === 'checkin.morePost') return ok({ ok: true, posted: 1, channel: 'C_SAMPLE' });
   if (name === 'checkin.launch') {
     const k = body.act + ':' + (String(body.card).startsWith('card_') ? body.card : 'card_' + body.card);
     const cur = LAUNCH[k] || {};

@@ -203,5 +203,9 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-gowarn{margin:0}
 .ci7-making{margin-top:12px}
 .ci7-making>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
+.ci7-team{padding:12px 14px;display:grid;gap:8px;margin-bottom:8px}
+.ci7-teamh{display:grid;gap:2px}
+.ci7-teamtxt{width:100%;font:inherit;line-height:1.45;resize:vertical;min-height:72px}
+.ci7-teamb{display:flex;justify-content:flex-end}
 `;
 export const css = () => addStyles('ci7-css', CSS);

@@ -684,7 +684,7 @@ export async function batchCreate(env, d, act, b, ctx) {
   /* The card's ads are on Meta: the card goes to Live on Production and its Asana task to Analyze Results (2026-10-26),
      but only once EVERY ad on it is loaded (cardToLive checks). */
   let card = null;
-  if (made) card = await cardToLive(env, d, String(b.card_id || ''), ctx.who);
+  if (made && !ctx.noLive) card = await cardToLive(env, d, String(b.card_id || ''), ctx.who);   // noLive: the check-in moves it once an ad is ON (buyinggo.js)
   return { ok: true, made, failed: out.length - made, card, adset: out.find(x => x.ok)?.launch.adset_name || r.prep.set?.name || '', rows: out };
 }
 

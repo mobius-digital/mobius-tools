@@ -142,10 +142,13 @@ function budgetsToday() {
    partial save keeps every other setting). The agency rule: goal ROAS 2.5, cost per sale = order value / 2.5. */
 const GOAL_UI = { open: false, busy: false };
 function goalBox() {
+  const ncpa = !!(DATA && DATA.goal && DATA.goal.measure === 'ncpa');
   const c = h('section', { class: 'l7-card ci7-goal', 'aria-label': 'Goal' },
     h('div', { class: 'ci7-goalh' }, h('div', null, h('h2', null, 'No goal set, so there are no calls'),
       h('p', { class: 'l7-wn' }, 'Set the goal and the calls show here. The agency rule: ROAS 2.5, cost per sale = order value divided by 2.5.')),
-      GOAL_UI.open ? null : btn('Set goal', { kind: 'yes', onClick: () => { GOAL_UI.open = true; repaintGoal(); } })));
+      GOAL_UI.open || ncpa ? null : btn('Set goal', { kind: 'yes', onClick: () => { GOAL_UI.open = true; repaintGoal(); } })));
+  /* a brand judged on cost per new customer keeps that goal in its rules, not the account row: send it there */
+  if (ncpa) { c.append(h('p', { class: 'l7-note' }, 'This brand is judged on cost per new customer. Set that goal in Brand settings, Goals and ad rules.')); return c; }
   if (!GOAL_UI.open) return c;
   const cpa = h('input', { class: 'l7-in', type: 'number', min: '1', step: '1', inputmode: 'decimal', 'aria-label': 'Goal cost per sale in dollars', placeholder: 'e.g. 25' });
   const roas = h('input', { class: 'l7-in', type: 'number', min: '0.5', step: '0.1', inputmode: 'decimal', 'aria-label': 'Goal ROAS', value: '2.5' });
@@ -641,6 +644,9 @@ function goRow(r, d) {
     h('div', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), r.id) }, rowName(r)), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null),
     r.waiting ? h('div', { class: 'ci7-gowait' }, stateChip('good', `${r.waiting.n === 1 ? '1 ad goes' : r.waiting.n + ' ads go'} on ${M.clean(r.waiting.at_text)}`),
       btn('Stop', { kind: 'quiet', aria: 'Stop the scheduled launch of ' + r.name, onClick: e => goStop(r, e.currentTarget) })) : null,
+    r.waiting && (r.waiting.failed || []).length ? h('div', { class: 'ci7-gowait' }, stateChip('bad', `${r.waiting.failed.length === 1 ? '1 ad' : r.waiting.failed.length + ' ads'} did not go on`),
+      h('span', { class: 'l7-wn' }, M.clean(r.waiting.failed[0].error)),
+      btn('Retry', { onClick: e => goAgain(r, 'checkin.goRetry', e.currentTarget) }), btn('Dismiss', { kind: 'quiet', onClick: e => goAgain(r, 'checkin.goDismiss', e.currentTarget) })) : null,
     btn(open ? 'Close' : r.waiting ? 'Launch more' : 'Open', { kind: open ? 'quiet' : r.waiting ? 'quiet' : 'yes', onClick: () => { if (open) LAUNCH_UI.open.delete(r.id); else LAUNCH_UI.open.add(r.id); paintPart('launch'); } }));
   const box = h('section', { class: 'l7-well ci7-go' + (open ? ' is-open' : ''), 'aria-label': 'Launch ' + r.name }, head);
   if (open) box.append(goBody(r, d));
@@ -666,7 +672,7 @@ function goBody(r, d) {
     const cb = h('input', { type: 'checkbox', checked: tick.has(a.file_id) ? '' : null, disabled: blocked ? '' : null, 'aria-label': `Launch ${a.name}` });
     cb.addEventListener('change', () => { if (cb.checked) tick.add(a.file_id); else tick.delete(a.file_id); paintGoFoot(r); });
     grid.append(h('div', { class: 'ci7-goad' + (blocked ? ' is-blocked' : '') },
-      mediaBox({ thumb: a.thumb || null, name: a.name, mediaType: a.video ? 'video' : a.carousel ? 'carousel' : 'image' }, 'md', { onImage: () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } }),
+      mediaBox({ thumb: a.thumb || null, name: a.name, mediaType: a.video ? 'video' : a.carousel ? 'carousel' : 'image' }, 'md', { onImage: () => { if (cb.disabled) return; cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } }),
       h('label', { class: 'ci7-goadl' }, cb, h('span', null, M.clean(a.name))),
       blocked ? h('span', { class: 'ci7-gonote l7-wn' }, stateChip('bad', 'Needs copy'), ' ', 'No ' + a.missing.map(k => k === 'primary_text' ? 'primary text' : k).join(' or ') + ' in the brief') :
         live.length ? h('span', { class: 'ci7-gonote' }, 'Already in ' + M.clean(live[0].adset_name || 'an ad set')) : null));
@@ -677,12 +683,12 @@ function goBody(r, d) {
   const where = select7({ value: LAUNCH_UI.set.get(r.id) || '', label: 'Ad set for ' + r.name, options: [{ value: '', label: 'Pick an ad set' }, ...opts], onChange: v => { LAUNCH_UI.set.set(r.id, v); paintGoFoot(r); } });
   const whenSeg = seg({ items: [{ id: 'now', label: 'Now' }, { id: 'tonight', label: 'Tonight 12:00 AM' }, { id: 'pick', label: 'Pick a time' }], value: when, label: 'When',
     onChange: k => { LAUNCH_UI.when.set(r.id, k); paintPart('launch'); } });
-  const pick = h('input', { type: 'datetime-local', class: 'l7-in', value: LAUNCH_UI.pick.get(r.id) || '', 'aria-label': 'Launch time' });
+  const pick = h('input', { type: 'datetime-local', class: 'l7-in', value: LAUNCH_UI.pick.get(r.id) || '', 'aria-label': 'Launch time, Central', min: M.centralNow() });
   pick.addEventListener('change', () => LAUNCH_UI.pick.set(r.id, pick.value));
   const why = LAUNCH_UI.set.get(r.id) === def.id && def.why ? def.why : '';
   body.append(h('div', { class: 'ci7-gopick' },
     h('label', { class: 'ci7-field ci7-gowhere' }, h('span', { class: 'l7-wn' }, 'Goes to'), where.el, why ? h('span', { class: 'l7-wn' }, /^Picked/.test(why) ? why : 'Suggested: ' + why) : null),
-    h('div', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'When'), whenSeg, when === 'pick' ? pick : null)));
+    h('div', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'When'), whenSeg, when === 'pick' ? h('span', { class: 'ci7-gopick' }, pick, h('span', { class: 'l7-wn' }, 'Central time')) : null)));
   if (!targets.length) body.append(h('p', { class: 'l7-note' }, 'This brand has no live ad set to launch into. Turn one on in Meta first.'));
   for (const w of prep.warnings || []) body.append(h('p', { class: 'l7-wn ci7-gowarn' }, M.clean(w)));
   body.append(h('div', { class: 'ci7-gofoot', 'data-card': r.id }, goFoot(r)));
@@ -717,7 +723,7 @@ async function goLaunch(r, button) {
   const body = M.goBody(act, r.id, set, [...(LAUNCH_UI.tick.get(r.id) || [])], when, LAUNCH_UI.pick.get(r.id));
   if (body.error) { toast7({ text: body.error, tone: 'bad' }); return; }
   const setName = ((PARTS.get(keyOf(act, 'launch')) || {}).data?.targets || []).find(t => t.adset_id === set)?.text || 'that ad set';
-  const n = body.file_ids.length, whenWords = body.at ? 'at ' + new Date(body.at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'now';
+  const n = body.file_ids.length, whenWords = body.when === 'now' ? 'now' : 'at ' + M.goWhenText(body);
   if (!(await confirmSheet(when === 'now' ? 'Launch these ads?' : 'Schedule these ads?', `${n === 1 ? '1 ad' : n + ' ads'} from card ${r.n || r.name} go into ${M.clean(setName)} ${whenWords}.`, when === 'now' ? 'Yes, launch' : 'Yes, schedule'))) return;
   LAUNCH_UI.busy.add(r.id); if (button) button.disabled = true;
   try {
@@ -727,7 +733,7 @@ async function goLaunch(r, button) {
     const text = res.at ? `${res.made} made, paused, going on ${res.at_text}.` : `${res.on} ${res.on === 1 ? 'ad is' : 'ads are'} live in ${M.clean(res.adset && res.adset.name)}.`;
     toast7({ text: text + (fails.length ? ` Not done: ${M.clean(fails[0].name || '')} ${M.clean(fails[0].error)}` : ''), tone: fails.length && !res.made ? 'bad' : null, ms: 14000,
       undo: writes.length ? () => undoGo(act, writes) : null });
-    LAUNCH_UI.tick.delete(r.id); LAUNCH_UI.prep.delete(r.id); LAUNCH_UI.open.delete(r.id);
+    LAUNCH_UI.tick.delete(r.id); LAUNCH_UI.prep.delete(r.id); LAUNCH_UI.open.delete(r.id); LAUNCH_UI.set.delete(r.id); LAUNCH_UI.when.delete(r.id);
     if (act === ACT && !isSample()) loadPart(act, 'launch', true); else paintPart('launch');
   } catch (e) { toast7({ text: 'Not launched: ' + errText(e), tone: 'bad' }); }
   finally { LAUNCH_UI.busy.delete(r.id); if (button && button.isConnected) button.disabled = false; }
@@ -742,6 +748,11 @@ async function goStop(r, button) {
   if (button) button.disabled = true;
   try { sure(await write('checkin.goStop', { act: ACT, card: r.id })); toast7({ text: 'Stopped. The ads stay paused.' }); if (!isSample()) loadPart(ACT, 'launch', true); }
   catch (e) { toast7({ text: 'Not stopped: ' + errText(e), tone: 'bad' }); if (button && button.isConnected) button.disabled = false; }
+}
+async function goAgain(r, name, button) {
+  if (button) button.disabled = true;
+  try { const res = sure(await write(name, { act: ACT, card: r.id })); toast7({ text: res.line || 'Put away. The ads stay paused.' }); if (!isSample()) loadPart(ACT, 'launch', true); }
+  catch (e) { toast7({ text: 'Not done: ' + errText(e), tone: 'bad' }); if (button && button.isConnected) button.disabled = false; }
 }
 async function launchWrite(r, patch) {
   try {
@@ -768,7 +779,10 @@ function creativeCard(d) {
   };
   const ids = (cr.winners || []).map(x => x.ad_id).filter(Boolean);
   if (ids.some(id => !THUMB_ASKED.has(String(id)))) { ids.forEach(id => THUMB_ASKED.add(String(id))); const act = ACT; R.thumbsFor(ids).then(m => { if (m.size && act === ACT) paintPart('launch'); }); }
-  const c = card({ title: 'Creative', answer: (cr.winners || []).length ? 'A winner = past its wait line with 3+ sales in 7 days at or under the goal cost of a sale, or spend jumping while that cost holds.' : null });
+  /* step 3 (2026-12-17): Make more makes the card for the right person (a still to the designer, a video to the
+     editor, a creator's ad to that creator); the team hears about them in ONE post per brand, sent as Cole on his tap */
+  const c = card({ title: 'Make more of these', answer: (cr.winners || []).length ? 'Each Make more writes a brief card for the right person. A winner = past its wait line with 3+ sales in 7 days at or under the goal cost, or spend jumping while that cost holds.' : null });
+  if (cr.team_post) c.append(teamPostBox(cr.team_post));
   c.append(h('h3', { class: 'ci7-h3' }, 'Winners to make more of'),
     (cr.winners || []).length ? h('ul', { class: 'ci7-clist' }, cr.winners.map(winRow)) : h('p', { class: 'l7-note' }, 'No new winners this week.'),
     h('h3', { class: 'ci7-h3' }, 'Needs fresh ads'),
@@ -790,7 +804,23 @@ async function briefWrite(x, answer) {
       for (const list of ['winners', 'fresh']) cr[list] = (cr[list] || []).map(y => (y.key === x.key ? { ...y, state } : y));
     }
     paintPart('launch');
+    if (answer === 'make' && !isSample()) loadPart(ACT, 'launch', true);   // the team post picks the new card up
   } catch (e) { toast7({ text: 'Not saved: ' + errText(e) }); }
+}
+/* the one team post: the words (editable), where it goes, Send as Cole */
+const TEAM_UI = { text: new Map() };
+function teamPostBox(tp) {
+  const k = ACT + ':' + (tp.keys || []).join(',');
+  const ta = h('textarea', { class: 'l7-in ci7-teamtxt', rows: String(Math.min(8, 2 + (tp.n || 1))), 'aria-label': 'Team post' });
+  ta.value = TEAM_UI.text.get(k) ?? tp.text;
+  ta.addEventListener('input', () => TEAM_UI.text.set(k, ta.value));
+  const send = btn('Send as Cole', { kind: 'yes', disabled: !tp.channel, onClick: async e => {
+    const b = e.currentTarget; b.disabled = true;
+    try { sure(await write('checkin.morePost', { act: ACT, send: true, text: ta.value })); toast7({ text: 'Posted in the brand\'s internal channel.' }); TEAM_UI.text.delete(k); loadPart(ACT, 'launch', true); }
+    catch (err) { toast7({ text: 'Not sent: ' + errText(err), tone: 'bad' }); if (b.isConnected) b.disabled = false; }
+  } });
+  return well('ci7-team', h('div', { class: 'ci7-teamh' }, h('b', null, `Tell the team: ${tp.n === 1 ? '1 new card' : tp.n + ' new cards'}`),
+    h('span', { class: 'l7-wn' }, tp.channel ? 'One post in the brand\'s internal channel, under your name.' : 'This brand has no internal channel. Set it in Brand settings.')), ta, h('div', { class: 'ci7-teamb' }, send));
 }
 function channelsCard(d) {
   const c = card({ title: 'Channels', win: d.day ? M.shortDay(d.day) : null });
