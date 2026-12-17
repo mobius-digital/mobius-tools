@@ -15,7 +15,8 @@
    line, Change Log, undo; big over 50% asks twice), then checkin.decide (move_id w:budget:<object> or
    w:pause:<object>); Undo = meta.undo + checkin.decide clear; a No = checkin.decide 'no' with the reason on the
    call's id; a launch date or "goes to" = checkin.launch; Make more / Start a brief / Not this one =
-   checkin.brief; the four questions = checkin.rule. Nothing launches from this page. */
+   checkin.brief; the four questions = checkin.rule; a launch = checkin.go (step 2, 2026-12-17: real Meta writes, made
+   paused then turned on now or at a time, Change Log and undo), a stop = checkin.goStop; no goal = brand.save. */
 
 import { h, ic } from '../../kit/v7-dom.js';
 import { card, tile, btn, tabs7, seg, stateChip, table7, sheet7, toast7, stateBox, skeleton7, search7, select7, statGrid, well } from '../../kit/v7.js';
@@ -51,7 +52,8 @@ const chipOf = act => ((CHIPS && CHIPS.brands) || []).find(b => b.act_id === act
 const camps = () => (DATA && DATA.account && DATA.account.campaigns) || [];
 const decs = () => (DATA ? (DATA.decisions ||= {}) : {});
 const cpaLine = () => (DATA && DATA.goal ? DATA.goal.cpa_line : null);
-const keyOf = (act, p) => act + ':' + p;
+const CHG_UI = { days: 3 };
+const keyOf = (act, p) => act + ':' + p + (p === 'changes' ? ':' + CHG_UI.days : '');   // What changed is kept per window
 
 /* a CPA cell against the goal line: an arrow and a word as well as the color; a thin CPA stays grey */
 function cpaCell(w) {
@@ -136,6 +138,38 @@ function budgetsToday() {
 }
 
 /* ---------- 2. the account list ---------- */
+/* ---------- no goal: say so and set it here (Cole 12-17: not "no calls", a Set goal button) ----------
+   brand.save { act, target_cpa, target_roas }: the same brand goal Brand settings > Goals and ad rules saves (a
+   partial save keeps every other setting). The agency rule: goal ROAS 2.5, cost per sale = order value / 2.5. */
+const GOAL_UI = { open: false, busy: false };
+function goalBox() {
+  const ncpa = !!(DATA && DATA.goal && DATA.goal.measure === 'ncpa');
+  const c = h('section', { class: 'l7-card ci7-goal', 'aria-label': 'Goal' },
+    h('div', { class: 'ci7-goalh' }, h('div', null, h('h2', null, 'No goal set, so there are no calls'),
+      h('p', { class: 'l7-wn' }, 'Set the goal and the calls show here. The agency rule: ROAS 2.5, cost per sale = order value divided by 2.5.')),
+      GOAL_UI.open || ncpa ? null : btn('Set goal', { kind: 'yes', onClick: () => { GOAL_UI.open = true; repaintGoal(); } })));
+  /* a brand judged on cost per new customer keeps that goal in its rules, not the account row: send it there */
+  if (ncpa) { c.append(h('p', { class: 'l7-note' }, 'This brand is judged on cost per new customer. Set that goal in Brand settings, Goals and ad rules.')); return c; }
+  if (!GOAL_UI.open) return c;
+  const cpa = h('input', { class: 'l7-in', type: 'number', min: '1', step: '1', inputmode: 'decimal', 'aria-label': 'Goal cost per sale in dollars', placeholder: 'e.g. 25' });
+  const roas = h('input', { class: 'l7-in', type: 'number', min: '0.5', step: '0.1', inputmode: 'decimal', 'aria-label': 'Goal ROAS', value: '2.5' });
+  const err = h('p', { class: 'l7-wn ci7-goalerr', role: 'alert' });
+  const save = btn('Save goal', { kind: 'yes', onClick: async () => {
+    const body = M.goalBody(DATA.act_id, cpa.value, roas.value);
+    if (body.error) { err.textContent = body.error; return; }
+    if (GOAL_UI.busy) return; GOAL_UI.busy = true; save.disabled = true;
+    try { await write('brand.save', body); toast7({ text: 'Goal saved. Reading the calls again.' }); GOAL_UI.open = false; openBrand(ACT, true); }
+    catch (e) { err.textContent = 'Not saved: ' + errText(e); }
+    finally { GOAL_UI.busy = false; save.disabled = false; }
+  } });
+  c.append(h('div', { class: 'ci7-goalf' },
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Cost per sale ($)'), cpa),
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'ROAS'), roas),
+    h('div', { class: 'ci7-goalb' }, save, btn('Cancel', { kind: 'quiet', onClick: () => { GOAL_UI.open = false; repaintGoal(); } }))), err);
+  return c;
+}
+function repaintGoal() { const x = EL && EL.querySelector('#ci7-goal'); if (x) x.replaceChildren(goalBox()); }
+
 function accountCard() {
   const acc = DATA && DATA.account;
   if (!acc) return h('div', { class: 'l7-card' }, stateBox({ kind: 'empty', title: 'No campaigns read', text: 'The live sales campaigns for this brand are not in yet.' }));
@@ -531,8 +565,9 @@ function openCards(link) {
 }
 
 /* ---------- 3 to 6: the parts that load after the list ---------- */
-const PART_LIST = ['launch', 'channels', 'changes', 'score'];
-const READ = { launch: R.readLaunch, channels: R.readChannels, changes: R.readChanges, score: R.readScore, now: R.readNow };
+const PART_LIST = ['creators', 'other', 'launch', 'pipeline', 'changes', 'score', 'channels'];
+const READ = { launch: R.readLaunch, channels: R.readChannels, changes: (act, o) => R.readChanges(act, { ...o, days: CHG_UI.days }), score: R.readScore, now: R.readNow,
+  pipeline: R.readPipeline, other: R.readOther, creators: R.readCreators };
 function loadPart(act, p, fresh = false) {
   const k = keyOf(act, p);
   if (!fresh && PARTS.has(k) && !PARTS.get(k).error) { paintPart(p); return; }
@@ -555,7 +590,7 @@ function partCard(p, title, shape, draw) {
 function paintPart(p) {
   if (!EL || TAB !== 'check') return;
   if (p === 'now') { const a = EL.querySelector('#ci7-now'); if (a) a.replaceChildren(...(HALF === 'pm' ? [nowBlock(), budgetsToday()].filter(Boolean) : [])); return; }
-  const ids = p === 'launch' ? ['launch', 'creative'] : [p];
+  const ids = p === 'launch' ? ['launch', 'creative'] : p === 'score' ? ['changes'] : [p];
   for (const id of ids) { const x = EL.querySelector('#ci7-' + id); if (x) x.replaceChildren(DRAW[id]()); }
 }
 const DRAW = {
@@ -563,33 +598,165 @@ const DRAW = {
   creative: () => partCard('launch', 'Creative', 'rows', creativeCard),
   channels: () => partCard('channels', 'Channels', 'tiles', channelsCard),
   changes: () => partCard('changes', 'What changed', 'rows', changesCard),
-  score: () => partCard('score', 'How past calls turned out', 'tiles', scoreCard),
+  pipeline: () => partCard('pipeline', 'Pipeline', 'tiles', pipelineCard),
+  other: () => partCard('other', 'Google and TikTok', 'rows', otherCard),
+  creators: () => partCard('creators', 'Creators', 'rows', creatorsCard),
 };
 
+/* ---------- 2. Launch (2026-12-17): only what is ready, with the real ads; Launch now or Schedule ----------
+   A Ready card opens with its approved ads (launch.prep: pictures, names, copy from the brief, what is already live),
+   the ones not live yet ticked. Where: the live ad sets, the card's pick or the suggested set first, with the reason.
+   When: Now, Tonight 12:00 AM, or a picked time. The button sends checkin.go: the ads are made paused (the brief's
+   copy, the team's names) and turned on now, or at the time by the 5 minute timer; every turn-on is a Change Log line
+   with undo. Cards still being made fold under "Still being made" with their date and where they go. */
+const LAUNCH_UI = { auto: new Set(), open: new Set(), prep: new Map(), tick: new Map(), set: new Map(), when: new Map(), pick: new Map(), busy: new Set() };
 function launchCard(d) {
-  const c = card({ title: 'Launching', answer: M.clean(d.line || '') });
-  const slug = chipOf(ACT).slug || brandOf(ACT).slug;
+  const rows = d.rows || [], ready = rows.filter(M.isReadyRow), rest = rows.filter(r => !M.isReadyRow(r));
+  const c = card({ title: ready.length ? `Ready to launch (${ready.length})` : 'Ready to launch', answer: ready.length ? 'Approved ads, ready for Meta. Tick the ads, pick where and when.' : 'Nothing is approved and ready right now.' });
   const busy = (d.days || []).filter(x => (x.items || []).length);
   if (busy.length) c.append(h('ul', { class: 'ci7-weekl' }, busy.map(x => h('li', null, h('b', null, x.today ? 'Today' : x.label), ' ', (x.items || []).map(M.clean).join('. ')))));
-  const targets = d.targets || [];
-  const rows = (d.rows || []).map(r => {
-    const date = h('input', { type: 'date', class: 'l7-in ci7-date', value: r.launch_on || '', 'aria-label': 'Launch date for ' + r.name });
-    date.addEventListener('change', () => launchWrite(r, { launch_on: date.value || null }));
-    const val = r.goes && !r.goes.guessed ? (r.goes.campaign_id + '|' + (r.goes.adset_id || '')) : '';
-    const goes = select7({ value: val, label: 'Goes to for ' + r.name, options: [{ value: '', label: 'Not picked' }, ...targets.map(t => ({ value: t.campaign_id + '|' + (t.adset_id || ''), label: M.clean(t.text) }))],
-      onChange: v => { const [campaign_id, adset_id] = String(v).split('|'); launchWrite(r, v ? { campaign_id, adset_id: adset_id || null } : { campaign_id: null, adset_id: null }); } });
-    const due = M.dueText(r, d.today);
-    return h('li', { class: 'ci7-lrow' },
-      h('span', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slug, r.id) }, r.n && !String(r.name || '').startsWith(String(r.n)) ? `${r.n} ${r.name}` : r.name), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null,
-        r.goes && r.goes.guessed ? h('span', { class: 'l7-wn' }, 'Not picked. Last launch went to ' + M.clean(r.goes.text || '') + '.') : null),
-      h('span', null, stateChip(M.STAGE_TONE[r.stage] === 'good' ? 'good' : null, r.stage || 'Brief')),
-      h('span', null, due ? (r.late ? stateChip('bad', 'Due ' + due) : h('span', { class: 'l7-wn' }, 'Due ' + due)) : null),
-      h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Launch'), date),
-      h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Goes to'), goes.el),
-      h('span', null, r.stage === 'Ready' ? h('a', { class: 'l7-btn', href: M.cardHref(slug, r.id) }, r.launch_on && d.today && r.launch_on <= d.today ? 'Launch today' : 'Open the card') : null));
-  });
-  c.append(rows.length ? h('ul', { class: 'ci7-launch' }, rows) : h('p', { class: 'l7-note' }, 'Nothing is being made for this brand.'));
+  if (ready.length) {
+    if (!LAUNCH_UI.auto.has(ACT)) { LAUNCH_UI.auto.add(ACT); if (!(ready[0].waiting && ready[0].waiting.n > 0)) LAUNCH_UI.open.add(ready[0].id); }
+    c.append(h('div', { class: 'ci7-go-list' }, ready.map(r => goRow(r, d))));
+  }
+  if (rest.length) {
+    const det = h('details', { class: 'ci7-making' }, h('summary', null, `Still being made (${rest.length})`), h('ul', { class: 'ci7-launch' }, rest.map(r => makingRow(r, d))));
+    c.append(det);
+  } else if (!ready.length) c.append(h('p', { class: 'l7-note' }, 'Nothing is being made for this brand.'));
   return c;
+}
+const slugNow = () => chipOf(ACT).slug || brandOf(ACT).slug;
+const rowName = r => (r.n && !String(r.name || '').startsWith(String(r.n)) ? `${r.n} ${r.name}` : r.name);
+function makingRow(r, d) {
+  const targets = d.targets || [];
+  const date = h('input', { type: 'date', class: 'l7-in ci7-date', value: r.launch_on || '', 'aria-label': 'Launch date for ' + r.name });
+  date.addEventListener('change', () => launchWrite(r, { launch_on: date.value || null }));
+  const val = r.goes && !r.goes.guessed ? (r.goes.campaign_id + '|' + (r.goes.adset_id || '')) : '';
+  const goes = select7({ value: val, label: 'Goes to for ' + r.name, options: [{ value: '', label: 'Not picked' }, ...targets.map(t => ({ value: t.campaign_id + '|' + (t.adset_id || ''), label: M.clean(t.text) }))],
+    onChange: v => { const [campaign_id, adset_id] = String(v).split('|'); launchWrite(r, v ? { campaign_id, adset_id: adset_id || null } : { campaign_id: null, adset_id: null }); } });
+  const due = M.dueText(r, d.today);
+  return h('li', { class: 'ci7-lrow' },
+    h('span', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), r.id) }, rowName(r)), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null),
+    h('span', null, stateChip(M.STAGE_TONE[r.stage] === 'good' ? 'good' : null, r.stage || 'Brief')),
+    h('span', null, due ? (r.late ? stateChip('bad', 'Due ' + due) : h('span', { class: 'l7-wn' }, 'Due ' + due)) : null),
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Launch'), date),
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Goes to'), goes.el), h('span'));
+}
+function goRow(r, d) {
+  const open = LAUNCH_UI.open.has(r.id);
+  const head = h('div', { class: 'ci7-goh' },
+    h('div', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), r.id) }, rowName(r)), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null),
+    r.waiting && r.waiting.n > 0 ? h('div', { class: 'ci7-gowait' }, stateChip('good', `${r.waiting.n === 1 ? '1 ad goes' : r.waiting.n + ' ads go'} on ${M.clean(r.waiting.at_text)}`),
+      btn('Stop', { kind: 'quiet', aria: 'Stop the scheduled launch of ' + r.name, onClick: e => goStop(r, e.currentTarget) })) : null,
+    r.waiting && (r.waiting.failed || []).length ? h('div', { class: 'ci7-gowait' }, stateChip('bad', `${r.waiting.failed.length === 1 ? '1 ad' : r.waiting.failed.length + ' ads'} did not go on`),
+      h('span', { class: 'l7-wn' }, M.clean(r.waiting.failed[0].error)),
+      btn('Retry', { onClick: e => goAgain(r, 'checkin.goRetry', e.currentTarget) }), btn('Dismiss', { kind: 'quiet', onClick: e => goAgain(r, 'checkin.goDismiss', e.currentTarget) })) : null,
+    btn(open ? 'Close' : r.waiting && r.waiting.n > 0 ? 'Launch more' : 'Open', { kind: open ? 'quiet' : r.waiting && r.waiting.n > 0 ? 'quiet' : 'yes', onClick: () => { if (open) LAUNCH_UI.open.delete(r.id); else LAUNCH_UI.open.add(r.id); paintPart('launch'); } }));
+  const box = h('section', { class: 'l7-well ci7-go' + (open ? ' is-open' : ''), 'aria-label': 'Launch ' + r.name }, head);
+  if (open) box.append(goBody(r, d));
+  return box;
+}
+function goBody(r, d) {
+  const p = LAUNCH_UI.prep.get(r.id);
+  if (!p) { loadPrep(r); return h('div', { class: 'ci7-gob' }, skeleton7('tiles')); }
+  if (p.loading) return h('div', { class: 'ci7-gob' }, skeleton7('tiles'));
+  if (p.error) return h('div', { class: 'ci7-gob' }, stateBox({ kind: 'error', title: 'The ads did not load', text: errText(p.error), action: 'Try again', onAction: () => { LAUNCH_UI.prep.delete(r.id); paintPart('launch'); } }));
+  const prep = p.data, ads = prep.ads || [], targets = d.targets || [];
+  if (!LAUNCH_UI.tick.has(r.id)) LAUNCH_UI.tick.set(r.id, new Set(M.preTicked(ads)));
+  const tick = LAUNCH_UI.tick.get(r.id);
+  const def = M.defaultSet(r, prep, targets);
+  if (!LAUNCH_UI.set.has(r.id)) LAUNCH_UI.set.set(r.id, def.id);
+  const when = LAUNCH_UI.when.get(r.id) || 'now';
+  const body = h('div', { class: 'ci7-gob' });
+  /* the ads */
+  const grid = h('div', { class: 'ci7-goads', role: 'group', 'aria-label': 'Ads on card ' + (r.n || r.name) });
+  for (const a of ads) {
+    const live = (a.launched || []).filter(l => !/ARCHIVED|DELETED/.test(l.eff_status || ''));
+    const blocked = (a.missing || []).length > 0;
+    const cb = h('input', { type: 'checkbox', checked: tick.has(a.file_id) ? '' : null, disabled: blocked ? '' : null, 'aria-label': `Launch ${a.name}` });
+    cb.addEventListener('change', () => { if (cb.checked) tick.add(a.file_id); else tick.delete(a.file_id); paintGoFoot(r); });
+    grid.append(h('div', { class: 'ci7-goad' + (blocked ? ' is-blocked' : '') },
+      mediaBox({ thumb: a.thumb || null, name: a.name, mediaType: a.video ? 'video' : a.carousel ? 'carousel' : 'image' }, 'md', { onImage: () => { if (cb.disabled) return; cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } }),
+      h('label', { class: 'ci7-goadl' }, cb, h('span', null, M.clean(a.name))),
+      blocked ? h('span', { class: 'ci7-gonote l7-wn' }, stateChip('bad', 'Needs copy'), ' ', 'No ' + a.missing.map(k => k === 'primary_text' ? 'primary text' : k).join(' or ') + ' in the brief') :
+        live.length ? h('span', { class: 'ci7-gonote' }, 'Already in ' + M.clean(live[0].adset_name || 'an ad set')) : null));
+  }
+  body.append(ads.length ? grid : h('p', { class: 'l7-note' }, 'No approved ads on this card.'));
+  /* where and when */
+  const opts = targets.map(t => ({ value: t.adset_id, label: M.clean(t.text) }));
+  const where = select7({ value: LAUNCH_UI.set.get(r.id) || '', label: 'Ad set for ' + r.name, options: [{ value: '', label: 'Pick an ad set' }, ...opts], onChange: v => { LAUNCH_UI.set.set(r.id, v); paintGoFoot(r); } });
+  const whenSeg = seg({ items: [{ id: 'now', label: 'Now' }, { id: 'tonight', label: 'Tonight 12:00 AM' }, { id: 'pick', label: 'Pick a time' }], value: when, label: 'When',
+    onChange: k => { LAUNCH_UI.when.set(r.id, k); paintPart('launch'); } });
+  const pick = h('input', { type: 'datetime-local', class: 'l7-in', value: LAUNCH_UI.pick.get(r.id) || '', 'aria-label': 'Launch time, Central', min: M.centralNow() });
+  pick.addEventListener('change', () => LAUNCH_UI.pick.set(r.id, pick.value));
+  const why = LAUNCH_UI.set.get(r.id) === def.id && def.why ? def.why : '';
+  body.append(h('div', { class: 'ci7-gopick' },
+    h('label', { class: 'ci7-field ci7-gowhere' }, h('span', { class: 'l7-wn' }, 'Goes to'), where.el, why ? h('span', { class: 'l7-wn' }, /^Picked/.test(why) ? why : 'Suggested: ' + why) : null),
+    h('div', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'When'), whenSeg, when === 'pick' ? h('span', { class: 'ci7-gopick' }, pick, h('span', { class: 'l7-wn' }, 'Central time')) : null)));
+  if (!targets.length) body.append(h('p', { class: 'l7-note' }, 'This brand has no live ad set to launch into. Turn one on in Meta first.'));
+  for (const w of prep.warnings || []) body.append(h('p', { class: 'l7-wn ci7-gowarn' }, M.clean(w)));
+  body.append(h('div', { class: 'ci7-gofoot', 'data-card': r.id }, goFoot(r)));
+  return body;
+}
+function goFoot(r) {
+  const n = (LAUNCH_UI.tick.get(r.id) || new Set()).size, when = LAUNCH_UI.when.get(r.id) || 'now', set = LAUNCH_UI.set.get(r.id);
+  const b = btn(M.goLabel(n, when), { kind: 'yes', disabled: !n || !set || LAUNCH_UI.busy.has(r.id), onClick: e => goLaunch(r, e.currentTarget) });
+  return [h('span', { class: 'l7-wn' }, when === 'now' ? 'They go on at once and spend inside the ad set\'s budget. Undo turns them off.' : 'Made now, paused, then turned on at that time. Stop keeps them off.'), b];
+}
+function paintGoFoot(r) { const x = EL && EL.querySelector(`.ci7-gofoot[data-card="${CSS.escape(r.id)}"]`); if (x) x.replaceChildren(...goFoot(r)); }
+async function loadPrep(r) {
+  const act = ACT;
+  LAUNCH_UI.prep.set(r.id, { loading: true });
+  try {
+    const data = await write('launch.prep', { act, card_id: r.id });
+    if (data && data.error) throw new Error(data.error);
+    if (act !== ACT) return;
+    LAUNCH_UI.prep.set(r.id, { data });
+  } catch (e) { if (act === ACT) LAUNCH_UI.prep.set(r.id, { error: errText(e) }); }
+  paintPart('launch');
+}
+function confirmSheet(title, text, yes) {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (done) return; done = true; s.close(); res(v); };
+    const s = sheet7({ title, body: h('div', { class: 'l7' }, h('p', { class: 'l7-ans' }, text),
+      h('div', { class: 'l7-sh-acts' }, btn('Cancel', { onClick: () => fin(false) }), btn(yes, { kind: 'yes', onClick: () => fin(true) }))), onClose: () => fin(false) });
+  });
+}
+async function goLaunch(r, button) {
+  const act = ACT, when = LAUNCH_UI.when.get(r.id) || 'now', set = LAUNCH_UI.set.get(r.id);
+  const body = M.goBody(act, r.id, set, [...(LAUNCH_UI.tick.get(r.id) || [])], when, LAUNCH_UI.pick.get(r.id));
+  if (body.error) { toast7({ text: body.error, tone: 'bad' }); return; }
+  const setName = ((PARTS.get(keyOf(act, 'launch')) || {}).data?.targets || []).find(t => t.adset_id === set)?.text || 'that ad set';
+  const n = body.file_ids.length, whenWords = body.when === 'now' ? 'now' : 'at ' + M.goWhenText(body);
+  if (!(await confirmSheet(when === 'now' ? 'Launch these ads?' : 'Schedule these ads?', `${n === 1 ? '1 ad' : n + ' ads'} from card ${r.n || r.name} go into ${M.clean(setName)} ${whenWords}.`, when === 'now' ? 'Yes, launch' : 'Yes, schedule'))) return;
+  LAUNCH_UI.busy.add(r.id); if (button) button.disabled = true;
+  try {
+    const res = sure(await write('checkin.go', body));
+    const writes = (res.ads || []).filter(a => a.write).map(a => a.write);
+    const fails = [...(res.failed || []), ...(res.ads || []).filter(a => a.error)];
+    const text = res.at ? `${res.made} made, paused, going on ${res.at_text}.` : `${res.on} ${res.on === 1 ? 'ad is' : 'ads are'} live in ${M.clean(res.adset && res.adset.name)}.`;
+    toast7({ text: text + (fails.length ? ` Not done: ${M.clean(fails[0].name || '')} ${M.clean(fails[0].error)}` : ''), tone: fails.length && !res.made ? 'bad' : null, ms: 14000,
+      undo: writes.length ? () => undoGo(act, writes) : null });
+    LAUNCH_UI.tick.delete(r.id); LAUNCH_UI.prep.delete(r.id); LAUNCH_UI.open.delete(r.id); LAUNCH_UI.set.delete(r.id); LAUNCH_UI.when.delete(r.id);
+    if (act === ACT && !isSample()) loadPart(act, 'launch', true); else paintPart('launch');
+  } catch (e) { toast7({ text: 'Not launched: ' + errText(e), tone: 'bad' }); }
+  finally { LAUNCH_UI.busy.delete(r.id); if (button && button.isConnected) button.disabled = false; }
+}
+async function undoGo(act, writes) {
+  let back = 0; const fails = [];
+  for (const w of writes) { try { sure(await write('meta.undo', { act, write: w })); back++; } catch (e) { fails.push(errText(e)); } }
+  toast7({ text: back ? `${back === 1 ? '1 ad' : back + ' ads'} turned off again.${fails.length ? ' Not undone: ' + fails[0] : ''}` : 'Not undone: ' + (fails[0] || 'try again'), tone: back ? null : 'bad' });
+}
+async function goStop(r, button) {
+  if (!(await confirmSheet('Stop this launch?', `The ads stay made in Meta, paused. Nothing goes on ${M.clean(r.waiting.at_text)}.`, 'Yes, stop it'))) return;
+  if (button) button.disabled = true;
+  try { sure(await write('checkin.goStop', { act: ACT, card: r.id })); toast7({ text: 'Stopped. The ads stay paused.' }); if (!isSample()) loadPart(ACT, 'launch', true); }
+  catch (e) { toast7({ text: 'Not stopped: ' + errText(e), tone: 'bad' }); if (button && button.isConnected) button.disabled = false; }
+}
+async function goAgain(r, name, button) {
+  if (button) button.disabled = true;
+  try { const res = sure(await write(name, { act: ACT, card: r.id })); toast7({ text: res.line || 'Put away. The ads stay paused.' }); if (!isSample()) loadPart(ACT, 'launch', true); }
+  catch (e) { toast7({ text: 'Not done: ' + errText(e), tone: 'bad' }); if (button && button.isConnected) button.disabled = false; }
 }
 async function launchWrite(r, patch) {
   try {
@@ -616,7 +783,10 @@ function creativeCard(d) {
   };
   const ids = (cr.winners || []).map(x => x.ad_id).filter(Boolean);
   if (ids.some(id => !THUMB_ASKED.has(String(id)))) { ids.forEach(id => THUMB_ASKED.add(String(id))); const act = ACT; R.thumbsFor(ids).then(m => { if (m.size && act === ACT) paintPart('launch'); }); }
-  const c = card({ title: 'Creative', answer: (cr.winners || []).length ? 'A winner = past its wait line with 3+ sales in 7 days at or under the goal cost of a sale, or spend jumping while that cost holds.' : null });
+  /* step 3 (2026-12-17): Make more makes the card for the right person (a still to the designer, a video to the
+     editor, a creator's ad to that creator); the team hears about them in ONE post per brand, sent as Cole on his tap */
+  const c = card({ title: 'Make more of these', answer: (cr.winners || []).length ? 'Each Make more writes a brief card for the right person. A winner = past its wait line with 3+ sales in 7 days at or under the goal cost, or spend jumping while that cost holds.' : null });
+  if (cr.team_post) c.append(teamPostBox(cr.team_post));
   c.append(h('h3', { class: 'ci7-h3' }, 'Winners to make more of'),
     (cr.winners || []).length ? h('ul', { class: 'ci7-clist' }, cr.winners.map(winRow)) : h('p', { class: 'l7-note' }, 'No new winners this week.'),
     h('h3', { class: 'ci7-h3' }, 'Needs fresh ads'),
@@ -638,7 +808,23 @@ async function briefWrite(x, answer) {
       for (const list of ['winners', 'fresh']) cr[list] = (cr[list] || []).map(y => (y.key === x.key ? { ...y, state } : y));
     }
     paintPart('launch');
+    if (answer === 'make') loadPart(ACT, 'launch', true);   // the team post picks the new card up
   } catch (e) { toast7({ text: 'Not saved: ' + errText(e) }); }
+}
+/* the one team post: the words (editable), where it goes, Send as Cole */
+const TEAM_UI = { text: new Map() };
+function teamPostBox(tp) {
+  const k = ACT + ':' + (tp.keys || []).join(',');
+  const ta = h('textarea', { class: 'l7-in ci7-teamtxt', rows: String(Math.min(8, 2 + (tp.n || 1))), 'aria-label': 'Team post' });
+  ta.value = TEAM_UI.text.get(k) ?? tp.text;
+  ta.addEventListener('input', () => TEAM_UI.text.set(k, ta.value));
+  const send = btn('Send as Cole', { kind: 'yes', disabled: !tp.channel, onClick: async e => {
+    const b = e.currentTarget; b.disabled = true;
+    try { sure(await write('checkin.morePost', { act: ACT, send: true, text: ta.value, keys: tp.keys || [] })); toast7({ text: 'Posted in the brand\'s internal channel.' }); TEAM_UI.text.delete(k); loadPart(ACT, 'launch', true); }
+    catch (err) { toast7({ text: 'Not sent: ' + errText(err), tone: 'bad' }); if (b.isConnected) b.disabled = false; }
+  } });
+  return well('ci7-team', h('div', { class: 'ci7-teamh' }, h('b', null, `Tell the team: ${tp.n === 1 ? '1 new card' : tp.n + ' new cards'}`),
+    h('span', { class: 'l7-wn' }, tp.channel ? 'One post in the brand\'s internal channel, under your name.' : 'This brand has no internal channel. Set it in Brand settings.')), ta, h('div', { class: 'ci7-teamb' }, send));
 }
 function channelsCard(d) {
   const c = card({ title: 'Channels', win: d.day ? M.shortDay(d.day) : null });
@@ -648,22 +834,96 @@ function channelsCard(d) {
     x.source ? h('p', { class: 'l7-wn' }, M.clean(x.source)) : null))));
   return c;
 }
+/* ---------- 5. What changed (2026-12-17): a window (since yesterday, 3 or 7 days), the dates in the title, and how our
+   own calls turned out folded in under the list (the score part, read on its own) ---------- */
 function changesCard(d) {
-  const c = card({ title: 'What changed', win: d.from ? 'Since ' + M.shortDay(d.from) : null });
+  const c = card({ title: 'What changed', win: d.from ? M.shortDay(d.from) + ' to today' : null });
+  c.append(seg({ items: [{ id: '1', label: 'Since yesterday' }, { id: '3', label: '3 days' }, { id: '7', label: '7 days' }], value: String(CHG_UI.days), label: 'Window',
+    onChange: k => { CHG_UI.days = +k; loadPart(ACT, 'changes'); } }));
   const rows = [...(d.rows || [])].sort((p, q) => String(q.at || '').localeCompare(String(p.at || '')));
   c.append(rows.length ? h('ul', { class: 'ci7-changes' }, rows.map(r => h('li', null,
     h('span', { class: 'l7-wn' }, M.whenWho(r.at, r.who, r.via)),
     h('span', null, h('b', null, M.clean(r.object)), r.from != null || r.to != null ? ` ${typeof r.from === 'number' ? M.usd(r.from) : M.clean(r.from)} to ${typeof r.to === 'number' ? M.usd(r.to) : M.clean(r.to)}` : (r.what ? ' ' + M.clean(r.what) : ''), flagText(r.flag) ? h('span', { class: 'l7-wn' }, ' (' + M.clean(flagText(r.flag)) + ')') : null),
     r.after ? h('span', { class: 'l7-wn' }, M.clean(r.after)) : null))) : h('p', { class: 'l7-note' }, d.from ? `No budget or status changes since ${M.shortDay(d.from)}.` : 'No budget or status changes.'));
   if (d.more) c.append(h('p', { class: 'l7-note' }, M.clean(d.more)));
+  const sc = ACT ? PARTS.get(keyOf(ACT, 'score')) : null;
+  if (sc && sc.data) c.append(scoreFold(sc.data));
   return c;
 }
-function scoreCard(d) {
-  const c = card({ title: 'How past calls turned out', answer: M.clean(d.line || '') });
+function scoreFold(d) {
   const items = d.items || [];
-  const count = k => items.filter(i => i.result === k).length;
-  c.append(h('div', { class: 'ci7-tiles' }, Object.keys(M.SCORE).map(k => tile({ label: M.SCORE[k][1], text: String(count(k)) }))));
-  if (items.length) c.append(h('ul', { class: 'ci7-list' }, items.map(i => { const [tone, word] = M.scoreOf(i.result); return h('li', null, stateChip(tone === 'quiet' ? null : tone, word), ' ', M.clean(i.text), i.proof ? h('span', { class: 'l7-wn' }, '. ' + M.clean(i.proof)) : null); })));
+  const box = h('details', { class: 'ci7-score' }, h('summary', null, M.clean(d.line || 'How our calls turned out')));
+  if (items.length) box.append(h('ul', { class: 'ci7-list' }, items.map(i => { const [tone, word] = M.scoreOf(i.result); return h('li', null, stateChip(tone === 'quiet' ? null : tone, word), ' ', M.clean(i.text), i.proof ? h('span', { class: 'l7-wn' }, '. ' + M.clean(i.proof)) : null); })));
+  return box;
+}
+
+/* ---------- 4. Pipeline (2026-12-17): two lines on what matters, then every card by stage; tap opens the card ---------- */
+function pipelineCard(d) {
+  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), ai: d.source === 'ai' });
+  if (!d.total) { c.append(h('p', { class: 'l7-note' }, 'No cards in the works.')); return c; }
+  c.append(h('div', { class: 'ci7-board' }, (d.cols || []).map(col => h('div', { class: 'l7-tile ci7-col' },
+    h('div', { class: 'l7-lbl' }, h('span', null, `${col.stage} (${col.cards.length})`)),
+    col.cards.length ? h('ul', { class: 'ci7-colcards' }, col.cards.map(k => h('li', null,
+      h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), k.id) }, M.clean((k.n ? k.n + ' ' : '') + k.name)),
+      k.late ? stateChip('bad', 'Late') : null,
+      k.sub ? h('span', { class: 'l7-wn' }, M.clean(k.sub)) : null))) : h('p', { class: 'l7-wn' }, 'None')))));
+  return c;
+}
+
+/* ---------- 6. Google and TikTok (2026-12-17): a short block per channel after Meta; a channel with nothing to do is
+   one line, a brand without the channel shows nothing. Google calls use Triple Whale's credit and the same goal; Yes =
+   google.check (a dry run), then google.write with the before value (Change Log, undo). ---------- */
+const G_UI = { busy: new Set(), done: new Map() };
+function otherCard(d) {
+  const chans = d.channels || [];
+  if (!chans.length) return h('div', { hidden: true });
+  const c = card({ title: 'Google and TikTok', win: d.from ? M.shortDay(d.from) + ' to yesterday' : null });
+  for (const ch of chans) {
+    const calls = (ch.rows || []).filter(r => r.call && r.call.kind !== 'none'), rest = (ch.rows || []).filter(r => !r.call || r.call.kind === 'none');
+    const box = h('div', { class: 'l7-well ci7-chan2' }, h('div', { class: 'ci7-goh' }, h('b', null, ch.name), h('span', { class: 'l7-wn' }, M.clean(ch.error ? 'Not read: ' + ch.error : ch.line || ''))));
+    if (ch.credit_missing) box.append(h('p', { class: 'l7-wn' }, 'Triple Whale credit was not read, so sales show as 0.'));
+    if (calls.length) box.append(h('ul', { class: 'ci7-go-list' }, calls.map(r => otherRow(ch, r))));
+    if (rest.length) box.append(h('details', { class: 'ci7-making' }, h('summary', null, `Nothing to do (${rest.length})`), h('ul', { class: 'ci7-go-list' }, rest.map(r => otherRow(ch, r)))));
+    c.append(box);
+  }
+  return c;
+}
+function otherRow(ch, r) {
+  const done = G_UI.done.get(r.id);
+  return h('li', { class: 'ci7-orow' }, h('span', { class: 'ci7-name' }, h('b', null, M.clean(r.name)), h('span', null, M.clean(r.call.line)), h('span', { class: 'l7-wn' }, M.clean(r.call.why))),
+    r.call.write && ch.key === 'google' ? (done ? stateChip('good', done) : btn('Yes', { kind: 'yes', aria: 'Yes: ' + r.call.line + ' on ' + r.name, disabled: G_UI.busy.has(r.id), onClick: e => googleYes(r, e.currentTarget) })) : null);
+}
+async function googleYes(r, button) {
+  const act = ACT, w = r.call.write;
+  G_UI.busy.add(r.id); if (button) button.disabled = true;
+  try {
+    const dry = sure(await write('google.check', { act, kind: 'budget', object: w.object, amount: w.amount, dry: true }));
+    const res = sure(await write('google.write', { act, kind: 'budget', object: w.object, amount: w.amount, ...(dry.before ? { expect: dry.before } : {}), client_why: r.call.kind === 'raise' ? 'More budget on a Google campaign that is beating the goal.' : 'Less budget on a Google campaign that is missing the goal.' }));
+    G_UI.done.set(r.id, `Done, ${M.usd(w.amount)} a day`);
+    toast7({ text: `${M.clean(r.name)}: ${M.usd(w.from)} to ${M.usd(w.amount)} a day.`, ms: 12000,
+      undo: () => googleUndo(act, r, res, dry.before) });
+    paintPart('other');
+  } catch (e) { toast7({ text: 'Not changed: ' + errText(e), tone: 'bad' }); }
+  finally { G_UI.busy.delete(r.id); if (button && button.isConnected) button.disabled = false; }
+}
+async function googleUndo(act, r, res, before) {
+  try {
+    if (res && res.write) sure(await write('meta.undo', { act, write: res.write }));
+    else sure(await write('google.write', { act, kind: 'budget', object: r.call.write.object, amount: (before && before.budget) || r.call.write.from }));
+    G_UI.done.delete(r.id); toast7({ text: 'Undone. Google has the old budget back.' }); paintPart('other');
+  } catch (e) { toast7({ text: 'Not undone: ' + errText(e), tone: 'bad' }); }
+}
+
+/* ---------- 7. Creators (2026-12-17): read only. Budget calls and launches for creator sets stay in the Meta steps; this
+   is who has a set, how many videos are live (3 keeps a creator's own set) and what they sold. Hidden with none. ---------- */
+function creatorsCard(d) {
+  const rows = d.rows || [];
+  if (!rows.length) return h('div', { hidden: true });
+  const c = card({ title: 'Creators', answer: M.clean(d.line || ''), win: '7 days' });
+  c.append(h('ul', { class: 'ci7-go-list' }, rows.map(r => h('li', { class: 'ci7-orow' },
+    h('span', { class: 'ci7-name' }, h('b', null, M.clean(r.who)), h('span', { class: 'l7-wn' }, M.clean(r.name))),
+    h('span', { class: 'ci7-acts' }, stateChip(r.need ? 'bad' : null, `${r.live} live`), h('span', { class: 'l7-wn' }, `${M.usd(r.spend)} spent, ${r.sales} ${r.sales === 1 ? 'sale' : 'sales'}${r.cpa != null ? ', CPA ' + M.usd(r.cpa) : ''}`)),
+    r.need ? h('span', { class: 'l7-wn' }, M.clean(r.need)) : null))));
   return c;
 }
 
@@ -693,8 +953,8 @@ function paint() {
   if (TAB === 'rules') page.append(rulesTab());
   else if (!DATA) page.append(h('div', { class: 'l7-rows' }, h('div', { class: 'l7-card' }, skeleton7('tiles')), h('div', { class: 'l7-card' }, skeleton7('rows', { n: 4 }))));
   else if (DATA.error) page.append(stateBox({ kind: 'error', title: 'This brand did not load', text: errText(DATA.error), action: 'Try again', onAction: () => openBrand(ACT, true) }));
-  else page.append(h('div', { class: 'l7-rows' }, h('div', { id: 'ci7-store' }, merStrip()), h('div', { id: 'ci7-now', class: 'l7-rows' }), h('div', { id: 'ci7-acct' }, accountCard()),
-    ...['launch', 'creative', 'channels', 'changes', 'score'].map(id => h('div', { id: 'ci7-' + id }, DRAW[id]()))));
+  else page.append(h('div', { class: 'l7-rows' }, h('div', { id: 'ci7-store' }, merStrip()), h('div', { id: 'ci7-now', class: 'l7-rows' }), M.noGoal(DATA) ? h('div', { id: 'ci7-goal' }, goalBox()) : null, h('div', { id: 'ci7-acct' }, accountCard()),
+    ...['creators', 'other', 'launch', 'creative', 'pipeline', 'changes', 'channels'].map(id => h('div', { id: 'ci7-' + id }, DRAW[id]()))));
   EL.replaceChildren(page);
   if (DATA && !DATA.error && TAB === 'check') paintPart('now');
 }
@@ -714,7 +974,7 @@ function callSettled(c) {
 }
 async function openBrand(act, fresh = false) {
   const my = ++TICKET;
-  ACT = act; DATA = null; UI.open.clear(); UI.skip.clear(); UI.q = '';
+  ACT = act; DATA = null; UI.open.clear(); UI.skip.clear(); UI.q = ''; GOAL_UI.open = false; for (const m of Object.values(LAUNCH_UI)) m.clear();
   try { localStorage.setItem(LS, act); } catch {}
   paint();
   const slot = M.slotFor((CHIPS && CHIPS.today) || new Date().toISOString().slice(0, 10), HALF);

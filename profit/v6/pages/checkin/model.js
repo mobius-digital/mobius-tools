@@ -79,6 +79,16 @@ export function addsLine(adds) {
   if (adds == null || adds === 0) return null;
   return adds > 0 ? `Yes to all adds ${usd(adds)} a day.` : `Yes to all takes ${usd(-adds)} a day out.`;
 }
+/** True when the brand has no goal (the engine then makes no calls). */
+export function noGoal(d) { return !!(d && d.goal && !(n(d.goal.goal) > 0)); }
+/** The brand.save body for a goal set on the check-in, or { error } said plainly. Cost per sale is required; ROAS
+ *  defaults to the agency's 2.5. */
+export function goalBody(act, cpa, roas) {
+  const c = n(cpa), r = roas === '' || roas == null ? 2.5 : n(roas);
+  if (!(c > 0)) return { error: 'Type the goal cost per sale in dollars.' };
+  if (!(r > 0) || r > 20) return { error: 'ROAS must be a number like 2.5.' };
+  return { act, target_cpa: Math.round(c * 100) / 100, target_roas: Math.round(r * 100) / 100 };
+}
 export function goalWords(goal) {
   if (!goal) return null;
   if (n(goal.cpa_line) != null) return `CPA goal ${usd(goal.cpa_line)}.`;
@@ -345,6 +355,54 @@ export function dueText(row, today) {
   return shortDay(row.due) + (row.late ? ', late' : '');
 }
 export const launchBody = (act, card, patch) => ({ act, card: String(card), ...patch });
+
+/* ---------- step 2: launch from the page (2026-12-17) ---------- */
+/** Ready to launch: Ready cards and cards with ads waiting for their time. The rest are still being made. */
+export const isReadyRow = r => !!r && (r.stage === 'Ready' || r.can_launch || !!r.waiting);
+/** The ads ticked when a batch opens: approved (the prep only lists approved), copy in the brief, not live yet. */
+export const preTicked = ads => (ads || []).filter(a => !(a.missing || []).length && !(a.launched || []).some(l => !/ARCHIVED|DELETED/.test(l.eff_status || ''))).map(a => a.file_id);
+/** Next midnight on this computer's clock, as ISO. */
+/** Central wall clock now, 'YYYY-MM-DDTHH:MM' (launch times are Central on the server and on the page). */
+export function centralNow(now = new Date()) {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: 'America/Chicago', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).formatToParts(now).map(x => [x.type, x.value]));
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+/** 'Fri, Dec 18, 9:00 AM CT' from a Central wall time. */
+export function centralText(local) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(local || ''));
+  if (!m) return '';
+  return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])).toLocaleString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
+}
+/** 'tonight' -> the next 12:00 AM Central as wall time. */
+export function tonightLocal(now = new Date()) {
+  const d = centralNow(now).slice(0, 10), t = new Date(Date.parse(d + 'T12:00:00Z') + 864e5).toISOString().slice(0, 10);
+  return t + 'T00:00';
+}
+/** Where a batch goes by default: the card's own pick when live, else the launch prep's suggestion when live, else none. */
+export function defaultSet(row, prep, targets) {
+  const live = new Set((targets || []).map(t => String(t.adset_id)));
+  if (row && row.goes && !row.goes.guessed && row.goes.adset_id && live.has(String(row.goes.adset_id))) return { id: String(row.goes.adset_id), why: 'Picked on the card.' };
+  if (prep && prep.suggested && live.has(String(prep.suggested))) return { id: String(prep.suggested), why: clean(prep.why || '') };
+  if (row && row.goes && row.goes.adset_id && live.has(String(row.goes.adset_id))) return { id: String(row.goes.adset_id), why: clean(row.goes.why || '') };
+  return { id: '', why: '' };
+}
+/** The body of checkin.go, or { error } said plainly. when = 'now' | 'tonight' | 'pick' */
+export function goBody(act, card, adset, files, when, picked, now = new Date()) {
+  if (!adset) return { error: 'Pick the ad set.' };
+  if (!(files || []).length) return { error: 'Tick at least one ad.' };
+  if ((files || []).length > 12) return { error: 'Up to 12 ads in one go. Untick some.' };
+  if (when === 'pick') {
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(picked || ''))) return { error: 'Pick a day and time.' };
+    if (String(picked) <= centralNow(now)) return { error: 'That time has passed. Pick a later one, or Launch now.' };
+  }
+  const body = { act, card: String(card), adset_id: String(adset), file_ids: [...files], when: when === 'tonight' ? 'tonight' : when === 'pick' ? 'at' : 'now' };
+  if (when === 'pick') body.at_local = String(picked);
+  return body;
+}
+/** The time a body goes on, for the confirm sheet. */
+export function goWhenText(body, now = new Date()) { return body.when === 'tonight' ? centralText(tonightLocal(now)) : body.when === 'at' ? centralText(body.at_local) : ''; }
+/** The button's words: 'Launch 6 ads now', 'Schedule 6 ads'. */
+export const goLabel = (n, when) => (when === 'now' ? `Launch ${n === 1 ? '1 ad' : n + ' ads'} now` : `Schedule ${n === 1 ? '1 ad' : n + ' ads'}`);
 export const briefBody = (act, key, answer) => ({ act, key, answer: answer === 'make' ? 'make' : 'no' });
 /** A creative row: a state means it is in the works (no button). */
 export const creativeState = x => (x && x.state ? clean(x.state) : null);

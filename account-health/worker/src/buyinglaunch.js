@@ -29,6 +29,9 @@ import { setField, localBrief } from './production.js';
 import { makeBrief } from './meetings.js';
 import { buildDay, callsCore } from './buyingcheckin.js';
 import { noDash } from './morningreport.js';
+import { goWrite, goCancel, goRetry, goDismiss, waitingByCard } from './buyinggo.js';
+import { DEFAULT_PEOPLE } from './checkin.js';
+import { internalChannel } from './clientpost.js';
 
 export const AGAIN_DAYS = 14;
 export const JUMP = { times: 2, minSpend: 50 };          // a breakout: yesterday at 2x its other days, $50 or the goal at least
@@ -68,6 +71,8 @@ async function ensureLaunch(env) {
     await env.DB.prepare(`CREATE TABLE IF NOT EXISTS p_checkin_creative (act TEXT NOT NULL, key TEXT NOT NULL, answer TEXT NOT NULL, card_id TEXT, card_num TEXT,
       ref_json TEXT, by_email TEXT, at TEXT NOT NULL, PRIMARY KEY (act, key))`).run();
   }
+  /* step 3 (2026-12-17): the one team post per brand per check-in marks the rows it carried */
+  await env.DB.prepare(`ALTER TABLE p_checkin_creative ADD COLUMN posted_at TEXT`).run().catch(() => {});
   tabled = true;
 }
 async function q(env, errors, label, sql, ...b) {
@@ -310,6 +315,11 @@ export async function buildLaunch(env, d, act, { fresh = false } = {}) {
   const r = await readAll(env, d, a, errors, { fresh });
   if (r.day && r.day.errors) errors.push(...r.day.errors);
   const m = launchModel({ today, ...r });
+  /* a Ready card with ads made and waiting for their time says so (buyinggo.js) */
+  const waiting = await waitingByCard(env, act).catch(e => { errors.push(`scheduled launches: ${e.message}`); return new Map(); });
+  for (const row of m.rows) if (waiting.has(row.id)) row.waiting = waiting.get(row.id);
+  const team_post = await teamPostOf(env, d, act, today).catch(e => { errors.push(`team post: ${e.message}`); return null; });
+  if (team_post) m.creative.team_post = team_post;
   return { part: 'launch', act_id: act, today, line: m.line, days: m.days, rows: m.rows, targets: m.targets, creative: m.creative, errors: [...new Set(errors)].map(noDash) };
 }
 
@@ -326,6 +336,12 @@ export async function handleLaunchPost(env, d, path, b, { who, at } = {}) {
   await ensureLaunch(env);
   if (path === '/api/buying-checkin/launch') return launchWrite(env, d, act, b, { who });
   if (path === '/api/buying-checkin/brief') return briefWrite(env, d, act, b, { who, at });
+  /* step 2 of the new flow (2026-12-17): launch now or at a time, real Meta writes (buyinggo.js) */
+  if (path === '/api/buying-checkin/go') return goWrite(env, d, act, b, { who });
+  if (path === '/api/buying-checkin/go/cancel') return goCancel(env, d, act, b, { who });
+  if (path === '/api/buying-checkin/go/retry') return goRetry(env, d, act, b, { who });
+  if (path === '/api/buying-checkin/go/dismiss') return goDismiss(env, d, act, b, { who });
+  if (path === '/api/buying-checkin/more-post') return morePost(env, d, act, b, { who });
   return bad(404, 'not found');
 }
 
@@ -394,7 +410,8 @@ async function briefWrite(env, d, act, b, { who, at }) {
   if (answer === 'make') {
     const win = key.startsWith('win:');
     const title = clip(win ? `More like ${row.name}` : `Fresh ads for ${row.name}`, 300);
-    const it = { text: title, owner: '', due: '' };
+    const own = ownerFor(row, d.people || DEFAULT_PEOPLE);
+    const it = { text: title, owner: own ? own.name : '', due: '' };
     const doc = await env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE act_id = ?1 AND line_id = '' AND key = 'asana'`).bind(act).first().catch(() => null);
     const asanaOn = !!(d.asana && doc && /project_gid/.test(doc.data_json || '') && await mirrorOn(env));
     const made = asanaOn ? await makeBrief(env, d, act, it, null, firstName(who), { later: d.waitUntil || null }) : await localBrief(env, act, it, firstName(who));
@@ -410,12 +427,113 @@ async function briefWrite(env, d, act, b, { who, at }) {
     }
     if (campaign_id || adset_id) await env.DB.prepare(`UPDATE p_br_batch SET goes_campaign_id = ?2, goes_adset_id = ?3 WHERE id = ?1`).bind(made.id, campaign_id, adset_id).run().catch(() => {});
     await addComment(env, d, { id: made.id, body: noDash(`Started from the buying check-in. ${win ? `${row.name} (${row.where})` : row.name}: ${row.line}`), kind: 'system' }, who, null, { quiet: true }).catch(() => {});
-    card = { id: made.id, num: num(made.num), title, asana: asanaOn };
+    card = { id: made.id, num: num(made.num), title, asana: asanaOn, owner: it.owner || null };
   }
   await env.DB.prepare(`INSERT INTO p_checkin_creative (act, key, answer, card_id, card_num, ref_json, by_email, at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
-    ON CONFLICT(act, key) DO UPDATE SET answer = excluded.answer, card_id = excluded.card_id, card_num = excluded.card_num, ref_json = excluded.ref_json, by_email = excluded.by_email, at = excluded.at`)
-    .bind(act, key, answer, card ? card.id : null, card ? String(card.num) : null, JSON.stringify({ name: row.name, level: row.level || 'ad', id: row.ad_id || row.id }), who || null, now).run();
+    ON CONFLICT(act, key) DO UPDATE SET answer = excluded.answer, card_id = excluded.card_id, card_num = excluded.card_num, ref_json = excluded.ref_json, by_email = excluded.by_email, at = excluded.at, posted_at = NULL`)
+    .bind(act, key, answer, card ? card.id : null, card ? String(card.num) : null, JSON.stringify({ name: row.name, level: row.level || 'ad', id: row.ad_id || row.id, line: row.line || '',
+      ...(answer === 'make' ? { owner: (ownerFor(row, d.people || DEFAULT_PEOPLE) || {}).name || null, slack: (ownerFor(row, d.people || DEFAULT_PEOPLE) || {}).slack || null } : {}) }), who || null, now).run();
   const today = d.centralDate();
-  const state = answer === 'no' ? `Not this one (${whenWord(now.slice(0, 10), today)})` : `${card.num} is in brief`;
+  const state = answer === 'no' ? `Not this one (${whenWord(now.slice(0, 10), today)})` : `${card.num} is in brief${card.owner ? `, ${card.owner}` : ''}`;
   return { status: 200, body: { ok: true, key, answer, card, state } };
+}
+
+/* ---------- step 3: who makes more, and the one team post (2026-12-17, Cole: "Yes, build it") ----------
+ * Make more = a brief card for the right person (the card) + ONE Slack post per brand per check-in in the brand's
+ * internal channel, tagging the owners (how the team hears). The post is shown on the page and goes out under Cole's
+ * name only when he taps Send. Who: a creator's ad to that creator, a video to the editor, a still to the designer. */
+const CREATOR_AD = /\bcreator|ambassador|\bace\b|trybe|@/i;
+/** -> { name, slack } or null. people = { slackId: { name, roles } } (checkin.js DEFAULT_PEOPLE or the saved list). Pure. */
+export function ownerFor(row, people = DEFAULT_PEOPLE) {
+  if (!row) return null;
+  const text = `${row.name || ''} ${row.where || ''}`;
+  if (CREATOR_AD.test(text)) {
+    const handle = (String(row.name || '').match(/@([A-Za-z0-9_.]{2,40})/) || [])[1];
+    const set = (String(row.where || '').match(/(?:creator|ace|ambassador)\s*\|\s*([^|]{2,40})/i) || [])[1];
+    const who = handle ? '@' + handle : set ? set.trim() : null;
+    if (who) return { name: clip(who, 40), slack: null, creator: true };
+  }
+  const role = /video|ugc|vid\b/i.test(`${row.media || ''} ${row.name || ''}`) ? 'editor' : 'designer';
+  const hit = Object.entries(people || {}).find(([, p]) => (p.roles || []).includes(role));
+  return hit ? { name: hit[1].name, slack: hit[0], role } : null;
+}
+/** The post: today's Make more answers not yet posted. -> { n, text, channel } or null when none. */
+export async function teamPostOf(env, d, act, today) {
+  await ensureLaunch(env);
+  const rows = ((await env.DB.prepare(`SELECT key, card_num, ref_json, at FROM p_checkin_creative WHERE act = ?1 AND answer = 'make' AND posted_at IS NULL AND at >= ?2 ORDER BY at`)
+    .bind(act, `${plusDays(today, -1)}T00:00:00`).all()).results) || [];
+  if (!rows.length) return null;
+  const a = await brandOf(env, d, act);
+  return { n: rows.length, keys: rows.map(r => r.key), text: teamText(rows), channel: internalChannel(a) || null };
+}
+/** Pure: the post's words, one line per card. */
+export function teamText(rows) {
+  const lines = rows.map(r => {
+    let ref = {}; try { ref = JSON.parse(r.ref_json || '{}'); } catch {}
+    const who = ref.slack ? `<@${ref.slack}>` : ref.owner ? ref.owner : 'Who takes it?';
+    const why = clip(String(ref.line || '').replace(/\.$/, ''), 120);
+    return `• ${who} ${clip(ref.name || 'An ad', 90)}${why ? `, ${why}` : ''} → card ${r.card_num || '?'}`;
+  });
+  return noDash(`Want more of these, the cards are made:\n${lines.join('\n')}`);
+}
+/** {act} = the post to show; {act, send: true, text?} = post it as Cole in the brand's internal channel. */
+async function morePost(env, d, act, b, { who }) {
+  const today = d.centralDate();
+  const p = await teamPostOf(env, d, act, today);
+  if (!p) return bad(404, 'Nothing new to tell the team. Tap Make more on a row first.');
+  if (!b.send) return { status: 200, body: { ok: true, ...p } };
+  if (!p.channel) return bad(400, 'This brand has no internal Slack channel. Set it in Brand settings first.');
+  if (!d.slackPost) return bad(500, 'Slack is not wired to the check-in.');
+  /* only the cards the page showed are marked posted: one answered since stays for the next post */
+  const shown = Array.isArray(b.keys) ? b.keys.map(String).filter(k => p.keys.includes(k)) : p.keys;
+  if (!shown.length) return bad(409, 'The list changed. Reload and read the post again.');
+  const text = clip(b.text ? String(b.text) : p.text, 3000);
+  const r = await d.slackPost(env, p.channel, noDash(text), null, { asUser: true }).catch(e => ({ error: e.message }));
+  if (!r || r.ok === false || r.error) return bad(502, `Slack did not take it: ${(r && r.error) || 'no answer'}.`);
+  const at = new Date().toISOString();
+  for (const k of shown) await env.DB.prepare(`UPDATE p_checkin_creative SET posted_at = ?3 WHERE act = ?1 AND key = ?2`).bind(act, k, at).run();
+  return { status: 200, body: { ok: true, posted: shown.length, channel: p.channel, ts: r.ts || null, by: who || null } };
+}
+
+/* ---------- step 4: the pipeline read (2026-12-17) ----------
+ * Two short lines on what matters in this brand's pipeline (what is late and whose, what launches next, what to
+ * nudge today), above the board. A small model writes it at most once per brand per day (kept in settings), or again
+ * on Refresh; without a key or on any failure the rule line says it. GET /api/buying-checkin?act=&part=pipeline */
+const READ_MODEL = 'claude-haiku-5-5';
+/** Pure: the rule line, also the model's fallback. */
+export function ruleRead(rows, today) {
+  const late = rows.filter(r => r.late), byWho = new Map();
+  for (const r of late) { const w = (String(r.sub || '').split(', ').map(x => x.trim()).filter(x => x && !/^\d+ ads?$/.test(x)).pop() || ''); if (w && w !== 'Nobody on it') byWho.set(w, (byWho.get(w) || 0) + 1); }
+  const top = [...byWho.entries()].sort((a, b) => b[1] - a[1])[0];
+  const ready = rows.filter(r => r.stage === 'Ready'), next = rows.filter(r => r.launch_on && r.launch_on >= today).sort((a, b) => a.launch_on.localeCompare(b.launch_on))[0];
+  const bits = [
+    late.length ? `${plural(late.length, 'batch is', 'batches are')} late${top && top[1] > 1 ? `, ${top[1]} of them ${top[0]}'s` : ''}.` : 'Nothing is late.',
+    ready.length ? `${plural(ready.length, 'batch is', 'batches are')} ready to launch.` : '',
+    next ? `${next.n || next.name} launches ${whenWord(next.launch_on, today)}.` : '',
+  ];
+  return noDash(bits.filter(Boolean).join(' '));
+}
+export async function buildPipeline(env, d, act, { fresh = false } = {}) {
+  const part = await buildLaunch(env, d, act, { fresh });
+  if (!part) return null;
+  const today = part.today, rows = part.rows || [];
+  const stageOf = r => (r.waiting && r.waiting.n ? 'Scheduled' : r.stage);
+  const cols = ['Brief', 'Making', 'Review', 'Ready', 'Scheduled'].map(stage => ({ stage, cards: rows.filter(r => stageOf(r) === stage).map(r => ({ id: r.id, n: r.n, name: r.name, sub: r.sub, late: r.late, due: r.due, launch_on: r.launch_on })) }));
+  const rule = ruleRead(rows, today);
+  const key = `checkin:piperead:${act}:${today}`;
+  let read = null, source = 'rule';
+  if (!fresh && d.getSetting) { try { const c = JSON.parse((await d.getSetting(env, key)) || 'null'); if (c && c.text) { read = c.text; source = 'ai'; } } catch {} }
+  if (!read && rows.length && env.ANTHROPIC_API_KEY && d.xfetch) {
+    const facts = rows.slice(0, 40).map(r => `${r.n || ''} ${r.name} | ${r.stage} | ${r.sub || ''}${r.due ? ` | due ${r.due}` : ''}${r.late ? ' | LATE' : ''}${r.launch_on ? ` | launches ${r.launch_on}` : ''}`).join('\n');
+    try {
+      const res = await d.xfetch('https://api.anthropic.com/v1/messages', { method: 'POST',
+        headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model: READ_MODEL, max_tokens: 200, system: 'You read a marketing agency\'s ad production pipeline for its media buyer. Write at most two short sentences: what is late and whose, what launches next, and the one card worth a nudge today. Plain words, numbers from the list only, no em dashes, no lists, no greetings.',
+          messages: [{ role: 'user', content: `Today is ${today}.\n${facts}` }] }) });
+      const j = await res.json().catch(() => ({}));
+      const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').trim();
+      if (res.ok && text) { read = noDash(text).slice(0, 400); source = 'ai'; if (d.putSetting) await d.putSetting(env, key, JSON.stringify({ text: read, at: new Date().toISOString() })).catch(() => {}); }
+    } catch {}
+  }
+  return { part: 'pipeline', act_id: act, today, read: read || rule, source, cols, total: rows.length, late: rows.filter(r => r.late).length, errors: part.errors || [] };
 }

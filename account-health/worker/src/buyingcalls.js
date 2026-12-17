@@ -52,15 +52,15 @@ const r5 = v => Math.round(v / 5) * 5;
  *  the rule rows use, so there is one resolver. `aov` (Meta credited revenue per sale, 7 days) turns a ROAS goal into
  *  a dollar line for the thin test and for reading a window that has no revenue.
  *  -> { measure, goal, goalRoas, cpaLine, floor, merChannels, floors, minStep, noCuts, handsOff, says } */
-export function goalFor(acct, doc, { aov = null } = {}) {
+export function goalFor(acct, doc, { aov = null, platform = 'meta' } = {}) {
   const R = rulesFor(acct || {}, doc || {});
   const measure = ['cpa', 'ncpa', 'roas'].includes(R.goal_metric) ? R.goal_metric : 'cpa';
-  const goal = num(goalOf(R, measure, 'meta'));
+  const goal = num(goalOf(R, measure, platform)), on = platform === 'google' ? 'Google' : platform === 'tiktok' ? 'TikTok' : 'Meta';
   const goalRoas = measure === 'roas' ? goal : null;
   const cpaLine = measure === 'roas' ? (goal > 0 && aov > 0 ? aov / goal : num(R.target_cpa)) : goal;
   const d = doc || {};
-  const says = !(goal > 0) ? 'No goal set' : measure === 'roas' ? `Goal ${xx(goal)} ROAS on Meta${cpaLine ? ` (about ${usd(cpaLine)} a sale)` : ''}`
-    : measure === 'ncpa' ? `Goal ${usd(goal)} a new customer on Meta` : `Goal ${usd(goal)} a sale on Meta`;
+  const says = !(goal > 0) ? 'No goal set' : measure === 'roas' ? `Goal ${xx(goal)} ROAS on ${on}${cpaLine ? ` (about ${usd(cpaLine)} a sale)` : ''}`
+    : measure === 'ncpa' ? `Goal ${usd(goal)} a new customer on ${on}` : `Goal ${usd(goal)} a sale on ${on}`;
   return { measure, goal: goal > 0 ? goal : null, goalRoas, cpaLine: cpaLine > 0 ? cpaLine : null,
     floor: num(d.mer_floor) > 0 ? +d.mer_floor : num(R.target_roas), merChannels: R.mer_channels || [],
     floors: { pool: num(d.creator_pool_floor) > 0 ? +d.creator_pool_floor : FLOORS.pool, creator: num(d.creator_set_floor) > 0 ? +d.creator_set_floor : FLOORS.creator },

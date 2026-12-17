@@ -4,7 +4,7 @@
  *   node --no-warnings --import ./stubwasm.mjs test-buyinglaunch.mjs      (from account-health/worker) */
 import { DatabaseSync } from 'node:sqlite';
 import assert from 'node:assert/strict';
-import { buildLaunch, handleLaunchPost, launchModel, creativeModel, stateOf, dayLabel, _resetLaunch } from './src/buyinglaunch.js';
+import { buildLaunch, handleLaunchPost, launchModel, creativeModel, stateOf, dayLabel, _resetLaunch, ownerFor, teamText, ruleRead } from './src/buyinglaunch.js';
 import { nextFreeDay, readyLaunch } from './src/prodwork.js';
 
 let n = 0, bad = 0;
@@ -218,4 +218,23 @@ await ok('pure model with no rows says so', () => {
   assert.equal(launchModel({ today: TODAY }).line, 'No batches are open.');
 });
 
+await ok('Make more: the owner is the creator for a creator ad, else the editor for video, else the designer', () => {
+  const P = { U1: { name: 'William', roles: ['designer'] }, U2: { name: 'Ravo', roles: ['editor'] } };
+  assert.deepEqual(ownerFor({ name: '412-3 | Still | Gift', where: 'Holiday > Everyone' }, P), { name: 'William', slack: 'U1', role: 'designer' });
+  assert.deepEqual(ownerFor({ name: '440-1 | UGC | Hook', where: 'Holiday > Everyone' }, P), { name: 'Ravo', slack: 'U2', role: 'editor' });
+  assert.deepEqual(ownerFor({ name: 'Creator ad @jett.golf', where: 'Creators > Shared' }, P), { name: '@jett.golf', slack: null, creator: true });
+  assert.equal(ownerFor({ name: 'x' }, {}), null, 'nobody with the role = nobody, said as "Who takes it?"');
+});
+await ok('Make more: the team post tags the owner and names the card, no dashes', () => {
+  const t = teamText([{ card_num: '470', ref_json: JSON.stringify({ name: '412-3 | Still', line: '$21 a sale on 6 sales.', slack: 'U1' }) }, { card_num: null, ref_json: JSON.stringify({ name: 'Creator ad', owner: '@jett.golf' }) }]);
+  assert.match(t, /<@U1> 412-3 \| Still, \$21 a sale on 6 sales → card 470/);
+  assert.match(t, /@jett\.golf Creator ad → card \?/);
+  assert.ok(!DASH.test(t));
+});
+await ok('Pipeline read without the model: what is late and whose, what is ready, what launches next', () => {
+  const rows = [{ name: 'A', stage: 'Making', sub: '3 ads, William', late: true }, { name: 'B', stage: 'Brief', sub: '2 ads, William', late: true }, { n: '470', name: 'C', stage: 'Ready', launch_on: '2026-12-19' }];
+  const r = ruleRead(rows, '2026-12-17');
+  assert.match(r, /^2 batches are late, 2 of them William's\. 1 batch is ready to launch\. 470 launches /);
+  assert.equal(ruleRead([], '2026-12-17'), 'Nothing is late.');
+});
 console.log(`\n${n} passed, ${bad} failed`);

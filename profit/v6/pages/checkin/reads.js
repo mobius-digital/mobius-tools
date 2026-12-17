@@ -8,11 +8,14 @@
      readChanges        what changed                            ?act=&part=changes
      readScore          how past calls turned out               ?act=&part=score
      readNow            the afternoon: today so far, budgets    ?act=&part=now
+     readPipeline       the pipeline read and board             ?act=&part=pipeline
+     readOther          Google and TikTok calls                 ?act=&part=other
+     readCreators       the creator roster                      ?act=&part=creators
    Owner only. The sample world answers from sample.js and sends nothing. */
 import { isSample } from '../../data.js';
 import { load } from '../../reads.js';
 import { adCreatives } from '../../metrics.js';
-import { sampleChips, sampleCalls, sampleCamp, sampleLaunch, sampleChannels, sampleChanges, sampleScore, sampleNow } from './sample.js';
+import { sampleChips, sampleCalls, sampleCamp, sampleLaunch, sampleChannels, sampleChanges, sampleScore, sampleNow, samplePipeline, sampleOther, sampleCreators } from './sample.js';
 
 const wait = (ms = 40) => new Promise(r => setTimeout(r, ms));
 const enc = encodeURIComponent;
@@ -41,9 +44,21 @@ export async function readChannels(act, { fresh = false } = {}) {
   if (isSample()) return sample(() => sampleChannels(act), 140);
   return get(part(act, 'channels', '', fresh), 10 * 60e3, fresh);
 }
-export async function readChanges(act, { fresh = false } = {}) {
-  if (isSample()) return sample(() => sampleChanges(act), 160);
-  return get(part(act, 'changes', '', fresh), 5 * 60e3, fresh);
+export async function readChanges(act, { fresh = false, days = 3 } = {}) {
+  if (isSample()) return sample(() => sampleChanges(act, days), 160);
+  return get(part(act, 'changes', '&days=' + (+days || 3), fresh), 5 * 60e3, fresh);
+}
+export async function readPipeline(act, { fresh = false } = {}) {
+  if (isSample()) return sample(() => samplePipeline(act), 150);
+  return get(part(act, 'pipeline', '', fresh), 5 * 60e3, fresh);
+}
+export async function readOther(act, { fresh = false } = {}) {
+  if (isSample()) return sample(() => sampleOther(act), 170);
+  return get(part(act, 'other', '', fresh), 10 * 60e3, fresh);
+}
+export async function readCreators(act, { fresh = false } = {}) {
+  if (isSample()) return sample(() => sampleCreators(act), 150);
+  return get(part(act, 'creators', '', fresh), 10 * 60e3, fresh);
 }
 export async function readScore(act, { fresh = false } = {}) {
   if (isSample()) return sample(() => sampleScore(act), 180);

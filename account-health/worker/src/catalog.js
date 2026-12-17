@@ -246,6 +246,12 @@ export const CATALOG = [
     why: 'The team sees the same daily and report a client would.',
     where: ['worker.js:postBriefToTeam', 'worker.js:postReportToTeam'],
     example: () => hm({ title: `${B3} · Wed Nov 25`, summary: 'Under goal.', numbers: [{ label: 'Yesterday', value: '$820 sales · 1.90x MER', note: 'goal $1,000' }], source: 'Triple Whale' }) }),
+  E('checkin_make_more', ASKED, 'Make more of these, the cards are made', {
+    channel: 'internal channel', who: 'The brand team (the designer, editor or creator on each card)', kind: null, fromNote: 'Always as Cole: he presses Send as Cole after reading it', status: 'keep', onRenderer: false,
+    when: 'When Cole presses Send as Cole on the buying check-in, after reading and editing the words.',
+    why: 'Each Make more writes a brief card; the people making them hear it once, in one post per brand.',
+    where: ['buyinglaunch.js:morePost'],
+    example: () => hm({ title: `${B2}: want more of these`, summary: 'William: 412-3 Still, $21 a sale on 6 sales. Card 470.' }) }),
   E('client_preview', CLIENT, 'Preview of a client post', {
     channel: 'internal channel', who: 'The team', kind: 'team_notice', status: 'keep', onRenderer: false,
     when: 'On request: the client post preview with post=1.',

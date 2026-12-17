@@ -175,5 +175,50 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
   .ci7 .l7-tbl tbody th .ci7-tn .l7-btn{min-height:44px}
 }
 .ci7-nd{margin-left:10px;font-weight:500}
+.ci7-goalh{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.ci7-goalh h2{margin:0 0 4px;font-size:18px}
+.ci7-goalf{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:12px}
+.ci7-goalf .l7-in{width:140px}
+.ci7-goalb{display:flex;gap:8px}
+.ci7-goalerr:empty{display:none}
+.ci7-go-list{display:grid;gap:10px;margin-top:8px}
+.ci7-go{padding:12px 14px}
+.ci7-goh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ci7-goh .ci7-name{flex:1 1 220px;display:grid;gap:2px}
+.ci7-gowait{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ci7-gob{display:grid;gap:12px;margin-top:12px}
+.ci7-goads{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;overscroll-behavior-x:contain}
+.ci7-goad{flex:none;width:140px;scroll-snap-align:start;display:grid;gap:4px}
+.ci7-goad .ad-th{aspect-ratio:4/5;width:140px}
+.ci7-goad.is-blocked{opacity:.6;cursor:default}
+.ci7-goadl{display:flex;gap:6px;align-items:flex-start;font-size:13px;font-weight:600;line-height:1.3}
+.ci7-goadl{cursor:pointer;min-height:44px}
+.ci7-goadl input{width:20px;height:20px;flex:none;margin:0}
+.ci7-gonote{font-size:12px}
+.ci7-gopick{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.ci7-gowhere{flex:1 1 300px}
+.ci7-gopick .ci7-field{display:grid;gap:6px}
+.ci7-gofoot{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:4px}
+.ci7-gofoot .l7-wn{flex:1 1 240px}
+.ci7-gowarn{margin:0}
+.ci7-making{margin-top:12px}
+.ci7-making>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
+.ci7-team{padding:12px 14px;display:grid;gap:8px;margin-bottom:8px}
+.ci7-teamh{display:grid;gap:2px}
+.ci7-teamtxt{width:100%;font:inherit;line-height:1.45;resize:vertical;min-height:72px}
+.ci7-teamb{display:flex;justify-content:flex-end}
+.ci7-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (max-width:900px){.ci7-board{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.ci7-board{grid-template-columns:1fr}}
+.ci7-col{display:grid;gap:6px;align-content:start;min-width:0}
+.ci7-colcards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ci7-colcards li{display:grid;gap:2px;justify-items:start;min-width:0}
+.ci7-colcards .ci7-cardlink{overflow-wrap:anywhere}
+.ci7-chan2{padding:12px 14px;display:grid;gap:6px;margin-top:8px}
+.ci7-orow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:8px 0}
+.ci7-orow>.l7-wn{grid-column:1/-1}
+@media (max-width:520px){.ci7-orow{grid-template-columns:1fr}}
+.ci7-score{margin-top:12px}
+.ci7-score>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
 `;
 export const css = () => addStyles('ci7-css', CSS);

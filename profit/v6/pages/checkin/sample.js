@@ -3,6 +3,7 @@
    (docs/handoffs/buying-page-contract.md). Brand 1 carries Dartee's Dec 11 numbers so the page can be judged on a
    real morning; the other two are made up. sampleWrite answers every write in memory: nothing is sent anywhere. */
 import { APP_NAME } from '../../config.js';
+import * as M from './model.js';
 
 const TODAY = '2026-12-11';
 const IN_APP = APP_NAME;
@@ -248,7 +249,9 @@ export function sampleLaunch(act) {
   const rows = base.rows.map(r => ({ ...r, ...(LAUNCH[b.act + ':' + r.id] || {}) }));
   const mark = x => (BRIEF[b.act + ':' + x.key] === 'make' ? { ...x, state: 'Brief started' } : x);
   const keep = x => BRIEF[b.act + ':' + x.key] !== 'no';
-  return { ...base, rows, creative: { winners: base.creative.winners.filter(keep).map(mark), fresh: base.creative.fresh.filter(keep).map(mark) } };
+  const made = [...base.creative.winners, ...base.creative.fresh].filter(x => BRIEF[b.act + ':' + x.key] === 'make');
+  const team_post = made.length ? { n: made.length, keys: made.map(x => x.key), channel: 'C_SAMPLE', text: 'Want more of these, the cards are made:\n' + made.map((x, i) => `• William ${x.name} → card ${999 + i}`).join('\n') } : null;
+  return { ...base, rows, creative: { winners: base.creative.winners.filter(keep).map(mark), fresh: base.creative.fresh.filter(keep).map(mark), ...(team_post ? { team_post } : {}) } };
 }
 export function sampleChannels(act) {
   const b = byAct(act);
@@ -261,17 +264,46 @@ export function sampleChannels(act) {
     { key: 'amazon', name: 'Amazon ads', source: 'Amazon’s own count. Read only.', can: 'read', on: b.store.channels.includes('Amazon') || b.act === 'brand_dartee', cells: [['Spend', 138, 'money'], ['Sales', 8, 'count'], ['Revenue', 448, 'money'], ['CPA', 17, 'money']].map(sz) },
     { key: 'email', name: 'Email', source: 'Klaviyo’s count so far. A campaign went to 13.8K people.', can: 'read', on: true, cells: [['Sales', 10, 'count'], ['Revenue', 877, 'money'], ['Campaigns', 662, 'money'], ['Flows', 216, 'money']].map(sz) }] };
 }
-export function sampleChanges(act) {
-  const b = byAct(act);
-  if (b.act !== 'brand_dartee' && b.act !== 'brand_summit_sticks') return { from: '2026-12-08', rows: [], more: null, errors: [] };
-  if (b.act !== 'brand_dartee') return { from: '2026-12-08', rows: [{ at: '2026-12-09T19:00:00Z', who: 'Sam', via: 'Ads Manager', object: 'Test 409 | Putter video', level: 'adset', campaign: 'Testing | ABO', what: 'budget', from: 40, to: 60, money: true, after: 'Yesterday: $62 spent, 0 sales', flag: '3 changes in 2 days' }], more: null, errors: [] };
-  return { from: '2026-12-08', rows: [
+export function sampleChanges(act, days = 3) {
+  const r = sampleChangesAll(act, days);
+  return { ...r, rows: r.rows.filter(x => String(x.at).slice(0, 10) >= r.from), more: days === 1 ? null : r.more };
+}
+function sampleChangesAll(act, days) {
+  const b = byAct(act), from = days === 1 ? '2026-12-10' : days === 7 ? '2026-12-04' : '2026-12-08';
+  if (b.act !== 'brand_dartee' && b.act !== 'brand_summit_sticks') return { from, rows: [], more: null, errors: [] };
+  if (b.act !== 'brand_dartee') return { from, rows: [{ at: '2026-12-09T19:00:00Z', who: 'Sam', via: 'Ads Manager', object: 'Test 409 | Putter video', level: 'adset', campaign: 'Testing | ABO', what: 'budget', from: 40, to: 60, money: true, after: 'Yesterday: $62 spent, 0 sales', flag: '3 changes in 2 days' }], more: null, errors: [] };
+  return { from, rows: [
     { at: '2026-12-10T19:07:00Z', who: 'Cole', via: IN_APP, object: 'Holiday | Video', level: 'adset', campaign: 'Holiday 2026', what: 'budget', from: 780, to: 935, money: true, after: 'Yesterday: $774 spent, 22 sales, CPA $35', flag: null },
     { at: '2026-12-10T19:07:00Z', who: 'Cole', via: IN_APP, object: 'Holiday | Stills', level: 'adset', campaign: 'Holiday 2026', what: 'budget', from: 360, to: 430, money: true, after: 'Yesterday: $404 spent, 11 sales, CPA $37', flag: null },
     { at: '2026-12-10T22:10:00Z', who: 'Justin', via: 'Ads Manager', object: 'Links Lizard Collection | Drop', level: 'campaign', campaign: 'Links Lizard Collection | Drop', what: 'budget', from: 75, to: 100, money: true, after: 'Yesterday: $105 spent, 2 sales', flag: '3 changes in 2 days' },
     { at: '2026-12-09T20:02:00Z', who: 'Justin', via: 'Ads Manager', object: 'Holiday | Video', level: 'adset', campaign: 'Holiday 2026', what: 'budget', from: 465, to: 650, money: true, after: null, flag: null },
     { at: '2026-12-09T06:00:00Z', who: 'Cole', via: IN_APP, object: '[MD] CBO # 2', level: 'campaign', campaign: '[MD] CBO # 2', what: 'budget', from: 188, to: 150, money: true, after: 'Not read today', flag: null }],
     more: '6 smaller changes: 4 Cutoff ads and 2 creator ads launched.', errors: [] };
+}
+/* steps 4, 6 and 7 (2026-12-17): the pipeline board, Google and TikTok, the creator roster */
+export function samplePipeline(act) {
+  const L = sampleLaunch(act), rows = L.rows || [];
+  const cols = ['Brief', 'Making', 'Review', 'Ready', 'Scheduled'].map(stage => ({ stage, cards: rows.filter(r => (r.waiting && r.waiting.n ? 'Scheduled' : r.stage) === stage) }));
+  const late = rows.filter(r => r.late).length;
+  return { today: L.today, cols, total: rows.length, late, source: rows.length ? 'ai' : 'rule',
+    read: rows.length ? 'Two Christmas batches are 9 days late, William\'s videos and Justin\'s stills; nudge William first, his 6 videos feed the best set. 459 is ready and goes into Holiday Video today.' : 'Nothing is late.', errors: [] };
+}
+export function sampleOther(act) {
+  const b = byAct(act);
+  if (b.act !== 'brand_dartee' && b.act !== 'brand_summit_sticks') return { channels: [], errors: [] };
+  const google = b.act === 'brand_dartee' ? { key: 'google', name: 'Google', need: 1, line: '1 campaign needs a look.', rows: [
+    { id: 'g1', name: 'Brand Search', type: 'SEARCH', budget: 60, spend: 402, sales: 21, revenue: 1890, cpa: 19, roas: 4.7, call: { kind: 'raise', line: 'Raise $60 to $70 a day', why: '$402 spent, 21 sales, CPA $19, 4.70x over 7 days. Goal $47 a sale.', write: { kind: 'budget', object: 'g1', amount: 70, from: 60 } } },
+    { id: 'g2', name: 'PMax | Belts', type: 'PERFORMANCE_MAX', budget: 40, spend: 270, sales: 4, revenue: 300, cpa: 68, roas: 1.1, call: { kind: 'none', line: 'Near goal. Nothing to do.', why: '$270 spent, 4 sales, CPA $68, 1.11x over 7 days. Goal $47 a sale.' } }] }
+    : { key: 'google', name: 'Google', need: 0, line: '2 campaigns, $310 over 7 days. Nothing to do.', rows: [] };
+  return { channels: [google, ...(b.act === 'brand_dartee' ? [{ key: 'tiktok', name: 'TikTok', need: 0, rows: [], line: '1 campaign, $84 over 7 days. No TikTok calls yet.' }] : [])], errors: [] };
+}
+export function sampleCreators(act) {
+  const b = byAct(act);
+  if (b.act !== 'brand_dartee') return { rows: [], errors: [] };
+  return { line: '1 creator set needs more live videos.', errors: [], rows: [
+    { adset_id: 'cr1', name: 'Creator | Evan Gift Guide', who: 'Evan Gift Guide', shared: false, live: 4, spend: 310, sales: 7, cpa: 44, need: null },
+    { adset_id: 'cr2', name: 'Ace | Caleb', who: 'Caleb', shared: false, live: 2, spend: 77, sales: 1, cpa: 77, need: '2 live, needs 1 more to keep the set' },
+    { adset_id: 'cr3', name: 'Creators | Shared', who: 'Shared', shared: true, live: 11, spend: 420, sales: 9, cpa: 47, need: null }] };
 }
 export function sampleScore(act) {
   const b = byAct(act);
@@ -315,6 +347,19 @@ export function sampleWrite(name, body = {}) {
     return ok({ decision: d[body.move_id] || null });
   }
   if (name === 'checkin.rule') { if (body.answer === 'clear') delete RULE[body.key]; else RULE[body.key] = { decision: body.answer }; return ok({}); }
+  if (name === 'brand.save') return ok({ ok: true });
+  /* step 2: the launch prep and the launch itself (nothing is sent in the sample world) */
+  if (name === 'launch.prep') return ok({ ok: true, can: true, card: { id: body.card_id, num: '459', title: 'Sample card' }, suggested: 'as_da_vid', why: 'Where this batch already launched.', warnings: [],
+    ads: [1, 2, 3, 4].map(k => ({ file_id: 'f00000000000000' + k, ad: '459-' + k, name: `459-${k} | Still`, format: 'Still', video: false, thumb: null, missing: k === 4 ? ['headline'] : [], launched: [] })) });
+  if (name === 'checkin.go') { const n = (body.file_ids || []).length, later = body.when && body.when !== 'now', atText = later ? M.goWhenText(body) : null;
+    return ok({ ok: true, made: n, on: later ? 0 : n, waiting: later ? n : 0, at: later ? 'x' : null, at_text: atText, adset: { id: body.adset_id, name: 'Holiday | Video' },
+    ads: (body.file_ids || []).map((f, i) => ({ ad_id: 'ad_s' + i, name: 'Sample ' + (i + 1), on: !later, waiting: later, write: later ? null : 'mw_sample' + i })), failed: [] }); }
+  if (name === 'checkin.goStop') return ok({ ok: true, stopped: 1 });
+  if (name === 'checkin.goRetry') return ok({ ok: true, again: 1, line: '1 ad goes on within 5 minutes.' });
+  if (name === 'checkin.goDismiss') return ok({ ok: true, dismissed: 1 });
+  if (name === 'google.check') return ok({ ok: true, dry: true, before: { budget: 60 }, after: { budget: body.amount } });
+  if (name === 'google.write') return ok({ ok: true, before: { budget: 60 }, after: { budget: body.amount }, write: null });
+  if (name === 'checkin.morePost') return ok({ ok: true, posted: 1, channel: 'C_SAMPLE' });
   if (name === 'checkin.launch') {
     const k = body.act + ':' + (String(body.card).startsWith('card_') ? body.card : 'card_' + body.card);
     const cur = LAUNCH[k] || {};
