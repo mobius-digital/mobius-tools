@@ -524,11 +524,11 @@ export async function buildPipeline(env, d, act, { fresh = false } = {}) {
   let read = null, source = 'rule', readError = null;
   if (!fresh && d.getSetting) { try { const c = JSON.parse((await d.getSetting(env, key)) || 'null'); if (c && c.text) { read = c.text; source = 'ai'; } } catch {} }
   if (!read && rows.length && env.ANTHROPIC_API_KEY && d.xfetch) {
-    const facts = rows.slice(0, 40).map(r => `${r.n || ''} ${r.name} | ${r.stage} | ${r.sub || ''}${r.due ? ` | due ${r.due}` : ''}${r.late ? ' | LATE' : ''}${r.launch_on ? ` | launches ${r.launch_on}` : ''}`).join('\n');
+    const facts = rows.slice(0, 40).map(r => `${r.n || ''} ${r.name} | ${r.stage} | ${r.sub || ''}${r.due ? ` | due ${r.due}` : ''}${r.late && r.due ? ` | ${Math.round((Date.parse(today) - Date.parse(r.due)) / 864e5)} days late` : r.late ? ' | LATE' : ''}${r.launch_on ? ` | launches ${r.launch_on}` : ''}`).join('\n');
     try {
       const res = await d.xfetch('https://api.anthropic.com/v1/messages', { method: 'POST',
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: READ_MODEL, max_tokens: 400, thinking: { type: 'disabled' }, system: 'You read a marketing agency\'s ad production pipeline for its media buyer. Write at most two short sentences: what is late and whose, what launches next, and the one card worth a nudge today. Plain words, numbers from the list only, no em dashes, no lists, no greetings.',
+        body: JSON.stringify({ model: READ_MODEL, max_tokens: 400, thinking: { type: 'disabled' }, system: 'You read a marketing agency\'s ad production pipeline for its media buyer. Write two short sentences, no more: what is late and whose (the most days late first), what launches next, and the one card worth a nudge today. Plain words, numbers from the list only, no em dashes, no lists, no greetings.',
           messages: [{ role: 'user', content: `Today is ${today}.\n${facts}` }] }) });
       const j = await res.json().catch(() => ({}));
       const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').trim();
