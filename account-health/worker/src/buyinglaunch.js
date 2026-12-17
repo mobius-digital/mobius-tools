@@ -430,7 +430,7 @@ async function briefWrite(env, d, act, b, { who, at }) {
     card = { id: made.id, num: num(made.num), title, asana: asanaOn, owner: it.owner || null };
   }
   await env.DB.prepare(`INSERT INTO p_checkin_creative (act, key, answer, card_id, card_num, ref_json, by_email, at) VALUES (?1,?2,?3,?4,?5,?6,?7,?8)
-    ON CONFLICT(act, key) DO UPDATE SET answer = excluded.answer, card_id = excluded.card_id, card_num = excluded.card_num, ref_json = excluded.ref_json, by_email = excluded.by_email, at = excluded.at`)
+    ON CONFLICT(act, key) DO UPDATE SET answer = excluded.answer, card_id = excluded.card_id, card_num = excluded.card_num, ref_json = excluded.ref_json, by_email = excluded.by_email, at = excluded.at, posted_at = NULL`)
     .bind(act, key, answer, card ? card.id : null, card ? String(card.num) : null, JSON.stringify({ name: row.name, level: row.level || 'ad', id: row.ad_id || row.id, line: row.line || '',
       ...(answer === 'make' ? { owner: (ownerFor(row, d.people || DEFAULT_PEOPLE) || {}).name || null, slack: (ownerFor(row, d.people || DEFAULT_PEOPLE) || {}).slack || null } : {}) }), who || null, now).run();
   const today = d.centralDate();
@@ -484,12 +484,15 @@ async function morePost(env, d, act, b, { who }) {
   if (!b.send) return { status: 200, body: { ok: true, ...p } };
   if (!p.channel) return bad(400, 'This brand has no internal Slack channel. Set it in Brand settings first.');
   if (!d.slackPost) return bad(500, 'Slack is not wired to the check-in.');
+  /* only the cards the page showed are marked posted: one answered since stays for the next post */
+  const shown = Array.isArray(b.keys) ? b.keys.map(String).filter(k => p.keys.includes(k)) : p.keys;
+  if (!shown.length) return bad(409, 'The list changed. Reload and read the post again.');
   const text = clip(b.text ? String(b.text) : p.text, 3000);
   const r = await d.slackPost(env, p.channel, noDash(text), null, { asUser: true }).catch(e => ({ error: e.message }));
   if (!r || r.ok === false || r.error) return bad(502, `Slack did not take it: ${(r && r.error) || 'no answer'}.`);
   const at = new Date().toISOString();
-  for (const k of p.keys) await env.DB.prepare(`UPDATE p_checkin_creative SET posted_at = ?3 WHERE act = ?1 AND key = ?2`).bind(act, k, at).run();
-  return { status: 200, body: { ok: true, posted: p.n, channel: p.channel, ts: r.ts || null, by: who || null } };
+  for (const k of shown) await env.DB.prepare(`UPDATE p_checkin_creative SET posted_at = ?3 WHERE act = ?1 AND key = ?2`).bind(act, k, at).run();
+  return { status: 200, body: { ok: true, posted: shown.length, channel: p.channel, ts: r.ts || null, by: who || null } };
 }
 
 /* ---------- step 4: the pipeline read (2026-12-17) ----------

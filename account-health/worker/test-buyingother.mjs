@@ -9,7 +9,7 @@ import { creatorOf, rosterRows } from './src/buyingcheckin.js';
 let n = 0;
 const ok = async (name, fn) => { try { await fn(); n++; console.log('PASS ', name); } catch (e) { process.exitCode = 1; console.error('FAIL ', name, '\n  ', e.stack || e.message); } };
 const DASH = new RegExp('[' + String.fromCharCode(0x2013, 0x2014) + ']');
-const G = { measure: 'cpa', goal: 40, cpaLine: 40, minStep: 20, says: 'Goal $40 a sale on Meta' };
+const G = { measure: 'cpa', goal: 40, cpaLine: 40, minStep: 20, says: 'Goal $40 a sale on Google' };
 const camp = (id, spend, budget, extra = {}) => ({ id, name: 'C' + id, status: 'ENABLED', type: 'SEARCH', spend, budget, ...extra });
 
 await ok('Google: raise on goal with 3+ sales, cut over 1.5x the goal, thin = no call, all on Triple Whale credit', () => {
@@ -22,12 +22,21 @@ await ok('Google: raise on goal with 3+ sales, cut over 1.5x the goal, thin = no
   assert.equal(by['3'].call.kind, 'none'); assert.match(by['3'].call.line, /Too little spend/);
   assert.equal(by['4'].call.kind, 'fix', 'a $30 budget is too small to cut 20%');
   assert.equal(rows[rows.length - 1].call.kind, 'none', 'calls first');
-  for (const r of rows) { assert.ok(!DASH.test(r.call.line + r.call.why)); assert.ok(!/on Meta/.test(r.call.why)); }
+  for (const r of rows) { assert.ok(!DASH.test(r.call.line + r.call.why)); assert.ok(/on Google/.test(r.call.why)); }
 });
 await ok('Google: no goal = no call; a shared budget is never written', () => {
   assert.equal(googleCalls([camp('1', 400, 100)], [{ id: '1', purchases: 20 }], { says: 'No goal set' })[0].call.kind, 'none');
   const r = googleCalls([camp('1', 400, 100, { budget_shared: true })], [{ id: '1', purchases: 20, revenue: 2000 }], G)[0];
   assert.equal(r.call.write, undefined);
+});
+await ok('Google follows the same holds as Meta: hands off, no cuts, moved in the last day, new customer goals', () => {
+  const C = [camp('1', 400, 100), camp('2', 600, 150)], K = [{ id: '1', purchases: 20, revenue: 2000 }, { id: '2', purchases: 6 }];
+  assert.ok(googleCalls(C, K, { ...G, handsOff: 'yes' }).every(r => !r.call.write), 'hands off = read only');
+  const nc = googleCalls(C, K, { ...G, noCuts: 'yes' });
+  assert.equal(nc.find(r => r.id === '2').call.kind, 'fix'); assert.equal(nc.find(r => r.id === '1').call.kind, 'raise', 'no cuts still raises');
+  const mv = googleCalls(C, K, G, { moved: new Set(['1']) });
+  assert.equal(mv.find(r => r.id === '1').call.write, undefined, 'no second 20% on the same week of data');
+  assert.ok(googleCalls(C, K, { ...G, measure: 'ncpa' }).every(r => !r.call.write));
 });
 await ok('the block: only channels the brand runs; a credit read that failed is said, not zeros', async () => {
   const addDays = (d, k) => new Date(Date.parse(d + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10);

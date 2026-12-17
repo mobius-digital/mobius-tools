@@ -616,7 +616,7 @@ function launchCard(d) {
   const busy = (d.days || []).filter(x => (x.items || []).length);
   if (busy.length) c.append(h('ul', { class: 'ci7-weekl' }, busy.map(x => h('li', null, h('b', null, x.today ? 'Today' : x.label), ' ', (x.items || []).map(M.clean).join('. ')))));
   if (ready.length) {
-    if (!LAUNCH_UI.auto.has(ACT)) { LAUNCH_UI.auto.add(ACT); if (!ready[0].waiting) LAUNCH_UI.open.add(ready[0].id); }
+    if (!LAUNCH_UI.auto.has(ACT)) { LAUNCH_UI.auto.add(ACT); if (!(ready[0].waiting && ready[0].waiting.n > 0)) LAUNCH_UI.open.add(ready[0].id); }
     c.append(h('div', { class: 'ci7-go-list' }, ready.map(r => goRow(r, d))));
   }
   if (rest.length) {
@@ -646,12 +646,12 @@ function goRow(r, d) {
   const open = LAUNCH_UI.open.has(r.id);
   const head = h('div', { class: 'ci7-goh' },
     h('div', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), r.id) }, rowName(r)), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null),
-    r.waiting ? h('div', { class: 'ci7-gowait' }, stateChip('good', `${r.waiting.n === 1 ? '1 ad goes' : r.waiting.n + ' ads go'} on ${M.clean(r.waiting.at_text)}`),
+    r.waiting && r.waiting.n > 0 ? h('div', { class: 'ci7-gowait' }, stateChip('good', `${r.waiting.n === 1 ? '1 ad goes' : r.waiting.n + ' ads go'} on ${M.clean(r.waiting.at_text)}`),
       btn('Stop', { kind: 'quiet', aria: 'Stop the scheduled launch of ' + r.name, onClick: e => goStop(r, e.currentTarget) })) : null,
     r.waiting && (r.waiting.failed || []).length ? h('div', { class: 'ci7-gowait' }, stateChip('bad', `${r.waiting.failed.length === 1 ? '1 ad' : r.waiting.failed.length + ' ads'} did not go on`),
       h('span', { class: 'l7-wn' }, M.clean(r.waiting.failed[0].error)),
       btn('Retry', { onClick: e => goAgain(r, 'checkin.goRetry', e.currentTarget) }), btn('Dismiss', { kind: 'quiet', onClick: e => goAgain(r, 'checkin.goDismiss', e.currentTarget) })) : null,
-    btn(open ? 'Close' : r.waiting ? 'Launch more' : 'Open', { kind: open ? 'quiet' : r.waiting ? 'quiet' : 'yes', onClick: () => { if (open) LAUNCH_UI.open.delete(r.id); else LAUNCH_UI.open.add(r.id); paintPart('launch'); } }));
+    btn(open ? 'Close' : r.waiting && r.waiting.n > 0 ? 'Launch more' : 'Open', { kind: open ? 'quiet' : r.waiting && r.waiting.n > 0 ? 'quiet' : 'yes', onClick: () => { if (open) LAUNCH_UI.open.delete(r.id); else LAUNCH_UI.open.add(r.id); paintPart('launch'); } }));
   const box = h('section', { class: 'l7-well ci7-go' + (open ? ' is-open' : ''), 'aria-label': 'Launch ' + r.name }, head);
   if (open) box.append(goBody(r, d));
   return box;
@@ -820,7 +820,7 @@ function teamPostBox(tp) {
   ta.addEventListener('input', () => TEAM_UI.text.set(k, ta.value));
   const send = btn('Send as Cole', { kind: 'yes', disabled: !tp.channel, onClick: async e => {
     const b = e.currentTarget; b.disabled = true;
-    try { sure(await write('checkin.morePost', { act: ACT, send: true, text: ta.value })); toast7({ text: 'Posted in the brand\'s internal channel.' }); TEAM_UI.text.delete(k); loadPart(ACT, 'launch', true); }
+    try { sure(await write('checkin.morePost', { act: ACT, send: true, text: ta.value, keys: tp.keys || [] })); toast7({ text: 'Posted in the brand\'s internal channel.' }); TEAM_UI.text.delete(k); loadPart(ACT, 'launch', true); }
     catch (err) { toast7({ text: 'Not sent: ' + errText(err), tone: 'bad' }); if (b.isConnected) b.disabled = false; }
   } });
   return well('ci7-team', h('div', { class: 'ci7-teamh' }, h('b', null, `Tell the team: ${tp.n === 1 ? '1 new card' : tp.n + ' new cards'}`),

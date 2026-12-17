@@ -61,6 +61,7 @@ export async function ensureGo(env) {
   await env.DB.prepare(`CREATE TABLE IF NOT EXISTS p_checkin_golive (id TEXT PRIMARY KEY, act TEXT NOT NULL, card_id TEXT NOT NULL, ad_id TEXT NOT NULL,
     ad_name TEXT, adset_id TEXT, adset_name TEXT, at TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'waiting', write_id TEXT, error TEXT,
     by_email TEXT, made_at TEXT NOT NULL, done_at TEXT)`).run();
+  await env.DB.prepare(`ALTER TABLE p_checkin_golive ADD COLUMN claimed_at TEXT`).run().catch(() => {});
   await env.DB.prepare(`CREATE INDEX IF NOT EXISTS p_checkin_golive_due ON p_checkin_golive (state, at)`).run().catch(() => {});
   tabled = true;
 }
@@ -75,6 +76,7 @@ export function goInput(b, nowMs = Date.now()) {
   if (!files.length) return { error: 'Tick at least one ad.' };
   if (files.length > 12) return { error: 'Up to 12 ads in one go.' };
   if (files.some(f => !FILE.test(f))) return { error: 'One of the ticked ads is not a Locus file.' };
+  if (b && b.at && !b.when) return { error: 'This page is out of date. Reload it, then pick the time again.' };
   const when = String((b && b.when) || 'now');
   let at = null;
   if (when === 'tonight') at = tonightCentral(nowMs);
@@ -103,10 +105,11 @@ export async function goWrite(env, d, act, b, { who } = {}) {
   const c = await env.DB.prepare(`SELECT id, act_id, num, title, launch_on FROM p_br_batch WHERE id = ?1`).bind(inp.card).first().catch(() => null);
   if (!c || c.act_id !== act) return bad(404, 'That card is not one of this brand\'s.');
   const metas = ((await env.DB.prepare(`SELECT external_id FROM connections WHERE kind = 'meta' AND brand_id = ?1`).bind(act).all()).results || []).map(r => r.external_id);
-  const set = metas.length ? await env.DB.prepare(`SELECT s.adset_id, s.campaign_id, s.name, s.status, c.status AS camp_status FROM meta_adsets s LEFT JOIN meta_campaigns c ON c.campaign_id = s.campaign_id
+  const set = metas.length ? await env.DB.prepare(`SELECT s.adset_id, s.campaign_id, s.name, s.status, s.end_time, c.status AS camp_status FROM meta_adsets s LEFT JOIN meta_campaigns c ON c.campaign_id = s.campaign_id
     WHERE s.adset_id = ?1 AND s.act_id IN (${metas.map((_, i) => `?${i + 2}`).join(',')})`).bind(inp.adset, ...metas).first().catch(() => null) : null;
   if (!set) return bad(400, 'That ad set is not one of this brand\'s.');
   if (String(set.status || '').toUpperCase() !== 'ACTIVE') return bad(400, `"${clip(set.name, 80)}" is not on. Pick a live ad set.`);
+  if (set.end_time && Date.parse(set.end_time) <= Date.now() + 60e3) return bad(400, `"${clip(set.name, 80)}" has ended. Pick a live ad set.`);
   if (set.camp_status && String(set.camp_status).toUpperCase() !== 'ACTIVE') return bad(400, `The campaign of "${clip(set.name, 80)}" is not on. Pick a live ad set.`);
 
   const made = await batchCreate(env, d, act, { card_id: c.id, adset: inp.adset, ads: inp.files.map(file_id => ({ file_id })) }, { who: who || 'someone in Locus', noLive: true });
@@ -182,7 +185,7 @@ export async function goDismiss(env, d, act, b) {
 export async function waitingByCard(env, act, nowMs = Date.now()) {
   await ensureGo(env);
   const stuck = new Date(nowMs - STUCK_MS).toISOString();
-  const rows = ((await env.DB.prepare(`SELECT card_id, ad_name, at, state, error, done_at FROM p_checkin_golive WHERE act = ?1 AND (state IN ('waiting', 'error', 'expired') OR (state = 'running' AND at < ?2))`)
+  const rows = ((await env.DB.prepare(`SELECT card_id, ad_name, at, state, error, done_at FROM p_checkin_golive WHERE act = ?1 AND (state IN ('waiting', 'error', 'expired') OR (state = 'running' AND COALESCE(claimed_at, at) < ?2))`)
     .bind(act, stuck).all()).results) || [];
   const out = new Map();
   for (const r of rows) {
@@ -203,7 +206,7 @@ export async function goLiveTick(env, d, nowMs = Date.now()) {
   const nowIso = new Date(nowMs).toISOString();
   /* a run cut off mid-write: say so on the page (never retried blindly) */
   await env.DB.prepare(`UPDATE p_checkin_golive SET state = 'error', error = 'The timer was cut off while turning it on. Check it in Ads Manager, then Retry.', done_at = ?1
-    WHERE state = 'running' AND at < ?2`).bind(nowIso, new Date(nowMs - STUCK_MS).toISOString()).run().catch(() => {});
+    WHERE state = 'running' AND COALESCE(claimed_at, at) < ?2`).bind(nowIso, new Date(nowMs - STUCK_MS).toISOString()).run().catch(() => {});
   await env.DB.prepare(`UPDATE p_checkin_golive SET state = 'expired', error = ?2, done_at = ?1 WHERE state = 'waiting' AND at < ?3`)
     .bind(nowIso, 'Not turned on: the timer missed its time by over 6 hours. Retry if it should still go on.', new Date(nowMs - LATE_MS).toISOString()).run().catch(() => {});
   const due = ((await env.DB.prepare(`SELECT g.*, b.num FROM p_checkin_golive g LEFT JOIN p_br_batch b ON b.id = g.card_id WHERE g.state = 'waiting' AND g.at <= ?1 ORDER BY g.at LIMIT 40`)
@@ -212,13 +215,18 @@ export async function goLiveTick(env, d, nowMs = Date.now()) {
   const live = new Map();
   for (const r of due) {
     /* claim it first so two ticks never turn the same ad on twice */
-    const claim = await env.DB.prepare(`UPDATE p_checkin_golive SET state = 'running' WHERE id = ?1 AND state = 'waiting'`).bind(r.id).run();
+    const claim = await env.DB.prepare(`UPDATE p_checkin_golive SET state = 'running', claimed_at = ?2 WHERE id = ?1 AND state = 'waiting'`).bind(r.id, new Date().toISOString()).run();
     if (!((claim.meta && claim.meta.changes) > 0)) continue;
     const w = await (d.turnOn || turnOn)(env, d, r.act, r, r.by_email, r.num).catch(e => ({ error: e.message }));
-    await env.DB.prepare(`UPDATE p_checkin_golive SET state = ?2, write_id = ?3, error = ?4, done_at = ?5 WHERE id = ?1`)
+    await env.DB.prepare(`UPDATE p_checkin_golive SET state = ?2, write_id = ?3, error = ?4, done_at = ?5 WHERE id = ?1 AND (state = 'running' OR ?2 = 'on')`)
       .bind(r.id, w.error ? 'error' : 'on', w.write || null, w.error ? clip(w.error, 300) : null, new Date().toISOString()).run();
     if (w.error) failed++; else { on++; live.set(r.card_id, r.by_email); }
   }
-  for (const [card, who] of live) await (d.cardLive || cardToLive)(env, d, card, who).catch(() => null);
+  /* a card with turn-ons still failed or waiting stays on the board, so its Retry and Stop stay reachable */
+  for (const [card, who] of live) {
+    const open = await env.DB.prepare(`SELECT COUNT(*) k FROM p_checkin_golive WHERE card_id = ?1 AND state IN ('waiting', 'running', 'error', 'expired')`).bind(card).first().catch(() => null);
+    if (open && +open.k > 0) continue;
+    await (d.cardLive || cardToLive)(env, d, card, who).catch(() => null);
+  }
   return { due: due.length, on, failed };
 }

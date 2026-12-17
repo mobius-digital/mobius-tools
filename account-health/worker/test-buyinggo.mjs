@@ -16,11 +16,11 @@ const stmt = sql => { let args = []; const st = () => db.prepare(bindSql(sql)); 
 const env = { DB: { prepare: stmt } };
 db.exec(`CREATE TABLE p_br_batch (id TEXT PRIMARY KEY, act_id TEXT, num TEXT, title TEXT, launch_on TEXT)`);
 db.exec(`CREATE TABLE connections (brand_id TEXT, kind TEXT, external_id TEXT)`);
-db.exec(`CREATE TABLE meta_adsets (act_id TEXT, adset_id TEXT, campaign_id TEXT, name TEXT, status TEXT)`);
+db.exec(`CREATE TABLE meta_adsets (act_id TEXT, adset_id TEXT, campaign_id TEXT, name TEXT, status TEXT, end_time TEXT)`);
 db.exec(`CREATE TABLE meta_campaigns (campaign_id TEXT, status TEXT)`);
 db.exec(`INSERT INTO meta_campaigns VALUES ('2222222', 'ACTIVE'), ('7777777', 'PAUSED')`);
 db.exec(`INSERT INTO connections VALUES ('brand_north', 'meta', 'act_1'), ('brand_other', 'meta', 'act_9')`);
-db.exec(`INSERT INTO meta_adsets VALUES ('act_1', '1111111', '2222222', 'Video', 'ACTIVE'), ('act_1', '3333333', '2222222', 'Old', 'PAUSED'), ('act_9', '9999999', '8888888', 'Theirs', 'ACTIVE'), ('act_1', '4444444', '7777777', 'Asleep', 'ACTIVE')`);
+db.exec(`INSERT INTO meta_adsets VALUES ('act_1', '1111111', '2222222', 'Video', 'ACTIVE', null), ('act_1', '3333333', '2222222', 'Old', 'PAUSED', null), ('act_9', '9999999', '8888888', 'Theirs', 'ACTIVE', null), ('act_1', '4444444', '7777777', 'Asleep', 'ACTIVE', null), ('act_1', '5555555', '2222222', 'BF ended', 'ACTIVE', '2026-12-01T06:00:00Z')`);
 db.exec(`INSERT INTO p_br_batch VALUES ('b1', 'brand_north', '468', 'Gift cards', null), ('b9', 'brand_other', '12', 'Theirs', null)`);
 const F = 'abcdef0123456789';
 const NOW = Date.parse('2026-12-17T15:00:00Z');
@@ -50,7 +50,10 @@ await ok('refused before any Meta write: another brand\'s card, another brand\'s
   assert.match(r3.body.error, /"Old" is not on/);
   const r4 = await goWrite(env, d, 'brand_north', { card: 'b1', adset_id: '4444444', file_ids: [F] }, { who: 'cole@x' });
   assert.match(r4.body.error, /campaign of "Asleep" is not on/);
-  for (const r of [r1, r2, r3, r4]) assert.ok(!DASH.test(r.body.error));
+  const r5 = await goWrite(env, d, 'brand_north', { card: 'b1', adset_id: '5555555', file_ids: [F] }, { who: 'cole@x' });
+  assert.match(r5.body.error, /"BF ended" has ended/);
+  assert.match(goInput({ card: 'b1', adset_id: '1111111', file_ids: [F], at: '2026-12-18T06:00:00Z' }, NOW).error, /out of date/, 'an old page never launches now by mistake');
+  for (const r of [r1, r2, r3, r4, r5]) assert.ok(!DASH.test(r.body.error));
 });
 await ok('waiting turn-ons read per card; Stop cancels them and leaves nothing waiting', async () => {
   await ensureGo(env);
@@ -85,7 +88,11 @@ await ok('the timer turns on only what is due, once, as the person who scheduled
   assert.equal(rows.g3.state, 'on'); assert.equal(rows.g3.write_id, 'mw_601');
   assert.equal(rows.g4.state, 'error'); assert.equal(rows.g4.error, 'Meta said no');
   assert.equal(rows.g5.state, 'waiting');
-  assert.deepEqual(lived, [['b1', 'cole@x']], 'the card goes to Live once one of its ads is on, never before');
+  assert.deepEqual(lived, [], 'a card with a failed or waiting turn-on stays on the board (Retry and Stop reachable)');
+  db.exec(`UPDATE p_checkin_golive SET state = 'error_seen' WHERE id = 'g4'`); db.exec(`UPDATE p_checkin_golive SET state = 'cancelled' WHERE id = 'g5'`);
+  db.prepare(`INSERT INTO p_checkin_golive (id, act, card_id, ad_id, ad_name, adset_id, adset_name, at, state, by_email, made_at) VALUES ('g6','brand_north','b1','604','604','1111111','Video','2026-12-18T06:05:00.000Z','waiting','cole@x','x')`).run();
+  await goLiveTick(env, d, Date.parse('2026-12-18T06:10:00Z'));
+  assert.deepEqual(lived, [['b1', 'cole@x']], 'once nothing is open, the card goes to Live');
 });
 await ok('nothing is silent: a failed, cut off or 6 hours late turn-on stays on the card, with Retry and Dismiss', async () => {
   db.exec(`DELETE FROM p_checkin_golive`);

@@ -1331,9 +1331,16 @@ export async function buildOtherPart(env, d, act, { fresh = false } = {}) {
   const a = (await brandsKept(env, d, brandErrors, fresh)).find(x => x.act_id === act);
   if (!a) return null;
   return kept(env, d, `other:${today}:${act}`, fresh, async () => {
+    /* Google's own goal when the brand set one (Brand settings, per platform goals), else the brand goal; the same hold
+       rules as Meta (hands off, no cuts) */
     const core = await coreOf(env, d, a, fresh).catch(() => null);
-    const G = core && core.goal ? core.goal : goalFor(a, {});
-    const r = await buildOther(env, act, G, today, d.addDays, d.otherDeps || { adsReport, adsCredit, tiktokReport });
+    const doc = await rulesDoc(env, a.act_id).catch(() => null);
+    const mg = core && core.goal, aov = mg && mg.measure === 'roas' && mg.cpaLine > 0 && mg.goal > 0 ? mg.cpaLine * mg.goal : null;
+    const G = goalFor(a, settingsDoc(a, doc, today), { aov, platform: 'google' });
+    /* a campaign whose budget Locus changed in the last 24 hours waits: the 7 days read has not seen the new budget */
+    const since = new Date(Date.now() - 864e5).toISOString();
+    const moved = new Set(((await q(env, [], 'p_ext_write', `SELECT object FROM p_ext_write WHERE platform = 'google' AND brand = ?1 AND at >= ?2 AND undone IS NULL`, act, since)) || []).map(r => String(r.object)));
+    const r = await buildOther(env, act, G, today, d.addDays, d.otherDeps || { adsReport, adsCredit, tiktokReport }, { moved });
     return { ...r, errors: [...brandErrors, ...r.errors].map(noDash) };
   });
 }
