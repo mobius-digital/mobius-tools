@@ -11,8 +11,6 @@ const ACCTS = [
   { act_id: 'brand_dartee_golf', name: 'Dartee Golf', target_roas: 2.5 },
   { act_id: 'brand_grunk_dolfer', name: 'Grunk Dolfer', target_roas: 3 },
   { act_id: 'brand_golf_sock', name: 'The Golf Sock' },
-  { act_id: 'brand_dental_fresh', name: 'Dental Fresh' },
-  { act_id: 'brand_veterinary_formula', name: 'Veterinary Formula' },
   { act_id: 'brand_galway', name: 'Galway Golf' },
   { act_id: 'brand_quiet', name: 'Quiet Brand' },
   { act_id: 'demo_x', name: 'Demo' },
@@ -51,7 +49,7 @@ function deps(over = {}) {
 }
 const env = { DB };
 
-await ok('eligible: skips paused, The Golf Sock, Synergy and demo brands', () => {
+await ok('eligible: skips paused, The Golf Sock and demo brands (Synergy is ours since 2026-12-17)', () => {
   assert.deepEqual(eligible(ACCTS).map(a => a.act_id), ['brand_dartee_golf', 'brand_grunk_dolfer', 'brand_quiet']);
 });
 

@@ -239,6 +239,40 @@ async function saveNote(b, text) {
   await refresh();
 }
 
+/* No goal for the month (2026-12-17, Cole: VetriPaws could not send). Nothing blocks: the daily writes and sends with no
+   plan line, and this offers the month's goal right here (sales + ad spend, the same plan.save the Plan page uses).
+   Saved, the next rewrite of the daily carries the plan line. */
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const GOAL_OPEN = new Set();
+function goalOffer(b, repaint) {
+  if (!b || !b.goal_missing) return null;
+  const ym = String(b.date || '').slice(0, 7), mon = MONTHS[+ym.slice(5, 7) - 1] || 'this month';
+  const box = h('div', { class: 'mr-goal' });
+  const toggle = h('button', { type: 'button', class: 'l7-btn sm', 'aria-expanded': String(GOAL_OPEN.has(b.act_id)) }, GOAL_OPEN.has(b.act_id) ? 'Close' : 'Set ' + mon + '’s goal');
+  toggle.addEventListener('click', () => { GOAL_OPEN.has(b.act_id) ? GOAL_OPEN.delete(b.act_id) : GOAL_OPEN.add(b.act_id); repaint(); });
+  const parts = [h('div', { class: 'mr-dl-row' }, h('span', { class: 'mr-note' }, 'No ' + mon + ' goal yet. The daily still sends, with no plan line.'), toggle)];
+  if (GOAL_OPEN.has(b.act_id)) {
+    const sales = h('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', placeholder: '25000', 'aria-label': mon + ' sales goal for ' + b.name });
+    const spend = h('input', { type: 'number', min: '0', step: '1', inputmode: 'numeric', placeholder: '8000', 'aria-label': mon + ' ad spend for ' + b.name });
+    const save = h('button', { type: 'button', class: 'l7-btn sm' }, 'Save goal');
+    const why = h('p', { class: 'mr-cl-msg', role: 'status' });
+    save.addEventListener('click', async () => {
+      const S = +sales.value, P = spend.value === '' ? null : +spend.value;
+      if (!(S > 0)) { why.textContent = 'Type the month’s sales goal (a number above 0).'; return; }
+      save.disabled = true; save.textContent = 'Saving...';
+      try {
+        await writeOut('plan.save', { act: b.act_id, month: ym, sales: S, spend: P, amer: null, reagree: true });
+        b.goal_missing = false; GOAL_OPEN.delete(b.act_id);
+        toast7({ text: b.name + '’s ' + mon + ' goal is saved. Rewrite the daily to add the plan line.' });
+        repaint();
+      } catch (e) { save.disabled = false; save.textContent = 'Save goal'; why.textContent = 'Not saved: ' + errText(e); }
+    });
+    parts.push(h('div', { class: 'mr-goal-f' }, h('label', { class: 'mr-lab' }, 'Sales goal ($)', sales), h('label', { class: 'mr-lab' }, 'Ad spend ($, optional)', spend), save), why);
+  }
+  box.replaceChildren(...parts);
+  return box;
+}
+
 /* ---------- on the brand card ---------- */
 /** The strip at the foot of a brand card. */
 export function dailyStrip(act, name) {
@@ -254,6 +288,7 @@ export function dailyStrip(act, name) {
         b && b.can_write_daily ? writeAnywayBtn(b, 'sm', m => { msg = m; repaint(); }) : null))];
       const rw = b && reportWords(b.report);
       if (rw) rows.push(h('div', { class: 'mr-dl-row' }, h('span', { class: 'mr-pill ' + rw.tone }, rw.word), h('span', { class: 'mr-dl-go' }, h('span', { class: 'mr-note' }, 'Open the brand to review and send'))));
+      const go = goalOffer(b, repaint); if (go) rows.push(go);
       if (msg) rows.push(h('p', { class: 'mr-cl-msg', role: 'status' }, msg));
       el.replaceChildren(...rows);
       return;
@@ -269,6 +304,7 @@ export function dailyStrip(act, name) {
       parts.push(h('label', { class: 'mr-lab' }, 'Your note (goes out as you, right under the daily)', ta));
       if (focus) { focus = false; setTimeout(() => ta.isConnected && ta.focus(), 0); }
     }
+    const go = goalOffer(b, repaint); if (go) parts.push(go);
     if (msg) parts.push(h('p', { class: 'mr-cl-msg', role: 'status' }, msg));
     el.replaceChildren(...parts);
     noteBtn.addEventListener('click', () => { open = !open; focus = open; msg = ''; repaint(); });
@@ -306,6 +342,7 @@ export function dailyBlock(act, name) {
       const rows = [head(chip, 'For ' + dayWord(b.date))];
       if (b.text) rows.push(h('p', { class: 'mr-note' }, b.text.replace(/\*/g, '')));
       if (b.report) rows.push(weeklyBox(b));
+      { const go = goalOffer(b, repaint); if (go) rows.push(go); }
       if (b.can_write_daily) rows.push(h('div', { class: 'mr-cl-go' }, writeAnywayBtn(b, '', m => { msg = m; repaint(); })),
         h('p', { class: 'mr-note' }, b.report ? 'The ' + (b.report.period === 'monthly' ? 'monthly' : 'weekly') + ' covers this day, so no daily was written. You can still write and send one.' : 'You can still write and send one.'));
       if (msg) rows.push(h('p', { class: 'mr-cl-msg', role: 'status' }, msg));
@@ -313,6 +350,7 @@ export function dailyBlock(act, name) {
       return;
     }
     const parts = [head(chip, 'For ' + dayWord(b.date)), fromLine()];
+    { const go = goalOffer(b, repaint); if (go) parts.push(go); }
     if (b.edited && b.status === 'draft') parts.push(h('p', { class: 'mr-note' }, 'Fixed by hand: it goes out exactly as written.'));
     if (b.error) parts.push(h('p', { class: 'mr-note' }, 'Not read: ' + b.error));
     const sent = b.status === 'sent';

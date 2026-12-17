@@ -24,11 +24,12 @@ const tz = 'America/Chicago';
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date());
 const back = n => { const d = new Date(today + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 const lucky = { act_id: 'brand_lucky', name: 'Lucky', tz, brief_channel: 'C1' };
-const vf = { act_id: 'brand_veterinary_formula', name: 'Veterinary Formula', tz, brief_channel: 'C2' };
+const vf = { act_id: 'brand_veterinary_formula', name: 'Veterinary Formula', tz, brief_channel: 'C2', goals: { sends_off: true } };
 const ig = { act_id: 'brand_ice_and_gold', name: 'Ice & Gold', tz, brief_channel: 'C3' };
 
-await ok('sends off is its own per-brand flag: Synergy by default, Ice & Gold sends (hands off is buying only)', () => {
-  assert.deepEqual([...SENDS_OFF_DEFAULT].sort(), ['brand_dental_fresh', 'brand_veterinary_formula']);
+await ok('sends off is its own per-brand flag: none by default since 2026-12-17, Ice & Gold sends (hands off is buying only)', () => {
+  assert.deepEqual([...SENDS_OFF_DEFAULT], []);
+  assert.equal(sendsOff({ act_id: 'brand_dental_fresh', goals: {} }), false);
   assert.equal(sendsOff(vf), true); assert.equal(sendsOff(ig), false); assert.equal(handsOff(ig), true);
   assert.equal(sendsOff({ act_id: 'brand_lucky', goals_json: '{"sends_off":true}' }), true);
   assert.equal(sendsOff({ act_id: 'brand_veterinary_formula', goals: { sends_off: false } }), false);

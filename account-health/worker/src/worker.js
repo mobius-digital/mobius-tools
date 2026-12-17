@@ -2966,7 +2966,7 @@ async function writeBriefNarrative(env, acct, data, date, steer) {
       // that was never Meta's, in a document the client reads. Party Patch was
       // the clearest case: blended 2.52 - goal met - while its Meta ROAS of
       // 1.64 was written up as a miss.
-      `Goals this month: ${JSON.stringify(data.goals)}. Forecast weighting: ${data.weights}.\n` +
+      (data.goals ? `Goals this month: ${JSON.stringify(data.goals)}. Forecast weighting: ${data.weights}.\n` : `NO GOAL IS SET FOR THIS MONTH. There is no plan or target: report the numbers and what moved them, and never mention a plan, a target, a goal, pace or being ahead or behind.\n`) +
       `Meta and Google ROAS below are Triple Whale's pixel attribution (last platform click), not the platforms' own dashboards. Blended ROAS is Triple Whale's store-level figure, the same idea as MER (it counts sales tax, so it runs a shade above our MER). If you quote a channel ROAS, call it Triple Whale's. There is no ROAS target: the only agreed goals are the blended ones above (net sales, spend, MER, aMER). Never judge a platform's ROAS against the MER goal - blended MER counts every channel's revenue against total spend and is always the higher number, so doing that reports a healthy account as failing. Use channel ROAS only to say which channel moved, never to declare a target missed.\n` +
       (data.goals && data.goals_planned === false
         ? `IMPORTANT: no target was actually set for ${MONTH_OF(data.month)} - the figures above are carried over from ${data.goals_inherited_from ? MONTH_OF(data.goals_inherited_from) : 'the last plan on file'}. Do NOT call them this month's goal or say the client is ahead of/behind "plan" as though it were agreed. Refer to them as last month's pace, and put setting this month's target in What we're doing.\n`
@@ -3166,7 +3166,7 @@ async function writeBriefNarrativeV2(env, acct, data, date, steer) {
     system: BRIEF_SYSTEM_V2,
     maxTokens: 6000,
     user: `Client: ${data.account.name} (currency ${data.account.currency}). The brief covers ${(data.covering || [date]).join(' and ')}; if more than one day, cover them together and name the day when it matters.\n` +
-      `Goals this month: ${JSON.stringify(data.goals)}.${data.goals && data.goals_planned === false ? ' (Carried over from last month; call it last month\'s pace, never "plan".)' : ''}\n` +
+      (data.goals ? `Goals this month: ${JSON.stringify(data.goals)}.${data.goals_planned === false ? ' (Carried over from last month; call it last month\'s pace, never "plan".)' : ''}\n` : `NO GOAL IS SET FOR THIS MONTH. There is no plan or target: never mention a plan, a target, a goal, pace or being ahead or behind; the forecast column is empty.\n`) +
       (cmBad ? `CONTRIBUTION MARGIN IS UNAVAILABLE for this client (cost data unreliable). Never mention margin or profit; use the *Sales:* lead-in.\n` : '') +
       `\nLast ${lines.length} days (forecast | actual):\n${lines.join('\n')}\n\nMonth to date: ${JSON.stringify(data.mtd)}\n\n` +
       (data.week ? `THE WEEK THAT JUST CLOSED (${data.week.from} to ${data.week.to}): ${JSON.stringify(data.week)}\n\n` : '') +
@@ -3261,7 +3261,9 @@ async function makeBrief(env, acct, date, { steer, format } = {}) {
   }
   const data = await briefData(env, acct, date);
   const day = data.days.find(x => x.date === date);
-  if (!data.goals) return { data, error: 'no goals set for this month - set them on the Daily Brief page' };
+  /* No goal for the month no longer blocks the daily (Cole 2026-12-17, VetriPaws): it is written with no plan line
+     (every rowFor prints the actual alone), and the Morning report offers to set the goal right on the brand's card. */
+  if (!data.goals) data.no_goal = true;
   if (!day?.a || day.a.sales == null) return { data, error: `no Triple Whale sales data for ${date} yet - try “Refresh Triple Whale data”` };
   const dates = await coverageDates(env, acct, date, data);
   if (new Date(date + 'T12:00:00Z').getUTCDay() === 0) {
@@ -8373,6 +8375,8 @@ async function morningClients(env, { lite = false } = {}) {
        day. The morning report shows that report's state beside the daily so the send box is never empty, and the
        daily can still be written by hand (POST /api/brief-draft). Nothing here blocks a send. */
     out.can_write_daily = !row || ['skipped', 'none', 'error'].includes(row.status);
+    /* no goal for the month (2026-12-17): the daily still writes and sends; the card offers to set the goal there */
+    out.goal_missing = !goalsFor(a, monthOf(date));
     try { out.report = await coveringReport(env, a.act_id, date); } catch { out.report = null; }
     /* the channels the daily shows (rules doc daily_channels; null = never saved) and the ones the store sold through */
     if (!lite) try {
