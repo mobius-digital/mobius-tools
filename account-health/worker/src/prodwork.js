@@ -72,7 +72,7 @@ let ensured = false;
 export async function ensureWork(env) {
   if (ensured) return;
   /* one read says whether every column is there (2026-10-14, Cole: opening a card felt slow); the ALTERs run only when it is not */
-  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d, (SELECT edited_at FROM p_work_comment LIMIT 1) e, (SELECT locus_edits FROM p_br_batch LIMIT 1) f, (SELECT src FROM p_work_file LIMIT 1) g, (SELECT aspect FROM p_work_file LIMIT 1) h`).first().then(() => true).catch(() => false);
+  const probe = await env.DB.prepare(`SELECT (SELECT share_token FROM p_br_batch LIMIT 1) a, (SELECT parent_id FROM p_work_comment LIMIT 1) b, (SELECT ad FROM p_work_file LIMIT 1) c, (SELECT board_at FROM p_br_batch LIMIT 1) d, (SELECT edited_at FROM p_work_comment LIMIT 1) e, (SELECT locus_edits FROM p_br_batch LIMIT 1) f, (SELECT src FROM p_work_file LIMIT 1) g, (SELECT aspect FROM p_work_file LIMIT 1) h, (SELECT card_json FROM p_br_batch LIMIT 1) i`).first().then(() => true).catch(() => false);
   if (probe) { ensured = true; return; }
   await ensureBoard(env);
   for (const c of ['brief_json TEXT', 'brief_at TEXT', 'brief_hash TEXT', 'launch_on TEXT', 'needs_client TEXT', 'client_sent_at TEXT', 'client_due TEXT', 'approved_by TEXT', 'approved_at TEXT', 'share_token TEXT'])
@@ -94,6 +94,9 @@ export async function ensureWork(env) {
   await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN src TEXT`).run().catch(() => {});
   /* 2026-12-13 (slots): which slide of a carousel a file is, and its size ("9x16"), from the upload or the picture itself */
   for (const c of ['slide INTEGER', 'aspect TEXT', 'poster INTEGER']) await env.DB.prepare(`ALTER TABLE p_work_file ADD COLUMN ${c}`).run().catch(() => {});
+  /* 2026-12-16 (card v4): the card's own fields beside status, owner and due (priority, angle, testing, tags, watching,
+     result, learning) and the brief's per-ad spec (headline, sub, button, picture, on it, inspo link), one json column */
+  await env.DB.prepare(`ALTER TABLE p_br_batch ADD COLUMN card_json TEXT`).run().catch(() => {});
   ensured = true;
 }
 
@@ -988,6 +991,8 @@ export async function getCard(env, d, origin, id, scope, me = null) {
     asana_waiting: client ? [] : Object.entries(editsOf(r)).filter(([, e]) => e && e.pushed === false).map(([f]) => f),
     frame_copy: client ? null : await frameCopyOn(env, r.act_id).catch(() => true),
     alerts: client ? [] : await alertsOf(env, r.id).catch(() => []),
+    /* 2026-12-16 (card v4): the card's own fields and the per-ad spec; a client sees the ad spec only */
+    meta: client ? { ads: cardMeta(r.card_json).ads } : cardMeta(r.card_json),
   };
   return { card, brief, brief_from: from, files, comments, ads: adsOf(files, comments, { carousel: brief.format === 'Carousel' }), team: client ? [] : ROSTER.map(x => x.name), mirror, client,
     templates: client || !brief.blank ? undefined : { new: templateHtml('new', brief.format, r.num), iter: templateHtml('iter', brief.format, r.num), resize: templateHtml('resize', brief.format, r.num), blank: templateHtml('blank') } };
@@ -1518,7 +1523,8 @@ async function measuredAspect(env, key, mime) {
   try { const o = await env.MEDIA.get(key); if (!o) return ''; const i = await env.IMAGES.info(o.body); return aspectOfWH(+i.width, +i.height); } catch { return ''; }
 }
 async function fileRow(env, d, origin, r, { id, key, kind, name, mime, size, ad: picked = '', slide: slidePicked = '', aspect: aspectPicked = '', log = false }, who) {
-  const ad = kind === 'version' ? (adFor(r, picked) || adOf(name, r.num)) : null;
+  /* a version belongs to an ad; a reference (insp) may name the ad it is the layout inspo for, else it is a photo to use */
+  const ad = kind === 'version' ? (adFor(r, picked) || adOf(name, r.num)) : kind === 'insp' ? (adFor(r, picked) || null) : null;
   let version = null;
   if (kind === 'version') version = ((await env.DB.prepare(`SELECT MAX(version) AS v FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND COALESCE(ad, '') = ?2`).bind(r.id, ad || '').first())?.v || 0) + 1;
   /* 2026-12-13 (slots): the slide and size the uploader sent, else the picture's own size; the name stays the fallback */
@@ -1817,10 +1823,73 @@ export async function deleteFile(env, d, body, who, scope) {
   return { ok: true, file_id: f.id, deleted: label };
 }
 
+/** A file filed as the wrong thing (2026-12-16, card 483: a reference picture went up as ad "483-1" and could not be
+ *  taken back). kind 'insp' turns every version of that ad (or the one file) into a reference: it leaves the ads, keeps
+ *  its bytes, and shows under Inspo and photos. kind 'version' puts it back (the Undo). Team only; nothing is migrated. */
+export async function fileKind(env, d, body, who, scope) {
+  if (scope) throw err(403, 'The team\'s part of Production.');
+  await ensureWork(env);
+  const to = body && body.kind === 'version' ? 'version' : 'insp';
+  const f = await env.DB.prepare(`SELECT id, batch_id, kind, ad, version, name FROM p_work_file WHERE id = ?1 AND deleted_at IS NULL`).bind(String((body && body.file_id) || '')).first();
+  if (!f) throw err(404, 'That file is gone.');
+  if (to === 'version' && !f.version) throw err(400, 'This file was never an ad.');
+  const ids = to === 'insp' && f.kind === 'version' && f.ad && body.whole_ad !== false
+    ? ((await env.DB.prepare(`SELECT id FROM p_work_file WHERE batch_id = ?1 AND kind = 'version' AND ad = ?2 AND deleted_at IS NULL`).bind(f.batch_id, f.ad).all()).results || []).map(x => x.id)
+    : [f.id];
+  for (const id of ids) { await env.DB.prepare(`UPDATE p_work_file SET kind = ?2 WHERE id = ?1`).bind(id, to).run(); FILE_ROWS.delete(id); }
+  await addComment(env, d, { id: f.batch_id, body: to === 'insp' ? `Moved ${f.ad || f.name || 'a file'} to Inspo and photos. It is a reference, not an ad.` : `Put ${f.ad || f.name || 'a file'} back as an ad.`, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
+  return { ok: true, kind: to, file_ids: ids };
+}
+
+/* ---------- the card's own fields (card v4, 2026-12-16) ----------
+   Stored on p_br_batch.card_json, written through prod.field like owner and due, so they land in the Change Log. */
+export const PRIORITIES = ['High', 'Medium', 'Low'];
+export const TESTING = ['New concept', 'New angle', 'Inside a concept'];
+export const RESULTS = ['Winner', 'Loser', 'Keep running'];
+export const META_KEYS = ['priority', 'angle', 'testing', 'tags', 'watch', 'result', 'learning', 'idea', 'rules', 'ads'];
+const line = (v, n) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, n);
+const list = (v, n, each) => (Array.isArray(v) ? v : String(v || '').split(/\r?\n|,/)).map(x => line(x, each)).filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).slice(0, n);
+const adSpec = a => {
+  const o = a && typeof a === 'object' ? a : {};
+  const ad = adPick(o.ad);
+  if (!ad) return null;
+  const url = line(o.inspo, 500);
+  return { ad, head: line(o.head, 300), sub: line(o.sub, 400), cta: line(o.cta, 80), vis: line(o.vis, 600), els: line(o.els, 600),
+    inspo: /^https?:\/\//i.test(url) ? url : '', owner: line(o.owner, 40), due: /^\d{4}-\d{2}-\d{2}$/.test(o.due || '') ? o.due : '' };
+};
+/** One clean field value, or throws the plain reason. */
+export function metaValue(key, v) {
+  const bad = m => { throw err(400, m); };
+  if (key === 'priority') return v ? (PRIORITIES.includes(v) ? v : bad('Pick High, Medium or Low.')) : '';
+  if (key === 'testing') return v ? (TESTING.includes(v) ? v : bad('Pick New concept, New angle or Inside a concept.')) : '';
+  if (key === 'result') return v ? (RESULTS.includes(v) ? v : bad('Pick Winner, Loser or Keep running.')) : '';
+  if (key === 'angle') return line(v, 300);
+  if (key === 'learning') return line(v, 600);
+  if (key === 'idea') return String(v == null ? '' : v).trim().slice(0, 2000);
+  if (key === 'tags') return list(v, 12, 40);
+  if (key === 'watch') return list(v, 12, 40);
+  if (key === 'rules') return list(Array.isArray(v) ? v : String(v || '').split(/\r?\n/), 20, 200);
+  if (key === 'ads') { const out = []; for (const a of (Array.isArray(v) ? v : []).slice(0, 30)) { const x = adSpec(a); if (x && !out.some(y => y.ad === x.ad)) out.push(x); } return out; }
+  return bad('Not a card field.');
+}
+/** The stored json read back clean (old or broken json reads as empty). */
+export function cardMeta(json) {
+  const o = safe(json, null) || {};
+  const out = {};
+  for (const k of META_KEYS) { try { out[k] = metaValue(k, o[k]); } catch { out[k] = k === 'tags' || k === 'watch' || k === 'rules' || k === 'ads' ? [] : ''; } }
+  return out;
+}
+/** The fields in a prod.field body that are card fields, merged over what is stored. -> { meta, changed: [keys] } */
+export function mergeMeta(json, body = {}) {
+  const meta = cardMeta(json), changed = [];
+  for (const k of META_KEYS) if (k in body) { meta[k] = metaValue(k, body[k]); changed.push(k); }
+  return { meta, changed };
+}
+
 /* ================================================================================================================ */
 /*  ROUTES (called from production.js handleProduction)                                                              */
 /* ================================================================================================================ */
-const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror', 'poster'].map(p => `/api/production/${p}`));
+const WORK_PATHS = new Set(['card', 'comment', 'comment/delete', 'comment/edit', 'mentions', 'mentions/seen', 'file/delete', 'file/kind', 'decide', 'save', 'ai', 'send', 'fixed', 'upload', 'upload/start', 'upload/part', 'upload/finish', 'upload/abort', 'template', 'share', 'photos', 'mirror', 'poster'].map(p => `/api/production/${p}`));
 export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (!WORK_PATHS.has(path)) return null;   // before the body is read: move and brief read it themselves
   const origin = url.origin;
@@ -1838,6 +1907,7 @@ export async function workRoutes(request, env, url, path, json, d, who, scope) {
   if (path === '/api/production/mentions' && request.method === 'GET') return json(await listMentions(env, d, { act: url.searchParams.get('act') || 'all', who: scope ? scope.email || who : who, scope: scope ? { ...scope, name: scope.name || await clientName(env, scope.email || who) } : null }));
   if (path === '/api/production/mentions/seen' && request.method === 'POST') return json(await markMentionsSeen(env, scope ? scope.email || who : who));
   if (path === '/api/production/file/delete' && request.method === 'POST') return json(await deleteFile(env, d, body, who, scope));
+  if (path === '/api/production/file/kind' && request.method === 'POST') return json(await fileKind(env, d, body, who, scope));
   if (path === '/api/production/decide' && request.method === 'POST') {
     const sc = scope ? { ...scope, name: scope.name || await clientName(env, who) } : null;
     return json(await (body.all === true || Array.isArray(body.file_ids) ? decideMany(env, d, body, who, sc) : decide(env, d, body, who, sc)));

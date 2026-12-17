@@ -24,6 +24,42 @@ const ART = {
   green: { kind: 'tone', bg: '#DCE7DD' }, warm: { kind: 'tone', bg: '#F1E7DA' }, slate: { kind: 'tone', bg: '#E3E6EA' },
 };
 
+/* Card 483 (card v4, 2026-12-16): the brief of the real card Ahsan got stuck on, told in the sample world (Northlake
+   Golf, the Ridge 02 wedge, the sample team), with drawn pictures so the review screen has something to pin notes on.
+   A picture is an SVG made here: a 4:5 ad (the headline over a wedge face) or a quieter layout inspo. */
+const svg = body => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500" width="1080" height="1350">${body}</svg>`);
+const wrapT = (t, n) => { const w = String(t).split(' '), out = ['']; for (const x of w) { if ((out[out.length - 1] + ' ' + x).trim().length > n) out.push(x); else out[out.length - 1] = (out[out.length - 1] + ' ' + x).trim(); } return out; };
+const xml = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const lines = (t, x, y, size, n, fill, weight = 700) => wrapT(t, n).map((l, i) => `<text x="${x}" y="${y + i * size * 1.15}" font-family="Helvetica, Arial, sans-serif" font-size="${size}" font-weight="${weight}" fill="${fill}">${xml(l)}</text>`).join('');
+function adPic(head, sub, cta, v = 1, shape = 'face') {
+  const face = shape === 'split'
+    ? `<rect x="40" y="200" width="150" height="180" rx="14" fill="#C9A44C"/><rect x="210" y="200" width="150" height="180" rx="14" fill="#8C7434"/><circle cx="285" cy="290" r="34" fill="#5E4E24"/>${lines('DAY ONE', 52, 400, 13, 40, '#E9DDB8')}${lines('ONE SEASON LATER', 222, 400, 13, 40, '#E9DDB8')}`
+    : `<ellipse cx="200" cy="300" rx="120" ry="92" fill="#C9A44C"/><ellipse cx="200" cy="300" rx="54" ry="40" fill="#7E6A30"/>${[0, 1, 2, 3, 4].map(i => `<line x1="110" y1="${266 + i * 17}" x2="290" y2="${266 + i * 17}" stroke="#9B8540" stroke-width="3"/>`).join('')}${shape === 'rings' ? '<circle cx="200" cy="300" r="70" fill="none" stroke="#F26411" stroke-width="3"/><circle cx="200" cy="300" r="40" fill="none" stroke="#F26411" stroke-width="3"/>' : ''}`;
+  return svg(`<rect width="400" height="500" fill="#14261C"/>${lines(head, 32, 64, 26, 24, '#F3EAD0')}${face}${lines(sub, 32, 430, 14, 46, '#B9C7BC', 500)}<rect x="32" y="452" width="${Math.min(300, 40 + cta.length * 8)}" height="30" rx="15" fill="#C9A44C"/>${lines(cta, 48, 472, 13, 60, '#14261C')}${v > 1 ? `<text x="368" y="30" font-family="Helvetica" font-size="12" fill="#B9C7BC" text-anchor="end">v${v}</text>` : ''}`);
+}
+function inspoPic(title, tone) {
+  return svg(`<rect width="400" height="500" fill="${tone}"/><rect x="28" y="28" width="344" height="60" rx="6" fill="#00000022"/>${lines(title, 40, 66, 18, 34, '#1B1A1A')}<rect x="60" y="120" width="280" height="250" rx="12" fill="#00000018"/><circle cx="200" cy="245" r="70" fill="#00000022"/><rect x="28" y="400" width="200" height="16" rx="8" fill="#00000026"/><rect x="28" y="428" width="140" height="28" rx="14" fill="#00000030"/>${lines('Layout inspo', 40, 486, 12, 40, '#1B1A1A', 500)}`);
+}
+function photoPic() {
+  return svg(`<rect width="400" height="500" fill="#E7E2D6"/><ellipse cx="200" cy="250" rx="150" ry="118" fill="#B9974A"/><ellipse cx="205" cy="256" rx="70" ry="54" fill="#6F5C28"/>${[0, 1, 2, 3, 4, 5].map(i => `<line x1="90" y1="${200 + i * 20}" x2="310" y2="${200 + i * 20}" stroke="#8E7A3A" stroke-width="3"/>`).join('')}${lines('Played wedge face, after one season', 28, 460, 14, 50, '#474443', 500)}`);
+}
+export const CARD483 = Object.freeze({
+  title: 'Yes, the gold wears', product: 'Ridge 02', format: 'Static',
+  idea: 'Get ahead of the most common complaint. The gold finish wears where you hit the ball and it does not change how the club plays, so we show the wear as proof you play.',
+  rules: ['Follow the inspo for layout only', 'Northlake dark green and gold, not lime green', 'Real Ridge 02 photos, no AI generations'],
+  angle: 'Product aware: honest objection, the gold finish wears', testing: 'New concept', priority: 'High',
+  ads: [
+    { head: 'Yes, the gold wears. Right where you hit it.', sub: 'Every mark is a shot that checked up.', cta: 'Start wearing yours in', inspo: 'https://frame.example.com/f/face-rings',
+      vis: 'Close-up of a played Ridge 02 face with the gold worn off in the center (the grooves after a season photo).', els: 'Target rings drawn over the worn spot. Small label: "After one season".', shape: 'rings', tone: '#E8E4DC', inspoName: 'Face rings' },
+    { head: 'Proof you have been hitting it pure.', sub: 'The gold wears where the ball meets the face. It does not change how it plays.', cta: 'Shop Ridge 02', inspo: 'https://frame.example.com/f/no-fear',
+      vis: 'Played gold wedge mid-swing against sky and trees, wear visible on the face.', els: 'Pill: "Forged 1020, CNC-milled grooves".', shape: 'face', tone: '#DCE3EA', inspoName: 'No fear over the ball' },
+    { head: 'Day one vs one season later', sub: 'Still forged. Still yours.', cta: 'Shop Ridge 02', inspo: 'https://frame.example.com/f/day-one',
+      vis: 'New shiny wedge on the left, worn wedge on the right, same angle.', els: 'Two photos labelled "DAY ONE" and "ONE SEASON LATER". Line under: "The finish wears with play. The performance does not."', shape: 'split', tone: '#EDE3D3', inspoName: 'Pro spin vs Saturday' },
+    { head: 'We will tell you what most brands will not: the finish wears.', sub: 'It does not change how it plays. It just shows you have been playing.', cta: 'Try it for 60 days', inspo: 'https://frame.example.com/f/spin',
+      vis: 'Low angle of a played gold wedge on grass, scuffs visible.', els: 'Pill: "60 days to try it".', shape: 'face', tone: '#E3E9DF', inspoName: 'Why your wedges do not spin' },
+  ],
+});
+
 const ADSETS = [
   { id: '9900101', name: '{num} | Holiday | Broad', status: 'ACTIVE', campaign: 'Sales | Testing' },
   { id: '9900102', name: 'Evergreen | Best sellers', status: 'ACTIVE', campaign: 'Sales | Evergreen' },
@@ -43,6 +79,13 @@ function world() {
   const cards = [
     row({ id: 'card_438', num: '438', title: 'Holiday gift guide', board: 'brief', format: 'Carousel', assignee: 'Sam Rivera', due: d(3), art: ART.warm, needs_client: 'idea', client_sent_at: iso(d(-1)), client_due: d(2) }),
     row({ id: 'card_437', num: '437', title: 'Shopping photos, belts', board: 'brief', format: 'Static', assignee: '', due: d(4) }),
+    row({ id: 'card_483', num: '483', title: CARD483.title, board: 'review', format: 'Static', assignee: 'Riley Chen', due: d(-12), late: true, versions: 4, thumb: adPic(CARD483.ads[0].head, CARD483.ads[0].sub, CARD483.ads[0].cta, 1, 'rings'),
+      meta: { priority: 'High', angle: CARD483.angle, testing: CARD483.testing, tags: ['Ridge 02', 'Static'], watch: ['Sam Rivera', 'Jordan Lee'], result: '', learning: '', idea: CARD483.idea, rules: CARD483.rules.slice(),
+        ads: CARD483.ads.map((a, i) => ({ ad: '483-' + (i + 1), head: a.head, sub: a.sub, cta: a.cta, vis: a.vis, els: a.els, inspo: a.inspo, owner: 'Riley Chen', due: d(-12) })) } }),
+    row({ id: 'card_480', num: '480', title: 'Spend the difference on green fees', board: 'live', format: 'Video', assignee: 'Sam Rivera', due: '', since: d(-9), art: ART.green,
+      meta: { priority: 'Medium', tags: ['Ridge 02', 'Video'], testing: 'New angle', result: 'Loser', learning: '0.8% CTR, 3 carts, no sales on $161. Drop the green fees angle, test price proof instead.' } }),
+    row({ id: 'card_491', num: '491', title: 'Your 3-iron has not left the ground since 2019', board: 'live', format: 'Static', assignee: 'Riley Chen', due: '', since: d(-2), art: ART.slate,
+      meta: { tags: ['Static'], testing: 'New concept', result: 'Keep running', learning: 'Too early to call. Read again Friday.' } }),
     row({ id: 'card_431', num: '431', title: 'The belt that does more than a $150 one', board: 'making', format: 'Video', assignee: 'Riley Chen', due: d(2), art: ART.green }),
     row({ id: 'card_430', num: '430', title: 'Christmas order by ads', board: 'making', format: 'Static', assignee: 'Casey Brooks', due: d(-2), late: true, art: ART.warm, thumb: SHOT }),
     row({ id: 'card_434', num: '434', title: 'Holiday sale images', board: 'review', format: 'Static', assignee: 'Casey Brooks', due: d(1), launch_on: d(3), needs_client: 'ad', client_sent_at: iso(d(-3)), client_due: d(1), versions: 4, open_notes: 2, art: ART.bf }),
@@ -83,6 +126,22 @@ function world() {
         { id: 'n5', who: 'Avery', kind: 'comment', body: '@Sam can you check the buckle on 434-4 before it goes back to the client?', created_at: iso(d(-1), 11), parent_id: null },
         { id: 'n8', who: 'Sam Rivera', kind: 'comment', body: 'The client wants the price bigger on all four. @Casey can you do that today?', created_at: iso(d(-1), 15), edited_at: iso(d(-1), 16), parent_id: null },
       ] },
+    card_483: (() => {
+      const files = CARD483.ads.map((a, i) => ({ id: 'f483_' + (i + 1) + '_1', kind: 'version', ad: '483-' + (i + 1), version: 1, name: `Northlake_483-${i + 1}_4x5_v1.png`, mime: 'image/svg+xml', size: 240000,
+        by: 'Riley Chen', created_at: iso(d(-2), 15), px: '1080 x 1350', url: adPic(a.head, a.sub, a.cta, 1, a.shape), view: adPic(a.head, a.sub, a.cta, 1, a.shape), thumb: adPic(a.head, a.sub, a.cta, 1, a.shape), video: false }))
+        .concat(CARD483.ads.map((a, i) => ({ id: 'i483_' + (i + 1), kind: 'insp', ad: '483-' + (i + 1), version: null, name: a.inspoName, mime: 'image/svg+xml', size: 90000, by: 'Sam Rivera', created_at: iso(d(-13), 10),
+          url: inspoPic(a.inspoName, a.tone), view: inspoPic(a.inspoName, a.tone), thumb: inspoPic(a.inspoName, a.tone), video: false })))
+        .concat([{ id: 'p483_1', kind: 'insp', ad: '', version: null, name: 'Played wedge face.png', mime: 'image/svg+xml', size: 120000, by: 'Riley Chen', created_at: iso(d(0), 9), url: photoPic(), view: photoPic(), thumb: photoPic(), video: false }]);
+      const html = CARD483.ads.reduce((h, a, i) => h + `<h3>483-${i + 1}</h3><p><strong>Headline:</strong> ${a.head}</p><p><strong>Text:</strong> ${a.sub}</p><p><strong>Button:</strong> ${a.cta}</p>`,
+        `<p><strong>Idea:</strong> ${CARD483.idea}</p><h3>Rules</h3><ul>${CARD483.rules.map(r => `<li>${r}</li>`).join('')}</ul>`);
+      return { brief: { v: 2, format: 'Static', sizes: ['Feed 4:5'], html }, files,
+        ads: CARD483.ads.map((a, i) => ({ ad: '483-' + (i + 1), file_id: 'f483_' + (i + 1) + '_1', status: 'review', version: 1, versions: 1, by: null, open: 0 })),
+        comments: [
+          { id: 'n483a', who: 'Riley Chen', kind: 'system', body: 'Uploaded 4 ads.', created_at: iso(d(-2), 15), parent_id: null },
+          { id: 'n483b', who: 'Riley Chen', kind: 'system', body: 'Added a reference: Played wedge face.', created_at: iso(d(0), 9), parent_id: null },
+          { id: 'n483c', who: 'Riley Chen', kind: 'comment', body: '@Sam all four are up. The played face photo is in Inspo and photos if you want it on Ad 1 instead.', created_at: iso(d(0), 9), parent_id: null },
+        ] };
+    })(),
     card_438: { brief: { v: 2, format: 'Carousel', sizes: ['Feed 4:5'], html: '<p><strong>Idea:</strong> Five gifts under $60 for the golfer who has everything, one per card.</p><p><strong>Offer:</strong> Free gift wrap on every order this week.</p><p><strong>Must show:</strong> The Ridge belt, the ball marker set, the travel kit.</p>' },
       files: [], ads: [], comments: [] },
     card_435: { brief: { ...brief('Holiday countdown, three days left.', 'Three days left', 'The Ridge belt sale ends Sunday.'), format: 'Video', sizes: ['Story 9:16'] },
@@ -108,7 +167,7 @@ function sheetOf(id) {
   const c = cardRow(id);
   if (!c) return null;
   const s = world().sheets[id];
-  const card = { ...c, owner: c.assignee || '', share: null, brief_url: null };
+  const card = { ...copy(c), owner: c.assignee || '', share: null, brief_url: null, meta: metaFull(c.meta) };
   if (!s) return { card, brief: { html: '', format: c.format, blank: true }, files: [], comments: [], ads: [], thin: true };
   const out = copy(s);
   out.comments = out.comments.map(mark);
@@ -156,11 +215,16 @@ function settle(id) {
   return all;
 }
 
+/* card v4: the card's own fields, every key present (the worker's cardMeta) */
+const META_KEYS = ['priority', 'angle', 'testing', 'tags', 'watch', 'result', 'learning', 'idea', 'rules', 'ads'];
+const metaFull = m => Object.fromEntries(META_KEYS.map(k => [k, m && m[k] != null ? copy(m[k]) : (['tags', 'watch', 'rules', 'ads'].includes(k) ? [] : '')]));
+/* the board's few card fields (the worker's boardMeta) */
+const boardRow = c => { const m = metaFull(c.meta); const { meta, ...rest } = c; return { ...rest, priority: m.priority, tags: m.tags, watch: m.watch, outcome: m.result, learning: m.learning, ads_planned: m.ads.length }; };
 /** GET /api/production?act= in the sample world. A client gets only its two lists, as the worker answers. */
 export function sampleBoard(act, { client = false } = {}) {
   const w = world();
   const cards = w.cards.filter(c => act === 'all' || c.act_id === act);
-  if (!client) return copy({ cards, today: w.today, synced_at: new Date(Date.now() - 4 * 60e3).toISOString(), team: ['Sam Rivera', 'Riley Chen', 'Casey Brooks', 'Jordan Lee', 'Avery'] });
+  if (!client) return copy({ cards: cards.map(boardRow), today: w.today, synced_at: new Date(Date.now() - 4 * 60e3).toISOString(), team: ['Sam Rivera', 'Riley Chen', 'Casey Brooks', 'Jordan Lee', 'Avery'] });
   const pick = c => ({ id: c.id, num: c.num, title: c.title, format: c.format, thumb: c.thumb, art: c.art, launch_on: c.launch_on });
   return copy({ client: true, today: w.today,
     needs: cards.filter(c => c.needs_client && c.board !== 'live' && c.board !== 'off').map(c => ({ ...pick(c), what: c.needs_client, due: c.client_due || c.due })),
@@ -228,6 +292,30 @@ export async function sampleWrite(name, body = {}) {
   if (name === 'prod.mentionsseen') { w.seen = new Date().toISOString(); return { ok: true, seen_at: w.seen, sample: true }; }
   if (name === 'prod.upload') { if (body.onProgress) await sampleSending(body); return sampleUpload(body); }
   if (name === 'prod.commentedit' || name === 'prod.commentdelete') return sampleComment(name, body);
+  if (name === 'prod.fixed') {
+    for (const sh of Object.values(w.sheets)) { const x = sh.comments.find(y => y.id === body.comment_id); if (x) { x.fixed = body.fixed !== false; x.fixed_by = x.fixed ? ME : null; return { ok: true, sample: true }; } }
+    throw fail('No such note.', 404);
+  }
+  if (name === 'prod.filedelete' || name === 'prod.filekind') {
+    for (const [cid, sh] of Object.entries(w.sheets)) {
+      const f = sh.files.find(x => x.id === body.file_id && !x.deleted);
+      if (!f) continue;
+      if (name === 'prod.filedelete') {
+        sh.files = sh.files.filter(x => x !== f);
+        sh.comments.push({ id: 'n' + Date.now(), who: ME, kind: 'system', body: 'Deleted ' + (f.name || 'a file') + '.', created_at: new Date().toISOString(), parent_id: null });
+        return { ok: true, file_id: f.id, sample: true };
+      }
+      const to = body.kind === 'version' ? 'version' : 'insp';
+      const same = to === 'insp' && f.kind === 'version' && f.ad ? sh.files.filter(x => x.kind === 'version' && x.ad === f.ad) : [f];
+      same.forEach(x => { x.kind = to; });
+      const ad = f.ad;
+      if (to === 'insp') sh.ads = sh.ads.filter(a => a.ad !== ad);
+      else if (!sh.ads.some(a => a.ad === ad)) { const vs = sh.files.filter(x => x.kind === 'version' && x.ad === ad).sort((a, b) => b.version - a.version); sh.ads.push({ ad, file_id: vs[0].id, status: 'review', version: vs[0].version, versions: vs.length, by: null, open: 0 }); sh.ads.sort((x, y) => x.ad.localeCompare(y.ad, undefined, { numeric: true })); }
+      sh.comments.push({ id: 'n' + Date.now(), who: ME, kind: 'system', body: to === 'insp' ? 'Moved ' + (ad || f.name) + ' to Inspo and photos. It is a reference, not an ad.' : 'Put ' + (ad || f.name) + ' back as an ad.', created_at: new Date().toISOString(), parent_id: null });
+      return { ok: true, kind: to, file_ids: same.map(x => x.id), card_id: cid, sample: true };
+    }
+    throw fail('That file is gone.', 404);
+  }
   if (name.startsWith('prod.')) {
     const c = cardRow(body.id), s = w.sheets[body.id];
     if (!c) throw fail('No such card.', 404);
@@ -238,6 +326,14 @@ export async function sampleWrite(name, body = {}) {
       if ('launch_on' in body) c.launch_on = String(body.launch_on || '');
       if ('title' in body) { if (!String(body.title || '').trim()) return { error: 'Name the card.' }; c.title = String(body.title).trim(); }
       if ('format' in body) { if (!['Static', 'Video', 'UGC', 'Carousel'].includes(body.format)) return { error: 'Pick a format.' }; c.format = body.format; if (s) s.brief.format = body.format; }
+      const keys = META_KEYS.filter(k => k in body);
+      if (keys.length) {
+        const ok = { priority: ['', 'High', 'Medium', 'Low'], testing: ['', 'New concept', 'New angle', 'Inside a concept'], result: ['', 'Winner', 'Loser', 'Keep running'] };
+        for (const k of keys) if (ok[k] && !ok[k].includes(body[k] || '')) return { error: 'Pick one from the list.' };
+        c.meta = { ...metaFull(c.meta), ...Object.fromEntries(keys.map(k => [k, copy(body[k] == null ? '' : body[k])])) };
+        const said = keys.map(k => ({ priority: 'Set priority to ' + (c.meta.priority || 'none') + '.', testing: 'Testing: ' + (c.meta.testing || 'none') + '.', result: 'Called it: ' + (c.meta.result || 'none') + '.', angle: 'Set the angle.', learning: 'Wrote the learning.', ads: 'Changed the ads in the brief.' })[k]).filter(Boolean).join(' ');
+        if (said && s) s.comments.push({ id: 'n' + Date.now() + '_' + (w.n = (w.n || 0) + 1), who: ME, kind: 'system', body: said, created_at: new Date().toISOString(), parent_id: null });
+      }
       return { ok: true, sample: true };
     }
     if (name === 'prod.save') {
@@ -248,9 +344,11 @@ export async function sampleWrite(name, body = {}) {
     }
     if (name === 'prod.comment') {
       if (!String(body.body || '').trim()) return { error: 'Write the note first.' };
-      if (s) s.comments.push({ id: 'n' + Date.now() + '_' + (w.n = (w.n || 0) + 1), who: 'Sam Rivera', kind: body.parent_id ? 'reply' : 'comment', body: String(body.body), created_at: new Date().toISOString(), parent_id: body.parent_id || null });
+      const nid = 'n' + Date.now() + '_' + (w.n = (w.n || 0) + 1);
+      if (s) s.comments.push({ id: nid, who: 'Sam Rivera', kind: body.parent_id ? 'reply' : body.file_id ? 'note' : 'comment', body: String(body.body), created_at: new Date().toISOString(), parent_id: body.parent_id || null,
+        file_id: body.file_id || null, shape: body.shape ? copy(body.shape) : null, fixed: false });
       c.open_notes = (c.open_notes || 0) + 1;
-      return { ok: true, mentions: [], sample: true };
+      return { ok: true, id: nid, mentions: [], sample: true };
     }
     if (name === 'prod.send') {
       const what = String(body.what || '');
@@ -328,11 +426,19 @@ function sampleUpload(body) {
   if (!c) throw fail('No such card.', 404);
   if (!/^(image|video)\//.test(String(file.type || ''))) return { error: 'Upload an image or a video.' };
   const s = w.sheets[c.id] || (w.sheets[c.id] = { brief: { v: 2, html: '', format: c.format, sizes: [] }, files: [], ads: [], comments: [] });
+  const pic = (() => { try { return typeof Blob !== 'undefined' && file instanceof Blob && URL.createObjectURL ? URL.createObjectURL(file) : null; } catch { return null; } })();
+  if (q.kind === 'insp') {
+    const r = { id: 'i' + c.num + '_' + (++w.made), kind: 'insp', ad: /^\d{1,4}-\d{1,2}$/.test(String(q.ad || '')) ? String(q.ad) : '', version: null, name: String(file.name || q.name || 'file'), mime: file.type, size: file.size || 0, by: ME,
+      created_at: new Date().toISOString(), url: pic, view: pic, thumb: /^image\//.test(file.type) ? pic : null, video: /^video\//.test(file.type) };
+    s.files.push(r);
+    s.comments.push({ id: 'n' + Date.now(), who: ME, kind: 'system', body: 'Added a reference: ' + r.name + '.', created_at: r.created_at, parent_id: null });
+    return { ok: true, file: copy(r), moved: null, sample: true };
+  }
   const ad = /^\d{1,4}-\d{1,2}$/.test(String(q.ad || '')) ? String(q.ad) : c.num + '-1';
   const version = Math.max(0, ...s.files.filter(f => f.kind === 'version' && f.ad === ad).map(f => f.version || 0)) + 1;
   const prev = s.files.filter(f => f.ad === ad).pop();
   const f = { id: `f${c.num}_${ad.split('-')[1]}_${version}_${++w.made}`, kind: 'version', ad, version, name: String(file.name || q.name || 'file'), mime: file.type, size: file.size || 0, by: ME,
-    created_at: new Date().toISOString(), art: (prev && prev.art) || c.art || null, url: null, thumb: null, video: /^video\//.test(file.type) };
+    created_at: new Date().toISOString(), art: (prev && prev.art) || c.art || null, url: pic, view: pic, thumb: /^image\//.test(file.type) ? pic : null, video: /^video\//.test(file.type) };
   s.files.push(f);
   const a = s.ads.find(x => x.ad === ad);
   if (a) Object.assign(a, { file_id: f.id, version, versions: version, status: 'review', by: null });

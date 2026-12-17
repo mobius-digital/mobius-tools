@@ -28,7 +28,7 @@
 import { boardOf, ensureBoard, readDoc, moveTaskTo, sectionFits } from './asana-brand.js';
 import { makeBrief, asanaUserFor } from './meetings.js';
 import { ROSTER } from './actions.js';
-import { ensureWork, mirrorOn, workRoutes, clientBoard, fileUrl, templateHtml, saveCard, normBrief, markEdit, readyLaunch } from './prodwork.js';
+import { ensureWork, mirrorOn, workRoutes, clientBoard, fileUrl, templateHtml, saveCard, normBrief, markEdit, readyLaunch, cardMeta, mergeMeta, META_KEYS, addComment } from './prodwork.js';
 import { assignedAlert, moveAlert } from './prodalerts.js';
 import { asanaImport } from './asanaimport.js';
 import { frameCopyMap, setFrameCopy } from './framesync.js';
@@ -81,7 +81,15 @@ export function cardOf(r, brands, today) {
     since: String(r.board_at || r.updated_at || r.created_at || '').slice(0, 10), verdict: r.verdict || null, result: r.asana_result || null,
     launch_on: r.launch_on || '', needs_client: r.needs_client || '', approved_by: r.approved_by || null,
     pause: pauseOf({ board_stage: board, paused_on: r.paused_on }, today), off_on: r.off_on || null, live_on: r.live_on || null,
+    /* card v4 (2026-12-16): what the board shows of the card's own fields: priority, tags, and a live card's result and learning */
+    ...boardMeta(r.card_json),
   };
+}
+
+/** The few card fields the board draws (the rest open with the card). */
+export function boardMeta(json) {
+  const m = cardMeta(json);
+  return { priority: m.priority || '', tags: m.tags, watch: m.watch, outcome: m.result || '', learning: m.learning || '', ads_planned: m.ads.length };
 }
 
 export async function listBoard(env, d, { act = 'all' } = {}) {
@@ -92,7 +100,7 @@ export async function listBoard(env, d, { act = 'all' } = {}) {
   if (!ids.length) return { cards: [], live: { shown: 0, total: 0 }, brands: [], team: ROSTER.map(r => r.name), synced_at: null };
   const ph = ids.map((_, i) => `?${i + 1}`).join(', ');
   /* Open cards (Live is Meta's now: a card there spent in 3 days or is on its pause timer), and the newest Off cards. */
-  const COLS_SQL = `id, act_id, num, title, stage, board_stage, board_at, asana_section, asana_url, asset_url, brief_url, brief_text, brief_json, assignee_name, due_on, verdict, asana_result, launch_on, needs_client, approved_by, created_at, updated_at, paused_on, off_on, live_on`;
+  const COLS_SQL = `id, act_id, num, title, stage, board_stage, board_at, asana_section, asana_url, asset_url, brief_url, brief_text, brief_json, assignee_name, due_on, verdict, asana_result, launch_on, needs_client, approved_by, created_at, updated_at, paused_on, off_on, live_on, card_json`;
   const rows = (await env.DB.prepare(`SELECT ${COLS_SQL}
     FROM p_br_batch WHERE act_id IN (${ph}) AND (board_stage IS NULL OR board_stage NOT IN ('done', 'off')) AND (stage != 'done' OR board_stage IN ('live', 'scheduled'))
     ORDER BY CAST(num AS INTEGER) DESC LIMIT 900`).bind(...ids).all()).results || [];
@@ -259,6 +267,19 @@ export async function handleProduction(request, env, url, path, json, d) {
 }
 
 const FORMATS = ['Static', 'Video', 'UGC', 'Carousel'];
+/** The history line for a card field change (only the ones worth a line). */
+export function metaSaid(keys, m) {
+  const out = [];
+  for (const k of keys) {
+    if (k === 'priority') out.push(m.priority ? `Set priority to ${m.priority}.` : 'Cleared the priority.');
+    if (k === 'testing') out.push(m.testing ? `Testing: ${m.testing}.` : 'Cleared what it tests.');
+    if (k === 'result') out.push(m.result ? `Called it: ${m.result}.` : 'Cleared the result.');
+    if (k === 'angle') out.push(m.angle ? 'Set the angle.' : 'Cleared the angle.');
+    if (k === 'learning') out.push(m.learning ? 'Wrote the learning.' : 'Cleared the learning.');
+    if (k === 'ads') out.push('Changed the ads in the brief.');
+  }
+  return out.join(' ');
+}
 const asanaDocOf = async (env, act) => safe((await env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE act_id = ?1 AND line_id = '' AND key = 'asana'`).bind(act).first().catch(() => null))?.data_json, null);
 const rowById = async (env, id) => { const r = await env.DB.prepare(`SELECT * FROM p_br_batch WHERE id = ?1`).bind(String(id || '')).first(); if (!r) throw Object.assign(new Error('No such card.'), { status: 404 }); return r; };
 
@@ -270,8 +291,9 @@ export async function setField(env, d, body, who) {
      It used to fall through to "Nothing to change." for every card, because only the second shape was read. */
   if (body && body.field != null && !(String(body.field) in body)) {
     const key = { owner: 'owner', assignee: 'owner', due: 'due', due_on: 'due', launch: 'launch_on', launch_on: 'launch_on', format: 'format', title: 'title', name: 'title' }[String(body.field).toLowerCase().trim()];
-    if (!key) throw Object.assign(new Error('Pick a field: owner, due, launch, format or title.'), { status: 400 });
-    body = { id: body.id, [key]: body.value == null ? '' : String(body.value).trim() };
+    const mk = META_KEYS.includes(String(body.field).toLowerCase().trim()) ? String(body.field).toLowerCase().trim() : null;
+    if (!key && !mk) throw Object.assign(new Error('Pick a field: owner, due, launch, format, title, priority, angle, testing, tags, watch, result or learning.'), { status: 400 });
+    body = key ? { id: body.id, [key]: body.value == null ? '' : String(body.value).trim() } : { id: body.id, [mk]: body.value };
   }
   const r = await rowById(env, body.id);
   const set = [], vals = [];
@@ -286,6 +308,10 @@ export async function setField(env, d, body, who) {
     set.push('brief_json'); vals.push(JSON.stringify(b));
   }
   if ('title' in body) { const t = clean(body.title, 300); if (!t) throw Object.assign(new Error('Name the card.'), { status: 400 }); set.push('title'); vals.push(t); put.name = `${r.num} - ${t}`; }
+  /* card v4 (2026-12-16): the card's own fields, merged into card_json (Locus only, never Asana) */
+  const metaKeys = META_KEYS.filter(k => k in body);
+  let meta = null;
+  if (metaKeys.length) { const m = mergeMeta(r.card_json, body); meta = m.meta; set.push('card_json'); vals.push(JSON.stringify(meta)); }
   if (!set.length) throw Object.assign(new Error('Nothing to change.'), { status: 400 });
   if (('assignee' in put || 'due_on' in put || 'name' in put) && r.asana_gid && d.asana) {
     if (!(await mirrorOn(env))) asana.why = 'The Asana mirror is off.';
@@ -312,6 +338,10 @@ export async function setField(env, d, body, who) {
   if ('owner' in body && put.assignee && (put.assignee || null) !== (r.assignee_name || null)) {
     const p = assignedAlert(env, d, { id: r.id, act_id: r.act_id, num: r.num, title: 'title' in body ? clean(body.title, 300) : r.title, due_on: 'due' in body ? body.due : r.due_on }, put.assignee, { by: who, was: r.assignee_name });
     if (d.waitUntil) d.waitUntil(p); else await p;
+  }
+  if (meta) {
+    const said = metaSaid(metaKeys, meta);
+    if (said) await addComment(env, d, { id: r.id, body: said, kind: 'system' }, who, null, { quiet: true }).catch(() => {});
   }
   const row = await rowById(env, r.id);
   return { ok: true, card: cardOf(row, await d.listBrands(env), d.centralDate ? d.centralDate() : centralToday()), asana, by: nameOfEmail(who) };

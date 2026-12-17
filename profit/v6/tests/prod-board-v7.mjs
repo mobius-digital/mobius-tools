@@ -131,10 +131,14 @@ await ok('the panel reads top to bottom: head, facts, brief, files, comments, ac
   assert.deepEqual(panelOrder({ canWrite: false }), ['head', 'facts', 'brief', 'files', 'comments']);
   assert.deepEqual(panelOrder({ canWrite: true }), PANEL_ORDER);
   const p = src('pages/creative/panel7.js');
-  assert.match(p, /'Drop files or click to upload'/, 'the one upload place says what it is');
+  /* card v4 (2026-12-16): a drop asks where it goes; the fields read like Asana; Approve and Ask for changes live on
+     the review screen (review7.js) */
+  assert.match(p, /'Where does '/, 'a drop asks: an ad or a reference');
   assert.match(p, /multiple: ''/, 'several files at once');
-  assert.match(p, /'Assigned to'/);
-  assert.match(p, /button\('Approve'/); assert.match(p, /button\('Ask for changes'/);
+  assert.match(p, /row\('Assignee'/);
+  const r7 = src('pages/creative/review7.js');
+  assert.match(r7, /btn\(r\.status === 'approved' \? 'Approved' : 'Approve'/); assert.match(r7, /'Ask for changes'/);
+  for (const n of [...r7.matchAll(/'(prod\.[a-z]+)'/g)].map(m => m[1])) assert.ok(n in WRITES, n);
   for (const n of [...p.matchAll(/'(prod\.[a-z]+)'/g)].map(m => m[1])) assert.ok(n in WRITES, n);
 });
 

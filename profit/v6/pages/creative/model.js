@@ -12,12 +12,12 @@ import { can } from '../../session.js';
 export const COLS = Object.freeze([
   { id: 'brief', label: 'Brief', has: ['brief'] },
   { id: 'making', label: 'Making', has: ['making'] },
-  { id: 'review', label: 'Review', has: ['review'] },
+  { id: 'review', label: 'In review', has: ['review'] },
   { id: 'ready', label: 'Ready', has: ['ready', 'scheduled'] },
   { id: 'live', label: 'Live', has: ['live'] },
 ]);
 /* the stages a person may move a card to by hand. Scheduled, Live and Off follow Meta by themselves. */
-export const MOVES = Object.freeze([['brief', 'Brief'], ['making', 'Making'], ['review', 'Review'], ['ready', 'Ready']]);
+export const MOVES = Object.freeze([['brief', 'Brief'], ['making', 'Making'], ['review', 'In review'], ['ready', 'Ready']]);
 const DONE = ['live', 'off'];
 
 /** The column a card sits in, or null (Off is not drawn). */

@@ -53,6 +53,10 @@ export const WRITES = Object.freeze({
      { id, kind: 'version', name, ad, log: '1' } in the address. */
   'prod.commentedit': W('ah', 'POST', '/api/production/comment/edit'),
   'prod.commentdelete': W('ah', 'POST', '/api/production/comment/delete'),
+  /* card v4 (2026-12-16): a reference deleted, a misfiled ad moved to Inspo and photos (kind insp) or back, a pinned note resolved */
+  'prod.filedelete': W('ah', 'POST', '/api/production/file/delete'),
+  'prod.filekind': W('ah', 'POST', '/api/production/file/kind'),
+  'prod.fixed': W('ah', 'POST', '/api/production/fixed'),
   'prod.mentionsseen': W('ah', 'POST', '/api/production/mentions/seen'),
   /* Production board pass 2026-12-07 (prod-api.md): team alerts read, and the per-brand Frame copy switch */
   'prod.framecopy': W('ah', 'PUT', '/api/production/frame-copy'),

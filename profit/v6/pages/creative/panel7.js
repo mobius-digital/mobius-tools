@@ -22,13 +22,17 @@
 import { h, ic, swap, button, select, skeleton, empty, sheet, toast, confirm, popover, avatar, menuButton, statusDot } from '../../kit.js';
 import { relativeTime } from '../../fmt.js';
 import { briefLines, lineOf, adState, fileOf, isLate } from './model.js';
-import { cardFor, send, why, uploadVersion } from './reads.js';
+import { cardFor, send, why, uploadVersion, uploadRef } from './reads.js';
+import { menu as menu7 } from '../../kit/v7.js';
+import { openReview7, openLightbox7, priorityMark } from './review7.js';
+import { CARD4_CSS } from './card4-css.js';
 import { openLoad } from './load.js';
 import { aiSection, AIPICS_CSS } from './aipics7.js';
 import { addStyles } from '../../kit.js';
 import { mark, said, setParam, query, oldCardLink, approveAllWords, commentWords, plural } from './sheet.js';
 import { panelFields, cardLinks, statusOf, moveChoices, mentionAt, mentionText, FORMATS, shortDay, threads,
-  versionsOf, nextAdName, uploadProblem, dragHasFiles, progressWords, briefEdit, cleanBrief, briefHasBody, splitFeed, panelOrder, dropWords } from './board7-model.js';
+  versionsOf, nextAdName, uploadProblem, dragHasFiles, progressWords, briefEdit, cleanBrief, briefHasBody, splitFeed, panelOrder, dropWords,
+  metaOf, showsResult, adRows, adPill, refsOf, lightboxOf, notesFor, PRIORITIES, TESTING, RESULTS, TAG_IDEAS, resultTone } from './board7-model.js';
 
 /* The brief write. prod.save is the route the current app saves the brief through; the backend source-of-truth
    pass (claude/prod-replace-asana, prod-api.md) keeps that shape, so the panel writes the same body either way. */
@@ -96,12 +100,13 @@ const ICON = { status: 'board', owner: 'users', due: 'calendar', launch: 'clock'
 export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWrite = false, brandName = '', onChange, onMove, at = null } = {}) {
   const box = h('div', { class: 'b7p' }, skeleton('title'), skeleton('row', 5));
   /* editing: the comment being edited; upload: the picker is open; upAd: the ad it goes to; sending: a file in flight */
-  const st = { cur: null, open: true, ad: 0, asking: null, askText: {}, note: '', loadAt: 0, at, editing: null, editText: '', upload: false, upAd: '', sending: null };
+  const st = { cur: null, open: true, ad: 0, asking: null, askText: {}, note: '', loadAt: 0, at, editing: null, editText: '', upload: false, upAd: '', sending: null, exp: null, editAd: null, editMeta: null, gone: new Set() };
   setParam('card', card.id);
   /* AI pictures (aipics7.js): built once, re-appended under the brief on each repaint so its state survives */
   addStyles('aipics7', AIPICS_CSS);
+  addStyles('card4', CARD4_CSS);
   const ai = aiSection({ id: card.id, act: act || card.act_id, canWrite, onChange });
-  const sh = sheet({ title: 'Card ' + (card.num || ''), body: box, width: 820,
+  const sh = sheet({ title: [brandName || card.brand, card.num ? '#' + card.num : ''].filter(Boolean).join(' \u00b7 ') || 'Card', body: box, width: 820,
     onClose: () => { st.open = false; if (!st.leaving && query().get('card') === card.id) setParam('card', null); } });
   if (sh.el) sh.el.classList.add('b7p-sheet');
   sh.leave = () => { st.leaving = true; sh.close(true); };
@@ -140,9 +145,18 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
       if (!dragHasFiles(e)) return;
       e.preventDefault(); box.classList.remove('b7p-dropping');
       const fs = [...((e.dataTransfer && e.dataTransfer.files) || [])];
-      if (fs.length) uploadAll(fs, target());
+      if (fs.length) whereTo(fs);
     });
   }
+  /* a pasted picture asks where it goes too (not while typing) */
+  const onPaste = e => {
+    if (!st.open) { document.removeEventListener('paste', onPaste); return; }
+    const a = document.activeElement;
+    if (!canWrite || !st.cur || (a && (/INPUT|TEXTAREA/.test(a.tagName) || a.isContentEditable))) return;
+    const fs = [...((e.clipboardData && e.clipboardData.files) || [])];
+    if (fs.length) { e.preventDefault(); whereTo(fs); }
+  };
+  document.addEventListener('paste', onPaste);
   /* several files: the first goes where the menu says, each next one becomes a new ad (named after the newest read) */
   async function uploadAll(files, firstAd) {
     if (st.sending) { toast('One upload at a time. Wait for this one to finish.'); return; }
@@ -155,6 +169,34 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
       ok = await upload(f, nextAdName(st.cur, (st.cur && st.cur.card && st.cur.card.num) || card.num));
     }
     st.queue = [];
+  }
+  /* card v4: a drop or a paste asks where it goes: the next version of one ad, or a reference (never an ad) */
+  function whereTo(files) {
+    const anchor = box.querySelector('#c4-ads h3') || box.querySelector('.b7p-title') || box;
+    const rows = adRows(st.cur, card);
+    const one = files[0] && files[0].name ? files[0].name : 'the file';
+    menu7(anchor, { title: 'Where does ' + (files.length > 1 ? 'this go' : one) + '?', note: files.length > 1 ? plural(files.length, 'file') + '. The first goes where you pick; the rest each become a new ad.' : '', items: [
+      ...rows.map(r => ({ label: r.label + (r.made ? ', becomes v' + (r.versions + 1) : ', its first version'), note: r.head ? r.head.slice(0, 60) : '', onPick: () => uploadAll(files, r.ad) })),
+      { label: 'A new ad, ' + adLabel2(nextAdName(st.cur, (st.cur.card || {}).num || card.num)), onPick: () => uploadAll(files, nextAdName(st.cur, (st.cur.card || {}).num || card.num)) },
+      { label: 'A reference', note: 'Inspo or a photo to work from. It never becomes an ad.', onPick: () => refsUp(files, '') },
+    ] });
+  }
+  const adLabel2 = ad => 'Ad ' + (String(ad).split('-')[1] || '');
+  /* references go up one by one as kind insp: never an ad, never a move, nobody pinged */
+  async function refsUp(files, ad) {
+    if (st.sending) { toast('One upload at a time. Wait for this one to finish.'); return; }
+    for (const f of files) {
+      const bad = uploadProblem(f);
+      if (bad) { toast(bad, { tone: 'bad' }); return; }
+      const ctrl = new AbortController();
+      st.sending = { ad: 'a reference', name: f.name || 'file', sent: 0, total: f.size || 0, ctrl }; paint();
+      try { await uploadRef(id, f, ad, { onProgress: p => { if (st.sending && st.sending.ctrl === ctrl) { st.sending.sent = p.sent; st.sending.total = p.total; showProgress(); } }, signal: ctrl.signal }); }
+      catch (e) { st.sending = null; paint(); toast(e && e.cancelled ? 'Upload cancelled. Nothing was kept.' : why(e), { tone: e && e.cancelled ? null : 'bad' }); return; }
+      st.sending = null;
+    }
+    await reread();
+    if (onChange) { try { await onChange(); } catch {} }
+    toast(said(files.length > 1 ? plural(files.length, 'reference') + ' added. Nothing moved, nobody pinged.' : 'Reference added. Nothing moved, nobody pinged.'), { tone: 'good' });
   }
   async function upload(file, ad) {
     const bad = uploadProblem(file);
@@ -213,21 +255,27 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     }
   }
 
+  /* what the card waits on, in words (the prototype's next step line) */
+  function nextStep(s, c, waiting) {
+    const rows = adRows(s, c), todo = rows.filter(r => !r.made).length;
+    const fix = rows.reduce((n, r) => n + (r.made ? notesFor(s, r.ad).filter(x => !x.fixed && x.pinned).length : 0), 0);
+    const who = c.owner || c.assignee || 'the maker';
+    if (c.board === 'review') return waiting.length ? plural(waiting.length, 'ad') + ' waiting on review' : 'Every ad reviewed';
+    if (c.board === 'making') return fix ? plural(fix, 'note') + ' to fix, with ' + who : todo ? plural(todo, 'ad') + ' still to make, with ' + who : 'Made. Upload sends it to review.';
+    if (c.board === 'brief') return rows.length ? 'Brief written, nothing made yet' : 'Write the brief and its ads';
+    if (c.board === 'ready' || c.board === 'scheduled') return 'Every ad approved';
+    if (c.board === 'live') return 'Live in Meta';
+    return '';
+  }
   /* ---------- the action strip: what to do next (2026-12-07: the status moved into the facts row) ---------- */
   function bar(s, c) {
     const ads = s.ads || [];
     const waiting = ads.filter(a => a.status === 'review' || !a.status);
-    const check = button(waiting.length ? 'Review ' + waiting.length : 'See the files', { kind: waiting.length && canWrite ? 'primary' : 'secondary', size: 'sm', icon: 'check',
-      title: waiting.length ? plural(waiting.length, 'ad') + ' wait for a yes' : 'See the files', onClick: () => {
-        const i = ads.findIndex(a => a.status === 'review' || !a.status);
-        st.ad = i >= 0 ? i : 0; paint();
-        const el = box.querySelector('#b7p-ads'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      } });
-    /* Upload goes to the one drop zone (it is always open in Files); the button only takes you there */
-    const update = canWrite ? button('Upload', { size: 'sm', icon: 'arrow-up', title: 'Upload a file: a new version of an ad, or a new ad', onClick: () => {
-      const el = box.querySelector('#b7p-ads'); if (el) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      const z = box.querySelector('.b7p-drop input'); if (z) setTimeout(() => z.focus({ preventScroll: true }), 250);
-    } }) : null;
+    /* the next step, in words, then its one button (card v4): Review ads opens the review screen on the first ad waiting */
+    const next = nextStep(s, c, waiting);
+    const check = ads.length ? button(waiting.length ? 'Review ads (' + waiting.length + ')' : 'See the ads', { kind: waiting.length && canWrite && c.board === 'review' ? 'primary' : 'secondary', size: 'sm', icon: 'eye',
+      title: waiting.length ? plural(waiting.length, 'ad') + ' wait for a yes' : 'See the ads full size', onClick: () => openRev(((waiting[0] || ads[0]) || {}).ad) }) : null;
+    const update = null;
     const loadB = canWrite && c.board === 'ready' ? button('Load into Meta', { kind: 'primary', size: 'sm', icon: 'meta', onClick: () => {
       if (Date.now() - st.loadAt < 1500) return;
       st.loadAt = Date.now();
@@ -253,7 +301,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     }
     for (const l of cardLinks(s, c)) items.push({ label: 'Open ' + l.label.toLowerCase(), icon: 'external', onPick: () => window.open(l.url, '_blank', 'noopener') });
     items.push({ label: 'Open in the current app', icon: 'external', onPick: () => window.open(oldCardLink(act, id), '_blank', 'noopener') });
-    return h('div', { class: 'b7p-acts', role: 'toolbar', 'aria-label': 'Card actions' }, check, update, h('span', { class: 'sp', style: { flex: '1' } }), loadB,
+    return h('div', { class: 'b7p-acts', role: 'toolbar', 'aria-label': 'Card actions' }, h('span', { class: 'c4-next' }, next), h('span', { class: 'sp', style: { flex: '1' } }), check, update, loadB,
       menuButton('More actions', items, { iconOnly: true, size: 'sm' }));
   }
   /* the status as a pill that opens Move to (a card Meta moves shows its status, no menu) */
@@ -289,80 +337,247 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
     const fmt = (s.brief && s.brief.format) || c.format || '';
     const dot = () => h('span', { class: 'sep', 'aria-hidden': 'true' }, '·');
     return h('div', { class: 'b7p-head' },
-      h('div', { class: 'b7p-crumb' }, h('b', null, brandName || c.brand || 'Brand'), fmt ? [dot(), h('span', null, fmt)] : null, mark(c, today)),
+      h('div', { class: 'b7p-crumb' }, fmt ? h('span', null, fmt) : null, mark(c, today)),
       ta);
   }
 
-  /* ---------- 2. where it stands: status, owner, due in one row; goes live and type beside them ---------- */
+  /* ---------- 2. the card's fields, like an Asana task: one click each (card v4, 2026-12-16) ----------
+     Status, Assignee, Due date (late in red), Priority (a neutral 3-bar mark), Angle, Testing, Type, Goes live (on a Ready
+     card), Result and Learning (once Live, or once set), Tags, Watching. Each writes prod.field, so it lands in the Change Log. */
   function fields(s, c) {
-    const rows = panelFields(s, c, { brandName });
-    const names = [...new Set([...team, ...rows.filter(r => r.key === 'owner').map(r => r.value)].filter(Boolean))];
-    const out = h('div', { class: 'b7p-facts', role: 'group', 'aria-label': 'Status, owner and dates' });
-    for (const r of rows) {
-      if (r.key === 'brand') continue;      // the brand is in the line above the name
-      let val;
-      if (r.key === 'status') val = statusPill(c);
-      else if (!canWrite || !r.edit) val = h('span', { class: 'ro' }, r.key === 'due' || r.key === 'launch' ? (shortDay(r.value) || 'No date') : r.value || 'Not set');
-      else if (r.edit === 'owner') {
-        val = select({ label: 'Owner', value: r.value, options: [{ value: '', label: 'Nobody yet' }, ...names.map(n => ({ value: n, label: n }))], size: 'sm',
-          onChange: v => run(null, 'prod.field', { id, owner: v }, v ? v + ' has it now.' : 'Nobody has it now.') });
-      } else if (r.edit === 'format') {
-        val = select({ label: 'Type', value: FORMATS.includes(r.value) ? r.value : '', placeholder: 'Pick a type', options: FORMATS.map(f => ({ value: f, label: f })), size: 'sm',
-          onChange: v => run(null, 'prod.field', { id, format: v }, 'Type set to ' + v + '.') });
-      } else {
-        const key = r.edit;
-        const inp = h('input', { type: 'date', class: 'b7p-date', value: r.value || '', 'aria-label': r.label });
-        inp.addEventListener('change', () => { if (inp.value !== (r.value || '')) run(null, 'prod.field', { id, [key]: inp.value }, inp.value ? r.label + ' ' + shortDay(inp.value) + '.' : r.label + ' cleared.'); });
-        val = [inp, r.key === 'due' && isLate(c) ? statusDot('bad', 'Late') : null];
-      }
-      out.append(h('div', { class: 'b7p-fact' + (r.key === 'status' || r.key === 'owner' || r.key === 'due' ? ' main' : '') }, h('span', { class: 'k' }, r.label === 'Owner' ? 'Assigned to' : r.label), h('span', { class: 'v' }, val)));
+    const m = metaOf(s, c);
+    const names = [...new Set([...team, c.owner || c.assignee || ''].filter(Boolean))];
+    const grid = h('div', { class: 'c4-fields', role: 'group', 'aria-label': 'Card fields' });
+    const row = (k, v, cls = '') => grid.append(h('span', { class: 'c4-fk' }, k), h('div', { class: 'c4-fvw' + (cls ? ' ' + cls : '') }, v));
+    const fv = (kids, { label, onClick, wrap = false, cls = '' } = {}) => {
+      const b = h(canWrite ? 'button' : 'span', { type: canWrite ? 'button' : null, class: 'c4-fv' + (wrap ? ' wrap' : '') + (cls ? ' ' + cls : '') + (canWrite ? '' : ' ro'), 'aria-label': canWrite ? label : null, 'aria-haspopup': canWrite && onClick && !wrap ? 'menu' : null }, kids);
+      if (canWrite && onClick) b.addEventListener('click', () => onClick(b));
+      return b;
+    };
+    const setM = (key, v, ok) => run(null, 'prod.field', { id, [key]: v }, ok);
+    const quiet = t => h('span', { class: 'c4-ph' }, t);
+    row('Status', statusPill(c));
+    const owner = c.owner || c.assignee || '';
+    row('Assignee', fv([owner ? photoOf(owner, photos, 20) : null, owner || quiet('Nobody yet')], { label: 'Assignee, ' + (owner || 'nobody'), onClick: b => menu7(b, { title: 'Who is making it', items: [
+      ...names.map(n => ({ label: n, checked: n === owner, onPick: () => n !== owner && run(null, 'prod.field', { id, owner: n }, n + ' has it now.') })),
+      { label: 'Nobody yet', checked: !owner, onPick: () => owner && run(null, 'prod.field', { id, owner: '' }, 'Nobody has it now.') }] }) }));
+    /* the due date: the date field opens the calendar; a late card says so in red, in words */
+    const late = isLate(c) && c.due ? Math.max(1, Math.round((Date.parse(today + 'T12:00:00Z') - Date.parse(c.due + 'T12:00:00Z')) / 864e5)) : 0;
+    const dueText = c.due ? shortDay(c.due) : '';
+    if (canWrite) {
+      const inp = dateBehind(c.due || '', v => { if (v !== (c.due || '')) run(null, 'prod.field', { id, due: v }, v ? 'Due ' + shortDay(v) + '.' : 'Due date cleared.'); });
+      const b = fv([dueText || quiet('Add a date'), late ? h('span', { class: 'c4-late' }, late + (late === 1 ? ' day late' : ' days late')) : null], { label: 'Due date, ' + (dueText || 'none') + (late ? ', ' + late + ' days late' : '') + '. Change', cls: late ? 'late' : '', onClick: () => openPicker(inp) });
+      b.removeAttribute('aria-haspopup');
+      row('Due date', h('span', { class: 'c4-datew' }, b, inp));
+    } else row('Due date', h('span', { class: 'c4-fv ro' + (late ? ' late' : '') }, dueText ? dueText + (late ? ', ' + late + ' days late' : '') : 'No date'));
+    row('Priority', fv(m.priority ? [priorityMark(m.priority), m.priority] : quiet('None'), { label: 'Priority, ' + (m.priority || 'none'), onClick: b => menu7(b, { title: 'Priority', items: [
+      ...PRIORITIES.map(p => ({ label: p, checked: p === m.priority, onPick: () => p !== m.priority && setM('priority', p, 'Priority ' + p + '.') })),
+      { label: 'None', checked: !m.priority, onPick: () => m.priority && setM('priority', '', 'Priority cleared.') }] }) }));
+    row('Angle', textField(m, 'angle', 'Add the angle: awareness, then the reason to buy', 'Angle'));
+    row('Testing', fv(m.testing || quiet('Pick one'), { label: 'Testing, ' + (m.testing || 'not set'), onClick: b => menu7(b, { title: 'Testing', items: TESTING.map(t => ({ label: t.id, note: t.note, checked: t.id === m.testing, onPick: () => t.id !== m.testing && setM('testing', t.id, 'Testing: ' + t.id + '.') })) }) }));
+    const fmt = (s.brief && s.brief.format) || c.format || '';
+    row('Type', fv(fmt || quiet('Pick a type'), { label: 'Type, ' + (fmt || 'not set'), onClick: b => menu7(b, { title: 'Type', items: FORMATS.map(f => ({ label: f, checked: f === fmt, onPick: () => f !== fmt && run(null, 'prod.field', { id, format: f }, 'Type set to ' + f + '.') })) }) }));
+    if (c.board === 'ready' || c.board === 'scheduled' || c.launch_on) {
+      if (canWrite) {
+        const li = dateBehind(c.launch_on || '', v => { if (v !== (c.launch_on || '')) run(null, 'prod.field', { id, launch_on: v }, v ? 'Goes live ' + shortDay(v) + '.' : 'Launch date cleared.'); });
+        const b = fv(c.launch_on ? shortDay(c.launch_on) : quiet('Add a date'), { label: 'Goes live, ' + (c.launch_on ? shortDay(c.launch_on) : 'no date') + '. Change', onClick: () => openPicker(li) });
+        b.removeAttribute('aria-haspopup');
+        row('Goes live', h('span', { class: 'c4-datew' }, b, li));
+      } else row('Goes live', h('span', { class: 'c4-fv ro' }, shortDay(c.launch_on) || 'No date'));
     }
-    return out;
+    if (showsResult(c, m)) {
+      row('Result', fv(m.result ? h('span', { class: 'c4-res ' + resultTone(m.result) }, m.result) : quiet('Not called yet'), { label: 'Result, ' + (m.result || 'not called'), onClick: b => menu7(b, { title: 'Result', items: [
+        ...RESULTS.map(r => ({ label: r, checked: r === m.result, onPick: () => r !== m.result && setM('result', r, m.learning ? 'Result saved.' : 'Result saved. Add the learning so the next brief can use it.') })),
+        { label: 'Not called yet', checked: !m.result, onPick: () => m.result && setM('result', '', 'Result cleared.') }] }) }));
+      row('Learning', textField(m, 'learning', 'What did this teach us? Numbers first.', 'Learning'));
+    }
+    const tagList = [...new Set([...m.tags, ...TAG_IDEAS])];
+    row('Tags', [...m.tags.map(t => h('span', { class: 'c4-tag' }, t)), canWrite ? fv(m.tags.length ? 'Edit' : quiet('Add tags'), { label: 'Edit tags', cls: 'add', onClick: b => menu7(b, { title: 'Tags', multi: true, items: tagList.map(t => ({ label: t, checked: m.tags.includes(t), onPick: () => setM('tags', m.tags.includes(t) ? m.tags.filter(x => x !== t) : [...m.tags, t], 'Tags saved.') })) }) }) : (m.tags.length ? null : quiet('None'))], 'tags');
+    const people = [...new Set([...team, ...m.watch].filter(Boolean))];
+    row('Watching', fv(m.watch.length ? [...m.watch.slice(0, 3).map(n => photoOf(n, photos, 20)), m.watch.map(n => String(n).split(/\s+/)[0]).join(', ')] : quiet('Nobody'), { label: 'Watching, ' + (m.watch.join(', ') || 'nobody'), onClick: b => menu7(b, { title: 'Watchers get every update', multi: true, items: people.map(n => ({ label: n, checked: m.watch.includes(n), onPick: () => setM('watch', m.watch.includes(n) ? m.watch.filter(x => x !== n) : [...m.watch, n], m.watch.includes(n) ? n + ' stopped watching.' : n + ' is watching.') })) }) }));
+    return grid;
+  }
+  /* a date shown in words ("Dec 4"), the browser's own picker behind it */
+  function dateBehind(value, onPick) {
+    const inp = h('input', { type: 'date', class: 'c4-datein', value, tabindex: '-1', 'aria-hidden': 'true' });
+    inp.addEventListener('change', () => onPick(inp.value));
+    return inp;
+  }
+  function openPicker(inp) { try { inp.showPicker(); } catch { inp.focus(); inp.click(); } }
+  /* a one-line field you edit in place: click, type, Enter saves, Escape leaves it */
+  function textField(m, key, ph, label) {
+    if (st.editMeta === key && canWrite) {
+      const ta = h('textarea', { class: 'c4-ta', rows: '2', 'aria-label': label, maxlength: key === 'angle' ? '300' : '600', placeholder: ph });
+      ta.value = m[key] || '';
+      const stop = () => { st.editMeta = null; paint(); };
+      const save = () => { const v = ta.value.replace(/\s+/g, ' ').trim(); st.editMeta = null; if (v === (m[key] || '')) { paint(); return; } run(null, 'prod.field', { id, [key]: v }, label + ' saved.'); };
+      ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); } });
+      ta.addEventListener('blur', () => { if (st.editMeta === key) save(); });
+      setTimeout(() => { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }, 20);
+      return ta;
+    }
+    const b = h(canWrite ? 'button' : 'span', { type: canWrite ? 'button' : null, class: 'c4-fv wrap' + (canWrite ? '' : ' ro'), 'aria-label': canWrite ? label + ': ' + (m[key] || 'not set') + '. Edit' : null }, m[key] ? m[key] : h('span', { class: 'c4-ph' }, canWrite ? ph : 'Not set'));
+    if (canWrite) b.addEventListener('click', () => { st.editMeta = key; paint(); });
+    return b;
   }
 
-  /* ---------- 4. files: one drop zone, the ads, a big preview, versions, approve or ask for changes ---------- */
-  function adsBlock(s) {
-    const ads = s.ads || [];
-    const sec = h('section', { id: 'b7p-ads', class: 'b7p-sec', 'aria-label': 'Files' }, h('h3', null, 'Files', ads.length ? h('span', { class: 'n' }, plural(ads.length, 'ad')) : null));
-    if (canWrite) sec.append(picker(s));
-    if (!ads.length) { if (!canWrite) sec.append(h('p', { class: 'b7p-quiet' }, 'No files yet.')); return sec; }
-    st.ad = Math.min(st.ad, ads.length - 1);
-    if (ads.length > 1) sec.append(h('div', { class: 'b7p-files', role: 'group', 'aria-label': 'Ads on this card' }, ads.map((a, i) => {
-      const f = fileOf(s, a) || {}, t = adState(a);
-      const b = h('button', { type: 'button', class: 'b7p-file', 'aria-pressed': String(i === st.ad), 'aria-label': 'Ad ' + a.ad + ', ' + t[1] },
-        thumb({ src: f.thumb || (f.video ? null : f.url), art: f.art, video: !!f.video, alt: 'Ad ' + a.ad }),
-        h('span', { class: 'cap' }, h('b', null, a.ad || String(i + 1)), statusDot(t[0], t[1])));
-      b.addEventListener('click', () => { st.ad = i; st.asking = null; paint(); });
-      return b;
-    })));
-    const ad = ads[st.ad], f = fileOf(s, ad) || {}, t = adState(ad);
-    const lines = briefLines(s.brief && s.brief.html);
-    const word = (label, re) => { const x = lineOf(lines, re); return x ? h('div', { class: 'kv' }, h('span', { class: 'k' }, label), h('span', null, x)) : null; };
-    const full = f.view || f.url;
-    const big = h('div', { class: 'b7p-preview' + (f.video ? ' video' : '') },
-      f.video && f.url ? h('video', { src: f.url, poster: f.thumb || null, controls: '', preload: 'metadata', playsinline: '', 'aria-label': 'Ad ' + ad.ad }) : thumb({ src: f.url || f.thumb, art: f.art, video: !!f.video, alt: 'Ad ' + (ad.ad || '') }),
-      full ? h('a', { class: 'b7p-full', href: full, target: '_blank', rel: 'noopener', 'aria-label': 'Open ad ' + (ad.ad || '') + ' full size' }, ic('external')) : null);
-    sec.append(h('div', { class: 'b7p-ad' }, big,
-      h('div', { class: 'b7p-adside' },
-        h('div', { class: 'row' }, h('b', { class: 'ad' }, 'Ad ' + (ad.ad || '')), statusDot(t[0], t[1])),
-        h('p', { class: 'b7p-quiet' }, 'Version ' + (ad.version || 1) + (ad.versions > 1 ? ' of ' + ad.versions : '') + (f.created_at ? ', ' + relativeTime(f.created_at) : '') + (f.name ? ' · ' + f.name : '')),
-        word('Headline', /headline/i), word('Text', /^(text|primary|copy)/i),
-        canWrite ? adActs(s, ad) : null, versions(s, ad))));
+  /* ---------- 3b. Inspo and photos: references, never ads. Click one to see it big; delete with Undo ---------- */
+  function refsBlock(s, c) {
+    const refs = refsOf(s, c).filter(r => !st.gone.has(r.key));
+    const lb = lightboxOf(refs);
+    const tiles = refs.map(r => {
+      const open = h('button', { type: 'button', class: 'c4-ref', 'aria-label': r.title + ', ' + (r.kind === 'inspo' ? 'layout inspo' : 'photo to use') + (r.src ? ', open big' : ', open the link') },
+        h('span', { class: 'im' + (r.thumb ? '' : ' none') }, r.thumb ? h('img', { src: r.thumb, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', draggable: 'false' }) : ic('link')),
+        h('b', null, r.title), h('span', { class: 'k' }, r.kind === 'inspo' ? 'Inspo' : 'Photo to use'));
+      open.addEventListener('click', () => {
+        if (r.src) openLightbox7(lb, r.key, { canDelete: x => canWrite && !!x.file, onDelete: x => dropRef(x) });
+        else if (r.link) window.open(r.link, '_blank', 'noopener');
+      });
+      const del = canWrite && r.file ? h('button', { type: 'button', class: 'c4-refx', 'aria-label': 'Delete ' + r.title }, ic('close')) : null;
+      if (del) del.addEventListener('click', () => dropRef(r));
+      return h('div', { class: 'c4-refw' }, open, del);
+    });
+    if (canWrite) {
+      const input = h('input', { type: 'file', accept: 'image/*,video/*', multiple: '', class: 'c4-filein', tabindex: '-1', 'aria-hidden': 'true' });
+      input.addEventListener('change', () => { const fs = [...(input.files || [])]; input.value = ''; if (fs.length) refsUp(fs, ''); });
+      const add = h('button', { type: 'button', class: 'c4-ref add', 'aria-label': 'Add inspo or a photo. It never becomes an ad.' }, h('span', { class: 'im' }, ic('plus')), h('b', null, 'Add inspo or a photo'), h('span', { class: 'k' }, 'Never becomes an ad'));
+      add.addEventListener('click', () => input.click());
+      tiles.push(h('div', { class: 'c4-refw' }, add, input));
+    }
+    if (!tiles.length) return null;
+    return h('div', { class: 'c4-refs' }, h('h4', null, 'Inspo and photos', h('span', null, lb.length ? 'Click one to see it big' : '')), h('div', { class: 'c4-refgrid' }, tiles));
+  }
+  /* delete with Undo: hidden at once, the delete is sent only once the Undo has gone (8 seconds) */
+  function dropRef(r) {
+    if (!r || !r.file) return;
+    st.gone.add(r.key); paint();
+    let undone = false;
+    toast(r.title + ' deleted.', { undo: () => { undone = true; st.gone.delete(r.key); paint(); }, ms: 8000 });
+    setTimeout(async () => {
+      if (undone) return;
+      try { await send('prod.filedelete', { file_id: r.file.id }); if (st.open) await reread(); }
+      catch (e) { st.gone.delete(r.key); paint(); toast(why(e), { tone: 'bad' }); }
+    }, 8600);
+  }
+
+  /* ---------- 4. the ads as subtask rows: thumbnail, name, headline, status, who, due, menu; a row opens its spec ---------- */
+  function adsBlock(s, c) {
+    const rows = adRows(s, c);
+    const ok = rows.filter(r => r.status === 'approved').length;
+    const sec = h('section', { id: 'c4-ads', class: 'b7p-sec', 'aria-label': 'Ads' },
+      h('h3', null, 'Ads', rows.length ? h('span', { class: 'n' }, ok + ' of ' + rows.length + ' approved') : null));
+    if (st.sending) sec.append(picker(s));
+    if (!rows.length) sec.append(h('p', { class: 'b7p-quiet' }, canWrite ? 'No ads yet. Add one below, or drop its file on the card.' : 'No ads yet.'));
+    const list = h('div', { class: 'c4-rows', role: 'list' }, rows.map(r => adRow(s, c, r)));
+    sec.append(list);
+    if (canWrite) {
+      const add = h('button', { type: 'button', class: 'c4-addrow' }, ic('plus'), 'Add an ad');
+      add.addEventListener('click', () => {
+        const m = metaOf(s, c), next = nextAdName({ ads: rows }, (s.card && s.card.num) || card.num);
+        const ads = [...m.ads, { ad: next, head: '', sub: '', cta: '', vis: '', els: '', inspo: '', owner: c.owner || c.assignee || '', due: c.due || '' }];
+        st.exp = next; st.editAd = next;
+        run(null, 'prod.field', { id, ads }, adLabel2(next) + ' added. Write what it should say.');
+      });
+      sec.append(add);
+    }
     return sec;
   }
-  /* the ad's versions, newest first: v2 (on screen), who uploaded it and when; a link opens the file */
-  function versions(s, ad) {
-    const vs = versionsOf(s, ad);
-    if (!vs.length) return null;
-    return h('div', { class: 'b7p-vers' }, h('div', { class: 'cap' }, 'Versions'), h('ol', null, vs.map(f => h('li', { class: f.current ? 'cur' : '' },
-      h('b', null, 'v' + (f.version || 1)),
-      h('span', null, f.by || 'Someone'),
-      f.created_at ? h('time', { datetime: f.created_at }, relativeTime(f.created_at)) : null,
-      f.current ? h('span', { class: 'now' }, 'On screen') : null,
-      (f.view || f.url) ? h('a', { href: f.view || f.url, target: '_blank', rel: 'noopener', 'aria-label': 'Open v' + (f.version || 1) }, ic('external')) : null))));
+  function fileInput(onPick) {
+    const input = h('input', { type: 'file', accept: 'image/*,video/*', class: 'c4-filein', tabindex: '-1', 'aria-hidden': 'true' });
+    input.addEventListener('change', () => { const f = (input.files || [])[0]; input.value = ''; if (f) onPick(f); });
+    return input;
   }
-  /* the one place to upload: "Drop files or click to upload", where it goes underneath (the whole pop-up takes a
-     drop too). Several files at once: the first goes where the menu says, the rest each become a new ad. */
+  function adRow(s, c, r) {
+    const notes = r.made ? notesFor(s, r.ad) : [];
+    const open = notes.filter(n => !n.fixed).length;
+    const pill = adPill(r, open);
+    const x = st.exp === r.ad;
+    const input = canWrite ? fileInput(f => uploadAll([f], r.ad)) : null;
+    const f = r.file || {};
+    const pic = r.made
+      ? h('button', { type: 'button', class: 'c4-pic', 'aria-label': 'Review ' + r.label }, thumb({ src: f.thumb || (f.video ? null : f.url), art: f.art, video: !!f.video, alt: '' }))
+      : h(canWrite ? 'button' : 'span', { type: canWrite ? 'button' : null, class: 'c4-pic none', 'aria-label': canWrite ? 'Upload ' + r.label : null }, ic(canWrite ? 'plus' : 'image'));
+    if (r.made) pic.addEventListener('click', () => openRev(r.ad));
+    else if (canWrite) pic.addEventListener('click', () => input.click());
+    const tt = h('button', { type: 'button', class: 'c4-tt', 'aria-expanded': String(x), 'aria-label': r.label + (r.head ? ', ' + r.head : '') + (x ? ', hide the spec' : ', show the spec') },
+      h('span', { class: 'n' }, r.label), h('span', { class: 'hd' + (r.head ? '' : ' none') }, r.head || 'No headline yet'));
+    tt.addEventListener('click', () => { st.exp = x ? null : r.ad; if (x && st.editAd === r.ad) st.editAd = null; paint(); });
+    const items = [];
+    if (r.made) items.push({ label: 'Open to review', icon: 'eye', onPick: () => openRev(r.ad) });
+    if (canWrite) {
+      items.push({ label: r.made ? 'Upload v' + (r.versions + 1) : 'Upload the first version', icon: 'arrow-up', onPick: () => input.click() });
+      items.push({ label: 'Edit the copy', icon: 'edit', onPick: () => { st.exp = r.ad; st.editAd = r.ad; paint(); } });
+      if (r.made) items.push({ label: 'This is a reference, not an ad', icon: 'image', onPick: () => toRef(r) });
+      if (!r.made) items.push({ label: 'Remove from the brief', icon: 'close', danger: true, onPick: () => removeAd(s, c, r) });
+    }
+    const who = r.owner ? h('span', { class: 'c4-who', title: r.owner }, String(r.owner).split(/\s+/)[0]) : h('span', { class: 'c4-who none' }, 'Nobody');
+    const line = h('div', { class: 'c4-r1' }, pic, tt,
+      h('span', { class: 'c4-pill ' + pill.tone }, pill.tone === 'good' ? ic('check') : null, pill.text),
+      who, h('span', { class: 'c4-due' }, r.due ? shortDay(r.due) : ''),
+      items.length ? menuButton(r.label + ' options', items, { iconOnly: true, size: 'sm' }) : h('span'), input);
+    return h('div', { class: 'c4-row' + (x ? ' x' : ''), role: 'listitem' }, line, x ? (st.editAd === r.ad && canWrite ? adEditor(s, c, r) : adSpecEl(s, r)) : null);
+  }
+  function adSpecEl(s, r) {
+    const sp = r.spec || {};
+    const kv = (k, v) => (v ? h('div', { class: 'c4-kv' }, h('b', null, k), h('span', null, v)) : null);
+    const insp = refsOf(s, card).find(x => x.kind === 'inspo' && x.ad === r.ad);
+    const lb = lightboxOf(refsOf(s, card));
+    let inspEl = null;
+    if (insp && insp.src) { inspEl = h('button', { type: 'button', class: 'c4-inl' }, insp.thumb ? h('img', { src: insp.thumb, alt: '' }) : null, 'Layout inspo'); inspEl.addEventListener('click', () => openLightbox7(lb, insp.key, { canDelete: x => canWrite && !!x.file, onDelete: x => dropRef(x) })); }
+    else if (sp.inspo) inspEl = h('a', { class: 'c4-inl', href: sp.inspo, target: '_blank', rel: 'noopener' }, 'Layout inspo', ic('external'));
+    const f = r.file;
+    const edit = canWrite ? button('Edit', { kind: 'ghost', size: 'sm', icon: 'edit', onClick: () => { st.editAd = r.ad; paint(); } }) : null;
+    const has = sp.sub || sp.cta || sp.vis || sp.els;
+    return h('div', { class: 'c4-spec' }, has ? null : h('p', { class: 'b7p-quiet' }, 'No spec written for this ad yet.'),
+      kv('Sub', sp.sub), kv('Button', sp.cta), kv('Picture', sp.vis), kv('On it', sp.els),
+      h('div', { class: 'c4-meta' }, inspEl, h('span', null, f ? 'v' + (r.version || 1) + ' by ' + (f.by || 'someone') + (f.created_at ? ', ' + relativeTime(f.created_at) : '') : 'Not made yet'), h('span', { class: 'sp', style: { flex: '1' } }), edit));
+  }
+  function adEditor(s, c, r) {
+    const sp = { head: '', sub: '', cta: '', vis: '', els: '', inspo: '', ...(r.spec || {}), head: (r.spec && r.spec.head) || r.head || '' };
+    const ins = {};
+    const fl = (k, label, big) => { const el = h(big ? 'textarea' : 'input', { class: 'c4-in', rows: big ? '2' : null, 'aria-label': label + ' for ' + r.label }); el.value = sp[k] || ''; ins[k] = el; return h('label', { class: 'c4-fl' }, h('span', null, label), el); };
+    const save = button('Save', { kind: 'primary', size: 'sm', onClick: async () => {
+      const v = Object.fromEntries(Object.entries(ins).map(([k, el]) => [k, el.value.replace(/\s+/g, ' ').trim()]));
+      if (v.inspo && !/^https?:\/\//i.test(v.inspo)) { toast('The inspo link starts with https://', { tone: 'bad' }); ins.inspo.focus(); return; }
+      const m = metaOf(s, c);
+      const ads = m.ads.some(a => a.ad === r.ad) ? m.ads.map(a => (a.ad === r.ad ? { ...a, ...v } : a)) : [...m.ads, { ad: r.ad, owner: r.owner, due: r.due, ...v }];
+      const res = await run(save, 'prod.field', { id, ads }, r.label + ' copy saved.');
+      if (res) { st.editAd = null; paint(); }
+    } });
+    const cancel = button('Cancel', { kind: 'ghost', size: 'sm', onClick: () => { st.editAd = null; paint(); } });
+    const form = h('div', { class: 'c4-edit' }, fl('head', 'Headline'), fl('sub', 'Sub'), fl('cta', 'Button'), fl('vis', 'Picture: what the photo shows', true), fl('els', 'On it: labels, pills, arrows', true), fl('inspo', 'Layout inspo link'),
+      h('div', { class: 'row' }, save, cancel, h('span', { class: 'b7p-quiet hint' }, 'Reviewers see this beside the picture.')));
+    form.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); st.editAd = null; paint(); } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save.click(); } });
+    setTimeout(() => ins.head.focus(), 20);
+    return form;
+  }
+  /* a misfiled ad (Ahsan's 483-1): every version of it moves to Inspo and photos; Undo puts it back */
+  async function toRef(r) {
+    if (!r.upload) return;
+    try {
+      const res = await send('prod.filekind', { file_id: r.upload.file_id, kind: 'insp' });
+      await reread(); if (onChange) { try { await onChange(); } catch {} }
+      toast(said(r.label + ' moved to Inspo and photos. It is not an ad any more.'), { tone: 'good', undo: async () => {
+        try { await send('prod.filekind', { file_id: ((res && res.file_ids) || [r.upload.file_id])[0], kind: 'version' }); await reread(); if (onChange) await onChange(); } catch (e) { toast(why(e), { tone: 'bad' }); }
+      } });
+    } catch (e) { toast(why(e), { tone: 'bad' }); }
+  }
+  function removeAd(s, c, r) {
+    const m = metaOf(s, c), was = m.ads;
+    run(null, 'prod.field', { id, ads: was.filter(a => a.ad !== r.ad) }, r.label + ' removed from the brief.').then(x => {
+      if (x) toast(r.label + ' removed from the brief.', { undo: () => run(null, 'prod.field', { id, ads: was }, r.label + ' is back.') });
+    });
+  }
+  /* the review screen (review7.js): tabs per ad, compare, pin and box notes, Approve / Ask for changes */
+  function openRev(ad) {
+    if (!st.cur) return;
+    openReview7({ sheet: () => st.cur, card, ad, canWrite, today,
+      write: (name, b) => send(name, b), reread: async () => { await reread(); if (onChange) { try { await onChange(); } catch {} } return st.cur; },
+      upload: (file, a) => uploadAll([file], a) });
+  }
+
+  /* the upload under way: the file, its progress and Cancel upload (where it goes was picked on the ad row, from the
+     drop's "Where does this go?" menu or the review screen) */
   function picker(s) {
     if (st.sending) {
       const s0 = st.sending, g = progressWords(s0.sent, s0.total), whole = s0.total > 0 && s0.sent >= s0.total;
@@ -373,62 +588,43 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
         h('div', { class: 'b7p-bar', role: 'progressbar', 'aria-label': 'Upload progress', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(g.pct) }, h('i', { style: { width: g.pct + '%' } })),
         h('div', { class: 'row b7p-quiet' }, h('b', { 'data-pct': '' }, whole ? 'Finishing' : g.text), h('span', { 'data-bytes': '' }, g.bytes)));
     }
-    const fresh = nextAdName(s, (s.card && s.card.num) || card.num);
-    const opts = [...(s.ads || []).map(a => ({ value: a.ad, label: 'A new version of ' + a.ad + ' (now v' + (a.version || 1) + ')' })), { value: fresh, label: 'A new ad, ' + fresh }];
-    if (!opts.some(o => o.value === st.upAd)) st.upAd = (((s.ads || [])[st.ad] || {}).ad) || opts[0].value;
-    const input = h('input', { type: 'file', accept: 'image/*,video/*', multiple: '', class: 'b7p-file-in', 'aria-label': 'Drop files or click to upload' });
-    input.addEventListener('change', () => { const fs = [...(input.files || [])]; if (fs.length) uploadAll(fs, st.upAd); });
-    const zone = h('label', { class: 'b7p-drop' }, input, h('span', { class: 'b7p-dropic', 'aria-hidden': 'true' }, ic('arrow-up')), h('b', null, 'Drop files or click to upload'), h('span', null, 'Images or videos, up to 10 GB each. The card moves to Review.'));
-    zone.addEventListener('dragover', e => { if (dragHasFiles(e)) zone.classList.add('over'); });
-    zone.addEventListener('dragleave', () => zone.classList.remove('over'));
-    zone.addEventListener('drop', () => zone.classList.remove('over'));
-    return h('div', { class: 'b7p-up' }, zone,
-      h('div', { class: 'row' }, h('span', { class: 'lbl' }, 'Goes up as'), select({ label: 'Goes up as', value: st.upAd, options: opts, size: 'sm', onChange: v => { st.upAd = v; } })));
+    return null;
   }
-  function adActs(s, ad) {
-    if (!ad.file_id) return null;
-    if (st.asking === ad.file_id) {
-      const ta = h('textarea', { class: 'ps-ta', rows: '3', placeholder: 'Say what needs to change', 'aria-label': 'What should change' });
-      ta.value = st.askText[ad.file_id] || '';
-      ta.addEventListener('input', () => { st.askText[ad.file_id] = ta.value; });
-      setTimeout(() => ta.focus(), 30);
-      const sendB = button('Send it back', { kind: 'primary', size: 'sm', onClick: async () => {
-        const text = ta.value.trim();
-        if (!text) { ta.focus(); toast('Say what needs to change.'); return; }
-        const r = await run(sendB, 'prod.decide', { id, file_id: ad.file_id, ok: false, reset: false, body: text }, 'Sent back to be fixed. The card moved to Making.');
-        if (r) { st.asking = null; delete st.askText[ad.file_id]; paint(); }
-      } });
-      return h('div', { class: 'b7p-ask' }, ta, h('div', { class: 'row' }, sendB, button('Cancel', { kind: 'ghost', size: 'sm', onClick: () => { st.asking = null; paint(); } })));
-    }
-    if (ad.status === 'review' || !ad.status) {
-      const ok = button('Approve', { kind: 'primary', size: 'sm', icon: 'check', onClick: async () => {
-        if (s.card.needs_client && !(await confirm({ title: 'Approve for the client?', text: 'It is waiting on the client. Approving here answers for them.', yes: 'Approve' }))) return;
-        run(ok, 'prod.decide', { id, file_id: ad.file_id, ok: true, reset: false, body: '' }, r => (r && r.all_approved ? 'Every ad is approved. The card moved to Ready.' : 'Approved.'));
-      } });
-      return h('div', { class: 'row b7p-decide' }, ok, button('Ask for changes', { size: 'sm', onClick: () => { st.asking = ad.file_id; paint(); } }));
-    }
-    const again = button('Open for review again', { size: 'sm', onClick: () => run(again, 'prod.decide', { id, file_id: ad.file_id, ok: false, reset: true, body: '' }, 'Open for review again.') });
-    return h('div', { class: 'row b7p-decide' }, again);
-  }
-
   /* ---------- 3. the brief: what to make. Edit in place (the app holds it now, not Asana) ---------- */
   /* The brief is drawn and edited WHOLE (its own html, cleaned by cleanBrief): links, pictures and length kept, never
      cut to a few lines. A long one folds behind "Show the whole brief". */
-  function briefBlock(s) {
+  function briefBlock(s, c = {}) {
     const html = cleanBrief(s.brief && s.brief.html);
     const has = briefHasBody(html);
-    const editB = canWrite && !st.briefEdit ? button(has ? 'Edit' : 'Write the brief', { kind: 'ghost', size: 'sm', icon: 'edit', onClick: () => { st.briefEdit = true; st.briefHtml = html; paint(); } }) : null;
-    const sec = h('section', { class: 'b7p-sec', 'aria-label': 'Brief' }, h('h3', null, 'Brief', h('span', { class: 'sp', style: { flex: '1' } }), editB));
+    const m = metaOf(s, c);
+    /* card v4: a brief written in the New brief form has its idea and rules apart; the page itself folds behind
+       "Show the full brief" (the per-ad lines live on each ad's row, so they are not printed twice) */
+    const short = !!(m.idea || m.rules.length);
+    const editB = canWrite && !st.briefEdit ? button(has ? 'Edit' : 'Write the brief', { kind: 'ghost', size: 'sm', icon: 'edit', onClick: () => { st.briefEdit = true; st.briefHtml = html; st.briefOpen = true; paint(); } }) : null;
+    const sec = h('section', { class: 'b7p-sec', 'aria-label': 'Brief' }, h('h3', null, 'The brief', h('span', { class: 'sp', style: { flex: '1' } }), editB));
     if (st.briefEdit) { sec.append(briefEditor(s)); return sec; }
-    if (!has) { sec.append(h('p', { class: 'b7p-quiet' }, canWrite ? 'No brief yet. Write what to make: the idea, the offer, what must show.' : 'No brief written yet.')); return sec; }
-    const body = h('div', { class: 'b7p-briefhtml' + (st.briefOpen ? ' open' : '') });
-    body.innerHTML = html;
-    sec.append(body);
-    requestAnimationFrame(() => {
-      if (st.briefOpen || body.scrollHeight <= body.clientHeight + 4) { body.classList.add('open'); return; }
-      const more = button('Show the whole brief', { kind: 'ghost', size: 'sm', onClick: () => { st.briefOpen = true; body.classList.add('open'); more.remove(); } });
-      body.after(more);
-    });
+    if (short) {
+      if (m.idea) sec.append(h('p', { class: 'c4-idea' }, m.idea));
+      if (m.rules.length) sec.append(h('ul', { class: 'c4-rules', 'aria-label': 'Rules' }, m.rules.map(r => h('li', null, r))));
+      if (has) {
+        const t = button(st.briefOpen ? 'Hide the full brief' : 'Show the full brief', { kind: 'ghost', size: 'sm', onClick: () => { st.briefOpen = !st.briefOpen; paint(); } });
+        t.setAttribute('aria-expanded', String(!!st.briefOpen));
+        sec.append(t);
+        if (st.briefOpen) { const body = h('div', { class: 'b7p-briefhtml open' }); body.innerHTML = html; sec.append(body); }
+      }
+    } else if (!has) sec.append(h('p', { class: 'b7p-quiet' }, canWrite ? 'No brief yet. Write what to make: the idea, the offer, what must show.' : 'No brief written yet.'));
+    else {
+      const body = h('div', { class: 'b7p-briefhtml' + (st.briefOpen ? ' open' : '') });
+      body.innerHTML = html;
+      sec.append(body);
+      requestAnimationFrame(() => {
+        if (st.briefOpen || body.scrollHeight <= body.clientHeight + 4) { body.classList.add('open'); return; }
+        const more = button('Show the whole brief', { kind: 'ghost', size: 'sm', onClick: () => { st.briefOpen = true; body.classList.add('open'); more.remove(); } });
+        body.after(more);
+      });
+    }
+    const refs = refsBlock(s, c);
+    if (refs) sec.append(refs);
     return sec;
   }
   function briefEditor(s) {
@@ -575,7 +771,7 @@ export function openPanel(ctx, card, { act, today, team = [], photos = {}, canWr
   /* top to bottom (PANEL_ORDER): who and what, where it stands, the brief, the files, comments, activity */
   function body(s) {
     const c = { ...card, ...s.card };
-    const parts = { head: () => [head(s, c), fields(s, c), bar(s, c)], facts: () => null, brief: () => [briefBlock(s), ai.el], files: () => adsBlock(s), comments: () => commentsBlock(s), activity: () => activity(s) };
+    const parts = { head: () => [head(s, c), fields(s, c), bar(s, c)], facts: () => null, brief: () => [briefBlock(s, c), ai.el], files: () => adsBlock(s, c), comments: () => commentsBlock(s), activity: () => activity(s) };
     return [canWrite ? h('div', { class: 'b7p-dropnote', 'aria-hidden': 'true' }, ic('arrow-up'), h('span', null, 'Drop to upload as ', h('b', null, ''))) : null,
       h('div', { class: 'b7p-main' }, panelOrder({ canWrite }).map(k => parts[k]()),
         !canWrite ? h('p', { class: 'b7p-quiet' }, 'You can look here. Changes are made by the team.') : null)];

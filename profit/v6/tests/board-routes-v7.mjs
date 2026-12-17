@@ -133,10 +133,12 @@ await ok('Update sends the file through prod.upload with the ad and log=1; the s
   await assert.rejects(uploadVersion('card_434', new File(['x'], 'a.pdf', { type: 'application/pdf' }), '434-1'), /image or a video/);
   const p = src('pages/creative/panel7.js');
   assert.ok(!/button\('Upload', \{[^}]*href: oldCardLink/.test(p), 'Upload never leaves for the current app');
-  assert.match(p, /button\('Upload', \{ size: 'sm', icon: 'arrow-up'/);
+  /* card v4: each ad row's menu uploads its next version; a drop on the pop-up asks where it goes; the versions are
+     on the review screen */
+  assert.match(p, /'Upload v' \+ \(r\.versions \+ 1\)/);
   assert.match(p, /type: 'file', accept: 'image\/\*,video\/\*'/, 'a file input');
   assert.match(p, /dropOn\.addEventListener\('drop'/, 'a drop on the pop-up');
-  assert.match(p, /h\('div', \{ class: 'cap' \}, 'Versions'\)/, 'the version history');
+  assert.match(src('pages/creative/review7.js'), /h\('h5', null, 'Versions'\)/, 'the version history');
 });
 
 await ok('the old look is untouched: the old sheet, page and styles know none of it', () => {

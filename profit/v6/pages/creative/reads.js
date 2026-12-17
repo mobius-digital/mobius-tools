@@ -73,3 +73,11 @@ export async function alertsFor() {
   if (isSample()) return sampleAlerts();
   return null;   // the real alerts arrive as bell notices (GET /api/notices, button kind 'card'), prod-api.md
 }
+/** A reference (card v4, 2026-12-16): inspo or a photo to use, never an ad. kind insp, so it never becomes a version and
+    never moves the card; ad names the ad it is the layout inspo for ('' = a photo for the whole card). */
+export function uploadRef(id, file, ad = '', { onProgress, signal } = {}) {
+  const body = { file, query: { id, kind: 'insp', name: (file && file.name) || '', ad: ad || '' } };
+  if (onProgress) body.onProgress = onProgress;
+  if (signal) body.signal = signal;
+  return send('prod.upload', body);
+}

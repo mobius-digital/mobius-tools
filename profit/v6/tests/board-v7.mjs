@@ -23,10 +23,10 @@ const spy = async (name, body) => { sent.push({ name, body: JSON.parse(JSON.stri
 const fresh = () => { resetSample(); sent = []; setWriter(spy); };
 const cards = async () => (await boardFor(NL, { fresh: true })).data.cards;
 
-await ok('views: Board, List and Calendar in one switch; anything else draws the Board; the pick is saved per person', () => {
-  assert.deepEqual(VIEWS.map(v => v.id), ['board', 'list', 'calendar']);
-  assert.deepEqual(VIEWS.map(v => v.label), ['Board', 'List', 'Calendar']);
-  for (const v of ['board', 'list', 'calendar']) assert.equal(viewFrom(v), v);
+await ok('views: Board, List, Calendar and My tasks in one switch; anything else draws the Board; the pick is saved per person', () => {
+  assert.deepEqual(VIEWS.map(v => v.id), ['board', 'list', 'calendar', 'mine']);
+  assert.deepEqual(VIEWS.map(v => v.label), ['Board', 'List', 'Calendar', 'My tasks']);
+  for (const v of ['board', 'list', 'calendar', 'mine']) assert.equal(viewFrom(v), v);
   for (const v of [null, undefined, '', 'gantt', 'Board']) assert.equal(viewFrom(v), 'board');
   const b = src('pages/creative/board7.js');
   assert.match(b, /saveSetting\(VIEW_KEY/, 'the view is saved through data.js settings');
@@ -155,7 +155,7 @@ await ok('detail panel: status, owner, due, goes live, brand and type, each with
   const f = panelFields(sheet, card, { brandName: 'Northlake Golf' });
   assert.deepEqual(f.map(x => x.key), ['status', 'owner', 'due', 'launch', 'brand', 'format']);
   const by = Object.fromEntries(f.map(x => [x.key, x]));
-  assert.equal(by.status.value, 'Review'); assert.equal(by.status.edit, 'move');
+  assert.equal(by.status.value, 'In review'); assert.equal(by.status.edit, 'move');
   assert.equal(by.owner.value, 'Casey Brooks'); assert.equal(by.owner.edit, 'owner');
   assert.equal(by.due.value, card.due); assert.equal(by.launch.value, card.launch_on);
   assert.equal(by.brand.value, 'Northlake Golf'); assert.equal(by.brand.edit, null);
@@ -208,11 +208,11 @@ await ok('the old look is unchanged: the new board runs only behind isV7, and ev
 
 await ok('the card opens as a centred pop-up (kit sheet, 820 wide), one column top to bottom (2026-12-07)', () => {
   const p = src('pages/creative/panel7.js');
-  assert.match(p, /sheet\(\{ title: 'Card ' \+ \(card\.num \|\| ''\), body: box, width: 820/);
+  assert.match(p, /sheet\(\{ title: \[brandName \|\| card\.brand, card\.num \? '#' \+ card\.num : ''\]\.filter\(Boolean\)\.join\(' \\u00b7 '\) \|\| 'Card', body: box, width: 820/, 'sheet title is "Brand · #483"; the name is the editable heading');
   assert.ok(!/drawer\(/.test(p), 'no side drawer');
   assert.ok(!/b7p-side/.test(p), 'no side rail: comments sit on the page');
   assert.match(p, /panelOrder\(\{ canWrite \}\)\.map\(k => parts\[k\]\(\)\)/, 'the sections draw in PANEL_ORDER');
-  assert.ok(!/'#' \+ \(c\.num/.test(p), 'the card number shows once, as "Card 434" in the line over the name');
+  assert.ok(!/'#' \+ \(c\.num/.test(p), 'the card number shows once, in the sheet title');
 });
 
 await ok('replies sit under their comment; Headline and Text show once', () => {
