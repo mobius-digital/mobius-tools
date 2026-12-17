@@ -29,6 +29,7 @@ import { setField, localBrief } from './production.js';
 import { makeBrief } from './meetings.js';
 import { buildDay, callsCore } from './buyingcheckin.js';
 import { noDash } from './morningreport.js';
+import { goWrite, goCancel, waitingByCard } from './buyinggo.js';
 
 export const AGAIN_DAYS = 14;
 export const JUMP = { times: 2, minSpend: 50 };          // a breakout: yesterday at 2x its other days, $50 or the goal at least
@@ -310,6 +311,9 @@ export async function buildLaunch(env, d, act, { fresh = false } = {}) {
   const r = await readAll(env, d, a, errors, { fresh });
   if (r.day && r.day.errors) errors.push(...r.day.errors);
   const m = launchModel({ today, ...r });
+  /* a Ready card with ads made and waiting for their time says so (buyinggo.js) */
+  const waiting = await waitingByCard(env, act).catch(e => { errors.push(`scheduled launches: ${e.message}`); return new Map(); });
+  for (const row of m.rows) if (waiting.has(row.id)) row.waiting = waiting.get(row.id);
   return { part: 'launch', act_id: act, today, line: m.line, days: m.days, rows: m.rows, targets: m.targets, creative: m.creative, errors: [...new Set(errors)].map(noDash) };
 }
 
@@ -326,6 +330,9 @@ export async function handleLaunchPost(env, d, path, b, { who, at } = {}) {
   await ensureLaunch(env);
   if (path === '/api/buying-checkin/launch') return launchWrite(env, d, act, b, { who });
   if (path === '/api/buying-checkin/brief') return briefWrite(env, d, act, b, { who, at });
+  /* step 2 of the new flow (2026-12-17): launch now or at a time, real Meta writes (buyinggo.js) */
+  if (path === '/api/buying-checkin/go') return goWrite(env, d, act, b, { who });
+  if (path === '/api/buying-checkin/go/cancel') return goCancel(env, d, act, b, { who });
   return bad(404, 'not found');
 }
 

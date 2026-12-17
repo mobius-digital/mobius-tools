@@ -81,6 +81,7 @@ import { copyFor, auditNote, pruneAudit } from './audit.js';
 import { labsFor } from './labs.js';
 import { handleMorningReport, breakEvenOf } from './morningreport.js';
 import { handleBuyingCheckin } from './buyingcheckin.js';
+import { goLiveTick } from './buyinggo.js';
 import { brandNow } from './checknow.js';
 import { standingTick, handleStanding, handleClientUpdateButton } from './standing.js';
 import { todayTick } from './todaypost.js';
@@ -8393,7 +8394,9 @@ async function morningClients(env, { lite = false } = {}) {
 /* morningreport.js: Cole's Morning report page (2026-12-08). spendFor = the Daily Brief's spend per day; liveDailyBudget = today's
    Meta budgets; googleToken = the service account's domain-wide delegation (Google Tasks); fetch = the counted xfetch. */
 /* Buying check-in (owner only; buyingcheckin.js): the Morning report's reads plus Triple Whale's pixel funnel for a window. */
-function buyingCheckinDeps() { return { centralDate, centralHour, addDays, listAccounts, spendFor, twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map,
+function buyingCheckinDeps() { return { centralDate, centralHour, addDays, listAccounts, spendFor,
+  /* Launch from the check-in (buyinggo.js, 2026-12-17): what launch.js and metawrite.js need, the Launch route's own */
+  xfetch, getSetting, putSetting, moveCard: (e, id, who) => prodMove(e, actionDeps(), { id, to: 'live' }, who), twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map,
   brandNow: (env, a, o) => brandNow(env, autoDeps(), a, o), metaAll }; }
 function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n), clientDailies: morningClients }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
@@ -8988,6 +8991,8 @@ const AH_APP = {
       ctx.waitUntil(pulseTick(env, { F: xfetch, slackApi, urgent: { raise: o => alertRaise(env, o), clear: (type, thing) => alertClear(env, type, thing) } }).then(r => { if (r.changes) return recordRun(env, 'lastPulse', r); }).catch(e => console.log('pulse: ' + e.message)));
       /* Social posting (settings feature:socialPosting): missing = on, today's behavior; 'off' parks it. */
       ctx.waitUntil(featureOn(env, 'socialPosting', getSetting).then(on => on ? socialPostTick(env, socialPostDeps()).then(r => recordRun(env, 'lastSocialPost', r)) : null).catch(() => {}));
+      /* Scheduled launches from the Buying check-in (buyinggo.js, 2026-12-17): ads made paused, turned on at their time. */
+      if (!isTestCopy(env)) ctx.waitUntil(goLiveTick(env, buyingCheckinDeps()).then(r => { if (r.due) return recordRun(env, 'lastGoLive', r); }).catch(e => console.log('go live: ' + e.message)));
       /* The Buyer list's morning read (buyerai.js, 2026-10-26): from an hour before the morning hour, three brands a tick. */
       ctx.waitUntil(buyerAITick(env, buyerDeps()).then(r => { if (r && !r.skipped && !r.done) return recordRun(env, 'lastBuyerAI', r); }).catch(() => {}));
       /* Production backlog (boardauto.js, 2026-11-11): Asana briefs into the Locus layout, Frame files onto cards. */

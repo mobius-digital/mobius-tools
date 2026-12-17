@@ -308,4 +308,42 @@ await ok('an ad row says its ATC and checkouts (Meta pixel), and nothing when th
   for (const k of ["key: 'atc', label: 'ATC'", "key: 'checkouts', label: 'Checkouts'", "key: 'cvr', label: 'CVR'", 'Meta pixel', 'atc: a.atc, checkouts: a.checkouts']) assert.ok(src.includes(k), k);
 });
 
+await ok('no goal: said, and a goal body with ROAS 2.5 by default', () => {
+  assert.equal(M.noGoal({ goal: { goal: null } }), true);
+  assert.equal(M.noGoal({ goal: { goal: 47 } }), false);
+  assert.equal(M.noGoal({}), false, 'not read is not "no goal"');
+  assert.deepEqual(M.goalBody('brand_x', '25', ''), { act: 'brand_x', target_cpa: 25, target_roas: 2.5 });
+  assert.deepEqual(M.goalBody('brand_x', '31.456', '3'), { act: 'brand_x', target_cpa: 31.46, target_roas: 3 });
+  assert.match(M.goalBody('brand_x', '', '2.5').error, /cost per sale/);
+  assert.match(M.goalBody('brand_x', '20', 'abc').error, /ROAS/);
+});
+await ok('launch step: ready rows, pre-ticked ads, the default ad set and the go body', () => {
+  assert.equal(M.isReadyRow({ stage: 'Ready' }), true);
+  assert.equal(M.isReadyRow({ stage: 'Making', waiting: { n: 2 } }), true, 'waiting to go on stays in the ready list');
+  assert.equal(M.isReadyRow({ stage: 'Review' }), false);
+  const ads = [{ file_id: 'a', missing: [], launched: [] }, { file_id: 'b', missing: ['headline'], launched: [] }, { file_id: 'c', missing: [], launched: [{ eff_status: 'ACTIVE' }] }, { file_id: 'd', missing: [], launched: [{ eff_status: 'ARCHIVED' }] }];
+  assert.deepEqual(M.preTicked(ads), ['a', 'd'], 'no copy or already live = not ticked');
+  const T = [{ adset_id: '1' }, { adset_id: '2' }];
+  assert.deepEqual(M.defaultSet({ goes: { adset_id: '2', guessed: false } }, { suggested: '1', why: 'x' }, T), { id: '2', why: 'Picked on the card.' });
+  assert.equal(M.defaultSet({ goes: { adset_id: '9', guessed: false } }, { suggested: '1', why: 'Last launch' }, T).id, '1', 'a card pick that is not live falls back');
+  assert.equal(M.defaultSet({}, { suggested: '7' }, T).id, '', 'never a set that is not live');
+  const now = new Date('2026-12-17T15:00:00Z');
+  assert.deepEqual(M.goBody('brand_x', 'b1', '1', ['a'], 'now', null, now), { act: 'brand_x', card: 'b1', adset_id: '1', file_ids: ['a'] });
+  const t = M.goBody('brand_x', 'b1', '1', ['a'], 'tonight', null, now);
+  assert.ok(Date.parse(t.at) > now.getTime() && Date.parse(t.at) - now.getTime() <= 864e5, 'tonight = the next midnight');
+  assert.match(M.goBody('brand_x', 'b1', '', ['a'], 'now', null, now).error, /ad set/);
+  assert.match(M.goBody('brand_x', 'b1', '1', [], 'now', null, now).error, /Tick/);
+  assert.match(M.goBody('brand_x', 'b1', '1', ['a'], 'pick', '', now).error, /day and time/);
+  assert.equal(M.goLabel(6, 'now'), 'Launch 6 ads now'); assert.equal(M.goLabel(1, 'tonight'), 'Schedule 1 ad');
+});
+await ok('the sample world answers the launch prep, a launch and a stop', async () => {
+  const p = await S.sampleWrite('launch.prep', { act: 'brand_dartee', card_id: 'card_459' });
+  assert.equal(p.ads.length, 4);
+  const g = await S.sampleWrite('checkin.go', { act: 'brand_dartee', card: 'card_459', adset_id: 'as_da_vid', file_ids: ['f1', 'f2'] });
+  assert.equal(g.on, 2);
+  assert.equal((await S.sampleWrite('checkin.goStop', { act: 'brand_dartee', card: 'card_459' })).stopped, 1);
+  for (const k of ['checkin.go', 'checkin.goStop']) assert.ok(WRITES[k], k);
+  assert.equal(WRITES['checkin.go'].path, '/api/buying-checkin/go');
+});
+
 console.log(`\ncheckin: ${n} passed`);

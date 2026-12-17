@@ -15,7 +15,8 @@
    line, Change Log, undo; big over 50% asks twice), then checkin.decide (move_id w:budget:<object> or
    w:pause:<object>); Undo = meta.undo + checkin.decide clear; a No = checkin.decide 'no' with the reason on the
    call's id; a launch date or "goes to" = checkin.launch; Make more / Start a brief / Not this one =
-   checkin.brief; the four questions = checkin.rule. Nothing launches from this page. */
+   checkin.brief; the four questions = checkin.rule; a launch = checkin.go (step 2, 2026-12-17: real Meta writes, made
+   paused then turned on now or at a time, Change Log and undo), a stop = checkin.goStop; no goal = brand.save. */
 
 import { h, ic } from '../../kit/v7-dom.js';
 import { card, tile, btn, tabs7, seg, stateChip, table7, sheet7, toast7, stateBox, skeleton7, search7, select7, statGrid, well } from '../../kit/v7.js';
@@ -136,6 +137,35 @@ function budgetsToday() {
 }
 
 /* ---------- 2. the account list ---------- */
+/* ---------- no goal: say so and set it here (Cole 12-17: not "no calls", a Set goal button) ----------
+   brand.save { act, target_cpa, target_roas }: the same brand goal Brand settings > Goals and ad rules saves (a
+   partial save keeps every other setting). The agency rule: goal ROAS 2.5, cost per sale = order value / 2.5. */
+const GOAL_UI = { open: false, busy: false };
+function goalBox() {
+  const c = h('section', { class: 'l7-card ci7-goal', 'aria-label': 'Goal' },
+    h('div', { class: 'ci7-goalh' }, h('div', null, h('h2', null, 'No goal set, so there are no calls'),
+      h('p', { class: 'l7-wn' }, 'Set the goal and the calls show here. The agency rule: ROAS 2.5, cost per sale = order value divided by 2.5.')),
+      GOAL_UI.open ? null : btn('Set goal', { kind: 'yes', onClick: () => { GOAL_UI.open = true; repaintGoal(); } })));
+  if (!GOAL_UI.open) return c;
+  const cpa = h('input', { class: 'l7-in', type: 'number', min: '1', step: '1', inputmode: 'decimal', 'aria-label': 'Goal cost per sale in dollars', placeholder: 'e.g. 25' });
+  const roas = h('input', { class: 'l7-in', type: 'number', min: '0.5', step: '0.1', inputmode: 'decimal', 'aria-label': 'Goal ROAS', value: '2.5' });
+  const err = h('p', { class: 'l7-wn ci7-goalerr', role: 'alert' });
+  const save = btn('Save goal', { kind: 'yes', onClick: async () => {
+    const body = M.goalBody(DATA.act_id, cpa.value, roas.value);
+    if (body.error) { err.textContent = body.error; return; }
+    if (GOAL_UI.busy) return; GOAL_UI.busy = true; save.disabled = true;
+    try { await write('brand.save', body); toast7({ text: 'Goal saved. Reading the calls again.' }); GOAL_UI.open = false; openBrand(ACT, true); }
+    catch (e) { err.textContent = 'Not saved: ' + errText(e); }
+    finally { GOAL_UI.busy = false; save.disabled = false; }
+  } });
+  c.append(h('div', { class: 'ci7-goalf' },
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Cost per sale ($)'), cpa),
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'ROAS'), roas),
+    h('div', { class: 'ci7-goalb' }, save, btn('Cancel', { kind: 'quiet', onClick: () => { GOAL_UI.open = false; repaintGoal(); } }))), err);
+  return c;
+}
+function repaintGoal() { const x = EL && EL.querySelector('#ci7-goal'); if (x) x.replaceChildren(goalBox()); }
+
 function accountCard() {
   const acc = DATA && DATA.account;
   if (!acc) return h('div', { class: 'l7-card' }, stateBox({ kind: 'empty', title: 'No campaigns read', text: 'The live sales campaigns for this brand are not in yet.' }));
@@ -566,30 +596,152 @@ const DRAW = {
   score: () => partCard('score', 'How past calls turned out', 'tiles', scoreCard),
 };
 
+/* ---------- 2. Launch (2026-12-17): only what is ready, with the real ads; Launch now or Schedule ----------
+   A Ready card opens with its approved ads (launch.prep: pictures, names, copy from the brief, what is already live),
+   the ones not live yet ticked. Where: the live ad sets, the card's pick or the suggested set first, with the reason.
+   When: Now, Tonight 12:00 AM, or a picked time. The button sends checkin.go: the ads are made paused (the brief's
+   copy, the team's names) and turned on now, or at the time by the 5 minute timer; every turn-on is a Change Log line
+   with undo. Cards still being made fold under "Still being made" with their date and where they go. */
+const LAUNCH_UI = { auto: new Set(), open: new Set(), prep: new Map(), tick: new Map(), set: new Map(), when: new Map(), pick: new Map(), busy: new Set() };
 function launchCard(d) {
-  const c = card({ title: 'Launching', answer: M.clean(d.line || '') });
-  const slug = chipOf(ACT).slug || brandOf(ACT).slug;
+  const rows = d.rows || [], ready = rows.filter(M.isReadyRow), rest = rows.filter(r => !M.isReadyRow(r));
+  const c = card({ title: ready.length ? `Ready to launch (${ready.length})` : 'Ready to launch', answer: ready.length ? 'Approved ads, ready for Meta. Tick the ads, pick where and when.' : 'Nothing is approved and ready right now.' });
   const busy = (d.days || []).filter(x => (x.items || []).length);
   if (busy.length) c.append(h('ul', { class: 'ci7-weekl' }, busy.map(x => h('li', null, h('b', null, x.today ? 'Today' : x.label), ' ', (x.items || []).map(M.clean).join('. ')))));
-  const targets = d.targets || [];
-  const rows = (d.rows || []).map(r => {
-    const date = h('input', { type: 'date', class: 'l7-in ci7-date', value: r.launch_on || '', 'aria-label': 'Launch date for ' + r.name });
-    date.addEventListener('change', () => launchWrite(r, { launch_on: date.value || null }));
-    const val = r.goes && !r.goes.guessed ? (r.goes.campaign_id + '|' + (r.goes.adset_id || '')) : '';
-    const goes = select7({ value: val, label: 'Goes to for ' + r.name, options: [{ value: '', label: 'Not picked' }, ...targets.map(t => ({ value: t.campaign_id + '|' + (t.adset_id || ''), label: M.clean(t.text) }))],
-      onChange: v => { const [campaign_id, adset_id] = String(v).split('|'); launchWrite(r, v ? { campaign_id, adset_id: adset_id || null } : { campaign_id: null, adset_id: null }); } });
-    const due = M.dueText(r, d.today);
-    return h('li', { class: 'ci7-lrow' },
-      h('span', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slug, r.id) }, r.n && !String(r.name || '').startsWith(String(r.n)) ? `${r.n} ${r.name}` : r.name), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null,
-        r.goes && r.goes.guessed ? h('span', { class: 'l7-wn' }, 'Not picked. Last launch went to ' + M.clean(r.goes.text || '') + '.') : null),
-      h('span', null, stateChip(M.STAGE_TONE[r.stage] === 'good' ? 'good' : null, r.stage || 'Brief')),
-      h('span', null, due ? (r.late ? stateChip('bad', 'Due ' + due) : h('span', { class: 'l7-wn' }, 'Due ' + due)) : null),
-      h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Launch'), date),
-      h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Goes to'), goes.el),
-      h('span', null, r.stage === 'Ready' ? h('a', { class: 'l7-btn', href: M.cardHref(slug, r.id) }, r.launch_on && d.today && r.launch_on <= d.today ? 'Launch today' : 'Open the card') : null));
-  });
-  c.append(rows.length ? h('ul', { class: 'ci7-launch' }, rows) : h('p', { class: 'l7-note' }, 'Nothing is being made for this brand.'));
+  if (ready.length) {
+    if (!LAUNCH_UI.auto.has(ACT)) { LAUNCH_UI.auto.add(ACT); if (!ready[0].waiting) LAUNCH_UI.open.add(ready[0].id); }
+    c.append(h('div', { class: 'ci7-go-list' }, ready.map(r => goRow(r, d))));
+  }
+  if (rest.length) {
+    const det = h('details', { class: 'ci7-making' }, h('summary', null, `Still being made (${rest.length})`), h('ul', { class: 'ci7-launch' }, rest.map(r => makingRow(r, d))));
+    c.append(det);
+  } else if (!ready.length) c.append(h('p', { class: 'l7-note' }, 'Nothing is being made for this brand.'));
   return c;
+}
+const slugNow = () => chipOf(ACT).slug || brandOf(ACT).slug;
+const rowName = r => (r.n && !String(r.name || '').startsWith(String(r.n)) ? `${r.n} ${r.name}` : r.name);
+function makingRow(r, d) {
+  const targets = d.targets || [];
+  const date = h('input', { type: 'date', class: 'l7-in ci7-date', value: r.launch_on || '', 'aria-label': 'Launch date for ' + r.name });
+  date.addEventListener('change', () => launchWrite(r, { launch_on: date.value || null }));
+  const val = r.goes && !r.goes.guessed ? (r.goes.campaign_id + '|' + (r.goes.adset_id || '')) : '';
+  const goes = select7({ value: val, label: 'Goes to for ' + r.name, options: [{ value: '', label: 'Not picked' }, ...targets.map(t => ({ value: t.campaign_id + '|' + (t.adset_id || ''), label: M.clean(t.text) }))],
+    onChange: v => { const [campaign_id, adset_id] = String(v).split('|'); launchWrite(r, v ? { campaign_id, adset_id: adset_id || null } : { campaign_id: null, adset_id: null }); } });
+  const due = M.dueText(r, d.today);
+  return h('li', { class: 'ci7-lrow' },
+    h('span', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), r.id) }, rowName(r)), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null),
+    h('span', null, stateChip(M.STAGE_TONE[r.stage] === 'good' ? 'good' : null, r.stage || 'Brief')),
+    h('span', null, due ? (r.late ? stateChip('bad', 'Due ' + due) : h('span', { class: 'l7-wn' }, 'Due ' + due)) : null),
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Launch'), date),
+    h('label', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'Goes to'), goes.el), h('span'));
+}
+function goRow(r, d) {
+  const open = LAUNCH_UI.open.has(r.id);
+  const head = h('div', { class: 'ci7-goh' },
+    h('div', { class: 'ci7-name' }, h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), r.id) }, rowName(r)), r.sub ? h('span', { class: 'l7-wn' }, M.clean(r.sub)) : null),
+    r.waiting ? h('div', { class: 'ci7-gowait' }, stateChip('good', `${r.waiting.n === 1 ? '1 ad goes' : r.waiting.n + ' ads go'} on ${M.clean(r.waiting.at_text)}`),
+      btn('Stop', { kind: 'quiet', aria: 'Stop the scheduled launch of ' + r.name, onClick: e => goStop(r, e.currentTarget) })) : null,
+    btn(open ? 'Close' : r.waiting ? 'Launch more' : 'Open', { kind: open ? 'quiet' : r.waiting ? 'quiet' : 'yes', onClick: () => { if (open) LAUNCH_UI.open.delete(r.id); else LAUNCH_UI.open.add(r.id); paintPart('launch'); } }));
+  const box = h('section', { class: 'l7-well ci7-go' + (open ? ' is-open' : ''), 'aria-label': 'Launch ' + r.name }, head);
+  if (open) box.append(goBody(r, d));
+  return box;
+}
+function goBody(r, d) {
+  const p = LAUNCH_UI.prep.get(r.id);
+  if (!p) { loadPrep(r); return h('div', { class: 'ci7-gob' }, skeleton7('tiles')); }
+  if (p.loading) return h('div', { class: 'ci7-gob' }, skeleton7('tiles'));
+  if (p.error) return h('div', { class: 'ci7-gob' }, stateBox({ kind: 'error', title: 'The ads did not load', text: errText(p.error), action: 'Try again', onAction: () => { LAUNCH_UI.prep.delete(r.id); paintPart('launch'); } }));
+  const prep = p.data, ads = prep.ads || [], targets = d.targets || [];
+  if (!LAUNCH_UI.tick.has(r.id)) LAUNCH_UI.tick.set(r.id, new Set(M.preTicked(ads)));
+  const tick = LAUNCH_UI.tick.get(r.id);
+  const def = M.defaultSet(r, prep, targets);
+  if (!LAUNCH_UI.set.has(r.id)) LAUNCH_UI.set.set(r.id, def.id);
+  const when = LAUNCH_UI.when.get(r.id) || 'now';
+  const body = h('div', { class: 'ci7-gob' });
+  /* the ads */
+  const grid = h('div', { class: 'ci7-goads', role: 'group', 'aria-label': 'Ads on card ' + (r.n || r.name) });
+  for (const a of ads) {
+    const live = (a.launched || []).filter(l => !/ARCHIVED|DELETED/.test(l.eff_status || ''));
+    const blocked = (a.missing || []).length > 0;
+    const cb = h('input', { type: 'checkbox', checked: tick.has(a.file_id) ? '' : null, disabled: blocked ? '' : null, 'aria-label': `Launch ${a.name}` });
+    cb.addEventListener('change', () => { if (cb.checked) tick.add(a.file_id); else tick.delete(a.file_id); paintGoFoot(r); });
+    grid.append(h('div', { class: 'ci7-goad' + (blocked ? ' is-blocked' : '') },
+      mediaBox({ thumb: a.thumb || null, name: a.name, mediaType: a.video ? 'video' : a.carousel ? 'carousel' : 'image' }, 'md', { onImage: () => { cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); } }),
+      h('label', { class: 'ci7-goadl' }, cb, h('span', null, M.clean(a.name))),
+      blocked ? h('span', { class: 'ci7-gonote l7-wn' }, stateChip('bad', 'Needs copy'), ' ', 'No ' + a.missing.map(k => k === 'primary_text' ? 'primary text' : k).join(' or ') + ' in the brief') :
+        live.length ? h('span', { class: 'ci7-gonote' }, 'Already in ' + M.clean(live[0].adset_name || 'an ad set')) : null));
+  }
+  body.append(ads.length ? grid : h('p', { class: 'l7-note' }, 'No approved ads on this card.'));
+  /* where and when */
+  const opts = targets.map(t => ({ value: t.adset_id, label: M.clean(t.text) }));
+  const where = select7({ value: LAUNCH_UI.set.get(r.id) || '', label: 'Ad set for ' + r.name, options: [{ value: '', label: 'Pick an ad set' }, ...opts], onChange: v => { LAUNCH_UI.set.set(r.id, v); paintGoFoot(r); } });
+  const whenSeg = seg({ items: [{ id: 'now', label: 'Now' }, { id: 'tonight', label: 'Tonight 12:00 AM' }, { id: 'pick', label: 'Pick a time' }], value: when, label: 'When',
+    onChange: k => { LAUNCH_UI.when.set(r.id, k); paintPart('launch'); } });
+  const pick = h('input', { type: 'datetime-local', class: 'l7-in', value: LAUNCH_UI.pick.get(r.id) || '', 'aria-label': 'Launch time' });
+  pick.addEventListener('change', () => LAUNCH_UI.pick.set(r.id, pick.value));
+  const why = LAUNCH_UI.set.get(r.id) === def.id && def.why ? def.why : '';
+  body.append(h('div', { class: 'ci7-gopick' },
+    h('label', { class: 'ci7-field ci7-gowhere' }, h('span', { class: 'l7-wn' }, 'Goes to'), where.el, why ? h('span', { class: 'l7-wn' }, /^Picked/.test(why) ? why : 'Suggested: ' + why) : null),
+    h('div', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'When'), whenSeg, when === 'pick' ? pick : null)));
+  if (!targets.length) body.append(h('p', { class: 'l7-note' }, 'This brand has no live ad set to launch into. Turn one on in Meta first.'));
+  for (const w of prep.warnings || []) body.append(h('p', { class: 'l7-wn ci7-gowarn' }, M.clean(w)));
+  body.append(h('div', { class: 'ci7-gofoot', 'data-card': r.id }, goFoot(r)));
+  return body;
+}
+function goFoot(r) {
+  const n = (LAUNCH_UI.tick.get(r.id) || new Set()).size, when = LAUNCH_UI.when.get(r.id) || 'now', set = LAUNCH_UI.set.get(r.id);
+  const b = btn(M.goLabel(n, when), { kind: 'yes', disabled: !n || !set || LAUNCH_UI.busy.has(r.id), onClick: e => goLaunch(r, e.currentTarget) });
+  return [h('span', { class: 'l7-wn' }, when === 'now' ? 'They go on at once and spend inside the ad set\'s budget. Undo turns them off.' : 'Made now, paused, then turned on at that time. Stop keeps them off.'), b];
+}
+function paintGoFoot(r) { const x = EL && EL.querySelector(`.ci7-gofoot[data-card="${CSS.escape(r.id)}"]`); if (x) x.replaceChildren(...goFoot(r)); }
+async function loadPrep(r) {
+  const act = ACT;
+  LAUNCH_UI.prep.set(r.id, { loading: true });
+  try {
+    const data = await write('launch.prep', { act, card_id: r.id });
+    if (data && data.error) throw new Error(data.error);
+    if (act !== ACT) return;
+    LAUNCH_UI.prep.set(r.id, { data });
+  } catch (e) { if (act === ACT) LAUNCH_UI.prep.set(r.id, { error: errText(e) }); }
+  paintPart('launch');
+}
+function confirmSheet(title, text, yes) {
+  return new Promise(res => {
+    let done = false; const fin = v => { if (done) return; done = true; s.close(); res(v); };
+    const s = sheet7({ title, body: h('div', { class: 'l7' }, h('p', { class: 'l7-ans' }, text),
+      h('div', { class: 'l7-sh-acts' }, btn('Cancel', { onClick: () => fin(false) }), btn(yes, { kind: 'yes', onClick: () => fin(true) }))), onClose: () => fin(false) });
+  });
+}
+async function goLaunch(r, button) {
+  const act = ACT, when = LAUNCH_UI.when.get(r.id) || 'now', set = LAUNCH_UI.set.get(r.id);
+  const body = M.goBody(act, r.id, set, [...(LAUNCH_UI.tick.get(r.id) || [])], when, LAUNCH_UI.pick.get(r.id));
+  if (body.error) { toast7({ text: body.error, tone: 'bad' }); return; }
+  const setName = ((PARTS.get(keyOf(act, 'launch')) || {}).data?.targets || []).find(t => t.adset_id === set)?.text || 'that ad set';
+  const n = body.file_ids.length, whenWords = body.at ? 'at ' + new Date(body.at).toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'now';
+  if (!(await confirmSheet(when === 'now' ? 'Launch these ads?' : 'Schedule these ads?', `${n === 1 ? '1 ad' : n + ' ads'} from card ${r.n || r.name} go into ${M.clean(setName)} ${whenWords}.`, when === 'now' ? 'Yes, launch' : 'Yes, schedule'))) return;
+  LAUNCH_UI.busy.add(r.id); if (button) button.disabled = true;
+  try {
+    const res = sure(await write('checkin.go', body));
+    const writes = (res.ads || []).filter(a => a.write).map(a => a.write);
+    const fails = [...(res.failed || []), ...(res.ads || []).filter(a => a.error)];
+    const text = res.at ? `${res.made} made, paused, going on ${res.at_text}.` : `${res.on} ${res.on === 1 ? 'ad is' : 'ads are'} live in ${M.clean(res.adset && res.adset.name)}.`;
+    toast7({ text: text + (fails.length ? ` Not done: ${M.clean(fails[0].name || '')} ${M.clean(fails[0].error)}` : ''), tone: fails.length && !res.made ? 'bad' : null, ms: 14000,
+      undo: writes.length ? () => undoGo(act, writes) : null });
+    LAUNCH_UI.tick.delete(r.id); LAUNCH_UI.prep.delete(r.id); LAUNCH_UI.open.delete(r.id);
+    if (act === ACT && !isSample()) loadPart(act, 'launch', true); else paintPart('launch');
+  } catch (e) { toast7({ text: 'Not launched: ' + errText(e), tone: 'bad' }); }
+  finally { LAUNCH_UI.busy.delete(r.id); if (button && button.isConnected) button.disabled = false; }
+}
+async function undoGo(act, writes) {
+  let back = 0; const fails = [];
+  for (const w of writes) { try { sure(await write('meta.undo', { act, write: w })); back++; } catch (e) { fails.push(errText(e)); } }
+  toast7({ text: back ? `${back === 1 ? '1 ad' : back + ' ads'} turned off again.${fails.length ? ' Not undone: ' + fails[0] : ''}` : 'Not undone: ' + (fails[0] || 'try again'), tone: back ? null : 'bad' });
+}
+async function goStop(r, button) {
+  if (!(await confirmSheet('Stop this launch?', `The ads stay made in Meta, paused. Nothing goes on ${M.clean(r.waiting.at_text)}.`, 'Yes, stop it'))) return;
+  if (button) button.disabled = true;
+  try { sure(await write('checkin.goStop', { act: ACT, card: r.id })); toast7({ text: 'Stopped. The ads stay paused.' }); if (!isSample()) loadPart(ACT, 'launch', true); }
+  catch (e) { toast7({ text: 'Not stopped: ' + errText(e), tone: 'bad' }); if (button && button.isConnected) button.disabled = false; }
 }
 async function launchWrite(r, patch) {
   try {
@@ -693,7 +845,7 @@ function paint() {
   if (TAB === 'rules') page.append(rulesTab());
   else if (!DATA) page.append(h('div', { class: 'l7-rows' }, h('div', { class: 'l7-card' }, skeleton7('tiles')), h('div', { class: 'l7-card' }, skeleton7('rows', { n: 4 }))));
   else if (DATA.error) page.append(stateBox({ kind: 'error', title: 'This brand did not load', text: errText(DATA.error), action: 'Try again', onAction: () => openBrand(ACT, true) }));
-  else page.append(h('div', { class: 'l7-rows' }, h('div', { id: 'ci7-store' }, merStrip()), h('div', { id: 'ci7-now', class: 'l7-rows' }), h('div', { id: 'ci7-acct' }, accountCard()),
+  else page.append(h('div', { class: 'l7-rows' }, h('div', { id: 'ci7-store' }, merStrip()), h('div', { id: 'ci7-now', class: 'l7-rows' }), M.noGoal(DATA) ? h('div', { id: 'ci7-goal' }, goalBox()) : null, h('div', { id: 'ci7-acct' }, accountCard()),
     ...['launch', 'creative', 'channels', 'changes', 'score'].map(id => h('div', { id: 'ci7-' + id }, DRAW[id]()))));
   EL.replaceChildren(page);
   if (DATA && !DATA.error && TAB === 'check') paintPart('now');
@@ -714,7 +866,7 @@ function callSettled(c) {
 }
 async function openBrand(act, fresh = false) {
   const my = ++TICKET;
-  ACT = act; DATA = null; UI.open.clear(); UI.skip.clear(); UI.q = '';
+  ACT = act; DATA = null; UI.open.clear(); UI.skip.clear(); UI.q = ''; GOAL_UI.open = false; for (const m of Object.values(LAUNCH_UI)) m.clear();
   try { localStorage.setItem(LS, act); } catch {}
   paint();
   const slot = M.slotFor((CHIPS && CHIPS.today) || new Date().toISOString().slice(0, 10), HALF);

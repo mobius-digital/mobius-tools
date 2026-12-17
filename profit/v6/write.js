@@ -118,6 +118,10 @@ export const WRITES = Object.freeze({
   /* a launch date or a "goes to" on one production card, and Make more / Not this one on a creative row */
   'checkin.launch': W('ah', 'POST', '/api/buying-checkin/launch'),
   'checkin.brief':  W('ah', 'POST', '/api/buying-checkin/brief'),
+  /* step 2 (2026-12-17): launch a Ready card's ticked ads into a live ad set, now or at a time (real Meta writes:
+     made paused, then turned on through meta resume, Change Log, undo); stop a scheduled one */
+  'checkin.go':     W('ah', 'POST', '/api/buying-checkin/go'),
+  'checkin.goStop': W('ah', 'POST', '/api/buying-checkin/go/cancel'),
   /* Creators (P6): review a creator video in Trybe (approve pays the creator), and read Trybe again now */
   'trybe.review': W('ah', 'POST', '/api/trybe/review'),
   'trybe.sync': W('ah', 'POST', '/api/trybe/sync'),

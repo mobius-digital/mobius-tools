@@ -150,6 +150,8 @@ const ALLOWED = {
   'checkin.rule':   { worker: 'ah', method: 'POST', path: '/api/buying-checkin/rule' },
   'checkin.launch': { worker: 'ah', method: 'POST', path: '/api/buying-checkin/launch' },
   'checkin.brief':  { worker: 'ah', method: 'POST', path: '/api/buying-checkin/brief' },
+  'checkin.go':     { worker: 'ah', method: 'POST', path: '/api/buying-checkin/go' },
+  'checkin.goStop': { worker: 'ah', method: 'POST', path: '/api/buying-checkin/go/cancel' },
   'trybe.review': { worker: 'ah', method: 'POST', path: '/api/trybe/review' },
   'trybe.sync': { worker: 'ah', method: 'POST', path: '/api/trybe/sync' },
   'cday.say': { worker: 'ah', method: 'POST', path: '/api/trybe/discord-say' },

@@ -1353,6 +1353,10 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
         .bind(act, slot, id, clip(b.kind, 20) || null, dec, clip(b.note, 400) || null, wid, who || null, at).run();
       return json({ ok: true, decision: { decision: dec, write_id: wid, at } });
     }
+    if (path === '/api/buying-checkin/go' || path === '/api/buying-checkin/go/cancel') {
+      const r = await handleLaunchPost(env, d, path, b, { who, at });
+      return json(r.body, r.status || 200);
+    }
     if (path === '/api/buying-checkin/launch' || path === '/api/buying-checkin/brief') {
       const r = await handleLaunchPost(env, d, path, b, { who, at });
       return json(r.body, r.status || 200);

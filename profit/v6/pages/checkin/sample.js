@@ -315,6 +315,13 @@ export function sampleWrite(name, body = {}) {
     return ok({ decision: d[body.move_id] || null });
   }
   if (name === 'checkin.rule') { if (body.answer === 'clear') delete RULE[body.key]; else RULE[body.key] = { decision: body.answer }; return ok({}); }
+  if (name === 'brand.save') return ok({ ok: true });
+  /* step 2: the launch prep and the launch itself (nothing is sent in the sample world) */
+  if (name === 'launch.prep') return ok({ ok: true, can: true, card: { id: body.card_id, num: '459', title: 'Sample card' }, suggested: 'as_da_vid', why: 'Where this batch already launched.', warnings: [],
+    ads: [1, 2, 3, 4].map(k => ({ file_id: 'f00000000000000' + k, ad: '459-' + k, name: `459-${k} | Still`, format: 'Still', video: false, thumb: null, missing: k === 4 ? ['headline'] : [], launched: [] })) });
+  if (name === 'checkin.go') { const n = (body.file_ids || []).length; return ok({ ok: true, made: n, on: body.at ? 0 : n, at: body.at || null, at_text: body.at ? 'Fri, Dec 18, 12:00 AM CT' : null, adset: { id: body.adset_id, name: 'Holiday | Video' },
+    ads: (body.file_ids || []).map((f, i) => ({ ad_id: 'ad_s' + i, name: 'Sample ' + (i + 1), on: !body.at, write: body.at ? null : 'mw_sample' + i })), failed: [] }); }
+  if (name === 'checkin.goStop') return ok({ ok: true, stopped: 1 });
   if (name === 'checkin.launch') {
     const k = body.act + ':' + (String(body.card).startsWith('card_') ? body.card : 'card_' + body.card);
     const cur = LAUNCH[k] || {};
