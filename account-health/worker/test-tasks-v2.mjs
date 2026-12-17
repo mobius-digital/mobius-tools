@@ -156,7 +156,7 @@ await check('hand-off: a task given to someone else DMs them once; your own task
 
 await check('workload reads Locus tasks: late, this week, no date, not assigned', async () => {
   await addAction(env, { text: 'Nobody has this', owner: '', due: '2026-12-16' });
-  const w = await workloadLocus(env);
+  const w = await workloadLocus(env, { today });
   assert.equal(w.source, 'locus');
   const ahsan = w.people.find(p => p.name === 'Ahsan');
   assert.ok(ahsan.n >= 3);

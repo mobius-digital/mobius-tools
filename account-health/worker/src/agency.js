@@ -301,9 +301,9 @@ export async function workload(env, opts = {}) {
   const raw = (await env.DB.prepare(`SELECT value FROM settings WHERE key = 'workloadSource'`).first().catch(() => null))?.value;
   return /asana/i.test(raw || '') ? { ...(await workloadAsana(env, opts)), source: 'asana' } : workloadLocus(env, opts);
 }
-export async function workloadLocus(env, { only = null } = {}) {
+export async function workloadLocus(env, { only = null, today: at = null } = {}) {
   await ensureActions(env);
-  const today = central();
+  const today = at || central();   // a test pins the day (test-tasks-v2)
   const week = Array.from({ length: 7 }, (_, i) => addDays(today, i));
   const last = week[6];
   const [book, team] = await Promise.all([brandBook(env), teamBook(env)]);
