@@ -528,11 +528,11 @@ export async function buildPipeline(env, d, act, { fresh = false } = {}) {
     try {
       const res = await d.xfetch('https://api.anthropic.com/v1/messages', { method: 'POST',
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: READ_MODEL, max_tokens: 200, system: 'You read a marketing agency\'s ad production pipeline for its media buyer. Write at most two short sentences: what is late and whose, what launches next, and the one card worth a nudge today. Plain words, numbers from the list only, no em dashes, no lists, no greetings.',
+        body: JSON.stringify({ model: READ_MODEL, max_tokens: 400, thinking: { type: 'disabled' }, system: 'You read a marketing agency\'s ad production pipeline for its media buyer. Write at most two short sentences: what is late and whose, what launches next, and the one card worth a nudge today. Plain words, numbers from the list only, no em dashes, no lists, no greetings.',
           messages: [{ role: 'user', content: `Today is ${today}.\n${facts}` }] }) });
       const j = await res.json().catch(() => ({}));
       const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').trim();
-      if (!res.ok || !text) readError = noDash(String((j.error && j.error.message) || `HTTP ${res.status}`)).slice(0, 200);
+      if (!res.ok || !text) readError = noDash(String((j.error && j.error.message) || `HTTP ${res.status}, stop ${j.stop_reason || 'none'}, blocks ${(j.content || []).map(b => b.type).join(' ') || 'none'}`)).slice(0, 200);
       if (res.ok && text) { read = noDash(text).slice(0, 400); source = 'ai'; if (d.putSetting) await d.putSetting(env, key, JSON.stringify({ text: read, at: new Date().toISOString() })).catch(() => {}); }
     } catch (e) { readError = noDash(String(e.message || e)).slice(0, 200); }
   } else if (!read && rows.length) readError = !env.ANTHROPIC_API_KEY ? 'no API key' : 'no fetch';
