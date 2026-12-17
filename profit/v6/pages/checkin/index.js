@@ -52,7 +52,8 @@ const chipOf = act => ((CHIPS && CHIPS.brands) || []).find(b => b.act_id === act
 const camps = () => (DATA && DATA.account && DATA.account.campaigns) || [];
 const decs = () => (DATA ? (DATA.decisions ||= {}) : {});
 const cpaLine = () => (DATA && DATA.goal ? DATA.goal.cpa_line : null);
-const keyOf = (act, p) => act + ':' + p;
+const CHG_UI = { days: 3 };
+const keyOf = (act, p) => act + ':' + p + (p === 'changes' ? ':' + CHG_UI.days : '');   // What changed is kept per window
 
 /* a CPA cell against the goal line: an arrow and a word as well as the color; a thin CPA stays grey */
 function cpaCell(w) {
@@ -564,8 +565,9 @@ function openCards(link) {
 }
 
 /* ---------- 3 to 6: the parts that load after the list ---------- */
-const PART_LIST = ['launch', 'channels', 'changes', 'score'];
-const READ = { launch: R.readLaunch, channels: R.readChannels, changes: R.readChanges, score: R.readScore, now: R.readNow };
+const PART_LIST = ['creators', 'other', 'launch', 'pipeline', 'changes', 'score', 'channels'];
+const READ = { launch: R.readLaunch, channels: R.readChannels, changes: (act, o) => R.readChanges(act, { ...o, days: CHG_UI.days }), score: R.readScore, now: R.readNow,
+  pipeline: R.readPipeline, other: R.readOther, creators: R.readCreators };
 function loadPart(act, p, fresh = false) {
   const k = keyOf(act, p);
   if (!fresh && PARTS.has(k) && !PARTS.get(k).error) { paintPart(p); return; }
@@ -588,7 +590,7 @@ function partCard(p, title, shape, draw) {
 function paintPart(p) {
   if (!EL || TAB !== 'check') return;
   if (p === 'now') { const a = EL.querySelector('#ci7-now'); if (a) a.replaceChildren(...(HALF === 'pm' ? [nowBlock(), budgetsToday()].filter(Boolean) : [])); return; }
-  const ids = p === 'launch' ? ['launch', 'creative'] : [p];
+  const ids = p === 'launch' ? ['launch', 'creative'] : p === 'score' ? ['changes'] : [p];
   for (const id of ids) { const x = EL.querySelector('#ci7-' + id); if (x) x.replaceChildren(DRAW[id]()); }
 }
 const DRAW = {
@@ -596,7 +598,9 @@ const DRAW = {
   creative: () => partCard('launch', 'Creative', 'rows', creativeCard),
   channels: () => partCard('channels', 'Channels', 'tiles', channelsCard),
   changes: () => partCard('changes', 'What changed', 'rows', changesCard),
-  score: () => partCard('score', 'How past calls turned out', 'tiles', scoreCard),
+  pipeline: () => partCard('pipeline', 'Pipeline', 'tiles', pipelineCard),
+  other: () => partCard('other', 'Google and TikTok', 'rows', otherCard),
+  creators: () => partCard('creators', 'Creators', 'rows', creatorsCard),
 };
 
 /* ---------- 2. Launch (2026-12-17): only what is ready, with the real ads; Launch now or Schedule ----------
@@ -804,7 +808,7 @@ async function briefWrite(x, answer) {
       for (const list of ['winners', 'fresh']) cr[list] = (cr[list] || []).map(y => (y.key === x.key ? { ...y, state } : y));
     }
     paintPart('launch');
-    if (answer === 'make' && !isSample()) loadPart(ACT, 'launch', true);   // the team post picks the new card up
+    if (answer === 'make') loadPart(ACT, 'launch', true);   // the team post picks the new card up
   } catch (e) { toast7({ text: 'Not saved: ' + errText(e) }); }
 }
 /* the one team post: the words (editable), where it goes, Send as Cole */
@@ -830,22 +834,96 @@ function channelsCard(d) {
     x.source ? h('p', { class: 'l7-wn' }, M.clean(x.source)) : null))));
   return c;
 }
+/* ---------- 5. What changed (2026-12-17): a window (since yesterday, 3 or 7 days), the dates in the title, and how our
+   own calls turned out folded in under the list (the score part, read on its own) ---------- */
 function changesCard(d) {
-  const c = card({ title: 'What changed', win: d.from ? 'Since ' + M.shortDay(d.from) : null });
+  const c = card({ title: 'What changed', win: d.from ? M.shortDay(d.from) + ' to today' : null });
+  c.append(seg({ items: [{ id: '1', label: 'Since yesterday' }, { id: '3', label: '3 days' }, { id: '7', label: '7 days' }], value: String(CHG_UI.days), label: 'Window',
+    onChange: k => { CHG_UI.days = +k; loadPart(ACT, 'changes'); } }));
   const rows = [...(d.rows || [])].sort((p, q) => String(q.at || '').localeCompare(String(p.at || '')));
   c.append(rows.length ? h('ul', { class: 'ci7-changes' }, rows.map(r => h('li', null,
     h('span', { class: 'l7-wn' }, M.whenWho(r.at, r.who, r.via)),
     h('span', null, h('b', null, M.clean(r.object)), r.from != null || r.to != null ? ` ${typeof r.from === 'number' ? M.usd(r.from) : M.clean(r.from)} to ${typeof r.to === 'number' ? M.usd(r.to) : M.clean(r.to)}` : (r.what ? ' ' + M.clean(r.what) : ''), flagText(r.flag) ? h('span', { class: 'l7-wn' }, ' (' + M.clean(flagText(r.flag)) + ')') : null),
     r.after ? h('span', { class: 'l7-wn' }, M.clean(r.after)) : null))) : h('p', { class: 'l7-note' }, d.from ? `No budget or status changes since ${M.shortDay(d.from)}.` : 'No budget or status changes.'));
   if (d.more) c.append(h('p', { class: 'l7-note' }, M.clean(d.more)));
+  const sc = ACT ? PARTS.get(keyOf(ACT, 'score')) : null;
+  if (sc && sc.data) c.append(scoreFold(sc.data));
   return c;
 }
-function scoreCard(d) {
-  const c = card({ title: 'How past calls turned out', answer: M.clean(d.line || '') });
+function scoreFold(d) {
   const items = d.items || [];
-  const count = k => items.filter(i => i.result === k).length;
-  c.append(h('div', { class: 'ci7-tiles' }, Object.keys(M.SCORE).map(k => tile({ label: M.SCORE[k][1], text: String(count(k)) }))));
-  if (items.length) c.append(h('ul', { class: 'ci7-list' }, items.map(i => { const [tone, word] = M.scoreOf(i.result); return h('li', null, stateChip(tone === 'quiet' ? null : tone, word), ' ', M.clean(i.text), i.proof ? h('span', { class: 'l7-wn' }, '. ' + M.clean(i.proof)) : null); })));
+  const box = h('details', { class: 'ci7-score' }, h('summary', null, M.clean(d.line || 'How our calls turned out')));
+  if (items.length) box.append(h('ul', { class: 'ci7-list' }, items.map(i => { const [tone, word] = M.scoreOf(i.result); return h('li', null, stateChip(tone === 'quiet' ? null : tone, word), ' ', M.clean(i.text), i.proof ? h('span', { class: 'l7-wn' }, '. ' + M.clean(i.proof)) : null); })));
+  return box;
+}
+
+/* ---------- 4. Pipeline (2026-12-17): two lines on what matters, then every card by stage; tap opens the card ---------- */
+function pipelineCard(d) {
+  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), ai: d.source === 'ai' });
+  if (!d.total) { c.append(h('p', { class: 'l7-note' }, 'No cards in the works.')); return c; }
+  c.append(h('div', { class: 'ci7-board' }, (d.cols || []).map(col => h('div', { class: 'l7-tile ci7-col' },
+    h('div', { class: 'l7-lbl' }, h('span', null, `${col.stage} (${col.cards.length})`)),
+    col.cards.length ? h('ul', { class: 'ci7-colcards' }, col.cards.map(k => h('li', null,
+      h('a', { class: 'ci7-cardlink', href: M.cardHref(slugNow(), k.id) }, M.clean((k.n ? k.n + ' ' : '') + k.name)),
+      k.late ? stateChip('bad', 'Late') : null,
+      k.sub ? h('span', { class: 'l7-wn' }, M.clean(k.sub)) : null))) : h('p', { class: 'l7-wn' }, 'None')))));
+  return c;
+}
+
+/* ---------- 6. Google and TikTok (2026-12-17): a short block per channel after Meta; a channel with nothing to do is
+   one line, a brand without the channel shows nothing. Google calls use Triple Whale's credit and the same goal; Yes =
+   google.check (a dry run), then google.write with the before value (Change Log, undo). ---------- */
+const G_UI = { busy: new Set(), done: new Map() };
+function otherCard(d) {
+  const chans = d.channels || [];
+  if (!chans.length) return h('div', { hidden: true });
+  const c = card({ title: 'Google and TikTok', win: d.from ? M.shortDay(d.from) + ' to yesterday' : null });
+  for (const ch of chans) {
+    const calls = (ch.rows || []).filter(r => r.call && r.call.kind !== 'none'), rest = (ch.rows || []).filter(r => !r.call || r.call.kind === 'none');
+    const box = h('div', { class: 'l7-well ci7-chan2' }, h('div', { class: 'ci7-goh' }, h('b', null, ch.name), h('span', { class: 'l7-wn' }, M.clean(ch.error ? 'Not read: ' + ch.error : ch.line || ''))));
+    if (ch.credit_missing) box.append(h('p', { class: 'l7-wn' }, 'Triple Whale credit was not read, so sales show as 0.'));
+    if (calls.length) box.append(h('ul', { class: 'ci7-go-list' }, calls.map(r => otherRow(ch, r))));
+    if (rest.length) box.append(h('details', { class: 'ci7-making' }, h('summary', null, `Nothing to do (${rest.length})`), h('ul', { class: 'ci7-go-list' }, rest.map(r => otherRow(ch, r)))));
+    c.append(box);
+  }
+  return c;
+}
+function otherRow(ch, r) {
+  const done = G_UI.done.get(r.id);
+  return h('li', { class: 'ci7-orow' }, h('span', { class: 'ci7-name' }, h('b', null, M.clean(r.name)), h('span', null, M.clean(r.call.line)), h('span', { class: 'l7-wn' }, M.clean(r.call.why))),
+    r.call.write && ch.key === 'google' ? (done ? stateChip('good', done) : btn('Yes', { kind: 'yes', aria: 'Yes: ' + r.call.line + ' on ' + r.name, disabled: G_UI.busy.has(r.id), onClick: e => googleYes(r, e.currentTarget) })) : null);
+}
+async function googleYes(r, button) {
+  const act = ACT, w = r.call.write;
+  G_UI.busy.add(r.id); if (button) button.disabled = true;
+  try {
+    const dry = sure(await write('google.check', { act, kind: 'budget', object: w.object, amount: w.amount, dry: true }));
+    const res = sure(await write('google.write', { act, kind: 'budget', object: w.object, amount: w.amount, ...(dry.before ? { expect: dry.before } : {}), client_why: r.call.kind === 'raise' ? 'More budget on a Google campaign that is beating the goal.' : 'Less budget on a Google campaign that is missing the goal.' }));
+    G_UI.done.set(r.id, `Done, ${M.usd(w.amount)} a day`);
+    toast7({ text: `${M.clean(r.name)}: ${M.usd(w.from)} to ${M.usd(w.amount)} a day.`, ms: 12000,
+      undo: () => googleUndo(act, r, res, dry.before) });
+    paintPart('other');
+  } catch (e) { toast7({ text: 'Not changed: ' + errText(e), tone: 'bad' }); }
+  finally { G_UI.busy.delete(r.id); if (button && button.isConnected) button.disabled = false; }
+}
+async function googleUndo(act, r, res, before) {
+  try {
+    if (res && res.write) sure(await write('meta.undo', { act, write: res.write }));
+    else sure(await write('google.write', { act, kind: 'budget', object: r.call.write.object, amount: (before && before.budget) || r.call.write.from }));
+    G_UI.done.delete(r.id); toast7({ text: 'Undone. Google has the old budget back.' }); paintPart('other');
+  } catch (e) { toast7({ text: 'Not undone: ' + errText(e), tone: 'bad' }); }
+}
+
+/* ---------- 7. Creators (2026-12-17): read only. Budget calls and launches for creator sets stay in the Meta steps; this
+   is who has a set, how many videos are live (3 keeps a creator's own set) and what they sold. Hidden with none. ---------- */
+function creatorsCard(d) {
+  const rows = d.rows || [];
+  if (!rows.length) return h('div', { hidden: true });
+  const c = card({ title: 'Creators', answer: M.clean(d.line || ''), win: '7 days' });
+  c.append(h('ul', { class: 'ci7-go-list' }, rows.map(r => h('li', { class: 'ci7-orow' },
+    h('span', { class: 'ci7-name' }, h('b', null, M.clean(r.who)), h('span', { class: 'l7-wn' }, M.clean(r.name))),
+    h('span', { class: 'ci7-acts' }, stateChip(r.need ? 'bad' : null, `${r.live} live`), h('span', { class: 'l7-wn' }, `${M.usd(r.spend)} spent, ${r.sales} ${r.sales === 1 ? 'sale' : 'sales'}${r.cpa != null ? ', CPA ' + M.usd(r.cpa) : ''}`)),
+    r.need ? h('span', { class: 'l7-wn' }, M.clean(r.need)) : null))));
   return c;
 }
 
@@ -876,7 +954,7 @@ function paint() {
   else if (!DATA) page.append(h('div', { class: 'l7-rows' }, h('div', { class: 'l7-card' }, skeleton7('tiles')), h('div', { class: 'l7-card' }, skeleton7('rows', { n: 4 }))));
   else if (DATA.error) page.append(stateBox({ kind: 'error', title: 'This brand did not load', text: errText(DATA.error), action: 'Try again', onAction: () => openBrand(ACT, true) }));
   else page.append(h('div', { class: 'l7-rows' }, h('div', { id: 'ci7-store' }, merStrip()), h('div', { id: 'ci7-now', class: 'l7-rows' }), M.noGoal(DATA) ? h('div', { id: 'ci7-goal' }, goalBox()) : null, h('div', { id: 'ci7-acct' }, accountCard()),
-    ...['launch', 'creative', 'channels', 'changes', 'score'].map(id => h('div', { id: 'ci7-' + id }, DRAW[id]()))));
+    ...['creators', 'other', 'launch', 'creative', 'pipeline', 'changes', 'channels'].map(id => h('div', { id: 'ci7-' + id }, DRAW[id]()))));
   EL.replaceChildren(page);
   if (DATA && !DATA.error && TAB === 'check') paintPart('now');
 }

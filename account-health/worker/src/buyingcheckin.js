@@ -50,6 +50,9 @@ import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesourc
 import { afternoon, goalFor, callsFor, movesFrom, judge, thinOf, isNewCampaign, isDrop, DROP_DAYS } from './buyingcalls.js';
 import { shopChannelDays, sumDays, channelLabel } from './dailychannels.js';
 import { buildLaunch, buildPipeline, handleLaunchPost } from './buyinglaunch.js';
+import { buildOther } from './buyingother.js';
+import { adsReport, adsCredit } from './google.js';
+import { tiktokReport } from './tiktok.js';
 import { handsOff as brandHandsOff } from '../../../profit/worker/src/handsoff.js';
 
 const TW_IDS = ['netSales', 'totalSales', 'totalNetTaxes', 'totalOrders', 'newCustomersOrders', 'blendedAds', 'fb_ads_spend', 'ga_adCost', 'pixelCostPerSession'];
@@ -1274,6 +1277,66 @@ export async function buildScore(env, d, act, { fresh = false } = {}) {
 const CH_TW = ['ga_adCost', 'tiktokAdsSpend', 'tiktokSpend', 'tk_adCost', 'pinterestAdsSpend', 'pinterestSpend', 'pi_adCost', 'totalAmazonSales', 'totalAmazonOrders',
   'klaviyoPlacedOrderSales', 'totalKlaviyoPlacedOrderTotalPriceCampaigns', 'totalKlaviyoPlacedOrderTotalPriceFlows'];
 const platOf = p => (/facebook|meta|instagram/i.test(p) ? 'meta' : /google/i.test(p) ? 'google' : /tiktok/i.test(p) ? 'tiktok' : /pinterest/i.test(p) ? 'pinterest' : null);
+/* Step 7: the creator roster (Cole 2026-12-17: budget calls and launches stay in the Meta steps; this is read only).
+ * One row per live creator ad set: whose it is, its live ads (3 or more keeps a creator's own set, fewer needs videos,
+ * the creator graduate rule), 7 days spend, Triple Whale sales and CPA. A brand with no creator set gets no part. */
+const CREATOR_SET = /\b(creators?|aces?|ambassadors?)\b/i;
+const GENERIC = /^(videos?|content|pool|shared|campaign|ads?|ugc|test|creators?|ambassadors?)$/i;
+/** Pure: 'Ace | Michael Kerr' -> 'Michael Kerr'; '999 | Ambassadors' or 'New people | Creator videos' -> null (shared). */
+export function creatorOf(setName) {
+  const parts = String(setName || '').split('|').map(x => x.trim()).filter(Boolean);
+  const k = parts.findIndex(x => CREATOR_SET.test(x));
+  if (k < 0) return undefined;
+  const after = parts.slice(k + 1).find(x => !GENERIC.test(x) && !/^\d+$/.test(x) && x.split(/\s+/).every(w => !GENERIC.test(w)));
+  const own = /^(creator|ace)$/i.test(parts[k]) && after ? after : null;
+  return own ? noDash(own.slice(0, 40)) : null;
+}
+export function rosterRows(sets, liveBy, spendBy, salesBy, minLive = 3) {
+  return sets.map(st => {
+    const who = creatorOf(st.name), live = +liveBy[st.adset_id] || 0, spend = +spendBy[st.adset_id] || 0, sales = +salesBy[st.adset_id] || 0;
+    const need = who && live < minLive ? `${live} live, needs ${minLive - live} more to keep the set` : null;
+    return { adset_id: String(st.adset_id), name: noDash(String(st.name || '')), who: who || 'Shared', shared: !who, live, spend: Math.round(spend), sales: Math.round(sales * 10) / 10,
+      cpa: sales > 0 ? Math.round(spend / sales) : null, need };
+  }).sort((a, b) => (a.shared - b.shared) || b.spend - a.spend);
+}
+export async function buildCreators(env, d, act, { fresh = false } = {}) {
+  const today = d.centralDate(), y = d.addDays(today, -1), from = d.addDays(y, -6), brandErrors = [];
+  const a = (await brandsKept(env, d, brandErrors, fresh)).find(x => x.act_id === act);
+  if (!a) return null;
+  return kept(env, d, `creators:${today}:${act}`, fresh, async () => {
+    const errors = [...brandErrors], A = a.meta_acts || [], n = A.length;
+    if (!n) return { part: 'creators', act_id: act, rows: [], errors };
+    const all = await q(env, errors, 'meta_adsets', `SELECT adset_id, name FROM meta_adsets WHERE act_id IN (${inl(n)}) AND status = 'ACTIVE'`, ...A);
+    const sets = (all || []).filter(st => CREATOR_SET.test(st.name || ''));
+    if (!sets.length) return { part: 'creators', act_id: act, rows: [], errors: errors.map(noDash) };
+    const ids = sets.map(st => String(st.adset_id)), m = ids.length;
+    const [live, spend, tw] = await Promise.all([
+      q(env, errors, 'ads', `SELECT adset_id, COUNT(*) k FROM ads WHERE adset_id IN (${inl(m)}) AND act_id IN (${inl(n, m + 1)}) AND UPPER(status) = 'ACTIVE' GROUP BY adset_id`, ...ids, ...A),
+      q(env, errors, 'ad_daily', `SELECT a.adset_id, SUM(x.spend) s FROM ad_daily x JOIN ads a ON a.act_id = x.act_id AND a.ad_id = x.ad_id
+        WHERE a.adset_id IN (${inl(m, 3)}) AND x.date BETWEEN ?1 AND ?2 GROUP BY a.adset_id`, from, y, ...ids),
+      q(env, errors, 'tw_ad_attr', `SELECT a.adset_id, SUM(t.orders) o FROM tw_ad_attr t JOIN ads a ON a.ad_id = t.ad_id
+        WHERE t.act_id = ?1 AND t.model = '${AT(a).last}' AND t.date BETWEEN ?2 AND ?3 AND a.adset_id IN (${inl(m, 4)}) GROUP BY a.adset_id`, a.act_id, from, y, ...ids),
+    ]);
+    const by = (rows, k) => Object.fromEntries((rows || []).map(r => [String(r.adset_id), +r[k] || 0]));
+    const rows = rosterRows(sets, by(live, 'k'), by(spend, 's'), by(tw, 'o'));
+    const short = rows.filter(r => r.need).length;
+    return { part: 'creators', act_id: act, from, to: y, rows, line: short ? `${short === 1 ? '1 creator set needs' : short + ' creator sets need'} more live videos.` : `Every creator set has ${3} or more live videos.`,
+      errors: errors.map(noDash) };
+  });
+}
+
+/** Step 6: Google and TikTok after Meta, on the same goal (buyingother.js). Kept 30 minutes like the other parts. */
+export async function buildOtherPart(env, d, act, { fresh = false } = {}) {
+  const today = d.centralDate(), brandErrors = [];
+  const a = (await brandsKept(env, d, brandErrors, fresh)).find(x => x.act_id === act);
+  if (!a) return null;
+  return kept(env, d, `other:${today}:${act}`, fresh, async () => {
+    const core = await coreOf(env, d, a, fresh).catch(() => null);
+    const G = core && core.goal ? core.goal : goalFor(a, {});
+    const r = await buildOther(env, act, G, today, d.addDays, d.otherDeps || { adsReport, adsCredit, tiktokReport });
+    return { ...r, errors: [...brandErrors, ...r.errors].map(noDash) };
+  });
+}
 export async function buildChannels(env, d, act, { fresh = false } = {}) {
   const today = d.centralDate(), y = d.addDays(today, -1);
   const brandErrors = [];
@@ -1332,7 +1395,7 @@ export async function handleBuyingCheckin(request, env, url, path, isOwner, d, j
       const part = url.searchParams.get('part');
       const r = part === 'camp' ? await buildCamp(env, d, act, url.searchParams.get('id'), { fresh }) : part === 'changes' ? await buildChanges(env, d, act, { days: url.searchParams.get('days'), fresh })
         : part === 'score' ? await buildScore(env, d, act, { fresh }) : part === 'channels' ? await buildChannels(env, d, act, { fresh }) :
-        part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'day' ? await buildDay(env, d, act, { fresh }) : part === 'now' ? await buildNow(env, d, act, { fresh }) : part === 'launch' ? await buildLaunch(env, d, act, { fresh }) : part === 'pipeline' ? await buildPipeline(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
+        part === 'why' ? await buildWhy(env, d, act, { fresh }) : part === 'day' ? await buildDay(env, d, act, { fresh }) : part === 'now' ? await buildNow(env, d, act, { fresh }) : part === 'launch' ? await buildLaunch(env, d, act, { fresh }) : part === 'pipeline' ? await buildPipeline(env, d, act, { fresh }) : part === 'other' ? await buildOtherPart(env, d, act, { fresh }) : part === 'creators' ? await buildCreators(env, d, act, { fresh }) : part === 'all' ? await buildBrand(env, d, act, { slot, fresh }) : await buildCalls(env, d, act, { slot, fresh });
       return r ? json(r) : json({ error: 'That brand is not on the check-in.' }, 404);
     }
     if (request.method !== 'POST') return json({ error: 'method' }, 405);

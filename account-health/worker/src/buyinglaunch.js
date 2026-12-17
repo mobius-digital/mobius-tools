@@ -500,7 +500,7 @@ const READ_MODEL = 'claude-haiku-5-5';
 /** Pure: the rule line, also the model's fallback. */
 export function ruleRead(rows, today) {
   const late = rows.filter(r => r.late), byWho = new Map();
-  for (const r of late) { const w = (String(r.sub || '').split(', ')[1] || '').trim(); if (w && w !== 'Nobody on it') byWho.set(w, (byWho.get(w) || 0) + 1); }
+  for (const r of late) { const w = (String(r.sub || '').split(', ').map(x => x.trim()).filter(x => x && !/^\d+ ads?$/.test(x)).pop() || ''); if (w && w !== 'Nobody on it') byWho.set(w, (byWho.get(w) || 0) + 1); }
   const top = [...byWho.entries()].sort((a, b) => b[1] - a[1])[0];
   const ready = rows.filter(r => r.stage === 'Ready'), next = rows.filter(r => r.launch_on && r.launch_on >= today).sort((a, b) => a.launch_on.localeCompare(b.launch_on))[0];
   const bits = [
@@ -514,7 +514,8 @@ export async function buildPipeline(env, d, act, { fresh = false } = {}) {
   const part = await buildLaunch(env, d, act, { fresh });
   if (!part) return null;
   const today = part.today, rows = part.rows || [];
-  const cols = ['Brief', 'Making', 'Review', 'Ready', 'Scheduled'].map(stage => ({ stage, cards: rows.filter(r => r.stage === stage).map(r => ({ id: r.id, n: r.n, name: r.name, sub: r.sub, late: r.late, due: r.due, launch_on: r.launch_on })) }));
+  const stageOf = r => (r.waiting && r.waiting.n ? 'Scheduled' : r.stage);
+  const cols = ['Brief', 'Making', 'Review', 'Ready', 'Scheduled'].map(stage => ({ stage, cards: rows.filter(r => stageOf(r) === stage).map(r => ({ id: r.id, n: r.n, name: r.name, sub: r.sub, late: r.late, due: r.due, launch_on: r.launch_on })) }));
   const rule = ruleRead(rows, today);
   const key = `checkin:piperead:${act}:${today}`;
   let read = null, source = 'rule';

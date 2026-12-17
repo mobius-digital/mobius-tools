@@ -352,4 +352,20 @@ await ok('the sample world answers the launch prep, a launch and a stop', async 
   assert.equal(WRITES['checkin.go'].path, '/api/buying-checkin/go');
 });
 
+await ok('steps 4 to 7 in the sample world: pipeline board, What changed window, Google and TikTok, creators', () => {
+  const p = S.samplePipeline('brand_dartee');
+  assert.deepEqual(p.cols.map(c => c.stage), ['Brief', 'Making', 'Review', 'Ready', 'Scheduled']);
+  assert.equal(p.cols.reduce((t, c) => t + c.cards.length, 0), p.total, 'every card in one column');
+  assert.ok(p.read.length < 400);
+  const c1 = S.sampleChanges('brand_dartee', 1), c7 = S.sampleChanges('brand_dartee', 7);
+  assert.ok(c1.rows.length < c7.rows.length && c1.rows.every(r => r.at.slice(0, 10) >= c1.from), 'the window filters');
+  const o = S.sampleOther('brand_dartee');
+  assert.equal(o.channels[0].rows.find(r => r.call.write).call.write.kind, 'budget');
+  assert.deepEqual(S.sampleOther('brand_copper_kettle_pets').channels, [], 'a brand without the channel shows nothing');
+  assert.ok(S.sampleCreators('brand_dartee').rows.some(r => r.need));
+  assert.deepEqual(S.sampleCreators('brand_summit_sticks').rows, [], 'no creators = no block');
+  for (const k of ['google.check', 'google.write']) assert.ok(WRITES[k], k);
+  const all = JSON.stringify([p, c7, o, S.sampleCreators('brand_dartee')]);
+  assert.ok(!/[\u2013\u2014]/.test(all));
+});
 console.log(`\ncheckin: ${n} passed`);

@@ -16,9 +16,9 @@
   "parked"
  ],
  "counts": {
-  "total": 111,
-  "notOnRenderer": 78,
-  "keep": 65,
+  "total": 112,
+  "notOnRenderer": 79,
+  "keep": 66,
   "move": 25,
   "off after Dec 2": 20,
   "parked": 1
@@ -1842,6 +1842,53 @@
        {
         "type": "mrkdwn",
         "text": "Triple Whale · 2:10pm CT"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "checkin_make_more",
+   "group": "Answers and tools on request",
+   "name": "Make more of these, the cards are made",
+   "channel": "internal channel",
+   "who": "The brand team (the designer, editor or creator on each card)",
+   "kind": null,
+   "fromNote": "Always as Cole: he presses Send as Cole after reading it",
+   "status": "keep",
+   "onRenderer": false,
+   "when": "When Cole presses Send as Cole on the buying check-in, after reading and editing the words.",
+   "why": "Each Make more writes a brief card; the people making them hear it once, in one post per brand.",
+   "where": [
+    "buyinglaunch.js:morePost"
+   ],
+   "from": null,
+   "fromLabel": "Always as Cole: he presses Send as Cole after reading it",
+   "kindLabel": null,
+   "example": {
+    "text": "Pine Ridge Apparel: want more of these. William: 412-3 Still, $21 a sale on 6 sales. Card 470.",
+    "blocks": [
+     {
+      "type": "header",
+      "text": {
+       "type": "plain_text",
+       "text": "Pine Ridge Apparel: want more of these"
+      }
+     },
+     {
+      "type": "section",
+      "text": {
+       "type": "mrkdwn",
+       "text": "William: 412-3 Still, $21 a sale on 6 sales. Card 470."
+      }
+     },
+     {
+      "type": "context",
+      "elements": [
+       {
+        "type": "mrkdwn",
+        "text": "2:10pm CT"
        }
       ]
      }

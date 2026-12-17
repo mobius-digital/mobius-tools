@@ -207,5 +207,18 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-teamh{display:grid;gap:2px}
 .ci7-teamtxt{width:100%;font:inherit;line-height:1.45;resize:vertical;min-height:72px}
 .ci7-teamb{display:flex;justify-content:flex-end}
+.ci7-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+@media (max-width:900px){.ci7-board{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.ci7-board{grid-template-columns:1fr}}
+.ci7-col{display:grid;gap:6px;align-content:start;min-width:0}
+.ci7-colcards{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.ci7-colcards li{display:grid;gap:2px;justify-items:start;min-width:0}
+.ci7-colcards .ci7-cardlink{overflow-wrap:anywhere}
+.ci7-chan2{padding:12px 14px;display:grid;gap:6px;margin-top:8px}
+.ci7-orow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;padding:8px 0}
+.ci7-orow>.l7-wn{grid-column:1/-1}
+@media (max-width:520px){.ci7-orow{grid-template-columns:1fr}}
+.ci7-score{margin-top:12px}
+.ci7-score>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
 `;
 export const css = () => addStyles('ci7-css', CSS);
