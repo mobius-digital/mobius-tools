@@ -521,7 +521,7 @@ export async function buildPipeline(env, d, act, { fresh = false } = {}) {
   const cols = ['Brief', 'Making', 'Review', 'Ready', 'Scheduled'].map(stage => ({ stage, cards: rows.filter(r => stageOf(r) === stage).map(r => ({ id: r.id, n: r.n, name: r.name, sub: r.sub, late: r.late, due: r.due, launch_on: r.launch_on })) }));
   const rule = ruleRead(rows, today);
   const key = `checkin:piperead:${act}:${today}`;
-  let read = null, source = 'rule';
+  let read = null, source = 'rule', readError = null;
   if (!fresh && d.getSetting) { try { const c = JSON.parse((await d.getSetting(env, key)) || 'null'); if (c && c.text) { read = c.text; source = 'ai'; } } catch {} }
   if (!read && rows.length && env.ANTHROPIC_API_KEY && d.xfetch) {
     const facts = rows.slice(0, 40).map(r => `${r.n || ''} ${r.name} | ${r.stage} | ${r.sub || ''}${r.due ? ` | due ${r.due}` : ''}${r.late ? ' | LATE' : ''}${r.launch_on ? ` | launches ${r.launch_on}` : ''}`).join('\n');
@@ -532,8 +532,9 @@ export async function buildPipeline(env, d, act, { fresh = false } = {}) {
           messages: [{ role: 'user', content: `Today is ${today}.\n${facts}` }] }) });
       const j = await res.json().catch(() => ({}));
       const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').trim();
+      if (!res.ok || !text) readError = noDash(String((j.error && j.error.message) || `HTTP ${res.status}`)).slice(0, 200);
       if (res.ok && text) { read = noDash(text).slice(0, 400); source = 'ai'; if (d.putSetting) await d.putSetting(env, key, JSON.stringify({ text: read, at: new Date().toISOString() })).catch(() => {}); }
-    } catch {}
-  }
-  return { part: 'pipeline', act_id: act, today, read: read || rule, source, cols, total: rows.length, late: rows.filter(r => r.late).length, errors: part.errors || [] };
+    } catch (e) { readError = noDash(String(e.message || e)).slice(0, 200); }
+  } else if (!read && rows.length) readError = !env.ANTHROPIC_API_KEY ? 'no API key' : 'no fetch';
+  return { part: 'pipeline', act_id: act, today, read: read || rule, source, ...(readError ? { read_error: readError } : {}), cols, total: rows.length, late: rows.filter(r => r.late).length, errors: part.errors || [] };
 }

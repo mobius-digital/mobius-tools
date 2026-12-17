@@ -36,7 +36,7 @@ export function googleCalls(campaigns, credit, G, { moved = new Set() } = {}) {
     if (ratio < MISS && spend >= 3 * line) {
       const to = noBudget ? 0 : r5(budget * (1 - STEP));
       if (!noBudget && budget - to >= minStep && to > 0 && !(G && G.noCuts)) return { ...base, call: { kind: 'cut', line: `Cut ${usd(budget)} to ${usd(to)} a day`, why: `${read}. Over 1.5x the goal. ${goalSay}.`, write: { kind: 'budget', object: String(c.id), amount: to, from: budget } } };
-      return { ...base, call: { kind: 'fix', line: G && G.noCuts ? 'Missing the goal. Cuts are held for this brand: look at its search terms.' : 'Missing the goal, and the budget is too small to cut. Look at its search terms.', why: `${read}. ${goalSay}.` } };
+      return { ...base, call: { kind: 'fix', line: `Missing the goal${G && G.noCuts ? '. Cuts are held for this brand' : ', and the budget is too small to cut'}. ${/SEARCH/.test(String(c.type || '')) ? 'Look at its search terms.' : 'Look at its ads and who it reaches.'}`, why: `${read}. ${goalSay}.` } };
     }
     return { ...base, call: { kind: 'none', line: ratio >= AT ? 'On goal. Nothing to do.' : 'Near goal. Nothing to do.', why: `${read}. ${goalSay}.` } };
   }).sort((a, b) => (b.call.kind !== 'none') - (a.call.kind !== 'none') || b.spend - a.spend);
