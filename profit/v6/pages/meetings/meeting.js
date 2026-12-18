@@ -31,6 +31,7 @@ import { bestAds } from '../reports/model.js';
 import { generateReport, madeWords } from '../reports/panel.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
+import { peekButton } from '../../kit/peek7.js';
 import { steps as stepList, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
   finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, afterSend, cleanLine, clockState, clockDefault, CLOCK_MINUTES, pager,
   runOp, runOf, openStep, movedPast, clockFrom, spentAfter } from './model.js';
@@ -576,7 +577,7 @@ function controller(root, ctx, kind) {
 
   function brandStep(s) {
     const x = loadBrand(s.act);
-    const head = h('div', { class: 'mt-bh' }, h('h2', null, s.label), isClient ? null : s.strat ? h('span', { class: 'muted' }, 'Strategist ' + s.strat) : null);
+    const head = h('div', { class: 'mt-bh' }, h('h2', null, s.label), isClient ? null : s.strat ? h('span', { class: 'muted' }, 'Strategist ' + s.strat) : null, peekButton(s.act, 'week', { extra: { name: s.label } }));
     const top = block({ share: false, hero: true, cls: 'mt-cover' }, head, h('div', null, skeleton('tile', 5)));
     const body = top.lastChild;
     x.rep.then(async r => {

@@ -2613,3 +2613,32 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
   .doc-back span, .doc-copy span { display: none; }
   .doc-fs { display: none; }
 }
+
+/* ---------- the brand peek (kit/peek7.js, 2026-12-18) ---------- */
+.pk7 { display: grid; gap: 4px; }
+.pk7-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px; }
+.pk7-ans { font-size: var(--t3); line-height: 1.4; color: var(--ink); margin: 12px 0 4px; }
+.pk7-sec { padding-top: 16px; margin-top: 12px; border-top: 1px solid var(--line); }
+.pk7-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.pk7-h h3 { font-size: var(--t3); margin: 0; }
+.pk7-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pk7-fhead, .pk7-fr { display: grid; grid-template-columns: 80px minmax(0, 1fr) 52px 52px; gap: 10px; align-items: center; }
+.pk7-fhead { font-size: var(--t1); padding-bottom: 4px; }
+.pk7-fhead span:nth-child(n+3), .pk7-fn, .pk7-fb { text-align: right; font-variant-numeric: tabular-nums; }
+.pk7-fr { padding: 6px 0; font-size: var(--t2); }
+.pk7-ft { height: 10px; border-radius: 999px; background: var(--sunk); overflow: hidden; }
+.pk7-ft i { display: block; height: 100%; border-radius: inherit; background: var(--ink-2); }
+.pk7-hrs { display: flex; align-items: flex-end; gap: 3px; height: 88px; }
+.pk7-hrs i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: var(--ink-2); opacity: .35; }
+.pk7-hrs i.hot { background: linear-gradient(var(--ember-hi), var(--ember-lo)); opacity: 1; }
+.pk7-hx { display: flex; justify-content: space-between; font-size: var(--t1); margin-top: 4px; }
+.pk7-kv > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 8px 0; }
+.pk7-kv > div + div { border-top: 1px solid var(--line); }
+.pk7-kv small { grid-column: 1 / -1; }
+.pk7-sub { font-weight: 600; margin: 14px 0 0; font-size: var(--t2); }
+.pk7-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.pk7-links .l7-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.pk7-open { all: unset; cursor: pointer; border-radius: 6px; }
+.pk7-open:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pk7-open:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+@media (max-width: 767px) { .pk7-fhead, .pk7-fr { grid-template-columns: 68px minmax(0, 1fr) 44px 44px; gap: 8px; } }

@@ -27,6 +27,7 @@ import { isSample } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { isV7 } from '../../look.js';
 import { session } from '../../session.js';
+import { peekButton, restorePeek } from '../../kit/peek7.js';
 import { windowFor } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
 import { mediaBox, playThumb } from '../../kit/admedia.js';
@@ -119,6 +120,7 @@ function merStrip() {
     tile({ label: 'Ad spend, yesterday', text: M.usd(y.spend), sub: h('div', { class: 'l7-wn' }, `7 days ${M.usd(w7.spend)}`) }),
     tile({ label: 'CAC, 7 days', text: M.usd(w7.cac), sub: h('div', { class: 'l7-wn' }, `Yesterday ${M.usd(y.cac)}`) })));
   c.append(basisLine(s));
+  if (ACT) c.append(h('div', { class: 'ci7-peek' }, peekButton(ACT, HALF === 'pm' ? 'today' : 'yesterday', { extra: { goal_mer: s.floor ?? null, name: ((CHIPS && CHIPS.brands) || []).find(b => b.act_id === ACT)?.name } })));
   const foot = h('div', { class: 'ci7-storef' });
   c.append(foot);
   const wins = [['Yesterday', y], ['3 days', s.d3 || {}], ['7 days', w7]];
@@ -1114,6 +1116,7 @@ async function start() {
   let saved = null; try { saved = localStorage.getItem(LS); } catch {}
   const want = hashAct() || saved;
   openBrand(list.some(b => b.act_id === want) ? want : list[0].act_id);
+  restorePeek(null);
 }
 
 export default {

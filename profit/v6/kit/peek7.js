@@ -1,0 +1,218 @@
+/* The brand peek (walk step 4, 2026-12-18). Tap a brand on an agency page (check-in, Morning report, a meeting) and
+   its store opens over the page: what happened at this brand in this window, and is it real? Close it and you are on
+   the same row, same scroll, same step (sheet7 puts focus back on what opened it).
+
+   Top to bottom: the answer line, the window pills, MER both ways (online store and every channel, same ad spend),
+   where visits stopped (Google Analytics, against the day or week before), sales by hour (one day only), is a customer
+   worth it (90-day LTV against cost to win, read last because it is slow), channels (spend by platform, then visits
+   by channel), and links to the full pages with the dates.
+
+   Reads only routes that exist: profit /api/client (store + spend + hours), ah /api/google/website (visits),
+   profit /api/customers (LTV against CAC). A client login sees only its own brand: brandguard already holds these.
+   The address keeps it: ?peek=<brand id>&pw=yesterday|today|7d, so a reload opens it again (restorePeek). */
+
+import { h } from './v7-dom.js';
+import { sheet7, seg, tile, stateChip, skeleton7 } from './v7.js';
+import { load, enc, num } from '../reads.js';
+import { storeRead } from '../metrics.js';
+import { localDate, addDays } from '../window.js';
+import { session } from '../session.js';
+
+const WINS = [{ id: 'yesterday', label: 'Yesterday' }, { id: 'today', label: 'Today so far' }, { id: '7d', label: 'Last 7 days' }, { id: 'week', label: 'Last week' }];
+const money = v => (v == null ? '-' : '$' + (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : (+v).toFixed(2)));
+const xx = v => (v == null ? '-' : (+v).toFixed(2) + 'x');
+const int = v => (v == null ? '-' : Math.round(v).toLocaleString('en-US'));
+const pct = v => (v == null ? '-' : (v * 100).toFixed(1) + '%');
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const md = s => { const [, m, d] = String(s).split('-'); return MON[+m - 1] + ' ' + +d; };
+const hourWord = i => (i === 0 ? '12am' : i < 12 ? i + 'am' : i === 12 ? 'noon' : i - 12 + 'pm');
+
+/** The dates a window covers, in the brand's own day, plus the window before it (for the funnel). Pure, tested. */
+export function peekRange(win, tz, now = Date.now()) {
+  const today = localDate(tz, now);
+  if (win === 'today') return { from: today, to: today, pfrom: addDays(today, -1), pto: addDays(today, -1), days: 1, words: 'Today so far', before: 'yesterday' };
+  if (win === 'week') {
+    /* the last full Monday to Sunday week, the week the weekly reports and the Monday meeting read */
+    const dow = (new Date(today + 'T12:00:00Z').getUTCDay() + 6) % 7, to = addDays(today, -dow - 1), from = addDays(to, -6);
+    return { from, to, pfrom: addDays(from, -7), pto: addDays(from, -1), days: 7, words: 'Week of ' + md(from) + ' to ' + md(to), before: 'the week before' };
+  }
+  if (win === '7d') { const to = addDays(today, -1), from = addDays(to, -6); return { from, to, pfrom: addDays(from, -7), pto: addDays(from, -1), days: 7, words: md(from) + ' to ' + md(to), before: 'the 7 days before' }; }
+  const y = addDays(today, -1);
+  return { from: y, to: y, pfrom: addDays(y, -1), pto: addDays(y, -1), days: 1, words: 'Yesterday, ' + md(y), before: md(addDays(y, -1)) };
+}
+
+/** The steps of the visits funnel from a Google Analytics read. Visit counts (sessions that added to cart / checked
+    out) when the read has them, else events. A step above the one before is shown as a count with no rate. */
+export function funnelSteps(cur, prev) {
+  if (!cur || num(cur.sessions) == null) return null;
+  const byVisit = num(cur.atcSessions) != null;
+  const cart = o => o && num(byVisit ? o.atcSessions : o.addToCarts), chk = o => o && num(byVisit ? o.checkoutSessions : o.checkouts);
+  const steps = [['Visits', num(cur.sessions), prev && num(prev.sessions)], ['Carts', cart(cur), cart(prev)], ['Checkouts', chk(cur), chk(prev)],
+    ['Orders', num(cur.ecommercePurchases ?? cur.purchases), prev && num(prev.ecommercePurchases ?? prev.purchases)]].filter(s => s[1] != null);
+  const conv = steps.length && steps[0][1] > 0 ? steps[steps.length - 1][1] / steps[0][1] : null;
+  const pconv = prev && num(prev.sessions) > 0 && steps[steps.length - 1][2] != null ? steps[steps.length - 1][2] / num(prev.sessions) : null;
+  const over = steps.some((s, i) => i && s[1] > steps[i - 1][1]);
+  return { steps: steps.map(([label, value, before]) => ({ label, value, before })), conv, pconv, over, byVisit };
+}
+
+/** One sentence that says what happened, from the numbers only. */
+export function answerLine({ orders, sessions, prevOrders, web, all, spend }) {
+  const parts = [];
+  if (orders != null && sessions != null) parts.push(`${int(orders)} ${orders === 1 ? 'order' : 'orders'} from ${int(sessions)} visits` + (prevOrders != null ? `, against ${int(prevOrders)} before.` : '.'));
+  if (web != null && all != null && spend > 0 && all > web * 1.5) parts.push(`Most sales came from outside the online store: ${money(all - web)} of ${money(all)}. The online store did ${money(web)} on ${money(spend)} of ads.`);
+  else if (web != null && spend > 0) parts.push(`The online store did ${money(web)} on ${money(spend)} of ads.`);
+  return parts.join(' ') || 'Reading this brand.';
+}
+
+/* ---------- the address ---------- */
+const qs = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
+function setAddr(act, win) {
+  try {
+    const [path] = String(location.hash || '#/').split('?');
+    const q = qs();
+    if (act) { q.set('peek', act); q.set('pw', win); } else { q.delete('peek'); q.delete('pw'); }
+    const s = q.toString();
+    history.replaceState(history.state, '', location.pathname + location.search + path + (s ? '?' + s : ''));
+  } catch {}
+}
+
+/* ---------- the parts ---------- */
+const sec = (title, sub, ...kids) => h('section', { class: 'pk7-sec' }, h('div', { class: 'pk7-h' }, h('h3', null, title), sub ? h('span', { class: 'l7-wn' }, sub) : null), ...kids);
+const wait = () => skeleton7('tiles', { n: 2 });
+const none = t => h('p', { class: 'l7-wn' }, t);
+
+function merBlock(t, goal) {
+  if (!t) return none('The store numbers for these dates are not in yet.');
+  const spend = num(t.spend), web = num(t.sales), all = num(t.all_sales ?? t.sales);
+  const w = spend > 0 && web != null ? web / spend : null, a = spend > 0 && all != null ? all / spend : null;
+  const tone = v => (goal == null || v == null ? null : v >= goal * 0.98 ? 'good' : 'bad');
+  return h('div', null,
+    h('div', { class: 'pk7-two' },
+      tile({ label: 'Online store only', text: xx(w), sub: h('div', null, tone(w) ? stateChip(tone(w), tone(w) === 'good' ? 'At goal' : 'Under goal') : null, h('div', { class: 'l7-wn' }, money(web) + ' sales')) }),
+      tile({ label: 'Every channel', text: xx(a), sub: h('div', null, tone(a) ? stateChip(tone(a), tone(a) === 'good' ? 'At goal' : 'Under goal') : null, h('div', { class: 'l7-wn' }, money(all) + ' sales')) })),
+    h('p', { class: 'l7-wn' }, `Both on ${money(spend)} of ad spend.` + (goal != null ? ` Goal ${xx(goal)}.` : ' No goal set.')));
+}
+
+function funnelBlock(f, before) {
+  if (!f) return none('Google Analytics is not connected for this brand, so visits are not read here.');
+  const max = Math.max(1, ...f.steps.map(s => s.value || 0));
+  const rows = f.steps.map(s => h('div', { class: 'pk7-fr' },
+    h('span', { class: 'pk7-fl' }, s.label),
+    h('span', { class: 'pk7-ft', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(2, (s.value / max) * 100).toFixed(1)}%` })),
+    h('b', { class: 'pk7-fn' }, int(s.value)),
+    h('span', { class: 'pk7-fb l7-wn' }, s.before != null ? int(s.before) : '')));
+  const notes = [];
+  if (f.conv != null) notes.push(`Conversion ${pct(f.conv)}` + (f.pconv != null ? ` against ${pct(f.pconv)} ${before}.` : '.'));
+  if (f.over) notes.push('Google Analytics counts each step on its own, so a later step can top the one before.');
+  return h('div', null, h('div', { class: 'pk7-fhead l7-wn' }, h('span'), h('span'), h('span', null, 'Now'), h('span', null, 'Before')), ...rows, notes.length ? h('p', { class: 'l7-wn' }, notes.join(' ')) : null);
+}
+
+function hoursBlock(hours) {
+  const sales = Array.from({ length: 24 }, (_, i) => { const r = (hours || []).find(x => +x.hour === i); return r ? num(r.web_sales ?? r.sales) || 0 : 0; });
+  if (!sales.some(v => v > 0)) return none('No sales by the hour for this day yet.');
+  const max = Math.max(...sales), top = sales.indexOf(max);
+  const bars = h('div', { class: 'pk7-hrs', role: 'img', 'aria-label': `Sales by hour. Best hour ${hourWord(top)} at ${money(max)}.` },
+    sales.map((v, i) => h('i', { class: i === top ? 'hot' : '', style: `height:${v > 0 ? Math.max(4, (v / max) * 100) : 0}%`, title: `${hourWord(i)}: ${money(v)}` })));
+  const sold = sales.map((v, i) => [v, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([v, i]) => `${money(v)} at ${hourWord(i)}`);
+  return h('div', null, bars, h('div', { class: 'pk7-hx l7-wn', 'aria-hidden': 'true' }, h('span', null, '12am'), h('span', null, 'noon'), h('span', null, '11pm')), h('p', { class: 'l7-wn' }, 'Biggest hours: ' + sold.join(', ') + '.'));
+}
+
+function worthBlock(lc) {
+  if (!lc || num(lc.ltv) == null || num(lc.cac) == null) return none('Not enough order history to say yet.');
+  const r = num(lc.ratio) ?? num(lc.ltv) / num(lc.cac);
+  const tone = r >= 3 ? 'good' : r < 1.5 ? 'bad' : null;
+  return h('div', null,
+    h('div', { class: 'pk7-two' },
+      tile({ label: `Spent in their first ${lc.horizon || 90} days`, text: money(num(lc.ltv)) }),
+      tile({ label: 'Cost to win one', text: money(num(lc.cac)), sub: h('div', null, stateChip(tone, xx(r) + ' back')) })),
+    h('p', { class: 'l7-wn' }, `A new customer brings back ${xx(r)} what they cost.` + (lc.customers ? ` From ${int(lc.customers)} customers.` : '')));
+}
+
+function channelsBlock(t, ga) {
+  const spend = [['Meta ads', num(t && t.meta_spend)], ['Google ads', num(t && t.google_spend)]].filter(x => x[1] != null && x[1] > 0).sort((a, b) => b[1] - a[1]);
+  const ch = ((ga && ga.channels) || []).filter(c => c.sessions > 0).slice(0, 6);
+  const kids = [];
+  if (spend.length) kids.push(h('div', { class: 'pk7-kv' }, spend.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, money(v))))));
+  if (ch.length) {
+    kids.push(h('p', { class: 'pk7-sub' }, 'Visits by channel (Google Analytics)'));
+    kids.push(h('div', { class: 'pk7-kv' }, ch.map(c => h('div', null, h('span', null, c.group), h('b', null, int(c.sessions) + ' visits'), h('small', { class: 'l7-wn' }, `${int(c.ecommercePurchases)} ${+c.ecommercePurchases === 1 ? 'order' : 'orders'}, ${Math.round(c.averageSessionDuration || 0)}s a visit`)))));
+    const social = ch.find(c => /paid social/i.test(c.group)), meta = num(t && t.meta_spend);
+    if (social && meta > 0 && social.sessions >= 10 && (social.averageSessionDuration || 0) < 20) kids.push(h('p', { class: 'l7-wn' }, `Meta's ${money(meta)} brought ${int(social.sessions)} visits that stayed ${Math.round(social.averageSessionDuration)} seconds on average.`));
+  }
+  return kids.length ? h('div', null, ...kids) : none('No ad spend or visits read for these dates.');
+}
+
+/* ---------- open ---------- */
+let OPEN = null;
+/** brand: { id, name, slug, tz, goal_mer? }. win: yesterday | today | 7d. from: the element that opened it. */
+export function openPeek(brand, win = 'yesterday', from = null) {
+  if (!brand || !brand.id) return null;
+  if (!WINS.some(w => w.id === win)) win = 'yesterday';
+  if (from && from.focus) try { from.focus({ preventScroll: true }); } catch {}
+  const body = h('div', { class: 'pk7 l7' });
+  const s = sheet7({ title: brand.name || 'Brand', body, wide: true, expand: true, onClose: () => { if (OPEN === s) { OPEN = null; setAddr(null); } } });
+  s.el.classList.add('pk7-sheet');
+  OPEN = s;
+  setAddr(brand.id, win);
+  fill(body, brand, win);
+  return s;
+}
+
+async function fill(body, brand, win) {
+  const R = peekRange(win, brand.tz);
+  const ticket = (body._t = (body._t || 0) + 1);
+  const live = () => body.isConnected && body._t === ticket;
+  const pills = seg({ items: WINS, value: win, label: 'Which days', onChange: id => { setAddr(brand.id, id); fill(body, brand, id); } });
+  const answer = h('p', { class: 'l7-ans pk7-ans' }, 'Reading ' + (brand.name || 'this brand') + '...');
+  const merBox = h('div', null, wait()), funBox = h('div', null, wait()), hrBox = h('div', null, wait()), worthBox = h('div', null, wait()), chBox = h('div', null, wait());
+  const slug = encodeURIComponent(brand.slug || brand.id);
+  const links = h('div', { class: 'pk7-links' }, [['Store', 'store/index'], ['Funnel', 'store/funnel'], ['Customers', 'customers/index'], ['Ads', 'ads/index']].map(([t, p]) =>
+    h('a', { class: 'l7-btn', href: `#/brand/${slug}/${p}?from=${R.from}&to=${R.to}` }, 'Open ' + t)));
+  body.replaceChildren(h('div', { class: 'pk7-top' }, pills, h('span', { class: 'l7-wn' }, R.words)), answer,
+    sec('MER both ways', null, merBox),
+    sec('Where visits stopped', 'Against ' + R.before, funBox),
+    R.days === 1 ? sec('Sales by hour', 'Online store', hrBox) : null,
+    sec('Is a customer worth it?', 'All order history', worthBox),
+    sec('Channels', null, chBox),
+    links);
+
+  const store = load(`/api/client?act=${enc(brand.id)}&from=${R.from}&to=${R.to}`, 'profit', { maxAge: win === 'today' ? 60e3 : 15 * 60e3 }).then(r => (r.data ? storeRead(r.data) : null)).catch(() => null);
+  const ga = load(`/api/google/website?act=${enc(brand.id)}&from=${R.from}&to=${R.to}&pfrom=${R.pfrom}&pto=${R.pto}`, 'ah', { maxAge: 30 * 60e3 }).then(r => (r.data && !r.data.error ? r.data : null)).catch(() => null);
+  const [d, g] = await Promise.all([store, ga]);
+  if (!live()) return;
+  const t = d && d.totals ? d.totals : null;
+  const goal = num(brand.goal_mer ?? (d && d.goals && d.goals.mer));
+  const f = g ? funnelSteps(g.cur, g.prev) : null;
+  merBox.replaceChildren(merBlock(t, goal));
+  funBox.replaceChildren(funnelBlock(f, R.before));
+  hrBox.replaceChildren(hoursBlock(d && d.hours));
+  chBox.replaceChildren(channelsBlock(t, g));
+  const last = f && f.steps.find(x => x.label === 'Orders');
+  answer.textContent = answerLine({ orders: last ? last.value : num(t && t.orders), sessions: f ? f.steps[0].value : null, prevOrders: last ? last.before : null,
+    web: num(t && t.sales), all: num(t && (t.all_sales ?? t.sales)), spend: num(t && t.spend) });
+
+  const c = await load(`/api/customers?act=${enc(brand.id)}&months=12&days=90&from=${addDays(R.to, -89)}&to=${R.to}`, 'profit', { maxAge: 60 * 60e3 }).catch(() => ({}));
+  if (!live()) return;
+  const lc = c && c.data && c.data.journey ? c.data.journey.ltv_cac : null;
+  worthBox.replaceChildren(worthBlock(lc));
+}
+
+/** The brand record for an act id from the session (id, name, slug, tz), with an optional goal. */
+export function peekBrand(act, extra = {}) {
+  const b = (session().brands || []).find(x => x.id === act) || null;
+  return b ? { id: b.id, name: b.name, slug: b.slug, tz: b.tz, ...extra } : act ? { id: act, name: extra.name || 'Brand', ...extra } : null;
+}
+/** A small text button that opens the peek: "Store, visits and hours". */
+export function peekButton(act, win, { label = 'Store, visits and hours', extra = {} } = {}) {
+  const b = h('button', { type: 'button', class: 'l7-btn pk7-btn' }, label);
+  b.addEventListener('click', e => { e.stopPropagation(); openPeek(peekBrand(act, extra), win, b); });
+  return b;
+}
+/** A page calls this once it has drawn: a ?peek= in the address opens it again (a reload keeps the peek). */
+export function restorePeek(brands) {
+  const q = qs(), id = q.get('peek');
+  if (!id || OPEN) return;
+  const b = (brands || []).find(x => x && (x.id === id || x.act_id === id));
+  if (b) openPeek({ ...peekBrand(b.id || b.act_id), name: b.name, goal_mer: b.goal_mer }, q.get('pw') || 'yesterday');
+  else if (!brands) { const s = peekBrand(id); if (s) openPeek(s, q.get('pw') || 'yesterday'); }
+}

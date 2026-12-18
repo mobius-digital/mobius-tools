@@ -30,6 +30,7 @@ import { goalFor } from '../../goals.js';
 import { readReport } from './reads.js';
 import { sampleWrite } from './sample.js';
 import { css } from './style.js';
+import { peekButton, restorePeek } from '../../kit/peek7.js';
 import * as M from './model.js';
 const keep = (...a) => a.flat().filter(x => x != null && x !== false);   // replaceChildren would print null as text
 
@@ -207,7 +208,7 @@ function openBrand(b, from) {
     h('div', { class: 'mr-shs mr-threel', style: 'grid-template-columns:repeat(2,minmax(0,1fr))' },
       lst('Launches today', (b.launches_today || []).map(x => [x.title, [x.ads != null ? x.ads + ' ' + M.plural(x.ads, 'ads') : null, x.state].filter(Boolean).join(' · '), brand && x.id ? M.cardHref(brand.slug, x.id) : null]), 'Nothing launches today.'),
       lst('Client asks open', (b.asks_open || []).map(x => ['“' + x.text + '”', [x.channel, x.who, x.hours != null ? x.hours + ' hours' : null].filter(Boolean).join(' · '), x.link || null, true]), 'No client is waiting.')),
-    brand ? h('div', { class: 'mr-shfoot' }, h('a', { class: 'l7-btn', style: 'display:inline-flex;align-items:center;text-decoration:none', href: `#/brand/${encodeURIComponent(brand.slug)}/home/index` }, 'Open ' + b.name)) : null);
+    brand ? h('div', { class: 'mr-shfoot' }, peekButton(b.act_id, M.colWord(C[0]) === 'Today' ? 'today' : 'yesterday', { label: 'Store, visits and hours', extra: { goal_mer: b.goal_mer, name: b.name } }), h('a', { class: 'l7-btn', style: 'display:inline-flex;align-items:center;text-decoration:none', href: `#/brand/${encodeURIComponent(brand.slug)}/home/index` }, 'Open ' + b.name)) : null);
   if (from && from.focus) from.focus();   // Escape puts focus back on the card
   const s = sheet7({ title: b.name, body, wide: true, expand: true });
   s.el.classList.add('mr-sheet');
@@ -443,6 +444,7 @@ async function reload(el, ctx) {
   if (my !== TICKET || !el.isConnected) return;
   if (!r.data) { el.replaceChildren(h('div', { class: 'l7 mr' }, stateBox({ kind: 'error', title: 'The report did not load', text: errText(r.error), action: 'Try again', onAction: () => reload(el, ctx) }))); return; }
   draw(el, ctx, r.data);
+  restorePeek((r.data.brands || []).map(b => ({ id: b.act_id, name: b.name, goal_mer: b.goal_mer })));
 }
 const onDoc = () => closePop(false);
 const onKey = e => {
