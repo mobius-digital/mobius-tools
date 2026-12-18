@@ -54,7 +54,7 @@ const src = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const { session } = await import('../session.js');
 const { windowFor } = await import('../window.js');
 const { isV7 } = await import('../look.js');
-const { salesSentence, compareWords, moveOf, splitParts, FLAT } = await import('../pages/store/model.js');
+const { salesSentence, compareWords, moveOf, splitParts, FLAT, channelSays, shareWords } = await import('../pages/store/model.js');
 const { salesRead } = await import('../pages/store/reads.js');
 const page = (await import('../pages/store/sales.js')).default;
 const nl = () => session().brands.find(b => b.id === NL);
@@ -234,6 +234,18 @@ await ok('every store v7 rule sits under .st7 (style7.js); no dashes in the new 
   for (const sel of flat) for (const one of sel.split(',')) assert.match(one.trim(), /^(\.l7\.st7|\.st7|\.l7-sheet \.st7)/, one);
   const dash = new RegExp(String.fromCharCode(0x2014) + '|' + String.fromCharCode(0x2013));
   for (const f of ['pages/store/sales7.js', 'pages/store/style7.js', 'pages/store/v7parts.js', 'pages/store/model.js', 'tests/storesales-v7.mjs']) assert.doesNotMatch(src(f), dash, f);
+});
+
+await ok('Party Patch, Dec 18: the channel line names its whole and never says 100% beside "Online store only"', () => {
+  const parts = splitParts([{ id: 'web', label: 'Online Store', value: 40 }, { id: 'amazon', label: 'Amazon', value: 9960 }]);
+  const web = channelSays(parts, { webOnly: true });
+  assert.equal(web, 'Amazon took over 99% of sales across every channel. The online store, the part store sales count, took under 1%.');
+  assert.doesNotMatch(web, /100%/);
+  assert.equal(channelSays(parts, { webOnly: false }), 'Amazon took over 99% of sales across every channel.');
+  const mix = splitParts([{ id: 'web', label: 'Online Store', value: 620 }, { id: 'amazon', label: 'Amazon', value: 380 }]);
+  assert.equal(channelSays(mix, { webOnly: true }), 'Online Store took 62% of sales across every channel.', 'the online store on top needs no second line');
+  assert.equal(channelSays(splitParts([{ id: 'web', label: 'Online Store', value: 5 }])), null, 'one channel: no line');
+  assert.deepEqual([shareWords(0.9996), shareWords(0.004), shareWords(0.62), shareWords(1)], ['over 99%', 'under 1%', '62%', '100%']);
 });
 
 done('storesales-v7.mjs');
