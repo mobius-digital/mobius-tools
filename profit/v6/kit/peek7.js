@@ -72,7 +72,7 @@ export function stopLine(f, before) {
   if (!f || f.stop < 1) return '';
   const s = f.steps[f.stop], prev = f.steps[f.stop - 1].label.toLowerCase();
   const said = `${pct(s.rate)} of ${prev} ${DID[s.label] || 'went on'}`;
-  return f.fell ? `Most were lost at ${AT[s.label] || s.label.toLowerCase()}: ${said}, against ${pct(s.prate)} ${onWord(before)}.`
+  return f.fell ? `${s.label} fell the most: ${said}, against ${pct(s.prate)} ${onWord(before)}.`
     : `The biggest drop is at ${AT[s.label] || s.label.toLowerCase()}: ${said}.`;
 }
 
@@ -141,12 +141,12 @@ function funnelBlock(f, before) {
     const a = W[i ? i - 1 : 0] / 2, b = Math.min(W[i], W[i ? i - 1 : 0]) / 2;
     const clip = `polygon(${50 - a}% 0, ${50 + a}% 0, ${50 + b}% 100%, ${50 - b}% 100%)`;
     const foot = i === 0 ? (s.before != null ? `${int(s.before)} ${onWord(before)}` : 'Where it starts')
-      : s.rate == null ? '' : s.rate > 1 ? `${int(s.value)} of ${int(f.steps[i - 1].value)} ${prev}, counted on its own` : `${pct(s.rate)} of ${prev}` + (s.prate != null ? ` (${pct(s.prate)} ${onWord(before)})` : '');
+      : s.rate == null ? '' : s.rate > 1 ? `${int(s.value)} of ${int(f.steps[i - 1].value)} ${prev}, counted on its own` : `${pct(s.rate)} of ${prev}` + (s.prate != null ? ` (${pct(s.prate)} ${onWord(before).replace(/ /g, '\u00a0')})` : '');
     return h('li', { class: stop ? 'stop' : null },
       h('div', { class: 'pk7-fs', 'aria-hidden': 'true' }, h('i', { style: `clip-path:${clip}` })),
       h('div', { class: 'pk7-ft' },
         h('div', { class: 'pk7-fh' }, h('span', null, s.label), h('b', null, int(s.value))),
-        h('div', { class: 'pk7-ff' }, h('span', null, foot), stop ? stateChip(f.fell ? 'bad' : null, f.fell ? 'Down, most lost here' : 'Biggest drop') : null)));
+        h('div', { class: 'pk7-ff' }, h('span', null, foot), stop ? stateChip(f.fell ? 'bad' : null, f.fell ? 'Fell the most' : 'Biggest drop') : null)));
   }));
   const notes = [];
   if (f.conv != null) notes.push(`Conversion ${pct(f.conv)}` + (f.pconv != null ? ` against ${pct(f.pconv)} ${onWord(before)}.` : '.'));
@@ -170,9 +170,11 @@ function worthBlock(lc) {
   const r = num(lc.ratio) ?? num(lc.ltv) / num(lc.cac);
   const tone = r >= 3 ? 'good' : r < 1.5 ? 'bad' : null;
   return h('div', null,
-    h('div', { class: 'pk7-two' },
-      tile({ label: `Spent in their first ${lc.horizon || 90} days`, text: money(num(lc.ltv)) }),
-      tile({ label: 'Cost to win one', text: money(num(lc.cac)) })),
+    h('div', { class: 'pk7-vs2', role: 'img', 'aria-label': `Spent in their first ${lc.horizon || 90} days ${money(num(lc.ltv))}, cost to win one ${money(num(lc.cac))}` },
+      ...[[`Spent in their first ${lc.horizon || 90} days`, num(lc.ltv), 'in'], ['Cost to win one', num(lc.cac), 'out']].map(([k, v, c]) => {
+        const top = Math.max(num(lc.ltv), num(lc.cac)) || 1;
+        return h('div', { class: 'pk7-vr ' + c }, h('div', { class: 'pk7-vh' }, h('span', null, k), h('b', null, money(v))), h('i', { style: `width:${Math.max(3, (v / top) * 100).toFixed(1)}%` }));
+      })),
     h('div', { class: 'pk7-back' }, stateChip(tone, xx(r) + ' back'), h('span', { class: 'l7-wn' }, `A new customer brings back ${xx(r)} what they cost.` + (lc.customers ? ` From ${int(lc.customers)} customers.` : ''))));
 }
 
@@ -190,7 +192,8 @@ function channelsBlock(t, ga) {
   }
   if (ch.length) {
     kids.push(h('p', { class: 'pk7-sub' }, 'Visits by channel, from Google Analytics'));
-    kids.push(rankBars({ best: false, label: 'Visits by channel', rows: ch.map(c => ({ label: sentence(c.group), value: c.sessions, valueText: int(c.sessions),
+    const quick = c => /paid social/i.test(c.group) && num(t && t.meta_spend) > 0 && c.sessions >= 10 && (c.averageSessionDuration || 0) < 20;
+    kids.push(rankBars({ best: false, label: 'Visits by channel', rows: ch.map(c => ({ label: sentence(c.group), value: c.sessions, valueText: int(c.sessions), chip: quick(c) ? stateChip('bad', 'Short visits') : null,
       sub: `${int(c.ecommercePurchases)} ${+c.ecommercePurchases === 1 ? 'order' : 'orders'}, ${Math.round(c.averageSessionDuration || 0)}s a visit` })) }));
     const social = ch.find(c => /paid social/i.test(c.group)), meta = num(t && t.meta_spend);
     if (social && meta > 0 && social.sessions >= 10 && (social.averageSessionDuration || 0) < 20) kids.push(h('p', { class: 'l7-wn' }, `Meta's ${money(meta)} brought ${int(social.sessions)} visits that stayed ${Math.round(social.averageSessionDuration)} seconds on average.`));

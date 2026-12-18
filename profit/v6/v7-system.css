@@ -2617,6 +2617,7 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 /* ---------- the brand peek (kit/peek7.js, 2026-12-18) ---------- */
 .pk7 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
 /* the title row and the window pills stay in view while the sheet scrolls */
+.pk7-sheet { background: var(--surface); }
 .pk7-sheet .l7-sh-h { position: sticky; top: -12px; z-index: 3; margin: -12px -12px 0; padding: 20px 16px 8px 24px; background: var(--surface); }
 .pk7-top { position: sticky; top: calc(var(--pk7-hh, 56px) - 12px); z-index: 2; margin: 0 -12px; padding: 4px 12px 10px; background: var(--surface); box-shadow: 0 1px 0 var(--line);
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -2646,17 +2647,23 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 .pk7-ff .l7-state { font-size: var(--t1); padding: 2px 9px 2px 6px; }
 .pk7-fun li.stop .pk7-fh span { color: var(--ink); font-weight: 600; }
 .pk7-split { display: flex; gap: 3px; height: 22px; margin-top: 8px; border-radius: 8px; overflow: hidden; }
-.pk7-split i.c0 { background: color-mix(in oklab, var(--ink) 62%, var(--sunk)); }
-.pk7-split i.c1 { background: color-mix(in oklab, var(--ink) 30%, var(--sunk)); }
+.pk7-split i.c0 { background: color-mix(in oklab, var(--ink) 70%, var(--sunk)); }
+.pk7-split i.c1 { background: color-mix(in oklab, var(--ink) 38%, var(--sunk)); }
 .pk7-key { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--t2); }
 .pk7-key li { display: flex; align-items: center; gap: 6px; }
 .pk7-key li > i { width: 10px; height: 10px; border-radius: 3px; }
-.pk7-key li > i.c0 { background: color-mix(in oklab, var(--ink) 62%, var(--sunk)); }
-.pk7-key li > i.c1 { background: color-mix(in oklab, var(--ink) 30%, var(--sunk)); }
+.pk7-key li > i.c0 { background: color-mix(in oklab, var(--ink) 70%, var(--sunk)); }
+.pk7-key li > i.c1 { background: color-mix(in oklab, var(--ink) 38%, var(--sunk)); }
 .pk7-key b { font-variant-numeric: tabular-nums; }
 .pk7-key em { font-style: normal; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pk7 .l7-rank-t { height: 14px; padding: 2px; }
 .pk7 .l7-rank-t > i { background: color-mix(in oklab, var(--ink) 40%, var(--sunk)); }
+.pk7-vs2 { display: grid; gap: 12px; }
+.pk7-vh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--t2); color: var(--ink-2); margin-bottom: 6px; }
+.pk7-vh b { font-family: var(--display); font-size: 26px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.pk7-vr > i { display: block; height: 14px; border-radius: var(--pill); }
+.pk7-vr.in > i { background: linear-gradient(90deg, color-mix(in oklab, var(--ink) 55%, var(--sunk)), color-mix(in oklab, var(--ink) 72%, var(--sunk))); }
+.pk7-vr.out > i { background: color-mix(in oklab, var(--ink) 40%, var(--sunk)); }
 .pk7-mute { color: var(--ink-2); margin-top: 2px; }
 .pk7-hrs { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 132px; margin: 28px 52px 0 0; }
 .pk7-hrs i { flex: 1; min-width: 0; border-radius: 4px 4px 0 0; background: color-mix(in oklab, var(--ink) 34%, var(--sunk)); }
