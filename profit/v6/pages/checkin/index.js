@@ -92,6 +92,17 @@ function brandBar() {
     nx ? btn(`Next: ${nx.name}`, { icon: 'chevron-right', aria: `Next brand, ${nx.name}, ${callWords(nx)}`, onClick: () => openBrand(nx.act_id) }) : null);
 }
 
+/* which MER the strip is, in one line, and the other one beside it (2026-12-18: the check-in said 0.16x and the Morning
+   report 37x for the same day, and neither said what it counted). Old answers without `says` keep the online line. */
+export function basisLine(s) {
+  const other = s.online ? { label: 'Online store only', y: merOf(s.online.y), d3: merOf(s.online.d3), d7: merOf(s.online.d7) } : s.other || null;
+  const says = s.says || (s.online ? 'Counts the online store and its other channels' : null);
+  if (!says && !other) return h('span');
+  const nums = other && [other.y, other.d3, other.d7].some(v => v != null) ? `${other.label}: ${M.xx(other.y)} yesterday, ${M.xx(other.d3)} 3 days, ${M.xx(other.d7)} 7 days.` : '';
+  const tail = !nums && s.basis === 'all' ? 'The online store split is not in for these days.' : nums;
+  return h('p', { class: 'l7-wn ci7-online' }, says ? h('b', null, says + '.') : null, tail ? (says ? ' ' : '') + tail : null);
+}
+
 /* ---------- 1. the store strip: four numbers, the money table folded under ---------- */
 function merStrip() {
   const s = DATA && DATA.store;
@@ -103,7 +114,7 @@ function merStrip() {
     tile({ label: lbl + ', 7 days', text: M.xx(w7.mer), sub: h('div', { class: 'l7-wn' }, s.floor != null ? `Floor ${M.xx(s.floor)}` : 'No floor set') }),
     tile({ label: 'Ad spend, yesterday', text: M.usd(y.spend), sub: h('div', { class: 'l7-wn' }, `7 days ${M.usd(w7.spend)}`) }),
     tile({ label: 'CAC, 7 days', text: M.usd(w7.cac), sub: h('div', { class: 'l7-wn' }, `Yesterday ${M.usd(y.cac)}`) })));
-  const foot = h('div', { class: 'ci7-storef' }, s.online ? h('p', { class: 'l7-wn ci7-online' }, `Online store only: ${M.xx(merOf(s.online.y))} yesterday, ${M.xx(merOf(s.online.d3))} 3 days, ${M.xx(merOf(s.online.d7))} 7 days.`) : h('span'));
+  const foot = h('div', { class: 'ci7-storef' }, basisLine(s));
   c.append(foot);
   const wins = [['Yesterday', y], ['3 days', s.d3 || {}], ['7 days', w7]];
   if (wins.slice(1).some(([, w]) => w.spend != null)) {

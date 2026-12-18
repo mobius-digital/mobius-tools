@@ -38,7 +38,7 @@
  * batch read is named in `errors`. No em or en dashes in any string. */
 import { eligible, goalMer, V6_HOME } from './colemorning.js';
 import { STAND_BRANDS } from '../../../profit/worker/src/season.js';
-import { readShop, storeSwitchMany } from '../../../profit/worker/src/storesource.js';
+import { readShop, storeSwitchMany, webCovered } from '../../../profit/worker/src/storesource.js';
 import { dmPerson } from './morning.js';
 import { addAction, ROSTER } from './actions.js';
 
@@ -231,6 +231,8 @@ async function readAll(env, d, accts, W) {
     /* MER IS THE TOTAL (Cole, 2026-12-15): the whole store, no online store split; Amazon outside Shopify is added in brandSeries */
     void minShown;
     R.dec = await (d.storeSwitchMany || storeSwitchMany)(env, accts, R.piv, from, y, { shop, ...(d.now ? { now: +d.now() } : {}) });
+    /* the online store split stays beside the total, so the page can say what the total counts and show the other (2026-12-18) */
+    R.shop = shop;
     if (W.at === 'pm') for (const a of acts) { const r = ((shop.rows || {})[a] || []).find(x => x.day === today); if (r) R.shopToday[a] = r; }
   } catch (e) { errors.push(`store switch: ${e.message}`); }
   /* Meta's own days per brand (spend for spendFor, delivery for CPC, CPM, CTR) */
@@ -307,6 +309,8 @@ export function brandSeries(a, R, W, d) {
   const piv = R.piv[a.act_id] || {}, dec = R.dec[a.act_id] || {}, meta = R.meta[a.act_id] || {};
   const webFrom = dec.scope === 'web' && dec.web ? dec.web.from : null, webTo = webFrom ? dec.web.to : null;
   const g = (m, dt) => (piv[m] ? num(piv[m][dt]) : null);
+  const shopRows = ((R.shop && R.shop.rows) || {})[a.act_id] || [], shopTz = ((R.shop && R.shop.tz) || {})[a.act_id] || a.tz || 'UTC';
+  const shopBy = Object.fromEntries(shopRows.map(r => [r.day, r]));
   const memo = {};
   const day = dt => {
     if (dt in memo) return memo[dt];
@@ -320,14 +324,23 @@ export function brandSeries(a, R, W, d) {
         orders = num(s.orders) ?? orders; newc = num(s.new_orders) ?? newc;
       }
     }
-    /* Amazon outside Shopify (TW totalAmazonSales; Bonk's synced Amazon orders are already in the store) */
-    if (sales != null) sales += g('totalAmazonSales', dt) ?? 0;
+    /* Amazon outside Shopify (TW totalAmazonSales; Bonk's synced Amazon orders are already in the store). An online store
+       only day never counts it: that number is the online store (Store MER, Cole 2026-12-07). */
+    const amz = g('totalAmazonSales', dt) ?? 0;
+    if (sales != null && !web) sales += amz;
+    /* both ways, every day (2026-12-18): all = every channel (whole store + Amazon outside Shopify), online = the online
+       store split, only for a day whose split is whole (webCovered) or today */
+    const whole = web ? ((dec.all_sales || {})[dt]) : sales;
+    const all = whole == null ? null : web ? whole + amz : whole;
+    const wr = shopBy[dt];
+    const online = wr && wr.web_total_sales != null && (dt === W.today || webCovered(shopRows, dt, dt, { tz: shopTz }))
+      ? (+wr.web_total_sales) - (+wr.web_taxes || 0) : null;
     let spend = null;
     try { spend = d.spendFor(piv, dt, meta[dt] ? meta[dt].spend : null).spend; } catch {}
     spend = num(spend);
     const bl = g('blendedAds', dt), cps = g('pixelCostPerSession', dt);
     const sessions = bl > 0 && cps > 0 ? bl / cps : null;
-    return (memo[dt] = { sales, spend, orders, newc, sessions, web });
+    return (memo[dt] = { sales, spend, orders, newc, sessions, web, all, online });
   };
   return { day, meta };
 }
@@ -335,6 +348,7 @@ export function brandSeries(a, R, W, d) {
 export function colOf(S, c, d, extra = {}) {
   const sum = k => { let t = 0; for (let dt = c.from; dt <= c.to; dt = d.addDays(dt, 1)) { const v = S.day(dt)[k]; if (v == null) return null; t += v; } return t; };
   const sales = sum('sales'), spend = sum('spend'), orders = sum('orders'), newc = sum('newc'), sessions = sum('sessions');
+  const allS = sum('all'), onS = sum('online'), per = v => (v != null && spend > 0 ? v / spend : null);
   let ms = 0, lc = 0, any = false;
   for (let dt = c.from; dt <= c.to; dt = d.addDays(dt, 1)) { const r = S.meta[dt]; if (r) { ms += r.spend; lc += r.link_clicks; any = true; } }
   let web = true; for (let dt = c.from; dt <= c.to; dt = d.addDays(dt, 1)) if (!S.day(dt).web) web = false;
@@ -342,7 +356,7 @@ export function colOf(S, c, d, extra = {}) {
     sales, spend, mer: sales != null && spend > 0 ? sales / spend : null, orders, new_customers: newc,
     cac: spend != null && newc > 0 ? spend / newc : null, aov: sales != null && orders > 0 ? sales / orders : null,
     cpc: any && lc > 0 ? ms / lc : null, cvr: orders != null && sessions > 0 ? orders / sessions : null, sessions: sessions == null ? null : Math.round(sessions),
-    budget_pct: null, scope: web ? 'web' : 'all', ...extra,
+    budget_pct: null, scope: web ? 'web' : 'all', mer_all: per(allS), mer_online: per(onS), ...extra,
   };
 }
 function topAds(a, R) {

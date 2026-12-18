@@ -74,6 +74,7 @@ button.mr-card:active{transform:scale(.985)}
 .mr-foot .fl{color:var(--ink);font-weight:600;white-space:nowrap}
 .mr-fdot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bad);margin-right:6px;vertical-align:middle}
 .mr-note{margin:8px 0 0;font-size:var(--t1);color:var(--muted)}
+.mr-basis b{color:var(--ink-2);font-weight:600}
 .mr-extra{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:var(--t1);color:var(--muted)}
 .mr-extra b{font:700 var(--t2) var(--display);color:var(--ink);font-variant-numeric:tabular-nums;margin-left:4px}
 .mr-extra b.g{color:var(--good)}.mr-extra b.b{color:var(--bad)}

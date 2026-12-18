@@ -88,6 +88,15 @@ function merTile(v, g, label, sub) {
     h('span', { class: 'v' + (ok == null ? '' : ok ? ' good' : ' bad') }, v == null ? M.DASH : M.xx(v)),
     h('span', { class: 's' }, sub));
 }
+/* which MER the tiles are, and the online store beside it (2026-12-18: the check-in judges the online store, this page the
+   total, and Party Patch read 0.16x there and 37x here for the same day) */
+/* "Yesterday" reads lower case mid-sentence; a month name keeps its capital */
+const lowWord = t => (/^(yesterday|today|this|last)\b/i.test(t) ? t.toLowerCase() : t);
+export function merBasis(c, C) {
+  const on = [0, 1, 2].map(i => (c[i] && c[i].mer_online != null ? c[i].mer_online : null));
+  const nums = on.some(v => v != null) ? ' Online store only: ' + on.map((v, i) => `${M.xx(v)} ${lowWord((C[i] && C[i].title) || '')}`).join(', ') + '.' : '';
+  return h('p', { class: 'mr-note mr-basis' }, h('b', null, 'MER counts every channel.'), nums);
+}
 function brandCard(b, d) {
   const st = M.stateOf(b), C = d.cols, c = b.cols || [], live = C[0] && C[0].live;
   const pace = live && c[0] && c[0].budget_pct != null ? h('p', { class: 'mr-note' }, `${Math.round(c[0].budget_pct * 100)}% of today’s budget spent.`) : null;
@@ -99,7 +108,7 @@ function brandCard(b, d) {
       merTile(c[0] && c[0].mer, b.goal_mer, M.colWord(C[0]) === 'Today' ? 'Today' : C[0].title, M.short$(c[0] && c[0].spend) + ' spend'),
       merTile(c[1] && c[1].mer, b.goal_mer, C[1].title, M.short$(c[1] && c[1].spend)),
       merTile(c[2] && c[2].mer, b.goal_mer, C[2].title, M.short$(c[2] && c[2].spend))),
-    pace, spark(b.days14 || [], b.goal_mer));
+    merBasis(c, C), pace, spark(b.days14 || [], b.goal_mer));
   const foot = h('div', { class: 'mr-cf' }, h('span', { class: 'g' }, b.goal_mer ? 'Goal ' + M.xx(b.goal_mer) + (b.break_even ? ' · break-even ' + M.xx(b.break_even) : '') : 'No goal set'), dailyStrip(b.act_id, b.name));
   const card = h('article', { class: 'l7-card mr-bc' + (st.word === 'Under break-even' || st.word === 'No sales' ? ' be' : '') }, open, foot);
   open.addEventListener('click', () => openBrand(b, open));
