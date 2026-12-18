@@ -883,7 +883,7 @@ function teamPostBox(tp) {
    own calls turned out folded in under the list (the score part, read on its own) ---------- */
 function changesCard(d) {
   const c = card({ title: 'What changed', win: d.from ? M.shortDay(d.from) + ' to today' : null });
-  c.append(h('div', { class: 'ci7-pad' }, seg({ items: [{ id: '1', label: 'Since yesterday' }, { id: '3', label: '3 days' }, { id: '7', label: '7 days' }], value: String(CHG_UI.days), label: 'Window',
+  c.append(h('div', { class: 'ci7-pad' }, seg({ items: [{ id: '1', label: '1 day' }, { id: '3', label: '3 days' }, { id: '7', label: '7 days' }], value: String(CHG_UI.days), label: 'Window',
     onChange: k => { CHG_UI.days = +k; loadPart(ACT, 'changes'); } })));
   const rows = groupChanges(d.rows || []);
   c.append(rows.length ? h('ul', { class: 'ci7-changes' }, rows.map(r => h('li', null,
@@ -914,7 +914,7 @@ function scoreFold(d) {
 
 /* ---------- 4. Pipeline (2026-12-17): two lines on what matters, then every card by stage; tap opens the card ---------- */
 function pipelineCard(d) {
-  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), ai: d.source === 'ai', sub: d.source === 'ai' ? 'Read by Locus AI from the cards in Production.' : null,
+  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), sub: d.source === 'ai' ? 'Read by Locus AI from the cards in Production.' : null,
     head: h('a', { class: 'l7-btn quiet', href: `#/brand/${encodeURIComponent(slugNow() || 'all')}/creative/production` }, 'Open Production') });
   if (!d.total) { c.append(h('p', { class: 'l7-note ci7-pad' }, 'No cards in the works.')); return c; }
   const when = k => k.late ? stateChip('bad', k.due ? 'Late, due ' + M.shortDay(k.due) : 'Late') : k.launch_on ? h('span', { class: 'l7-wn' }, 'Launches ' + M.shortDay(k.launch_on)) : k.due ? h('span', { class: 'l7-wn' }, 'Due ' + M.shortDay(k.due)) : null;

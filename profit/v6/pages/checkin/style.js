@@ -252,6 +252,7 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 details[open]>.ci7-fold svg{transform:rotate(90deg)}
 @media (prefers-reduced-motion:reduce){.ci7-fold svg{transition:none}}
 .ci7 input[type=checkbox]{accent-color:var(--brand)}
+.ci7-rows>.ci7-camp:last-child{border-bottom:0}
 .ci7-plath .l7-tabs{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
 .ci7 .l7-segc{max-width:100%}
 .ci7-gopick>*{min-width:0;max-width:100%}
@@ -281,8 +282,9 @@ details[open]>.ci7-fold svg{transform:rotate(90deg)}
   .ci7-gowhere{flex:1 1 100%}
   .ci7-goh{flex-wrap:nowrap;align-items:flex-start}
   .ci7-goh .ci7-name{flex:1 1 0}
-  .ci7 .ci7-week{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding-bottom:6px}
-  .ci7 .ci7-week li{flex:0 0 112px;scroll-snap-align:start}
+  .ci7 .ci7-week{display:flex;flex-wrap:wrap}
+  .ci7 .ci7-week li{flex:1 1 140px}
+  .ci7 .ci7-week li:not(.has):not(.is-today){display:none}
 }
 `;
 export const css = () => addStyles('ci7-css', CSS);
