@@ -2658,6 +2658,23 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 .pk7-key em { font-style: normal; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .pk7 .l7-rank-t { height: 14px; padding: 2px; }
 .pk7 .l7-rank-t > i { background: color-mix(in oklab, var(--ink) 40%, var(--sunk)); }
+.pk7-pay { display: grid; gap: 12px; }
+.pk7-pt { position: relative; height: 28px; border-radius: var(--pill); background: var(--sunk); box-shadow: var(--sh-sunk); overflow: hidden; }
+.pk7-pt i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: var(--pill); }
+.pk7-pt i.ltv { background: linear-gradient(90deg, color-mix(in oklab, var(--ink) 26%, var(--sunk)), color-mix(in oklab, var(--ink) 38%, var(--sunk))); }
+.pk7-pt i.cac { background: color-mix(in oklab, var(--ink) 72%, var(--sunk)); box-shadow: 2px 0 0 var(--surface); }
+.pk7-pt i.cac.over { background: var(--bad); }
+.pk7-pk { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: var(--t2); color: var(--ink-2); }
+.pk7-pk li { display: grid; grid-template-columns: 10px 1fr auto; align-items: center; gap: 8px; }
+.pk7-pk li > i { width: 10px; height: 10px; border-radius: 3px; }
+.pk7-pk li > i.cac { background: color-mix(in oklab, var(--ink) 72%, var(--sunk)); }
+.pk7-pk li > i.ltv { background: color-mix(in oklab, var(--ink) 34%, var(--sunk)); }
+.pk7-pk li.net { grid-template-columns: 1fr auto; padding-top: 6px; border-top: 1px solid var(--line); color: var(--ink); }
+.pk7-pk b { font-family: var(--display); font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; font-size: 17px; }
+.pk7-pk li.net b { font-size: 24px; }
+.pk7 .l7-rank-l small .l7-state { display: flex; width: fit-content; margin-top: 6px; }
+:root[data-look="v7"][data-theme="dark"] .pk7-fun > li.stop .pk7-fs i, .l7-dark .pk7-fun > li.stop .pk7-fs i { background: linear-gradient(180deg, color-mix(in oklab, #D9442F 45%, var(--sunk)), #D9442F); }
+@media (prefers-color-scheme: dark) { :root[data-look="v7"]:not([data-theme="light"]) .pk7-fun > li.stop .pk7-fs i { background: linear-gradient(180deg, color-mix(in oklab, #D9442F 45%, var(--sunk)), #D9442F); } }
 .pk7-vs2 { display: grid; gap: 12px; }
 .pk7-vh { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--t2); color: var(--ink-2); margin-bottom: 6px; }
 .pk7-vh b { font-family: var(--display); font-size: 26px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }

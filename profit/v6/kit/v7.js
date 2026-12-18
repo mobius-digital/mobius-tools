@@ -193,10 +193,10 @@ export function tile({ label, value, fmt, text, win, sub, onClick, cls = '', ari
 }
 export const well = (cls, ...kids) => h('div', { class: 'l7-well' + (cls ? ' ' + cls : '') }, ...kids);
 /** good | bad | null, with its words. Color is never the only signal: the icon and the words say it too. */
-export function stateChip(tone, text) {
+export function stateChip(tone, text, { arrow = true } = {}) {
   // an arrow and a word, never color alone: the arrow follows the direction the words say, else the tone
   const t = text && typeof text === 'object' ? text.textContent : String(text || ''), dirIc = /^(up|above|over)\b/i.test(t) ? 'arrow-up' : /^(down|under|below)\b/i.test(t) ? 'arrow-down' : tone === 'good' ? 'arrow-up' : tone === 'bad' ? 'arrow-down' : null;
-  return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, dirIc ? ic(dirIc) : null, text);
+  return h('span', { class: 'l7-state' + (tone ? ' ' + tone : '') }, dirIc && arrow ? ic(dirIc) : null, text);
 }
 export const btn = (label, { kind = '', onClick, aria, icon, disabled } = {}) => {
   const b = h('button', { type: 'button', class: 'l7-btn' + (kind ? ' ' + kind : ''), 'aria-label': aria || null, disabled: disabled ? '' : null }, icon ? ic(icon) : null, label ? h('span', null, label) : null);

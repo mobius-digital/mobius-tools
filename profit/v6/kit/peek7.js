@@ -170,12 +170,20 @@ function worthBlock(lc) {
   const r = num(lc.ratio) ?? num(lc.ltv) / num(lc.cac);
   const tone = r >= 3 ? 'good' : r < 1.5 ? 'bad' : null;
   return h('div', null,
-    h('div', { class: 'pk7-vs2', role: 'img', 'aria-label': `Spent in their first ${lc.horizon || 90} days ${money(num(lc.ltv))}, cost to win one ${money(num(lc.cac))}` },
-      ...[[`Spent in their first ${lc.horizon || 90} days`, num(lc.ltv), 'in'], ['Cost to win one', num(lc.cac), 'out']].map(([k, v, c]) => {
-        const top = Math.max(num(lc.ltv), num(lc.cac)) || 1;
-        return h('div', { class: 'pk7-vr ' + c }, h('div', { class: 'pk7-vh' }, h('span', null, k), h('b', null, money(v))), h('i', { style: `width:${Math.max(3, (v / top) * 100).toFixed(1)}%` }));
-      })),
+    payBar(num(lc.ltv), num(lc.cac), lc.horizon || 90),
     h('div', { class: 'pk7-back' }, stateChip(tone, xx(r) + ' back'), h('span', { class: 'l7-wn' }, `A new customer brings back ${xx(r)} what they cost.` + (lc.customers ? ` From ${int(lc.customers)} customers.` : ''))));
+}
+
+/** One bar: what a new customer spends, with what they cost marked inside it, so payback is seen. */
+export function payBar(ltv, cac, days = 90) {
+  const top = Math.max(ltv, cac) || 1, w = v => Math.max(2, Math.min(100, (v / top) * 100)).toFixed(1) + '%';
+  const over = ltv - cac;
+  return h('div', { class: 'pk7-pay', role: 'img', 'aria-label': `Spent in their first ${days} days ${money(ltv)}, cost to win one ${money(cac)}` },
+    h('div', { class: 'pk7-pt' }, h('i', { class: 'ltv', style: `width:${w(ltv)}` }), h('i', { class: 'cac' + (cac > ltv ? ' over' : ''), style: `width:${w(cac)}` })),
+    h('ul', { class: 'pk7-pk' },
+      h('li', null, h('i', { class: 'cac' }), h('span', null, 'Cost to win one'), h('b', null, money(cac))),
+      h('li', null, h('i', { class: 'ltv' }), h('span', null, `Spent in their first ${days} days`), h('b', null, money(ltv))),
+      h('li', { class: 'net' }, h('span', null, over >= 0 ? 'Left over' : 'Short by'), h('b', null, money(Math.abs(over))))));
 }
 
 const sentence = t => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1).toLowerCase();
@@ -193,8 +201,8 @@ function channelsBlock(t, ga) {
   if (ch.length) {
     kids.push(h('p', { class: 'pk7-sub' }, 'Visits by channel, from Google Analytics'));
     const quick = c => /paid social/i.test(c.group) && num(t && t.meta_spend) > 0 && c.sessions >= 10 && (c.averageSessionDuration || 0) < 20;
-    kids.push(rankBars({ best: false, label: 'Visits by channel', rows: ch.map(c => ({ label: sentence(c.group), value: c.sessions, valueText: int(c.sessions), chip: quick(c) ? stateChip('bad', 'Short visits') : null,
-      sub: `${int(c.ecommercePurchases)} ${+c.ecommercePurchases === 1 ? 'order' : 'orders'}, ${Math.round(c.averageSessionDuration || 0)}s a visit` })) }));
+    kids.push(rankBars({ best: false, label: 'Visits by channel', rows: ch.map(c => ({ label: sentence(c.group), value: c.sessions, valueText: int(c.sessions),
+      sub: h('span', null, `${int(c.ecommercePurchases)} ${+c.ecommercePurchases === 1 ? 'order' : 'orders'}, ${Math.round(c.averageSessionDuration || 0)}s a visit`, quick(c) ? stateChip('bad', 'Short visits', { arrow: false }) : null) })) }));
     const social = ch.find(c => /paid social/i.test(c.group)), meta = num(t && t.meta_spend);
     if (social && meta > 0 && social.sessions >= 10 && (social.averageSessionDuration || 0) < 20) kids.push(h('p', { class: 'l7-wn' }, `Meta's ${money(meta)} brought ${int(social.sessions)} visits that stayed ${Math.round(social.averageSessionDuration)} seconds on average.`));
   }
