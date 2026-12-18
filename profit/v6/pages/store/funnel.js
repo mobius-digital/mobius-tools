@@ -18,16 +18,33 @@ import { funnelRead } from './reads.js';
 import { okN, count, pct, cmpWords } from './v7parts.js';
 import { addStore7Css, storeAsk } from './style7.js';
 
-/** The step with the biggest drop from the step before. -> { i, rate } | null */
+/* Google Analytics counts each step on its own (a checkout can start without an add to cart it saw), so a later step
+   can top the one before. Such a pair never gets a rate over 100% or a negative "go no further": the counts show and
+   this line is said once on the card. */
+export const OVER_NOTE = 'Google Analytics counts each step on its own, so a later step can top the one before.';
+/** A later step over the one before it. -> { rate (0..1) | null, over } */
+export function stepRate(before, after) {
+  if (!okN(before) || !okN(after) || +before <= 0) return { rate: null, over: false };
+  const r = +after / +before;
+  return r > 1 ? { rate: null, over: true } : { rate: r, over: false };
+}
+/** "7 of 6": the counts of a step that tops the one before, never a percentage. */
+export const overText = (before, after) => count(after) + ' of ' + count(before);
+
+/** The step with the biggest drop from the step before. A pair whose later step tops the earlier one is skipped.
+    -> { i, rate } | null */
 export function biggestDrop(steps) {
   let at = null;
   steps.forEach((s, i) => {
-    if (!i || !okN(s.value) || !okN(steps[i - 1].value) || +steps[i - 1].value <= 0) return;
-    const r = +s.value / +steps[i - 1].value;
-    if (!at || r < at.rate) at = { i, rate: r };
+    if (!i) return;
+    const { rate } = stepRate(steps[i - 1].value, s.value);
+    if (rate == null) return;
+    if (!at || rate < at.rate) at = { i, rate };
   });
   return at;
 }
+/** Does any step top the one before it? */
+export const anyOver = steps => steps.some((s, i) => i > 0 && stepRate(steps[i - 1].value, s.value).over);
 
 /** The answer line: the biggest drop in words, then how many visits end in an order. */
 export function funnelSentence(steps) {
@@ -63,9 +80,15 @@ export function funnelSegments(ga) {
   return { devices, pages, sources };
 }
 
-/** The biggest leak: across devices and landing pages (each with at least 2% of sessions), the step where a segment loses
-    the most people against the REST of the site (the site without it), and what closing that gap is worth in orders at
-    the site's own rate from that step on. -> { seg, kind, from, to, rate, rest, lost, orders } | null */
+/* The biggest leak is only called on enough people (walk step 5, 2026-12-18: Party Patch's "about 2 orders" was read
+   off 21 sessions): the segment needs LEAK_MIN_SESSIONS sessions and the gap LEAK_MIN_ORDERS orders. */
+export const LEAK_MIN_SESSIONS = 100;
+export const LEAK_MIN_ORDERS = 3;
+/** The biggest leak: across devices and landing pages (each with at least 2% of sessions and LEAK_MIN_SESSIONS), the step
+    where a segment loses the most people against the REST of the site (the site without it), and what closing that gap
+    is worth in orders at the site's own rate from that step on. A step pair whose rate tops 1 (the segment's, the rest's
+    or the site's onward rate) is skipped. Under LEAK_MIN_ORDERS orders = no leak.
+    -> { seg, kind, from, to, rate, rest, lost, orders } | null */
 export function biggestLeak(site, segs) {
   if (!site || !okN(site.sessions) || !site.sessions) return null;
   let best = null;
@@ -73,7 +96,7 @@ export function biggestLeak(site, segs) {
      so a page is weighed against the site without it */
   const sumOf = (list, k) => (list.length && list.every(x => okN(x[k])) ? list.reduce((t, x) => t + x[k], 0) : null);
   for (const [kind, list] of [['device', segs.devices || []], ['page', segs.pages || []]]) for (const s of list) {
-    if (!okN(s.sessions) || s.sessions < 0.02 * site.sessions) continue;
+    if (!okN(s.sessions) || s.sessions < 0.02 * site.sessions || s.sessions < LEAK_MIN_SESSIONS) continue;
     const base = kind === 'device' ? Object.fromEntries(STEPS.map(k => [k, sumOf(list, k)])) : site;
     for (let i = 1; i < STEPS.length; i++) {
       const a = STEPS[i - 1], b = STEPS[i];
@@ -81,14 +104,16 @@ export function biggestLeak(site, segs) {
       const restA = base[a] - s[a], restB = base[b] - s[b];
       if (restA <= 0) continue;
       const rest = restB / restA, rate = s[b] / s[a];
+      if (rate > 1 || rest > 1 || restB < 0) continue;
       const lost = s[a] * rest - s[b];
       if (lost <= 0) continue;
       const toOrder = b === 'orders' ? 1 : ratioOf(site.orders, site[b]);
+      if (toOrder != null && toOrder > 1) continue;
       const orders = toOrder != null ? lost * toOrder : null;
       if (orders != null && (!best || orders > best.orders)) best = { seg: s, kind, from: a, to: b, rate, rest, lost, orders };
     }
   }
-  return best && best.orders >= 1 ? best : null;
+  return best && best.orders >= LEAK_MIN_ORDERS ? best : null;
 }
 
 export function leakSentence(L) {
@@ -98,13 +123,19 @@ export function leakSentence(L) {
 }
 
 /** A segment table: a row per segment, each step as a share of the step before (where people drop), and conversion. */
+/** One segment's step rates. A step that tops the one before keeps its counts ("7 of 6") and no rate. Pure. */
+export function segRates(s) {
+  const one = (a, b) => { const r = stepRate(a, b); return { rate: r.rate, text: r.over ? overText(a, b) : null, over: r.over }; };
+  return { cart: one(s.sessions, s.carts), checkout: one(s.carts, s.checkouts), order: one(s.checkouts, s.orders), conv: one(s.sessions, s.orders) };
+}
 function stepTable(list, { label, leak }) {
-  const rows = list.map(s => ({ name: s.name, leak: leak && leak.seg === s ? 1 : 0, sessions: s.sessions, cart: ratioOf(s.carts, s.sessions), checkout: ratioOf(s.checkouts, s.carts), order: ratioOf(s.orders, s.checkouts), conv: ratioOf(s.orders, s.sessions), orders: s.orders }));
-  const p = v => (okN(v) ? pct(v) : 'Not read');
+  const rows = list.map(s => { const R = segRates(s); return { name: s.name, leak: leak && leak.seg === s ? 1 : 0, sessions: s.sessions, cart: R.cart.rate, checkout: R.checkout.rate, order: R.order.rate, conv: R.conv.rate, orders: s.orders, R }; });
+  const p = k => (v, r) => (r.R[k].text || (okN(v) ? pct(v) : 'Not read'));
   const hasLeak = rows.some(r => r.leak);
-  return table7({ density: 'compact', sortKey: 'sessions', cols: [{ key: 'name', label }, hasLeak ? { key: 'leak', label: 'Fix first', sort: false, keep: true, fmt: v => (v ? stateChip('bad', 'Biggest leak') : null) } : null, { key: 'sessions', label: 'Sessions', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') },
-    { key: 'cart', label: 'Add to cart, of visits', num: true, fmt: p }, { key: 'checkout', label: 'Checkout, of carts', num: true, fmt: p }, { key: 'order', label: 'Order, of checkouts', num: true, fmt: p },
-    { key: 'conv', label: 'Conversion', num: true, fmt: p, keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }].filter(Boolean), rows });
+  const t = table7({ density: 'compact', sortKey: 'sessions', cols: [{ key: 'name', label }, hasLeak ? { key: 'leak', label: 'Fix first', sort: false, keep: true, fmt: v => (v ? stateChip('bad', 'Biggest leak') : null) } : null, { key: 'sessions', label: 'Sessions', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') },
+    { key: 'cart', label: 'Add to cart, of visits', num: true, fmt: p('cart') }, { key: 'checkout', label: 'Checkout, of carts', num: true, fmt: p('checkout') }, { key: 'order', label: 'Order, of checkouts', num: true, fmt: p('order') },
+    { key: 'conv', label: 'Conversion', num: true, fmt: p('conv'), keep: true }, { key: 'orders', label: 'Orders', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') }].filter(Boolean), rows });
+  return rows.some(r => r.R.cart.over || r.R.checkout.over || r.R.order.over || r.R.conv.over) ? [t, h('p', { class: 'st7-note' }, OVER_NOTE)] : [t];
 }
 
 /** The funnel itself: each step a centered bar as wide as its share of the first step, so the shape narrows; between
@@ -115,13 +146,15 @@ export function narrowFunnel(steps) {
   const ol = h('ol', { class: 'st7-nf', 'aria-label': 'Where visits drop, step by step' });
   steps.forEach((s, i) => {
     if (i) {
-      const prev = +steps[i - 1].value, lost = prev > 0 && okN(s.value) ? 1 - +s.value / prev : null, big = worst && worst.i === i;
+      const r = stepRate(steps[i - 1].value, s.value), big = worst && worst.i === i;
+      const words = r.over ? 'More than the step before' : r.rate == null ? 'Not read' : Math.round((1 - r.rate) * 100) + '% go no further';
       ol.append(h('li', { class: 'st7-nf-drop' + (big ? ' big' : ''), 'aria-hidden': big ? null : 'true' },
-        h('span', null, lost == null ? 'Not read' : Math.round(lost * 100) + '% go no further'), big ? h('b', null, 'Biggest drop') : null));
+        h('span', null, words), big ? h('b', null, 'Biggest drop') : null));
     }
-    const w = okN(s.value) ? Math.max(2, (+s.value / first) * 100) : 2;
+    const share = okN(s.value) ? Math.min(1, +s.value / first) : null;
+    const w = share != null ? Math.max(2, share * 100) : 2;
     ol.append(h('li', { class: 'st7-nf-step' },
-      h('div', { class: 'st7-nf-l' }, h('span', null, s.label), h('b', null, count(s.value)), i ? h('small', null, pct(+s.value / first) + ' of sessions') : h('small', null, 'Where it starts')),
+      h('div', { class: 'st7-nf-l' }, h('span', null, s.label), h('b', null, count(s.value)), i ? h('small', null, (okN(s.value) && +s.value > first ? count(s.value) + ' of ' + count(first) : pct(share)) + ' of sessions') : h('small', null, 'Where it starts')),
       h('div', { class: 'st7-nf-t' }, h('i', { style: 'width:' + w.toFixed(1) + '%' }))));
   });
   return ol;
@@ -132,17 +165,19 @@ function funnelCard(ctx, f, steps) {
   const src = f.via === 'google_analytics' ? 'Google Analytics visits' : 'Triple Whale pixel';
   const c = card({ title: 'Drop-off by step', win: src, sub: 'How many visits reach each step, from landing to an order.', answer: funnelSentence(steps), cls: 'st7-main st7-w8',
     how: { text: 'Each step counts the sessions that reached it: a visit, an add to cart, a checkout and an order. Of sessions is the step over all sessions; of the step before is the step over the one above it.', limits: 'Google Analytics and the Triple Whale pixel miss visits from people who block them, so orders here can be lower than the store’s.' } });
-  const rows = steps.map((s, i) => ({ label: s.label, value: s.value, rate: i ? s.rate : null, step: i && okN(steps[i - 1].value) && +steps[i - 1].value > 0 ? +s.value / +steps[i - 1].value : null,
-    prev: s.prev, prevRate: i ? s.prevRate : null }));
+  const rows = steps.map((s, i) => { const r = i ? stepRate(steps[i - 1].value, s.value) : { rate: null, over: false };
+    return { label: s.label, value: s.value, rate: i ? s.rate : null, step: r.rate, stepText: r.over ? overText(steps[i - 1].value, s.value) : null,
+      prev: s.prev, prevRate: i ? s.prevRate : null }; });
   c.append(withTable(narrowFunnel(steps), {
     cols: [{ key: 'label', label: 'Step', sort: false }, { key: 'value', label: 'Visits', num: true, fmt: count, keep: true },
       { key: 'rate', label: 'Of sessions', num: true, fmt: v => (okN(v) ? pct(v) : 'Start'), keep: true },
-      { key: 'step', label: 'Of the step before', num: true, fmt: v => (okN(v) ? pct(v) : '') },
+      { key: 'step', label: 'Of the step before', num: true, fmt: (v, r) => (r.stepText || (okN(v) ? pct(v) : '')) },
       cmp ? { key: 'prev', label: 'Visits, period before', num: true, fmt: v => (okN(v) ? count(v) : 'Not read') } : null,
       cmp ? { key: 'prevRate', label: 'Of sessions, period before', num: true, fmt: v => (okN(v) ? pct(v) : '') } : null].filter(Boolean), rows }, { label: 'Where visits drop' }));
   const notes = [];
   if (cmp) { const o = steps.find(s => s.id === 'orders'); if (o && okN(o.rate) && okN(o.prevRate)) notes.push('Conversion ' + pct(o.rate) + ', against ' + pct(o.prevRate) + ' ' + cmpWords(ctx.compare).replace(/^vs /, '') + '.'); }
   notes.push(f.via === 'pixel' ? (f.source && f.source.note ? f.source.note : 'Google Analytics is not connected, so visits come from the Triple Whale pixel') + '.' : 'Each step counts sessions that reached it.');
+  if (anyOver(steps)) notes.push(OVER_NOTE);
   c.append(h('p', { class: 'st7-note' }, notes.join(' ')));
   return c;
 }
@@ -208,11 +243,11 @@ export function renderFunnel7(el, ctx, f, ga = null) {
   const grid = h('div', { class: 'st7-grid' });
   grid.append(rise(funnelCard(ctx, f, steps), 0));
   grid.append(fixCard(ctx, f, leak));
-  if (segs.devices.length) { const c = card({ title: 'Funnel by device', id: 'st7-device', cls: 'st7-w12', sub: 'The same steps for phones, computers and tablets.', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') }); c.append(stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
+  if (segs.devices.length) { const c = card({ title: 'Funnel by device', id: 'st7-device', cls: 'st7-w12', sub: 'The same steps for phones, computers and tablets.', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'device' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') }); c.append(...stepTable(segs.devices, { label: 'Device', leak })); grid.append(c); }
   if (segs.pages.length) {
     const top = segs.pages.slice(0, 10);
     const c = card({ title: 'Funnel by landing page', win: 'Top ' + top.length + ' by sessions', id: 'st7-page', cls: 'st7-w12', sub: 'The same steps for the pages people land on most.', answer: 'Each step as a share of the step before it.' + (leak && leak.kind === 'page' ? ' ' + leak.seg.name + ' is the one to fix first.' : '') });
-    c.append(stepTable(top, { label: 'Landing page', leak }));
+    c.append(...stepTable(top, { label: 'Landing page', leak }));
     c.append(h('p', { class: 'st7-goto' }, 'See each page and the ads sending people to it on ', h('a', { href: '#/brand/' + encodeURIComponent(ctx.brand.id) + '/store/website' }, 'Website'), '.'));
     grid.append(c);
   }

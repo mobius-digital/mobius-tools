@@ -22,7 +22,7 @@ import { trendChoice, setTrend, trendWindow, windowFor } from '../../window.js';
 import { storeSales, salesByDay } from '../../metrics.js';
 import { addsUp } from '../../kit/layout.js';
 import { scopeOf } from '../../metrics.js';
-import { salesSentence, splitParts } from './model.js';
+import { salesSentence, splitParts, channelSays } from './model.js';
 import { okN, money, cents, count, pct, ratio, short, metricTile, changeChip, cmpWords, grainOf, grainWord, seriesAt, bucketName, bucketTick, isPhone, srcKey, openMetric } from './v7parts.js';
 import { addStore7Css, storeAsk } from './style7.js';
 
@@ -129,7 +129,7 @@ const CH_COLOR = { web: 'var(--direct)', shopify: 'var(--direct)', amazon: 'var(
 const CH_MIX = [72, 48, 30, 18];
 function chColor(id, i) { return CH_COLOR[id] || `color-mix(in oklab, var(--ink) ${CH_MIX[i % CH_MIX.length]}%, var(--surface))`; }
 
-function whoCard(win, nrParts, chParts, channels = null) {
+function whoCard(win, nrParts, chParts, channels = null, webOnly = false) {
   const NR = splitParts(nrParts), CH = splitParts(chParts);
   /* audit B-18: a brand whose channel split was not read says so in the card, never a 100% online store bar */
   const unread = channels && channels.unread ? channels.unread : null;
@@ -139,9 +139,10 @@ function whoCard(win, nrParts, chParts, channels = null) {
     c0.append(h('p', { class: 'st7-note' }, unread + '.'));
     return c0;
   }
-  const newP = NR.find(p => p.id === 'new'), top = CH.length ? [...CH].sort((a, b) => b.value - a.value)[0] : null;
-  const says = [newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null,
-    top && CH.length > 1 ? top.label + ' took ' + Math.round(top.share * 100) + '% of sales.' : null].filter(Boolean).join(' ');
+  /* the channel split counts every channel; store sales at the top may count the online store only, so the line says
+     which whole it is a share of and never rounds a channel to 100% while another sold (model.js channelSays) */
+  const newP = NR.find(p => p.id === 'new');
+  const says = [newP ? Math.round(newP.share * 100) + '% of orders came from new customers.' : null, channelSays(CH, { webOnly })].filter(Boolean).join(' ');
   const c = card({ title: CH.length > 1 ? 'Buyers and channels' : 'New vs returning', sub: CH.length > 1 ? 'Orders from new and returning customers, and sales by the channel they came through.' : 'Orders from new customers against orders from people who bought before.', answer: says || null, cls: 'st7-who',
     how: { text: 'A new customer is someone whose first paying order is in these dates. Returning is everyone else who ordered. Channels are Shopify’s own sales channel on each order, before tax.', limits: 'A guest checkout with a new email counts as a new customer.' } });
   const tip = (p, fmt, label) => ({ label: p.label, value: p.value, color: p.color, tip: { t: p.label, v: fmt(p.value), s: Math.round(p.share * 100) + '% of ' + label } });
@@ -149,7 +150,9 @@ function whoCard(win, nrParts, chParts, channels = null) {
     CH.length > 1 ? { title: 'Where it sold, by sales', parts: CH.map(p => tip(p, money, 'sales')), fmt: money, label: 'Sales by channel' } : null].filter(Boolean);
   const tRows = [...NR.map(p => ({ part: p.label, kind: 'Orders', value: count(p.value), share: p.share })), ...(CH.length > 1 ? CH.map(p => ({ part: p.label, kind: 'Sales', value: money(p.value), share: p.share })) : [])];
   c.append(withTable(splitRows(rows), { cols: [{ key: 'part', label: 'Part', sort: false }, { key: 'kind', label: 'Of', sort: false }, { key: 'value', label: 'Amount', num: true, keep: true, sort: false }, { key: 'share', label: 'Share', num: true, fmt: pct, keep: true, sort: false }], rows: tRows }, { label: 'Who bought' }));
-  if (CH.length > 1 && channels && channels.basis === 'shopify') c.append(h('p', { class: 'st7-note' }, 'Channels: every Shopify order by its sales channel, before tax.'));
+  const scopeNote = webOnly ? ' Store sales at the top count the online store only.' : '';
+  if (CH.length > 1 && channels && channels.basis === 'shopify') c.append(h('p', { class: 'st7-note' }, 'Channels: every Shopify order by its sales channel, before tax.' + scopeNote));
+  else if (CH.length > 1 && webOnly) c.append(h('p', { class: 'st7-note' }, 'Channels: the online store plus each other channel Triple Whale reads.' + scopeNote));
   else if (unread) c.append(h('p', { class: 'st7-note' }, unread + '.'));
   return c;
 }
@@ -216,7 +219,7 @@ export function renderSalesV7(el, ctx, d) {
   const br = d.orders && d.orders.breakdown && Array.isArray(d.orders.breakdown.rows) ? d.orders.breakdown.rows.filter(r => r.id === 'new' || r.id === 'returning') : [];
   const nrParts = br.map(r => ({ id: r.id, label: r.id === 'new' ? 'New customers' : 'Returning customers', value: r.value, color: r.id === 'new' ? 'color-mix(in oklab, var(--ink) 72%, var(--surface))' : 'color-mix(in oklab, var(--ink) 30%, var(--surface))' }));
   const chParts = d.channels && d.channels.show ? d.channels.rows.map((r, i) => ({ id: r.id, label: r.label, value: r.sales, color: chColor(r.id, i) })) : [];
-  const split = [whoCard(win, nrParts, chParts, d.channels)].filter(Boolean);
+  const split = [whoCard(win, nrParts, chParts, d.channels, !!scopeOf(d.sales).webOnly)].filter(Boolean);
   const day = win.days > 1 ? byDayCard(ctx, d) : null;
   const grid = h('div', { class: 'st7-grid' });
   const put = (node, w) => { if (node) { node.className += ' ' + ('st7-w' + w); grid.append(node); } };

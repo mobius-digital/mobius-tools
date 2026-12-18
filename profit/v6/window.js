@@ -1,5 +1,6 @@
 /* The one clock. Every Window in v6 is made here, in the brand's own time zone.
    "Last N days" ends yesterday. Today is partial. Month to date ends yesterday, except on the 1st (today alone).
+   Last week is the last FULL Monday to Sunday week before this week (client weekly reports run Mon to Sun).
    The choice ({ preset, from, to, compare }) is one per person across every page (saveSetting 'range'). */
 
 import { settingNow, saveSetting } from './data.js';
@@ -17,6 +18,7 @@ export const PRESETS = [
   { id: 'today', label: 'Today' },
   { id: 'yesterday', label: 'Yesterday' },
   { id: '7d', label: 'Last 7 days' },
+  { id: 'last-week', label: 'Last week' },
   { id: '14d', label: 'Last 14 days' },
   { id: '30d', label: 'Last 30 days' },
   { id: '90d', label: 'Last 90 days' },
@@ -45,6 +47,10 @@ export function localDate(tz = DEFAULT_TZ, now = Date.now()) {
 }
 const firstOf = s => s.slice(0, 8) + '01';
 const lastOfPrev = s => addDays(firstOf(s), -1);
+/** The Monday of the week that holds a date (weeks run Monday to Sunday). */
+const mondayOf = s => addDays(s, -((d0(s).getUTCDay() + 6) % 7));
+/** Last week: the last full Monday to Sunday week that ends before this week starts. -> [from, to] */
+export const lastWeek = today => { const mon = mondayOf(today); return [addDays(mon, -7), addDays(mon, -1)]; };
 /** One year back, the same dates (Feb 29 reads Feb 28). */
 const yearBack = s => { const y = +s.slice(0, 4) - 1, md = s.slice(5); const t = `${y}-${md}`; return okYmd(t) && t.slice(5) === md ? t : `${y}-02-28`; };
 
@@ -91,6 +97,7 @@ export function windowFor(brand, c = choice(), now = Date.now()) {
   if (/^\d+d$/.test(p || '')) { const n = parseInt(p, 10); return make(p, addDays(yest, -(n - 1)), yest, tz, today); }
   if (p === 'mtd') return today.endsWith('-01') ? make('mtd', today, today, tz, today) : make('mtd', firstOf(today), yest, tz, today);
   if (p === 'last-month') { const to = lastOfPrev(today); return make('last-month', firstOf(to), to, tz, today); }
+  if (p === 'last-week') { const [from, to] = lastWeek(today); return make('last-week', from, to, tz, today); }
   return windowFor(brand, { ...DEFAULT }, now);
 }
 
@@ -152,5 +159,7 @@ export function stepRange(win, dir, today) {
     const n = parseInt(p, 10);
     if (to === yest && n === days && from === addDays(yest, -(n - 1))) return { preset: p, from: null, to: null };
   }
+  const [lwFrom, lwTo] = lastWeek(today);
+  if (from === lwFrom && to === lwTo) return { preset: 'last-week', from: null, to: null };
   return { preset: 'custom', from, to };
 }

@@ -2,7 +2,7 @@
 // night, on the 1st, across a clock change. Compare windows are the same length; today is partial.
 import assert from 'node:assert/strict';
 import { ok, done } from './_fixtures.mjs';
-import { PRESETS, windowFor, compareWindow, choice, setChoice, localDate } from '../window.js';
+import { PRESETS, windowFor, compareWindow, choice, setChoice, localDate, stepRange, lastWeek } from '../window.js';
 import { datesLabel } from '../fmt.js';
 
 const CT = { tz: 'America/Chicago' }, PT = { tz: 'America/Los_Angeles' };
@@ -63,6 +63,39 @@ await ok('month to date on the 1st is today alone; last month reads October', ()
   assert.equal(datesLabel('2026-10-01', '2026-10-31'), 'October');
   assert.equal(datesLabel('2026-11-21', '2026-11-27'), 'Nov 21 to 27');
   assert.equal(datesLabel('2026-10-25', '2026-11-03'), 'Oct 25 to Nov 3');
+});
+await ok('last week = the last full Monday to Sunday week that ended before this week (Thursday, Monday and Sunday)', () => {
+  /* Dec 2026: Mon Dec 7 to Sun Dec 13, Mon Dec 14 to Sun Dec 20 */
+  const at = d => Date.parse(d + 'T18:00:00Z');
+  const thu = windowFor(CT, { preset: 'last-week' }, at('2026-12-17'));
+  assert.equal(thu.from, '2026-12-07'); assert.equal(thu.to, '2026-12-13');
+  assert.equal(thu.label, 'Last week'); assert.equal(thu.dates, 'Dec 7 to 13'); assert.equal(thu.days, 7); assert.equal(thu.partial, false);
+  const mon = windowFor(CT, { preset: 'last-week' }, at('2026-12-14'));
+  assert.equal(mon.from, '2026-12-07', 'on a Monday: the week that just ended, not the one day of this week'); assert.equal(mon.to, '2026-12-13');
+  const sun = windowFor(CT, { preset: 'last-week' }, at('2026-12-13'));
+  assert.equal(sun.from, '2026-11-30', 'on a Sunday this week is not over yet, so last week is the one before'); assert.equal(sun.to, '2026-12-06');
+  assert.deepEqual(lastWeek('2027-01-01'), ['2026-12-21', '2026-12-27'], 'across a year end');
+});
+await ok('last week follows the brand clock: 1:30am Monday Central is still Sunday night Pacific', () => {
+  const now = Date.parse('2026-12-14T07:30:00Z');
+  assert.equal(windowFor(CT, { preset: 'last-week' }, now).from, '2026-12-07');
+  assert.equal(windowFor(PT, { preset: 'last-week' }, now).from, '2026-11-30');
+});
+await ok('last week compares with the Monday to Sunday week before; the arrows step a week and come back to Last week', () => {
+  const now = Date.parse('2026-12-17T18:00:00Z');
+  const w = windowFor(CT, { preset: 'last-week' }, now);
+  const p = compareWindow(w, 'previous');
+  assert.equal(p.from, '2026-11-30'); assert.equal(p.to, '2026-12-06'); assert.equal(p.days, 7);
+  assert.equal(new Date(p.from + 'T12:00:00Z').getUTCDay(), 1, 'the period before starts on a Monday');
+  const y = compareWindow(w, 'year');
+  assert.equal(y.days, 7); assert.equal(y.from, '2025-12-07');
+  const back = stepRange(w, -1, '2026-12-17');
+  assert.deepEqual(back, { preset: 'custom', from: '2026-11-30', to: '2026-12-06' });
+  const on = stepRange(windowFor(CT, back, now), 1, '2026-12-17');
+  assert.deepEqual(on, { preset: 'last-week', from: null, to: null });
+  setChoice({ preset: 'last-week', compare: 'previous' });
+  assert.equal(choice().preset, 'last-week', 'a saved Last week reads back');
+  setChoice({ preset: '7d' });
 });
 await ok('across the clock change the day count holds', () => {
   const w = windowFor(CT, { preset: '7d' }, DST);

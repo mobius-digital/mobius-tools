@@ -27,6 +27,7 @@ import { isSample } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { isV7 } from '../../look.js';
 import { session } from '../../session.js';
+import { peekButton, restorePeek } from '../../kit/peek7.js';
 import { windowFor } from '../../window.js';
 import { openAdPanel } from '../ads/detail.js';
 import { mediaBox, playThumb } from '../../kit/admedia.js';
@@ -119,6 +120,7 @@ function merStrip() {
     tile({ label: 'Ad spend, yesterday', text: M.usd(y.spend), sub: h('div', { class: 'l7-wn' }, `7 days ${M.usd(w7.spend)}`) }),
     tile({ label: 'CAC, 7 days', text: M.usd(w7.cac), sub: h('div', { class: 'l7-wn' }, `Yesterday ${M.usd(y.cac)}`) })));
   c.append(basisLine(s));
+  if (ACT) c.append(h('div', { class: 'ci7-peek' }, peekButton(ACT, HALF === 'pm' ? 'today' : 'yesterday', { extra: { goal_mer: s.floor ?? null, name: ((CHIPS && CHIPS.brands) || []).find(b => b.act_id === ACT)?.name } })));
   const foot = h('div', { class: 'ci7-storef' });
   c.append(foot);
   const wins = [['Yesterday', y], ['3 days', s.d3 || {}], ['7 days', w7]];
@@ -140,7 +142,8 @@ function nowBlock() {
   const nw = x.data, n = nw.now || {};
   const c = card({ title: 'Today so far', answer: M.clean(M.nowSay(nw)) });
   c.append(h('div', { class: 'ci7-tiles' }, M.nowTiles(n).map(t => tile({ label: t.label, text: t.now,
-    sub: h('div', { class: 'l7-wn' }, `normal by now ${t.normal}`, t.vs != null ? `, ${M.pctShort(t.vs)}` : null) }))));
+    sub: h('div', { class: 'l7-wn' }, 'normal by now', h('br'), h('span', { class: 'ci7-nw' }, t.normal + (t.vs != null ? `, ${M.pctShort(t.vs)}` : ''))) }))));
+  if (n.site) c.append(h('p', { class: 'l7-note' }, M.clean(M.siteLine(n.site))));
   const said = M.clean(M.nowSay(nw)), signs = (nw.signs || []).filter(sg => M.clean(sg.text) !== said);
   if (signs.length) c.append(h('ul', { class: 'ci7-list' }, signs.map(sg => h('li', null, stateChip(sg.level === 'high' ? 'bad' : null, sg.level === 'high' ? 'Check now' : sg.level === 'med' ? 'Watch' : 'Note'), ' ', M.clean(sg.text)))));
   return c;
@@ -1114,6 +1117,7 @@ async function start() {
   let saved = null; try { saved = localStorage.getItem(LS); } catch {}
   const want = hashAct() || saved;
   openBrand(list.some(b => b.act_id === want) ? want : list[0].act_id);
+  restorePeek(null);
 }
 
 export default {

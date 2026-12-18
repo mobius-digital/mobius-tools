@@ -753,6 +753,16 @@ export async function buildDay(env, d, act, { fresh = false } = {}) {
       store: { y: store(sY), d3: store(s3), d7: store(st7) }, ads: t.brand, campaigns: t.campaigns, creative: t.creative, missing, errors: errors.map(noDash) };
   }, DAY_MS);
 }
+/** The store today read (storetoday.js) as the afternoon card's two site rows: sessions and add to carts, each now and
+ *  normal by now (null = not read), with the ratio and the plain note. Pure. -> object | null */
+export function siteOf(st) {
+  if (!st || typeof st !== 'object' || st.error) return null;
+  const one = m => {
+    const now = m && m.now != null ? m.now : null, by = m && m.normal_by_now != null ? m.normal_by_now : null;
+    return { now, normal_by_now: by, normal_day: m && m.normal_day != null ? m.normal_day : null, vs: now != null && by > 0 ? Math.round((now / by) * 100) / 100 : null };
+  };
+  return { sessions: one(st.sessions), add_to_carts: one(st.add_to_carts), atc_basis: st.atc_basis || null, note: noDash(st.note || ''), as_of: st.as_of || null };
+}
 /** One brand, the afternoon half: today so far against a normal day by this hour, each live budget's spend today, and
  *  what looks broken. Reads Triple Whale live through checknow (kept 10 minutes there). */
 export async function buildNow(env, d, act, { fresh = false } = {}) {
@@ -761,8 +771,10 @@ export async function buildNow(env, d, act, { fresh = false } = {}) {
   if (!a) return null;
   const today = d.centralDate(), hour = d.centralHour();
   const A = a.meta_acts, n = A.length;
-  const [now, spendRows, core] = await Promise.all([
+  const [now, site, spendRows, core] = await Promise.all([
     d.brandNow ? Promise.resolve().then(() => d.brandNow(env, a, { fresh })).catch(e => { errors.push(`today: ${e.message}`); return null; }) : null,
+    /* sessions and add to carts against a normal day by now (storetoday.js; Google Analytics), kept 10 minutes there */
+    d.storeToday ? Promise.resolve().then(() => d.storeToday(env, a, { fresh })).catch(e => { errors.push(`site today: ${e.message}`); return null; }) : null,
     q(env, errors, 'ad_daily', `SELECT a.campaign_id c, a.adset_id s, SUM(d.spend) spend, SUM(d.impressions) imps, SUM(d.link_clicks) clicks, SUM(d.add_to_cart) atc
       FROM ad_daily d JOIN ads a ON a.ad_id = d.ad_id AND a.act_id = d.act_id WHERE d.act_id IN (${inl(n, 2)}) AND d.date = ?1 GROUP BY a.campaign_id, a.adset_id`, today, ...A),
     coreOf(env, d, a, false).catch(e => { errors.push(`budgets: ${e.message}`); return null; }),
@@ -791,7 +803,8 @@ export async function buildNow(env, d, act, { fresh = false } = {}) {
   const rank = { high: 0, med: 1, good: 2 };
   signs.sort((p, z) => rank[p.level] - rank[z.level]);
   return { part: 'now', asOf: new Date(d.now ? +d.now() : Date.now()).toISOString(), act_id: a.act_id, name: a.name, today, hour,
-    now: now ? { today_so_far: now.today_so_far, normal_by_now: now.normal_by_now, normal_day: now.normal_day, vs: now.vs, share_of_day: now.share_of_day, curve: now.curve, last3h: now.last3h || null, notes: now.notes || [], as_of: now.as_of } : null,
+    now: now ? { today_so_far: now.today_so_far, normal_by_now: now.normal_by_now, normal_day: now.normal_day, vs: now.vs, share_of_day: now.share_of_day, curve: now.curve, last3h: now.last3h || null, notes: now.notes || [], as_of: now.as_of,
+      site: siteOf(site) } : null,
     signs: signs.map(s => ({ ...s, text: noDash(s.text) })), budgets, errors: errors.map(noDash) };
 }
 

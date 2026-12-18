@@ -1,5 +1,6 @@
 import { guardBrands, clientScope, brandsFor } from './brandguard.js';
 import { fixBlended } from './platformspend.js';
+import { readShopOrders, ordersByHour } from './hourorders.js';
 import { testCopyGuard } from './testcopy.js';
 import { copyFor, auditNote } from './audit.js';
 import { memo, bumpMemo } from './memo.js';
@@ -2783,6 +2784,13 @@ export default {
             }
           }
           if (hours) hours = webHours(hours, rows.find(r => r.date === to));
+          /* Orders by hour (walk step 5, 2026-12-18): the store's own paid online-store orders from the order webhooks,
+             in the brand's zone. null on every hour when the webhooks sent nothing that day or the day before (not read). */
+          if (hours && from === to) {
+            const ords = await readShopOrders(env.DB, acct.act_id, to, to);
+            const byH = ords ? ordersByHour(ords, to, acct.tz || 'America/Chicago') : null;
+            hours = hours.map(x => ({ ...x, orders: byH ? (byH[x.hour] ?? 0) : null }));
+          }
         }
         /* Custom expenses over the window (expenses.js, 2026-10-10). `total`/`items` = the ones under contribution margin
            (Net profit = CM minus total); `ad_total`/`ad_items` = the ones already inside ad spend (and so inside CM). */
