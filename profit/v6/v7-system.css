@@ -2625,7 +2625,7 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 .pk7-lead { margin: 12px 0 4px; }
 .pk7-big { display: flex; align-items: baseline; gap: 10px; }
 .pk7-big .l7-num { font-size: 52px; font-weight: 700; color: var(--ink); }
-.pk7-bw { font-family: var(--display); font-size: var(--t4, 22px); font-weight: 600; color: var(--ink-2); }
+.pk7-bw { font-family: var(--display); font-size: 28px; font-weight: 600; color: var(--ink-2); }
 .pk7-lead .l7-vs { margin-top: 8px; }
 .pk7-ans { font-size: var(--t3); line-height: 1.45; color: var(--ink); margin: 12px 0 4px; padding: 0; text-wrap: pretty; }
 .pk7-sec { padding-top: 16px; margin-top: 12px; border-top: 1px solid var(--line); }
@@ -2634,17 +2634,23 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 .pk7-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pk7-fun { padding: 0; gap: 12px; margin-bottom: 8px; }
 .pk7-fun .l7-fun-t { height: 18px; }
-.pk7-fun .l7-fun-t i.drop { background: linear-gradient(90deg, var(--ember-hi), var(--ember-lo)); }
+.pk7-fun .l7-fun-t i.drop { background: linear-gradient(90deg, color-mix(in oklab, var(--bad) 55%, var(--sunk)), var(--bad)); }
 .pk7-fun .l7-fun-r { flex-wrap: wrap; font-variant-numeric: tabular-nums; }
 .pk7-fun .l7-fun-r .l7-state { font-size: var(--t1); padding: 2px 9px 2px 6px; }
 .pk7-fun li.stop .l7-fun-h span { color: var(--ink); font-weight: 600; }
-.pk7-hrs { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 112px; margin: 28px 52px 0 0; }
+.pk7-hrs { position: relative; display: flex; align-items: flex-end; gap: 3px; height: 132px; margin: 28px 52px 0 0; }
 .pk7-hrs i { flex: 1; min-width: 0; border-radius: 4px 4px 0 0; background: color-mix(in oklab, var(--ink) 34%, var(--sunk)); }
-.pk7-hrs i.hot { background: linear-gradient(var(--ember-hi), var(--ember-lo)); }
+.pk7-hrs i.hot { background: linear-gradient(var(--ember-hi), var(--ember-lo)); box-shadow: 0 0 14px color-mix(in oklab, var(--ember) 45%, transparent); }
 .pk7-gl { position: absolute; left: 0; right: -52px; height: 0; border-top: 1px dashed var(--line); pointer-events: none; }
 .pk7-gl em { position: absolute; right: 0; bottom: 2px; font-style: normal; font-size: var(--t1); color: var(--muted); font-variant-numeric: tabular-nums; }
 .pk7-hx { display: flex; justify-content: space-between; font-size: var(--t1); margin: 4px 52px 0 0; }
 .pk7 .l7-rank { padding: 0; margin-top: 6px; }
+.pk7 .l7-rank-r { padding-left: 0; padding-right: 0; }
+.pk7-one > p:first-child { margin: 0 0 8px; display: flex; align-items: baseline; gap: 10px; }
+.pk7-one .l7-num { font-size: 36px; font-weight: 700; color: var(--ink); }
+.pk7-one > p:first-child > span:last-child { color: var(--ink-2); font-size: var(--t3); }
+.pk7-back { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; margin-top: 10px; }
+.pk7-top::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 14px; background: linear-gradient(var(--surface), transparent); pointer-events: none; }
 .pk7-sub { font-weight: 600; margin: 14px 0 0; font-size: var(--t2); color: var(--ink-2); }
 .pk7-sub:first-child { margin-top: 0; }
 .pk7-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
@@ -2652,9 +2658,11 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 .pk7-open { all: unset; cursor: pointer; border-radius: 6px; }
 .pk7-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pk7-open:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
-@media (max-width: 767px) { .pk7-top .l7-segc { width: 100%; } .pk7-top .l7-segc button { flex: 1; padding: 0 8px; }
+@media (max-width: 767px) { .pk7-top .l7-segc { width: 100%; } .pk7-top .l7-segc button { flex: 1 1 0; min-width: 0; padding: 0 6px; }
+  .pk7-bw { font-size: 24px; }
   .pk7-sheet .l7-sh-h { padding-left: 16px; }
   .pk7-big .l7-num { font-size: 44px; }
   .pk7-two .l7-lbl { min-height: 2.7em; align-items: flex-start; } }
 
 .ci7-nw { white-space: nowrap; }
+@media (max-width: 360px) { .pk7-top .l7-segc button { font-size: var(--t1); padding: 0 4px; } }

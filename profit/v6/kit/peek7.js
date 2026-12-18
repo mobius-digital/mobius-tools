@@ -12,7 +12,7 @@
    The address keeps it: ?peek=<brand id>&pw=yesterday|today|7d, so a reload opens it again (restorePeek). */
 
 import { h } from './v7-dom.js';
-import { sheet7, seg, tile, stateChip, skeleton7, vsLine, rankBars, well, niceTop } from './v7.js';
+import { sheet7, seg, tile, stateChip, skeleton7, vsLine, rankBars, well, niceTop, unitize } from './v7.js';
 import { load, enc, num } from '../reads.js';
 import { isSample } from '../data.js';
 import { storeRead } from '../metrics.js';
@@ -63,6 +63,8 @@ export function funnelSteps(cur, prev) {
   return { steps: out, conv, pconv, over, byVisit, stop, fell };
 }
 
+/** "Dec 16" reads "on Dec 16"; "yesterday" and "the week before" read as they are. */
+export const onWord = b => (/^[A-Z][a-z]{2} \d/.test(String(b)) ? 'on ' + b : String(b));
 const DID = { Carts: 'added to cart', Checkouts: 'reached checkout', Orders: 'ordered' };
 const AT = { Carts: 'the cart', Checkouts: 'checkout', Orders: 'the order' };
 /** The one sentence on where visits stopped, from funnelSteps. */
@@ -70,7 +72,7 @@ export function stopLine(f, before) {
   if (!f || f.stop < 1) return '';
   const s = f.steps[f.stop], prev = f.steps[f.stop - 1].label.toLowerCase();
   const said = `${pct(s.rate)} of ${prev} ${DID[s.label] || 'went on'}`;
-  return f.fell ? `Most were lost at ${AT[s.label] || s.label.toLowerCase()}: ${said}, against ${pct(s.prate)} ${before}.`
+  return f.fell ? `Most were lost at ${AT[s.label] || s.label.toLowerCase()}: ${said}, against ${pct(s.prate)} ${onWord(before)}.`
     : `The biggest drop is at ${AT[s.label] || s.label.toLowerCase()}: ${said}.`;
 }
 
@@ -116,9 +118,9 @@ function merBlock(t, goal) {
   const tone = v => (goal == null || v == null ? null : v >= goal * 0.98 ? 'good' : 'bad');
   const chipFor = v => (tone(v) ? stateChip(tone(v), tone(v) === 'good' ? 'At goal ' + xx(goal) : 'Under goal ' + xx(goal)) : null);
   if (w != null && a != null && Math.abs(a - w) <= Math.max(0.005 * a, 0.005)) {
-    return h('div', null,
-      tile({ label: 'Online store and every channel', text: xx(w), sub: h('div', null, chipFor(w), h('div', { class: 'l7-wn' }, `${money(web)} sales on ${money(spend)} of ad spend`)) }),
-      h('p', { class: 'l7-wn' }, 'The same both ways: every sale was on the online store.' + (goal != null ? '' : ' No goal set.')));
+    return h('div', { class: 'pk7-one' },
+      h('p', null, h('span', { class: 'l7-num' }, ...unitize(xx(w))), h('span', null, ' the same both ways')), chipFor(w),
+      h('p', { class: 'l7-wn' }, `Every sale was on the online store: ${money(web)} on ${money(spend)} of ad spend.` + (goal != null ? '' : ' No goal set.')));
   }
   return h('div', null,
     h('div', { class: 'pk7-two' },
@@ -132,15 +134,15 @@ function funnelBlock(f, before) {
   const list = h('ol', { class: 'l7-fun pk7-fun', 'aria-label': 'Where visits stopped' }, f.steps.map((s, i) => {
     const prev = i ? f.steps[i - 1].label.toLowerCase() : null, stop = i === f.stop;
     const w = i ? Math.max(2, Math.min(1, s.rate ?? 0) * 100) : 100;
-    const foot = i === 0 ? (s.before != null ? `Against ${int(s.before)} ${before}` : 'Where it starts')
-      : s.rate == null ? '' : s.rate > 1 ? `${int(s.value)} of ${int(f.steps[i - 1].value)} ${prev}, counted on its own` : `${pct(s.rate)} of ${prev}` + (s.prate != null ? `, ${pct(s.prate)} ${before}` : '');
+    const foot = i === 0 ? (s.before != null ? `${int(s.before)} ${onWord(before)}` : 'Where it starts')
+      : s.rate == null ? '' : s.rate > 1 ? `${int(s.value)} of ${int(f.steps[i - 1].value)} ${prev}, counted on its own` : `${pct(s.rate)} of ${prev}` + (s.prate != null ? ` (${pct(s.prate)} ${onWord(before)})` : '');
     return h('li', { class: stop ? 'stop' : null },
       h('div', { class: 'l7-fun-h' }, h('span', null, s.label), h('b', null, int(s.value))),
       well('l7-fun-t', h('i', { class: stop ? 'drop' : '', style: `width:${w.toFixed(1)}%` })),
       h('div', { class: 'l7-fun-r' }, h('span', null, foot), stop ? stateChip(f.fell ? 'bad' : null, f.fell ? 'Down, most lost here' : 'Biggest drop') : null));
   }));
   const notes = [];
-  if (f.conv != null) notes.push(`Conversion ${pct(f.conv)}` + (f.pconv != null ? ` against ${pct(f.pconv)} ${before}.` : '.'));
+  if (f.conv != null) notes.push(`Conversion ${pct(f.conv)}` + (f.pconv != null ? ` against ${pct(f.pconv)} ${onWord(before)}.` : '.'));
   if (f.over) notes.push('Google Analytics counts each step on its own, so a later step can top the one before.');
   return h('div', null, list, notes.length ? h('p', { class: 'l7-wn' }, notes.join(' ')) : null);
 }
@@ -149,7 +151,7 @@ function hoursBlock(hours) {
   const sales = Array.from({ length: 24 }, (_, i) => { const r = (hours || []).find(x => +x.hour === i); return r ? num(r.web_sales ?? r.sales) || 0 : 0; });
   if (!sales.some(v => v > 0)) return none('No sales by the hour for this day yet.');
   const max = Math.max(...sales), top = sales.indexOf(max), scale = niceTop(max);
-  const grid = [1, 0.5].map(k => h('span', { class: 'pk7-gl', style: `bottom:${k * 100}%`, 'aria-hidden': 'true' }, h('em', null, money(scale * k))));
+  const grid = [1, 2 / 3, 1 / 3].map(k => h('span', { class: 'pk7-gl', style: `bottom:${k * 100}%`, 'aria-hidden': 'true' }, h('em', null, money(scale * k))));
   const bars = h('div', { class: 'pk7-hrs', role: 'img', 'aria-label': `Sales by hour. Best hour ${hourWord(top)} at ${money(max)}.` },
     ...grid, ...sales.map((v, i) => h('i', { class: i === top ? 'hot' : '', style: `height:${v > 0 ? Math.max(3, (v / scale) * 100) : 0}%`, title: `${hourWord(i)}: ${money(v)}` })));
   const sold = sales.map((v, i) => [v, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([v, i]) => `${money(v)} at ${hourWord(i)}`);
@@ -163,8 +165,8 @@ function worthBlock(lc) {
   return h('div', null,
     h('div', { class: 'pk7-two' },
       tile({ label: `Spent in their first ${lc.horizon || 90} days`, text: money(num(lc.ltv)) }),
-      tile({ label: 'Cost to win one', text: money(num(lc.cac)), sub: h('div', null, stateChip(tone, xx(r) + ' back')) })),
-    h('p', { class: 'l7-wn' }, `A new customer brings back ${xx(r)} what they cost.` + (lc.customers ? ` From ${int(lc.customers)} customers.` : '')));
+      tile({ label: 'Cost to win one', text: money(num(lc.cac)) })),
+    h('div', { class: 'pk7-back' }, stateChip(tone, xx(r) + ' back'), h('span', { class: 'l7-wn' }, `A new customer brings back ${xx(r)} what they cost.` + (lc.customers ? ` From ${int(lc.customers)} customers.` : ''))));
 }
 
 const sentence = t => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1).toLowerCase();
@@ -212,7 +214,7 @@ async function fill(body, brand, win) {
   const links = h('div', { class: 'pk7-links' }, [['Store', 'store/index'], ['Funnel', 'store/funnel'], ['Customers', 'customers/index'], ['Ads', 'ads/index']].map(([t, p]) =>
     h('a', { class: 'l7-btn', href: `#/brand/${slug}/${p}?from=${R.from}&to=${R.to}` }, 'Open ' + t.toLowerCase())));
   body.replaceChildren(h('div', { class: 'pk7-top' }, pills), h('p', { class: 'l7-wn pk7-date' }, R.words), answer,
-    sec('MER both ways', null, merBox),
+    sec('MER', 'Online store and every channel', merBox),
     sec('Where visits stopped', 'Against ' + R.before, funBox),
     R.days === 1 ? sec('Sales by hour', 'Online store', hrBox) : null,
     sec('Is a customer worth it?', 'All order history', worthBox),
@@ -236,7 +238,7 @@ async function fill(body, brand, win) {
     lead: orders != null, stop: stopLine(f, R.before) });
   answer.replaceChildren(
     orders != null ? h('div', { class: 'pk7-big' }, h('span', { class: 'l7-num' }, int(orders)), h('span', { class: 'pk7-bw' }, orders === 1 ? 'order' : 'orders')) : null,
-    orders != null && prevOrders != null ? vsLine(orders, prevOrders, { fmt: int, word: R.before }) : null,
+    orders != null && prevOrders != null ? vsLine(orders, prevOrders, { fmt: int, word: onWord(R.before) }) : null,
     h('p', { class: 'l7-ans pk7-ans' }, line));
 
   const c = isSample() ? { data: { journey: { ltv_cac: SAMPLE_LC } } }
