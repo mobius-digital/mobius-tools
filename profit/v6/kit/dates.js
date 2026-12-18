@@ -9,11 +9,14 @@ import { datesLabel } from '../fmt.js';
 
 const MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const MON3 = MON.map(m => m.slice(0, 3));
+const WEEK = [['Mo', 'Monday'], ['Tu', 'Tuesday'], ['We', 'Wednesday'], ['Th', 'Thursday'], ['Fr', 'Friday'], ['Sa', 'Saturday'], ['Su', 'Sunday']];
 const pad = n => String(n).padStart(2, '0');
 export const iso = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 export const parseIso = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
 export const addDays = (s, n) => { const d = parseIso(s); d.setDate(d.getDate() + n); return iso(d); };
 const dayCount = (a, b) => Math.round((parseIso(b) - parseIso(a)) / 864e5) + 1;
+/* weeks run Monday to Sunday (client weekly reports read Mon to Sun): 0 = Monday ... 6 = Sunday */
+const monFirst = d => (d.getDay() + 6) % 7;
 const longDate = s => { const d = parseIso(s); return d ? `${MON3[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` : ''; };
 
 /** Read 'Nov 21, 2026', 'November 21 2026' or '2026-11-21'. Returns 'YYYY-MM-DD' or null. */
@@ -29,10 +32,11 @@ export function readDate(text) {
 }
 
 export const PRESET_LIST = [
-  { id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: '7d', label: 'Last 7 days' }, { id: '14d', label: 'Last 14 days' },
+  { id: 'today', label: 'Today' }, { id: 'yesterday', label: 'Yesterday' }, { id: '7d', label: 'Last 7 days' }, { id: 'last-week', label: 'Last week' }, { id: '14d', label: 'Last 14 days' },
   { id: '30d', label: 'Last 30 days' }, { id: '90d', label: 'Last 90 days' }, { id: 'mtd', label: 'Month to date' }, { id: 'last-month', label: 'Last month' }, { id: 'custom', label: 'Custom' }];
 
-/* Display fallback only (window.js is the real clock): "Last N days" ends yesterday. */
+/* Display fallback only (window.js is the real clock): "Last N days" ends yesterday. Last week is the last full
+   Monday to Sunday week before this week. */
 export function presetRange(id, today = iso(new Date())) {
   const y = addDays(today, -1), t = parseIso(today);
   const n = { '7d': 7, '14d': 14, '30d': 30, '90d': 90 }[id];
@@ -41,6 +45,7 @@ export function presetRange(id, today = iso(new Date())) {
   else if (id === 'yesterday') from = to = y;
   else if (n) { to = y; from = addDays(y, -(n - 1)); }
   else if (id === 'mtd') { from = iso(new Date(t.getFullYear(), t.getMonth(), 1)); to = today; }
+  else if (id === 'last-week') { const back = monFirst(t); from = addDays(today, -back - 7); to = addDays(today, -back - 1); }
   else if (id === 'last-month') { from = iso(new Date(t.getFullYear(), t.getMonth() - 1, 1)); to = iso(new Date(t.getFullYear(), t.getMonth(), 0)); }
   else return null;
   const label = (PRESET_LIST.find(p => p.id === id) || {}).label;
@@ -54,7 +59,8 @@ function compareRange(win, kind) {
 }
 
 /** calendar({ from, to, min, max, months, onChange, today }): pick a start then an end. Arrows move a day,
-    PageUp and PageDown a month, Enter picks. Future days (after max) are disabled. Returns an element with setRange(). */
+    PageUp and PageDown a month, Home and End the week's Monday and Sunday, Enter picks. Weeks start on Monday, so a
+    Monday to Sunday week is one row. Future days (after max) are disabled. Returns an element with setRange(). */
 export function calendar({ from, to, min, max, months = 2, onChange, today = iso(new Date()) } = {}) {
   max = max || today;
   let a = from, b = to, hover = null, picking = false;
@@ -78,10 +84,11 @@ export function calendar({ from, to, min, max, months = 2, onChange, today = iso
       const gid = nextId('cg');
       const grid = h('table', { class: 'cal-g', role: 'grid', 'aria-labelledby': gid });
       grid.append(h('caption', { id: gid }, MON[first.getMonth()] + ' ' + first.getFullYear()));
-      grid.append(h('thead', null, h('tr', null, ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => h('th', { scope: 'col', abbr: d }, d)))));
+      grid.append(h('thead', null, h('tr', null, WEEK.map(([d, name]) => h('th', { scope: 'col', abbr: name }, d)))));
       const tb = h('tbody');
       let row = h('tr');
-      for (let i = 0; i < first.getDay(); i++) row.append(h('td', { role: 'gridcell' }));
+      const lead = monFirst(first);
+      for (let i = 0; i < lead; i++) row.append(h('td', { role: 'gridcell' }));
       const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
       for (let day = 1; day <= last; day++) {
         const d = iso(new Date(first.getFullYear(), first.getMonth(), day));
@@ -89,7 +96,7 @@ export function calendar({ from, to, min, max, months = 2, onChange, today = iso
         const cls = ['day', inRange(d) && 'in', ends(d) && 'end', d === a && 'start', d === today && 'today'].filter(Boolean).join(' ');
         const btn = h('button', { type: 'button', class: cls, tabindex: d === focusDay ? '0' : '-1', 'aria-disabled': off ? 'true' : null, 'aria-pressed': inRange(d) ? 'true' : 'false', 'aria-label': longDate(d) + (d === today ? ', today' : ''), dataset: { d } }, String(day));
         row.append(h('td', { role: 'gridcell', class: inRange(d) ? 'in' + (ends(d) ? ' edge' : '') + (d === a ? ' s' : '') + (d === (picking ? hover || a : b) ? ' e' : '') : null }, btn));
-        if ((first.getDay() + day) % 7 === 0) { tb.append(row); row = h('tr'); }
+        if ((lead + day) % 7 === 0) { tb.append(row); row = h('tr'); }
       }
       if (row.children.length) tb.append(row);
       grid.append(tb);
@@ -111,8 +118,8 @@ export function calendar({ from, to, min, max, months = 2, onChange, today = iso
     let next = null;
     if (step) next = addDays(d, step);
     else if (e.key === 'PageUp' || e.key === 'PageDown') { const x = parseIso(d); x.setMonth(x.getMonth() + (e.key === 'PageUp' ? -1 : 1)); next = iso(x); }
-    else if (e.key === 'Home') next = addDays(d, -parseIso(d).getDay());
-    else if (e.key === 'End') next = addDays(d, 6 - parseIso(d).getDay());
+    else if (e.key === 'Home') next = addDays(d, -monFirst(parseIso(d)));
+    else if (e.key === 'End') next = addDays(d, 6 - monFirst(parseIso(d)));
     else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(d); return; }
     if (!next) return;
     e.preventDefault();

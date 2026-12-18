@@ -137,6 +137,21 @@ export function splitParts(parts) {
   return total > 0 ? ok.map(p => ({ ...p, value: +p.value, share: +p.value / total })) : [];
 }
 
+/** A share of a whole in words that never rounds a part to 100% or 0% while other parts sold: 'over 99%', 'under 1%', '62%'. */
+export const shareWords = v => (!fin(v) ? null : v >= 0.995 && v < 1 ? 'over 99%' : v > 0 && v < 0.005 ? 'under 1%' : Math.round(v * 100) + '%');
+const isOnline = p => p && (['web', 'shopify', 'online_store'].includes(String(p.id).toLowerCase()) || /online store/i.test(p.label || ''));
+/** The channel line on Store > Overview (Cole's walk, Dec 18: Party Patch read "Online store only" beside "Amazon took
+    100% of sales"). The channel split counts every channel, so its line says so; when store sales count the online
+    store only (webOnly), it also names the online store's own share, the part the store sales figure counts.
+    parts: splitParts() output. -> string | null (one channel or none: no line) */
+export function channelSays(parts, { webOnly = false } = {}) {
+  if (!Array.isArray(parts) || parts.length < 2) return null;
+  const top = [...parts].sort((a, b) => b.value - a.value)[0];
+  const line = top.label + ' took ' + shareWords(top.share) + ' of sales across every channel.';
+  const web = webOnly && !isOnline(top) ? parts.find(isOnline) : null;
+  return web ? line + ' The online store, the part store sales count, took ' + shareWords(web.share) + '.' : line;
+}
+
 /* ---------- Store > Website and Store > Products, the new look (website7.js, products7.js) ----------
    Cole, Dec 1: "unclear purpose". Each page opens with one sentence that says what it is for and what stands out,
    built only from the numbers the page already prints (metrics.websiteFunnelFrom steps and devices; the products and

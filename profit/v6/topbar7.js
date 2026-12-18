@@ -18,11 +18,12 @@ import { settingNow, saveSetting } from './data.js';
 
 /* ---------- the date menu ---------- */
 /** The short list (Cole: "the date picker opens a big pop-up he dislikes"). */
-export const SHORT_PRESETS = ['today', 'yesterday', '7d', '30d', 'mtd', 'last-month'];
+export const SHORT_PRESETS = ['today', 'yesterday', '7d', 'last-week', '30d', 'mtd', 'last-month'];
 /** The presets the menu lists: the short list, plus the saved one when it is a longer preset (14 or 90 days), so the
-    pick on screen is always in the menu. A custom range shows on "Pick dates…" instead. */
+    pick on screen is always in the menu (after Last 30 days). A custom range shows on "Pick dates…" instead. */
 export function menuPresets(cur) {
-  return cur && cur !== 'custom' && !SHORT_PRESETS.includes(cur) ? [...SHORT_PRESETS.slice(0, 4), cur, ...SHORT_PRESETS.slice(4)] : [...SHORT_PRESETS];
+  const at = SHORT_PRESETS.indexOf('30d') + 1;
+  return cur && cur !== 'custom' && !SHORT_PRESETS.includes(cur) ? [...SHORT_PRESETS.slice(0, at), cur, ...SHORT_PRESETS.slice(at)] : [...SHORT_PRESETS];
 }
 /** The "Compare to" rows for a window: the period before (on Today the same hours yesterday) and the same days last
     year, each with the real dates; A week back only while it is the pick (kept from the old picker, not offered new). */

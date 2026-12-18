@@ -59,8 +59,8 @@ const settle = async () => { for (let i = 0; i < 60; i++) await tick(); };
 const words = n => n.textContent.replace(/\s+/g, ' ').trim();
 
 await ok('the date menu lists a short set of presets, and a saved longer one stays findable', () => {
-  assert.deepEqual(T.menuPresets('7d'), ['today', 'yesterday', '7d', '30d', 'mtd', 'last-month']);
-  assert.ok(T.menuPresets('90d').includes('90d'), 'a saved 90 days is still in the list');
+  assert.deepEqual(T.menuPresets('7d'), ['today', 'yesterday', '7d', 'last-week', '30d', 'mtd', 'last-month']);
+  assert.deepEqual(T.menuPresets('90d'), ['today', 'yesterday', '7d', 'last-week', '30d', '90d', 'mtd', 'last-month'], 'a saved 90 days is still in the list, after Last 30 days');
   assert.deepEqual(T.menuPresets('custom'), T.SHORT_PRESETS, 'a picked range shows on Pick dates, not as a preset');
 });
 
@@ -110,13 +110,42 @@ await ok('the date button: range name and its days, one click on a preset applie
   const pop = document.body.children[document.body.children.length - 1];
   const items = pop.byClass('tbm-i');
   const labels = items.map(i => words(i.querySelector('.tbm-l') || i));
-  assert.deepEqual(labels.slice(0, 7), ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 'Month to date', 'Last month', 'Pick dates…']);
+  assert.deepEqual(labels.slice(0, 8), ['Today', 'Yesterday', 'Last 7 days', 'Last week', 'Last 30 days', 'Month to date', 'Last month', 'Pick dates…']);
   assert.ok(labels.includes('The period before') && labels.includes('Same days last year'), 'Compare to sits in the same menu');
   assert.equal(pop.byClass('tbm-h').map(words)[0], 'Compare to');
-  await items[3].fire('click');
+  await items[4].fire('click');
   await settle();
   assert.equal(W.choice().preset, '30d', 'one click applied Last 30 days');
   W.setChoice({ preset: '7d' });
+});
+
+await ok('the kit calendar starts weeks on Monday, so Mon Dec 7 to Sun Dec 13 is one row; keys still move', async () => {
+  const { calendar, presetRange } = await import('../kit/dates.js');
+  const cal = calendar({ from: '2026-12-07', to: '2026-12-13', months: 1, today: '2026-12-18' });
+  const grid = cal.querySelector('table');
+  assert.deepEqual(grid.querySelectorAll('th').map(words), ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su']);
+  const rows = grid.querySelectorAll('tr').filter(r => r.querySelectorAll('td').length);
+  const day = td => (td.byClass('day')[0] || null);
+  /* Dec 1 2026 is a Tuesday: one blank before it */
+  assert.equal(day(rows[0].querySelectorAll('td')[0]), null, 'one leading blank');
+  assert.equal(day(rows[0].querySelectorAll('td')[1]).dataset.d, '2026-12-01');
+  const wk = rows.find(r => r.querySelectorAll('td').some(td => day(td) && day(td).dataset.d === '2026-12-07'));
+  assert.deepEqual(wk.querySelectorAll('td').map(td => day(td).dataset.d), ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'], 'the whole picked week is one row');
+  assert.ok(wk.querySelectorAll('td').every(td => /\bin\b/.test(td.className)), 'all seven days read as in the range');
+  const body = cal.byClass('cal-m')[0];
+  const focused = () => body.byClass('day').find(b => b.getAttribute('tabindex') === '0').dataset.d;
+  const key = async (k, d) => body.fire('keydown', { key: k, target: { closest: () => ({ dataset: { d } }) } });
+  await key('Home', '2026-12-10'); assert.equal(focused(), '2026-12-07', 'Home goes to Monday');
+  await key('End', '2026-12-10'); assert.equal(focused(), '2026-12-13', 'End goes to Sunday');
+  await key('ArrowRight', '2026-12-13'); assert.equal(focused(), '2026-12-14', 'right from Sunday wraps to the next Monday');
+  await key('ArrowUp', '2026-12-14'); assert.equal(focused(), '2026-12-07');
+  await key('PageUp', '2026-12-07'); assert.equal(focused(), '2026-11-07', 'PageUp moves a month and redraws November');
+  assert.equal(words(cal.querySelector('caption')), 'November 2026');
+  /* the design sheet fallback agrees with window.js on Last week */
+  const lw = presetRange('last-week', '2026-12-17');
+  assert.equal(lw.from, '2026-12-07'); assert.equal(lw.to, '2026-12-13'); assert.equal(lw.label, 'Last week');
+  assert.equal(presetRange('last-week', '2026-12-14').from, '2026-12-07');
+  assert.equal(presetRange('last-week', '2026-12-13').from, '2026-11-30');
 });
 
 await ok('Pick dates opens the kit calendar alone (no second preset column) and applies a custom range', async () => {
