@@ -52,6 +52,13 @@ await ok('the stepper: steps before the current one are done, the current one is
   assert.ok(f.items.every(x => x.state === 'done'), 'a finished call: every step done'); assert.equal(f.items[4].cur, true);
   assert.equal(stepRow(list, 'nope').index, 0);
 });
+await ok('the stepper with the saved marks: only the steps the meeting moved past are done, a jump back clears nothing', () => {
+  const list = steps('team', [{ act_id: 'a', name: 'Alpha' }, { act_id: 'b', name: 'Beta' }]);
+  const r = stepRow(list, 'alpha', { done: new Set(['scoreboard', 'beta']) });
+  assert.deepEqual(r.items.map(x => x.state), ['done', 'now', 'done', 'ahead', 'ahead']);
+  const j = stepRow(list, 'agency', { done: new Set(['scoreboard']) });
+  assert.deepEqual(j.items.map(x => x.state), ['done', 'ahead', 'ahead', 'now', 'ahead'], 'skipped steps are not ticked');
+});
 await ok('the answer line: where we are and the time, in plain words', () => {
   const list = steps('team', [{ act_id: 'a', name: 'Alpha' }]);
   assert.equal(answerLine({ list, currentId: 'alpha', clock: clock7State({ min: 45 }, { now: T0 }) }), 'Step 2 of 4, Alpha. 45 min planned, the clock is not started.');

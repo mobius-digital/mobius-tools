@@ -23,7 +23,7 @@ import { viewOnly, whoName } from './session.js';
 import { isV7, setLook } from './look.js';
 import { resetCache, settingNow, saveSetting } from './data.js';
 import { isViewer } from './pages/ask/model.js';
-import { areasFor, agencyRail, rememberedBrand, PHONE_AGENCY_TABS, clientOldLinks } from './menu.js';
+import { areasFor, agencyRail, rememberedBrand, rememberedAgency, PHONE_AGENCY_TABS, clientOldLinks } from './menu.js';
 import { dateMenuButton, compareSwitch, moreMenu, menuItem, brandMers, merCell, stripHead, STRIP_FORMULA } from './topbar7.js';
 import { hasNew } from './whatsnew.js';
 /* window.js is read in the same task as the bar is drawn (it only needs data.js and fmt.js, already here): an
@@ -289,7 +289,7 @@ function drawRail() {
   const ss = S.session || {};
   const r = parse(S.route);
   const areas = areaLines(r, ss), agency = agencyLines(r, ss);
-  const ag = agency.length ? agencyRail(r.view, ss.role, { brand: ss.brand || null }) : null;
+  const ag = agency.length ? agencyRail(r.view, ss.role, { brand: ss.brand || null, last: rememberedAgency() }) : null;
   /* the agency view: the agency lines ARE the rail, and one door below the hairline goes back to a brand */
   if (ag && ag.mode === 'lines') {
     swap(S.rail,
@@ -454,7 +454,7 @@ function drawRail7() {
   const accNow = before !== undefined && before !== target ? before : target;
   const make = l => railItem7(r, l, { open: accNow === l.id });
   const agency = agencyLines(r, ss);
-  const ag = agency.length ? agencyRail(r.view, ss.role, { brand: ss.brand || null }) : null;
+  const ag = agency.length ? agencyRail(r.view, ss.role, { brand: ss.brand || null, last: rememberedAgency() }) : null;
   const top = h('div', { class: 'rail-top' },
     h('a', { class: 'rail-logo', href: ag && ag.mode === 'lines' ? hrefOf('agency', 'all', 'all-brands') : hrefOf('brand', r.brand, 'home'), 'aria-label': APP_NAME + ' home' }, svgNode(LOGO)),
     h('span', { class: 'rail-name', 'aria-hidden': 'true' }, APP_NAME),

@@ -393,6 +393,18 @@ export function rememberBrand(route, store) {
   if (!s || !route || route.top || route.view !== 'brand' || !route.brand || route.brand === 'all') return;
   try { s.setItem(LS6.brand, route.brand); } catch {}
 }
+/** The agency page you left, with its address (2026-12-18, Cole: "Agency" from a brand page dropped him on the Morning
+    report instead of the check-in he came from). Kept as you LEAVE, so whatever the page wrote into its address
+    since it opened (the check-in's brand, the half) comes back too. Only an agency address is kept. */
+export function rememberAgency(hash, store) {
+  const s = storeOf(store), h = String(hash || '');
+  if (!s || !/^#\/agency\/all\/[a-z0-9-]+/.test(h)) return;
+  try { s.setItem(LS6.agency, h); } catch {}
+}
+export function rememberedAgency(store) {
+  const s = storeOf(store);
+  try { return (s && s.getItem(LS6.agency)) || null; } catch { return null; }
+}
 export function rememberedBrand(store) {
   const s = storeOf(store);
   try { return (s && s.getItem(LS6.brand)) || null; } catch { return null; }
@@ -402,11 +414,14 @@ export const PHONE_AGENCY_TABS = ['all-brands', 'approvals', 'meetings', 'team']
 /** How the rail shows the agency lines. In a brand view: ONE link, "Agency", that opens All brands as a normal page
     (never a popover over the page). In the agency view: every agency line as its own rail link, so the rail is the
     agency menu. A client gets none. -> { mode: 'link', href, label } | { mode: 'lines', lines } | null */
-export function agencyRail(view, role, { brand, now } = {}) {
+export function agencyRail(view, role, { brand, now, last = null } = {}) {
   const g = menuFor(view, role, { brand, now }).find(x => x.group === 'Agency');
   if (!g || !g.lines.length) return null;
   if (view === 'agency') return { mode: 'lines', lines: g.lines };
-  return { mode: 'link', href: '#/agency/all/' + g.lines[0].id, label: 'Agency' };
+  /* back to the agency page you left (a line this person can still open), else the first agency line */
+  const m = /^#\/agency\/all\/([a-z0-9-]+)/.exec(String(last || ''));
+  const back = m && g.lines.some(l => l.id === m[1]) ? String(last) : null;
+  return { mode: 'link', href: back || '#/agency/all/' + g.lines[0].id, label: 'Agency' };
 }
 /** A line by id, from any menu (the router uses it; who can open it is checked there). */
 export function lineOf(id, brand) {

@@ -79,6 +79,7 @@ export function applyLocal(state, ops) {
   for (const op of ops || []) {
     if (!op || !Array.isArray(op.path)) continue;
     const holder = holderOf(s, op.path, true), key = op.path[op.path.length - 1];
+    if ('run' in op) { holder[key] = { ...(holder[key] && typeof holder[key] === 'object' ? holder[key] : {}), ...clone(op.run) }; continue; }
     if ('set' in op) { holder[key] = String(op.set == null ? '' : op.set); continue; }
     const list = Array.isArray(holder[key]) ? holder[key] : [];
     if (op.upsert) {
@@ -202,9 +203,12 @@ export function boardColumns(cards) {
 /** Pending ops for one call, kept in this tab until they land (sessionStorage). Pure helpers over a plain object. */
 export function queueAdd(queue, ops) {
   const q = (queue || []).slice();
-  for (const op of ops) {
+  for (const one of ops) {
+    let op = one;
     /* a newer set on the same text box replaces the older one; list ops keep their order */
     if ('set' in op) { const i = q.findIndex(x => 'set' in x && x.path.join('.') === op.path.join('.')); if (i >= 0) q.splice(i, 1); }
+    /* the meeting's place: one waiting patch, the newer keys on top (sending one already in the air again is harmless) */
+    if ('run' in op) { const i = q.findIndex(x => 'run' in x); if (i >= 0) { const [old] = q.splice(i, 1); op = { path: op.path.slice(), run: { ...old.run, ...op.run } }; } }
     q.push(op);
   }
   return q;
@@ -216,7 +220,40 @@ export function afterSend(queue, sent) {
   return (queue || []).filter(op => !out.has(op));
 }
 
-/* ---------- the clock (B4): planned minutes, kept per person in this browser (saveSetting) ---------- */
+/* ---------- where the meeting is (2026-12-18) ----------
+   Cole: leaving the meeting and coming back restarted the clock and put him on step 1. The clock, the step on screen,
+   when it opened and the steps moved past now live on the call (state.run, saved like a box: PUT /api/calls/state
+   { path: ['run'], run: patch }), so another page, a reload or another computer opens where the meeting is. */
+export const runOp = patch => ({ path: ['run'], run: { ...(patch || {}) } });
+export const runOf = state => (state && state.run && typeof state.run === 'object' && !Array.isArray(state.run) ? state.run : {});
+/** The step to open: the one the address names, else the one the meeting was on, else the first. Pure. */
+export function openStep(list = [], urlId = null, run = {}) {
+  return (urlId && list.find(s => s.id === urlId)) || (run && run.step && list.find(s => s.id === run.step)) || list[0] || null;
+}
+/** The steps moved past after going from one step to another: leaving a step for a LATER one marks it done; going back
+    or staying changes nothing, so a jump never clears a mark. Pure. -> [step ids] */
+export function movedPast(done = [], list = [], fromId = null, toId = null) {
+  const out = (Array.isArray(done) ? done : []).filter(id => list.some(s => s.id === id));
+  const i = list.findIndex(s => s.id === fromId), j = list.findIndex(s => s.id === toId);
+  if (i >= 0 && j > i && !out.includes(fromId)) out.push(fromId);
+  return out;
+}
+/** Minutes per step: leaving a step adds the time since it opened to what it already had, so coming back to it never
+    reads 0. spent = {step id: ms}; stepAt = when the step being left opened (ISO). Pure. -> new spent */
+export function spentAfter(spent = {}, fromId = null, stepAt = null, now = Date.now()) {
+  const out = { ...(spent && typeof spent === 'object' ? spent : {}) }, t = Date.parse(stepAt || '');
+  if (fromId && isFinite(t) && now > t) out[fromId] = Math.min(12 * 3600e3 - 1, (out[fromId] || 0) + (now - t));
+  return out;
+}
+/** The clock to draw: the call's, else one this browser kept before the clock moved to the call, else not started. */
+export function clockFrom(server, local, kind = 'team') {
+  const ok = v => v && typeof v === 'object' && !Array.isArray(v);
+  if (ok(server)) return { at: server.at || null, min: server.min || clockDefault(kind), held: server.held || null };
+  if (ok(local)) return { at: local.at || null, min: local.min || clockDefault(kind), held: local.held || null };
+  return { at: null, min: clockDefault(kind), held: null };
+}
+
+/* ---------- the clock (B4): planned minutes, kept on the call since 2026-12-18 (state.run.clock) ---------- */
 export const CLOCK_MINUTES = Object.freeze([30, 45, 60, 90]);
 /** The planned minutes a call starts with: 60 for the team meeting, 30 for a client call. */
 export const clockDefault = kind => (kind === 'client' ? 30 : 60);

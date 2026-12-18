@@ -72,8 +72,8 @@ function top() {
   const asOf = CHIPS && CHIPS.asOf ? 'Read ' + new Date(CHIPS.asOf).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
   return h('div', { class: 'ci7-top', id: 'ci7-top' },
     brandBar(),
-    seg({ items: [{ id: 'am', label: 'Morning' }, { id: 'pm', label: 'Afternoon' }], value: HALF, label: 'Check-in', onChange: k => { HALF = k; if (ACT) openBrand(ACT); } }),
-    tabs7({ items: [{ id: 'check', label: 'Check-in' }, { id: 'rules', label: 'The rules' }], value: TAB, label: 'Page', onChange: k => { TAB = k; paint(); } }),
+    seg({ items: [{ id: 'am', label: 'Morning' }, { id: 'pm', label: 'Afternoon' }], value: HALF, label: 'Check-in', onChange: k => { HALF = k; setParam('half', k); if (ACT) openBrand(ACT); } }),
+    tabs7({ items: [{ id: 'check', label: 'Check-in' }, { id: 'rules', label: 'The rules' }], value: TAB, label: 'Page', onChange: k => { TAB = k; setParam('tab', k === 'check' ? null : k); paint(); } }),
     asOf ? h('span', { class: 'l7-wn ci7-asof' }, asOf) : null);
 }
 const callWords = b => { const n = b.need || 0; return n ? (n === 1 ? '1 call' : `${n} calls`) : b.nodata ? `${b.nodata} not read` : 'nothing to do'; };
@@ -1061,6 +1061,7 @@ async function openBrand(act, fresh = false) {
   const my = ++TICKET;
   ACT = act; DATA = null; UI.open.clear(); UI.skip.clear(); UI.q = ''; GOAL_UI.open = false; for (const m of Object.values(LAUNCH_UI)) m.clear();
   try { localStorage.setItem(LS, act); } catch {}
+  setParam('act', act); setParam('half', HALF);
   paint();
   const slot = M.slotFor((CHIPS && CHIPS.today) || new Date().toISOString().slice(0, 10), HALF);
   let r; try { r = await R.readCalls(act, slot, { fresh }); } catch (e) { r = { data: null, error: errText(e) }; }
@@ -1074,7 +1075,18 @@ async function openBrand(act, fresh = false) {
   if (HALF === 'pm') loadPart(act, 'now', fresh);
   for (const p of PART_LIST) loadPart(act, p, fresh);
 }
-function hashAct() { try { const q = (location.hash.split('?')[1] || ''); return new URLSearchParams(q).get('act'); } catch { return null; } }
+/* the place is in the address (2026-12-18, Cole: going to another page and back lost the brand and the half):
+   ?act=<brand>&half=am|pm&tab=rules, kept with replaceState so Back, a reload or a copied link opens the same place */
+function hashParam(k) { try { const q = (location.hash.split('?')[1] || ''); return new URLSearchParams(q).get(k); } catch { return null; } }
+function hashAct() { return hashParam('act'); }
+function setParam(k, v) {
+  if (!EL) return;
+  const [path, q] = String(location.hash || '#/').split('?');
+  const p = new URLSearchParams(q || '');
+  if (v == null || v === '') p.delete(k); else p.set(k, v);
+  const str = p.toString();
+  try { history.replaceState(history.state, '', location.pathname + location.search + path + (str ? '?' + str : '')); } catch {}
+}
 async function start() {
   const my = ++TICKET;
   let r; try { r = await R.readChips(); } catch (e) { r = { data: null, error: errText(e) }; }
@@ -1098,7 +1110,10 @@ export default {
     if (s.role !== 'owner' || s.asClient) { el.replaceChildren(h('div', { class: 'l7' }, stateBox({ kind: 'noaccess', title: 'The buying check-in is the owner’s', text: 'It moves budgets on every brand.' }))); return; }
     css();
     if (isSample()) setWriter(sampleWrite);
-    EL = el; TAB = 'check'; HALF = HALF || M.slotHalf(); DATA = null;
+    EL = el; DATA = null;
+    const half = hashParam('half'), tab = hashParam('tab');
+    TAB = tab === 'rules' ? 'rules' : 'check';
+    HALF = half === 'am' || half === 'pm' ? half : HALF || M.slotHalf();
     el.replaceChildren(h('div', { class: 'l7 ci7' }, h('div', { class: 'l7-rows' }, h('div', { class: 'l7-card' }, skeleton7('tiles')), h('div', { class: 'l7-card' }, skeleton7('rows', { n: 3 })))));
     start();
   },

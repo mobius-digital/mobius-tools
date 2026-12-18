@@ -135,6 +135,8 @@ export function reportPage(kind) {
       if (!b) return { none: true };
       const today = localDate(b.tz);
       const p = periodFor(kind, startFromQuery(query()), today);
+      /* the week (or month) on screen goes in the address (2026-12-18), so Back, a reload or a copied link keep it */
+      if (!startFromQuery(query()) && /\/(weekly|monthly)$/.test(base())) { try { history.replaceState(history.state, '', location.pathname + location.search + hrefFor(p.from)); } catch {} }
       const prevP = stepPeriod(p, -1, today);
       const name = periodName(p, datesLabel, today);
       const win = { ...windowFor(b, { preset: 'custom', from: p.from, to: p.to }), label: name };

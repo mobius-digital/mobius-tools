@@ -1,35 +1,24 @@
 /* Meetings on the v7 look: the clock and the stepper (meeting.js hands off to these only when isV7()).
    The clock is the page's live answer: time left (or over, in bad with the word "over" and a mark), an ember bar of the
    time used with a tick at each step's even share, how long the current step has run, Start / Pause / Resume, Reset,
-   the planned minutes, and Next step. Saved per person in this browser under the same setting as v6 (meet.clock:<id>),
-   so a reload keeps it running; the pure rules are meet7-model.js on top of model.js clockState.
+   the planned minutes, and Next step. Kept on the call since 2026-12-18 (meeting.js hands in load / save over
+   state.run.clock, and stepSince from state.run.step_at), so leaving the page, a reload or another computer never
+   restarts it; the pure rules are meet7-model.js on top of model.js clockState.
    The stepper: one row of steps, done steps checked, the current step in ember, "Step 3 of 9". A phone scrolls the row
    sideways with the current step kept in view (meeting.js keeps it in view, the row only, never the page). */
 
 import { h, ic, svgNode } from '../../kit/v7-dom.js';
 import { btn, select7 } from '../../kit/v7.js';
-import { settingNow, saveSetting } from '../../data.js';
 import { CLOCK_MINUTES, clockDefault } from './model.js';
 import { clock7State, clockStart, clockPause, clockReset, stepRow } from './meet7-model.js';
 
 /* the icon set has no pause mark: drawn here in the same 24px stroke (belongs in icons.js) */
 const pauseIc = () => svgNode('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 6v12M15 6v12"/></svg>');
-const CLOCK_KEY = id => 'meet.clock:' + id;
-const STEP_KEY = id => 'lx6_meet_step|' + id;
-
-/** -> { el, paint, noteStep(id) } stepId() the step on screen; onNext() goes to the next step (null on the last). */
-export function clock7(call, kind, nSteps, { stepId = () => null, onNext = null, hasNext = () => true, onPaint = null } = {}) {
-  const saved = () => { const v = settingNow(CLOCK_KEY(call.id), null); return v && typeof v === 'object' ? v : { at: null, min: clockDefault(kind), held: null }; };
-  const put = v => saveSetting(CLOCK_KEY(call.id), v);
-  /* when the step on screen opened, kept in this tab so a reload keeps the step's minutes */
-  let since = null;
-  const noteStep = id => {
-    let kept = null;
-    try { kept = JSON.parse(sessionStorage.getItem(STEP_KEY(call.id)) || 'null'); } catch {}
-    if (kept && kept.id === id && isFinite(kept.at)) { since = kept.at; return; }
-    since = Date.now();
-    try { sessionStorage.setItem(STEP_KEY(call.id), JSON.stringify({ id, at: since })); } catch {}
-  };
+/** -> { el, paint, noteStep() } load() the saved clock ({ at, min, held }), save(v) keeps it, stepSince() ms the step on
+    screen opened (null = unknown); onNext() goes to the next step (null on the last). */
+export function clock7(call, kind, nSteps, { load, save, stepSince = () => null, onNext = null, hasNext = () => true, onPaint = null } = {}) {
+  const saved = () => { const v = load ? load() : null; return v && typeof v === 'object' ? v : { at: null, min: clockDefault(kind), held: null }; };
+  const put = v => { if (save) save(v); };
 
   const big = h('span', { class: 'mt7-ck-big', role: 'timer', 'aria-live': 'off' });
   const sub = h('span', { class: 'mt7-ck-sub' });
@@ -52,7 +41,7 @@ export function clock7(call, kind, nSteps, { stepId = () => null, onNext = null,
 
   function paint() {
     const v = saved();
-    const st = clock7State(v, { steps: nSteps, stepSince: since });
+    const st = clock7State(v, { steps: nSteps, stepSince: stepSince() });
     el.dataset.mode = st.mode;
     el.classList.toggle('over', st.over);
     const mark = el.querySelector('.mt7-ck-mark');
@@ -73,14 +62,13 @@ export function clock7(call, kind, nSteps, { stepId = () => null, onNext = null,
     if (next) next.disabled = !hasNext();
     if (onPaint) onPaint(st);
   }
-  noteStep(stepId());
   paint();
-  return { el, paint, noteStep: id => { noteStep(id); paint(); } };
+  return { el, paint, noteStep: () => paint() };
 }
 
 /** The stepper row inside the nav meeting.js owns. onGo(step) jumps. -> [count node, list node] */
-export function stepper7(list, currentId, { finished = false, ran = null, onGo } = {}) {
-  const r = stepRow(list, currentId, { finished, ran });
+export function stepper7(list, currentId, { finished = false, ran = null, done = null, onGo } = {}) {
+  const r = stepRow(list, currentId, { finished, ran, done });
   const ol = h('ol', { class: 'mt7-steps' }, r.items.map((it, k) => {
     const b = h('button', { type: 'button', class: 'mt7-st ' + it.state + (it.cur ? ' cur' : ''), 'aria-current': it.cur ? 'step' : null },
       h('span', { class: 'mt7-st-dot', 'aria-hidden': 'true' }, it.state === 'done' ? ic('check') : String(it.n)),
