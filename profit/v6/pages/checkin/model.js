@@ -429,8 +429,27 @@ export const scoreOf = r => SCORE[r] || ['quiet', 'Too early'];
 export function nowTiles(now) {
   if (!now) return [];
   const t = now.today_so_far || {}, b = now.normal_by_now || {}, v = now.vs || {};
-  return [['revenue', 'Revenue', money], ['orders', 'Orders', int], ['spend', 'Ad spend', money], ['mer', 'MER', xx]]
+  const tiles = [['revenue', 'Revenue', money], ['orders', 'Orders', int], ['spend', 'Ad spend', money], ['mer', 'MER', xx]]
     .map(([key, label, f]) => ({ key, label, now: t[key] == null ? DASH : f(t[key]), normal: b[key] == null ? DASH : f(b[key]), vs: n(v[key]), raw: n(t[key]) }));
+  return tiles.concat(siteTiles(now.site));
+}
+/** Sessions and Add to carts (Google Analytics, walk step 5): the same shape as the rows above, "Not read" when the site
+    read came back without the number. No site read at all = no rows. */
+export const NOT_READ = 'Not read';
+/** The one source line under the tiles: where sessions and add to carts come from, or why they are not read. */
+export function siteLine(site) {
+  if (!site) return '';
+  const read = n((site.sessions || {}).now) != null;
+  if (!read) return clean(site.note || 'Sessions and add to carts are not read for this brand.');
+  return site.atc_basis === 'events' ? 'Sessions and add to carts from Google Analytics. Add to carts count every click.'
+    : 'Sessions and add to carts from Google Analytics. Add to carts count visits that added to cart.';
+}
+export function siteTiles(site) {
+  if (!site) return [];
+  return [['sessions', 'Sessions'], ['add_to_carts', 'Add to carts']].map(([key, label]) => {
+    const m = site[key] || {};
+    return { key, label, now: n(m.now) == null ? NOT_READ : int(m.now), normal: n(m.normal_by_now) == null ? DASH : int(m.normal_by_now), vs: n(m.vs), raw: n(m.now) };
+  });
 }
 export function nowSay(nw) {
   if (!nw || !nw.now) return 'Today is not read yet for this brand.';

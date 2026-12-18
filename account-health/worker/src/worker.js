@@ -140,6 +140,7 @@ import { storeKey as klaviyoStore, forgetKey as klaviyoForget, useFetch as klavi
 import { klaviyoWriteRoute, klaviyoCan } from './klaviyowrite.js';
 import { handleLeaks, leaksFor } from './leaks.js';
 import { handleStoreOffers } from './offers.js';
+import { handleStoreToday, storeToday } from './storetoday.js';
 import { adsInvite as googleAdsInvite } from './google.js';
 import { useFetch as googleFetch, googleProbe, autoMatch as googleMatch, linkFor as googleLink, setLink as googleSetLink, websiteReport, websiteDrill, searchReport, adsReport, adsAds, adsTree, adsCredit, adsTerms, adsChanges, enableApis, adsAccounts, adsCampaignWrite } from './google.js';
 import { locusWrite as metaLocusWrite, locusUndo as metaLocusUndo, metaLive, metaActs, noInstagramAds } from './metawrite.js';
@@ -8399,7 +8400,9 @@ function buyingCheckinDeps() { return { centralDate, centralHour, addDays, listA
   xfetch, getSetting, putSetting, moveCard: (e, id, who) => prodMove(e, actionDeps(), { id, to: 'live' }, who),
   /* step 3: the Make more team post, sent as Cole only on his tap (buyinglaunch.js morePost) */
   slackPost, twWindow: async (env, a, from, to) => (await twWindow(env, a.tw_shop, from, to)).map,
-  brandNow: (env, a, o) => brandNow(env, autoDeps(), a, o), metaAll }; }
+  brandNow: (env, a, o) => brandNow(env, autoDeps(), a, o), metaAll,
+  /* the afternoon card's Sessions and Add to carts rows (storetoday.js, 2026-12-18) */
+  storeToday: (env, a, o) => storeToday(env, { getSetting, putSetting, localDate, localHourFrac, addDays }, a, o) }; }
 function morningReportDeps() { return { getSetting, putSetting, slackApi, centralDate, centralHour, addDays, listAccounts, spendFor, liveDailyBudget, googleToken, fetch: xfetch, ownerEmail: OWNER_EMAIL, canAfford: n => subCanAfford(n), clientDailies: morningClients }; }
 function morningDeps() { return { ...hubDeps(), mintSession, brandsFor, openIdsFor, morningPeople, emailAllowed, isClientEmail }; }
 /* meetings.js: Fireflies in, Asana / the weekly report / Requests / Slack out. */
@@ -10767,6 +10770,12 @@ Fields: ${fields}. Rules: when the person gives a range or says "compare", make 
           /* each warehouse read gets 25 seconds; a read that hangs fails soft (offers.js says which days) */
           twSql: (shop, sql, from, to) => twSql(env, { xfetch: (u, o) => xfetch(u, { ...o, signal: AbortSignal.timeout(25000) }) }, { shop, sql, from, to })
             .catch(e => ({ error: String((e && e.message) || e) })) }) });
+    }
+    /* The store today against a normal day by this hour (storetoday.js, walk step 5, 2026-12-18): sessions and add to
+       carts from Google Analytics, orders from the Shopify order webhooks. Admin + brandsFor; on CLIENT_RULES. */
+    if (path === '/api/store/today') {
+      return handleStoreToday(request, env, url, path, json, { isAdmin, sessionEmail, brandsFor, resolveBrandId,
+        deps: () => ({ getSetting, putSetting, localDate, localHourFrac, addDays, listAccounts }) });
     }
     /* Brand settings > Categories (categories.js, 2026-12-06): which Shopify collections are product categories, and
        custom ones; Customers > Value groups by them. Team only (not on brandguard CLIENT_RULES). */

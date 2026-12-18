@@ -320,7 +320,8 @@ export function sampleNow(act) {
   const pace = [0.62, 0.55, 0.71, 0.48, 0.66];
   return { part: 'now', act_id: b.act, name: b.name, today: TODAY, hour: 14,
     now: { today_so_far: { revenue: rev, orders: r(31), spend: r(1120), mer: 2.15 }, normal_by_now: { revenue: norm, orders: r(40), spend: r(1150), mer: 2.63 }, normal_day: { revenue: r(5200), orders: r(70), spend: r(2000), mer: 2.6 },
-      vs: { revenue: 0.8, orders: 0.78, spend: 0.97, mer: 0.82 }, share_of_day: 0.58, curve: 'the hourly curve of the last 5 days', last3h: { orders: r(6), normal: r(7) }, notes: [] },
+      vs: { revenue: 0.8, orders: 0.78, spend: 0.97, mer: 0.82 }, share_of_day: 0.58, curve: 'the hourly curve of the last 5 days', last3h: { orders: r(6), normal: r(7) }, notes: [],
+      site: { sessions: { now: r(1840), normal_by_now: r(2010), normal_day: r(3460), vs: 0.92 }, add_to_carts: { now: r(96), normal_by_now: r(118), normal_day: r(204), vs: 0.81 }, atc_basis: 'visits', note: '' } },
     signs: [{ level: 'med', metric: 'revenue', text: `Revenue is at 80% of a normal day by this hour (${usd0(rev)} vs about ${usd0(norm)}).` }],
     budgets: b.campaigns.filter(c => c.budget && !(c.call && c.call.nodata)).map((c, i) => ({ id: c.id, level: 'campaign', name: c.name, campaign: c.name, type: c.type, budget: c.budget, spend: Math.round(c.budget * pace[i % 5]), pace: pace[i % 5], ctr: 0.012, cpm: 22, atc: 12,
       normal: c.d7 && c.d7.spend ? Math.round(c.d7.spend / 7) : c.budget, flag: null })),
