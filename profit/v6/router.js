@@ -14,7 +14,7 @@
 
 import { APP_NAME, LS6, SAMPLE } from './config.js';
 import { session, setSession, brandBySlug } from './session.js';
-import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand, rememberedBrand, movedRoute, plainTitle } from './menu.js';
+import { lineOf, canOpen, menuFor, TOP, HIDDEN_IDS, AD_PLATFORMS, rememberBrand, rememberedBrand, rememberAgency, movedRoute, plainTitle } from './menu.js';
 import { windowFor, choice } from './window.js';
 import { attribution } from './sources.js';
 import { modeFor } from './modes.js';
@@ -502,7 +502,9 @@ export function lastFor(last) {
 /** Start routing. shell: the shell.js module, or null for the plain frame. */
 export function start(shell) {
   SHELL = shell || null;
-  window.addEventListener('hashchange', () => {
+  window.addEventListener('hashchange', e => {
+    /* leaving an agency page: keep its address (with what it wrote into it) for the brand view's Agency link */
+    try { const old = new URL(e.oldURL).hash; if (!String(location.hash).startsWith(old.split('?')[0])) rememberAgency(old); } catch {}
     const raw = parse(location.hash);
     /* an old tab inside the merged tab already open (Themes > Tests from Themes and tests) is a new visit, so it lands */
     const moved = movedRoute(raw.line, raw.tab);

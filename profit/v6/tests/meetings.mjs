@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { useFixtures, ok, done, NL } from './_fixtures.mjs';
 import { steps, stepAt, textOp, rowOp, removeOp, brandPath, topPath, boxKey, applyLocal, mergeRemote, finishPreview, clientBand, cleanLine, clientLines,
-  dueBy, taskCounts, boardColumns, queueAdd, afterSend, newRid, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST,
+  dueBy, taskCounts, boardColumns, queueAdd, afterSend, newRid, runOp, openStep, movedPast, clockFrom, spentAfter, BRAND_TEXT, BRAND_LIST, TOP_TEXT, TOP_LIST,
   clockState, clockDefault, CLOCK_MINUTES, pager, pastList, typedLines, keepBody, minutes } from '../pages/meetings/model.js';
 import { openCall, pollCall, reportFor, tasksFor, boardFor, scopeLabel, historyFor, recordingsFor } from '../pages/meetings/reads.js';
 import { CSS } from '../pages/meetings/styles.js';
@@ -323,11 +323,46 @@ await ok('clockState: planned minutes, elapsed fill, a tick per step, over goes 
   assert.match(CSS, /body\.mt-present \.mt-clock-slot \{ display: none; \}/);
   assert.match(src('meeting.js'), /const on = clockState\(\{ at: v\.at, min: v\.min \}\)\.running/, 'a stale start counts as not running for Start');
 });
-await ok('the clock is kept per person per call (saveSetting meet.clock:<id>) and hidden on a finished call', () => {
+await ok('the clock is kept on the call (state.run.clock, 2026-12-18) and hidden on a finished call', () => {
   const m = src('meeting.js');
-  assert.match(m, /'meet\.clock:' \+ id/);
-  assert.match(m, /saveSetting\(CLOCK_KEY\(call\.id\)/);
+  assert.match(m, /save: v => saveRun\(\{ clock: v \}\)/);
+  assert.match(m, /clockFrom\(runOf\(C\.state\)\.clock/);
+  assert.doesNotMatch(m, /saveSetting\(/, 'nothing about the meeting is kept only in this browser any more');
   assert.match(m, /if \(finished\(\)\) \{ C\.clock = null; swap\(clockSlot\); return; \}/);
+});
+await ok('where the meeting is: open on the address, else the saved step; moving forward marks done, going back clears nothing', () => {
+  const s = steps('team', BRANDS);
+  assert.equal(openStep(s, null, {}).id, 'scoreboard');
+  assert.equal(openStep(s, null, { step: s[2].id }).id, s[2].id, 'the menu link (no ?step=) opens where the meeting was');
+  assert.equal(openStep(s, s[1].id, { step: s[2].id }).id, s[1].id, 'a link that names a step wins');
+  assert.equal(openStep(s, 'gone', { step: 'also-gone' }).id, 'scoreboard');
+  let d = movedPast([], s, 'scoreboard', s[1].id);
+  assert.deepEqual(d, ['scoreboard']);
+  d = movedPast(d, s, s[1].id, 'scoreboard');
+  assert.deepEqual(d, ['scoreboard'], 'going back does not tick the step you left');
+  d = movedPast(d, s, 'scoreboard', 'finish');
+  assert.deepEqual(d, ['scoreboard'], 'a jump ahead does not tick the steps it skipped');
+  assert.deepEqual(movedPast(['old-brand', 'scoreboard'], s, null, null), ['scoreboard'], 'a step no longer on the call drops off');
+});
+await ok('minutes are kept per step: coming back to a step adds to what it had', () => {
+  const t0 = Date.parse('2026-12-18T15:00:00Z');
+  let sp = spentAfter({}, 'party-patch', '2026-12-18T15:00:00Z', t0 + 4 * 60e3);
+  assert.deepEqual(sp, { 'party-patch': 4 * 60e3 });
+  sp = spentAfter(sp, 'party-patch', '2026-12-18T15:10:00Z', t0 + 13 * 60e3);
+  assert.deepEqual(sp, { 'party-patch': 7 * 60e3 });
+  assert.deepEqual(spentAfter(sp, 'scoreboard', null, t0), sp, 'no opened time: nothing added');
+  assert.match(src('meeting.js'), /return at \? at - had : null;/, 'the step timer counts what the step already had');
+});
+await ok('the place saves like a box: one waiting patch, applied locally the way the worker merges it', () => {
+  let q = queueAdd([], [runOp({ clock: { at: 'A', min: 60 } })]);
+  q = queueAdd(q, [runOp({ step: 'scoreboard', step_at: 'T' })]);
+  assert.equal(q.length, 1);
+  assert.deepEqual(q[0].run, { clock: { at: 'A', min: 60 }, step: 'scoreboard', step_at: 'T' });
+  const st = applyLocal({ run: { done: ['x'] } }, q);
+  assert.deepEqual(st.run, { done: ['x'], clock: { at: 'A', min: 60 }, step: 'scoreboard', step_at: 'T' });
+  assert.deepEqual(clockFrom(null, { at: 'B', min: 45 }, 'team'), { at: 'B', min: 45, held: null }, 'a clock kept in this browser before still counts');
+  assert.deepEqual(clockFrom({ at: null, min: 30, held: 6e4 }, { at: 'B', min: 45 }, 'team'), { at: null, min: 30, held: 6e4 }, 'the call wins');
+  assert.deepEqual(clockFrom(null, null, 'client'), { at: null, min: 30, held: null });
 });
 await ok('pager: "3 of 9 brands" on a brand step, the step\'s name elsewhere, Back and Next', () => {
   const s = steps('team', [...BRANDS, { act_id: 'brand_c', name: 'Gamma', strat: '' }]);

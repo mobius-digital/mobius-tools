@@ -2,7 +2,7 @@
 // the team, Sale day only on a peak day, Ads tabs per connected platform, the ad account list.
 import assert from 'node:assert/strict';
 import { useFixtures, ok, done, NL, CK, NOW } from './_fixtures.mjs';
-import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS, areasFor, agencyRail, rememberBrand, rememberedBrand, PHONE_AGENCY_TABS } from '../menu.js';
+import { menuFor, lineOf, canOpen, checkPeak, peakOn, setPeak, accountsFor, HIDDEN_IDS, areasFor, agencyRail, rememberBrand, rememberedBrand, rememberAgency, rememberedAgency, PHONE_AGENCY_TABS } from '../menu.js';
 import { session, setSession } from '../session.js';
 import { readFileSync } from 'node:fs';
 import { TOP } from '../menu.js';
@@ -168,6 +168,18 @@ await ok('Agency in the rail: a plain link to All brands in a brand view, every 
   assert.match(shell, /agencyRail\(/);
   assert.doesNotMatch(shell, /popover\([^)]*label: 'Agency'/);
   assert.doesNotMatch(shell, /function agencyButton/);
+});
+await ok('Agency goes back to the agency page you left, with its address; a line you cannot open, or no page, falls back', () => {
+  const store = new Map(); const st = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) };
+  const lines = ids('agency', 'owner').find(g => g.group === 'Agency').lines;
+  const pick = lines[lines.length - 1];
+  rememberAgency('#/brand/x/home', st);
+  assert.equal(rememberedAgency(st), null, 'a brand address is never kept');
+  rememberAgency('#/agency/all/' + pick + '?act=brand_a&half=pm', st);
+  assert.equal(agencyRail('brand', 'owner', { brand: ck(), last: rememberedAgency(st) }).href, '#/agency/all/' + pick + '?act=brand_a&half=pm');
+  assert.equal(agencyRail('brand', 'owner', { brand: ck(), last: '#/agency/all/not-a-line' }).href, '#/agency/all/' + lines[0]);
+  const router = readFileSync(new URL('../router.js', import.meta.url), 'utf8');
+  assert.match(router, /rememberAgency\(old\)/, 'kept as you leave, from the hashchange oldURL');
 });
 
 await ok('the last brand survives a reload on an agency page (its own key, never the last route)', () => {

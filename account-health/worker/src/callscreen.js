@@ -188,6 +188,31 @@ function rowOf(prev, up) {
   if (r.text == null) r.text = '';
   return r;
 }
+/** Where a meeting is, kept on the call so leaving the page (or opening it on another computer) never restarts it:
+ *  clock { at: ISO start or null, min: 30|45|60|90, held: ms already run while paused }, step (the step id on screen),
+ *  step_at (ISO, when that step opened), done (step ids the meeting moved past), spent ({step id: ms} on each step
+ *  before the visit on screen, so coming back to a step keeps its minutes). A patch changes only the keys it
+ *  names; anything malformed is dropped, never saved. Pure. */
+const STEP_ID = /^[a-z0-9-]{1,60}$/;
+const isoOk = v => typeof v === 'string' && v.length <= 40 && isFinite(Date.parse(v));
+export function runPatch(prev, patch) {
+  const r = prev && typeof prev === 'object' && !Array.isArray(prev) ? { ...prev } : {};
+  const p = patch || {};
+  if ('clock' in p) {
+    const c = p.clock && typeof p.clock === 'object' ? p.clock : {};
+    const min = [30, 45, 60, 90].includes(+c.min) ? +c.min : (r.clock && r.clock.min) || null;
+    const held = +c.held > 0 && +c.held < 12 * 3600e3 ? Math.round(+c.held) : null;
+    r.clock = { at: isoOk(c.at) ? c.at : null, min, held };
+  }
+  if ('step' in p) r.step = STEP_ID.test(String(p.step || '')) ? String(p.step) : null;
+  if ('step_at' in p) r.step_at = isoOk(p.step_at) ? p.step_at : null;
+  if ('spent' in p) {
+    const o = p.spent && typeof p.spent === 'object' && !Array.isArray(p.spent) ? p.spent : {};
+    r.spent = Object.fromEntries(Object.entries(o).filter(([k, v]) => STEP_ID.test(k) && +v > 0 && +v < 12 * 3600e3).slice(0, 80).map(([k, v]) => [k, Math.round(+v)]));
+  }
+  if ('done' in p) r.done = (Array.isArray(p.done) ? p.done : []).map(String).filter(x => STEP_ID.test(x)).filter((x, i, a) => a.indexOf(x) === i).slice(0, 80);
+  return r;
+}
 /** Apply the page's ops to a call's state. Pure: the state passed in is not changed. Throws 400 on a path that is not
  *  a box, a brand not on the list, or an op of the wrong kind for its box.
  *  ops: [{ path, set }] (text), [{ path, upsert: { rid, text, owner, due, on } }], [{ path, remove: rid }] (lists).
@@ -211,6 +236,11 @@ export function applyOps(state, ops, brandIds) {
       key = p[2];
       /* a brand someone typed on is theirs: the old screen stops seeding it from Slack */
       holder.edited = true;
+    } else if (p.length === 1 && p[0] === 'run') {
+      /* where the meeting is (2026-12-18, Cole: leaving and coming back restarted the clock and the steps) */
+      if (!op.run || typeof op.run !== 'object' || Array.isArray(op.run)) throw err(400, 'The meeting place takes run.');
+      s.run = runPatch(s.run, op.run);
+      continue;
     } else if (p.length === 1) {
       kind = TOP_TEXT.includes(p[0]) ? 'text' : TOP_LIST.includes(p[0]) ? 'list' : null;
       if (!kind) throw err(400, 'That box cannot be saved.');

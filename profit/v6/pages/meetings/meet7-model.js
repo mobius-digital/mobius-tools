@@ -79,11 +79,14 @@ export function platSplit(sr = {}) {
 /** The stepper. ->{ items: [{ id, label, n, cur, state: 'done'|'now'|'ahead'|'notrun' }], count: "Step 3 of 9", index }
     ran (a Set of step ids, or null): on a finished call nobody ran (the app closed it), only those steps are done and the
     rest say "Not run" (2026-12-06 audit C-18: 14 steps marked done with nothing decided). */
-export function stepRow(list = [], currentId, { finished = false, ran = null } = {}) {
+export function stepRow(list = [], currentId, { finished = false, ran = null, done = null } = {}) {
   const i = Math.max(0, list.findIndex(s => s && s.id === currentId));
-  /* cur: the step on screen (ember). On a finished call every step is done and the one on screen is still marked */
+  /* cur: the step on screen (ember). On a finished call every step is done and the one on screen is still marked.
+     done (a Set of step ids, 2026-12-18): the steps the meeting moved past, kept on the call, so jumping back or ahead
+     never ticks or clears a step; without it, the steps before the one on screen read as done (old calls, tests) */
+  const past = (s, k) => (done ? done.has(s.id) && k !== i : k < i);
   const items = list.map((s, k) => ({ id: s.id, label: s.label, n: k + 1, cur: k === i,
-    state: finished && ran ? (ran.has(s.id) ? 'done' : 'notrun') : finished || k < i ? 'done' : k === i ? 'now' : 'ahead' }));
+    state: finished && ran ? (ran.has(s.id) ? 'done' : 'notrun') : finished || past(s, k) ? 'done' : k === i ? 'now' : 'ahead' }));
   return { items, index: i, count: list.length ? `Step ${i + 1} of ${list.length}` : '' };
 }
 

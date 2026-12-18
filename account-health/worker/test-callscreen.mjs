@@ -292,5 +292,20 @@ ok((await handleCalls({ method: 'GET' }, env, url, '/api/other', json, {})) === 
   globalThis.fetch = real;
 }
 
+// 12. Where the meeting is (2026-12-18): the clock, the step and the steps moved past live on the call.
+{
+  const { applyOps } = _test;
+  let st = applyOps({}, [{ path: ['run'], run: { clock: { at: '2026-12-18T15:00:00.000Z', min: 45, held: null }, step: 'scoreboard', step_at: '2026-12-18T15:00:00.000Z' } }], []);
+  ok(st.run && st.run.clock.at === '2026-12-18T15:00:00.000Z' && st.run.clock.min === 45 && st.run.step === 'scoreboard', 'run: clock and step saved');
+  st = applyOps(st, [{ path: ['run'], run: { step: 'harbor-and-pine', step_at: '2026-12-18T15:10:00.000Z', done: ['scoreboard', 'scoreboard', 'Bad Id!'] } }], []);
+  ok(st.run.clock.min === 45 && st.run.step === 'harbor-and-pine' && JSON.stringify(st.run.done) === '["scoreboard"]', 'run: a patch keeps the clock, done is cleaned');
+  st = applyOps(st, [{ path: ['run'], run: { clock: { at: 'not a date', min: 7, held: 120000 } } }], []);
+  ok(st.run.clock.at === null && st.run.clock.min === 45 && st.run.clock.held === 120000, 'run: a bad start is dropped, a bad length keeps the old one');
+  let threw = false; try { applyOps({}, [{ path: ['run'], set: 'x' }], []); } catch (e) { threw = e.status === 400; }
+  ok(threw, 'run: a text op on the place is refused');
+  st = applyOps({}, [{ path: ['run'], run: { spent: { scoreboard: 120000, 'Bad Id': 5, agency: -1, finish: 99 * 3600e3 } } }], []);
+  ok(JSON.stringify(st.run.spent) === '{"scoreboard":120000}', 'run: minutes per step kept, junk dropped');
+}
+
 console.log(`${n - bad}/${n} passed`);
 process.exit(bad ? 1 : 0);

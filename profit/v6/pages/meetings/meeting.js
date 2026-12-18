@@ -25,14 +25,15 @@ import { localDate, windowFor, DEFAULT_TZ } from '../../window.js';
 import { datesLabel, NONE } from '../../fmt.js';
 import { sourceLogo } from '../../icons.js';
 import { session, brandBySlug, can, onSession } from '../../session.js';
-import { isSample, settingNow, saveSetting } from '../../data.js';
+import { isSample, settingNow } from '../../data.js';
 import { write, setWriter } from '../../write.js';
 import { bestAds } from '../reports/model.js';
 import { generateReport, madeWords } from '../reports/panel.js';
 import { openCall, pollCall, tasksFor, boardFor, reportFor } from './reads.js';
 import { sampleWrite } from './sample.js';
-import { steps as stepList, stepAt, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
-  finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, afterSend, cleanLine, clockState, clockDefault, CLOCK_MINUTES, pager } from './model.js';
+import { steps as stepList, slugOf, BOXES, brandPath, topPath, textOp, rowOp, removeOp, boxKey, newRid, applyLocal, mergeRemote,
+  finishPreview, clientBand, dueBy, taskCounts, boardColumns, queueAdd, afterSend, cleanLine, clockState, clockDefault, CLOCK_MINUTES, pager,
+  runOp, runOf, openStep, movedPast, clockFrom, spentAfter } from './model.js';
 import { CSS } from './styles.js';
 /* the v7 look (isV7, ?v7=1): a CSS layer, the clock and stepper, the figures line. Behavior is the same code below. */
 import { isV7 } from '../../look.js';
@@ -164,7 +165,19 @@ function controller(root, ctx, kind) {
       else { C.pending = waiting; C.state = applyLocal(C.state, waiting); }
     }
     C.steps = stepList(isClient ? 'client' : 'team', C.brands, C.act);
-    C.step = stepAt(C.steps, query().get('step'));
+    /* where the meeting is (2026-12-18): the step the address names, else the one the meeting was on; the address then
+       carries it, so Back and a copied link land on it too */
+    C.step = openStep(C.steps, query().get('step'), runOf(C.state));
+    if (C.step) setParam('step', C.step.id);
+    C.stepOpened = Date.now();
+    if (!finished() && C.step) {
+      const r = runOf(C.state), patch = {};
+      if (r.step !== C.step.id) { patch.step = C.step.id; patch.step_at = new Date().toISOString(); }
+      /* a clock this browser kept before the clock moved to the call goes up once, so it keeps running everywhere */
+      const old = settingNow('meet.clock:' + C.call.id, null);
+      if (!r.clock && old && typeof old === 'object' && (old.at || old.held)) patch.clock = clockFrom(null, old, isClient ? 'client' : 'team');
+      if (Object.keys(patch).length) C.state = applyLocal(C.state, [runOp(patch)]), C.pending = queueAdd(C.pending, [runOp(patch)]), keep(C.call.id, C.pending);
+    }
     if (v7) swap(page, headEl, h('section', { class: 'mt7-top', 'aria-label': 'Where we are' }, h('div', { class: 'mt7-top-r' }, whereEl, clockSlot), pillsEl), stepEl, decidedEl, footEl);
     else swap(page, headEl, pillsEl, clockSlot, stepEl, footEl);
     drawHead(); drawPills(); drawStep(); drawFoot();
@@ -250,14 +263,14 @@ function controller(root, ctx, kind) {
   /* v7: the answer line under the question, from the step and the clock */
   function paintAnswer() {
     if (!v7 || !answerEl || !C.call) return;
-    const v = settingNow('meet.clock:' + C.call.id, null);
+    const v = clockNow();
     const made = finished() ? (pv => (pv.nothing ? '' : pv.rows.map(r => r.name + ': ' + (isClient ? clientWords(r.asks, r.tasks) : r.text)).concat(pv.agency ? ['Agency: ' + pv.agency.text] : []).join('. ')))(finishPreview(C.state, isClient ? 'client' : 'team', C.brands, C.act)) : '';
-    answerEl.textContent = answerLine({ list: C.steps, currentId: C.step && C.step.id, clock: finished() ? null : clock7State(v && typeof v === 'object' ? v : { min: clockDefault(isClient ? 'client' : 'team') }, { steps: C.steps.length }), finished: finished(), made, app: closedByApp() ? APP_NAME : false });
+    answerEl.textContent = answerLine({ list: C.steps, currentId: C.step && C.step.id, clock: finished() ? null : clock7State(v, { steps: C.steps.length }), finished: finished(), made, app: closedByApp() ? APP_NAME : false });
   }
   function drawPills() {
     if (v7) {
       const ran = closedByApp() ? ranSteps(C.state, C.steps) : null;
-      const st = stepper7(C.steps, C.step && C.step.id, { finished: finished(), ran, onGo: go });
+      const st = stepper7(C.steps, C.step && C.step.id, { finished: finished(), ran, done: new Set(runOf(C.state).done || []), onGo: go });
       swap(pillsEl, st.list);
       swap(whereEl, h('span', { class: 'mt7-count' }, ran ? (ran.size ? `Not run, ${ran.size} of ${C.steps.length} steps typed on` : 'Not run') : finished() ? 'Finished, ' + C.steps.length + ' steps' : st.count), h('h2', { class: 'mt7-now' }, C.step ? C.step.label : ''),
         C.step && C.step.kind === 'brand' && !isClient && C.step.strat ? h('span', { class: 'mt7-strat' }, 'Strategist ' + C.step.strat) : null);
@@ -266,7 +279,7 @@ function controller(root, ctx, kind) {
       b.addEventListener('click', () => go(s));
       return b;
     }));
-    if (v7 && C.clock && C.clock.noteStep && C.step) C.clock.noteStep(C.step.id);
+    if (v7 && C.clock && C.clock.noteStep) C.clock.noteStep();
     /* the pill row scrolls sideways on a narrow screen: keep the current step in view (the row only, never the page) */
     const on = pillsEl.querySelector('[aria-current="step"]');
     /* v7: the row that scrolls is the list inside the nav; its edges fade where more steps sit out of view */
@@ -287,22 +300,36 @@ function controller(root, ctx, kind) {
     }
     drawClock();
   }
+  /* the clock and the step timer, read from the call (state.run) and saved like a box */
+  const clockKind = () => (isClient ? 'client' : 'team');
+  const clockNow = () => clockFrom(runOf(C.state).clock, settingNow('meet.clock:' + C.call.id, null), clockKind());
+  const saveRun = patch => { if (finished() || !C.call) return; send([runOp(patch)]); };
+  /* the step timer: when this visit opened, less the minutes the step already had (minutes are kept per step) */
+  const stepSince = () => {
+    const r = runOf(C.state), t = Date.parse(r.step_at || ''), had = (C.step && r.spent && +r.spent[C.step.id]) || 0;
+    const at = C.step && r.step === C.step.id && isFinite(t) ? t : C.stepOpened;
+    return at ? at - had : null;
+  };
   /* the clock: hidden on a finished call */
   function drawClock() {
     if (finished()) paintAnswer();
     if (finished()) { C.clock = null; swap(clockSlot); return; }
     if (!C.clock) {
       if (v7) {
-        const k = clock7(C.call, isClient ? 'client' : 'team', C.steps.length, { stepId: () => C.step && C.step.id, hasNext: () => C.steps.indexOf(C.step) < C.steps.length - 1, onPaint: () => paintAnswer() });
+        const k = clock7(C.call, clockKind(), C.steps.length, { load: clockNow, save: v => saveRun({ clock: v }), stepSince, hasNext: () => C.steps.indexOf(C.step) < C.steps.length - 1, onPaint: () => paintAnswer() });
         C.clock = k;
-      } else C.clock = clockBar(C.call, isClient ? 'client' : 'team', C.steps.length);
+      } else C.clock = clockBar(C.call, clockKind(), C.steps.length, { load: clockNow, save: v => saveRun({ clock: v }) });
     }
     if (C.clock.el.parentNode !== clockSlot) swap(clockSlot, C.clock.el);
     C.clock.paint();
   }
   function go(s) {
     if (!s || s === C.step) return;
-    C.step = s; setParam('step', s.id);
+    const r = runOf(C.state), from = C.step && C.step.id;
+    const done = movedPast(r.done, C.steps, from, s.id);
+    const spent = r.step === from ? spentAfter(r.spent, from, r.step_at) : r.spent || {};
+    C.step = s; setParam('step', s.id); C.stepOpened = Date.now();
+    saveRun({ step: s.id, step_at: new Date().toISOString(), done, spent });
     drawPills(); drawStep(); drawFoot();
     try { window.scrollTo(0, 0); } catch {}
   }
@@ -412,6 +439,8 @@ function controller(root, ctx, kind) {
       drawHead(); drawPills(); drawStep(); drawFoot(); return;
     }
     repaint(); drawFoot();
+    /* someone started, paused or reset the clock on another computer */
+    if (C.clock) C.clock.paint();
   }
   /* typing refused because the call was finished goes in once the call is open again (S4) */
   function replayParked() {
@@ -848,11 +877,10 @@ export function finishedBlock(call, { client = false, brandOf = () => null, acti
 export { stamp, firstName, dayWord };
 
 /* ---------- the clock (B4) ---------- */
-const CLOCK_KEY = id => 'meet.clock:' + id;
 /** The clock bar under the pills: a 4px track of the planned minutes, elapsed as the fill, a tick at each step's even
-    share, "12 of 60 min". Kept per person in this browser (saveSetting), so a reload keeps it running. -> { el, paint } */
-function clockBar(call, kind, nSteps) {
-  const saved = () => { const v = settingNow(CLOCK_KEY(call.id), null); return v && typeof v === 'object' ? v : { at: null, min: clockDefault(kind) }; };
+    share, "12 of 60 min". Kept on the call (load / save over state.run.clock, 2026-12-18). -> { el, paint } */
+function clockBar(call, kind, nSteps, { load, save } = {}) {
+  const saved = () => { const v = load ? load() : null; return v && typeof v === 'object' ? v : { at: null, min: clockDefault(kind) }; };
   const fill = h('span', { class: 'mt-clock-fill' });
   const track = h('div', { class: 'mt-clock-track', role: 'progressbar', 'aria-label': 'Meeting time' }, fill);
   const label = h('span', { class: 'mt-clock-l' });
@@ -872,9 +900,9 @@ function clockBar(call, kind, nSteps) {
     label.textContent = st.label;
     start.replaceChildren(ic(st.running ? 'undo' : 'clock'), st.running ? 'Reset' : 'Start');
   };
-  pick.addEventListener('change', () => { saveSetting(CLOCK_KEY(call.id), { ...saved(), min: +pick.value }); paint(); });
+  pick.addEventListener('change', () => { if (save) save({ ...saved(), min: +pick.value }); paint(); });
   /* Start, or Reset when running (a stale start counts as not running, so one press starts it again) */
-  start.addEventListener('click', () => { const v = saved(); const on = clockState({ at: v.at, min: v.min }).running; saveSetting(CLOCK_KEY(call.id), { min: v.min, at: on ? null : new Date().toISOString() }); paint(); });
+  start.addEventListener('click', () => { const v = saved(); const on = clockState({ at: v.at, min: v.min }).running; if (save) save({ min: v.min, at: on ? null : new Date().toISOString(), held: null }); paint(); });
   paint();
   return { el, paint };
 }
