@@ -82,20 +82,15 @@ function adTile(a, i, onOpen) {
 
 /* ---------- the brand cards ---------- */
 /* one tile: the window's word, MER green or red against goal, the spend under it */
-function merTile(v, g, label, sub) {
+function merTile(v, g, label, sub, online) {
   const ok = M.atGoal(v, g);
+  /* the online store alone under the total (2026-12-18: the check-in judges the online store, this page every channel;
+     Party Patch read 0.16x there and 37x here for the same day). A gap of 2x or more is set in ink. */
+  const far = online > 0 && v > 0 && Math.max(online, v) / Math.min(online, v) >= 2;
   return h('div', { class: 'l7-tile' }, h('span', { class: 'k' }, label),
     h('span', { class: 'v' + (ok == null ? '' : ok ? ' good' : ' bad') }, v == null ? M.DASH : M.xx(v)),
-    h('span', { class: 's' }, sub));
-}
-/* which MER the tiles are, and the online store beside it (2026-12-18: the check-in judges the online store, this page the
-   total, and Party Patch read 0.16x there and 37x here for the same day) */
-/* "Yesterday" reads lower case mid-sentence; a month name keeps its capital */
-const lowWord = t => (/^(yesterday|today|this|last)\b/i.test(t) ? t.toLowerCase() : t);
-export function merBasis(c, C) {
-  const on = [0, 1, 2].map(i => (c[i] && c[i].mer_online != null ? c[i].mer_online : null));
-  const nums = on.some(v => v != null) ? ' Online store only: ' + on.map((v, i) => `${M.xx(v)} ${lowWord((C[i] && C[i].title) || '')}`).join(', ') + '.' : '';
-  return h('p', { class: 'mr-note mr-basis' }, h('b', null, 'MER counts every channel.'), nums);
+    h('span', { class: 's' }, sub),
+    online == null ? null : h('span', { class: 's mr-on' + (far ? ' far' : '') }, 'Online ' + M.xx(online)));
 }
 function brandCard(b, d) {
   const st = M.stateOf(b), C = d.cols, c = b.cols || [], live = C[0] && C[0].live;
@@ -105,10 +100,10 @@ function brandCard(b, d) {
   const open = h('button', { type: 'button', class: 'mr-bc-open', 'aria-label': `${b.name}: ${st.word}, MER ${M.xx(c[0] && c[0].mer)}, goal ${M.xx(b.goal_mer)}. Open details` },
     h('div', { class: 'mr-ch' }, h('h3', null, b.name), stateChip(st.tone === 'quiet' ? '' : st.tone, st.word + (live && st.tone !== 'quiet' ? ' so far' : ''))),
     h('div', { class: 'mr-three' },
-      merTile(c[0] && c[0].mer, b.goal_mer, M.colWord(C[0]) === 'Today' ? 'Today' : C[0].title, M.short$(c[0] && c[0].spend) + ' spend'),
-      merTile(c[1] && c[1].mer, b.goal_mer, C[1].title, M.short$(c[1] && c[1].spend)),
-      merTile(c[2] && c[2].mer, b.goal_mer, C[2].title, M.short$(c[2] && c[2].spend))),
-    merBasis(c, C), pace, spark(b.days14 || [], b.goal_mer));
+      merTile(c[0] && c[0].mer, b.goal_mer, M.colWord(C[0]) === 'Today' ? 'Today' : C[0].title, M.short$(c[0] && c[0].spend) + ' spend', c[0] && c[0].mer_online),
+      merTile(c[1] && c[1].mer, b.goal_mer, C[1].title, M.short$(c[1] && c[1].spend), c[1] && c[1].mer_online),
+      merTile(c[2] && c[2].mer, b.goal_mer, C[2].title, M.short$(c[2] && c[2].spend), c[2] && c[2].mer_online)),
+    pace, spark(b.days14 || [], b.goal_mer));
   const foot = h('div', { class: 'mr-cf' }, h('span', { class: 'g' }, b.goal_mer ? 'Goal ' + M.xx(b.goal_mer) + (b.break_even ? ' · break-even ' + M.xx(b.break_even) : '') : 'No goal set'), dailyStrip(b.act_id, b.name));
   const card = h('article', { class: 'l7-card mr-bc' + (st.word === 'Under break-even' || st.word === 'No sales' ? ' be' : '') }, open, foot);
   open.addEventListener('click', () => openBrand(b, open));
@@ -434,7 +429,7 @@ function draw(el, ctx, d) {
   const empty = d.brands.filter(b => !M.hasNumbers(b));
   const brands = h('div', { class: 'mr-grid', id: 'mr-brands' }, shown.map(b => brandCard(b, d)));
   const emptyNote = empty.length ? h('p', { class: 'mr-note' }, `Not shown: ${empty.map(b => b.name).join(', ')}. No sales or ad spend are coming in for ${empty.length === 1 ? 'it' : 'them'} yet.`) : null;
-  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Brands'), h('p', null, `${C.map(c => c.title).join(', ')}: every channel's sales (store plus Amazon) over all ad spend, against each brand's goal. Tap a brand for more. Ad calls are on the `, h('a', { href: checkinHref(null) }, 'Buying check-in'), '.')), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
+  const brandSec = h('section', { class: 'mr-sec', 'aria-labelledby': 'mr-mh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mh' }, 'Brands'), h('p', null, `${C.map(c => c.title).join(', ')}: every channel's sales (store plus Amazon) over all ad spend, against each brand's goal. Online is the online store alone. Tap a brand for more. Ad calls are on the `, h('a', { href: checkinHref(null) }, 'Buying check-in'), '.')), brands, emptyNote, clientOnlyCards(shown.map(b => b.act_id)));
   const flags = h('section', { class: 'mr-sec', id: 'mr-mf', 'aria-labelledby': 'mr-mfh' }, h('div', { class: 'mr-sech' }, h('h2', { id: 'mr-mfh' }, 'Red flags'), h('p', { id: 'mr-mfl' }, ...keep(flagsLine()))), h('div', { class: 'mr-flags', id: 'mr-fl' }, ...keep(flagList())));
   const errs = (d.errors || []).length ? h('p', { class: 'mr-note', role: 'status' }, 'Not read this time, so those numbers show a dash: ' + d.errors.slice(0, 4).map(e => String(e).replace(/\.$/, '')).join('; ') + (d.errors.length > 4 ? ' and ' + (d.errors.length - 4) + ' more.' : '.')) : null;
   el.replaceChildren(h('div', { class: 'l7 mr' }, ...keep(top, errs, hero, brandSec, flags,

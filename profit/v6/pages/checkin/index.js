@@ -98,9 +98,13 @@ export function basisLine(s) {
   const other = s.online ? { label: 'Online store only', y: merOf(s.online.y), d3: merOf(s.online.d3), d7: merOf(s.online.d7) } : s.other || null;
   const says = s.says || (s.online ? 'Counts the online store and its other channels' : null);
   if (!says && !other) return h('span');
-  const nums = other && [other.y, other.d3, other.d7].some(v => v != null) ? `${other.label}: ${M.xx(other.y)} yesterday, ${M.xx(other.d3)} 3 days, ${M.xx(other.d7)} 7 days.` : '';
-  const tail = !nums && s.basis === 'all' ? 'The online store split is not in for these days.' : nums;
-  return h('p', { class: 'l7-wn ci7-online' }, says ? h('b', null, says + '.') : null, tail ? (says ? ' ' : '') + tail : null);
+  /* the same two windows as the tiles (yesterday, 7 days); a gap of 2x or more is set in ink so it is seen */
+  const has = other && [other.y, other.d7].some(v => v != null);
+  const main = [s.y && s.y.mer, s.d7 && s.d7.mer];
+  const far = has && [other.y, other.d7].some((v, i) => v > 0 && main[i] > 0 && Math.max(v, main[i]) / Math.min(v, main[i]) >= 2);
+  const nums = has ? h('span', { class: 'ci7-other' + (far ? ' far' : '') }, `${other.label}: ${M.xx(other.y)} yesterday, ${M.xx(other.d7)} 7 days.`) : null;
+  const tail = nums || (s.basis === 'all' ? 'The online store split is not in for these days.' : null);
+  return h('p', { class: 'l7-wn ci7-online' }, says ? h('b', null, says + '.') : null, tail ? (says ? ' ' : '') : null, tail);
 }
 
 /* ---------- 1. the store strip: four numbers, the money table folded under ---------- */
@@ -114,7 +118,8 @@ function merStrip() {
     tile({ label: lbl + ', 7 days', text: M.xx(w7.mer), sub: h('div', { class: 'l7-wn' }, s.floor != null ? `Floor ${M.xx(s.floor)}` : 'No floor set') }),
     tile({ label: 'Ad spend, yesterday', text: M.usd(y.spend), sub: h('div', { class: 'l7-wn' }, `7 days ${M.usd(w7.spend)}`) }),
     tile({ label: 'CAC, 7 days', text: M.usd(w7.cac), sub: h('div', { class: 'l7-wn' }, `Yesterday ${M.usd(y.cac)}`) })));
-  const foot = h('div', { class: 'ci7-storef' }, basisLine(s));
+  c.append(basisLine(s));
+  const foot = h('div', { class: 'ci7-storef' });
   c.append(foot);
   const wins = [['Yesterday', y], ['3 days', s.d3 || {}], ['7 days', w7]];
   if (wins.slice(1).some(([, w]) => w.spend != null)) {

@@ -14,8 +14,9 @@ const CSS = `
 .ci7-tsub{margin-top:6px;min-width:0}
 .ci7-stiles>*{min-width:0}
 .ci7-tsub .l7-state{white-space:normal}
-.ci7-online{margin:8px 2px 0}
+.ci7-online{margin:12px 0 4px;padding:0 16px;font-variant-numeric:tabular-nums}
 .ci7-online b{color:var(--ink-2);font-weight:600}
+.ci7-other.far{color:var(--ink);font-weight:500}
 .ci7-plat{display:grid;gap:12px;min-width:0}
 .ci7-plat>*,#ci7-platbody>*{min-width:0}
 .ci7-plath{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
