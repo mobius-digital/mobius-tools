@@ -237,11 +237,11 @@ const DARTEE_LAUNCH = {
     { campaign_id: 'cmp_da_liz', campaign: 'Links Lizard Collection | Drop', adset_id: 'as_da_liz', adset: 'Links Lizard | Broad US', text: 'Links Lizard › Broad US' },
     { campaign_id: 'cmp_da_cre', campaign: 'Creators', adset_id: 'as_da_pool', adset: 'Pool', text: 'Creators › Pool' }],
   creative: {
-    winners: [{ key: 'w:ad_da_j01', ad_id: 'ad_da_j01', name: 'j01 lizard flatlay', where: 'Holiday | Stills', line: 'Spend jumped to $224 yesterday. 8 sales in 6 days, CPA $35.', state: null, card: null },
-      { key: 'w:ad_da_291b', ad_id: 'ad_da_291b', name: '291 B UGC', where: 'Holiday | Video', line: '85 sales in 6 days. It takes over 80% of the Video spend.', state: null, card: null }],
+    winners: [{ key: 'w:ad_da_j01', ad_id: 'ad_da_j01', name: 'j01 lizard flatlay', where: 'Holiday | Stills', line: 'Spend jumped to $224 yesterday. 8 sales in 6 days, CPA $35.', state: null, card: null, owner: 'William', owner_role: 'designer' },
+      { key: 'w:ad_da_291b', ad_id: 'ad_da_291b', name: '291 B UGC', where: 'Holiday | Video', line: '85 sales in 6 days. It takes over 80% of the Video spend.', state: null, card: null, owner: 'Ravo', owner_role: 'editor' }],
     fresh: [{ key: 'f:cmp_da_liz', level: 'campaign', id: 'cmp_da_liz', name: 'Links Lizard Collection | Drop', line: 'CPA $119 over 3 days against a $44 goal.', state: '456 and 457 are in brief, due today and Dec 12', cards: [456, 457] },
       { key: 'f:as_da_vid', level: 'adset', id: 'as_da_vid', name: 'Holiday | Video', line: 'One ad takes over 80% of the spend.', state: '448 Christmas videos is late, due Dec 8', cards: [448] },
-      { key: 'f:as_da_sti', level: 'adset', id: 'as_da_sti', name: 'Holiday | Stills', line: 'Frequency 1.4 on the top 2 stills, CTR down 18% in 3 days.', state: null, cards: [] }] },
+      { key: 'f:as_da_sti', level: 'adset', id: 'as_da_sti', name: 'Holiday | Stills', line: 'Frequency 1.4 on the top 2 stills, CTR down 18% in 3 days.', state: null, cards: [], owner: 'William', owner_role: 'designer' }] },
 };
 export function sampleLaunch(act) {
   const b = byAct(act);
@@ -370,4 +370,16 @@ export function sampleWrite(name, body = {}) {
   }
   if (name === 'checkin.brief') { BRIEF[body.act + ':' + body.key] = body.answer; return ok({ key: body.key, answer: body.answer, card: body.answer === 'make' ? { id: 'card_sample', n: 999 } : null }); }
   return ok({ sample: true });
+}
+/** 30 days of store MER and spend for the trend chart (sample brands are not in the shared sample world). */
+export function sampleTrend(act) {
+  const b = byAct(act), seed = b.act === 'brand_dartee' ? 1 : 2, rows = [];
+  const end = new Date(TODAY + 'T12:00:00Z');
+  for (let i = 30; i >= 1; i--) {
+    const d = new Date(end.getTime() - i * 864e5), k = 30 - i;
+    const spend = Math.round(1400 + k * 28 + 260 * Math.sin(k * 0.9 + seed));
+    const mer = Math.round((2.6 + 0.45 * Math.sin(k * 0.5 + seed) + (k > 22 ? 0.4 : 0)) * 100) / 100;
+    rows.push({ date: d.toISOString().slice(0, 10), spend, mer, sales: Math.round(spend * mer) });
+  }
+  return { rows };
 }

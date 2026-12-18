@@ -328,6 +328,11 @@ export async function buildLaunch(env, d, act, { fresh = false } = {}) {
   for (const row of m.rows) if (waiting.has(row.id)) row.waiting = waiting.get(row.id);
   const team_post = await teamPostOf(env, d, act, today).catch(e => { errors.push(`team post: ${e.message}`); return null; });
   if (team_post) m.creative.team_post = team_post;
+  /* who a Make more card goes to, said on the row before the tap (Cole 12-18: "where does that go?") */
+  for (const x of [...(m.creative.winners || []), ...(m.creative.fresh || [])]) {
+    const o = ownerFor(x, d.people || DEFAULT_PEOPLE);
+    x.owner = o ? o.name : null; x.owner_role = o ? (o.creator ? 'creator' : o.role) : null;
+  }
   return { part: 'launch', act_id: act, today, line: m.line, days: m.days, rows: m.rows, targets: m.targets, creative: m.creative, errors: [...new Set(errors)].map(noDash) };
 }
 
