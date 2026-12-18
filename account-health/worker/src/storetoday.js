@@ -79,8 +79,8 @@ export function todayAnswer({ act, today, hourF, tz, ga = {}, orders = null, now
   const H = Math.floor(Math.max(0, Math.min(23.999, hourF)));
   const gaT = ga.today && !ga.today.error ? ga.today : null, gaN = ga.normal && !ga.normal.error ? ga.normal : null;
   const linked = !(ga.today && ga.today.error === 'not_linked') && !(ga.normal && ga.normal.error === 'not_linked');
-  if (!linked) notes.push('Google Analytics is not connected for this brand, so sessions and add to carts are not read.');
-  else if (!gaT || !gaN) notes.push('Google Analytics did not answer, so sessions and add to carts are not read right now.');
+  if (!linked) notes.push('Google Analytics is not connected for this brand, so visits and carts are not read.');
+  else if (!gaT || !gaN) notes.push('Google Analytics did not answer, so visits and carts are not read right now.');
 
   const sesT = gaT ? gaToday(gaT.rows, today, 'sessions') : null;
   const sesN = gaN ? gaNormal(gaN.rows, today, 'sessions') : null;

@@ -72,18 +72,18 @@ await ok('biggestLeak: a step pair over 100% is never the leak, a real one still
   assert.ok(L.orders >= 3);
 });
 
-await ok('check-in: Sessions and Add to carts rows read now vs normal by now, "Not read" when missing', () => {
+await ok('check-in: Visits and Carts rows read now vs normal by now, "Not read" when missing', () => {
   const now = { today_so_far: { revenue: 100, orders: 2, spend: 50, mer: 2 }, normal_by_now: { revenue: 120, orders: 3, spend: 60, mer: 2 }, vs: { revenue: 0.83 },
     site: { sessions: { now: 182, normal_by_now: 240.4, vs: 0.76 }, add_to_carts: { now: null, normal_by_now: 12 }, atc_basis: 'visits', note: '' } };
   const t = M.nowTiles(now);
-  assert.deepEqual(t.map(x => x.label), ['Revenue', 'Orders', 'Ad spend', 'MER', 'Sessions', 'Add to carts']);
+  assert.deepEqual(t.map(x => x.label), ['Revenue', 'Orders', 'Ad spend', 'MER', 'Visits', 'Carts']);
   const s = t.find(x => x.key === 'sessions'), a = t.find(x => x.key === 'add_to_carts');
   assert.equal(s.now, '182'); assert.equal(s.normal, '240'); assert.equal(s.vs, 0.76);
   assert.equal(a.now, 'Not read'); assert.equal(a.normal, '12'); assert.equal(a.vs, null);
   assert.equal(M.nowTiles({ ...now, site: null }).length, 4, 'no site read, no extra rows');
   assert.match(M.siteLine(now.site), /Google Analytics/);
-  assert.equal(M.siteLine({ sessions: {}, note: 'Google Analytics is not connected for this brand, so sessions and add to carts are not read.' }),
-    'Google Analytics is not connected for this brand, so sessions and add to carts are not read.');
+  assert.equal(M.siteLine({ sessions: {}, note: 'Google Analytics is not connected for this brand, so visits and carts are not read.' }),
+    'Google Analytics is not connected for this brand, so visits and carts are not read.');
 });
 
 done('funnel-rates');

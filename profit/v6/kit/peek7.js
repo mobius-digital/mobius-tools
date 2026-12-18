@@ -12,14 +12,14 @@
    The address keeps it: ?peek=<brand id>&pw=yesterday|today|7d, so a reload opens it again (restorePeek). */
 
 import { h } from './v7-dom.js';
-import { sheet7, seg, tile, stateChip, skeleton7 } from './v7.js';
+import { sheet7, seg, tile, stateChip, skeleton7, vsLine, rankBars, well, niceTop } from './v7.js';
 import { load, enc, num } from '../reads.js';
 import { isSample } from '../data.js';
 import { storeRead } from '../metrics.js';
 import { localDate, addDays } from '../window.js';
 import { session } from '../session.js';
 
-const WINS = [{ id: 'yesterday', label: 'Yesterday' }, { id: 'today', label: 'Today so far' }, { id: '7d', label: 'Last 7 days' }, { id: 'week', label: 'Last week' }];
+const WINS = [{ id: 'yesterday', label: 'Yesterday' }, { id: 'today', label: 'Today' }, { id: '7d', label: '7 days' }, { id: 'week', label: 'Last week' }];
 const money = v => (v == null ? '-' : '$' + (Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-US') : (+v).toFixed(2)));
 const xx = v => (v == null ? '-' : (+v).toFixed(2) + 'x');
 const int = v => (v == null ? '-' : Math.round(v).toLocaleString('en-US'));
@@ -53,15 +53,35 @@ export function funnelSteps(cur, prev) {
   const conv = steps.length && steps[0][1] > 0 ? steps[steps.length - 1][1] / steps[0][1] : null;
   const pconv = prev && num(prev.sessions) > 0 && steps[steps.length - 1][2] != null ? steps[steps.length - 1][2] / num(prev.sessions) : null;
   const over = steps.some((s, i) => i && s[1] > steps[i - 1][1]);
-  return { steps: steps.map(([label, value, before]) => ({ label, value, before })), conv, pconv, over, byVisit };
+  const out = steps.map(([label, value, before], i) => ({ label, value, before,
+    rate: i && steps[i - 1][1] > 0 ? value / steps[i - 1][1] : null,
+    prate: i && before != null && steps[i - 1][2] > 0 ? before / steps[i - 1][2] : null }));
+  /* where visits stopped: the step whose rate fell most against the window before; with no fall, the biggest drop */
+  let stop = -1, fell = false, worst = 0.97;
+  out.forEach((s, i) => { if (i && s.rate != null && s.prate > 0 && s.rate <= 1) { const r = s.rate / s.prate; if (r < worst) { worst = r; stop = i; fell = true; } } });
+  if (stop < 0) { let lo = 2; out.forEach((s, i) => { if (i && s.rate != null && s.rate < lo) { lo = s.rate; stop = i; } }); }
+  return { steps: out, conv, pconv, over, byVisit, stop, fell };
+}
+
+const DID = { Carts: 'added to cart', Checkouts: 'reached checkout', Orders: 'ordered' };
+const AT = { Carts: 'the cart', Checkouts: 'checkout', Orders: 'the order' };
+/** The one sentence on where visits stopped, from funnelSteps. */
+export function stopLine(f, before) {
+  if (!f || f.stop < 1) return '';
+  const s = f.steps[f.stop], prev = f.steps[f.stop - 1].label.toLowerCase();
+  const said = `${pct(s.rate)} of ${prev} ${DID[s.label] || 'went on'}`;
+  return f.fell ? `Most were lost at ${AT[s.label] || s.label.toLowerCase()}: ${said}, against ${pct(s.prate)} ${before}.`
+    : `The biggest drop is at ${AT[s.label] || s.label.toLowerCase()}: ${said}.`;
 }
 
 /** One sentence that says what happened, from the numbers only. */
-export function answerLine({ orders, sessions, prevOrders, web, all, spend }) {
+export function answerLine({ orders, sessions, prevOrders, web, all, spend, lead = false, stop = '' }) {
   const parts = [];
-  if (orders != null && sessions != null) parts.push(`${int(orders)} ${orders === 1 ? 'order' : 'orders'} from ${int(sessions)} visits` + (prevOrders != null ? `, against ${int(prevOrders)} before.` : '.'));
+  if (lead && sessions != null) parts.push(`From ${int(sessions)} visits.`);
+  else if (orders != null && sessions != null) parts.push(`${int(orders)} ${orders === 1 ? 'order' : 'orders'} from ${int(sessions)} visits` + (prevOrders != null ? `, against ${int(prevOrders)} before.` : '.'));
   if (web != null && all != null && spend > 0 && all > web * 1.5) parts.push(`Most sales came from outside the online store: ${money(all - web)} of ${money(all)}. The online store did ${money(web)} on ${money(spend)} of ads.`);
   else if (web != null && spend > 0) parts.push(`The online store did ${money(web)} on ${money(spend)} of ads.`);
+  if (stop) parts.splice(1, 0, stop);
   return parts.join(' ') || 'Reading this brand.';
 }
 
@@ -94,33 +114,44 @@ function merBlock(t, goal) {
   const spend = num(t.spend), web = num(t.sales), all = num(t.all_sales ?? t.sales);
   const w = spend > 0 && web != null ? web / spend : null, a = spend > 0 && all != null ? all / spend : null;
   const tone = v => (goal == null || v == null ? null : v >= goal * 0.98 ? 'good' : 'bad');
+  const chipFor = v => (tone(v) ? stateChip(tone(v), tone(v) === 'good' ? 'At goal ' + xx(goal) : 'Under goal ' + xx(goal)) : null);
+  if (w != null && a != null && Math.abs(a - w) <= Math.max(0.005 * a, 0.005)) {
+    return h('div', null,
+      tile({ label: 'Online store and every channel', text: xx(w), sub: h('div', null, chipFor(w), h('div', { class: 'l7-wn' }, `${money(web)} sales on ${money(spend)} of ad spend`)) }),
+      h('p', { class: 'l7-wn' }, 'The same both ways: every sale was on the online store.' + (goal != null ? '' : ' No goal set.')));
+  }
   return h('div', null,
     h('div', { class: 'pk7-two' },
       tile({ label: 'Online store only', text: xx(w), sub: h('div', null, tone(w) ? stateChip(tone(w), tone(w) === 'good' ? 'At goal' : 'Under goal') : null, h('div', { class: 'l7-wn' }, money(web) + ' sales')) }),
       tile({ label: 'Every channel', text: xx(a), sub: h('div', null, tone(a) ? stateChip(tone(a), tone(a) === 'good' ? 'At goal' : 'Under goal') : null, h('div', { class: 'l7-wn' }, money(all) + ' sales')) })),
-    h('p', { class: 'l7-wn' }, `Both on ${money(spend)} of ad spend.` + (goal != null ? ` Goal ${xx(goal)}.` : ' No goal set.')));
+    h('p', { class: 'l7-wn' }, `Both on ${money(spend)} of ad spend. Sales outside the online store add ${money(all - web)}.` + (goal != null ? ` Goal ${xx(goal)}.` : ' No goal set.')));
 }
 
 function funnelBlock(f, before) {
   if (!f) return none('Google Analytics is not connected for this brand, so visits are not read here.');
-  const max = Math.max(1, ...f.steps.map(s => s.value || 0));
-  const rows = f.steps.map(s => h('div', { class: 'pk7-fr' },
-    h('span', { class: 'pk7-fl' }, s.label),
-    h('span', { class: 'pk7-ft', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.max(2, (s.value / max) * 100).toFixed(1)}%` })),
-    h('b', { class: 'pk7-fn' }, int(s.value)),
-    h('span', { class: 'pk7-fb l7-wn' }, s.before != null ? int(s.before) : '')));
+  const list = h('ol', { class: 'l7-fun pk7-fun', 'aria-label': 'Where visits stopped' }, f.steps.map((s, i) => {
+    const prev = i ? f.steps[i - 1].label.toLowerCase() : null, stop = i === f.stop;
+    const w = i ? Math.max(2, Math.min(1, s.rate ?? 0) * 100) : 100;
+    const foot = i === 0 ? (s.before != null ? `Against ${int(s.before)} ${before}` : 'Where it starts')
+      : s.rate == null ? '' : s.rate > 1 ? `${int(s.value)} of ${int(f.steps[i - 1].value)} ${prev}, counted on its own` : `${pct(s.rate)} of ${prev}` + (s.prate != null ? `, ${pct(s.prate)} ${before}` : '');
+    return h('li', { class: stop ? 'stop' : null },
+      h('div', { class: 'l7-fun-h' }, h('span', null, s.label), h('b', null, int(s.value))),
+      well('l7-fun-t', h('i', { class: stop ? 'drop' : '', style: `width:${w.toFixed(1)}%` })),
+      h('div', { class: 'l7-fun-r' }, h('span', null, foot), stop ? stateChip(f.fell ? 'bad' : null, f.fell ? 'Down, most lost here' : 'Biggest drop') : null));
+  }));
   const notes = [];
   if (f.conv != null) notes.push(`Conversion ${pct(f.conv)}` + (f.pconv != null ? ` against ${pct(f.pconv)} ${before}.` : '.'));
   if (f.over) notes.push('Google Analytics counts each step on its own, so a later step can top the one before.');
-  return h('div', null, h('div', { class: 'pk7-fhead l7-wn' }, h('span'), h('span'), h('span', null, 'Now'), h('span', null, 'Before')), ...rows, notes.length ? h('p', { class: 'l7-wn' }, notes.join(' ')) : null);
+  return h('div', null, list, notes.length ? h('p', { class: 'l7-wn' }, notes.join(' ')) : null);
 }
 
 function hoursBlock(hours) {
   const sales = Array.from({ length: 24 }, (_, i) => { const r = (hours || []).find(x => +x.hour === i); return r ? num(r.web_sales ?? r.sales) || 0 : 0; });
   if (!sales.some(v => v > 0)) return none('No sales by the hour for this day yet.');
-  const max = Math.max(...sales), top = sales.indexOf(max);
+  const max = Math.max(...sales), top = sales.indexOf(max), scale = niceTop(max);
+  const grid = [1, 0.5].map(k => h('span', { class: 'pk7-gl', style: `bottom:${k * 100}%`, 'aria-hidden': 'true' }, h('em', null, money(scale * k))));
   const bars = h('div', { class: 'pk7-hrs', role: 'img', 'aria-label': `Sales by hour. Best hour ${hourWord(top)} at ${money(max)}.` },
-    sales.map((v, i) => h('i', { class: i === top ? 'hot' : '', style: `height:${v > 0 ? Math.max(4, (v / max) * 100) : 0}%`, title: `${hourWord(i)}: ${money(v)}` })));
+    ...grid, ...sales.map((v, i) => h('i', { class: i === top ? 'hot' : '', style: `height:${v > 0 ? Math.max(3, (v / scale) * 100) : 0}%`, title: `${hourWord(i)}: ${money(v)}` })));
   const sold = sales.map((v, i) => [v, i]).filter(x => x[0] > 0).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([v, i]) => `${money(v)} at ${hourWord(i)}`);
   return h('div', null, bars, h('div', { class: 'pk7-hx l7-wn', 'aria-hidden': 'true' }, h('span', null, '12am'), h('span', null, 'noon'), h('span', null, '11pm')), h('p', { class: 'l7-wn' }, 'Biggest hours: ' + sold.join(', ') + '.'));
 }
@@ -136,14 +167,16 @@ function worthBlock(lc) {
     h('p', { class: 'l7-wn' }, `A new customer brings back ${xx(r)} what they cost.` + (lc.customers ? ` From ${int(lc.customers)} customers.` : '')));
 }
 
+const sentence = t => String(t || '').charAt(0).toUpperCase() + String(t || '').slice(1).toLowerCase();
 function channelsBlock(t, ga) {
   const spend = [['Meta ads', num(t && t.meta_spend)], ['Google ads', num(t && t.google_spend)]].filter(x => x[1] != null && x[1] > 0).sort((a, b) => b[1] - a[1]);
   const ch = ((ga && ga.channels) || []).filter(c => c.sessions > 0).slice(0, 6);
   const kids = [];
-  if (spend.length) kids.push(h('div', { class: 'pk7-kv' }, spend.map(([k, v]) => h('div', null, h('span', null, k), h('b', null, money(v))))));
+  if (spend.length) kids.push(h('p', { class: 'pk7-sub' }, 'Ad spend'), rankBars({ best: false, label: 'Ad spend by platform', rows: spend.map(([k, v]) => ({ label: k, value: v, valueText: money(v) })) }));
   if (ch.length) {
-    kids.push(h('p', { class: 'pk7-sub' }, 'Visits by channel (Google Analytics)'));
-    kids.push(h('div', { class: 'pk7-kv' }, ch.map(c => h('div', null, h('span', null, c.group), h('b', null, int(c.sessions) + ' visits'), h('small', { class: 'l7-wn' }, `${int(c.ecommercePurchases)} ${+c.ecommercePurchases === 1 ? 'order' : 'orders'}, ${Math.round(c.averageSessionDuration || 0)}s a visit`)))));
+    kids.push(h('p', { class: 'pk7-sub' }, 'Visits by channel, from Google Analytics'));
+    kids.push(rankBars({ best: false, label: 'Visits by channel', rows: ch.map(c => ({ label: sentence(c.group), value: c.sessions, valueText: int(c.sessions),
+      sub: `${int(c.ecommercePurchases)} ${+c.ecommercePurchases === 1 ? 'order' : 'orders'}, ${Math.round(c.averageSessionDuration || 0)}s a visit` })) }));
     const social = ch.find(c => /paid social/i.test(c.group)), meta = num(t && t.meta_spend);
     if (social && meta > 0 && social.sessions >= 10 && (social.averageSessionDuration || 0) < 20) kids.push(h('p', { class: 'l7-wn' }, `Meta's ${money(meta)} brought ${int(social.sessions)} visits that stayed ${Math.round(social.averageSessionDuration)} seconds on average.`));
   }
@@ -160,6 +193,8 @@ export function openPeek(brand, win = 'yesterday', from = null) {
   const body = h('div', { class: 'pk7 l7' });
   const s = sheet7({ title: brand.name || 'Brand', body, wide: true, expand: true, onClose: () => { if (OPEN === s) { OPEN = null; setAddr(null); } } });
   s.el.classList.add('pk7-sheet');
+  /* the title row and the window pills stay in view while the sheet scrolls: the pills sit just under the title */
+  requestAnimationFrame(() => { const hd = s.el.querySelector('.l7-sh-h'); if (hd) s.el.style.setProperty('--pk7-hh', hd.offsetHeight + 'px'); });
   OPEN = s;
   setAddr(brand.id, win);
   fill(body, brand, win);
@@ -171,12 +206,12 @@ async function fill(body, brand, win) {
   const ticket = (body._t = (body._t || 0) + 1);
   const live = () => body.isConnected && body._t === ticket;
   const pills = seg({ items: WINS, value: win, label: 'Which days', onChange: id => { setAddr(brand.id, id); fill(body, brand, id); } });
-  const answer = h('p', { class: 'l7-ans pk7-ans' }, 'Reading ' + (brand.name || 'this brand') + '...');
+  const answer = h('div', { class: 'pk7-lead' }, h('p', { class: 'l7-ans pk7-ans' }, 'Reading ' + (brand.name || 'this brand') + '...'));
   const merBox = h('div', null, wait()), funBox = h('div', null, wait()), hrBox = h('div', null, wait()), worthBox = h('div', null, wait()), chBox = h('div', null, wait());
   const slug = encodeURIComponent(brand.slug || brand.id);
   const links = h('div', { class: 'pk7-links' }, [['Store', 'store/index'], ['Funnel', 'store/funnel'], ['Customers', 'customers/index'], ['Ads', 'ads/index']].map(([t, p]) =>
-    h('a', { class: 'l7-btn', href: `#/brand/${slug}/${p}?from=${R.from}&to=${R.to}` }, 'Open ' + t)));
-  body.replaceChildren(h('div', { class: 'pk7-top' }, pills, h('span', { class: 'l7-wn' }, R.words)), answer,
+    h('a', { class: 'l7-btn', href: `#/brand/${slug}/${p}?from=${R.from}&to=${R.to}` }, 'Open ' + t.toLowerCase())));
+  body.replaceChildren(h('div', { class: 'pk7-top' }, pills), h('p', { class: 'l7-wn pk7-date' }, R.words), answer,
     sec('MER both ways', null, merBox),
     sec('Where visits stopped', 'Against ' + R.before, funBox),
     R.days === 1 ? sec('Sales by hour', 'Online store', hrBox) : null,
@@ -196,8 +231,13 @@ async function fill(body, brand, win) {
   hrBox.replaceChildren(hoursBlock(d && d.hours));
   chBox.replaceChildren(channelsBlock(t, g));
   const last = f && f.steps.find(x => x.label === 'Orders');
-  answer.textContent = answerLine({ orders: last ? last.value : num(t && t.orders), sessions: f ? f.steps[0].value : null, prevOrders: last ? last.before : null,
-    web: num(t && t.sales), all: num(t && (t.all_sales ?? t.sales)), spend: num(t && t.spend) });
+  const orders = last ? last.value : num(t && t.orders), prevOrders = last ? last.before : null;
+  const line = answerLine({ orders, sessions: f ? f.steps[0].value : null, prevOrders, web: num(t && t.sales), all: num(t && (t.all_sales ?? t.sales)), spend: num(t && t.spend),
+    lead: orders != null, stop: stopLine(f, R.before) });
+  answer.replaceChildren(
+    orders != null ? h('div', { class: 'pk7-big' }, h('span', { class: 'l7-num' }, int(orders)), h('span', { class: 'pk7-bw' }, orders === 1 ? 'order' : 'orders')) : null,
+    orders != null && prevOrders != null ? vsLine(orders, prevOrders, { fmt: int, word: R.before }) : null,
+    h('p', { class: 'l7-ans pk7-ans' }, line));
 
   const c = isSample() ? { data: { journey: { ltv_cac: SAMPLE_LC } } }
     : await load(`/api/customers?act=${enc(brand.id)}&months=12&days=90&from=${addDays(R.to, -89)}&to=${R.to}`, 'profit', { maxAge: 60 * 60e3 }).catch(() => ({}));

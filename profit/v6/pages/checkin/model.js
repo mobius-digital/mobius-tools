@@ -440,13 +440,13 @@ export const NOT_READ = 'Not read';
 export function siteLine(site) {
   if (!site) return '';
   const read = n((site.sessions || {}).now) != null;
-  if (!read) return clean(site.note || 'Sessions and add to carts are not read for this brand.');
-  return site.atc_basis === 'events' ? 'Sessions and add to carts from Google Analytics. Add to carts count every click.'
-    : 'Sessions and add to carts from Google Analytics. Add to carts count visits that added to cart.';
+  if (!read) return clean(site.note || 'Visits and carts are not read for this brand.');
+  return site.atc_basis === 'events' ? 'Visits and carts from Google Analytics. Carts count every add to cart click.'
+    : 'Visits and carts from Google Analytics. Carts count visits that added to cart.';
 }
 export function siteTiles(site) {
   if (!site) return [];
-  return [['sessions', 'Sessions'], ['add_to_carts', 'Add to carts']].map(([key, label]) => {
+  return [['sessions', 'Visits'], ['add_to_carts', 'Carts']].map(([key, label]) => {
     const m = site[key] || {};
     return { key, label, now: n(m.now) == null ? NOT_READ : int(m.now), normal: n(m.normal_by_now) == null ? DASH : int(m.normal_by_now), vs: n(m.vs), raw: n(m.now) };
   });

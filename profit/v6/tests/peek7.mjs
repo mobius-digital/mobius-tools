@@ -56,4 +56,12 @@ await ok('no dashes and no innerHTML in the peek', () => {
   assert.ok(!DASH.test(src));
   assert.ok(!/innerHTML/.test(src));
 });
+await ok('where visits stopped: the step whose rate fell most, said in one sentence', () => {
+  const f = P.funnelSteps({ sessions: 1840, atcSessions: 161, checkoutSessions: 88, ecommercePurchases: 41 }, { sessions: 1712, atcSessions: 150, checkoutSessions: 92, ecommercePurchases: 44 });
+  assert.equal(f.steps[f.stop].label, 'Checkouts'); assert.equal(f.fell, true);
+  assert.equal(P.stopLine(f, 'Dec 16'), 'Most were lost at checkout: 54.7% of carts reached checkout, against 61.3% Dec 16.');
+  const g = P.funnelSteps({ sessions: 100, atcSessions: 10, ecommercePurchases: 5 }, null);
+  assert.equal(g.fell, false); assert.match(P.stopLine(g, 'x'), /^The biggest drop is at the cart: 10\.0% of visits added to cart\.$/);
+});
 console.log(`\n${n} passed`);
+process.exit(0);   // the kit holds timers open (toasts, tips): exit once every check passed
