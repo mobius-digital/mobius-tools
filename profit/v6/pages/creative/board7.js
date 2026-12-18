@@ -15,6 +15,7 @@
 
 import { h, swap, ic, addStyles, empty, toast, sheet, button, select, popover } from '../../kit.js';
 import { settingNow, saveSetting, isSample } from '../../data.js';
+import { whoName } from '../../session.js';
 import { markAlertSeen } from './sample.js';
 import { boardColumns, counts, shown, dueThisWeek, FILTERS, isLate, isStale, staleWhy } from './model.js';
 import { send, why, mentionsFor } from './reads.js';
@@ -48,7 +49,8 @@ export function teamBoard7(root, ctx, data, { reread: readBoard, alive = () => t
   addStyles('card4', CARD4_CSS);
   addStyles('newbrief7', NEWBRIEF_CSS);
   const s = ctx.session, act = ctx.brand.id;
-  const me = (s.me && s.me.name) || '';
+  /* a teammate's sign-in carries no name, only the email (2026-12-18: Ahsan's Mine and My tasks showed nothing) */
+  const me = whoName(s.me);
   let board = data.board || {};
   const today = board.today || new Date().toISOString().slice(0, 10);
   const photos = data.photos || {};

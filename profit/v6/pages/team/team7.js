@@ -21,6 +21,7 @@
      5. Comments for you (the @mentions of the signed-in person), then No owner, each full width.
    Cut on purpose (the plan): the KPI tile row, the who-does-what-by-brand table, history charts. */
 
+import { whoName } from '../../session.js';
 import { h, ic } from '../../kit/v7-dom.js';
 import { card, btn, sheet7, stateBox, skeleton7, statGrid, relTime, heroPanel } from '../../kit/v7.js';
 import { addStyles } from '../../kit.js';
@@ -100,7 +101,7 @@ function page(el, ctx, d, boardAns, ment) {
   else loadCard.append(...(over.length ? [] : [key()]), rows(under, 'Load per person, busiest first'));
 
   /* 3. comments for you */
-  const meName = (ctx.session && ctx.session.me && ctx.session.me.name) || '';
+  const meName = whoName(ctx.session && ctx.session.me);
   const mentCard = card({ title: 'Comments for you', sub: 'Comments where someone named you.', win: ment && ment.unread ? ment.unread + ' new' : null });
   const mlist = (ment && ment.mentions) || [];
   if (ment == null) mentCard.append(stateBox({ kind: 'error', title: 'Your comments did not load', text: 'Production did not answer. They show here on the next refresh.' }));

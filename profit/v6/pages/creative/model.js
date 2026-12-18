@@ -88,8 +88,10 @@ export function counts(cards = [], today = '') {
 /** The cards on screen: a chip filter (or none) and the Mine chip (the card's owner is this person). */
 export function shown(cards = [], { filter = null, mine = false, me = '', today = '' } = {}) {
   const f = FILTERS.find(x => x.id === filter);
-  const name = String(me || '').trim().toLowerCase();
-  return cards.filter(c => (!f || f.test(c, today)) && (!mine || (!!name && String(c.assignee || c.owner || '').trim().toLowerCase() === name)));
+  /* first names (2026-12-18): the sign-in gives "Ahsan", the card says "Ahsan Abidi"; Cole's cards say "Cole" or "Cole Wetzler" */
+  const first = v => String(v || '').trim().split(/\s+/)[0].toLowerCase();
+  const name = first(me);
+  return cards.filter(c => (!f || f.test(c, today)) && (!mine || (!!name && first(c.assignee || c.owner) === name)));
 }
 
 const at = d => Date.parse(String(d).slice(0, 10) + 'T12:00:00Z');
