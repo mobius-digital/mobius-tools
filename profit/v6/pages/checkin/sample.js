@@ -100,7 +100,7 @@ const CK_NAMES = ['Evergreen | Treats', 'Evergreen | Chews', 'Holiday | Gift box
   'Bundle | 3 for 2', 'Puppy line', 'Senior line', 'Catalog | All', 'Search like | Broad'];
 const KETTLE = {
   act: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', slug: 'copper-kettle-pets', meta_act: 'act_1003',
-  store: { day: '2026-12-10', label: 'Store MER', channels: ['Online store'], floor: 2.0, basis: 'online', says: 'Counts the online store only', other: { label: 'Every channel', y: 3.4, d3: 3.21, d7: 3.12 },
+  store: { day: '2026-12-10', label: 'Store MER', channels: ['Online store'], floor: 2.0, basis: 'online', says: 'Counts the online store only', other: { label: 'Every channel', y: 6.12, d3: 5.88, d7: 5.71 },
     y: { mer: 2.72, spend: 3120, revenue: 8490, orders: 205, new_customers: 120, cac: 26 }, d3: { mer: 2.65, spend: 6400, revenue: 16960, orders: 242, new_customers: 178, cac: 36 }, d7: { mer: 2.58, spend: 15300, revenue: 39474, orders: 564, new_customers: 403, cac: 38 }, online: null },
   goal: { measure: 'cpa', goal: 30, says: 'CPA goal $30', cpa_line: 30 },
   campaigns: CK_NAMES.map((name, i) => {
