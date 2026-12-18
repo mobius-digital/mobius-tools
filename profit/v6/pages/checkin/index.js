@@ -18,6 +18,7 @@
    checkin.brief; the four questions = checkin.rule; a launch = checkin.go (step 2, 2026-12-17: real Meta writes, made
    paused then turned on now or at a time, Change Log and undo), a stop = checkin.goStop; no goal = brand.save. */
 
+import { AI_NAME } from '../../config.js';
 import { h, ic } from '../../kit/v7-dom.js';
 import { card, tile, btn, tabs7, seg, stateChip, table7, sheet7, toast7, stateBox, skeleton7, search7, select7, statGrid, well } from '../../kit/v7.js';
 import { lineChart, legend } from '../../kit/charts.js';
@@ -914,7 +915,7 @@ function scoreFold(d) {
 
 /* ---------- 4. Pipeline (2026-12-17): two lines on what matters, then every card by stage; tap opens the card ---------- */
 function pipelineCard(d) {
-  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), sub: d.source === 'ai' ? 'Read by Locus AI from the cards in Production.' : null,
+  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), sub: d.source === 'ai' ? `Read by ${AI_NAME} from the cards in Production.` : null,
     head: h('a', { class: 'l7-btn quiet', href: `#/brand/${encodeURIComponent(slugNow() || 'all')}/creative/production` }, 'Open Production') });
   if (!d.total) { c.append(h('p', { class: 'l7-note ci7-pad' }, 'No cards in the works.')); return c; }
   const when = k => k.late ? stateChip('bad', k.due ? 'Late, due ' + M.shortDay(k.due) : 'Late') : k.launch_on ? h('span', { class: 'l7-wn' }, 'Launches ' + M.shortDay(k.launch_on)) : k.due ? h('span', { class: 'l7-wn' }, 'Due ' + M.shortDay(k.due)) : null;
