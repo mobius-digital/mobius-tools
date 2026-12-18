@@ -33,8 +33,10 @@ ok('a paid touch with no ad id counts for its platform (Performance Max); organi
     { date: '2026-11-27', total: 50, attribution: { lastPlatformClick: [{ source: 'organic' }] } },
   ]);
   assert.deepEqual(sumBy(rows, 'google'), { rev: 150, ord: 2 }, 'the PMax order was dropped before');
-  assert.ok(rows.some(r => r[1] === 'google:(no ad)'));
+  assert.ok(rows.some(r => r[1] === 'cmp:24538991436'), 'a no-ad touch that names its campaign is filed under it (PMax, 12-18)');
   assert.ok(!rows.some(r => r[5] === 'organic'));
+  const bare = rollup([{ date: '2026-11-27', total: 20, attribution: { lastPlatformClick: [{ source: 'google-ads' }] } }]);
+  assert.ok(bare.some(r => r[1] === 'google:(no ad)'), 'no campaign either: the platform bucket');
 });
 
 ok('an order with an ad id touch and a no-ad touch on the same platform is credited to it once', () => {

@@ -141,6 +141,11 @@ await check('creditByCampaign also sends each ad\'s own credit, biggest first, w
   assert.deepEqual(c.ads, [{ id: '2', campaign_id: '5', revenue: 40, purchases: 2 }, { id: '1', campaign_id: '5', revenue: 10, purchases: 1 }, { id: '3', campaign_id: null, revenue: 5, purchases: 1 }]);
   assert.deepEqual(G.creditByCampaign(new Map(), {}).ads, []);
 });
+await check('Performance Max: a no-ad click that named its campaign goes on that campaign (12-18, Radhesh)', async () => {
+  const c = G.creditByCampaign(new Map([['1', { rev: 10, ord: 1 }]]), { 1: '5' }, { rev: 3, ord: 1 }, new Map([['77', { rev: 200, ord: 4 }], ['5', { rev: 1, ord: 1 }]]));
+  assert.deepEqual(c.campaigns, [{ id: '77', revenue: 200, purchases: 4 }, { id: '5', revenue: 11, purchases: 2 }]);
+  assert.deepEqual(c.total, { revenue: 214, purchases: 7 });
+});
 await check('the route is wired in the Google block and open to a client for its own brand (like /api/google/ads)', async () => {
   const src = fs.readFileSync(path.join(here, 'src', 'worker.js'), 'utf8');
   const block = src.slice(src.indexOf("if (path.startsWith('/api/google/')) {"), src.indexOf("return json({ error: 'unknown google route' }, 404);"));

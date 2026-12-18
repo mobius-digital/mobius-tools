@@ -34,7 +34,14 @@ export function creditTouches(list, platformOf) {
 }
 
 /** The id a touch is filed under before collisions are resolved. */
-export const touchId = (t, platform) => (t.adId ? String(t.adId) : `${platform || 'unknown'}:(no ad)`);
+/* PMax zero (2026-12-18, Radhesh): a no-ad touch that names its campaign is filed under `cmp:<campaign id>` (the same key
+   Locus's own pixel uses, hub.js adKeyName), so Google's screens can put Performance Max sales on their campaign. Before,
+   every one of them landed in `google:(no ad)` and each PMax campaign read 0 sales (Bonk PROMOs, Dec 11-17: 267 orders). */
+export const touchId = (t, platform) => {
+  if (t.adId) return String(t.adId);
+  const c = String(t.campaignId ?? '').trim();
+  return /^\d{3,25}$/.test(c) ? `cmp:${c}` : `${platform || 'unknown'}:(no ad)`;
+};
 
 /** The aggregation key: platform is part of it, so two platforms never share a row. */
 export const aggKey = (date, id, model, platform) => `${date}|${id}|${model}|${platform ?? ''}`;
