@@ -11,9 +11,12 @@ const CSS = `
 .ci7-bbar .l7-dd{width:auto;min-width:240px;flex:0 1 340px}
 .ci7-store{padding:12px}
 .ci7-stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.ci7-tsub{margin-top:6px}
+.ci7-tsub{margin-top:6px;min-width:0}
+.ci7-stiles>*{min-width:0}
+.ci7-tsub .l7-state{white-space:normal}
 .ci7-online{margin:8px 2px 0}
-.ci7-plat{display:grid;gap:12px}
+.ci7-plat{display:grid;gap:12px;min-width:0}
+.ci7-plat>*,#ci7-platbody>*{min-width:0}
 .ci7-plath{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ci7-sech{margin:0;font-size:var(--t4,24px);font-family:var(--display,inherit)}
 .ci7-pad{padding:0 12px 12px;margin:0}
@@ -43,7 +46,7 @@ const CSS = `
   .ci7-cr{grid-template-columns:minmax(0,1fr) auto auto}
   .ci7-cr .ci7-name{grid-column:1/-1}
 }
-.ci7{padding-bottom:40px}
+.ci7{padding-bottom:40px;min-width:0}
 .ci7-bsub{display:flex;flex-direction:column;gap:4px}
 .ci7-bneed{font-size:var(--t1);color:var(--muted)}
 .ci7-bneed.is-need{color:var(--ink);font-weight:600}
@@ -218,7 +221,8 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-goalb{display:flex;gap:8px}
 .ci7-goalerr:empty{display:none}
 .ci7-go-list{display:grid;gap:10px;margin-top:8px}
-.ci7-go{padding:12px 14px}
+.ci7-go{padding:12px 14px;min-width:0}
+.ci7-go-list>li{min-width:0}
 .ci7-goh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ci7-goh .ci7-name{flex:1 1 220px;display:grid;gap:2px}
 .ci7-gowait{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
