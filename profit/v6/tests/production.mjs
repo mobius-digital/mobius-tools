@@ -2,6 +2,7 @@
 // only on the worker's word, a partial load stays in Ready, a 200 answer with { error } throws the server's words,
 // Load waits for a Check of the same body, the counts read the server's late and needs_client, the client side
 // has no write and no owner names, and every write is a write.js name on the list.
+import { whoName } from '../session.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,6 +119,10 @@ await ok('the chips count their columns (In review, Ready), Late is the server\'
   assert.deepEqual(shown(cards, { filter: 'needs' }).map(c => c.id), ['b', 'e']);
   assert.deepEqual(shown(cards, { mine: true, me: 'Sam Rivera' }).map(c => c.id), ['c']);
   assert.deepEqual(shown(cards, { mine: true, me: '' }), [], 'Mine with no name shows nothing');
+  /* 2026-12-18 (Ahsan): a teammate's sign-in name is the first name from the email; the card holds the full name */
+  assert.deepEqual(shown(cards, { mine: true, me: 'Sam' }).map(c => c.id), ['c'], 'first name from the sign-in matches the full name on the card');
+  assert.deepEqual(shown(cards, { mine: true, me: 'sam rivera' }).map(c => c.id), ['c']);
+  assert.equal(whoName({ email: 'sam@example.com', role: 'team' }), 'Sam', 'a team sign-in has no name: it comes from the email');
   const cols = boardColumns(cards);
   assert.deepEqual(cols.map(c => c.label), ['Brief', 'Making', 'In review', 'Ready', 'Live']);
   assert.ok(!cols.some(col => col.cards.some(c => c.id === 'f')), 'Off is not drawn');

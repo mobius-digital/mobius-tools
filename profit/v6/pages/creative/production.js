@@ -8,6 +8,7 @@
    setWriter(sampleWrite) on load and setWriter(null) on cleanup, so nothing leaves the tab.
    The new look (look.js isV7) draws the team board from board7.js instead; this file's own board is the old look. */
 
+import { whoName } from '../../session.js';
 import { h, swap, ic, addStyles, empty, skeleton, errorState, staleStamp, toast } from '../../kit.js';
 import { APP_NAME } from '../../config.js';
 import { isSample, settingNow, saveSetting } from '../../data.js';
@@ -90,7 +91,7 @@ export default {
 function teamBoard(root, ctx, data) {
   const s = ctx.session, act = ctx.brand.id;
   const write = canWrite(s);
-  const me = (s.me && s.me.name) || '';
+  const me = whoName(s.me);
   const st = { filter: null, mine: !!settingNow(MINE, false), busy: false };
   let board = data.board, asOf = data.asOf;
   const today = board.today || localDate(ctx.brand.tz);
