@@ -16,7 +16,7 @@ const set = (id, name, budget, y, d3, d7, p, changed = null) => ({ id, name, bud
 /* ---------- Dartee (brand 1): Dec 11 morning ---------- */
 const DARTEE = {
   act: 'brand_dartee', name: 'Dartee', slug: 'dartee', meta_act: 'act_1001',
-  store: { day: '2026-12-10', label: 'MER with Amazon', channels: ['Online store', 'Amazon'], floor: 2.5,
+  store: { day: '2026-12-10', label: 'MER with Amazon', channels: ['Online store', 'Amazon'], floor: 2.5, basis: 'channels', says: 'Counts the online store and Amazon',
     y: { mer: 3.71, spend: 2204, revenue: 8185, orders: 118, new_customers: 64, cac: 34 }, d3: { mer: 3.07, spend: 6400, revenue: 19648, orders: 281, new_customers: 178, cac: 36 }, d7: { mer: 2.94, spend: 15300, revenue: 44982, orders: 643, new_customers: 403, cac: 38 }, online: { y: { mer: 3.06 }, d3: { mer: 2.49, spend: 6400, revenue: 15936, orders: 228, new_customers: 178, cac: 36 }, d7: { mer: 2.36, spend: 15300, revenue: 36108, orders: 516, new_customers: 403, cac: 38 } } },
   goal: { measure: 'roas', goal: 2.0, says: 'Goal ROAS 2.00x on Meta, about $44 a sale', cpa_line: 44 },
   campaigns: [
@@ -68,7 +68,7 @@ const DARTEE = {
 /* ---------- Summit Sticks (brand 2): No data, a cut, a suggestion ---------- */
 const SUMMIT = {
   act: 'brand_summit_sticks', name: 'Summit Sticks', slug: 'summit-sticks', meta_act: 'act_1002',
-  store: { day: '2026-12-10', label: 'MER with Amazon', channels: ['Online store', 'Amazon'], floor: 2.5,
+  store: { day: '2026-12-10', label: 'MER with Amazon', channels: ['Online store', 'Amazon'], floor: 2.5, basis: 'channels', says: 'Counts the online store and Amazon',
     y: { mer: 2.31, spend: 1840, revenue: 4250, orders: 141, new_customers: 102, cac: 18 }, d3: { mer: 2.44, spend: 6400, revenue: 15616, orders: 223, new_customers: 178, cac: 36 }, d7: { mer: 2.6, spend: 15300, revenue: 39780, orders: 568, new_customers: 403, cac: 38 },
     online: { y: { mer: 1.98 }, d3: { mer: 2.1, spend: 6400, revenue: 13440, orders: 192, new_customers: 178, cac: 36 }, d7: { mer: 2.2, spend: 15300, revenue: 33660, orders: 481, new_customers: 403, cac: 38 } } },
   goal: { measure: 'cpa', goal: 25, says: 'CPA goal $25', cpa_line: 25 },
@@ -100,7 +100,7 @@ const CK_NAMES = ['Evergreen | Treats', 'Evergreen | Chews', 'Holiday | Gift box
   'Bundle | 3 for 2', 'Puppy line', 'Senior line', 'Catalog | All', 'Search like | Broad'];
 const KETTLE = {
   act: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', slug: 'copper-kettle-pets', meta_act: 'act_1003',
-  store: { day: '2026-12-10', label: 'MER online store only, yesterday', channels: ['Online store'], floor: 2.0,
+  store: { day: '2026-12-10', label: 'Store MER', channels: ['Online store'], floor: 2.0, basis: 'online', says: 'Counts the online store only', other: { label: 'Every channel', y: 6.12, d3: 5.88, d7: 5.71 },
     y: { mer: 2.72, spend: 3120, revenue: 8490, orders: 205, new_customers: 120, cac: 26 }, d3: { mer: 2.65, spend: 6400, revenue: 16960, orders: 242, new_customers: 178, cac: 36 }, d7: { mer: 2.58, spend: 15300, revenue: 39474, orders: 564, new_customers: 403, cac: 38 }, online: null },
   goal: { measure: 'cpa', goal: 30, says: 'CPA goal $30', cpa_line: 30 },
   campaigns: CK_NAMES.map((name, i) => {

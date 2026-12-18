@@ -255,9 +255,9 @@ async function storeRead(env, d, a, from, to, errors) {
   }
   const meta = {};
   for (const r of mrows || []) meta[r.date] = { spend: +r.spend || 0, impressions: 0, link_clicks: 0 };
-  const S = brandSeries(a, { piv: { [a.act_id]: piv }, dec, meta: { [a.act_id]: meta }, shopToday: {} }, W, d);
+  const S = brandSeries(a, { piv: { [a.act_id]: piv }, dec, meta: { [a.act_id]: meta }, shopToday: {}, shop }, W, d);
   const c = colOf(S, { from, to }, d);
-  return { mer: c.mer, sales: c.sales, spend: c.spend, orders: c.orders, newc: c.new_customers, scope: c.scope };
+  return { mer: c.mer, sales: c.sales, spend: c.spend, orders: c.orders, newc: c.new_customers, scope: c.scope, mer_all: c.mer_all };
 }
 /** Meta's own numbers for a window: spend, delivery, Meta's purchases and revenue. */
 async function metaWindow(env, a, from, to, errors) {
@@ -1002,7 +1002,14 @@ export function storeOf(core, y) {
   };
   /* 3 and 7 days carry the whole picture too (money in, money out, orders, CAC), not just the MER (Cole 12-14) */
   const mer = (w, x) => all(w, x) || { mer: null };
-  return { day: y, label: has ? noDash(`MER with ${names.slice(1).join(' and ')}`) : 'Store MER', channels: names, floor: G.floor || null,
+  /* which MER this is, in one line, and the other one beside it (2026-12-18: the check-in said 0.16x while the Morning
+     report said 37x for the same day, and neither said what it counted) */
+  const web = !!(core.stY && core.stY.scope === 'web');
+  const basis = has ? 'channels' : web ? 'online' : 'all';
+  const says = basis === 'channels' ? noDash(`Counts the online store and ${names.slice(1).join(' and ')}`) : basis === 'online' ? 'Counts the online store only' : 'Counts every channel';
+  const r2n = v => (v == null ? null : r2(v));
+  const other = basis === 'online' ? { label: 'Every channel', y: r2n(core.stY && core.stY.mer_all), d3: r2n(core.st3 && core.st3.mer_all), d7: r2n(core.st && core.st.mer_all) } : null;
+  return { day: y, label: has ? noDash(`MER with ${names.slice(1).join(' and ')}`) : 'Store MER', channels: names, floor: G.floor || null, basis, says, other,
     y: all(core.stY, has ? ex.y : null) || { mer: null, spend: null, revenue: null, orders: null, new_customers: null, cac: null },
     d3: mer(core.st3, has ? ex.d3 : null), d7: mer(core.st, has ? ex.d7 : null),
     online: has ? { y: { mer: core.stY ? r2(core.stY.mer) : null }, d3: { mer: core.st3 ? r2(core.st3.mer) : null }, d7: { mer: core.st ? r2(core.st.mer) : null } } : null };

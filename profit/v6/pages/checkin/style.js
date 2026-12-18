@@ -14,7 +14,10 @@ const CSS = `
 .ci7-tsub{margin-top:6px;min-width:0}
 .ci7-stiles>*{min-width:0}
 .ci7-tsub .l7-state{white-space:normal}
-.ci7-online{margin:8px 2px 0}
+.l7-card.ci7-store > p.ci7-online{margin:12px 0 4px;padding:0 16px;font-variant-numeric:normal}
+.ci7-online b{color:var(--ink-2);font-weight:600}
+.ci7-nw{white-space:nowrap}
+.ci7-other.far .ci7-on{color:var(--ink);font-weight:700}
 .ci7-plat{display:grid;gap:12px;min-width:0}
 .ci7-plat>*,#ci7-platbody>*{min-width:0}
 .ci7-plath{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -243,7 +246,7 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-gofoot .l7-wn{flex:1 1 240px}
 .ci7-gowarn{margin:0}
 .ci7-making{margin-top:12px;padding:0 12px}
-.ci7-storef{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:0 2px}
+.ci7-storef{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:0 16px}
 .ci7-storef .ci7-making{margin:0;padding:0;min-width:0;max-width:100%;overflow-x:auto}
 .ci7-storef .ci7-making[open]{flex:1 1 100%}
 .ci7-fold{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}

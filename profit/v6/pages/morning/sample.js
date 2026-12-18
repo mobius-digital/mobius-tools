@@ -14,7 +14,7 @@ const BRANDS = [
   { act_id: 'brand_harbor_and_pine', name: 'Harbor & Pine', g: 2.5, be: 1.5, m: [2.74, 2.61, 2.88], sp: [1985, 6020, 17730], sales: [5442, 15710, 51060], nc: [49, 141, 433], aov: [72, 74, 76], cpc: [1.12, 1.08, 1.05], cvr: [0.019, 0.02, 0.021], seed: 7 },
   { act_id: 'brand_tallgrass_apparel', name: 'Tallgrass Apparel', g: 3.0, be: 2.05, m: [3.59, 3.12, 2.84], sp: [423, 1290, 4210], sales: [1516, 4025, 11960], nc: [14, 38, 113], aov: [66, 64, 62], cpc: [0.81, 0.84, 0.88], cvr: [0.026, 0.024, 0.023], seed: 11 },
   { act_id: 'brand_summit_sticks', name: 'Summit Sticks', g: 2.5, be: 1.6, m: [1.28, 1.71, 2.02], sp: [490, 1510, 5020], sales: [626, 2582, 10140], nc: [5, 22, 81], aov: [98, 104, 111], cpc: [1.02, 0.99, 0.97], cvr: [0.011, 0.016, 0.02], seed: 13 },
-  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', g: 2.5, be: 1.4, m: [5.42, 4.38, 4.02], sp: [113, 350, 1190], sales: [611, 1533, 4784], nc: [18, 44, 139], aov: [29, 30, 30], cpc: [0.55, 0.57, 0.6], cvr: [0.041, 0.039, 0.038], seed: 19, x14: { 4: 7.64, 8: 0 } },
+  { act_id: 'brand_brightside_patch', name: 'Brightside Patch', g: 2.5, be: 1.4, m: [5.42, 4.38, 4.02], sp: [113, 350, 1190], sales: [611, 1533, 4784], nc: [18, 44, 139], aov: [29, 30, 30], cpc: [0.55, 0.57, 0.6], cvr: [0.041, 0.039, 0.038], web: 0.04, seed: 19, x14: { 4: 7.64, 8: 0 } },
   { act_id: 'brand_copper_kettle_pets', name: 'Copper Kettle Pets', g: 2.5, be: 2.0, m: [0, 0.62, 0.88], sp: [158, 470, 1460], sales: [0, 291, 1285], nc: [0, 4, 17], aov: [null, 73, 76], cpc: [1.3, 1.24, 1.2], cvr: [0, 0.004, 0.006], seed: 23 },
 ];
 
@@ -58,7 +58,8 @@ export function sampleReport({ at = 'am', day = 'thu', conn = 'all', states = {}
       const spend = pm && i === 0 ? Math.round(b.sp[0] * 0.62) : b.sp[i];
       const sales = pm && i === 0 ? Math.round(b.sales[0] * 0.58) : b.sales[i];
       const nc = scale(b.nc, i);
-      return { sales, spend, mer: spend ? +(sales / spend).toFixed(2) : null, orders: b.aov[i] ? Math.round(sales / b.aov[i]) : 0, new_customers: nc,
+      const web = b.web == null ? 0.86 : b.web;
+      return { sales, spend, mer: spend ? +(sales / spend).toFixed(2) : null, mer_online: spend && web ? +((sales * web) / spend).toFixed(2) : null, orders: b.aov[i] ? Math.round(sales / b.aov[i]) : 0, new_customers: nc,
         cac: nc ? +(spend / nc).toFixed(2) : null, aov: b.aov[i], cpc: b.cpc[i], cvr: b.cvr[i], sessions: b.cvr[i] ? Math.round((sales / (b.aov[i] || 1)) / b.cvr[i]) : 1200,
         budget_pct: pm && i === 0 ? +(0.5 + (b.seed % 5) * 0.06).toFixed(2) : null };
     });
