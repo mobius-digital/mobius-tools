@@ -102,7 +102,7 @@ export function basisLine(s) {
   const has = other && [other.y, other.d7].some(v => v != null);
   const main = [s.y && s.y.mer, s.d7 && s.d7.mer];
   const far = has && [other.y, other.d7].some((v, i) => v > 0 && main[i] > 0 && Math.max(v, main[i]) / Math.min(v, main[i]) >= 2);
-  const nums = has ? h('span', { class: 'ci7-other' + (far ? ' far' : '') }, `${other.label}: ${M.xx(other.y)} yesterday, ${M.xx(other.d7)} 7 days.`) : null;
+  const nums = has ? h('span', { class: 'ci7-other' + (far ? ' far' : '') }, `${other.label}: `, h('span', { class: 'ci7-on' }, M.xx(other.y)), ' yesterday, ', h('span', { class: 'ci7-on' }, M.xx(other.d7)), ' over 7 days.') : null;
   const tail = nums || (s.basis === 'all' ? 'The online store split is not in for these days.' : null);
   return h('p', { class: 'l7-wn ci7-online' }, says ? h('b', null, says + '.') : null, tail ? (says ? ' ' : '') : null, tail);
 }
