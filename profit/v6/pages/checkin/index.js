@@ -87,9 +87,8 @@ function brandBar() {
   if (!list.length) return null;
   const pick = select7({ value: ACT, label: 'Brand', options: list.map(b => ({ value: b.act_id, label: `${b.name}: ${callWords(b)}` })), onChange: v => { if (v !== ACT) openBrand(v); } });
   const left = list.filter(b => b.need && b.act_id !== ACT).length, nx = nextBrand();
-  return h('div', { class: 'ci7-bbar' }, pick.el,
-    nx ? btn(`Next: ${nx.name}`, { icon: 'chevron-right', aria: `Next brand, ${nx.name}, ${callWords(nx)}`, onClick: () => openBrand(nx.act_id) }) : null,
-    h('span', { class: 'l7-wn' }, left ? `${left} other ${left === 1 ? 'brand has' : 'brands have'} calls` : 'No other brand has a call'));
+  return h('div', { class: 'ci7-bbar', title: left ? `${left} other ${left === 1 ? 'brand has' : 'brands have'} calls` : 'No other brand has a call' }, pick.el,
+    nx ? btn(`Next: ${nx.name}`, { icon: 'chevron-right', aria: `Next brand, ${nx.name}, ${callWords(nx)}`, onClick: () => openBrand(nx.act_id) }) : null);
 }
 
 /* ---------- 1. the store strip: four numbers, the money table folded under ---------- */
@@ -103,11 +102,12 @@ function merStrip() {
     tile({ label: lbl + ', 7 days', text: M.xx(w7.mer), sub: h('div', { class: 'l7-wn' }, s.floor != null ? `Floor ${M.xx(s.floor)}` : 'No floor set') }),
     tile({ label: 'Ad spend, yesterday', text: M.usd(y.spend), sub: h('div', { class: 'l7-wn' }, `7 days ${M.usd(w7.spend)}`) }),
     tile({ label: 'CAC, 7 days', text: M.usd(w7.cac), sub: h('div', { class: 'l7-wn' }, `Yesterday ${M.usd(y.cac)}`) })));
-  if (s.online) c.append(h('p', { class: 'l7-wn ci7-online' }, `Online store only: ${M.xx(merOf(s.online.y))} yesterday, ${M.xx(merOf(s.online.d3))} 3 days, ${M.xx(merOf(s.online.d7))} 7 days.`));
+  const foot = h('div', { class: 'ci7-storef' }, s.online ? h('p', { class: 'l7-wn ci7-online' }, `Online store only: ${M.xx(merOf(s.online.y))} yesterday, ${M.xx(merOf(s.online.d3))} 3 days, ${M.xx(merOf(s.online.d7))} 7 days.`) : h('span'));
+  c.append(foot);
   const wins = [['Yesterday', y], ['3 days', s.d3 || {}], ['7 days', w7]];
   if (wins.slice(1).some(([, w]) => w.spend != null)) {
     const row = (label, f) => h('tr', null, h('th', { scope: 'row' }, label), ...wins.map(([, w]) => h('td', { class: 'l7-num' }, f(w))));
-    c.append(h('details', { class: 'ci7-making' }, h('summary', null, 'Revenue, orders and new customers'),
+    foot.append(h('details', { class: 'ci7-making ci7-money-f' }, fold('Revenue, orders and new customers'),
       h('table', { class: 'ci7-money' }, h('thead', null, h('tr', null, h('th', null, h('span', { class: 'l7-sr' }, 'Measure')), ...wins.map(([l]) => h('th', { scope: 'col' }, l)))),
         h('tbody', null, row('Revenue', w => M.usd(w.revenue)), row('Ad spend', w => M.usd(w.spend)), row('MER', w => M.xx(w.mer)), row('Orders', w => M.int(w.orders)), row('New customers', w => M.int(w.new_customers)), row('CAC', w => M.usd(w.cac))))));
   }
@@ -223,7 +223,7 @@ function accountCard() {
   if (!acc) return h('div', { class: 'l7-card' }, stateBox({ kind: 'empty', title: 'No campaigns read', text: 'The live sales campaigns for this brand are not in yet.' }));
   const list = acc.campaigns || [];
   const c = h('section', { class: 'l7-card ci7-acct', 'aria-label': 'Campaigns' }, acctHead());
-  const tools = h('div', { class: 'ci7-tools' }, seg({ items: [{ id: 'all', label: `Everything ${list.length}` }, { id: 'need', label: 'Needs a call or not read' }], value: UI.filter, label: 'Show', onChange: k => { UI.filter = k; paintRows(); } }));
+  const tools = h('div', { class: 'ci7-tools' }, seg({ items: [{ id: 'all', label: `Everything ${list.length}` }, { id: 'need', label: 'Needs a call' }], value: UI.filter, label: 'Show', onChange: k => { UI.filter = k; paintRows(); } }));
   if (list.length >= M.SEARCH_AT) {
     const s = search7({ value: UI.q, label: 'Search campaigns', placeholder: 'Search campaigns', onInput: v => { UI.q = v; paintRows(); } });
     tools.append(s.el, select7({ value: UI.sort, label: 'Sort', options: [{ value: 'need', label: 'Needs a call first' }, { value: 'spend', label: 'Spend' }, { value: 'cpa', label: 'CPA' }], onChange: v => { UI.sort = v; paintRows(); } }).el);
@@ -669,13 +669,16 @@ function launchCard(d) {
     c.append(h('div', { class: 'ci7-go-list' }, ready.map(r => goRow(r, d))));
   }
   if (rest.length) {
-    const det = h('details', { class: 'ci7-making' }, h('summary', null, `Still being made (${rest.length})`), h('ul', { class: 'ci7-launch' }, rest.map(r => makingRow(r, d))));
+    const det = h('details', { class: 'ci7-making' }, fold(`Still being made (${rest.length})`), h('ul', { class: 'ci7-launch' }, rest.map(r => makingRow(r, d))));
     c.append(det);
   } else if (!ready.length) c.append(h('p', { class: 'l7-note' }, 'Nothing is being made for this brand.'));
   return c;
 }
 const slugNow = () => chipOf(ACT).slug || brandOf(ACT).slug;
 const rowName = r => (r.n && !String(r.name || '').startsWith(String(r.n)) ? `${r.n} ${r.name}` : r.name);
+/** A fold row: a chevron that turns when open, then the words (with the count in them). */
+const fold = text => h('summary', { class: 'ci7-fold' }, ic('chevron-right'), h('span', null, text));
+
 function makingRow(r, d) {
   const targets = d.targets || [];
   const date = h('input', { type: 'date', class: 'l7-in ci7-date', value: r.launch_on || '', 'aria-label': 'Launch date for ' + r.name });
@@ -733,14 +736,14 @@ function goBody(r, d) {
   /* where and when */
   const opts = targets.map(t => ({ value: t.adset_id, label: M.clean(t.text) }));
   const where = select7({ value: LAUNCH_UI.set.get(r.id) || '', label: 'Ad set for ' + r.name, options: [{ value: '', label: 'Pick an ad set' }, ...opts], onChange: v => { LAUNCH_UI.set.set(r.id, v); paintGoFoot(r); } });
-  const whenSeg = seg({ items: [{ id: 'now', label: 'Now' }, { id: 'tonight', label: 'Tonight 12:00 AM' }, { id: 'pick', label: 'Pick a time' }], value: when, label: 'When',
+  const whenSeg = seg({ items: [{ id: 'now', label: 'Now' }, { id: 'tonight', label: 'Tonight' }, { id: 'pick', label: 'Pick a time' }], value: when, label: 'When',
     onChange: k => { LAUNCH_UI.when.set(r.id, k); paintPart('launch'); } });
   const pick = h('input', { type: 'datetime-local', class: 'l7-in', value: LAUNCH_UI.pick.get(r.id) || '', 'aria-label': 'Launch time, Central', min: M.centralNow() });
   pick.addEventListener('change', () => LAUNCH_UI.pick.set(r.id, pick.value));
   const why = LAUNCH_UI.set.get(r.id) === def.id && def.why ? def.why : '';
   body.append(h('div', { class: 'ci7-gopick' },
     h('label', { class: 'ci7-field ci7-gowhere' }, h('span', { class: 'l7-wn' }, 'Goes to'), where.el, why ? h('span', { class: 'l7-wn' }, /^Picked/.test(why) ? why : 'Suggested: ' + why) : null),
-    h('div', { class: 'ci7-field' }, h('span', { class: 'l7-wn' }, 'When'), whenSeg, when === 'pick' ? h('span', { class: 'ci7-gopick' }, pick, h('span', { class: 'l7-wn' }, 'Central time')) : null)));
+    h('div', { class: 'ci7-field ci7-gowhen' }, h('span', { class: 'l7-wn' }, 'When'), whenSeg, when === 'tonight' ? h('span', { class: 'l7-wn' }, 'At 12:00 AM Central') : null, when === 'pick' ? h('span', { class: 'ci7-gopick' }, pick, h('span', { class: 'l7-wn' }, 'Central time')) : null)));
   if (!targets.length) body.append(h('p', { class: 'l7-note' }, 'This brand has no live ad set to launch into. Turn one on in Meta first.'));
   for (const w of prep.warnings || []) body.append(h('p', { class: 'l7-wn ci7-gowarn' }, M.clean(w)));
   body.append(h('div', { class: 'ci7-gofoot', 'data-card': r.id }, goFoot(r)));
@@ -880,8 +883,8 @@ function teamPostBox(tp) {
    own calls turned out folded in under the list (the score part, read on its own) ---------- */
 function changesCard(d) {
   const c = card({ title: 'What changed', win: d.from ? M.shortDay(d.from) + ' to today' : null });
-  c.append(seg({ items: [{ id: '1', label: 'Since yesterday' }, { id: '3', label: '3 days' }, { id: '7', label: '7 days' }], value: String(CHG_UI.days), label: 'Window',
-    onChange: k => { CHG_UI.days = +k; loadPart(ACT, 'changes'); } }));
+  c.append(h('div', { class: 'ci7-pad' }, seg({ items: [{ id: '1', label: 'Since yesterday' }, { id: '3', label: '3 days' }, { id: '7', label: '7 days' }], value: String(CHG_UI.days), label: 'Window',
+    onChange: k => { CHG_UI.days = +k; loadPart(ACT, 'changes'); } })));
   const rows = groupChanges(d.rows || []);
   c.append(rows.length ? h('ul', { class: 'ci7-changes' }, rows.map(r => h('li', null,
     h('span', { class: 'l7-wn' }, M.whenWho(r.at, r.who, r.via)),
@@ -904,14 +907,14 @@ function groupChanges(list) {
 }
 function scoreFold(d) {
   const items = d.items || [];
-  const box = h('details', { class: 'ci7-score' }, h('summary', null, M.clean(d.line || 'How our calls turned out')));
+  const box = h('details', { class: 'ci7-score' }, fold(M.clean(d.line || 'How our calls turned out')));
   if (items.length) box.append(h('ul', { class: 'ci7-list' }, items.map(i => { const [tone, word] = M.scoreOf(i.result); return h('li', null, stateChip(tone === 'quiet' ? null : tone, word), ' ', M.clean(i.text), i.proof ? h('span', { class: 'l7-wn' }, '. ' + M.clean(i.proof)) : null); })));
   return box;
 }
 
 /* ---------- 4. Pipeline (2026-12-17): two lines on what matters, then every card by stage; tap opens the card ---------- */
 function pipelineCard(d) {
-  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), ai: d.source === 'ai',
+  const c = card({ title: 'Pipeline', answer: M.clean(d.read || ''), ai: d.source === 'ai', sub: d.source === 'ai' ? 'Read by Locus AI from the cards in Production.' : null,
     head: h('a', { class: 'l7-btn quiet', href: `#/brand/${encodeURIComponent(slugNow() || 'all')}/creative/production` }, 'Open Production') });
   if (!d.total) { c.append(h('p', { class: 'l7-note ci7-pad' }, 'No cards in the works.')); return c; }
   const when = k => k.late ? stateChip('bad', k.due ? 'Late, due ' + M.shortDay(k.due) : 'Late') : k.launch_on ? h('span', { class: 'l7-wn' }, 'Launches ' + M.shortDay(k.launch_on)) : k.due ? h('span', { class: 'l7-wn' }, 'Due ' + M.shortDay(k.due)) : null;
@@ -934,7 +937,7 @@ function chanCard(ch, d) {
   if (ch.key === 'google') c.append(h('p', { class: 'l7-wn ci7-pad' }, 'Sales are Triple Whale last click. Performance Max sales are credited to the campaign, since those orders carry no ad.'));
   if (calls.length) c.append(h('ul', { class: 'ci7-go-list ci7-pad' }, calls.map(r => otherRow(ch, r))));
   else c.append(h('p', { class: 'l7-note ci7-pad' }, `Nothing needs a call on ${ch.name}.`));
-  if (rest.length) c.append(h('details', { class: 'ci7-making' }, h('summary', null, `Nothing to do (${rest.length})`), h('ul', { class: 'ci7-go-list' }, rest.map(r => otherRow(ch, r)))));
+  if (rest.length) c.append(h('details', { class: 'ci7-making' }, fold(`Nothing to do (${rest.length})`), h('ul', { class: 'ci7-go-list' }, rest.map(r => otherRow(ch, r)))));
   return c;
 }
 function paintPlatBody() { const b = EL && EL.querySelector('#ci7-platbody'); if (b) b.replaceChildren(platBody()); }
@@ -996,7 +999,7 @@ function trendsCard() {
   if (rows.length < 3) { c.append(stateBox({ kind: 'empty', title: 'Not enough days yet', text: 'The trend needs a few days of store numbers.' })); return c; }
   const floor = DATA && DATA.store ? DATA.store.floor : null;
   c.append(h('div', { class: 'ci7-pad' }, lineChart({ series: rows.map(r => ({ date: r.date, value: r.mer })), second: { series: rows.map(r => ({ date: r.date, value: r.spend })), name: 'Ad spend', format: 'money', ownAxis: true },
-    format: 'ratio', name: 'Store MER', goal: floor != null ? { value: floor, name: 'Floor ' + M.xx(floor) } : null, height: 220 }),
+    format: 'ratio', name: 'Store MER', goal: floor != null ? { value: floor, name: 'Floor ' + M.xx(floor) } : null, height: 280 }),
   legend([{ label: 'Store MER', kind: 'brand' }, { label: 'Ad spend', kind: 'slate' }, ...(floor != null ? [{ label: 'Floor ' + M.xx(floor), kind: 'goal' }] : [])])));
   return c;
 }

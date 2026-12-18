@@ -5,7 +5,7 @@
    Colors are the kit's tokens only (good, bad, muted, ink); no shapes of its own. */
 import { addStyles } from '../../kit.js';
 
-const COLS = 'minmax(0,2.4fr) repeat(6,minmax(64px,.8fr)) minmax(120px,1fr)';
+const COLS = 'minmax(0,2.4fr) repeat(6,minmax(64px,.8fr)) minmax(156px,1.2fr)';
 const CSS = `
 .ci7-bbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;flex:1 1 360px;min-width:0}
 .ci7-bbar .l7-dd{width:auto;min-width:240px;flex:0 1 340px}
@@ -230,7 +230,8 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-goads{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;overscroll-behavior-x:contain}
 .ci7-goad{flex:none;width:140px;scroll-snap-align:start;display:grid;gap:4px}
 .ci7-goad .ad-th{aspect-ratio:4/5;width:140px}
-.ci7-goad.is-blocked{opacity:.6;cursor:default}
+.ci7-goad.is-blocked{opacity:.8;cursor:default}
+.ci7-goad{align-content:start}
 .ci7-goadl{display:flex;gap:6px;align-items:flex-start;font-size:13px;font-weight:600;line-height:1.3}
 .ci7-goadl{cursor:pointer;min-height:44px}
 .ci7-goadl input{width:20px;height:20px;flex:none;margin:0}
@@ -241,13 +242,27 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-gofoot{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:4px}
 .ci7-gofoot .l7-wn{flex:1 1 240px}
 .ci7-gowarn{margin:0}
-.ci7-making{margin-top:12px}
+.ci7-making{margin-top:12px;padding:0 12px}
+.ci7-storef{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:0 2px}
+.ci7-storef .ci7-making{margin:0;padding:0;min-width:0;max-width:100%;overflow-x:auto}
+.ci7-storef .ci7-making[open]{flex:1 1 100%}
+.ci7-fold{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.ci7-fold::-webkit-details-marker{display:none}
+.ci7-fold svg{flex:none;transition:transform .16s ease}
+details[open]>.ci7-fold svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.ci7-fold svg{transition:none}}
+.ci7 input[type=checkbox]{accent-color:var(--brand)}
+.ci7-plath .l7-tabs{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.ci7 .l7-segc{max-width:100%}
+.ci7-gopick>*{min-width:0;max-width:100%}
+.ci7-gowhen .l7-segc{flex-wrap:wrap}
+.ci7-goh .ci7-name{min-width:0}
 .ci7-making>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
 .ci7-team{padding:12px 14px;display:grid;gap:8px;margin-bottom:8px}
 .ci7-teamh{display:grid;gap:2px}
 .ci7-teamtxt{width:100%;font:inherit;line-height:1.45;resize:vertical;min-height:72px}
 .ci7-teamb{display:flex;justify-content:flex-end}
-.ci7-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.ci7-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px;padding:0 12px 12px}
 @media (max-width:900px){.ci7-board{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.ci7-board{grid-template-columns:1fr}}
 .ci7-col{display:grid;gap:6px;align-content:start;min-width:0}
@@ -260,5 +275,14 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 @media (max-width:520px){.ci7-orow{grid-template-columns:1fr}}
 .ci7-score{margin-top:12px}
 .ci7-score>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
+@media (max-width:640px){
+  .ci7-goads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none}
+  .ci7-goad{width:auto}
+  .ci7-gowhere{flex:1 1 100%}
+  .ci7-goh{flex-wrap:nowrap;align-items:flex-start}
+  .ci7-goh .ci7-name{flex:1 1 0}
+  .ci7 .ci7-week{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;padding-bottom:6px}
+  .ci7 .ci7-week li{flex:0 0 112px;scroll-snap-align:start}
+}
 `;
 export const css = () => addStyles('ci7-css', CSS);

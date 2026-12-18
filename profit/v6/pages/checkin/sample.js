@@ -240,7 +240,7 @@ const DARTEE_LAUNCH = {
     winners: [{ key: 'w:ad_da_j01', ad_id: 'ad_da_j01', name: 'j01 lizard flatlay', where: 'Holiday | Stills', line: 'Spend jumped to $224 yesterday. 8 sales in 6 days, CPA $35.', state: null, card: null, owner: 'William', owner_role: 'designer' },
       { key: 'w:ad_da_291b', ad_id: 'ad_da_291b', name: '291 B UGC', where: 'Holiday | Video', line: '85 sales in 6 days. It takes over 80% of the Video spend.', state: null, card: null, owner: 'Ravo', owner_role: 'editor' }],
     fresh: [{ key: 'f:cmp_da_liz', level: 'campaign', id: 'cmp_da_liz', name: 'Links Lizard Collection | Drop', line: 'CPA $119 over 3 days against a $44 goal.', state: '456 and 457 are in brief, due today and Dec 12', cards: [456, 457] },
-      { key: 'f:as_da_vid', level: 'adset', id: 'as_da_vid', name: 'Holiday | Video', line: 'One ad takes over 80% of the spend.', state: '448 Christmas videos is late, due Dec 8', cards: [448] },
+      { key: 'f:as_da_vid', level: 'adset', id: 'as_da_vid', name: 'Holiday | Video', line: 'One ad takes over 80% of the spend.', state: 'Card 448, the Christmas videos, is late (due Dec 8)', cards: [448] },
       { key: 'f:as_da_sti', level: 'adset', id: 'as_da_sti', name: 'Holiday | Stills', line: 'Frequency 1.4 on the top 2 stills, CTR down 18% in 3 days.', state: null, cards: [], owner: 'William', owner_role: 'designer' }] },
 };
 export function sampleLaunch(act) {
