@@ -459,6 +459,8 @@ export const CLIENT_RULES = [
   /* Store > Offers and Bought together (offers.js, 2026-12-10): the brand's own orders, read only */
   R('GET', '/api/store/offers'),
   R('GET', '/api/store/together'),
+  /* The store today against a normal day by this hour (storetoday.js, 2026-12-18): sessions, add to carts, orders */
+  R('GET', '/api/store/today'),
 
   /* ---- PRODUCTS: Stock, Buying and Drops (2026-10-12, Cole: "the brand itself is the owner of the brand; buying and
      stock changes is literally a brand thing"). The brand reads its whole stock state through /api/supply/client

@@ -143,6 +143,7 @@ function nowBlock() {
   const c = card({ title: 'Today so far', answer: M.clean(M.nowSay(nw)) });
   c.append(h('div', { class: 'ci7-tiles' }, M.nowTiles(n).map(t => tile({ label: t.label, text: t.now,
     sub: h('div', { class: 'l7-wn' }, `normal by now ${t.normal}`, t.vs != null ? `, ${M.pctShort(t.vs)}` : null) }))));
+  if (n.site) c.append(h('p', { class: 'l7-note' }, M.clean(M.siteLine(n.site))));
   const said = M.clean(M.nowSay(nw)), signs = (nw.signs || []).filter(sg => M.clean(sg.text) !== said);
   if (signs.length) c.append(h('ul', { class: 'ci7-list' }, signs.map(sg => h('li', null, stateChip(sg.level === 'high' ? 'bad' : null, sg.level === 'high' ? 'Check now' : sg.level === 'med' ? 'Watch' : 'Note'), ' ', M.clean(sg.text)))));
   return c;

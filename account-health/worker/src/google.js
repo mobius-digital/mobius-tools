@@ -137,10 +137,49 @@ async function g4By(env, P, dim, from, to, pfrom, pto, limit, filter) {
   const cur = rows.filter(r => !r.range || r.range === 'cur'), prev = new Map(rows.filter(r => r.range === 'prev').map(r => [r.k, r]));
   return cur.slice(0, limit).map(r => { const p = prev.get(r.k); delete r.range; if (p) { const q = { ...p }; delete q.k; delete q.range; r.prev = q; } return r; });
 }
+/* ---------- by the hour (walk step 5, 2026-12-18) ----------
+   GA4 by dateHour (the property's own zone): sessions, add to cart and checkout EVENTS, purchases, and the visits with
+   an add to cart or a checkout (sessions by eventName, the same way as websiteReport's visits read). Two requests.
+   A failed visits read leaves atcSessions / checkoutSessions null (visits_ok false); the caller says which it used. */
+const G4HOUR = ['sessions', 'addToCarts', 'checkouts', 'ecommercePurchases'];
+/** The two GA4 answers -> [{ date, hour, sessions, addToCarts, atcSessions, checkouts, checkoutSessions, purchases }],
+ *  oldest first. Pure (tested offline). */
+export function hourRowsFrom(metricsJson, visitsJson) {
+  const key = dh => String(dh || '');
+  const by = new Map();
+  const get = dh => { let o = by.get(key(dh)); if (!o) { const s = key(dh); o = { date: ymd(s.slice(0, 8)), hour: +s.slice(8, 10) || 0, sessions: 0, addToCarts: 0, atcSessions: visitsJson ? 0 : null, checkouts: 0, checkoutSessions: visitsJson ? 0 : null, purchases: 0 }; by.set(s, o); } return o; };
+  for (const r of rowsOf(metricsJson || {}, ['dh'], G4HOUR)) {
+    if (!/^\d{10}$/.test(r.dh)) continue;
+    const o = get(r.dh);
+    o.sessions = r.sessions || 0; o.addToCarts = r.addToCarts || 0; o.checkouts = r.checkouts || 0; o.purchases = r.ecommercePurchases || 0;
+  }
+  if (visitsJson) for (const r of rowsOf(visitsJson, ['dh', 'event'], ['sessions'])) {
+    if (!/^\d{10}$/.test(r.dh)) continue;
+    const o = get(r.dh);
+    if (r.event === 'add_to_cart') o.atcSessions += r.sessions || 0;
+    else if (r.event === 'begin_checkout') o.checkoutSessions += r.sessions || 0;
+  }
+  return [...by.keys()].sort().map(k => by.get(k));
+}
+/** GA4 by the hour over from..to for one brand. -> { property, rows, visits_ok } | { error: 'not_linked' }. Throws on a
+ *  failed metrics read; never cached here (the callers cache). */
+export async function gaHours(env, act, from, to) {
+  const link = await linkFor(env, act);
+  if (!link.ga4) return { error: 'not_linked', what: 'ga4' };
+  const P = link.ga4, range = [{ startDate: from, endDate: to }];
+  const EVF = { filter: { fieldName: 'eventName', inListFilter: { values: ['add_to_cart', 'begin_checkout'] } } };
+  const [m, v] = await Promise.all([
+    ga4(env, P, { dateRanges: range, dimensions: [{ name: 'dateHour' }], metrics: G4HOUR.map(name => ({ name })), orderBys: [{ dimension: { dimensionName: 'dateHour' } }], limit: 10000 }),
+    ga4(env, P, { dateRanges: range, dimensions: [{ name: 'dateHour' }, { name: 'eventName' }], metrics: [{ name: 'sessions' }], dimensionFilter: EVF, limit: 10000 }).catch(() => null),
+  ]);
+  return { property: P, rows: hourRowsFrom(m, v), visits_ok: !!v };
+}
+
 export async function websiteReport(env, act, from, to, pfrom, pto) {
   const link = await linkFor(env, act);
   if (!link.ga4) return { error: 'not_linked', what: 'ga4' };
-  return cached(env, `g4v5:${act}:${link.ga4}:${from}:${to}:${pfrom || ''}`, 3600e3, async () => {
+  /* g4v6 (2026-12-18): a one-day window also carries hours[], so an older copy without them is never served */
+  return cached(env, `g4v6:${act}:${link.ga4}:${from}:${to}:${pfrom || ''}`, 3600e3, async () => {
     const P = link.ga4; const range = [{ startDate: from, endDate: to }];
     const day = (f, t) => ga4(env, P, { dateRanges: [{ startDate: f, endDate: t }], dimensions: [{ name: 'date' }], metrics: G4DAY.map(name => ({ name })), orderBys: [{ dimension: { dimensionName: 'date' } }] });
     /* 2026-12-02: GA4's addToCarts and checkouts metrics are EVENT counts (every click, every app that fires the event;
@@ -151,6 +190,8 @@ export async function websiteReport(env, act, from, to, pfrom, pto) {
     const EVF = { filter: { fieldName: 'eventName', inListFilter: { values: ['add_to_cart', 'begin_checkout'] } } };
     const vranges = pfrom ? [{ startDate: from, endDate: to, name: 'cur' }, { startDate: pfrom, endDate: pto, name: 'prev' }] : [{ startDate: from, endDate: to, name: 'cur' }];
     const visits = dim => ga4(env, P, { dateRanges: vranges, dimensions: [...(dim ? [{ name: dim }] : []), { name: 'eventName' }], metrics: [{ name: 'sessions' }], dimensionFilter: EVF, orderBys: [{ metric: { metricName: 'sessions' }, desc: true }], limit: 5000 });
+    /* started beside the rest so a one-day read waits no longer; its failure is caught below */
+    const hoursP = from === to ? gaHours(env, act, from, to).then(g => ({ g }), e => ({ e })) : null;
     const [tot, prev, byDay, prevDay, chan, land, dev, nvr, src, vTot, vDev, vLand] = await Promise.all([
       ga4(env, P, { dateRanges: range, metrics: G4M.map(name => ({ name })) }),
       pfrom ? ga4(env, P, { dateRanges: [{ startDate: pfrom, endDate: pto }], metrics: G4M.map(name => ({ name })) }).catch(() => null) : null,
@@ -183,6 +224,15 @@ export async function websiteReport(env, act, from, to, pfrom, pto) {
     const out = { property: P, cur: addV(one(tot), mt, '', 'cur'), prev: prev ? addV(one(prev), mt, '', 'prev') : null, days: days(byDay), prev_days: days(prevDay),
       channels: ren(chan, 'group'), landing: ren(land, 'page', ml), devices: ren(dev, 'device', md), nvr: ren(nvr.filter(r => r.k && r.k !== '(not set)'), 'kind'), sources: ren(src, 'source') };
     if (!mt || !md || !ml) { out._nocache = true; out.visits_error = 'Google Analytics did not answer the visits read'; }
+    /* One day: its hours too (walk step 5). A failed hourly read never sinks the report: hours_error, not cached. */
+    if (hoursP) {
+      const { g, e } = await hoursP;
+      if (g && Array.isArray(g.rows)) {
+        out.hours = g.rows.filter(r => r.date === from).map(r => ({ hour: r.hour, sessions: r.sessions, addToCarts: r.addToCarts, atcSessions: r.atcSessions,
+          checkouts: r.checkouts, checkoutSessions: r.checkoutSessions, purchases: r.purchases }));
+        if (!g.visits_ok) out.hours_note = 'Visits with an add to cart or checkout did not load; the event counts are there.';
+      } else { out.hours = null; out.hours_error = String((e && e.message) || (g && g.error) || 'Google Analytics did not answer the hourly read').slice(0, 200); out._nocache = true; }
+    }
     return out;
   });
 }
