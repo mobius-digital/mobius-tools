@@ -375,8 +375,8 @@ export async function adsTree(env, act, from, to) {
  *  still finds its campaign). An ad's campaign never changes, so the map is kept for good (settings key gadmap:) and
  *  only new ids are asked. An id Google does not answer for is remembered as a MISS for a day (settings gadmiss:), then
  *  asked again (review of PR #540: a miss kept for good never recovers). Clicks Triple Whale saw with no ad id
- *  ('google:(no ad)', twattr.js) are NOT given to any campaign: Search clicks arrive without one too, so they come back
- *  as their own `no_ad` total. A lookup Google refused is a failed read ({ error }), never zeros on every campaign.
+ *  but WITH a campaign id ('cmp:<id>', twattr.js, Performance Max) go on that campaign (2026-12-18); the ones with
+ *  neither ('google:(no ad)') stay their own `no_ad` total. A lookup Google refused is a failed read ({ error }), never zeros on every campaign.
  *  -> { campaigns: [{ id, revenue, purchases }], ads: [{ id, campaign_id, revenue, purchases }] (each ad's own credit,
  *  for Creative), rest (ads Google does not list), no_ad, total } */
 export const CREDIT_IDS_PER_READ = 300;
@@ -390,10 +390,13 @@ export async function adsCredit(env, act, from, to, model) {
   const cid = String(link.ads).replace(/\D/g, '');
   const { results } = await env.DB.prepare(`SELECT ad_id, SUM(revenue) rev, SUM(orders) ord FROM tw_ad_attr WHERE act_id = ?1 AND model = ?2 AND date BETWEEN ?3 AND ?4 AND platform = 'google' GROUP BY ad_id`)
     .bind(act, m, from, to).all();
-  const byAd = new Map(); let noAd = { rev: 0, ord: 0 };
+  const byAd = new Map(), byCmp = new Map(); let noAd = { rev: 0, ord: 0 };
   for (const r of results || []) {
     const raw = String(r.ad_id || '');
     const id = raw.startsWith('google:') ? raw.slice(7) : raw;
+    /* a no-ad click that named its campaign (twattr.js touchId, Performance Max) goes straight on that campaign */
+    const cm = /^cmp:(\d{3,25})$/.exec(id);
+    if (cm) { const c = byCmp.get(cm[1]) || { rev: 0, ord: 0 }; c.rev += +r.rev || 0; c.ord += +r.ord || 0; byCmp.set(cm[1], c); continue; }
     if (!/^\d{3,25}$/.test(id)) { noAd = { rev: noAd.rev + (+r.rev || 0), ord: noAd.ord + (+r.ord || 0) }; continue; }
     const a = byAd.get(id) || { rev: 0, ord: 0 }; a.rev += +r.rev || 0; a.ord += +r.ord || 0; byAd.set(id, a);
   }
@@ -420,14 +423,16 @@ export async function adsCredit(env, act, from, to, model) {
   if (mapError) return { error: 'Google did not answer the ad lookup: ' + mapError, map_error: mapError };
   const put = (k, v) => env.DB.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(k, JSON.stringify(v)).run().catch(() => {});
   if (missing.length) { await put(key, map); if (missed || Object.keys(miss).length) await put(missKey, miss); }
-  return creditByCampaign(byAd, map, noAd);
+  return creditByCampaign(byAd, map, noAd, byCmp);
 }
 const MISS_MS = 24 * 3600e3;
 /** Pure: sum the ad credit by campaign. byAd: Map(adId -> { rev, ord }); map: { adId: campaignId }; noAd: the clicks
     with no ad id, kept as their own total (never put on a campaign). */
-export function creditByCampaign(byAd, map, noAd = { rev: 0, ord: 0 }) {
+export function creditByCampaign(byAd, map, noAd = { rev: 0, ord: 0 }, byCmp = null) {
   const by = {}; const rest = { revenue: 0, purchases: 0, unknown_ads: 0 };
   const r2 = v => Math.round(v * 100) / 100;
+  /* byCmp: Map(campaignId -> { rev, ord }) = clicks with no ad id that named their campaign (Performance Max) */
+  for (const [c, a] of byCmp || []) { const t = by[c] ||= { id: c, revenue: 0, purchases: 0 }; t.revenue += a.rev; t.purchases += a.ord; }
   for (const [id, a] of byAd) {
     const c = map[id];
     if (!c) { rest.revenue += a.rev; rest.purchases += a.ord; rest.unknown_ads++; continue; }

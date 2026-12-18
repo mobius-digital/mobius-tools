@@ -5,9 +5,48 @@
    Colors are the kit's tokens only (good, bad, muted, ink); no shapes of its own. */
 import { addStyles } from '../../kit.js';
 
-const COLS = 'minmax(0,2.4fr) repeat(6,minmax(64px,.8fr)) minmax(120px,1fr)';
+const COLS = 'minmax(0,2.4fr) repeat(6,minmax(64px,.8fr)) minmax(156px,1.2fr)';
 const CSS = `
-.ci7{padding-bottom:40px}
+.ci7-bbar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;flex:1 1 360px;min-width:0}
+.ci7-bbar .l7-dd{width:auto;min-width:240px;flex:0 1 340px}
+.ci7-store{padding:12px}
+.ci7-stiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.ci7-tsub{margin-top:6px;min-width:0}
+.ci7-stiles>*{min-width:0}
+.ci7-tsub .l7-state{white-space:normal}
+.ci7-online{margin:8px 2px 0}
+.ci7-plat{display:grid;gap:12px;min-width:0}
+.ci7-plat>*,#ci7-platbody>*{min-width:0}
+.ci7-plath{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ci7-sech{margin:0;font-size:var(--t4,24px);font-family:var(--display,inherit)}
+.ci7-pad{padding:0 12px 12px;margin:0}
+.ci7-crcall{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 12px 12px;flex-wrap:wrap}
+.ci7-crs{list-style:none;margin:0;padding:0 12px 8px}
+.ci7-cr{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(72px,auto));gap:8px 16px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.ci7-crneed{grid-column:1/-1}
+.ci7-week{list-style:none;margin:0 12px 12px;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.ci7-week li{display:flex;flex-direction:column;gap:2px;padding:8px;min-width:0;font-size:var(--t1)}
+.ci7-week li b{font-size:var(--t1)}
+.ci7-week li span{overflow-wrap:anywhere}
+.ci7-week li.is-today{box-shadow:inset 0 0 0 1.5px var(--ink)}
+.ci7-lstage{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ci7-goes{display:flex;align-items:center;gap:6px}
+.ci7-goes .ic{width:14px;height:14px}
+.ci7-colh{display:flex;justify-content:space-between;align-items:center}
+.ci7-colh em{font-style:normal;color:var(--muted)}
+.ci7-pcard{display:grid;gap:2px;width:100%;text-decoration:none;color:inherit;padding:10px 12px}
+.ci7-pcard b{font-weight:600;overflow-wrap:anywhere}
+.ci7-pcard.is-late{box-shadow:inset 3px 0 0 var(--bad)}
+.ci7-colnone{margin:4px 0}
+@media (max-width:1100px){.ci7-week{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:767px){
+  .ci7-stiles{grid-template-columns:1fr 1fr}
+  .ci7-bbar .l7-dd{min-width:0;flex:1 1 100%}
+  .ci7-week{grid-template-columns:1fr 1fr}
+  .ci7-cr{grid-template-columns:minmax(0,1fr) auto auto}
+  .ci7-cr .ci7-name{grid-column:1/-1}
+}
+.ci7{padding-bottom:40px;min-width:0}
 .ci7-bsub{display:flex;flex-direction:column;gap:4px}
 .ci7-bneed{font-size:var(--t1);color:var(--muted)}
 .ci7-bneed.is-need{color:var(--ink);font-weight:600}
@@ -125,7 +164,7 @@ const CSS = `
 .ci7-week li{display:flex;flex-direction:column;gap:2px;padding:8px;background:var(--sunk);min-width:0;overflow-wrap:anywhere}
 .ci7 .ci7-week li.is-today{box-shadow:inset 0 0 0 2px var(--ink)}
 .ci7-launch,.ci7-clist,.ci7-changes{list-style:none;margin:0;padding:0 12px 8px}
-.ci7-lrow{display:grid;grid-template-columns:minmax(0,1.6fr) auto auto minmax(140px,auto) minmax(180px,1fr) auto;gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.ci7-lrow{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(170px,auto) minmax(150px,auto) minmax(200px,1fr);gap:8px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .ci7-field{display:flex;flex-direction:column;gap:2px;min-width:0}
 .ci7-date{height:44px}
 .ci7-crow2{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
@@ -137,7 +176,7 @@ const CSS = `
 textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 @media (max-width:1100px){
   .ci7-steps{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .ci7-lrow{grid-template-columns:minmax(0,1fr) auto auto}
+  .ci7-lrow{grid-template-columns:minmax(0,1fr) auto}
 }
 .ci7 .l7-tbl tbody th .ci7-tn{display:flex;flex-direction:column;gap:4px;min-width:0;white-space:normal;overflow:visible}
 .ci7 .l7-tbl tbody th .ci7-ph{display:none}
@@ -182,7 +221,8 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-goalb{display:flex;gap:8px}
 .ci7-goalerr:empty{display:none}
 .ci7-go-list{display:grid;gap:10px;margin-top:8px}
-.ci7-go{padding:12px 14px}
+.ci7-go{padding:12px 14px;min-width:0}
+.ci7-go-list>li{min-width:0}
 .ci7-goh{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .ci7-goh .ci7-name{flex:1 1 220px;display:grid;gap:2px}
 .ci7-gowait{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -190,7 +230,8 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-goads{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:6px;overscroll-behavior-x:contain}
 .ci7-goad{flex:none;width:140px;scroll-snap-align:start;display:grid;gap:4px}
 .ci7-goad .ad-th{aspect-ratio:4/5;width:140px}
-.ci7-goad.is-blocked{opacity:.6;cursor:default}
+.ci7-goad.is-blocked{opacity:.8;cursor:default}
+.ci7-goad{align-content:start}
 .ci7-goadl{display:flex;gap:6px;align-items:flex-start;font-size:13px;font-weight:600;line-height:1.3}
 .ci7-goadl{cursor:pointer;min-height:44px}
 .ci7-goadl input{width:20px;height:20px;flex:none;margin:0}
@@ -201,13 +242,28 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 .ci7-gofoot{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding-top:4px}
 .ci7-gofoot .l7-wn{flex:1 1 240px}
 .ci7-gowarn{margin:0}
-.ci7-making{margin-top:12px}
+.ci7-making{margin-top:12px;padding:0 12px}
+.ci7-storef{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;padding:0 2px}
+.ci7-storef .ci7-making{margin:0;padding:0;min-width:0;max-width:100%;overflow-x:auto}
+.ci7-storef .ci7-making[open]{flex:1 1 100%}
+.ci7-fold{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600}
+.ci7-fold::-webkit-details-marker{display:none}
+.ci7-fold svg{flex:none;transition:transform .16s ease}
+details[open]>.ci7-fold svg{transform:rotate(90deg)}
+@media (prefers-reduced-motion:reduce){.ci7-fold svg{transition:none}}
+.ci7 input[type=checkbox]{accent-color:var(--brand)}
+.ci7-rows>.ci7-camp:last-child{border-bottom:0}
+.ci7-plath .l7-tabs{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.ci7 .l7-segc{max-width:100%}
+.ci7-gopick>*{min-width:0;max-width:100%}
+.ci7-gowhen .l7-segc{flex-wrap:wrap}
+.ci7-goh .ci7-name{min-width:0}
 .ci7-making>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
 .ci7-team{padding:12px 14px;display:grid;gap:8px;margin-bottom:8px}
 .ci7-teamh{display:grid;gap:2px}
 .ci7-teamtxt{width:100%;font:inherit;line-height:1.45;resize:vertical;min-height:72px}
 .ci7-teamb{display:flex;justify-content:flex-end}
-.ci7-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px}
+.ci7-board{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:10px;padding:0 12px 12px}
 @media (max-width:900px){.ci7-board{grid-template-columns:1fr 1fr}}
 @media (max-width:520px){.ci7-board{grid-template-columns:1fr}}
 .ci7-col{display:grid;gap:6px;align-content:start;min-width:0}
@@ -220,5 +276,15 @@ textarea.ci7-no{width:100%;height:auto;padding:10px 14px;margin-top:8px}
 @media (max-width:520px){.ci7-orow{grid-template-columns:1fr}}
 .ci7-score{margin-top:12px}
 .ci7-score>summary{cursor:pointer;font-weight:600;padding:8px 0;min-height:44px;display:flex;align-items:center}
+@media (max-width:640px){
+  .ci7-goads{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none}
+  .ci7-goad{width:auto}
+  .ci7-gowhere{flex:1 1 100%}
+  .ci7-goh{flex-wrap:nowrap;align-items:flex-start}
+  .ci7-goh .ci7-name{flex:1 1 0}
+  .ci7 .ci7-week{display:flex;flex-wrap:wrap}
+  .ci7 .ci7-week li{flex:1 1 140px}
+  .ci7 .ci7-week li:not(.has):not(.is-today){display:none}
+}
 `;
 export const css = () => addStyles('ci7-css', CSS);

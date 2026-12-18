@@ -126,15 +126,26 @@ function drawGoal(svg, f, goal, width, fmtY) {
 function drawMarks(svg, f, marks, series, height) {
   if (!marks || !marks.length) return;
   const g = s('g', { class: 'marks' });
+  /* one dot per day (2026-12-18, Cole's "Ch•Ch•Change"): marks on the same point fold into one, and a tag is drawn only
+     where it has room beside the last one; the dot and the hover readout still carry every change */
+  const at = new Map();
   marks.forEach(m => {
     const i = series.findIndex(p => (p.date && p.date === m.date) || (p.hour != null && p.hour === m.hour));
     if (i < 0) return;
-    const x = f.X(i);
+    if (!at.has(i)) at.set(i, []);
+    at.get(i).push(m);
+  });
+  const TAG_W = t => String(t).length * 6.4 + 4;
+  let lastEnd = -Infinity;
+  [...at.keys()].sort((a, b) => a - b).forEach(i => {
+    const ms = at.get(i), m = ms[0], x = f.X(i);
     g.append(s('line', { x1: x, x2: x, y1: f.top, y2: f.top + f.ih, class: 'mark-l' }));
-    g.append(s('circle', { cx: x, cy: f.top + 2, r: 4, class: 'mark-d ' + (m.kind || '') }));
-    /* a short tag beside the dot; the full text is in the hover readout */
-    const tag = m.tag || MARK_TAG[m.kind] || 'Change';
-    const near = x > f.left + f.iw - 64;
+    g.append(s('circle', { cx: x, cy: f.top + 2, r: 4, class: 'mark-d ' + (ms.length > 1 ? '' : (m.kind || '')) }));
+    const tag = ms.length > 1 ? ms.length + ' changes' : (m.tag || MARK_TAG[m.kind] || 'Change');
+    const w = TAG_W(tag), near = x > f.left + f.iw - w - 8;
+    const x0 = near ? x - 8 - w : x + 8;
+    if (x0 < lastEnd + 6 || x0 < f.left) return;
+    lastEnd = x0 + w;
     g.append(s('text', { x: near ? x - 8 : x + 8, y: f.top + 6, 'text-anchor': near ? 'end' : 'start', class: 'mark-t' }, tag));
   });
   svg.append(g);

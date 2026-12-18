@@ -112,6 +112,26 @@ await ok('goes: stored on the card, else a guess from the last Locus launch, sai
   assert.deepEqual([s.adset_id, s.guessed, s.text], ['S1', false, 'Holiday › Video']);
 });
 
+await ok('a winner whose name has a date or sale asks for a no-date version', () => {
+  const day = { goal_cpa: 30, creative: { winners: [{ id: 'A9', name: '334-8 | Order by Dec 16', d7: { sales: 9, cpa: 20 } }] }, campaigns: [] };
+  const c = creativeModel({ today: TODAY, day, engine: null, answers: [], cards: [] });
+  assert.equal(c.winners[0].dated, true); assert.match(c.winners[0].line, /without it/);
+  const plain = creativeModel({ today: TODAY, day: { ...day, creative: { winners: [{ id: 'A8', name: '401 A | Still', d7: { sales: 9, cpa: 20 } }] } }, engine: null, answers: [], cards: [] });
+  assert.equal(plain.winners[0].dated, false);
+});
+
+await ok('a card that went live from Locus on or after its launch day is not "missed" (349, 12-18)', async () => {
+  db.prepare(`UPDATE p_br_batch SET launch_on = '2026-12-09' WHERE id = 'b3'`).run();
+  let p = await buildLaunch(env, d, 'brand_north', {});
+  assert.match(p.days[0].items.join(' '), /458 missed its launch day/);
+  db.exec(`INSERT INTO p_launch VALUES ('brand_north', 'b3', 'S1', 'Video', '2026-12-09T15:00:00Z')`);
+  p = await buildLaunch(env, d, 'brand_north', {});
+  assert.ok(!/458 missed/.test(p.days[0].items.join(' ')), 'launched on its day');
+  assert.equal(p.rows.find(r => r.n === 458).launched_on, '2026-12-09');
+  db.prepare(`DELETE FROM p_launch WHERE batch_id = 'b3'`).run();
+  db.prepare(`UPDATE p_br_batch SET launch_on = NULL WHERE id = 'b3'`).run();
+});
+
 await ok('creative: winners from the day read and from a spend jump, waiting ads left out', async () => {
   const c = creativeModel({ today: TODAY, day: DAY, engine: null, answers: [], cards: [] });
   assert.deepEqual(c.winners.map(w => w.key), ['win:A1']);

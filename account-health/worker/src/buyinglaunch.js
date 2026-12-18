@@ -137,6 +137,9 @@ export function launchModel({ today, cards = [], files = [], camps = [], sets = 
 
   /* ---- Launching: one row per open batch ---- */
   const rows = [];
+  /* a card that went to Meta from Locus (p_launch) on or after its launch date is not "missed" (349, Cole 12-18) */
+  const wentLive = new Map();
+  for (const l of launches) { const day = String(l.at || '').slice(0, 10); if (YMD.test(day) && (!wentLive.has(l.batch_id) || day > wentLive.get(l.batch_id))) wentLive.set(l.batch_id, day); }
   for (const c of cards) {
     const board = boardOfRow(c);
     if (!STAGE[board]) continue;
@@ -146,7 +149,7 @@ export function launchModel({ today, cards = [], files = [], camps = [], sets = 
     const n = adsOn.get(c.id) || 0;
     const sub = [n ? plural(n, 'ad', 'ads') : 'No ads yet', c.assignee_name ? clip(c.assignee_name, 40) : 'Nobody on it'].join(', ');
     rows.push({ id: c.id, n: num(c.num), name: clip(`${c.num || ''} ${c.title || ''}`, 140), sub, stage,
-      due, late: !!due && due < today && stage !== 'Ready' && stage !== 'Scheduled', launch_on: launch, goes: goesOf(c), can_launch: stage === 'Ready' });
+      due, late: !!due && due < today && stage !== 'Ready' && stage !== 'Scheduled', launch_on: launch, launched_on: wentLive.get(c.id) || null, goes: goesOf(c), can_launch: stage === 'Ready' });
   }
   rows.sort((x, y) => ORDER[x.stage] - ORDER[y.stage] || (y.late - x.late) || String(x.launch_on || x.due || '9').localeCompare(String(y.launch_on || y.due || '9')) || (y.n || 0) - (x.n || 0));
 
@@ -158,7 +161,7 @@ export function launchModel({ today, cards = [], files = [], camps = [], sets = 
     const go = rows.filter(r => r.launch_on === date);
     if (go.length) items.push(`${nums(go)} ${go.length === 1 ? 'launches' : 'launch'}`);
     if (i === 0) {
-      const missed = rows.filter(r => r.launch_on && r.launch_on < today);
+      const missed = rows.filter(r => r.launch_on && r.launch_on < today && !(r.launched_on && r.launched_on >= r.launch_on));
       if (missed.length) items.push(`${nums(missed)} ${missed.length === 1 ? 'missed its launch day' : 'missed their launch days'}`);
     }
     const due = rows.filter(r => r.due === date && r.stage !== 'Ready' && r.stage !== 'Scheduled');
@@ -199,6 +202,8 @@ export function stateOf(list, today) {
 }
 
 /** The Creative block: winners to make more of, campaigns and ad sets that need fresh ads. Pure. */
+/** A name that ties an ad to a date or a sale that ends. */
+export const DATED = /\b(bf|cm|ebf|bfcm|black friday|cyber|order by|ship by|ends?|last day|holiday|christmas|xmas|(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s?\d{1,2})\b/i;
 export function creativeModel({ today, day, engine, answers = [], cards = [] }) {
   const A = new Map(answers.map(x => [x.key, x]));
   const byId = new Map(cards.map(c => [c.id, c]));
@@ -231,7 +236,10 @@ export function creativeModel({ today, day, engine, answers = [], cards = [] }) 
     seen.add(id);
     const w = where.get(id) || { campaign: ad.campaign, adset: ad.adset };
     const j = judge(`win:${id}`);
-    winners.push({ key: `win:${id}`, ad_id: id, media: ad.media || ad.media_type || null, name: clip(ad.name, 140), where: clip(`${w.campaign || ''} | ${w.adset || ''}`, 160), line: noDash(text),
+    /* a winner tied to a date or a sale that ends (334-8 "order by Dec 16", Cole 12-18): the brief asks for one without it */
+    const dated = DATED.test(String(ad.name || ''));   // the ad's own name: a Holiday campaign can hold evergreen ads
+    winners.push({ key: `win:${id}`, ad_id: id, media: ad.media || ad.media_type || null, name: clip(ad.name, 140), where: clip(`${w.campaign || ''} | ${w.adset || ''}`, 160),
+      line: noDash(text + (dated ? ' It names a date or a sale, so the brief asks for a version without it.' : '')), dated,
       state: j.state, card: j.cards[0] ? num(j.cards[0].num) : null, answered: j.answer, again: j.again });
   };
   if (G > 0) {
@@ -320,6 +328,11 @@ export async function buildLaunch(env, d, act, { fresh = false } = {}) {
   for (const row of m.rows) if (waiting.has(row.id)) row.waiting = waiting.get(row.id);
   const team_post = await teamPostOf(env, d, act, today).catch(e => { errors.push(`team post: ${e.message}`); return null; });
   if (team_post) m.creative.team_post = team_post;
+  /* who a Make more card goes to, said on the row before the tap (Cole 12-18: "where does that go?") */
+  for (const x of [...(m.creative.winners || []), ...(m.creative.fresh || [])]) {
+    const o = ownerFor(x, d.people || DEFAULT_PEOPLE);
+    x.owner = o ? o.name : null; x.owner_role = o ? (o.creator ? 'creator' : o.role) : null;
+  }
   return { part: 'launch', act_id: act, today, line: m.line, days: m.days, rows: m.rows, targets: m.targets, creative: m.creative, errors: [...new Set(errors)].map(noDash) };
 }
 
@@ -409,7 +422,7 @@ async function briefWrite(env, d, act, b, { who, at }) {
   let card = null;
   if (answer === 'make') {
     const win = key.startsWith('win:');
-    const title = clip(win ? `More like ${row.name}` : `Fresh ads for ${row.name}`, 300);
+    const title = clip(win ? `More like ${row.name}${row.dated ? ', no date or sale in it' : ''}` : `Fresh ads for ${row.name}`, 300);
     const own = ownerFor(row, d.people || DEFAULT_PEOPLE);
     const it = { text: title, owner: own ? own.name : '', due: '' };
     const doc = await env.DB.prepare(`SELECT data_json FROM p_br_doc WHERE act_id = ?1 AND line_id = '' AND key = 'asana'`).bind(act).first().catch(() => null);
@@ -520,16 +533,16 @@ export async function buildPipeline(env, d, act, { fresh = false } = {}) {
   const stageOf = r => (r.waiting && r.waiting.n ? 'Scheduled' : r.stage);
   const cols = ['Brief', 'Making', 'Review', 'Ready', 'Scheduled'].map(stage => ({ stage, cards: rows.filter(r => stageOf(r) === stage).map(r => ({ id: r.id, n: r.n, name: r.name, sub: r.sub, late: r.late, due: r.due, launch_on: r.launch_on })) }));
   const rule = ruleRead(rows, today);
-  const key = `checkin:piperead:${act}:${today}`;
+  const key = `checkin:piperead2:${act}:${today}`;
   let read = null, source = 'rule', readError = null;
   if (!fresh && d.getSetting) { try { const c = JSON.parse((await d.getSetting(env, key)) || 'null'); if (c && c.text) { read = c.text; source = 'ai'; } } catch {} }
   if (!read && rows.length && env.ANTHROPIC_API_KEY && d.xfetch) {
-    const facts = rows.slice(0, 40).map(r => `${r.n || ''} ${r.name} | ${r.stage} | ${r.sub || ''}${r.due ? ` | due ${r.due}` : ''}${r.late && r.due ? ` | ${Math.round((Date.parse(today) - Date.parse(r.due)) / 864e5)} days late` : r.late ? ' | LATE' : ''}${r.launch_on ? ` | launches ${r.launch_on}` : ''}`).join('\n');
+    const facts = rows.slice(0, 40).map(r => `${r.name} | ${r.stage} | ${r.sub || ''}${r.due ? ` | due ${whenWord(r.due, today)}` : ''}${r.late && r.due ? ` | ${Math.round((Date.parse(today) - Date.parse(r.due)) / 864e5)} days late` : r.late ? ' | LATE' : ''}${r.launch_on ? ` | launches ${whenWord(r.launch_on, today)}` : ''}${r.launched_on ? ` | went live ${whenWord(r.launched_on, today)}` : ''}`).join('\n');
     try {
       const res = await d.xfetch('https://api.anthropic.com/v1/messages', { method: 'POST',
         headers: { 'x-api-key': env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-        body: JSON.stringify({ model: READ_MODEL, max_tokens: 400, thinking: { type: 'disabled' }, system: 'You read a marketing agency\'s ad production pipeline for its media buyer. Write two short sentences, no more: what is late and whose (the most days late first), what launches next, and the one card worth a nudge today. Plain words, numbers from the list only, no em dashes, no lists, no greetings.',
-          messages: [{ role: 'user', content: `Today is ${today}.\n${facts}` }] }) });
+        body: JSON.stringify({ model: READ_MODEL, max_tokens: 400, thinking: { type: 'disabled' }, system: 'You read a marketing agency\'s ad production pipeline for its media buyer. Write two short sentences, no more: what is late and whose (the most days late first), what launches next, and the one card worth a nudge today. Plain words, numbers from the list only, dates as written in the list (like Dec 11), each card number once, no em dashes, no lists, no greetings.',
+          messages: [{ role: 'user', content: `Today is ${whenWord(today, plusDays(today, 7))}.\n${facts}` }] }) });
       const j = await res.json().catch(() => ({}));
       const text = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').trim();
       if (!res.ok || !text) readError = noDash(String((j.error && j.error.message) || `HTTP ${res.status}, stop ${j.stop_reason || 'none'}, blocks ${(j.content || []).map(b => b.type).join(' ') || 'none'}`)).slice(0, 200);

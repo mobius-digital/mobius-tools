@@ -124,7 +124,7 @@ export function dayChart(o = {}) {
   s += `<text class="v7-ax" x="${padL - 8}" y="${r1(top + H1) + 3.5}" text-anchor="end">${esc(money(0, true))}</text>`;
   s += `<rect class="v7-hov" x="0" y="${top}" width="${r1(slot)}" height="${H1}" rx="4"/>`;
   D.forEach((d, i) => {
-    if (d.off) { s += `<line class="v7-offmk" x1="${r1(X(i) - bw / 2)}" x2="${r1(X(i) + bw / 2)}" y1="${r1(top + H1 - 1.5)}" y2="${r1(top + H1 - 1.5)}"/>`; return; }
+    if (d.off) { s += `<line class="v7-offmk" stroke="currentColor" stroke-opacity=".25" stroke-width="3" stroke-linecap="round" x1="${r1(X(i) - bw / 2)}" x2="${r1(X(i) + bw / 2)}" y1="${r1(top + H1 - 1.5)}" y2="${r1(top + H1 - 1.5)}"/>`; return; }
     const y = Y(d.spend), part = o.partial && i === n - 1;
     s += barRect(X(i) - bw / 2, y, bw, top + H1 - y, { kind: part ? 'wait' : 'data', cls: 'v7-bar', round: 'top' });
   });
@@ -132,17 +132,17 @@ export function dayChart(o = {}) {
   const goal = !o.spendOnly && o.goal != null && isFinite(o.goal) && +o.goal > 0 ? +o.goal : null;
   if (goal != null) {
     let g = [];
-    const gflush = () => { if (g.length > 1) s += `<path class="v7-goal" d="M${g.map(p => r1(p[0]) + ' ' + r1(p[1])).join('L')}"/>`; g = []; };
+    const gflush = () => { if (g.length > 1) s += `<path class="v7-goal" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="5 4" d="M${g.map(p => r1(p[0]) + ' ' + r1(p[1])).join('L')}"/>`; g = []; };
     D.forEach((d, i) => { if (d.off || d.spend == null) { gflush(); return; } g.push([X(i), Y(Math.min(hi, d.spend * goal))]); });
     gflush();
   }
   if (!o.spendOnly) {
     /* the line breaks across an Off day: no sales were made there to join */
     let run = [];
-    const flush = () => { if (run.length > 1) s += `<path class="v7-sales" d="${monotonePath(run)}"/>`; run = []; };
+    const flush = () => { if (run.length > 1) s += `<path class="v7-sales" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="${monotonePath(run)}"/>`; run = []; };
     D.forEach((d, i) => { if (d.sales == null || d.off) { flush(); return; } run.push([X(i), Y(d.sales)]); });
     flush();
-    D.forEach((d, i) => { if (d.sales != null && !d.off) s += `<circle class="v7-dot${d.pending ? ' open' : ''}" cx="${r1(X(i))}" cy="${r1(Y(d.sales))}" r="${n > 45 ? 2 : 3}"/>`; });
+    D.forEach((d, i) => { if (d.sales != null && !d.off) s += `<circle class="v7-dot${d.pending ? ' open' : ''}" fill="currentColor" cx="${r1(X(i))}" cy="${r1(Y(d.sales))}" r="${n > 45 ? 2 : 3}"/>`; });
   }
   const every = Math.max(1, Math.ceil(n / (small ? 4 : 7)));
   D.forEach((d, i) => { if (i % every && i !== n - 1) return; if (i !== n - 1 && n - 1 - i < every * 0.6) return; s += `<text class="v7-ax" x="${r1(X(i))}" y="${H - 5}" text-anchor="middle">${esc(pointName(d.date))}</text>`; });
@@ -176,11 +176,13 @@ export function dayChart(o = {}) {
     else if (e.key === 'Home') { e.preventDefault(); show(0); } else if (e.key === 'End') { e.preventDefault(); show(n - 1); } else if (e.key === 'Escape') hide();
   });
   const anyOff = D.some(d => d.off);
-  const legend = h('div', { class: 'v7-legend' },
-    h('span', null, h('i', { class: 'v7-sw bar', 'aria-hidden': 'true' }), 'Ad spend, Meta'),
-    o.spendOnly ? null : D.some(d => d.sales != null) ? h('span', null, h('i', { class: 'v7-sw line', 'aria-hidden': 'true' }), o.salesLabel || 'Sales') : h('span', { class: 'v7-muted' }, 'Sales did not load'),
-    goal != null ? h('span', null, h('i', { class: 'v7-sw goal', 'aria-hidden': 'true' }), 'Sales at goal ' + numText(goal, 'ratio')) : null,
-    anyOff ? h('span', null, h('i', { class: 'v7-sw off', 'aria-hidden': 'true' }), 'Off, no spend') : null);
+  /* the legend and the lines carry their own basic look (2026-12-18, Cole's 226 A screenshot): when the look-scoped
+     stylesheet did not apply, the paths filled black and the legend ran together as one word */
+  const legend = h('div', { class: 'v7-legend', style: 'display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center' },
+    h('span', { style: 'display:inline-flex;align-items:center;gap:7px' }, h('i', { class: 'v7-sw bar', 'aria-hidden': 'true' }), 'Ad spend, Meta'),
+    o.spendOnly ? null : D.some(d => d.sales != null) ? h('span', { style: 'display:inline-flex;align-items:center;gap:7px' }, h('i', { class: 'v7-sw line', 'aria-hidden': 'true' }), o.salesLabel || 'Sales') : h('span', { class: 'v7-muted' }, 'Sales did not load'),
+    goal != null ? h('span', { style: 'display:inline-flex;align-items:center;gap:7px' }, h('i', { class: 'v7-sw goal', 'aria-hidden': 'true' }), 'Sales at goal ' + numText(goal, 'ratio')) : null,
+    anyOff ? h('span', { style: 'display:inline-flex;align-items:center;gap:7px' }, h('i', { class: 'v7-sw off', 'aria-hidden': 'true' }), 'Off, no spend') : null);
   return h('div', { class: 'v7-dc' }, legend, wrap);
 }
 
