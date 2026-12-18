@@ -2636,8 +2636,8 @@ button.l7-sk-t:focus-visible, span.l7-sk-t:focus-visible { outline: 2px solid va
 .pk7-kv > div + div { border-top: 1px solid var(--line); }
 .pk7-kv small { grid-column: 1 / -1; }
 .pk7-sub { font-weight: 600; margin: 14px 0 0; font-size: var(--t2); }
-.pk7-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.pk7-links .l7-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.pk7-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.pk7-links .l7-btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
 .pk7-open { all: unset; cursor: pointer; border-radius: 6px; }
 .pk7-open:hover { text-decoration: underline; text-underline-offset: 3px; }
 .pk7-open:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }

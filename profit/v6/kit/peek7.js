@@ -14,12 +14,13 @@
 import { h } from './v7-dom.js';
 import { sheet7, seg, tile, stateChip, skeleton7 } from './v7.js';
 import { load, enc, num } from '../reads.js';
+import { isSample } from '../data.js';
 import { storeRead } from '../metrics.js';
 import { localDate, addDays } from '../window.js';
 import { session } from '../session.js';
 
 const WINS = [{ id: 'yesterday', label: 'Yesterday' }, { id: 'today', label: 'Today so far' }, { id: '7d', label: 'Last 7 days' }, { id: 'week', label: 'Last week' }];
-const money = v => (v == null ? '-' : '$' + (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-US') : (+v).toFixed(2)));
+const money = v => (v == null ? '-' : '$' + (Math.abs(v) >= 100 ? Math.round(v).toLocaleString('en-US') : (+v).toFixed(2)));
 const xx = v => (v == null ? '-' : (+v).toFixed(2) + 'x');
 const int = v => (v == null ? '-' : Math.round(v).toLocaleString('en-US'));
 const pct = v => (v == null ? '-' : (v * 100).toFixed(1) + '%');
@@ -63,6 +64,13 @@ export function answerLine({ orders, sessions, prevOrders, web, all, spend }) {
   else if (web != null && spend > 0) parts.push(`The online store did ${money(web)} on ${money(spend)} of ads.`);
   return parts.join(' ') || 'Reading this brand.';
 }
+
+/* the sample world (?sample=1) has no Analytics or customers answer for the peek: these stand in, Northlake shaped */
+const SAMPLE_GA = { cur: { sessions: 1840, addToCarts: 212, atcSessions: 161, checkouts: 96, checkoutSessions: 88, ecommercePurchases: 41 },
+  prev: { sessions: 1712, addToCarts: 198, atcSessions: 150, checkouts: 101, checkoutSessions: 92, ecommercePurchases: 44 },
+  channels: [['Paid Social', 742, 14.2, 9], ['Paid Search', 388, 96.5, 14], ['Direct', 301, 88.1, 8], ['Email', 214, 121.4, 7], ['Organic Search', 141, 143, 3], ['Referral', 54, 64.3, 0]]
+    .map(([group, sessions, averageSessionDuration, ecommercePurchases]) => ({ group, sessions, averageSessionDuration, ecommercePurchases })) };
+const SAMPLE_LC = { horizon: 90, ltv: 168.4, cac: 61.2, ratio: 2.75, customers: 1284 };
 
 /* ---------- the address ---------- */
 const qs = () => new URLSearchParams(String(location.hash).split('?')[1] || '');
@@ -177,7 +185,7 @@ async function fill(body, brand, win) {
     links);
 
   const store = load(`/api/client?act=${enc(brand.id)}&from=${R.from}&to=${R.to}`, 'profit', { maxAge: win === 'today' ? 60e3 : 15 * 60e3 }).then(r => (r.data ? storeRead(r.data) : null)).catch(() => null);
-  const ga = load(`/api/google/website?act=${enc(brand.id)}&from=${R.from}&to=${R.to}&pfrom=${R.pfrom}&pto=${R.pto}`, 'ah', { maxAge: 30 * 60e3 }).then(r => (r.data && !r.data.error ? r.data : null)).catch(() => null);
+  const ga = isSample() ? Promise.resolve(SAMPLE_GA) : load(`/api/google/website?act=${enc(brand.id)}&from=${R.from}&to=${R.to}&pfrom=${R.pfrom}&pto=${R.pto}`, 'ah', { maxAge: 30 * 60e3 }).then(r => (r.data && !r.data.error ? r.data : null)).catch(() => null);
   const [d, g] = await Promise.all([store, ga]);
   if (!live()) return;
   const t = d && d.totals ? d.totals : null;
@@ -191,7 +199,8 @@ async function fill(body, brand, win) {
   answer.textContent = answerLine({ orders: last ? last.value : num(t && t.orders), sessions: f ? f.steps[0].value : null, prevOrders: last ? last.before : null,
     web: num(t && t.sales), all: num(t && (t.all_sales ?? t.sales)), spend: num(t && t.spend) });
 
-  const c = await load(`/api/customers?act=${enc(brand.id)}&months=12&days=90&from=${addDays(R.to, -89)}&to=${R.to}`, 'profit', { maxAge: 60 * 60e3 }).catch(() => ({}));
+  const c = isSample() ? { data: { journey: { ltv_cac: SAMPLE_LC } } }
+    : await load(`/api/customers?act=${enc(brand.id)}&months=12&days=90&from=${addDays(R.to, -89)}&to=${R.to}`, 'profit', { maxAge: 60 * 60e3 }).catch(() => ({}));
   if (!live()) return;
   const lc = c && c.data && c.data.journey ? c.data.journey.ltv_cac : null;
   worthBox.replaceChildren(worthBlock(lc));
