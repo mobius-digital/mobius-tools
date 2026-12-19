@@ -32,6 +32,7 @@ ok('classify: lc_adid, tw_adid alias, digits in utm_content, bare fbclid, gclid 
   assert.equal(classify({}, 'golfblog.example').channel, 'referral');
   assert.equal(classify({}).channel, 'direct');
   assert.equal(platformOf('Instagram'), 'meta'); assert.equal(platformOf(''), null);
+  assert.equal(platformOf('{{site_source_name}}'), null); assert.equal(platformOf('direct'), null);
 });
 ok('KEEP_KEYS: the worker, the pixel and the theme embed carry the same list, in the same order', () => {
   const pixel = readFileSync(new URL('../../profit/extensions/locus-pixel/src/core.js', import.meta.url), 'utf8');

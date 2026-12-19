@@ -84,6 +84,11 @@ await check('touchesFromJourney and touchFromLanding: an ad id in utm_content on
   assert.equal(t.platform, 'meta'); assert.equal(t.ad_id, '120200000000000001');
   const [d] = touchesFromJourney([{ at_ms: 1, source_type: 'DIRECT' }]);
   assert.equal(d.channel, 'direct'); assert.equal(d.platform, null);
+  /* Shopify says direct but the referrer is the store's own site: direct, not a referral with platform "direct" */
+  const [own] = touchesFromJourney([{ at_ms: 1, source: 'direct', referrer_host: 'luckygolf.com' }]);
+  assert.equal(own.channel, 'direct'); assert.equal(own.platform, null);
+  const [ref] = touchesFromJourney([{ at_ms: 1, source: 'linktree', referrer_host: 'linktr.ee' }]);
+  assert.equal(ref.channel, 'referral'); assert.equal(ref.platform, 'linktree');
   assert.equal(touchFromLanding({ created_ms: 5 }), null);
 });
 

@@ -263,4 +263,28 @@ await check('the tag snapshot as account-health stores it (one level of JSON fro
   assert.equal(g.checks.google_within_20.state, 'pass');
 });
 
+await check('account gate is like for like: ad platforms only, Triple Whale web orders only (Shop app, Klaviyo, TikTok Shop left out)', async () => {
+  const s = setup();
+  s.shared.exec(`CREATE TABLE tw_order_touch (act_id TEXT NOT NULL, order_id TEXT NOT NULL, date TEXT NOT NULL, model TEXT NOT NULL, platform TEXT,
+    ad_id TEXT NOT NULL, weight REAL NOT NULL DEFAULT 1, click_date TEXT, PRIMARY KEY (act_id, order_id, model, ad_id))`);
+  for (let i = 0; i < 4; i++) s.order(ACT, '2026-11-15', 'pixel');                  // order ids 1-4: web
+  s.order(ACT, '2026-11-15', null, { source: 'tiktok' });                             // 5: TikTok Shop
+  const tw = (oid, plat, ad) => s.shared.prepare(`INSERT INTO tw_order_touch VALUES (?, ?, '2026-11-15', 'lastPlatformClick', ?, ?, 1, NULL)`).run(ACT, oid, plat, ad);
+  tw('1', 'facebook-ads', 'a'); tw('2', 'facebook-ads', 'a'); tw('3', 'google-ads', 'g'); tw('4', 'shop_app', 's'); tw('4', 'klaviyo', 'k'); tw('5', 'tiktok', 't');
+  for (const [plat, o] of [['facebook-ads', 2], ['google-ads', 1], ['shop_app', 1], ['klaviyo', 1], ['tiktok', 1]]) {
+    s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, ?, '2026-11-15', 'lastPlatformClick', ?, 100, ?)`).run(ACT, plat, plat, o);
+  }
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'a', '2026-11-15', 'lc:lastPlatformClick', 'meta', 100, 2)`).run(ACT);
+  s.shared.prepare(`INSERT INTO tw_ad_attr VALUES (?, 'g', '2026-11-15', 'lc:lastPlatformClick', 'google', 50, 1)`).run(ACT);
+  const g = await gateSummary(s.env, ACT, '2026-11-20', { first_run: '2026-10-01' });
+  const a = g.checks.account_within_10;
+  assert.equal(a.orders, 3, 'two Meta and one Google web order; not the Shop app, Klaviyo or TikTok Shop ones');
+  assert.equal(a.tw_orders_all, 6);
+  assert.equal(a.lc_orders, 3); assert.equal(a.state, 'pass');
+  /* no per order rows: the ad platforms of tw_ad_attr */
+  s.shared.exec(`DELETE FROM tw_order_touch`);
+  const g2 = await gateSummary(s.env, ACT, '2026-11-20', { first_run: '2026-10-01' });
+  assert.equal(g2.checks.account_within_10.orders, 4, 'Meta 2, Google 1, TikTok 1');
+});
+
 console.log(`\n${n} of ${total} passed`);

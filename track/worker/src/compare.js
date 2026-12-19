@@ -16,7 +16,8 @@
  * Gates (plan "PR 5", research section 10):
  *   joined_90           web orders joined to a visit by any path: 90% or more
  *   account_within_10   ad credited orders, lc:lastPlatformClick (30 days) against Triple Whale lastPlatformClick
- *                       (lifetime), within 10% at account level
+ *                       (lifetime), within 10% at account level. Like for like: paid ad platforms only, and on the
+ *                       Triple Whale side web orders only (tw_order_touch), as Locus models only web orders
  *   top_ads_within_15   the top 20 Meta ads by spend: each within 15% or 2 orders
  *   no_zero_event_day   no day with web orders and zero pixel events (pixel brands only; null otherwise)
  *   google_within_20    Google within 20% once the Google suffix is on (adtagsGoogleOk:<brand> and the last tag check
@@ -30,6 +31,8 @@ import { localDay } from './store.js';
 export const COVER_DAYS = 35, GATE_DAYS = 14, MIN_RUN_DAYS = 28, TOP_ADS = 20;
 export const NEED = { joined: 0.9, account: 0.1, ad_pct: 0.15, ad_orders: 2, google: 0.2 };
 export const gateKey = act => `lcGate:${act}`;
+/** The paid ad platforms both sides are counted on (PLAT_SQL names). */
+export const AD_PLATS = ['meta', 'google', 'tiktok', 'bing', 'pinterest', 'snapchat'];
 export const VIA_COLS = { pixel: 'via_pixel', checkout_token: 'via_checkout', cart_attr: 'via_cart', person: 'via_person',
   shopify_journey: 'via_journey', landing_site: 'via_landing', none: 'via_none' };
 
@@ -101,7 +104,7 @@ export function summarize(x) {
   const tw = x.tw_orders, lc = hasLc ? x.lc_orders : null;
   const r = ratio(lc, tw);
   d.account_within_10 = gateLine(r != null && Math.abs(r - 1) <= NEED.account + 1e-9,
-    { enough: hasLc, empty: !n0(tw), run, value: r, need: NEED.account, orders: tw == null ? null : n0(tw), lc_orders: lc, life_ratio: hasLc ? ratio(x.lc_life_orders, tw) : null });
+    { enough: hasLc, empty: !n0(tw), run, value: r, need: NEED.account, orders: tw == null ? null : n0(tw), lc_orders: lc, tw_orders_all: x.tw_orders_all ?? null, life_ratio: hasLc ? ratio(x.lc_life_orders, tw) : null });
   const ads = x.ads || [];
   const misses = ads.filter(a => !within(a.tw_orders, a.lc_orders));
   d.top_ads_within_15 = gateLine(hasLc && ads.length ? misses.length === 0 : false,
@@ -192,8 +195,17 @@ export async function gateNumbers(env, act, to) {
   const px = await env.DB.prepare(`SELECT MIN(day) AS d FROM lc_coverage WHERE act_id = ?1 AND events > 0`).bind(act).first();
   const plat = await soft(env.DB.prepare(`SELECT model, ${PLAT_SQL} AS p, SUM(orders) AS o FROM tw_ad_attr WHERE act_id = ?1 AND date BETWEEN ?2 AND ?3
       AND model IN ('lastPlatformClick', 'lc:lastPlatformClick', 'lc:lastPlatformClick@life') GROUP BY model, p`).bind(act, from, to).all());
-  const sum = (m, p) => plat.filter(r => r.model === m && (!p || r.p === p)).reduce((s, r) => s + n0(r.o), 0);
+  /* Like for like (2026-12-18): Locus credits only paid ad clicks on web orders. Triple Whale's lastPlatformClick also
+     credits the Shop app, Klaviyo, Attentive, Linktree and influencer links, and orders placed off the website (Shop app,
+     TikTok Shop, subscription renewals). Both sides count AD_PLATS only, and the Triple Whale side only web orders when
+     its per order rows (tw_order_touch) cover the window. Grunk Dec 12-17: 172 Triple Whale orders, 95 like for like. */
+  const sum = (m, p) => plat.filter(r => r.model === m && (p ? r.p === p : AD_PLATS.includes(r.p))).reduce((s, r) => s + n0(r.o), 0);
   const has = m => plat.some(r => r.model === m);
+  const twAll = plat.filter(r => r.model === 'lastPlatformClick').reduce((s, r) => s + n0(r.o), 0);
+  const twWeb = await env.DB.prepare(`SELECT COUNT(DISTINCT t.order_id) AS n, SUM(CASE WHEN p.source_name = 'web' AND ${PLAT_SQL.replace(/platform/g, 't.platform')}
+        IN (${AD_PLATS.map(x => `'${x}'`).join(', ')}) THEN t.weight ELSE 0 END) AS o
+      FROM tw_order_touch t JOIN p_shop_orders p ON p.act_id = t.act_id AND p.order_id = t.order_id
+      WHERE t.act_id = ?1 AND t.date BETWEEN ?2 AND ?3 AND t.model = 'lastPlatformClick'`).bind(act, from, to).first().catch(() => null);
   const spend = await soft(env.DB.prepare(`SELECT d.ad_id, SUM(d.spend) AS spend FROM ad_daily d JOIN connections c ON c.kind = 'meta' AND c.external_id = d.act_id
       WHERE c.brand_id = ?1 AND d.date BETWEEN ?2 AND ?3 GROUP BY d.ad_id HAVING SUM(d.spend) > 0 ORDER BY spend DESC LIMIT ${TOP_ADS}`).bind(act, from, to).all());
   let ads = [];
@@ -213,7 +225,8 @@ export async function gateNumbers(env, act, to) {
   const pixelDays = cov.filter(r => r.events != null);
   return { act, from, to, lc_from: first?.d || null, pixel_from: px?.d || null,
     web_orders: cov.reduce((s, r) => s + n0(r.web_orders), 0), joined: cov.reduce((s, r) => s + n0(r.joined), 0),
-    tw_orders: has('lastPlatformClick') ? sum('lastPlatformClick') : null, lc_orders: sum('lc:lastPlatformClick'), lc_life_orders: sum('lc:lastPlatformClick@life'),
+    tw_orders: has('lastPlatformClick') ? (n0(twWeb?.n) ? n0(twWeb.o) : sum('lastPlatformClick')) : null,
+    tw_orders_all: has('lastPlatformClick') ? twAll : null, lc_orders: sum('lc:lastPlatformClick'), lc_life_orders: sum('lc:lastPlatformClick@life'),
     ads, pixel: pixelDays.length > 0, pixel_days: pixelDays.length,
     zero_event_days: pixelDays.filter(r => n0(r.web_orders) > 0 && n0(r.events) === 0).map(r => r.day),
     google_on: googleOn, google_tw: has('lastPlatformClick') ? sum('lastPlatformClick', 'google') : null, google_lc: sum('lc:lastPlatformClick', 'google') };

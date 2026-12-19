@@ -17,7 +17,7 @@ export function keepOnly(q) {
 /** The same words as twPlatform in account-health/worker/src/worker.js, so our rows line up with Triple Whale's. */
 export function platformOf(source) {
   const s = String(source || '').toLowerCase().trim();
-  if (!s) return null;
+  if (!s || /\{\{.*\}\}/.test(s) || s === 'direct') return null; // an unfilled ad macro ({{site_source_name}}) or Shopify's "direct" is no platform
   if (s.includes('facebook') || s.includes('instagram') || s.includes('meta') || s === 'fb' || s === 'ig') return 'meta';
   if (s.includes('google') || s.includes('youtube')) return 'google';
   if (s.includes('tiktok')) return 'tiktok';

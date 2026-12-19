@@ -68,9 +68,18 @@ export function trimUrl(href) {
 }
 
 /** The referrer as host plus path, never its query or fragment. Empty or unparseable = null. */
-export function refOf(referrer) {
+/** The site part of a host: www. off, the last two labels (shop.bonkgolf.com and bonkgolf.com are one site). */
+const siteOf = h => String(h || '').toLowerCase().replace(/^www\./, '').split('.').slice(-2).join('.');
+
+/** The referrer as host+path, or null when it is the store's own site (2026-12-18: a visit from page to page of the
+    store, or back from its account or checkout pages, was counted as a referral and took credit from the real source). */
+export function refOf(referrer, pageHref) {
   if (!referrer) return null;
-  try { const u = new URL(String(referrer)); return clip(u.host + u.pathname, 300); } catch { return null; }
+  try {
+    const u = new URL(String(referrer));
+    if (pageHref) { try { if (siteOf(new URL(String(pageHref)).host) === siteOf(u.host)) return null; } catch { /* no page: keep it */ } }
+    return clip(u.host + u.pathname, 300);
+  } catch { return null; }
 }
 
 /** Consent flags from a Shopify customerPrivacy object (init.customerPrivacy or the visitorConsentCollected event). */
@@ -163,7 +172,7 @@ export function buildPayload(event, ctx) {
   const loc = trimUrl(doc.location && doc.location.href);
   const p = {
     v: 1, k: ctx.key, id: clip(event.id, 100), n: event.name, t: event.timestamp || null, cid: clip(event.clientId, 100),
-    vid: ctx.vid, sid: ctx.sid, u: { p: loc.p, q: applyConsent(loc.q, c) }, r: refOf(doc.referrer),
+    vid: ctx.vid, sid: ctx.sid, u: { p: loc.p, q: applyConsent(loc.q, c) }, r: refOf(doc.referrer, doc.location && doc.location.href),
     c: { a: c.a, m: c.m, s: c.s }, d: eventData(event, ctx.init),
   };
   if (ctx.ft) p.e = 1;
