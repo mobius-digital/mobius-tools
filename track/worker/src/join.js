@@ -116,6 +116,9 @@ export function touchesFromJourney(rows) {
     if ((channel === 'referral' || channel === 'direct') && !j.utm_source && !j.utm_medium && TACTIC[String(j.source_type || '').toUpperCase()]) {
       channel = TACTIC[String(j.source_type).toUpperCase()];
     }
+    /* Shopify says direct and no UTM says otherwise: the referrer was the store's own site (2026-12-18, Lucky 113 orders
+       had a "direct" referral touch). */
+    if (channel === 'referral' && !j.utm_source && !j.utm_medium && String(j.source || '').toLowerCase() === 'direct') channel = 'direct';
     if (!platform && j.source && channel !== 'direct') platform = platformOf(j.source);
     if (channel === 'direct') platform = null;
     return { at_ms: Number(j.at_ms), via: 'shopify_journey', kind: 'click', channel, platform, campaign_id: c.campaign_id, adset_id: c.adset_id,

@@ -21,6 +21,10 @@ await ok('query trimming keeps only KEEP_KEYS: _kx, an email and other keys neve
   for (const bad of ['SECRETTOKEN', 'jane', 'example.com', 'variant', 'top']) assert.ok(!all.includes(bad), bad);
   assert.equal(refOf('https://www.google.com/search?q=jane+doe'), 'www.google.com/search');
   assert.equal(refOf(''), null); assert.equal(trimUrl('not a url').p, null);
+  /* the store's own site is no referrer (page to page, or back from its account pages) */
+  assert.equal(refOf('https://bonkgolf.com/collections/all', 'https://www.bonkgolf.com/products/x'), null);
+  assert.equal(refOf('https://account.bonkgolf.com/orders', 'https://bonkgolf.com/'), null);
+  assert.equal(refOf('https://l.instagram.com/', 'https://bonkgolf.com/'), 'l.instagram.com/');
   assert.equal(KEEP_KEYS.length, 20);
 });
 await ok('session rule: same session inside 30 minutes, new after 30 idle, new when campaign tags change, kept on a page with no tags', () => {
